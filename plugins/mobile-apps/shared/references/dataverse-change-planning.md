@@ -222,3 +222,6 @@ The normalized derived-metadata verifier rejects undefined, blank, Boolean, and
 array values rather than coercing them to zero. An explicitly reported null
 `SourceType` remains distinct from missing evidence; a null `SourceTypeMask`
 cannot prove a computed column's mask.
+An explicitly returned null in a computed column's typed response makes that
+metadata unavailable. Only an absent typed property may fall back to common
+attribute evidence; never fill an explicit typed null from the common row.

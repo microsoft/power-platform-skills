@@ -1427,7 +1427,7 @@ test('picklist aliases require and verify the same options as choice', () => {
   }
 });
 
-async function computedColumnDetail(typedEvidence) {
+async function computedColumnDetail(typedEvidence, commonEvidence = {}) {
   return loadDetailedEntity(async (method, apiPath) => {
     assert.equal(method, 'GET');
     if (apiPath.includes('/Attributes?$select=')) {
@@ -1435,13 +1435,14 @@ async function computedColumnDetail(typedEvidence) {
         MetadataId: 'computed-id', LogicalName: 'cr1_total', SchemaName: 'cr1_total',
         AttributeType: 'Decimal', AttributeTypeName: { Value: 'DecimalType' },
         RequiredLevel: { Value: 'None' }, SourceType: 1,
+        ...commonEvidence,
       }] } };
     }
     if (apiPath.includes('/Attributes(computed-id)')) {
-      return { status: 200, data: {
+      return { status: 200, data: JSON.parse(JSON.stringify({
         LogicalName: 'cr1_total', SourceType: 1,
         FormulaDefinition: 'cr1_amount * 2', ...typedEvidence,
-      } };
+      })) };
     }
     return { status: 200, data: { value: [] } };
   }, {
@@ -1474,6 +1475,46 @@ test('computed reuse uses verified typed metadata rather than an absent common m
     })));
     assert.equal(manifest.executable, true, `mask ${mask}`);
     assert.equal(manifest.summary.metadataOperationCount, 0);
+  }
+});
+
+test('computed reuse cannot replace explicit typed nulls with common attribute evidence', async () => {
+  for (const { typed, common, sourceType, sourceTypeMask } of [
+    { typed: { SourceType: null, SourceTypeMask: 4 }, sourceType: null, sourceTypeMask: 4 },
+    { typed: { SourceTypeMask: null }, common: { SourceTypeMask: 4 }, sourceType: 1, sourceTypeMask: null },
+  ]) {
+    const live = await computedColumnDetail(typed, common);
+    const inputs = buildInputs(computedColumnContract(4), snapshot({ tables: [live] }));
+    const manifest = buildManifest(inputs);
+    assert.equal(manifest.executable, false, JSON.stringify(typed));
+    assert.equal(manifest.summary.metadataOperationCount, 0);
+    const computed = live.columns[0].computed;
+    assert.equal(computed.sourceType, sourceType);
+    assert.equal(computed.sourceTypeMask, sourceTypeMask);
+    assert.equal(computed.metadataStatus, 'unavailable');
+    assert.equal(
+      manifest.decisions.find((decision) => decision.itemType === 'column').verificationStatus,
+      'conflict',
+    );
+    assert.equal(validateManifest(manifest, { ...inputs, requireExecutable: true }).valid, false);
+  }
+});
+
+test('computed reuse retains common evidence fallback only for absent typed properties', async () => {
+  for (const { typed, common } of [
+    { typed: { SourceType: undefined, SourceTypeMask: 4 } },
+    { typed: { SourceTypeMask: undefined }, common: { SourceTypeMask: 4 } },
+  ]) {
+    const live = await computedColumnDetail(typed, common);
+    assert.equal(live.columns[0].computed.metadataStatus, 'available');
+    assert.equal(live.columns[0].computed.sourceType, 1);
+    assert.equal(live.columns[0].computed.sourceTypeMask, 4);
+    const inputs = buildInputs(computedColumnContract(4), snapshot({ tables: [live] }));
+    const manifest = buildManifest(inputs);
+    assert.equal(manifest.executable, true);
+    assert.equal(manifest.summary.metadataOperationCount, 0);
+    const validation = validateManifest(manifest, { ...inputs, requireExecutable: true });
+    assert.equal(validation.valid, true, validation.errors.join('; '));
   }
 });
 
