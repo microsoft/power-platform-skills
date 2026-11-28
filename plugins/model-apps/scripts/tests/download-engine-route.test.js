@@ -263,8 +263,11 @@ test('a staging folder that cannot be removed: the same lines on both routes, th
       process.stderr.write = write;
       t.mock.restoreAll();
     }
+    // The output folder is checked and named by its real path (assertSafeOutputDir), which is not the path made under a temp folder
+    // reached through a link or a short name: macOS's /var is /private/var, and a Windows runner's temp folder is C:\Users\RUNNER~1\...
+    const real = fs.realpathSync.native(out);
     lines[route] = said.join('').split('\n').filter((l) => /^(WARNING|NOTE)/.test(l))
-      .map((l) => l.split(out).join('<out>').replace(/\.download-pages\.[^\\/ ]+\.tmp/, '.download-pages.<id>.tmp'));
+      .map((l) => l.split(real).join('<out>').split(out).join('<out>').replace(/\.download-pages\.[^\\/ ]+\.tmp/, '.download-pages.<id>.tmp'));
   }
   const stage = (l) => l.startsWith('WARNING: the download\'s staging folder <out>');
   const dropped = (l) => l.startsWith('WARNING: 1 sitemap subarea(s) could not be round-tripped');
