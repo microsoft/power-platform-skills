@@ -37,7 +37,9 @@
 //     <ms> (a count) — it is the machine's, not the run's;
 //   - a 64-digit hex hash that appears in a record's NAME (a lock named after the hash of the app folder's path, a page record named
 //     after the hash of its key) changes with the temporary root, so each distinct one is <hash1>, <hash2>, …; a hash that appears only
-//     in content prints as it is, so replacing it changes the text.
+//     in content prints as it is, so replacing it changes the text;
+//   - an owner record's host name and platform print as <host> and <platform>, and its Linux-only `ns` and `start` are left out
+//     (OWNER_STAMP): they describe the machine, not the run.
 // Body, answer, record and outcome digests are 12 hex digits of SHA-256 over the text masked the same way (a record that is not valid
 // UTF-8 is digested as its raw bytes, `raw:<digest>`), so they change exactly when the masked text does.
 const crypto = require('node:crypto');
@@ -49,6 +51,15 @@ const GUID = /\{?([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0
 const TIMESTAMP = /\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z?/g;
 const EPOCH_MS = /\b1[6-9]\d{11}\b/g;
 const HASH = /\b[0-9a-f]{64}\b/g;
+// An owner record — a lock's token, a workspace's record (lib/process-owner.js ownerStamp, as JSON.stringify writes it, with any
+// field its writer adds after it: a lock's `rnd`, a workspace's `lent`) — names the machine that wrote it, e.g.
+//   {"v":1,"pid":4242,"at":1700000000000,"host":"build-box","platform":"win32","rnd":"k3j2h1"}
+//   {"v":1,"pid":4242,"at":1700000000000,"host":"ci-7","platform":"linux","ns":"pid:[4026531836]","start":"<boot id>:4711","rnd":"k3j2h1"}
+// Its host name and platform, and on Linux its pid namespace and the process's start, are the machine's, not anything the run decides,
+// so the recordings held the recording machine's and replayed only there. The host and the platform print as <host> and <platform>,
+// and Linux's two members are left out, so a record reads as it did on the Windows machine the recordings were made on. Only this
+// shape is touched: a `host` or `platform` anywhere else (a request body, a printed line) prints as it is.
+const OWNER_STAMP = /(\{"v":\d+,"pid":\d+,"at":\d+,"host":)"(?:[^"\\]|\\.)*"(,"platform":)"[^"\\]*"(?:,"ns":"[^"\\]*")?(?:,"start":"[^"\\]*")?/g;
 const digest = (data) => crypto.createHash('sha256').update(data).digest('hex').slice(0, 12);
 
 /**
@@ -101,7 +112,7 @@ function masker({ root, clock = null, nameHashes = null, minted = [], pid = proc
   };
   const epochOf = (n) => (inRun(Number(n)) ? `<t+${Number(n) - clock.start}>` : '<ms>');
   return (text) => {
-    let s = String(text);
+    let s = String(text).replace(OWNER_STAMP, '$1"<host>"$2"<platform>"');
     for (const form of rootForms) s = s.split(form).join('<root>');
     // The recordings were made on Windows, where a path the run names under its root (the download's `dir` and the spec it wrote, in
     // a download's end value) is `<root>\download\app-spec.json`; under a POSIX root the same path is `<root>/download/app-spec.json`,
