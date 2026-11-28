@@ -457,5 +457,5 @@ test('a lock stamped on Linux records the text, bytes and hash of the same lock 
   };
   const elsewhere = recordOf({ platform: 'win32' });
   assert.match(elsewhere, /"ev":"file","path":"<run>\/apply-snapshot\.lock"/);
-  assert.equal(recordOf({ platform: 'linux', ns: 'pid:[4026531836]', start: '7357b5af-0481-471b-9963-32dd95a57198:9822' }), elsewhere);
+  assert.equal(recordOf({ platform: 'linux', ns: 'pid:[4026531836]', start: '0f8e7d6c-1111-4222-8333-944455556666:4711' }), elsewhere);
 });
