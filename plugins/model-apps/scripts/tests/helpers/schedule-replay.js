@@ -337,12 +337,15 @@ function createReplay({ root, scratch = () => false, schedule = null, choose = n
     const plain = { lstatSync: fs.lstatSync, readFileSync: fs.readFileSync };
     // Node's own synchronous calls go through the module object too (writeFileSync opens, writes and closes through fs.openSync,
     // fs.writeSync and fs.closeSync), so a call made while another spied call is running is not recorded again.
+    // A spy also outlives its replay: Node 20 and 22 remove a file in fs.rmSync through their JavaScript rimraf, which keeps the
+    // fs.unlinkSync it found when it was first loaded — this replay's spy, if that happened during it — and calls it for every later
+    // rmSync in the process. Once removeFileSpies has put the originals back (spies is no longer this replay's), it records nothing.
     let inside = false;
     const wrap = (name, fn) => {
       orig[name] = fs[name];
       const spy = fn(orig[name]);
       fs[name] = function spied(...args) {
-        if (inside) return orig[name].apply(fs, args);
+        if (inside || spies !== orig) return orig[name].apply(fs, args);
         inside = true;
         try { return spy.apply(this, args); } finally { inside = false; }
       };
