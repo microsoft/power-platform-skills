@@ -5916,7 +5916,7 @@ NODE20_BIN=/path/to/node20/bin node scripts/run-tests.js --with-sdk /path/to/sdk
   empty, so that the next run is not blind to the leak; one with anything in it, a link or a file is left where it
   is and the run says so (`kept`), since it cannot tell a test's folder from the workspace of a build another
   process started beside the suite and deletes nothing it cannot show to be its own — delete it by hand.
-  **CI runs this same command** (`.github/workflows/model-apps-script-tests.yml`) on any PR into `main`
+  **CI runs this command in four parts per cell (`--shard=<n>/4`)** (`.github/workflows/model-apps-script-tests.yml`) on any PR into `main`
   touching `plugins/model-apps/**`, `evals/model-apps/**`, `shared/telemetry/**`, `shared/skills/**` or the
   workflow itself, across ubuntu × windows × macos and Node 20 × 22.
   Keep `POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: "1"` on any new job that could run a
