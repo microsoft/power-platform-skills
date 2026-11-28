@@ -1,4 +1,5 @@
 'use strict';
+// `legacyRead: true`: main runs the older read, the one --include-managed takes, which these tests hand doubles of its parts. The plain command line reads through the engine's app.read; its record is download-oracle.test.js.
 // The explicit managed download (download-model-app.js main, --include-managed --managed-manifest <store>) over the build that made
 // the store: a stable view and chart (createIdentity "stable-v1") built into a fake Dataverse by the real build and the real SDK, then
 // downloaded through main with only its connections replaced. runDownload answers what the plain download of this app hydrates: no
@@ -8,7 +9,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
 const { runSdkBuild } = require('../lib/sdk-build.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { PREFIX } = require('../lib/managed-bindings.js');
@@ -88,6 +89,7 @@ async function download(org, out, argv, { downloaded, ...extra } = {}) {
     stderr: { write: (text) => { said.push(String(text)); return true; } },
     exit: () => {},
     emitResult: (ok, payload) => emitted.push({ ok, payload }),
+    legacyRead: true,
     preflightAuth: async () => ({ ok: true }),
     makeDownloadSdk: async () => ({ sdk: dl, cleanup() {} }),
     makeGenpageSdk: () => ({}),
@@ -356,7 +358,7 @@ test('viewDeclarationFromLive refuses a view whose query a declaration cannot sa
 // --- managed charts ----------------------------------------------------------------------------------------------------------------
 
 const { chartDeclarationFromLive } = require('../lib/declared-chart-io.js');
-const { readSavedQueryLayerRows } = require('../lib/savedquery-published.js');
+const { readSavedQueryLayerRows } = require('../../engine/features/views/savedquery-published.js');
 const CHART_KEY = 'contoso_item/By Kind';
 const chartWrites = (calls) => nonGet(calls).filter((c) => /savedqueryvisualization/i.test(c.path));
 const API = (org) => `${org.origin}/api/data/v9.2`;
@@ -455,7 +457,7 @@ test('a managed chart the restore cannot prove is left out of charts[] with a fi
 });
 
 // The solution of the app must hold a view or chart NOW for the restore to declare it: the store only shows the build added it once.
-// What counts is what a build counts (lib/solution-membership.js): a component row of its own, or the table held with ALL its
+// What counts is what a build counts (engine/features/solution/membership.js): a component row of its own, or the table held with ALL its
 // subcomponents (rootcomponentbehavior 0). A shell (2) carries none, and a membership that cannot be read is no proof either way.
 test('a managed view or chart is restored only while the solution of the app holds it, and the download never repairs membership', async (t) => {
   const failRead = (org) => org.intercept((c) => c.method === 'GET' && /solutioncomponents/.test(c.path), () => ({ status: 500, headers: {}, body: { error: { code: '0x80040E14', message: 'Generic SQL error' } } }));

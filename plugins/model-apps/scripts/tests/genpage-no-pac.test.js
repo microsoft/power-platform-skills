@@ -61,9 +61,9 @@ test('scripts/genpage.js has the page verbs pac used to run, asks the page backe
 test('a page is a sub-area of ONE shape: the build and the placement of a page into an app both build it with genPageSubArea', () => {
   const read = (rel) => fs.readFileSync(path.join(SCRIPTS_DIR, rel), 'utf8');
   for (const rel of ['lib/sdk-build.js', 'lib/genpage-sdk.js']) {
-    assert.match(read(rel), /require\('\.\/genpage-subarea\.js'\)/, `${rel} builds the sub-area with genPageSubArea`);
+    assert.match(read(rel), /require\('\.\.\/\.\.\/engine\/features\/app\/genpage-subarea\.js'\)/, `${rel} builds the sub-area with genPageSubArea`);
   }
-  // An object literal of that shape is spelled out in lib/genpage-subarea.js — and, as a lookup key rather than a sub-area, in lib/sitemap-merge.js
+  // An object literal of that shape is spelled out in engine/features/app/genpage-subarea.js — and, as a lookup key rather than a sub-area, in engine/features/app/sitemap-merge.js
   // (`subAreaTargetKey({ type: 'GenPage', genPageId })`). A third place would be a second shape.
-  assert.deepStrictEqual(scriptsMatching(/type:\s*'GenPage'\s*,\s*genPageId/), ['lib/genpage-subarea.js', 'lib/sitemap-merge.js']);
+  assert.deepStrictEqual(scriptsMatching(/type:\s*'GenPage'\s*,\s*genPageId/), ['engine/features/app/genpage-subarea.js', 'engine/features/app/sitemap-merge.js']);
 });

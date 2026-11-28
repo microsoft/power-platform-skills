@@ -8,8 +8,9 @@ const fs = require('node:fs');
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
 const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
 const { createAzHttpClient } = require('./lib/sdk-http-client.js');
+const { nodeTransport } = require('./host/node-transport.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
-const { findingOf, publicError } = require('./lib/readonly-operations.js');
+const { findingOf, publicError } = require('../engine/support/readonly-operations.js');
 const { planAppPromotion } = require('./lib/promotion-plan.js');
 
 const USAGE = 'Usage: node scripts/plan-app-promotion.js --source-env <envUrl> --target-env <envUrl> --package <solution.zip> --app <appUniqueName>\n'
@@ -55,8 +56,8 @@ async function planFromFlags(flags, clients = {}) {
     publishWorkflows: flags['publish-workflows'] === true,
     publishApp: flags['publish-app'] === true,
   };
-  const sourceHttpClient = clients.source || createAzHttpClient(sourceEnv);
-  const targetHttpClient = clients.target || createAzHttpClient(targetEnv);
+  const sourceHttpClient = clients.source || createAzHttpClient(sourceEnv, nodeTransport(sourceEnv));
+  const targetHttpClient = clients.target || createAzHttpClient(targetEnv, nodeTransport(targetEnv));
   return withThrowawaySdk({ env: sourceEnv, httpClient: sourceHttpClient, prefix: 'promotion-source-' }, (makeSource) =>
     withThrowawaySdk({ env: targetEnv, httpClient: targetHttpClient, prefix: 'promotion-target-' }, (makeTarget) =>
       planAppPromotion({ sourceHttpClient, targetHttpClient, makeSdk: (client, side) => (side === 'source' ? makeSource : makeTarget)({ httpClient: client }), input })));

@@ -20,13 +20,13 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
 const { runSdkBuild } = require('../lib/sdk-build.js');
 const { buildModelApp } = require('../build-model-app.js');
 const { validateAppSpec } = require('../lib/app-spec.js');
 const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
 const { annotateContentHashes } = require('../lib/content-hash.js');
-const { classifyChanges } = require('../lib/classify-changes.js');
+const { classifyChanges } = require('../../engine/build/changed-only/classify.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 const { FakeGenPageServer, ACCOUNT_TABLE } = require('./helpers/fake-genpage-server.js');
 
@@ -1206,7 +1206,7 @@ test('sdk-build.js reaches the SDK for the app only through appWriters, and each
   assert.ok(/\.pushArtifact\(\s*'app'/.test(methodOf('create')) && !/\.pushArtifact\(\s*'app'/.test(outside), 'the SDK\u2019s push of an app is made nowhere else');
   // The publish phase publishes the app in the envelope of the tables the build has artifacts of, and asks for the request too: a run can reach it without the app step. It adds no form, and applies no Main-form list.
   // A publish of the app the barrier refuses (an app that holds or adds a form of a withheld table) is reported and the tables are published without it.
-  assert.ok(/let appWithheld = false;\s*if \(appTarget\) \{\s*try \{\s*await publishTablesBeforeApp\(result\.created\.app\);\s*\} catch \(err\) \{\s*if \(!\(err && err\.code === 'publication-withheld'\)\) throw err;[\s\S]*?\}\s*\}\s*const publishedTargets = await tablePublication\.sdk\(perEntity, appWithheld \? null : appTarget/.test(code), 'the publish phase sends the request before it publishes the app');
+  assert.ok(/let appWithheld = false;\s*if \(appTarget\) \{\s*try \{\s*await publishTablesBeforeApp\(result\.created\.app, coalesced \? \{ publishPhaseAsk: coalesced \} : undefined\); if \(coalesced\) managedOut = coalesced\.out;\s*\} catch \(err\) \{\s*if \(!\(err && err\.code === 'publication-withheld'\) \|\| \(coalesced && coalesced\.taken && !coalesced\.out\)\) throw err;[\s\S]*?\}\s*\}\s*(?:\/\/[^\n]*\n\s*)*const publishedTargets = await tablePublication\.sdk\(perEntity, appWithheld \? null : appTarget/.test(code), 'the publish phase sends the request before it publishes the app');
   // Only the writers that APPLY the spec's Main-form list — the create and the push, which write the spec's app — look its names up. The others (a publish, the placement, the publish phase) apply none, so a name that
   // went stale on the server is no reason for them to fail, and the placement sends the Main forms of the navigation it pushes, which it reads from the app it fetched.
   for (const name of ['publish', 'publishPinned', 'placeViews']) assert.ok(!/resolvedMainForms/.test(methodOf(name)), `${name} resolves no Main-form list`);
@@ -1219,4 +1219,146 @@ test('sdk-build.js reaches the SDK for the app only through appWriters, and each
   assert.ok(request[0].indexOf('if (!publish') >= 0, 'the request checks the flag');
   assert.deepEqual(beforeFlag.match(/readHoldings\(\);/g), ['readHoldings();'], 'the tables the write adds are worked out once before the flag');
   assert.ok(/if \(owed\.barrier\.active\) \{\s*await readHoldings\(\);/.test(beforeFlag), 'and only while a table is withheld: otherwise the flag is checked before the tables the write adds are worked out');
+});
+
+// The two places where a build used to send the same managed table publish twice with nothing saved between, and now sends it once. Each is safe only because nothing can run
+// between the ask that is dropped (or handed on) and the request that makes it: no write, no callback, no other request. That is a property of the code's shape, which no loopback
+// run can break (there is no hook between the two), so these read the source and fail the moment anything is scheduled into either gap.
+const engineCode = () => fs.readFileSync(path.join(__dirname, '..', 'lib', 'sdk-build.js'), 'utf8').replace(/\r\n/g, '\n')
+  .split('\n').map((line) => line.replace(/^\s*\/\/.*$/, '').replace(/\s\/\/\s.*$/, '')).join('\n');
+// The end of the block whose '{' is at 'open': braces balance in this code (strings and templates included).
+const blockEnd = (code, open) => {
+  let depth = 0;
+  for (let i = open; i < code.length; i += 1) {
+    if (code[i] === '{') depth += 1;
+    else if (code[i] === '}' && (depth -= 1) === 0) return i + 1;
+  }
+  return -1;
+};
+// Every call a stretch of the source makes, awaited or not, by its callee: `a.b.c(`, or `….m(` for a method called on a result
+// (`x().then(`, `[...y].sort(`). A keyword's parentheses are not calls. A function defined in the stretch is called when the stretch
+// runs only if it is called there, so a caller strips definitions first (withoutDefinitions).
+const NOT_CALLS = new Set(['if', 'for', 'while', 'switch', 'catch', 'return', 'typeof', 'async', 'await', 'function']);
+const callsIn = (text) => [...text.matchAll(/((?:[A-Za-z_$][\w$]*|[)\]])(?:\s*\??\.\s*[A-Za-z_$][\w$]*)*)\s*\(/g)]
+  .map((m) => m[1].replace(/\s+/g, '').replace(/^[)\]]/, '\u2026')).filter((callee) => !NOT_CALLS.has(callee));
+// The end of the statement that starts at `from`: its first ';' outside any bracket.
+const statementEnd = (code, from) => {
+  let depth = 0;
+  for (let i = from; i < code.length; i += 1) {
+    if ('([{'.includes(code[i])) depth += 1;
+    else if (')]}'.includes(code[i])) depth -= 1;
+    else if (code[i] === ';' && depth === 0) return i + 1;
+  }
+  return -1;
+};
+// A stretch with every arrow function it defines (`const name = async (…) => …;`) taken out: defining one runs none of it.
+const withoutDefinitions = (text) => {
+  let out = text;
+  for (let m; (m = /const [\w$]+ = (?:async )?\([^)]*\) =>/.exec(out));) out = out.slice(0, m.index) + out.slice(statementEnd(out, m.index));
+  return out;
+};
+
+test('a new app the app step creates is published ahead of by one request, its create\u2019s: the step makes none of its own, and nothing runs between the app\u2019s lookup and that request', () => {
+  const code = engineCode();
+  const begin = code.indexOf("result.created.app = await runner.run('app-shell',");
+  assert.ok(begin > 0, 'the app step');
+  const step = code.slice(begin, code.indexOf("{ skipIf: (err) => err === createdAfterItsPages", begin));
+  // The step makes the request itself only for an app it does not create here: an existing app (its writes follow in this step) or one created after its pages (the pages phase writes first).
+  const ask = /\n\s*if \(existingId \|\| pagesFirst\) await publishTablesBeforeApp\(existingId, /.exec(step);
+  assert.ok(ask, 'the step\u2019s own request is made only for an existing app or one created after its pages');
+  assert.equal(step.split('publishTablesBeforeApp(').length - 1, 1, 'and the step makes it once');
+  assert.ok(!/await /.test(step.slice(step.indexOf('provision.findArtifact('), ask.index)), 'nothing is awaited between the app\u2019s lookup and the request');
+  // After it, a new app's path is only the two branches it skips and the create: no line of it is awaited before the create's own request.
+  let rest = step.slice(ask.index + ask[0].length);
+  rest = rest.slice(rest.indexOf('\n'));
+  for (const head of ['if (existingId) {', 'if (pagesFirst) {']) {
+    const at = rest.indexOf(head);
+    assert.ok(at >= 0 && !rest.slice(0, at).trim(), head + ' comes next');
+    rest = rest.slice(blockEnd(rest, at + head.length - 1));
+  }
+  assert.ok(/^\s*return createApp\(def, true\);\s*\}\s*,\s*$/.test(rest), 'then the create, and nothing else, told its request carries the step\u2019s ask: ' + JSON.stringify(rest.slice(0, 160)));
+  // Only that create carries it: the one made after its pages (the pages phase) follows the step's own request, and is not told so.
+  assert.deepEqual(code.match(/\bcreateApp\([^)]*?(?:\)|, true\))/g), ['createApp(appDef(spec, result.created, { iconWebResourceId, mainFormsByTable })', 'createApp(def, true)'], 'the create after its pages carries no ask of the step');
+  // The create's first await is the writer, and the writer's first await is the request, with the tables its write adds; then the app's create.
+  const createApp = /const createApp = async \(createDef, carriesStepAsk\) => \{\s*([^;]*);/.exec(code);
+  // Its first statement calls the writer inside the two that read its answer, and nothing else: so the writer runs first.
+  const firstCalls = createApp ? callsIn(createApp[1]) : [];
+  assert.ok(firstCalls.length === 3 && ['requireSuccessfulPush', 'explainAppPushWarnings', 'appWriters.create'].every((c) => firstCalls.includes(c))
+    && createApp[1].slice(createApp[1].indexOf('explainAppPushWarnings(')).includes('appWriters.create(createDef, carriesStepAsk)'), 'the create starts with the writer: nothing else it calls runs before it');
+  const writerAt = code.search(/\n\s*async create\(def, carriesStepAsk\) \{/);
+  const writer = code.slice(code.indexOf('{', writerAt), blockEnd(code, code.indexOf('{', writerAt)));
+  const created = writer.indexOf('provision.createArtifact(');
+  assert.ok(created > 0 && /^\{\s*await publishTablesBeforeApp\(undefined, \{[^;]*, carriesStepAsk \}\);/.test(writer), 'the writer starts with the request, and hands it the step\u2019s ask');
+  assert.deepEqual([...new Set(callsIn(writer.slice(0, created)))].sort(), ['appWriteTables', 'publishTablesBeforeApp', 'resolvedMainForms'], 'and nothing but the request (and the tables it asks the app\u2019s write for) runs before the app\u2019s create');
+});
+
+test('the publish phase\u2019s managed table publish, with an app to publish, is sent once, inside the request before the app and after its saves: nothing runs between the ask and that request, and a hold it makes still withholds the app', () => {
+  const code = engineCode();
+  const begin = code.indexOf("await runner.run('publish', 'publish customizations', async () => {");
+  assert.ok(begin > 0, 'the publish step');
+  const step = code.slice(begin, blockEnd(code, code.indexOf('{', code.indexOf('async () =>', begin))));
+  // The ask is handed on only when there is an app (and so a request before it); without one it is sent where it is made.
+  const handOn = /if \(result\.created\.app\) coalesced = \{ tables: ask, taken: false, out: null \}; else managedOut = await tablePublication\.managed\(ask, /.exec(step);
+  assert.ok(handOn, 'the ask is handed on to the request only when there is an app');
+  const request = step.search(/await publishTablesBeforeApp\(result\.created\.app, [^;\n]*\{ publishPhaseAsk: coalesced \}/);
+  assert.ok(request > handOn.index, 'and the request takes it');
+  const gap = step.slice(step.indexOf('\n', handOn.index), request);
+  // Nothing between is a write, a callback or another request, awaited or not: every call there is one of the step's own pure helpers (a
+  // table's target, the sets and maps it fills), so nothing can land after the ask and before its publish. Nor can anything there reassign
+  // the app the request is made for.
+  const PURE_STEP = new Set(['forTable', 'formIdentityKey', 'Map', 'Set', 'owed.tables.get', 'savedOnTable.get', 'tableOfTarget.set', 'seen.has', 'seen.add', 'perEntity.push', 'f.entity.toLowerCase', 'v.entity.toLowerCase', '\u2026.sort']);
+  assert.deepEqual(callsIn(gap).filter((callee) => !PURE_STEP.has(callee)), [], 'nothing but the step\u2019s pure helpers runs between the ask and the request');
+  assert.ok(!/\bawait\b|result\.created\.app =/.test(gap), 'nothing is awaited there, and the app is not reassigned');
+  assert.ok(/const appTarget = result\.created\.app \?/.test(gap), 'and an ask handed on always meets the request: there is an app target whenever there is an app');
+  // Inside the request, the handed-on ask is sent by the managed publisher's one flush on the raw-client branch, after the app check and before the plain request and the app.
+  const fn = /const publishTablesBeforeApp = [\s\S]*?\n  };\n/.exec(code)[0];
+  // Between the app check and the raw-client branch's flush, nothing runs but the holdings read and the barrier's list of the tables published
+  // before the app, and pure code: the definitions there run only when called, and the no-raw-client branch returns before the flush.
+  const checked = fn.indexOf('await checkApp();');
+  const holdings = fn.indexOf('await readHoldings();', checked);
+  const rawFlushLine = /\n\s*if \(managedTables\) \{ const out = [^\n]*/.exec(fn.slice(holdings));
+  assert.ok(checked >= 0 && holdings > checked && rawFlushLine, 'the app is checked before the raw-client branch\u2019s flush');
+  const rawFlush = holdings + rawFlushLine.index;
+  const fallback = /\n\s*if \(!publish \|\| !client \|\| typeof client\.post !== 'function'\) \{/.exec(fn.slice(checked));
+  assert.ok(fallback, 'the no-raw-client branch');
+  const ifAt = checked + fallback.index;
+  const fallbackOpen = ifAt + fallback[0].length - 1;
+  const fallbackBody = fn.slice(fallbackOpen, blockEnd(fn, fallbackOpen));
+  assert.ok(/return undefined;\s*\}$/.test(fallbackBody), 'which returns');
+  const requestGap = withoutDefinitions(fn.slice(checked + 'await checkApp();'.length, ifAt) + fn.slice(fallbackOpen + fallbackBody.length, rawFlush));
+  const PURE_REQUEST = new Set(['readHoldings', 'owed.barrier.allowTables', 'appAdded.add', 'preAppTables', 'chartsToPublish.keys', 'commandStateObserver.declaredTables', 'Set', '\u2026.sort']);
+  assert.deepEqual(callsIn(requestGap).filter((callee) => !PURE_REQUEST.has(callee)), [], 'nothing but the holdings read, the barrier\u2019s list and pure code runs between the app check and the flush');
+  assert.deepEqual(requestGap.match(/\bawait\s+[\w$.]+/g), ['await readHoldings'], 'and the holdings read is the only thing awaited there');
+  // The ask's sender marks it taken, keeps its answer, and a table it withholds checks the app again: a hold the first check could not see.
+  const sender = /const ([\w$]+) = async \(([\w$]+)\) => ([^\n]*publishPhaseAsk\.taken = true[^\n]*);\n/.exec(fn);
+  assert.ok(sender, 'one sender sends the handed-on ask');
+  assert.ok(sender[3].includes(`publishPhaseAsk.out = await tablePublication.managed(${sender[2]}, `) && /\)\)\.withheld\.length && checkApp\(\)$/.test(sender[3]), 'it sends what it is given through the managed publisher, and re-checks the app on a hold');
+  const callsSender = (args) => new RegExp(`\\b${sender[1]}\\(${args.replace(/[.[\]()]/g, (c) => `\\${c}`)}\\)`);
+  // With a raw client: ONE flush, the ask and this request's routed tables together, before the plain request.
+  assert.ok(callsSender('[...publishPhaseAsk.tables, ...owed.barrier.routedWanted()]').test(rawFlushLine[0]), 'the raw-client branch sends the ask with the request\u2019s routed tables, in one flush');
+  assert.ok(rawFlush < fn.indexOf('tablePublication.plain('), 'and the flush comes before the plain request');
+  // Without one, the SDK's publish of the reconciled tables comes before that flush, so the ask is sent by itself, before it, and the flush after it carries no part of it.
+  const alone = fallbackBody.search(callsSender('publishPhaseAsk.tables'));
+  const sdkPublish = fallbackBody.indexOf('await publishReconciledTables();');
+  assert.ok(alone >= 0 && sdkPublish > alone, 'the no-raw-client branch sends the ask by itself, before the SDK publishes');
+  assert.ok(!/publishPhaseAsk/.test(fallbackBody.slice(sdkPublish)) && !new RegExp(`\\b${sender[1]}\\(`).test(fallbackBody.slice(sdkPublish)), 'and its flush after the SDK\u2019s publish carries none of it');
+  // Only a discharged ask removes the other: the one re-ask of what the coalesced flush withheld before dispatch. It takes only a table that
+  // flush withheld and the request still wants (never one it published, nor one only the phase asked for), checks the app before and after,
+  // sends once through the request's own path, and neither loops nor calls itself; it merges the answers per table into the ask's.
+  const askAt = fn.indexOf('const askOnce = async (out) => {');
+  assert.ok(askAt > 0, 'one re-ask');
+  const askOnce = fn.slice(askAt, blockEnd(fn, fn.indexOf('{', askAt)) + 1);
+  const order = ['const again = out.withheld.filter((t) => owed.barrier.routedWanted().includes(t));', 'if (!again.length) return;', 'await checkApp();', 'const more = await flushManaged(again);', 'publishPhaseAsk.out = { published: [...out.published, ...more.published], withheld: out.withheld.filter((t) => !more.published.includes(t)) };', 'await checkApp();'];
+  assert.deepEqual(order.map((s, i) => askOnce.indexOf(s, i ? askOnce.indexOf(order[i - 1]) + 1 : 0) > 0), order.map(() => true), 'still-wanted withheld tables only, between two checks of the app, merged per table');
+  assert.equal(askOnce.split('flushManaged(').length - 1, 1, 'it sends once');
+  assert.ok(!/\b(for|while)\b|askOnce\(/.test(askOnce.slice(1)), 'it neither loops nor calls itself');
+  // It runs only after a flush that carries another writer's ask: the coalesced one, or a new app's create's (which the step no longer sends).
+  assert.deepEqual(fn.match(/[^\n;{]*\baskOnce\(out\)/g).map((s) => s.trim()), ['if (carriesStepAsk) await askOnce(out)', 'if (publishPhaseAsk || carriesStepAsk) await askOnce(out)'], 'only after a coalesced flush: the new app\u2019s create\u2019s on either branch, the publish phase\u2019s only on the raw-client branch');
+  // The handed-on ask is read nowhere else in the request: its parameter, its sender, the re-ask, the two branches above.
+  const rest = fn.replace(/^[^\n]*\n/, '').replace(sender[0], '').replace(askOnce, '').replace(fallbackBody, '').replace(rawFlushLine[0], '');
+  assert.ok(!/publishPhaseAsk/.test(rest), 'the handed-on ask is read nowhere else in the request');
+  // A request stopped before the ask was handed on (the app check) leaves the ask to be sent on its own, once; one that took it and failed is the build\u2019s failure.
+  assert.ok(/if \(!\(err && err\.code === 'publication-withheld'\) \|\| \(coalesced && coalesced\.taken && !coalesced\.out\)\) throw err;/.test(step), 'a failure after the ask was taken is not taken for a withheld app');
+  assert.ok(/if \(coalesced\) managedOut = coalesced\.out \|\| await tablePublication\.managed\(coalesced\.tables, /.test(step), 'a withheld app\u2019s ask is sent once, by itself if the request did not send it');
+  assert.equal(step.split('coalesced = {').length - 1, 1, 'and the ask is made once per run of the step: no ask crosses a step or an attempt');
 });

@@ -33,10 +33,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { parseArgs, validateFlags, readJsonArg, emitResult, dataverseOrigin } = require('./lib/dataverse-auth.js');
 const { migrateAppSpec } = require('./lib/app-spec.js');
-const { appUniqueName } = require('./lib/app-unique-name.js');
+const { appUniqueName } = require('../engine/contract/app-unique-name.js');
 const { withAppBuildLease, buildLockName } = require('./lib/app-operation-lease.js');
-const { readOnlyHttpClient } = require('./lib/readonly-operations.js');
-const { isRestrictedSolution } = require('./lib/system-solutions.js');
+const { readOnlyHttpClient } = require('../engine/support/readonly-operations.js');
+const { isRestrictedSolution } = require('../engine/features/solution/system-solutions.js');
 const A = require('./lib/configuration-artifacts.js');
 const B = require('./lib/configuration-create-bindings.js');
 const P = require('./lib/configuration-create-plan.js');
@@ -44,7 +44,8 @@ const S = require('./lib/configuration-create-state.js');
 const R = require('./lib/configuration-create-recovery.js');
 const { createDeclarationsOf } = require('./lib/configuration-create-guard.js');
 const { legacyConfigurationArtifacts, checkLegacyConfigurationPair, isLegacyCopyRefusal } = require('./lib/workspace-configuration-memory.js');
-const { hasUnsyncedEdits } = require('./lib/unsynced-edits.js');
+const { hasUnsyncedEdits } = require('../engine/support/unsynced-edits.js');
+const { disposeSdk } = require('../engine/transport/sdk-lifetime.js');
 
 const USAGE = 'Usage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] '
   + '[--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] '
@@ -320,7 +321,11 @@ function localDraftCheck(workspaceDir, { origin, unit }) {
     const storage = createNodeWorkspaceStorage(workspaceDir);
     for (const { folder, id } of legacyConfigurationArtifacts(storage)) await checkLegacyConfigurationPair(storage, folder, id);
     const type = unit && unit.root ? DRAFT_TYPE_OF[unit.root.kind] : undefined;
-    if (type && holdsCopyFileOf(workspaceDir, unit.root.id) && await hasUnsyncedEdits(readOnlySdkOver(storage, origin), type, unit.root.id, { rethrow: isLegacyCopyRefusal })) {
+    // The compare's read-only instance is ended once it answers: until disposed it keeps its storage claim (engine/transport/sdk-lifetime.js).
+    const sdk = type && holdsCopyFileOf(workspaceDir, unit.root.id) ? readOnlySdkOver(storage, origin) : null;
+    let unsynced = false;
+    try { if (sdk) unsynced = await hasUnsyncedEdits(sdk, type, unit.root.id, { rethrow: isLegacyCopyRefusal }); } finally { disposeSdk(sdk); }
+    if (unsynced) {
       const error = new Error(`create-completion-required: the workspace copy of the ${unit.root.kind} ${unit.root.id} holds an edit the environment has not seen, `
         + 'or cannot be compared with its last-synced snapshot. Recovery never fetches over or discards it, and changed nothing.');
       error.code = 'create-completion-required';
@@ -584,7 +589,7 @@ async function withLease(args, spec, deps, fn) {
  */
 async function runRecoveryCommand(argv, deps = {}) {
   const d = {
-    httpClient: deps.httpClient || ((origin) => require('./lib/sdk-http-client.js').createAzHttpClient(origin)),
+    httpClient: deps.httpClient || ((origin) => require('./lib/sdk-http-client.js').createAzHttpClient(origin, require('./host/node-transport.js').nodeTransport(origin))),
     warn: deps.warn || ((text) => process.stderr.write(`⚠ ${text}\n`)),
     invalidate: deps.invalidate,
     leaseDeps: deps.leaseDeps,

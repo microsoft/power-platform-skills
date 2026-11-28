@@ -6,9 +6,9 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { diffPhases, PHASE_SLICES, stableStringify } = require('../lib/phase-diff.js');
-const { classifyChanges } = require('../lib/classify-changes.js');
+const { classifyChanges } = require('../../engine/build/changed-only/classify.js');
 const { verifySpec } = require('../lib/verify-spec.js');
-const { renderAppSpecDoc } = require('../lib/app-spec-doc.js');
+const { renderAppSpecDoc } = require('../../engine/features/app/spec-doc.js');
 const { buildModelApp, authorizationKeys } = require('../build-model-app.js');
 const { commandStateApprovalKey, commandTablePublishApprovalKey } = require('../lib/command-state-contract.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
@@ -184,8 +184,17 @@ test('the build\'s inline verify reads command rows with the client makeSdk made
   assert.strictEqual(checks.length, 1);
   assert.strictEqual(checks[0].present, true, JSON.stringify(checks[0]));
   // The build's verify hands the reader the whole makeSdk result, not a list of its fields, and builds no reader any other way.
+  // The ambient build host makes the SDKs and hands back what makeSdk returned whole; the command takes it from the host's result.
   const source = fs.readFileSync(path.join(__dirname, '..', 'build-model-app.js'), 'utf8');
-  assert.match(source, /const made = await makeSdk\(/);
+  const hostDir = path.join(__dirname, '..', 'host');
+  const host = fs.readFileSync(path.join(hostDir, 'ambient-build-host.js'), 'utf8');
+  assert.strictEqual(host.split('makeSdk(').length - 1, 2, 'the host defines makeSdk and calls it once');
+  assert.match(host, /const made = await makeSdk\(/);
+  assert.match(host, /runBuild: captured\.runner, made, /, 'the host hands back makeSdk\'s result as it is');
+  assert.match(source, /const \{ made = ENGINE_MADE, [^}]*\} = built;/, 'the command takes `made` from the host\'s result');
   assert.match(source, /verifySpec\(s, inlineVerifyReader\(made, s, /);
   assert.strictEqual(source.split('readerFor(').length - 1, 1, 'readerFor is called only inside inlineVerifyReader');
+  for (const file of fs.readdirSync(hostDir).filter((name) => name.endsWith('.js'))) {
+    assert.doesNotMatch(fs.readFileSync(path.join(hostDir, file), 'utf8'), /(?<![\w$])readerFor\(/, `host/${file} builds no verify reader of its own`);
+  }
 });

@@ -19,7 +19,7 @@
 //                                       refreshed, and the answer is a NEW reviewed source revision, not the same marker again
 // A page whose source carries the marker AND a receipt that proves its compiled output (readCompilerRefreshReceipt) needs nothing: `action: 'none'`.
 
-const { sha256 } = require('./hash.js');
+const { sha256Hex: sha256 } = require('../../engine/support/sha256.js');
 
 const MARKER = '// model-apps compiler refresh: iterator-v1';
 const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

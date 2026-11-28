@@ -6,15 +6,14 @@
 // solution with a second one (AddSolutionComponent). The solution is the only later proof that the dashboard is this app's: a dashboard's name is neither
 // unique nor compared exactly, and teardown deletes only the dashboards the solution holds (sdk-build.js dashboardsInSolution). A run that stops between
 // the two requests — the process is killed, the answer to the create is lost, or the membership add and the build's own undo of the create both fail —
-// leaves the row outside the solution, and nothing durable remembered it. The next build looked the dashboard up by name: a dashboard that was created and
-// never published is in no plain read (only RetrieveUnpublished answers it), so that build created a SECOND one; one that someone had published since was
-// reused as a lone namesake without being added. Either way teardown kept it and a solution export left it out.
+// can leave the row outside the solution. A plain name lookup can find a never-published type-0 dashboard, but cannot show that this build created it.
+// Without a record, a lone match can be reused as a namesake without joining the solution; teardown then keeps it and a solution export omits it.
 //
 // The bundled SDK sends the workspace's own id as the row's key on the create (`systemform.formid`, minted by the client), so the build holds the id BEFORE
 // the request. It notes it here before the push, keeps the id the push reports beside it when that is another one (the SDK prefers the id the service's
 // answer names and moves its copy there), and clears it once the row is PROVEN in the solution (the membership add answered) or proven REMOVED by the
 // build's own undo (the delete answered). A stranded dashboard — the add and the undo both failed — keeps it. The next build reads each recorded id in the
-// saved layer before it looks any dashboard up by name (sdk-build.js recoverRecordedDashboard).
+// saved layer before it looks any dashboard up by name (dashboard-plain-publication.js recoverRecordedDashboard).
 //
 // What this record is NOT: proof about any row but the one its id names, deletion authority (teardown stays solution-membership based and never reads
 // it), or a way to adopt a namesake. It is written only from the id the build minted for a create it is about to send and from the id that push
@@ -28,7 +27,7 @@
 //                     "Sales": { "id": "33333333-3333-4333-8333-333333333333", "reportedId": "44444444-4444-4444-8444-444444444444" } } }
 // `reportedId` appears only when the push reported another id than the one the build sent; both observations are kept, and they are not equal: the
 // reported id is the row the create made, the sent one was never seen to make anything, so the next build recovers only the reported row and never
-// adopts the sent one on its own (sdk-build.js recoverRecordedDashboard). Names are compared as Dataverse compares dashboard names (app-spec.js
+// adopts the sent one on its own (dashboard-plain-publication.js recoverRecordedDashboard). Names are compared as Dataverse compares dashboard names (app-spec.js
 // dashboardNameKey); the file keeps a name as the build wrote it, sorted by that comparison, so the same dashboards are the same bytes. Written atomically.
 //
 // A file that cannot be read — damaged, a link where the file should be, a folder, too large, one written for another environment, app or solution, or
@@ -49,7 +48,7 @@
 // was noted: a build that read the entry before its creator recorded the reported id knows only the sent one, and removing or replacing what it knows
 // would drop the reported id, which names the row the create made. So a change that finds the entry other than this run knows it leaves it; a note of
 // the id the entry already holds keeps the reported id beside it; and a clear that finds the entry changed says so to its caller (it answers null), so
-// that the recovery of an interrupted create stops rather than create a second dashboard on the word of the older entry (sdk-build.js
+// that the recovery of an interrupted create stops rather than create a second dashboard on the word of the older entry (dashboard-plain-publication.js
 // recoverRecordedDashboard).
 const fs = require('node:fs');
 const path = require('node:path');
@@ -84,6 +83,30 @@ function dashboardCreationRecordPath(workspaceDir, environment, appUniqueName, s
   return recordFile(path.resolve(workspaceDir), environmentFingerprint(environment), lower(appUniqueName), lower(solutionUniqueName));
 }
 
+// The file layer this record shares with the publication receipts (dashboard-plain-publication.js): the parsed record `file` holds, or null when there is
+// none. A plain, unlinked file of a sane size, as the page and web-resource records are read: a record another location can alter, or a file that is not
+// one, says nothing. `label` names the record in what is thrown, `fail` makes the error (each caller's own kind).
+function readRecordFile(file, fingerprint, app, solution, label, fail = (message) => new Error(message)) {
+  let stat;
+  try { stat = fs.lstatSync(file); } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
+  if (!stat.isFile() || stat.isSymbolicLink() || stat.nlink > 1 || stat.size > MAX_BYTES) throw fail(`${file} is not a plain file of a ${label}`);
+  const record = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (!record || record.schemaVersion !== SCHEMA_VERSION || record.environmentFingerprint !== fingerprint || record.appUniqueName !== app || record.solutionUniqueName !== solution
+    || !record.dashboards || typeof record.dashboards !== 'object' || Array.isArray(record.dashboards)) {
+    throw fail(`${file} is not a ${label} this build can read`);
+  }
+  return record;
+}
+
+// Replace `file` with a record of `dashboards` (a null-prototype object: writeDashboardCreations says why), or remove it when `dashboards` is null.
+function writeRecordFile(file, fingerprint, app, solution, dashboards) {
+  if (!dashboards) {
+    try { fs.unlinkSync(file); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+    return;
+  }
+  writeFileAtomic(file, `${JSON.stringify({ schemaVersion: SCHEMA_VERSION, environmentFingerprint: fingerprint, appUniqueName: app, solutionUniqueName: solution, dashboards })}\n`);
+}
+
 // The recorded dashboards, as Map<dashboardNameKey(name), { name, id, reportedId? }>. Throws what stops the file from being read (the caller decides that is
 // only a warning); a workspace or a file that does not exist is an empty map. An entry the build does not write makes the whole file unreadable.
 function readDashboardCreations(workspaceDir, environment, appUniqueName, solutionUniqueName) {
@@ -94,16 +117,8 @@ function readDashboardCreations(workspaceDir, environment, appUniqueName, soluti
   const app = lower(appUniqueName);
   const solution = lower(solutionUniqueName);
   const file = recordFile(root, fingerprint, app, solution);
-  let stat;
-  try { stat = fs.lstatSync(file); } catch (e) { if (e.code === 'ENOENT') return known; throw e; }
-  // A plain, unlinked file of a sane size, as the page and web-resource records are read: a record another location can alter, or a file that is not one,
-  // says nothing.
-  if (!stat.isFile() || stat.isSymbolicLink() || stat.nlink > 1 || stat.size > MAX_BYTES) throw new Error(`${file} is not a plain file of a dashboard creation record`);
-  const record = JSON.parse(fs.readFileSync(file, 'utf8'));
-  if (!record || record.schemaVersion !== SCHEMA_VERSION || record.environmentFingerprint !== fingerprint || record.appUniqueName !== app || record.solutionUniqueName !== solution
-    || !record.dashboards || typeof record.dashboards !== 'object' || Array.isArray(record.dashboards)) {
-    throw new Error(`${file} is not a dashboard creation record this build can read`);
-  }
+  const record = readRecordFile(file, fingerprint, app, solution, 'dashboard creation record');
+  if (!record) return known;
   for (const [name, entry] of Object.entries(record.dashboards)) {
     // JSON.parse makes every key of the file an OWN key — a `__proto__` key included (it defines the property; it never calls the prototype setter) — and
     // the names are only listed here, into a Map, so no name read from the file is ever taken as a prototype.
@@ -130,8 +145,7 @@ function writeDashboardCreations(workspaceDir, environment, appUniqueName, solut
   const solution = lower(solutionUniqueName);
   if (!entries.size) {
     const root = workspaceRoot(workspaceDir);
-    if (!root) return;
-    try { fs.unlinkSync(recordFile(root, fingerprint, app, solution)); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+    if (root) writeRecordFile(recordFile(root, fingerprint, app, solution), fingerprint, app, solution, null);
     return;
   }
   const root = workspaceRoot(workspaceDir, true);
@@ -140,7 +154,7 @@ function writeDashboardCreations(workspaceDir, environment, appUniqueName, solut
   // could not find it. Every other name serializes exactly as before — JSON.stringify lists own keys in the same order whatever the prototype.
   const dashboards = Object.create(null);
   for (const [, { name, id, reportedId }] of [...entries].sort(byKey)) dashboards[name] = { id, ...(reportedId ? { reportedId } : {}) };
-  writeFileAtomic(recordFile(root, fingerprint, app, solution), `${JSON.stringify({ schemaVersion: SCHEMA_VERSION, environmentFingerprint: fingerprint, appUniqueName: app, solutionUniqueName: solution, dashboards })}\n`);
+  writeRecordFile(recordFile(root, fingerprint, app, solution), fingerprint, app, solution, dashboards);
 }
 
 /**
@@ -280,4 +294,4 @@ function openDashboardCreations({ workspaceDir, environment, appUniqueName, solu
   };
 }
 
-module.exports = { PREFIX, openDashboardCreations, readDashboardCreations, writeDashboardCreations, dashboardCreationRecordPath };
+module.exports = { PREFIX, openDashboardCreations, readDashboardCreations, writeDashboardCreations, dashboardCreationRecordPath, readRecordFile, writeRecordFile };

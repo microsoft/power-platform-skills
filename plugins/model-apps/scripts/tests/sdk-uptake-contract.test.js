@@ -18,7 +18,8 @@ const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE_TEXT = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.core.cjs');
 const dirs = [];
 
 // Offline SDK whose POST handler the test supplies, so a server fault can be simulated exactly.
@@ -308,7 +309,7 @@ test('REAL BUNDLE: a wrongly-shaped condition is now REFUSED at push, closing th
 // `saved`, and the guard reading `success === false` simply stopped firing. A constant is only
 // guarded if something compares it to the BUNDLE.
 test('REAL BUNDLE: AI_APP_SETTING matches the SDK per-app setting map exactly', () => {
-  const src = fs.readFileSync(BUNDLE, 'utf8');
+  const src = fs.readFileSync(BUNDLE_TEXT, 'utf8');
   // The maps are emitted as, e.g.:
   //   {formFill:"FormFillBarUXEnabled",formFillSuggestions:"FormPredictEnabled",
   //    formFillSmartPaste:"FormPredictSmartPasteEnabledOnByDefault",formFillFiles:"...",
@@ -421,7 +422,7 @@ test('REAL BUNDLE: the deleted fallback leaves no trace in the bundle', async ()
   //
   // The one string that WAS unique to the deleted compiler is its null-parameter emission, the exact
   // shape of the #481 fix. Its return would mean the compiler is back.
-  const src = fs.readFileSync(BUNDLE, 'utf8');
+  const src = fs.readFileSync(BUNDLE_TEXT, 'utf8');
   assert.ok(!src.includes('x:Null x:Key="Parameters"'),
     'the business-rule XAML compiler\'s null-parameter emission is back — the fallback has been reintroduced');
 });

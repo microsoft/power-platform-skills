@@ -42,20 +42,20 @@ const lc = (s) => String(s == null ? '' : s).toLowerCase();
  *   halt     the build's halt factory, for a publish the protocol refused;
  *   settle   optional, the pacing of the read-back after each publish (publishManagedScope `settle`); only a test sets it.
  */
-function createManagedTablePublisher({ store, barrier, client, halt, settle } = {}) {
+function createManagedTablePublisher({ store, barrier, client, halt, settle } = {}, wiring = undefined) {
   if (!store || !barrier || typeof barrier.route !== 'function' || !client || typeof halt !== 'function') {
     throw new TypeError('createManagedTablePublisher needs the store, the barrier, a client and the halt factory');
   }
   let chain = Promise.resolve();
-
-  /** Route every table scope a stored unit targets: from now on only this publisher puts it live. */
+  const wired = wiring === undefined ? null : () => wiredOf(wiring, barrier);
+  /** Route every table scope a stored unit targets: from now on only this publisher puts it live. Answers the units whose publish may have been sent (classifyPersisted 'uncertain'), or null when there is none, so a caller with none reads nothing more. */
   function routeStored() {
+    let uncertain = null;
     for (const unit of store.snapshot().units()) {
-      const c = classifyPersisted(unit);
-      for (const s of (c.targets && c.targets.scopes) || []) {
-        if (s && s.type === 'table' && s.table) barrier.route(lc(s.table), `managed ${unit.family} "${unit.key}"`);
-      }
+      const c = classifyPersisted(unit); if (c.kind === 'uncertain') (uncertain || (uncertain = [])).push(unit);
+      for (const s of (c.targets && c.targets.scopes) || []) if (s && s.type === 'table' && s.table) barrier.route(lc(s.table), `managed ${unit.family} "${unit.key}"`);
     }
+    return uncertain;
   }
 
   const routed = (table) => barrier.routedTables().includes(lc(table));
@@ -100,21 +100,21 @@ function createManagedTablePublisher({ store, barrier, client, halt, settle } = 
         let out;
         let handed = false;
         try {
-          out = await publishManagedScope({
-            store, barrier, client, path, settle,
+          if (visited && visited.has(table)) out = visited.get(table)(); else out = await scoped((publication) => publishManagedScope({
+            store, barrier, client, path, settle, publication,
             scope: { type: 'table', table },
             groups: owedOn(table),
             carry: true,
-            publish: async () => {
+            publish: sendOf(async function publish(client = parent) {
               // A refused PublishXml is RETURNED (the client answers { status }, publishTablesXml { ok: false }), so it is
               // thrown here: returning normally would let the read-back "confirm" a carried group live before the send.
               // Never `definiteNoStart`: an answer, or the lack of one, is not proof the publish never started.
-              handed = true;
+              if (!wired) handed = true; // wired, only the permit's dispatch mark tells it (scoped), never this entry
               const words = typeof sayRefusal === 'function';
               const r = words ? await publishTablesXml(client, [table], { facts: true }) : await publishTablesXml(client, [table]);
               if (!r.ok) throw Object.assign(new Error((words ? sayRefusal(r) : r.reason) || `the publish of table ${table} was refused`), { code: 'publish-failed' });
-            },
-          });
+            }),
+          }), () => { handed = true; });
         } catch (err) {
           const stop = halt(phase, label, (err && err.code) || 'managed-not-settled', { cause: err, findings: [{ key: table, code: (err && err.code) || 'managed-not-settled', message: String((err && err.message) || err) }] });
           if (typeof onHalt === 'function') {
@@ -131,7 +131,72 @@ function createManagedTablePublisher({ store, barrier, client, halt, settle } = 
     return run;
   }
 
-  return { routeStored, routed, flush, owedTables, wanted: () => barrier.routedWanted() };
+  // On the engine route (`wiring` given, sdk-build.js) a routed table's publish is the lease's: each table's publish opens one
+  // short-lived provision workspace scope of purpose 'managed-table', registers a fresh selection in it, and hands
+  // publishManagedScope that selection's producer, whose permit runs the publish with ONE {post} over the permit's own child
+  // (host/build-lease-ports.js tablePermit). The scope is closed as that publish settles, whatever its outcome, so the selection
+  // answers nothing after. Coverage and the read-back stay on `client`: they only read. Without wiring nothing here runs, and
+  // the call is exactly the one the build always made (no extra turn: the publish's own promise is returned as it is).
+  // `sent()` is told once the contract's dispatch mark has answered "recorded" (undefined, or a promise of it) at the send, the
+  // permit handing the PublishXml to the wire right after: the moment the contract itself counts it dispatched. Never on entry
+  // to the publish: a post the gate refused, a withheld scope or a failed mark sent nothing, and is not reported failed.
+  function scoped(run, sent) {
+    if (!wired) return run(undefined);
+    const { publication, workspaces, provision } = wired();
+    const coordinator = workspaces(MANAGED_TABLE_SCOPE);
+    const told = (mark) => () => {
+      const answer = mark();
+      if (answer === undefined) return void sent();
+      return Promise.resolve(answer).then((value) => { if (value === undefined) sent(); return value; });
+    };
+    // The producer's permit is read once, as sendPermitOf reads it; one that is not a function is handed on as it is, so the
+    // contract refuses it exactly as before.
+    const tapped = (producer) => {
+      const permit = producer !== null && (typeof producer === 'object' || typeof producer === 'function') ? producer.permit : undefined;
+      if (typeof permit !== 'function') return producer;
+      return Object.freeze({
+        permit: (args, work) => Reflect.apply(permit, producer, [args !== null && typeof args === 'object' && typeof args.onDispatch === 'function' ? { ...args, onDispatch: told(args.onDispatch) } : args, work]),
+      });
+    };
+    return (async () => {
+      try {
+        const selection = Object.freeze(Object.create(null));
+        coordinator.register(selection, provision);
+        return await run(tapped(publication(selection)));
+      } finally {
+        coordinator.close();
+      }
+    })();
+  }
+  // The publish callback sends over the permit's facet on the engine route, NEVER the parent client: a POST of the parent
+  // would not be the permit's send, so it would be refused, or worse, leave unjournaled. Today the barrier's permit calls it
+  // with nothing, so it is handed back as it is (the same `publish` frame the route oracle records) and its default is the
+  // parent; wired, the facet always takes the default's place (a missing one is null, which publishes nothing).
+  const parent = client;
+  const sendOf = (send) => (wired ? (facet) => send(facet === undefined ? null : facet) : send);
+
+  // A table whose earlier, uncertain publish this run already looked at once (view-publication-recovery.js): its outcome stands
+  // for the rest of the run, so it is never read a second time nor sent. `outcome()` answers { withheld: true } for a dispatch
+  // the read proved, or throws the coded refusal naming the dispatch it did not. Nothing is visited unless that module runs.
+  let visited = null;
+  function visit(table, outcome) { (visited || (visited = new Map())).set(lc(table), outcome); }
+
+  return { routeStored, routed, flush, owedTables, visit, wanted: () => barrier.routedWanted() };
+}
+
+// The one workspace scope a managed table publish opens (host/build-lease-ports.js: its permit is specialized for it).
+const MANAGED_TABLE_SCOPE = Object.freeze({ purpose: 'managed-table', operation: 'build', base: 'provision' });
+
+// The engine route's wiring (sdk-build.js): the lease's publication selector, its workspace scopes and the provision SDK a scope
+// starts from, on the run's own publication barrier (the one the publisher routes on). Checked whole as a routed table's publish
+// begins, before any of its work (a build that publishes no table never asks): a missing, malformed or look-alike part is
+// `not-composed`, never a quiet fall back to the barrier's permit and the parent client.
+function wiredOf(wiring, barrier) {
+  const { publication, workspaces, provision, barrier: given } = wiring !== null && typeof wiring === 'object' ? wiring : {};
+  if (typeof publication !== 'function' || typeof workspaces !== 'function' || provision === null || typeof provision !== 'object' || given !== barrier) {
+    throw Object.assign(new Error('the managed table publish needs the lease\'s publication, its workspaces, the provision SDK and the run\'s own barrier; nothing was published'), { code: 'not-composed' });
+  }
+  return Object.freeze({ publication, workspaces, provision });
 }
 
 module.exports = { createManagedTablePublisher };

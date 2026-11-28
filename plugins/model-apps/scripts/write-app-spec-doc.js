@@ -27,79 +27,20 @@ const path = require('node:path');
 const { assertSafeOutputDir, writeFileSafe } = require('./lib/safe-fs.js');
 const { parseArgs, validateFlags, readJsonArg, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
 const { migrateAppSpec } = require('./lib/app-spec.js');
-const { renderAppSpecDoc } = require('./lib/app-spec-doc.js');
-const { appAccessModel, roleGrantRefusals, uncoveredTables, uncoveredTablesWarning } = require('./lib/app-access.js');
+const { designGaps } = require('../engine/features/app/design-gaps.js');
 const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
+const { nodeTransport } = require('./host/node-transport.js');
 const { appRolesOf } = require('./lib/app-roles.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { createNodeEngine, rethrow } = require('./host/engine-node-core.js');
 
-// The design gaps the document calls out, returned as data. Kept here (not in the pure renderer)
-// because the renderer's contract is "markdown in one string"; the CLI is what talks to the caller.
-// Shape-guarded for the same reason the renderer is: this runs against work-in-progress specs during
-// authoring, and it must not be the thing that crashes the flow.
-// `opts` is what the renderer was given: { envUrl, appAccess } — `appAccess` the answer of a read of the environment (lib/app-roles.js), absent without --env.
-function designGaps(spec, opts = {}) {
-  const out = [];
-  const s = spec && typeof spec === 'object' ? spec : {};
-  const personas = Array.isArray(s.personas) ? s.personas.filter((p) => p && typeof p === 'object') : [];
-  const jobs = personas.flatMap((p) => (Array.isArray(p.jobs) ? p.jobs : [])
-    .filter((j) => j && typeof j === 'object')
-    .map((j) => ({ persona: p.persona, job: j })));
-  if (!jobs.length) {
-    // What is true of the spec — it records no jobs and, with no personas, authors no role — and not what the deployed app does: who can open it is decided
-    // by the roles associated with it (lib/app-access.js), which a spec that authors none leaves as they are.
-    out.push(personas.length
-      ? 'no jobs-to-be-done captured (the personas declare no jobs) — the app has no recorded purpose'
-      : 'no jobs-to-be-done captured (personas[] is empty) — the app has no recorded purpose, and this spec authors no security role, so it does not say who can open the app');
-  }
-  const unmapped = jobs.filter(({ job }) => !(Array.isArray(job.surfaces) && job.surfaces.length));
-  if (unmapped.length) {
-    out.push(`${unmapped.length} job(s) not mapped to a surface: ${unmapped.map(({ persona, job }) => `${persona} → ${job.name}`).join('; ')}`);
-  }
-  if (!(Array.isArray(s.pages) && s.pages.length)) {
-    out.push('no generative pages — per the genpage-first policy, overview/dashboard/analytics/wizard surfaces should be pages');
-  }
-  const undescribed = (Array.isArray(s.entities) ? s.entities : [])
-    .filter((e) => e && typeof e === 'object' && !e.existing && (e.vectorIcon || e.icon)
-      && !(typeof e.iconDescription === 'string' && e.iconDescription.trim()))
-    .map((e) => e.schemaName || '?');
-  if (undescribed.length) {
-    out.push(`${undescribed.length} table icon(s) have no description (${undescribed.join(', ')}) — the user cannot approve an icon they cannot picture`);
-  }
-  const withoutAccess = uncoveredTables(s);
-  if (withoutAccess.length) out.push(uncoveredTablesWarning(withoutAccess));
-  // A roleGrants[] entry that does not name exactly one role, in the words lint-app-spec.js reports it in (roleGrantRefusals): the build
-  // refuses the spec, and the document shows the entry as that refusal rather than as a grant.
-  for (const { messages } of roleGrantRefusals(s)) out.push(...messages);
-
-  // What the environment said (--env), from the same model the document is written from. The administrator-only conclusion is drawn here, and only here, on that
-  // evidence: the app has no role (or does not exist yet) AND no persona of this spec gets it — a persona that opts out (`appAccess: false`) is a role the build
-  // does not associate.
-  const model = appAccessModel(s, opts && opts.appAccess);
-  const where = opts && typeof opts.envUrl === 'string' && opts.envUrl.trim() ? opts.envUrl.trim() : 'the environment';
-  const app = model.appUnique ? `app '${model.appUnique}'` : 'the app';
-  const noPersonaGetsApp = model.personas.gets.length === 0;
-  if (model.state === 'unreadable') {
-    out.push(`the roles associated with ${app} could not be read from ${where} (${model.reason}) — who can open it was not checked`);
-  } else if (model.state === 'absent' && noPersonaGetsApp) {
-    out.push(`${app} does not exist in ${where} yet and this spec associates no role with it, so once built it opens only for administrators and other makers until a role is associated with it`);
-  } else if (model.state === 'read') {
-    if (!model.roles.length && noPersonaGetsApp) {
-      out.push(`${app} exists in ${where} with no role associated with it, so only administrators and other makers can open it, and this spec associates none with it`);
-    }
-    // A grant whose role is certainly not among the app's. One that names only a name and has a role of that name among them is not said: which role it is cannot be told.
-    for (const grant of model.grants) {
-      if (grant.status === 'not-associated') {
-        out.push(`roleGrants[] role "${grant.label}" is not among the roles associated with ${app}, so its users get the privileges but may not be able to open the app`);
-      }
-    }
-  }
-  return out;
-}
+// The design gaps the document calls out (engine/features/app/design-gaps.js), re-exported: the engine's `spec.render` returns them
+// beside the document, and existing callers of this module keep the function where they found it.
 
 // What the environment holds of the app's roles, for the app this spec names. Never throws and never writes: a read that cannot be made is an answer
 // ({ state: 'unreadable', reason }) the document words as "not checked" — `--env` has only ever labelled the document, and must not start to fail it.
-async function discoverAppAccess(env, spec) {
+// `getToken` is the one-process dispatcher's (host/engine-node-host.js): the engine's token for this run, in place of this process's own memo.
+async function discoverAppAccess(env, spec, { getToken } = {}) {
   const s = spec && typeof spec === 'object' ? spec : {};
   const named = s.app && typeof s.app === 'object' && !Array.isArray(s.app) ? s.app : {};
   const prefix = s.solution && typeof s.solution === 'object' ? s.solution.publisherPrefix : undefined;
@@ -110,7 +51,7 @@ async function discoverAppAccess(env, spec) {
   }
   // Loaded here, not when the module does: it is the build engine's own derivation (app.uniqueName, else the publisher prefix and the app's name), so the
   // app looked up is the app the build would find — and the engine is a large module that a run without --env has no use for.
-  const { appUniqueName } = require('./lib/sdk-build.js');
+  const { appUniqueName } = require('../engine/contract/app-unique-name.js');
   const appUnique = appUniqueName(s);
   let origin;
   try {
@@ -119,7 +60,7 @@ async function discoverAppAccess(env, spec) {
     return { state: 'unreadable', appUnique, reason: String(err.message).slice(0, 200) };
   }
   try {
-    return await withThrowawaySdk({ env: origin, prefix: 'app-doc-' }, (make) => appRolesOf(make(), appUnique));
+    return await withThrowawaySdk({ env: origin, prefix: 'app-doc-', clientDeps: { ...nodeTransport(origin), ...(getToken ? { getToken } : {}) } }, (make) => appRolesOf(make(), appUnique));
   } catch (err) {
     // The HTTP client could not be made, or the SDK would not start: appRolesOf answers its own failures, so this is what is left.
     return { state: 'unreadable', appUnique, reason: (err && err.message ? String(err.message) : 'read failed').slice(0, 200) };
@@ -152,12 +93,13 @@ async function main() {
   }
 
   // The environment is read only when --env was given, and before anything is rendered: both the document and the warnings say what it answered.
-  const opts = { envUrl: flags.env };
-  if (flags.env) opts.appAccess = await discoverAppAccess(flags.env, spec);
-  const markdown = renderAppSpecDoc(spec, opts);
-  // Compute the gaps BEFORE writing: a failure here used to leave a written document behind and then
-  // exit with a raw stack, so the caller saw a crash next to a file that looked fine.
-  const warnings = designGaps(spec, opts);
+  // The document and its design gaps are the engine's `spec.render` (view `doc`); this script reads the spec and writes the file.
+  const envelope = await createNodeEngine({ env: process.env, environment: { readAppAccess: discoverAppAccess } })
+    .run({ op: 'spec.render', input: { view: 'doc', spec, ...(flags.env ? { envUrl: flags.env } : {}) } });
+  if (!envelope.ok) rethrow(envelope);
+  // The gaps come back with the document, BEFORE anything is written: a failure computing them used to leave a written document
+  // behind and then exit with a raw stack, so the caller saw a crash next to a file that looked fine.
+  const { markdown, gaps: warnings } = envelope.result;
   // Default next to the spec, which is the working directory the skill created in Phase 0.
   const docPath = flags.out ? path.resolve(flags.out) : path.join(path.dirname(specPath), 'model-app-plan.md');
   // A link at the document directory, or at the document name, would put the plan wherever

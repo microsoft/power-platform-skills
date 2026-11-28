@@ -1,0 +1,121 @@
+{
+  "contract/bad-env": {
+    "argv": [
+      "contoso",
+      "ContosoCore",
+      "Contoso Core"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Invalid Dataverse org URL \"contoso\": expected the environment's https:// origin only (e.g. https://contoso.crm.dynamics.com).\n",
+    "files": {}
+  },
+  "contract/bad-unique-name": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "Contoso Core!",
+      "Contoso Core"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "uniqueName \"Contoso Core!\" must start with a letter and contain only letters, digits, and underscores (no spaces or hyphens)\n",
+    "files": {}
+  },
+  "contract/bad-version": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore",
+      "Contoso Core",
+      "--version",
+      "one"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='publisher')?$select=EntitySetName: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
+    "files": {}
+  },
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --help\nUsage: node provision-solution.js <envUrl> <uniqueName> <friendlyName> [--description <text>] [--version 1.0.0.0] [--publisher <uniqueName>]\n",
+    "files": {}
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node provision-solution.js <envUrl> <uniqueName> <friendlyName> [--description <text>] [--version 1.0.0.0] [--publisher <uniqueName>]\n",
+    "files": {}
+  },
+  "contract/no-az": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore",
+      "Contoso Core"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='publisher')?$select=EntitySetName: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
+    "files": {}
+  },
+  "contract/unknown-flag": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore",
+      "Contoso Core",
+      "--bogus",
+      "x"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --bogus\nUsage: node provision-solution.js <envUrl> <uniqueName> <friendlyName> [--description <text>] [--version 1.0.0.0] [--publisher <uniqueName>]\n",
+    "files": {}
+  },
+  "contract/version-without-value": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore",
+      "Contoso Core",
+      "--version"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --version requires a value\nUsage: node provision-solution.js <envUrl> <uniqueName> <friendlyName> [--description <text>] [--version 1.0.0.0] [--publisher <uniqueName>]\n",
+    "files": {}
+  },
+  "contract/without-friendly-name": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node provision-solution.js <envUrl> <uniqueName> <friendlyName> [--description <text>] [--version 1.0.0.0] [--publisher <uniqueName>]\n",
+    "files": {}
+  },
+  "fake/401": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore",
+      "Contoso Core"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='publisher')?$select=EntitySetName: The user is not a member of the organization.\n",
+    "files": {}
+  },
+  "fake/404": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore",
+      "Contoso Core"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='publisher')?$select=EntitySetName: Resource not found for the segment.\n",
+    "files": {}
+  }
+}

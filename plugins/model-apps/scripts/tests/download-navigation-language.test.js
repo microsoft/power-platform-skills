@@ -1,10 +1,11 @@
 'use strict';
+// `legacyRead: true`: main runs the older read, the one --include-managed takes, which these tests hand doubles of its parts. The plain command line reads through the engine's app.read; its record is download-oracle.test.js.
 // A download writes a rebuildable spec only in a language it KNOWS. The navigation titles it writes are read in the language a rebuild will resolve (the spec on disk's pinned
 // `languageCode`, else the environment's base language), and a spec written with the titles of a GUESSED language is worse than none: on a bilingual environment whose base
 // language is Spanish, a download whose read of the base language failed fell back to 1033 and wrote the ENGLISH titles as the area and group labels, and a later rebuild, which
 // does resolve 3082, wrote them over the Spanish ones — with the spec valid and the baseline matching, so nothing said so.
 //
-// The build, asked for the same language when the read fails, warns and uses 1033 (resolveLanguageCode), and `--verify`, which describes a deployment as a download does, refuses to
+// The build, asked for the same language when the read fails, refuses before writing (resolveLanguageCode), and `--verify`, which describes a deployment as a download does, refuses to
 // assume one (its `undetermined` hook). A download describes a deployment, and its output is consumed by a build that may resolve another language, so it is held to the stricter rule: when
 // neither `--language-code` nor a spec on disk gives the language and the environment will not say, it stops, writes nothing and says how to go on.
 //
@@ -17,7 +18,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 const { main, makeDownloadSdk } = require('../download-model-app.js');
-const { hydrateSpec } = require('../lib/hydrate-spec.js');
+const { hydrateSpec } = require('./helpers/node-read.js');
 const { createSitemapOrg, sitemapXml, json, ENV, APP_ID, APP_UNIQUE, DASH } = require('./helpers/app-sitemap-org.js');
 
 const tempDirs = [];
@@ -55,6 +56,7 @@ async function runMain(org, { argv = [], disk = {} } = {}) {
     stderr: { write: (text) => { stderr.push(String(text)); } },
     exit: (code) => { exits.push(code); },
     emitResult: (ok, payload) => results.push({ ok, payload }),
+    legacyRead: true,
     preflightAuth: async () => ({ ok: true }),
     makeGenpageSdk: () => ({}),
     httpClient: org.httpClient,

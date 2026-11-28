@@ -40,42 +40,36 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
-const { genPageSubArea, genPageSubAreaId } = require('./genpage-subarea.js');
-const { guardWorkspaceStorage } = require('./workspace-storage-guard.js');
+const { genPageSubArea, genPageSubAreaId } = require('../../engine/features/app/genpage-subarea.js');
+const { guardWorkspaceStorage } = require('../../engine/transport/workspace-storage-guard.js');
 const { makeAppComponentScope } = require('./app-component-scope.js');
 const { makeTempWorkspace } = require('./temp-workspace.js');
+const { disposeSdk } = require('../../engine/transport/sdk-lifetime.js');
 const { sha256 } = require('./hash.js');
-// A page's content as the write normalizes and hashes it, and the error every page write raises: lib/page-content.js, which needs no file system, so the injected
+// A page's content as the write normalizes and hashes it, and the error every page write raises: engine/features/pages/content.js, which needs no file system, so the injected
 // preparation path (prepare-genpage.js) hashes a page exactly as create and update do.
-const { genpageError, sourceText, dataSourcesOf, bindingOf, contentFingerprint, contentFieldsOf } = require('./page-content.js');
+const { genpageError, sourceText, dataSourcesOf, bindingOf, contentFingerprint, contentFieldsOf } = require('../../engine/features/pages/content.js');
+const { unescapePacName, promptTranscript, configJson, pageFolderFiles } = require('../../engine/features/pages/page-folder.js');
 const { withCause } = require('./retry-policy.js');
-const { makeThrottleBudget, waitDoesNotFit, spentNote } = require('./throttle-budget.js');
+const { makeThrottleBudget, waitDoesNotFit, spentNote } = require('../../engine/transport/throttle-budget.js');
 const { mergeBindings } = require('./page-bindings.js');
-const { isRestrictedSolution } = require('./system-solutions.js');
-const { readTargetSolution, readPageComponentType, pageComponent } = require('./page-solution.js');
-const { asPageNestingRefusal, guardPageNesting } = require('./page-nesting.js');
-const { resolveTypescriptProvider } = require('./typescript-provider.js');
-const { assertPageDeletionSafe } = require('./page-reference-guard.js');
+const { isRestrictedSolution } = require('../../engine/features/solution/system-solutions.js');
+const { readTargetSolution, readPageComponentType, pageComponent } = require('../../engine/features/pages/solution.js');
+const { asPageNestingRefusal, guardPageNesting } = require('../../engine/support/page-nesting.js');
+const { typedPushMark, finalPushError } = require('../../engine/features/pages/typed-push.js');
+const { resolveTypescriptProvider } = require('../../engine/features/pages/typescript-provider.js');
+const { assertPageDeletionSafe } = require('../../engine/features/forms/page-reference-guard.js');
 // A caller-held page turn id: the complete request it is bound to (lib/page-turn-intent.js) and the caller's store of those bindings (lib/page-turn-store.js).
 const { normalizeTurnId, normalizeTurnRequest, hashEffectiveInputs, makeTurnRecord, validateTurnRecord, turnDifference } = require('./page-turn-intent.js');
 const { makeTurnBindingStore } = require('./page-turn-store.js');
 
-const GUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+const { GUID_RE, enumerateGenPages, readServerPage, presentServerPage, readGenPage } = require('../../engine/read/genpage-view.js');
 
 // How many pages one read of their files' versions asks for: the pages are named in the query's filter, so this keeps the request line short however many pages an app has.
 const PAGE_VERSION_CHUNK = 50;
 
 // The provenance texts a page's first turn carries when the caller supplied none — the ones this plugin has always recorded.
 const DEFAULT_AGENT_MESSAGE = 'Authored by app-builder';
-
-// pac stores every ASCII `"` in a page name as `\"` — in the page's row and in a navigation title it writes (live-measured:
-// `Say "hi" now` became `Say \"hi\" now` in both) — and changes nothing else. This is the inverse: the name pac was given.
-// Pages pac created exist on every environment that used an earlier release, so a name read from one is read back through this;
-// the SDK stores a name exactly, so nothing is ever written escaped, and sent back as it is a name read this way would not gain a
-// backslash on every upload.
-function unescapePacName(name) {
-  return String(name).replace(/\\"/g, '"');
-}
 
 // A provenance value the caller SUPPLIED but left blank. `undefined`/`null` mean "not supplied", and a default then applies
 // legitimately. A present-but-blank value is different: the caller asked for THAT text, so substituting generated provenance
@@ -120,11 +114,11 @@ const codeOf = (error) => (error && typeof error.code === 'string' && error.code
 //                                     resolve, a module that does not satisfy the page contract
 //   GENPAGE_COMPILER_UNAVAILABLE / _VERSION / _INVALID, GENPAGE_RUNTIME_TYPES_INVALID
 //                                     no usable TypeScript compiler, or the page's RuntimeTypes could not be built
-//   PAGE_NESTING_TOO_DEEP             the page's elements nest so deeply that the compiler ran out of stack space (lib/page-nesting.js raises it from the
+//   PAGE_NESTING_TOO_DEEP             the page's elements nest so deeply that the compiler ran out of stack space (engine/support/page-nesting.js raises it from the
 //                                     compiler the SDK is given; the SDK compiles ahead of every write, so a push that raises it wrote nothing to the
 //                                     service, though its metadata reads may already have been made)
 //   GENPAGE_COMPILE_DEPTH_EXCEEDED    the SDK's own refusal of the same page, from a stage of its compile the guard above does not wrap; pushOnce reports it
-//                                     as PAGE_NESTING_TOO_DEEP (lib/page-nesting.js, asPageNestingRefusal), and it is listed here so the proof never depends on that
+//                                     as PAGE_NESTING_TOO_DEEP (engine/support/page-nesting.js, asPageNestingRefusal), and it is listed here so the proof never depends on that
 //   GENPAGE_CONTENT_WRITE_UNSUPPORTED, GENPAGE_TURN_NOT_ATOMIC
 //                                     the transport cannot write this page as one change set (assertContentWritable / assertTurnWritable)
 //   GENPAGE_TURN_CONFLICT             the pending turn's id is already recorded as a different message (`unrecordedTurn`, a read)
@@ -170,7 +164,7 @@ function writeOutcome(error) {
 }
 
 // A push's failure as the maker is told it: the SDK's own refusal of a page too deep to compile is the plugin's PAGE_NESTING_TOO_DEEP, with the plugin's instruction
-// ("split the page into components"), so the maker sees one refusal whichever layer caught the overflow (lib/page-nesting.js). Only the SDK's typed error is translated.
+// ("split the page into components"), so the maker sees one refusal whichever layer caught the overflow (engine/support/page-nesting.js). Only the SDK's typed error is translated.
 function nestingRefusalOf(error) {
   if (!isSdkError(error)) return error;
   const { SdkError } = require('./maker-sdk.js');
@@ -186,7 +180,7 @@ function isThrottle(error) {
 
 // How many times a first send the service refused with a throttle is sent AGAIN: five, so six sends in all — the attempts the HTTP client gives every other throttled request (sdk-http-client.js `maxAttempts`), and on the
 // same schedule (throttleBackoffMs: 1 s, 2 s, 4 s, 8 s, 8 s, plus jitter), or longer when the answer's `Retry-After` asks for it: that wait is taken WHOLE, as long as it fits the run's throttle budget
-// (pushThroughThrottle, lib/throttle-budget.js). RETRY_AFTER_CAP_MS, a minute, caps the HTTP client's own retries and the wait before the read that settles an unknown outcome (pauseForRead), not this one.
+// (pushThroughThrottle, engine/transport/throttle-budget.js). RETRY_AFTER_CAP_MS, a minute, caps the HTTP client's own retries and the wait before the read that settles an unknown outcome (pauseForRead), not this one.
 const THROTTLE_RESENDS = 5;
 
 // The statuses a change set the service refuses AS A WHOLE can prove, when every part of its answer carries one of them (watchThrottles): a 400, 403 or 404 — a request the service rejected, which no send can change — and a 429, which
@@ -200,13 +194,13 @@ const PROVEN_REFUSALS = Object.freeze(new Set([400, 403, 404, 429]));
 // the `$batch`, `postRaw`:
 //   - An answer that asks a caller to try again later — a 429, and the 5xx of a gateway (RFC 9110 defines `Retry-After` for a 503, and a 502 or 504 that carries one asks the same) — hands `record(ms)` whatever it asks, in its own
 //     headers or in the headers of a refused operation inside it, as the HTTP client reads both (retryAfterMs, batchRetryAfterMs). It is the service's request WHOLE: the HTTP client's cap is for that client's own retries, and
-//     what fits is the run's throttle budget's to judge (lib/throttle-budget.js).
+//     what fits is the run's throttle budget's to judge (engine/transport/throttle-budget.js).
 //   - An answer of 2xx that is a COMPLETE, well-formed multipart envelope whose every part carries one of PROVEN_REFUSALS — read with the HTTP client's own strict parser (isBatchThrottled, completeBatchStatus), which takes anything missing or
 //     malformed (a change set never closed, a part with no status line or one cut off) as proving nothing — is the change set the
 //     service refused, and `refused({ status, outer, url })` says so. An answer that is cut off or incomplete inside, mixes statuses or carries any other status proves nothing about the change set and is not heard.
 // The answer itself is returned as it came, and every other request is the client's own. A client that has no `postRaw` is returned as it is: the SDK refuses to write a page through it anyway.
 // The wrapper is a delegating Proxy over an empty target, as the app-component scope that goes over it (lib/app-component-scope.js) and the table-list and app header guards the SDK factory puts
-// over both (lib/collection-answers.js, lib/app-header-text.js) are: `postRaw` is the watch's, and every other member is read from the CLIENT at the moment it is read, a method bound to the
+// over both (engine/transport/collection-answers.js, engine/transport/app-header-writes.js) are: `postRaw` is the watch's, and every other member is read from the CLIENT at the moment it is read, a method bound to the
 // client. So a client whose methods keep private state (a class with `#fields`) runs them on itself, a getter reads with the client as its receiver, a method the SDK holds detached from its
 // receiver still reaches the client, and a frozen client is never written to. (An `Object.create(client)` with `postRaw` assigned on it ran every other method with the wrapper as `this` —
 // "Cannot read private member #… from an object whose class did not declare it" — and could not be made over a frozen client's own `postRaw`: "Cannot assign to read only property".)
@@ -565,7 +559,7 @@ async function publishedFormOf(sdk, appId) {
 // itself — and `neverPublished: true` when the app has no published form at all: that is a fact (nothing runs from it, so no published navigation names anything) and not a read that failed, and it says so
 // rather than answering as if the app were empty. It throws what the SDK's reads throw.
 async function publishedNavigationOf(sdk, appId) {
-  const { fetchSitemap, sitemapGenPages } = require('./sitemap-pages.js');
+  const { fetchSitemap, sitemapGenPages } = require('../../engine/features/app/sitemap-pages.js');
   const unique = await publishedFormOf(sdk, appId);
   if (!unique) return { ok: false, neverPublished: true, error: `app ${appId} has no published form — it was never published, or does not exist`, reason: 'no published form' };
   const sitemap = await fetchSitemap(sdk, String(unique));
@@ -619,48 +613,6 @@ function describeOf(page, id) {
     fileRows: managedRows + (Array.isArray(page.files) ? page.files.length : 0),
     conversationMessages: Array.isArray(page.conversation) ? page.conversation.length : 0,
   };
-}
-
-// What a page's `prompt.txt` holds in the folders a download writes. pac wrote the conversation's user messages: the bare text of a
-// conversation of one message, and otherwise
-//   Conversation with 2 prompts:␍␊1. Show an overview␍␊2. Add a bar chart
-// (the same words for one prompt are never used, and the grammar is pac's own, kept so a rebuild from a folder an earlier release
-// downloaded and one from this release read the same text). A page with no conversation falls back to its first prompt; one with
-// neither has no `prompt.txt` at all — absent, which a build reads as "no prompt supplied", not as an empty one.
-function promptTranscript(page) {
-  const prompts = ((page && page.conversation) || []).filter((entry) => entry && entry.sender === 'user').map((entry) => String(entry.message));
-  if (prompts.length === 1) return prompts[0];
-  if (prompts.length > 1) return `Conversation with ${prompts.length} prompts:${prompts.map((p, i) => `\r\n${i + 1}. ${p}`).join('')}`;
-  return typeof (page && page.firstPrompt) === 'string' && page.firstPrompt ? page.firstPrompt : undefined;
-}
-
-// `config.json` as the maker lays it out: the typed fields and the keys the SDK does not model, in the order the page had them —
-//   {"dataSources":["account"],"model":"","actionBindings":[…]}
-// `bag.configKeys` is that order; a page without it (created by the SDK in this run) gets the order the SDK writes.
-function configJson(page) {
-  const bag = (page && page.bag) || {};
-  const typed = { dataSources: page.dataSources === undefined ? [] : page.dataSources, model: page.model, connectorBindings: page.connectorBindings, actionBindings: page.actionBindings };
-  const keys = Array.isArray(bag.configKeys) && bag.configKeys.length ? bag.configKeys : ['dataSources', 'model', 'connectorBindings', 'actionBindings'];
-  const out = {};
-  for (const key of keys) {
-    const value = Object.prototype.hasOwnProperty.call(typed, key) ? typed[key] : (bag.config || {})[key];
-    if (value !== undefined) out[key] = value;
-  }
-  // A key the typed layer holds that the key list does not name (a list from before it was modeled) is still the page's.
-  for (const [key, value] of Object.entries(typed)) if (value !== undefined && !(key in out) && key === 'dataSources') out[key] = value;
-  return JSON.stringify(out);
-}
-
-// The files of a page's folder in an app folder — what `download` writes under pages/<pageId>/ and a rebuild reads back:
-//   page.tsx      the source, exactly as stored (pac wrote it with a BOM and a final CRLF; this adds neither)
-//   config.json   the data sources, model and bindings
-//   prompt.txt    the prompt text (promptTranscript); not written when the page has none
-// Returns { 'page.tsx': text, 'config.json': text, 'prompt.txt'?: text }.
-function pageFolderFiles(page) {
-  const files = { 'page.tsx': page.source, 'config.json': configJson(page) };
-  const prompt = promptTranscript(page);
-  if (prompt !== undefined) files['prompt.txt'] = prompt;
-  return files;
 }
 
 function makeGenpageSdk(env, deps = {}) {
@@ -829,7 +781,8 @@ function makeGenpageSdk(env, deps = {}) {
           // initialization that is still running when the folder is removed can neither write into it nor put it back.
           const guard = guardWorkspaceStorage((deps.createStorage || createNodeWorkspaceStorage)(dir), closedError);
           // Recorded before the SDK exists, so a failure to make it still leaves dispose() the folder to remove.
-          made.push({ dir, guard });
+          const record = { dir, guard };
+          made.push(record);
           const sdk = createMakerSdk({
             workspaceStorage: guard.storage,
             instanceUrl: env,
@@ -837,15 +790,18 @@ function makeGenpageSdk(env, deps = {}) {
             // refused as a whole proved (watchThrottles): the SDK's error for either carries no headers and no part. The watch is the inner layer, next to the transport, so what it hears is what the service
             // answered: a post the limit answers itself (an AddAppComponents left with nothing to add) never reached the service.
             // `deps.publicationBarrier` (lib/managed-standalone-fence.js): the managed debt of the app's workspace, checked at every publish request this transport sends, as a build's is.
-            httpClient: appScope.wrap(watchThrottles(deps.httpClient || (deps.createHttpClient || createAzHttpClient)(env, { throttle: deps.throttle, ...(deps.publicationBarrier ? { request: deps.publicationBarrier.gateRequest() } : {}) }), (ms) => { asked = Math.max(asked, ms); }, deps.now, (found) => { refusal = found; })),
+            // `deps.request`: the socket the client sends on, which an entry script composes (host/node-transport.js); absent, the client's own default.
+            httpClient: appScope.wrap(watchThrottles(deps.httpClient || (deps.createHttpClient || createAzHttpClient)(env, { throttle: deps.throttle, ...(deps.publicationBarrier ? { request: deps.publicationBarrier.gateRequest(deps.request) } : deps.request ? { request: deps.request } : {}) }), (ms) => { asked = Math.max(asked, ms); }, deps.now, (found) => { refusal = found; })),
             // A page's file downloads overlap (four at a time): a read of a page is its rows' bytes, one request each.
             readConcurrency: 4,
             ...(options.languageCode ? { languageCode: options.languageCode } : {}),
-            // A caller's compiler (`deps.typescript`, in the SDK's shape: lib/typescript-provider.js), the one it prepared the page with (lib/prepare-genpage.js), behind the
+            // A caller's compiler (`deps.typescript`, in the SDK's shape: engine/features/pages/typescript-provider.js), the one it prepared the page with (lib/prepare-genpage.js), behind the
             // same nesting guard the vendored one is given (lib/maker-sdk.js): the SDK would otherwise be handed it bare, and a page nested too deeply would surface as a
             // RangeError. Given none, lib/maker-sdk.js gives the vendored compiler, as before.
             ...(deps.typescript ? { typescript: () => guardPageNesting(resolveTypescriptProvider(deps.typescript), (code, message) => new SdkError(code, message)) } : {}),
           });
+          // Ended when its workspace is retired (retire, below; engine/transport/sdk-lifetime.js).
+          record.sdk = sdk;
           madeHere.add(sdk);
           await sdk.initWorkspace();
           return sdk;
@@ -861,20 +817,8 @@ function makeGenpageSdk(env, deps = {}) {
     }
   }
 
-  // The page as the server holds it now — the draft layer, the one a push compares against — replacing any copy in the workspace.
-  // `overwrite` is what makes this a read of the SERVER: without it the SDK hands back a copy that holds unpushed edits instead of
-  // fetching (an operation that failed can leave one), which would be the wrong answer to "what did the write do?".
-  //   { kind: 'present', page }   the page
-  //   { kind: 'absent' }          no such page (HTTP 404 for its row; drafts are readable, so a 404 is not "unpublished")
-  //   { kind: 'unreadable', error }
-  async function readServer(sdk, id) {
-    try {
-      return { kind: 'present', page: await sdk.fetchArtifact('genPage', id, { overwrite: true }) };
-    } catch (error) {
-      if (error && error.code === 'CONNECTION_ERROR' && error.statusCode === 404) return { kind: 'absent' };
-      return { kind: 'unreadable', error };
-    }
-  }
+  // The page as the server holds it now (readServerPage, engine/read/genpage-view.js): { kind: 'present', page } | { kind: 'absent' } | { kind: 'unreadable', error }.
+  const readServer = readServerPage;
 
   // A workspace's own copy of a page — its file and the version it was read at — dropped, so that a page staged next under the id is sent as a new page and not as a change to
   // the copy. Local only: nothing is sent. A lent SDK that cannot list or drop its copies has none this backend made.
@@ -884,30 +828,27 @@ function makeGenpageSdk(env, deps = {}) {
     if ((local || []).some((a) => a && String(a.id).toLowerCase() === id)) await sdk.deleteArtifact('genPage', id);
   }
 
-  // `readServer`'s answer as the page or the typed error a caller reads, for the operations that cannot go on without it: `GENPAGE_NOT_FOUND` / `GENPAGE_UNREADABLE`.
-  async function presentPage(sdk, id) {
+  // `readServer`'s answer as the page or the typed error a caller reads, for the operations that cannot go on without it: `GENPAGE_NOT_FOUND` / `GENPAGE_UNREADABLE` (presentServerPage).
+  // Not `async`: it hands on presentServerPage's own promise, so a page read settles on the same promise turn it did before the read
+  // moved to engine/read (an `async` wrapper returning a promise adds turns, which reorders a run's concurrent reads).
+  function presentPage(sdk, id) {
     const declinedBefore = declinedCount();
-    const found = await readServer(sdk, id);
-    if (found.kind === 'absent') throw genpageError(`page ${id} does not exist in this environment`, { code: 'GENPAGE_NOT_FOUND' });
-    if (found.kind === 'unreadable') {
-      const message = `could not read page ${id}: ${messageOf(found.error)}`;
-      // A throttle the budget had no room to wait for is the service's to say, and a later run may find it ready: it is not the final "this page cannot be read".
-      throw isThrottle(found.error) && declinedCount() > declinedBefore
-        ? refusedReadError(message, found.error, {})
-        : genpageError(message, { code: 'GENPAGE_UNREADABLE', cause: found.error });
-    }
-    return found.page;
+    // A throttle the budget had no room to wait for is the service's to say, and a later run may find it ready: it is not the final "this page cannot be read".
+    return presentServerPage(sdk, id, (message, error) => (isThrottle(error) && declinedCount() > declinedBefore
+      ? refusedReadError(message, error, {})
+      : genpageError(message, { code: 'GENPAGE_UNREADABLE', cause: error })));
   }
 
   // One push, its answer sorted by what it says about the page. The SDK REPORTS some failures instead of throwing them
   // (`saved: false` with an `error`): an id that already exists, and a version conflict.
   //   { saved: true, result }
-  //   { saved: false, outcome: 'nothing' | 'unknown' | 'exists' | 'conflict', error, asked, throttled?, refusedWith? }
+  //   { saved: false, outcome: 'nothing' | 'unknown' | 'exists' | 'conflict', error, asked, throttled?, refusedWith?, final?, zeroWrite? }
   // `asked` is the wait, in milliseconds, that the answer to this push asked for in its `Retry-After` (watchThrottles; 0 when it asked for none). `throttled` is there when a 'nothing' was the service's throttle (HTTP 429).
   // `refusedWith` is there when the answer was a change set the service refused AS A WHOLE and the parts of its answer prove which status (see provenRefusal).
   // A create whose ids already exist — an earlier request that carried them landed — comes back one of two ways, and neither is ever "nothing was
   // written": the SDK reports the service's 412 as `ARTIFACT_ALREADY_EXISTS` ('exists'), and a change set the service rolled back for it is an answer the
   // SDK cannot account for (a CONNECTION_ERROR with status 200, "cannot be confirmed": 'unknown'). Both end in a read of the id.
+  // `final` and `zeroWrite` come only from an SDK that answers typed outcomes (engine/features/pages/typed-push.js says what each means).
   async function pushOnce(sdk, id) {
     asked = 0;
     refusal = null;
@@ -931,18 +872,21 @@ function makeGenpageSdk(env, deps = {}) {
       result = await sdk.pushArtifact('genPage', id);
     } catch (thrown) {
       const error = nestingRefusalOf(thrown);
+      if (typedPushMark(thrown) === 'final') return { ...unsaved('unknown', error), final: true };
       return unsaved(writeOutcome(error), error);
     }
     if (result && result.saved === true) return { saved: true, result };
     const error = nestingRefusalOf(result && result.error);
+    const mark = typedPushMark(result);
+    if (mark === 'final') return { ...unsaved('unknown', error), final: true };
     if (error && error.code === 'ARTIFACT_ALREADY_EXISTS') return unsaved('exists', error);
-    if (error && error.code === 'VERSION_CONFLICT') return unsaved('conflict', error);
+    if (error && error.code === 'VERSION_CONFLICT') return { ...unsaved('conflict', error), ...(mark === 'zeroWrite' ? { zeroWrite: true } : {}) };
     return unsaved(error ? writeOutcome(error) : 'unknown', error || new Error('the SDK did not report the page as saved'));
   }
 
   // A first send the service REFUSED with a throttle (HTTP 429) — as a whole request, or as the one failing part of a change set it answered with HTTP 200 — waited out and sent again — at most THROTTLE_RESENDS times, six sends in
   // all — and the answer of the last one. The wait is the HTTP client's schedule for every other throttled request (throttleBackoffMs), or what the answer's Retry-After asks when that is longer, WHOLE (watchThrottles): what
-  // fits is the budget's to say. Every wait comes out of the run's throttle budget (lib/throttle-budget.js), the same one the build's own waits and the HTTP client's come out of; the wait that does not fit is not taken, nothing more is sent, and the
+  // fits is the budget's to say. Every wait comes out of the run's throttle budget (engine/transport/throttle-budget.js), the same one the build's own waits and the HTTP client's come out of; the wait that does not fit is not taken, nothing more is sent, and the
   // answer comes back marked `stopped` for the caller to say so. Why a send that follows a 429 is safe, and why it is made here and not by the HTTP client re-sending the request (as it does for a conditional delete):
   //  - A 429 is the service declining to START the request: the change set is atomic, so nothing in it committed. The page is as unsent as it was.
   //  - And even a request that had been processed could not write a page twice. A create's ids — the page's, and those of its rows — are minted before the first send, so a second send meets the first and is rolled back whole (the
@@ -989,7 +933,7 @@ function makeGenpageSdk(env, deps = {}) {
   // run of one write, and which the backend's own HTTP client draws from as well); else — for a caller that has none — one of its own for this write.
   const budgetOf = (args) => (args && args.throttle && typeof args.throttle.fits === 'function' ? args.throttle : deps.throttle && typeof deps.throttle.fits === 'function' ? deps.throttle : makeThrottleBudget({ warn: deps.warn }));
 
-  // The waits the HTTP client has refused for want of room in a budget (`declined`, lib/throttle-budget.js), counted over the budgets this backend draws on: the one a call was handed and the backend's own, which the client it makes draws from. A read the
+  // The waits the HTTP client has refused for want of room in a budget (`declined`, engine/transport/throttle-budget.js), counted over the budgets this backend draws on: the one a call was handed and the backend's own, which the client it makes draws from. A read the
   // client hands back as a throttle (HTTP 429) is the BUDGET's refusal when this count grew while it was read — the SDK's error says nothing of that, nor of what the service asked — so a caller takes the count before the read and compares after.
   const budgetsOf = (args) => [...new Set([args && args.throttle, deps.throttle].filter((b) => b && typeof b.declined === 'function'))];
   const declinedCount = (args) => budgetsOf(args).reduce((total, b) => total + b.declined().count, 0);
@@ -1039,14 +983,9 @@ function makeGenpageSdk(env, deps = {}) {
     // release created, has pac's `\"` in it: unescapePacName). One SDK list (paged); a listing that cannot be read is `ok: false`,
     // never an empty environment — a caller that decides between creating a page and reusing one stops on it.
     // `ids` are lower-cased, for case-insensitive set membership.
-    async enumerateEnv() {
-      try {
-        const list = await (await getSdk()).fetchArtifactList('genPage');
-        const pages = list.map((p) => ({ pageId: String(p.id), name: String(p.name === undefined || p.name === null ? '' : p.name) }));
-        return { ok: true, ids: pages.map((p) => p.pageId.toLowerCase()), pages };
-      } catch (error) {
-        return withCause({ ok: false, ids: [], error: `could not list the environment's generative pages: ${messageOf(error)}`, ...codeOf(error) }, error);
-      }
+    // Not `async`, as presentPage: the moved read's own promise, on the turn it settled on before.
+    enumerateEnv() {
+      return enumerateGenPages(() => getSdk());
     },
 
     // The pages the navigation of an app names. `name` is the navigation TITLE, not the page's own name (a rename of the page
@@ -1077,19 +1016,13 @@ function makeGenpageSdk(env, deps = {}) {
     // one that cannot be read (`GENPAGE_UNREADABLE`), and one the SDK cannot project semantically (`GENPAGE_NO_SOURCE`): a page
     // whose rows are not laid out as the maker lays them out is held as raw files, with no `source`, and is reported — never
     // answered as a page with an empty source, which a caller would check, compare and overwrite as if it were one.
-    async read(pageId) {
-      if (!GUID_RE.test(String(pageId || ''))) throw genpageError(`'${pageId}' is not a page id`, { code: 'GENPAGE_ID_INVALID' });
-      const sdk = await getSdk();
-      const page = await presentPage(sdk, pageId);
-      if (typeof page.source !== 'string') {
-        throw genpageError(`page ${pageId} (${JSON.stringify(page.name)}) has no source this tool can read: its rows are not laid out as the maker lays them out, so it is held as raw files, which are neither read nor compared as an empty page. Open it in Maker.`, { code: 'GENPAGE_NO_SOURCE' });
-      }
-      return page;
+    read(pageId) {
+      return readGenPage(pageId, () => getSdk(), presentPage);
     },
 
     // CREATE: mint the page's id here, write it as one atomic change set, publish it, and prove the published copy.
     //   args: { name, source, dataSources, model, prompt, agentMessage, connectorBindings, actionBindings, pageId, sentBefore, caller, beforeSend, runtimeEvidence, throttle }
-    //   `throttle` is the budget the waits of a throttled write are spent from (lib/throttle-budget.js): the run's, which the build hands every page write, so what the service asked is waited for once for the whole run; a caller
+    //   `throttle` is the budget the waits of a throttled write are spent from (engine/transport/throttle-budget.js): the run's, which the build hands every page write, so what the service asked is waited for once for the whole run; a caller
     //   that gives none (the upload script) gets one of its own for this write. A wait that does not fit it stops the write: nothing more is sent, and the error says what the service asked.
     //   `runtimeEvidence: true` makes the result carry `runtimeSha256`, the hash of the compiled output the draft held when the page was published (read just before the publish), for a caller that records what it published
     //   and wants the record to certify the runtime that was published and not only its source (`publishedDiffers`'s `expected`). Without it nothing more is read.
@@ -1268,7 +1201,8 @@ function makeGenpageSdk(env, deps = {}) {
       if (!open.length) pushed = await pushThroughThrottle(sdk, id, pushed, waited, budget, `generative page ${who}`);
       if (waited.length) warnings.push(throttleNote(`generative page ${who}`, waited));
       for (let send = 1; !pushed.saved; send += 1) {
-        const refused = pushed.outcome === 'nothing';
+        if (pushed.final) throw finalPushError(pushed.error, `generative page ${who}`, id, 'creating it');
+        const refused = pushed.outcome === 'nothing' || pushed.zeroWrite === true;
         // Settled: there has been no other send, and this one is known to have written nothing.
         if (refused && !open.length) {
           const failure = { code: pushed.error && pushed.error.code, cause: pushed.error, outcome: 'nothing' };
@@ -1436,6 +1370,7 @@ function makeGenpageSdk(env, deps = {}) {
       let pushed = await pushThroughThrottle(sdk, id, await pushOnce(sdk, id), waited, budget, `generative page ${who()}`);
       if (waited.length) warnings.push(throttleNote(`generative page ${who()}`, waited));
       for (let send = 1; !pushed.saved; send += 1) {
+        if (pushed.final) throw finalPushError(pushed.error, `generative page ${who()}`, id, 'updating it');
         // The one outcome that is known: the first send is the only one so far, and it wrote nothing. A version conflict is that when it is the first —
         // the SDK compared the page's version tokens before it wrote anything and found them moved — and so is a refusal or a 4xx. Every later failure
         // is read first: a send whose answer was lost is still open, it can reach the service after this send, a refusal of the resend or a page
@@ -1800,7 +1735,7 @@ function makeGenpageSdk(env, deps = {}) {
     //      and an app's saved navigation counts as much as its published one, as sdk-teardown.js measured — so the apps are looked up here with the scan the build uses for shared pages (every app's published AND saved navigation,
     //      apps that were never published included) and named, so the caller can take the page out of each with `removeFromApp` first (`GENPAGE_IN_APP`, nothing deleted). The scan fails closed:
     //      an app whose navigation cannot be read could be the one that holds the page (`GENPAGE_APPS_UNREADABLE`, nothing deleted).
-    //   2b. No form may embed it (lib/page-reference-guard.js): every form of every table, saved and published, is read and parsed, and a form that embeds the page — or holds a binding that could name
+    //   2b. No form may embed it (engine/features/forms/page-reference-guard.js): every form of every table, saved and published, is read and parsed, and a form that embeds the page — or holds a binding that could name
     //      any page, or cannot be read — refuses the delete (`GENPAGE_EMBEDDED_IN_FORM`, `GENPAGE_FORM_REFERENCES_UNREADABLE`, nothing deleted). A form left embedding a deleted page shows an error where the page was,
     //      and Dataverse does not refuse that delete. These reads are made only here, on the way to a delete; there is no flag that skips them.
     //   3. Nothing is deleted unless the caller says it means it: `options.allowDestructive` must be exactly `true` (the plugin's word for a destructive run, as in the build and teardown), or the answer is
@@ -1912,8 +1847,8 @@ function makeGenpageSdk(env, deps = {}) {
       if (!selfUnique) {
         throw genpageError(`could not look for the other apps whose navigation names page ${id}: app ${app} was not found, so it is not known which app is the one the edit is made from. Nothing was changed.`, { code: 'GENPAGE_APPS_UNREADABLE', outcome: 'nothing', pageId: id, appId: app });
       }
-      const { rescanWhileUnreadable } = require('./sitemap-pages.js');
-      const scan = await rescanWhileUnreadable(sdk, [id], { excludeAppUnique: selfUnique }, options.waits ? { waits: options.waits } : undefined);
+      const { rescanWhileUnreadable } = require('../../engine/features/app/sitemap-pages.js');
+      const scan = await rescanWhileUnreadable(sdk, [id], { excludeAppUnique: selfUnique }, { ...(options.waits ? { waits: options.waits } : {}), sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)) });
       if (!scan.ok) {
         throw genpageError(`could not look for the other apps whose navigation names page ${id} (${scan.error}). Nothing was changed: an app that names it would be changed by the edit too. Run it again.`, { code: 'GENPAGE_APPS_UNREADABLE', outcome: 'nothing', pageId: id, appId: app });
       }
@@ -1927,7 +1862,7 @@ function makeGenpageSdk(env, deps = {}) {
     },
 
     // The solution a page is to join (`genpage-upload.js --solution`), read BEFORE the page is written, so a name that is no unmanaged solution — or a page table whose
-    // component type the environment cannot say — refuses the upload with nothing made (lib/page-solution.js: why a page is added explicitly, and how).
+    // component type the environment cannot say — refuses the upload with nothing made (engine/features/pages/solution.js: why a page is added explicitly, and how).
     //   -> { uniqueName, systemSolution: true }                    a system solution (Default, Active, Basic): it holds every component already, so nothing is read and nothing will be added
     //   -> { uniqueName, systemSolution: false, componentType }    the unmanaged solution, as the platform spells its name, and the page table's component type
     // It throws, with a code: SOLUTION_NOT_FOUND, SOLUTION_MANAGED, GENPAGE_COMPONENT_TYPE_UNRESOLVED, or the SDK's own for a read that failed.
@@ -2097,9 +2032,11 @@ function makeGenpageSdk(env, deps = {}) {
   const retired = [];
 
   // Closes a workspace's storage and removes its folder once the calls under way have settled (at once when none were).
-  function retire({ dir, guard }) {
+  function retire({ dir, guard, sdk }) {
     const workspace = { dir, removed: false, done: undefined };
     workspace.remove = () => {
+      // The instance is ended before its folder goes (engine/transport/sdk-lifetime.js): by now the storage calls under way have settled.
+      disposeSdk(sdk);
       // Windows answers EBUSY/EPERM for a moment while a handle that was just released lets go of a folder.
       try {
         (deps.rmSync || fs.rmSync)(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
@@ -2216,7 +2153,7 @@ async function viewsHeldBy(sdk, appId) {
 // The apps are scanned by unique name, which is not what a caller acts on, so each is looked up (best effort: the answer stands without it) for its id and display name — the current layer, so a draft app is found:
 //   GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename&$filter=uniquename eq 'contoso_sales' or …
 async function appsNaming(sdk, pageId) {
-  const { fetchAppsForPages } = require('./sitemap-pages.js');
+  const { fetchAppsForPages } = require('../../engine/features/app/sitemap-pages.js');
   const scan = await fetchAppsForPages(sdk, [pageId]);
   if (!scan.ok) {
     throw genpageError(`could not look for the apps whose navigation names page ${pageId} (${scan.error}) — nothing was deleted: an app that names it would be left pointing at a page that is gone. Run it again.`, { code: 'GENPAGE_APPS_UNREADABLE', outcome: 'nothing', pageId });

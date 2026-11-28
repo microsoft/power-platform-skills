@@ -1,5 +1,5 @@
 'use strict';
-// lib/collection-answers.js — the answer to a read of a collection, held to being one, at the HTTP client the SDK is given. The scripts' use of it, over the real client and the
+// engine/transport/collection-answers.js — the answer to a read of a collection, held to being one, at the HTTP client the SDK is given. The scripts' use of it, over the real client and the
 // real bundle, is in unreadable-collection-answers.test.js (list-tables.js) and unreadable-table-list-callers.test.js (the build, the teardown, the verifier); this holds the helper itself,
 // its table-list policy (`guardTableLists`), and how lib/maker-sdk.js hands it to every SDK a script makes.
 const test = require('node:test');
@@ -7,8 +7,8 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { requireCollectionAnswers, unreadableAnswer, isCollection, describeAnswer, guardTableLists, TABLES_UNREADABLE } = require('../lib/collection-answers.js');
-const bundle = require('../vendor/cds-maker-sdk.cjs');
+const { requireCollectionAnswers, unreadableAnswer, isCollection, describeAnswer, guardTableLists, TABLES_UNREADABLE } = require('../../engine/transport/collection-answers.js');
+const bundle = require('../lib/sdk-bundle.js');
 const { createMakerSdk, createNodeWorkspaceStorage, SdkError, ConnectionError } = require('../lib/maker-sdk.js');
 
 const TABLE_LIST = /\/EntityDefinitions\?/;

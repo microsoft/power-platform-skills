@@ -1,0 +1,213 @@
+'use strict';
+// Result completeness on the REAL answers. For every registered operation and each materially different branch of its producers, the
+// final raw answer the operation hands the engine — what op.run returned, before any projection — is held to the operation's declared
+// result schema (engine/contract/result-schema.js `undeclared`). Under safe diagnostics the projection emits only declared fields, so a
+// producer that answers a field its schema does not declare would lose it silently on a hosted run; this test makes that red instead.
+//
+// Each branch is observed twice, because an operation may answer differently per mode (spec.render projects the environment's evidence
+// before it draws the document under safe diagnostics):
+//   - 'full', through the engine: with no token source nothing is scrubbed, so the envelope's `result` is the operation's own answer;
+//   - 'safe', by running the registered operation directly with `safe: true`, over the engine's own snapshot and copy — its raw answer
+//     is never shown by the envelope, which is the point.
+// The producers are the real ones wherever the branch is theirs (the authoring operations' are the engine's own): the validator, the
+// guardrails (and lint's early return for an unknown profile), the three renderers and the document's gaps, the dry run of scripts/lib/sdk-build.js, the push preview of
+// scripts/lib/push-preview.js with nothing to preview (its fixed disclaimer), verify-spec.js over an environment that holds nothing, and
+// verify-model-app.js's component inspection — its note when there are no controls, and its failure answer (`summary: null`) — and
+// the engine's own read for app.read, over the command line's recorded download.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const { createEngine, CAPABILITIES, CODES } = require('../../engine/index.js');
+const { OPERATIONS } = require('../../engine/operations/registry.js');
+const { undeclared } = require('../../engine/contract/result-schema.js');
+const { snapshot, copy } = require('../../engine/snapshot.js');
+const PROFILES = require('../../engine/profiles/index.js');
+const { runSdkBuild, appUniqueName } = require('../lib/sdk-build.js');
+const { migrateAppSpec, facts, pluginVersion } = require('../lib/app-spec.js');
+const { createNodeUrl } = require('../host/node/url.js');
+const { runPushPreview, DISCLAIMER } = require('../lib/push-preview.js');
+const { verifySpec } = require('../lib/verify-spec.js');
+const { readerFor, inspectComponents } = require('../verify-model-app.js');
+const { membershipSpec } = require('./helpers/app-membership-sdk.js');
+const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { securedApp, recordDownload, hostAnswering, runInNode } = require('./helpers/app-read-replay.js');
+const { recordPlan, runPlanInNode } = require('./helpers/teardown-plan-replay.js');
+
+const ENV = 'https://contoso.crm.dynamics.com';
+const failingSdk = () => new Proxy({}, {
+  get(target, key) {
+    if (key === 'then') return undefined;
+    if (key === 'dataverse') return failingSdk();
+    return async () => { throw new Error('the read failed'); };
+  },
+});
+// An environment that holds nothing: every lookup answers "not found", so every check verify-spec.js makes reports a missing artifact.
+const emptySdk = () => ({ findTables: async () => [], findColumns: async () => [], queryRecords: async () => [], dataverse: { get: async () => ({ status: 404, body: null }) } });
+// The push preview's own test seam (push-preview.js preparePushPreview `deps.makerSdk`): a throwaway SDK that initialises and holds nothing.
+const inertMakerSdk = { makerSdk: { createNodeWorkspaceStorage: () => ({}), createMakerSdk: () => ({ initWorkspace: async () => {}, dispose() {} }) } };
+const refusingClient = { get: async () => { throw new Error('nothing is read for an empty preview'); } };
+
+// The authoring operations run in the engine and take nothing from a port; the engine is given the services the Node host gives it.
+const services = { url: createNodeUrl(), facts: { pluginVersion: pluginVersion() } };
+const dryRun = (spec, opts) => runSdkBuild(spec, { sdk: failingSdk(), apply: false, phases: ['data-model', 'app-shell'], emit: () => {}, warn: () => {}, ...opts });
+const withCommand = (location) => ({ ...membershipSpec(), commands: [{ entity: 'contoso_item', label: 'Approve', ...(location ? { location } : {}) }] });
+const verifyPorts = (inspected) => ({
+  legacy: { migrateAppSpec, validateForVerify: () => ({ ok: true, errors: [], warnings: [] }) },
+  files: {},
+  environment: {
+    verifyDeployment: async ({ spec }) => ({
+      report: await verifySpec(spec, readerFor(emptySdk(), appUniqueName(spec))),
+      components: inspected === undefined ? undefined : await inspectComponents({}, inspected),
+    }),
+  },
+});
+
+// Each branch: the operation, the request input, the ports, and what the branch must show of the answer (so a case cannot pass by
+// answering something else).
+const BRANCHES = [
+  { op: 'spec.validate', label: 'a valid spec', input: { spec: membershipSpec() }, ports: () => ({}), shows: (r) => r.ok === true },
+  { op: 'spec.validate', label: 'an invalid spec', input: { spec: { schemaVersion: 2, entities: [{}] } }, ports: () => ({}), shows: (r) => r.ok === false && r.errors.length > 0 },
+  { op: 'spec.lint', label: 'a valid spec', input: { spec: membershipSpec() }, ports: () => ({}), shows: (r) => typeof r.schemaVersion !== 'undefined' || r.ok !== undefined },
+  { op: 'spec.lint', label: 'an invalid spec', input: { spec: { schemaVersion: 2, entities: [{}] } }, ports: () => ({}), shows: (r) => r.ok === false },
+  { op: 'spec.lint', label: "lint's early return for an unknown profile", input: { spec: membershipSpec(), profile: 'nope' }, ports: () => ({}), shows: (r) => r.ok === false && r.profile === 'nope' && !('schemaVersion' in r) },
+  { op: 'spec.render', label: 'the app view', input: { view: 'app', spec: membershipSpec() }, ports: () => ({}), shows: (r) => r.view === 'app' && typeof r.text === 'string' },
+  { op: 'spec.render', label: 'the form view', input: { view: 'form', spec: membershipSpec() }, ports: () => ({}), shows: (r) => r.view === 'form' && typeof r.text === 'string' },
+  { op: 'spec.render', label: 'the composed document, offline', input: { view: 'doc', spec: membershipSpec() }, ports: () => ({}), shows: (r) => r.view === 'doc' && typeof r.markdown === 'string' && Array.isArray(r.gaps) },
+  {
+    op: 'spec.render',
+    label: 'the composed document, with an unreadable read',
+    input: { view: 'doc', spec: membershipSpec(), envUrl: ENV },
+    ports: () => ({ environment: { readAppAccess: async (url, spec) => ({ state: 'unreadable', appUnique: appUniqueName(spec), reason: 'the service said no' }) } }),
+    shows: (r) => r.view === 'doc' && /could not be read/.test(r.markdown),
+  },
+  {
+    op: 'app.plan',
+    label: 'a live dry run whose reads fail',
+    input: { spec: membershipSpec(), env: ENV, workspaceDir: 'w', options: {} },
+    ports: () => ({ legacy: { planBuild: async ({ spec }) => ({ ok: true, payload: await dryRun(spec) }) }, files: {}, environment: {} }),
+    shows: (r) => r.payload.livePlan === true && r.payload.planItems.some((p) => p.state === 'unknown'),
+  },
+  {
+    op: 'app.plan',
+    label: 'an offline dry run',
+    input: { spec: membershipSpec(), env: ENV, workspaceDir: 'w', options: { livePlan: false } },
+    ports: () => ({ legacy: { planBuild: async ({ spec, opts }) => ({ ok: true, payload: await dryRun(spec, { livePlan: opts.livePlan }) }) }, files: {} }),
+    shows: (r) => r.payload.livePlan === false,
+  },
+  {
+    // The dry run hands its push preview on as runPushPreview answered it (sdk-build.js); here the preview is the real one with nothing
+    // to preview, so its answer is the fixed shape every preview has, the disclaimer included.
+    op: 'app.plan',
+    label: 'a dry run with the real, empty push preview',
+    input: { spec: membershipSpec(), env: ENV, workspaceDir: 'w', options: { previewPush: true } },
+    ports: () => ({
+      legacy: {
+        planBuild: async ({ spec }) => ({
+          ok: true,
+          payload: { ...await dryRun(spec), pushPreview: await runPushPreview({ env: ENV, httpClient: refusingClient, items: [], deps: inertMakerSdk }) },
+        }),
+      },
+      files: {},
+      environment: {},
+    }),
+    shows: (r) => r.payload.pushPreview.disclaimer === DISCLAIMER && r.payload.pushPreview.ok === true,
+  },
+  {
+    op: 'app.verify',
+    label: 'a report over an environment that holds nothing',
+    input: { spec: membershipSpec(), env: ENV, specPath: 'app-spec.json', workspaceDir: 'w' },
+    ports: () => verifyPorts(undefined),
+    shows: (r) => r.report.ok === false && r.report.checks.length > 0 && r.components === undefined,
+  },
+  {
+    op: 'app.verify',
+    label: 'a component inspection with no controls to inspect',
+    input: { spec: membershipSpec(), env: ENV, specPath: 'app-spec.json', workspaceDir: 'w', inspectComponents: true },
+    ports: () => verifyPorts(membershipSpec()),
+    shows: (r) => r.components.ok === true && typeof r.components.note === 'string',
+  },
+  {
+    op: 'app.verify',
+    label: 'a component inspection that could not run',
+    input: { spec: membershipSpec(), env: ENV, specPath: 'app-spec.json', workspaceDir: 'w', inspectComponents: true },
+    ports: () => verifyPorts(withCommand('Nowhere')),
+    shows: (r) => r.components.ok === false && r.components.summary === null && r.components.problems.length === 1,
+  },
+];
+
+// app.read is NATIVE (engine/operations/app-read.js): its producer is the engine's own read over the host's invocation ports, so a
+// branch is the command line's download of an app from the stateful fake environment, replayed to the registered operation
+// (helpers/app-read-replay.js). Its run takes no `safe` — the answer is one in both modes — so 'full' through the engine shows it.
+const nativeRead = (label, app, shows) => ({
+  op: 'app.read',
+  label,
+  native: async () => {
+    const recorded = await recordDownload({ root: makeTempDir('result-answers-read-'), ...app });
+    const { answer } = await runInNode(hostAnswering(recorded.sent), recorded.app, { diagnostics: 'full' });
+    assert.equal(answer.ok, true, `app.read (${label}), full: ${JSON.stringify(answer.error)}`);
+    return answer.result;
+  },
+  shows,
+});
+BRANCHES.push(
+  nativeRead('the kitchen-sink app, its page read with the parser', { guessedPage: true }, (r) => r.pages === 1 && typeof r.notRoundTripped === 'object' && r.publication.state === 'published'),
+  nativeRead('an app with secured columns, its field security reported', securedApp(), (r) => Array.isArray(r.fieldSecurityProfiles.omitted) && r.publication.state === 'published'),
+);
+// app.teardown.plan is NATIVE too: a branch is one case of the command line's plan oracle (helpers/teardown-plan-replay.js), replayed
+// to the registered operation. A failed preview is an answer under full diagnostics (the command line prints it) and a refusal under
+// safe, so 'full' shows both of its answers.
+const nativePlan = (label, name, shows) => ({
+  op: 'app.teardown.plan',
+  label,
+  native: async () => {
+    const recorded = await recordPlan(name, { root: makeTempDir('result-answers-plan-') });
+    const { answer } = await runPlanInNode(hostAnswering(recorded.sent), recorded, { diagnostics: 'full' });
+    assert.equal(answer.ok, true, `app.teardown.plan (${label}), full: ${JSON.stringify(answer.error)}`);
+    return answer.result;
+  },
+  shows,
+});
+BRANCHES.push(
+  nativePlan('the kitchen-sink app, its page proven by its creation receipt', 'pages', (r) => r.ok === true && r.dryRun === true && r.plan.length === r.lines.length && !('errors' in r)),
+  nativePlan('a preview whose page-ownership evidence is incomplete', 'malformed-receipt', (r) => r.ok === false && r.errors.length === 1 && r.lines.length === r.plan.length),
+);
+
+async function rawAnswers(branch) {
+  const op = OPERATIONS.find((o) => o.id === branch.op);
+  if (branch.native) {
+    assert.doesNotMatch(String(op.run).slice(0, String(op.run).indexOf(')')), /\bsafe\b/, `${branch.op}: its run takes no 'safe', so one mode shows its answer`);
+    return { op, answers: { full: await branch.native() } };
+  }
+  const full = await createEngine(branch.ports(), { profile: 'local', capabilities: [...CAPABILITIES], diagnostics: 'full', services }).run({ op: branch.op, input: branch.input });
+  assert.equal(full.ok, true, `${branch.op} (${branch.label}), full: ${JSON.stringify(full.error)}`);
+  const admitted = snapshot(branch.input, PROFILES.local.limits);
+  assert.ok('value' in admitted, `${branch.op} (${branch.label}): the input is admitted`);
+  const failure = (code, message) => { throw new Error(`${branch.op} (${branch.label}): the operation failed with ${code}: ${message}`); };
+  const safe = await op.run({ input: admitted.value, ports: branch.ports(), warn: () => {}, failure, CODES, call: {}, copy, facts, safe: true });
+  return { op, answers: { full: full.result, safe } };
+}
+
+test('every operation has a branch here', () => {
+  assert.deepEqual(OPERATIONS.map((o) => o.id).filter((id) => !BRANCHES.some((b) => b.op === id)), []);
+});
+
+test("the final raw answer of every operation, on each of its producers' branches and in both modes, declares every field it has", async () => {
+  for (const branch of BRANCHES) {
+    const { op, answers } = await rawAnswers(branch);
+    for (const [mode, answer] of Object.entries(answers)) {
+      const label = `${branch.op} (${branch.label}), ${mode}`;
+      assert.ok(branch.shows(answer), `${label}: the branch answered something else: ${JSON.stringify(answer).slice(0, 300)}`);
+      assert.deepEqual(undeclared(op.result, answer), [], `${label}: the operation answers a field its schema does not declare`);
+    }
+  }
+});
+
+test("a hosted plan keeps the push preview's fixed disclaimer, the producer's own words", async () => {
+  const branch = BRANCHES.find((b) => b.label === 'a dry run with the real, empty push preview');
+  for (const profile of ['local', 'hosting']) {
+    const safe = await createEngine(branch.ports(), { profile, capabilities: [...CAPABILITIES] }).run({ op: branch.op, input: branch.input });
+    assert.equal(safe.ok, true, `${profile}: ${JSON.stringify(safe.error)}`);
+    assert.equal(safe.result.payload.pushPreview.disclaimer, DISCLAIMER, profile);
+  }
+});

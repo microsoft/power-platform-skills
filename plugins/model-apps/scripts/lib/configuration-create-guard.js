@@ -20,7 +20,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { BuildHalt } = require('./entity-provision.js');
 const { RETRY } = require('./retry-policy.js');
-const { appUniqueName } = require('./app-unique-name.js');
+const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
 
 const lower = (s) => String(s).toLowerCase();
 

@@ -7,8 +7,8 @@ const { spawnSync } = require('node:child_process');
 
 const scriptPath = path.join(__dirname, '..', 'add-page-to-solution.js');
 const scriptSrc = fs.readFileSync(scriptPath, 'utf8');
-// How a page joins a solution — the read of its component type and its add — is lib/page-solution.js, shared by every path that adds a page.
-const pageSolutionSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'page-solution.js'), 'utf8');
+// How a page joins a solution — the read of its component type and its add — is engine/features/pages/solution.js, shared by every path that adds a page.
+const pageSolutionSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'features', 'pages', 'solution.js'), 'utf8');
 
 test('adds appmodule (80) with required components', () => {
   assert.match(scriptSrc, /APPMODULE_COMPONENT_TYPE\s*=\s*80/);

@@ -8,6 +8,17 @@ evidence and trade-offs behind a change live in its PR, in `docs/`, or in the li
 ## [Unreleased]
 
 - **Custom page telemetry enabled by default:** `/genpage` can instrument pages with Application Insights when you explicitly ask to measure or track something. Set `GENPAGE_ENABLE_CUSTOM_TELEMETRY=0` to disable it for a run; plugin usage telemetry is unchanged.
+- **Node builds use the new build engine.**
+- **Safer teardown:** dry runs only read; applies hold back publishes they cannot prove safe and stop before deleting the app if page ownership is unclear.
+- **New dashboards are published** by the build and never deleted; a dashboard whose creation could not be confirmed waits for your decision (`docs/plain-dashboard-publication.md`).
+- **After a lost answer,** a rule or flow conflict is not resent but left unknown until checked; a lost state change names its fix.
+- **Forms, views and dashboards are created once:** after a lost, timed-out or rate-limited (429) answer the build stops instead of creating again; the stop or the next run names the row and the approval or step that finishes it.
+- **Publish stops say what was sent:** the next run checks once whether a lost table publish landed, else repeats the approval. An app is not written while its table awaits an unfinished managed change.
+- A chart already live no longer owes a publish.
+- **Unpublished web resource edits are kept:** a rebuild stops before overwriting a declared web resource that has unpublished changes.
+- **Downloading a draft app by id records its baseline:** once it is published, rebuilds keep nav titles and icons later changed in the designer.
+- **Found, not created:** a solution found by name, or a sample-data group with nothing to write, prints `(exists — reuse)`.
+- **Verify catches more:** unpublished base-language dashboard captions, a refused app publish, and a blank declared view name (which builds refuse before any create).
 
 ## [2.28.0]
 

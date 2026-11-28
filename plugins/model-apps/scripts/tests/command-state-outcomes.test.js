@@ -7,7 +7,7 @@
 //   - ROW_OUTCOMES is closed and checked against the facts at run time: `record` is the one boundary a row's outcome is set through, and
 //     checkRowRecord throws on a value the list does not name, or one the row's facts do not show.
 //   - The wording inventory is a case-insensitive literal-text inventory: it reads every string, template and regular-expression literal of
-//     the writer's sources with the plugin's own lexer (lib/source-literals.js), whatever the quotes, and fails where one says a listed claim
+//     the writer's sources with the plugin's own lexer (engine/features/pages/source-literals.js), whatever the quotes, and fails where one says a listed claim
 //     word (accept, acknowledge, save, outcome unknown, written by this build, each with the inflections CLAIM_WORDS lists) outside the one
 //     vocabulary. It reads literal text only — no constant folding or call-graph analysis — so it is backed by the behavioural tests above,
 //     which check the actual messages, a real halt that sent nothing among them.
@@ -17,7 +17,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const Module = require('node:module');
-const { blankLiterals, commentRanges } = require('../lib/source-literals.js');
+const { blankLiterals, commentRanges } = require('../../engine/features/pages/source-literals.js');
 const LIB = path.join(__dirname, '..', 'lib', 'command-state-run.js');
 const { ROW_OUTCOMES, DRIFT_BEFORE, ROW_MESSAGES, renderRowHistory, checkRowRecord, createCommandStatePublicationObserver } = require(LIB);
 

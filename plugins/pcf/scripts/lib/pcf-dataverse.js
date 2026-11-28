@@ -1,9 +1,6 @@
 'use strict';
 
-const fs = require('node:fs');
-
 const { createAzHttpClient } = require('./sdk-http-client.js');
-const { guardWorkspaceStorage } = require('./output-redaction.js');
 const { odataLit } = require('./odata.js');
 
 const CUSTOM_CONTROL_SELECT = ['customcontrolid', 'name', 'version', 'componentstate', 'ismanaged'];
@@ -16,13 +13,22 @@ const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 // references, so an empty result is never a "safe to delete" verdict for a PCF control.
 const WHERE_USED_CAVEAT = "registered solution dependencies only — not proof of Liquid or text references; an empty result is not 'safe to delete'";
 
+// PCF only reads: a handful of row queries and two governed reads (a form's FormXML and a control's registered dependents). It
+// edits no artifact, so it uses the SDK's native families on one connection — Records for the queries, Discovery for the reads —
+// and no authoring session: no workspace is opened or written, so `workspaceDir` is kept only for the callers' signature.
+// One connection per call of this factory: the SDK keeps no lookup between family calls (a query reads the table's
+// EntitySetName each time), and a connection needs no disposal (MIGRATION-v2.md, "Dispose the session; a connection needs none").
 async function makePcfSdk(env, workspaceDir, httpClient = createAzHttpClient(env)) {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
-  fs.mkdirSync(workspaceDir, { recursive: true });
-  // Every file the SDK writes into its workspace goes through the storage's `writeTextAtomic`; guarded, none of them can carry an access token this process obtained (lib/output-redaction.js) — as in model-apps' factory.
-  const sdk = createMakerSdk({ workspaceStorage: guardWorkspaceStorage(createNodeWorkspaceStorage(workspaceDir)), instanceUrl: env, httpClient });
-  await sdk.initWorkspace();
-  return sdk;
+  const { createDataverseConnection, createRecordsApi, createDiscoveryApi } = require('./sdk-core.js');
+  // `deadlockResend: false`: the HTTP client (lib/sdk-http-client.js) already re-sends a read answered 5xx, a deadlock victim
+  // included, so the SDK sends each read once and the two layers never multiply.
+  const connection = createDataverseConnection({ instanceUrl: env, httpClient, deadlockResend: false });
+  const records = createRecordsApi(connection);
+  const discovery = createDiscoveryApi(connection);
+  return {
+    queryRecords: (table, options) => records.queryRecords(table, options),
+    readResource: (request) => discovery.readResource(request),
+  };
 }
 
 async function findCustomControl(sdk, name) {
@@ -95,16 +101,19 @@ function formTypePredicate(typeList) {
 async function readFormXml(sdk, formId, opts = {}) {
   const layer = opts.layer || 'published';
   if (layer !== 'draft' && layer !== 'published') throw new Error(`Unsupported FormXML layer '${layer}'`);
-  // The SDK has no layer-selecting RetrieveUnpublished form read: a plain systemform GET returns
-  // the published layer, while draft reads need the RetrieveUnpublished bound function. Retire this
-  // raw read when the SDK adds a form-layer reader that models both draft and published FormXML.
+  // A plain systemform GET returns the published layer; the draft needs the RetrieveUnpublished bound function, which the
+  // SDK's governed read takes only on its `unpublished` plane. Both are catalogued routes of Discovery readResource.
   const path = layer === 'draft'
     ? `/systemforms(${formId})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formxml`
     : `/systemforms(${formId})?$select=formxml`;
-  const res = await sdk.dataverse.get(path);
-  if (!isSuccess(res)) throw new Error(`FormXML for ${formId} (${layer}) could not be read (HTTP ${res && res.status})`);
-  // sdk.dataverse.get for both form reads returns:
-  // { status: 200, body: { formxml: '<form>...</form>', '@odata.etag'?: 'W/"..."' } }.
+  let res;
+  try {
+    res = await sdk.readResource({ path, response: 'json', plane: layer === 'draft' ? 'unpublished' : 'published' });
+  } catch (err) {
+    throw new Error(`FormXML for ${formId} (${layer}) could not be read (${errorReason(err)})`, { cause: err });
+  }
+  // readResource answers both form reads as:
+  // { kind: 'json', status: 200, body: { formxml: '<form>...</form>' }, paging: { complete: true, pagesRead: 1 } }.
   const xml = res && res.body && res.body.formxml;
   if (typeof xml !== 'string') throw new Error(`FormXML for ${formId} (${layer}) was missing from the response`);
   return xml;
@@ -113,10 +122,8 @@ async function readFormXml(sdk, formId, opts = {}) {
 async function dependentsOf(sdk, customControlId) {
   const path = `/RetrieveDependentComponents(ObjectId=@o,ComponentType=@t)?@o=${customControlId}&@t=66`;
   try {
-    // The SDK has no RetrieveDependentComponents method for solution dependency reads. Retire this
-    // raw read when the SDK adds one so PCF where-used can use the modeled surface.
-    const res = await sdk.dataverse.get(path);
-    if (!isSuccess(res)) return { ok: false, reason: responseReason(res) };
+    // RetrieveDependentComponents is a catalogued read function of Discovery readResource, aliases included.
+    const res = await sdk.readResource({ path, response: 'json' });
     // RetrieveDependentComponents returns `dependency` entities, for example:
     // { value: [{ dependentcomponenttype: 60, dependentcomponentobjectid: '<systemformid>',
     //             requiredcomponenttype: 66, requiredcomponentobjectid: '<customcontrolid>' }] }.
@@ -188,21 +195,17 @@ function isGuid(value) {
   return GUID_RE.test(String(value || ''));
 }
 
-function isSuccess(res) {
-  return !!res && res.status >= 200 && res.status < 300;
-}
-
-function responseReason(res) {
-  const status = res && res.status;
-  const body = res && res.body;
-  // Dataverse errors usually arrive as { error: { message } }; some surfaces preserve the
-  // capitalized envelope { Error: { message } }, and local fakes may return { message } directly.
-  const message = body && (body.error && body.error.message || body.Error && body.Error.message || body.message);
-  return message ? `HTTP ${status}: ${String(message).slice(0, 200)}` : `HTTP ${status}`;
-}
-
+// A failed SDK read throws a ConnectionError whose message names the status, the URL and the server's message:
+//   "HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveDependentComponents(...)?@o=<id>&@t=66: boom"
+//   "HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/systemforms(<id>)?$select=formxml: request failed"
+// ("request failed" when the answer carried no Dataverse error message). The reason keeps the status and the server's
+// message, as the raw read's did ("HTTP 500: boom", "HTTP 404"); the URL is left out because it repeats the
+// environment's host into the command's output. Any other error keeps its message.
 function errorReason(err) {
-  return (err && err.message) ? String(err.message).slice(0, 200) : 'read failed';
+  const message = err && err.message ? String(err.message) : '';
+  const http = /^HTTP (\d{3}) from \S+: ([\s\S]*)$/.exec(message);
+  if (http) return http[2] === 'request failed' ? `HTTP ${http[1]}` : `HTTP ${http[1]}: ${http[2].slice(0, 200)}`;
+  return message ? message.slice(0, 200) : 'read failed';
 }
 
 module.exports = {

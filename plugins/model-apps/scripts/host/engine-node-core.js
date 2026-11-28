@@ -1,0 +1,227 @@
+'use strict';
+// The Node host of the model-apps engine (engine/index.js) over the ports its caller injects: what the engine may not reach for
+// itself — the legacy implementations the operations still delegate to, the capabilities a machine with the plugin installed has,
+// and the rollout flags read from this plugin's own switches — and the engine services (Node's URL parser and this plugin's
+// version). The engine stays free of Node; this file is where Node meets it.
+//
+// A CLI shim calls createNodeEngine({ env, legacy, environment }) with the legacy functions it ALREADY holds (its own module-scope
+// bindings), and never has them re-required here: several tests load a CLI with stubbed requires (tests/helpers/cli-harness.js
+// loadCli), and a port fetched from the real module would bypass those stubs. `env` is passed in for the same reason — the sandbox
+// replaces `process`, and this file must not read the real one behind it.
+//
+// This module names none of the command-line scripts and none of the build: a shim that injects its own ports (verify among them)
+// loads only what it injects. The one-process dispatcher's default ports, which load the scripts on first use, are wired by
+// host/engine-node-host.js over this module; only a caller that wants those defaults requires it.
+
+const { createEngine } = require('../../engine/index.js');
+const featureFlags = require('../lib/feature-flags.js');
+const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
+const { createNodeUrl } = require('./node/url.js');
+const { pluginVersion } = require('../lib/app-spec.js');
+
+// The capabilities a machine with the plugin installed has. In this first cut the legacy implementations still do their own file,
+// network and process work, so these objects say only THAT the host can — they are not yet the conduit the work goes through,
+// except where a port adds a method (environment.readAppAccess, environment.verifyDeployment).
+const NODE_CAPABILITIES = Object.freeze({
+  // 'files' also carries the one method an engine operation calls on it: spec.lint asks which page and web resource source files
+  // the spec names are missing from the app folder (content-hash.js, the check the build runs). Loaded on the call, so a command
+  // that never lints an app folder never loads the hashing module.
+  files: Object.freeze({ kind: 'node-fs', appSourceFileErrors: (spec, appDir) => require('../lib/content-hash.js').appSourceFileErrors(spec, appDir) }),
+  environment: Object.freeze({ kind: 'az-cli' }),
+  external: Object.freeze({ kind: 'pac-az' }),
+  browser: Object.freeze({ kind: 'playwright' }),
+  compiler: Object.freeze({ kind: 'vendored-typescript' }),
+  journal: Object.freeze({ kind: 'workspace-files' }),
+});
+
+/**
+ * The rollout flags, as data: the GenPage flags (feature-flags.js: env var, then the committed file, then off) and the declared
+ * feature switches (declared-features.js), the latter under `declared:<name>` — the names engine/features/spec-features.js uses.
+ * @param {Record<string, string | undefined>} env
+ */
+function rolloutFlags(env) {
+  const flags = {};
+  for (const name of featureFlags.KNOWN_FLAGS) flags[name] = featureFlags.isEnabled(name, { env });
+  for (const [name, on] of Object.entries(DECLARED_FEATURES)) flags[`declared:${name}`] = on === true;
+  return flags;
+}
+
+// A CLI passes `process.env`. A test sandbox may stand in a `process` that has none; that reads as "no overrides" (the committed
+// flag values), never as the real environment behind the sandbox.
+const hostEnv = (options) => (options.env && typeof options.env === 'object' ? options.env : {});
+
+// The engine admits plain data only (engine/snapshot.js: no undefined, no Set or Map, no class instance), and a CLI's request is
+// not quite that: build-model-app.js passes its approvals as Sets, its deployment bindings as Maps, and leaves an option it was not
+// given as `undefined`. This turns such a request into the plain data it stands for, the way JSON would carry it:
+//   { input: { options: { authorizedDestructive: new Set(['x']), sampleData: undefined,
+//                         configurationBindings: { environmentVariables: new Map([['k', { value: 'v' }]]) } } } }
+//   →  { input: { options: { authorizedDestructive: ['x'], configurationBindings: { environmentVariables: [['k', { value: 'v' }]] } } } }
+// An undefined property is left out (an absent key reads the same). A Set becomes the list of its members and a Map the list of
+// its [key, value] entries ONLY at ENCODED_POSITIONS, the plan options that engine/operations/app-plan.js PLAN_OPTIONS rebuilds;
+// there, a value that is not that collection or a list (an object, even one with a "length"; a collection of the other kind; a
+// proxy) is passed on unchanged, so the engine refuses it by its type rather than the encoder guessing a list from the position.
+// A Set or a Map anywhere else is passed as it is, for the engine to refuse, as is anything that is not plain data: an object with
+// an accessor, a symbol or a hidden key, a custom prototype, a list with an accessor entry. A list is copied by index, 0 to its
+// length, as JSON carries one: a named key on it is left out (migrateAppSpec on a spec that is a list, [], sets schemaVersion on the
+// list, and the command line has always handed the engine just the entries), and a hole stays undefined, for the engine to refuse.
+// A cycle is kept as a cycle.
+//
+// Each object's own properties are read once, as descriptors (no getter runs), and copied by DEFINING own keys — never by
+// assignment, which for a key "__proto__" would set the copy's prototype instead (JSON.parse makes "__proto__" an own data key).
+// The walk is iterative, so any depth a parsed file has is copied without overflowing the stack.
+const ENCODED_POSITIONS = Object.freeze([
+  ...['authorizedDestructive', 'authorizedAdoption', 'authorizedOverwrite', 'authorizedWebResourceAdoption', 'authorizedWebResourceOverwrite',
+    'publicationRisk', 'configurationApprovals', 'configurationRetirements'].map((name) => ({ path: ['input', 'options', name], kind: 'set' })),
+  ...['rows', 'tables'].map((name) => ({ path: ['input', 'options', 'commandStateApprovals', name], kind: 'set' })),
+  ...['environmentVariables', 'connectionReferences'].map((name) => ({ path: ['input', 'options', 'configurationBindings', name], kind: 'map' })),
+].map((p) => Object.freeze({ path: Object.freeze(p.path), kind: p.kind })));
+const POSITION_DEPTH = Math.max(...ENCODED_POSITIONS.map((p) => p.path.length));
+const KIND_AT = new Map(ENCODED_POSITIONS.map((p) => [JSON.stringify(p.path), p.kind]));
+
+// The own entries of a plain object or a dense list, as [key, value] pairs, or null when the value is to be passed as it is.
+function plainEntries(value) {
+  let descriptors;
+  let proto;
+  let list;
+  try {
+    // Array.isArray throws on a revoked proxy, as the two reads below may on any proxy: such a value is passed as it is.
+    list = Array.isArray(value);
+    proto = Object.getPrototypeOf(value);
+    descriptors = Object.getOwnPropertyDescriptors(value);
+  } catch {
+    return null;
+  }
+  const entries = [];
+  if (list) {
+    for (let i = 0; i < descriptors.length.value; i += 1) {
+      const d = descriptors[i];
+      if (d && !('value' in d)) return null;
+      entries.push([i, d ? d.value : undefined]);
+    }
+    return Object.assign(entries, { list: true });
+  }
+  if (proto !== Object.prototype && proto !== null) return null;
+  for (const key of Reflect.ownKeys(descriptors)) {
+    const d = descriptors[key];
+    if (typeof key !== 'string' || !('value' in d) || !d.enumerable) return null;
+    if (d.value !== undefined) entries.push([key, d.value]);
+  }
+  return Object.assign(entries, { nullProto: proto === null });
+}
+
+// The members of a real Set, or the [key, value] entries of a real Map, or null for anything else. The iterators are the built-in
+// ones, called on the value itself (a brand check, no proxy trap, no overridden Symbol.iterator), so this runs no caller code;
+// a value that is not that collection throws on the call and is passed on as it is.
+function collectionEntries(kind, value) {
+  try {
+    const iterator = kind === 'set' ? Set.prototype.values.call(value) : Map.prototype.entries.call(value);
+    const entries = [];
+    for (let step = iterator.next(); !step.done; step = iterator.next()) entries.push([entries.length, kind === 'set' ? step.value : [...step.value]]);
+    return entries;
+  } catch {
+    return null;
+  }
+}
+
+function encodeRequest(request) {
+  const ancestors = new Map();
+  const stack = [];
+  // The encoded form of `value` at `path` (null past the deepest position): a value now, or a frame whose copy is filled below.
+  const enter = (value, path) => {
+    if (value === null || typeof value !== 'object') return { value };
+    if (ancestors.has(value)) return { value: ancestors.get(value) };
+    const kind = path ? KIND_AT.get(JSON.stringify(path)) : undefined;
+    // At a plan option's position, only the collection itself or a real list is converted; anything else there (an object, even
+    // one with a "length", a collection of the other kind, a proxy) is passed on unchanged, for the engine to refuse by its type.
+    const collected = kind ? collectionEntries(kind, value) : null;
+    const entries = collected || plainEntries(value);
+    if (!entries || (kind && !collected && !entries.list)) return { value };
+    const copy = collected || entries.list ? [] : entries.nullProto ? Object.create(null) : {};
+    ancestors.set(value, copy);
+    stack.push({ value, copy, entries, next: 0, path });
+    return { value: copy };
+  };
+  const root = enter(request, []);
+  while (stack.length) {
+    const frame = stack[stack.length - 1];
+    if (frame.next === frame.entries.length) {
+      ancestors.delete(frame.value);
+      stack.pop();
+      continue;
+    }
+    const [key, child] = frame.entries[frame.next];
+    frame.next += 1;
+    const path = frame.path && frame.path.length < POSITION_DEPTH ? [...frame.path, key] : null;
+    Object.defineProperty(frame.copy, key, { value: enter(child, path).value, enumerable: true, writable: true, configurable: true });
+  }
+  return root.value;
+}
+
+/**
+ * @param {object} options
+ * @param {Record<string, string | undefined>} [options.env] the environment variables rollout flags are read from (pass process.env)
+ * @param {object} [options.legacy] the legacy implementations the requested operations delegate to
+ * @param {object} [options.environment] methods of the environment port (readAppAccess, verifyDeployment)
+ * @param {object} [options.files] methods of the files port (appSourceFileErrors), in place of this host's own
+ * @param {object} [options.tokens] a token source for the engine (engine/tokens.js); with one, each run's own tokens are scrubbed from
+ *   its envelope
+ * @param {string} [options.profile] 'local', the default and the only one — this host is the command line
+ * @param {string[]} [options.capabilities] which capabilities to supply (default: all a Node host has)
+ * @param {string} [options.pluginVersion] the version the engine's 'facts' service is given in place of this plugin's own
+ * @param {boolean} [options.defaults] fill the ports the caller did not give from `fill` (only host/engine-node-host.js passes one)
+ * @param {{ legacy: () => object, environment: () => object, tokens: (env: object) => object }} [fill] the default ports, as factories:
+ *   each is called only at the point that needs it, so a capability that is not supplied never has its default made or its port read
+ */
+function createNodeEngine(options, fill = null) {
+  // `options` is read property by property, by name, in this order — never copied or spread — so an inherited profile or capability
+  // list counts and an own property this function does not name is never evaluated (a getter included).
+  const { legacy = {}, environment = {}, files = {}, defaults = false, profile = 'local' } = options;
+  // This host is the command line: its ports are this machine's files, `az` and browser, and its diagnostics are full. A service
+  // builds its own host with its own ports under `hosting`; it never borrows this one. The name is checked before any default is
+  // made, so a refused profile constructs nothing.
+  if (profile !== 'local') throw new TypeError(`createNodeEngine: the Node host is the command line and runs the 'local' profile only (got ${JSON.stringify(profile)})`);
+  const filled = defaults && fill ? fill : null;
+  const env = hostEnv(options);
+  const supplied = options.capabilities || Object.keys(NODE_CAPABILITIES);
+  const ports = { legacy: { ...(filled ? filled.legacy() : {}), ...legacy } };
+  for (const name of supplied) if (Object.prototype.hasOwnProperty.call(NODE_CAPABILITIES, name)) ports[name] = NODE_CAPABILITIES[name];
+  if (ports.environment) ports.environment = { ...ports.environment, ...(filled ? filled.environment() : {}), ...environment };
+  if (ports.files) ports.files = { ...ports.files, ...files };
+  // The capability names are read off the bindings just made, so the metadata and the ports cannot disagree (one source). The
+  // engine still checks, once a request is admitted, that each capability it needs is bound.
+  const capabilities = Object.keys(NODE_CAPABILITIES).filter((name) => Object.prototype.hasOwnProperty.call(ports, name));
+  // The dispatcher's engine reads each token once per identity and environment for the whole batch, and scrubs each run's own tokens
+  // from that run's envelope (engine/tokens.js, engine/redaction.js). A CLI shim is given neither: it is a process per step, and keeps
+  // dataverse-auth.js's per-process memo and output-redaction.js's process-wide guard exactly as they are.
+  const tokens = options.tokens || (filled ? filled.tokens(env) : null);
+  if (tokens) {
+    ports.tokens = tokens;
+    ports.redact = require('../lib/output-redaction.js').redactTokens;
+  }
+  // 'full': this host runs on the maker's own machine and prints a failure's own text, as the command line did before the engine;
+  // an engine in a service keeps the default ('safe') and answers a throw with the engine's projection instead.
+  // `capabilities` tells the engine, as inert metadata, which of the ports above it has, so it never looks one up on the ports.
+  // The engine services: Node's WHATWG URL parser, for the App Spec contract's URL rules, and this plugin's own version, read from
+  // its manifest once, here. Null when it cannot be read: the engine then has no 'facts' service and refuses the operations that
+  // need it by name (SERVICE_UNAVAILABLE) — an unreadable running version is not a finding about the spec. `options.pluginVersion`
+  // is a caller's version in its place, given only where the caller has shown the version is never compared (app-teardown-plan.js).
+  const version = options.pluginVersion !== undefined ? options.pluginVersion : pluginVersion();
+  const services = { url: createNodeUrl(), facts: { pluginVersion: version } };
+  const engine = createEngine(ports, { profile, capabilities, rollout: rolloutFlags(env), diagnostics: 'full', services });
+  return Object.freeze({ describe: engine.describe, run: (request, hooks) => engine.run(encodeRequest(request), hooks) });
+}
+
+/**
+ * What a CLI shim does with an envelope that is not ok and that it has no printing of its own for: the implementation's own error
+ * is thrown again, so it reaches the handler that printed it before the engine existed (the script's `main().catch`, or Node's own
+ * uncaught-error report); a refusal becomes an Error carrying the engine's code.
+ */
+function rethrow(envelope) {
+  const { error } = envelope;
+  if (error && error.cause !== undefined) throw error.cause;
+  const failure = new Error(error ? `${error.code}: ${error.message}` : 'the engine returned no result');
+  if (error) failure.code = error.code;
+  throw failure;
+}
+
+module.exports = { createNodeEngine, encodeRequest, ENCODED_POSITIONS, rolloutFlags, rethrow, NODE_CAPABILITIES };

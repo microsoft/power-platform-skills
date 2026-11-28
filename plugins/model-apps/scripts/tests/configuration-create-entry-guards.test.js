@@ -13,7 +13,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { appFolder, command, settle, ENV } = require('./helpers/build-command-harness.js');
-const { appUniqueName } = require('../lib/app-unique-name.js');
+const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
 const A = require('../lib/configuration-artifacts.js');
 const P = require('../lib/configuration-create-plan.js');
 const S = require('../lib/configuration-create-state.js');
@@ -207,6 +207,30 @@ test('the build command validates --acknowledge-quarantined-configuration and ha
   const stale = await settle(command(folder, { argv: ['--acknowledge-quarantined-configuration', '00000000-0000-4000-8000-000000000000'] }));
   halts('configuration-create-approval-stale')(stale.thrown);
   // The quarantine and its archive are kept, whatever was acknowledged.
+  assert.ok(fs.existsSync(path.join(folder.workspaceDir, `configuration-create-state.quarantine.${id}.json`)));
+  assert.ok(fs.existsSync(path.join(folder.workspaceDir, `configuration-create-state.unreadable.${id}.bin`)));
+});
+
+test('a dry run validates --acknowledge-quarantined-configuration too: a valid one clears the quarantine finding, a stale one is named', async () => {
+  // A dry run reaches the build through the engine's app.plan operation, so this proves the acknowledgment crosses it.
+  const folder = appFolder(spec());
+  fs.mkdirSync(folder.workspaceDir, { recursive: true });
+  const id = quarantine(folder.workspaceDir);
+  const unacknowledged = command(folder, { apply: false });
+  await settle(unacknowledged);
+  assert.equal(unacknowledged.printed.payload.configurationCreate.code, 'configuration-create-quarantined');
+
+  const acknowledged = command(folder, { apply: false, argv: ['--acknowledge-quarantined-configuration', id] });
+  await settle(acknowledged);
+  assert.ok(acknowledged.calls.includes('engine'), acknowledged.calls.join(','));
+  assert.equal(acknowledged.printed.payload.configurationCreate, undefined, JSON.stringify(acknowledged.printed.payload.configurationCreate));
+  assert.doesNotMatch(acknowledged.cli.stderrText(), /An --apply of this App Spec stops here/);
+
+  const stale = command(folder, { apply: false, argv: ['--acknowledge-quarantined-configuration', '00000000-0000-4000-8000-000000000000'] });
+  await settle(stale);
+  assert.equal(stale.printed.payload.configurationCreate.code, 'configuration-create-approval-stale');
+  assert.match(stale.cli.stderrText(), /An --apply of this App Spec stops here/);
+  // A dry run keeps the quarantine and its archive, whatever was acknowledged.
   assert.ok(fs.existsSync(path.join(folder.workspaceDir, `configuration-create-state.quarantine.${id}.json`)));
   assert.ok(fs.existsSync(path.join(folder.workspaceDir, `configuration-create-state.unreadable.${id}.bin`)));
 });

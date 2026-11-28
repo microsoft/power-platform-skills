@@ -7,6 +7,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
+const { leaseCreates } = require('./helpers/plain-configuration-lease.js');
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const runSdkBuild = inOwnFolder(require('../lib/sdk-build.js').runSdkBuild);
 const { commandRow, json, ORIGIN, APP_ID } = require('./helpers/command-state-org.js');
@@ -625,4 +626,27 @@ test('a retry of the build keeps the write its earlier attempt sent: never "not 
     assert.ok(out.row.facts.length > 0, c.what);
     assert.doesNotMatch(facts, /W\/"|etag|version|token|approval|message/i, c.what);
   }
+});
+test('the command rows\' reader comes only from the lease\'s client on the engine route: a reader passed in the options is refused before anything is read, and today\'s route still takes it', async () => {
+  const { createEngineEntry } = require('../lib/sdk-build.js');
+  const { BUILD_ENTRY_CODES } = require('../lib/sdk-build-entry.js');
+  const { inOwnFolder: own } = require('./helpers/own-app-folder.js');
+  const dry = { apply: false, phases: ['commands'], env: ORIGIN, emit: () => {}, warn: () => {} };
+  const engine = async (h, opts) => {
+    const pair = createEngineEntry();
+    const { sdk } = h.mockSdk();
+    return own(pair.run)(specFor(), { ...dry, ...opts }, pair.seal(Object.freeze({}), { state: () => 'ready', sdk, provisionSdk: sdk, creates: leaseCreates, bound: {} }));
+  };
+  const refusedHere = harness();
+  await assert.rejects(engine(refusedHere, { commandStateTransport: refusedHere.transport, commandStateClient: refusedHere.client }),
+    (e) => e.code === BUILD_ENTRY_CODES.REFUSED && /commandStateTransport/.test(e.message));
+  assert.deepStrictEqual(refusedHere.org.requests, [], 'a refused run reads no command row');
+  const leased = harness();
+  const res = await engine(leased, { commandStateClient: leased.client });
+  assert.strictEqual(res.commandStatePlan.status, 'planned');
+  assert.ok(leased.org.requests.length > 0, 'the lease\'s client read the rows');
+  const today = harness();
+  const { res: ambient, error } = await today.build(specFor(), { ...dry, commandStateTransport: today.transport });
+  assert.ifError(error);
+  assert.strictEqual(ambient.commandStatePlan.status, 'planned', 'today\'s route still reads through a reader its caller passed');
 });

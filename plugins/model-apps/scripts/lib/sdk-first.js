@@ -14,6 +14,7 @@ const fs = require('node:fs');
 const auth = require('./dataverse-auth.js');
 const { createAzHttpClient } = require('./sdk-http-client.js');
 const { makeTempWorkspace } = require('./temp-workspace.js');
+const { disposeSdk } = require('../../engine/transport/sdk-lifetime.js');
 const { TOKEN_UNAVAILABLE, PowerAppsClientError } = require('./power-apps-service-client.js');
 
 // The codes with which the SDK's connection and connector reads (api/ConnectivityApi.ts, api/connectivityRouter.ts, api/connectivityShared.ts and
@@ -81,9 +82,11 @@ function connectivityRefusal(error) {
 // which refuses before any request or sends one): a re-vendored SDK that changes the rule fails there, not in front of a user.
 //   <name>.crmtest.dynamics.com            Test
 //   <name>.crm<N>.dynamics.com             Public — N is a number or nothing (crm, crm4, crm11) — except N = 9, which is GCC
-//   anything else                          Unsupported: GCC High, DoD, China, a custom domain, a port, text that is not a URL
-// What is read is the HOST, lower-cased, as `new URL(...).host` gives it: a port is part of it, so it never matches, and user information is not. `crm9` is a comparison of
+//   anything else                          Unsupported: GCC High, DoD, China, a custom domain, a port
+// What is read is the HOST, lower-cased, as `new URL(...).host` gives it: a port is part of it, so it never matches. `crm9` is a comparison of
 // the digits as TEXT, so `crm09` is Public to the SDK and to this. The families are Dataverse's own, which dataverseOrigin (lib/dataverse-auth.js) lists with their source.
+// Before this rule the v2 SDK refuses, when it is made (INVALID_ARGUMENT), an instance URL that is not an absolute http(s) origin — credentials, a trailing dot, text that is
+// not a URL. dataverseOrigin rejects every one of those first, so the plugin never hands the SDK one, and this rule is not asked about them.
 const PUBLIC_ORG_HOST = /^[a-z0-9-]+\.crm(\d*)\.dynamics\.com$/;
 const TEST_ORG_HOST = /^[a-z0-9-]+\.crmtest\.dynamics\.com$/;
 function connectivityCloudOf(instanceUrl) {
@@ -131,11 +134,28 @@ function connectivityRouteRefusal(env) {
 // Whether a Power Apps token can be had at all, before an SDK is made — read beside the Dataverse token the SDK's first request needs
 // (both start an Azure CLI process, seconds each on a cold Windows machine, and are kept for the rest of the run). Without one the
 // route cannot be used on this machine, and a machine with no Azure CLI is told so here, not after a throwaway workspace and an org read.
+// Either read that outlasts its timeout ends its Azure CLI's whole tree (lib/dataverse-auth.js). With `deps.onProcessEnd` (lib/exit-cleanup.js's,
+// handed in by an entry script that loads it: connector.js, download-model-app.js), the process ending while the two are read ends both trees too and is a
+// CANCELLATION, thrown: an absent token here starts pac (sdkFirst), and a run that is being stopped must not start another CLI. It is not
+// required here: this module is on the build command's own reach, which must not grow, so a caller that hands nothing in reads as before.
 async function powerAppsPreflight(env, deps = {}) {
   const dataverseToken = deps.getAuthTokenAsync || auth.getAuthTokenAsync;
   const powerAppsToken = deps.getPowerAppsTokenAsync || auth.getPowerAppsTokenAsync;
   const message = deps.powerAppsTokenFailureMessage || auth.powerAppsTokenFailureMessage;
-  const [, token] = await Promise.all([dataverseToken(env), powerAppsToken()]);
+  const { onProcessEnd } = deps;
+  if (typeof onProcessEnd !== 'function') {
+    const [, read] = await Promise.all([dataverseToken(env), powerAppsToken()]);
+    return read ? null : { code: TOKEN_UNAVAILABLE, message: message() };
+  }
+  let ended = false;
+  const release = onProcessEnd(() => { ended = true; });
+  let token;
+  try {
+    [, token] = await Promise.all([dataverseToken(env, { onProcessEnd }), powerAppsToken({ onProcessEnd })]);
+  } finally {
+    release();
+  }
+  if (ended) throw Object.assign(new Error('The run was stopped while the Azure CLI tokens were being read; pac was not started.'), { name: 'CancelledError', code: 'CANCELLED' });
   return token ? null : { code: TOKEN_UNAVAILABLE, message: message() };
 }
 
@@ -164,6 +184,7 @@ const connectivity = Object.freeze({
  *   whether the route is usable at all (a refusal skips the SDK)
  * @param {object} [plan.sdkOptions] - more options for `createMakerSdk`
  * @param {(env: string) => object} [plan.httpClient] - the org's HttpClient, when the read needs other than the plain az-token one
+ * @param {(env: string) => object} [plan.clientDeps] - else what the plain az-token client is made with (the entry script's socket: host/node-transport.js nodeTransport)
  * @param {object} [deps] - test seams: `sdkModule` ({ createMakerSdk, createNodeWorkspaceStorage }), `httpClient`, and the preflight's token reads
  * @returns {Promise<{ source: 'sdk', value: any } | { source: 'pac', value: any, fallback: {code: string, message: string}, warnings?: string[] }>}
  *   `warnings` (only when there are some) are the SDK's cleanup warnings of the refused attempt — what it could not clean up before it refused — carried across the fallback; when pac fails they are
@@ -175,12 +196,13 @@ async function sdkFirst(env, plan, deps = {}) {
   let carried = [];
   if (!refused) {
     const workspaceDir = makeTempWorkspace('sdk-first-');
+    let sdk;
     try {
       const { createMakerSdk, createNodeWorkspaceStorage } = deps.sdkModule || require('./maker-sdk.js');
-      const sdk = createMakerSdk({
+      sdk = createMakerSdk({
         workspaceStorage: createNodeWorkspaceStorage(workspaceDir),
         instanceUrl: env,
-        httpClient: deps.httpClient || (plan.httpClient ? plan.httpClient(env) : createAzHttpClient(env)),
+        httpClient: deps.httpClient || (plan.httpClient ? plan.httpClient(env) : createAzHttpClient(env, plan.clientDeps ? plan.clientDeps(env) : {})),
         ...(plan.sdkOptions || {}),
       });
       return { source: 'sdk', value: await plan.fromSdk(sdk) };
@@ -191,6 +213,8 @@ async function sdkFirst(env, plan, deps = {}) {
       // package it could not delete, with its upload id: `readCleanupWarnings`). They say what the maker has left in the environment, so they are read here, before the error is gone, and carried to the end.
       carried = cleanupWarningsOf(error, deps);
     } finally {
+      // Ended before its folder goes (engine/transport/sdk-lifetime.js).
+      disposeSdk(sdk);
       try {
         fs.rmSync(workspaceDir, { recursive: true, force: true });
       } catch {

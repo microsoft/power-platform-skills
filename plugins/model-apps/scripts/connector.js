@@ -46,6 +46,7 @@ const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require
 const { sdkFirst, connectivity } = require('./lib/sdk-first.js');
 const { runPac, pacPayload } = require('./lib/pac-fallback.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { nodeTransport } = require('./host/node-transport.js');
 
 const USAGE = [
   'Usage:',
@@ -177,6 +178,7 @@ async function answer(request, deps = {}) {
   if (request.form === 'table') return { source: 'pac', value: await readThroughPac(request, null, deps) };
   return (deps.sdkFirst || sdkFirst)(request.env, {
     ...connectivity,
+    clientDeps: nodeTransport,
     fromSdk: (sdk) => (request.form === 'operations'
       ? sdk.listConnectorOperations(request.connector)
       : sdk.getConnectorOperationSchema(request.connector, request.operation)),
@@ -203,10 +205,10 @@ async function main() {
     process.exit(1);
   }
   // emitResult() ends the process, so the answer is settled first and emitted outside the try: an exit inside it would be caught as a failure.
-  let outcome;
-  let failure;
+  // The answer is handed the process's end, which stops a token preflight in flight and starts no pac (lib/sdk-first.js powerAppsPreflight).
+  let outcome, failure;
   try {
-    outcome = await answer(request);
+    outcome = await answer(request, { onProcessEnd: require('./lib/exit-cleanup.js').onProcessEnd });
   } catch (err) {
     failure = err;
   }

@@ -18,6 +18,7 @@ const { once } = require('node:events');
 const ss = require('../solution-settings.js');
 const { createCloud, ORG } = require('./helpers/fake-power-platform.js');
 const { runInConsoles, controlProblem } = require('./helpers/console-event.js');
+const { untilPidGone, onceOwnerGone, reuseNote } = require('./helpers/pid-gone.js');
 const { sweepDeadWorkspaces, LENT_KEEP_MS } = require('../lib/temp-workspace.js');
 const { createPrivateFile } = require('../lib/private-folder.js');
 const { pluginFolderOf, workFoldersIn, filesUnder, ownerRecordOf, assertMadeByTheMaker } = require('./helpers/solution-settings-work-folder.js');
@@ -306,6 +307,8 @@ test('a run that is KILLED while pac runs leaves its folder, copy and all, recor
   const left = path.dirname(run.copy);
   run.child.kill('SIGKILL');
   await run.exited;
+  // The sweeps below judge the folder by whether its pid is free, and Windows can give a freed pid to another process first (helpers/pid-gone.js).
+  await untilPidGone(run.pid);
   assert.strictEqual(fs.readFileSync(run.copy, 'utf8').includes(SECRET), true, 'a killed run removes nothing: its copy is where it was, with the value in it');
   const record = assertMadeByTheMaker(left, { temp: run.temp, pid: run.pid });
   const deps = { os: { tmpdir: () => run.temp } };
@@ -317,8 +320,10 @@ test('a run that is KILLED while pac runs leaves its folder, copy and all, recor
   assert.deepStrictEqual(ownerRecordOf(left), record, 'and the record is as the run wrote it: nothing was changed after the folder was made');
 
   // A week and a day on, nothing has written in the folder for longer than a lent folder is kept: the sweep removes it, and the copy with it.
-  const old = sweepDeadWorkspaces({ ...deps, owner: { now: () => Date.now() + LENT_KEEP_MS + DAY } });
-  assert.deepStrictEqual([old.removed.map(({ name }) => name), old.failed], [[path.basename(left)], []], 'the sweep removed the folder');
+  // The sweep judges the folder by whether its pid is free, so that is proved again right before it runs (helpers/pid-gone.js); the sweep runs once,
+  // and what it answers first is what is asserted.
+  const old = await onceOwnerGone(run.pid, () => sweepDeadWorkspaces({ ...deps, owner: { now: () => Date.now() + LENT_KEEP_MS + DAY } }));
+  assert.deepStrictEqual([old.removed.map(({ name }) => name), old.failed], [[path.basename(left)], []], `the sweep removed the folder${reuseNote(run.pid)}`);
   assert.strictEqual(fs.existsSync(left), false, 'the folder is gone');
   assert.deepStrictEqual(filesUnder(run.temp), [], 'and no file of it is left in the temp folder: not the copy, not the record');
 });

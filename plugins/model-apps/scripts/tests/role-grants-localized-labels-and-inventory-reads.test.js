@@ -8,7 +8,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const { validateAppSpec, choiceValueMap, labelText, resolveSampleRecords } = require('../lib/app-spec.js');
-const { validateProvisionInput } = require('../lib/provision-input.js');
+const { validateProvisionInput } = require('../../engine/features/tables/provision-input.js');
 const { phaseInputs } = (() => { const m = require('../lib/phase-diff.js'); return { phaseInputs: m.PHASE_INPUTS || m.phaseInputs }; })();
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
@@ -461,25 +461,25 @@ test('the AI prompt, design doc and schema facts all resolve in the SPEC languag
   s.entities[0].primaryAttribute.displayName = { 1033: 'Name', 3082: 'Nombre' };
   s.entities[0].columns = [{ schemaName: 'contoso_note', type: 'Text', displayName: { 1033: 'Note', 3082: 'Nota' } }];
 
-  const { buildPromptSpec } = require('../lib/ai-prompt.js');
+  const { buildPromptSpec } = require('../../engine/features/ai/prompt.js');
   const p = buildPromptSpec(s.entities[0], { spec: s });
   assert.match(p.instruction, /Pedido/, `AI prompt used the wrong language: ${p.instruction}`);
   assert.deepStrictEqual(p.columns.map((c) => c.display), ['Nota']);
 
-  const { schemaFacts } = require('../lib/schema-facts.js');
+  const { schemaFacts } = require('../../engine/features/tables/schema-facts.js');
   const facts = schemaFacts(s);
   const t = (facts.tables || facts.entities || [])[0];
   assert.strictEqual(t.displayName, 'Pedido');
   assert.strictEqual(t.primary.displayName, 'Nombre');
 
-  const { renderAppSpecDoc } = require('../lib/app-spec-doc.js');
+  const { renderAppSpecDoc } = require('../../engine/features/app/spec-doc.js');
   assert.match(renderAppSpecDoc(s), /Nota/);
 });
 
 test('a localized Choice option renders in the design doc instead of an empty cell', () => {
   // The doc treated any object option as the legacy `{label}` shape, so a localized option — an
   // object with no `label` key — rendered as "choices: —, —".
-  const { renderAppSpecDoc } = require('../lib/app-spec-doc.js');
+  const { renderAppSpecDoc } = require('../../engine/features/app/spec-doc.js');
   const s = base();
   s.entities[0].columns = [{ schemaName: 'contoso_status', type: 'Choice', options: [{ 1033: 'Open', 3082: 'Abierto' }, { 1033: 'Closed', 3082: 'Cerrado' }] }];
   const doc = renderAppSpecDoc(s);
@@ -487,7 +487,7 @@ test('a localized Choice option renders in the design doc instead of an empty ce
 });
 
 test('a localized lookup label reaches relationship facts as a STRING', () => {
-  const { schemaFacts } = require('../lib/schema-facts.js');
+  const { schemaFacts } = require('../../engine/features/tables/schema-facts.js');
   const s = base();
   s.entities.push({ schemaName: 'contoso_line', displayName: 'Line', primaryAttribute: { schemaName: 'contoso_name' }, columns: [] });
   s.relationships = [{ type: 'OneToMany', referenced: 'contoso_order', referencing: 'contoso_line', lookup: { schemaName: 'contoso_orderid', displayName: { 1033: 'Order', 3082: 'Pedido' } } }];
@@ -498,7 +498,7 @@ test('a localized lookup label reaches relationship facts as a STRING', () => {
 });
 
 test('a form wireframe renders localized field labels in the spec language', () => {
-  const { renderFormWireframe } = require('../lib/form-preview.js');
+  const { renderFormWireframe } = require('../../engine/features/forms/preview.js');
   const s = base();
   s.languageCode = 3082;
   s.entities[0].primaryAttribute.displayName = { 1033: 'Name', 3082: 'Nombre' };

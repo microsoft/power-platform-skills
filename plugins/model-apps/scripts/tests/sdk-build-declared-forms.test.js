@@ -1,4 +1,5 @@
 'use strict';
+// `legacyRead: true`: main runs the older read, the one --include-managed takes, which these tests hand doubles of its parts. The plain command line reads through the engine's app.read; its record is download-oracle.test.js.
 // Declared form layouts (forms[].reconcile: "declared") wired into the build: the spec gate, the forms phase's dispatch to the
 // managed form helper (lib/form-layout-reconcile.js reconcileDeclaredForm), the halt it is given, the per-table publish the
 // managed publisher owes, and the CLI's typed `publication-risk:<scopeKey>/<dispatch>` acceptance after a publish whose answer was lost.
@@ -11,7 +12,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
 const { runSdkBuild } = require('../lib/sdk-build.js');
 const { validateAppSpec } = require('../lib/app-spec.js');
 const { lintAppSpec } = require('../lib/spec-lint.js');
@@ -63,9 +64,9 @@ const rootOrigin = (g) => (g.records.find((r) => r.kind === 'form' && r.key === 
 const storeOf = (org, dir) => openManagedBindings({ workspaceDir: dir, environment: org.origin, appUniqueName: APP, solutionUniqueName: SOLUTION });
 
 // One invocation: a fresh barrier, observer and SDK over `dir` (a stopped invocation's SDK and observer are retired).
-async function build(org, dir, spec, { barrier = createPublicationBarrier(), ...opts } = {}) {
+async function build(org, dir, spec, { barrier = createPublicationBarrier(), languageCode, ...opts } = {}) {
   const sendObserver = createAttemptSendObserver();
-  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl: org.origin, httpClient: gatedClient(org, barrier, sendObserver) });
+  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl: org.origin, httpClient: gatedClient(org, barrier, sendObserver), ...(languageCode ? { languageCode } : {}) });
   await sdk.initWorkspace();
   const mark = org.calls.length;
   let out;
@@ -837,6 +838,7 @@ async function download(org, out, argv, extra = {}, publisher = { prefix: 'conto
     stderr: { write: (text) => { said.push(String(text)); return true; } },
     exit: (code) => { exited = code; },
     emitResult: (ok, payload) => emitted.push({ ok, payload }),
+    legacyRead: true,
     preflightAuth: async () => ({ ok: true }),
     makeDownloadSdk: async () => ({ sdk: dl, cleanup() {} }),
     makeGenpageSdk: () => ({}),
@@ -1959,7 +1961,7 @@ test('both retirement passes run before any write, the halt names every key, and
       return { status: 204, headers: {}, body: null };
     });
     // A dashboard tile is created, so the build reads the organization's languages (one here).
-    assert.equal((await build(org, dir, seeded, { phases: ['forms', 'dashboards'], provisionedLanguages: async () => [1033] })).err, undefined);
+    assert.equal((await build(org, dir, seeded, { phases: ['forms', 'dashboards'], provisionedLanguages: async () => [1033], languageCode: 1033 })).err, undefined);
     restoreDashboardPublish();
     const store = storeOf(org, dir);
     const order = [];

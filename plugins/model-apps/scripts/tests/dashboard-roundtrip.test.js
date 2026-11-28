@@ -24,7 +24,7 @@ const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
 const DASH_ID = '33333333-3333-3333-3333-333333333333';
 
 const dirs = [];

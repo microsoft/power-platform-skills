@@ -1,7 +1,8 @@
 'use strict';
-// Solution inventory (lib/solution-inventory.js, `solutions.js inspect`): over the REAL bundle and a recording fake
+// Solution inventory (engine/read/solution-inventory.js, `solutions.js inspect`): over the REAL bundle and a recording fake
 // transport. Pinned: every request is a GET and is counted; an artifact the SDK reads is listed by kind, id and name and
-// never by value; a table held with all its subcomponents is `notExpanded`, not silently "complete"; a component the SDK
+// never by value; an unmanaged table held with all its subcomponents is expanded into its members, a managed one is
+// `notExpanded`, not silently "complete"; a component the SDK
 // cannot map is `skipped` as unsupported and one whose read failed is `skipped` as failed and fails the result; without
 // --include-artifacts only the solution row is read.
 const test = require('node:test');
@@ -10,14 +11,16 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { inspectFromFlags } = require('../solutions.js');
-const { SUPPORTED_KINDS } = require('../lib/solution-inventory.js');
+const { SUPPORTED_KINDS } = require('../../engine/read/solution-inventory.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const SOLUTION_ID = '44444444-4444-4444-4444-444444444444';
 const ID = (n) => `aaaaaaaa-0000-0000-0000-00000000000${n}`;
 
 // `failWith` replaces the default 404 a component read gets; `solutionFailWith` makes the solution read itself fail.
-function fakeOrg({ solutionFound = true, failWith = null, solutionFailWith = null } = {}) {
+// The table ID(1) is held with all its subcomponents: the SDK reads its metadata (`tableManaged` sets IsManaged) and, for
+// an unmanaged table, lists its members by table — here only the form ID(4), which the solution also lists on its own.
+function fakeOrg({ solutionFound = true, failWith = null, solutionFailWith = null, tableManaged = false } = {}) {
   const requests = [];
   const json = (statusCode, body) => ({ statusCode, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const typeCodes = { uxagentproject: 10100, connectionreference: 10101, customapi: 10102, customapirequestparameter: 10103, customapiresponseproperty: 10104 };
@@ -45,6 +48,9 @@ function fakeOrg({ solutionFound = true, failWith = null, solutionFailWith = nul
     if (u.startsWith(`/api/data/v9.0/environmentvariabledefinitions(${ID(3)})`)) {
       return json(200, { environmentvariabledefinitionid: ID(3), schemaname: 'contoso_ApiBase', displayname: 'API base', type: 100000000, defaultvalue: 'SENTINEL-value', environmentvariabledefinition_environmentvariablevalue: [{ environmentvariablevalueid: ID(5), value: 'SENTINEL-current' }] });
     }
+    if (u.startsWith(`/api/data/v9.0/EntityDefinitions(${ID(1)})?`)) return json(200, { LogicalName: 'contoso_ticket', IsManaged: tableManaged });
+    const member = /^\/api\/data\/v9\.0\/(savedqueries|workflows|savedqueryvisualizations|systemforms)\?.*\$filter=(returnedtypecode|primaryentity|primaryentitytypecode|objecttypecode) eq 'contoso_ticket'/.exec(u);
+    if (member) return json(200, { value: member[1] === 'systemforms' ? [{ formid: ID(4), ismanaged: false }] : [] });
     if (failWith) return json(failWith.statusCode, { error: { code: failWith.code, message: failWith.message } });
     return json(404, { error: { code: '0x80040217', message: 'Does not exist' } });
   };
@@ -61,18 +67,29 @@ test('--include-artifacts lists what the SDK read, what it did not expand and wh
   assert.equal(inv.supportedKinds.length, 14);
   assert.deepEqual(inv.artifacts, [{ kind: 'environmentVariable', id: ID(3), name: 'API base' }]);
   assert.deepEqual(inv.byKind, { environmentVariable: 1 });
-  assert.deepEqual(inv.notExpanded, [{ componentId: ID(1) }], 'the table held with all subcomponents is reported, not expanded');
-  assert.equal(inv.skipped.length, 1);
+  assert.deepEqual(inv.notExpanded, [], 'an unmanaged table held with all subcomponents is expanded into its members');
+  assert.ok(org.requests.some((r) => r.startsWith(`GET /api/data/v9.0/systemforms?`) && r.includes("objecttypecode eq 'contoso_ticket'")), 'its forms were listed by table');
+  assert.equal(inv.skipped.length, 1, 'a member also listed on its own is read and reported once');
   assert.equal(inv.skipped[0].componentId, ID(4));
   assert.equal(inv.skipped[0].reason, 'failed');
   assert.equal(inv.skipped[0].error.statusCode, 404);
   assert.equal(inv.complete, false);
   assert.ok(inv.limits.some((l) => /not a list of everything the solution owns/.test(l)));
+  assert.ok(inv.limits.some((l) => /managed .*notExpanded/.test(l)), 'the limits say which tables are not expanded');
   assert.equal(result.ok, false, 'a failed component read means the inventory is known to be short');
   assert.equal(JSON.stringify(result).includes('SENTINEL'), false, 'no value leaves the inventory');
   assert.ok(org.requests.every((r) => r.startsWith('GET ')));
   assert.equal(result.cost.gets, org.requests.length);
   assert.equal(result.cost.refusedWrites, 0);
+});
+
+test('a managed table held with all subcomponents is reported notExpanded: which members its solution carries cannot be told', async () => {
+  const org = fakeOrg({ tableManaged: true });
+  const result = await inspectFromFlags({ env: ORIGIN, solution: 'ContosoTickets', 'include-artifacts': true }, org.client);
+  assert.deepEqual(result.inventory.notExpanded, [{ componentId: ID(1) }]);
+  assert.equal(org.requests.some((r) => r.includes("eq 'contoso_ticket'")), false, 'no member of a managed table is listed');
+  assert.equal(result.inventory.complete, false);
+  assert.ok(org.requests.every((r) => r.startsWith('GET ')));
 });
 
 test('without --include-artifacts only the solution row is read', async () => {

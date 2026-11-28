@@ -328,7 +328,13 @@ function loadVerifyCli({ parseResult, validateResult = { ok: true }, verifyResul
     if (id === 'node:path') return path;
     // The throwaway workspaces are made by the plugin's one maker of them (lib/temp-workspace.js), which works on the real file system: the harness stands
     // in for it with the very call the script made before it existed, so what this test pins — each is made under the OS temp folder, by name, and removed — is as it was.
-    if (id === './lib/temp-workspace.js') return { makeTempWorkspace: (prefix) => fakeFs.mkdtempSync(path.join(os.tmpdir(), prefix)) };
+    // Their removal (sdkWorkspace) is the real one, removing through the fake fs.
+    if (id === './lib/temp-workspace.js') {
+      return {
+        makeTempWorkspace: (prefix) => fakeFs.mkdtempSync(path.join(os.tmpdir(), prefix)),
+        sdkWorkspace: (dirs) => require('../lib/temp-workspace.js').sdkWorkspace(dirs, { rmSync: fakeFs.rmSync }),
+      };
+    }
     if (id === './lib/dataverse-auth.js') {
       return {
         parseArgs: () => parseResult,
@@ -357,7 +363,7 @@ function loadVerifyCli({ parseResult, validateResult = { ok: true }, verifyResul
         },
       };
     }
-    if (id === './lib/sdk-build.js') {
+    if (id === '../engine/contract/app-unique-name.js') {
       return { appUniqueName: () => 'new_supportdesk' };
     }
     if (!realGates && id === './lib/app-spec.js') {
@@ -382,13 +388,13 @@ function loadVerifyCli({ parseResult, validateResult = { ok: true }, verifyResul
         },
       };
     }
-    if (id === './lib/sitemap-pages.js') {
+    if (id === '../engine/features/app/sitemap-pages.js') {
       return {
         fetchSitemap: async () => ({ ok: true, xml: '<SiteMap />' }),
         sitemapGenPageIds: () => [],
       };
     }
-    if (id === './lib/page-manifest.js') {
+    if (id === '../engine/features/pages/manifest.js') {
       return {
         manifestResourceName: (appUnique) => `${appUnique}_pagemanifest`,
         parseManifestBase64: () => null,
@@ -1295,7 +1301,7 @@ test('verify CLI entrypoint converts SDK startup errors into emitResult failures
 // SHAPE ADAPTATION and the fail-closed behaviour, which is what verify-spec actually depends on.
 
 test('entityPrivileges maps the SDK camelCase rows onto the PascalCase shape the comparison reads', async () => {
-  // lib/role-privileges.js speaks Dataverse's wire vocabulary (`PrivilegeType`), which is also what
+  // engine/features/security/role-privileges.js speaks Dataverse's wire vocabulary (`PrivilegeType`), which is also what
   // the role WRITE payload uses. The SDK returns its own camelCase view. If this mapping were
   // dropped, `ACCESS_TYPE[...] === x.PrivilegeType` would compare against undefined for every row and
   // report every declared privilege as missing — a total, silent false failure.
@@ -1337,7 +1343,7 @@ test('entityPrivileges REAL BUNDLE: the SDK method exists and returns the shape 
   // The seam that matters. A hand-written SDK stub proves only that the mapping is self-consistent;
   // it would stay green if `getEntityPrivileges` were renamed or dropped by a re-vendor, or if it
   // returned a different shape. Drive the actual bundle over a fake Dataverse instead.
-  const { createMakerSdk, createNodeWorkspaceStorage } = require(path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs'));
+  const { createMakerSdk, createNodeWorkspaceStorage } = require(path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js'));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'entpriv-real-'));
   const urls = [];
   const httpClient = {
@@ -1667,14 +1673,17 @@ const DASH_SPEC = { solution: { publisherPrefix: 'new' }, app: { name: 'Field Op
 // (the bracket's second pair), `laterPublished` / `laterDraft` / `laterVersion` when given. `chartOwner` is the table a tile's chart
 // belongs to. `owners` records each read of a tile's chart and view, which is the tile check running. `version` is the saved read's
 // `@odata.etag`, and `publishedVersion` the published row's (a row that carries none, as in the reads above, when it is not given);
-// `laterPublishedVersion` is the row's from the third read on.
-function dashboardLayers({ published, draft, laterPublished, laterDraft, laterVersion, version = 'W/"1"', publishedVersion, laterPublishedVersion, chartOwner = 'new_workorder' }) {
+// `laterPublishedVersion` is the row's from the third read on. `orgLanguage` is what organizations.languagecode answers (a status code instead
+// when it is a string, e.g. '503'); `orgReads` counts that read.
+function dashboardLayers({ published, draft, laterPublished, laterDraft, laterVersion, version = 'W/"1"', publishedVersion, laterPublishedVersion, chartOwner = 'new_workorder', orgLanguage = 1033 }) {
   let reads = 0;
   const owners = [];
   const fetches = [];
+  const orgReads = [];
   return {
     owners,
     fetches,
+    orgReads,
     findTables: async () => [],
     findColumns: async () => [],
     queryRecords: async (set, o) => {
@@ -1690,6 +1699,10 @@ function dashboardLayers({ published, draft, laterPublished, laterDraft, laterVe
     },
     listArtifacts: async () => [],
     dataverse: { get: async (url) => {
+      if (url === '/organizations?$select=languagecode&$top=1') {
+        orgReads.push(url);
+        return typeof orgLanguage === 'string' ? { status: Number(orgLanguage), body: {} } : { status: 200, body: { value: [{ languagecode: orgLanguage }] } };
+      }
       assert.strictEqual(url, '/systemforms(dash-1)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formxml');
       reads += 1;
       const later = reads > 2;
@@ -1703,8 +1716,9 @@ function dashboardLayers({ published, draft, laterPublished, laterDraft, laterVe
   };
 }
 const dashboardVerify = async (layers) => {
-  const r = await verifySpec(DASH_SPEC, readerFor(dashboardLayers(layers), 'new_fieldops', {}));
-  return { check: r.checks.find((c) => c.kind === 'dashboard'), jobs: r.checks.filter((c) => c.kind === 'job-surface') };
+  const sdk = dashboardLayers(layers);
+  const r = await verifySpec(DASH_SPEC, readerFor(sdk, 'new_fieldops', {}));
+  return { check: r.checks.find((c) => c.kind === 'dashboard'), jobs: r.checks.filter((c) => c.kind === 'job-surface'), sdk };
 };
 const NOT_PUBLISHED = /its tiles could not be read \(dashboard dash-1 has changes that are not published — publish it, then verify\) — unverified, not proven correct/;
 
@@ -1802,7 +1816,7 @@ test('readerFor + verifySpec: on two layers in two languages, a dashboard that c
 // the reader hands verify is the tiles the SDK reads out of the saved layer. `publishedVersion` is the published row's `@odata.etag`
 // when given (the row answers none otherwise) and `version` the saved layer's; `reads` is the order the stub was asked in.
 async function readDashboardThroughRealBundle(t, id, published, draft, { publishedVersion, version = 'W/"7"' } = {}) {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require(path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs'));
+  const { createMakerSdk, createNodeWorkspaceStorage } = require(path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js'));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-dash-layers-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const reads = [];
@@ -1811,6 +1825,10 @@ async function readDashboardThroughRealBundle(t, id, published, draft, { publish
     get: async (url) => {
       const u = decodeURIComponent(url);
       if (/EntityDefinitions\(LogicalName='systemform'\)/.test(u)) return ok({ EntitySetName: 'systemforms' });
+      if (u.endsWith('/organizations?$select=languagecode&$top=1')) {
+        reads.push('base language');
+        return ok({ value: [{ languagecode: 1033 }] });
+      }
       if (u.includes(`/systemforms(${id})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formxml`) && !u.includes(',')) {
         reads.push('saved formxml');
         return ok({ formxml: draft, '@odata.etag': version });
@@ -1822,6 +1840,12 @@ async function readDashboardThroughRealBundle(t, id, published, draft, { publish
       if (/\/systemforms\?/.test(u) && u.includes(`formid eq ${id}`)) {
         reads.push('published formxml');
         return ok({ value: [{ ...(publishedVersion === undefined ? {} : { '@odata.etag': publishedVersion }), formid: id, formxml: published }] });
+      }
+      // The published row read by id for its version alone, as a newer SDK's fetch reads it: the same row, and the same token, as
+      // the published read above. Today's bundle never sends it.
+      if (u.endsWith(`/systemforms(${id})?$select=formid`)) {
+        reads.push('published row version');
+        return ok({ ...(publishedVersion === undefined ? {} : { '@odata.etag': publishedVersion }), formid: id });
       }
       assert.fail(`unexpected GET ${u}`);
     },
@@ -1859,7 +1883,7 @@ test('readerFor REAL BUNDLE: the tiles of a published dashboard whose saved read
 // Live, the published read of such a user carries both languages, the user's own first, and words one caption another way than the saved
 // layer does — while the published row and the saved layer are at the very same version (`@odata.etag`) and nothing has written either.
 // A read is the platform's projection for its reader, so the two texts cannot say whether the saved layer is the published row; the version
-// can, and verify takes it for that (lib/formxml-layers.js) — for the captions alone: the tiles must still be the same. The reads are the live
+// can, and verify takes it for that (engine/features/forms/formxml-layers.js) — for the captions alone: the tiles must still be the same. The reads are the live
 // ones (helpers/dashboard-two-language-reads.js), the published row's version and the saved layer's the same token, or not.
 const { BASE_LANGUAGE_USER, SECOND_LANGUAGE_USER, ROW_VERSION, MOVED_VERSION, cellOf, swapFirstTwoCells } = dashboardReads;
 const AT_ROW_VERSION = { publishedVersion: ROW_VERSION, version: ROW_VERSION };
@@ -1953,6 +1977,77 @@ test('readerFor + verifySpec: the same version excuses captions only — a tile 
   }
 });
 
+// The organization's base language is asked only when captions are all that differ: a tile that differs decides at once.
+test('readerFor + verifySpec: structural-only drift makes no organization request', async () => {
+  const { published, saved } = SECOND_LANGUAGE_USER;
+  const draft = saved.replace(`<ViewId>${DASH_VIEW_GOLD}</ViewId>`, `<ViewId>${DASH_VIEW_OPEN}</ViewId>`);
+  assert.notStrictEqual(draft, saved);
+  const r = await dashboardVerify({ published, draft, ...AT_ROW_VERSION });
+  assert.strictEqual(r.check.present, false);
+  assert.match(r.check.detail, NOT_PUBLISHED);
+  assert.deepStrictEqual(r.sdk.orgReads, [], 'no organization request');
+  assert.deepStrictEqual(r.sdk.fetches, [], 'no tile is read');
+});
+
+// At the same token (an app's publish gives a dashboard one without copying its saved layer) only the captions in the ORGANIZATION's base language
+// are compared, and that language is read from the organization — never taken from the saved text, which a maker's edit can reshape.
+test('readerFor + verifySpec: a removed organization-base caption cannot make a translation the base', async () => {
+  const { published, saved } = SECOND_LANGUAGE_USER;
+  const goldOnlyBase = (xml) => xml.replace(/<label description="(?:Customers|Work Orders)" languagecode="3082" \/>(<label description="Gold Customers" languagecode="1033" \/>)/, '$1')
+    .replace(/(<label description="Gold Customers" languagecode="1033" \/>)<label description="Work Orders" languagecode="3082" \/>/, '$1');
+  for (const [what, pub, draft] of [
+    // Published [3082:T, 1033:Old], saved [3082:T, 1036:New]: every base caption gone, a third language in its place.
+    ['every base caption replaced by a 1036 one', published, saved.replace(/languagecode="1033"/g, 'languagecode="1036"').replace(/description="(By Priority|By Status|Critical Queue|Gold Customers)" languagecode="1036"/g, 'description="$1 (fr)" languagecode="1036"')],
+    // A cell whose group holds its base caption alone, edited, beside groups of two languages.
+    ['a sibling 1033-only group edited', goldOnlyBase(published), goldOnlyBase(saved).replace('description="Gold Customers"', 'description="Platinum Customers"')],
+    ['a base caption whose languagecode is missing', published, saved.replace('<label description="By Priority" languagecode="1033" />', '<label description="By Priority" />')],
+    ['a repeated LCID on distinct labels', published, saved.replace('<label description="By Priority" languagecode="1033" /><label description="Work Orders" languagecode="3082" />',
+      '<label description="By Priority" languagecode="1033" /><label description="By Owner" languagecode="1033" />')],
+    // Published [3082:T, 1036:F], saved the same plus a 1033 caption the published read does not carry: a language only the saved read holds is
+    // not set aside before the organization says it is not the base.
+    ['a base caption added beside two other languages', saved.replace(/languagecode="1033"/g, 'languagecode="1036"'),
+      saved.replace(/languagecode="1033"/g, 'languagecode="1036"').replace('<labels>', '<labels><label description="New" languagecode="1033" />')],
+  ]) {
+    assert.notStrictEqual(draft, saved, what);
+    const r = await dashboardVerify({ published: pub, draft, ...AT_ROW_VERSION });
+    assert.strictEqual(r.check.present, false, what);
+    assert.match(r.check.detail, NOT_PUBLISHED, what);
+    assert.strictEqual(r.jobs.length, 1, `${what}: the job fails with its dashboard`);
+    assert.deepStrictEqual(r.sdk.fetches, [], `${what}: no tile is read`);
+    // A caption with no language cannot be set aside, so it differs outside the captions and decides with no request.
+    assert.strictEqual(r.sdk.orgReads.length, what === 'a base caption whose languagecode is missing' ? 0 : 1, `${what}: the base language is read only when captions alone differ`);
+  }
+  // The organization's base language could not be read: nothing is excused, so the live projection itself is "not published" — never a throw.
+  for (const orgLanguage of ['503', '403']) {
+    const r = await dashboardVerify({ published, draft: saved, ...AT_ROW_VERSION, orgLanguage });
+    assert.strictEqual(r.check.present, false, orgLanguage);
+    assert.match(r.check.detail, NOT_PUBLISHED, orgLanguage);
+  }
+  // A 2xx answer whose languagecode is not a JSON number is no base either: `true` or `[1]` must not read as LCID 1 and excuse a real 1033 change.
+  for (const orgLanguage of [true, [1]]) {
+    const draft = saved.replace('description="By Priority" languagecode="1033"', 'description="By Owner" languagecode="1033"');
+    const r = await dashboardVerify({ published, draft, ...AT_ROW_VERSION, orgLanguage });
+    assert.strictEqual(r.check.present, false, String(orgLanguage));
+    assert.match(r.check.detail, NOT_PUBLISHED, String(orgLanguage));
+    assert.deepStrictEqual(r.sdk.fetches, [], `${orgLanguage}: no tile is read`);
+  }
+});
+
+// THE LIMIT, pinned: equal tokens after an app's publish cannot prove a TRANSLATED caption is published — the two reads of a dashboard nobody edited
+// differ the same way for a second-language user (formxml-layers.js, "THE LIMIT of the same token"). Base-language captions are checked.
+test('readerFor + verifySpec: equal dashboard tokens do not establish translation publication', async () => {
+  const { published, saved } = SECOND_LANGUAGE_USER;
+  const pedidos = saved.replace('description="Work Orders" languagecode="3082"', 'description="Pedidos" languagecode="3082"');
+  assert.notStrictEqual(pedidos, saved);
+  for (const [what, draft] of [['the live projection, nothing edited', saved], ['a 3082 caption saved and not published', pedidos]]) {
+    const r = await dashboardVerify({ published, draft, ...AT_ROW_VERSION });
+    assert.deepStrictEqual([r.check.present, r.check.detail], [true, ''], what);
+    assert.strictEqual(r.sdk.orgReads.length, 1, `${what}: one base-language read for both checks`);
+  }
+  const base = await dashboardVerify({ published, draft: pedidos.replace('description="By Priority" languagecode="1033"', 'description="By Owner" languagecode="1033"'), ...AT_ROW_VERSION });
+  assert.strictEqual(base.check.present, false, 'a base caption is still checked');
+});
+
 test('readerFor + verifySpec: for a user of the second language, a dashboard that changes while its tiles are read is still caught', async () => {
   const { published, saved } = SECOND_LANGUAGE_USER;
   for (const [what, later, detail] of [
@@ -1980,7 +2075,8 @@ test('readerFor REAL BUNDLE: the tiles of a published dashboard are read for a u
     ['list', 'Critical Queue', 'new_workorder', DASH_VIEW_CRITICAL, undefined],
     ['list', 'Gold Customers', 'new_customer', DASH_VIEW_GOLD, undefined],
   ]);
-  assert.deepStrictEqual(live.reads, ['published formxml', 'saved formxml', 'the SDK\u2019s fetch', 'published formxml', 'saved formxml'], 'the tiles are read between the two checks');
+  // The organization's base language is read once, on the first pair (the only comparison that needs it at the same token), and kept for the second.
+  assert.deepStrictEqual(live.reads, ['published formxml', 'saved formxml', 'base language', 'the SDK\u2019s fetch', 'published formxml', 'saved formxml'], 'the tiles are read between the two checks');
   // A saved layer written since the publish — its version moved — is not the published row: refused before the SDK reads anything.
   const written = await readDashboardThroughRealBundle(t, id, published, saved, { publishedVersion: ROW_VERSION, version: MOVED_VERSION });
   assert.match(written.error && written.error.message, /^dashboard 33333333-0000-4000-8000-000000000001 has changes that are not published — publish it, then verify$/);
@@ -2000,7 +2096,9 @@ test('readerFor REAL BUNDLE: the tiles of a published dashboard are read for a u
 // run — the run's own when it is given — while each read still gets a fresh SDK in its own throwaway workspace.
 test('isolatedReaderFor shares one HTTP client across reads, each with a fresh SDK', async () => {
   const { isolatedReaderFor } = require('../verify-model-app.js');
-  const client = { request: async () => { throw new Error('no request is made'); } };
+  // Every verb a real HttpClient has: the v2 SDK refuses, when it is made, a client without get, post, patch and delete.
+  const never = async () => { throw new Error('no request is made'); };
+  const client = { request: never, get: never, post: never, patch: never, delete: never };
   let made = 0;
   const makeClient = () => { made += 1; return client; };
   const read = isolatedReaderFor('https://contoso.crm.dynamics.com', { makeClient });
@@ -2185,7 +2283,7 @@ test('readerFor + verifySpec names the 1:N that holds an N:N schema name', async
   assert.match(rc.detail, /exists as 1:N contoso_project -> contoso_task \(lookup contoso_projectid\), not as the declared N:N/);
 });
 
-// --inspect-components (lib/feature-verify.js through the run's SDK). The build records no row id for a command control, so
+// --inspect-components (engine/verify/feature-verify.js through the run's SDK). The build records no row id for a command control, so
 // each is looked up by its caption on the surface its location deploys to: a caption match is discovery and never a pass,
 // and a control served elsewhere fails. Without the flag nothing is inspected and the result is what it was.
 const { componentTargetsFor } = require('../verify-model-app.js');
@@ -2280,7 +2378,7 @@ test('componentTargetsFor: each control on the surface its location deploys to, 
 });
 
 test('componentTargetsFor: a repeated caption never takes the key of a control the maker captioned "Go#2" or "Tools > Run", in any order', () => {
-  const { validateCommandTargets } = require('../lib/feature-verify.js');
+  const { validateCommandTargets } = require('../../engine/verify/feature-verify.js');
   const keysOf = (commands) => {
     const targets = componentTargetsFor({ commands });
     assert.deepStrictEqual(validateCommandTargets(targets), [], 'the inspection accepts its own input');

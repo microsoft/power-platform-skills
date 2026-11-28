@@ -137,12 +137,13 @@ const BUILD_WRITES = {
   'POST roles/Microsoft.Dynamics.CRM.ReplacePrivilegesRole': 1, // its privileges, converged
   'POST roles/Microsoft.Dynamics.CRM.AddPrivilegesRole': 1, // the grant on Basic User, added
   'POST AddSolutionComponent': 17, // each component the build creates or reuses that the solution does not already hold — the generative page among them, which no other add brings
-  'POST PublishXml': 11, // see BUILD_PUBLISHES
+  'POST PublishXml': 12, // see BUILD_PUBLISHES
 };
 // What each publish of the first build names, in order (an app or a page id is `app` / `page`, a web resource `webresource`).
 const BUILD_PUBLISHES = [
   'webresource', 'webresource', // the script and the table icon, each published before anything points at it
   'contoso_project', // the table whose icon was just set
+  'dashboard', // the dashboard the build created, whose captions read blank in the window after its create (lib/dashboard-plain-publication.js)
   'webresource', // the generated app icon
   'contoso_project contoso_tag contoso_task', // the tables before the app's first publish, so their saved labels go live
   'app', // the app's create
@@ -198,12 +199,15 @@ const TEARDOWN_WRITES = {
 
 // Reads per phase: a ceiling about a tenth above what each phase reads today, so a read that starts being made once per row fails
 // here. HTTP requests (reads, writes and change sets) likewise.
+// Moving to the v2 SDK added reads only (writes are pinned above and did not change), with the same headroom kept: v2 keeps a
+// table's EntitySetName for one public call rather than the connection, so each call reads it once (build 328 -> 360, rebuild
+// 314 -> 362, download 136 -> 150, verify 78 -> 104, teardown 93 -> 105); it no longer re-reads published layers around a publish.
 const BUDGET = {
-  build: { reads: 335, requests: 430 }, // current app/component identities and published-resource readbacks
-  rebuild: { reads: 318, requests: 343 }, // status/key/icon equality proofs and current component identities
-  download: { reads: 143, requests: 143 }, // conditional type casts, status options, owned SVGs and current component identities
-  verify: { reads: 85, requests: 85 }, // declared status reasons and keys add one conditional read each
-  teardown: { reads: 95, requests: 135 }, // current component identities and reverse-owner proofs
+  build: { reads: 367, requests: 462 }, // current app/component identities and published-resource readbacks
+  rebuild: { reads: 366, requests: 391 }, // status/key/icon equality proofs and current component identities
+  download: { reads: 157, requests: 157 }, // conditional type casts, status options, owned SVGs and current component identities
+  verify: { reads: 111, requests: 111 }, // declared status reasons and keys add one conditional read each
+  teardown: { reads: 107, requests: 147 }, // current component identities and reverse-owner proofs
 };
 
 // What verify checks, by kind: a kind that stops being checked (or is checked fewer times) fails here even though verify still passes.

@@ -688,7 +688,7 @@ ONLY after effective success (apply+verify).
   marker is only ever created or deleted, never moved or rewritten, so a concurrent reader always sees
   every other run's.
 
-## Projection/verifier framework (`scripts/lib/projection.js` — deliverable #1, DONE)
+## Projection/verifier framework (`engine/build/changed-only/projection.js` — deliverable #1, DONE)
 Pure, id-free, normalized projections that serve as the EXACT post-apply verifiers (static classification
 alone is not trusted): `formProjection` (placement-exact), `sitemapProjection` (GUID/env-url normalized),
 and page source-vs-deployed dual hashing. Adversarial tests: form-placement collision, page dual-hash,

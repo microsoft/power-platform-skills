@@ -498,7 +498,7 @@ test('CLI refuses to write the plan through a link, a hard link or a folder, and
 });
 
 test('CLI refuses a plan path it cannot inspect, and writes no plan', (t) => {
-  const dir = fs.mkdtempSync(path.join(__dirname, '.tmp-pageplan-leafstat-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pageplan-leafstat-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const specPath = path.join(dir, 'app-spec.json');
   fs.writeFileSync(specPath, JSON.stringify(spec()), 'utf8');
@@ -526,7 +526,7 @@ test('CLI refuses a plan path it cannot inspect, and writes no plan', (t) => {
 });
 
 test('CLI refuses a working directory it cannot inspect, and writes no plan', (t) => {
-  const dir = fs.mkdtempSync(path.join(__dirname, '.tmp-pageplan-lstat-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pageplan-lstat-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const specPath = path.join(dir, 'app-spec.json');
   fs.writeFileSync(specPath, JSON.stringify(spec()), 'utf8');
@@ -553,7 +553,7 @@ test('CLI refuses a working directory it cannot inspect, and writes no plan', (t
 });
 
 test('CLI refuses to write a plan when a referenced sample is absent', (t) => {
-  const dir = fs.mkdtempSync(path.join(__dirname, '.tmp-pageplan-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pageplan-nosample-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const specPath = path.join(dir, 'app-spec.json');
   const outPath = path.join(dir, 'app-builder-page-plan.md');

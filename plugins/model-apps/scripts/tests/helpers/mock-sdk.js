@@ -56,7 +56,8 @@ function applyRolesWrite(stored, opts) {
 }
 function seedForm(id, created) { return { id, tabs: [{ columns: [{ sections: [{ name: 'section_general', columns: 1, rows: [] }] }] }], bag: { a: [], c: created ? [newFormDisplayConditions()] : [] } }; }
 
-function makeSimpleMockSdk() {
+// `dashboardGuids`: a dashboard takes a GUID, as a real one does, for a build whose dashboard create goes through the gate (helpers/gated-dashboards.js).
+function makeSimpleMockSdk({ dashboardGuids = false } = {}) {
   const calls = [];
   let idc = 0;
   const store = {};
@@ -65,7 +66,7 @@ function makeSimpleMockSdk() {
   // form whose <DisplayConditions> was removed.
   const storedRoles = new Map();
   const sdk = {
-    queryRecords: async (e) => (e === 'solution' ? [] : [{ publisherid: 'pub-1' }]),
+    queryRecords: async (e) => (e === 'organization' ? [{ languagecode: 1033 }] : e === 'solution' ? [] : [{ publisherid: 'pub-1' }]),
     createPublisher: async () => ({ id: 'pub-new' }),
     createSolution: async (o) => { calls.push(['createSolution', o]); return { id: 'sol-1' }; },
     createTable: async (o) => { calls.push(['createTable', o]); return { logicalName: o.schemaName.toLowerCase(), entitySetName: `${o.schemaName.toLowerCase()}s` }; },
@@ -90,7 +91,7 @@ function makeSimpleMockSdk() {
     enrichDefaultViews: async (logical, cols, opts) => { calls.push(['enrichDefaultViews', logical, cols, opts]); return { updated: [`defview-${logical}`] }; },
     createArtifact: (t, def) => {
       calls.push(['createArtifact', t]);
-      const id = `${t}-${++idc}`;
+      const id = t === 'dashboard' && dashboardGuids ? `dd000000-0000-4000-8000-${String(++idc).padStart(12, '0')}` : `${t}-${++idc}`;
       const art = t === 'form' ? Object.assign(seedForm(id, true), { name: def.name, entityLogicalName: def.entityLogicalName, formType: def.formType, status: def.status })
         : t === 'dashboard' ? Object.assign({ id, components: [] }, def) : Object.assign({ id }, def);
       art.id = id; store[`${t}:${id}`] = art;

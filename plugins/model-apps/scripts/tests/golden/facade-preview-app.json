@@ -1,0 +1,434 @@
+{
+  "eval/1-support-desk/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/1-support-desk/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": {
+      "sha256": "f9913a5f98bd9d1101b315c6bdbfaf890008c6b6c2413bf8554bc5e2023c5d23",
+      "bytes": 5004,
+      "head": "APP: Support Desk"
+    },
+    "stderr": "",
+    "files": {}
+  },
+  "eval/10-name-scope/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/10-name-scope/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "APP: Scoped Names\nReuse artifact display names on different tables without changing approved page names\n\n=== Data model ===\n  • Order [cnt_order]\n      primary: cnt_name\n      columns: cnt_status (Choice)\n  • Ticket [cnt_ticket]\n      primary: cnt_name\n      columns: cnt_status (Choice)\n\n=== Sitemap (appShell) ===\n  ▸ Names\n     ▹ Review\n        - Orders  →  table:cnt_order\n        - Tickets  →  table:cnt_ticket\n        - Revenue Navigation  →  page:straight-quote\n        - Clerk Navigation  →  page:apostrophe\n        - Typographic Navigation  →  page:typographic\n\n=== Views & charts ===\n  ▦ view \"Queue\" (cnt_order): cnt_name, cnt_status\n  ▦ view \"Queue\" (cnt_ticket): cnt_name, cnt_status\n  ◫ chart \"Status Summary\" (Pie) on cnt_order — count by cnt_status\n  ◫ chart \"Status Summary\" (Pie) on cnt_ticket — count by cnt_status\n\n=== Forms ===\n┌─ Information ───────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Name *  [____]                                                │\n│   Status  [▼ select]                                            │\n└─────────────────────────────────────────────────────────────────┘\n┌─ Information ───────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Name *  [____]                                                │\n│   Status  [▼ select]                                            │\n└─────────────────────────────────────────────────────────────────┘\n\n=== Pages (generative) ===\n  ▪ Revenue \"FY\" [straight-quote] — intent (design-only)\n  ▪ Clerk's Queue [apostrophe] — intent (design-only)\n  ▪ Revenue “FY” [typographic] — intent (design-only)\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/11-portable-options-labels/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/11-portable-options-labels/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "APP: Portable Options\nKeep the option values an existing integration already depends on\n\n=== Data model ===\n  • Shipment [cnt_shipment]\n      primary: cnt_name\n      columns: cnt_priority (Choice), cnt_stage (Choice), cnt_lane (Choice), cnt_region (Choice)\n\n=== Sitemap (appShell) ===\n  ▸ Logistics\n     ▹ Work\n        - Shipments  →  table:cnt_shipment\n\n=== Views & charts ===\n  ▦ view \"High Priority\" (cnt_shipment): cnt_name, cnt_priority, cnt_stage\n\n=== Forms ===\n┌─ Information ───────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Name *  [____]                                                │\n│   Priority  [▼ select]                                          │\n│   Stage  [▼ select]                                             │\n│   Lane  [▼ select]                                              │\n│   Region  [▼ select]                                            │\n└─────────────────────────────────────────────────────────────────┘\n\n=== Pages (generative) ===\n  (no pages)\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/12-date-behavior/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/12-date-behavior/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "APP: Contracts\nDates that mean a calendar day stay the same day for every user\n\n=== Data model ===\n  • Contract [cnt_contract]\n      primary: cnt_name\n      columns: cnt_renewaldate (DateTime), cnt_signedon (DateTime), cnt_kickoff (DateTime), cnt_lastcontact (DateTime), cnt_reviewed (DateTime)\n\n=== Sitemap (appShell) ===\n  ▸ Contracts\n     ▹ Work\n        - Contracts  →  table:cnt_contract\n\n=== Views & charts ===\n  ▦ view \"Renewals\" (cnt_contract): cnt_name, cnt_renewaldate, cnt_kickoff\n\n=== Forms ===\n┌─ Information ───────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Name *  [____]                                                │\n│   Renewal Date  [date/time]                                     │\n│   Signed On  [date/time]                                        │\n│   Site Kickoff  [date/time]                                     │\n│   Last Contact  [date/time]                                     │\n│   Reviewed  [date/time]                                         │\n└─────────────────────────────────────────────────────────────────┘\n\n=== Pages (generative) ===\n  (no pages)\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/13-secured-profile-principals/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/13-secured-profile-principals/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "APP: People Records\nSalary and medical notes visible only to the HR team\n\n=== Data model ===\n  • Employee [cnt_employee]\n      primary: cnt_name\n      columns: cnt_department (Text), cnt_salary (Money), cnt_medicalnotes (Memo)\n\n=== Sitemap (appShell) ===\n  ▸ People\n     ▹ Records\n        - Employees  →  table:cnt_employee\n\n=== Views & charts ===\n  ▦ view \"Directory\" (cnt_employee): cnt_name, cnt_department\n\n=== Forms ===\n┌─ Information ───────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Name *  [____]                                                │\n│   Department  [____]                                            │\n│   Salary  [$ amount]                                            │\n│   Medical Notes  [text area]                                    │\n└─────────────────────────────────────────────────────────────────┘\n\n=== Pages (generative) ===\n  (no pages)\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/14-app-exact-main-forms/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/14-app-exact-main-forms/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "APP: Item Catalog\nItems open on the Summary form only\n\n=== Data model ===\n  • Item [contoso_item]\n      primary: contoso_name\n      columns: contoso_category (Text), contoso_price (Money)\n\n=== Sitemap (appShell) ===\n  ▸ Catalog\n     ▹ Items\n        - Items  →  table:contoso_item\n\n=== Views & charts ===\n  ▦ view \"All Items\" (contoso_item): contoso_name, contoso_category, contoso_price\n\n=== Forms ===\n┌─ Summary ───────────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Name *  [____]                                                │\n│   Category  [____]                                              │\n│   Price  [$ amount]                                             │\n└─────────────────────────────────────────────────────────────────┘\n┌─ Details ───────────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Name *  [____]                                                │\n│   Category  [____]                                              │\n│   Price  [$ amount]                                             │\n└─────────────────────────────────────────────────────────────────┘\n\n=== Pages (generative) ===\n  (no pages)\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/15-app-pin-offnav-chart/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/15-app-pin-offnav-chart/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "APP: Project Costs\nProjects, with a chart of expenses by category\n\n=== Data model ===\n  • Project [cnt_project]\n      primary: cnt_name\n      columns: cnt_budget (Money)\n  • Expense [cnt_expense]\n      primary: cnt_name\n      columns: cnt_category (Choice), cnt_amount (Money)\n\n=== Sitemap (appShell) ===\n  ▸ Projects\n     ▹ Work\n        - Projects  →  table:cnt_project\n\n=== Views & charts ===\n  ▦ view \"Active Projects\" (cnt_project): cnt_name, cnt_budget\n  ◫ chart \"Expenses by Category\" (Column) on cnt_expense — count by cnt_category\n\n=== Forms ===\n┌─ Information ───────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Name *  [____]                                                │\n│   Budget  [$ amount]                                            │\n└─────────────────────────────────────────────────────────────────┘\n\n=== Pages (generative) ===\n  (no pages)\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/16-declared-search-join/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/16-declared-search-join/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "APP: Help Desk\nTickets searchable by number, with their customers\n\n=== Data model ===\n  • Customer [cnt_customer]\n      primary: cnt_name\n      columns: cnt_email (Text)\n  • Ticket [cnt_ticket]\n      primary: cnt_name\n      columns: cnt_ticketnumber (Text), cnt_priority (Choice)\n  ↳ 1:N  cnt_customer  →  cnt_ticket  (lookup cnt_CustomerId — \"Customer\")\n\n=== Sitemap (appShell) ===\n  ▸ Help Desk\n     ▹ Work\n        - Tickets  →  table:cnt_ticket\n        - Customers  →  table:cnt_customer\n\n=== Views & charts ===\n  ▦ view \"Open Tickets\" (cnt_ticket): cnt_ticketnumber, cnt_name, [object Object], cnt_priority\n  ▦ view \"Customer Directory\" (cnt_customer): cnt_name, cnt_email\n  ◫ chart \"Tickets by Priority\" (Column) on cnt_ticket — count by cnt_priority\n\n=== Forms ===\n┌─ Information ───────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Title *  [____]                                               │\n│   Ticket Number  [____]                                         │\n│   Priority  [▼ select]                                          │\n│   Customer  [lookup]                                            │\n└─────────────────────────────────────────────────────────────────┘\n\n=== Pages (generative) ===\n  (no pages)\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/17-declared-web-resource/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/17-declared-web-resource/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "APP: Process Logic\nFixture 5 with one web resource the maker asked the build to keep in step with the spec (reconcile: \"declared\").\n\n=== Data model ===\n  • Customer [new_customer]\n      primary: new_name\n      columns: new_tier (Choice)\n  • Case [new_case]\n      primary: new_subject\n      columns: new_status (Choice), new_summary (Memo), new_owner (Text), new_diagnosis (Memo), new_resolution (Memo)\n  ↳ 1:N  new_customer  →  new_case  (lookup new_AccountRef — \"Customer\")\n\n=== Sitemap (appShell) ===\n  ▸ Main\n     ▹ Records\n        - Customers  →  table:new_customer\n        - Cases  →  table:new_case\n\n=== Views & charts ===\n  ▦ view \"Open Cases\" (new_case): new_subject, new_status, new_owner\n\n=== Forms ===\n┌─ Case ──────────────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Subject *  [____]             Status  [▼ select]              │\n│   Summary  [text area]          Owner  [____]                   │\n│   Diagnosis  [text area]        Resolution  [text area]         │\n│   Customer  [lookup]                                            │\n└─────────────────────────────────────────────────────────────────┘\n\n=== Pages (generative) ===\n  (no pages)\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/18-configuration-items/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/18-configuration-items/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "APP: Field Requests\nField requests, escalated through the dispatch service\n\n=== Data model ===\n  • Request [contoso_request]\n      primary: contoso_name\n      columns: contoso_requesteremail (Text), contoso_priority (Choice)\n\n=== Sitemap (appShell) ===\n  ▸ Requests\n     ▹ Work\n        - Requests  →  table:contoso_request\n\n=== Views & charts ===\n  ▦ view \"Open Requests\" (contoso_request): contoso_name, contoso_requesteremail, contoso_priority\n\n=== Forms ===\n┌─ Information ───────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Title *  [____]                                               │\n│   Requester Email  [____]                                       │\n│   Priority  [▼ select]                                          │\n└─────────────────────────────────────────────────────────────────┘\n\n=== Pages (generative) ===\n  (no pages)\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/19-modern-branding/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/19-modern-branding/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "APP: Field Visits\nSite visits, in Contoso brand colours with the Contoso logo in the header\n\n=== Data model ===\n  • Visit [cnt_visit]\n      primary: cnt_name\n      columns: cnt_visitdate (DateTime), cnt_site (Text)\n\n=== Sitemap (appShell) ===\n  ▸ Visits\n     ▹ Field\n        - Visits  →  table:cnt_visit\n\n=== Views & charts ===\n  ▦ view \"Upcoming Visits\" (cnt_visit): cnt_name, cnt_visitdate, cnt_site\n\n=== Forms ===\n┌─ Information ───────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Name *  [____]                                                │\n│   Visit Date  [date/time]                                       │\n│   Site  [____]                                                  │\n└─────────────────────────────────────────────────────────────────┘\n\n=== Pages (generative) ===\n  (no pages)\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/2-orders-multipage/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/2-orders-multipage/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "APP: Orders\nOrder operations + overview\n\n=== Data model ===\n  • Order [new_order]\n      primary: new_name\n      columns: new_status (Choice), new_total (Money)\n  • Customer [new_customer]\n      primary: new_name\n  ↳ 1:N  new_customer  →  new_order  (lookup new_CustomerId — \"Customer\")\n\n=== Sitemap (appShell) ===\n  ▸ Sales\n     ▹ Work\n        - Overview  →  page:overview\n        - Order Detail  →  page:order-detail\n        - Orders  →  table:new_order\n        - Customers  →  table:new_customer\n\n=== Views & charts ===\n  ▦ view \"Active Orders\" (new_order): new_name, new_status, new_total\n  ◫ chart \"Orders by Status\" (Pie) on new_order — count by new_status\n\n=== Forms ===\n┌─ Order ─────────────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Order # *  [____]                                             │\n│   Status  [▼ select]                                            │\n│   Total  [$ amount]                                             │\n│   Customer  [lookup]                                            │\n└─────────────────────────────────────────────────────────────────┘\n┌─ Customer ──────────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Name *  [____]                                                │\n│  ▦ Sub-grids ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│    • Orders  →  new_order                                       │\n└─────────────────────────────────────────────────────────────────┘\n\n=== Pages (generative) ===\n  ▪ Overview [overview] — intent (design-only)\n      purpose: KPI overview of orders\n      data: new_order\n      → navigates to order-detail (data: orderId)\n  ▪ Order Detail [order-detail] — intent (design-only)\n      purpose: One order + line items\n      data: new_order\n\n=== Security roles (personas) ===\n  ⛊ role \"Order Clerk\"  (app opens for this persona)\n     • job: Watch the order queue\n         - new_order: read @ businessUnit\n     • job: Work a single order\n         - new_order: read/write @ businessUnit\n         - new_customer: read @ organization\n\n=== Design contract ===\n  accentColor=#0f6cbd  density=comfortable  cornerRadius=medium  darkMode=system  layout=cards\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/20-stable-identities/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/20-stable-identities/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "APP: Equipment Loans\nEquipment lent to staff, with the open loans and a chart of loans by status\n\n=== Data model ===\n  • Loan [cnt_loan]\n      primary: cnt_name\n      columns: cnt_status (Choice), cnt_duedate (DateTime)\n\n=== Sitemap (appShell) ===\n  ▸ Loans\n     ▹ Equipment\n        - Loans  →  table:cnt_loan\n\n=== Views & charts ===\n  ▦ view \"Open Loans\" (cnt_loan): cnt_name, cnt_status, cnt_duedate\n  ◫ chart \"Loans by Status\" (Column) on cnt_loan — count by cnt_status\n\n=== Forms ===\n┌─ Information ───────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Name *  [____]                                                │\n│   Status  [▼ select]                                            │\n│   Due Date  [date/time]                                         │\n└─────────────────────────────────────────────────────────────────┘\n\n=== Pages (generative) ===\n  (no pages)\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/21-declared-form-layout/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/21-declared-form-layout/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "APP: Site Inspections\nSites with their inspections and open issues on one hand-laid-out form\n\n=== Data model ===\n  • Site [cnt_site]\n      primary: cnt_name\n      columns: cnt_address (Memo), cnt_region (Choice), cnt_sitecode (Text), cnt_riskscore (Integer)\n  • Inspection [cnt_inspection]\n      primary: cnt_name\n      columns: cnt_inspectedon (DateTime)\n  • Issue [cnt_issue]\n      primary: cnt_name\n      columns: cnt_severity (Choice)\n  ↳ 1:N  cnt_site  →  cnt_inspection  (lookup cnt_SiteId — \"Site\")\n  ↳ 1:N  cnt_site  →  cnt_issue  (lookup cnt_IssueSiteId — \"Site\")\n\n=== Sitemap (appShell) ===\n  ▸ Inspections\n     ▹ Field\n        - Sites  →  table:cnt_site\n        - Inspections  →  table:cnt_inspection\n        - Issues  →  table:cnt_issue\n\n=== Views & charts ===\n  ▦ view \"Sites by Region\" (cnt_site): cnt_name, cnt_region, cnt_riskscore\n\n=== Forms ===\n┌─ Site Layout ───────────────────────────────────────────────────┐\n│  Identity ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Site Name *  [____]                                           │\n│   Site Code (read-only)         Region  [▼ select]              │\n│   Risk Score  [# number]        Address  [text area]            │\n│  ▦ Sub-grids ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│    • Inspections  →  cnt_inspection                             │\n│    • Issues  →  cnt_issue                                       │\n│  » Form JS ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│    • onload  →  Site.onLoad                                     │\n└─────────────────────────────────────────────────────────────────┘\n┌─ Information ───────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Inspection *  [____]                                          │\n│   Inspected On  [date/time]                                     │\n│   Site  [lookup]                                                │\n└─────────────────────────────────────────────────────────────────┘\n┌─ Information ───────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Issue *  [____]                                               │\n│   Severity  [▼ select]                                          │\n│   Site  [lookup]                                                │\n└─────────────────────────────────────────────────────────────────┘\n\n=== Pages (generative) ===\n  (no pages)\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/22-declared-dashboard/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/22-declared-dashboard/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "APP: Field Ops\nWork orders with an operations dashboard whose tiles follow the spec on every rebuild\n\n=== Data model ===\n  • Work Order [cnt_workorder]\n      primary: cnt_name\n      columns: cnt_status (Choice), cnt_dueon (DateTime)\n\n=== Sitemap (appShell) ===\n  ▸ Field\n     ▹ Operations\n        - Work Orders  →  table:cnt_workorder\n        - Field Operations  →  dashboard:Field Operations\n\n=== Views & charts ===\n  ▦ view \"Open Work Orders\" (cnt_workorder): cnt_name, cnt_status, cnt_dueon\n  ◫ chart \"Work Orders by Status\" (Column) on cnt_workorder — count by cnt_status\n\n=== Forms ===\n┌─ Information ───────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Work Order *  [____]                                          │\n│   Status  [▼ select]                                            │\n│   Due On  [date/time]                                           │\n└─────────────────────────────────────────────────────────────────┘\n\n=== Pages (generative) ===\n  (no pages)\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/23-declared-business-rule/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/23-declared-business-rule/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "APP: Service Desk\nService requests whose business rules follow the spec on every rebuild\n\n=== Data model ===\n  • Service Request [cnt_request]\n      primary: cnt_name\n      columns: cnt_status (Choice), cnt_notes (Memo), cnt_resolution (Memo), cnt_assignee (Text)\n\n=== Sitemap (appShell) ===\n  ▸ Service\n     ▹ Requests\n        - Service Requests  →  table:cnt_request\n\n=== Views & charts ===\n  ▦ view \"Open Requests\" (cnt_request): cnt_name, cnt_status, cnt_assignee\n\n=== Forms ===\n┌─ Information ───────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Request *  [____]                                             │\n│   Status  [▼ select]                                            │\n│   Notes  [text area]                                            │\n│   Resolution  [text area]                                       │\n│   Assignee  [____]                                              │\n└─────────────────────────────────────────────────────────────────┘\n\n=== Pages (generative) ===\n  (no pages)\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/24-declared-bpf/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/24-declared-bpf/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "APP: Claims Desk\nInsurance claims whose process flow follows the spec on every rebuild\n\n=== Data model ===\n  • Claim [cnt_claim]\n      primary: cnt_name\n      columns: cnt_policynumber (Text), cnt_amount (Money), cnt_assessor (Text), cnt_assessment (Memo), cnt_decision (Choice)\n\n=== Sitemap (appShell) ===\n  ▸ Claims\n     ▹ Work\n        - Claims  →  table:cnt_claim\n\n=== Views & charts ===\n  ▦ view \"Open Claims\" (cnt_claim): cnt_name, cnt_policynumber, cnt_amount, cnt_assessor\n\n=== Forms ===\n┌─ Information ───────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Claim *  [____]                                               │\n│   Policy Number  [____]                                         │\n│   Claimed Amount  [$ amount]                                    │\n│   Assessor  [____]                                              │\n│   Assessment  [text area]                                       │\n│   Decision  [▼ select]                                          │\n└─────────────────────────────────────────────────────────────────┘\n\n=== Pages (generative) ===\n  (no pages)\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/25-no-optional-extras/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/25-no-optional-extras/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "APP: Parts Counter\nParts and their stock level\n\n=== Data model ===\n  • Part [cnt_part]\n      primary: cnt_name\n      columns: cnt_stock (Integer), cnt_price (Money)\n\n=== Sitemap (appShell) ===\n  ▸ Parts\n     ▹ Stock\n        - Parts  →  table:cnt_part\n\n=== Views & charts ===\n  ▦ view \"All Parts\" (cnt_part): cnt_name, cnt_stock, cnt_price\n\n=== Forms ===\n┌─ Information ───────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Name *  [____]                                                │\n│   Stock  [# number]                                             │\n│   Price  [$ amount]                                             │\n└─────────────────────────────────────────────────────────────────┘\n\n=== Pages (generative) ===\n  (no pages)\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/3-assets-dashboard/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/3-assets-dashboard/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "APP: Assets\nTrack assets, their status, and an operations dashboard\n\n=== Data model ===\n  • Asset [new_asset]\n      primary: new_name\n      columns: new_status (Choice), new_value (Money)\n\n=== Sitemap (appShell) ===\n  ▸ Operations\n     ▹ Manage\n        - Assets  →  table:new_asset\n        - Ops Dashboard  →  dashboard:Operations\n\n=== Views & charts ===\n  ▦ view \"Active Assets\" (new_asset): new_name, new_status, new_value\n  ◫ chart \"Assets by Status\" (Column) on new_asset — count by new_status\n\n=== Forms ===\n┌─ Asset ─────────────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Asset Name *  [____]                                          │\n│   Status  [▼ select]                                            │\n│   Value  [$ amount]                                             │\n└─────────────────────────────────────────────────────────────────┘\n\n=== Pages (generative) ===\n  (no pages)\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/4-hardening/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/4-hardening/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "APP: Hardening\nExercises the hardening fixes: lookup-heavy default views, N:N ordering, sub-grid section+title, and valid sample-data binds/choices.\n\n=== Data model ===\n  • Customer [new_customer]\n      primary: new_name\n      columns: new_tier (Choice)\n  • Ticket [new_ticket]\n      primary: new_subject\n      columns: new_a (Text), new_b (Text), new_c (Text), new_d (Text), new_e (Text), new_f (Text), new_g (Text), new_h (Text), new_status (Choice)\n  • Tag [new_tag]\n      primary: new_label\n  ↳ 1:N  new_customer  →  new_ticket  (lookup new_CustomerId — \"Customer\")\n  ↳ N:N  new_ticket  ↔  new_tag\n\n=== Sitemap (appShell) ===\n  ▸ Main\n     ▹ Records\n        - Customers  →  table:new_customer\n        - Tickets  →  table:new_ticket\n        - Tags  →  table:new_tag\n\n=== Views & charts ===\n  ▦ view \"Open Tickets\" (new_ticket): new_subject, new_status\n\n=== Forms ===\n┌─ Customer ──────────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Name *  [____]                                                │\n│   Tier  [▼ select]                                              │\n│  ▦ Sub-grids ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│    • new_ticket  →  new_ticket                                  │\n└─────────────────────────────────────────────────────────────────┘\n\n=== Pages (generative) ===\n  (no pages)\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/5-process-logic/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/5-process-logic/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "APP: Process Logic\nExercises the two DECLARATIVE-LOGIC surfaces — businessRules[] and businessProcessFlows[] — whose shared failure mode is an artifact the platform accepts and then does nothing with.\n\n=== Data model ===\n  • Customer [new_customer]\n      primary: new_name\n      columns: new_tier (Choice)\n  • Case [new_case]\n      primary: new_subject\n      columns: new_status (Choice), new_summary (Memo), new_owner (Text), new_diagnosis (Memo), new_resolution (Memo)\n  ↳ 1:N  new_customer  →  new_case  (lookup new_AccountRef — \"Customer\")\n\n=== Sitemap (appShell) ===\n  ▸ Main\n     ▹ Records\n        - Customers  →  table:new_customer\n        - Cases  →  table:new_case\n\n=== Views & charts ===\n  ▦ view \"Open Cases\" (new_case): new_subject, new_status, new_owner\n\n=== Forms ===\n┌─ Case ──────────────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Subject *  [____]             Status  [▼ select]              │\n│   Summary  [text area]          Owner  [____]                   │\n│   Diagnosis  [text area]        Resolution  [text area]         │\n│   Customer  [lookup]                                            │\n└─────────────────────────────────────────────────────────────────┘\n\n=== Pages (generative) ===\n  (no pages)\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/6-form-layout/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/6-form-layout/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "APP: Delivery\nPlan projects and work items on hand-authored two-column forms\n\n=== Data model ===\n  • Project [new_project]\n      primary: new_name\n      columns: new_stage (Choice), new_startdate (DateTime), new_budget (Money)\n  • Work Item [new_workitem]\n      primary: new_title\n      columns: new_status (Choice), new_priority (Choice), new_estimate (Decimal), new_completed (Boolean), new_duedate (DateTime), new_reviewer (Text), new_requestedby (Customer), new_notes (Memo)\n  ↳ 1:N  new_project  →  new_workitem  (lookup new_ProjectId — \"Project\")\n\n=== Sitemap (appShell) ===\n  ▸ Delivery\n     ▹ Plan\n        - Projects  →  table:new_project\n        - Work Items  →  table:new_workitem\n\n=== Views & charts ===\n  ▦ view \"Active Projects\" (new_project): new_name, new_stage, new_startdate, new_budget\n  ▦ view \"Open Work Items\" (new_workitem): new_title, new_status, new_priority, new_projectid, new_duedate\n  ◫ chart \"Work Items by Status\" (Column) on new_workitem — count by new_status\n\n=== Forms ===\n┌─ Work Item ─────────────────────────────────────────────────────┐\n│ Tabs:  ‹Details›   Administration                               │\n│                                                                 │\n│ ▾ Details                                                       │\n│   ╷ column 1 of 2  (65%)                                        │\n│  Execution ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Title *  [____]                                               │\n│   Status  [▼ select]            Priority  [▼ select]            │\n│   Estimate (days)  [# number]   Completed  [◯ yes/no]           │\n│  Notes ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Notes  [text area]                                            │\n│   ╷ column 2 of 2  (35%)                                        │\n│  Planning Context ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Project  [lookup]                                             │\n│   Requested By  [lookup]                                        │\n│   Due Date  [date/time]                                         │\n│ ▸ Administration   (collapsed)                                  │\n│  Audit ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Reviewer (read-only)  [____]                                  │\n└─────────────────────────────────────────────────────────────────┘\n┌─ Project ───────────────────────────────────────────────────────┐\n│  Project ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Project Name *  [____]        Stage  [▼ select]               │\n│   Start Date  [date/time]       Budget  [$ amount]              │\n└─────────────────────────────────────────────────────────────────┘\n\n=== Pages (generative) ===\n  (no pages)\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/7-form-reconcile/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/7-form-reconcile/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": {
+      "sha256": "bf704b1ae5e7498be29f82f32482eeec9845efd7d7021e119028c136dcecee4c",
+      "bytes": 4445,
+      "head": "APP: Delivery Review"
+    },
+    "stderr": "",
+    "files": {}
+  },
+  "eval/7-form-reconcile/baseline-app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/7-form-reconcile/baseline-app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": {
+      "sha256": "0b11a8f5bc862acd950ba8be5559fb52f8586ea5f264161ddb018b22c51d8230",
+      "bytes": 4137,
+      "head": "APP: Delivery Review"
+    },
+    "stderr": "",
+    "files": {}
+  },
+  "eval/8-page-roundtrip/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/8-page-roundtrip/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "APP: Order Pages\nKeep a page's own name and model separate from its navigation title\n\n=== Data model ===\n  • Order [cnt_order]\n      primary: cnt_name\n      columns: cnt_status (Choice)\n\n=== Sitemap (appShell) ===\n  ▸ Orders\n     ▹ Pages\n        - Revenue Navigation  →  page:revenue\n        - Help Navigation  →  page:help\n        - Archive Navigation  →  page:archive\n        - Orders  →  table:cnt_order\n\n=== Views & charts ===\n  (none)\n\n=== Forms ===\n  (no forms)\n\n=== Pages (generative) ===\n  ▪ Revenue \"FY\" [revenue] — intent (design-only)\n      data: cnt_order\n  ▪ Clerk's Guide [help] — intent (design-only)\n  ▪ Archived Orders [archive] — intent (design-only)\n      data: cnt_order\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/9-changed-only/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/9-changed-only/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "APP: Orders\nClassify safe partial applies from an identity-bound baseline\n\n=== Data model ===\n  • Order [cnt_order]\n      primary: cnt_name\n      columns: cnt_status (Choice)\n\n=== Sitemap (appShell) ===\n  ▸ Orders\n     ▹ Pages\n        - Overview  →  page:overview\n        - Detail  →  page:detail\n        - Orders  →  table:cnt_order\n\n=== Views & charts ===\n  (none)\n\n=== Forms ===\n  (no forms)\n\n=== Pages (generative) ===\n  ▪ Order Overview [overview] — implemented (overview.tsx)\n      data: cnt_order\n  ▪ Order Detail [detail] — implemented (detail.tsx)\n      data: cnt_order\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/9-changed-only/baseline-app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/9-changed-only/baseline-app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "APP: Orders\nClassify safe partial applies from an identity-bound baseline\n\n=== Data model ===\n  • Order [cnt_order]\n      primary: cnt_name\n      columns: cnt_status (Choice)\n\n=== Sitemap (appShell) ===\n  ▸ Orders\n     ▹ Pages\n        - Overview  →  page:overview\n        - Detail  →  page:detail\n        - Orders  →  table:cnt_order\n\n=== Views & charts ===\n  (none)\n\n=== Forms ===\n  (no forms)\n\n=== Pages (generative) ===\n  ▪ Order Overview [overview] — implemented (overview.tsx)\n      data: cnt_order\n  ▪ Order Detail [detail] — implemented (detail.tsx)\n      data: cnt_order\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/9-changed-only/entity-edit-app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/9-changed-only/entity-edit-app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "APP: Orders\nClassify safe partial applies from an identity-bound baseline\n\n=== Data model ===\n  • Order [cnt_order]\n      primary: cnt_name\n      columns: cnt_status (Choice), cnt_priority (Integer)\n\n=== Sitemap (appShell) ===\n  ▸ Orders\n     ▹ Pages\n        - Overview  →  page:overview\n        - Detail  →  page:detail\n        - Orders  →  table:cnt_order\n\n=== Views & charts ===\n  (none)\n\n=== Forms ===\n  (no forms)\n\n=== Pages (generative) ===\n  ▪ Order Overview [overview] — implemented (overview.tsx)\n      data: cnt_order\n  ▪ Order Detail [detail] — implemented (detail.tsx)\n      data: cnt_order\n",
+    "stderr": "",
+    "files": {}
+  },
+  "invalid/array-root": {
+    "argv": [
+      "--spec",
+      "@<CORPUS>/array-root/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "APP: (unnamed app)\n\n=== Data model ===\n  (no tables)\n\n=== Sitemap (appShell) ===\n  (no sitemap)\n\n=== Views & charts ===\n  (none)\n\n=== Forms ===\n  (no forms)\n\n=== Pages (generative) ===\n  (no pages)\n",
+    "stderr": "",
+    "files": {}
+  },
+  "invalid/bad-column-type": {
+    "argv": [
+      "--spec",
+      "@<CORPUS>/bad-column-type/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "APP: Project Tracker\nTrack projects\n\n=== Data model ===\n  • Project [new_project]\n      primary: new_name\n      columns: new_budget (Nope), new_status (Choice)\n\n=== Sitemap (appShell) ===\n  ▸ Work\n     ▹ Projects\n        - table:new_project  →  table:new_project\n\n=== Views & charts ===\n  ▦ view \"Active Projects\" (new_project): new_name, new_budget, new_status\n\n=== Forms ===\n┌─ Project ───────────────────────────────────────────────────────┐\n│  Details ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Name *  [____]                                                │\n│   Budget  [____]                                                │\n│   Status  [▼ select]                                            │\n└─────────────────────────────────────────────────────────────────┘\n\n=== Pages (generative) ===\n  (no pages)\n",
+    "stderr": "",
+    "files": {}
+  },
+  "invalid/empty-object": {
+    "argv": [
+      "--spec",
+      "@<CORPUS>/empty-object/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "APP: (unnamed app)\n\n=== Data model ===\n  (no tables)\n\n=== Sitemap (appShell) ===\n  (no sitemap)\n\n=== Views & charts ===\n  (none)\n\n=== Forms ===\n  (no forms)\n\n=== Pages (generative) ===\n  (no pages)\n",
+    "stderr": "",
+    "files": {}
+  },
+  "invalid/entities-null-entry": {
+    "argv": [
+      "--spec",
+      "@<CORPUS>/entities-null-entry/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "[uncaught] TypeError: Cannot read properties of null (reading 'displayName')\n",
+    "files": {}
+  },
+  "invalid/entities-object": {
+    "argv": [
+      "--spec",
+      "@<CORPUS>/entities-object/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "[uncaught] TypeError: object is not iterable (cannot read property Symbol(Symbol.iterator))\n",
+    "files": {}
+  },
+  "invalid/form-without-entity": {
+    "argv": [
+      "--spec",
+      "@<CORPUS>/form-without-entity/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "APP: Project Tracker\nTrack projects\n\n=== Data model ===\n  • Project [new_project]\n      primary: new_name\n      columns: new_budget (Money), new_status (Choice)\n\n=== Sitemap (appShell) ===\n  ▸ Work\n     ▹ Projects\n        - table:new_project  →  table:new_project\n\n=== Views & charts ===\n  ▦ view \"Active Projects\" (new_project): new_name, new_budget, new_status\n\n=== Forms ===\n┌─ Orphan ────────────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n└─────────────────────────────────────────────────────────────────┘\n\n=== Pages (generative) ===\n  (no pages)\n",
+    "stderr": "",
+    "files": {}
+  },
+  "invalid/missing-app": {
+    "argv": [
+      "--spec",
+      "@<CORPUS>/missing-app/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "APP: (unnamed app)\n\n=== Data model ===\n  • Project [new_project]\n      primary: new_name\n      columns: new_budget (Money), new_status (Choice)\n\n=== Sitemap (appShell) ===\n  ▸ Work\n     ▹ Projects\n        - table:new_project  →  table:new_project\n\n=== Views & charts ===\n  ▦ view \"Active Projects\" (new_project): new_name, new_budget, new_status\n\n=== Forms ===\n┌─ Project ───────────────────────────────────────────────────────┐\n│  Details ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Name *  [____]                                                │\n│   Budget  [$ amount]                                            │\n│   Status  [▼ select]                                            │\n└─────────────────────────────────────────────────────────────────┘\n\n=== Pages (generative) ===\n  (no pages)\n",
+    "stderr": "",
+    "files": {}
+  },
+  "invalid/not-json": {
+    "argv": [
+      "--spec",
+      "@<CORPUS>/not-json/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "[uncaught] SyntaxError: Unexpected end of JSON input\n",
+    "files": {}
+  },
+  "invalid/schema-version-99": {
+    "argv": [
+      "--spec",
+      "@<CORPUS>/schema-version-99/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "APP: Project Tracker\nTrack projects\n\n=== Data model ===\n  • Project [new_project]\n      primary: new_name\n      columns: new_budget (Money), new_status (Choice)\n\n=== Sitemap (appShell) ===\n  ▸ Work\n     ▹ Projects\n        - table:new_project  →  table:new_project\n\n=== Views & charts ===\n  ▦ view \"Active Projects\" (new_project): new_name, new_budget, new_status\n\n=== Forms ===\n┌─ Project ───────────────────────────────────────────────────────┐\n│  Details ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Name *  [____]                                                │\n│   Budget  [$ amount]                                            │\n│   Status  [▼ select]                                            │\n└─────────────────────────────────────────────────────────────────┘\n\n=== Pages (generative) ===\n  (no pages)\n",
+    "stderr": "",
+    "files": {}
+  },
+  "invalid/unknown-top-level-key": {
+    "argv": [
+      "--spec",
+      "@<CORPUS>/unknown-top-level-key/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "APP: Project Tracker\nTrack projects\n\n=== Data model ===\n  • Project [new_project]\n      primary: new_name\n      columns: new_budget (Money), new_status (Choice)\n\n=== Sitemap (appShell) ===\n  ▸ Work\n     ▹ Projects\n        - table:new_project  →  table:new_project\n\n=== Views & charts ===\n  ▦ view \"Active Projects\" (new_project): new_name, new_budget, new_status\n\n=== Forms ===\n┌─ Project ───────────────────────────────────────────────────────┐\n│  Details ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Name *  [____]                                                │\n│   Budget  [$ amount]                                            │\n│   Status  [▼ select]                                            │\n└─────────────────────────────────────────────────────────────────┘\n\n=== Pages (generative) ===\n  (no pages)\n",
+    "stderr": "",
+    "files": {}
+  },
+  "sample/app-spec.project-tracker.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/plugins/model-apps/samples/app-spec.project-tracker.json"
+    ],
+    "exit": 0,
+    "stdout": "APP: Project Tracker\nTrack projects\n\n=== Data model ===\n  • Project [new_project]\n      primary: new_name\n      columns: new_budget (Money), new_status (Choice)\n\n=== Sitemap (appShell) ===\n  ▸ Work\n     ▹ Projects\n        - table:new_project  →  table:new_project\n\n=== Views & charts ===\n  ▦ view \"Active Projects\" (new_project): new_name, new_budget, new_status\n\n=== Forms ===\n┌─ Project ───────────────────────────────────────────────────────┐\n│  Details ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Name *  [____]                                                │\n│   Budget  [$ amount]                                            │\n│   Status  [▼ select]                                            │\n└─────────────────────────────────────────────────────────────────┘\n\n=== Pages (generative) ===\n  (no pages)\n",
+    "stderr": "",
+    "files": {}
+  },
+  "sample/app-spec.support-desk.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/plugins/model-apps/samples/app-spec.support-desk.json"
+    ],
+    "exit": 0,
+    "stdout": {
+      "sha256": "0c0256c9f131f86df79d1a9a4924f66f6164055c2b20bbcbb74231fc0552a5f3",
+      "bytes": 4522,
+      "head": "APP: Support Desk"
+    },
+    "stderr": "",
+    "files": {}
+  },
+  "usage/0:--bogus": {
+    "argv": [
+      "--bogus"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --bogus\nUsage: node scripts/preview-app.js --spec @<app-folder>/app-spec.json\n",
+    "files": {}
+  },
+  "usage/1:": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node scripts/preview-app.js --spec @<app-folder>/app-spec.json\n",
+    "files": {}
+  }
+}

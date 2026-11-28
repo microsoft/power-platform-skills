@@ -15,7 +15,7 @@ const {
   PREPARE_RESERVE_BYTES, DECLARATION_MAX_BYTES, COMPLETION_BASE_BYTES, COMPLETION_MAX_BYTES, checkDeclaration, publicationRiskApproval, publicationRemedy,
   RETIRED_GROUPS_KEPT, INCARNATIONS_KEPT,
 } = require('../lib/managed-bindings.js');
-const { canonicalJson } = require('../lib/reconcile-common.js');
+const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
 const { noteToken } = require('../lib/output-redaction.js');
 const { withRecordLease } = require('../lib/record-lease.js');
 const { environmentFingerprint } = require('../lib/page-ownership-records.js');
@@ -394,6 +394,40 @@ test('a state change never sent, whose state a read already finds on the row, is
   const held = fileText(fourth);
   assert.equal(codeOf(() => fourth.retireUnsentAttempt({ token: prepared, baseGeneration: null })), CODES.pending);
   assert.equal(fileText(fourth), held);
+});
+
+// The explicit write gates (engine/gates/gate-run.js) note an answer only for the dispatch it was sent for: the store
+// checks that dispatch, in the change that writes the outcome, so a note that waited (a store over a remote port) cannot
+// overwrite what a newer dispatch, another note or another attempt recorded meanwhile.
+test('an effect outcome noted for one dispatch is written only while the record is still that dispatch; without one the transition is unchanged', () => {
+  const { OUTCOME_STALE } = require('../../engine/context/workflow-effect-gate.js');
+  assert.equal(CODES.outcomeStale, OUTCOME_STALE, 'the code the gates read a stale note by');
+  const store = open(makeTempDir('mb-outcome-expect-'));
+  const { state } = settleRule(store, 'account/hide', RULE, { confirm: false });
+  const stateOf = () => store.snapshot().envelope.workflowEffects.find((e) => e.token === state.token).state;
+  store.markEffectDispatching(state.token, 'dispatch-1');
+  const before = fileText(store);
+  assert.equal(codeOf(() => store.noteEffectOutcome(state.token, 'definite-no-start', { dispatchToken: 'dispatch-0' })), CODES.outcomeStale, 'another dispatch');
+  assert.equal(codeOf(() => store.noteEffectOutcome(state.token, 'unconfirmed', {})), CODES.notSettled, 'an expectation naming no dispatch');
+  assert.equal(fileText(store), before, 'a refusal writes nothing');
+  store.noteEffectOutcome(state.token, 'unconfirmed', { dispatchToken: 'dispatch-1' });
+  assert.equal(stateOf(), 'unconfirmed');
+  // A late 412 for that dispatch: refused once the effect is unconfirmed, so the unknown outcome stands.
+  const unknown = fileText(store);
+  assert.equal(codeOf(() => store.noteEffectOutcome(state.token, 'definite-no-start', { dispatchToken: 'dispatch-1' })), CODES.outcomeStale);
+  assert.equal(fileText(store), unknown);
+  // The call without an expectation (the ambient route's) is the transition it always was.
+  store.noteEffectOutcome(state.token, 'definite-no-start');
+  assert.equal(stateOf(), 'definitely-unsent');
+  // Confirmed by a read while a note for its dispatch waited: the note is stale, not a store failure — and the call without
+  // an expectation still refuses it as it always did.
+  store.markEffectDispatching(state.token, 'dispatch-2');
+  store.confirmEffect(state.token, { observedState: 'Active' });
+  const confirmed = fileText(store);
+  assert.equal(codeOf(() => store.noteEffectOutcome(state.token, 'definite-no-start', { dispatchToken: 'dispatch-2' })), CODES.outcomeStale);
+  assert.equal(codeOf(() => store.noteEffectOutcome(state.token, 'definite-no-start')), CODES.notSettled);
+  assert.equal(fileText(store), confirmed);
+  assert.equal(stateOf(), 'confirmed');
 });
 
 test('a change found fulfilled is never proposed again: after a failure before its commit and a maker\'s change, a proposal at the new row version answers the fulfilled record, in another handle and another process', () => {
@@ -2255,4 +2289,197 @@ test('created dashboard root: the store mints its create evidence from the ackno
   retireNow(store, { family: 'dashboard', key: 'ops', generation: g.generation, rootId: DASH, evidence: absent(DASH) });
   assert.equal(store.readGroup('dashboard', 'ops').committed, null);
   assert.equal(fileText(store).includes('localCreateDraft'), false);
+});
+
+// A rule or process-flow create the RELEASED plugin marked sending with no send window (it sent unobserved), written by that
+// release's own store. Such an attempt is claimed once, by an observed resume that carries the fingerprint of the file as read
+// before its root was read absent (markSending 'resume' with an observation): the claim opens its window, and opens it
+// possibly sent (`possible: 1`, the release's own uncounted send), so neither a count, a not-started answer to the new send nor
+// any reader — the release's own included — ever takes the attempt for one proved unsent or retires it as such.
+const { skipWithoutDowngrade, requireDowngrade } = require('./helpers/downgrade-release.js');
+const { fingerprint } = require('../lib/managed-activation-reclaim.js');
+const UNWINDOWED = { rule: [RULE, 'business-rule', 'rule-v1'], bpf: [BPF, 'bpf', 'bpf-v1'] };
+const RELEASED_SKIP = skipWithoutDowngrade();
+const released = (dir) => requireDowngrade('lib/managed-bindings.js').openManagedBindings({ workspaceDir: dir, environment: ENV, appUniqueName: APP, solutionUniqueName: SOL });
+function releasedSending(family) {
+  const dir = makeTempDir('mb-released-sending-');
+  const [id, kind, schema] = UNWINDOWED[family];
+  const key = `account/${family}`;
+  const old = released(dir);
+  const token = old.prepareAttempt({ family, key, baseGeneration: null, root: { kind, key, id }, knownScopes: [], declarationSha256: H('e') });
+  assert.deepEqual(old.markSending(token, expected(id, [], schema)), { epoch: null }, 'the release marks it sending with no window');
+  return { dir, key, token, exp: expected(id, [], schema) };
+}
+const seenNow = (dir, family, key) => fingerprint(open(dir).snapshot().envelope, family, key);
+const resumed = (seen) => ({ observed: true, claim: 'resume', resumeObservation: seen });
+
+for (const family of Object.keys(UNWINDOWED)) {
+  test(`a ${family} create the released plugin marked sending with no window is claimed once on an observed resume, its window opened possibly sent: no count, answer or reader proves it unsent`, { skip: RELEASED_SKIP }, () => {
+    const { dir, key, token, exp } = releasedSending(family);
+    const store = open(dir);
+    const key0 = Object.freeze({});
+    assert.deepEqual(store.markSending(token, exp, resumed(seenNow(dir, family, key)), key0), { epoch: 1 });
+    const attempt = () => open(dir).snapshot().envelope.attempts[0];
+    assert.deepEqual(attempt().sendWindow, { possible: 1, notStarted: 0, epoch: 1 }, 'claimed possibly sent, under the first epoch');
+
+    // The released reader of the file just claimed: nothing it can do proves the attempt unsent or retires it.
+    const cut = fileText(store);
+    const old = released(dir);
+    assert.notEqual(codeOf(() => old.retireUnsentAttempt({ token, baseGeneration: null })), null, 'the release does not retire it as unsent');
+    assert.notEqual(codeOf(() => old.markSending(token, exp, { observed: true, claim: 'continue' })), null, 'nor continues it as proved unsent');
+    assert.equal(fileText(store), cut, 'and writes nothing');
+
+    // Its new send counted, then answered not started: the release's own send is still possibly applied.
+    store.noteAttemptDispatch(token, 1, key0);
+    store.noteAttemptNotStarted(token, 1, key0);
+    assert.deepEqual(attempt().sendWindow, { possible: 1, notStarted: 1, epoch: 1 });
+    assert.equal(codeOf(() => open(dir).markSending(token, exp, { observed: true, claim: 'continue' })), CODES.pending, 'never proved unsent');
+    assert.notEqual(codeOf(() => open(dir).retireUnsentAttempt({ token, baseGeneration: null })), null, 'never retired as unsent');
+
+    // A late count or answer carrying no epoch — a run that marked the attempt while it had no window — is another run's: refused.
+    const held = fileText(store);
+    assert.equal(codeOf(() => open(dir).noteAttemptNotStarted(token, null)), CODES.pending);
+    assert.equal(codeOf(() => open(dir).noteAttemptDispatch(token, null)), CODES.pending);
+    assert.equal(fileText(store), held, 'refused with nothing written');
+  });
+}
+
+test('the claim of a released unwindowed create is refused, with nothing written, unless the file is exactly as read and the attempt still such a create', { skip: RELEASED_SKIP }, () => {
+  const { dir, key, token, exp } = releasedSending('rule');
+  const store = open(dir);
+  const seen = seenNow(dir, 'rule', key);
+  // An older route's resume, carrying no observation, is as it was: no window, no epoch.
+  const plain = releasedSending('rule');
+  assert.deepEqual(open(plain.dir).markSending(plain.token, plain.exp, { observed: true, claim: 'resume' }), { epoch: null });
+  assert.equal(open(plain.dir).snapshot().envelope.attempts[0].sendWindow, undefined);
+
+  const before = fileText(store);
+  assert.equal(codeOf(() => store.markSending(token, exp, { ...resumed(seen), observed: false })), CODES.pending, 'an unobserved claim');
+  assert.equal(codeOf(() => store.markSending(token, exp, resumed({ ...seen, revision: seen.revision - 1 }))), CODES.conflict, 'a file read at another revision');
+  assert.equal(codeOf(() => store.markSending(token, exp, resumed({ ...seen, digest: H('9') }))), CODES.conflict, 'another content');
+  assert.equal(codeOf(() => store.markSending(token, exp, resumed({ digest: seen.digest }))), CODES.notSettled, 'a malformed observation');
+  assert.equal(fileText(store), before, 'nothing written');
+
+  // A rival's write between the read and the claim — even one that leaves the attempt as it was — refuses it.
+  const rival = released(dir);
+  rival.markSending(token, exp);
+  const after = fileText(store);
+  assert.equal(codeOf(() => store.markSending(token, exp, resumed(seen))), CODES.conflict);
+  assert.equal(fileText(store), after);
+
+  // An attempt with a window already is not this claim's to open.
+  const windowed = open(makeTempDir('mb-windowed-'));
+  const t2 = windowed.prepareAttempt({ family: 'rule', key, baseGeneration: null, root: { kind: 'business-rule', key, id: RULE }, knownScopes: [], declarationSha256: H('e') });
+  windowed.markSending(t2, expected(RULE, [], 'rule-v1'), { observed: true });
+  const w = fingerprint(windowed.snapshot().envelope, 'rule', key);
+  assert.equal(codeOf(() => windowed.markSending(t2, expected(RULE, [], 'rule-v1'), resumed(w))), CODES.pending);
+});
+test('the claim of a released unwindowed create is the engine\'s keyed claim only: an unkeyed resume carrying the fingerprint opens no window and writes nothing', { skip: RELEASED_SKIP }, () => {
+  const { dir, key, token, exp } = releasedSending('rule');
+  const store = open(dir);
+  const before = fileText(store);
+  assert.equal(codeOf(() => store.markSending(token, exp, resumed(seenNow(dir, 'rule', key)))), CODES.pending);
+  assert.equal(fileText(store), before, 'nothing spent or written');
+  assert.equal(open(dir).snapshot().envelope.attempts[0].sendWindow, undefined, 'no window');
+  assert.deepEqual(store.markSending(token, exp, resumed(seenNow(dir, 'rule', key)), Object.freeze({})), { epoch: 1 }, 'the keyed claim of the same file opens it');
+});
+// --- An adopted dashboard root's draft digest (partsSha256['workspace:retainedDashboardCreate']): when a create whose answer was
+// lost is recovered by adoption, the store records that the build's own create draft is the workspace copy, valued the hash the
+// receipt recorded before the send. The store mints it in that adoption commit only, carries it with that adopted root, and drops
+// it with a retirement; a caller can ask for it, or echo it, but never supply it.
+const DIGEST = 'workspace:retainedDashboardCreate';
+// A new dashboard root's create, its draft and dispatch receipted and a send counted, whose answer never came.
+function lostCreate(store, id = DASH, children = []) {
+  const scope = { type: 'dashboard', id };
+  const token = store.prepareAttempt({ family: 'dashboard', key: 'ops', baseGeneration: null, root: { kind: 'dashboard', key: 'ops', id }, knownScopes: [scope], declarationSha256: H('e'), publication: { scope, state: 'owed' } });
+  const { epoch } = store.markSending(token, expected(id, children, 'dashboard-v1'), { observed: true });
+  store.noteDashboardCreateDraft(token, { sendEpoch: epoch, ...RECEIPT, rootId: id });
+  store.noteDashboardCreateDispatch(token, { sendEpoch: epoch, bodySha256: RECEIPT.bodySha256 });
+  store.noteAttemptDispatch(token, epoch);
+  return { token, epoch };
+}
+// `approval`: the commit's adoptionApproved, true unless given (`{ approved: undefined }` leaves it out).
+const adopt = (store, token, digest, { id = DASH, base = null, more = [], ...approval } = {}) => store.commitGroup({ token, baseGeneration: base,
+  records: [rec('dashboard', 'ops', id, { origin: 'adopted', ...(digest === undefined ? {} : { partsSha256: { [DIGEST]: digest } }) }), ...more], proof: PROOF,
+  consumerState: { declaration: {}, tiles: {}, seedIds: [] }, publication: { scope: { type: 'dashboard', id }, state: 'owed', desiredSha256: H('5'), dispatchToken: null }, adoptionApproved: 'approved' in approval ? approval.approved : true });
+// A later generation of the committed root: its attempt, saved, and the generation it is based on.
+function nextGeneration(store) {
+  const { committed } = store.readGroup('dashboard', 'ops');
+  const t = store.prepareAttempt({ family: 'dashboard', key: 'ops', baseGeneration: committed.generation, root: committed.root, knownScopes: [DASH_SCOPE], declarationSha256: H('e') });
+  store.markSending(t, expected(DASH, [], 'dashboard-v1'));
+  store.noteSaved(t, { proof: null, acknowledgedRoot: false });
+  return { t, base: committed.generation };
+}
+const digestOf = (store) => { const r = rootOf(store); return r.partsSha256 && r.partsSha256[DIGEST]; };
+
+test('adopted dashboard draft digest: minted in the approved adoption of a create sent and never acknowledged, only for the receipt\'s own draft hash; every other ask refused with nothing written', () => {
+  const refusals = [
+    ['a digest that is not the receipt\'s', (s) => adopt(s, lostCreate(s).token, H('9')), CODES.groupInvalid],
+    ['the receipt\'s digest copied onto a child record', (s) => {
+      const tile = { kind: 'dashboardControl', key: 'ops/t', namespaceParentId: DASH, id: '66666666-6666-4666-8666-666666666666', associationSha256: H('d') };
+      return adopt(s, lostCreate(s, DASH, [tile]).token, RECEIPT.draftSha256, { more: [rec(tile.kind, tile.key, tile.id, { parentKey: 'ops', origin: 'adopted', partsSha256: { [DIGEST]: RECEIPT.draftSha256 } })] });
+    }, CODES.groupInvalid],
+    ['without the approval', (s) => adopt(s, lostCreate(s).token, RECEIPT.draftSha256, { approved: undefined }), CODES.adoptionRequired],
+    ['an approval that is not true', (s) => adopt(s, lostCreate(s).token, RECEIPT.draftSha256, { approved: 'yes' }), CODES.adoptionRequired],
+    ['an acknowledged create', (s) => { const { token } = acknowledgedCreate(s); s.noteSaved(token, { proof: null, acknowledgedRoot: true }); return adopt(s, token, RECEIPT.draftSha256); }, CODES.groupInvalid],
+    ['a create with no receipt', (s) => adopt(s, receiptedCreate(s).token, RECEIPT.draftSha256), CODES.groupInvalid],
+    ['a later generation of a root the build created', (s) => {
+      const { token } = acknowledgedCreate(s);
+      s.noteSaved(token, { proof: null, acknowledgedRoot: true });
+      commitDashboard(s, token, 'ops');
+      const { t: next, base } = nextGeneration(s);
+      return commitDashboard(s, next, 'ops', base, rec('dashboard', 'ops', DASH, { partsSha256: { [DIGEST]: RECEIPT.draftSha256 } }));
+    }, CODES.groupInvalid],
+    ['a receipt never dispatched', (s) => { const { token, epoch } = receiptedCreate(s); s.noteDashboardCreateDraft(token, { sendEpoch: epoch, ...RECEIPT }); return adopt(s, token, RECEIPT.draftSha256); }, CODES.groupInvalid],
+  ];
+  for (const [label, ask, code] of refusals) {
+    const dir = makeTempDir('mb-dash-digest-');
+    const store = open(dir);
+    let before = null;
+    const watched = new Proxy(store, { get: (o, k) => (k === 'commitGroup' ? (a) => { before = fileText(o); return o.commitGroup(a); } : o[k]) });
+    assert.equal(codeOf(() => ask(watched)), code, label);
+    assert.equal(fileText(store), before, `${label}: nothing written`);
+  }
+
+  const store = open(makeTempDir('mb-dash-digest-ok-'));
+  const { token } = lostCreate(store);
+  const g = adopt(store, token, RECEIPT.draftSha256);
+  assert.equal(digestOf(store), RECEIPT.draftSha256, 'the store\'s own value');
+  assert.deepEqual([rootOf(store).origin, rootOf(store).localCreateDraft, g.records[0].partsSha256[DIGEST]], ['adopted', undefined, RECEIPT.draftSha256], 'adopted, never created');
+
+  const unasked = open(makeTempDir('mb-dash-digest-unasked-'));
+  adopt(unasked, lostCreate(unasked).token, undefined);
+  assert.equal(digestOf(unasked), undefined, 'an adoption that does not ask records none');
+});
+
+test('adopted dashboard draft digest: carried by every later generation of that root, echoed only exactly, dropped by a retirement and never inherited by a new adoption of the key', () => {
+  const store = open(makeTempDir('mb-dash-digest-carry-'));
+  adopt(store, lostCreate(store).token, RECEIPT.draftSha256);
+  let { t, base } = nextGeneration(store);
+  adopt(store, t, undefined, { base });
+  assert.equal(digestOf(store), RECEIPT.draftSha256, 'a proposal that omits it keeps it');
+  ({ t, base } = nextGeneration(store));
+  const before = fileText(store);
+  for (const other of [H('9'), RECEIPT.bodySha256, null]) assert.equal(codeOf(() => adopt(store, t, other, { base })), CODES.groupInvalid, `echo ${other}`);
+  assert.equal(fileText(store), before, 'nothing written');
+  adopt(store, t, RECEIPT.draftSha256, { base });
+  assert.equal(digestOf(store), RECEIPT.draftSha256, 'an exact echo');
+
+  const g = store.readGroup('dashboard', 'ops').committed;
+  retireNow(store, { family: 'dashboard', key: 'ops', generation: g.generation, rootId: DASH, evidence: absent(DASH) });
+  assert.equal(fileText(store).includes(DIGEST), false, 'retired with its root');
+  // The key declared again is created under its incarnation; that create lost too and adopted without asking keeps no digest.
+  const [{ rootId: reborn }] = store.incarnations();
+  const again = lostCreate(store, reborn);
+  adopt(store, again.token, undefined, { id: reborn });
+  assert.deepEqual([rootOf(store).id, digestOf(store)], [reborn, undefined], 'a new incarnation does not inherit it');
+});
+
+test('a group recovered with the draft digest is read by the released store as a valid adopted group that it never credits as created', { skip: RELEASED_SKIP }, () => {
+  const dir = makeTempDir('mb-dash-digest-released-');
+  adopt(open(dir), lostCreate(open(dir)).token, RECEIPT.draftSha256);
+  const { committed, pending } = released(dir).readGroup('dashboard', 'ops');
+  const root = committed.records.find((r) => r.kind === 'dashboard');
+  assert.equal(pending, null);
+  assert.deepEqual([root.id, root.origin, root.localCreateDraft, root.partsSha256[DIGEST]], [DASH, 'adopted', undefined, RECEIPT.draftSha256]);
 });

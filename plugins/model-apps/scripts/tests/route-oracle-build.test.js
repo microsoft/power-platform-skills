@@ -1,0 +1,1055 @@
+'use strict';
+// The route oracle of build, data and verify: the committed recordings under evals/model-apps/engine/recordings/route-oracle say
+// what today's command lines send and write, and record-route-oracle.js --check replays and compares them. These tests prove
+// each recording is well-formed, that --check passes on today's code, also where the recordings must still be read (a copy of
+// the plugin with no git and no scenario module), and that the recordings reach the concerns they were made for.
+// route-oracle-build-faults.test.js proves the same check fails on each planted fault.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const kit = require('./helpers/route-oracle-kit.js');
+const reach = require('./helpers/build-reach.js');
+const { readFixture } = require('./record-route-oracle.js');
+const { recordingsSkip } = require('./helpers/recordings-dir.js');
+
+const { ORACLE, tempDir, runner, copyPlugin, deniedAfterSwitch } = kit;
+const OPERATIONS = ['build', 'data', 'verify'];
+const skip = recordingsSkip('route-oracle');
+
+// The build's identity and language reads and its configuration create bridge go to the port without the SDK client, so a
+// send of these has no offer, whichever operation's recording runs the build; verify sends everything through the client.
+const OFFERLESS = {
+  'scripts/build-model-app.js': [/^GET \S+\/v9\.2\/WhoAmI$/, /^GET \S+\/organizations\?\$select=languagecode&\$top=1$/, /^POST \S+\/environmentvariabledefinitions$/, /^POST \S+\/connectionreferences$/,
+    // The declared dashboard's language read.
+    /^GET \S+\/v9\.2\/RetrieveProvisionedLanguages$/,
+    // The Power Apps service client's connectivity reads (the environment's platform row, its connections), sent outside the SDK's
+    // Dataverse client.
+    /^GET https:\/\/api\.bap\.microsoft\.com\//, /^GET https:\/\/unitedstates\.api\.powerapps\.com\//,
+    // A declared duplicate rule goes through the same configuration create bridge: the rule, its condition, its publish.
+    /^POST \S+\/duplicaterules$/, /^POST \S+\/duplicateruleconditions$/, /^POST \S+\/duplicaterules\([0-9a-f-]{36}\)\/Microsoft\.Dynamics\.CRM\.PublishDuplicateRule$/,
+    // A Custom API on the default (non-protected) path goes through the same bridge: the root, then each child, flat.
+    /^POST \S+\/(customapis|customapirequestparameters|customapiresponseproperties)$/,
+    // The command-state step reads the app, its tables and the command row, and writes the row, on the port as well.
+    /^GET \S+\/appmodules\?\$select=appmoduleid,uniquename&/, /^GET \S+\/appmodules\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\)\?/,
+    /^GET \S+\/appmodulecomponents\?\$select=objectid,componenttype&\$filter=_appmoduleidunique_value eq [0-9a-f-]{36} and componenttype eq 1$/,
+    /^GET \S+\/EntityDefinitions\(LogicalName='[a-z_]+'\)\?\$select=(MetadataId,EntitySetName|IsOptimisticConcurrencyEnabled)$/,
+    /^(GET|PATCH) \S+\/appactions\([0-9a-f-]{36}\)(\?|$)/],
+};
+
+const linesOf = (op, name) => kit.linesOf(path.join(ORACLE, op), name);
+const sendsOf = (op, name) => linesOf(op, name).filter((l) => l.ev === 'send');
+const endOf = (op, name) => linesOf(op, name).find((l) => l.ev === 'end');
+// `GET /workflows(…)?$select=…` style: the method and the path below the API root, so a check reads as the request it names.
+const route = (s) => `${s.method} ${s.url.replace(/^https:\/\/contoso\.crm\.dynamics\.com\/api\/data\/v9\.\d/, '')}`;
+const sent = (op, name, re) => sendsOf(op, name).filter((s) => re.test(route(s)));
+// Each matching send (each attempt) with what came back: the status, `lost` (the answer was cut off after the send) or `none`
+// (no answer at all: a cancel ended the run with the request in flight).
+function exchanges(op, name, re) {
+  const lines = linesOf(op, name);
+  const answers = new Map(lines.filter((l) => l.ev === 'answer').map((l) => [`${l.op}#${l.call}#${l.attempt}`, l]));
+  return lines.filter((l) => l.ev === 'send' && re.test(route(l))).map((s) => {
+    const a = answers.get(`${s.op}#${s.call}#${s.attempt}`);
+    return { send: s, call: s.call, attempt: s.attempt, outcome: !a ? 'none' : a.lost ? 'lost' : a.status };
+  });
+}
+const outcomes = (op, name, re) => exchanges(op, name, re).map((x) => x.outcome);
+const writesOf = (op, name) => sendsOf(op, name).filter((s) => !['GET', 'HEAD'].includes(s.method));
+const stderrOf = (op, name) => linesOf(op, name).filter((l) => l.ev === 'stderr').map((l) => l.text).join('');
+const ifMatch = (s) => s.headers.some(([k]) => k === 'If-Match');
+const bare = (r) => r.replace(/[(?].*$/, '');
+
+for (const op of OPERATIONS) {
+  test(`every ${op} scenario has a recording, each one well-formed, within its size, and stating its scope`, { skip }, () => {
+    kit.assertRecordingsWellFormed(op, { offerless: OFFERLESS });
+  });
+}
+
+test('--check replays every build, data and verify recording identically', { skip }, (t) => {
+  const work = tempDir(t, 'check-build');
+  const { status, out } = runner(['--check', ...OPERATIONS.flatMap((op) => ['--operation', op])], { work });
+  assert.equal(status, 0, out);
+  let count = 0;
+  for (const op of OPERATIONS) {
+    for (const name of kit.fixtureNames(path.join(ORACLE, op))) {
+      assert.match(out, new RegExp(`ok {3}${op}/${name}: identical`));
+      count++;
+    }
+  }
+  assert.match(out, new RegExp(`route oracle check: ${count} ok, 0 failed`));
+});
+
+test('--check passes for build, data and verify in a copy of the plugin with no git and no scenario module', { skip }, (t) => {
+  const { root, copy, runnerPath } = copyPlugin(t);
+  for (const op of OPERATIONS) assert.equal(fs.existsSync(path.join(copy, 'scripts', 'tests', 'fixtures', 'route-oracle', op, 'scenarios.js')), false);
+  // One of each operation keeps this fast; the full set is replayed by the test above.
+  // A recording that still needs a module the switched route deleted fails here (kit.deniedAfterSwitch; none until the switch).
+  const deny = deniedAfterSwitch().flatMap((m) => ['--deny', m]);
+  const { status, out } = runner(['--check', '--only', 'cold-representative', '--only', 'build-embedded', '--only', 'built-app', ...deny], { work: root, runnerPath });
+  assert.equal(status, 0, out);
+  assert.match(out, /ok {3}build\/cold-representative: identical/);
+  assert.match(out, /ok {3}data\/build-embedded: identical/);
+  assert.match(out, /ok {3}verify\/built-app: identical/);
+  assert.match(out, /route oracle check: 3 ok, 0 failed/);
+});
+
+test('a slow disk does not move an answer: verify replays identically when each async write is held back', { skip }, (t) => {
+  // The answers are released at joins of the run's own fs requests and Immediates, not after a count of turns, so a write
+  // that takes long beside a read still completes before that read's answer; a turn budget let the answer overtake it.
+  const work = tempDir(t, 'check-slow-disk');
+  const preload = path.join(work, 'slow-disk.js');
+  fs.writeFileSync(preload, kit.SLOW_DISK);
+  const { status, out } = runner(['--check', '--operation', 'verify', '--preload', preload], { work });
+  assert.equal(status, 0, out);
+  assert.match(out, new RegExp(`route oracle check: ${kit.fixtureNames(path.join(ORACLE, 'verify')).length} ok, 0 failed`));
+});
+
+// Each concern a later route must keep is reached by a send in some recording — a recording that lost its send would still
+// replay identically against itself, so this is what keeps a re-recording from quietly dropping a concern. Each concern is held
+// to its physical evidence (the send, the answer it was recorded against) and to how the build ended, so a re-recording that
+// stops short of the write, or reaches it with another answer, fails here.
+test('the build recordings reach a themed build, workflow rules, managed creates, Custom APIs and configuration, each with its answers and its end', { skip }, () => {
+  const end = (name) => endOf('build', name).status;
+  // Themed build: the theme web resource, the app setting that points at it, and both published.
+  assert.deepEqual(outcomes('build', 'theme-cold-publish', /^POST \/appsettings$/), [204, 204]);
+  assert.ok(sent('build', 'theme-cold-publish', /^POST \/webresourceset$/).length >= 2, 'the icon and the theme web resource');
+  assert.ok(sent('build', 'theme-cold-publish', /^POST \/PublishXml$/).length >= 4);
+  assert.equal(end('theme-cold-publish'), 0);
+  // Workflow rule, new: created through the process API, then activated against the etag it read.
+  const CREATE_RULE = /^POST \/workflows\(00000000-0000-0000-0000-000000000000\)\/Microsoft\.Dynamics\.CRM\.CreateProcessWithWfomJson$/;
+  const ACTIVATION = /^PATCH \/workflows\(/;
+  assert.deepEqual(outcomes('build', 'workflow-rule-new', CREATE_RULE), [200]);
+  assert.deepEqual(outcomes('build', 'workflow-rule-new', ACTIVATION), [204]);
+  assert.ok(sent('build', 'workflow-rule-new', ACTIVATION).every(ifMatch), 'the activation is conditional');
+  assert.equal(end('workflow-rule-new'), 0);
+  // The activation refused 412 (the row changed under it): sent once, conditional, and the build ends failed.
+  assert.deepEqual(outcomes('build', 'workflow-rule-activation-refused', ACTIVATION), [412]);
+  assert.ok(sent('build', 'workflow-rule-activation-refused', ACTIVATION).every(ifMatch));
+  assert.equal(end('workflow-rule-activation-refused'), 1);
+  // Workflow rule, resumed after a lost activation: read back by id, never created again — and today never re-activated, the
+  // build ending pending (an observation, recorded).
+  assert.ok(sent('build', 'workflow-rule-resumed', /^GET \/workflows\(/).length > 0);
+  assert.equal(sent('build', 'workflow-rule-resumed', /^(POST|PATCH) \/workflows/).length, 0);
+  assert.equal(end('workflow-rule-resumed'), 1);
+  // A stored activation the service never received: the rebuild sends it, conditional, once — applied (204), or refused 412 again.
+  assert.deepEqual(outcomes('build', 'workflow-rule-unsent-resumed', ACTIVATION), [204]);
+  assert.ok(sent('build', 'workflow-rule-unsent-resumed', ACTIVATION).every(ifMatch));
+  assert.equal(sent('build', 'workflow-rule-unsent-resumed', /^POST \/workflows/).length, 0);
+  assert.equal(end('workflow-rule-unsent-resumed'), 0);
+  assert.deepEqual(outcomes('build', 'workflow-rule-unsent-refused-again', ACTIVATION), [412]);
+  assert.equal(sent('build', 'workflow-rule-unsent-refused-again', /^POST \/workflows/).length, 0);
+  assert.match(stderrOf('build', 'workflow-rule-unsent-refused-again'), /managed-settlement-pending/);
+  assert.equal(end('workflow-rule-unsent-refused-again'), 1);
+  // A business process flow: created Draft, then activated.
+  assert.deepEqual(outcomes('build', 'bpf-new', /^POST \/workflows$/), [201]);
+  assert.deepEqual(outcomes('build', 'bpf-new', ACTIVATION), [204]);
+  assert.equal(end('bpf-new'), 0);
+  // Managed creates: a draft view create lost and not sent again (it may have run), so the build stops before the chart; a lost
+  // protected value sent again; a managed publish throttled and not sent again; a plain view create lost and adopted from one
+  // read of its id, with no second create.
+  const VIEW = /^POST \/savedqueries\?/;
+  assert.deepEqual(exchanges('build', 'managed-create-retry', VIEW).map((x) => [x.call, x.attempt, x.outcome]), [[1, 1, 'lost']]);
+  assert.deepEqual(outcomes('build', 'managed-create-retry', /^POST \/savedqueryvisualizations\?/), []);
+  assert.equal(end('managed-create-retry'), 1);
+  assert.deepEqual(outcomes('build', 'managed-value-retry', /^POST \/environmentvariablevalues\?/), [201]);
+  assert.equal(end('managed-value-retry'), 0);
+  // The protected value is ONE request through both scopes: the configuration route's verdicts (workflow effect, publication)
+  // and the managed create gate (handle, dispatching, answered) on that exact request, in order around its single send. It
+  // carries no solution header — a value is not a solution component — while the control, the same definition created on the
+  // configuration route (configuration-reads-retried), carries MSCRM.SolutionUniqueName and passes no managed create gate.
+  const onRequest = (name, re) => linesOf('build', name).filter((l) => ['gate', 'send', 'answer'].includes(l.ev) && re.test(l.op || ''))
+    .map((l) => (l.ev === 'gate' ? `${l.gate}:${l.verdict || l.handle}` : l.ev === 'answer' ? `answer:${l.status}` : 'send'));
+  const solutionHeader = (x) => x.send.headers.filter(([k]) => k === 'MSCRM.SolutionUniqueName').map(([, , v]) => v);
+  assert.deepEqual(onRequest('managed-value-retry', /^POST \S+\/environmentvariablevalues\?\$select=environmentvariablevalueid$/),
+    ['workflow-effect:pass', 'managed-create:handle', 'managed-create:dispatching', 'publication:pass', 'send', 'answer:201', 'managed-create:answered']);
+  assert.deepEqual(exchanges('build', 'managed-value-retry', /^POST \/environmentvariablevalues\?/).map(solutionHeader), [[]], 'the value bypasses the solution header');
+  assert.deepEqual(onRequest('configuration-reads-retried', /^POST \S+\/environmentvariabledefinitions$/), ['workflow-effect:pass', 'publication:pass', 'send', 'answer:204']);
+  assert.deepEqual(exchanges('build', 'configuration-reads-retried', /^POST \/environmentvariabledefinitions$/).map(solutionHeader), [['ContosoOracleBuild']], 'control: the definition create is solution-bearing');
+  assert.deepEqual(outcomes('build', 'managed-publish-throttled', /^POST \/PublishXml$/), [429]);
+  assert.equal(end('managed-publish-throttled'), 1);
+  assert.deepEqual(exchanges('build', 'view-create-lost-adopted', VIEW).map((x) => [x.attempt, x.outcome]), [[1, 'lost']]);
+  assert.match(stderrOf('build', 'view-create-lost-adopted'), /so it was adopted/);
+  assert.equal(end('view-create-lost-adopted'), 0);
+  // Custom API: created whole as one set; its create lost or throttled stops the build; a rebuild after a lost create (carried
+  // out or not) reads the set and stops before any write.
+  const CUSTOM_API = /^POST \/customapis\?/;
+  assert.deepEqual(outcomes('build', 'custom-api-new', CUSTOM_API), [201]);
+  assert.equal(end('custom-api-new'), 0);
+  assert.deepEqual(outcomes('build', 'custom-api-lost', CUSTOM_API), ['lost']);
+  assert.equal(end('custom-api-lost'), 1);
+  assert.deepEqual(outcomes('build', 'custom-api-throttled', CUSTOM_API), [429]);
+  assert.equal(end('custom-api-throttled'), 1);
+  for (const name of ['custom-api-lost-rerun', 'custom-api-lost-applied-rerun']) {
+    assert.ok(sent('build', name, /^GET \/customapis/).length > 0, name);
+    assert.deepEqual(writesOf('build', name).map(route), [], name);
+    assert.match(stderrOf('build', name), /customApi contoso_calc: .*is not complete/, name);
+    assert.equal(end(name), 1, name);
+  }
+  // Configuration creates: the definition and the connection reference, and a refused definition create sent once, then stopped.
+  assert.deepEqual(outcomes('build', 'configuration-reads-retried', /^POST \/environmentvariabledefinitions$/), [204]);
+  assert.deepEqual(outcomes('build', 'configuration-reads-retried', /^POST \/connectionreferences$/), [204]);
+  assert.equal(end('configuration-reads-retried'), 0);
+  for (const status of [401, 429, 500, 503]) {
+    const name = `configuration-create-${status}`;
+    assert.deepEqual(outcomes('build', name, /^POST \/environmentvariabledefinitions$/), [status], name);
+    assert.equal(end(name), 1, name);
+  }
+  // Configuration updated (the solution version and a definition) and adopted (an existing definition added to the solution).
+  assert.deepEqual(outcomes('build', 'configuration-version-update', /^PATCH \/solutions\(/), [204]);
+  assert.deepEqual(outcomes('build', 'configuration-version-update', /^PATCH \/environmentvariabledefinitions\(/), [200]);
+  assert.equal(end('configuration-version-update'), 0);
+  assert.equal(sent('build', 'configuration-adopt-membership', /^POST \/environmentvariabledefinitions/).length, 0);
+  const adopted = sent('build', 'configuration-adopt-membership', /^GET \/environmentvariabledefinitions\(/)[0].url.match(/\(([0-9a-f-]{36})\)/)[1];
+  assert.ok(exchanges('build', 'configuration-adopt-membership', /^POST \/AddSolutionComponent$/).some((x) => JSON.stringify(x.send.body).includes(adopted) && x.outcome === 200), 'the definition read is added to the solution');
+  assert.equal(end('configuration-adopt-membership'), 0);
+  // Publication: the final PublishXml throttled, then sent again as the second attempt of the same call.
+  const publish = exchanges('build', 'publish-throttled', /^POST \/PublishXml$/);
+  const throttled = publish.find((x) => x.outcome === 429);
+  assert.ok(throttled);
+  assert.deepEqual(publish.filter((x) => x.call === throttled.call).map((x) => [x.attempt, x.outcome]), [[1, 429], [2, 204]]);
+  assert.equal(end('publish-throttled'), 0);
+});
+
+// The producers no earlier recording reached, each through the build's real entry: a duplicate rule (created with its condition
+// and published; an unchanged rerun; a create whose answer was lost), a command-state write on appactions (approval first,
+// conditional on the version read, refused 412), a declared web resource (created, reread, and its changed content written
+// only under reconcile "declared" with the adoption approval) and a protected Custom API edited in place (a new child, a new
+// description) through the managed create set.
+test('the build recordings reach duplicate rules, command states, web resource updates, theme edits and protected Custom API edits (root, flat child, child label)', { skip }, () => {
+  const end = (name) => endOf('build', name).status;
+  // Duplicate rule, new: the rule (created in the solution), then its condition naming it (joined to the solution, component
+  // type 4416), then the rule published — in that order.
+  const RULE = /^POST \/duplicaterules$/;
+  const CONDITION = /^POST \/duplicateruleconditions$/;
+  const PUBLISH_RULE = /^POST \/duplicaterules\([0-9a-f-]{36}\)\/Microsoft\.Dynamics\.CRM\.PublishDuplicateRule$/;
+  assert.deepEqual(outcomes('build', 'duplicate-rule-new', RULE), [204]);
+  assert.deepEqual(outcomes('build', 'duplicate-rule-new', CONDITION), [204]);
+  assert.deepEqual(outcomes('build', 'duplicate-rule-new', PUBLISH_RULE), [200]);
+  const ruleSteps = writesOf('build', 'duplicate-rule-new').map(route).filter((r) => /duplicaterule/i.test(r)).map(bare);
+  assert.deepEqual(ruleSteps, ['POST /duplicaterules', 'POST /duplicateruleconditions', 'POST /duplicaterules']);
+  const ruleId = sent('build', 'duplicate-rule-new', PUBLISH_RULE)[0].url.match(/\(([0-9a-f-]{36})\)/)[1];
+  assert.ok(JSON.stringify(sent('build', 'duplicate-rule-new', CONDITION)[0].body).includes(ruleId), 'the condition names the rule it was created for');
+  assert.ok(sent('build', 'duplicate-rule-new', RULE)[0].headers.some(([k, , v]) => k === 'MSCRM.SolutionUniqueName' && v === 'ContosoOracleBuild'), 'the rule is created in the solution');
+  const conditionId = JSON.parse(sent('build', 'duplicate-rule-new', CONDITION)[0].body.text).duplicateruleconditionid;
+  assert.ok(exchanges('build', 'duplicate-rule-new', /^POST \/AddSolutionComponent$/).some((x) => x.send.body.text.includes(conditionId) && x.send.body.text.includes('"ComponentType":4416') && x.outcome === 200), 'its condition joins the solution');
+  assert.equal(end('duplicate-rule-new'), 0);
+  // Unchanged rerun: read, nothing of the rule sent again.
+  assert.equal(sent('build', 'duplicate-rule-rerun', /^GET \/duplicaterules/).length > 0, true);
+  assert.deepEqual(writesOf('build', 'duplicate-rule-rerun').map(route).filter((r) => /duplicaterule/i.test(r)), []);
+  assert.equal(end('duplicate-rule-rerun'), 0);
+  // The rule create lost: sent once, its condition and publish never sent, and the build stops with the unit pending.
+  assert.deepEqual(outcomes('build', 'duplicate-rule-lost', RULE), ['lost']);
+  assert.equal(sent('build', 'duplicate-rule-lost', CONDITION).length + sent('build', 'duplicate-rule-lost', PUBLISH_RULE).length, 0);
+  assert.match(stderrOf('build', 'duplicate-rule-lost'), /configuration-create-pending/);
+  assert.equal(end('duplicate-rule-lost'), 1);
+  // Command state: without its approval nothing is written; approved, one PATCH conditional on the version read, then published;
+  // unchanged, no PATCH; the row changed after the read (412), sent once and the build ends failed.
+  const COMMAND = /^PATCH \/appactions\([0-9a-f-]{36}\)$/;
+  assert.deepEqual(writesOf('build', 'command-state-approval-required').map(route), []);
+  assert.match(stderrOf('build', 'command-state-approval-required'), /commandStates: 2 approvals needed/);
+  assert.equal(end('command-state-approval-required'), 1);
+  assert.deepEqual(outcomes('build', 'command-state-new', COMMAND), [204]);
+  assert.ok(sent('build', 'command-state-new', COMMAND).every(ifMatch), 'the command-state write is conditional');
+  assert.deepEqual(JSON.parse(sent('build', 'command-state-new', COMMAND)[0].body.text), { hidden: true });
+  assert.equal(end('command-state-new'), 0);
+  assert.equal(sent('build', 'command-state-unchanged', COMMAND).length, 0);
+  assert.equal(end('command-state-unchanged'), 0);
+  assert.deepEqual(outcomes('build', 'command-state-conflict', COMMAND), [412]);
+  assert.ok(sent('build', 'command-state-conflict', COMMAND).every(ifMatch));
+  assert.match(stderrOf('build', 'command-state-conflict'), /command-state-version-conflict/);
+  assert.equal(end('command-state-conflict'), 1);
+  // Declared web resources: created cold (the icon and the script), reused on a rerun with no write; a changed content is left
+  // as it is without reconcile "declared"; with it, the dependents read and, approved, the content PATCHed, published, read back.
+  const WEB_CREATE = /^POST \/webresourceset$/;
+  const WEB_UPDATE = /^PATCH \/webresourceset\([0-9a-f-]{36}\)$/;
+  for (const name of ['web-resource-new', 'web-resource-declared-new']) {
+    assert.deepEqual(outcomes('build', name, WEB_CREATE), [204, 204], name);
+    assert.ok(sent('build', name, WEB_CREATE).some((s) => s.body.text.includes('"name":"contoso_project.js"')), name);
+    assert.equal(end(name), 0, name);
+  }
+  for (const name of ['web-resource-rerun', 'web-resource-changed-unwritten', 'web-resource-declared-rerun']) {
+    assert.equal(sent('build', name, /^(POST|PATCH) \/webresourceset/).length, 0, name);
+    assert.equal(end(name), 0, name);
+  }
+  assert.match(stderrOf('build', 'web-resource-changed-unwritten'), /contoso_project\.js: its deployed content differs from the spec's and is left as it is/);
+  assert.ok(sent('build', 'web-resource-declared-rerun', /^GET \/RetrieveDependentComponents\(/).length > 0, 'a declared rerun reads the dependents');
+  // A saved change nobody published halts the declared update after its saved-layer read, before any content read or write.
+  const SAVED_READ = /^GET \/webresourceset\([0-9a-f-]{36}\)\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublished\(\)\?\$select=webresourceid,name,webresourcetype$/;
+  assert.equal(sent('build', 'web-resource-declared-pending', SAVED_READ).length, 1);
+  for (const name of ['web-resource-declared-rerun', 'web-resource-declared-update']) assert.equal(sent('build', name, SAVED_READ).length, 1, name);
+  assert.equal(sent('build', 'web-resource-declared-pending', /^(GET \/webresourceset\([0-9a-f-]{36}\)\?\$select=webresourceid,content|PATCH \/webresourceset|POST \/webresourceset|POST \/PublishXml)/).length, 0);
+  assert.equal(end('web-resource-declared-pending'), 1);
+  assert.match(stderrOf('build', 'web-resource-declared-pending'), /web-resource-saved-change-pending/);
+  // The content write of ONE row, by its id, in order: PATCH (no If-Match — an OBSERVED LIMITATION recorded as today's
+  // route sends it, not behaviour a new route must keep) answered 204 → PublishXml naming that id → that id's content read
+  // back. `writeChain` returns the line index of each step so the caller can order what follows.
+  const writeChain = (name) => {
+    const lines = linesOf('build', name);
+    const step = (from, re, test) => {
+      const i = lines.findIndex((l, k) => k > from && l.ev === 'send' && re.test(route(l)) && (!test || test(l)));
+      assert.ok(i > from, `${name}: ${re} after line ${from}`);
+      return i;
+    };
+    const patch = step(0, WEB_UPDATE);
+    const id = /webresourceset\(([0-9a-f-]{36})\)/.exec(lines[patch].url)[1];
+    assert.equal(ifMatch(lines[patch]), false, `${name}: the PATCH is unconditional (observed limitation)`);
+    assert.match(lines[patch].body.text, /^\{"content":"[A-Za-z0-9+/=]+"\}$/, `${name}: the PATCH body is the content alone`);
+    assert.deepEqual(outcomes('build', name, WEB_UPDATE), [204], name);
+    const publish = step(patch, /^POST \/PublishXml$/, (l) => l.body.text.includes(`<webresource>${id}</webresource>`));
+    const readBack = step(publish, new RegExp(`^GET /webresourceset\\(${id}\\)\\?\\$select=content$`));
+    const answered = (i) => lines.find((l) => l.ev === 'answer' && l.op === lines[i].op && l.call === lines[i].call && l.attempt === lines[i].attempt).status;
+    assert.deepEqual([answered(publish), answered(readBack)], [204, 200], `${name}: published and read back`);
+    // Nothing else is written to the web resource between the PATCH and its read-back.
+    assert.equal(lines.slice(patch + 1, readBack).filter((l) => l.ev === 'send' && /webresourceset/.test(l.url) && l.method !== 'GET').length, 0);
+    return { lines, id, patch, publish, readBack };
+  };
+  const declared = writeChain('web-resource-declared-update');
+  assert.ok(declared.lines.findIndex((l) => l.ev === 'send' && /^GET \/RetrieveDependentComponents\(/.test(route(l))) < declared.patch, 'the dependents are read before the write');
+  // An ordinary web resource whose first write was sent but whose publication was refused keeps a durable receipt of the row's
+  // id; the rebuild (content changed in the spec) rewrites THAT id — never a second create — and clears the receipt once the
+  // published content reads back and the row is in the solution.
+  const RECEIPT = /\/\.maker-workspace\/web-resource-unconfirmed\.[0-9a-f]{64}\.json$/;
+  const receiptIn = linesOf('build', 'web-resource-receipt-rewrite')[0].inputs.files.find((x) => RECEIPT.test(x.path));
+  assert.ok(receiptIn, 'the rerun starts from the durable receipt');
+  const recordedId = JSON.parse(receiptIn.text).webResources['contoso_project.js'];
+  const rewrite = writeChain('web-resource-receipt-rewrite');
+  assert.equal(rewrite.id, recordedId, 'the PATCH names the recorded id');
+  const nameCheck = rewrite.lines.findIndex((l) => l.ev === 'send' && l.method === 'GET' && l.url.includes(`/webresourceset(${recordedId})?$select=name`));
+  assert.ok(nameCheck >= 0 && nameCheck < rewrite.patch, 'the recorded row is read by id before it is written');
+  const member = rewrite.lines.findIndex((l, k) => k > rewrite.readBack && l.ev === 'send' && /^POST \/AddSolutionComponent$/.test(route(l)) && l.body.text.includes(`"ComponentId":"${recordedId}","ComponentType":61`));
+  const cleared = rewrite.lines.findIndex((l) => l.ev === 'mark' && l.op === 'unlinkSync' && RECEIPT.test(l.path));
+  assert.ok(member > rewrite.readBack && cleared > member, 'read back < joined to the solution < receipt cleared');
+  assert.equal(sent('build', 'web-resource-receipt-rewrite', WEB_CREATE).filter((x) => x.body.text.includes('"name":"contoso_project.js"')).length, 0, 'no second create');
+  assert.equal(end('web-resource-receipt-rewrite'), 0);
+  assert.equal(end('web-resource-declared-update'), 0);
+  // A protected Custom API edited in place, each change under the managed create gate (handle, dispatching, answered): a new
+  // request parameter created and joined to the solution; a new description PATCHed, conditional on the version read.
+  const managed = (name, re) => linesOf('build', name).filter((l) => l.ev === 'gate' && l.gate === 'managed-create' && re.test(route({ method: (l.op || '').split(' ')[0], url: (l.op || '').replace(/^\S+ /, '') })));
+  const CHILD = /^POST \/customapirequestparameters\?/;
+  assert.deepEqual(outcomes('build', 'custom-api-child-added', CHILD), [201]);
+  assert.match(sent('build', 'custom-api-child-added', CHILD)[0].body.text, /"uniquename":"B"/);
+  assert.equal(sent('build', 'custom-api-child-added', /^POST \/(customapis|\$batch)/).length, 0, 'the API itself is not created again');
+  assert.deepEqual(managed('custom-api-child-added', CHILD).map((l) => l.verdict || l.handle), ['handle', 'dispatching', 'answered']);
+  assert.equal(end('custom-api-child-added'), 0);
+  const DESCRIBED = /^PATCH \/customapis\([0-9a-f-]{36}\)\?/;
+  assert.deepEqual(outcomes('build', 'custom-api-described', DESCRIBED), [200]);
+  assert.ok(sent('build', 'custom-api-described', DESCRIBED).every(ifMatch));
+  assert.match(sent('build', 'custom-api-described', DESCRIBED)[0].body.text, /Calculates R from A/);
+  assert.deepEqual(managed('custom-api-described', DESCRIBED).map((l) => l.verdict || l.handle), ['handle', 'dispatching', 'answered']);
+  assert.equal(end('custom-api-described'), 0);
+  // A new response property, created alone (flat, bound to the API) and joined; a request parameter's label alone PATCHed,
+  // conditional on that child's version — neither sent as a change set.
+  const RESPONSE = /^POST \/customapiresponseproperties\?/;
+  assert.deepEqual(outcomes('build', 'custom-api-response-added', RESPONSE), [201]);
+  assert.match(sent('build', 'custom-api-response-added', RESPONSE)[0].body.text, /"CustomAPIId@odata\.bind":"\/customapis\([0-9a-f-]{36}\)"/);
+  assert.deepEqual(managed('custom-api-response-added', RESPONSE).map((l) => l.verdict || l.handle), ['handle', 'dispatching', 'answered']);
+  const responseId = JSON.parse(sent('build', 'custom-api-response-added', RESPONSE)[0].body.text).customapiresponsepropertyid;
+  assert.ok(exchanges('build', 'custom-api-response-added', /^POST \/AddSolutionComponent$/).some((x) => x.send.body.text.includes(responseId) && x.outcome === 200), 'the new response property joins the solution');
+  assert.equal(end('custom-api-response-added'), 0);
+  const LABEL = /^PATCH \/customapirequestparameters\([0-9a-f-]{36}\)\?/;
+  assert.deepEqual(outcomes('build', 'custom-api-child-described', LABEL), [200]);
+  assert.ok(sent('build', 'custom-api-child-described', LABEL).every(ifMatch));
+  assert.deepEqual(Object.keys(JSON.parse(sent('build', 'custom-api-child-described', LABEL)[0].body.text)), ['description']);
+  assert.equal(sent('build', 'custom-api-child-described', /^(PATCH|POST) \/(customapis|\$batch|customapiresponseproperties)/).length, 0, 'the child label alone');
+  assert.deepEqual(managed('custom-api-child-described', LABEL).map((l) => l.verdict || l.handle), ['handle', 'dispatching', 'answered']);
+  assert.equal(end('custom-api-child-described'), 0);
+  // The app theme changed: the new theme's version web resource created and published, then the app's setting row rewritten,
+  // conditional on the version read; removed: only that row deleted, conditionally; the rewrite refused 412: sent once, the
+  // app's publication not handed over, and the build ends failed.
+  const SETTING = /^(PATCH|DELETE) \/appsettings\([0-9a-f-]{36}\)$/;
+  const themeSteps = writesOf('build', 'theme-changed').map((s) => bare(route(s)));
+  assert.deepEqual(themeSteps.slice(0, 4), ['POST /PublishXml', 'POST /webresourceset', 'POST /PublishXml', 'PATCH /appsettings']);
+  assert.deepEqual(outcomes('build', 'theme-changed', SETTING), [204]);
+  assert.ok(sent('build', 'theme-changed', SETTING).every(ifMatch), 'the theme rewrite is conditional');
+  assert.equal(end('theme-changed'), 0);
+  assert.deepEqual(sent('build', 'theme-removed', SETTING).map((s) => s.method), ['DELETE']);
+  assert.ok(sent('build', 'theme-removed', SETTING).every(ifMatch), 'the theme removal is conditional');
+  assert.equal(sent('build', 'theme-removed', /^POST \/webresourceset$/).length, 0);
+  assert.equal(end('theme-removed'), 0);
+  assert.deepEqual(outcomes('build', 'theme-change-refused', SETTING), [412]);
+  assert.equal(sent('build', 'theme-change-refused', /^POST \/AddAppComponents$/).length, 0);
+  assert.match(stderrOf('build', 'theme-change-refused'), /app\.theme: the app theme was not completed \(VERSION_CONFLICT\)/);
+  assert.equal(end('theme-change-refused'), 1);
+});
+
+// Reach markers: which producer branch a recording reached, at the pinned pre-edit tip (cfaaf67b). One id scheme with the
+// unit-level pins (build-reach.js: `<family>.<operation>[.<branch>]`). A marker is proved by ONE causal exchange in its
+// recording (build-reach.js `exchangeOf`): a typed witness — the producer scope the send went out in, or the send's own frames,
+// or, for a refusal, the scope's halt and quarantine — paired with the exact send and its answer; the producer's file:line must
+// be the witness's file and its source line must match `code`, so a compiler, classifier, constant or wrapper cannot stand in
+// for the sender. `within` pins the factory caller behind an enclosing scope. `gate` adds the managed create gate's verdicts
+// on that exact send, `ifMatch` its header, `absent` routes never sent. Recordings without attribution are not markers here.
+const GATED = ['handle', 'dispatching', 'answered'];
+const WRITER = ['scripts/lib/configuration-create-writer.js#', 'scripts/lib/configuration-transport.js#withConfigurationWrite', 'scripts/lib/configuration-create-writer.js#sendCompiledRow', 'scripts/lib/configuration-create-writer.js#executeCreateUnit'];
+const PROTECTED_CREATE = { at: 'sdk.pushArtifact', by: ['scripts/lib/configuration-artifacts.js#', 'scripts/lib/configuration-transport.js#withConfigurationWrite', 'scripts/lib/managed-create-transport.js#runWithManagedCreateSet', 'scripts/lib/configuration-protected.js#run', 'scripts/lib/configuration-artifacts.js#applyCreate'] };
+const PROTECTED_EDIT = { at: 'sdk.pushArtifact', by: ['scripts/lib/configuration-artifacts.js#', 'scripts/lib/configuration-transport.js#withConfigurationWrite', 'scripts/lib/configuration-artifacts.js#write', 'scripts/lib/managed-create-transport.js#runWithManagedCreateSet', 'scripts/lib/configuration-protected.js#update', 'scripts/lib/configuration-artifacts.js#updateExactly'] };
+// What the data stage never sends, though its spec declares an app theme: no app, site map, theme setting, web resource or publish.
+const DATA_STAGE_ABSENT = [/^POST \/appmodules/, /^(POST|PATCH) \/sitemaps/, /^(POST|PATCH|DELETE) \/appsettings/, /^(POST|PATCH) \/webresourceset/, /^POST \/PublishXml$/, /^POST \/AddAppComponents$/, /^(POST|PATCH) \/systemforms/];
+const RULE_PUBLISH = /^POST \/duplicaterules\([0-9a-f-]{36}\)\/Microsoft\.Dynamics\.CRM\.PublishDuplicateRule$/;
+// The views phase's existence read of the declared view, the read whose 503s halt the first attempt of whole-build-retry.
+const VIEW_LOOKUP = /^GET \/savedqueries\?\$select=savedqueryid&\$filter=returnedtypecode%20eq%20'contoso_project'%20and%20name%20eq%20/;
+const REACH = [
+  { id: 'configuration.writer.rule-create', producer: 'scripts/lib/configuration-create-writer.js:168', code: /bridge\.httpClient\.post/, scenario: 'build/duplicate-rule-new', witness: { frames: WRITER }, send: /^POST \/duplicaterules$/, outcome: 204, absent: [/^POST \/\$batch$/] },
+  { id: 'configuration.writer.condition-create', producer: 'scripts/lib/configuration-create-writer.js:168', code: /bridge\.httpClient\.post/, scenario: 'build/duplicate-rule-new', witness: { frames: WRITER }, send: /^POST \/duplicateruleconditions$/, outcome: 204 },
+  { id: 'configuration.writer.rule-publication', producer: 'scripts/lib/configuration-create-writer.js:241', code: /sendCompiledRow\(request, null\)/, scenario: 'build/duplicate-rule-new', witness: { frames: ['scripts/lib/configuration-create-writer.js#sendCompiledRow', 'scripts/lib/configuration-create-writer.js#publishNewRuleOnce', 'scripts/lib/configuration-create-writer.js#executeCreateUnit'] }, send: RULE_PUBLISH, outcome: 200, body: /^\{\}$/ },
+  { id: 'configuration.protected.rule-deep-insert', producer: 'scripts/lib/configuration-artifacts.js:1486', code: /ctx\.sdk\.pushArtifact\(kind, id\)/, scenario: 'build/duplicate-rule-protected-new', witness: { scope: PROTECTED_CREATE }, send: /^POST \/duplicaterules$/, outcome: 204, body: /"DuplicateRule_DuplicateRuleConditions":\[\{/, gate: GATED, absent: [/^POST \/duplicateruleconditions$/] },
+  { id: 'configuration.protected.rule-publication', producer: 'scripts/lib/configuration-artifacts.js:1486', code: /ctx\.sdk\.pushArtifact\(kind, id\)/, scenario: 'build/duplicate-rule-protected-new', witness: { scope: PROTECTED_CREATE }, send: RULE_PUBLISH, outcome: 200, gate: GATED },
+  { id: 'configuration.protected.value-retry', producer: 'scripts/lib/configuration-protected.js:935', code: /ctx\.run\(\{ attempts: \[claimed\], classify,/, scenario: 'build/managed-value-retry',
+    witness: { scope: { at: 'postPlannedVariableValue', by: ['scripts/lib/configuration-protected.js#', 'scripts/lib/configuration-protected.js#completeValueOnce'] } },
+    within: 'scripts/lib/managed-create-context.js#protectedConfigurationFor', send: /^POST \/environmentvariablevalues\?\$select=environmentvariablevalueid$/, outcome: 201, gate: GATED,
+    absent: [/^POST \/environmentvariabledefinitions(?:\?|$)/] },
+  { id: 'configuration.writer.api-create', producer: 'scripts/lib/configuration-create-writer.js:168', code: /bridge\.httpClient\.post/, scenario: 'build/custom-api-flat-new', witness: { frames: WRITER }, send: /^POST \/customapis$/, outcome: 204 },
+  { id: 'configuration.writer.api-request-child', producer: 'scripts/lib/configuration-create-writer.js:168', code: /bridge\.httpClient\.post/, scenario: 'build/custom-api-flat-new', witness: { frames: WRITER }, send: /^POST \/customapirequestparameters$/, outcome: 204, body: /"CustomAPIId@odata\.bind":"\/customapis\(/ },
+  { id: 'configuration.writer.api-response-child', producer: 'scripts/lib/configuration-create-writer.js:168', code: /bridge\.httpClient\.post/, scenario: 'build/custom-api-flat-new', witness: { frames: WRITER }, send: /^POST \/customapiresponseproperties$/, outcome: 204, body: /"CustomAPIId@odata\.bind":"\/customapis\(/ },
+  { id: 'configuration.protected.api-edit', producer: 'scripts/lib/configuration-artifacts.js:1695', code: /ctx\.sdk\.pushArtifact\(kind, id\)/, scenario: 'build/custom-api-described', witness: { scope: PROTECTED_EDIT }, send: /^PATCH \/customapis\([0-9a-f-]{36}\)\?/, outcome: 200, ifMatch: true, gate: GATED, absent: [/^POST \/\$batch$/] },
+  { id: 'configuration.protected.child-label-edit', producer: 'scripts/lib/configuration-artifacts.js:1695', code: /ctx\.sdk\.pushArtifact\(kind, id\)/, scenario: 'build/custom-api-child-described', witness: { scope: PROTECTED_EDIT }, send: /^PATCH \/customapirequestparameters\([0-9a-f-]{36}\)\?/, outcome: 200, ifMatch: true, body: /^\{"description":"The first operand"\}$/, gate: GATED, absent: [/^POST \/\$batch$/, /^PATCH \/customapis\(/] },
+  { id: 'configuration.protected.child-request-add', producer: 'scripts/lib/configuration-artifacts.js:1695', code: /ctx\.sdk\.pushArtifact\(kind, id\)/, scenario: 'build/custom-api-child-added', witness: { scope: PROTECTED_EDIT }, send: /^POST \/customapirequestparameters\?/, outcome: 201, gate: GATED, absent: [/^POST \/\$batch$/] },
+  { id: 'configuration.protected.child-response-add', producer: 'scripts/lib/configuration-artifacts.js:1695', code: /ctx\.sdk\.pushArtifact\(kind, id\)/, scenario: 'build/custom-api-response-added', witness: { scope: PROTECTED_EDIT }, send: /^POST \/customapiresponseproperties\?/, outcome: 201, gate: GATED, absent: [/^POST \/\$batch$/] },
+  { id: 'configuration.protected.bound-batch', producer: 'scripts/lib/configuration-artifacts.js:1695', code: /ctx\.sdk\.pushArtifact\(kind, id\)/, scenario: 'build/custom-api-edited-widened', witness: { scope: PROTECTED_EDIT }, send: /^POST \/\$batch$/, outcome: 200, body: /PATCH https:\/\/contoso\.crm\.dynamics\.com\/api\/data\/v9\.0\/customapis\([0-9a-f-]{36}\)\?\$select=customapiid HTTP\/1\.1\r\n[^]*?If-Match: W\/"\d+"\r\n[^]*?POST https:\/\/contoso\.crm\.dynamics\.com\/api\/data\/v9\.0\/customapirequestparameters\?\$select=customapirequestparameterid HTTP\/1\.1\r\n[^]*?"CustomAPIId@odata\.bind":"\/customapis\(/, gate: GATED, absent: [/^PATCH \/customapis\(/, /^POST \/customapirequestparameters/] },
+  { id: 'configuration.protected.bound-batch-membership', producer: 'scripts/lib/configuration-protected.js:1269', code: /dataverse\.post\('\/AddSolutionComponent'/, scenario: 'build/custom-api-edited-widened', witness: { frames: ['scripts/lib/configuration-protected.js#', 'scripts/lib/managed-create-transport.js#runWithManagedCreateSet', 'scripts/lib/configuration-protected.js#addMissingMembers'] }, send: /^POST \/AddSolutionComponent$/, outcome: 200, body: /"ComponentType":10134,"SolutionUniqueName":"ContosoOracleBuild"/ },
+  { id: 'configuration.protected.membership', producer: 'scripts/lib/configuration-protected.js:1269', code: /dataverse\.post\('\/AddSolutionComponent'/, scenario: 'build/custom-api-response-added', witness: { frames: ['scripts/lib/configuration-protected.js#', 'scripts/lib/managed-create-transport.js#runWithManagedCreateSet', 'scripts/lib/configuration-protected.js#addMissingMembers'] }, send: /^POST \/AddSolutionComponent$/, outcome: 200, body: /"ComponentType":\d+,"SolutionUniqueName":"ContosoOracleBuild"/ },
+  { id: 'command-state.patch.applied', producer: 'scripts/lib/command-state-transport.js:98', code: /client\.patch\(/, scenario: 'build/command-state-new', witness: { frames: ['scripts/lib/command-state-transport.js#patchRow', 'scripts/lib/command-state-run.js#sendOne'] }, send: /^PATCH \/appactions\([0-9a-f-]{36}\)$/, outcome: 204, ifMatch: true },
+  { id: 'command-state.patch.version-conflict', producer: 'scripts/lib/command-state-transport.js:98', code: /client\.patch\(/, scenario: 'build/command-state-conflict', witness: { frames: ['scripts/lib/command-state-transport.js#patchRow', 'scripts/lib/command-state-run.js#sendOne'] }, send: /^PATCH \/appactions\([0-9a-f-]{36}\)$/, outcome: 412, ifMatch: true },
+  { id: 'theme.apply.setting-patch', producer: 'engine/features/app/app-theme.js:349', code: /sdk\.setAppTheme\(appId, plan\.theme/, scenario: 'build/theme-changed', witness: { scope: { at: 'sdk.setAppTheme', by: ['engine/features/app/app-theme.js#', 'engine/features/app/app-theme.js#applyAppTheme'] } }, send: /^PATCH \/appsettings\([0-9a-f-]{36}\)$/, outcome: 204, ifMatch: true },
+  { id: 'theme.apply.setting-delete', producer: 'engine/features/app/app-theme.js:353', code: /sdk\.setAppTheme\(appId, null/, scenario: 'build/theme-removed', witness: { scope: { at: 'sdk.setAppTheme', by: ['engine/features/app/app-theme.js#', 'engine/features/app/app-theme.js#applyAppTheme'] } }, send: /^DELETE \/appsettings\([0-9a-f-]{36}\)$/, outcome: 204, ifMatch: true, absent: [/^POST \/webresourceset$/] },
+  { id: 'theme.apply.version-conflict', producer: 'engine/features/app/app-theme.js:349', code: /sdk\.setAppTheme\(appId, plan\.theme/, scenario: 'build/theme-change-refused', witness: { scope: { at: 'sdk.setAppTheme', by: ['engine/features/app/app-theme.js#', 'engine/features/app/app-theme.js#applyAppTheme'], threw: 'VERSION_CONFLICT' } }, send: /^PATCH \/appsettings\([0-9a-f-]{36}\)$/, outcome: 412, ifMatch: true, absent: [/^POST \/AddAppComponents$/] },
+  { id: 'web-resource.declared.create', producer: 'scripts/lib/web-resource-reconcile.js:453', code: /sdk\.createWebResource\(/, scenario: 'build/web-resource-declared-new', witness: { scope: { at: 'sdk.createWebResource', by: ['scripts/lib/web-resource-reconcile.js#'] } }, send: /^POST \/webresourceset$/, outcome: 204 },
+  { id: 'web-resource.declared.update', producer: 'scripts/lib/web-resource-reconcile.js:423', code: /sdk\.updateWebResource\(plan\.id/, scenario: 'build/web-resource-declared-update', witness: { scope: { at: 'sdk.updateWebResource', by: ['scripts/lib/web-resource-reconcile.js#applyWebResourceUpdate'] } }, send: /^PATCH \/webresourceset\([0-9a-f-]{36}\)$/, outcome: 204, body: /^\{"content":"/, ifMatch: false },
+  { id: 'web-resource.ordinary.create', producer: 'scripts/lib/sdk-build.js:1121', code: /provision\.createWebResource\(options\)/, scenario: 'build/web-resource-new', witness: { scope: { at: 'sdk.createWebResource', by: ['scripts/lib/sdk-build.js#writeOwnedWebResource', 'scripts/lib/sdk-build.js#webResourcesPhase'] } }, send: /^POST \/webresourceset$/, outcome: 204 },
+  { id: 'web-resource.ordinary.receipt-update', producer: 'scripts/lib/sdk-build.js:1103', code: /provision\.updateWebResource\(recordedId/, scenario: 'build/web-resource-receipt-rewrite', witness: { scope: { at: 'sdk.updateWebResource', by: ['scripts/lib/sdk-build.js#writeOwnedWebResource', 'scripts/lib/sdk-build.js#webResourcesPhase'] } }, send: /^PATCH \/webresourceset\([0-9a-f-]{36}\)$/, outcome: 204, body: /^\{"content":"/, ifMatch: false },
+  { id: 'dashboard.settle.receipted-create', producer: 'scripts/lib/dashboard-reconcile.js:1432', code: /withDashboardCreateReceipt\(.*pushChecked\(sdk, KIND, id\)/, scenario: 'build/dashboard-declared-published', witness: { scope: { at: 'sdk.pushArtifact', by: ['scripts/lib/dashboard-reconcile.js#', 'scripts/lib/dashboard-reconcile.js#createReceipted', 'scripts/lib/dashboard-reconcile.js#settleDeclaredDashboard'] } }, send: /^POST \/systemforms\?/, outcome: 201 },
+  { id: 'dashboard.settle.unsent-copy-refused', producer: 'scripts/lib/dashboard-reconcile.js:1021', code: /throw stop\('create-completion-required'/, scenario: 'build/dashboard-declared-unacknowledged-rerun', witness: { halt: 'create-completion-required', scope: { at: 'scripts/lib/dashboard-reconcile.js#settleDeclaredDashboard' } }, absent: [/^POST \/systemforms/, /^PATCH \/systemforms/] },
+  { id: 'publish.managed-scope.table', producer: 'scripts/lib/managed-scope-publisher.js:114', code: /publishTablesXml\(client, \[table\]/, scenario: 'build/form-declared-published', witness: { scope: { at: 'scripts/lib/managed-scope-publisher.js#createManagedTablePublisher.flush' } }, send: /^POST \/PublishXml$/, count: 2, outcome: 204, body: /<entities><entity>contoso_project<\/entity><\/entities>/ },
+  { id: 'form.declared.layout-edit', producer: 'scripts/lib/form-layout-reconcile.js:1923', code: /return pushChecked\(sdk, ARTIFACT, formId\)/, scenario: 'build/form-declared-edited', witness: { scope: { at: 'sdk.pushArtifact', by: ['scripts/lib/form-layout-reconcile.js#sendUpdate', 'scripts/lib/form-layout-reconcile.js#reconcileDeclaredForm'] } }, send: /^PATCH \/systemforms\([0-9a-f-]{36}\)\?/, outcome: 200, ifMatch: true, body: /datafieldname=\\"contoso_note\\"/, absent: [/^POST \/systemforms/] },
+  { id: 'configuration.data-stage.definition-create', producer: 'scripts/lib/configuration-artifacts.js:1486', code: /ctx\.sdk\.pushArtifact\(kind, id\)/, scenario: 'data/stage-protected-configuration', witness: { scope: PROTECTED_CREATE }, send: /^POST \/environmentvariabledefinitions\?/, outcome: 201, gate: GATED },
+  { id: 'configuration.data-stage.value-create', producer: 'scripts/lib/configuration-artifacts.js:1486', code: /ctx\.sdk\.pushArtifact\(kind, id\)/, scenario: 'data/stage-protected-configuration', witness: { scope: PROTECTED_CREATE }, send: /^POST \/environmentvariablevalues\?/, outcome: 201, body: /"value":"https:\/\/value\.contoso\.example"/, gate: GATED, absent: DATA_STAGE_ABSENT },
+  { id: 'page.backend.create', producer: 'scripts/lib/genpage-sdk.js:1063', code: /^    async create\(args = \{\}\) \{$/, scenario: 'build/page-new', witness: { scope: { at: 'scripts/lib/genpage-sdk.js#makeGenpageSdk.create', by: ['scripts/lib/sdk-build.js#createPage', 'scripts/lib/sdk-build.js#pagesPhase'] } }, send: /^POST \/\$batch$/, outcome: 200, body: /^POST https:\/\/contoso\.crm\.dynamics\.com\/api\/data\/v9\.0\/uxagentprojects /m },
+  { id: 'page.backend.create-publish', producer: 'scripts/lib/genpage-sdk.js:1063', code: /^    async create\(args = \{\}\) \{$/, scenario: 'build/page-new', witness: { scope: { at: 'scripts/lib/genpage-sdk.js#makeGenpageSdk.create', by: ['scripts/lib/sdk-build.js#createPage', 'scripts/lib/sdk-build.js#pagesPhase'] } }, send: /^POST \/PublishXml$/, outcome: 204, body: /<uxagentprojects><uxagentproject>dec0de00-/ },
+  { id: 'page.backend.update', producer: 'scripts/lib/genpage-sdk.js:1272', code: /^    async update\(pageId, args = \{\}\) \{$/, scenario: 'build/page-changed', witness: { scope: { at: 'scripts/lib/genpage-sdk.js#makeGenpageSdk.update', by: ['scripts/lib/entity-provision.js#run', 'scripts/lib/sdk-build.js#pagesPhase'] } }, send: /^POST \/\$batch$/, outcome: 200, body: /Overview, edited/, absent: [/^POST \/appmodules/] },
+  { id: 'page.backend.update-unchanged', producer: 'scripts/lib/genpage-sdk.js:1272', code: /^    async update\(pageId, args = \{\}\) \{$/, scenario: 'build/page-unchanged', witness: { scope: { at: 'scripts/lib/genpage-sdk.js#makeGenpageSdk.update', by: ['scripts/lib/entity-provision.js#run', 'scripts/lib/sdk-build.js#pagesPhase'] } }, send: /^GET \/uxagentprojects\([0-9a-f-]{36}\)\?/, outcome: 200, absent: [/^POST \/\$batch$/, /^POST \/appmodules/] },
+  { id: 'page.verify.implicit-existence', producer: 'scripts/lib/genpage-sdk.js:987', code: /^    enumerateEnv\(\) \{$/, scenario: 'build/page-new', witness: { scope: { at: 'scripts/lib/genpage-sdk.js#makeGenpageSdk.enumerateEnv', by: ['scripts/verify-model-app.js#existenceIds', 'scripts/lib/verify-spec.js#'] } }, send: /^GET \/uxagentprojects\?\$select=uxagentprojectid%2Cname/, outcome: 200 },
+  { id: 'verify.data-stage.deployed-table', producer: 'scripts/verify-model-app.js:268', code: /findColumns: async \(logical\) => sdk\.findColumns\(logical\)/, scenario: 'data/stage-verify',
+    witness: { scope: { at: 'sdk.findColumns', by: ['scripts/verify-model-app.js#findColumns', 'scripts/lib/verify-spec.js#'] } },
+    send: /^GET \/EntityDefinitions\(LogicalName='contoso_project'\)\/Attributes\b/, outcome: 200 },
+  { id: 'verify.translation.inline', producer: 'scripts/lib/translation-labels.js:383', code: /client\.post\(EXPORT_ACTION, \{ SolutionName: name \}\)/, scenario: 'verify/build-captions-inline', witness: { frames: ['scripts/lib/translation-labels.js#readTranslationLabels', 'scripts/verify-model-app.js#translationLabels'] }, send: /^POST \/solutions\/Microsoft\.Dynamics\.CRM\.ExportTranslation$/, outcome: 200, body: /^\{"SolutionName":"ContosoOracleBuild"\}$/ },
+  { id: 'verify.translation.export', producer: 'scripts/lib/translation-labels.js:383', code: /client\.post\(EXPORT_ACTION, \{ SolutionName: name \}\)/, scenario: 'verify/captions-exported', witness: { frames: ['scripts/lib/translation-labels.js#readTranslationLabels', 'scripts/verify-model-app.js#translationLabels'] }, send: /^POST \/solutions\/Microsoft\.Dynamics\.CRM\.ExportTranslation$/, outcome: 200, body: /^\{"SolutionName":"ContosoOracleBuild"\}$/ },
+  // Producers whose one trace is their own words. The whole-build retry prints and waits, then runs every phase again and
+  // re-sends the read that failed; an unproved workflow effect whose declaration is gone stops the build with nothing read or
+  // written for the rule, and a legacy (unreconciled) rule over that effect is skipped by the phase before any request.
+  { id: 'build.attempt.transient-retry', producer: 'scripts/build-model-app.js:1011', code: /retrying \(attempt \$\{retriesUsed\}\/\$\{maxRetries\}\)/, scenario: 'build/whole-build-retry', witness: { printed: { words: ' — retrying (attempt ', text: /^\n⟳ transient error in views — retrying \(attempt 1\/3\) after \d+ms/, cause: VIEW_LOOKUP, causeOutcome: 503 } }, send: VIEW_LOOKUP, outcome: 200 },
+  { id: 'workflow.undeclared.pending-stop', producer: 'scripts/lib/sdk-build.js:6739', code: /is still waiting to be proved, and the spec no longer declares it/, scenario: 'build/workflow-rule-undeclared-pending', witness: { printed: { words: 'is still waiting to be proved, and the spec no longer declares it, so this run did not finish it', text: /declared business rule "contoso_project\/Hide notes when closed"/ } }, absent: [/^\w+ \/workflows/] },
+  { id: 'workflow.legacy.fenced-skip', producer: 'scripts/lib/sdk-build.js:8346', code: /runner\.skip\('business-rules'/, scenario: 'build/workflow-rule-legacy-fenced', witness: { printed: { words: '(not read, created or changed: declared rule "', text: /business rule "Hide notes when closed" on contoso_project \(not read, created or changed: declared rule "contoso_project\/Hide notes when closed"/ } }, absent: [/^\w+ \/workflows/] },
+];
+const PLUGIN = path.join(__dirname, '..', '..');
+const sourceOf = (file) => fs.readFileSync(path.join(PLUGIN, file), 'utf8');
+
+// The marker's exchange, plus its gate verdicts, header and absent routes; throws on the first that does not hold.
+function proveMarker(m) {
+  const [op, name] = m.scenario.split('/');
+  const lines = linesOf(op, name);
+  const xs = reach.exchangeOf(lines, m, { source: sourceOf });
+  if (m.witness.halt) {
+    for (const re of m.absent || []) assert.equal(sent(op, name, re).length, 0, `${m.id}: ${re} never sent`);
+    return xs;
+  }
+  for (const x of xs) {
+    if (m.ifMatch !== undefined) assert.equal(ifMatch(x.send), m.ifMatch, `${m.id}: If-Match ${m.ifMatch}`);
+    if (m.gate) {
+      // The managed create gate's verdicts on this exact request, from the previous send of it (if any) to its answer.
+      const before = lines.slice(0, x.at).map((l, i) => (l.ev === 'send' && l.op === x.send.op ? i : -1)).filter((i) => i >= 0).pop();
+      const to = x.answer ? lines.indexOf(x.answer) + 3 : x.at + 1;
+      const verdicts = lines.slice(before === undefined ? 0 : before + 1, to).filter((l) => l.ev === 'gate' && l.gate === 'managed-create' && l.op === x.send.op).map((l) => l.verdict || l.handle);
+      assert.deepEqual(verdicts, m.gate, `${m.id}: managed create gate`);
+    }
+  }
+  for (const re of m.absent || []) assert.equal(sent(op, name, re).length, 0, `${m.id}: ${re} never sent`);
+  return xs;
+}
+
+test('every reach marker is one causal exchange of its producer in its recording', { skip }, () => {
+  assert.equal(new Set(REACH.map((m) => m.id)).size, REACH.length, 'marker ids are unique');
+  for (const m of REACH) proveMarker(m);
+});
+
+// Negative controls: the marker test must go red when a marker names the wrong producer or seam. The first points the protected rule
+// publication at the default configuration writer (the C route); both its producer alone and its producer with the writer's
+// frames fail, because the recording's publication went out through the SDK push under the managed create set.
+test('a reach marker that names the wrong producer or witness fails', { skip }, () => {
+  const marker = (id) => REACH.find((m) => m.id === id);
+  const publication = marker('configuration.protected.rule-publication');
+  assert.throws(() => proveMarker({ ...publication, producer: 'scripts/lib/configuration-create-writer.js:241', code: /sendCompiledRow/ }), /witness is in scripts\/lib\/configuration-artifacts\.js, not the producer/);
+  assert.throws(() => proveMarker({ ...publication, producer: 'scripts/lib/configuration-create-writer.js:241', code: /sendCompiledRow/, witness: { frames: ['scripts/lib/configuration-create-writer.js#sendCompiledRow', 'scripts/lib/configuration-create-writer.js#publishNewRuleOnce'] } }), /0 witnessed sends/);
+  // A classifier or compiler line named as the producer: its source line is not the send.
+  assert.throws(() => proveMarker({ ...marker('configuration.protected.child-request-add'), producer: 'scripts/lib/configuration-create-bindings.js:1312', code: /pushArtifact/ }), /is not|witness is in/);
+  // The refusal is witnessed by its halt, not by a read that follows it.
+  assert.throws(() => proveMarker({ ...marker('dashboard.settle.unsent-copy-refused'), witness: { halt: 'dashboard-rejected', scope: { at: 'scripts/lib/dashboard-reconcile.js#settleDeclaredDashboard' } } }), /did not throw dashboard-rejected/);
+  // The ordinary receipt rewrite is not the declared update, and the icon's create is not the declared create.
+  assert.throws(() => proveMarker({ ...marker('web-resource.ordinary.receipt-update'), scenario: 'build/web-resource-declared-update' }), /0 witnessed sends/);
+  assert.throws(() => proveMarker({ ...marker('web-resource.declared.create'), count: 2 }), /1 witnessed sends/);
+  // The form edit is the update branch, not the create; the data stage's variable goes through the managed create set, not the
+  // default configuration writer; and the inline caption export is the build's, not a standalone verify's.
+  const formEdit = marker('form.declared.layout-edit');
+  assert.throws(() => proveMarker({ ...formEdit, witness: { scope: { ...formEdit.witness.scope, by: ['scripts/lib/form-layout-reconcile.js#sendCreate'] } } }), /0 witnessed sends/);
+  assert.throws(() => proveMarker({ ...marker('configuration.data-stage.value-create'), producer: 'scripts/lib/configuration-create-writer.js:168', code: /bridge\.httpClient\.post/, witness: { frames: WRITER } }), /0 witnessed sends/);
+  // Merely appearing on the factory's stack does not make the enclosing build attempt its direct caller.
+  assert.throws(() => proveMarker({ ...marker('configuration.protected.value-retry'), within: 'scripts/lib/sdk-build.js#runSdkBuildAttempt' }), /0 witnessed sends/);
+  // The hookup is made by the managed create context's own factory: neither the engine phase that asks for it nor an engine-local
+  // factory of the same name made the context the value was sent through.
+  for (const within of ['scripts/lib/sdk-build.js#runSdkBuildPhases', 'scripts/lib/sdk-build.js#protectedConfigurationFor']) {
+    assert.throws(() => proveMarker({ ...marker('configuration.protected.value-retry'), within }), /0 witnessed sends/);
+  }
+  assert.throws(() => proveMarker({ ...marker('verify.translation.inline'), witness: { frames: [...marker('verify.translation.inline').witness.frames, 'scripts/verify-model-app.js#main'] } }), /0 witnessed sends/);
+  // The change set is the protected edit's push, not a new API's create; and its membership is the new child's, not the API's.
+  assert.throws(() => proveMarker({ ...marker('configuration.protected.bound-batch'), witness: { scope: PROTECTED_CREATE } }), /0 witnessed sends/);
+  assert.throws(() => proveMarker({ ...marker('configuration.protected.bound-batch-membership'), scenario: 'build/custom-api-described' }), /0 witnessed sends/);
+  assert.throws(() => reach.reachId('C.configuration-create-writer.flat-rule-and-condition'), /is not <family>/);
+  // A changed page is the backend's update, not a second create; the build's own page list is not the verify's existence read.
+  assert.throws(() => proveMarker({ ...marker('page.backend.create'), scenario: 'build/page-changed' }), /0 witnessed sends/);
+  assert.throws(() => proveMarker({ ...marker('page.verify.implicit-existence'), witness: { scope: { at: 'scripts/lib/genpage-sdk.js#makeGenpageSdk.enumerateEnv', by: ['scripts/verify-model-app.js#existenceIds', 'scripts/lib/sdk-build.js#pagesPhase'] } } }), /0 witnessed sends/);
+  // A printed witness is the producer's own words: the retry line is not the per-request retry of the HTTP client, the retry is
+  // caused by the view read's last 503 (not a write's), the undeclared stop is not the legacy phase's skip, and the legacy skip
+  // is the rule's, not the flow's.
+  const retry = marker('build.attempt.transient-retry');
+  assert.throws(() => proveMarker({ ...retry, producer: 'scripts/build-model-app.js:1010', code: /./ }), /does not print/);
+  assert.throws(() => proveMarker({ ...retry, witness: { printed: { ...retry.witness.printed, cause: /^POST \/savedqueries/ } } }), /last answer before it is not of/);
+  assert.throws(() => proveMarker({ ...retry, witness: { printed: { ...retry.witness.printed, causeOutcome: 500 } } }), /answered 503, not 500/);
+  assert.throws(() => proveMarker({ ...retry, scenario: 'build/cold-representative' }), /0 stderr writes hold/);
+  assert.throws(() => proveMarker({ ...marker('workflow.undeclared.pending-stop'), producer: 'scripts/lib/sdk-build.js:8346', code: /runner\.skip\('business-rules'/ }), /does not print/);
+  assert.throws(() => proveMarker({ ...marker('workflow.legacy.fenced-skip'), scenario: 'build/workflow-rule-undeclared-pending' }), /0 stderr writes hold/);
+  assert.throws(() => proveMarker({ ...marker('workflow.legacy.fenced-skip'), producer: 'scripts/lib/sdk-build.js:8653', code: /runner\.skip\('business-process-flows'/ }), /does not print/);
+});
+
+// A page-only app through the build's real entry, three runs over one organisation: the cold build takes the page-first route (the
+// page is created and published before the app that shows it), the rerun over unchanged source sends no page write, and the rerun
+// over an edited source updates the same page. None passes `--verify`: every run's verify is the one the build owes a page it
+// applied, and it reads the environment's pages (page.verify.implicit-existence) and passes.
+test('a page build creates, keeps and updates its page through the page backend, and verifies it without --verify', { skip }, () => {
+  for (const name of ['page-new', 'page-unchanged', 'page-changed']) {
+    assert.ok(!linesOf('build', name)[0].inputs.argv.includes('--verify'), `${name}: no --verify`);
+    assert.match(stderrOf('build', name), /✓ verify PASS \(2\/2 present\)/);
+    assert.equal(endOf('build', name).status, 0);
+  }
+  const marker = (id) => REACH.find((m) => m.id === id);
+  const [create] = proveMarker(marker('page.backend.create'));
+  const [publish] = proveMarker(marker('page.backend.create-publish'));
+  const [verified] = proveMarker(marker('page.verify.implicit-existence'));
+  const newLines = linesOf('build', 'page-new');
+  const appCreate = newLines.findIndex((l) => l.ev === 'send' && route(l) === 'POST /appmodules');
+  assert.ok(create.at < publish.at && publish.at < appCreate && appCreate < verified.at, 'page created, then published, then the app, then the verify');
+  // The unchanged rerun reads the page and writes no page: what it writes is the site map (its content unchanged — the same
+  // redundant write full-reapply-unchanged records, observed, not a behaviour a later route must keep) and its publish.
+  proveMarker(marker('page.backend.update-unchanged'));
+  assert.deepEqual([...new Set(writesOf('build', 'page-unchanged').map((s) => bare(route(s))))], ['PATCH /sitemaps', 'POST /PublishXml']);
+  const [update] = proveMarker(marker('page.backend.update'));
+  const changed = linesOf('build', 'page-changed');
+  const pageId = /uxagentprojects\((dec0de00-[0-9a-f-]{27})\)/.exec(create.send.body.text) || /"uxagentprojectid":"(dec0de00-[0-9a-f-]{27})"/.exec(create.send.body.text);
+  assert.ok(pageId && update.send.body.text.includes(pageId[1]), 'the update is of the page the cold build created');
+  assert.ok(changed.findIndex((l) => l.ev === 'send' && route(l).startsWith('PATCH /sitemaps')) > update.at, 'the site map follows the page update');
+});
+
+// The declared form's layout edit is paid by the managed table publisher's flush (publish.managed-scope.table), after the edit
+// and in a scope of its own; the per-table form publication helper is never what sends it (below).
+test('the declared form edit is published by the table publisher after the edit', { skip }, () => {
+  const lines = linesOf('build', 'form-declared-edited');
+  const [edit] = proveMarker(REACH.find((m) => m.id === 'form.declared.layout-edit'));
+  const flush = [...new Map(lines.filter((l) => l.ev === 'reach' && l.at === 'scripts/lib/managed-scope-publisher.js#createManagedTablePublisher.flush').map((l) => [l.n, l])).keys()];
+  const published = lines.filter((l, i) => i > edit.at && l.ev === 'send' && route(l) === 'POST /PublishXml' && (l.reach || []).some((n) => flush.includes(n)));
+  assert.ok(published.length > 0 && published.every((l) => /<entity>contoso_project<\/entity>/.test(l.body.text)), 'the table is published after its form edit');
+  assert.match(stderrOf('build', 'form-declared-edited'), /✓ declared form "contoso_project\/main\/project"/);
+  assert.equal(endOf('build', 'form-declared-edited').status, 0);
+});
+
+// Producers no command line reaches today, closed as unreachable and pinned so a change that makes one reachable fails here: the
+// workflow conditional edit switch (a declared rule's and a business process flow's conditional body edits, and the body-write half
+// of an absent declaration's settlement) and the per-table form publication helper. No paired driver stands in for them. A unit
+// that turns `workflowConditionalEdits` on, or adds a caller of `publishDeclaredFormTable`, must first record that producer
+// through the build's real entry (a route-oracle scenario with its reach marker) — this test failing is the reminder.
+test('the producers no command reaches stay unreachable — a unit that turns workflowConditionalEdits on or calls publishDeclaredFormTable must record it first', () => {
+  const files = [];
+  const walk = (dir) => { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const f = path.join(dir, e.name); if (e.isDirectory()) { if (!['tests', 'node_modules'].includes(e.name)) walk(f); } else if (e.name.endsWith('.js')) files.push(f); } };
+  for (const dir of ['scripts', 'engine', 'hooks']) walk(path.join(PLUGIN, dir));
+  const lines = (re) => files.flatMap((f) => fs.readFileSync(f, 'utf8').split(/\r?\n/).map((text, i) => ({ at: `${path.relative(PLUGIN, f).replace(/\\/g, '/')}:${i + 1}`, text })).filter((l) => re.test(l.text) && !/^\s*(\/\/|\*)/.test(l.text)));
+  // Settlement reads the switch only as opts.workflowConditionalEdits === true, and its only callers pass `opts: {}`.
+  assert.deepEqual(lines(/opts\.workflowConditionalEdits/).map((l) => l.at.replace(/:\d+$/, '')), ['scripts/lib/bpf-settlement.js', 'scripts/lib/rule-settlement.js']);
+  assert.equal(lines(/workflowConditionalEdits\s*(:\s*true|=[^=])/).length, 0, 'nothing turns the switch on');
+  const callers = lines(/await settleDeclared(Rule|Bpf)\(\{/);
+  assert.deepEqual(callers.map((l) => l.at.replace(/:\d+$/, '')), ['scripts/lib/sdk-build.js', 'scripts/lib/sdk-build.js']);
+  const build = sourceOf('scripts/lib/sdk-build.js').split(/\r?\n/);
+  for (const c of callers) {
+    const at = Number(c.at.split(':')[1]);
+    assert.ok(build.slice(at, at + 12).some((l) => /^\s*opts: \{\},$/.test(l)), `${c.at} passes the switch off`);
+  }
+  assert.equal(lines(/(workflow|conditional)-edits?\b/i).filter((l) => /--/.test(l.text)).length, 0, 'no command flag names the switch');
+  // publishDeclaredFormTable is defined and exported, and nothing calls it.
+  assert.deepEqual(lines(/publishDeclaredFormTable\b/).map((l) => l.text.trim()), ['async function publishDeclaredFormTable({ store, barrier, sdk, table, keys = [], settle } = {}) {', 'publishDeclaredFormTable,']);
+});
+
+// The whole-build retry (build-model-app.js's attempt loop): the first attempt's view existence read is answered 503 on every
+// try of the HTTP client, the views phase halts as transient, and the loop prints, waits (its jitter from the recorder's seeded
+// Math.random, so the bytes repeat) and runs every phase again. What the second attempt rebuilds and what it reuses is what the
+// attempt-loop cut-over is judged against: it reads the solution, table and columns again and creates nothing it made (no second
+// solution, table or column create), and the view, never created by the first attempt, is created once. Nothing is in flight
+// when the line prints (build.attempt.transient-retry checks it), so the "late answer to an old attempt's send" leg is not
+// reachable from a command: across every build recording no write is ever outstanding together with another send — the phases
+// write one request at a time and only reads overlap — no write is open at any retry edge, and with the clock frozen there is
+// no client deadline to abandon a send. That leg's before-image is the paired in-process test (route-oracle-paired.test.js).
+test('a transient halt runs every phase again in the same process, re-reading what it made and creating only what was missing', { skip }, () => {
+  const lines = linesOf('build', 'whole-build-retry');
+  const [again] = proveMarker(REACH.find((m) => m.id === 'build.attempt.transient-retry'));
+  const printedAt = lines.findIndex((l) => l.ev === 'stderr' && l.text.includes('⟳'));
+  const first = lines.slice(0, printedAt).filter((l) => l.ev === 'send');
+  const second = lines.slice(printedAt).filter((l) => l.ev === 'send');
+  assert.equal(again.send.call, 2, 'the failed read is sent again as a new call');
+  assert.deepEqual(outcomes('build', 'whole-build-retry', VIEW_LOOKUP), [503, 503, 503, 503, 503, 503, 200]);
+  const creates = (sends) => sends.filter((s) => s.method === 'POST' && /^\/(solutions|EntityDefinitions|savedqueries)(\?|$|\()/.test(route(s).slice(5))).map((s) => bare(route(s)));
+  assert.ok(creates(first).includes('POST /solutions') && creates(first).includes('POST /EntityDefinitions'), 'the first attempt made the solution and table');
+  assert.ok(!creates(first).includes('POST /savedqueries'), 'and halted before the view');
+  assert.deepEqual(creates(second), ['POST /savedqueries'], 'the second attempt creates only the view');
+  for (const read of [/^GET \/solutions\?/, /^GET \/EntityDefinitions\(LogicalName='contoso_project'\)/]) {
+    assert.ok(first.some((s) => read.test(route(s))) && second.some((s) => read.test(route(s))), `both attempts read ${read}`);
+  }
+  assert.match(stderrOf('build', 'whole-build-retry'), /\n▶ solution\n[\s\S]*⟳[\s\S]*\n▶ solution\n/);
+  assert.doesNotMatch(stderrOf('build', 'whole-build-retry'), /could not enumerate/);
+  assert.equal(endOf('build', 'whole-build-retry').status, 0);
+  // No build recording ever has a write outstanding with another send in flight, and none has a write open at a retry edge:
+  // the attempt loop's ⟳ line (a whole-build retry) and every resend of the HTTP client (a send whose call or attempt is past
+  // the first) find every earlier write answered. A retry line printed while a write is open would be the held/late-answer leg,
+  // which no command reaches today; its in-process before-image is route-oracle-paired.test.js (a paired test, not a recording).
+  const dir = path.join(ORACLE, 'build');
+  let edges = 0;
+  for (const name of kit.fixtureNames(dir)) {
+    const open = new Map();
+    const openWrites = () => [...open.values()].filter((s) => !['GET', 'HEAD'].includes(s.method)).map(route);
+    for (const l of linesOf('build', name)) {
+      const key = `${l.op}#${l.call}#${l.attempt}`;
+      if (l.ev === 'stderr' && l.text.includes('⟳')) {
+        edges += 1;
+        assert.deepEqual(openWrites(), [], `${name}: a retry line printed while a write was open`);
+      }
+      if (l.ev === 'send') {
+        if (l.call > 1 || l.attempt > 1) assert.deepEqual(openWrites(), [], `${name}: ${route(l)} resent while a write was open`);
+        const write = !['GET', 'HEAD'].includes(l.method) || openWrites().length > 0;
+        assert.ok(!(write && open.size), `${name}: ${route(l)} sent while ${[...open.values()].map(route).join(', ')} was in flight`);
+        open.set(key, l);
+      } else if (l.ev === 'answer') open.delete(key);
+    }
+  }
+  assert.ok(edges >= 1, 'the whole-build retry line is among the edges checked');
+});
+
+// An unproved workflow effect whose declaration is gone. The prior run (the same command line through the recorder's setup
+// entry, chained in the same workspace, not itself a recording) declared a business rule and lost the answer to its
+// activation, which the organisation did not carry out (`unapplied: true`); the rerun's spec no longer declares the rule.
+// What the two reruns pin, and only this:
+//   - workflow-rule-undeclared-pending: the pending stop of sdk-build.js (~:6839, `managed-not-settled`, "still waiting to be
+//     proved, and the spec no longer declares it") — the workflow gate is bound by that effect alone and screens every write of
+//     the run (each passes: none is a workflow), nothing reads or writes the rule, and the build ends 1 naming it
+//     (workflow.undeclared.pending-stop);
+//   - workflow-rule-legacy-fenced: the business-rules phase fence (~:8342, `runner.skip` "not read, created or changed")
+//     skips the legacy rule before any request (workflow.legacy.fenced-skip), and the same stop ends the build.
+// They do NOT pin the gate's own legacy refusal of a send over an unproved effect (workflow-effect-gate.js ~:281–284, a screen
+// with no declared context): the phase's fence is what a command meets first, and a real conflicting write to the organisation
+// between the runs changes nothing either run observes, because the rerun never reads the rule. That gate leg's before-image is
+// the paired in-process test in route-oracle-paired.test.js (NOT a command-line recording). gate-pairs.test.js (~:594–604)
+// covers a different variant: a legacy write whose row became uncertain during its own backoff, in the same run.
+test('an unproved workflow effect whose declaration is gone stops the build with nothing read or written for the rule', { skip }, () => {
+  const RULE_ROW = '93353558-8c29-5b40-8d93-4ef9ed410c68';
+  proveMarker(REACH.find((m) => m.id === 'workflow.undeclared.pending-stop'));
+  proveMarker(REACH.find((m) => m.id === 'workflow.legacy.fenced-skip'));
+  for (const name of ['workflow-rule-undeclared-pending', 'workflow-rule-legacy-fenced']) {
+    const lines = linesOf('build', name);
+    // The run starts over the prior's workspace: its bindings hold the rule's attempt, stopped with its state change unproved.
+    const bindings = lines[0].inputs.files.find((f) => /\/managed-bindings\.[0-9a-f]{64}\.json$/.test(f.path));
+    const attempt = JSON.parse(bindings.text).attempts.find((a) => a.family === 'rule');
+    assert.deepEqual([attempt.key, attempt.phase], ['contoso_project/Hide notes when closed', 'state-pending'], `${name}: the prior left the rule's activation unproved`);
+    assert.deepEqual(JSON.parse(bindings.text).workflowEffects.map((e) => [e.effect, e.state, e.rowId]), [['create', 'confirmed', RULE_ROW], ['state', 'unconfirmed', RULE_ROW]], `${name}: the activation's outcome persisted as unconfirmed`);
+    const gates = lines.filter((l) => l.ev === 'gate' && l.gate === 'workflow-effect');
+    assert.ok(gates.length > 0 && gates.every((g) => g.verdict === 'pass'), `${name}: the bound gate screens every write and passes it`);
+    assert.equal(gates.length, writesOf('build', name).length, `${name}: one screen per write`);
+    assert.equal(sent('build', name, /\/workflows/).length, 0, `${name}: nothing reads or writes the rule`);
+    assert.equal(endOf('build', name).status, 1);
+  }
+});
+
+// The theme write refused after it was counted and before it was handed to the transport (app-theme-reads.js's counted writer,
+// a refusal between the count and the send) is not reachable from a command, so no recording carries it. Every refuser a
+// command could meet there passes a theme write: the gates screen it and let it go in every theme recording (none records a
+// no-send of it); the publication barrier's create pins apply to materialised drafts, and the theme row's id is minted by the
+// server; the workflow gate screens only workflow rows; the token is the fake az's one answer under a frozen clock; and a
+// cancellation is not a refuser — the recorder's SIGINT has no listener, and the process ends at once (the interrupted dashboard
+// recording: cancel, then end). A unit that adds a refuser of theme writes before the transport must record the row first.
+// What the recordings can and cannot pin: a recording is made by the real command line, so a refusal between the count and
+// the send can only appear in one as a `no-send` line, which carries no more than its offer's number (`o`). The pin therefore
+// joins every `no-send` to its offer (the offer line carries the request's method and URL) and requires that no build
+// recording holds a no-send of a write to /appsettings or /webresourceset, and that the four theme scenarios hand every theme
+// write to the transport exactly once, with the exact answers below. The producer's own handling of such a refusal (unknown,
+// `afterWrite`, nothing handed off) is pinned in process by route-oracle-paired.test.js — a paired test, NOT a command-line
+// recording.
+const THEME_WRITES = {
+  'theme-cold-publish': ['POST /webresourceset 204', 'POST /appsettings 204', 'POST /webresourceset 204', 'POST /appsettings 204'],
+  'theme-changed': ['POST /webresourceset 204', 'PATCH /appsettings(f0e00000-0000-4000-8000-0000000008e2) 204'],
+  'theme-change-refused': ['POST /webresourceset 204', 'PATCH /appsettings(f0e00000-0000-4000-8000-0000000008e2) 412'],
+  'theme-removed': ['DELETE /appsettings(f0e00000-0000-4000-8000-0000000008e2) 204'],
+};
+const THEME_TARGET = /^\/(appsettings|webresourceset)(\(|\?|$)/;
+const pathOf = (url) => url.replace(/^https:\/\/contoso\.crm\.dynamics\.com\/api\/data\/v9\.\d/, '');
+test('a theme write refused before its handoff stays unreachable — a unit adding a pre-transport refuser of theme writes must record it first', { skip }, () => {
+  const kinds = JSON.parse(fs.readFileSync(path.join(PLUGIN, 'engine', 'contract', 'create-kinds.json'), 'utf8'));
+  const theme = kinds.kinds.find((k) => k.kind === 'appTheme');
+  assert.equal(theme.idSource, 'server-minted');
+  const dir = path.join(ORACLE, 'build');
+  const names = kit.fixtureNames(dir);
+  // Every no-send, in every build recording, joined through its offer number to the request it refused.
+  for (const name of names) {
+    const lines = linesOf('build', name);
+    const offers = new Map(lines.filter((l) => l.ev === 'offer').map((l) => [l.o, l]));
+    for (const l of lines.filter((x) => x.ev === 'no-send')) {
+      const offer = offers.get(l.o);
+      assert.ok(offer, `${name}: no-send o${l.o} has no offer`);
+      const refused = `${String(offer.call).toUpperCase()} ${pathOf(offer.url)}`;
+      assert.ok(offer.call === 'get' || !THEME_TARGET.test(pathOf(offer.url)), `${name}: ${refused} (o${l.o}) was refused before its handoff`);
+    }
+  }
+  // The theme scenarios, by name: each theme write offered is sent once (its send carries the offer's number) and answered as pinned.
+  for (const [name, expected] of Object.entries(THEME_WRITES)) {
+    assert.ok(names.includes(name), name);
+    const lines = linesOf('build', name);
+    const answers = new Map(lines.filter((l) => l.ev === 'answer').map((l) => [`${l.op}#${l.call}#${l.attempt}`, l]));
+    const writes = lines.filter((l) => l.ev === 'offer' && l.call !== 'get' && THEME_TARGET.test(pathOf(l.url))).map((offer) => {
+      const sends = lines.filter((l) => l.ev === 'send' && l.offer === offer.o);
+      assert.equal(sends.length, 1, `${name}: o${offer.o} ${offer.call} ${pathOf(offer.url)} is handed to the transport once`);
+      const verdicts = lines.filter((l) => l.ev === 'gate' && l.op === sends[0].op).map((l) => `${l.gate}:${l.verdict}`);
+      assert.deepEqual(verdicts.filter((v) => !v.endsWith(':pass')), [], `${name}: ${route(sends[0])} passes every gate`);
+      const answer = answers.get(`${sends[0].op}#${sends[0].call}#${sends[0].attempt}`);
+      return `${String(offer.call).toUpperCase()} ${pathOf(offer.url).replace(/\?.*$/, '')} ${answer ? answer.status : 'none'}`;
+    });
+    assert.deepEqual(writes, expected, name);
+    assert.equal(lines.filter((l) => l.ev === 'no-send').length, 0, `${name}: nothing was refused before its handoff`);
+  }
+  const interrupted = linesOf('build', 'dashboard-declared-acknowledged-interrupted');
+  const cancel = interrupted.findIndex((l) => l.ev === 'cancel');
+  assert.equal(interrupted[cancel].handled, false);
+  assert.equal(interrupted[cancel + 1].ev, 'end');
+  assert.equal(interrupted[cancel + 1].cancelled, 'SIGINT');
+  const send = sourceOf('engine/transport/send-hooks.js');
+  assert.match(send, /workflowEffectGate \? workflowEffectGate\.screen\(/);
+});
+
+// The dashboard rerun tells a committed create from an unsent one. Its probe (a read the build never makes, through the
+// client the real entry built) finds the interrupted create's id in the saved layer — 200, because the predecessor's
+// cancelled create was committed by the organisation (route-oracle-org replayChain asserts that commit) — and only then the
+// build halts on the workspace copy (create-completion-required), quarantined, with nothing written or published. With the
+// predecessor NOT committed the same probe answers 404 (route-oracle-build-faults.test.js, the uncommitted-chain case), so the bytes would differ.
+test('the dashboard rerun halts over a create the organisation committed, proved by a same-id saved-layer read', { skip }, () => {
+  const name = 'dashboard-declared-unacknowledged-rerun';
+  const lines = linesOf('build', name);
+  const id = 'f0574737-90b1-5ab1-b02e-cfe5fcd2e663';
+  const probe = lines.findIndex((l) => l.ev === 'send' && l.method === 'GET' && l.url.includes(`/systemforms(${id})/Microsoft.Dynamics.CRM.RetrieveUnpublished()`));
+  assert.ok(probe > 0 && lines.slice(0, probe).some((l) => l.ev === 'probe'), 'the saved-layer read is the probe');
+  assert.equal(lines.find((l) => l.ev === 'answer' && l.op === lines[probe].op).status, 200, 'the interrupted create was committed');
+  const halt = proveMarker(REACH.find((m) => m.id === 'dashboard.settle.unsent-copy-refused'));
+  assert.ok(probe < halt.at, 'the probe reads before the build halts');
+  assert.match(halt.quarantine.label, /declared dashboard "status board" \(create-completion-required\)/);
+  assert.equal(writesOf('build', name).length, 0, 'nothing is written or published');
+  assert.equal(endOf('build', name).status, 1);
+});
+
+// A bound Custom API's root edit and a new child in one build: the SDK push of the protected edit sends ONE
+// mixed change set — the root PATCH conditional on the version read, the child POST bound to the root — and the service answers
+// each part with its representation (the fake's opt-in serviceRepresentation, as the service writes it: 200 for the PATCH, 201
+// for the POST). Only then is the new child read back by its own id and added to the solution; neither half goes out alone.
+test('a bound Custom API edit and its new child go out as one change set, answered per part, then read back and added', { skip }, () => {
+  const name = 'custom-api-edited-widened';
+  const lines = linesOf('build', name);
+  const [batch] = proveMarker(REACH.find((m) => m.id === 'configuration.protected.bound-batch'));
+  const [member] = proveMarker(REACH.find((m) => m.id === 'configuration.protected.bound-batch-membership'));
+  assert.deepEqual(batch.answer.parts, ['1 HTTP/1.1 200 OK', '2 HTTP/1.1 201 Created'], 'the root part answered 200, the child part 201');
+  const text = batch.send.body.text;
+  assert.ok(text.indexOf('PATCH ') < text.indexOf('POST '), 'the root edit is the first part, the new child the second');
+  assert.equal((text.match(/Prefer: return=representation/g) || []).length, 2, 'each part asks for its representation');
+  const child = /"customapirequestparameterid":"([0-9a-f-]{36})"/.exec(text)[1];
+  const reads = lines.map((l, i) => [l, i]).filter(([l]) => l.ev === 'send' && route(l).startsWith(`GET /customapirequestparameters(${child})`));
+  const readBack = reads.find(([, i]) => i > batch.at);
+  assert.ok(readBack, 'the new child is read back after the change set');
+  assert.equal(lines.slice(readBack[1]).find((l) => l.ev === 'answer' && l.op === readBack[0].op && l.call === readBack[0].call).status, 200);
+  assert.ok(readBack[1] < member.at, 'the read-back comes before the membership');
+  assert.match(member.send.body.text, new RegExp(`"ComponentId":"${child}"`));
+  assert.equal(endOf('build', name).status, 0);
+});
+
+// The interrupt after a dashboard create's durable acknowledge: the receipt has
+// noted the service's answer in the binding store and the SDK was never handed it, so nothing of the workspace copy moved.
+const RETAINED = 'f0574737-90b1-5ab1-b02e-cfe5fcd2e663';
+const MAKER_COPY = [`<run>/app/.maker-workspace/dashboards/${RETAINED}.json`, `<run>/app/.maker-workspace/.metadata/dashboards/${RETAINED}.meta.json`];
+const endFile = (lines, p) => (lines.find((l) => l.ev === 'file' && l.path === p) || {}).text;
+const bindingsOf = (lines) => JSON.parse(lines.find((l) => l.ev === 'file' && /\/managed-bindings\.[0-9a-f]+\.json$/.test(l.path)).text);
+
+// The rerun over that stop keeps the maker's copy exactly as the stop left it and settles in an isolated workspace: the isolated
+// folder made inside the settle before its first read, no create sent, the same id committed, nothing written to the maker's copy.
+// Throws on the first that does not hold, so the refusal over an unacknowledged create (the control below) fails it.
+function retainedDraftIsolated(name, before) {
+  const lines = linesOf('build', name);
+  const settle = lines.find((l) => l.ev === 'reach' && l.at === 'scripts/lib/dashboard-reconcile.js#settleDeclaredDashboard');
+  const settled = lines.find((l) => l.ev === 'reach-end' && l.n === settle.n);
+  assert.equal(settled.outcome, 'returned', `${name}: the settle returned`);
+  const [from, to] = [lines.indexOf(settle), lines.indexOf(settled)];
+  const isolated = lines.findIndex((l, i) => i > from && i < to && l.ev === 'mark' && l.op === 'mkdtempSync' && /^<private-temp>\/dashboard-recover-/.test(l.path));
+  const firstRead = lines.findIndex((l, i) => i > from && l.ev === 'send' && route(l).startsWith(`GET /systemforms(${RETAINED})`));
+  assert.ok(isolated > 0 && isolated < firstRead, `${name}: the isolated workspace is made before the settle's first read`);
+  assert.ok(lines.some((l, i) => i > isolated && i < to && l.ev === 'mark' && l.op === 'promises.rename' && l.path.startsWith('<private-temp>/dashboard-recover-') && l.path.endsWith(`/dashboards/${RETAINED}.json`)), `${name}: the settle reads into the isolated copy`);
+  assert.deepEqual(lines.filter((l) => l.ev === 'mark' && MAKER_COPY.includes(l.path)).map((l) => l.op), [], `${name}: nothing written to the maker's copy`);
+  for (const p of MAKER_COPY) assert.equal(endFile(lines, p), endFile(before, p), `${name}: ${p} as the stop left it`);
+  assert.equal(sent('build', name, /^(POST|PATCH) \/systemforms/).length, 0, `${name}: no create and no edit of the dashboard`);
+  const store = bindingsOf(lines);
+  assert.deepEqual(store.attempts, [], `${name}: the acknowledged attempt is settled`);
+  assert.equal(store.groups.find((g) => g.family === 'dashboard').root.id, RETAINED, `${name}: the same dashboard id is committed`);
+  return { lines, settle, settled };
+}
+
+test('an interrupt after the dashboard create\'s durable acknowledge leaves the unsynced draft; the rerun isolates it and commits the same id with no new create', { skip }, () => {
+  const before = linesOf('build', 'dashboard-declared-acknowledged-interrupted');
+  const answer = before.findIndex((l) => l.ev === 'answer' && /\/systemforms\?\$select=formid$/.test(l.op));
+  const acknowledge = before.findIndex((l) => l.ev === 'receipt' && l.act === 'acknowledge');
+  assert.ok(answer > 0 && acknowledge > answer && before[answer].status === 201, 'the create was answered, then acknowledged');
+  assert.ok(before.slice(answer, acknowledge).some((l) => l.ev === 'mark' && l.op === 'renameSync' && /\/managed-bindings\.[0-9a-f]+\.json$/.test(l.path)), 'the acknowledge is durable: the binding store was written first');
+  assert.deepEqual(before[acknowledge + 1], { ev: 'cancel', signal: 'SIGINT', handled: false, after: 'acknowledge' });
+  assert.equal(before.filter((l) => l.ev === 'receipt' && ['deliver', 'close'].includes(l.act)).length, 0, 'the SDK was never handed the answer');
+  assert.equal(before.filter((l, i) => i > answer && l.ev === 'mark' && MAKER_COPY.includes(l.path)).length, 0, 'the SDK never synced its copy');
+  assert.deepEqual(endOf('build', 'dashboard-declared-acknowledged-interrupted'), { ev: 'end', cancelled: 'SIGINT' });
+  assert.equal(bindingsOf(before).attempts.length, 1, 'the attempt is left pending with its acknowledge');
+
+  const name = 'dashboard-declared-acknowledged-rerun';
+  const { lines, settle, settled } = retainedDraftIsolated(name, before);
+  // Its publication is the declared dashboard's own path: the doubles' modelled window leaves the created captions blank in the
+  // published layer, so it publishes the dashboard and reads it back equal (publication state confirmed), as the cold published
+  // apply does (dashboard-declared-published).
+  const publish = lines.find((l) => l.ev === 'reach' && l.at === 'scripts/lib/dashboard-reconcile.js#publishDeclaredDashboard');
+  assert.ok(publish && lines.indexOf(publish) > lines.indexOf(settled), 'the same dashboard goes on to its publication');
+  assert.equal(lines.find((l) => l.ev === 'reach-end' && l.n === publish.n).outcome, 'returned');
+  assert.equal(bindingsOf(lines).groups.find((g) => g.family === 'dashboard').publication.state, 'confirmed');
+  assert.ok(lines.some((l, i) => i > lines.indexOf(settle) && l.ev === 'barrier' && l.act === 'release' && l.released === true), 'the dashboard hold is released');
+  assert.match(stderrOf('build', name), /✓ declared dashboard "status board"/);
+  assert.equal(endOf('build', name).status, 0);
+  // Control: over an interrupt BEFORE the answer (no acknowledge), the same copy is refused as unsent edits, so the isolation
+  // above is the acknowledge's doing and not the rerun's default.
+  assert.throws(() => retainedDraftIsolated('dashboard-declared-unacknowledged-rerun', linesOf('build', 'dashboard-declared-interrupted')), /the settle returned/);
+});
+
+// The gate boundary (SCOPE.sees: barrier, gate, window, receipt) where the build declares what it holds: the workflow effect
+// gate bound and a window opened, counted and closed around the activation; a managed create pinned, held and released under a
+// permit that dispatched; a protected value handed to the managed create gate. Each verdict comes before the send it is on.
+test('the build recordings carry the gate boundary: verdicts before sends, pins, holds, permits and windows', { skip }, () => {
+  const kinds = (name) => linesOf('build', name).filter((l) => ['barrier', 'gate', 'gate-bind', 'window', 'receipt'].includes(l.ev));
+  const acts = (name, ev) => kinds(name).filter((l) => l.ev === ev).map((l) => l.act);
+  // Workflow rule, new: the gate is bound, an attempt window opens, counts its sends and closes.
+  assert.ok(kinds('workflow-rule-new').some((l) => l.ev === 'gate-bind' && l.gate === 'workflow-effect'));
+  assert.deepEqual([...new Set(acts('workflow-rule-new', 'window'))].sort(), ['close', 'count', 'end', 'open']);
+  assert.ok(kinds('workflow-rule-new').some((l) => l.ev === 'gate' && l.gate === 'workflow-effect' && l.verdict === 'handle'));
+  // Each send-once request is dispatched before it is sent and answered after: handle, dispatching, send, answered.
+  const lines = linesOf('build', 'workflow-rule-new');
+  const activation = (l) => /PATCH .*\/workflows\(/.test(l.op || '');
+  const order = lines.filter((l) => activation(l) && (l.ev === 'send' || (l.ev === 'gate' && l.gate === 'workflow-effect'))).map((l) => l.ev === 'send' ? 'send' : l.verdict || l.handle);
+  assert.deepEqual(order, ['handle', 'dispatching', 'send', 'answered']);
+  // Activation refused: a window notes an attempt that never started.
+  assert.ok(acts('workflow-rule-activation-refused', 'window').includes('not-started'));
+  // Workflow rule, resumed: the stored effect is quarantined behind the barrier.
+  assert.ok(acts('workflow-rule-resumed', 'barrier').includes('quarantine'));
+  // Managed creates: pinned and unpinned, held and released, sent under a permit that dispatched. A managed create whose answer
+  // is lost is held and never released or permitted again: its attempt stays pending, so no second create can be sent.
+  for (const act of ['pin', 'unpin', 'hold', 'release', 'permit', 'permit-dispatch']) assert.ok(acts('managed-create-resumed', 'barrier').includes(act), act);
+  assert.deepEqual([...new Set(acts('managed-create-retry', 'barrier'))].filter((a) => a !== 'allowTables').sort(), ['hold', 'pin', 'unpin']);
+  assert.ok(kinds('managed-value-retry').some((l) => l.ev === 'gate' && l.gate === 'managed-create' && l.verdict === 'handle'));
+  // A declared dashboard's receipt: opened and dispatched before the form create is sent, acknowledged once its answer is in,
+  // and only then delivered (with that answer) and closed.
+  const dash = linesOf('build', 'dashboard-declared-new');
+  const receipt = (act) => dash.findIndex((l) => l.ev === 'receipt' && l.act === act);
+  const form = (ev) => dash.findIndex((l) => l.ev === ev && /^POST \S+\/systemforms\?/.test(l.op || ''));
+  const steps = [receipt('open'), receipt('dispatch'), form('send'), form('answer'), receipt('acknowledge'), receipt('deliver'), receipt('close')];
+  assert.ok(steps.every((i) => i >= 0), JSON.stringify(steps));
+  assert.deepEqual(steps, [...steps].sort((a, b) => a - b), 'open < dispatch < send < answer < acknowledge < deliver < close');
+  assert.equal(dash[receipt('deliver')].status, 201);
+  assert.equal(dash[receipt('close')].outcome, 'returned');
+  // Each send of another method is paired with a prior, not yet consumed, publication pass for the same method and target (the
+  // gate line's `op` is the send's `op`), at every attempt. The run has one publication authority: the page backend's change set
+  // and publish (sdk-build.js pagesPhase hands it the run's barrier) are screened like every other write. A pass for another
+  // request gives no credit, and every pass is consumed by exactly one send (no pass is left over).
+  let paired = 0;
+  for (const name of kit.fixtureNames(path.join(ORACLE, 'build'))) {
+    const passes = [];
+    for (const l of linesOf('build', name)) {
+      if (l.ev === 'gate' && l.gate === 'publication' && l.verdict === 'pass') passes.push(l.op);
+      if (l.ev === 'send' && !['GET', 'HEAD'].includes(l.method)) {
+        const at = passes.indexOf(l.op);
+        assert.ok(at >= 0, `${name}: ${l.op} sent with no unconsumed publication pass for it`);
+        passes.splice(at, 1);
+        paired += 1;
+      }
+    }
+    assert.deepEqual(passes, [], `${name}: publication passes no send consumed`);
+  }
+  assert.ok(paired >= 700, `${paired} writes paired with their own pass`);
+});
+
+test('the build recordings reach a cold build, unchanged rebuilds in full and changed-only, a refused write, and interrupted builds and their reruns', { skip }, () => {
+  const end = (name) => endOf('build', name).status;
+  assert.deepEqual(outcomes('build', 'cold-representative', /^POST \/EntityDefinitions$/), [204]);
+  assert.equal(end('cold-representative'), 0);
+  // A full reapply of an unchanged app creates nothing, and today writes again: the two default views, the form, the sitemap,
+  // the app's components and three publishes (pinned as it is).
+  assert.equal(sent('build', 'full-reapply-unchanged', /^POST \/(publishers|solutions|EntityDefinitions|savedqueries|systemforms|appmodules|sitemaps)\b/).length, 0);
+  assert.deepEqual(writesOf('build', 'full-reapply-unchanged').map((s) => bare(route(s))).sort(),
+    ['PATCH /savedqueries', 'PATCH /savedqueries', 'PATCH /sitemaps', 'PATCH /systemforms', 'POST /AddAppComponents', 'POST /PublishXml', 'POST /PublishXml', 'POST /PublishXml']);
+  assert.equal(end('full-reapply-unchanged'), 0);
+  // --changed-only: a cold run records an eligible baseline; the next, the spec unchanged, reads and writes nothing.
+  assert.match(stderrOf('build', 'changed-only-cold'), /baseline snapshot ELIGIBLE/);
+  assert.equal(end('changed-only-cold'), 0);
+  assert.ok(sendsOf('build', 'changed-only-unchanged').length > 0);
+  assert.deepEqual(writesOf('build', 'changed-only-unchanged').map(route), []);
+  assert.match(stderrOf('build', 'changed-only-unchanged'), /changed-only: NOOP/);
+  assert.equal(end('changed-only-unchanged'), 0);
+  // A view create refused 403: sent once, and the build ends failed.
+  assert.deepEqual(outcomes('build', 'refused-write', /^POST \/savedqueries\?/), [403]);
+  assert.equal(end('refused-write'), 1);
+  // Interrupted: the view create in flight when SIGINT ends the run, never answered.
+  const VIEW = /^POST \/savedqueries\?/;
+  for (const name of ['interrupted', 'interrupted-visible', 'managed-create-interrupted']) {
+    assert.deepEqual(endOf('build', name), { ev: 'end', cancelled: 'SIGINT' }, name);
+    assert.equal(linesOf('build', name).filter((l) => l.ev === 'cancel').length, 1, name);
+    assert.deepEqual(outcomes('build', name, VIEW), ['none'], name);
+  }
+  // Its rerun takes the lock over from the build that ended, then sends the same create (the same row, the same id): the
+  // service never received it (201), or carried it out (412, adopted) — whether plain reads show the view yet or not.
+  const create = (name) => sent('build', name, VIEW)[0].body;
+  for (const [name, first, outcome] of [['interrupted-rerun-unsent', 'interrupted', 201], ['interrupted-rerun-applied', 'interrupted', 412], ['interrupted-visible-rerun-applied', 'interrupted-visible', 412]]) {
+    assert.match(stderrOf('build', name), /released the build lock .* is no longer running/, name);
+    assert.deepEqual(outcomes('build', name, VIEW), [outcome], name);
+    assert.deepEqual(create(name), create(first), `${name} sends ${first}'s create again`);
+    if (outcome === 412) assert.match(stderrOf('build', name), /so it was adopted/, name);
+    assert.equal(end(name), 0, name);
+  }
+  // A managed create interrupted: its rerun refuses the local create the service never acknowledged and writes nothing; once
+  // the maker discards the local copy, the rerun creates the view and the chart.
+  assert.deepEqual(writesOf('build', 'managed-create-killed-rerun').map(route), []);
+  assert.match(stderrOf('build', 'managed-create-killed-rerun'), /create-completion-required/);
+  assert.equal(end('managed-create-killed-rerun'), 1);
+  assert.deepEqual(outcomes('build', 'managed-create-resumed', VIEW), [201]);
+  assert.deepEqual(outcomes('build', 'managed-create-resumed', /^POST \/savedqueryvisualizations\?/), [201]);
+  assert.equal(end('managed-create-resumed'), 0);
+});
+
+test('the data recordings reach a cold and a warm stage, samples off, a refused stage, and the stage inside a build', { skip }, () => {
+  const rows = /^POST \/contoso_projects\/Microsoft\.Dynamics\.CRM\.CreateMultiple$/;
+  assert.deepEqual(outcomes('data', 'stage-cold', rows), [200]);
+  assert.equal(endOf('data', 'stage-cold').status, 0);
+  assert.deepEqual(outcomes('data', 'build-embedded', rows), [200]);
+  assert.equal(sent('data', 'stage-cold-no-samples', rows).length, 0);
+  assert.equal(endOf('data', 'stage-cold-no-samples').status, 0);
+  // Warm: the rows read by name and none sent again — and reported as found, not created.
+  assert.ok(sent('data', 'stage-warm', /^GET \/contoso_projects\?/).length > 0);
+  assert.deepEqual(writesOf('data', 'stage-warm').map(route), []);
+  assert.match(stderrOf('data', 'stage-warm'), /2 record\(s\) -> contoso_project \(exists — reuse\)[\s\S]*0 created, 5 skipped/);
+  assert.equal(endOf('data', 'stage-warm').status, 0);
+  assert.deepEqual(outcomes('data', 'stage-refused', /^POST \/EntityDefinitions$/), [403]);
+  assert.equal(endOf('data', 'stage-refused').status, 1);
+  // The stage run alone and the build that embeds it start the same: every request the stage sends, the build sends first, in
+  // the same order, with the same headers, body and policy.
+  const wire = (s) => ({ method: s.method, url: s.url, headers: s.headers, body: s.body, policy: s.policy });
+  const stage = sendsOf('data', 'stage-cold').map(wire);
+  // 19: each table's set name is asked once for the SDK's lifetime (20 when the stage asked one of them again).
+  assert.ok(stage.length >= 19);
+  assert.deepEqual(sendsOf('data', 'build-embedded').slice(0, stage.length).map(wire), stage);
+  // The stage over protected configuration: its writes are the solution, the table and the variable's definition and value
+  // (the configuration markers above prove the managed create route of the last two); the declared theme is not even read.
+  assert.deepEqual(writesOf('data', 'stage-protected-configuration').map(route).map(bare), ['POST /publishers', 'POST /solutions', 'POST /EntityDefinitions', 'POST /$batch', 'POST /environmentvariabledefinitions', 'POST /environmentvariablevalues']);
+  assert.equal(sent('data', 'stage-protected-configuration', /^GET \/RetrieveSetting\(SettingName='CustomThemeDefinition'/).length, 0);
+  assert.equal(endOf('data', 'stage-protected-configuration').status, 0);
+  // The stage with --verify: verify reads what the stage deployed and, spec-complete by design (verify-spec.js: only business
+  // rules, commands and web resources are phase-skipped), reports the app's site map entry and table component missing.
+  assert.deepEqual(outcomes('data', 'stage-verify', rows), [200]);
+  const stageVerify = JSON.parse(linesOf('data', 'stage-verify').filter((l) => l.ev === 'stdout').map((l) => l.text).join('')).verify;
+  assert.equal(stageVerify.ok, false);
+  assert.deepEqual(stageVerify.missing.map((m) => m.replace(/ .*$/, '')), ['subarea:contoso_project', 'app-table-component:app']);
+  assert.ok(sent('data', 'stage-verify', /^GET \/EntityDefinitions\(LogicalName='contoso_project'\)/).length > 0, 'verify reads the deployed table');
+  assert.equal(endOf('data', 'stage-verify').status, 1);
+});
+
+test('the verify recordings read without writing, pass a built and a themed app, fail a missing view, check captions against the exported translations, and verify inside a build', { skip }, () => {
+  const reads = (name) => new Set(sendsOf('verify', name).filter((s) => s.method === 'GET').map((s) => route(s).replace(/\?.*$/, '')));
+  for (const name of ['built-app', 'themed-app', 'missing-view']) {
+    assert.deepEqual(writesOf('verify', name).map(route), [], `${name} only reads`);
+  }
+  // What each verify must read to say what it says: the app's views, forms, app module and sitemap; a themed app's theme setting,
+  // the web resource it names and the app's settings.
+  for (const name of ['built-app', 'missing-view']) {
+    for (const r of ['GET /savedqueries', 'GET /systemforms', 'GET /appmodules', 'GET /appmodulecomponents', 'GET /sitemaps']) assert.ok(reads(name).has(r), `${name}: ${r}`);
+  }
+  const THEME_READS = ["GET /RetrieveSetting(SettingName='CustomThemeDefinition',AppUniqueName='contoso_oraclebuild')", 'GET /appsettings', 'GET /webresourceset'];
+  for (const r of THEME_READS) assert.ok(reads('themed-app').has(r), `themed-app: ${r}`);
+  assert.ok(reads('build-themed-inline').has(THEME_READS[0]), 'the build verifies its theme');
+  assert.equal(endOf('verify', 'built-app').status, 0);
+  assert.equal(endOf('verify', 'themed-app').status, 0);
+  assert.equal(endOf('verify', 'missing-view').status, 1);
+  // Captions in another language: verify exports the solution's translations once (an action, its only send that is not a
+  // read) and compares the deployed labels — the same, a pass; one stale, a difference it names.
+  const EXPORT = /^POST \/solutions\/Microsoft\.Dynamics\.CRM\.ExportTranslation$/;
+  for (const name of ['captions-exported', 'captions-exported-stale']) {
+    assert.deepEqual(writesOf('verify', name).map(route), ['POST /solutions/Microsoft.Dynamics.CRM.ExportTranslation'], name);
+    assert.deepEqual(outcomes('verify', name, EXPORT), [200], name);
+    assert.deepEqual(JSON.parse(sent('verify', name, EXPORT)[0].body.text), { SolutionName: 'ContosoOracleBuild' }, name);
+  }
+  assert.equal(endOf('verify', 'captions-exported').status, 0);
+  // The pass compared the captions: the export carried the form's rows (its table is in the solution with its subcomponents),
+  // so no label is left unverified.
+  assert.equal(JSON.parse(linesOf('verify', 'captions-exported').filter((l) => l.ev === 'stdout').map((l) => l.text).join('')).unverified, undefined);
+  assert.match(linesOf('verify', 'captions-exported-stale').filter((l) => l.ev === 'stdout').map((l) => l.text).join(''), /deployed with label \\"Antiguo\\" in language 3082/);
+  assert.equal(endOf('verify', 'captions-exported-stale').status, 1);
+  const inline = linesOf('verify', 'build-themed-inline');
+  assert.equal(inline[0].source.entry, 'scripts/build-model-app.js');
+  assert.equal(endOf('verify', 'build-themed-inline').status, 0);
+  // The build's own verify in a second language: the build reads the provisioned languages, writes and publishes, and only
+  // then its verify exports the translations once and compares the Spanish captions — a pass with nothing unverified.
+  const spanish = linesOf('verify', 'build-captions-inline');
+  assert.equal(spanish[0].source.entry, 'scripts/build-model-app.js');
+  assert.ok(sent('verify', 'build-captions-inline', /^GET \/RetrieveProvisionedLanguages$/).length > 0);
+  const exportAt = spanish.findIndex((l) => l.ev === 'send' && EXPORT.test(route(l)));
+  const lastPublish = spanish.map((l, i) => (l.ev === 'send' && route(l) === 'POST /PublishXml' ? i : -1)).filter((i) => i >= 0).pop();
+  assert.ok(lastPublish > 0 && exportAt > lastPublish, 'the export follows the build\'s last publish');
+  assert.equal(writesOf('verify', 'build-captions-inline').filter((l) => EXPORT.test(route(l))).length, 1);
+  const spanishVerify = JSON.parse(spanish.filter((l) => l.ev === 'stdout').map((l) => l.text).join('')).verify;
+  assert.deepEqual([spanishVerify.ok, spanishVerify.unverified], [true, undefined]);
+  assert.equal(endOf('verify', 'build-captions-inline').status, 0);
+});
+
+// Recording is reproducible to the byte, and today's code still records what is committed: a scenario of each concern is
+// recorded twice, stamped with the commit its own recording names, and both runs must equal the committed file, header
+// included. The picks need not name one commit: a later change re-records only the runs it moved, so each pick is grouped by
+// its own header's commit. Verify answers on the settled turn because its throwaway workspace races its first reads, so
+// built-app is the one that proves that turn holds.
+test('recording twice gives the committed bytes', { skip }, (t) => {
+  const picks = { build: ['theme-cold-publish', 'workflow-rule-new', 'managed-create-retry'], data: ['stage-cold'], verify: ['built-app'] };
+  const bySha = new Map();
+  for (const [op, names] of Object.entries(picks)) {
+    for (const name of names) {
+      const sha = linesOf(op, name)[0].source.sha;
+      assert.match(sha, /^[0-9a-f]{40}$/, `${op}/${name} names a whole commit`);
+      if (!bySha.has(sha)) bySha.set(sha, []);
+      bySha.get(sha).push([op, name]);
+    }
+  }
+  const work = tempDir(t, 'record-build');
+  for (const [sha, group] of bySha) {
+    const ops = [...new Set(group.map(([op]) => op))].flatMap((op) => ['--operation', op]);
+    const only = group.flatMap(([, name]) => ['--only', name]);
+    for (const run of ['first', 'second']) {
+      const { status, out } = runner([...ops, ...only, '--source-sha', sha, '--out-dir', path.join(work, sha, run)], { work });
+      assert.equal(status, 0, out);
+    }
+    for (const [op, name] of group) {
+      const committed = readFixture(path.join(ORACLE, op, `${name}.jsonl`));
+      for (const run of ['first', 'second']) {
+        assert.ok(readFixture(path.join(work, sha, run, op, `${name}.jsonl`)) === committed, `${op}/${name}: the ${run} recording differs from the committed one`);
+      }
+    }
+  }
+});

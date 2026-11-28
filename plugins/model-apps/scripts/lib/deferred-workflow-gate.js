@@ -16,6 +16,7 @@
 // effect (an earlier run's write whose outcome must still be screened), so every other build sends what it always sent.
 
 const { MISMATCH, currentWorkflowEffect, createWorkflowEffectGate } = require('./workflow-effect-context.js');
+const { workflowEffectOf } = require('../../engine/context/workflow-effect-gate.js');
 
 function createDeferredWorkflowGate() {
   let store = null;
@@ -24,7 +25,8 @@ function createDeferredWorkflowGate() {
     screen(req) {
       if (gate) return gate.screen(req);
       const method = String((req && req.method) || 'GET').toUpperCase();
-      const effect = currentWorkflowEffect();
+      const explicit = workflowEffectOf(req && req.scope);
+      const effect = explicit ? explicit.effect : currentWorkflowEffect();
       if (effect && method !== 'GET' && method !== 'HEAD') {
         throw Object.assign(new Error(`the ${effect.effect} of ${effect.family} "${effect.key}" was not sent: the build's workflow effect gate is not bound to its managed binding store`), { code: MISMATCH });
       }

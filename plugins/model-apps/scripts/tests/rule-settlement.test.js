@@ -11,7 +11,7 @@ const fs = require('node:fs');
 const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createWorkflowWire, stepNames, ORIGIN } = require('./helpers/workflow-wire.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { openManagedBindings, classifyPersisted, CODES, DECLARATION_MAX_BYTES } = require('../lib/managed-bindings.js');
 const { createWorkflowEffectGate } = require('../lib/workflow-effect-context.js');
@@ -22,7 +22,7 @@ const { BuildHalt } = require('../lib/entity-provision.js');
 const { RETRY } = require('../lib/retry-policy.js');
 const { businessRuleDef } = require('../lib/sdk-build.js');
 const { settleDeclaredRule, compileRuleIntent, validateDeclaredRule } = require('../lib/rule-settlement.js');
-const { canonicalJson } = require('../lib/reconcile-common.js');
+const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
 const { largestRule } = require('./helpers/workflow-largest.js');
 const { createWorkflowDriver } = require('../lib/workflow-drive.js');
 
@@ -59,12 +59,12 @@ async function processOver(wire, dir, { observed = false } = {}) {
 const catalogOf = (rule) => createIntentCatalog([{ catalogKind: 'businessRule', key: `${rule.entity}/${rule.name}`, scope: { kind: 'table', solution: SOL, table: rule.entity }, declaration: rule }]);
 
 // Run one settlement in a fresh process; answers { result | error, from, p } with the wire position it started at.
-// `failLocally`: the first `executePrepared` throws on this side, after the effect is recorded and before any request
+// `failLocally`: the first `pushPrepared` throws on this side, after the effect is recorded and before any request
 // leaves (a local failure of the SDK's own send step), so the write stays definitely unsent.
 function failFirstSend(sdk) {
-  const real = sdk.executePrepared.bind(sdk);
+  const real = sdk.pushPrepared.bind(sdk);
   let failed = false;
-  sdk.executePrepared = async (...args) => {
+  sdk.pushPrepared = async (...args) => {
     if (!failed) { failed = true; throw Object.assign(new Error('the prepared request could not be built'), { code: 'LOCAL_SEND_FAILED' }); }
     return real(...args);
   };
@@ -100,8 +100,8 @@ async function makerEdit(wire, id, edit) {
   const root = JSON.parse(JSON.stringify(art.rootCondition));
   edit(root);
   await sdk.updateElement('businessRule', id, '/rootCondition', root);
-  const prep = await sdk.withArtifactLock('businessRule', id, () => sdk.prepareArtifactUnlocked('businessRule', id, undefined));
-  const saved = await sdk.withArtifactLock('businessRule', id, () => sdk.executePrepared(prep));
+  const prep = await sdk.preparePush('businessRule', id);
+  const saved = await sdk.pushPrepared(prep);
   assert.notEqual(saved && saved.saved, false, 'the maker edit is saved');
   if (active) Object.assign(wire.row(id), { statecode: 1, statuscode: 2 });
   wire.row(id).version += 1;
@@ -573,6 +573,64 @@ test('a failed or lost activation never deletes the created rule and is never se
     assert.deepEqual(writesSince(wire, again.from), []);
     assert.equal(again.error && again.error.code, CODES.pending);
   }
+});
+
+// The way out a lost final-state answer's stop names (workflow-drive.js driveState): the maker sets the exact row to the
+// declared state by hand and reruns. The rerun proves it by reading, binds it, and sends no state change; the row's solution
+// membership is still asserted (sdk-build-declared-rules.test.js shows that add on the wire).
+test('a lost final-state answer: once the maker sets the row to the declared state by hand, the rerun binds it by reading, with no workflow write', async () => {
+  const lost = { error: 'socket hang up', code: 'ECONNRESET', unapplied: true };
+  const toActive = async () => {
+    const wire = createWorkflowWire();
+    const dir = makeTempDir('rule-settle-');
+    wire.script((e) => e.method === 'PATCH', lost);
+    return { wire, dir, decl: RULE, extra: {}, first: await settle(wire, dir, RULE) };
+  };
+  const toDraft = async () => {
+    const { wire, dir } = await created();
+    const decl = { ...RULE, status: 'Draft' };
+    wire.script((e) => e.method === 'PATCH', lost);
+    return { wire, dir, decl, extra: { opts: SWITCH }, first: await settle(wire, dir, decl, { opts: SWITCH }) };
+  };
+  for (const [state, start, by] of [['Active', toActive, { statecode: 1, statuscode: 2 }], ['Draft', toDraft, { statecode: 0, statuscode: 1 }]]) {
+    const { wire, dir, decl, extra, first } = await start();
+    assert.equal(first.error && first.error.code, CODES.pending, state);
+    const stuck = await settle(wire, dir, decl, extra);
+    assert.equal(stuck.error && stuck.error.code, CODES.pending, state);
+    assert.match(stuck.error.cause.message, state === 'Active' ? /Activate the rule yourself if it is as declared, then rerun/ : /Set the rule to Draft in Maker yourself if it is as declared, then rerun/);
+    assert.deepEqual(writesSince(wire, stuck.from), [], `${state}: never sent again`);
+    const row = [...wire.rows.values()][0];
+    Object.assign(row, by, { version: row.version + 1 });
+    const membership = [];
+    const out = await settle(wire, dir, decl, { ...extra, ensureMembership: async (m) => { membership.push(m.recovering); } });
+    assert.ifError(out.error);
+    assert.deepEqual(writesSince(wire, out.from), [], `${state}: no workflow write`);
+    assert.ok(wire.lines(out.from).includes('GET workflows(<id>)?$select'), `${state}: proved by reading the row`);
+    const g = out.p.store.readGroup('rule', 'account/Hide fax');
+    assert.equal(g.pending, null);
+    assert.equal(g.committed.root.id, row.workflowid, `${state}: the exact row is bound`);
+    assert.deepEqual(membership, [true], `${state}: its membership is asserted once, by the recovery`);
+    assert.deepEqual([row.statecode, row.statuscode], [by.statecode, by.statuscode]);
+  }
+});
+
+// The Draft that opens an opt-in edit of an Active rule is not a state the spec declares, so its stop offers no "set it
+// yourself" way out: a Draft set by hand leaves the old body, and the rerun still stops on the edit's proof, sending nothing.
+test('a lost answer to the Draft that opens an edit: a Draft set by hand does not finish the edit, and the rerun stops on its proof with no write', async () => {
+  const { wire, dir, id } = await created();
+  wire.script((e) => e.method === 'PATCH' && e.body && e.body.statecode === 0, { error: 'socket hang up', code: 'ECONNRESET', unapplied: true });
+  const edited = withCondition(RULE, 'C');
+  const first = await settle(wire, dir, edited, { opts: SWITCH });
+  assert.equal(first.error && first.error.code, CODES.pending);
+  assert.match(first.error.cause.message, /setting the rule Draft, the first step of its edit, is not proved yet and is not sent again\. Setting it Draft yourself does not complete the edit/);
+  assert.doesNotMatch(first.error.cause.message, /in Maker yourself if it is as declared/);
+  Object.assign(wire.row(id), { statecode: 0, statuscode: 1, version: wire.row(id).version + 1 });
+  const again = await settle(wire, dir, edited, { opts: SWITCH });
+  assert.equal(again.error && again.error.code, CODES.pending);
+  assert.match(again.error.cause.message, /an earlier edit of this rule is not proved by the row as it is now; it is not sent again/);
+  assert.deepEqual(writesSince(wire, again.from), [], 'no write');
+  assert.equal(again.p.store.readGroup('rule', 'account/Hide fax').committed.records[0].id, id, 'the earlier binding is kept');
+  assert.doesNotMatch(wire.row(id).wfom, /"C"/, 'the old body stays');
 });
 
 test('a rule never claims a publication scope, committed, pending or uncertain, so a table publish never covers or waits on it', async () => {

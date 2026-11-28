@@ -1,0 +1,7 @@
+{
+  "case": "earlier-symlink-theme",
+  "difference": "PRIOR_SPEC_UNSAFE_NOT_PRESERVED",
+  "twin": "bare-theme",
+  "insertedLine": "WARNING: the app-spec.json in <work>/out was not read (it is not a regular file with one name), so its languageCode and minimumPluginVersion were not preserved.",
+  "recordSha256": "b482dc31582db4ced79c9284b6fbae3d655ccc9c03dcaa9f2afa76c9ca0f8c5e"
+}

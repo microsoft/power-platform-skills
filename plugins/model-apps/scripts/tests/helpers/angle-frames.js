@@ -194,7 +194,7 @@ const isElement = (reading) => reading === 'JsxElement' || reading === 'JsxSelfC
 
 // ─── A parameter list that neither `=>` nor `:` follows ──────────────────────────────────────────────────────────────────────────────────────────────────
 //
-// The pages for the two readings of `<Name>(…)` with neither an arrow nor a colon after it (callSignatureOrElement in lib/source-literals.js): the text of an element that starts with a parenthesis in an
+// The pages for the two readings of `<Name>(…)` with neither an arrow nor a colon after it (callSignatureOrElement in engine/features/pages/source-literals.js): the text of an element that starts with a parenthesis in an
 // expression, and a call or construct signature with no return type in a type that holds members. TypeScript parses both with no diagnostic, so the text alone does not tell them apart:
 //   const e = <b>(optional)</b>;            interface I { <T>(x) }            type L = { <T>(x); m: { a: string } };            interface C { new <T>(x) }
 // Every page ends with a decoy — a string, a template, a comment or a regex that holds the closing tag of the head's name and the text of a call — and then the one real call. A lexer that read a
@@ -328,7 +328,7 @@ const elementPages = (elements, decoy = DECOYS.string, frames = ELEMENT_FRAMES) 
 //
 // The texts that JSX may have after a parenthesis and a label, which a parameter list shares the start of, and that TypeScript rejects as one in a call signature, a construct signature and a function type alike (a number and
 // a word, an object type that is none, `new` and `import` where a type must follow, an `=` before a closing tag); and the defaults whose first token is a regex or an element, a division of a name or a number, and a template with no
-// `${`, which the scan of a parameter list reads exactly (genericFunctionTypeFollows in lib/source-literals.js). Each is put in an element and in a type, with a decoy after it, and TypeScript says which are pages.
+// `${`, which the scan of a parameter list reads exactly (genericFunctionTypeFollows in engine/features/pages/source-literals.js). Each is put in an element and in a type, with a decoy after it, and TypeScript says which are pages.
 
 // The lists, from every keyword TypeScript has (`keywords`), white space of every kind it skips, and the characters that follow a name in an object type.
 function failingLists(keywords) {
@@ -393,7 +393,7 @@ const exactDefaultLists = () => DEFAULT_LABELS_EXACT.flatMap((label) => [...Obje
 // that ends the list:
 //   interface I { <T>(a = 1 + // fallback
 //   /[)]/); m: '</T>;navigateTo(…);//' }
-// A scan that took that `/` for a division ended the list at the `)` in the regex, and read the string after it as code (lib/source-literals.js, slashFollowsAnOperand). The values below put every place a regex may follow an
+// A scan that took that `/` for a division ended the list at the `)` in the regex, and read the string after it as code (engine/features/pages/source-literals.js, slashFollowsAnOperand). The values below put every place a regex may follow an
 // operator, a keyword or a bracket — and a division after a name or a number, which is as valid — behind a line comment and a line break (`@` is where they go), the comment ending in a name, a number, a `$`, a letter beyond
 // ASCII, a sign, or nothing at all, and the line break of every kind TypeScript has. The regexes hold a `)`, a `>` or a closing tag, which ends a list or an element that took them for code.
 const LINE_COMMENT_GAPS = [' // c\n', ' // x1\n', ' // $\n', ' // 1\n', ' // \u00e9\n', ' //\n', ' // c.\n', ' // a/b\n', ' // c\r\n', ' // c\r', ' // c\u2028', ' // c\u2029', ' /* a */ // b\n', '\n// c\n', ' // c\n // d\n',
@@ -426,7 +426,7 @@ const commentedArrowContinuations = () => {
 //     https://contoso.com
 //     /docs</p>;
 // A type that has this text for its members reads `//` as a comment, which is trivia, so the `/` on the last line follows what stands before the comment: the `:` of `https:`, where a type must follow (TS1110), or a name, which a
-// `/` divides in an expression and no type has before a `/` (lib/source-literals.js, typeMembersFail and slashFollowsAnOperand). A lexer that took the last word of the comment for what the `/` follows read the name-and-note lines
+// `/` divides in an expression and no type has before a `/` (engine/features/pages/source-literals.js, typeMembersFail and slashFollowsAnOperand). A lexer that took the last word of the comment for what the `/` follows read the name-and-note lines
 // as a division (the base does), and one that gave up at the comment read every one as a regex that may hold the closing tag, and refused a page that only compiles as an element.
 const PROSE_LEADS = [';', ',', ';\n  ', ',\n  ', '\n  ', '; ', ', '];
 const PROSE_URLS = ['https://contoso.com', 'http://x.y/z', 'ftp://host'];

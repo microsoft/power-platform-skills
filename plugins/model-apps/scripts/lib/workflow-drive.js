@@ -21,17 +21,29 @@
 //     client instead, because `updateRecord` cannot carry an `If-Match` header.
 //     See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/perform-conditional-operations-using-web-api
 
-const { normalizeGuid } = require('./reconcile-common.js');
+const { normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
 const contract = require('./managed-feature-contract.js');
 const { editSwitchRequired, existingRowDispatches, WORKFLOW_EFFECT_FULFILLED } = contract;
 const { runWithWorkflowEffect } = require('./workflow-effect-context.js');
 const { CODES, COMPLETION_MAX_BYTES } = require('./managed-bindings.js');
-const { hasUnsyncedEdits } = require('./unsynced-edits.js');
+const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
 
-const ACTIVE = 'Active';
-const DRAFT = 'Draft';
+const { ACTIVE, DRAFT } = require('../../engine/contract/workflow-states.js');
+const { BuildHalt } = require('./build-halt.js');
+const { RETRY } = require('./retry-policy.js');
 // The state-only body of each workflow state. The effect gate accepts exactly these pairs for a state effect.
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/workflow#statecode-choicesoptions
+// The keyed store the lifecycle hands a claimed apply: frozen, each member bound to this attempt (host/build-managed-lifecycle.js).
+const KEYED_MEMBERS = Object.freeze(['readGroup', 'noteSaved', 'recordWorkflowEffect', 'recordFulfilledEffect', 'confirmEffect', 'noteEffectOutcome']);
+// A write the lease's runner would send outside a claimed apply. The attempt and its effects are kept, and a later run does not
+// send it either (an acknowledged create waiting on its state is not resumed by an ordinary claim), so the maker verifies the
+// row and finishes it; the rerun proves it by reading. Made only on that route, so today's route allocates nothing for it.
+function unclaimedWrite(label, noun, e) {
+  const what = e.effect === 'state' ? `setting the ${noun} ${e.desiredState}` : `the ${noun}'s ${e.effect}`;
+  const remedy = e.effect !== 'state' ? 'finish it there' : e.desiredState === ACTIVE ? `Activate the ${noun} yourself` : `set it ${e.desiredState} yourself`;
+  return coded(CODES.pending, `${label}: ${what} is not sent outside the window its run claims, so nothing was sent and the attempt is kept; a later run `
+    + `does not send it either. Check the ${noun} in Maker: ${remedy} if it is as declared, then rerun: the run proves it by reading`);
+}
 const STATE_BODY = { Draft: { statecode: 0, statuscode: 1 }, Active: { statecode: 1, statuscode: 2 } };
 
 function coded(code, message, extra = {}) {
@@ -113,7 +125,7 @@ const COPY_REMEDY = 'Put any change you want to keep into the spec, then delete 
   + '<id>.json and <id>.meta.json under the workspace\'s sdk folder; never a managed-bindings.*.json file) and re-run';
 
 /**
- * The clean-continuation check of the local SDK copy (lib/unsynced-edits.js hasUnsyncedEdits: the SDK's own diff of
+ * The clean-continuation check of the local SDK copy (engine/support/unsynced-edits.js hasUnsyncedEdits: the SDK's own diff of
  * the copy against the snapshot of what the server last returned). Run before any fetch with overwrite, reseed,
  * delete or restage of a row's copy, on every path — a no-op and a recovery included: an edit an earlier run did not
  * send, or one made by hand, is not this build's to throw away, and an attempt that names the same id is no
@@ -163,8 +175,32 @@ function createCopyGuard({ sdk, artifact, label, noun }) {
  *   conditionalEdits     the edit switch (opts.workflowConditionalEdits === true); off, the dispatch gate allows a row
  *                        no write but its create and the activation of this attempt's own Draft (needsSwitch)
  *   editRefusedRemedy    the family's remedy text for workflow-edit-refused
+ *   effect               a lease's workflow port `effect(record, fn)`, for a build behind an explicit write root: every
+ *                        write is opened through it, never through the process-wide context, and `write(child)` sends
+ *                        through the child it hands `fn`. Omitted (today's route), every write runs as it always has.
+ *   claimed              the settlement runs on the lease's bound runner: a write leaves only inside a claimed apply (within)
  */
-function createWorkflowDriver({ store, sdk, httpClient = null, instanceUrl = null, family, key, label, noun, driftCode, conditionalEdits = false, editRefusedRemedy = '' }) {
+function createWorkflowDriver({ store, sdk, httpClient = null, instanceUrl = null, family, key, label, noun, driftCode, conditionalEdits = false, editRefusedRemedy = '', effect: openEffect = null, claimed = false }) {
+  if (openEffect !== null && typeof openEffect !== 'function') throw new TypeError('createWorkflowDriver: a workflow port\'s effect must be a function');
+  // The contract's own check of the port is that `ops.workflow.effect` is a function; the port is made once, so every
+  // fresh record of this driver is handed the same one.
+  const port = openEffect && Object.freeze({ workflow: Object.freeze({ effect: openEffect }) });
+  // On the engine route the lease's runner hands `apply` its claimed window's keyed facet (the frozen `{ store, effect }`
+  // of host/build-managed-lifecycle.js, each member bound to this attempt). While that apply runs (`within`), every effect record, note and
+  // send goes through it: a write through the captured store would break the claim's continuity, and the late activation
+  // that follows it would be refused unsent. Today's route, prove and recovery are given no facet and write as they always did.
+  let keyed = null;
+  const writer = () => (keyed ? keyed.store : store);
+  const portNow = () => (keyed ? keyed.port : port);
+  async function within(facet, work) {
+    if (!facet || !Object.isFrozen(facet) || !facet.store || !Object.isFrozen(facet.store) || typeof facet.effect !== 'function'
+      || !KEYED_MEMBERS.every((m) => typeof facet.store[m] === 'function')) throw coded(CODES.notSettled, `${label}: the runner handed its apply no keyed store and effect, so nothing was sent`);
+    keyed = { store: facet.store, port: Object.freeze({ workflow: Object.freeze({ effect: facet.effect }) }) };
+    try { return await work(); } finally { keyed = null; }
+  }
+  // Checked inside the port, before the write is marked started: a child missing a member a workflow write sends through
+  // would fail part-way (a create sent, its activation not, the row left in Draft), so it is refused with nothing sent.
+  const portChildReady = (child) => { try { return typeof child.provision.pushPrepared === 'function' && typeof child.raw.patchIfMatch === 'function'; } catch { return false; } };
   // The version is read BEFORE the body by every caller, so a write that lands between the two leaves the version
   // stale: the conditional write that carries it is refused rather than overwriting a body the run never proved.
   // The row's `@odata.etag` is its version, e.g. { "workflowid": "…", "statecode": 1, "@odata.etag": "W/\"1234\"" }.
@@ -245,16 +281,33 @@ function createWorkflowDriver({ store, sdk, httpClient = null, instanceUrl = nul
   // `workflow-edit-refused` before recording) backs this module's stricter gate. A stored record is replayed with
   // `runWithWorkflowEffect`, which takes no switch: on that path assertDispatchAllowed is the check.
   // It is called through the module object so a test can observe what each call carries.
+  // With a port, the same two paths run through it: a stored record is opened by the port itself, a new one is recorded
+  // by the contract handed the port (`ops`), and the write is given the port's child. Today's route reads only `port`
+  // more, a local, so its awaits, turns and requests are the ones it always made.
   async function sendOnce(token, stored, effect, write, { observedState } = {}) {
+    // On the lease's runner a write leaves only inside the window its invocation claimed: recovery and prove hold no claim, so a
+    // write they would send (an activation refused 412 at the proved version) is refused before it is recorded, marked or sent.
+    if (claimed && !keyed) throw unclaimedWrite(label, noun, stored || effect);
     assertDispatchAllowed(token, stored || effect, observedState);
     let started = false;
     const dispatch = () => { started = true; return write(); };
+    const viaPort = (child) => {
+      if (!portChildReady(child)) throw coded('workflow-port-incomplete', `${label}: the workflow port's child has no provision.pushPrepared or raw.patchIfMatch, so nothing was sent`);
+      // A port's state change addresses its row by an absolute URL (sendState): without one a create would leave and its
+      // activation could not follow, stranding the row in Draft, so the first write of a settlement is refused instead.
+      if (!stateTargetGiven()) throw coded('workflow-state-path-unavailable', `${label}: no absolute environment URL was given for the workflow port's state change, so nothing was sent`);
+      started = true;
+      return write(child);
+    };
+    const fresh = (ops) => ({
+      store: writer(), workflowConditionalEdits: conditionalEdits === true, observedState,
+      effect: { attemptToken: token, baseGeneration: attemptOf(token).attempt.baseGeneration, family, key, ...effect }, ...ops,
+    });
     try {
-      const res = stored ? await runWithWorkflowEffect(stored, dispatch)
-        : await contract.withWorkflowEffect({
-          store, workflowConditionalEdits: conditionalEdits === true, observedState,
-          effect: { attemptToken: token, baseGeneration: attemptOf(token).attempt.baseGeneration, family, key, ...effect },
-        }, dispatch);
+      const via = portNow();
+      const res = via ? await (stored ? via.workflow.effect(stored, viaPort) : contract.withWorkflowEffect(fresh({ ops: via }), (_record, child) => viaPort(child)))
+        : stored ? await runWithWorkflowEffect(stored, dispatch)
+          : await contract.withWorkflowEffect(fresh(), dispatch);
       if (res && res.saved === false) return res.error || coded(CODES.notSettled, 'the SDK reported the write as not saved');
       if (res && Number.isInteger(res.status) && (res.status < 200 || res.status >= 300)) return Object.assign(new Error(`HTTP ${res.status}`), { statusCode: res.status, cause: res.body });
       return null;
@@ -272,30 +325,37 @@ function createWorkflowDriver({ store, sdk, httpClient = null, instanceUrl = nul
   }
   // A write the server refused before it started: its effect may be sent again under its own record.
   function noteNoStart(effect) {
-    if (effect.state === 'dispatching' || effect.state === 'unconfirmed') store.noteEffectOutcome(effect.token, 'definite-no-start');
+    if (effect.state === 'dispatching' || effect.state === 'unconfirmed') writer().noteEffectOutcome(effect.token, 'definite-no-start');
   }
-  const sendState = (id, state, version) => () => (version
-    ? httpClient.patch(`${String(instanceUrl).replace(/\/+$/, '')}/api/data/v9.2/workflows(${id})`, STATE_BODY[state], { headers: { 'If-Match': version } })
-    : sdk.updateRecord('workflow', id, STATE_BODY[state]));
-  // The conditional state path needs both the client and an absolute environment URL to build the row address above.
-  const stateTargetGiven = () => Boolean(httpClient) && typeof instanceUrl === 'string' && /^https?:\/\/[^/\s]+/i.test(instanceUrl);
+  // Through a port, the state change goes out by its child's conditional PATCH (`raw.patchIfMatch`), the one way a
+  // workflow write reaches the service on that route; the plugin's client and the SDK are today's route only.
+  const sendState = (id, state, version) => (child) => (child ? child.raw.patchIfMatch(`${String(instanceUrl).replace(/\/+$/, '')}/api/data/v9.2/workflows(${id})`, STATE_BODY[state], version)
+    : version ? httpClient.patch(`${String(instanceUrl).replace(/\/+$/, '')}/api/data/v9.2/workflows(${id})`, STATE_BODY[state], { headers: { 'If-Match': version } })
+      : sdk.updateRecord('workflow', id, STATE_BODY[state]));
+  // The conditional state path needs both the client (or a port) and an absolute environment URL to build the row address above.
+  // Through a port the URL must also parse as an http(s) origin with a host and no credentials (portOriginGiven); today's route
+  // keeps the shape check it always made.
+  const stateTargetGiven = () => (portNow() ? portOriginGiven(instanceUrl) : Boolean(httpClient) && typeof instanceUrl === 'string' && /^https?:\/\/[^/\s]+/i.test(instanceUrl));
 
   /**
    * Bring this attempt's row to `state` with one state effect, proved by reading. An effect already dispatched is
    * proved, never sent again; a definitely-unsent one is sent under its own record. `observed` is the state the
    * caller's read of the row answered, made in this run after the attempt's create and before this call; with the
-   * switch off, only an activation of the attempt's own row observed 'Draft' there may be sent.
+   * switch off, only an activation of the attempt's own row observed 'Draft' there may be sent. `editStep`: the change is
+   * the Draft that opens an opt-in body edit, not a final state (it changes only the stop's remedy).
    */
-  async function driveState(token, id, state, version, { conditional, observed, onConflict = null }) {
+  async function driveState(token, id, state, version, { conditional, observed, onConflict = null, editStep = false }) {
     let effect = effectOf(token, (e) => e.effect === 'state' && e.desiredState === state);
     let failure = null;
     if (!effect || effect.state === 'definitely-unsent') {
       if (conditional && !version) throw coded(driftCode, `${label}: no row version was read, so a conditional state change cannot be sent`);
       // Only the plugin's client carries If-Match (sendState), and it needs the environment URL to address the row:
       // without either a conditional write would go out unconditional or not at all. Checked before the effect is
-      // recorded, so a missing input leaves no state record behind.
-      if (version && !stateTargetGiven()) {
-        throw coded('workflow-state-path-unavailable', `${label}: no client and environment URL that carry the row version were given, so setting the ${noun} ${state} is not sent`);
+      // recorded, so a missing input leaves no state record behind. A port has no unconditional state write (the SDK's
+      // `updateRecord` is today's route), so one with no version is refused there the same way.
+      if (version ? !stateTargetGiven() : portNow()) {
+        throw coded('workflow-state-path-unavailable', `${label}: ${version ? 'no client and environment URL that carry the row version were given'
+          : 'no row version was given, and a workflow port sends a state change only conditionally'}, so setting the ${noun} ${state} is not sent`);
       }
       failure = await sendOnce(token, effect, {
         rowId: id, effect: 'state', request: { method: 'PATCH', shape: 'workflow-patch' }, desiredSha256: null, desiredState: state, expectedVersion: version || null,
@@ -309,7 +369,7 @@ function createWorkflowDriver({ store, sdk, httpClient = null, instanceUrl = nul
     // is never sent again from this attempt; the final proof reads what the row is now.
     if (effect.state === 'confirmed' || effect.state === 'fulfilled') return;
     const row = await readVersion(id);
-    if (row && row.state === state) { store.confirmEffect(effect.token, { observedState: state }); return; }
+    if (row && row.state === state) { writer().confirmEffect(effect.token, { observedState: state }); return; }
     if (effect.state === 'definitely-unsent') {
       throw coded(driftCode, `${label}: the ${noun} changed on the server after it was read, so setting it ${state} was refused; it is not retried`, { cause: failure });
     }
@@ -319,7 +379,18 @@ function createWorkflowDriver({ store, sdk, httpClient = null, instanceUrl = nul
       throw coded('workflow-state-path-unavailable', `${label}: setting the ${noun} ${state} was refused (${failure.message}). That answer does not prove `
         + `the change never started, so it is not sent again from this attempt; the row is kept as it is and nothing is deleted`, { cause: failure });
     }
-    throw coded(CODES.pending, `${label}: setting the ${noun} ${state} is not proved yet and is not sent again; a later run reads the row again to prove it`, { cause: failure });
+    // Both states reach here as a final state (rule-settlement and bpf-settlement drive Draft as well as Active), so the
+    // remedy names the state this change sets: a maker is never told to activate a row the spec declares Draft. A
+    // recovery that proves it may still add the row's solution membership, so only the state change is promised unsent.
+    // `editStep`: this Draft is the first step of an opt-in body edit (driveEdit), not the state the spec declares, so
+    // setting it by hand does not finish anything: the rerun's proof of the edit reads the old body and stops.
+    if (editStep) {
+      throw coded(CODES.pending, `${label}: setting the ${noun} ${state}, the first step of its edit, is not proved yet and is not sent again. Setting it `
+        + `${state} yourself does not complete the edit: a rerun still stops while the row does not carry the edited body`, { cause: failure });
+    }
+    const remedy = state === ACTIVE ? `Activate the ${noun} yourself` : `Set the ${noun} to ${state} in Maker yourself`;
+    throw coded(CODES.pending, `${label}: setting the ${noun} ${state} is not proved yet and is not sent again; a rerun proves it only if the row is ${state} by then. `
+      + `${remedy} if it is as declared, then rerun: the run proves it by reading, and the state change is not sent again`, { cause: failure });
   }
 
   /**
@@ -348,7 +419,7 @@ function createWorkflowDriver({ store, sdk, httpClient = null, instanceUrl = nul
    * restart before its commit: if the row is no longer Active when a later run reads it (a maker deactivated it after it
    * was found or made Active), that is the maker's change, and it is never undone — the run stops
    * `create-completion-required`, nothing sent, the attempt kept. The maker's way out: activate the row again if it is
-   * as declared, then rerun (the run proves it by reading and binds it without a write).
+   * as declared, then rerun (the run proves it by reading, and the activation is not sent again).
    * See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/perform-conditional-operations-using-web-api
    */
   async function activateOwnCreate(token, id, live, { reread, provedActive }) {
@@ -357,7 +428,7 @@ function createWorkflowDriver({ store, sdk, httpClient = null, instanceUrl = nul
       if (live.view.status === ACTIVE) return;
       throw coded('create-completion-required', `${label}: the ${noun} ${id} was already ${own.state === 'confirmed' ? 'activated by this build' : 'found Active'} `
         + `for this attempt and is ${live.view.status} now; a change made since (a maker's deactivation) is never undone, so nothing is sent and the `
-        + `attempt is kept. Activate the ${noun} yourself if it is as declared, then rerun: the run proves it by reading and binds it without a write`);
+        + `attempt is kept. Activate the ${noun} yourself if it is as declared, then rerun: the run proves it by reading, and the activation is not sent again`);
     }
     if (live.view.status === ACTIVE) { settleReached(token, id, own, live); return; }
     if (!live.version) throw coded(driftCode, `${label}: no row version was read, so the activation of the ${noun} ${id} cannot be held to the body it proved; nothing is sent`);
@@ -375,11 +446,13 @@ function createWorkflowDriver({ store, sdk, httpClient = null, instanceUrl = nul
           // The row is as the proof read it, so the activation was not applied: the service refused its precondition
           // (an answered 412 proves a refusal, not that nothing left this side; it can repeat if the service keeps
           // refusing the version token). Its record stays, unsent, and a later run sends it against this same
-          // version. The maker's way out when it keeps being refused: activate the verified row, then rerun; the run
-          // proves the Active row by reading and binds it without a write.
+          // version: today's route from its recovery, the engine route only from a claimed apply of its own (the build
+          // lifecycle's reclaim, after a read finds the row still this Draft at this version). The maker's way out when it
+          // keeps being refused: activate the verified row, then rerun; the run proves the Active row by reading and does
+          // not send the activation again.
           throw coded(CODES.pending, `${label}: the activation of the ${noun} ${id} was not applied${failure ? ` (${failure.message})` : ''}; the row is `
-            + `unchanged at the version it was proved against, and a later run sends it again against that version. If it keeps being refused, `
-            + `activate the ${noun} yourself if it is as declared, then rerun: the run proves it by reading and binds it without a write`, { cause: failure });
+            + 'unchanged at the version it was proved against, and a later run sends it again against that version. If it keeps being refused, '
+            + `activate the ${noun} yourself if it is as declared, then rerun: the run proves it by reading, and the activation is not sent again`, { cause: failure });
         }
         const why = now.missing ? 'it could not be read back' : now.view.status !== ACTIVE ? `it is ${now.view.status} at another version` : provedActive(now.view);
         if (!why) { settleReached(token, id, effect, now); return; }
@@ -406,22 +479,90 @@ function createWorkflowDriver({ store, sdk, httpClient = null, instanceUrl = nul
   function settleReached(token, id, own, live) {
     const current = own ? effectOf(token, (e) => e.token === own.token) : null;
     if (current && (current.state === 'fulfilled' || current.state === 'confirmed')) return;
-    if (current && current.state !== 'definitely-unsent') { store.confirmEffect(current.token, { observedState: ACTIVE }); return; }
+    if (current && current.state !== 'definitely-unsent') { writer().confirmEffect(current.token, { observedState: ACTIVE }); return; }
     if (!live.version) {
       throw coded(CODES.pending, `${label}: the ${noun} ${id} was read Active without its row version, so that it is met cannot be recorded; nothing is `
         + 'sent, and a later run reads the row again');
     }
-    store.recordFulfilledEffect({
+    writer().recordFulfilledEffect({
       attemptToken: token, baseGeneration: attemptOf(token).attempt.baseGeneration, family, key, rowId: id, effect: 'state',
       request: { method: 'PATCH', shape: 'workflow-patch' }, desiredSha256: null, desiredState: ACTIVE, expectedVersion: live.version,
     }, { observedState: ACTIVE, observedVersion: live.version });
   }
 
-  return { readVersion, attemptOf, effectOf, sendOnce, noteNoStart, driveState, activateOwnCreate, refuseRecordedEdits };
+  return { readVersion, attemptOf, effectOf, sendOnce, noteNoStart, driveState, activateOwnCreate, refuseRecordedEdits, within, writer };
+}
+
+// On the engine route the state change addresses its row by this URL, and it is checked before the settlement's first write:
+// a URL the shape check would pass but the port cannot send to (`https://maker:secret@host`) would let the create leave and
+// its activation be refused after it, stranding the row in Draft.
+function portOriginGiven(url) {
+  if (typeof url !== 'string') return false;
+  let parsed;
+  try { parsed = new URL(url); } catch { return false; }
+  return (parsed.protocol === 'https:' || parsed.protocol === 'http:') && Boolean(parsed.hostname) && !parsed.username && !parsed.password;
+}
+
+// The one read the engine route's reclaim of a refused activation is decided on (host/build-managed-lifecycle.js), made before
+// any claim and sending nothing: `readLive` is the family's (the version first, then the body), `proved(view)` its proof that
+// the body is the one this attempt created, sent to be Active. A 412 proves the row was not activated only while the row is
+// still the Draft the activation was held to, so 'draft-at-version' answers exactly that: a Draft whose ETag is the held one
+// (a nonempty string such as W/"1234", compared verbatim — the service's version token is opaque, so another spelling of the
+// same number is another version) and whose body is proved. Anything else is 'other': the row was activated, changed or
+// is gone, and the recovery decides it by reading, with nothing sent. The claimed apply reads and checks the row again.
+async function activationDraftAt({ rowId, expectedVersion }, readLive, proved) {
+  if (typeof expectedVersion !== 'string' || !expectedVersion) return 'other';
+  const live = await readLive(rowId);
+  return !live.missing && live.view.status === DRAFT && live.version === expectedVersion && proved(live.view) === true ? 'draft-at-version' : 'other';
+}
+
+// On the engine route the lease's workflow port binds the store its owner latched (`bindStore` takes no store) and answers
+// whether it did: `false` is the family switched off, an answer the build goes on from unbound, as it does with no gate. A
+// port that cannot bind (nothing latched, a lease no longer running, no mode chosen) throws. The build opens with this bind,
+// before its first request, so that throw becomes the stop a declared rule or flow gives when its state path is unavailable:
+// typed, a run again cannot clear it, and nothing was sent.
+function bindWorkflowPort(port) {
+  try {
+    return port.bindStore();
+  } catch (cause) {
+    throw new BuildHalt(`the build's workflow port cannot bind the managed binding store its owner latched (${cause && cause.message}), so a workflow write that store holds or `
+      + 'a declared rule or flow would make cannot be screened; nothing was sent', { phase: 'preflight', code: 'workflow-state-path-unavailable', recoverable: false, retry: RETRY.NEVER, cause });
+  }
+}
+
+// A phase's check that its writes are screened asks the port the same bind again: it is idempotent, so a port bound as the
+// build opened answers true and binds nothing new. `false` (the family off) or a throw (a lease that ended meanwhile) is
+// `false` here, which the phase turns into its typed stop before any request — whichever of the two asks comes first.
+function workflowPortBound(port) {
+  try {
+    return port.bindStore() === true;
+  } catch {
+    return false;
+  }
+}
+
+// The runner of a workflow settlement's managed lifecycle. Today's route (no port, no runner) gets null, and the settlement calls
+// runManagedFeature itself (its own frame) with the feature exactly as built, in the same turn. On the engine route the attempt runs
+// on the lease's runner for its base, as handed: the settlement builds its feature without the store, barrier, owner or send
+// observer the build supplies, and one it names anyway is refused by that runner before anything is marked or sent, never dropped
+// here. An engine write with no runner wired stops typed here, before anything is prepared, marked or sent — never the ambient
+// lifecycle, which would count its sends on no observer at all.
+function workflowLifecycleRunner({ runFeature, workflowEffect, halt, phase, label }) {
+  if (typeof runFeature === 'function') return runFeature;
+  if (workflowEffect || runFeature) {
+    throw halt(phase, label, 'workflow-state-path-unavailable', {
+      cause: coded('workflow-state-path-unavailable', `${label}: the build's lease carries no managed lifecycle runner for its workflow writes, so their attempt could not be counted on its dispatch; nothing was prepared or sent`),
+    });
+  }
+  return null;
 }
 
 module.exports = {
   createWorkflowDriver,
+  bindWorkflowPort,
+  workflowPortBound,
+  workflowLifecycleRunner,
+  activationDraftAt,
   completionBytesFor,
   completionWithin,
   COMPLETION_TOO_LARGE,

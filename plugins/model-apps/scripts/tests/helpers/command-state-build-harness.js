@@ -96,7 +96,7 @@ function harness({ rows = [commandRow(ROW, T, MD)], publishStatus = 204, onPubli
     return { plan, approvals: { rows: new Set(plan.rows.map((r) => r.approval).filter(Boolean)), tables: new Set(plan.tables.map((t) => t.token)) } };
   };
   const patches = () => org.requests.filter((r) => r.method === 'PATCH');
-  return { org, build, approve, published, patches, transport, mockSdk };
+  return { org, build, approve, published, patches, transport, client, mockSdk };
 }
 
 // The build's own entry (build-model-app.js buildModelApp) with its durable journal, for what a halt leaves on disk and says on the console.

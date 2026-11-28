@@ -45,6 +45,8 @@ function harness() {
       if (e === 'uxagentproject') return [...genpage.pages.values()].filter((p) => filter.includes(p.id)).map((p) => ({ uxagentprojectid: p.id, name: p.name }));
       if (e === 'systemform') return [];
       if (e === 'savedquery') return [{ savedqueryid: 'defview-x', isdefault: true }];
+      // The organization's base language: the build resolves it before any label is written and refuses when none is reported.
+      if (e === 'organization') return [{ languagecode: 1033 }];
       return [{ publisherid: 'pub-1' }];
     },
     findArtifact: async () => null,

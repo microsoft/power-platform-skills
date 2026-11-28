@@ -255,7 +255,7 @@ test('REAL BUNDLE: what the platform holds after a create — the app row, the s
   assert.deepStrictEqual(org.state.components, [
     { solution: 'ContosoCore', objectid: result.appId, type: 80 },
     { solution: 'ContosoCore', objectid: result.sitemapId, type: 62 },
-    // The page, as a component of the page table's type the environment answered (lib/page-solution.js), with its files: AddRequiredComponents.
+    // The page, as a component of the page table's type the environment answered (engine/features/pages/solution.js), with its files: AddRequiredComponents.
     { solution: 'ContosoCore', objectid: PAGE_A, type: 10372 },
   ]);
   const addComponent = org.requests.filter((r) => r.path === '/AddSolutionComponent').map((r) => r.body);

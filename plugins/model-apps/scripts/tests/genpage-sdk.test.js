@@ -1385,3 +1385,86 @@ test('no error a page write raises is one the build retries — whatever the pag
   }
   assert.ok(controls >= 10, `the marker is what stops the retry: without it ${controls} of these would read as transient`);
 });
+
+// ── typed push outcomes (a newer SDK; INJECTED through the real push-result adapter) ─────────────────────────────────
+// The newer SDK reports a genPage version conflict only by value, and its preparation conflict does not cover genPage, so these
+// rows cannot be produced by either real bundle (push-consumers-differential.test.js drives the real ones): each is the adapter's
+// own answer (engine/compat/push-result.js) for a typed result, handed to the backend by the stand-in SDK.
+const V2 = require('../vendor/cds-maker-sdk.v2.core.cjs');
+const { createPushResultAdapter } = require('../../engine/compat/push-result.js');
+const { retryPolicyFor, RETRY } = require('../lib/retry-policy.js');
+const typedAdapter = createPushResultAdapter(V2, { typed: true });
+const typedRow = (result) => ({ report: typedAdapter.single({ type: 'genPage', id: ID, ...result }) });
+const versionConflict = () => new V2.SdkError('VERSION_CONFLICT', 'Version conflict (412)');
+
+test('create: the counter-example — a version conflict answered by value with nothing read back: without facts (today) it is sent again and published; with the newer SDK\'s zero-write refusal it stops, nothing written, one send', async () => {
+  const today = new FakeSdk().script('push', { report: { saved: false, error: sdkError('VERSION_CONFLICT', 'Version conflict (412)') } }, 'commit');
+  await backend(today).create({ name: 'P', source: 'src' });
+  assert.deepStrictEqual([today.count('pushArtifact'), today.count('fetchArtifact'), today.count('publishArtifact')], [2, 1, 1], 'today: read, absent, sent again, published');
+
+  const newer = new FakeSdk().script('push', typedRow({ outcome: 'refused', error: versionConflict() }), 'commit');
+  await assert.rejects(backend(newer).create({ name: 'P', source: 'src' }), (e) => {
+    assert.deepStrictEqual([e.code, e.outcome, e.transient], ['VERSION_CONFLICT', 'nothing', false]);
+    assert.match(e.message, /was not created \(nothing was written\)/);
+    return true;
+  });
+  assert.deepStrictEqual([newer.count('pushArtifact'), newer.count('fetchArtifact'), newer.count('publishArtifact')], [1, 0, 0]);
+});
+
+test('create and update: a version conflict whose facts say part of the push committed is never sent again, read for or published — the error says what committed', async () => {
+  const partial = () => typedRow({ outcome: 'partial', error: versionConflict(), effects: [{ phase: 'content', operation: 'update', targetId: ID }], primary: 'committed', local: { kind: 'recorded' }, publish: { kind: 'notRequested' } });
+  for (const [what, sdk, run] of [
+    ['create', new FakeSdk().script('push', partial(), 'commit'), (s) => backend(s).create({ name: 'P', source: 'src' })],
+    ['update', seeded().script('push', partial(), 'commit'), (s) => backend(s).update(ID, { source: 'new' })],
+  ]) {
+    const reads = what === 'update' ? 1 : 0;
+    await assert.rejects(run(sdk), (e) => {
+      assert.deepStrictEqual([e.code, e.outcome, e.transient, e.pageId], ['VERSION_CONFLICT', 'unknown', false, ID], what);
+      assert.match(e.message, new RegExp(`applied only in part .*committed and NOT undone: content update ${ID}.*NOT sent again and NOT published.*Read page ${ID} back`, 's'), what);
+      assert.strictEqual(retryPolicyFor(e), RETRY.NEVER, what);
+      return true;
+    });
+    assert.deepStrictEqual([sdk.count('pushArtifact'), sdk.count('fetchArtifact'), sdk.count('publishArtifact')], [1, reads, 0], `${what}: only the baseline read of an update`);
+  }
+});
+
+test('create: an unknown outcome the adapter THROWS with a stale read behind it (an absent page) is not sent again — the halt carries the adapter\'s error as its cause', async () => {
+  let thrown;
+  const sdk = new FakeSdk().script('push', () => {
+    try { typedAdapter.single({ type: 'genPage', id: ID, outcome: 'unknown', error: connectionError(503, 'unavailable'), knownEffects: [], primary: 'unknown', local: { kind: 'recorded' }, publish: { kind: 'notRequested' } }); } catch (e) { thrown = e; }
+    throw thrown;
+  }, 'commit');
+  await assert.rejects(backend(sdk).create({ name: 'P', source: 'src' }), (e) => {
+    assert.strictEqual(e.cause, thrown);
+    assert.strictEqual(e.code, 'PUSH_OUTCOME_UNKNOWN');
+    return true;
+  });
+  assert.deepStrictEqual([sdk.count('pushArtifact'), sdk.count('fetchArtifact'), sdk.count('publishArtifact')], [1, 0, 0]);
+});
+
+// The scheduling of today's paths (no push facts): the promise turns from the call to its settling, counted by a marker that yields
+// once per turn. The reading of the facts added no await to create or update, so each count is the one the backend had before it
+// (measured at the integration base and at this change: identical); a change here moves when a caller's code runs.
+test('scheduling: the typed-outcome checks add no promise turn to any of today\'s create or update paths', async () => {
+  const turns = async (start) => {
+    let n = 0;
+    let done = false;
+    start().then(() => { done = true; }, () => { done = true; });
+    while (!done) { await null; n += 1; }
+    return n;
+  };
+  const conflict = () => ({ report: { saved: false, error: sdkError('VERSION_CONFLICT', 'c') } });
+  const fresh = (...push) => backend(new FakeSdk().script('push', ...push)).create({ name: 'P', source: 's' });
+  const again = (...push) => backend(seeded().script('push', ...push)).update(ID, { source: 'new' });
+  const got = {
+    commit: await turns(() => fresh('commit')),
+    dropThenCommit: await turns(() => fresh({ drop: reset() }, 'commit')),
+    lost: await turns(() => fresh({ lose: reset() })),
+    refused: await turns(() => fresh({ drop: sdkError('VALIDATION_ERROR', 'x') })),
+    conflictThenCommit: await turns(() => fresh(conflict(), 'commit')),
+    update: await turns(() => again('commit')),
+    updateDropThenCommit: await turns(() => again({ drop: reset() }, 'commit')),
+    updateConflict: await turns(() => again(conflict())),
+  };
+  assert.deepStrictEqual(got, { commit: 11, dropThenCommit: 16, lost: 15, refused: 7, conflictThenCommit: 16, update: 13, updateDropThenCommit: 21, updateConflict: 10 });
+});

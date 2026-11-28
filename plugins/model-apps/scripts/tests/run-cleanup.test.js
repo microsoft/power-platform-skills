@@ -185,7 +185,7 @@ test('a later summary failure still reports and keeps an earlier same-name model
 });
 
 test('the real SDK rolls back only its new model id while plugin cleanup keeps same-name rows', async (t) => {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'contoso-summary-receipt-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const wireDeletes = [];
@@ -201,6 +201,8 @@ test('the real SDK rolls back only its new model id while plugin cleanup keeps s
         // (ROW_SUMMARY_TEMPLATE_NOT_FOUND), so the org of this test has it: the model is published, which is what is rolled back.
         if (url.includes('/msdyn_aitemplates?')) return response({ value: [{ msdyn_aitemplateid: TEMPLATE }] });
         if (url.includes("/EntityDefinitions(LogicalName='contoso_ticket')")) return response({ MetadataId: OLDEST });
+        // The v2 SDK reads the model NAME before it writes, to find an orphan of its own from an earlier attempt; this org has none.
+        if (url.includes('/msdyn_aimodels?')) return response({ value: [] });
         throw new Error(`unexpected offline GET ${url}`);
       },
       post: async (url, body) => {
@@ -209,6 +211,8 @@ test('the real SDK rolls back only its new model id while plugin cleanup keeps s
         return { status: 403, headers: {}, body: { error: { code: 'ModelNotSupported', message: 'Contoso skill configuration unavailable' } } };
       },
       delete: async (url) => { wireDeletes.push(url); return { status: 204, headers: {}, body: {} }; },
+      // The v2 SDK refuses, when it is made, a client without patch; this scenario sends none.
+      patch: async (url) => { throw new Error(`unexpected offline PATCH ${url}`); },
     },
   });
   await real.initWorkspace();
@@ -253,7 +257,7 @@ test('an org with no row-summary AI template skips the summary with one warning 
 });
 
 test('the real SDK refuses a row summary on an org with no AI template before any write, and the build skips it', async (t) => {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'contoso-summary-template-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const writes = [];
@@ -300,7 +304,7 @@ const listOf = (value) => ({ status: 200, headers: {}, body: { value } });
 // `configureRowSummary` (the errors it throws are kept, `sdkErrors`) and a `queryRecords` over the same transport that records the table each read names (`reads`): the
 // table set of the template table is answered, so that a read of that table by the build itself would show up in `requests` instead of failing the transport.
 async function orgWithTemplateAnswers(t, answers, { skills = listOf([]) } = {}) {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'contoso-summary-template-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const requests = [];

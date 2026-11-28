@@ -1,6 +1,6 @@
 'use strict';
 // What a bundled-SDK queryRecords() answer proves, measured on the REAL bundle through a fake transport, and what
-// lib/query-completeness.js concludes from it. The fake answers the EntitySetName lookup every queryRecords call makes
+// engine/support/query-completeness.js concludes from it. The fake answers the EntitySetName lookup every queryRecords call makes
 // first, then serves pages addressed by a `$skiptoken=pN` next link.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -8,7 +8,7 @@ const path = require('node:path');
 
 const { withThrowawaySdk } = require(path.join(__dirname, '..', 'lib', 'throwaway-sdk.js'));
 const { createAzHttpClient } = require(path.join(__dirname, '..', 'lib', 'sdk-http-client.js'));
-const { hasMoreOf, distinctRows, exactOne, requireComplete } = require(path.join(__dirname, '..', 'lib', 'query-completeness.js'));
+const { hasMoreOf, distinctRows, exactOne, requireComplete } = require(path.join(__dirname, '..', '..', 'engine', 'support', 'query-completeness.js'));
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const role = (n) => ({ roleid: `00000000-0000-0000-0000-00000000000${n}`, name: 'Agent' });

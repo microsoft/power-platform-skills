@@ -717,7 +717,7 @@ test('lint warns on a per-table summary prompt key that is never read, naming wh
 test('a prompt warning does not enable a disabled-by-default summary', () => {
   const { validateAppSpec } = require('../lib/app-spec.js');
   const { selectSummaryTables } = require('../lib/ai-candidates.js');
-  const { buildPromptSpec } = require('../lib/ai-prompt.js');
+  const { buildPromptSpec } = require('../../engine/features/ai/prompt.js');
   const instruction = 'Summarise the ticket in two sentences.';
   const defaultInstruction = 'Summarize this Ticket as a short paragraph highlighting the most important details and any recent activity.';
   for (const [mode, enabled, selected] of [

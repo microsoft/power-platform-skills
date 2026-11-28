@@ -3,7 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { schemaFacts, isBuildableColumn } = require('../lib/schema-facts.js');
+const { schemaFacts, isBuildableColumn } = require('../../engine/features/tables/schema-facts.js');
 const { assertGolden } = require('./helpers/golden.js');
 
 const sample = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'samples', `app-spec.${n}.json`), 'utf8'));

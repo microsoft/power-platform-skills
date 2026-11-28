@@ -54,9 +54,11 @@
 //                     request is screened as if that hold were absent (every block and every other hold still applies).
 //                     A request whose complete publish target set is not exactly `scope` (a publish of everything, of
 //                     another or one more scope, a change set, an unreadable body) is refused unsent and `onRefused()`
-//                     is told. If the permit's own scope is withheld, nothing is sent and `onWithheld()` is told; otherwise
-//                     `onDispatch()` runs synchronously at the send, so the dispatch is recorded where it happens (a throw
-//                     there sends nothing), and a second publish request under the same permit is not sent. A publish
+//                     is told once (the refusal is sticky first, so a throw from it never reopens the permit). If the
+//                     permit's own scope is withheld, nothing is sent and `onWithheld()` is told; otherwise the permit is
+//                     spent and `onDispatch()` runs synchronously at the send, so the dispatch is recorded where it happens
+//                     (a throw there sends nothing and still spends the permit), and a second publish request under the
+//                     same permit is not sent. A publish
 //                     outside the permit stays withheld by the hold, so a sibling cannot overlap the managed send.
 //   create pins       `pinCreate({ collection, idField, id, matches })` ties the one create request of a row to the content the
 //                     caller expects it to carry (lib/creates-stable-build.js: the body the SDK serialises from the draft the
@@ -65,30 +67,40 @@
 //                     could create, change or remove the row — a PATCH, PUT or DELETE of it (the SDK pushes as a PATCH a
 //                     draft another process has saved meanwhile), any write addressed to it or below it, a write whose body
 //                     names it, a `$batch` with any part that touches it (its parts read the way the service reads them,
-//                     lib/batch-request.js) or that cannot be read — is answered 409 `create-local-draft-changed` before
+//                     engine/codec/batch.js) or that cannot be read — is answered 409 `create-local-draft-changed` before
 //                     the transport. So a local draft edited after the build made it is never sent, as a create or as an
 //                     update. Reads (GET, HEAD) and writes that do not touch the row go as they came. Checked at the
 //                     dispatch, after every asynchronous step of the push, which is what a check of the workspace before the
 //                     push cannot be. Each pin is its own: its release ends that pin only. `gatesTransport()` says whether a
 //                     transport is gated at all: a pin holds only then.
+//   withhold all      `createWithholdAllBarrier(label)` makes a barrier that withholds EVERY table and dashboard for
+//                     the whole run, under `label`: a teardown whose record of managed changes that may still be pending could
+//                     not be read cannot show that any table's saved layer is safe to put live (teardown-model-app.js, the
+//                     engine route). Every table and dashboard is withheld as a block would withhold it, with the verdicts a
+//                     block already has, each publish read by ONE bounded reading (lib/withhold-all-batch.js): a PublishXml
+//                     that names tables or dashboards is not sent (the evidenced whole cut of publishScreen); one that
+//                     names none (`<importexportxml><nodes/></importexportxml>`) goes as it came; a publish of everything,
+//                     a `$batch` with a publish part that names a table or a dashboard, and a publish this does not read
+//                     whole — a body that cannot be read, or XML outside the subset the plugin's writers send (another
+//                     spelling of a target tag, a CDATA name, a container that holds anything, past the gate's budget
+//                     or three elements deep) — are not sent. A request that publishes nothing (a delete, a
+//                     delete-only `$batch`, a read) goes as it came. Nothing is named in a withheld reply's slot when the
+//                     barrier knows no table it could list.
 
 const { AsyncLocalStorage } = require('node:async_hooks');
-const { readXmlElements } = require('./strict-xml.js');
-const { readBatchRequest } = require('./batch-request.js');
+const { readXmlElements } = require('../../engine/codec/strict-xml.js');
+const { transferRequestScope } = require('../../engine/context/request-scope.js');
+const { tableKey, dashboardKey, withheldAnswer, refusedAnswer, permitOwn, permitSentOnceAnswer, permitRefusedAnswer, permitWithheldAnswer, withoutEmptyElements } = require('../../engine/gates/publication-answers.js');
+const { createChangeTally, addLabelled, addScopes, createCutRecord } = require('../../engine/gates/barrier-changes.js');
+const { isReadMethod, isBatchPath, pinPathOf, headerValue, screenPinnedWrite, screenPinnedBatch, answerTo } = require('./publication-pin-screen.js');
+const { screenWithheldAll } = require('./withhold-all-batch.js');
+const { describeWithheld, describeWithheldApp } = require('./publication-withheld-text.js');
+// Named by its registered key (withPendingOwner sets it) so a build takes no data from the words module, only its functions.
+const PENDING_OWNER = Symbol.for('model-apps.publication.pending-owner');
 
 // The permit a managed publication runs under (withSendPermit). Module-wide because an async context crosses every
 // barrier, but each permit names its barrier, and a gate honours only its own.
 const permits = new AsyncLocalStorage();
-
-/** Lowercased table logical name, or '' for anything that is not a non-empty string. */
-function tableKey(table) {
-  return typeof table === 'string' ? table.trim().toLowerCase() : '';
-}
-
-/** Lowercased dashboard (systemform) id without braces, or '' for anything that is not a non-empty string. */
-function dashboardKey(id) {
-  return typeof id === 'string' ? id.trim().replace(/^\{|\}$/g, '').toLowerCase() : '';
-}
 
 /** A row id as a pinned create names it: lowercased, without braces, or '' (dashboardKey's rule). */
 const guidKey = dashboardKey;
@@ -103,23 +115,20 @@ const BATCH = /\/\$batch$/i;
 // The paths gateRequest and checkAppWrite record a withheld table as skipped by.
 const AT_SEND = 'publish request (checked when sent)';
 const APP_WRITE = 'app write or publish (the app holds or adds a form of the table)';
-// A table in a ParameterXml is one `entity` element of the `entities` list, its logical name as text:
+// A table in a ParameterXml is one `entity` element of the `entities` list, its logical name as text; a dashboard is one
+// `dashboard` element of the `dashboards` list, its form id as text (the SDK's publish of one dashboard, measured with the real bundle):
 //   <importexportxml><entities><entity>contoso_task</entity><entity>account</entity></entities><nodes/>…</importexportxml>
-// Logical names are [a-z0-9_], so they carry no markup or entity references to decode.
-const ENTITY_ELEMENT = /<entity>\s*([^<]*?)\s*<\/entity>/gi;
-// A dashboard in a ParameterXml is one `dashboard` element of the `dashboards` list, its form id as text (the SDK's
-// publish of one dashboard, measured with the real bundle):
 //   <importexportxml><dashboards><dashboard>55555555-5555-4555-8555-555555555555</dashboard></dashboards></importexportxml>
-// A dashboard id is never encoded as a table name: the two lists are screened apart.
-const DASHBOARD_ELEMENT = /<dashboard>\s*([^<]*?)\s*<\/dashboard>/gi;
-// An element left with nothing in it once its tables are cut (`<entities></entities>`, `<nodes/>`).
-const EMPTY_ELEMENT = /<([A-Za-z_][\w.-]*)(\s[^<>]*)?>\s*<\/\1>|<[A-Za-z_][\w.-]*(\s[^<>]*)?\/>/g;
+// Logical names are [a-z0-9_] and ids hex, so neither carries markup or references to decode; the two lists are screened apart.
+// The text is taken with the white space around it, which tableKey and dashboardKey cut: one quantifier keeps the match linear.
+const ENTITY_ELEMENT = /<entity>([^<]*)<\/entity>/gi;
+const DASHBOARD_ELEMENT = /<dashboard>([^<]*)<\/dashboard>/gi;
 
 // The two target lists of a ParameterXml and the one kind of leaf each holds (names compared lowercased).
 const TARGET_LISTS = Object.freeze({ entities: 'entity', dashboards: 'dashboard' });
 
 /**
- * The complete publish target set of one ParameterXml, read as ONE strict XML document (lib/strict-xml.js), or null when it
+ * The complete publish target set of one ParameterXml, read as ONE strict XML document (engine/codec/strict-xml.js), or null when it
  * is not one this reads whole. A permit's request is sent only when this is exactly the permit's one scope, so every doubt
  * is a null, never a smaller set: a part this does not understand could publish something the scope check never saw.
  *
@@ -165,14 +174,16 @@ function parameterTargets(xml) {
     }
     return !xml.slice(at, box.to).trim();
   };
-  const childrenOf = (e) => els.filter((k) => k.path === childPath(e) && k.start > e.start && k.end <= e.end);
+  // Only elements from `e` (in start order) to its end can pass this test, so only they are read: reading all for each list was quadratic.
+  const index = new Map(els.map((k, i) => [k, i]));
+  const within = (e) => { let to = index.get(e) + 1; while (to < els.length && els[to].start < e.end) to += 1; return els.slice(index.get(e) + 1, to); };
+  const childrenOf = (e) => within(e).filter((k) => k.path === childPath(e) && k.start > e.start && k.end <= e.end);
   for (const e of els) {
     if (e.name.includes(':') || Object.keys(e.attrs).length) return null;
   }
   if (root.name.toLowerCase() !== 'importexportxml') return null;
-  const targets = [];
-  const add = (name) => { if (!targets.includes(name)) targets.push(name); };
-  if (selfClosing(root)) return els.length === 1 ? targets : null;
+  const targets = new Set();
+  if (selfClosing(root)) return els.length === 1 ? [...targets] : null;
   const top = childrenOf(root);
   if (!onlySpaceAround(root, top)) return null;
   for (const list of top) {
@@ -195,15 +206,15 @@ function parameterTargets(xml) {
       if (leafName === 'entity') {
         const t = tableKey(text);
         if (!t) return null;
-        add(t);
+        targets.add(t);
       } else {
         const d = dashboardKey(text);
         if (!d) return null;
-        add(`dashboard ${d}`);
+        targets.add(`dashboard ${d}`);
       }
     }
   }
-  return targets;
+  return [...targets];
 }
 
 function pathnameOf(url) {
@@ -220,155 +231,21 @@ function bodyText(body) {
   return body == null ? '' : null;
 }
 
-// What a request the gate does not dispatch is answered with, in the transport's own shape (makeRequest,
-// lib/dataverse-auth.js: { statusCode, headers, body }). `nothingLeft`: every table it named is withheld,
-// so it would publish nothing — answered as an accepted publish of nothing (204). Otherwise the request
-// cannot be cut down (a publish of everything, a change set) and is refused with a status the build's
-// retry policy reads as final (409, lib/retry-policy.js), so it is never sent again in this run.
-function withheldAnswer(nothingLeft, message) {
-  if (nothingLeft) return { statusCode: 204, headers: {}, body: '' };
-  return {
-    statusCode: 409,
-    headers: { 'content-type': 'application/json; charset=utf-8' },
-    body: JSON.stringify({ error: { code: 'publication-withheld', message } }),
+// An ordinary barrier reads no argument, so nothing a caller hands it makes it withhold everything: only createWithholdAllBarrier
+// does (see the header, "withhold all"). `everything`: the label every table and dashboard is withheld under, or null.
+const createPublicationBarrier = () => barrierOver(null);
+function createWithholdAllBarrier(label) {
+  if (typeof label !== 'string' || !label.trim()) throw new TypeError('createWithholdAllBarrier: the reason every publication is withheld is a non-empty string');
+  return barrierOver(label);
+}
+function barrierOver(everything) {
+  // `table:<name>` / `dashboard:<id>` -> the entry a withhold-all barrier reports and records skips on, made on first use.
+  const everyEntries = new Map();
+  const everyEntry = (kind, name) => {
+    const k = `${kind}:${name}`;
+    if (!everyEntries.has(k)) everyEntries.set(k, kind === 'table' ? { table: name, blockedBy: [everything], skipped: [] } : { dashboard: name, blockedBy: [everything], skipped: [] });
+    return everyEntries.get(k);
   };
-}
-
-// What a send permit answers a publish request it refuses because the request does not publish exactly the permit's
-// scope: a final status (409, lib/retry-policy.js), so the client does not send it again.
-function refusedAnswer(message) {
-  return {
-    statusCode: 409,
-    headers: { 'content-type': 'application/json; charset=utf-8' },
-    body: JSON.stringify({ error: { code: 'publication-refused', message } }),
-  };
-}
-
-// --- create pins (pinCreate): reading a write the way the service does ---------------------------------------------------
-const READ_METHODS = new Set(['GET', 'HEAD']);
-const BATCH_ENDPOINT = /(?:^|\/)\$batch\/*$/i;
-const PLAIN_GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-// The transport sends the path `new URL(address)` makes (lib/dataverse-auth.js), which resolves dot segments, so an address
-// is read the same way; a relative one (a batch part writes `savedqueries` or `/api/data/v9.2/savedqueries`) is resolved
-// against a root that serves only to resolve it. Escapes are decoded once, as the service decodes them (`savedquer%69es` is
-// the collection), and the path is lowercased (logical names and ids are case-insensitive). A path that still holds an
-// escape after that cannot be read with confidence: undefined, and refused while a pin is held.
-const PIN_RESOLVE_AGAINST = 'https://service-root.invalid/api/data/v9.2/';
-function pinPathOf(address) {
-  let path;
-  try {
-    path = new URL(String(address), PIN_RESOLVE_AGAINST).pathname;
-  } catch {
-    return undefined;
-  }
-  const decoded = path.replace(/(?:%[0-9a-f]{2})+/gi, (run) => {
-    try { return decodeURIComponent(run); } catch { return run; }
-  });
-  return decoded.includes('%') ? undefined : decoded.toLowerCase();
-}
-
-function headerValue(headers, name) {
-  if (!headers || typeof headers !== 'object') return undefined;
-  for (const [k, v] of Object.entries(headers)) if (String(k).toLowerCase() === name) return v == null ? undefined : String(v);
-  return undefined;
-}
-
-function readJsonText(text) {
-  try {
-    return { value: JSON.parse(text) };
-  } catch {
-    return undefined;
-  }
-}
-
-// Whether a text names the pinned row's id: hyphenated (as OData writes a Guid) or as its 32 digits alone, in any case.
-function namesPinnedId(pin, text) {
-  const lower = String(text).toLowerCase();
-  return lower.includes(pin.id) || lower.replace(/-/g, '').includes(pin.compact);
-}
-
-// Whether a parsed JSON value names the pinned id in any key or string at any depth. Parsed first, so a JSON escape
-// (`"\u0061…"`) is read as the character it stands for, never matched as written.
-function jsonNamesPinnedId(pin, value) {
-  const stack = [value];
-  while (stack.length) {
-    const v = stack.pop();
-    if (typeof v === 'string') {
-      if (namesPinnedId(pin, v)) return true;
-    } else if (v && typeof v === 'object') {
-      for (const [k, item] of Object.entries(v)) {
-        if (namesPinnedId(pin, k)) return true;
-        stack.push(item);
-      }
-    }
-  }
-  return false;
-}
-
-// Why one write is refused under `pin`, or null when it does not touch the pinned row. `inBatch`: a part of a $batch, where
-// even the matching create is refused (the pinned create is the SDK's plain POST; a change set carrying the row is not the
-// request the build made).
-//   POST <collection>                 a create: passes when it names another row by a readable id and the pinned one nowhere,
-//                                     or when it is the matching create; refused otherwise (no id, unreadable, other content);
-//   any write of <collection>(<key>)  the row, or anything addressed below it (`savedqueries(<id>)/…`): refused when the key
-//                                     is the pinned id or is not a plain id (an alternate key may name the same row);
-//   any other write                   refused when its address or its body names the pinned id (a JSON body parsed first).
-function screenPinnedWrite(pin, method, path, text, inBatch) {
-  if (path === undefined) return `a ${method} whose address could not be read`;
-  if (text === null) return `a ${method} whose body could not be read`;
-  if (path.endsWith(`/${pin.collection}`) || path.endsWith(`/${pin.collection}/`) || path === pin.collection) {
-    if (method !== 'POST') return `a ${method} of the ${pin.collection} collection`;
-    const parsed = readJsonText(text);
-    const body = parsed && parsed.value && typeof parsed.value === 'object' && !Array.isArray(parsed.value) ? parsed.value : null;
-    if (!body) return 'a create whose body could not be read';
-    const named = guidKey(body[pin.idField]);
-    if (!named) return 'a create that names no id';
-    if (named !== pin.id) return jsonNamesPinnedId(pin, body) ? 'a create of another row that names this one' : null;
-    if (inBatch) return 'a create of the row inside a change set';
-    let same = false;
-    try { same = pin.matches(body) === true; } catch { same = false; }
-    if (!same) return 'a create whose content is not the draft this build made';
-    pin.checked = true;
-    return null;
-  }
-  const at = path.indexOf(`/${pin.collection}(`);
-  if (at >= 0) {
-    const open = at + pin.collection.length + 2;
-    const close = path.indexOf(')', open);
-    const raw = close < 0 ? '' : path.slice(open, close);
-    const key = guidKey(raw.startsWith(`${pin.idField.toLowerCase()}=`) ? raw.slice(pin.idField.length + 1) : raw);
-    if (!PLAIN_GUID.test(key)) return `a ${method} of a ${pin.collection} row named by a key that is not a plain id`;
-    if (key === pin.id) return `a ${method} of the row`;
-  }
-  if (namesPinnedId(pin, path)) return `a ${method} addressed to the row`;
-  if (text === '') return null;
-  const parsed = readJsonText(text);
-  if (parsed ? jsonNamesPinnedId(pin, parsed.value) : namesPinnedId(pin, text)) return `a ${method} whose body names the row`;
-  return null;
-}
-
-// Why a $batch is refused under `pin`, or null when it is shown not to touch the pinned row: every part is read the way the
-// service reads it (lib/batch-request.js: the boundary the Content-Type's boundary parameter declares, read quote-aware at the batch and at each change set, change sets opened, each part one request
-// with its body text) and screened as a write of its own. A body that cannot be read as a batch is refused: what it would
-// write cannot be shown. A part addressed to an earlier part's row by its Content-ID (`$1/…`) touches the row that part
-// creates, and every create part is screened itself (one that names the pinned row, or no id, is refused), so such a
-// reference needs no rule of its own.
-function screenPinnedBatch(pin, text, contentType) {
-  if (text === null) return 'a change set whose body could not be read';
-  const batch = readBatchRequest(text, contentType);
-  if (batch.problem) return `a change set that could not be read (${batch.problem}), which may carry it`;
-  for (const op of batch.operations) {
-    const method = String(op.method || '').toUpperCase();
-    if (READ_METHODS.has(method)) continue;
-    const path = pinPathOf(op.target);
-    if (path !== undefined && BATCH_ENDPOINT.test(path)) return 'a change set that holds another batch';
-    const why = screenPinnedWrite(pin, method, path, op.body == null ? '' : op.body, true);
-    if (why) return `${why}, in a change set`;
-  }
-  return null;
-}
-
-function createPublicationBarrier() {
   // table -> { table, blockedBy: [label], skipped: [path] }: blocked for the rest of the run.
   const blocked = new Map();
   // dashboard id -> { dashboard, blockedBy: [label], skipped: [path] }: blocked for the rest of the run.
@@ -378,6 +255,8 @@ function createPublicationBarrier() {
   const holds = new Map();
   // `table:<name>` / `dashboard:<id>` -> the entry a held scope reports and records skips on.
   const heldEntries = new Map();
+  // held entry -> [{ family, key, label }]: which of its labels a pending store attempt's hold (hold's `pending`) put there, for the words only.
+  const pendingBy = new Map();
   // id -> { tables: Set, dashboards: Set }: the scopes a managed artifact's ids publish (registerKnown; not a block).
   const knownIds = new Map();
   // `type:id` -> table, for owed publish targets ([type, id, names?]) that carry no table of their own.
@@ -395,6 +274,8 @@ function createPublicationBarrier() {
   const pins = new Set();
   // Whether gateRequest has wrapped a transport (gatesTransport): a pin can only hold where the gate sees the request.
   let gated = false;
+  // Each change to what the screens answer is told to a bound explicit gate (publishScreen().watch; engine/gates/barrier-changes.js).
+  const { changing, changed, watch } = createChangeTally();
   // The hold a permitted publish is screened past, set only while gatedRequest screens that one request; null otherwise.
   // `exceptRoute` the same way: the permit's own table, which its one request publishes although the table is routed.
   let exceptToken = null;
@@ -408,12 +289,13 @@ function createPublicationBarrier() {
     const k = `${kind}:${name}`;
     if (!heldEntries.has(k)) heldEntries.set(k, kind === 'table' ? { table: name, blockedBy: [], skipped: [] } : { dashboard: name, blockedBy: [], skipped: [] });
     const entry = heldEntries.get(k);
-    for (const h of liveHolds()) if ((kind === 'table' ? h.tables : h.dashboards).has(name) && h.label && !entry.blockedBy.includes(h.label)) entry.blockedBy.push(h.label);
+    for (const h of liveHolds()) if ((kind === 'table' ? h.tables : h.dashboards).has(name) && h.label && !entry.blockedBy.includes(h.label)) { entry.blockedBy.push(h.label); if (h.pending) pendingBy.set(entry, [...(pendingBy.get(entry) || []), { ...h.pending, label: h.label }]); }
     return entry;
   };
   // The entry that withholds a table or dashboard now — a run-long block, else a live hold — or undefined.
   const withholdEntry = (table) => {
     const t = tableKey(table);
+    if (everything !== null && t) return everyEntry('table', t);
     return blocked.get(t) || (t && isHeld('table', t) ? heldEntry('table', t) : undefined);
   };
   const routedNow = () => [...routes.keys()].filter((t) => t !== exceptRoute);
@@ -424,6 +306,7 @@ function createPublicationBarrier() {
   };
   const dashboardEntry = (id) => {
     const d = dashboardKey(id);
+    if (everything !== null && d) return everyEntry('dashboard', d);
     return dashboardsBlocked.get(d) || (d && isHeld('dashboard', d) ? heldEntry('dashboard', d) : undefined);
   };
   const activeTables = () => {
@@ -436,8 +319,19 @@ function createPublicationBarrier() {
     for (const h of liveHolds()) for (const d of h.dashboards) if (!list.includes(d)) list.push(d);
     return list;
   };
+  // The pending store attempts (each hold's display-only pending, publication-withheld-text.js) that alone withhold every one of `tables`,
+  // or null when a run-long block, a hold with no such attempt, or a withhold-all barrier withholds any of them: only the words follow it.
+  const pendingOwners = (tables) => {
+    const out = [];
+    for (const t of tables) {
+      const hs = liveHolds().filter((h) => h.tables.has(t));
+      if (everything !== null || blocked.has(t) || !hs.length || hs.some((h) => !h.pending)) return null;
+      for (const h of hs) if (!out.includes(h.pending)) out.push(h.pending);
+    }
+    return out;
+  };
   // Whether anything is withheld. While nothing is, the app check answers ok.
-  const anyActive = () => blocked.size > 0 || dashboardsBlocked.size > 0 || liveHolds().some((h) => h.tables.size || h.dashboards.size);
+  const anyActive = () => everything !== null || blocked.size > 0 || dashboardsBlocked.size > 0 || liveHolds().some((h) => h.tables.size || h.dashboards.size);
   // Whether a plain publish can be stopped at all: a withhold or a route. While neither is, every publish check below
   // answers exactly what it was given — a build with no managed store and no failure sends the same requests as before.
   const anyGated = () => anyActive() || routedNow().length > 0;
@@ -458,15 +352,12 @@ function createPublicationBarrier() {
     },
     /** Block `table` because `label` ended refused or unknown with saved or possibly-saved state. */
     block(table, label) {
-      const t = tableKey(table);
-      if (!t) return false;
-      let entry = blocked.get(t);
-      if (!entry) {
-        entry = { table: t, blockedBy: [], skipped: [] };
-        blocked.set(t, entry);
-      }
-      if (label && !entry.blockedBy.includes(label)) entry.blockedBy.push(label);
-      return true;
+      return changing(() => {
+        const t = tableKey(table);
+        if (!t) return false;
+        if (addLabelled(blocked, t, () => ({ table: t, blockedBy: [], skipped: [] }), label)) changed();
+        return true;
+      });
     },
     /**
      * Note one declared artifact's settled FeatureResult. A clean result, or one whose refusal/unknown
@@ -486,8 +377,9 @@ function createPublicationBarrier() {
       }
       return tables;
     },
-    /** Whether `table` is blocked or held. Records nothing. A routed table is not withheld (route). */
+    /** Whether `table` is blocked or held; a routed one is not (route). Only an ordinary barrier notes live holds' labels here. */
     blocks(table) {
+      if (everything !== null) return !!tableKey(table);
       return !!withholdEntry(table);
     },
     /** The blocked and held tables, in the order they were blocked. */
@@ -509,8 +401,12 @@ function createPublicationBarrier() {
     },
     /** Remember that the owed publish `target` ([type, id, names?]) publishes `table`. */
     noteTarget(table, target) {
-      const t = tableKey(table);
-      if (t && Array.isArray(target) && target[0] && target[1]) targetTables.set(`${target[0]}:${String(target[1]).toLowerCase()}`, t);
+      changing(() => {
+        const t = tableKey(table);
+        if (!t || !Array.isArray(target) || !target[0] || !target[1]) return;
+        const key = `${target[0]}:${String(target[1]).toLowerCase()}`;
+        if (targetTables.get(key) !== t) { targetTables.set(key, t); changed(); }
+      });
     },
     /**
      * May the owed publish `target` run? False when the table it was noted for is blocked, when it is a dashboard whose
@@ -562,15 +458,12 @@ function createPublicationBarrier() {
      * blockedTables) and does not stop an app write (checkAppWrite).
      */
     route(table, label) {
-      const t = tableKey(table);
-      if (!t) return false;
-      let entry = routes.get(t);
-      if (!entry) {
-        entry = { table: t, blockedBy: [], skipped: [], route: true, wanted: false };
-        routes.set(t, entry);
-      }
-      if (label && !entry.blockedBy.includes(label)) entry.blockedBy.push(label);
-      return true;
+      return changing(() => {
+        const t = tableKey(table);
+        if (!t) return false;
+        if (addLabelled(routes, t, () => ({ table: t, blockedBy: [], skipped: [], route: true, wanted: false }), label)) changed();
+        return true;
+      });
     },
     /** The routed tables, in the order they were routed. */
     routedTables() {
@@ -587,59 +480,62 @@ function createPublicationBarrier() {
     },
     /** Block one scope for the rest of the run, because `label` may have left it saved and unproved. */
     blockScope(scope, label) {
-      if (scope && scope.type === 'dashboard') {
-        const d = dashboardKey(scope.id);
-        if (!d) return false;
-        let entry = dashboardsBlocked.get(d);
-        if (!entry) {
-          entry = { dashboard: d, blockedBy: [], skipped: [] };
-          dashboardsBlocked.set(d, entry);
+      return changing(() => {
+        if (scope && scope.type === 'dashboard') {
+          const d = dashboardKey(scope.id);
+          if (!d) return false;
+          if (addLabelled(dashboardsBlocked, d, () => ({ dashboard: d, blockedBy: [], skipped: [] }), label)) changed();
+          return true;
         }
-        if (label && !entry.blockedBy.includes(label)) entry.blockedBy.push(label);
-        return true;
-      }
-      return barrier.block(scope && scope.table, label);
+        return barrier.block(scope && scope.table, label);
+      });
     },
     /**
      * Remember which scopes the ids of a managed artifact publish (a form id -> its table, a dashboard id -> itself).
      * Not a block: a registered scope stays publishable until something holds or blocks it.
      */
     registerKnown(scopes, ids) {
-      const { tables, dashboards } = scopesOf(scopes || []);
-      for (const raw of ids || []) {
-        const id = dashboardKey(String(raw));
-        if (!id) continue;
-        const entry = knownIds.get(id) || { tables: new Set(), dashboards: new Set() };
-        for (const t of tables) entry.tables.add(t);
-        for (const d of dashboards) entry.dashboards.add(d);
-        knownIds.set(id, entry);
-      }
+      changing(() => {
+        const { tables, dashboards } = scopesOf(scopes || []);
+        for (const raw of ids || []) {
+          const id = dashboardKey(String(raw));
+          if (!id) continue;
+          const entry = knownIds.get(id) || { tables: new Set(), dashboards: new Set() };
+          if (addScopes(entry, tables, dashboards) || !knownIds.has(id)) changed();
+          knownIds.set(id, entry);
+        }
+      });
     },
     /** Withhold `scopes` under `token` until `release(token)`: a managed attempt that is not yet proved and committed. */
     hold(token, scopes, ids, label) {
       if (!token) throw new TypeError('hold: a token is required');
-      barrier.registerKnown(scopes, ids);
-      const { tables, dashboards } = scopesOf(scopes || []);
-      const h = holds.get(token) || { tables: new Set(), dashboards: new Set(), label: label || 'a managed artifact that is not yet proved' };
-      for (const t of tables) h.tables.add(t);
-      for (const d of dashboards) h.dashboards.add(d);
-      holds.set(token, h);
+      changing(() => {
+        barrier.registerKnown(scopes, ids);
+        const { tables, dashboards } = scopesOf(scopes || []);
+        const h = holds.get(token) || { tables: new Set(), dashboards: new Set(), label: label || 'a managed artifact that is not yet proved', id: Object.freeze({}), pending: (scopes && scopes[PENDING_OWNER]) || null };
+        if (addScopes(h, tables, dashboards) || !holds.has(token)) changed();
+        holds.set(token, h);
+      });
     },
     /** End the hold of `token` only. Run-long blocks and other tokens' holds stay. */
     release(token) {
-      return holds.delete(token);
+      return changing(() => (holds.delete(token) ? (changed(), true) : false));
     },
     /** Block `scopes` for the rest of the run: a required failure (preflight, proof, membership, creation record). */
     quarantine(scopes, ids, label) {
-      barrier.registerKnown(scopes, ids);
-      for (const s of Array.isArray(scopes) ? scopes : [scopes]) barrier.blockScope(s, label);
+      changing(() => {
+        barrier.registerKnown(scopes, ids);
+        for (const s of Array.isArray(scopes) ? scopes : [scopes]) barrier.blockScope(s, label);
+      });
     },
-    /** What was withheld: [{ table, blockedBy: [label], skipped: [path] }] and [{ dashboard, … }], copies. */
+    /** What was withheld: [{ table, blockedBy: [label], skipped: [path] }] and [{ dashboard, … }], copies; a table's non-enumerable `pending` names the pending attempts among its labels, each `live` while its hold is, for its words only. */
     withheld() {
+      // A withhold-all barrier withholds each table and dashboard under its one label: what it reports is each it met.
+      if (everything !== null) return [...everyEntries.values()].map((e) => (e.table ? { table: e.table, blockedBy: e.blockedBy.slice(), skipped: e.skipped.slice() } : { dashboard: e.dashboard, blockedBy: e.blockedBy.slice(), skipped: e.skipped.slice() }));
       const out = [];
       for (const t of activeTables()) {
         const e = withholdEntry(t);
-        out.push({ table: e.table, blockedBy: e.blockedBy.slice(), skipped: e.skipped.slice() });
+        out.push(Object.defineProperty({ table: e.table, blockedBy: e.blockedBy.slice(), skipped: e.skipped.slice() }, 'pending', { value: pendingBy.has(e) ? pendingBy.get(e).map((p) => ({ ...p, live: liveHolds().some((h) => h.label === p.label && h.tables.has(t)) })) : null }));
       }
       for (const d of activeDashboards()) {
         const e = dashboardEntry(d);
@@ -658,21 +554,72 @@ function createPublicationBarrier() {
     gateRequest(request = require('./dataverse-auth.js').makeRequest) {
       if (typeof request !== 'function') throw new TypeError('gateRequest: the transport to wrap must be a function');
       gated = true;
-      return function gatedRequest(req) {
-        if (pins.size) {
-          const pinned = screenPins(req);
-          if (pinned) return Promise.resolve(pinned);
-        }
+      const onward = (req) => {
         const permit = permits.getStore();
         if (permit && permit.barrier === barrier && isPublish(req)) return permitted(permit, req, request);
         if (!anyGated()) return request(req);
         const screened = screenPublish(req);
         return screened.answer ? Promise.resolve(screened.answer) : request(screened.req);
       };
+      return function gatedRequest(req) {
+        if (!pins.size) return onward(req);
+        const before = new Map([...pins].map((p) => [p, p.checked]));
+        const pinned = screenPins(req);
+        if (pinned) return Promise.resolve(pinned);
+        // The create a pin let through: its owner is told the TRANSPORT's answer of that one physical send (`onAnswer`), never a client's or SDK's.
+        const passed = [...pins].find((p) => p.checked && !before.get(p) && typeof p.onAnswer === 'function');
+        if (!passed) return onward(req);
+        return new Promise((resolve) => resolve(onward(req))).then((res) => { passed.onAnswer(res || {}); return res; }, (err) => { passed.onAnswer({ error: err }); throw err; });
+      };
     },
     /** Whether a transport is gated by this barrier (gateRequest was called): a pinCreate holds only then. */
     gatesTransport() {
       return gated;
+    },
+    /**
+     * The create-pin screen of gateRequest on its own, for a transport the explicit write gates compose
+     * (engine/gates/create-run.js): `(req) =>` the 409 answer of a request a pin stops, or null to send it. It is the same
+     * check gateRequest makes first, without the publish permit (which gateRequest reads from an AsyncLocalStorage the
+     * explicit route does not use). Asking for it gates the transport (gatesTransport), as gateRequest does. `answerTo`: publication-pin-screen.js's.
+     */
+    pinScreen() {
+      gated = true;
+      return Object.assign((req, attempt = undefined) => (pins.size ? screenPins(req, attempt) : null), { answerTo });
+    },
+    /**
+     * The publication screen of gateRequest on its own, for the explicit write gates' dispatch facets
+     * (engine/gates/dispatch-facets.js), which hold the send permit themselves instead of in this module's AsyncLocalStorage
+     * and decide a permitted publish in permitted's order. Asking for it gates the transport, as gateRequest does. Answers a
+     * frozen port: `isPublish(req)`; `targets(req)` (permitTargets); `own(scope)` the permit's scope as withSendPermit names
+     * it; `screen(req, except)` the ordinary screen ({ req }, { answer }, or { answer, cut, of } for a publish of nothing) or,
+     * with `except` ({ token, own }), permitted's screen past a permit's own hold ({ req, hit } or { answer }); the answers
+     * `sentOnce(own)`, `refused(own, targets)`, `withheld(own)`; `cutFor(req)`, the cut it recorded for `req` (createCutRecord);
+     * `watch(tell)`, told 'changing'/'changed' around each change of its state, answers the read-only cell `open` (createChangeTally);
+     * `ordinaryHold(token, id)` an opaque identity of the hold under `token` iff it holds that one dashboard and nothing else, else null
+     * (a hold released and placed again under the same strings is another identity; it reads the hold, never hands its sets out).
+     */
+    publishScreen() {
+      gated = true;
+      const cuts = createCutRecord();
+      return Object.freeze({
+        isPublish,
+        targets: permitTargets,
+        own: permitOwn,
+        screen(req, except) {
+          if (!except) return anyGated() ? cuts.evidenced(screenPublish(req), req) : { req };
+          exceptToken = except.token;
+          exceptRoute = except.own;
+          try {
+            return anyGated() ? cuts.evidenced(screenPublish(req), req) : { req, hit: [] };
+          } finally {
+            exceptToken = null;
+            exceptRoute = null;
+          }
+        },
+        sentOnce: permitSentOnceAnswer, refused: permitRefusedAnswer, withheld: permitWithheldAnswer,
+        cutFor: cuts.cutFor, watch,
+        ordinaryHold: (token, id) => { const h = holds.get(token); return h && !h.tables.size && h.dashboards.size === 1 && h.dashboards.has(dashboardKey(id)) ? h.id : null; },
+      });
     },
     /**
      * Pin the one create request of a row (see the header, "create pins"): until `release()`, a POST to `/<collection>`
@@ -683,26 +630,27 @@ function createPublicationBarrier() {
      * marked `refused`. A request that passed is marked `checked`. Answers the pin: { checked, refused, release() }; each
      * pin is its own, and its release ends that pin only.
      */
-    pinCreate({ collection, idField, id, matches } = {}) {
+    pinCreate({ collection, idField, id, matches, onAnswer, perAttempt } = {}) {
       const key = guidKey(id);
       if (typeof collection !== 'string' || !/^[a-z_][a-z0-9_]*$/i.test(collection) || typeof idField !== 'string' || !idField || !key || typeof matches !== 'function') {
         throw new TypeError('pinCreate: a collection, an id field, an id and a body check are required');
       }
-      const pin = { collection: collection.toLowerCase(), idField, id: key, compact: key.replace(/-/g, ''), matches, checked: false, refused: false };
-      pins.add(pin);
-      pin.release = () => { pins.delete(pin); };
+      const pin = { collection: collection.toLowerCase(), idField, id: key, compact: key.replace(/-/g, ''), matches, onAnswer, checked: false, refused: false, perAttempt: perAttempt === true };
+      changing(() => { pins.add(pin); changed(); });
+      pin.release = () => { changing(() => { if (pins.delete(pin)) changed(); }); };
       return pin;
     },
     /**
      * Run `fn` with a send permit for one managed publication (see the header): `token` is the hold the publication
      * placed on `scope` ({ type: 'table', table } / { type: 'dashboard', id }); `onDispatch()` is called synchronously
-     * just before the one publish request is sent, and may throw to stop it; `onWithheld()` when the request is not
-     * sent because the scope is withheld by something else; `onRefused()` when a request is refused unsent because its
-     * publish targets are not exactly `scope`. Answers what `fn` answers.
+     * just before the one publish request is sent, and may throw to stop it (the permit stays spent: nothing more is
+     * sent under it); `onWithheld()` when the request is not
+     * sent because the scope is withheld by something else; `onRefused()` once, when a request is refused unsent because its
+     * publish targets are not exactly `scope` (the permit is refused for good before it is told). Answers what `fn` answers.
      */
     withSendPermit({ token, scope, onDispatch, onWithheld, onRefused } = {}, fn) {
       if (!token || !scope || typeof onDispatch !== 'function' || typeof fn !== 'function') throw new TypeError('withSendPermit: a token, a scope, onDispatch and the publish to run are required');
-      const own = scope.type === 'dashboard' ? (dashboardKey(scope.id) && `dashboard ${dashboardKey(scope.id)}`) : tableKey(scope.table);
+      const own = permitOwn(scope);
       if (!own) throw new TypeError('withSendPermit: the scope names no table or dashboard');
       return permits.run({ barrier, token, own, onDispatch, onWithheld, onRefused, dispatched: false, refused: false }, fn);
     },
@@ -750,6 +698,9 @@ function createPublicationBarrier() {
       for (const d of hitDashboards) note(dashboardEntry(d));
       const verdict = { ok: false, tables: hit, unknownHoldings: unknownTables || unknownDashboards, blockedBy };
       if (hitDashboards.length) verdict.dashboards = hitDashboards;
+      // Not enumerable: what the verdict decides and how it compares stay as they were; only describeWithheldApp reads it.
+      const owners = hitDashboards.length ? null : pendingOwners(hit);
+      if (owners) Object.defineProperty(verdict, 'pending', { value: owners });
       return verdict;
     },
   };
@@ -762,15 +713,15 @@ function createPublicationBarrier() {
   // has saved the draft:
   //   PATCH https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries(a1d1e2a3-…)?$select=savedqueryid
   // Reads (GET, HEAD) are never stopped: they change nothing, and the push and the proof read the row.
-  function screenPins(req) {
+  function screenPins(req, attempt) {
     const method = String((req && req.method) || 'GET').toUpperCase();
-    if (READ_METHODS.has(method)) return null;
+    if (isReadMethod(method)) return null;
     const path = pinPathOf(req && req.url);
     const text = bodyText(req && req.body);
     for (const pin of pins) {
-      const why = path !== undefined && BATCH_ENDPOINT.test(path)
+      const why = path !== undefined && isBatchPath(path)
         ? screenPinnedBatch(pin, text, headerValue(req && req.headers, 'content-type'))
-        : screenPinnedWrite(pin, method, path, text, false);
+        : screenPinnedWrite(pin, method, path, text, false, attempt);
       if (why) return refusePin(pin, why);
     }
     return null;
@@ -803,13 +754,19 @@ function createPublicationBarrier() {
   // never runs, and every later publish request under the permit is refused too. A request that would not publish the
   // permit's own scope (something else withholds it) is not sent at all — not even the rest of it — so the publication
   // is either sent whole or recorded withheld, never half of each.
+  // Each callback is the caller's code and may throw (its journal or report write failed), and the caller may swallow
+  // that and publish again. So the permit's state is decided BEFORE the callback runs, and a throw never undoes it: the
+  // refusal is sticky before `onRefused()` is told (told once), and the permit is spent before `onDispatch()` runs. A
+  // throwing `onDispatch` is ambiguous — its journal write may have landed before it failed — so the permit is never
+  // refunded: nothing is sent for it, and any later publish under it is answered "sent once".
   function permitted(permit, req, request) {
-    if (permit.dispatched) return Promise.resolve(withheldAnswer(false, `a second publish request of the managed publication of ${permit.own} was not sent: it is sent once`));
+    if (permit.dispatched) return Promise.resolve(permitSentOnceAnswer(permit.own));
     const targets = permit.refused ? null : permitTargets(req);
     if (!targets || targets.length !== 1 || targets[0] !== permit.own) {
-      if (!permit.refused && typeof permit.onRefused === 'function') permit.onRefused();
+      const first = !permit.refused;
       permit.refused = true;
-      return Promise.resolve(refusedAnswer(`a publish request under the managed publication of ${permit.own} was not sent: it ${targets ? `names ${targets.length ? targets.join(', ') : 'nothing'}` : 'cannot be shown to publish only that scope'}`));
+      if (first && typeof permit.onRefused === 'function') permit.onRefused();
+      return Promise.resolve(permitRefusedAnswer(permit.own, targets));
     }
     let screened;
     exceptToken = permit.token;
@@ -822,14 +779,14 @@ function createPublicationBarrier() {
     }
     if (screened.answer || (screened.hit || []).includes(permit.own)) {
       if (typeof permit.onWithheld === 'function') permit.onWithheld();
-      return Promise.resolve(screened.answer || withheldAnswer(false, `the managed publish of ${permit.own} was not sent: it is withheld in this run`));
+      return Promise.resolve(screened.answer || permitWithheldAnswer(permit.own));
     }
+    permit.dispatched = true;
     try {
       permit.onDispatch();
     } catch (e) {
       return Promise.reject(e);
     }
-    permit.dispatched = true;
     return request(screened.req);
   }
 
@@ -865,6 +822,8 @@ function createPublicationBarrier() {
       const tables = all();
       return { answer: withheldAnswer(false, `a publish of every table was not sent: the publish of ${tables.join(', ')} is withheld in this run`) };
     }
+    // Under withhold-all, a PublishXml and a `$batch` are read by one bounded reading (lib/withhold-all-batch.js).
+    if (everything !== null && (BATCH.test(path) || PUBLISH_XML.test(path))) return screenWithheldAll(req, BATCH.test(path), all, withheldAllKinds);
     if (BATCH.test(path)) {
       const text = bodyText(req.body);
       if (text === null || !/Publish(?:All)?Xml/i.test(text)) return { req };
@@ -874,86 +833,79 @@ function createPublicationBarrier() {
       return { answer: withheldAnswer(false, `a batch that publishes ${tables.join(', ')} was not sent: the publish of those tables is withheld in this run`) };
     }
     if (!PUBLISH_XML.test(path)) return { req };
+
     let payload = null;
     try {
       payload = JSON.parse(bodyText(req.body));
     } catch {
       payload = null;
     }
+    // Unreadable, so it cannot be shown not to name a blocked table: fail closed.
     if (!payload || typeof payload.ParameterXml !== 'string') {
-      // Unreadable, so it cannot be shown not to name a blocked table: fail closed.
       const tables = all();
       return { answer: withheldAnswer(false, `a publish request that could not be read was not sent: the publish of ${tables.join(', ')} is withheld in this run`) };
     }
-    const hit = [];
+    // Kept in a set: in an array each name was looked up among all those before it (11,000 held names took a second).
+    const named = new Set();
     const cutTables = payload.ParameterXml.replace(ENTITY_ELEMENT, (whole, name) => {
       const entry = tableEntry(name);
       if (!entry) return whole;
       skip(entry, AT_SEND);
-      if (!hit.includes(entry.table)) hit.push(entry.table);
+      named.add(entry.table);
       return '';
     });
     const cut = cutTables.replace(DASHBOARD_ELEMENT, (whole, id) => {
       const entry = dashboardEntry(id);
       if (!entry) return whole;
       skip(entry, AT_SEND);
-      if (!hit.includes(`dashboard ${entry.dashboard}`)) hit.push(`dashboard ${entry.dashboard}`);
+      named.add(`dashboard ${entry.dashboard}`);
       return '';
     });
+    const hit = [...named];
     if (!hit.length) return { req, hit };
     const xml = cut.replace(/<entities>\s*<\/entities>/gi, '').replace(/<dashboards>\s*<\/dashboards>/gi, '');
-    let rest = xml;
-    for (let before = null; before !== rest;) {
-      before = rest;
-      rest = rest.replace(EMPTY_ELEMENT, '');
-    }
-    if (!rest.trim()) return { answer: withheldAnswer(true) };
+    if (!withoutEmptyElements(xml).trim()) return { answer: withheldAnswer(true), hit };
     const body = JSON.stringify({ ...payload, ParameterXml: xml });
     const headers = { ...((req && req.headers) || {}) };
     for (const name of Object.keys(headers)) if (name.toLowerCase() === 'content-length') headers[name] = String(Buffer.byteLength(body));
-    return { req: { ...req, headers, body }, hit };
+    // The trimmed publish is a new request object: it is sent in the scope of the one it trims, which a copy alone would lose.
+    return { req: transferRequestScope(req, { ...req, headers, body }), hit };
   }
 
+  // Each target of a publish read whole ('account', 'dashboard <id>', no repeats) recorded as skipped at send: the names withheld.
+  function withholdTargets(targets) {
+    const hit = [];
+    for (const target of targets) {
+      const d = /^dashboard (.+)$/.exec(target);
+      const entry = d ? dashboardEntry(d[1]) : tableEntry(target);
+      if (entry) { skip(entry, AT_SEND); hit.push(entry.dashboard ? `dashboard ${entry.dashboard}` : entry.table); }
+    }
+    return hit;
+  }
+
+  const withheldAllKinds = Object.freeze({ isPublishAll: (path) => PUBLISH_ALL_XML.test(path), isPublishXml: (path) => PUBLISH_XML.test(path), withhold: (targets) => withholdTargets(targets) });
+
   function namedBlocked(text) {
-    const tables = [];
+    const tables = new Set();
     for (const m of String(text).matchAll(ENTITY_ELEMENT)) {
       const entry = tableEntry(m[1]);
-      if (entry && !tables.includes(entry.table)) {
+      if (entry && !tables.has(entry.table)) {
         skip(entry, AT_SEND);
-        tables.push(entry.table);
+        tables.add(entry.table);
       }
     }
     for (const m of String(text).matchAll(DASHBOARD_ELEMENT)) {
       const entry = dashboardEntry(m[1]);
-      if (entry && !tables.includes(`dashboard ${entry.dashboard}`)) {
+      if (entry && !tables.has(`dashboard ${entry.dashboard}`)) {
         skip(entry, AT_SEND);
-        tables.push(`dashboard ${entry.dashboard}`);
+        tables.add(`dashboard ${entry.dashboard}`);
       }
     }
-    return tables;
+    return [...tables];
   }
 
   return barrier;
 }
 
-/** The line a build reports for one withheld table or dashboard (an entry of `withheld()`). */
-function describeWithheld(entry) {
-  const by = (entry.blockedBy || []).join('; ') || 'a declared artifact';
-  if (entry.dashboard) {
-    return `dashboard ${entry.dashboard} was not published: ${by} did not settle after saving, and a publish of the dashboard would put that saved state live — its saved changes stay saved and unpublished; repair and rerun`;
-  }
-  return `table ${entry.table} was not published: ${by} ended refused or unknown after saving, and a publish of the table would put that saved state live — its saved changes stay saved and unpublished; repair and rerun`;
-}
-
-/** The message of the halt a build raises for an app write checkAppWrite refused (a verdict with ok: false). */
-function describeWithheldApp(verdict) {
-  const names = [...(verdict.tables || []), ...(verdict.dashboards || []).map((d) => `dashboard ${d}`)];
-  const tables = names.join(', ');
-  const by = (verdict.blockedBy || []).join('; ') || 'a declared artifact';
-  const why = verdict.unknownHoldings
-    ? `the forms the app holds could not be read, so it may hold a form of ${tables}`
-    : `the app holds, or this write of it adds, a form of ${tables}`;
-  return `the app was not written or published: ${why}, whose publish is withheld because ${by} ended refused or unknown after saving. An app publish puts the saved changes of the forms it holds live ahead of their table's publish, which would leave them unpublished for good. Everything saved stays saved and unpublished; repair and rerun`;
-}
-
-module.exports = { createPublicationBarrier, describeWithheld, describeWithheldApp };
+// The words for what was withheld (publication-withheld-text.js) are still exported from here, where their callers take them.
+module.exports = { createPublicationBarrier, createWithholdAllBarrier, describeWithheld, describeWithheldApp };

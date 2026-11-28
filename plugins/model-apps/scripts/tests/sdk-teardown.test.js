@@ -3091,11 +3091,9 @@ test('the teardown filter does NOT depend on businessRuleFilter\'s spelling', as
     .replace(/\/\*[\s\S]*?\*\//g, '');           // block comments
   assert.doesNotMatch(code, /businessRuleFilter\([^)]*\)\s*\.replace\(/,
     'teardown must not string-patch businessRuleFilter output');
-  // And it must not import the symbol at all, so the coupling cannot creep back in another form.
-  const importLine = code.split('\n').find((l) => l.includes("require('./sdk-build.js')")) || '';
-  assert.ok(importLine, 'the sdk-build import line must still be findable for this check to mean anything');
-  assert.strictEqual(importLine.includes('businessRuleFilter'), false,
-    `teardown must not import businessRuleFilter; got: ${importLine.trim().slice(0, 160)}`);
+  // And it must not import the symbol at all, from any module and in any form (the comments are stripped above, so any mention
+  // left is code), so the coupling cannot creep back in another form.
+  assert.doesNotMatch(code, /\bbusinessRuleFilter\b/, 'teardown must not import or use businessRuleFilter');
 });
 
 // #587 item 7 — the role resolver read the appmodule<->role association to avoid deleting a role

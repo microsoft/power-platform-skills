@@ -9,30 +9,34 @@ function pluginLib(name) { return require(path.join(__dirname, '..', '..', '..',
 // Same, for a top-level script rather than a lib module. download-model-app.js exports its pure
 // helpers and performs no I/O at require time, so it is safe to load from the offline harness.
 function pluginLib2(name) { return require(path.join(__dirname, '..', '..', '..', '..', 'plugins', 'model-apps', 'scripts', name)); }
+// Same, for a module of the plugin's engine folder, given by its path inside that folder.
+function pluginEngine(rel) { return require(path.join(__dirname, '..', '..', '..', '..', 'plugins', 'model-apps', 'engine', ...rel.split('/'))); }
 
 const { migrateAppSpec, validateAppSpec, lookupColumnsFor, normalizePageSource, SDK_ROLE_MARKER, FORM_TYPE_CODE, formLayoutNames, subgridRelationshipName, choiceValueMap } = pluginLib('app-spec.js');
 const { lintAppSpec } = pluginLib('spec-lint.js');
-const { isDeclaredView, compileViewIntent } = pluginLib('view-reconcile.js');
+const { isDeclaredView, compileViewIntent } = pluginEngine('features/views/reconcile.js');
 const { planFor, PHASES, appDef, viewDef, chartDef, compileFormIntent, formFieldLogicals, defaultViewColumns, enrichesDefaultViews, subgridLabel, personaRoleSpecFor, businessRuleDef, bpfDef, dashboardTileOpts, dashboardComponent } = pluginLib('sdk-build.js');
 const { compileRuleIntent, isDeclaredRule } = pluginLib('rule-settlement.js');
-const { subgridSectionIntent, isNonFieldControl } = pluginLib('artifact-intent.js');
+const { subgridSectionIntent, isNonFieldControl } = pluginEngine('features/forms/artifact-intent.js');
 const { SUBGRID_CLASS_ID, splitSubgrids, columnItems } = pluginLib('form-subgrid-placement.js');
 const { TIMELINE_CLASS_ID, wantsTimeline } = pluginLib('form-timeline.js');
-const { decodeXmlEntities } = pluginLib('sitemap-pages.js');
-const { schemaFacts } = pluginLib('schema-facts.js');
+const { decodeXmlEntities } = pluginEngine('features/app/sitemap-pages.js');
+const { schemaFacts } = pluginEngine('features/tables/schema-facts.js');
 const { verifySpec } = pluginLib('verify-spec.js');
 const { formOrderSpecOf, isMainForm, plannedMainFormSequence } = pluginLib('form-order.js');
 // Round-trip (edit/download) + teardown oracles: both plugin primitives are PURE — planTeardown does
 // no I/O, and hydrateSpec takes an injected `read`, so we can grade the compared hydration subset
 // and the reverse-of-build teardown plan offline. This does not execute a rebuild. See EVAL_GUIDE.md.
 const { planTeardown } = pluginLib('sdk-teardown.js');
-const { hydrateSpec } = pluginLib('hydrate-spec.js');
+const { hydrateSpec: hydrateWith } = pluginEngine('features/app/hydrate-spec.js');
 // entityFromMetadata is the PURE metadata->spec projection the downloader uses for a table's
 // `columns[]`. Grading it here (rather than only in the plugin's unit tests) puts the download
 // side of the round-trip under the same fixture corpus as the build side.
-const { entityFromMetadata, parseDownloadedPages, assignPageKeys } = pluginLib2('download-model-app.js');
+const { entityFromMetadata, parseDownloadedPages, assignPageKeys, nodeReadServices } = pluginLib2('download-model-app.js');
+// hydrateSpec takes the URL parser a read is handed and has no default: this grades it handed the one a command-line download is.
+const hydrateSpec = (read) => hydrateWith(read, nodeReadServices());
 const { unescapePacName } = pluginLib('genpage-sdk.js');
-const { classifyChanges } = pluginLib('classify-changes.js');
+const { classifyChanges } = pluginEngine('build/changed-only/classify.js');
 const { annotateContentHashes, pageSourceFileErrors } = pluginLib('content-hash.js');
 const { makeEnvelope, markEligible, parseEnvelope, serializeEnvelope, isFastPathEligible } = pluginLib('apply-snapshot.js');
 

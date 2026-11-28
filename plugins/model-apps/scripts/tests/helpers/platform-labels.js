@@ -14,7 +14,7 @@ function withEmptyContainerCaptions(xml) {
 // An organization with a second language provisioned: the SAVED read (RetrieveUnpublished) carries a caption in it beside the
 // base-language one on SOME <labels> elements — those of a cell whose caption has text and carries none in that language yet,
 // never a tab's or a section's. Its text is the platform's own, not a copy of the one sent: live, a tile sent as "By Priority"
-// in 1033 read back with "Work Orders" in 3082 (lib/formxml-layers.js), so the fake answers a fixed text of its own, e.g.
+// in 1033 read back with "Work Orders" in 3082 (engine/features/forms/formxml-layers.js), so the fake answers a fixed text of its own, e.g.
 //   sent   <cell …><labels><label description="Site Name" languagecode="1033" /></labels>
 //   saved  <cell …><labels><label description="Site Name" languagecode="1033" /><label description="Platform caption" languagecode="3082" /></labels>
 // A cell sent with a caption in that language already is read back as sent. The PUBLISHED read (a plain GET of the row) never
@@ -57,4 +57,45 @@ function withRewritingCellCaptions(xml) {
   return xml.replace(/(<cell\b[^>]*><labels><label description=")[^"]*(")/g, '$1$2');
 }
 
-module.exports = { PLATFORM_CAPTION, withEmptyContainerCaptions, withSecondLanguageCaptions, withIframeCaptionsInBaseLanguageOnly, withoutLanguage, withRewritingCellCaptions };
+// A type-0 dashboard's published layer right after its create. Live-verified on 9.2.26115.1: the identity, the token and
+// `publishedon` are published at once, but for a period every caption on the plain read is blank, its token unchanged, e.g.
+//   saved      <cell …><labels><label description="Status" languagecode="1033" /></labels>
+//   published  <cell …><labels><label description="" languagecode="1033" /></labels>
+// The period ended on its own, at no known time and with no publish sent, on one dashboard and never began on another; on
+// 9.2.26102.148 it was never seen. The fakes' default is a WORST-CASE MODEL of that window: blank until the dashboard's own
+// publish or its next save (modelled, not measured — the save that "revealed" the captions live was very likely the window
+// closing). Their option `createPublishesDashboardCaptions: true` is the case without a window (the captions published with the
+// create, as on 9.2.26102.148), and `dashboardCaptionWindowReads: n` a window that closes by itself after n plain reads of the row.
+const CREATE_PUBLISHES_DASHBOARD_CAPTIONS = false;
+
+// A form of a table's published layer right after its create (live-verified on 9.2.26115.1 for a Main form): the identity, the
+// token and `publishedon` are published at once, but each TAB's and SECTION's own caption reads blank on the plain read — a
+// cell's keeps its text — until a PublishXml that names the form's table:
+//   saved      <tab …><labels><label description="General" languagecode="1033" /></labels>…<cell …><labels><label description="Name" … />
+//   published  <tab …><labels><label description="" languagecode="1033" /></labels>…<cell …><labels><label description="Name" … />
+// (A tab "General", a section "Section A" and a cell "Name" answered 16 characters shorter on the plain read: exactly the
+// tab's and the section's caption.) Only the <labels> that is a tab's or section's first child is blanked.
+// INPUT RESTRICTION: these are test helpers over the FormXML this repo's tests and the SDK write, not a FormXML parser. A tab's or
+// section's <labels> is found only when it is the element's FIRST child (whitespace aside) — one after another child is left as
+// it is — and a caption is blanked only in a double-quoted `description="…"`; a single-quoted one is left. A test that sends
+// either shape would see those captions published as written, so a test that needs them blanked must write them in this shape.
+function withBlankContainerCaptions(xml) {
+  if (typeof xml !== 'string') return xml;
+  return xml.replace(/(<(?:tab|section)\b[^>]*[^/]>\s*<labels>)([\s\S]*?)(<\/labels>)/g, (all, open, labels, close) => `${open}${withBlankCaptions(labels)}${close}`);
+}
+function withBlankCaptions(xml) {
+  if (typeof xml !== 'string') return xml;
+  return xml.replace(/(<label\b[^>]*?\bdescription=")[^"]*(")/g, '$1$2');
+}
+
+// An app's PublishXml with a saved edit of a dashboard the app holds pending (live-verified on 9.2.26115.1): the saved FormXML's
+// non-label changes are published (a cell's Url), its caption text is not. Modelled by position: the n-th caption of the saved
+// FormXML takes the text of the n-th caption of the published one, and a caption the published layer has no n-th of reads blank.
+function withLabelTextOf(savedXml, publishedXml) {
+  if (typeof savedXml !== 'string') return savedXml;
+  const texts = typeof publishedXml === 'string' ? [...publishedXml.matchAll(/<label\b[^>]*?\bdescription="([^"]*)"/g)].map((m) => m[1]) : [];
+  let at = 0;
+  return savedXml.replace(/(<label\b[^>]*?\bdescription=")[^"]*(")/g, (all, pre, post) => `${pre}${texts[at++] ?? ''}${post}`);
+}
+
+module.exports = { PLATFORM_CAPTION, withEmptyContainerCaptions, withSecondLanguageCaptions, withIframeCaptionsInBaseLanguageOnly, withoutLanguage, withRewritingCellCaptions, withBlankCaptions, withBlankContainerCaptions, withLabelTextOf, CREATE_PUBLISHES_DASHBOARD_CAPTIONS };

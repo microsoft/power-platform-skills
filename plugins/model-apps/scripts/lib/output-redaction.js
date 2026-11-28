@@ -30,11 +30,11 @@
 //     (guardFatalErrors).
 //   - the files the plugin writes: `writeFileSafe` and `appendFileSafe` (lib/safe-fs.js: the build's journal and status file, a download's spec and pages, a page's file and its deployed copy, the plan, the settings template),
 //     `writeFileAtomic` (lib/apply-snapshot-store.js: the apply snapshot, the baseline `last-applied.json`, the page ownership and publish records) and the SDK's workspace storage — every file the bundle writes goes through its
-//     `writeTextAtomic` (lib/maker-sdk.js wraps it: guardWorkspaceStorage). The three writers clean what they are given as the file gets it (redactFileData): a text as a text; BYTES — every view of an ArrayBuffer: a
+//     `writeTextAtomic` (lib/maker-sdk.js has engine/transport/sdk-session.js wrap it with engine/transport/stored-text-scrub.js and redactOutput, which is guardWorkspaceStorage). The three writers clean what they are given as the file gets it (redactFileData): a text as a text; BYTES — every view of an ArrayBuffer: a
 //     Buffer, any typed array, a DataView — and a string given with a `hex`, `base64` or `base64url` encoding as the bytes written, a hit masked with as many `*` in a copy. Each call is read on its own: an append is
 //     not read together with the file it extends. tests/output-token-writers.test.js lists every other write in the plugin and says why none of them can carry a token.
 //   - in the pcf plugin (which carries a copy of this module): its streams and its fatal errors as above (its scripts note their tokens through the same lib/dataverse-auth.js), the receipt `pcf-push.js` writes
-//     (`pcf-receipt.json`) and the SDK workspace `makePcfSdk` makes; pcf's tests/pcf-push-token.test.js lists every other write of pcf and says why none of them can carry a token.
+//     (`pcf-receipt.json`) — its SDK reads open no workspace (`makePcfSdk`); pcf's tests/pcf-push-token.test.js lists every other write of pcf and says why none of them can carry a token.
 //   - not covered, by design: a token another process obtained (`pac` has its own); a piece of a token SHORTER than MIN_TOKEN_PART_LENGTH at the edge of a write or before a cut (it would be taken out of ordinary words — a
 //     token written in two pieces leaves the shorter piece when it is under 24 characters; the first one is written before the second exists); a piece from the MIDDLE of a token that neither begins nor ends a needle (a
 //     token written in three pieces or more, or cut at both ends); the start of a write read through an escape's letters (it is read on the first reading only: a literal backslash before its first letter leaves that letter);
@@ -76,21 +76,12 @@
 // same kind, needle by needle in lockstep. A text that would need more is not guessed at: the search fails, and every caller fails closed (tests/output-redaction.test.js and tests/output-token-forms.test.js measure
 // all of it). A text that holds no token comes back as the very string, and bytes as the very bytes.
 const { inspect, types: { isUint8Array, isArrayBufferView } } = require('node:util');
-
-// What takes the place of a token, or of a part of one, in a text.
-const TOKEN_MARKER = '<token>';
-// Not the token alone: what an error or a gateway repeats of a bearer token is often one part of it. A token is `header.payload.signature` (three base64url parts joined by dots;
-// https://www.rfc-editor.org/rfc/rfc7519#section-3), so each part long enough to be distinctive is taken out too.
-const MIN_TOKEN_PART_LENGTH = 24;
+// What takes the place of a token (TOKEN_MARKER), and the texts of one token that are taken out: the token and each of its parts of MIN_TOKEN_PART_LENGTH characters or more (needlesOf). One list, shared with
+// the scrubber of a service's answers.
+const { TOKEN_MARKER, MIN_TOKEN_PART_LENGTH, needlesOf } = require('../../engine/support/token-scrub.js');
+const { scrubStoredText } = require('../../engine/transport/stored-text-scrub.js');
 // What is kept as a token: the floor of the Dataverse client's own scrubbing. A shorter value is a test's, and would be taken out of ordinary words.
 const MIN_TOKEN_LENGTH = 16;
-
-// The texts of one token that are taken out of a message: the token itself and each of its parts that is long enough to be distinctive, the longest first, once each.
-function needlesOf(token) {
-  const needles = new Set([token]);
-  for (const part of token.split('.')) if (part.length >= MIN_TOKEN_PART_LENGTH) needles.add(part);
-  return [...needles].sort((a, b) => b.length - a.length);
-}
 
 // The characters a percent-encoded text leaves as they are: the unreserved ones of https://www.rfc-editor.org/rfc/rfc3986#section-2.3 (`A-Z a-z 0-9 - . _ ~`). `encodeURIComponent` also leaves `! ' ( ) *` — none of
 // which a base64 or base64url token holds, so the two agree on every token a service issues.
@@ -1069,35 +1060,15 @@ function installOutputGuard() {
 }
 
 /**
- * `storage` (an SDK WorkspaceStorage) with the tokens taken out of every text it is asked to write. The SDK writes each file of its workspace — an artifact, its metadata, the manifest — through `writeTextAtomic(key, text)`, and
- * through nothing else, so this is every file the SDK writes. Everything else is the storage's own and runs ON the storage: a method is called with the storage as `this` and an accessor is read from it, because a
- * storage may keep its state in `#private` fields, which only the object they were made for can read (a wrapper that is merely a child of the storage would be `this` instead, and fail). The wrapper is a Proxy over an
- * empty child of the storage — not over the storage itself, whose own frozen members would bind what a Proxy may answer — so the SDK still finds the folder (`pathFor`, `getRoot`) and an `instanceof` still holds; a value
- * set through it is set on the storage.
+ * `storage` (an SDK WorkspaceStorage) with the tokens taken out of every text it is asked to write: engine/transport/stored-text-scrub.js,
+ * with this process's `redactOutput` as the default scrub. See that module for why the wrapper is a Proxy over an empty child of the storage.
  * @template T
  * @param {T} storage
  * @param {(text: string) => string} [redact]
  * @returns {T}
  */
 function guardWorkspaceStorage(storage, redact = redactOutput) {
-  if (storage === null || typeof storage !== 'object' || typeof storage.writeTextAtomic !== 'function') return storage;
-  const writeTextAtomic = function writeTextAtomicWithoutTokens(key, text, ...rest) {
-    return storage.writeTextAtomic(key, typeof text === 'string' ? redact(text) : text, ...rest);
-  };
-  // One function per member, so that a member read twice is the same function, as it is on the storage.
-  const onStorage = new Map();
-  return new Proxy(Object.create(storage), {
-    get(target, key) {
-      if (key === 'writeTextAtomic') return writeTextAtomic;
-      const value = Reflect.get(storage, key, storage);
-      if (typeof value !== 'function' || key === 'constructor') return value;
-      if (!onStorage.has(value)) onStorage.set(value, function onTheStorage(...args) { return value.apply(storage, args); });
-      return onStorage.get(value);
-    },
-    set(target, key, value) {
-      return Reflect.set(storage, key, value, storage);
-    },
-  });
+  return scrubStoredText(storage, redact);
 }
 
 module.exports = {

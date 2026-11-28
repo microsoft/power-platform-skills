@@ -1,0 +1,63 @@
+{
+  "contract/bad-env": {
+    "argv": [
+      "--env",
+      "contoso"
+    ],
+    "exit": 1,
+    "stdout": "\n▶ smoke build (smk Smoke App) — writes to contoso\n{\"ok\":false,\"error\":\"refusing to authenticate against 'contoso': the environment must be a Dataverse https:// ORIGIN (scheme + host only, no path, query or fragment). A bearer token is attached to this request, so a non-HTTPS, path-bearing or malformed target is rejected before any token is acquired.\"}\n\n▶ teardown\n\n=== smoke eval: FAIL (build failed; assertions skipped) ===\n",
+    "stderr": "refusing to authenticate against 'contoso': the environment must be a Dataverse https:// ORIGIN (scheme + host only, no path, query or fragment). A bearer token is attached to this request, so a non-HTTPS, path-bearing or malformed target is rejected before any token is acquired.\n\n✗ smoke build failed with exit code 1; skipping assertions and running teardown for any partial artifacts.\nInvalid Dataverse org URL \"contoso\": expected the environment's https:// origin only (e.g. https://contoso.crm.dynamics.com).\n\n✗ smoke teardown failed with exit code 1; preserving local workspace for recovery: <RUN>/tmp/smoke-eval-XXXXXX\n",
+    "files": {
+      "tmp/smoke-eval-XXXXXX/app-spec.json": "28f494c67d43bd2e1208aead2bdbf5d11d52c2e2777495978b6cddd1f4b8529d"
+    }
+  },
+  "contract/env-followed-by-flag": {
+    "argv": [
+      "--env",
+      "--prefix",
+      "smk"
+    ],
+    "exit": 2,
+    "stdout": "",
+    "stderr": "Usage: node scripts/smoke-eval.js --env <orgUrl> [--prefix smk]  (LIVE — builds + deletes a throwaway app)\n",
+    "files": {}
+  },
+  "contract/env-without-value": {
+    "argv": [
+      "--env"
+    ],
+    "exit": 2,
+    "stdout": "",
+    "stderr": "Usage: node scripts/smoke-eval.js --env <orgUrl> [--prefix smk]  (LIVE — builds + deletes a throwaway app)\n",
+    "files": {}
+  },
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 2,
+    "stdout": "",
+    "stderr": "Usage: node scripts/smoke-eval.js --env <orgUrl> [--prefix smk]  (LIVE — builds + deletes a throwaway app)\n",
+    "files": {}
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 2,
+    "stdout": "",
+    "stderr": "Usage: node scripts/smoke-eval.js --env <orgUrl> [--prefix smk]  (LIVE — builds + deletes a throwaway app)\n",
+    "files": {}
+  },
+  "contract/no-az": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "\n▶ smoke build (smk Smoke App) — writes to https://contoso.crm.dynamics.com\n{\"ok\":false,\"error\":\"Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\"}\n\n▶ teardown\n{\"ok\":false,\"dryRun\":false,\"deleted\":{},\"skipped\":[\"app module \\\"smk Smoke App\\\" (not attempted - page ownership could not be preserved before app deletion)\",\"generative pages proven for this app (not attempted - page ownership could not be preserved before app deletion)\",\"table new_smkorder (not attempted - page ownership could not be preserved before app deletion)\",\"web resource new_smkicon.png (not attempted - page ownership could not be preserved before app deletion)\",\"web resource new_smkvec.svg (not attempted - page ownership could not be preserved before app deletion)\",\"web resource new_smksmokeapp_icon (generated app icon) (not attempted - page ownership could not be preserved before app deletion)\",\"web resource new_smksmokeapp_pagemanifest (page manifest) (not attempted - page ownership could not be preserved before app deletion)\",\"solution smkSmokeSln (not attempted - page ownership could not be preserved before app deletion)\"],\"errors\":[{\"step\":\"generative pages proven for this app\",\"message\":\"could not read the page manifest 'new_smksmokeapp_pagemanifest' (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='webresource')?$select=EntitySetName: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.) — no page is deleted; re-run the teardown\"}]}\n\n=== smoke eval: FAIL (build failed; assertions skipped) ===\n",
+    "stderr": "Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n\n✗ smoke build failed with exit code 1; skipping assertions and running teardown for any partial artifacts.\n\n▶ pages\n  [2/8] ✗ generative pages proven for this app — could not read the page manifest 'new_smksmokeapp_pagemanifest' (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='webresource')?$select=EntitySetName: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.) — no page is deleted; re-run the teardown\n\n▶ app\n  [1/8] ⊘ app module \"smk Smoke App\" (not attempted - page ownership could not be preserved before app deletion)\n\n▶ pages\n  [2/8] ⊘ generative pages proven for this app (not attempted - page ownership could not be preserved before app deletion)\n\n▶ tables\n  [3/8] ⊘ table new_smkorder (not attempted - page ownership could not be preserved before app deletion)\n\n▶ web-resources\n  [4/8] ⊘ web resource new_smkicon.png (not attempted - page ownership could not be preserved before app deletion)\n  [5/8] ⊘ web resource new_smkvec.svg (not attempted - page ownership could not be preserved before app deletion)\n  [6/8] ⊘ web resource new_smksmokeapp_icon (generated app icon) (not attempted - page ownership could not be preserved before app deletion)\n  [7/8] ⊘ web resource new_smksmokeapp_pagemanifest (page manifest) (not attempted - page ownership could not be preserved before app deletion)\n\n▶ solution\n  [8/8] ⊘ solution smkSmokeSln (not attempted - page ownership could not be preserved before app deletion)\n\n✗ teardown finished with errors — 0 deleted, 0 not found, 1 failed, 8 not attempted (9 steps)\n▸ the publisher with prefix 'new' is kept: teardown never deletes a publisher, which other solutions may share — delete it in Power Apps (Solutions → Publishers) once nothing uses it\nOperation completed with 1 error(s); see stdout JSON\n\n✗ smoke teardown failed with exit code 1; preserving local workspace for recovery: <RUN>/tmp/smoke-eval-XXXXXX\n",
+    "files": {
+      "tmp/smoke-eval-XXXXXX/.maker-workspace/apply-snapshot.json": "b5d9275b83776515401559a40beff82d3e3f9aaf1faaa92ac49907086b31fa6b",
+      "tmp/smoke-eval-XXXXXX/app-spec.json": "28f494c67d43bd2e1208aead2bdbf5d11d52c2e2777495978b6cddd1f4b8529d"
+    }
+  }
+}

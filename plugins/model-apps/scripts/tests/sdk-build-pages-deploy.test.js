@@ -51,6 +51,8 @@ function mockSdk(opts = {}) {
     queryRecords: async (e, o) => {
       calls.push({ name: 'queryRecords', args: [e, o] });
       const filter = (o && o.filter) || '';
+      // The organization's base language: the build resolves it before any label is written and refuses when none is reported.
+      if (e === 'organization') return [{ languagecode: 1033 }];
       if (e === 'appmodule') {
         const m = filter.match(/uniquename eq '([^']+)'/);
         if (m) {
@@ -1648,7 +1650,7 @@ test('deploy: the pages phase records the hash of the source it read for each pa
     const genpageCli = mockGenpageCli();
     const r = await runSdkBuild(spec, { sdk: mockSdk().sdk, apply: true, env: 'https://x', appDir, genpageCli, phases: PHASES });
     const source = (file) => sha256(fs.readFileSync(path.join(appDir, file)));
-    // The result's page maps are null-prototype objects (lib/own-keys.js: a page's key can be `constructor`), so their entries are compared.
+    // The result's page maps are null-prototype objects (engine/support/own-keys.js: a page's key can be `constructor`), so their entries are compared.
     assert.deepStrictEqual({ ...r.created.pageSourceShas }, { overview: source('overview.tsx'), detail: source('detail.tsx') });
     assert.notStrictEqual(r.created.pageDeployedShas.overview, r.created.pageSourceShas.overview, 'the copy that is uploaded has the target\'s id where the source has PAGEREF_: it is another hash');
     // Only a page that is sent is recorded: a changed-only run that selects one page records that page.
@@ -2750,7 +2752,7 @@ test('deploy: an UNCHANGED rebuild of an app with two pages sends no change set 
     // Nothing changed.
     let from = server.requests.length;
     const again = await rebuildPages(spec, appDir, server, ids);
-    // `created.pages` is a null-prototype map (lib/own-keys.js), so its entries are compared with the plain copy `ids`.
+    // `created.pages` is a null-prototype map (engine/support/own-keys.js), so its entries are compared with the plain copy `ids`.
     assert.deepStrictEqual({ ...again.created.pages }, ids, 'the same two pages');
     const unchanged = requestsOf(server, from);
     assert.deepStrictEqual([unchanged.changeSets, unchanged.publishes, unchanged.otherWrites], [0, 0, 0], 'an unchanged page costs no change set, no publish and no other write');
@@ -3129,7 +3131,7 @@ function abcApp({ present = ABC_KEYS, recorded = present, alpha = {} } = {}) {
       if (typeof references === 'function') return references(entity, reads.length);
       return entity === 'connectionreference' ? references : [];
     };
-    // The generative pages in the SAVED layer, by id (lib/app-components.js savedPageRows), as the environment holds them:
+    // The generative pages in the SAVED layer, by id (engine/features/app/app-components.js savedPageRows), as the environment holds them:
     //   GET /uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid,name,componentstate&$filter=uxagentprojectid eq <id> or uxagentprojectid eq <id>
     const get = sdk.dataverse.get;
     sdk.dataverse.get = async (url) => {
@@ -4492,7 +4494,7 @@ test('deploy: a listing of the environment\'s pages that is refused stops the bu
   }
 });
 
-// The reads the pages phase makes of the app's navigation fail BY VALUE (lib/sitemap-pages.js), and used to be read for the words of the failure. The error itself now rides along, and the halt follows its structure: a 503
+// The reads the pages phase makes of the app's navigation fail BY VALUE (engine/features/app/sitemap-pages.js), and used to be read for the words of the failure. The error itself now rides along, and the halt follows its structure: a 503
 // or a 429 is run again — as the service's answer to a request, whatever anything is called — and a refusal, a typed error and an error that says it must not be run again are not.
 const retriedFailures = () => [
   { what: 'a 503', failure: () => connectionError(503, 'The service is unavailable.'), runs: 2 },
@@ -4909,7 +4911,7 @@ test('deploy: an edited page whose update the service throttles is waited out an
 // ── What the service asked crosses to the build, and the waits of the run's layers are one budget ─────────────────────────────────────────────────────
 // The backend waits out a throttled page write between its sends; when its six sends are not enough it hands the build what the last answer asked, as a moment before which nothing may be sent, and the build waits for THAT before
 // it runs the pages phase again — not for its own shorter backoff. The waiting those two layers do, and the HTTP client's own waits for a throttled read or publish (pinned at the end of this file), are one budget of five minutes
-// (lib/throttle-budget.js). A wait that does not fit stops the run with a halt that says what the service asked and that a later run continues. These tests drive the real build, its retry loop,
+// (engine/transport/throttle-budget.js). A wait that does not fit stops the run with a halt that says what the service asked and that a later run continues. These tests drive the real build, its retry loop,
 // the real backend and the real SDK, with each layer's waits recorded in one list.
 const waitsOf = (events) => events.filter((e) => e.ms !== undefined);
 const totalWait = (events) => waitsOf(events).reduce((sum, e) => sum + e.ms, 0);
@@ -4920,12 +4922,16 @@ function throttledSetup(name, refuse) {
   const events = [];
   const warnings = [];
   server.failBatch = (n) => { events.push({ send: n }); return refuse(n); };
-  const genpage = makeGenpageSdk(PAGE_SERVICE, { httpClient: server.http(), sleep: async (ms) => { events.push({ who: 'backend', ms }); }, random: () => 0 });
+  // One clock that does not move, for the backend (which stamps the moment before which nothing may be sent) and the build (which waits until then):
+  // the waits are recorded, not taken, so on an idle machine almost no time passes between the stamp and the wait. On a loaded one a second
+  // could, and the build — rounding what is left up to a second — then waited 6 s where the service asked 7: the real clock measured the machine.
+  const now = () => 1_700_000_000_000;
+  const genpage = makeGenpageSdk(PAGE_SERVICE, { httpClient: server.http(), sleep: async (ms) => { events.push({ who: 'backend', ms }); }, random: () => 0, now });
   const drive = () => driveBuild(spec, appDir, {
     genpage, runOpts: pagesWorkspace(appDir), opts: { retryDelayMs: undefined },
-    deps: { sleep: async (ms) => { events.push({ who: 'build', ms }); }, warn: (m) => warnings.push(m) },
+    deps: { sleep: async (ms) => { events.push({ who: 'build', ms }); }, warn: (m) => warnings.push(m), now },
   });
-  return { appDir, spec, server, events, warnings, genpage, drive };
+  return { appDir, spec, server, events, warnings, genpage, drive, now };
 }
 
 test('deploy: the wait a throttled page write was asked to take crosses to the build — six refusals asking for 7 s, and the build waits 7 s, not its own 3 s, before the seventh send', async () => {
@@ -4997,7 +5003,7 @@ test('deploy: an ask longer than the whole budget stops the run at once — one 
 });
 
 test('deploy: the budget is the run\'s for an update as it is for a create — an edited page whose update is throttled for a minute, in a run that has spent 250 s of its 300, is stopped at once and left as it was', async () => {
-  const { makeThrottleBudget } = require('../lib/throttle-budget.js');
+  const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
   const run = throttledSetup('Overview', () => undefined);
   try {
     const created = await run.drive();
@@ -5012,7 +5018,7 @@ test('deploy: the budget is the run\'s for an update as it is for a create — a
     const waits = [];
     const out = await driveBuild(run.spec, run.appDir, {
       genpage: run.genpage, runOpts: pagesWorkspace(run.appDir), opts: { retryDelayMs: undefined },
-      deps: { throttle: budget, sleep: async (ms) => { waits.push(ms); }, warn: () => {} },
+      deps: { throttle: budget, sleep: async (ms) => { waits.push(ms); }, warn: () => {}, now: run.now },
     });
     assert.ok(out.halt, 'the build stops');
     assert.strictEqual(out.halt.code, 'throttle-budget-exhausted');
@@ -5051,7 +5057,7 @@ test('deploy: a throttle that never says how long keeps the waits it always had 
 // a throttled read or publish, each honouring a `Retry-After` of up to a minute. This pins that, with the same ten minutes of throttling the budgeted tests below cannot wait out.
 test('deploy: a client that is given no budget waits as it always did — five reads throttled for a minute are waited out by the client, five page writes by the backend, and the build succeeds', async () => {
   const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-  const { makeThrottleBudget } = require('../lib/throttle-budget.js');
+  const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
   const { appDir, spec } = onePageApp('Overview');
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
   const server = new FakeGenPageServer();
@@ -5129,7 +5135,7 @@ const receiptsOfDriven = (spec, appDir) => readPageOwnership(path.join(appDir, '
 // 429 with a `Retry-After` of `askSeconds`, as a transport answers them. `budget: false` is a run with none: a client and a backend that wait as they always did.
 function budgetedPages(server, { refuse = () => false, askSeconds = 600, budget = true } = {}) {
   const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-  const { makeThrottleBudget } = require('../lib/throttle-budget.js');
+  const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
   const clock = movingClock();
   const waits = [];
   const warnings = [];
@@ -5147,7 +5153,7 @@ function budgetedPages(server, { refuse = () => false, askSeconds = 600, budget 
 // With a budget the production client draws its waits for a throttled read or publish from it — with the backend's waits between the sends of a page write, and the build's own: one five minutes for the run.
 test('deploy: the HTTP client\'s waits for a throttled read are drawn from the run\'s budget with the backend\'s — two reads and two page writes throttled for a minute are waited out inside it, and the build succeeds', async () => {
   const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-  const { makeThrottleBudget } = require('../lib/throttle-budget.js');
+  const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
   const { appDir, spec } = onePageApp('Overview');
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
   const server = new FakeGenPageServer();
@@ -5182,7 +5188,7 @@ test('deploy: the HTTP client\'s waits for a throttled read are drawn from the r
 
 test('deploy: ten minutes of throttling in all are no longer waited out — five reads throttled for a minute take the whole budget, and the page write that is throttled after them stops the build with the budget\'s halt', async () => {
   const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-  const { makeThrottleBudget } = require('../lib/throttle-budget.js');
+  const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
   const { isTransientHalt } = require('../build-model-app.js');
   const { appDir, spec } = onePageApp('Overview');
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
@@ -5223,7 +5229,7 @@ test('deploy: ten minutes of throttling in all are no longer waited out — five
 // but the transport under the client (the module's `createAzHttpClient` is the one thing replaced, so that the client it makes talks to the fake page service on a clock the test holds).
 test('deploy: the budget reaches the HTTP client the pages phase makes for itself — a read the service throttles for ten minutes is not waited for, nothing is written, and the build stops with the budget\'s halt, naming what the service asked', async (t) => {
   const clientModule = require('../lib/sdk-http-client.js');
-  const { makeThrottleBudget } = require('../lib/throttle-budget.js');
+  const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
   const { isTransientHalt } = require('../build-model-app.js');
   const { appDir, spec } = onePageApp('Overview');
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
@@ -5262,7 +5268,7 @@ test('deploy: the budget reaches the HTTP client the pages phase makes for itsel
 
 // ── A read before a write that the run's budget refused ──────────────────────────────────────────────────────────────────────────────────────────
 // The reads that come before a page write — an update's read of the page it is about to change, the read that proves a page a pending create left behind — are requests like any other: when the run's budget has no room for the wait a throttled
-// read asks for, the HTTP client hands the 429 back as it came and tells the budget (lib/throttle-budget.js, `decline`). The SDK reports that 429 as a page that cannot be read, which the backend used to make final (`transient: false`), so the build
+// read asks for, the HTTP client hands the 429 back as it came and tells the budget (engine/transport/throttle-budget.js, `decline`). The SDK reports that 429 as a page that cannot be read, which the backend used to make final (`transient: false`), so the build
 // stopped with `GENPAGE_UNREADABLE` — and, for a pending create, with a conflict that tells the maker to delete a record — instead of the budget's halt that says what the service asked. Nothing was written either way: the refusal is the throttle's.
 const contentRead = ({ method, url }) => method === 'GET' && /\/filecontent\/\$value$/.test(new URL(url).pathname);
 

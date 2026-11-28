@@ -27,9 +27,10 @@
 // A row of the protocol the observation does not list is an unknown read.
 
 const crypto = require('node:crypto');
-const { canonicalJson, normalizeGuid } = require('./reconcile-common.js');
+const { canonicalJson, normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
 const { ROW_PROOF_SCHEMA, ROOT_KIND, CODES: STORE_CODES, attemptProvenUnsent, readOnlyCapture } = require('./managed-bindings.js');
 const { runWithManagedCreateSet } = require('./managed-create-transport.js');
+const { sealCheckedRun } = require('./managed-checked-run.js');
 
 const CODES = Object.freeze({
   intentChanged: 'managed-pending-intent-changed',
@@ -344,8 +345,36 @@ function createManagedCreateContext({ store, approvals = [], notFoundCode, appro
       adoptionApprovedChildren: decided.filter(({ row, origin, bound }) => !bound && row.parentId !== null && origin === 'adopted').map(({ row }) => ({ kind: row.kind, key: row.key, id: row.id })),
     };
   }
-
-  return {
+  // ctx.run is today's executor; only this context's sealed checked run (below) sets `handed` around its call: one body.
+  let handed = null;
+  async function run({ attempts, classify, deleteCode, label, acceptResult, batch }, fn) {
+    const executeSet = handed || runWithManagedCreateSet;
+    if (stopped) return { value: undefined, error: null, localError: stopped, facts: [], checked: false };
+    const outcome = await executeSet({ store, entries: attempts.map(({ token, epoch }) => ({ token, epoch })), classify, deleteCode, label, batch }, fn);
+    const rowFacts = outcome.facts.filter((f) => f.type === 'row');
+    let localError = outcome.localError;
+    let checked = typeof acceptResult === 'function' && outcome.error === null && localError === null
+      && rowFacts.every((f) => f.outcome === 'acknowledged') && accepts(acceptResult, outcome.value);
+    if (checked) {
+      try {
+        receiptRoots(attempts, rowFacts);
+      } catch (e) {
+        stopped = e;
+        localError = e;
+        checked = false;
+      }
+    }
+    if (!checked) {
+      // Only a hint for a later proof: a store that cannot be read here leaves no candidate, never a failure.
+      try { notePartialRoots(attempts, rowFacts, localError); } catch { /* no candidate */ }
+    }
+    for (const f of outcome.facts) {
+      if (!facts.has(f.token)) facts.set(f.token, []);
+      facts.get(f.token).push(!checked && f.type === 'row' && f.outcome === 'acknowledged' ? { ...f, outcome: 'unchecked' } : f);
+    }
+    return { value: outcome.value, error: outcome.error, localError, facts: outcome.facts, checked };
+  }
+  return sealCheckedRun({
     /** Prepare every plan (buildRowPlan input) in ONE write, then mark them sending in ONE write: [{ family, key, token, epoch, expected }]. */
     begin(plans) {
       const built = plans.map(buildRowPlan);
@@ -455,36 +484,11 @@ function createManagedCreateContext({ store, approvals = [], notFoundCode, appro
      * store (noteSaved, the attempt staying sending): a root create this run saw acknowledged and checked, of an attempt
      * still at the epoch it was sent under. A receipt the store cannot write is this run's `localError` (typed, never a
      * network retry), its acknowledgements are kept unchecked, and every later run of this context is refused unsent.
-     * Answers runWithManagedCreateSet's { value, error, localError, facts } and `checked`. `batch` is passed to it as given
+     * Answers exactly { value, error, localError, facts, checked } (the set's own four). `batch` is passed to it as given
      * (the one Custom API change set a set may send, see runWithManagedCreateSet); an API PATCH in it is an update, so
      * it never receipts a root.
      */
-    async run({ attempts, classify, deleteCode, label, acceptResult, batch }, fn) {
-      if (stopped) return { value: undefined, error: null, localError: stopped, facts: [], checked: false };
-      const outcome = await runWithManagedCreateSet({ store, entries: attempts.map(({ token, epoch }) => ({ token, epoch })), classify, deleteCode, label, batch }, fn);
-      const rowFacts = outcome.facts.filter((f) => f.type === 'row');
-      let localError = outcome.localError;
-      let checked = typeof acceptResult === 'function' && outcome.error === null && localError === null
-        && rowFacts.every((f) => f.outcome === 'acknowledged') && accepts(acceptResult, outcome.value);
-      if (checked) {
-        try {
-          receiptRoots(attempts, rowFacts);
-        } catch (e) {
-          stopped = e;
-          localError = e;
-          checked = false;
-        }
-      }
-      if (!checked) {
-        // Only a hint for a later proof: a store that cannot be read here leaves no candidate, never a failure.
-        try { notePartialRoots(attempts, rowFacts, localError); } catch { /* no candidate */ }
-      }
-      for (const f of outcome.facts) {
-        if (!facts.has(f.token)) facts.set(f.token, []);
-        facts.get(f.token).push(!checked && f.type === 'row' && f.outcome === 'acknowledged' ? { ...f, outcome: 'unchecked' } : f);
-      }
-      return { ...outcome, localError, checked };
-    },
+    run,
     /**
      * The invocation's approval tokens, as given (a copy). A driver whose tokens carry more than the default spelling (an
      * adoption of a row made at another id, configuration-protected.js) reads here which ones the maker gave before it
@@ -624,7 +628,7 @@ function createManagedCreateContext({ store, approvals = [], notFoundCode, appro
         return { family: a.family, key: a.key, token, verdict };
       });
     },
-  };
+  }, (args, executeSet, fn) => { handed = executeSet; try { return run(args, fn); } finally { handed = null; } });
 
   // One item of a read-only acceptance, judged (acceptReadOnly, judgeReadOnly). Throws when the attempt is not a plan of
   // existing rows with a base observation: only such a plan is ever accepted without a send.
@@ -665,6 +669,26 @@ function acceptSaved({ type, id } = {}) {
     && result.type === type && typeof result.id === 'string' && (normalizeGuid(result.id) || result.id) === want;
 }
 
+// The protected configuration hookup of one invocation, made the first time an attempt needs it. Its caller (lib/sdk-build.js) keeps it
+// by its gate, which the CLI makes once per invocation, so every attempt of a whole-build retry (build-model-app.js) shares the one managed
+// create context and an answer one attempt received is still known to the next; it checks that latch before it looks this module up, so
+// a retry that reuses its hookup looks up and reads nothing, as the build did before the factory moved here. The configuration driver (its
+// not-found code and lib/configuration-protected.js createProtectedConfiguration) is handed in by the caller as a loader, as every driver's
+// knowledge is: this module stays generic and requires no driver, which would also tie it into a require cycle with the driver modules
+// that require it.
+function protectedConfigurationFor(gate, store, { env, approvals, retirements } = {}, loadDriver) {
+  // Made through this module's export, not the local binding, so the context is made by the same factory every other caller reaches
+  // (and that the build's reach recordings observe); read before the driver's exports, in the order the build always read them.
+  const makeContext = module.exports.createManagedCreateContext;
+  const { notFoundCode, createProtectedConfiguration } = loadDriver();
+  // The maker's `--authorize adopt:<kind>:...` row approvals (build-model-app.js authorizationKeys), exactly as the preflight printed them.
+  const ctx = makeContext({ store, approvals: approvals ? [...approvals] : [], notFoundCode });
+  // The API root the SDK prefixes every request with (the bundle uses v9.0): a Custom API change set is admitted only under it.
+  // `retirements` are the maker's `--authorize retire:...@<attempt token>` approvals, which only the debt sweep reads (pendingSweep).
+  const hookup = createProtectedConfiguration({ store, gate, ctx, apiBase: `${new URL(String(env)).origin}/api/data/v9.0`, retirements: retirements ? [...retirements] : [] });
+  return hookup;
+}
+
 module.exports = {
   CODES,
   createManagedCreateContext,
@@ -673,4 +697,5 @@ module.exports = {
   buildRowPlan,
   expectedOf,
   defaultApprovalToken,
+  protectedConfigurationFor,
 };

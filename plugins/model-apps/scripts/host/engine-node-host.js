@@ -1,0 +1,69 @@
+'use strict';
+// The Node host of the model-apps engine with its default ports: host/engine-node-core.js, plus the legacy implementations, the
+// environment methods and the Azure CLI token source the one-process dispatcher (scripts/modelapps.js) is given when it names none.
+//
+// Two ways in:
+//   createNodeEngine({ env, legacy, environment }) — the host over the caller's own ports, exactly as host/engine-node-core.js makes
+//     it. A CLI shim that wants no defaults requires engine-node-core.js itself, so it does not load this file, which names the
+//     command-line scripts.
+//   createNodeEngine({ env, defaults: true }) — for the one-process dispatcher: every legacy port is loaded here, lazily, on first
+//     use, so `--describe` loads none of the build engine.
+
+const core = require('./engine-node-core.js');
+
+// The dispatcher's legacy ports, each loaded on first use: the members app.plan and app.verify still delegate to (their op.legacy).
+// Required from the scripts themselves (not their libraries) where the CLI holds the logic, so the dispatcher and the CLI run the
+// same code. The authoring operations (spec.validate, spec.lint, spec.render) run in the engine and take none.
+function defaultLegacy() {
+  const lazy = (load) => (...args) => load()(...args);
+  return {
+    migrateAppSpec: lazy(() => require('../lib/app-spec.js').migrateAppSpec),
+    planBuild: lazy(() => require('../build-model-app.js').runBuildCommand),
+    validateForVerify: lazy(() => require('../verify-model-app.js').validateForVerify),
+  };
+}
+
+// The run's tokens (engine/tokens.js), when the engine hands them over, become the `getToken` the legacy HTTP client takes; without them
+// the legacy function is called exactly as its CLI calls it.
+const legacyAuth = (options) => (options && options.tokens ? { getToken: require('../lib/engine-node-tokens.js').legacyTokenGetter(options.tokens) } : {});
+
+function defaultEnvironment() {
+  return {
+    readAppAccess: (envUrl, spec, options) => require('../write-app-spec-doc.js').discoverAppAccess(envUrl, spec, legacyAuth(options)),
+    verifyDeployment: (input, options = {}) => require('../verify-model-app.js').verifyDeployment(input, { warn: options.warn, ...legacyAuth(options) }),
+  };
+}
+
+// The defaults, as factories host/engine-node-core.js calls at the point each is needed, and only when the caller asked for defaults:
+// the caller's own ports still win over them, port by port, and a capability that is not supplied never has its default made.
+const DEFAULT_PORTS = Object.freeze({
+  legacy: defaultLegacy,
+  environment: defaultEnvironment,
+  tokens: (env) => require('../lib/engine-node-tokens.js').createAzTokenSource({ env }),
+});
+
+// The native operations --describe lists, and the command that runs each today: a native operation takes the host's ports with
+// every call, which the dispatcher (modelapps.js) does not supply, so it refuses one by name and points at this command instead.
+const NATIVE_COMMANDS = Object.freeze({
+  'app.read': 'download an app with download-model-app.js',
+  'app.teardown.plan': 'preview a teardown with teardown-model-app.js (without --apply)',
+});
+
+/**
+ * @param {object} options the options of host/engine-node-core.js createNodeEngine, handed to it as they are; among them:
+ * @param {boolean} [options.defaults] fill every port the caller did not give from the real modules (the dispatcher), including the
+ *   Azure CLI token source (lib/engine-node-tokens.js) and the per-run redaction
+ */
+function createNodeEngine(options) {
+  return core.createNodeEngine(options, DEFAULT_PORTS);
+}
+
+module.exports = {
+  createNodeEngine,
+  encodeRequest: core.encodeRequest,
+  ENCODED_POSITIONS: core.ENCODED_POSITIONS,
+  rolloutFlags: core.rolloutFlags,
+  rethrow: core.rethrow,
+  NODE_CAPABILITIES: core.NODE_CAPABILITIES,
+  NATIVE_COMMANDS,
+};

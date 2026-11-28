@@ -683,7 +683,7 @@ test('the reader reaches every other SDK member unchanged — methods keep their
 
 // --- the real SDK bundle behind the reader ---------------------------------------------------------------
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
 
 function recordingHttpClient() {
   const gets = [];
@@ -749,7 +749,10 @@ test('through the real SDK, overlapping reads send the same requests as the one-
   assert.ok(overlapped.stats.maxInFlight >= 2 && overlapped.stats.maxInFlight <= 4, `${overlapped.stats.maxInFlight} requests overlapped`);
   assert.deepStrictEqual(overlapped.gets, sequential.gets, 'the same requests, none added by the overlap');
   const nameLookups = overlapped.gets.map((u) => /EntityDefinitions\(LogicalName='([^']+)'\)\?\$select=EntitySetName$/.exec(decodeURIComponent(u))).filter(Boolean).map((m) => m[1]);
-  assert.deepStrictEqual(nameLookups, [...new Set(nameLookups)], 'no table\'s EntitySetName was asked for twice');
+  // The SDK memoizes a table's EntitySetName for one public call; the engine keeps it for the run, so each table's set name is read
+  // once in the whole verify; the overlap adds none (the two runs above are equal).
+  const perTable = nameLookups.reduce((m, t) => ({ ...m, [t]: (m[t] || 0) + 1 }), {});
+  assert.deepStrictEqual(perTable, { appmodule: 1, businessunit: 1, role: 1, roleprivileges: 1, savedquery: 1, savedqueryvisualization: 1 }, 'each table\'s EntitySetName is read once in the run, and no more');
   assert.ok(nameLookups.includes('savedquery') && nameLookups.includes('role'), 'the tables the checks share were looked up');
   assert.deepStrictEqual(overlapped.result, sequential.result);
   assert.ok(overlapped.result.checks.filter((c) => c.kind === 'role').every((c) => c.present), 'roles are found in the root business unit');

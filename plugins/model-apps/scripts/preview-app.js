@@ -2,15 +2,15 @@
 // Print an ASCII preview of the WHOLE App Spec — data-model summary, sitemap tree, views/charts,
 // per-form wireframes, page-intents, and the design contract — so the user can review the entire app
 // design at once during authoring (design gate #2 / plan mode). Read-only; the same spec the builder
-// uses. Migrates a legacy spec on load so pages render by key. See scripts/lib/app-preview.js.
+// uses. Migrates a legacy spec on load so pages render by key. See engine/features/app/preview.js.
 //
 // Usage:
 //   node scripts/preview-app.js --spec @<app-folder>/app-spec.json
 const path = require('node:path');
-const { renderAppPreview } = require('./lib/app-preview.js');
 const { parseArgs, validateFlags, readJsonArg } = require('./lib/dataverse-auth.js');
-const { migrateAppSpec } = require('./lib/app-spec.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
+// The preview is the engine's `spec.render` (view `app`); this script parses the command line and prints the text.
+const { createNodeEngine, rethrow } = require('./host/engine-node-core.js');
 
 function main() {
   const argv = process.argv.slice(2);
@@ -28,8 +28,13 @@ function main() {
     process.exit(1);
   }
   const specPath = path.resolve(specArg.startsWith('@') ? specArg.slice(1) : specArg);
-  const spec = migrateAppSpec(readJsonArg('@' + specPath));
-  process.stdout.write(renderAppPreview(spec));
+  const spec = readJsonArg('@' + specPath);
+  return createNodeEngine({ env: process.env })
+    .run({ op: 'spec.render', input: { view: 'app', spec } })
+    .then((envelope) => {
+      if (!envelope.ok) rethrow(envelope);
+      process.stdout.write(envelope.result.text);
+    });
 }
 
 if (require.main === module) main();

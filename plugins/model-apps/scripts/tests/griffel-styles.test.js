@@ -1,5 +1,5 @@
 'use strict';
-// The Griffel unsupported-shorthand gate (AB#6691124): lib/griffel-styles.js and the check-griffel-styles.js CLI.
+// The Griffel unsupported-shorthand gate (AB#6691124): engine/features/pages/griffel-styles.js and the check-griffel-styles.js CLI.
 //
 // Griffel's runtime skips ten CSS shorthands in a `makeStyles` style object and only logs to the browser console, so a page that writes one type-checks,
 // transpiles, deploys and then renders without the border or the reset. The gate used to be an agent grepping the page for `borderWidth`: one property of the ten,
@@ -13,7 +13,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
 
-const { griffelStyleProblems, griffelProblemsNotIn, describeGriffelRefusal, describeGriffelWarning, SHORTHAND_REMEDIES, UNSUPPORTED_GRIFFEL_SHORTHANDS, STYLE_FUNCTIONS } = require('../lib/griffel-styles.js');
+const { griffelStyleProblems, griffelProblemsNotIn, describeGriffelRefusal, describeGriffelWarning, SHORTHAND_REMEDIES, UNSUPPORTED_GRIFFEL_SHORTHANDS, STYLE_FUNCTIONS } = require('../../engine/features/pages/griffel-styles.js');
 const { checkGriffelStyles } = require('../check-griffel-styles.js');
 
 const SCRIPT = path.join(__dirname, '..', 'check-griffel-styles.js');
@@ -609,7 +609,7 @@ test('griffel-styles: what follows a cast\'s type is code again, and a read of a
 // never anywhere else. And the forms it reads (`const`, a name with or without type arguments) are read exactly, before what can follow a type.
 test('griffel-styles: the type of an assertion ends where TypeScript\'s parser ends it', { skip: !process.env.TYPESCRIPT_ORACLE_PATH && 'TYPESCRIPT_ORACLE_PATH is not set' }, () => {
   const { loadTypescriptOracle } = require('./helpers/typescript-oracle.js');
-  const { assertedTypeEnd } = require('../lib/griffel-styles.js');
+  const { assertedTypeEnd } = require('../../engine/features/pages/griffel-styles.js');
   const ts = loadTypescriptOracle();
   const TYPES = ['number', 'string', 'boolean', 'any', 'unknown', 'object', 'null', 'undefined', 'void', 'never', 'bigint', 'symbol', 'true', 'false', 'this', 'const',
     'number.A', 'number.A<B>', 'T', 'A.B', 'A.B.C<D>', 'Record<string, number>',
@@ -654,7 +654,7 @@ test('griffel-styles: the type of an assertion ends where TypeScript\'s parser e
 
 // The decisions that settle where a member ends, without the oracle: a form the check reads ends where TypeScript ends it, and anything else is not read (-1).
 test('griffel-styles: an assertion\'s type ends where TypeScript ends it — the cases that decide where a member ends', () => {
-  const { assertedTypeEnd } = require('../lib/griffel-styles.js');
+  const { assertedTypeEnd } = require('../../engine/features/pages/griffel-styles.js');
   const typeOf = (code) => {
     const from = code.indexOf(' as ') + 3;
     const end = assertedTypeEnd(code, from);
@@ -1530,11 +1530,14 @@ test('check-griffel-styles CLI: a vendored compiler that is missing or corrupt i
   for (const [damage, breakIt] of damages) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'griffel-scroll-compiler-'));
     try {
-      const cli = path.join(dir, 'check-griffel-styles.js');
+      // The copy keeps the plugin's layout (scripts/ beside engine/), because the CLI and its lib reach the engine by `../engine`.
+      const cli = path.join(dir, 'scripts', 'check-griffel-styles.js');
+      fs.mkdirSync(path.dirname(cli));
       fs.copyFileSync(SCRIPT, cli);
-      fs.cpSync(path.join(scripts, 'lib'), path.join(dir, 'lib'), { recursive: true });
-      fs.cpSync(path.join(scripts, 'vendor', 'typescript'), path.join(dir, 'vendor', 'typescript'), { recursive: true });
-      breakIt(path.join(dir, 'vendor', 'typescript', 'typescript.min.js.br'));
+      fs.cpSync(path.join(scripts, 'lib'), path.join(dir, 'scripts', 'lib'), { recursive: true });
+      fs.cpSync(path.join(scripts, '..', 'engine'), path.join(dir, 'engine'), { recursive: true });
+      fs.cpSync(path.join(scripts, 'vendor', 'typescript'), path.join(dir, 'scripts', 'vendor', 'typescript'), { recursive: true });
+      breakIt(path.join(dir, 'scripts', 'vendor', 'typescript', 'typescript.min.js.br'));
       withPage(unscrolledPage(), (file) => {
         const res = spawnSync(process.execPath, [cli, '--file', file], { encoding: 'utf8' });
         assert.equal(res.status, 0, `${damage}: ${res.stdout}${res.stderr}`);

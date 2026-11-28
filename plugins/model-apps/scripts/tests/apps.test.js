@@ -844,7 +844,8 @@ test('create pins the default public view of every table the pages read — each
 test('the page backend the create reads the tables through is the page backend\'s own, made once for the environment, and disposed — bounded — whichever way the create ends', async () => {
   const w = world({ sources: { [PAGE_A]: ['account'] }, views: { account: VIEW_ACCOUNT } });
   const ok = await run(CREATE, w);
-  assert.deepStrictEqual(ok.backends.map((b) => [b.env, b.deps]), [[ENV, {}]]);
+  // Its own client, on the Node socket (host/node-transport.js): the deps carry the socket and nothing else.
+  assert.deepStrictEqual(ok.backends.map((b) => [b.env, Object.keys(b.deps), typeof b.deps.request]), [[ENV, ['request'], 'function']]);
   assert.deepStrictEqual(ok.disposals, [{ waitMs: 10000 }]);
   const refused = await run([...CREATE, '--solution', 'Missing'], w);
   assert.deepStrictEqual([refused.backends.length, refused.disposals.length], [0, 0], 'a create refused before the pages are read makes no backend');

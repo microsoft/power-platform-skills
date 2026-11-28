@@ -22,6 +22,7 @@ const path = require('node:path');
 const zlib = require('node:zlib');
 const vm = require('node:vm');
 const crypto = require('node:crypto');
+const { typescriptFromScript } = require('../../engine/pages/typescript-script.js');
 
 const VENDOR_DIR = path.join(__dirname, '..', 'vendor', 'typescript');
 let loaded = null;
@@ -41,10 +42,12 @@ function loadVendoredTypeScript({ dir = VENDOR_DIR } = {}) {
     throw new Error(`The vendored TypeScript compiler does not match its provenance (sha256 ${actual}, expected ${provenance.minified.sha256}); `
       + 'rebuild it with scripts/_vendor-build/build-typescript.js.');
   }
-  const ts = vm.runInThisContext(`(function () {\n${code.toString('utf8')}\n;return ts;\n})`, { filename: 'typescript.min.js' })();
-  if (!ts || ts.version !== provenance.version || typeof ts.transpileModule !== 'function') {
-    throw new Error(`The vendored TypeScript compiler did not load as typescript ${provenance.version}.`);
-  }
+  // The evaluation and the version check are the engine's (engine/pages/typescript-script.js), the same a host with no Node runs on the text it was handed; only
+  // the evaluator is Node's here, so the compiler's frames keep their file name in a stack trace.
+  const ts = typescriptFromScript(code.toString('utf8'), {
+    version: provenance.version,
+    evaluate: (wrapped) => vm.runInThisContext(wrapped, { filename: 'typescript.min.js' }),
+  });
   if (dir === VENDOR_DIR) loaded = ts;
   return ts;
 }

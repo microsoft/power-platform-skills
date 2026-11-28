@@ -286,7 +286,7 @@ test('REAL BUNDLE: the build\'s pin of the tables its pages read — the pages p
       },
       updateWebResource: async (id, { content }) => { manifest = content; },
       addSolutionComponent: async () => {},
-      // The page joins the spec's solution, so the page table's component type is read first (lib/page-solution.js).
+      // The page joins the spec's solution, so the page table's component type is read first (engine/features/pages/solution.js).
       dataverse: { get: withPageType(async () => ({ status: 200, body: { value: [row] } })) },
     };
     const warnings = [];

@@ -16,7 +16,7 @@ const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
 
 const APP = 'co_supportdesk';
 const APP_ID = '11111111-1111-1111-1111-111111111111';

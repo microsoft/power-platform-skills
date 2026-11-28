@@ -14,7 +14,7 @@
 //   node scripts/run-tests.js --with-sdk <sdk-repo>
 //   NODE20_BIN=C:/path/to/node20/dir node scripts/run-tests.js --with-sdk <sdk-repo>
 
-const { spawnSync } = require('node:child_process');
+const { runGuardedTestSuite, reportAzCalls } = require('./tests/helpers/az-guard.js');
 const { spawnResultSync, withPathFirst } = require('./lib/process-runner.js');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -33,7 +33,7 @@ const NODE20_BIN = process.env.NODE20_BIN || null;
 // find. Every test file today happens to be top-level, so this changes nothing now; it removes the
 // trap for the first one that is not. `helpers/` holds fixtures, not tests, so the `.test.js` suffix
 // (not the directory) remains the selector.
-function pluginTestFiles(testsDir) {
+function pluginTestFiles(testsDir, prefix = path.join('scripts', 'tests')) {
   const out = [];
   const walk = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -45,7 +45,7 @@ function pluginTestFiles(testsDir) {
   walk(testsDir);
   // Paths stay `scripts/tests/...`-prefixed and relative to the PLUGIN root (what the runner spawns
   // with), and a nested file keeps its subdirectory segment.
-  return out.map((f) => path.join('scripts', 'tests', path.relative(testsDir, f))).sort();
+  return out.map((f) => path.join(prefix, path.relative(testsDir, f))).sort();
 }
 
 // Resolve the SDK package dir + whether it (and a Node-20 bin dir) are present.
@@ -107,20 +107,14 @@ function settleStrayFolders(dir, before) {
 // that did not clean up after itself, so the run names it and fails. A full run used to leave about 260 folders in the
 // developer's own temp folder, which grew by hundreds of thousands of entries; tests/helpers/temp-dirs.js is the shared
 // way to clean up. The private folder is removed either way, so a leak never reaches the developer's temp folder.
-// The folder the suite runs in is watched too: `made` is what the run made in it that was not there before it (STRAY_NAMES, above), and `kept` the part of that which the run left in place (settleStrayFolders).
-function runPluginSuite(files, { cwd, stdio = 'inherit', tempParent = os.tmpdir() } = {}) {
+// The folder the suite runs in is watched too: `made` is what the run made in it that was not there before it (STRAY_NAMES, above), and `kept` the part of that which the run left in place (settleStrayFolders). `env` is the environment the suite starts from (this process's unless a runner adds to it, as tests/helpers/test-results.js does).
+function runPluginSuite(files, { cwd, stdio = 'inherit', tempParent = os.tmpdir(), env = process.env } = {}) {
   const tempDir = fs.mkdtempSync(path.join(tempParent, 'model-apps-tests-'));
   const here = cwd || process.cwd();
   const before = strayFoldersIn(here);
   try {
-    // A process a test runner starts inherits NODE_TEST_CONTEXT, and a `node --test` that has it acts as that runner's
-    // child: given these files, it ran none of them and exited 0 (measured: a test that makes a folder made none). The
-    // suite must run as a runner of its own, whoever starts this script (this script's own tests do).
-    const env = withTempDir(process.env, tempDir);
-    delete env.NODE_TEST_CONTEXT;
-    const run = spawnSync(process.execPath, ['--test', ...files], { cwd, stdio, env });
-    const left = fs.readdirSync(tempDir).sort();
-    return { status: run.status, left, ...settleStrayFolders(here, before) };
+    const run = runGuardedTestSuite(tempParent, files, { cwd, stdio, env: withTempDir(env, tempDir) });
+    return { status: run.status, left: fs.readdirSync(tempDir).sort(), ...settleStrayFolders(here, before), azCalls: run.azCalls };
   } finally {
     try {
       fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
@@ -166,7 +160,9 @@ function main(argv) {
   const results = [];
 
   // 1) Plugin suite (current Node).
-  const files = pluginTestFiles(path.join(__dirname, 'tests'));
+  // The engine's own tests (engine/tests) run in the same suite: a test folder the runner does not walk never runs.
+  const engineTests = path.join(pluginRoot, 'engine', 'tests');
+  const files = [...pluginTestFiles(path.join(__dirname, 'tests')), ...(fs.existsSync(engineTests) ? pluginTestFiles(engineTests, path.join('engine', 'tests')) : [])];
   process.stdout.write(`\n=== plugin node:test (${files.length} files) ===\n`);
   const plugin = runPluginSuite(files, { cwd: pluginRoot });
   results.push({ name: 'plugin node:test', ok: plugin.status === 0 });
@@ -181,8 +177,9 @@ function main(argv) {
     process.stdout.write('A test must remove every file and folder it makes (scripts/tests/helpers/temp-dirs.js).\n');
   }
   results.push({ name: 'nothing left in the temporary folder', ok: plugin.left.length === 0 });
-  process.stdout.write(reportStrayFolders(plugin));
+  process.stdout.write(reportStrayFolders(plugin) + reportAzCalls(plugin.azCalls));
   results.push({ name: 'nothing made in the plugin folder', ok: plugin.made.length === 0 });
+  results.push({ name: 'no call to the stand-in az (by name, through a shell or the process runner)', ok: plugin.azCalls.length === 0 });
 
   // 2) SDK Jest suite (opt-in, Node 20).
   if (sdkPath) {

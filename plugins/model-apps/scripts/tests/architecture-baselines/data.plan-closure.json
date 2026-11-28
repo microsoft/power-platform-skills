@@ -1,0 +1,31 @@
+{
+  "description": "Modules outside engine/ that the sample-data dry run (buildModelApp with only the sample-data phase) still runs, measured by scripts/tests/helpers/op-closure-driver.js under the op-closure.js hook; constants are modules its entry files or an executed module take a non-function value from. Both lists may only shrink: data.plan is moving into the engine, where there is no Node.",
+  "lower": "node scripts/tests/helpers/op-closure-baseline.js --lower",
+  "executed": [
+    "scripts/build-model-app.js",
+    "scripts/lib/app-source-path.js",
+    "scripts/lib/app-spec.js",
+    "scripts/lib/command-state-run.js",
+    "scripts/lib/content-hash.js",
+    "scripts/lib/contract-host.js",
+    "scripts/lib/creates-passthrough.js",
+    "scripts/lib/entity-provision.js",
+    "scripts/lib/publication-barrier.js",
+    "scripts/lib/sdk-build.js"
+  ],
+  "constants": [
+    "scripts/host/ambient-build-host.js",
+    "scripts/host/engine-build-deps.js",
+    "scripts/lib/changed-only-flow.js",
+    "scripts/lib/command-state-read.js",
+    "scripts/lib/command-state-run.js",
+    "scripts/lib/configuration-create-bindings.js",
+    "scripts/lib/entity-provision.js",
+    "scripts/lib/managed-bindings.js",
+    "scripts/lib/pageref-resolver.js",
+    "scripts/lib/push-outcome.js",
+    "scripts/lib/retry-policy.js",
+    "scripts/lib/sdk-http-client.js",
+    "scripts/lib/stages.js"
+  ]
+}

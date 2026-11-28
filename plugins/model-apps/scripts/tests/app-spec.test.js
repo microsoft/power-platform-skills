@@ -1155,7 +1155,7 @@ test('validateAppSpec rejects a primaryAttribute.maxLength that is not a whole n
 // /genpage and /app-builder reach the build through the provision-entities input gate, not validateAppSpec: it must refuse
 // exactly what the spec gate refuses, because the length goes into the table request as it is written.
 test('the provision-entities input gate applies the same primaryAttribute.maxLength rule as validateAppSpec', () => {
-  const { validateProvisionInput } = require(path.join(__dirname, '..', 'lib', 'provision-input.js'));
+  const { validateProvisionInput } = require(path.join(__dirname, '..', '..', 'engine', 'features', 'tables', 'provision-input.js'));
   const lengthErrors = (errors) => errors.filter((e) => /primaryAttribute\.maxLength/.test(e)).map((e) => e.slice(e.indexOf('primaryAttribute.maxLength')));
   for (const maxLength of [undefined, 1, 120, 850, 851, 4000, 5000, 0, 1.5, -3, '120', null, true, [], {}]) {
     const primaryAttribute = { schemaName: 'new_name', displayName: 'Name', ...(maxLength === undefined ? {} : { maxLength }) };

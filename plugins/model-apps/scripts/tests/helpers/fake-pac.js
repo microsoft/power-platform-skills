@@ -26,11 +26,13 @@ function copyProgram(from, to) {
 /**
  * Installs a fake pac in `dir` (which must exist) and returns what a test needs to use it.
  * @param {string} dir
- * @param {{ responses: object[], launcher?: 'forwarder' }} config
+ * @param {{ responses: object[], launcher?: 'forwarder', name?: string }} config  `name`: the command the fake answers to (default 'pac'; e.g. 'az'). The
+ *   forwarder launcher is pac's installer layout, so it is for pac only.
  */
 function installFakePac(dir, config) {
-  const log = path.join(dir, 'pac-calls.jsonl');
-  const configPath = path.join(dir, 'pac-config.json');
+  const name = config.name || 'pac';
+  const log = path.join(dir, `${name}-calls.jsonl`);
+  const configPath = path.join(dir, `${name}-config.json`);
   fs.writeFileSync(configPath, JSON.stringify({ log, responses: config.responses }));
   const env = {};
   if (process.platform === 'win32' && config.launcher === 'forwarder') {
@@ -39,9 +41,9 @@ function installFakePac(dir, config) {
     // Inside double quotes NODE_OPTIONS reads a backslash as an escape, which JSON.stringify's doubled backslashes satisfy.
     env.NODE_OPTIONS = `--require=${JSON.stringify(PROGRAM)}`;
   } else if (process.platform === 'win32') {
-    fs.writeFileSync(path.join(dir, 'pac.cmd'), `@"${process.execPath}" "${PROGRAM}" %*\r\n`, 'utf8');
+    fs.writeFileSync(path.join(dir, `${name}.cmd`), `@"${process.execPath}" "${PROGRAM}" %*\r\n`, 'utf8');
   } else {
-    const file = path.join(dir, 'pac');
+    const file = path.join(dir, name);
     fs.writeFileSync(file, `#!/bin/sh\nexec "${process.execPath}" "${PROGRAM}" "$@"\n`, 'utf8');
     fs.chmodSync(file, 0o755);
   }

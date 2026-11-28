@@ -35,7 +35,7 @@
 
 const crypto = require('node:crypto');
 const { AsyncLocalStorage } = require('node:async_hooks');
-const { canonicalJson, normalizeGuid } = require('./reconcile-common.js');
+const { canonicalJson, normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
 const { apiPath } = require('./workflow-effect-context.js');
 const { MAX_BATCH_PARTS, ROLES: BATCH_ROLES, batchConfig, parseCustomApiChangeset, constituentFault, readChangesetAnswer } = require('./managed-create-batch.js');
 

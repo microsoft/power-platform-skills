@@ -119,7 +119,7 @@ Write `package.json` and `genpage.d.ts` into the working directory so the
 developer can `npm install` and get IntelliSense, type-checking, and "go to
 definition" in their editor. Versions come from
 `references/supported-dependencies.md` (single source of truth:
-`scripts/lib/supported-dependencies.js`).
+`engine/features/pages/supported-dependencies.js`).
 
 ```bash
 node "${PLUGIN_ROOT}/scripts/generate-page-manifest.js" '<working-dir>' '<kebab-slug>'

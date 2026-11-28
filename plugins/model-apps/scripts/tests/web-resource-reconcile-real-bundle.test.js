@@ -231,22 +231,46 @@ test('a receipt does not bypass the overwrite approval: content changed outside 
   assert.deepEqual(approved.result.saved.map((s) => [s.id, s.clearsReceipt]), [[WID, true]]);
 });
 
-test('a receipt row whose published content cannot be read is unknown; one with no published layer is written again by id', async () => {
+test('a receipt row whose published content cannot be read, or is gone after its tokens compared equal, is unknown and never written', async () => {
   const managed = { lookup: async () => ({ id: WID, intentSha256: shaOf('var v = 1;'), origin: 'created' }) };
   const unconfirmed = { note: () => true, clear: () => {} };
-  for (const answer of [{ status: 500, headers: {}, body: { error: { code: '0x80040216', message: 'busy' } } }, { status: 200, headers: {}, body: { webresourceid: WID } }]) {
+  for (const answer of [
+    { status: 500, headers: {}, body: { error: { code: '0x80040216', message: 'busy' } } },
+    { status: 200, headers: {}, body: { webresourceid: WID } },
+    { status: 404, headers: {}, body: { error: { code: '0x80040217', message: 'Does Not Exist' } } },
+  ]) {
     const srv = server('var v = 1;');
-    const { plan, result } = await runWith(srv, publishedAnswers(srv, answer), declared('var v = 2;'), { managed, unconfirmed }, { recordedId: WID });
+    const { plan, result } = await runWith(srv, publishedAnswers(srv, answer), declared('var v = 2;'), { managed, unconfirmed, authorizedOverwrite: true, authorizedAdoption: true }, { recordedId: WID });
     assert.deepEqual(codes(result.unknown), ['web-resource-content-unreadable']);
     assert.equal(plan.action, null);
     assert.equal(srv.writes.length, 0);
   }
+});
+
+// A client whose plain read of the row by id (its published layer, without content) answers `answer`.
+function plainAnswers(srv, answer) {
+  const base = clientOf(srv);
+  return { ...base, get: (p) => (/^\/webresourceset\([^)]*\)\?\$select=webresourceid,name,webresourcetype$/.test(p) ? Promise.resolve(answer) : base.get(p)) };
+}
+
+test('a bound row is checked for a saved change by one plain read by id before its content; a different token stops it with nothing read or written', async () => {
   const srv = server('var v = 1;');
-  const absent = { status: 404, headers: {}, body: { error: { code: '0x80040217', message: 'Does Not Exist' } } };
-  const { plan, result } = await runWith(srv, publishedAnswers(srv, absent), declared('var v = 2;'), { managed, unconfirmed }, { recordedId: WID });
-  assert.equal(plan.action, 'rewrite', 'a row the build created whose publication failed has no published layer yet');
-  assert.deepEqual(result.saved.map((s) => s.id), [WID]);
-  assert.deepEqual(patches(srv).map((w) => w.url), [`${API}/webresourceset(${WID})`]);
+  const equal = await run(srv, declared('var v = 2;'), { managed: boundTo(WID), authorizedOverwrite: true });
+  assert.deepEqual(equal.result.saved.map((s) => s.id), [WID]);
+  const reads = await run(srv, declared('var v = 2;'), { managed: boundTo(WID) });
+  assert.equal(reads.plan.action, 'noChange');
+  const plain = srv.reads.filter((u) => u === `${API}/webresourceset(${WID})?$select=webresourceid,name,webresourcetype`);
+  assert.equal(plain.length, 1, 'one plain read by id');
+  assert.ok(srv.reads.indexOf(plain[0]) < srv.reads.findIndex((u) => /\$select=webresourceid,content$/.test(u)), 'before the content read');
+
+  const split = server('var v = 1;');
+  const token = split.rowOf('webresourceset', WID)['@odata.etag'];
+  const other = { status: 200, headers: {}, body: { '@odata.etag': `W/"${Number(/\d+/.exec(token)[0]) + 1}"`, webresourceid: WID, name: NAME, webresourcetype: 3 } };
+  const { plan, result } = await runWith(split, plainAnswers(split, other), declared('var v = 2;'), { managed: boundTo(WID), authorizedOverwrite: true });
+  assert.deepEqual(codes(result.refused), ['web-resource-saved-change-pending']);
+  assert.equal(plan.action, null);
+  assert.equal(split.writes.length, 0);
+  assert.ok(!split.reads.some((u) => /\$select=[^&]*content/.test(u)), 'no content read');
 });
 
 test('a create the service stored but answered without its id is unknown and keeps the find-by-name route, never "refused"', async () => {

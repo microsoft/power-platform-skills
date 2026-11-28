@@ -18,11 +18,11 @@ const path = require('node:path');
 const fs = require('node:fs');
 
 const { appDef } = require('../lib/sdk-build.js');
-const { adoptLiveSitemap, chromeByTargetKey, describeSitemapNotes } = require('../lib/sitemap-merge.js');
+const { adoptLiveSitemap, chromeByTargetKey, describeSitemapNotes } = require('../../engine/features/app/sitemap-merge.js');
 const { subareaDashboardHasLauncher, subareaHasDashboard } = require('../lib/verify-spec.js');
 const { deployedIdsFor } = require('../lib/deployed-baseline.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
 const APP_ID = '11111111-1111-1111-1111-111111111111';
 const APP_UNIQUE = 'new_eventcenter';
 const APP_IDUNIQUE = '33333333-3333-3333-3333-333333333333';
@@ -264,7 +264,7 @@ test('REAL BUNDLE: a group the spec gives no label keeps its title, with its des
 // A generative page entry the spec gives no icon holds the page icon the platform gives it — the SDK writes it, as the app designer does — so a rebuild finds an icon live that neither the spec nor its
 // baseline named, and used to say, on every rebuild of every app with a page, that it had KEPT the environment's icon, "changed there after this spec was last applied". That is not a change made in the
 // designer. These tests ask the real bundle which icon that is, and hold the rebuild to saying nothing for it and still saying so for an icon a maker chose.
-const { GENPAGE_DEFAULT_VECTOR_ICON } = require('../lib/genpage-subarea.js');
+const { GENPAGE_DEFAULT_VECTOR_ICON } = require('../../engine/features/app/genpage-subarea.js');
 const PAGE_DEFAULT_ICON = '/_imgs/TableIconsFluentV9/document_one_page_sparkle.svg';
 const CREATED_PAGE = { pages: { home: PAGE_ID } };
 const pageSpec = (icon) => ({

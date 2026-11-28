@@ -9,7 +9,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
-const { blankLiterals, ofTakesOperand, blankNonCodePreservingTemplateExpressions, commentRanges, endsMidStatement, findElisionMarker, hasDefaultExport, hasUnbalancedBrackets, scanTemplateExpressionEnd, expressionPosition, opensTypeParameters, elementFailsAt, elementChildren, isTrivia, isSingleLineTrivia, trimTrivia, TRIVIA_CLASS, WS, AMBIGUITY_KINDS, ANGLE_AFTER, ANGLE_AFTER_LINE_BREAK, NO_MEMBER_BEFORE, RESERVED_WORDS, TYPE_PARAMETER_MODIFIERS, MEMBER_NAME_OPERATORS } = require('../lib/source-literals.js');
+const { blankLiterals, ofTakesOperand, blankNonCodePreservingTemplateExpressions, commentRanges, endsMidStatement, findElisionMarker, hasDefaultExport, hasUnbalancedBrackets, scanTemplateExpressionEnd, expressionPosition, opensTypeParameters, elementFailsAt, elementChildren, isTrivia, isSingleLineTrivia, trimTrivia, TRIVIA_CLASS, WS, AMBIGUITY_KINDS, ANGLE_AFTER, ANGLE_AFTER_LINE_BREAK, NO_MEMBER_BEFORE, RESERVED_WORDS, TYPE_PARAMETER_MODIFIERS, MEMBER_NAME_OPERATORS } = require('../../engine/features/pages/source-literals.js');
 const { navReferencedKeys, strayPageRefs, resolvePageRefs } = require('../lib/pageref-resolver.js');
 const { pageStructureProblems } = require('../lib/page-structure.js');
 // These tests hold the lexer to its own rules — what it reads for certain, what it reports as a guess, and what a guess costs a page — so they read pages with
@@ -254,7 +254,7 @@ test('every prefix the gates accept is a module a real parser accepts', () => {
   ];
   const script = `
     const vm = require('node:vm');
-    const sl = require(${JSON.stringify(require.resolve('../lib/source-literals.js'))});
+    const sl = require(${JSON.stringify(require.resolve('../../engine/features/pages/source-literals.js'))});
     const parses = (code) => { try { new vm.SourceTextModule(code); return true; } catch { return false; } };
     const accepts = (code) => sl.hasDefaultExport(code) && !sl.hasUnbalancedBrackets(code) && !sl.endsMidStatement(code);
     const out = { unparsable: [], rejected: [], brokenCuts: [] };
@@ -3710,15 +3710,17 @@ test('every scan of the lexer reads U+0085 and the zero-width space as white spa
 // new one fails here, so it cannot arrive with the characters TypeScript skips and JavaScript does not. The comments are the lexer's (a `\s` in a comment says why it is not used); the
 // allowlist names each use that is no white space test, with the reason, and a stale entry fails too.
 const commentRangesOf = (source) => commentRanges(source);
-const WHITE_SPACE_FILES = ['source-literals.js', 'pageref-resolver.js', 'page-structure.js'];
+// Each file by its path from the plugin folder; the messages and the allowlist name it by its file name.
+const WHITE_SPACE_FILES = ['engine/features/pages/source-literals.js', 'engine/features/pages/pageref-resolver.js', 'scripts/lib/page-structure.js'];
 const WHITE_SPACE_ALLOWED = [
   { file: 'pageref-resolver.js', text: '[\\s\\S]', reason: 'the complement idiom: any character at all, a string\'s escape or line continuation — no white space is tested' },
 ];
 test('no code of the lexer, the resolver or the structure gate tests white space with `\\s` or `trim(`: it is isTrivia, WS and trimTrivia, and each exception is named', () => {
   const found = [];
   const used = new Set();
-  for (const file of WHITE_SPACE_FILES) {
-    const source = fs.readFileSync(path.join(__dirname, '..', 'lib', file), 'utf8');
+  for (const rel of WHITE_SPACE_FILES) {
+    const file = path.basename(rel);
+    const source = fs.readFileSync(path.join(__dirname, '..', '..', rel), 'utf8');
     const code = source.split('');
     for (const { start, end } of commentRangesOf(source)) for (let k = start; k < end; k += 1) if (!'\n\r\u2028\u2029'.includes(code[k])) code[k] = ' ';
     let text = code.join('');
@@ -3737,8 +3739,9 @@ test('no code of the lexer, the resolver or the structure gate tests white space
 test('TypeScript: the comments the lexer finds in its own source and the resolver\'s are the ones its parser finds', (t) => {
   const ts = loadTypescriptOracle();
   if (!ts) return t.skip('no TypeScript parser oracle: set TYPESCRIPT_ORACLE_PATH to a typescript package to run it');
-  for (const file of WHITE_SPACE_FILES) {
-    const source = fs.readFileSync(path.join(__dirname, '..', 'lib', file), 'utf8');
+  for (const rel of WHITE_SPACE_FILES) {
+    const file = path.basename(rel);
+    const source = fs.readFileSync(path.join(__dirname, '..', '..', rel), 'utf8');
     const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
     const theirs = new Map();
     const visit = (node) => {

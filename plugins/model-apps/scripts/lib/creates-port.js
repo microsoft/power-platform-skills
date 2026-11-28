@@ -35,6 +35,7 @@
 // the plain pass-through, unchanged: random ids, one call, every failure rethrown as is.
 
 const { createPassthroughCreates } = require('./creates-passthrough.js');
+const pushFacts = require('../../engine/support/push-facts.js');
 const { stableCreateIdV1, stableChildIdV1, createStop, GUID_RE, readCreateIdentityMode } = require('./creates-identity.js');
 const { capabilityFor, allocates, isKnownCreateKind } = require('./creates-capabilities.js');
 const {
@@ -82,7 +83,21 @@ function createIntentCatalog(intents = []) {
 const HTTP_SEND_HISTORY = Symbol.for('power-platform-skills.http-send-history');
 const ALREADY_EXISTS = 'ARTIFACT_ALREADY_EXISTS';
 const sendHistoryOf = (o) => (o && typeof o === 'object' ? o[HTTP_SEND_HISTORY] : undefined);
+// A third kind of evidence comes only from an SDK that answers typed outcomes, as the push facts the push-result adapter carries
+// (engine/support/push-facts.js): a write whose answer was lost ('outcome-unknown'), one the server holds and the workspace did
+// not record ('saved-not-recorded'), and a partial push whose primary write committed ('primary-committed'). No facts (the
+// vendored bundle) is no evidence, and the two readings above are today's.
+function factsEvidence(error) {
+  const facts = pushFacts.pushFactsOf(error);
+  if (!facts) return null;
+  if (pushFacts.notRecorded(facts)) return 'saved-not-recorded';
+  if (facts.outcome === 'unknown' || facts.outcome === 'unrecognised') return 'outcome-unknown';
+  if (facts.outcome === 'partial' && facts.primary === 'committed') return 'primary-committed';
+  return null;
+}
 function primaryDispatchEvidence(error) {
+  const fromFacts = factsEvidence(error);
+  if (fromFacts) return fromFacts;
   let e = error;
   for (let depth = 0; e && typeof e === 'object' && depth < 8; depth += 1) {
     if (e.code === ALREADY_EXISTS) return 'already-exists';
@@ -129,6 +144,14 @@ function interpretPushResult(result, id, descriptor, attempt) {
   if (result.adoptedExisting === true) {
     if (!descriptor.native) throw createStop('create-identity-conflict', `the SDK adopted an existing ${attempt.kind} '${attempt.key}', which it does not do for this kind`, { create });
     return { outcome: 'matched', evidence: 'sdk-adopted-exact' };
+  }
+  // An SDK with typed outcomes answers `unchanged` as saved:true (push-result adapter): nothing was written, so it is no receipt
+  // that this create made the row. A native kind reads it as an observation of the row at its id (managed/create.js validates only
+  // its own exact adoption, so the build reports it as an unknown outcome to reconcile, never as created); any other kind stops.
+  const facts = pushFacts.pushFactsOf(result);
+  if (facts && facts.outcome === 'unchanged') {
+    if (!descriptor.native) throw createStop('create-identity-unverified', `the create of ${attempt.kind} '${attempt.key}' wrote nothing: a row already matched it at ${id}, so this push is no proof it was created; no replacement was created`, { create });
+    return { outcome: 'matched', evidence: 'sdk-unchanged' };
   }
   if (result.saved === true) return { outcome: 'created', evidence: 'sdk-acknowledged' };
   throw createStop('create-identity-unverified', `the create of ${attempt.kind} '${attempt.key}' answered neither saved nor adopted; no replacement was created`, { create });
@@ -281,10 +304,14 @@ const keepCode = (code, fallback) => (typeof code === 'string' && CODE_RE.test(c
 // The SDK's raw push result (types/common PushResult: { type, id, saved, adoptedExisting?, error? }) read as the checked shape the
 // composite bridge takes. The same reading as entity-provision.js pushFailed: an adoption counts only as the boolean the SDK sets
 // with no error beside it, and every other `saved: false` is the SDK refusing the push by value.
+// With an SDK that answers typed outcomes, a `saved: false` row may stand for a push that wrote something (a partial whose primary
+// committed) or whose answer was lost: its push facts say so, and it is an unknown outcome, never a refusal (nothing happened).
 function checkedOfRaw(raw) {
   if (raw.saved === true) return { outcome: 'saved', id: raw.id, sdkResult: raw };
   if (raw.adoptedExisting === true && !raw.error) return { outcome: 'matched', id: raw.id, sdkResult: raw };
-  return { outcome: 'refused', code: keepCode(raw.error && raw.error.code, 'PUSH_NOT_SAVED'), sdkResult: raw };
+  const code = keepCode(raw.error && raw.error.code, 'PUSH_NOT_SAVED');
+  if (pushFacts.mayHaveWritten(raw)) return { outcome: 'unknown', code: code === 'PUSH_NOT_SAVED' ? 'WRITE_OUTCOME_UNKNOWN' : code, sdkResult: raw };
+  return { outcome: 'refused', code, sdkResult: raw };
 }
 
 /**
@@ -306,7 +333,9 @@ function interpretCompositePush(checked, attempt) {
   if (!checked || typeof checked !== 'object') return { outcome: 'unknown', id, childIds, code: 'create-identity-unverified' };
   const c = typeof checked.outcome === 'string' ? checked : typeof checked.saved === 'boolean' ? checkedOfRaw(checked) : checked;
   const extra = c.sdkResult !== undefined ? { sdkResult: c.sdkResult } : {};
-  const nativeMatch = c.outcome === 'matched' || (c.outcome === 'saved' && c.sdkResult && c.sdkResult.adoptedExisting === true && !c.sdkResult.error);
+  // A saved answer whose push facts say `unchanged` wrote nothing: the row is at the id, but this push did not make it.
+  const unchanged = c.outcome === 'saved' && (pushFacts.pushFactsOf(c.sdkResult) || {}).outcome === 'unchanged';
+  const nativeMatch = c.outcome === 'matched' || unchanged || (c.outcome === 'saved' && c.sdkResult && c.sdkResult.adoptedExisting === true && !c.sdkResult.error);
   if (c.outcome === 'saved' || nativeMatch) {
     const answered = lowerGuid(c.id !== undefined ? c.id : c.sdkResult && c.sdkResult.id);
     if (!GUID_RE.test(answered)) return { outcome: 'unknown', id, childIds, code: 'create-identity-unverified', ...extra };

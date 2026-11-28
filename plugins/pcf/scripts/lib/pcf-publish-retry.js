@@ -74,7 +74,8 @@ function isPublishStepDeadlock(result) {
 
 /**
  * Send PublishAllXml again, at most `delays.length` times, while each answer is a SQL deadlock victim.
- * `dataverse` is the SDK's Dataverse client, whose `post` answers `{ status, headers, body }` and throws only when the transport fails.
+ * `dataverse` answers `post(relativePath, body)` with `{ status, headers, body }` and throws only when the transport fails (pcf-push.js
+ * binds it to publishOnceClient's HTTP client).
  * Answers `{ published, retries, outcome, reason? }`: outcome is `published`, `deadlock` (every re-send lost a deadlock too), `error`
  * (another answer, not re-sent) or `indeterminate` (no answer arrived, not re-sent). `retries` is the number of re-sends: `sends()`
  * (publishOnceClient's wire count) when given, otherwise the number of `post` calls.

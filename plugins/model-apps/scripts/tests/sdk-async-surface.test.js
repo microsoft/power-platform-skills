@@ -48,7 +48,8 @@ const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE_TEXT = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.core.cjs');
 const SCRIPTS_DIR = path.resolve(__dirname, '..');
 
 // The generic-surface methods that became async. Keep in sync with the dynamic check below — that
@@ -580,16 +581,19 @@ test('a STALE_ARTIFACT from the async surface HALTS the build (fails closed, wit
     'the failure is reported on the phase, not swallowed');
 });
 
-test('the committed bundle MATCHES its recorded provenance (a bundle-only change cannot go unnoticed)', () => {
+// The v1 bundle the tests keep as the oracle for behaviour. The v2 SDK's files (core, Node adapters, declarations) are checked against
+// PROVENANCE.v2.json's per-file hashes in vendor-sdk-v2-split.test.js.
+for (const [provName, bundleName] of [['PROVENANCE.json', 'cds-maker-sdk.cjs']]) {
+test(`the committed bundle MATCHES its recorded provenance (a bundle-only change cannot go unnoticed): ${bundleName}`, () => {
   // Provenance that is not checked against the artifact is decoration. Without this, someone could
   // rebuild or hand-edit the bundle and leave PROVENANCE.json describing the previous one — which
   // is a more convincing version of exactly the failure that motivated the file: a committed bundle
   // whose stated origin was not its real origin.
-  const provPath = path.resolve(__dirname, '..', 'vendor', 'PROVENANCE.json');
+  const provPath = path.resolve(__dirname, '..', 'vendor', provName);
   assert.ok(fs.existsSync(provPath), 'the vendored bundle ships a PROVENANCE.json');
   const prov = JSON.parse(fs.readFileSync(provPath, 'utf8'));
 
-  const bytes = fs.readFileSync(BUNDLE);
+  const bytes = fs.readFileSync(path.resolve(__dirname, '..', 'vendor', bundleName));
   // Hash the LF-NORMALISED content, not the raw bytes.
   //
   // The raw bytes are not stable across platforms: git's end-of-line normalisation rewrites LF to
@@ -626,6 +630,7 @@ test('the committed bundle MATCHES its recorded provenance (a bundle-only change
   // change title, which can even carry a merge tool's PR id. The build no longer writes one; this keeps one from coming back.
   assert.strictEqual('subject' in prov, false, 'PROVENANCE.json carries no commit subject: the SHA is what identifies the source');
 });
+}
 
 test('the real vendored bundle agrees with ASYNC_SDK_METHODS (no drift in either direction)', async () => {
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
@@ -670,20 +675,22 @@ test('the real vendored bundle agrees with ASYNC_SDK_METHODS (no drift in either
     // messages stated the opposite of the truth. The counter-example is now a genuinely
     // synchronous method, probed WITHOUT `await`.
     // The counter-example that makes "in either direction" true rather than a slogan, probed WITHOUT
-    // `await` so the check can actually fail. `assignMissingIds` is one of only three genuinely
-    // synchronous methods left on the bundle (with `assertLanguageMatches`/`assertStructurallyValid`)
-    // — measured by calling every SDK method and classifying the return.
+    // `await` so the check can actually fail. On the v2-backed SDK every member the plugin calls is
+    // async except `setHeaderAndNavigationRefresh`, which validates its argument and throws
+    // synchronously, as it did on v1 (the v1 counter-example, `assignMissingIds`, is not a member the
+    // plugin calls and is not exposed).
     //
     // Asserted to EXIST rather than guarded with `typeof`: a guarded probe silently becomes a no-op
     // the moment the method is renamed, which is exactly how the previous version of this check
     // rotted.
-    const stillSync = 'assignMissingIds';
+    const stillSync = 'setHeaderAndNavigationRefresh';
     assert.strictEqual(typeof sdk[stillSync], 'function',
       `${stillSync} must exist on the bundle — this counter-example is the only thing proving the async list is not just "everything"`);
-    const syncReturn = sdk[stillSync]({ tabs: [] });
-    assert.ok(!(syncReturn && typeof syncReturn.then === 'function'),
-      `${stillSync} is still synchronous. If it became async, its un-awaited call sites become the same `
-      + 'silent-corruption bug the list above exists to prevent — add it to ASYNC_SDK_METHODS and await it.');
+    let threw = null;
+    try { sdk[stillSync]('11111111-1111-1111-1111-111111111111', 'not a boolean'); } catch (error) { threw = error; }
+    assert.ok(threw && threw.code === 'VALIDATION_ERROR',
+      `${stillSync} still refuses a bad argument synchronously. If it became async, its refusal arrives as a rejection — `
+      + 'add it to ASYNC_SDK_METHODS and await it.');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -983,7 +990,8 @@ test('the guard check has nothing to say about a file that makes no workspace or
 
 test('every CLI that mints a throwaway workspace constructs the SDK INSIDE its cleanup guard', () => {
   const dir = path.join(__dirname, '..');
-  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.js'));
+  // The build's SDK construction lives in its ambient host (host/ambient-build-host.js), so host/ is scanned beside the entry points.
+  const files = [...fs.readdirSync(dir).filter((f) => f.endsWith('.js')), ...fs.readdirSync(path.join(dir, 'host')).filter((f) => f.endsWith('.js')).map((f) => `host/${f}`)];
   const checked = [];
   for (const file of files) {
     const src = fs.readFileSync(path.join(dir, file), 'utf8');
@@ -995,7 +1003,7 @@ test('every CLI that mints a throwaway workspace constructs the SDK INSIDE its c
   }
   // A scan that matches nothing "passes" forever. These are the seven entry points that own a
   // throwaway workspace today, named below as well as counted, so that none can drop out of the scan while the count still holds.
-  const entryPoints = ['ai-preflight.js', 'build-model-app.js', 'download-model-app.js', 'provision-entities.js', 'provision-solution.js', 'teardown-model-app.js', 'verify-model-app.js'];
+  const entryPoints = ['ai-preflight.js', 'host/ambient-build-host.js', 'download-model-app.js', 'provision-entities.js', 'provision-solution.js', 'teardown-model-app.js', 'verify-model-app.js'];
   for (const entry of entryPoints) assert.ok(checked.includes(entry), `${entry} was not scanned; scanned ${checked.join(', ')}`);
   assert.ok(checked.length >= entryPoints.length, `expected to scan at least ${entryPoints.length} entry points, scanned ${checked.length}: ${checked.join(', ')}`);
 });

@@ -297,7 +297,12 @@ test('a publish deadlock (SQL 1205) gets a wait-and-retry hint instead of the ge
       stderr: '',
     }),
     // No Dataverse client can be made (no token), so the publish is not re-sent and pac's failure is reported with its hint.
-    makePcfSdk: () => { throw new Error('az token unavailable'); },
+    requires: {
+      './lib/pcf-publish-retry': {
+        ...require('../lib/pcf-publish-retry.js'),
+        publishOnceClient: () => { throw new Error('az token unavailable'); },
+      },
+    },
   });
 
   assert.equal(cli.exitCode, 1);
@@ -327,20 +332,21 @@ const wireJson = (statusCode, error) => ({ statusCode, headers: { 'content-type'
 const deadlockAnswer = () => wireJson(500, { code: '0x80044150', message: ` ${DEADLOCK_TEXT.replace('Error:  ', '')}` });
 const publishedAnswer = () => ({ statusCode: 204, headers: {}, body: '' });
 
-// Runs a push whose publish re-send goes through the REAL stack: publishOnceClient, the shared HTTP client (sdk-http-client.js),
-// makePcfSdk and the vendored SDK. Only the token, the transport and the waits are faked. `answers` are the transport's answers to each
+// Runs a push whose publish re-send goes through the REAL stack: publishOnceClient and the shared HTTP client (sdk-http-client.js). Only
+// the token, the transport and the waits are faked. `answers` are the transport's answers to each
 // PublishAllXml in order (the last one repeats), so `posts` is what reached the wire, including any re-send a lower layer would add.
 // Any other request fails the test: the re-send must send nothing but the publish.
 async function runPublishRetry(name, answers, overrides = {}, clientDeps = {}) {
   const projectDir = makeProject(name);
   const posts = [];
   const sleeps = [];
+  const urls = [];
   const realRetry = require('../lib/pcf-publish-retry.js');
-  const { makePcfSdk } = require('../lib/pcf-dataverse.js');
   const request = async ({ method, url, body }) => {
     const pathname = new URL(url).pathname.replace(/^\/api\/data\/v[\d.]+/, '');
     if (!(method === 'POST' && pathname === '/PublishAllXml')) throw new Error(`unexpected request ${method} ${pathname}`);
     posts.push([method, pathname, body]);
+    urls.push(url);
     return answers[Math.min(posts.length - 1, answers.length - 1)];
   };
   const cli = await run([
@@ -349,7 +355,6 @@ async function runPublishRetry(name, answers, overrides = {}, clientDeps = {}) {
     '--publisher-prefix', 'abc',
   ], {
     runPac: publishDeadlockPac,
-    makePcfSdk: (env, workspace, httpClient) => makePcfSdk(env, workspace, httpClient),
     requires: {
       './lib/pcf-publish-retry': {
         ...realRetry,
@@ -364,15 +369,16 @@ async function runPublishRetry(name, answers, overrides = {}, clientDeps = {}) {
     },
     ...overrides,
   });
-  return { cli, projectDir, posts, sleeps };
+  return { cli, projectDir, posts, sleeps, urls };
 }
 
 test('a publish deadlock is re-sent as PublishAllXml once and the push then succeeds without re-running pac', async () => {
-  const { cli, posts, sleeps } = await runPublishRetry('publish-retry-ok', [publishedAnswer()]);
+  const { cli, posts, sleeps, urls } = await runPublishRetry('publish-retry-ok', [publishedAnswer()]);
 
   assert.equal(cli.exitCode, 0);
   assert.equal(cli.calls.filter((call) => call[0] === 'runPac').length, 1);
   assert.deepEqual(posts, [['POST', '/PublishAllXml', '{}']]);
+  assert.deepEqual(urls, ['https://contoso.crm.dynamics.com/api/data/v9.0/PublishAllXml'], 'the URL the SDK\'s raw post sent before');
   assert.deepEqual(sleeps, [5000]);
   const payload = JSON.parse(cli.stdoutText());
   assert.equal(payload.ok, true);

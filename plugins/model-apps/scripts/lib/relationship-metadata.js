@@ -171,7 +171,7 @@ async function readRelationshipsOf(client, entityLogical, kind, cache, options) 
 }
 
 // readRelationshipsOf's lookup-details mode, for lookup discovery only. Differences from the default read, each deliberate:
-//   - every page of the collection is read (lib/app-components.js collectionRows: absolute continuations through getAbsolute, a
+//   - every page of the collection is read (engine/features/app/app-components.js collectionRows: absolute continuations through getAbsolute, a
 //     repeated or malformed link and a failed or malformed page refused), because a lookup's candidate paths are proven complete
 //     only by the whole answer — one failed page fails the read, never a shorter list;
 //   - a 404 for the table is a FAILURE (`tableMissing: true` beside `ok: false`): the default read's "no such table, no
@@ -190,7 +190,7 @@ async function readLookupDetails(client, logical, cache) {
   };
   // Required here rather than at the top: only lookup discovery pages a relationship collection, and the default read's callers
   // (the build, verify) need not load the app-component readers for it.
-  const { collectionRows } = require('./app-components.js');
+  const { collectionRows } = require('../../engine/features/app/app-components.js');
   // The last answer collectionRows was given, so a refusal is reported in the platform's words (both envelopes) and with its code.
   let last = null;
   const settle = async (request) => {

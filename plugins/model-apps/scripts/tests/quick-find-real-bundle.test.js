@@ -12,7 +12,7 @@ const {
   expectedQuickFindProjection,
   planQuickFind,
   applyQuickFind,
-} = require('../lib/quick-find.js');
+} = require('../../engine/features/views/quick-find.js');
 
 const QF_ID = '11111111-0000-4000-8000-000000000004';
 const ACTIVE_ID = '11111111-0000-4000-8000-000000000000';

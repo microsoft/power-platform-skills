@@ -358,7 +358,7 @@ async function workspaceBindingNote(probeSdk, ctx) {
     failure = err;
   }
   try {
-    if (failure && failure.code === WORKSPACE_NOT_INITIALIZED) return null;
+    if (failure && (failure.code === WORKSPACE_NOT_INITIALIZED || failure.code === WORKSPACE_PROBE_READ_ONLY)) return null;
     const facts = bindingFacts(failure, ctx);
     return facts ? describeBinding(facts, { preview: true }).join('\n') : null;
   } catch {
@@ -366,4 +366,37 @@ async function workspaceBindingNote(probeSdk, ctx) {
   }
 }
 
-module.exports = { WORKSPACE_ORG_MISMATCH, WORKSPACE_MANIFEST_INVALID, isWorkspaceOrgMismatch, workspaceBindingError, workspaceBindingNote };
+// The folder a dry run asks about, as a store that can be read and never written. The SDK's authoring session CREATES a workspace
+// the first time it is used on a folder that holds none (it initialises the folder — the kind folders and a manifest.json bound to
+// the session's environment — where the earlier SDK refused with WORKSPACE_NOT_INITIALIZED), so a probe over the plain store would
+// bind the folder to the environment it only previewed. Over this one that first write is refused with WORKSPACE_PROBE_READ_ONLY,
+// which workspaceBindingNote reads as "no workspace yet". Only the SDK's documented storage seam is used:
+//   readText, writeTextAtomic, deleteFile, deleteByPrefix  (required)   ensureContainer, exists  (optional, kept only when present)
+const WORKSPACE_PROBE_READ_ONLY = 'WORKSPACE_PROBE_READ_ONLY';
+function readOnlyWorkspaceStorage(storage) {
+  const refuse = async () => { throw Object.assign(new Error('the dry run reads the app folder\'s workspace and never writes to it'), { code: WORKSPACE_PROBE_READ_ONLY }); };
+  const store = { readText: (key) => storage.readText(key), writeTextAtomic: refuse, deleteFile: refuse, deleteByPrefix: refuse };
+  if (typeof storage.ensureContainer === 'function') store.ensureContainer = refuse;
+  if (typeof storage.exists === 'function') store.exists = (key) => storage.exists(key);
+  return store;
+}
+
+// The preview's question about the app folder, asked by a probe SDK made here over a read-only view of `storage` and disposed when
+// done: the SDK's authoring session holds the store it is given until disposed. Advisory only, like workspaceBindingNote — a probe
+// that cannot even be made gives no note, because nothing here may stop a preview.
+async function probeWorkspaceBindingNote(createMakerSdk, storage, { env, workspaceDir, httpClient }) {
+  let probe;
+  try {
+    probe = createMakerSdk({ workspaceStorage: readOnlyWorkspaceStorage(storage), instanceUrl: env, httpClient });
+    return await workspaceBindingNote(probe, { env, workspaceDir });
+  } catch {
+    return null;
+  } finally {
+    if (probe && typeof probe.dispose === 'function') probe.dispose();
+  }
+}
+
+module.exports = {
+  WORKSPACE_ORG_MISMATCH, WORKSPACE_MANIFEST_INVALID, WORKSPACE_PROBE_READ_ONLY, isWorkspaceOrgMismatch, workspaceBindingError, workspaceBindingNote,
+  readOnlyWorkspaceStorage, probeWorkspaceBindingNote,
+};

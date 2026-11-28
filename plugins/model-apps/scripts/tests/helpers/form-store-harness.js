@@ -9,7 +9,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../../vendor/cds-maker-sdk.cjs');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../lib/sdk-bundle.js');
 const { verifySpec } = require('../../lib/verify-spec.js');
 const { readerFor } = require('../../verify-model-app.js');
 const { EXPORT_PATH } = require('./translation-export.js');
@@ -108,7 +108,8 @@ function createHarness({ formId = guid(1), entity = 'new_ticket', formName = 'Ma
     return { sdk, mutations, dir };
   };
   const cleanup = () => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); };
-  return { store, writes, reads, exportsAsked, freshSdk, cleanup, formId, entity, attributes };
+  // `httpClient` is the stub itself, for a test that serves it behind a transport of its own.
+  return { store, writes, reads, exportsAsked, freshSdk, cleanup, formId, entity, attributes, httpClient };
 }
 
 // Put a form on the server the way the engine's create does — a minimal artifact, each compiled tab added

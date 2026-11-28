@@ -9,7 +9,7 @@ const { makeTempDir } = require('./temp-dirs.js');
 const { ORIGIN, createManagedWire } = require('./managed-wire.js');
 const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
 const { withDashboardWorkspaceScope } = require('../../lib/dashboard-recovery-workspace.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../../vendor/cds-maker-sdk.cjs');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../lib/sdk-bundle.js');
 const { openManagedContext } = require('../../lib/managed-bindings.js');
 const { createPublicationBarrier } = require('../../lib/publication-barrier.js');
 const { createIntentCatalog } = require('../../lib/creates-catalog.js');
@@ -57,7 +57,7 @@ async function makerRun({ wire = createManagedWire(), dir = makeTempDir('dash-se
     }
     : observed;
   const httpClient = createAzHttpClient(ORIGIN, { getToken: () => 'x'.repeat(40), request: barrier.gateRequest(transport), sleep: async () => {} });
-  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(workspaceDir), instanceUrl: ORIGIN, httpClient });
+  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(workspaceDir), instanceUrl: ORIGIN, httpClient, languageCode: 1033 });
   await sdk.initWorkspace();
   const { store } = openManagedContext({ workspaceDir: dir, environment: ENV, appUniqueName: APP, solutionUniqueName: SOL, barrier, ...(deps ? { deps } : {}) });
   return { wire, barrier, sdk, dir, store, observer, workspaceDir };

@@ -13,7 +13,7 @@
 // The bundle is the real one, over the plugin's own transport and the fake org of helpers/fake-apps-org.js. What the fake org does not model — the app's layer key, its sitemap component (componenttype 62), the page
 // manifest, the web resource and solution deletes, and a read capped at one row — is answered by the test, as in teardown-never-published-real-bundle.test.js.
 //
-// The navigation is read by ONE strict XML reader (lib/strict-xml.js; the section "One strict reader for the navigation" below): the markers of one kind of construct inside another are data, and a sitemap that is not one
+// The navigation is read by ONE strict XML reader (engine/codec/strict-xml.js; the section "One strict reader for the navigation" below): the markers of one kind of construct inside another are data, and a sitemap that is not one
 // well-formed document is unreadable before any page is recorded as the app's. tests/strict-xml-oracle.test.js holds that reader to the parser the SDK itself reads the sitemap with.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -23,7 +23,7 @@ const path = require('node:path');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
 const { runTeardown } = require('../lib/sdk-teardown.js');
-const { manifestResourceName } = require('../lib/page-manifest.js');
+const { manifestResourceName } = require('../../engine/features/pages/manifest.js');
 const { createFakeAppsOrg, json } = require('./helpers/fake-apps-org.js');
 const { assertGolden } = require('./helpers/golden.js');
 const { appSitemapLinkRows } = require('./helpers/app-sitemap-link-rows.js');
@@ -394,6 +394,7 @@ for (const [route, setup] of PROOF_ROUTES) {
 // plus that owner's current app: six reads replace one name lookup, net +5. The plugin's published/saved
 // navigation proof and every write stay unchanged. A refused saved-layer proof still stops before the
 // SDK delete and gains no reads. Pin all three sequences, not just a larger request ceiling.
+// The v2 SDK keeps a table's EntitySetName for one public call; the engine keeps it for the run, so each table's set name is read once.
 const requestLog = (org) => org.requests.map((r) => (r.operations ? `${r.method} ${r.path} [${r.operations.map((op) => `${op.method} ${op.path}`).join(', ')}]` : `${r.method} ${r.path}`));
 const REFUSED_SAVED_LAYER = (req) => (req.method === 'GET' && req.path.startsWith('/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple')
   ? json(503, { error: { message: 'Offline refusal' } }) : null);

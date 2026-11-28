@@ -1,0 +1,752 @@
+{
+  "contract/file-not-found": {
+    "argv": [
+      "--file",
+      "missing.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/missing.tsx\",\"problems\":[\"file was never written\"]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/file-with-bom": {
+    "argv": [
+      "--file",
+      "page.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/page.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/file-without-value": {
+    "argv": [
+      "--file"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"problems\":[\"--file is required\"]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"problems\":[\"--file is required\"]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/stamp-without-file": {
+    "argv": [
+      "--stamp"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"action\":\"stamp\",\"problems\":[\"--file is required\"]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/unknown-flag": {
+    "argv": [
+      "--bogus"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"problems\":[\"--file is required\"]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/1-account-card-gallery/page.tsx": {
+    "argv": [
+      "--file",
+      "in/1-account-card-gallery/page.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/1-account-card-gallery/page.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/1-account-cards-verified-columns/account-gallery.tsx": {
+    "argv": [
+      "--file",
+      "in/1-account-cards-verified-columns/account-gallery.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/1-account-cards-verified-columns/account-gallery.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/10-identity-mismatch-proceeds/widgets.tsx": {
+    "argv": [
+      "--file",
+      "in/10-identity-mismatch-proceeds/widgets.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/10-identity-mismatch-proceeds/widgets.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/11-recruitment-multi-page/candidate-list.tsx": {
+    "argv": [
+      "--file",
+      "in/11-recruitment-multi-page/candidate-list.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/11-recruitment-multi-page/candidate-list.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/11-recruitment-multi-page/hiring-metrics.tsx": {
+    "argv": [
+      "--file",
+      "in/11-recruitment-multi-page/hiring-metrics.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/11-recruitment-multi-page/hiring-metrics.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/11-recruitment-multi-page/interview-schedule.tsx": {
+    "argv": [
+      "--file",
+      "in/11-recruitment-multi-page/interview-schedule.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/11-recruitment-multi-page/interview-schedule.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/11-recruitment-pages-real/candidate-list.tsx": {
+    "argv": [
+      "--file",
+      "in/11-recruitment-pages-real/candidate-list.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/11-recruitment-pages-real/candidate-list.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/11-recruitment-pages-real/hiring-metrics-dashboard.tsx": {
+    "argv": [
+      "--file",
+      "in/11-recruitment-pages-real/hiring-metrics-dashboard.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/11-recruitment-pages-real/hiring-metrics-dashboard.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/11-recruitment-pages-real/interview-schedule.tsx": {
+    "argv": [
+      "--file",
+      "in/11-recruitment-pages-real/interview-schedule.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/11-recruitment-pages-real/interview-schedule.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/12-account-plan-revision/account-list.tsx": {
+    "argv": [
+      "--file",
+      "in/12-account-plan-revision/account-list.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/12-account-plan-revision/account-list.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/13-contact-localization/page.tsx": {
+    "argv": [
+      "--file",
+      "in/13-contact-localization/page.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/13-contact-localization/page.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/14-account-list-edit-collision/account-edit.tsx": {
+    "argv": [
+      "--file",
+      "in/14-account-list-edit-collision/account-edit.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/14-account-list-edit-collision/account-edit.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/14-account-list-edit-collision/account-list.tsx": {
+    "argv": [
+      "--file",
+      "in/14-account-list-edit-collision/account-list.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/14-account-list-edit-collision/account-list.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/14-account-list-edit-collision/before/account-edit.tsx": {
+    "argv": [
+      "--file",
+      "in/before/account-edit.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/before/account-edit.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/14-account-list-edit-collision/before/account-list.tsx": {
+    "argv": [
+      "--file",
+      "in/before/account-list.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/before/account-list.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/15-support-tickets-real/support-tickets.tsx": {
+    "argv": [
+      "--file",
+      "in/15-support-tickets-real/support-tickets.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/15-support-tickets-real/support-tickets.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/16-account-list/account-list.tsx": {
+    "argv": [
+      "--file",
+      "in/16-account-list/account-list.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/16-account-list/account-list.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/17-weather-mock-data/weather-dashboard.tsx": {
+    "argv": [
+      "--file",
+      "in/17-weather-mock-data/weather-dashboard.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/17-weather-mock-data/weather-dashboard.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/18-sharepoint-connectors/sharepoint-docs.tsx": {
+    "argv": [
+      "--file",
+      "in/18-sharepoint-connectors/sharepoint-docs.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/18-sharepoint-connectors/sharepoint-docs.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/19-add-weather-connector/weather-panel.tsx": {
+    "argv": [
+      "--file",
+      "in/19-add-weather-connector/weather-panel.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/19-add-weather-connector/weather-panel.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/2-mock-dashboard-real/sales-dashboard.tsx": {
+    "argv": [
+      "--file",
+      "in/2-mock-dashboard-real/sales-dashboard.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/2-mock-dashboard-real/sales-dashboard.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/2-mock-dashboard/dashboard.tsx": {
+    "argv": [
+      "--file",
+      "in/2-mock-dashboard/dashboard.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/2-mock-dashboard/dashboard.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/20-upload-preservation/revenue.tsx": {
+    "argv": [
+      "--file",
+      "in/20-upload-preservation/revenue.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/20-upload-preservation/revenue.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/22-navigation-contract/before/overview.tsx": {
+    "argv": [
+      "--file",
+      "in/before/overview.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/before/overview.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/22-navigation-contract/before/pet-gallery.tsx": {
+    "argv": [
+      "--file",
+      "in/before/pet-gallery.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/before/pet-gallery.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/22-navigation-contract/before/pet.tsx": {
+    "argv": [
+      "--file",
+      "in/before/pet.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/before/pet.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/22-navigation-contract/overview.tsx": {
+    "argv": [
+      "--file",
+      "in/22-navigation-contract/overview.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/22-navigation-contract/overview.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/22-navigation-contract/pet-gallery.tsx": {
+    "argv": [
+      "--file",
+      "in/22-navigation-contract/pet-gallery.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/22-navigation-contract/pet-gallery.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/22-navigation-contract/pet.tsx": {
+    "argv": [
+      "--file",
+      "in/22-navigation-contract/pet.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/22-navigation-contract/pet.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/23-worker-completeness/page.tsx": {
+    "argv": [
+      "--file",
+      "in/23-worker-completeness/page.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/23-worker-completeness/page.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/24-custom-api-lifecycle/page.tsx": {
+    "argv": [
+      "--file",
+      "in/24-custom-api-lifecycle/page.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/24-custom-api-lifecycle/page.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/24-custom-api-lifecycle/stages/with-api.tsx": {
+    "argv": [
+      "--file",
+      "in/stages/with-api.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/stages/with-api.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/25-solution-package/list.tsx": {
+    "argv": [
+      "--file",
+      "in/25-solution-package/list.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/25-solution-package/list.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/25-solution-package/metrics.tsx": {
+    "argv": [
+      "--file",
+      "in/25-solution-package/metrics.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/25-solution-package/metrics.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/25-solution-package/schedule.tsx": {
+    "argv": [
+      "--file",
+      "in/25-solution-package/schedule.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/25-solution-package/schedule.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/26-customer-lookup/customer-lookup.tsx": {
+    "argv": [
+      "--file",
+      "in/26-customer-lookup/customer-lookup.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/26-customer-lookup/customer-lookup.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/27-page-error-helper/order-approvals.tsx": {
+    "argv": [
+      "--file",
+      "in/27-page-error-helper/order-approvals.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/27-page-error-helper/order-approvals.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/3-contacts-edit-search-sort/before/page.tsx": {
+    "argv": [
+      "--file",
+      "in/before/page.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/before/page.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/3-contacts-edit-search-sort/page.tsx": {
+    "argv": [
+      "--file",
+      "in/3-contacts-edit-search-sort/page.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/3-contacts-edit-search-sort/page.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/4-case-wizard/page.tsx": {
+    "argv": [
+      "--file",
+      "in/4-case-wizard/page.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/4-case-wizard/page.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/5-kanban-task-board/task-board.tsx": {
+    "argv": [
+      "--file",
+      "in/5-kanban-task-board/task-board.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/5-kanban-task-board/task-board.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/6-traffic-analytics-mock/traffic-dashboard.tsx": {
+    "argv": [
+      "--file",
+      "in/6-traffic-analytics-mock/traffic-dashboard.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/6-traffic-analytics-mock/traffic-dashboard.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/7-job-candidates-new-entities/page.tsx": {
+    "argv": [
+      "--file",
+      "in/7-job-candidates-new-entities/page.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/7-job-candidates-new-entities/page.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/7-job-candidates-verified-columns/job-candidates.tsx": {
+    "argv": [
+      "--file",
+      "in/7-job-candidates-verified-columns/job-candidates.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/7-job-candidates-verified-columns/job-candidates.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/8-account-metrics-new-app/account-metrics.tsx": {
+    "argv": [
+      "--file",
+      "in/8-account-metrics-new-app/account-metrics.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/8-account-metrics-new-app/account-metrics.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/9-project-tracker-new-entities/project-tracker.tsx": {
+    "argv": [
+      "--file",
+      "in/9-project-tracker-new-entities/project-tracker.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/9-project-tracker-new-entities/project-tracker.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/stable-turn-retry/ordinary/revenue.tsx": {
+    "argv": [
+      "--file",
+      "in/ordinary/revenue.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/ordinary/revenue.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/stable-turn-retry/revenue.tsx": {
+    "argv": [
+      "--file",
+      "in/stable-turn-retry/revenue.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/stable-turn-retry/revenue.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "mutation/empty-file": {
+    "argv": [
+      "--file",
+      "page.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/page.tsx\",\"problems\":[\"file is empty\"]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "mutation/no-default-export": {
+    "argv": [
+      "--file",
+      "page.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/page.tsx\",\"problems\":[\"no complete default export — no real `export default` (or `export { X as default }`), or the file ends inside it, so the host cannot mount the page\"]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "mutation/truncated": {
+    "argv": [
+      "--file",
+      "page.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/page.tsx\",\"problems\":[\"no complete default export — no real `export default` (or `export { X as default }`), or the file ends inside it, so the host cannot mount the page\",\"unbalanced brackets — the file looks truncated\",\"stops mid-statement — the file looks truncated\"]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "sample/1-account-grid.tsx": {
+    "argv": [
+      "--file",
+      "in/samples/1-account-grid.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/samples/1-account-grid.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "sample/10-detail-with-pageinput.tsx": {
+    "argv": [
+      "--file",
+      "in/samples/10-detail-with-pageinput.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/samples/10-detail-with-pageinput.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "sample/11-kanban-with-dnd.tsx": {
+    "argv": [
+      "--file",
+      "in/samples/11-kanban-with-dnd.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/samples/11-kanban-with-dnd.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "sample/12-dialog-form-overlay.tsx": {
+    "argv": [
+      "--file",
+      "in/samples/12-dialog-form-overlay.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/samples/12-dialog-form-overlay.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "sample/13-custom-api-invocation.tsx": {
+    "argv": [
+      "--file",
+      "in/samples/13-custom-api-invocation.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/samples/13-custom-api-invocation.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "sample/2-wizard-multi-step.tsx": {
+    "argv": [
+      "--file",
+      "in/samples/2-wizard-multi-step.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/samples/2-wizard-multi-step.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "sample/3-account-crud-dataverse.tsx": {
+    "argv": [
+      "--file",
+      "in/samples/3-account-crud-dataverse.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/samples/3-account-crud-dataverse.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "sample/4-file-upload.tsx": {
+    "argv": [
+      "--file",
+      "in/samples/4-file-upload.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/samples/4-file-upload.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "sample/5-navigation-sidebar.tsx": {
+    "argv": [
+      "--file",
+      "in/samples/5-navigation-sidebar.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/samples/5-navigation-sidebar.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "sample/6-comprehensive-form.tsx": {
+    "argv": [
+      "--file",
+      "in/samples/6-comprehensive-form.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/samples/6-comprehensive-form.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "sample/7-responsive-cards.tsx": {
+    "argv": [
+      "--file",
+      "in/samples/7-responsive-cards.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/samples/7-responsive-cards.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "sample/8-dashboard-with-charts.tsx": {
+    "argv": [
+      "--file",
+      "in/samples/8-dashboard-with-charts.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/samples/8-dashboard-with-charts.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "sample/9-list-with-caching.tsx": {
+    "argv": [
+      "--file",
+      "in/samples/9-list-with-caching.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/samples/9-list-with-caching.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "stamp/never-written-since": {
+    "argv": [
+      "--file",
+      "wd/page.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/wd/page.tsx\",\"problems\":[]}\n",
+    "stderr": "",
+    "files": {
+      "wd/.page.tsx.dispatch-stamp.json": "removed"
+    }
+  },
+  "stamp/not-there-yet": {
+    "argv": [
+      "--file",
+      "wd/page.tsx",
+      "--stamp"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"action\":\"stamp\",\"filePath\":\"<RUN>/wd/page.tsx\",\"existed\":false}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "stamp/other-page": {
+    "argv": [
+      "--file",
+      "wd/page.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/wd/page.tsx\",\"problems\":[\"the dispatch stamp belongs to another page; stamp the page again before its next write\"]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "stamp/sample": {
+    "argv": [
+      "--file",
+      "wd/page.tsx",
+      "--stamp"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"action\":\"stamp\",\"filePath\":\"<RUN>/wd/page.tsx\",\"existed\":true}\n",
+    "stderr": "",
+    "files": {
+      "wd/.page.tsx.dispatch-stamp.json": "bb4f8092758d1c92f142f3043736910a4a618704613fc7dbf6260f896d5d4d45"
+    }
+  },
+  "stamp/unreadable-stamp": {
+    "argv": [
+      "--file",
+      "wd/page.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/wd/page.tsx\",\"problems\":[\"the dispatch stamp could not be read (<JSON.parse error>); stamp the page again before its next write\"]}\n",
+    "stderr": "",
+    "files": {}
+  }
+}

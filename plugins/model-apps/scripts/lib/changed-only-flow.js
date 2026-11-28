@@ -22,16 +22,16 @@
 // sequencing is testable offline without a live env.
 
 const { annotateContentHashes } = require('./content-hash.js');
-const { classifyChanges } = require('./classify-changes.js');
+const { classifyChanges } = require('../../engine/build/changed-only/classify.js');
 const snap = require('./apply-snapshot.js');
 const store = require('./apply-snapshot-store.js');
-const { indexArtifacts } = require('./apply-snapshot-index.js');
-const { ownValue } = require('./own-keys.js');
+const { indexArtifacts } = require('../../engine/build/changed-only/snapshot-index.js');
+const { ownValue } = require('../../engine/support/own-keys.js');
 const { odataLit } = require('./odata.js');
 // The app's build lease (lib/app-operation-lease.js), and the one derivation of the app's unique name it is keyed by.
 const { withAppBuildLease, applyWorkspaceOf } = require('./app-operation-lease.js');
-const { appUniqueName } = require('./sdk-build.js');
-const { usesCommandStates } = require('./command-state-contract.js');
+const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
+const { usesCommandStates } = require('../../engine/contract/command-state-contract.js');
 const { assertConfigurationCreatesClear } = require('./configuration-create-guard.js');
 
 // Why a changed-only apply runs whole while protected configuration is in play (the decision's reason, printed and in the result).
@@ -174,7 +174,7 @@ function assembleFastSnapshot({ snapshot, annotatedSpec, created, pageKeys, gene
   if (!env.artifacts) env.artifacts = {};
   if (!env.artifacts.pages) env.artifacts.pages = {};
   const selected = new Set(pageKeys || []);
-  // Each map is read by the page's key as an OWN entry (lib/own-keys.js): a key can be `constructor`, which a plain object — the
+  // Each map is read by the page's key as an OWN entry (engine/support/own-keys.js): a key can be `constructor`, which a plain object — the
   // snapshot's parsed JSON, or the `{}` of a build that measured no deployed hash — answers with the Object function, and that
   // function would be recorded as the page's id or deployed hash (and then dropped from the JSON written to disk).
   const deployedShas = (created && created.pageDeployedShas) || {};
@@ -216,13 +216,13 @@ function deployedPageKeys(snapshot) {
 // the running build is about to change. Everything below runs under the lease, and the builds it starts borrow it: one lease for the whole flow,
 // let go when it returns or throws. The workspace is resolved once (lib/app-operation-lease.js applyWorkspaceOf), so the lease and the flow name
 // the same folder.
-async function runChangedOnlyApply({ spec, opts, deps }) {
+async function runChangedOnlyApply({ spec, opts, deps, engineRoute = false }) {
   const ws = applyWorkspaceOf(opts);
   return withAppBuildLease({ workspaceDir: ws, appUniqueName: appUniqueName(spec), buildLease: opts.buildLease, warn: deps.warn },
-    (buildLease) => runChangedOnlyApplyHeld({ spec, opts: { ...opts, workspaceDir: ws, buildLease }, deps }));
+    (buildLease) => runChangedOnlyApplyHeld({ spec, opts: { ...opts, workspaceDir: ws, buildLease }, deps, engineRoute }));
 }
 
-async function runChangedOnlyApplyHeld({ spec, opts, deps }) {
+async function runChangedOnlyApplyHeld({ spec, opts, deps, engineRoute }) {
   const log = deps.log || (() => {});
   const ws = opts.workspaceDir;
   // #807: the configuration create receipt guard, first, under the lease: before the snapshot is read, so no no-op, fast apply or
@@ -441,14 +441,21 @@ async function runChangedOnlyApplyHeld({ spec, opts, deps }) {
     }
     expectedGen = claim.generation;
   }
-  const { r, moved } = await buildHolding(ws, expectedGen, log, () => deps.buildModelApp(spec, fullApplyOpts(opts), deps.buildDeps));
+  // On the engine route (the caller says so, so today's route reads its deps as it always has) the identity a fresh baseline records is read by a Before the build
+  // hands that end, in the root's last lease, and never after the root has ended. It reads only for an app that had no id when the flow
+  // started, and only while the generation is still the one this run holds; a Before that did not read leaves the identity as it was.
+  let endIdentity = null;
+  const engineDeps = engineRoute && { ...deps.buildDeps, before: async (lease) => {
+    if (!live.appId && generationOnDisk(ws) === expectedGen) endIdentity = await deps.resolveLiveIdentity(lease);
+  } };
+  const { r, moved } = await buildHolding(ws, expectedGen, log, () => deps.buildModelApp(spec, fullApplyOpts(opts), engineDeps || deps.buildDeps));
   if (r && r.ok && !r.dryRun && (!r.verify || r.verify.ok) && moved) {
     return conflictResult(r, decision, 'build', log);
   } else if (r && r.ok && !r.dryRun && (!r.verify || r.verify.ok)) {
     // Re-resolve identity so a fresh baseline records the now-created appId (the app did not exist before
     // this build). created.app already carries it, so this is belt-and-suspenders.
     let liveForWrite = live;
-    if (!live.appId) { const relive = await deps.resolveLiveIdentity(); if (relive) liveForWrite = relive; }
+    if (!live.appId) { const relive = engineRoute ? endIdentity : await deps.resolveLiveIdentity(); if (relive) liveForWrite = relive; }
     const env = assembleBaselineSnapshot({ annotatedSpec, created: r.created, live: liveForWrite, prior: snapshot, appPreExisted, sampleDataApplied: !!opts.sampleData });
     const wrote = store.casWriteSnapshot(ws, env, expectedGen);
     if (!wrote.ok) {

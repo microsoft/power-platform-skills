@@ -1,0 +1,105 @@
+'use strict';
+// scripts/modelapps.js — one dispatcher for the engine's operations, run in-process. It answers what the per-operation CLIs
+// answer (the build's dry-run payload, the linter's report), and a batch runs several operations in ONE process: the seam a
+// sign-in cache would sit behind (each CLI process signs in again today). No environment is contacted: the plan is offline.
+
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+
+const SCRIPTS = path.resolve(__dirname, '..');
+const SAMPLE = path.resolve(SCRIPTS, '..', 'samples', 'app-spec.project-tracker.json');
+const ENV_URL = 'https://contoso.crm.dynamics.com';
+
+function run(script, args, cwd) {
+  const r = spawnSync(process.execPath, [path.join(SCRIPTS, script), ...args], {
+    cwd,
+    encoding: 'utf8',
+    env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
+  });
+  return { code: r.status, stdout: r.stdout, stderr: r.stderr };
+}
+
+function workdir(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'modelapps-dispatcher-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.copyFileSync(SAMPLE, path.join(dir, 'app-spec.json'));
+  return dir;
+}
+
+const lines = (stdout) => stdout.split('\n').filter(Boolean).map((l) => JSON.parse(l));
+
+test('app.plan through the dispatcher answers what build-model-app.js prints for the same offline dry run', (t) => {
+  const dir = workdir(t);
+  const args = ['--env', ENV_URL, '--spec', '@app-spec.json', '--no-live-plan'];
+  const cli = run('build-model-app.js', args, dir);
+  const viaDispatcher = run('modelapps.js', ['app.plan', ...args], dir);
+  assert.strictEqual(cli.code, 0, cli.stderr);
+  assert.strictEqual(viaDispatcher.code, 0, viaDispatcher.stderr);
+  const [envelope] = lines(viaDispatcher.stdout);
+  assert.strictEqual(envelope.ok, true);
+  assert.deepStrictEqual(envelope.result.payload, JSON.parse(cli.stdout));
+  // The plan the build prints on stderr is printed the same way: the implementation behind the operation is the same code.
+  assert.strictEqual(viaDispatcher.stderr, cli.stderr);
+});
+
+test('spec.lint through the dispatcher answers what lint-app-spec.js --json prints', (t) => {
+  const dir = workdir(t);
+  const cli = run('lint-app-spec.js', ['--json', '--spec', '@app-spec.json'], dir);
+  const [envelope] = lines(run('modelapps.js', ['spec.lint', '--spec', '@app-spec.json'], dir).stdout);
+  assert.deepStrictEqual(envelope.result, JSON.parse(cli.stdout));
+});
+
+test('--batch runs several operations in one process and answers each in order, a bad line in place', (t) => {
+  const dir = workdir(t);
+  const batch = [
+    ['spec.validate', '--spec', '@app-spec.json'],
+    ['spec.render', '--spec', '@app-spec.json', '--view', 'app'],
+    ['app.plan', '--env', ENV_URL, '--spec', '@app-spec.json', '--no-live-plan'],
+    ['app.deploy', '--spec', '@app-spec.json'],
+    ['spec.lint', '--spec', '@app-spec.json', '--profile', 'deploy'],
+  ];
+  fs.writeFileSync(path.join(dir, 'batch.json'), JSON.stringify(batch));
+  const r = run('modelapps.js', ['--batch', '@batch.json'], dir);
+  const envelopes = lines(r.stdout);
+  assert.deepStrictEqual(envelopes.map((e) => [e.op, e.ok]), [
+    ['spec.validate', true], ['spec.render', true], ['app.plan', true], ['app.deploy', false], ['spec.lint', true],
+  ]);
+  assert.strictEqual(envelopes[3].error.code, 'INVALID_INPUT');
+  assert.match(envelopes[3].error.message, /unknown operation 'app\.deploy'/);
+  assert.strictEqual(envelopes[1].result.text, run('preview-app.js', ['app-spec.json'], dir).stdout);
+  // One envelope failed, so the batch exits 1 — set through process.exitCode, after every line was answered.
+  assert.strictEqual(r.code, 1);
+});
+
+test('--describe prints the catalogue the local profile allows', (t) => {
+  const description = JSON.parse(run('modelapps.js', ['--describe'], workdir(t)).stdout);
+  assert.strictEqual(description.profile.name, 'local');
+  assert.deepStrictEqual(description.operations.map((o) => o.id), ['spec.validate', 'spec.lint', 'spec.render', 'app.plan', 'app.verify', 'app.read', 'app.teardown.plan']);
+  for (const id of ['app.read', 'app.teardown.plan']) assert.strictEqual(description.operations.find((o) => o.id === id).native, true, id);
+  // The dispatcher names each native operation it refuses, and the host module holds the command that runs each today: the two agree.
+  assert.deepStrictEqual(Object.keys(require('../host/engine-node-host.js').NATIVE_COMMANDS), description.operations.filter((o) => o.native).map((o) => o.id));
+});
+
+// --describe lists app.read and app.teardown.plan as native: the host's ports come with each call, and this dispatcher supplies none, so it refuses the
+// operation by name (not as unknown) and reads nothing.
+test('a native operation is refused by name: the dispatcher does not supply the ports a native operation needs', (t) => {
+  for (const id of ['app.read', 'app.teardown.plan']) {
+    const r = run('modelapps.js', [id, '--input', '@missing.json'], workdir(t));
+    assert.strictEqual(r.code, 1, id);
+    const envelope = JSON.parse(r.stdout);
+    assert.strictEqual(envelope.error.code, 'INVALID_INPUT', id);
+    assert.match(envelope.error.message, /needs the host's ports for each call/, id);
+    assert.doesNotMatch(envelope.error.message, /unknown operation/, id);
+  }
+});
+
+test('a command line the dispatcher cannot read exits 2 with the reason', (t) => {
+  const r = run('modelapps.js', ['--frobnicate'], workdir(t));
+  assert.strictEqual(r.code, 2);
+  assert.match(r.stderr, /Usage: node modelapps\.js/);
+  assert.strictEqual(r.stdout, '');
+});

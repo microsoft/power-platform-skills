@@ -1,7 +1,7 @@
 'use strict';
 
 // agents/genpage-entity-builder.md Step 4 tells the /genpage entity-builder how to write the input of provision-entities.js. That
-// input is validated by validateProvisionInput (lib/provision-input.js) and built by the same code as an App Spec, so what Step 4 shows
+// input is validated by validateProvisionInput (engine/features/tables/provision-input.js) and built by the same code as an App Spec, so what Step 4 shows
 // has to be what that gate accepts and what the build reads — or the documented path fails before anything is written (a label keyed
 // by a language tag: "'es-ES' is not an LCID"), or builds a column without what the plan asked (a DateTime
 // `format` where the build reads `dateFormat`). These tests read Step 4 itself, fill its placeholders, and run what it shows through
@@ -11,7 +11,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { validateProvisionInput } = require('../lib/provision-input.js');
+const { validateProvisionInput } = require('../../engine/features/tables/provision-input.js');
 const { TYPE_MAP } = require('../lib/app-spec.js');
 const { provisionEntities } = require('../provision-entities.js');
 
@@ -100,7 +100,7 @@ const oneTable = (columns) => ({
 function mockDeps() {
   const created = [];
   const sdk = {
-    queryRecords: async () => [{ solutionid: 's' }], createPublisher: async () => ({ id: 'p' }), createSolution: async () => ({ id: 's' }),
+    queryRecords: async (set) => (set === 'organization' ? [{ languagecode: 1033 }] : [{ solutionid: 's' }]), createPublisher: async () => ({ id: 'p' }), createSolution: async () => ({ id: 's' }),
     createTable: async (o) => ({ logicalName: o.schemaName.toLowerCase(), entitySetName: `${o.schemaName.toLowerCase()}s`, metadataId: `tbl-${o.schemaName}` }),
     updateTable: async () => ({}), updateColumn: async () => ({}),
     createColumn: async (l, o) => { created.push(o); return { logicalName: o.schemaName.toLowerCase(), metadataId: `col-${o.schemaName}` }; },
@@ -108,7 +108,7 @@ function mockDeps() {
     createCustomerColumn: async (l, o) => ({ logicalName: o.schemaName.toLowerCase(), metadataId: `col-${o.schemaName}` }),
     createRelationship: async (o) => ({ schemaName: o.schemaName, metadataId: `rel-${o.schemaName}` }),
   };
-  const provision = { findTables: async () => [], findColumns: async () => [], fetchEntityMetadata: async (l) => ({ logicalName: l, entitySetName: `${l}s`, relationships: [] }), queryRecords: async () => [{ solutionid: 's' }] };
+  const provision = { findTables: async () => [], findColumns: async () => [], fetchEntityMetadata: async (l) => ({ logicalName: l, entitySetName: `${l}s`, relationships: [] }), queryRecords: async (set) => (set === 'organization' ? [{ languagecode: 1033 }] : [{ solutionid: 's' }]) };
   return { sdk, provision, created };
 }
 

@@ -41,6 +41,7 @@
 
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
 const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
+const { nodeTransport } = require('./host/node-transport.js');
 const { describeEnvironmentLanguages } = require('./lib/lcid-cultures.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 
@@ -53,7 +54,7 @@ const USAGE = 'Usage: node scripts/list-languages.js --env <envUrl>';
  */
 async function readLanguages(env, httpClient) {
   // The SDK needs a workspace although this read never touches it; the throwaway one is lib/throwaway-sdk.js's.
-  return withThrowawaySdk({ env, httpClient, prefix: 'list-languages-' }, async (make) => describeEnvironmentLanguages(await make().getEnvironmentLanguages()));
+  return withThrowawaySdk({ env, httpClient, clientDeps: nodeTransport(env), prefix: 'list-languages-' }, async (make) => describeEnvironmentLanguages(await make().getEnvironmentLanguages()));
 }
 
 async function main() {

@@ -1,12 +1,16 @@
 'use strict';
-// A Main form whose create COMMITTED but whose answer was lost converges instead of halting the build.
+// A Main form create whose answer was LOST is never sent a second time, and the build stops with the id it sent.
 //
-// How the situation arises in this plugin: the HTTP client (lib/sdk-http-client.js) re-sends a POST that got no
-// answer — a dropped connection, or the 5-minute write timeout — and the SDK mints a form's id itself, so the
-// re-send meets the row the first attempt already created and Dataverse answers 412 ("a record with matching
-// key values already exists"). Without `createRecovery` the SDK reports that as ARTIFACT_ALREADY_EXISTS, and
-// the build halts asking for a manual workspace reset. With `createRecovery: 'adoptExact'` the SDK reads the
-// row and, only when it is exactly what the retry sent, adopts it locally and writes nothing.
+// The SDK mints a form's id itself, so a create whose answer was lost — a reset before any answer, or a 2xx cut off after
+// its status — may have made the row. The plugin's HTTP client (engine/transport/http-client.js) never sends such a create
+// again, and marks its failure for the SDK as a lost create answer; the SDK then stops the push with
+// ARTIFACT_CREATE_OUTCOME_UNKNOWN, keeping the draft and naming the id, and reads nothing: an unpublished form's read cannot
+// prove the row is the one sent (an intervening unpublished edit can hide behind the same token). The build never runs that
+// stop again by itself (lib/retry-policy.js); the maker checks the id, and pins it (`forms[].formId`) when it is theirs.
+//
+// A later DELIBERATE push of the kept draft sends the create once more at the same id, and then the SDK's existing rules
+// answer: the row absent → created; a genuine 412 "already exists" → with `createRecovery: 'adoptExact'` the row is read and,
+// only when it is exactly what was sent, adopted locally with nothing written; a 404-style build → refused.
 //
 // These tests drive the REAL bundle through the plugin's REAL HTTP client over a fake Dataverse that models
 // the lost answer at the transport. The SDK is built from the options the build's own `makeSdk` passes (captured
@@ -20,9 +24,10 @@ const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { pushFailed, requireSuccessfulPush, reportPartialPush } = require('../lib/entity-provision.js');
+const { RETRY, retryPolicyFor } = require('../lib/retry-policy.js');
 
 const scriptsDir = path.join(__dirname, '..');
-const BUNDLE = path.join(scriptsDir, 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.join(scriptsDir, 'lib', 'sdk-bundle.js');
 const ENV = 'https://contoso.crm.dynamics.com';
 const SENTINEL = new Error('stop after construction');
 
@@ -53,31 +58,38 @@ async function buildOptions() {
   return { sdk: captured[0], provision: captured[1] };
 }
 
-// A Dataverse that holds `systemforms` rows and loses the answer to the first create it receives. `answerForDuplicate`
-// is what it says when a create names an id that exists: 412 0x80040237 (measured on production builds) or 404
-// 0x80040217 (measured on a test build, where the SDK never adopts).
-function fakeOrg({ loseFirstAnswer = true, answerForDuplicate = 412, editAfterCommit } = {}) {
+// A Dataverse that holds `systemforms` rows and loses the answer to the first create it receives — `lose` says how the transport
+// reports it (makeRequest's words): 'reset' (no status line ever arrives) or 'cut' (a 204 status, then the body cut off), and
+// `applied` whether that create made its row anyway. `answerForDuplicate` is what it says when a create names an id that exists:
+// 412 0x80040237 (measured on production builds) or 404 0x80040217 (measured on a test build, where the SDK never adopts).
+const LOST_ANSWERS = Object.freeze({
+  reset: Object.freeze({ error: 'socket hang up' }),
+  cut: Object.freeze({ error: 'aborted', code: 'ECONNRESET', incompleteResponse: true, statusCode: 204 }),
+});
+function fakeOrg({ lose = 'reset', applied = true, loseAgain = false, answerForDuplicate = 412, editAfterCommit } = {}) {
   const rows = new Map();
   const requests = [];
-  let lost = false;
+  let losses = 0;
   const json = (statusCode, body, headers = {}) => ({ statusCode, headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
   async function request({ url, method, body }) {
     const u = new URL(url);
-    requests.push({ method, path: decodeURIComponent(u.pathname + u.search) });
+    requests.push({ method, path: decodeURIComponent(u.pathname + u.search), body });
     if (method === 'POST' && /\/systemforms$/.test(u.pathname)) {
       const sent = JSON.parse(body);
-      if (rows.has(sent.formid)) {
+      const losing = lose && (losses === 0 || loseAgain);
+      if (rows.has(sent.formid) && !losing) {
         return answerForDuplicate === 404
           ? json(404, { error: { code: '0x80040217', message: `Entity 'systemform' With Id = ${sent.formid} Does Not Exist` } })
           : json(412, { error: { code: '0x80040237', message: 'A record with matching key values already exists.' } });
       }
-      const row = { formid: sent.formid, name: sent.name, objecttypecode: sent.objecttypecode, type: sent.type, formxml: sent.formxml, formpresentation: 0, formactivationstate: 1 };
-      rows.set(sent.formid, row);
-      if (editAfterCommit) editAfterCommit(row);
-      if (loseFirstAnswer && !lost) {
-        lost = true;
-        // No status line ever arrives: the transport reports the request failed (makeRequest's `{ error }`).
-        return { error: 'socket hang up' };
+      if (!losing || applied) {
+        const row = { formid: sent.formid, name: sent.name, objecttypecode: sent.objecttypecode, type: sent.type, formxml: sent.formxml, formpresentation: 0, formactivationstate: 1 };
+        rows.set(sent.formid, row);
+        if (editAfterCommit) editAfterCommit(row);
+      }
+      if (losing) {
+        losses += 1;
+        return LOST_ANSWERS[lose];
       }
       return { statusCode: 204, headers: { 'odata-entityid': `${ENV}/api/data/v9.0/systemforms(${sent.formid})` }, body: '' };
     }
@@ -116,14 +128,80 @@ test('the build asks for the recovery on the SDK that creates forms, and on no o
   assert.strictEqual(provision.solutionUniqueName, undefined);
 });
 
-// --- the convergence ----------------------------------------------------------------------------------
+// --- a lost answer: one create, a typed stop, the id kept -------------------------------------------------------------
 
-test('a lost-answer create is adopted: the retry\u2019s 412 is read, judged exact, and nothing is written again', async () => {
+const FORM_LOST = (id) => `The form create returned no usable answer. The form may exist at ${id}; no second create was sent. Keep the draft. Check that ID before rerunning. If it is your form, set \`forms[].formId\` to this ID and run the build again.`;
+const reads = (org) => org.requests.filter((r) => /RetrieveUnpublished/.test(r.path)).length;
+async function stopsLost(sdk, org, id, what) {
+  await assert.rejects(sdk.pushArtifact('form', id), (err) => {
+    assert.strictEqual(err.code, 'ARTIFACT_CREATE_OUTCOME_UNKNOWN', what);
+    assert.strictEqual(err.message, FORM_LOST(id), what);
+    assert.strictEqual(retryPolicyFor(err), RETRY.NEVER, `${what}: the build never runs it again by itself`);
+    return true;
+  });
+}
+
+test('a Main form create whose answer was lost stops with its id: one POST, no read, nothing adopted, the draft kept', async () => {
+  const { provision } = await buildOptions();
+  for (const lose of ['reset', 'cut']) {
+    for (const applied of [true, false]) {
+      for (const withRecovery of [true, false]) {
+        const what = `${lose}, ${applied ? 'applied' : 'not applied'}, recovery ${withRecovery ? 'asked' : 'not asked'}`;
+        const org = fakeOrg({ lose, applied });
+        const sdk = await buildSdk(provision, org, { withRecovery });
+        const art = await sdk.createArtifact('form', mainForm);
+        await stopsLost(sdk, org, art.id, what);
+        assert.deepStrictEqual(org.writes().map((r) => r.method), ['POST'], `${what}: one create, never sent again`);
+        assert.strictEqual(JSON.parse(org.writes()[0].body).formid, art.id, `${what}: at the draft's id`);
+        assert.strictEqual(reads(org), 0, `${what}: no recovery read`);
+        assert.strictEqual(org.rows.size, applied ? 1 : 0, what);
+        assert.strictEqual((await sdk.getArtifact('form', art.id)).id, art.id, `${what}: the draft is kept`);
+      }
+    }
+  }
+});
+
+test('a lost answer over a row edited after it was made — a stale matching token or a foreign unpublished edit — stops the same way', async () => {
+  const { provision } = await buildOptions();
+  for (const edit of [(row) => { row.formxml += '<!-- edited elsewhere -->'; }, () => {}]) {
+    const org = fakeOrg({ editAfterCommit: edit });
+    const sdk = await buildSdk(provision, org);
+    const art = await sdk.createArtifact('form', mainForm);
+    await stopsLost(sdk, org, art.id, 'edited');
+    assert.strictEqual(reads(org), 0);
+    assert.deepStrictEqual(org.writes().map((r) => r.method), ['POST']);
+  }
+});
+
+test('a Quick Create form that lost its answer stops the same way', async () => {
+  const { provision } = await buildOptions();
+  const org = fakeOrg();
+  const sdk = await buildSdk(provision, org);
+  const art = await sdk.createArtifact('form', { ...mainForm, name: 'Account quick create', formType: 'QuickCreate' });
+  await stopsLost(sdk, org, art.id, 'quick create');
+  assert.deepStrictEqual(org.writes().map((r) => r.method), ['POST']);
+});
+
+// --- a later deliberate push of the kept draft, at the same id: the existing rules ------------------------------------
+
+test('the kept draft pushed again: absent → created once at the same id', async () => {
+  const { provision } = await buildOptions();
+  const org = fakeOrg({ applied: false });
+  const sdk = await buildSdk(provision, org);
+  const art = await sdk.createArtifact('form', mainForm);
+  await stopsLost(sdk, org, art.id, 'first');
+  const result = await sdk.pushArtifact('form', art.id);
+  assert.strictEqual(result.saved, true);
+  assert.deepStrictEqual(org.writes().map((r) => JSON.parse(r.body).formid), [art.id, art.id], 'two deliberate pushes, one id');
+  assert.strictEqual(org.rows.size, 1);
+});
+
+test('the kept draft pushed again: a genuine 412 over the exact row is adopted, nothing written again', async () => {
   const { provision } = await buildOptions();
   const org = fakeOrg();
   const sdk = await buildSdk(provision, org);
   const art = await sdk.createArtifact('form', mainForm);
-
+  await stopsLost(sdk, org, art.id, 'first');
   const result = await sdk.pushArtifact('form', art.id);
 
   assert.strictEqual(result.adoptedExisting, true);
@@ -134,36 +212,18 @@ test('a lost-answer create is adopted: the retry\u2019s 412 is read, judged exac
   assert.strictEqual(warnings.length, 1, 'and says what happened');
   assert.match(warnings[0], /form Account form/);
   assert.match(warnings[0], /already created.*adopted|adopted.*already created/i);
-
-  const creates = org.requests.filter((r) => r.method === 'POST');
-  assert.strictEqual(creates.length, 2, 'the lost create and the client\u2019s one re-send — no third write from the recovery');
-  assert.deepStrictEqual(org.writes().map((r) => r.method), ['POST', 'POST'], 'the recovery issues no PATCH, DELETE or publish');
-  assert.strictEqual(org.requests.filter((r) => /RetrieveUnpublished/.test(r.path)).length, 1, 'one exact read by id decided it');
+  assert.deepStrictEqual(org.writes().map((r) => r.method), ['POST', 'POST'], 'the two deliberate pushes; the recovery issues no PATCH, DELETE or publish');
+  assert.strictEqual(reads(org), 1, 'one exact read by id decided it');
   assert.strictEqual(org.rows.size, 1, 'and no duplicate form exists');
 });
 
-test('without the recovery the same lost answer halts the build, as it did before', async () => {
-  // The control: it is the option that makes the difference, not the fake.
+test('the kept draft pushed again: a row that is not what was sent is refused, and the build says why it was not adopted', async () => {
   const { provision } = await buildOptions();
-  const org = fakeOrg();
-  const sdk = await buildSdk(provision, org, { withRecovery: false });
-  const art = await sdk.createArtifact('form', mainForm);
-  const result = await sdk.pushArtifact('form', art.id);
-  assert.strictEqual(result.error && result.error.code, 'ARTIFACT_ALREADY_EXISTS');
-  assert.strictEqual(pushFailed(result), true);
-  assert.throws(() => requireSuccessfulPush(result, 'form Account form'), (err) => err.code === 'already-exists');
-});
-
-// --- the refusals, exactly as before -----------------------------------------------------------------
-
-test('a row that is not what was sent is refused: the build still halts, and says why it was not adopted', async () => {
-  const { provision } = await buildOptions();
-  // Someone edited the form between the commit and the retry.
   const org = fakeOrg({ editAfterCommit: (row) => { row.formxml += '<!-- edited elsewhere -->'; } });
   const sdk = await buildSdk(provision, org);
   const art = await sdk.createArtifact('form', mainForm);
+  await stopsLost(sdk, org, art.id, 'first');
   const result = await sdk.pushArtifact('form', art.id);
-
   assert.strictEqual(result.adoptedExisting, undefined);
   assert.strictEqual(pushFailed(result), true);
   assert.throws(() => requireSuccessfulPush(result, 'form Account form'), (err) => {
@@ -175,26 +235,51 @@ test('a row that is not what was sent is refused: the build still halts, and say
   assert.deepStrictEqual(org.writes().map((r) => r.method), ['POST', 'POST']);
 });
 
-test('the build that answers a replayed create with 404 never adopts — the halt is the same', async () => {
+test('the kept draft pushed again: a build that answers 404 for the existing row never adopts', async () => {
   const { provision } = await buildOptions();
   const org = fakeOrg({ answerForDuplicate: 404 });
   const sdk = await buildSdk(provision, org);
   const art = await sdk.createArtifact('form', mainForm);
+  await stopsLost(sdk, org, art.id, 'first');
   const result = await sdk.pushArtifact('form', art.id);
   assert.strictEqual(result.error && result.error.code, 'ARTIFACT_ALREADY_EXISTS');
   assert.throws(() => requireSuccessfulPush(result, 'form Account form'), (err) => err.code === 'already-exists');
 });
 
-test('only a Main form is adopted: a Quick Create form that lost its answer halts as before', async () => {
+test('the kept draft pushed again: only a Main form is adopted — a Quick Create form halts', async () => {
   const { provision } = await buildOptions();
   const org = fakeOrg();
   const sdk = await buildSdk(provision, org);
   const art = await sdk.createArtifact('form', { ...mainForm, name: 'Account quick create', formType: 'QuickCreate' });
+  await stopsLost(sdk, org, art.id, 'first');
   const result = await sdk.pushArtifact('form', art.id);
   assert.strictEqual(result.adoptedExisting, undefined);
   assert.throws(() => requireSuccessfulPush(result, 'form Account quick create'), (err) => err.code === 'already-exists' && /only a Main form is adopted/.test(err.message));
 });
 
+test('the kept draft pushed again whose answer is lost again stops again: one POST per push', async () => {
+  const { provision } = await buildOptions();
+  const org = fakeOrg({ loseAgain: true });
+  const sdk = await buildSdk(provision, org);
+  const art = await sdk.createArtifact('form', mainForm);
+  await stopsLost(sdk, org, art.id, 'first');
+  await stopsLost(sdk, org, art.id, 'again');
+  assert.deepStrictEqual(org.writes().map((r) => r.method), ['POST', 'POST']);
+  assert.strictEqual(reads(org), 0);
+});
+
+test('without the recovery a genuine 412 at the kept draft\u2019s id halts the build, as it did before', async () => {
+  // The control: it is the option that makes the difference on a 412, not the fake.
+  const { provision } = await buildOptions();
+  const org = fakeOrg();
+  const sdk = await buildSdk(provision, org, { withRecovery: false });
+  const art = await sdk.createArtifact('form', mainForm);
+  await stopsLost(sdk, org, art.id, 'first');
+  const result = await sdk.pushArtifact('form', art.id);
+  assert.strictEqual(result.error && result.error.code, 'ARTIFACT_ALREADY_EXISTS');
+  assert.strictEqual(pushFailed(result), true);
+  assert.throws(() => requireSuccessfulPush(result, 'form Account form'), (err) => err.code === 'already-exists');
+});
 // --- the plugin's reading of a push result ------------------------------------------------------------
 
 test('pushFailed: an adoption is the one saved:false that is not a failure', () => {

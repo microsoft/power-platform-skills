@@ -1303,11 +1303,12 @@ test('the scratch folder pac writes in is made LENT, once, when it is made: its 
       const file = flagValue(args, '--settings-file');
       const marker = path.join(path.dirname(file), '.owner.json');
       seen.before = fs.readFileSync(marker, 'utf8');
-      seen.beforeId = fs.statSync(marker).ino;
+      // `bigint`: a number cannot tell two file ids apart on a Windows Dev Drive, where they differ only past its precision.
+      seen.beforeId = fs.statSync(marker, { bigint: true }).ino;
       assert.ok(!('onSpawn' in options), 'pac is not followed: nothing is recorded about its process');
       fs.writeFileSync(file, JSON.stringify(PAC_TEMPLATE, null, 2));
       seen.after = fs.readFileSync(marker, 'utf8');
-      seen.afterId = fs.statSync(marker).ino;
+      seen.afterId = fs.statSync(marker, { bigint: true }).ino;
       seen.entries = fs.readdirSync(path.dirname(file)).sort();
       return { status: 0, stdout: '', stderr: '' };
     },
@@ -2017,7 +2018,9 @@ test('the plugin\'s own "got no answer" sentence is shown whole, whatever short 
   const client = ss.solutionHttpClient(ENV, { getToken: () => 'dataverse-token', sleep: async () => {}, request: async () => ({ error: 'Request timed out' }) });
   await assert.rejects(client.post(`${ENV}/api/data/v9.0/StageSolution`, { CustomizationFile: 'x' }), (err) => { composed = err; return true; });
   const lead = `Transport failure reaching ${ENV}/api/data/v9.0/ImportSolution: `;
-  const asTheSdkWraps = (message, cause) => new ConnectionError(`${ENV}/api/data/v9.0/ImportSolution`, 0, message, cause);
+  // As the SDK entry wraps a transport rejection (engine/compat/sdk-v1-over-v2.js transportFailure): the v1 message, with the cause
+  // attached after construction — handed to v2's constructor, a cause whose text is the message would hide that text.
+  const asTheSdkWraps = (message, cause) => Object.defineProperty(new ConnectionError(`${ENV}/api/data/v9.0/ImportSolution`, 0, message), 'cause', { value: cause, enumerable: false, writable: false, configurable: true });
   const run = async (error) => {
     const { request } = importFiles(settings);
     const { sdk } = sdkStub();

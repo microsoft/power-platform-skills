@@ -1,7 +1,7 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { sitemapGenPages, sitemapGenPageIds, navigationGenPageIds, liveNavEntries, fetchSitemap, fetchAppsForPages, rescanWhileUnreadable, decodeXmlEntities, appNavigationMatchesSitemap, navigationProof } = require('../lib/sitemap-pages.js');
+const { sitemapGenPages, sitemapGenPageIds, navigationGenPageIds, liveNavEntries, fetchSitemap, fetchAppsForPages, rescanWhileUnreadable, decodeXmlEntities, appNavigationMatchesSitemap, navigationProof } = require('../../engine/features/app/sitemap-pages.js');
 
 const GP_OVERVIEW = '13ecbc57-a3a4-4132-b0a2-a6c6b12691e8';
 const GP_DETAIL   = '5c0a4889-45fd-46ea-91a8-ff876914d644';
@@ -528,6 +528,17 @@ test('rescanWhileUnreadable: the last scan is the answer — still unreadable, o
     const r = await rescanWhileUnreadable(sdk, [GP_OVERVIEW], { excludeAppUnique: 'app-a' }, { sleep });
     assert.deepStrictEqual(sleeps, [], 'a first scan that failed as a whole: the caller halts on it, with the retry its cause earns');
     assert.strictEqual(r.ok, false);
+  }
+});
+
+// The waits are the caller's timer: the module runs where there is no timer of its own, so a caller that hands none is refused at once,
+// before any request, and not at the first wait halfway through a scan.
+test('rescanWhileUnreadable: a call with no sleep to wait with is refused before any request', async () => {
+  const apps = [{ name: 'app-a', published: withPage() }, { name: 'app-b', published: '' }];
+  for (const options of [undefined, {}, { sleep: 5000 }, { waits: [] }]) {
+    const { sdk, calls } = scanEnv(apps);
+    await assert.rejects(rescanWhileUnreadable(sdk, [GP_OVERVIEW], { excludeAppUnique: 'app-a' }, options), (error) => error instanceof TypeError && /options\.sleep/.test(error.message), JSON.stringify(options));
+    assert.deepStrictEqual(calls.queries, [], JSON.stringify(options));
   }
 });
 test('fetchAppsForPages: a page only in another app\'s SAVED navigation is a shared page, and says it is not published', async () => {

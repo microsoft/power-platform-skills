@@ -67,7 +67,7 @@ async function readLocalCreateState(sdk, type, id) {
 async function assertCleanContinuation(sdk, type, id, { advice } = {}) {
   const next = advice || `Put any change you want to keep into the spec, then refresh the local copy of this ${type}. Running the build again without that stops here again`;
   const stop = (found) => {
-    const err = createStop('create-completion-required', `the local copy of the ${type} ${id} in the workspace ${found}, so the build stopped before it fetched over, reapplied or pushed it; the local copy was kept exactly as it is and nothing was written. ${next}`, { create: { kind: type, id } });
+    const err = createStop('create-completion-required', `the local copy of the ${type} ${id} in the workspace ${found}, so the build stopped before it fetched over, reapplied or pushed it; the local copy was kept exactly as it is and this attempt wrote nothing. ${next}`, { create: { kind: type, id } });
     err.category = UNSENT_EDITS;
     return err;
   };

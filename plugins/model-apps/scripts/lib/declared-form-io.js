@@ -15,7 +15,7 @@ const path = require('node:path');
 const { discoverManagedStore, managedManifestView, readManagedManifest, isStoreEnvironment, storeFileName, CODES } = require('./managed-bindings.js');
 const { environmentFingerprint } = require('./page-ownership-records.js');
 const { hydrateDeclaredForm } = require('./form-layout-reconcile.js');
-const { hasMoreOf } = require('./query-completeness.js');
+const { hasMoreOf } = require('../../engine/support/query-completeness.js');
 
 const FORM = 'form';
 // lib/dashboard-reconcile.js KIND; kept as a literal so verify's manifest read does not load the dashboard helper.

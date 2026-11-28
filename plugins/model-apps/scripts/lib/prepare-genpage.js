@@ -6,10 +6,10 @@
 // WHY. The page backend (lib/genpage-sdk.js) checks and hashes a page inside its create and update, with the vendored compiler, after it has made a workspace on
 // disk. A host that only wants to know "is this page ready, and which exact content is it" — the standalone page flow and the app builder alike, before they
 // ask anyone to approve a write — had to run a write to find out. This is that preparation, alone, and it is the same preparation: the content hash is the one
-// create and update answer for the same fields (lib/page-content.js, contentFingerprint), so an approval recorded against it names the content a later write
+// create and update answer for the same fields (engine/features/pages/content.js, contentFingerprint), so an approval recorded against it names the content a later write
 // sends, and a write of different content does not match it.
 //
-// THE COMPILER. `deps.typescript` is a compiler in the shape the SDK takes one (lib/typescript-provider.js: the namespace, or a function that answers it). Given
+// THE COMPILER. `deps.typescript` is a compiler in the shape the SDK takes one (engine/features/pages/typescript-provider.js: the namespace, or a function that answers it). Given
 // one, every parse here is that compiler's — the structure gate's (lib/page-structure.js, through typescript-views.js, which keeps its views apart per compiler)
 // and the parse check below — and the vendored compiler is never loaded. Given none, the vendored compiler is loaded lazily, exactly as before, where it is first
 // needed. No provider is set globally: a call's compiler is that call's. This module and the modules it requires need no file system at load (the vendored
@@ -18,11 +18,10 @@
 // WHAT IT DOES NOT CLAIM. The RuntimeTypes of a page's tables come only from the caller: prepare reads no live metadata, and invents none for a table that does
 // not exist yet. A page that names tables without supplied types is prepared with a warning that its use of them was not checked here (the write reads them).
 // The compiled output is not produced: the SDK compiles with its own options at write time, so a compiled hash from here would be a second definition of it.
-const { sha256 } = require('./hash.js');
-const { genpageError, contentFieldsOf, contentFingerprint, isPlainJson } = require('./page-content.js');
+const { genpageError, contentFieldsOf, contentFingerprint, isPlainJson } = require('../../engine/features/pages/content.js');
 const { pageStructure } = require('./page-structure.js');
-const { PAGE_NESTING_TOO_DEEP, PAGE_NESTING_MESSAGE, isStackOverflow } = require('./page-nesting.js');
-const { resolveTypescriptProvider } = require('./typescript-provider.js');
+const { PAGE_NESTING_TOO_DEEP, PAGE_NESTING_MESSAGE, isStackOverflow } = require('../../engine/support/page-nesting.js');
+const { resolveTypescriptProvider } = require('../../engine/features/pages/typescript-provider.js');
 const { stableStringify } = require('./phase-diff.js');
 
 // The version of the preparation's answer: a later definition of any hash below changes it, so a stored answer is never compared with one made differently.
@@ -30,7 +29,8 @@ const PREPARE_VERSION = 'genpage-prepare/1';
 const CONFIG_KEYS = ['dataSources', 'model'];
 const BINDING_KEYS = ['connectorBindings', 'actionBindings'];
 const INPUT_KEYS = new Set(['source', 'name', 'config', 'bindings', 'navigation', 'runtimeTypes']);
-const hashOf = (label, value) => sha256(`${label}\n${stableStringify(value)}`);
+// The engine's SHA-256 (engine/support/sha256.js, byte for byte the function lib/hash.js is with Node's crypto), required only where a caller hands in no `hash` (THE PORTS, at prepareGenpage).
+const defaultSha256 = (text) => require('../../engine/support/sha256.js').sha256Hex(text);
 
 function deepFreeze(value) {
   if (value && typeof value === 'object' && !Object.isFrozen(value)) {
@@ -55,7 +55,11 @@ function parseDiagnostics(ts, fileName, text, kind) {
  * Prepare a page: check it as a write would and hash what a write would send, without writing.
  * @param {{ source: string|Uint8Array, name?: string, config?: { dataSources?: string|string[], model?: string },
  *   bindings?: { connectorBindings?: object[], actionBindings?: object[] }, navigation?: object|object[], runtimeTypes?: string }} input
- * @param {{ typescript?: object|Function }} [deps] `typescript`: the compiler to check with, in the SDK's shape (lib/typescript-provider.js); the vendored one otherwise
+ * @param {{ typescript?: object|Function, hash?: (text: string) => string }} [deps] `typescript`: the compiler to check with, in the SDK's shape (engine/features/pages/typescript-provider.js); the vendored one otherwise.
+ *   `hash`: the SHA-256 of a text as lower-case hex (its UTF-8 bytes) — a host's own where it has no Node crypto (engine/pages/sha256.js); the engine's otherwise. The hashes
+ *   are the same function either way, so an answer made in one host is compared with one made in the other.
+ *
+ * THE PORTS. With both given, nothing here reaches past the language: no file system, no `crypto`, no `process`, no TextDecoder — what a bare V8 isolate has.
  * @returns {Readonly<{ ok: boolean, version: string, compiler: { source: 'injected'|'vendored', version: string|null },
  *   hashes: { source: string|null, content: string|null, config: string|null, bindings: string|null, navigation: string|null, runtimeTypes: string|null },
  *   runtimeTypes: { state: 'supplied'|'not-supplied' }, diagnostics: Array<{ severity: 'error'|'warning', code: string, message: string }>, writes: 0 }>}
@@ -70,6 +74,12 @@ function prepareGenpage(input, deps = {}) {
     throw genpageError(`prepareGenpage does not take ${unknown.map((key) => `'${key}'`).join(', ')}: it takes source, name, config, bindings, navigation and runtimeTypes`, { code: 'PREPARE_INPUT_INVALID', outcome: 'nothing' });
   }
   const injected = resolveTypescriptProvider(deps && deps.typescript);
+  const given = deps && deps.hash;
+  if (given !== undefined && given !== null && typeof given !== 'function') {
+    throw genpageError('prepareGenpage\'s `hash` must be a function that answers the SHA-256 of a text as lower-case hex', { code: 'PREPARE_INPUT_INVALID', outcome: 'nothing' });
+  }
+  const sha256 = given || defaultSha256;
+  const hashOf = (label, value) => sha256(`${label}\n${stableStringify(value)}`);
   const diagnostics = [];
   const add = (severity, code, message, extra = {}) => diagnostics.push({ severity, code, message, ...extra });
   const hashes = { source: null, content: null, config: null, bindings: null, navigation: null, runtimeTypes: null };
@@ -106,7 +116,7 @@ function prepareGenpage(input, deps = {}) {
   }
   if (fields) {
     hashes.source = sha256(fields.source);
-    hashes.content = contentFingerprint(fields);
+    hashes.content = contentFingerprint(fields, sha256);
     if (config) hashes.config = hashOf('genpage-prepare-config/1', { dataSources: fields.dataSources ?? null, model: fields.model ?? null });
     if (bindings) {
       const lists = { connectorBindings: fields.connectorBindings ?? null, actionBindings: fields.actionBindings ?? null };

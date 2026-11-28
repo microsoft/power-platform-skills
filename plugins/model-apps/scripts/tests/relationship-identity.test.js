@@ -21,7 +21,7 @@ const { verifySpec } = require('../lib/verify-spec.js');
 const { readerFor } = require('../verify-model-app.js');
 const { isTransientHalt } = require('../build-model-app.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
 const SCHEMA = 'contoso_project_contoso_task';
 
 const ONE_TO_MANY = {
@@ -271,7 +271,7 @@ async function runBuild({ spec, answer, sleeps = [] }) {
   let result;
   let error;
   try {
-    result = await provisionDataModel({ sdk, provision, runner: makeRunner({ emit: (e) => events.push(e), total: 8 }), spec, apply: true, sleep: async (ms) => { sleeps.push(ms); } });
+    result = await provisionDataModel({ sdk, provision, runner: makeRunner({ emit: (e) => events.push(e), total: 8 }), spec, apply: true, preResolvedLanguageCode: 1033, sleep: async (ms) => { sleeps.push(ms); } });
   } catch (e) { error = e; }
   return { result, error, events, reads, creates, sleeps };
 }

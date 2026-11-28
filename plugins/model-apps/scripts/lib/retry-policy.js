@@ -40,9 +40,16 @@
 //     words around a failure of the service — and, for an answer the engine read with a request of its own, that answer's OData error, `answered`, which rule 3 reads as it reads the SDK's).
 //     tests/halt-retry-policy.test.js enumerates every halt in the sources and holds each to a table, so a halt added without a policy fails there.
 // An error that carries none of this — an SDK or transport error that reaches the build as it is — is read by the rule above, as it always was.
-// The platform's signature of a SQL deadlock victim, the one the HTTP client already sends requests again on (lib/sdk-http-client.js): `Sql Number: 1205`.
-const { SQL_DEADLOCK_VICTIM, HTTP_RETRY_AFTER, isPublishRequest } = require('./sdk-http-client.js');
-const RETRY = Object.freeze({ NEVER: 'never', SERVICE: 'service' });
+// The platform's signature of a SQL deadlock victim, the one the HTTP client already sends requests again on (engine/transport/http-client.js): `Sql Number: 1205`.
+// Taken from the engine's policy itself, not its Node wrapper (lib/sdk-http-client.js): the policy reads nothing of a socket or a
+// token, so neither is loaded for it. Its publish test reads a URL with the parser it is handed — Node's here.
+const { SQL_DEADLOCK_VICTIM, HTTP_RETRY_AFTER, isPublishRequest } = require('../../engine/transport/http-client.js');
+const { parseUrlFacts } = require('./contract-host.js');
+const NODE_URL = Object.freeze({ parse: parseUrlFacts });
+// The policies themselves are the engine's (an engine feature raises failures that carry one); this is the same frozen object.
+const { RETRY } = require('../../engine/support/retry.js');
+// An error that says a run again cannot change it (`refusal` makes one; `neverRetry` marks one that exists): engine/support/refusal.js, re-exported below.
+const { refusal, neverRetry } = require('../../engine/support/refusal.js');
 
 // The statuses a run again can ride out. 429 is the service's throttle; 502, 503 and 504 are the answers of a gateway or a service that is down or overloaded, never a verdict on the request.
 const TRANSIENT_STATUSES = Object.freeze(new Set([429, 502, 503, 504]));
@@ -107,18 +114,13 @@ const MAX_CHAIN = 8;
 //   APP_UPDATE_OUTCOME_UNKNOWN   an app update whose change set's answer proves nothing
 //   BPF_CREATE_ROLLBACK_OUTCOME_UNKNOWN / BPF_DEACTIVATE_OUTCOME_UNKNOWN / BPF_REACTIVATE_OUTCOME_UNKNOWN
 //                                a process step whose effect could not be confirmed; inspect it, do not replay it
+//   ARTIFACT_CREATE_OUTCOME_UNKNOWN
+//                                a form or view create whose answer was lost (its cause the transport's reset): the row may exist at the
+//                                id the create sent, so a rerun must compare that id first — a whole-build retry would mint a new one. The build
+//                                raises the same code itself for an ordinary create answered 502/503/504 or ended by a timeout or a reset
+//                                that the SDK cannot see as lost (lib/push-outcome.js unansweredCreateHalt; unansweredCreateOf below)
 const OUTCOME_UNKNOWN_CODES = Object.freeze(new Set(['UPSERT_OUTCOME_UNKNOWN', 'APP_UPDATE_OUTCOME_UNKNOWN',
-  'BPF_CREATE_ROLLBACK_OUTCOME_UNKNOWN', 'BPF_DEACTIVATE_OUTCOME_UNKNOWN', 'BPF_REACTIVATE_OUTCOME_UNKNOWN']));
-
-// An error that says a run again cannot change it. `refusal` makes one; `neverRetry` marks one that exists. The message is the maker's to read and nobody's to judge.
-function refusal(message, props = {}) {
-  const { cause, ...rest } = props;
-  return Object.assign(new Error(message, cause === undefined ? undefined : { cause }), { transient: false }, rest);
-}
-function neverRetry(error) {
-  if (error && typeof error === 'object') error.transient = false;
-  return error;
-}
+  'BPF_CREATE_ROLLBACK_OUTCOME_UNKNOWN', 'BPF_DEACTIVATE_OUTCOME_UNKNOWN', 'BPF_REACTIVATE_OUTCOME_UNKNOWN', 'ARTIFACT_CREATE_OUTCOME_UNKNOWN']));
 
 // An error the plugin words around a failure of the service: `status` is the HTTP status the service answered, `words` its own words about it (the only text the decision reads of this
 // error), `cause` the failure itself. What the message quotes of the maker's is the plugin's, and does not decide.
@@ -143,13 +145,8 @@ function serviceFailure(message, { status, words, cause, answered } = {}) {
 // What serviceFailure recorded of an answer, or null for any other error.
 const recordedAnswerOf = (error) => (Object.prototype.hasOwnProperty.call(error, RECORDED_ANSWER) ? error[RECORDED_ANSWER] : null);
 
-// A result that reports a failure BY VALUE (`{ ok: false, error: '…' }`, `{ kind: 'failed', detail: '…' }` — a listing never throws) flattens the failure to a string, and a string holds the SDK's url and
-// whatever the maker named in it. The failure itself rides along as `cause`, for the halt raised around the result to decide from (`retryFrom(result.cause, result.detail)`). NOT enumerable on a result
-// that is printed or compared (the genpage backend's), so the result serializes and compares as it always did; a result that is only read in process may carry it plain. Not an object: nothing is added.
-function withCause(result, failure) {
-  if (isObject(failure) && isObject(result)) Object.defineProperty(result, 'cause', { value: failure, enumerable: false, configurable: true, writable: true });
-  return result;
-}
+// A result that reports a failure by value carries the failure as a non-enumerable `cause` (withCause, engine/support/with-cause.js).
+const { withCause } = require('../../engine/support/with-cause.js');
 
 const isHalt = (error) => !!error && error.name === 'BuildHalt';
 const isObject = (value) => !!value && typeof value === 'object';
@@ -191,8 +188,14 @@ function causeChain(error) {
 function answerOf(error) {
   const embedded = embeddedFailure(error);
   if (embedded) return embedded.answer;
-  const message = messageOf(error);
+  let message = messageOf(error);
   if (isConnectionError(error) && typeof error.url === 'string' && Number.isInteger(error.statusCode)) {
+    // The v2 SDK keeps a transport's own text out of the message — it can quote request details — and puts it, with the same lead,
+    // in the non-enumerable `diagnosticMessage` (the transport's error stays the `cause`):
+    //   message            Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.2/$batch.
+    //   diagnosticMessage  Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.2/$batch: Request failed: read ECONNRESET
+    // The words decide a failure with no code, so they are read from there, as they were read from the message before.
+    if (error.statusCode <= 0 && message === `Transport failure reaching ${error.url}.` && typeof error.diagnosticMessage === 'string') message = error.diagnosticMessage;
     const lead = error.statusCode > 0 ? `HTTP ${error.statusCode} from ${error.url}: ` : `Transport failure reaching ${error.url}: `;
     if (message.startsWith(lead)) return message.slice(lead.length);
   }
@@ -304,7 +307,7 @@ function missingAttributeOf(error) {
 //   The entity with a name = 'contoso_task' with namemapping = 'Logical' was not found in the MetadataCache.LazyDynamicMetadataCache with version 9495075 and timestamp 9495075
 // Measured live, the first of the two is not always the server lagging behind a correct request: the lag also reaches the READ of the view, which answers `returnedtypecode: "none"`, and the SDK's copy of the
 // view then names no table, so the save it sends really carries returnedTypeCode 0 — and a plain fetch keeps that copy once a save of it has failed, so a resend of it is refused however long the build waits.
-// The build therefore never edits or sends such a copy and replaces it on its next fetch (sdk-build.js, guardDefaultViewCopies); it stops instead with DEFAULT_VIEW_NO_TABLE_CODE, nothing sent, and that stop is the
+// The build therefore never edits or sends such a copy and replaces it on its next fetch (the SDK's enrichDefaultViews, answered by sdk-build.js defaultViewStop); it stops instead with DEFAULT_VIEW_NO_TABLE_CODE, nothing sent, and that stop is the
 // same lag. With the copy guarded, the 0x80040203 answer is left for a copy that named its table and was still refused, which a run again also rides out.
 // None of them says the request is wrong; a run again, once the cache has the table, succeeds. But the same words also describe a request that really names no table, so they are lag ONLY for a table ANY attempt of this
 // invocation created (build-model-app.js keeps one `createdTables` set across its attempts), which the caller marks on the failure it raises (`freshTable`, the logical name — markFreshTable): the first answer names no table, so the mark is what ties it to the one the step was saving; the
@@ -372,7 +375,7 @@ function freshTableLagAnswer(error) {
 function isUnsentFreshTableView(error, fresh) {
   return Boolean(fresh) && typedCode(error) === DEFAULT_VIEW_NO_TABLE_CODE && typeof error.table === 'string' && error.table.toLowerCase() === fresh;
 }
-// That stop (sdk-build.js, guardDefaultViewCopies): `table` is the logical name of the table whose default view was not sent. Whether a run again may ride it out is decided here, by the table, and by nothing
+// That stop (the SDK's enrichDefaultViews, answered by sdk-build.js defaultViewStop): `table` is the logical name of the table whose default view was not sent. Whether a run again may ride it out is decided here, by the table, and by nothing
 // the message says: the lag of a table this invocation created (isUnsentFreshTableView, with the caller's markFreshTable), final for any other.
 function unsentDefaultView(message, table) {
   return Object.assign(new Error(message), { code: DEFAULT_VIEW_NO_TABLE_CODE, table: String(table).toLowerCase() });
@@ -426,6 +429,36 @@ function judgeFailure(error, { declares } = {}) {
   return { never: false, ...found, text: words };
 }
 
+// What came back for a CREATE the caller knows was sent once and may have been applied, when that answer says nothing of whether it ran: `{ status }` for a 408 (the
+// responder had no complete request, which proves nothing of what it passed on), a 425 (an early-data refusal, RFC 8470 section 5.2), any 429 (a rate limit is not a
+// rollback, RFC 6585 section 4: the HTTP client re-sends the service protection limits' own 429 itself, engine/transport/answer-evidence.js isServiceProtectionRefusal,
+// and what it hands back is the last refusal, whose words lib/push-outcome.js takes from rateLimitedCreate there), or a gateway's or the service's 502, 503 or 504 —
+// whatever code or Retry-After any of them carries: a lock or a transient code says the service is busy, not that this create did not run —, `{ timedOut: true }` for the
+// client's own timeout, `{ timedOut: false }` for a reset once the request could have left — or null for every other failure, which keeps the rules above. Read only
+// from the SDK's ConnectionError, by its status and its transport's code or words, never by a sentence of its own. NOT such an answer, because each proves the create
+// did not run, or is not the transport's:
+//   - a failure before the request could leave: a name that did not resolve (EAI_AGAIN), a connect that timed out or was reset, a TLS handshake that did not finish
+//       Request failed: getaddrinfo EAI_AGAIN contoso.crm.dynamics.com        Request failed: connect ECONNRESET 203.0.113.10:443
+//       Request failed: Client network socket disconnected before secure TLS connection was established
+//     or one the port's evidence proved never dispatched (engine/transport/answer-evidence.js createNotDispatched, on the transport's error, the ConnectionError's cause);
+//   - a status that is not one of these (a 500, whose proved deadlock victim the client re-sends itself, any other refusal), and a status-0 failure that is not a reset
+//     or a timeout (a certificate, a credential, a refused URL).
+// The caller (lib/push-outcome.js) makes such a halt final as a TYPE: the whole-build retry drafts the artifact afresh under a new id, so a landed create is made twice.
+const UNANSWERED_STATUSES = Object.freeze(new Set([408, 425, 429, 502, 503, 504]));
+const PRE_CONNECT_CODES = Object.freeze(new Set(['EAI_AGAIN', 'UND_ERR_CONNECT_TIMEOUT']));
+const PRE_CONNECT_WORDS = /\bEAI_AGAIN\b|before secure TLS connection was established|\bconnect E[A-Z]+\b/;
+const TIMEOUT_CODES = Object.freeze(new Set(['ETIMEDOUT', 'ESOCKETTIMEDOUT', 'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT']));
+const { createNotDispatched } = require('../../engine/transport/answer-evidence.js');
+function unansweredCreateOf(error) {
+  if (!isObject(error) || !isConnectionError(error)) return null;
+  if (UNANSWERED_STATUSES.has(error.statusCode)) return { status: error.statusCode };
+  if (error.statusCode !== 0 || !isTransportBlip(error) || createNotDispatched(error.cause)) return null;
+  const raised = isObject(error.cause) ? typedCode(error.cause) : null;
+  const words = answerOf(error);
+  if (PRE_CONNECT_CODES.has(raised) || PRE_CONNECT_WORDS.test(words)) return null;
+  return { timedOut: TIMEOUT_CODES.has(raised) || /timed out/i.test(words) };
+}
+
 // The policy a halt (or any error) raised around `failure` is given: NEVER when the failure says so, is typed, or carries a status the service answered that no run again can change; SERVICE when it is the
 // service's to say. No failure at all is NEVER: the halt is the plugin's own refusal.
 function retryPolicyFor(failure) {
@@ -471,12 +504,12 @@ const CUSTOMIZATION_LOCK_CODES = Object.freeze(new Set([
 ]));
 
 // The answer to a publish one error of a chain carries, as { status, code, askedMs, notBefore }, or null when it carries none: an SDK ConnectionError for an answer to a
-// request whose url is a publish (lib/sdk-http-client.js isPublishRequest: `…/PublishXml`, `…/PublishAllXml`, bare or namespaced — never a custom action such as
+// request whose url is a publish (engine/transport/http-client.js isPublishRequest: `…/PublishXml`, `…/PublishAllXml`, bare or namespaced — never a custom action such as
 // `contoso_PublishXml`). Its `cause` is the body, with the Retry-After the HTTP client recorded on it (HTTP_RETRY_AFTER).
 function publishAnswerOf(error) {
   if (!isConnectionError(error) || !(error.statusCode > 0) || typeof error.url !== 'string') return null;
   let publish = false;
-  try { publish = isPublishRequest('POST', error.url); } catch { publish = false; }
+  try { publish = isPublishRequest('POST', error.url, NODE_URL); } catch { publish = false; }
   if (!publish) return null;
   const ask = isObject(error.cause) && isObject(error.cause[HTTP_RETRY_AFTER]) ? error.cause[HTTP_RETRY_AFTER] : {};
   const positive = (value) => (Number.isFinite(value) && value > 0 ? value : 0);
@@ -515,13 +548,15 @@ function publishLockRefusalOf(failure) {
 }
 
 module.exports = {
-  RETRY, TRANSIENT_STATUSES, TRANSIENT_SERVICE_CODES, TRANSPORT_CODES, isTransientStatus, refusal, neverRetry, serviceFailure, withCause, judgeFailure, retryPolicyFor, retryFrom, throttleAskOf, markFreshTable, isFreshTableReadLag, freshTableLagAnswer,
+  RETRY, TRANSIENT_STATUSES, TRANSIENT_SERVICE_CODES, TRANSPORT_CODES, isTransientStatus, refusal, neverRetry, serviceFailure, withCause, judgeFailure, retryPolicyFor, retryFrom, throttleAskOf, markFreshTable, isFreshTableReadLag, freshTableLagAnswer, causeChain,
   // A publish the customization lock refused: the codes, and the reader the build's wait is chosen by (#848).
   CUSTOMIZATION_LOCK_CODES, publishLockRefusalOf,
-  // The code of the build's stop before a default view whose copy names no table, and the error it stops with (sdk-build.js, guardDefaultViewCopies).
+  // The code of the build's stop before a default view whose copy names no table, and the error it stops with (the SDK's enrichDefaultViews, answered by sdk-build.js defaultViewStop).
   DEFAULT_VIEW_NO_TABLE_CODE, unsentDefaultView,
   // Also the reader of an answer's code for lib/entity-provision.js, which recognises an "already exists" refusal by it (isAlreadyExists).
   serviceCodeOf,
+  // The answer of a create sent once that says nothing of whether it ran, for the halt that makes it final (lib/push-outcome.js unansweredCreateHalt).
+  unansweredCreateOf,
   // And of its whole OData error ({ code, message }), for the teardown of a business process flow, which reads the message of the one answer it re-sends (lib/sdk-teardown.js).
   answeredErrorOf,
 };

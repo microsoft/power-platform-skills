@@ -1,5 +1,5 @@
 'use strict';
-// Coverage for the App Spec -> model-app-plan.md renderer (scripts/lib/app-spec-doc.js) and its
+// Coverage for the App Spec -> model-app-plan.md renderer (engine/features/app/spec-doc.js) and its
 // CLI wrapper (scripts/write-app-spec-doc.js). The renderer replaces a freehand "abbreviated counts"
 // summary the /app-builder skill used to write from prose — testers reported that prose plan skipped
 // jobs-to-be-done, produced no readable design doc, and never proposed generative pages, all because
@@ -12,7 +12,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
 const { execFileSync } = require('node:child_process');
-const { renderAppSpecDoc } = require('../lib/app-spec-doc.js');
+const { renderAppSpecDoc } = require('../../engine/features/app/spec-doc.js');
 
 const CLI = path.join(__dirname, '..', 'write-app-spec-doc.js');
 

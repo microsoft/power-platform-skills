@@ -76,7 +76,18 @@ const classOf = (attribute) => String(attribute['@odata.type'] || '').replace(/^
 const TABLE_PROPS = ['MetadataId', 'LogicalName', 'SchemaName', 'EntitySetName', 'LogicalCollectionName', 'CollectionSchemaName', 'ObjectTypeCode',
   'IsCustomEntity', 'IsManaged', 'IsActivity', 'IsIntersect', 'TableType', 'OwnershipType', 'HasNotes', 'HasActivities', 'DisplayName',
   'DisplayCollectionName', 'Description', 'PrimaryIdAttribute', 'PrimaryNameAttribute', 'PrimaryImageAttribute', 'IconVectorName',
-  'IconSmallName', 'IconMediumName', 'IconLargeName', 'ChangeTrackingEnabled', 'IsQuickCreateEnabled', 'Privileges'];
+  'IconSmallName', 'IconMediumName', 'IconLargeName', 'ChangeTrackingEnabled', 'IsQuickCreateEnabled', 'Privileges',
+  'IsDuplicateDetectionEnabled', 'SyncToExternalSearchIndex', 'CanEnableSyncToExternalSearchIndex'];
+// The table flags the download's --include-capabilities reads (engine/features/tables/schema-feature-contract.js readTableFlags) and a
+// definition here does not store: answered, only when a `$select` names them, as the platform answers a new custom table, e.g.
+//   { "IsDuplicateDetectionEnabled": { "Value": false, "CanBeChanged": true }, "SyncToExternalSearchIndex": false,
+//     "CanEnableSyncToExternalSearchIndex": { "Value": true, "CanBeChanged": false } }
+// They are not stored on the definition, so a read that does not select them answers exactly what it always did.
+const TABLE_SELECT_DEFAULTS = {
+  IsDuplicateDetectionEnabled: { Value: false, CanBeChanged: true },
+  SyncToExternalSearchIndex: false,
+  CanEnableSyncToExternalSearchIndex: { Value: true, CanBeChanged: false },
+};
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/attributemetadata
 const ATTRIBUTE_BASE = ['MetadataId', 'LogicalName', 'SchemaName', 'EntityLogicalName', 'AttributeType', 'AttributeTypeName', 'DisplayName',
   'Description', 'RequiredLevel', 'IsCustomAttribute', 'IsCustomizable', 'IsManaged', 'IsPrimaryId', 'IsPrimaryName', 'IsLogical',
@@ -268,7 +279,7 @@ function createMetadataStore({ baseLanguage = 1033, userLanguage = baseLanguage,
     if (cls === 'MemoAttributeMetadata' && attribute.MaxLength === undefined) attribute.MaxLength = 2000;
     // A Date and Time column created on its own (a column POST, as the build sends it) holds a behaviour: the one sent, else UserLocal,
     // the platform's default. Whether it may change is a managed property: true on a custom column, false on the platform's own
-    // (createdon, modifiedon …). The build's typed date read (lib/date-behavior.js) reads both before it adds a column to a table.
+    // (createdon, modifiedon …). The build's typed date read (engine/features/tables/date-behavior.js) reads both before it adds a column to a table.
     // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/behavior-format-date-time-attribute
     if (cls === 'DateTimeAttributeMetadata') {
       if (!attribute.DateTimeBehavior) attribute.DateTimeBehavior = { Value: 'UserLocal' };
@@ -551,7 +562,10 @@ function createMetadataStore({ baseLanguage = 1033, userLanguage = baseLanguage,
     const out = {};
     if (def['@odata.type']) out['@odata.type'] = def['@odata.type'];
     if (select) {
-      for (const name of new Set(['MetadataId', ...select])) out[name] = def[name] === undefined ? null : clone(def[name]);
+      for (const name of new Set(['MetadataId', ...select])) {
+        const unset = type.kind === 'table' && def[name] === undefined && Object.hasOwn(TABLE_SELECT_DEFAULTS, name) ? TABLE_SELECT_DEFAULTS[name] : null;
+        out[name] = def[name] === undefined ? clone(unset) : clone(def[name]);
+      }
     } else {
       for (const [key, value] of Object.entries(def)) {
         if (key === '@odata.type' || value instanceof Map) continue;

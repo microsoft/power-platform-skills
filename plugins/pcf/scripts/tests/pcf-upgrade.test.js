@@ -10,6 +10,7 @@ const { loadCli } = require('./helpers/cli-harness.js');
 const { loadMatrix, dependencySet } = require('../lib/pcf-matrix.js');
 const { planScaffold, writeScaffold } = require('../lib/pcf-scaffold.js');
 const { pcfprojBuildMode } = require('../lib/pcf-doctor.js');
+const { spawnResultSync } = require('../lib/process-runner.js');
 
 const MATRIX = loadMatrix();
 const cliPath = path.join(__dirname, '..', 'pcf-upgrade.js');
@@ -526,8 +527,14 @@ test('runUpgrade refuses apply outside a git work tree unless allowDirty is pass
     fs.writeFileSync(path.join(projectDir, 'package.json'), packageText('standard'));
     fs.mkdirSync(path.join(projectDir, 'node_modules'), { recursive: true });
 
-    const refused = runUpgrade({ project: projectDir, apply: true }, { runNpm: () => ({ status: 0, stdout: '', stderr: '' }) });
-    const allowed = runUpgrade({ project: projectDir, apply: true, allowDirty: true }, { runNpm: () => ({ status: 0, stdout: '', stderr: '' }) });
+    // A caller can put TEMP inside its checkout. Keep the real Git probe, but don't let it discover that checkout.
+    const env = { ...process.env, GIT_CEILING_DIRECTORIES: fs.realpathSync.native(tmp) };
+    const deps = {
+      runNpm: () => ({ status: 0, stdout: '', stderr: '' }),
+      spawnResultSync: (name, args, options) => spawnResultSync(name, args, { ...options, env }),
+    };
+    const refused = runUpgrade({ project: projectDir, apply: true }, deps);
+    const allowed = runUpgrade({ project: projectDir, apply: true, allowDirty: true }, deps);
 
     assert.equal(refused.ok, false);
     assert.match(refused.error, /not inside a readable git work tree/);

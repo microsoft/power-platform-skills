@@ -12,7 +12,7 @@
 // for a Main form with an explicit and with an auto layout; the QuickCreate form (which has no header or footer) is the control.
 const test = require('node:test');
 const assert = require('node:assert');
-const ai = require('../lib/artifact-intent.js');
+const ai = require('../../engine/features/forms/artifact-intent.js');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');

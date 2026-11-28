@@ -14,3 +14,11 @@ cds-maker-sdk.cjs -text
 # PROVENANCE.json records the hash of every file in it: brotli bytes are binary, and the license texts are kept exactly
 # as the npm package ships them.
 typescript/** -text
+
+# The v2 SDK is vendored as a hosted core plus Node adapters (_vendor-build/build-v2.js); PROVENANCE.v2.json records
+# the hash of each, so they are kept byte-exact too.
+cds-maker-sdk.v2.core.cjs -text
+cds-maker-sdk.v2.node.cjs -text
+
+# The vendored SDK's type declarations are generated too (see _vendor-build/dts-hygiene.js).
+cds-maker-sdk.v2.d.ts -text

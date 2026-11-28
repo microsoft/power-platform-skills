@@ -162,7 +162,7 @@ async function main(argv = process.argv.slice(2)) {
   // publish is sent again (lib/pcf-publish-retry.js). Every other failure, and a publish that still fails, is reported as before, with
   // the number of publish attempts added when a re-send was tried.
   let publishRetry = null;
-  if (isPublishStepDeadlock(push)) publishRetry = await resendDeadlockedPublish(envOrigin, projectDir);
+  if (isPublishStepDeadlock(push)) publishRetry = await resendDeadlockedPublish(envOrigin);
 
   if ((push.status || 0) !== 0 && !(publishRetry && publishRetry.published)) {
     return finish(false, {
@@ -221,20 +221,24 @@ async function main(argv = process.argv.slice(2)) {
   }, { stage: 'done', ok, registered: !!registered.ok });
 }
 
-// Re-sends the publish pac lost to a deadlock through the same SDK workspace the registration read-back uses. A client that cannot be
-// made (no token, for example) sent nothing, so it reports the reason with no re-send rather than throwing out of the push.
+// Re-sends the publish pac lost to a deadlock. A client that cannot be made (no token, for example) sent nothing, so it reports the
+// reason with no re-send rather than throwing out of the push.
 // The client sends each PublishAllXml exactly once and counts the sends (publishOnceClient), so `retries` — and the publishAttempts
 // reported from it — is the number of publishes that reached the wire, never more re-sends hidden behind one loop turn.
-async function resendDeadlockedPublish(envOrigin, projectDir) {
-  let sdk;
+// The maker SDK has no member for PublishAllXml (its publishing family sends only scoped PublishXml envelopes, and re-sends a deadlock
+// victim itself, which would multiply the attempts here), so the publish goes through this client directly, to the URL and with the
+// body the SDK's raw `dataverse.post` sent before, and its answer is read the same way ({ status, headers, body }, thrown only when the
+// transport fails):
+//   POST <envOrigin>/api/data/v9.0/PublishAllXml  {}
+async function resendDeadlockedPublish(envOrigin) {
   let wire;
   try {
     wire = publishOnceClient(envOrigin);
-    sdk = await makePcfSdk(envOrigin, path.join(projectDir, '.maker-workspace', 'pcf-push'), wire.httpClient);
   } catch (err) {
     return { published: false, retries: 0, outcome: 'error', reason: errorReason(err) };
   }
-  return retryPublishAll(sdk.dataverse, { sends: wire.sends });
+  const dataverse = { post: (relativePath, body) => wire.httpClient.post(`${envOrigin}/api/data/v9.0${relativePath}`, body) };
+  return retryPublishAll(dataverse, { sends: wire.sends });
 }
 
 // What a push's result says, in the closed vocabulary of lib/telemetry/skill-completed.js — never a control, solution or environment name.

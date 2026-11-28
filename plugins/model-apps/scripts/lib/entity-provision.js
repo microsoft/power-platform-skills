@@ -5,6 +5,7 @@
 // makeRunner() owns the emit/counter/BuildHalt machinery so both consumers produce
 // identical { phase, status, label, n, total } event streams.
 
+// From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const {
   sampleRecordsFor,
   resolveSampleRecords,
@@ -13,7 +14,6 @@ const {
   relationshipSchemaName,
   manyToManySchemaName,
   quickCreateEnabledFor,
-  normalizeLanguageCode,
   labelText,
   derivedPluralName,
   isLocalizedLabelMap,
@@ -31,16 +31,16 @@ const {
   KEY_BYTES_LIMIT,
   maxLengthSent,
   PRIMARY_NAME_MAX_LENGTH,
-} = require('./app-spec.js');
-const { readColumnLabels, makeTableLabelReader, lookupKey, labelsByLcid } = require('./lookup-labels.js');
+} = require('../../engine/contract/app-spec.js');
+const { readColumnLabels, makeTableLabelReader, lookupKey, labelsByLcid } = require('../../engine/features/tables/lookup-labels.js');
 const { topoOrderEntities, entityByLogical } = require('./_graph.js');
-const { ownValue } = require('./own-keys.js');
+const { ownValue } = require('../../engine/support/own-keys.js');
 // OData string-literal escaping for spec-controlled values interpolated into $filter (a solution
 // uniquename / publisher prefix with a `'` would otherwise break the query or inject a clause).
 const { odataLit } = require('./odata.js');
 // The one PublishXml that publishes tables by name (also the pre-app publish of sdk-build.js).
 const { publishTablesXml } = require('./table-publish.js');
-const { unreadableAnswer } = require('./collection-answers.js');
+const { unreadableAnswer } = require('../../engine/transport/collection-answers.js');
 const { readRelationshipsOf, findRelationshipHolder, compareRelationship, describeRelationship, describeIncomplete, intersectRemedy, pickProjectionRow, projectionHolder } = require('./relationship-metadata.js');
 // Transport-level language reads. Needed here because `MakerSdkOptions.languageCode` is a
 // construction-time option, so the LCID must be known before the SDK that would normally read it.
@@ -49,72 +49,26 @@ const { readOrgLanguageCode, readProvisionedLanguages } = require('./dataverse-a
 // refusal() (deterministic) or serviceFailure() (the plugin's words around a failure of the service) — never a bare `new Error`, whose message the build's retry would read.
 const { RETRY, retryPolicyFor, refusal, serviceFailure, serviceCodeOf } = require('./retry-policy.js');
 // What the run's throttle budget says when it refuses a wait (the words of the build's own halt for it), for the step guard in makeRunner.
-const { waitDoesNotFit } = require('./throttle-budget.js');
-const { readStatusOptions, alternateKeyMatches, alternateKeyOverColumns, sameKeyColumnSet } = require('./table-schema-metadata.js');
+const { waitDoesNotFit } = require('../../engine/transport/throttle-budget.js');
+const { BuildHalt } = require('./build-halt.js');
+const { mapLimit } = require('../../engine/support/map-limit.js');
+// Moved out of this module unchanged and re-exported below, so that verify and the modules that push can take them without loading this one.
+const { resolveLanguageCode } = require('./language-code.js');
+const { isVisualizationUnsupported } = require('./visualization-support.js');
+const { statusReasonTargets } = require('../../engine/features/tables/status-reason-targets.js');
+const { pushFailed, requireSuccessfulPush, reportPartialPush, RESET_WORKSPACE } = require('./push-outcome.js');
+const { readStatusOptions, alternateKeyMatches, alternateKeyOverColumns, sameKeyColumnSet } = require('../../engine/features/tables/schema-metadata.js');
 // Choice options may be written `{ value, label }` as well as a plain or localized label; one normalizer turns every form into what
 // the SDK takes, and keeps the positional `100000000 + index` numbering for the forms that do not state a value.
-const { choiceOptionsForSdk, choiceOptionLabels, declaredTableFlags, readTableFlags, planTableFlags, applyTableFlags } = require('./schema-feature-contract.js');
-const { readExistingDateBehaviors, planDateBehaviorRepairs, applyDateBehaviorRepairs, assertSchemaWriteReady } = require('./date-behavior.js');
+const { choiceOptionsForSdk, choiceOptionLabels, declaredTableFlags, readTableFlags, planTableFlags, applyTableFlags } = require('../../engine/features/tables/schema-feature-contract.js');
+const { readExistingDateBehaviors, planDateBehaviorRepairs, applyDateBehaviorRepairs, assertSchemaWriteReady } = require('../../engine/features/tables/date-behavior.js');
 const { readColumnSecurity, planColumnSecurity, applyColumnSecurity } = require('./field-security.js');
 
-// App Spec column type -> SDK ColumnType. Lookup is omitted (side effect of a OneToMany
-// relationship); Customer is handled specially (createCustomerColumn).
-const SDK_COLUMN_TYPE = {
-  Text: 'string', Memo: 'memo', Choice: 'choice', MultiChoice: 'multiChoice',
-  Boolean: 'boolean', Money: 'money', DateTime: 'dateTime',
-  Integer: 'integer', BigInt: 'bigint', Decimal: 'decimal', Double: 'double',
-  File: 'file', Image: 'image', AutoNumber: 'autonumber',
-};
+const { SDK_COLUMN_TYPE } = require('../../engine/contract/column-types.js');
 // The level a spec's `required` asks for: true, "recommended" or false (None). Those are the only values the spec gate lets through
 // (requiredValueProblem, lib/app-spec.js) — it refuses the rest instead of having them read as None here.
 const REQUIRED = (c) => (c.required === true ? 'ApplicationRequired' : c.required === 'recommended' ? 'Recommended' : 'None');
-const DEFAULT_LANGUAGE_CODE = 1033;
 
-// Halt on an EXPLICIT language choice the organization cannot serve, naming what it does have.
-//
-// Live-verified: Dataverse handles an unprovisioned label LCID INCONSISTENTLY, which is why doing
-// nothing is not an option and why a warning is not enough. Against a 1033-only org, writing labels
-// at LanguageCode 1036:
-//   * EntityDefinitions create      -> HTTP 204, label silently stored at 1033
-//   * GlobalOptionSetDefinitions    -> HTTP 204, label silently stored at 1033
-//   * DateTime / Memo column create -> HTTP 400 "The language code 1036 is not a valid language
-//                                      for this organization"
-// So the build does not fail cleanly and it does not succeed either: the table is created with
-// silently wrong labels, then it dies on the first DateTime or Memo column. That leaves a
-// half-provisioned data model, and the error surfaces phases away from the flag that caused it —
-// it reads like an environment fault.
-//
-// Warning instead of halting would not help: by the time a warning is read the table already exists
-// and has to be torn down. Halting costs the user one flag before any LABEL is written. Note this is
-// deliberately not "before any write at all" — `provisionSolution` runs first in `runSdkBuild` and
-// may create the publisher and solution — but those carry no language, so nothing lands mislabelled.
-//
-// Only an explicit override is checked; the org's own base language is provisioned by definition, so
-// probing it would cost a round trip to learn nothing.
-//
-// `provisionedLanguages` is injected rather than called directly so this module stays free of transport.
-// Best-effort: an unavailable probe must NOT block a build, because it is a diagnostic — if it cannot
-// answer, the build proceeds exactly as it did before.
-async function checkProvisioned(lcid, source, provisionedLanguages) {
-  if (typeof provisionedLanguages !== 'function') return lcid;
-  let list;
-  try {
-    list = await provisionedLanguages();
-  } catch {
-    return lcid; // the probe is a nicety; never let it fail a build
-  }
-  if (!Array.isArray(list) || !list.length) return lcid;
-  if (list.includes(lcid)) return lcid;
-  throw new BuildHalt(
-    `${source} ${lcid} is not provisioned in this organization, so the data model cannot be built in `
-    + 'that language. Dataverse fails inconsistently here: table and choice labels are accepted and '
-    + "silently stored under the organization's base language, while DateTime and Memo columns are "
-    + `rejected outright — so the build would create the table, label it wrong, then stop partway `
-    + `through the columns. Provisioned languages: ${list.join(', ')}. Pick one of those, provision `
-    + `${lcid} in the organization first, or omit the override to use the base language.`,
-    { phase: 'data-model', code: 'language-not-provisioned', recoverable: false, retry: RETRY.NEVER }
-  );
-}
 
 // Every LCID the spec's LOCALIZED labels ask for, deduped and sorted, with an example of where each
 // was declared so the halt below can name one. AB#6686428.
@@ -157,7 +111,7 @@ function entityHasLocalizedLabels(entity) {
 // Spanish, gets a green build, and the Spanish is simply gone — "a successful build with the request
 // gone and nothing reporting the loss", which is the failure this whole feature exists to end.
 //
-// Distinct from `checkProvisioned` above, which guards the single build-wide authoring language: that
+// Distinct from `checkProvisioned` (lib/language-code.js), which guards the single build-wide authoring language: that
 // one can also fail LOUDLY later (a DateTime/Memo column is rejected outright), whereas a dropped
 // localized label has no downstream symptom at all.
 //
@@ -186,75 +140,6 @@ async function checkLocalizedLabelLanguages(spec, provisionedLanguages) {
   );
 }
 
-// Dataverse label payloads must use an LCID the org actually has provisioned. Resolve an explicit
-// CLI override first, then an App Spec override, then the org's base `organization.languagecode`,
-// and only fall back to 1033 if discovery itself fails so an unrelated read error does not block
-// the whole build.
-//
-// `undetermined(reason)` replaces that fallback for a caller that has to KNOW the language instead of
-// choosing one — `--verify`, which holds an existing deployment to the language its labels were
-// written in. For it a 1033 picked because the organization could not be read is an assumption about
-// what was built, not evidence of it: it would pass a stale caption as readily as it fails a correct
-// one. The hook is told why, and whatever it answers is what comes back; only a failure to determine
-// reaches it, never a language the caller was given or the organization reported.
-async function resolveLanguageCode({ provision, spec, languageCode, warn, provisionedLanguages, undetermined }) {
-  // A supplied-but-invalid value is DISCARDED, not honoured — but it must not be discarded in
-  // silence. "You gave me nothing" and "you gave me something I could not use" are different facts,
-  // and only the second means the caller believes they pinned a language and is wrong. The CLI flags
-  // hard-error before reaching here; this covers the programmatic seam and any caller that skips the
-  // validation gate. Nobody's build breaks by being told their explicit input was rejected.
-  const rejected = (label, value) => {
-    if (typeof warn === 'function') {
-      warn(`ignoring ${label} '${value}' — not a valid LCID (expected a positive integer up to 65535); `
-        + 'falling back to the next source.');
-    }
-  };
-
-  const explicit = normalizeLanguageCode(languageCode);
-  if (explicit) return await checkProvisioned(explicit, '--language-code', provisionedLanguages);
-  if (languageCode !== undefined && languageCode !== null) rejected('--language-code', languageCode);
-
-  const specLanguage = normalizeLanguageCode(spec?.languageCode);
-  if (specLanguage) return await checkProvisioned(specLanguage, 'languageCode', provisionedLanguages);
-  if (spec && spec.languageCode !== undefined && spec.languageCode !== null) rejected('languageCode', spec.languageCode);
-
-  // EVERY fallback to the default is announced, not just the read-threw case. 1033 is precisely the
-  // value that breaks a non-English organization (#447), so a build that silently lands here fails
-  // later in the data-model phase with an opaque "The language code 1033 is not a valid language for
-  // this organization" and nothing connecting it back to language resolution — which is exactly the
-  // confusing failure this change exists to remove.
-  const fallback = (reason) => {
-    if (typeof undetermined === 'function') return undetermined(reason);
-    if (typeof warn === 'function') {
-      warn(`could not determine the organization's base language (${reason}); using ${DEFAULT_LANGUAGE_CODE}. `
-        + `If this organization does not have ${DEFAULT_LANGUAGE_CODE} provisioned, pass `
-        + '--language-code (or --languageCode) <lcid>, or set "languageCode" in the App Spec.');
-    }
-    return DEFAULT_LANGUAGE_CODE;
-  };
-
-  if (!provision || typeof provision.queryRecords !== 'function') {
-    return fallback('no Dataverse reader was supplied');
-  }
-
-  try {
-    const rows = await provision.queryRecords('organization', { select: ['languagecode'], top: 1 });
-    const orgLanguage = normalizeLanguageCode(rows && rows[0] && rows[0].languagecode);
-    if (orgLanguage) return orgLanguage;
-    return fallback('organization.languagecode was missing or not a valid LCID');
-  } catch (err) {
-    return fallback(`the organization read failed: ${(err && err.message) || err}`);
-  }
-}
-
-// The maximum size, in KB, of a File or Image column whose spec sets no `maxSizeKb`. The build sends no size for one (columnOptions
-// below), and the vendored SDK's createColumn then writes its own default, for both types:
-//   { "@odata.type": "Microsoft.Dynamics.CRM.FileAttributeMetadata", …, "MaxSizeInKB": 10240 }
-// Named here because a download leaves out exactly this size (download-model-app.js), so that a column authored without one comes
-// back as it was authored — which is right only while it is what the build really makes; download-file-image-columns-real-bundle.test.js
-// reads it off the wire of a real build (the vendored bundle, through columnOptions) and fails the day the SDK's default moves. It is NOT
-// the platform's default (32768 for a File column made in Maker), which is why a column made there downloads with its size.
-const DEFAULT_MAX_SIZE_KB = 10240;
 
 // Map an App Spec column to SDK CreateColumnOptions. `globalChoiceIds` maps a global-choice
 // name -> its metadataId (so a column can bind to a shared option set).
@@ -431,44 +316,27 @@ async function readTextColumn(provision, tableLogical, columnLogical, { sleep, b
   throw statusError('could not read the column\'s length', last);
 }
 
-// Sets the MaxLength of a text column that is addressed by the MetadataIds of its table and of itself — what the SDK's updateColumn does, with
-// one difference that is the point of it. updateColumn resolves the column BY NAME (a read of `Attributes(LogicalName='…')`, whose answer's id
-// the two requests that follow use), so a build that proved the table by its MetadataId and then called it would write to whichever table
-// answers to the name at that moment: another maker can delete the table and make it again in the few requests between the check and the
-// write, and the build must never shorten a column of a table it did not create — it may hold data. Here nothing is resolved by name: the
-// definition is read, and written back, at `EntityDefinitions(<table id>)/Attributes(<column id>)`, and a table made again has other ids, so
-// the read and the update answer 404 and nothing is written.
-//
-// The rest is the documented update of a column, as updateColumn sends it. Metadata is replaced, not patched: the whole definition is `PUT`
-// back with the one member changed. The typed read answers the definition the way the platform stores it, with the labels of every language
-//   { "@odata.context": "https://contoso.crm.dynamics.com/api/data/v9.2/$metadata#...", "MetadataId": "...", "LogicalName": "new_name",
-//     "MaxLength": 850, "DisplayName": { "LocalizedLabels": [ { "Label": "Name", "LanguageCode": 1033, ... } ] }, ... }
-// of which `@odata.context` is dropped, as the SDK drops every `@odata.*` member, `@odata.type` is set, and `MSCRM.MergeLabels: true` keeps the
-// labels already stored in the languages the body does not name. The request goes through the SDK's own client (`sdk.dataverse`), as
-// updateColumn's does, so an SDK made with a solution adds the solution header to this write as it does to every one. Throws, with the status of
-// the answer, when a request is not answered with a success; a 404 means the table or the column is gone, which the caller tells from the
-// other failures.
+// Sets the MaxLength of a text column that is addressed by the MetadataIds of its table and of itself. The SDK's updateColumn given NAMES
+// resolves the column by name (a read of `Attributes(LogicalName='…')`, whose answer's id the requests that follow use), so a build that
+// proved the table by its MetadataId and then called it would write to whichever table answers to the name at that moment: another maker can
+// delete the table and make it again in the few requests between the check and the write, and the build must never shorten a column of a
+// table it did not create — it may hold data. So the update is the SDK's updateColumn given the column's IDENTITY — both MetadataIds and both
+// logical names — which resolves nothing by name:
+//   GET /EntityDefinitions(<table id>)?$select=LogicalName                                   (must answer the table's logical name)
+//   GET /EntityDefinitions(<table id>)/Attributes(<column id>)?$select=LogicalName,AttributeType  (the column's name; String or Memo)
+//   GET /EntityDefinitions(<table id>)/Attributes(<column id>)/Microsoft.Dynamics.CRM.StringAttributeMetadata
+//   PUT /EntityDefinitions(<table id>)/Attributes(<column id>)                               (MSCRM.MergeLabels: true)
+// A table made again has other ids, so a read answers 404 and nothing is written; the SDK throws that 404 as a ConnectionError that carries
+// `statusCode` 404, which the caller tells from the other failures. An id that now names another table or column is refused before any write.
+// Metadata is replaced, not patched: the SDK PUTs the whole typed definition back with the one member changed, drops every `@odata.*` member
+// of the answer but the type, leaves out `IsSecured` (so the stored field security is kept) and sends `MSCRM.MergeLabels: true`, which keeps
+// the labels already stored in the languages the body does not name. The write goes through the SDK's own connection, so an SDK made with a
+// solution adds the solution header to it, and the metadata the SDK cached for the table is marked stale, as after every schema write of its own.
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/create-update-entity-definitions-using-web-api#update-table-definitions
-async function updateTextColumnLengthById(sdk, { tableId, columnId, maxLength }) {
-  const raw = sdk && sdk.dataverse;
-  if (!raw || typeof raw.get !== 'function' || typeof raw.put !== 'function') throw refusal('there is no Dataverse client to update the column with');
-  const path = `/EntityDefinitions(${tableId})/Attributes(${columnId})`;
-  const type = 'Microsoft.Dynamics.CRM.StringAttributeMetadata';
-  const read = await raw.get(`${path}/${type}`);
-  if (!read || read.status < 200 || read.status >= 300) throw statusError('could not read the column\'s definition', read);
-  const definition = { ...read.body };
-  for (const member of Object.keys(definition)) if (member.startsWith('@odata.')) delete definition[member];
-  definition['@odata.type'] = type;
-  definition.MaxLength = maxLength;
-  const wrote = await raw.put(path, definition, { headers: { 'MSCRM.MergeLabels': 'true' } });
-  if (!wrote || wrote.status < 200 || wrote.status >= 300) throw statusError('the update of the column was refused', wrote);
+async function updateTextColumnLengthById(sdk, { tableId, columnId, entityLogicalName, columnLogicalName, maxLength }) {
+  if (!sdk || typeof sdk.updateColumn !== 'function') throw refusal('there is no SDK to update the column with');
+  await sdk.updateColumn({ tableId, columnId, entityLogicalName, columnLogicalName }, { maxLength });
 }
-
-// After every write of its own the SDK forgets what it cached of the table (`schemaWrite`, which each of its methods that changes the schema
-// runs in), so that a later read does not serve a definition older than the write. A write made through its raw client is not one of those, so
-// it is run inside the same call where the SDK has one — which is how the SDK's updateColumn, that updateTextColumnLengthById stands in for,
-// leaves the cache. An SDK without it (a test double) has no cache to forget.
-const inSchemaWrite = (sdk, logical, write) => (sdk && typeof sdk.schemaWrite === 'function' ? sdk.schemaWrite([logical], write) : write());
 
 // Which table answers to a logical name right now: its MetadataId and its primary name column, from ONE narrow request by name. Dataverse answers
 //   { "@odata.context": "...", "MetadataId": "00000000-0000-0000-0000-000000000000", "PrimaryNameAttribute": "new_name" }
@@ -663,7 +531,7 @@ async function alignPrimaryNameLength({ runner, sdk, provision, entity, logical,
           throw serviceFailure(`asked ${asked}, ${what}: ${(unread && unread.message) || unread}`, { cause: unread });
         }
         try {
-          if (bound) await inSchemaWrite(sdk, logical, () => updateTextColumnLengthById(sdk, { tableId: bound.tableId, columnId, maxLength: asked }));
+          if (bound) await updateTextColumnLengthById(sdk, { tableId: bound.tableId, columnId, entityLogicalName: logical, columnLogicalName: primaryLogical, maxLength: asked });
           else await sdk.updateColumn(logical, primaryLogical, { maxLength: asked });
         } catch (err) {
           // Nothing was written: the request that answered 404 is the one that was refused. The step is a skip, as the proof's refusal is.
@@ -933,7 +801,7 @@ function outcomeUnknown(err) {
 // still refused with a 429 when that schedule is spent was not a defect of the request, so the warning says the table was throttled
 // instead of blaming the request, and the one-by-one path then takes its own turn at the lock.
 //
-// One more refusal is not the platform's: a run's throttle budget (lib/throttle-budget.js) that had no room for the wait a throttled change set asks. The HTTP client hands the 429 back as it came
+// One more refusal is not the platform's: a run's throttle budget (engine/transport/throttle-budget.js) that had no room for the wait a throttled change set asks. The HTTP client hands the 429 back as it came
 // and tells the budget; the service has asked the run to hold back, so the columns are NOT then created one by one — each would be one more request to a service that said to wait — and the phase stops
 // with the budget's halt. `stop`, when there is a budget, is the check that says so (the runner's `stopIfRefused`): it throws when the budget has refused, and does nothing otherwise, so a change
 // set that was refused by anything else, or whose sends ran out while the budget still had room, falls back exactly as it always did.
@@ -1317,44 +1185,8 @@ async function confirmInlineColumns(provision, table, columns, { warn, sleep, at
   return confirmed;
 }
 
-const STATE_CODE = { Active: 0, Inactive: 1 };
 
-// The state and the value the build gives each of a table's declared status reasons, in the spec's order: the declared state (Active
-// unless it says Inactive; any other word has always read as Active) and the declared `value`, else 100000000 + the reason's place in the
-// list. The data-model phase inserts each at these, and verify (lib/status-reasons-keys.js) holds a deployed reason to the same two.
-// The state is the spec's own word, read as an own key of STATE_CODE: `constructor` or `toString` is another word, and reads as Active
-// too — never as the inherited function, which no request can carry.
-function statusReasonTargets(entity) {
-  return ((entity && entity.statusReasons) || []).map((statusReason, index) => ({
-    statusReason,
-    stateCode: Object.hasOwn(STATE_CODE, statusReason.state) ? STATE_CODE[statusReason.state] : 0,
-    value: typeof statusReason.value === 'number' ? statusReason.value : 100000000 + index,
-  }));
-}
-
-// A halt the build stops with. `retry` is the halt's policy for the build's own re-run (retry-policy.js), decided where it is raised: RETRY.NEVER (a run again cannot change it — marks the halt
-// `transient: false`, which the retry check has always read) or RETRY.SERVICE (it wraps a failure of the service: the status and words of that failure decide, never this halt's message, which quotes
-// what the maker named). `retryText` is what the halt declares as the service's own words, `statusCode` the status the service answered, when a halt has no failure to carry them as its `cause`.
-// A halt raised with no policy is judged by the failure it wraps and nothing else: its own message is never read.
-class BuildHalt extends Error {
-  constructor(message, { phase, code, recoverable = false, cause, retry, retryText, statusCode } = {}) {
-    super(message);
-    this.name = 'BuildHalt';
-    this.phase = phase;
-    this.code = code;
-    this.recoverable = recoverable;
-    this.cause = cause;
-    if (retry !== undefined) {
-      if (retry !== RETRY.NEVER && retry !== RETRY.SERVICE) throw new TypeError(`BuildHalt: unknown retry policy ${JSON.stringify(retry)} (halt ${code}): use RETRY.NEVER or RETRY.SERVICE (lib/retry-policy.js)`);
-      this.retry = retry;
-      if (retry === RETRY.NEVER) this.transient = false;
-    }
-    if (retryText !== undefined) this.retryText = String(retryText);
-    if (statusCode !== undefined) this.statusCode = statusCode;
-  }
-}
-
-// The halt a run's throttle budget makes when it has refused to wait for a throttled request (lib/throttle-budget.js, `declined`): the service asked for longer than the run may wait, so the run ends here and a later one goes on from where it stopped —
+// The halt a run's throttle budget makes when it has refused to wait for a throttled request (engine/transport/throttle-budget.js, `declined`): the service asked for longer than the run may wait, so the run ends here and a later one goes on from where it stopped —
 // a transient halt, which is what the build's retry loop reports as `throttle-budget-exhausted` (build-model-app.js) in the same words, instead of running the phases again to meet the same answer. See makeRunner.
 function budgetStop(throttle, phase) {
   return new BuildHalt(`${phase ? `${phase} stopped` : 'the build stopped'}: ${waitDoesNotFit(throttle, throttle.declined())}`, { phase, code: 'throttle-budget-exhausted', recoverable: true, retry: RETRY.SERVICE, statusCode: 429 });
@@ -1487,27 +1319,6 @@ function isAlreadyExists(err, codes = NO_CODES) {
   return /already exist|duplicate|with the (?:specified|same) name|a key with/.test(msg);
 }
 
-// The grid data-visualization preview is not provisioned on every environment. When it is absent,
-// Dataverse answers the `controlconfigurations` set with a raw 404 naming the segment — the SDK
-// deliberately propagates that rather than reporting 'None', so "cannot inspect here" is never
-// confused with "plain text on purpose" (see getColumnVisualization in the SDK's SchemaApi).
-// Treat it as a SKIP, not a build failure: the table, its columns and every other artifact are
-// fine, and failing the whole data-model phase over an optional rendering flourish would strand
-// an otherwise-complete app. Anything else (403, 500, a bad column name) still halts.
-function isVisualizationUnsupported(err) {
-  if (!err) return false;
-  const status = err.statusCode || err.status || (err.cause && (err.cause.statusCode || err.cause.status));
-  if (status !== 404) return false;
-  const msg = String((err && err.message) || '');
-  // Match the SEGMENT-missing phrasing specifically, not merely the word "controlconfigurations".
-  // The SDK's message embeds the full request URL, which ALWAYS contains that word — so a plain
-  // substring test would also swallow a row-level 404 (e.g. `controlconfigurations(<id>)` deleted
-  // concurrently), silently reporting "preview unavailable" and leaving the renderer unset on an
-  // org that supports it. The server's actual response when the table is absent is:
-  //   {"error":{"code":"0x80060888","message":"Resource not found for the segment
-  //    'controlconfigurations'."}}
-  return /not found for the segment\s+'?controlconfigurations/i.test(msg);
-}
 
 function hasExplicitRequired(c) {
   // `undefined` states nothing, like a missing key — validateAppSpec reads it that way (requiredValueProblem). A bare own-property test took it for an
@@ -1715,51 +1526,12 @@ async function runBestEffort(runner, phase, label, fn, warn, warning, options = 
   }
 }
 
-// Bounded-concurrency map — parallelize independent ops without flooding Dataverse (which
-// raises SQL-deadlock risk). Preserves input order in the result.
-//
-// On the first failure, no further item is STARTED, and the failure is reported only after every
-// item already in flight has settled. Rejecting at once (a plain Promise.all over the workers) left
-// the other workers running — still writing — after the phase had already failed. The build's
-// transient retry then re-ran the phase while one of those writes was still pending; its discovery
-// found no row yet and created the same view a second time under a new id, which the next fetch
-// then refused as an ambiguous match. Only the first error is rethrown; a later in-flight failure is
-// the same phase failing again and adds nothing the first did not already report.
-//
-// `firstInOrder` picks WHICH failure is reported when several in-flight items fail: the one of the
-// lowest-indexed item rather than the first to settle. Items start in index order, so every item below
-// a failed one has already started, and once they have drained the reported error is the one a
-// sequential loop over the same items would have met first — independent of response timing. Read-only
-// fan-outs whose report must not depend on which request answered first (verify, download) opt in; the
-// build's write fan-outs keep the first failure in time, which is the one that stopped the phase.
-async function mapLimit(items, limit, fn, { firstInOrder = false } = {}) {
-  const out = new Array(items.length);
-  let i = 0;
-  let failed = false;
-  let firstError;
-  let firstErrorIndex = -1;
-  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (!failed && i < items.length) {
-      const idx = i++;
-      try {
-        out[idx] = await fn(items[idx], idx);
-      } catch (err) {
-        if (!failed) { failed = true; firstError = err; firstErrorIndex = idx; }
-        else if (firstInOrder && idx < firstErrorIndex) { firstError = err; firstErrorIndex = idx; }
-        return;
-      }
-    }
-  });
-  await Promise.all(workers);
-  if (failed) throw firstError;
-  return out;
-}
 
 // A Runner owns the emit/counter/BuildHalt machinery so both consumers produce the
 // identical { phase, status, label, n, total } event stream. `total` is supplied by the
 // consumer (each computes its own plan length), so counting stays consumer-scoped.
 //
-// `throttle` is the run's throttle budget (lib/throttle-budget.js), for the runner of a build. Once it has refused to wait for a throttled request (`declined`) the run is over — the build's
+// `throttle` is the run's throttle budget (engine/transport/throttle-budget.js), for the runner of a build. Once it has refused to wait for a throttled request (`declined`) the run is over — the build's
 // retry loop stops with `throttle-budget-exhausted` rather than run the phases again to meet the same answer — but the refusal can be swallowed on its way up: a best-effort step reports a failure
 // and goes on, and a fallback answers a refused request with others (createColumnsInOneRequest). The run would then keep sending requests to a service that asked it to hold back, and could even end as a
 // success. So after a refusal no step STARTS: `run` and each item of `mapLimit` stop the phase with the budget's halt (budgetStop), and `stopIfRefused` is the same check for code that must decide before it
@@ -1776,7 +1548,9 @@ function makeRunner({ emit, total, throttle }) {
   // of the data-model phase (drainLagStatuses). Every step is one item of the plan whose length `total` is, so the step keeps the number it was
   // deferred under, and its outcome names the outcome it replaces (`replaces`): a printer counts the step once, by the outcome it ended with.
   // `skipIf` is handed the step's number, for a skip that defers the step.
-  const run = async (phase, label, fn, { recoverable = false, skipIf, settling = false, again } = {}) => {
+  // `reusedIf`, asked once the step has finished: true when the step found what it makes already there and wrote nothing, so the
+  // step ends as a skip in the words the table and column steps use, and the build's tally does not count it as created.
+  const run = async (phase, label, fn, { recoverable = false, skipIf, settling = false, again, reusedIf } = {}) => {
     if (!settling) stopIfRefused(phase);
     const takenUp = !!again && Number.isInteger(again.n);
     const myN = takenUp ? again.n : (n += 1);
@@ -1784,7 +1558,8 @@ function makeRunner({ emit, total, throttle }) {
     emit({ phase, status: 'start', label, n: myN, total });
     try {
       const out = await fn();
-      emit(outcome({ phase, status: 'ok', label, n: myN, total }));
+      const reused = Boolean(reusedIf && reusedIf());
+      emit(outcome({ phase, status: reused ? 'skip' : 'ok', label: reused ? `${label} (exists — reuse)` : label, n: myN, total }));
       return out;
     } catch (err) {
       // Idempotency escape hatch: a create that fails only because the component already
@@ -1813,30 +1588,6 @@ function makeRunner({ emit, total, throttle }) {
   return { run, mapLimit: limited, skip, emit, total, stopIfRefused };
 }
 
-// How an operator resets a workspace by hand, where the build cannot do it itself. Most of `.maker-workspace`
-// is state a re-run rebuilds — the SDK's copies are re-read from the environment, and without the
-// changed-only snapshot the next `--changed-only` run just does a full build — but five kinds of file record
-// things the environment cannot give back:
-//   - last-applied.json, what was last applied or downloaded: the baseline that keeps a nav change made in
-//     the designer from being reverted by a stale spec (AB#6726727);
-//   - destructive-approval.json, the removals a maker approved: without it the next --allow-destructive
-//     authorizes whatever that run finds, not what was shown;
-//   - web-resource-unconfirmed.*.json, the durable ids of resources whose publication could not be
-//     confirmed: without them a re-run can retry a duplicate create or silently reuse stale published
-//     content instead of rewriting the known row and verifying what it publishes;
-//   - dashboard-creation.*.json, the ids of the dashboards an interrupted build created and did not see join the
-//     solution (lib/dashboard-creation-records.js): without them the next build cannot find a dashboard that was
-//     never published, creates a second one, and the first stays outside the solution — kept by teardown, left out
-//     of a solution export;
-//   - page-ownership.*.json, the receipts of the pages this app created, the records of pages a teardown is
-//     deleting, and the `pending` records of page creates that were started and never answered. A pending
-//     record is the only trace of a page that may still land: without it the next build creates a second page
-//     for the spec entry, or nothing ever finds the page that lands late — what the record exists to prevent.
-//     (`teardown-model-app.js --clear-workspace` refuses to clear a workspace that holds one, for the same reason.)
-// And the changed-only snapshot can hold a RUNNING teardown's registration and a build's lease, which are
-// that run's guard against a concurrent one: deleting them under a live run removes it. Every remedy that
-// resets the workspace says exactly this.
-const RESET_WORKSPACE = 'stop any other build or teardown using the .maker-workspace directory (or the --workspace one), then delete everything in it except last-applied.json, destructive-approval.json, web-resource-unconfirmed.*.json (the durable ids needed to recover unconfirmed web-resource writes), dashboard-creation.*.json (the ids of the dashboards an interrupted build created before they joined the solution) and the page-ownership.*.json records (the receipts and pending records of the pages the app created: nothing else can find them)';
 
 // Some SDK refusals end with the SDK call that fixes them — `fetchArtifact(...)` — which an operator of this
 // plugin cannot make. Where the operator's step is known, the halt names it too.
@@ -1912,126 +1663,19 @@ function operatorRemedy(err) {
   return '';
 }
 
-// Whether a push RESULT is a failure. The SDK reports some failures by value instead of throwing (see
-// requireSuccessfulPush below for which, and why both spellings of the commit flag are read). Shared so
-// every caller that reacts to a failed push decides "failed" exactly as the halt does.
-function pushFailed(result) {
-  if (!result) return false;
-  // `createRecovery: 'adoptExact'` (build-model-app.js): a create whose answer was lost had already
-  // committed, and the SDK proved the row is exactly what this push would have written, so it adopted it
-  // locally. It says `saved: false` because THIS attempt wrote nothing — but nothing failed. Only the
-  // boolean the SDK sets, and only with no error beside it.
-  if (result.adoptedExisting === true && !result.error) return false;
-  const committed = result.saved !== undefined ? result.saved : result.success;
-  return committed === false || (committed === undefined && Boolean(result.error));
-}
 
-// Route every artifact push (form/view/chart/app/command/dashboard) through this. The SDK's
-// pushArtifact RESOLVES (it does NOT throw) with a failed PushResult on a 412 — the artifact changed
-// in Maker since our last fetch — and on an ARTIFACT_ALREADY_EXISTS collision. The engine previously
-// ignored push results, so a conflict silently reported success while DROPPING the edit. Halt loudly
-// and require a fresh download instead of auto refetch-and-overlay (which would clobber a concurrent
-// Maker edit and violates the SDK's rebuild-from-model tenet). Those two are
-// the failures signalled by return value; every other failure still throws.
-//
-// The SDK renamed `PushResult.success` to `saved`, DELIBERATELY, to force every call site to be
-// re-read once: `saved` means the write committed, NOT that the runtime serves it (that is
-// `shipped`, true only when the publish was verified). Both spellings are accepted here because the
-// rename is invisible at runtime — a bundle that still returns `success` would otherwise sail past
-// a `saved === false` check, and a bundle that returns `saved` sails past a `success === false`
-// check. Either mismatch silently disarms this guard, which is the one thing it must never do, so
-// the check is written to fail CLOSED against both bundle generations rather than assume one.
-function requireSuccessfulPush(result, what, warn) {
-  if (!result) return result;
-  if (pushFailed(result)) {
-    // SEVERAL different by-value failures reach here and they need different remedies, so the
-    // diagnosis is SELECTED from the SDK's own error code rather than assumed.
-    //
-    // The set is open and it grows: the SDK keeps moving failures from a throw to a return, and
-    // every newly-returned one landed on the "changed in Maker" wording below — telling the operator
-    // to re-download an app nobody had touched, over a cause that wording cannot describe. (Measured
-    // on the business-rule preview gate: an environment without the bound member now RESOLVES with
-    // `saved:false` where it used to throw.) So an unrecognised code is reported VERBATIM and
-    // propagated as the halt's own `code`, which also lets a phase-level `skipIf` match on it.
-    const label = what || result.type || 'artifact';
-    const sdkCode = (result.error && result.error.code) || null;
-    const detail = (result.error && result.error.message) || 'version conflict (412)';
-    const opts = { phase: 'push', recoverable: true, cause: result.error };
-    // Reporting an already-exists collision as a concurrent edit tells the operator to re-download
-    // when nothing changed under them, and hides the actual cause.
-    //
-    // The remedy is NOT "re-run" and NOT a plain `fetchArtifact`. The collision means an earlier push
-    // committed but the workspace never recorded it, so it still holds a local copy marked never-
-    // pushed at that id. A plain fetch KEEPS such a copy and adopts nothing — and the build's
-    // existing-artifact path is exactly a plain fetch — so a re-run on the same workspace re-issues
-    // the create and halts here again. Measured against the vendored bundle: same workspace → the
-    // same ARTIFACT_ALREADY_EXISTS; a fresh workspace → the fetch adopts the row and the push is a
-    // conditional update. The SDK's own advice (`fetchArtifact(..., { overwrite: true })`) is an API
-    // call an operator of this plugin cannot make, so this names the step they can.
-    if (sdkCode === 'ARTIFACT_ALREADY_EXISTS') {
-      throw new BuildHalt(`push ${label} failed: ${detail} — a row already exists at that id and no duplicate was created. The workspace still holds the local copy that push never recorded, and a re-run keeps it and halts here again. To reset it, ${RESET_WORKSPACE}, and re-run the build to adopt the existing row.`, { ...opts, code: 'already-exists', retry: RETRY.NEVER });
-    }
-    // No code at all is the bare 412 this guard was originally written for, and `VERSION_CONFLICT`
-    // is the code the SDK actually attaches to one — both mean the artifact moved under us, and
-    // re-downloading genuinely IS the remedy.
-    //
-    // `VERSION_CONFLICT` has to be named explicitly. Routing it to the generic branch below silently
-    // DROPPED the re-download instruction from a real 412, and nothing caught that: the unit
-    // fixtures here use a code-less error, and the real-bundle test never routes its result through
-    // this function.
-    if (!sdkCode || sdkCode === 'VERSION_CONFLICT') {
-      throw new BuildHalt(`push ${label} failed: ${detail} — the artifact changed in Maker since it was fetched; re-download the app and rebuild (never overwrite a concurrent edit)`, { ...opts, code: 'version-conflict', retry: RETRY.NEVER });
-    }
-    // The SDK's own code is the halt's, and the halt follows the failure: a typed refusal (VALIDATION_ERROR, …) is final, a failure of the service (a 503 behind CONNECTION_ERROR) is run again.
-    throw new BuildHalt(`push ${label} failed: ${detail}`, { ...opts, code: sdkCode, retry: retryPolicyFor(result.error) });
-  }
-  // A push can COMMIT and still be partially wrong, and the SDK reports that by value rather than
-  // failing: an app whose components could not all be pinned, whose system-admin role assignment
-  // failed (which yields an app nobody can open), or which saved but did not publish. The SDK's own
-  // comment says these exist "so a create that produced an UNOPENABLE app is not read as a clean
-  // success" — which is precisely what dropping them on the floor does.
-  reportPartialPush(result, what, warn);
-  return result;
-}
-
-// Surface the non-fatal half of a push/publish outcome. Never throws and never halts: the primary
-// write committed, so the build should continue — but silence here turns a partial success into a
-// reported clean one.
-//
-// The remediation hint is deliberately NOT "re-run with --publish". This runs for three different
-// callers and that advice is only right for one of them: an explicit `publishArtifact` has already
-// attempted the publish, and an app CREATE publishes inside the SDK, so telling either to pass a
-// flag they effectively already used sends the operator in a circle. What is true for all three is
-// that the save survived and the publish did not, so a re-run once the cause clears is the fix.
-function reportPartialPush(result, what, warn) {
-  if (!result || typeof warn !== 'function') return result;
-  const label = what || result.type || 'artifact';
-  const st = result.publish;
-  // An adoption writes nothing, so there is nothing to confirm — but a build that quietly took over a row it
-  // did not create this attempt would leave the operator unable to tell why the create was never logged.
-  if (result.adoptedExisting === true) {
-    warn(`${label} was already created by an earlier attempt whose answer was lost, and the row is exactly what this build would have written, so it was adopted — nothing was written again`);
-  }
-  if (st && st.kind === 'failed') {
-    warn(`publish ${label} FAILED: ${(st.error && st.error.message) || 'unknown error'} — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared`);
-  } else if (st && st.kind === 'unverifiable') {
-    warn(`publish ${label} could not be CONFIRMED (${st.reason}) — the publish call succeeded but the published projection was not read back, so treat "live" as unproven`);
-  }
-  for (const w of result.warnings || []) warn(`${label}: ${w}`);
-  return result;
-}
-
-// Discover-then-create the solution + publisher (idempotent). No-op emit-wise if present.
+// Discover-then-create the solution + publisher (idempotent). A solution found by its unique name is reported as a reuse, and nothing is written.
 async function provisionSolution({ sdk, provision, runner, solution }) {
+  let found = false;
   await runner.run('solution', `solution ${solution.uniqueName}`, async () => {
     const existing = await provision.queryRecords('solution', { select: ['solutionid'], filter: `uniquename eq '${odataLit(solution.uniqueName)}'`, top: 1 });
-    if (existing && existing[0]) return;
+    if (existing && existing[0]) { found = true; return; }
     let publisherId;
     const pubs = await provision.queryRecords('publisher', { select: ['publisherid'], filter: `customizationprefix eq '${odataLit(solution.publisherPrefix)}'`, top: 1 });
     if (pubs && pubs[0] && pubs[0].publisherid) publisherId = pubs[0].publisherid;
     else publisherId = (await provision.createPublisher({ uniqueName: `${solution.publisherPrefix}publisher`, friendlyName: `${solution.publisherPrefix} publisher`, prefix: solution.publisherPrefix })).id;
     await provision.createSolution({ uniqueName: solution.uniqueName, friendlyName: solution.displayName || solution.uniqueName, publisherId, ...(solution.description ? { description: solution.description } : {}) });
-  }, { recoverable: true });
+  }, { recoverable: true, reusedIf: () => found });
 }
 
 // Resolve the AUTHORING language once, at transport level, before the maker SDK is constructed.
@@ -2226,7 +1870,7 @@ async function provisionDataModel(args) {
   return result;
 }
 
-// The Date and Time behaviour work on a table this build did NOT create (lib/date-behavior.js says what the read is and why it is narrow):
+// The Date and Time behaviour work on a table this build did NOT create (engine/features/tables/date-behavior.js says what the read is and why it is narrow):
 //   - an explicit `dateTimeBehavior` on a column the table already has is reconciled whenever it is declared, with or without the
 //     preflight: the declared value is compared with the typed read, and only a difference is written (updateColumn, then a read-back);
 //   - the preflight (`preflight`, on when the caller asks for it) is the check that the table can take a new column at all, run only when
@@ -2310,7 +1954,7 @@ async function applyStatusReasons({ sdk, provision, runner, warn }, { entity, lo
   }
   for (const { statusReason: sr, stateCode, value: pinned } of statusReasonTargets(entity)) {
     // The table's reasons by LABEL — the maker's text, which can be `__proto__` or `constructor` — in a null-prototype map, so each label is
-    // an own entry (lib/own-keys.js). On a plain object the `__proto__` reason was never stored: its value object became the map's prototype.
+    // an own entry (engine/support/own-keys.js). On a plain object the `__proto__` reason was never stored: its value object became the map's prototype.
     (result.statusReasonValues[logical] = result.statusReasonValues[logical] || Object.create(null))[sr.label] = { value: pinned, stateCode };
     const same = (read.options || []).some((o) => statusOptionIs(o, { pinned, stateCode, label: sr.label, color: sr.color, languageCode }));
     if (same) {
@@ -3661,7 +3305,7 @@ function buildSeedGroup({ spec, e, records, statusReasonValues }) {
     // captured during the data-model phase (insertStatusValue); if that phase was skipped this run
     // the value is unknown — halt loudly instead of silently inserting a default status.
     if (raw && raw.statusReason) {
-      // An OWN entry of the captured values (lib/own-keys.js): a label such as `constructor` that was not captured — the data-model phase
+      // An OWN entry of the captured values (engine/support/own-keys.js): a label such as `constructor` that was not captured — the data-model phase
       // did not run — must halt here like any other, not read the inherited member as a captured value.
       const sv = ownValue(statusReasonValues[e.schemaName.toLowerCase()], raw.statusReason);
       if (!sv) throw refusal(`record sets statusReason '${raw.statusReason}' on ${e.schemaName}, but its status value wasn't captured — include the data-model phase (don't --skip data-model) so the custom status reason is created and its option value captured`);
@@ -3719,6 +3363,23 @@ function selfReferenceWaves(entityLogical, records, labelFor) {
 // Spec translation (buildSeedGroup); the SDK owns @odata.bind formation and resolve-by-name
 // idempotency. Groups are seeded one entity at a time (preserving the per-entity progress emit),
 // with the accumulated createdIds threaded through so a child can bind to an already-seeded parent.
+// `countingWrites(onWrite)` is a transport wrapper for `sdk.withTransport`: each verb is handed on as it is (called on the
+// transport, at call time), and a write first calls `onWrite`. Every other property, symbol-keyed ones included (a gate run's
+// call entry, engine/context/scope-lineage.js), is read through from the transport by the prototype. A verb is looked up when
+// it is read, so one the transport does not have reads as undefined. The view is a plain object, never the transport or a Proxy
+// over it: the SDK puts its own guard Proxy around what `wrap` returns, and that may not answer for a frozen property.
+const WRITE_VERBS = ['post', 'patch', 'delete', 'put', 'postRaw', 'patchRaw'];
+const countingWrites = (onWrite) => (transport) => {
+  const view = Object.create(transport);
+  for (const v of ['get', ...WRITE_VERBS]) {
+    Object.defineProperty(view, v, {
+      enumerable: true,
+      configurable: true,
+      get: () => (typeof transport[v] === 'function' ? (...args) => { if (v !== 'get') onWrite(); return transport[v](...args); } : transport[v]),
+    });
+  }
+  return view;
+};
 async function provisionSampleData({ sdk, provision, runner, spec, dataModel }) {
   const result = { records: {} };
   const entities = dataModel.entities;
@@ -3731,7 +3392,17 @@ async function provisionSampleData({ sdk, provision, runner, spec, dataModel }) 
   for (const e of topoOrderEntities(spec)) {
     const records = sampleRecordsFor(spec, e);
     if (!records.length) continue;
+    // The SDK reuses each row it finds by the group's key and creates only the rest, but returns both kinds of id alike. So the
+    // step seeds through a view of the SDK that counts the writes it sends: one that sent none created nothing. An SDK without
+    // views (a test double) is used as it is, and its step reports as it always has. The view shares the SDK's caches and connection
+    // and sends nothing itself, so the seed's requests are the SDK's own; and as it only decides how the step is reported, a view
+    // that cannot be made must not halt the seed: the step then seeds through the SDK itself, as it did before there was a view.
+    let writes = 0;
+    let seeder = sdk;
     await runner.run('sample-data', `${records.length} record(s) -> ${e.schemaName}`, async () => {
+      if (typeof sdk.withTransport === 'function') {
+        try { seeder = sdk.withTransport(countingWrites(() => { writes += 1; })); } catch { seeder = sdk; }
+      }
       const group = buildSeedGroup({ spec, e, records, statusReasonValues });
       // Seeding is idempotent ONLY when a matchOn key is chosen (chooseMatchOn). Without one the SDK
       // inserts every row, so a re-run — or a POST retried after a commit — DUPLICATES the sample data,
@@ -3752,7 +3423,7 @@ async function provisionSampleData({ sdk, provision, runner, spec, dataModel }) 
       });
 
       if (waves.length === 1) {
-        const { createdIds: made } = await sdk.seedRecordGraph([group], { entitySetFor, createdIds });
+        const { createdIds: made } = await seeder.seedRecordGraph([group], { entitySetFor, createdIds });
         Object.assign(createdIds, made);
         result.records[e.schemaName] = made[logical];
         return;
@@ -3764,7 +3435,7 @@ async function provisionSampleData({ sdk, provision, runner, spec, dataModel }) 
       const idsByIndex = new Array(group.records.length);
       for (const wave of waves) {
         const waveGroup = { ...group, records: wave.map((i) => group.records[i]) };
-        const { createdIds: made } = await sdk.seedRecordGraph([waveGroup], {
+        const { createdIds: made } = await seeder.seedRecordGraph([waveGroup], {
           entitySetFor,
           // The SDK prefers ids created in the CURRENT call over these, but it publishes those only
           // after a group completes — so during bind resolution this array is what a self-bind sees.
@@ -3778,10 +3449,10 @@ async function provisionSampleData({ sdk, provision, runner, spec, dataModel }) 
       }
       createdIds[logical] = idsByIndex;
       result.records[e.schemaName] = idsByIndex;
-    });
+    }, { reusedIf: () => seeder !== sdk && writes === 0 });
   }
   // Return entitySetFor closure so later phases can resolve entity-set names
   return { records: result.records, entitySetFor };
 }
 
-module.exports = { makeRunner, entityHasLocalizedLabels, mapLimit, runBestEffort, requireSuccessfulPush, pushFailed, reportPartialPush, errorCodeChain, RESET_WORKSPACE, makeEntitySetResolver, resolveLanguageCode, resolveAuthoringLanguage, provisionSolution, provisionDataModel, settleOwedLengths, provisionSampleData, buildSeedGroup, BuildHalt, SDK_COLUMN_TYPE, DEFAULT_MAX_SIZE_KB, isVisualizationUnsupported, ALREADY_EXISTS_CODES, localizedLabelLcidsInSpec, checkLocalizedLabelLanguages, findExistingTable, findExistingColumns, relationshipExists, lookupsWithDefaultLabel, relationshipsInCreateOrder, statusReasonTargets };
+module.exports = { makeRunner, entityHasLocalizedLabels, mapLimit, runBestEffort, requireSuccessfulPush, pushFailed, reportPartialPush, errorCodeChain, RESET_WORKSPACE, makeEntitySetResolver, resolveLanguageCode, resolveAuthoringLanguage, provisionSolution, provisionDataModel, settleOwedLengths, provisionSampleData, buildSeedGroup, BuildHalt, SDK_COLUMN_TYPE, isVisualizationUnsupported, ALREADY_EXISTS_CODES, localizedLabelLcidsInSpec, checkLocalizedLabelLanguages, findExistingTable, findExistingColumns, relationshipExists, lookupsWithDefaultLabel, relationshipsInCreateOrder, statusReasonTargets };

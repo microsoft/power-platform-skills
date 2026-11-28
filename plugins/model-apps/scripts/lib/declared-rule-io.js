@@ -15,7 +15,7 @@
 // What a read can show: a rule is a workflow row, read here as the service answers it now, through an SDK whose workspace is the
 // caller's own and throwaway (verify's isolated reader, the download's SDK), never the build's. It shows nothing about an edit that
 // lands after it.
-const { intentSha256 } = require('./reconcile-common.js');
+const { intentSha256 } = require('../../engine/contract/declared-reconcile.js');
 const { readManagedFormFile } = require('./declared-form-io.js');
 
 const settlement = () => require('./rule-settlement.js');

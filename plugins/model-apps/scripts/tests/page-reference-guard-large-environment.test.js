@@ -1,5 +1,5 @@
 'use strict';
-// The page-reference guard (lib/page-reference-guard.js) on an environment with thousands of forms, through the real bundle and the plugin's own HttpClient.
+// The page-reference guard (engine/features/forms/page-reference-guard.js) on an environment with thousands of forms, through the real bundle and the plugin's own HttpClient.
 //
 // The guard reads every system form of every table, with its formxml, in both layers. Measured on an environment of 3700 forms, ONE answer of the saved layer
 // took 80 s — longer than the client's 60 s read timeout — so the read was cut off with ECONNRESET on every attempt and every page delete, and every teardown
@@ -14,7 +14,7 @@ const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
 const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
 const { runTeardown } = require('../lib/sdk-teardown.js');
-const { manifestResourceName } = require('../lib/page-manifest.js');
+const { manifestResourceName } = require('../../engine/features/pages/manifest.js');
 const { createFakeAppsOrg, json } = require('./helpers/fake-apps-org.js');
 const { appSitemapLinkRows } = require('./helpers/app-sitemap-link-rows.js');
 const { largeFormEnvironment, plainForms } = require('./helpers/large-form-environment.js');

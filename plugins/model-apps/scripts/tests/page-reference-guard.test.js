@@ -1,10 +1,10 @@
 'use strict';
-// The guard every page delete runs first (lib/page-reference-guard.js): a page a form still embeds — in the form's saved layer or its published one, in a form of
+// The guard every page delete runs first (engine/features/forms/page-reference-guard.js): a page a form still embeds — in the form's saved layer or its published one, in a form of
 // any table — is not deleted, and neither is a page when some form cannot be read, or holds a binding that could name any page. The standalone delete
 // (genpage-sdk.js `delete`) is held to it here through the SDK stand-in; the reads it costs are pinned, and so is that nothing else reads a form.
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { embeddedPageReferences, pageDeletionReferences, assertPageDeletionSafe, readAllFormLayers, MAX_FORMS_PER_LAYER, MAX_READS_PER_LAYER } = require('../lib/page-reference-guard.js');
+const { embeddedPageReferences, pageDeletionReferences, assertPageDeletionSafe, readAllFormLayers, MAX_FORMS_PER_LAYER, MAX_READS_PER_LAYER } = require('../../engine/features/forms/page-reference-guard.js');
 const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
 const { FakeSdk } = require('./helpers/fake-genpage-sdk.js');
 

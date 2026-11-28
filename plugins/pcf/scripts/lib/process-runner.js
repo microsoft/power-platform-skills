@@ -232,6 +232,7 @@ function withOptions(inv, options = {}) {
 }
 
 function runSync(name, args, options = {}, deps = {}) {
+  if (deps.tree) return runTreeSync(name, args, options, deps);
   const inv = invocation(name, args, deps);
   return childProcess.execFileSync(inv.file, inv.args, withOptions(inv, options));
 }
@@ -242,7 +243,50 @@ function spawnResultSync(name, args, options = {}, deps = {}) {
   try { inv = invocation(name, args, deps); } catch (error) {
     return { status: null, signal: null, stdout: '', stderr: '', error };
   }
+  return spawnInvocationSync(inv, options);
+}
+
+function spawnInvocationSync(inv, options) {
   return childProcess.spawnSync(inv.file, inv.args, withOptions(inv, options));
+}
+
+// The flag this file is run with as the helper of a synchronous tree call (runTreeSync, and the end of this file).
+const TREE_HELPER_FLAG = '--tree-call';
+
+// runSync with `deps.tree`: execFileSync's answer — the output text, or a thrown error — from a call whose WHOLE process tree is ended when it
+// outlasts `options.timeout` (or writes past `maxBuffer`), before runSync returns. execFileSync cannot: its timeout ends only the process it
+// started — on Windows cmd.exe running a batch shim (`az.cmd`) — and leaves the program that is working, and what that started, running. A
+// synchronous call also blocks the loop, so there is no later moment in this process to end them in; and once the launcher has gone, what it
+// started is re-parented out of any tree a pid can be walked from. So the call is spawnResultTree's, run in a helper: this same file, under
+// the node running now (absolute, shell:false), handed the program and its arguments on its own command line — after the flag, so the helper's
+// launch names the call to anything watching launches, as the call's own would — and the options as JSON on stdin; it answers the result as JSON on stdout once the tree is
+// ended and its pipes are closed (or the bounded wait for them ran out). The helper's own deadline only backstops a helper that hangs: it is
+// the call's, plus the longest a kill (killProcessTree, up to 15 s per tool) and the wait for the pipes can take.
+// Differences from execFileSync, none of which cli-failure.js reads differently: a timeout is `ETIMEDOUT` with no `killed`/`signal`; an
+// over-limit answer is `ENOBUFS`, with what was written so far; the call takes no input (stdin is ignored); the output is text, never a Buffer.
+// An exit status other than 0 throws as execFileSync does, with `status`, `signal`, `stdout` and `stderr`. Of `deps`, only `env` (where the
+// name is looked up) reaches the helper.
+function runTreeSync(name, args, options, deps) {
+  // `env` becomes the helper's own (the call inherits it there); the call's stdio is the helper's to set, and it takes no input.
+  const { env } = options;
+  const callOptions = { ...options };
+  for (const key of ['stdio', 'input', 'env']) delete callOptions[key];
+  const maxBuffer = callOptions.maxBuffer || 1024 * 1024;
+  const r = spawnInvocationSync({ file: process.execPath, args: [__filename, TREE_HELPER_FLAG, name, ...args], options: { shell: false, windowsHide: true } }, {
+    input: JSON.stringify({ options: { ...callOptions, encoding: 'utf8' }, ...(deps.env ? { env: deps.env } : {}) }),
+    encoding: 'utf8',
+    env: env || process.env,
+    timeout: callOptions.timeout > 0 ? callOptions.timeout + 45000 : 0,
+    // The answer carries the call's stdout and stderr, each up to maxBuffer, JSON-escaped.
+    maxBuffer: 8 * maxBuffer + 65536,
+  });
+  let answer = null;
+  try { answer = JSON.parse(r.stdout); } catch { /* reported below */ }
+  if (!answer) throw r.error || Object.assign(new Error(`spawn ${name}: the tree call's helper gave no answer\n${r.stderr || ''}`), { code: 'ETREEHELPER', status: r.status, signal: r.signal });
+  const { status, signal, stdout, stderr, error } = answer;
+  if (error) throw Object.assign(new Error(error.message), error, { status, signal, stdout, stderr });
+  if (status !== 0) throw Object.assign(new Error(`Command failed: ${[name, ...args].join(' ')}\n${stderr}`), { status, signal, stdout, stderr });
+  return stdout;
 }
 
 // How long a call that ran out of time waits for the pipes of the tree it ended to close — so that what the processes wrote before they died is in the result — before
@@ -263,13 +307,22 @@ const TREE_CLOSE_GRACE_MS = 5000;
  * still be running — the case killProcessTree cannot reach, because it will not end a tree by the pid of a launcher that has already exited (the number may be another process's
  * by then) and what that launcher started has been re-parented, out of every tree that can be walked from a live pid. `error.pid` is the process the call started, when it has one:
  * for an unconfirmed ending that process is usually gone, and the survivor's own id is not known.
+ * `deps.signal` (an AbortSignal) ends the call the same way when it aborts — the tree first, then the same bounded wait for the pipes — with `error.code` `ABORT_ERR`; an
+ * aborted signal starts nothing. It is not handed to Node's spawn, whose own abort would end only the launcher, as its `timeout` would.
  * `deps` are the seams of `invocation`, plus `killTree` and `clock` ({ setTimeout, clearTimeout }) for a test.
  */
 function spawnResultTree(name, args, options = {}, deps = {}) {
   const { timeout = 0, maxBuffer = 1024 * 1024, encoding = 'utf8', ...spawnOptions } = options;
-  const killTree = deps.killTree || killProcessTree;
+  // Through the export, so a test's wrapper of killProcessTree (tests/helpers/route-oracle-recorder.js) sees this kill.
+  const killTree = deps.killTree || ((child) => module.exports.killProcessTree(child));
   const clock = deps.clock || { setTimeout, clearTimeout };
+  const { signal } = deps;
+  const abortError = () => Object.assign(new Error(`spawn ${name} aborted`), { name: 'AbortError', code: 'ABORT_ERR' });
   return new Promise((resolve) => {
+    if (signal && signal.aborted) {
+      resolve({ status: null, signal: null, stdout: '', stderr: '', error: abortError() });
+      return;
+    }
     let child;
     try {
       child = spawnProcess(name, args, { stdio: ['ignore', 'pipe', 'pipe'], ...spawnOptions }, deps);
@@ -285,9 +338,11 @@ function spawnResultTree(name, args, options = {}, deps = {}) {
     let grace = null;
     let ending = null; // the error a call that is being ended will report, once its pipes have closed
     const decode = (chunks) => (encoding === 'buffer' ? Buffer.concat(chunks) : Buffer.concat(chunks).toString(encoding));
+    const onAbort = () => end(abortError());
     const settle = (status, signal, error, pipesClosed = false) => {
       if (settled) return;
       settled = true;
+      if (deps.signal) deps.signal.removeEventListener('abort', onAbort);
       if (timer !== null) clock.clearTimeout(timer);
       if (grace !== null) clock.clearTimeout(grace);
       if (error && ending) {
@@ -327,11 +382,34 @@ function spawnResultTree(name, args, options = {}, deps = {}) {
       // The child keeps the loop alive while it runs; the deadline must not be what keeps a process running once it does not.
       if (timer && typeof timer.unref === 'function') timer.unref();
     }
+    if (signal) signal.addEventListener('abort', onAbort, { once: true });
   });
 }
 
+// What execFileAsync returns for a call made with `deps.tree`: ends that call (endCall).
+const END_CALL = Symbol('endCall');
+
 // execFile-shaped: the callback receives a resolution failure as its error, asynchronously.
+//
+// With `deps.tree`, the call is spawnResultTree's, so a call that outlasts `options.timeout` — or is ended with endCall — has its WHOLE tree ended before the callback runs, and the callback
+// runs within TREE_CLOSE_GRACE_MS of that. Node's execFile cannot: its timeout (and its own `signal`) end only the process it started, and the callback then runs at once. On Windows that
+// process is cmd.exe running a batch shim (`az.cmd`), on POSIX it can be a shell script whose interpreter runs as its child; either way the program that is working goes on running, holding
+// its connections, after the call has reported that it ended. The callback is called as execFile's, `(error, stdout, stderr)`, and these are where it differs: a timeout is
+// `ETIMEDOUT` (as cli-failure.js reads it) with no `killed` or `signal`; an end is `ABORT_ERR`; an answer past `maxBuffer` is `ENOBUFS`, with all that was written, where execFile
+// gives `ERR_CHILD_PROCESS_STDIO_MAXBUFFER` and cuts the output; a launch failure (`ENOENT`) is the error as it is there; an exit status other than 0 is an error whose `code` is
+// the status and `signal` the signal, as execFile gives them, worded `Command failed: <name> <args>` (execFile words it with the resolved file). The child is started with stdin
+// ignored (execFile pipes it), which suits a CLI that is asked, not fed. The callback runs inside a promise's handler, so one that throws is an unhandled rejection, not an
+// uncaught exception.
 function execFileAsync(name, args, options, callback, deps = {}) {
+  if (deps.tree) {
+    const controller = new AbortController();
+    spawnResultTree(name, args, options, { ...deps, signal: controller.signal }).then((r) => {
+      const exited = r.error || r.status === 0 ? null
+        : Object.assign(new Error(`Command failed: ${[name, ...args].join(' ')}\n${r.stderr}`), { code: r.status, killed: false, signal: r.signal });
+      callback(r.error || exited, r.stdout, r.stderr);
+    });
+    return { [END_CALL]: () => controller.abort() };
+  }
   let inv;
   try { inv = invocation(name, args, deps); } catch (error) {
     process.nextTick(() => callback(error, '', ''));
@@ -453,10 +531,18 @@ function killProcessTree(child, { platform = process.platform, env = process.env
   }
 }
 
+// Ends a call execFileAsync started: one made with `deps.tree` through its own ending (its tree, then the bounded wait), any other — a ChildProcess, or a test's stand-in — through
+// killProcessTree (through the export, as spawnResultTree does), as before.
+function endCall(child) {
+  if (child && typeof child[END_CALL] === 'function') child[END_CALL]();
+  else module.exports.killProcessTree(child);
+}
+
 module.exports = {
   CMD_INERT_ARG,
   cmdArgument,
   descendantPids,
+  endCall,
   envValue,
   forwardedProgram,
   withOptions,
@@ -472,3 +558,18 @@ module.exports = {
   windowsCmd,
   withPathFirst,
 };
+
+// Run as runTreeSync's helper: the program and its arguments follow the flag, the options arrive as JSON on stdin, and the result — the error reduced to what can be carried — leaves as JSON on
+// stdout, written in full before this process exits. The exit is explicit: a process that outlived the kill can still hold a pipe of the call.
+if (require.main === module && process.argv[2] === TREE_HELPER_FLAG) {
+  const [name, ...args] = process.argv.slice(3);
+  const chunks = [];
+  process.stdin.on('data', (chunk) => chunks.push(chunk));
+  process.stdin.on('end', () => {
+    const { options, env } = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    spawnResultTree(name, args, options, env ? { env } : {}).then(({ error, ...result }) => {
+      const carried = error && { message: error.message, ...(error.name !== 'Error' ? { name: error.name } : {}), ...['code', 'errno', 'syscall', 'path', 'containment', 'pid'].reduce((o, k) => (error[k] === undefined ? o : { ...o, [k]: error[k] }), {}) };
+      process.stdout.write(JSON.stringify({ ...result, ...(carried ? { error: carried } : {}) }), () => process.exit(0));
+    });
+  });
+}

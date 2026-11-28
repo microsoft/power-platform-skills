@@ -1,5 +1,5 @@
 'use strict';
-// The HTTP client draws its waits for a throttled answer from the run's throttle budget (lib/sdk-http-client.js, lib/throttle-budget.js): these tests hold the WIRING that gives every client of a run the one budget — the build's SDK, the
+// The HTTP client draws its waits for a throttled answer from the run's throttle budget (lib/sdk-http-client.js, engine/transport/throttle-budget.js): these tests hold the WIRING that gives every client of a run the one budget — the build's SDK, the
 // page backend's, and the upload script's — and nothing else. What the client does with a budget is held in sdk-http-client.test.js, and what the build's loop does with a wait the client was refused is held in build-model-app.test.js;
 // sdk-build-pages-deploy.test.js runs all three together over the real SDK.
 const test = require('node:test');
@@ -10,7 +10,7 @@ const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
 const { FakeGenPageServer, INSTANCE } = require('./helpers/fake-genpage-server.js');
 const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
-const { makeThrottleBudget } = require('../lib/throttle-budget.js');
+const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
 
 const scriptsDir = path.join(__dirname, '..');
 const SOURCE = "import * as React from 'react';\nexport default function Page() { return <div>Hello</div>; }\n";

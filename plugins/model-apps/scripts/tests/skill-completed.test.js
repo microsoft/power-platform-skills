@@ -183,7 +183,7 @@ test('completionFor maps each kind of build result to its outcome, error class a
   const halt = completionFor(run(), { ok: false, error: Object.assign(new Error('forms stopped'), { phase: 'forms', code: 'whatever' }) });
   assert.deepEqual([halt.outcome, halt.errorClass, halt.eventInfo.haltPhase, halt.eventInfo.verify], ['failure', 'halted', 'forms', undefined]);
 
-  for (const code of ['build-locked', 'pages-locked', 'build-lease-invalid']) {
+  for (const code of ['build-locked', 'pages-locked', 'build-lease-invalid', 'workspace-busy']) {
     assert.equal(completionFor(run(), { ok: false, error: Object.assign(new Error('x'), { code, phase: 'preflight' }) }).errorClass, 'locked', code);
   }
   assert.equal(completionFor(run(), { ok: false, error: new Error('unexpected') }).errorClass, 'unexpected');

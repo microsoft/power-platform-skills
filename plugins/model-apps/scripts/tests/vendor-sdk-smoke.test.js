@@ -9,9 +9,10 @@ const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE_TEXT = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.core.cjs');
 // The migration's pure intent helpers, used to drive the generic surface in the CONTRACT tests below.
-const { formEventsRegionIntent, findFieldCellPointer } = require('../lib/artifact-intent.js');
+const { formEventsRegionIntent, findFieldCellPointer } = require('../../engine/features/forms/artifact-intent.js');
 const { appSitemapLinkRows } = require('./helpers/app-sitemap-link-rows.js');
 
 // Every app the PLUGIN creates carries an icon: `ensureAppIcon` (sdk-build.js) resolves the author's
@@ -72,15 +73,16 @@ test('vendored bundle exports createMakerSdk', () => {
 // 4.4 MB bundle. The plugin passes its own compiler (lib/maker-sdk.js), so `_vendor-build/build.js` marks
 // `typescript` external. A rebuild that drops that flag inlines it again, and this fails on the size of the text.
 test('the vendored bundle does not carry the TypeScript compiler, and loading one fails closed', async () => {
-  const text = fs.readFileSync(BUNDLE, 'utf8');
+  const text = fs.readFileSync(BUNDLE_TEXT, 'utf8');
   assert.ok(text.length < 2 * 1024 * 1024, `bundle is ${Math.round(text.length / 1024)} KB — was the TypeScript compiler inlined?`);
   const mod = require(BUNDLE);
   assert.strictEqual(typeof mod.loadNodeTypeScript, 'function', 'the SDK still offers the loader');
   // Only while `typescript` cannot be resolved from the bundle's folder: then the loader must reject
-  // with the resolution error, never resolve to something the bundle carried itself.
+  // with the resolution error, never resolve to something the bundle carried itself. The v2 bundle's loader imports it as an
+  // ES module, whose resolution error says "package" where CommonJS said "module".
   let resolvable = true;
-  try { require.resolve('typescript', { paths: [path.dirname(BUNDLE)] }); } catch { resolvable = false; }
-  if (!resolvable) await assert.rejects(mod.loadNodeTypeScript(), /Cannot find module 'typescript'/);
+  try { require.resolve('typescript', { paths: [path.dirname(BUNDLE_TEXT)] }); } catch { resolvable = false; }
+  if (!resolvable) await assert.rejects(mod.loadNodeTypeScript(), /Cannot find (module|package) 'typescript'/);
 });
 
 test('createArtifact serializes every artifact type headlessly (no browser)', async () => {
@@ -132,7 +134,7 @@ test('vendored SDK exposes the AI methods', () => {
 });
 
 test('vendored SDK exposes the consolidation methods', () => {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
   const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(require('os').tmpdir()), instanceUrl: 'https://x/', httpClient: { get: async () => ({}), post: async () => ({}), patch: async () => ({}), delete: async () => ({}), put: async () => ({}) } });
   for (const m of ['resolveArtifact', 'findArtifact', 'deleteAppCascade', 'seedRecordGraph', 'enrichDefaultViews']) {
     assert.strictEqual(typeof sdk[m], 'function', `sdk.${m} should be a function`);
@@ -230,7 +232,8 @@ function captureClient() {
 async function sdkWith(client) {
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
   const ws = mkTempWorkspace('sdk-contract-');
-  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(ws), instanceUrl: 'https://example.crm.dynamics.com', httpClient: client });
+  // The SDK writes no label in a language nobody named; the build hands it the language it resolved (makeSdk), so this stands in for that SDK.
+  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(ws), instanceUrl: 'https://example.crm.dynamics.com', httpClient: client, languageCode: 1033 });
   await sdk.initWorkspace();
   return sdk;
 }
@@ -419,9 +422,10 @@ test('CONTRACT: vendored seedRecordGraph returns { createdIds: { <entity>: [ids]
   // set name so no EntityDefinitions lookup is needed.
   const client = {
     get: async (url) => {
-      // The SDK resolves the collection URL from EntityDefinitions when no set name is cached.
+      // The SDK resolves the collection URL from EntityDefinitions when no set name is cached. The v2 SDK also reads the table's
+      // PrimaryIdAttribute there ($select=EntitySetName,PrimaryIdAttribute) rather than assuming `<logical name>id`, as the service answers.
       const meta = /EntityDefinitions\(LogicalName='([^']+)'\)/.exec(url);
-      if (meta) return { status: 200, headers: {}, body: { EntitySetName: `${meta[1]}s`, LogicalName: meta[1] } };
+      if (meta) return { status: 200, headers: {}, body: { EntitySetName: `${meta[1]}s`, LogicalName: meta[1], PrimaryIdAttribute: `${meta[1]}id` } };
       return { status: 200, headers: {}, body: { value: [] } };
     },
     post: async (url, body) => {
@@ -634,7 +638,7 @@ test('CONTRACT: the vendored bundle still carries the exact SDK role-ownership m
   // does not export it). If a re-vendored bundle changes the marker text, teardown would stop
   // recognizing its own roles (leak) and verify would false-fail — so pin the exact string here.
   const { SDK_ROLE_MARKER } = require('../lib/app-spec.js');
-  const bundle = fs.readFileSync(BUNDLE, 'utf8');
+  const bundle = fs.readFileSync(BUNDLE_TEXT, 'utf8');
   assert.ok(bundle.includes(SDK_ROLE_MARKER), `the vendored bundle must contain the role marker '${SDK_ROLE_MARKER}'`);
 });
 

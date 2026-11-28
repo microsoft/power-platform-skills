@@ -28,9 +28,9 @@
 //   compared there. Even its digest would be a dictionary-attackable copy of a short secret, so none is kept.
 
 const crypto = require('crypto');
-const { canonicalJson, normalizeGuid } = require('./reconcile-common.js');
+const { canonicalJson, normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
 const { odataLit } = require('./odata.js');
-const { isRestrictedSolution } = require('./system-solutions.js');
+const { isRestrictedSolution } = require('../../engine/features/solution/system-solutions.js');
 const { apiPath, headerValue } = require('./workflow-effect-context.js');
 const { sentProjection } = require('./managed-create-transport.js');
 const { CODES, acceptSaved } = require('./managed-create-context.js');

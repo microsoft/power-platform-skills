@@ -61,7 +61,7 @@ test('judgeFailure: an explicit never wins over everything the failure carries, 
 // 429, a reset — as the cause, and says the write MAY have committed and is never sent again. A whole build run again would send it again, so
 // these are never run again, whatever the cause says; any other typed error beside a 503 still is (the control).
 test('judgeFailure: an SDK write whose outcome is unknown is never run again, even when the answer it lost was a 503 or a reset', () => {
-  const bundle = require('../vendor/cds-maker-sdk.cjs');
+  const bundle = require('../lib/sdk-bundle.js');
   const lost = (status) => new ConnectionError('https://contoso.crm.dynamics.com/api/data/v9.2/contoso_tasks(contoso_key=\'A-1\')', status, status ? 'Service Unavailable' : 'Request failed: read ECONNRESET');
   for (const status of [503, 429, 0]) {
     const upsert = new bundle.UpsertOutcomeUnknownError('contoso_task', { contoso_key: 'A-1' }, status, undefined, 'The upsert of contoso_task may have been written; it was not sent again.', lost(status));

@@ -461,3 +461,30 @@ test('verify: a page on a declared form whose formId pins another row than its b
   assert.deepStrictEqual(reader.layouts, []);
   assert.deepStrictEqual(reader.reads, []);
 });
+
+test('build over the engine entry: the embed is allocated by the lease\'s own create port and the form pushed inside its one execute; the command\'s port is never called', async () => {
+  const { createEngineEntry } = require('../lib/sdk-build.js');
+  const { configuration, configurationView } = require('./helpers/plain-configuration-lease.js');
+  // The engine deps hand the body the command's options without the root's own: its create port among them.
+  const { withoutRootOwned } = require('../host/engine-build-deps.js');
+  const allocator = createCreatesPortDouble();
+  const leasePort = Object.freeze({ run: (desc, execute) => allocator.run(desc, execute) });
+  let callerPort = 0;
+  const { sdk, genpage: backend } = world(allocator.events);
+  // The engine route's page backend is its lease's, which the pages phase disposes of.
+  const genpage = { ...backend, dispose: async () => ({ left: [] }) };
+  const spec = specWith();
+  const recorded = [];
+  const pair = createEngineEntry();
+  const sealed = pair.seal(Object.freeze({ configuration }), { state: () => 'ready', sdk, provisionSdk: sdk, creates: leasePort, bound: { configurationView } });
+  const command = { apply: true, env: 'https://contoso.crm.dynamics.com', appDir: appDirFor(spec), genpage, managedArtifacts: emptyStore(recorded), phases: ALL_PHASES, warn: () => {}, creates: Object.freeze({ run: () => { callerPort += 1; throw new Error('the command\'s create port was called'); } }) };
+  const result = await pair.run(spec, withoutRootOwned(command), sealed);
+  const saved = result.formPageEmbeds && result.formPageEmbeds.saved;
+  assert.ok(Array.isArray(saved) && saved.length === 1 && saved[0].action === 'add', JSON.stringify(result.formPageEmbeds));
+  const steps = allocator.events.map((e) => (e[0] === 'push' ? `push:${e[2]}` : `${e[0]}:${e[1]}`));
+  assert.deepStrictEqual(steps.filter((s) => s !== 'push:false'), ['allocate:contoso_item|Main|Item#panel', 'execute:contoso_item|Main|Item#panel', 'push:true'], 'one allocation on the lease\'s port, the form pushed inside its execute');
+  const allocated = allocator.idsOf('contoso_item|Main|Item#panel');
+  assert.deepStrictEqual(recorded.map((b) => [b.key, b.origin, b.id]), result.formPageEmbeds.managedBindings.map((b) => [b.key, 'created', b.id]));
+  assert.ok(recorded.length === 1 && [allocated.id, ...Object.values(allocated.childIds)].includes(recorded[0].id), 'recorded under an id the lease\'s port allocated');
+  assert.strictEqual(callerPort, 0, 'the command\'s port is never called');
+});

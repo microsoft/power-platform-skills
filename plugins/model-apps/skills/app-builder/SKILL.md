@@ -274,6 +274,12 @@ prod-ready** app; don't under-build (a bare table list) or over-build (surfaces 
   gives it. When the stop says the saved layer is still the one the publish shipped yet the published layer
   reads differently, the platform may read that form's two layers apart: have the maker compare what is
   published with the spec; each later publish of that table can stop the same way.
+- **A held plain dashboard** — a stop naming `--authorize resume:`, `keep:` or `relinquish:dashboard-create:<id>/<generation>`
+  (or `relinquish:dashboard-record:<hash>` for an unreadable record) means the build cannot settle a dashboard it
+  created on its own. Explain the stop and let the maker choose; pass one key alone, exactly as printed from the
+  latest stop, with `--apply`. That run records the decision, sends nothing and stops; run the build again. `keep`
+  uses the row as it is; `relinquish` gives the id up (an earlier create may still take effect, and the build will
+  not use it). Never delete a dashboard or the record yourself.
 - **A saved change the build did not make** — a declared form's table is not published while its saved
   layer holds a change made elsewhere. If the stop says that change is not published, tell the maker to
   publish it in Maker if it should stay, or undo it and save, then run the build again.
@@ -866,8 +872,9 @@ delete removes it, and the run counts it as removed only when a fresh read of it
 otherwise the refusal stays a failure. Security
 roles come **after forms** because a form assigned to a role names it inside its own formxml, which
 the platform counts as a dependency, and **before** relationships/tables because a role holding a
-table's privileges can block that table's delete. Command
-teardown removes the whole command bar for any entity the spec authored commands on. **Teardown only
+table's privileges can block that table's delete. A command
+bar is deleted only on a table this spec created — the bar and its bound command rows, children before their parents;
+a command on any other table is skipped and reported, so its buttons stay. **Teardown only
 deletes tables this build created** — a **system/standard table** (account, contact, …) is
 auto-detected and **skipped**, and a **reused custom table** is skipped when its entity is flagged
 `"existing": true`, so pre-existing data survives. The same flag protects **relationships and global
@@ -886,9 +893,34 @@ so tell the user the publisher stays and can be removed in Maker once nothing us
 form still embeds (the `MscrmControls.UxAgentControl` control) and stops with an error that names the form, before it deletes
 anything; the dry run names the same form and reports itself as failed. Tell the user, have them take the page off that form
 (or delete the form, if it is theirs), then run teardown again. **Dry-run by default**; add `--apply
---allow-destructive` to actually delete (`--clear-workspace` also prunes `.maker-workspace/`).
-**`--allow-destructive` is required for `teardown --apply`** — without it teardown refuses and
-touches nothing.
+--allow-destructive` to actually delete (`--clear-workspace` also prunes `.maker-touches nothing. The dry run sends no write and makes no temporary folder; what it lists is what the apply deletes.
+Where a step deletes conditionally (a row only while it is still what the run read), an owned row that changed since —
+or whose outcome cannot be established — is kept, and the run stops at that step (nonzero exit, naming the row and the
+cause); a re-run reads live state again. A table publish that names any table a build still
+holds is refused whole and not sent (never trimmed to the other tables); if the workspace's managed binding store cannot
+be read, every such publish is withheld and the store named — restore or repair it, then re-run. If the apply says a
+write may have been applied ("check the environment before you re-run the teardown"), a request had no answer when the
+run ended: the run fails (`ok: false`, exit 1), its record stays in the workspace and `--clear-workspace` clears
+nothing. Have the user check the environment in Maker, then re-run the same teardown command. A build started while
+`--clear-workspace` is removing its workspace is refused before it sends anything; run it again once the teardown has finished. If a successful apply says
+the changed-only snapshot stays tombstoned because another teardown's process id is still in use, re-run the teardown once
+no other teardown of this app is running (an entry stops counting five minutes after it was last seen). Page-ownership
+records stop teardown before it deletes the app when they cannot be used: `PAGE_OWNERSHIP_UNREADABLE` names the record
+file and what the parser found (for example `not valid JSON: …`), not its full path — inspect it, and delete it only if
+no page it names still exists; `PAGE_OWNERSHIP_OVERFLOW` means more records, files or bytes than a teardown reads — follow
+the step the message gives and confirm `--workspace` is the build's workspace; `PAGE_OWNERSHIP_AMBIGUOUS` means a
+record's file name is spelled or capitalised unlike the name a build writes (check its original name in a backup before
+renaming it), or that two records disagree about which names identify one page. For a disagreement, run the same command
+again when no build or other teardown is using the workspace. If it refuses again, move aside all but one of the record
+files the message lists — keep them as unedited backups, and leave every other workspace file alone (another record may
+be the only proof of another page) — and run the teardown without `--apply`. Apply only after a successful preview lists
+the page as "would delete"; a preview that fails, or does not name the page, is no verdict: stop there. If the preview
+says the page is not proven to belong to this app, try another listed file; if none gives "would delete", the apply
+leaves the page and reports it — remove it yourself only if it is yours. A preview shows what the records decide now,
+for that spec, environment and workspace: preview again if any of them or the page's name changes. Never edit a record
+(the check trusts its contents); if where one came from is unclear, check the page id in Power Apps before applying.
+Never delete a record unchecked: it may be the only proof a page is this app's; and confirm `--workspace` is the build's
+workspace.
 
 ```bash
 node "${PLUGIN_ROOT}/scripts/teardown-model-app.js" \
@@ -957,6 +989,12 @@ node "${PLUGIN_ROOT}/scripts/teardown-model-app.js" \
 - **`POWER_PLATFORM_SKILLS_NONINTERACTIVE=1`** (or `true`) — env-var equivalent of
   `--non-interactive`. Same semantics: suppresses prompts only, never authorizes destructive ops.
   Set this in CI job environments to avoid interactive-prompt hangs.
+- **Node build and data-stage applies run on the build engine**; dry runs and push previews run as before.
+  What you may notice: a dispatch marked by a run that lost its claim stays `unconfirmed` and a Draft stops with the
+  remedy; after a blocked or interrupted release the build's record can stay open, and a failed release stops the build
+  instead of reporting success; view and chart changes queue in order; a sign-in identity or language lookup that failed
+  is not retried within the run; a first lease that cannot open is final (no automatic retry); and recovery may add reads
+  and attempt records.
 - In **autopilot / eval mode** (`--non-interactive` + `--allow-destructive`), `preview-app.js`
   is written to disk as the design artifact before plan execution; interactive consent gates are
   bypassed and the build is fail-closed against any destructive op not explicitly authorized.

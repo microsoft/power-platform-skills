@@ -1,0 +1,30 @@
+{
+  "description": "Places in scripts/ and hooks/ that still send on the built-in socket (lib/dataverse-auth.js makeRequest) rather than the Node http adapter (scripts/host/node-transport.js). May only shrink; a new site is a hand edit with a reason in \"why\".",
+  "lower": "node scripts/tests/helpers/architecture.js --lower",
+  "why": {
+    "scripts/check-auth.js -> dataverseRequest": "The auth check's reads (two WhoAmI reads and one solutions probe). The script is byte-copied into the PCF plugin, which has no Node socket composition yet, so it stays whole on the built-in socket: one process, one socket.",
+    "scripts/lib/dataverse-auth.js -> dataverseRequest": "The defaults of readProvisionedLanguages and readOrgLanguageCode. Every entry script hands them a request bound to the Node socket; the defaults stay for the library callers that inject none (entity-provision.js, below).",
+    "scripts/lib/dataverse-auth.js -> makeRequest": "The default of dataverseRequest (opts.request), and socketForBody: dataverse-request.js sends a GET, HEAD, DELETE, OPTIONS, TRACE or CONNECT WITH a body on it, because Node sends such a body unframed and the adapter frames every body by its length, and a method the adapter does not take (the user's, when it is not upper-case letters only), sent or refused as Node did (that process sends nothing else). Every entry script passes nodeTransport; the telemetry identity read (telemetry/skill-completed.js) and the readers' defaults still reach it.",
+    "scripts/lib/entity-provision.js -> readOrgLanguageCode": "resolveAuthoringLanguage's default when no readOrg is injected. Its one production caller (build-model-app.js) injects one on the Node socket; scripts/lib may not require scripts/host to make the default itself.",
+    "scripts/lib/entity-provision.js -> readProvisionedLanguages": "resolveAuthoringLanguage's default when no provisionedLanguages is injected. Its one production caller (build-model-app.js) injects one on the Node socket.",
+    "scripts/lib/managed-feature-contract.js -> makeRequest": "The default of sendObserver.wrap(). build-model-app.js, its only production caller, passes the Node socket.",
+    "scripts/lib/power-apps-service-client.js -> makeRequest": "The Power Apps API client (connections and connectors, through the maker SDK). It sends to the Power Apps API host with that API's token, which the Node socket here (allow-listed to the Dataverse environment origin only) does not carry. Moving it needs that audience on the adapter.",
+    "scripts/lib/publication-barrier.js -> makeRequest": "The default of gateRequest(). Every production caller (build-model-app.js, teardown-model-app.js, genpage-sdk.js with the request an entry script passed) hands it the Node socket.",
+    "scripts/lib/sdk-http-client.js -> makeRequest": "The client's default socket when its caller passes no request: kept so a caller that has not chosen one (a library default above, a test) still sends as before.",
+    "scripts/lib/telemetry/skill-completed.js -> dataverseRequest": "The completion event's identity read (one WhoAmI, after the operation). The module is byte-copied into the PCF plugin, which has no Node socket composition yet."
+  },
+  "groups": {
+    "sites": {
+      "scripts/check-auth.js -> dataverseRequest": 3,
+      "scripts/lib/dataverse-auth.js -> dataverseRequest": 2,
+      "scripts/lib/dataverse-auth.js -> makeRequest": 2,
+      "scripts/lib/entity-provision.js -> readOrgLanguageCode": 1,
+      "scripts/lib/entity-provision.js -> readProvisionedLanguages": 1,
+      "scripts/lib/managed-feature-contract.js -> makeRequest": 1,
+      "scripts/lib/power-apps-service-client.js -> makeRequest": 1,
+      "scripts/lib/publication-barrier.js -> makeRequest": 1,
+      "scripts/lib/sdk-http-client.js -> makeRequest": 1,
+      "scripts/lib/telemetry/skill-completed.js -> dataverseRequest": 1
+    }
+  }
+}

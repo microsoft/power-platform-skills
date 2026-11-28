@@ -8,15 +8,16 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { spawnSync } = require('node:child_process');
-const bundle = require('../vendor/cds-maker-sdk.cjs');
+const bundle = require('../lib/sdk-bundle.js');
 const { createMakerSdk } = require('../lib/maker-sdk.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { writeFileSafe, appendFileSafe } = require('../lib/safe-fs.js');
 const { writeFileAtomic } = require('../lib/apply-snapshot-store.js');
 const { noteToken } = require('../lib/output-redaction.js');
-const ai = require('../lib/artifact-intent.js');
+const ai = require('../../engine/features/forms/artifact-intent.js');
 const { createHarness, seedForm, NOTES_CLASS_ID } = require('./helpers/form-store-harness.js');
 const { scriptsMatching, productionScripts, scriptLabel, withoutComments } = require('./helpers/production-scripts.js');
+const { AZ_TOKEN_READ, OBTAINS_NONE, tokenSources, obtainingExports, tokenReach } = require('./helpers/token-reach.js');
 const { TOKEN, PARTS, SECRETS, FOLDED } = require('./helpers/synthetic-token.js');
 const { leaksIn } = require('./helpers/token-leaks.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
@@ -59,7 +60,8 @@ test('lib/apply-snapshot-store.js writes the snapshot, the baseline and the reco
   writeFileAtomic(path.join(dir, 'clean.json'), '{"a":1}');
   assert.strictEqual(fs.readFileSync(path.join(dir, 'clean.json'), 'utf8'), '{"a":1}');
   assert.deepStrictEqual(fs.readdirSync(dir).sort(), ['clean.json', 'last-applied.json'], 'no temporary file is left');
-  assert.deepStrictEqual(scriptsMatching(/\bwriteFileAtomic\s*\(/), ['lib/apply-snapshot-store.js', 'lib/configuration-create-state.js', 'lib/dashboard-creation-records.js', 'lib/deployed-baseline.js', 'lib/page-ownership-records.js', 'lib/page-publish-records.js', 'lib/web-resource-records.js'], 'the baseline and the records are written by it, and by nothing else');
+  // host/node/records*.js is the records adapter (not wired yet): it writes the same records through the same writer.
+  assert.deepStrictEqual(scriptsMatching(/\bwriteFileAtomic\s*\(/), ['host/node/records-install.js', 'host/node/records-unguarded.js', 'host/node/records.js', 'lib/apply-snapshot-store.js', 'lib/configuration-create-state.js', 'lib/dashboard-create-journal.js', 'lib/dashboard-creation-records.js', 'lib/deployed-baseline.js', 'lib/ordinary-view-continuation.js', 'lib/page-ownership-records.js', 'lib/page-publish-records.js', 'lib/stable-view-refusal.js', 'lib/web-resource-records.js'], 'the baseline and the records are written by it, and by nothing else');
   const { openUnconfirmedWebResources, unconfirmedRecordPath } = require('../lib/web-resource-records.js');
   const environment = 'https://contoso.crm.dynamics.com';
   const record = openUnconfirmedWebResources({ workspaceDir: dir, environment });
@@ -77,6 +79,53 @@ test('lib/apply-snapshot-store.js writes the snapshot, the baseline and the reco
   const dashboards = fs.readFileSync(dashboardCreationRecordPath(dir, environment, 'contoso_app', 'ContosoSolution'), 'utf8');
   assert.deepStrictEqual(leaksIn(dashboards, SECRETS), [], 'the dashboard creation record goes through the same redacting writer');
   assert.strictEqual(JSON.parse(dashboards).dashboards['Clean Overview'].id, id, 'ordinary dashboard names are unchanged');
+  // The record of a plain dashboard's create (lib/dashboard-create-journal.js) holds the maker's name too, so it is written by the same writer.
+  // A name the writer had to change does not read back as the entry meant, so it is not relied on: that create is not sent.
+  const { openDashboardJournal, PREFIX } = require('../lib/dashboard-create-journal.js');
+  const journal = openDashboardJournal({ workspaceDir: dir, environment, appUniqueName: 'contoso_app', solutionUniqueName: 'ContosoSolution', leaseOk: () => true });
+  const digest = { sha256: 'a'.repeat(64), tablet: false };
+  assert.strictEqual(journal.cas('Clean Overview', undefined, journal.draft('Clean Overview', id, digest, { name: 'Clean Overview' })).ok, true);
+  const bearer = `Rejected bearer ${TOKEN}`;
+  assert.strictEqual(journal.cas(bearer, undefined, journal.draft(bearer, '22222222-aaaa-4aaa-8aaa-222222222222', digest, { name: bearer })).ok, false, 'not relied on');
+  const walk = (p) => (fs.statSync(p).isDirectory() ? fs.readdirSync(p).flatMap((n) => walk(path.join(p, n))) : [p]);
+  const journals = walk(dir).filter((p) => path.basename(p).startsWith(PREFIX));
+  assert.strictEqual(journals.length, 1, 'one record of the creates');
+  assert.deepStrictEqual(leaksIn(fs.readFileSync(journals[0], 'utf8'), SECRETS), [], 'the record of the creates goes through the same redacting writer');
+});
+
+test('host/node/records.js writes every record with the token taken out — a replace under its lease, an unguarded marker — and the version it answers is of the bytes on disk; an exclusive create masking would change is refused', async () => {
+  const { createNodeRecords } = require('../host/node/records.js');
+  const sha256Hex = (data) => require('node:crypto').createHash('sha256').update(data).digest('hex');
+  const dir = makeTempDir('records-tokens-');
+  const { port } = createNodeRecords({ root: dir, clock: { now: Date.now, sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)) } });
+  const name = `web-resource-unconfirmed.${'ab'.repeat(32)}.json`;
+  const encode = (text) => new Uint8Array(Buffer.from(text));
+  const written = [];
+  // An exclusive create compares bytes when it is retried, so it is never given a token to mask: refused, nothing written.
+  await assert.rejects(port.createExclusive(name, encode(FOLDED_JSON())), /masking changes the bytes/);
+  assert.strictEqual(fs.existsSync(path.join(dir, name)), false);
+  assert.strictEqual((await port.createExclusive(name, encode('{"clean":true}'))).kind, 'done');
+  const lease = await port.withLease(name, { family: 'record' }, (held) => port.replaceUnderLease(held, name, encode(FOLDED_JSON({ again: true }))));
+  written.push([lease.value, fs.readFileSync(path.join(dir, name))]);
+  const { name: marker, id } = port.owner.uniqueName('distrust-marker');
+  const published = await port.publish(marker, encode(JSON.stringify({ id, reason: `bearer ${TOKEN}` })), { action: 'create' });
+  const markerFile = fs.readdirSync(dir).filter((file) => file !== name).map((file) => path.join(dir, file));
+  assert.strictEqual(markerFile.length, 1, 'one marker file');
+  written.push([published, fs.readFileSync(markerFile[0])]);
+  for (const [answer, onDisk] of written) {
+    assert.strictEqual(answer.kind, 'done');
+    assert.deepStrictEqual(leaksIn(onDisk.toString('utf8'), SECRETS), []);
+    assert.doesNotThrow(() => JSON.parse(onDisk.toString('utf8')), 'JSON that was written is still JSON');
+    assert.strictEqual(answer.version, sha256Hex(onDisk), 'the version is of what the file holds');
+  }
+  assert.strictEqual(JSON.parse(written[0][1].toString('utf8')).again, true);
+  // Bytes that are not UTF-8 are masked where they spell the token, and kept as they are around it.
+  const binary = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(TOKEN), Buffer.from([0x80])]);
+  const other = `web-resource-unconfirmed.${'cd'.repeat(32)}.json`;
+  await assert.rejects(port.createExclusive(other, new Uint8Array(binary)), /masking changes the bytes/);
+  assert.strictEqual((await port.createExclusive(other, encode('{}'))).kind, 'done');
+  assert.strictEqual((await port.withLease(other, { family: 'record' }, (held) => port.replaceUnderLease(held, other, new Uint8Array(binary)))).value.kind, 'done');
+  assert.deepStrictEqual(fs.readFileSync(path.join(dir, other)), Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(STARS(TOKEN)), Buffer.from([0x80])]));
 });
 
 // ── Bytes given to a file writer ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -346,6 +395,10 @@ const GUARDED_WRITERS = {
   'lib/safe-fs.js': /redactFileData\(data, opts\)/,
   'lib/apply-snapshot-store.js': /fs\.writeFileSync\(fd, redactFileData\(text\)\)/,
   'lib/managed-fragments.js': /fs\.writeFileSync\(fd, redactFileData\(text\)\)/,
+  // The records adapter masks the bytes once, before any write (and its version is of what the file holds): redacted as the text they
+  // spell, as today's writers' texts are (host/node/records.js onDisk, checked below), then written through writeFileAtomic, or the
+  // staging file of a page record that today's page writers stage the same way.
+  'host/node/records-unguarded.js': /const data = bounded\(onDisk\(body\), 'publish'\);/,
 };
 
 // The writers that are not guarded, and why none of them can write a token: each writes what the plugin made itself, or what a person gave it, never a word of a service's, or runs in a process that obtains no token.
@@ -353,6 +406,7 @@ const OTHER_WRITERS = {
   'solution-settings.js': 'its template goes through `writeFileSafe(… leaving(text))` and both streams through its own `guardOutput`; the copy of the settings and the package it hands pac are data for another program, never altered',
   'lib/private-folder.js': 'the copy of the settings file the person gave, made private for pac: their own bytes',
   'lib/temp-workspace.js': 'the owner record of a temporary folder: a process id, a host and a time',
+  'host/node/records-install.js': 'the quarantine archive of an unreadable configuration create receipt, for the records adapter (not wired yet): copied unaltered as lib/configuration-create-state.js copies it; the marker it installs is masked by host/node/records.js onDisk first',
   'lib/configuration-create-state.js': 'the quarantine archive of an unreadable configuration create receipt: its own bytes, which this plugin wrote through `writeFileAtomic`, copied unaltered so a person can compare them; the receipt and its markers go through `writeFileAtomic`',
   'lib/telemetry/lib/emit-dispatcher.js': 'telemetry events, in a hook process that obtains no token, limited to the approved fields',
   'lib/telemetry/lib/local-log.js': 'the local mirror of those events',
@@ -365,9 +419,24 @@ const OTHER_WRITERS = {
   'regenerate-verified-icons.js': 'a developer tool that regenerates a list of icon names',
   'smoke-eval.js': 'a developer tool that writes a spec for an eval',
   'write-page-plan.js': 'writes the plan the agent gave; it calls no service',
+  'host/bundle-engine.js': 'a build tool that joins the engine\'s source files (or those of the folder a person names) into one script with its loader, and writes it to the file a person names; it reads source text only and calls no service',
 };
-// Every one of those that runs in a process that could hold a token is checked to call nothing that obtains one.
-const TOKEN_CALLS = /\b(?:getAuthToken|getAuthTokenAsync|getPowerAppsToken|getPowerAppsTokenAsync|dataverseRequest|preflightAuth|createMakerSdk|createAzHttpClient|makeGenpageSdk|sdkFirst)\b/;
+// Every one of those that runs in a process that could hold a token is checked to reach nothing that obtains one: not by a list of
+// names to keep up to date, but by following its requires to the modules that ask the Azure CLI for a token and taking every export of
+// those as one that obtains a token unless it is listed as obtaining none (helpers/token-reach.js).
+// Where the scan cannot follow a require, and why that one obtains no token:
+const UNFOLLOWED = {
+  'regenerate-verified-icons.js: require(iconsPath) is not a literal path, so where it leads is not followed':
+    'the icon package this developer tool has just installed into a temporary folder: a package, not plugin code',
+  // The scan reads text: these are words of the bundler's own refusal messages, inside string literals, not loads.
+  'host/bundle-engine.js: an import, which is not followed': 'the text of the message that refuses a dynamic import() in an engine file; the bundler itself has none',
+  "host/bundle-engine.js: require(\\'<relative path>\\') is not a literal path, so where it leads is not followed":
+    'the text of the two messages that refuse a computed require and a require read as a value in an engine file',
+};
+const assertObtainsNoToken = (label) => {
+  const findings = tokenReach(productionScripts().find((candidate) => scriptLabel(candidate) === label));
+  assert.deepStrictEqual(findings.filter((finding) => !Object.hasOwn(UNFOLLOWED, finding)), [], `${label} reaches nothing that obtains a token`);
+};
 
 test('every write of file content in the plugin is a guarded writer or one of a listed few that cannot carry a token — a new writer fails here until it is one or the other', () => {
   const found = scriptsMatching(WRITES);
@@ -376,14 +445,18 @@ test('every write of file content in the plugin is a guarded writer or one of a 
     const file = productionScripts().find((candidate) => scriptLabel(candidate) === label);
     assert.match(withoutComments(fs.readFileSync(file, 'utf8')), evidence, `${label} cleans the text it writes`);
   }
+  // The records adapter's writers are handed bytes masked by one function of the adapter, and only the archive is not (above).
+  const records = withoutComments(fs.readFileSync(productionScripts().find((candidate) => scriptLabel(candidate) === 'host/node/records.js'), 'utf8'));
+  assert.match(records, /const redacted = redactOutput\(text\);/, 'host/node/records.js masks the bytes it hands its writers');
+  assert.match(records, /createUnguarded\(grant, \{[^}]*\bonDisk\b/, 'and hands that mask to its page writers');
+  assert.match(records, /archive \? Buffer\.from\(ownedCopy\(bytes\)\) : onDisk\(bytes\)/, 'and to the quarantine marker');
   // The listed writers that hand data on unaltered stay so: the settings a person gave and the package handed to pac are not masked.
   for (const label of ['solution-settings.js', 'lib/private-folder.js']) {
     const file = productionScripts().find((candidate) => scriptLabel(candidate) === label);
     assert.doesNotMatch(withoutComments(fs.readFileSync(file, 'utf8')), /redactFileData/, `${label} writes its data as it is`);
   }
-  for (const label of ['capture-fixture.js', 'generate-page-manifest.js', 'genpage-worker-output.js', 'promote-intent-pages.js', 'regenerate-verified-icons.js', 'smoke-eval.js', 'write-page-plan.js', 'lib/temp-workspace.js', 'lib/private-folder.js']) {
-    const file = productionScripts().find((candidate) => scriptLabel(candidate) === label);
-    assert.doesNotMatch(withoutComments(fs.readFileSync(file, 'utf8')), TOKEN_CALLS, `${label} calls nothing that obtains a token`);
+  for (const label of ['capture-fixture.js', 'generate-page-manifest.js', 'genpage-worker-output.js', 'promote-intent-pages.js', 'regenerate-verified-icons.js', 'smoke-eval.js', 'write-page-plan.js', 'lib/temp-workspace.js', 'lib/private-folder.js', 'host/bundle-engine.js']) {
+    assertObtainsNoToken(label);
   }
 });
 
@@ -393,16 +466,79 @@ test('the plugin writes to its descriptors only through the streams a script pri
   // A child that inherits the streams writes to them without passing through this process: these are developer tools and the test runner, which obtain no token.
   assert.deepStrictEqual(scriptsMatching(/stdio\s*:\s*(?:'inherit'|"inherit"|\[[^\]]*['"]inherit['"])/), ['launch-playwright-mcp.js', 'regenerate-verified-icons.js', 'run-tests.js']);
   for (const label of ['launch-playwright-mcp.js', 'regenerate-verified-icons.js', 'run-tests.js']) {
-    const file = productionScripts().find((candidate) => scriptLabel(candidate) === label);
-    assert.doesNotMatch(withoutComments(fs.readFileSync(file, 'utf8')), TOKEN_CALLS, `${label} obtains no token`);
+    assertObtainsNoToken(label);
   }
 });
 
-test('every place a token is read from the Azure CLI or sent to a service notes it: both reads of the Azure CLI and the two senders', () => {
+test('every place a token is read from the Azure CLI or sent to a service notes it: the reads of the Azure CLI and the two senders', () => {
   const notes = (label) => withoutComments(fs.readFileSync(productionScripts().find((file) => scriptLabel(file) === label), 'utf8')).match(/noteToken\(/g) || [];
   assert.strictEqual(notes('lib/dataverse-auth.js').length, 3, 'the synchronous and the asynchronous read of the Azure CLI, and the loop of dataverseRequest');
-  assert.strictEqual(notes('lib/sdk-http-client.js').length, 1, 'the SDK\'s HTTP client, before each request');
-  assert.deepStrictEqual(scriptsMatching(/account['"],\s*['"]get-access-token/), ['lib/dataverse-auth.js'], 'and the Azure CLI is asked for a token in one place');
+  // The SDK's HTTP client is the engine's policy (engine/transport/http-client.js), which tells its host each token before each request;
+  // on the command line that host is lib/sdk-http-client.js, which must hand it lib/output-redaction.js's noteToken.
+  const engineClient = withoutComments(fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'transport', 'http-client.js'), 'utf8'));
+  assert.strictEqual((engineClient.match(/\bnoteToken\(/g) || []).length, 1, 'the SDK\'s HTTP client, before each request');
+  // A caller may add its own hook (a gated session learns the credential each attempt carries); the redaction's noteToken is
+  // still called first on every token, so the hook adds a listener and never replaces it.
+  assert.match(withoutComments(fs.readFileSync(productionScripts().find((file) => scriptLabel(file) === 'lib/sdk-http-client.js'), 'utf8')), /^\s+noteToken: typeof deps\.noteToken === 'function' \? \(token\) => \{ noteToken\(token\); deps\.noteToken\(token\); \} : noteToken,$/m, 'the command line\'s client is told to note them');
+  // The one-process dispatcher reads its tokens through its own source, so that they never enter the per-process memo another caller
+  // in that process could be handed (lib/engine-node-tokens.js says why it is not a call to getAuthToken). It notes each one too.
+  assert.strictEqual(notes('lib/engine-node-tokens.js').length, 1, 'the dispatcher\'s token source, on each read');
+  assert.deepStrictEqual(scriptsMatching(AZ_TOKEN_READ), ['lib/dataverse-auth.js', 'lib/engine-node-tokens.js'], 'and the Azure CLI is asked for a token in these two places only');
+});
+
+test('the token sources the writer pin follows are the modules that ask the Azure CLI, and every export of theirs obtains a token unless listed with why — a new one is covered as it is exported', () => {
+  assert.deepStrictEqual(tokenSources().map(scriptLabel).sort(), ['lib/dataverse-auth.js', 'lib/engine-node-tokens.js']);
+  for (const [label, none] of Object.entries(OBTAINS_NONE)) {
+    const file = tokenSources().find((candidate) => scriptLabel(candidate) === label);
+    assert.ok(file, `${label}, listed as exporting what obtains no token, is a token source`);
+    for (const name of Object.keys(none)) assert.ok(Object.hasOwn(require(file), name), `${label} still exports ${name}`);
+  }
+  const obtaining = obtainingExports();
+  for (const name of ['createAzTokenSource', 'legacyTokenGetter', 'azProfileIdentity', 'tokenExpiry', 'tokenFailureText', 'azTokenArgs']) {
+    assert.ok(obtaining['lib/engine-node-tokens.js'].includes(name), `${name} counts`);
+  }
+  for (const name of ['getAuthToken', 'getAuthTokenAsync', 'getPowerAppsToken', 'getPowerAppsTokenAsync', 'dataverseRequest', 'preflightAuth']) {
+    assert.ok(obtaining['lib/dataverse-auth.js'].includes(name), `${name} counts`);
+  }
+});
+
+test('the writer pin catches a planted unguarded writer that obtains a token — directly from a source, through a factory of another module, or in a way it cannot follow', () => {
+  const dir = makeTempDir('token-reach-');
+  const real = (label) => JSON.stringify(productionScripts().find((candidate) => scriptLabel(candidate) === label).split(path.sep).join('/'));
+  const plant = (name, code) => {
+    const file = path.join(dir, name);
+    fs.writeFileSync(file, `'use strict';\nconst fs = require('node:fs');\n${code}\nfs.writeFileSync('out.txt', String(made));\n`);
+    return file;
+  };
+  // Every export of a source that is not listed as obtaining none, taken by itself, is caught: the list is the modules' own exports.
+  for (const [label, names] of Object.entries(obtainingExports())) {
+    for (const name of names) {
+      const findings = tokenReach(plant('direct.js', `const { ${name} } = require(${real(label)});\nconst made = ${name};`));
+      assert.deepStrictEqual(findings, [`direct.js: takes ${name} from ${label}, which obtains a token`]);
+    }
+  }
+  // The factories of modules that are not sources are seen through: what they take from a source is what the writer would run.
+  const through = [
+    ['host/engine-node-host.js', 'createNodeEngine', /host\/engine-node-host\.js: takes (?:createAzTokenSource|legacyTokenGetter) from lib\/engine-node-tokens\.js/],
+    ['lib/maker-sdk.js', 'createMakerSdk', /from lib\/dataverse-auth\.js, which obtains a token/],
+    ['lib/sdk-http-client.js', 'createAzHttpClient', /lib\/sdk-http-client\.js: takes getAuthToken from lib\/dataverse-auth\.js/],
+    ['lib/genpage-sdk.js', 'makeGenpageSdk', /from lib\/dataverse-auth\.js, which obtains a token/],
+    ['lib/sdk-first.js', 'sdkFirst', /from lib\/dataverse-auth\.js, which obtains a token/],
+  ];
+  for (const [label, name, expected] of through) {
+    const findings = tokenReach(plant('factory.js', `const made = require(${real(label)}).${name};`));
+    assert.ok(findings.some((finding) => expected.test(finding)), `${name}: ${findings.join('\n')}`);
+  }
+  // A module of the writer's own that wraps one is followed as well.
+  fs.writeFileSync(path.join(dir, 'wrapper.js'), `module.exports = () => require(${real('lib/engine-node-tokens.js')}).createAzTokenSource();\n`);
+  assert.deepStrictEqual(tokenReach(plant('wrapped.js', "const made = require('./wrapper.js')();")), ['wrapper.js: takes createAzTokenSource from lib/engine-node-tokens.js, which obtains a token']);
+  // What cannot be told is a finding too: a source taken whole or with a rest pattern, a require of a computed path, an import.
+  assert.deepStrictEqual(tokenReach(plant('whole.js', `const auth = require(${real('lib/dataverse-auth.js')});\nconst made = auth;`)), ['whole.js: takes lib/dataverse-auth.js whole, so what it calls cannot be told']);
+  assert.deepStrictEqual(tokenReach(plant('rest.js', `const { parseArgs, ...made } = require(${real('lib/dataverse-auth.js')});`)), ['rest.js: takes lib/dataverse-auth.js whole, so what it calls cannot be told']);
+  assert.deepStrictEqual(tokenReach(plant('computed.js', "const where = './wrapper.js';\nconst made = require(where);")), ['computed.js: require(where) is not a literal path, so where it leads is not followed']);
+  assert.deepStrictEqual(tokenReach(plant('imported.js', "const made = import('./wrapper.js');")), ['imported.js: an import, which is not followed']);
+  // And what is listed as obtaining none is not a finding.
+  assert.deepStrictEqual(tokenReach(plant('safe.js', `const { parseArgs, emitResult } = require(${real('lib/dataverse-auth.js')});\nconst made = [parseArgs, emitResult];`)), []);
 });
 
 test('emitResult cleans the text it prints, where the stream\'s write has been replaced — a host that runs a script in its own process, a test that captures it', () => {

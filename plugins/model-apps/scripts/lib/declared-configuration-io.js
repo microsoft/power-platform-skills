@@ -16,7 +16,7 @@
 // the whole row into the workspace). A declaration names only the public fields; a part it leaves out is reported by name
 // (`fields`), never by value, and is never written as a mask, an empty string or a null either: an omitted field is left as it is
 // by a rebuild, while a written null would clear it.
-const { normalizeGuid } = require('./reconcile-common.js');
+const { normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
 const { readManagedFormFile } = require('./declared-form-io.js');
 const B = require('./configuration-create-bindings.js');
 const P = require('./configuration-protected.js');

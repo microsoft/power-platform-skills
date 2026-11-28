@@ -606,7 +606,9 @@ test('page round-trip facts preserve own names and models through the real downl
     assert.match(result.reason, new RegExp(`${key}.*${field}`));
   }
 
-  const { hydrateSpec } = require('../../../../plugins/model-apps/scripts/lib/hydrate-spec.js');
+  const { hydrateSpec: hydrateWith } = require('../../../../plugins/model-apps/engine/features/app/hydrate-spec.js');
+  const { nodeReadServices } = require('../../../../plugins/model-apps/scripts/download-model-app.js');
+  const hydrateSpec = (read) => hydrateWith(read, nodeReadServices());
   for (const field of ['name', 'model']) {
     const changed = await stageFacts(fixture.spec, { fixture, hydrator: async (reader) => {
       const hydrated = await hydrateSpec(reader);

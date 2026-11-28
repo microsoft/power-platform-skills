@@ -119,7 +119,7 @@ test('a LOCALIZED global choice is REJECTED — the platform silently drops it',
 test('the second entry point rejects a localized global choice identically', () => {
   // `provision-entities.js` has its own gate. Two gates that disagree about what a label IS teach
   // the author two different rules for one field.
-  const { validateProvisionInput } = require('../lib/provision-input.js');
+  const { validateProvisionInput } = require('../../engine/features/tables/provision-input.js');
   const r = validateProvisionInput({
     solution: { uniqueName: 'S', publisherPrefix: 'new' }, languageCode: 1033, entities: [], relationships: [],
     globalChoices: [{ name: 'new_p', displayName: { 1033: 'P', 3082: 'Pr' }, options: ['High'] }],
@@ -216,8 +216,8 @@ test('no base-language warning when the base language IS present', () => {
 // --- render + derive sites ------------------------------------------------------------------------
 
 test('a localized label never reaches a rendered document as [object Object]', () => {
-  const { renderAppSpecDoc } = require('../lib/app-spec-doc.js');
-  const { renderAppPreview } = require('../lib/app-preview.js');
+  const { renderAppSpecDoc } = require('../../engine/features/app/spec-doc.js');
+  const { renderAppPreview } = require('../../engine/features/app/preview.js');
   const s = base();
   s.languageCode = 3082;
   s.entities[0].displayName = ES;
@@ -236,7 +236,7 @@ test('a localized label never reaches a rendered document as [object Object]', (
 });
 
 test('eval schema facts resolve a localized table label to a string', () => {
-  const { schemaFacts } = require('../lib/schema-facts.js');
+  const { schemaFacts } = require('../../engine/features/tables/schema-facts.js');
   const s = base();
   s.entities[0].displayName = ES;
   s.entities[0].pluralName = { 1033: 'Project Baselines', 3082: 'Líneas base' };
@@ -251,7 +251,7 @@ test('eval choice facts carry ONE label per value, not one per language', () => 
   // choiceValueMap indexes a localized option under every language so sample data resolves in
   // either. An eval fact compares against Dataverse, where the option has ONE value — emitting a
   // duplicate fact per language would make every bilingual choice look like twice as many options.
-  const { schemaFacts } = require('../lib/schema-facts.js');
+  const { schemaFacts } = require('../../engine/features/tables/schema-facts.js');
   const s = base();
   s.entities[0].columns = [{ schemaName: 'contoso_status', type: 'Choice', options: [{ 1033: 'Open', 3082: 'Abierto' }, { 1033: 'Closed', 3082: 'Cerrado' }] }];
   const facts = schemaFacts(s);

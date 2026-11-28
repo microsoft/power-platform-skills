@@ -36,10 +36,11 @@ const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require
 const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { createAzHttpClient } = require('./lib/sdk-http-client.js');
+const { nodeTransport } = require('./host/node-transport.js');
 const { createCommandStateTransport } = require('./lib/command-state-transport.js');
 const { resolveCommandStateContext, listCommandStateRows } = require('./lib/command-state-read.js');
 const { LOCATION_BY_BAR } = require('./lib/command-state-contract.js');
-const { TABLE_NAME } = require('./lib/app-components.js');
+const { TABLE_NAME } = require('../engine/features/app/app-components.js');
 
 const USAGE = 'Usage: node scripts/list-command-states.js --env <envUrl> --app <uniqueName> [--entity <logical>] [--location MainTab|HomeTab|ContextualTab]';
 const BARS = Object.keys(LOCATION_BY_BAR);
@@ -81,7 +82,7 @@ function itemOf({ table, eligible, reasons, details, sameCaption, row }) {
  */
 async function listCommandStates(env, { app, entity, location } = {}, httpClient) {
   if (location !== undefined && !BARS.includes(location)) throw new Error(`location must be one of ${BARS.join(', ')} (got '${location}')`);
-  const client = httpClient || createAzHttpClient(env);
+  const client = httpClient || createAzHttpClient(env, nodeTransport(env));
   return withThrowawaySdk({ env, httpClient: client, prefix: 'list-command-states-' }, async (make) => {
     const sdk = make();
     // The SDK says where the API root is; the reads go through the raw client, so each answer is read whole (lib/command-state-transport.js).

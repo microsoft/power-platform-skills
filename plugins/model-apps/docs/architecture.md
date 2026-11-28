@@ -7,7 +7,8 @@ stage of the other; document order is not a pipeline. For **per-component behavi
 build/test, see [`../AGENTS.md`](../AGENTS.md). The App Spec contract is
 [`../references/app-spec-schema.md`](../references/app-spec-schema.md); the app-builder skill is
 [`../skills/app-builder/SKILL.md`](../skills/app-builder/SKILL.md); the capabilities doc/TODO is
-[`app-builder-capabilities.md`](app-builder-capabilities.md).
+[`app-builder-capabilities.md`](app-builder-capabilities.md). The measured map of today's code layers and
+the architecture ratchet tests are in [`architecture/`](architecture/README.md).
 
 ## /genpage — high-level flow
 
@@ -37,7 +38,7 @@ build/test, see [`../AGENTS.md`](../AGENTS.md). The App Spec contract is
             │      │ provision-solution.js  │                 │
             │      │  dataverse-request.js  │                 │
             │      │  lib/entity-provision  │                 │
-            │      │  lib/provision-input   │                 │
+            │      │  engine provision-input│                 │
             │      └─────────────┬──────────┘                 │
             │                    │                            │
             │                    v                            │
@@ -249,7 +250,7 @@ authorities — all matching by id, never by display name:
 (1) **IDENTITY** — the `<app>_pagemanifest` (`key → pageId`); a downloaded spec's own
 `pages[].pageId` outranks it. (2) **EXISTENCE** — the environment's page list through the SDK (every page, drafts included; no `--app-id`): decides create-vs-reuse; enables crash-safe convergence (a page present in the env
 after a crash is reused, never re-created). (3) **MEMBERSHIP** — the app's sitemap `GenPageId`
-set, read via `fetchSitemap` (`scripts/lib/sitemap-pages.js`, fail-closed and discriminated: a
+set, read via `fetchSitemap` (`engine/features/app/sitemap-pages.js`, fail-closed and discriminated: a
 valid-but-page-less sitemap is `{ ok:true, ids:[] }`; a missing component or unreadable XML is
 `{ ok:false, reason }` — never collapsed to empty). Membership alone drives placement, download
 enumeration, and verify. The build halts on safety violations (`pages-removed`,

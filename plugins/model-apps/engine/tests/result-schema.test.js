@@ -1,0 +1,99 @@
+'use strict';
+// The declared result schemas (engine/result-schema.js) as the safe boundary applies them: a schema that breaks its own rules fails
+// at load; a field no schema declares is not emitted and is named by `undeclared`; an engine value outside its registry is a broken
+// contract that answers the fixed failure envelope; and a diagnostic list is counted from its own length and cut before anything
+// walks it — only the entries a safe answer shows are ever read.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createEngine } = require('../index.js');
+const { checkSchema, undeclared, R } = require('../contract/result-schema.js');
+const { OPERATIONS } = require('../operations/registry.js');
+const { fallbackEnvelope, MAX_FINDINGS } = require('../safe-envelope.js');
+
+const ENV = 'https://contoso.crm.dynamics.com';
+
+test('a schema that breaks its own rules is refused when it is checked, which the registry does at load', () => {
+  const broken = [
+    [{ type: 'string', text: 'engine' }, /draws from a registry/],
+    [{ type: 'any', text: 'diagnostic' }, /says how it is projected/],
+    [{ type: 'any', text: 'diagnostic', project: 'code', code: 'lower' }, /names it/],
+    [{ type: 'any', text: 'diagnostic', project: 'count' }, /only a list is counted/],
+    [{ type: 'list', text: 'authored' }, /authored field is a string or a scalar/],
+    [{ type: 'string', text: 'free' }, /text must be one of/],
+    [{ type: 'string', text: 'authored', withheld: { when: 'kind', in: 'page-extra', code: 'X_Y' } }, /withheld names/],
+    [R.object({ ok: R.boolean, nested: R.object({ kind: { type: 'string', text: 'engine', registry: [] } }) }), /result\.nested\.kind/],
+  ];
+  for (const [schema, why] of broken) assert.throws(() => checkSchema(schema), why);
+  for (const op of OPERATIONS) assert.doesNotThrow(() => checkSchema(op.result, op.id), op.id);
+});
+
+test('a field the schema does not declare is named by undeclared and is not emitted', async () => {
+  // An offline plan hands back what its delegate planned, so the delegate can answer a field the schema does not declare.
+  const answer = { ok: true, payload: { ok: true, dryRun: true, planItems: [], extra: 'zqdiag-extra', nested: { deeper: 'zqdiag-deeper' } } };
+  const schema = OPERATIONS.find((o) => o.id === 'app.plan').result;
+  assert.deepEqual(undeclared(schema, answer), ['result.payload.extra', 'result.payload.nested']);
+  const ports = { legacy: { planBuild: () => answer }, files: {} };
+  const request = { op: 'app.plan', input: { spec: { solution: { uniqueName: 'ContosoTasks' } }, env: ENV, workspaceDir: 'w', options: { livePlan: false } } };
+  for (const profile of ['local', 'hosting']) {
+    const safe = await createEngine(ports, { profile, capabilities: ['files'] }).run(request);
+    assert.equal(safe.ok, true, JSON.stringify(safe.error));
+    assert.ok(!JSON.stringify(safe).includes('zqdiag'), `${profile}: an undeclared field reached the safe envelope`);
+    assert.deepEqual(Object.keys(safe.result.payload).sort(), ['dryRun', 'ok', 'planItems']);
+  }
+});
+
+test('an engine value outside its registry is a broken contract: the run answers the fixed failure envelope, not "other"', async () => {
+  const report = (kind) => ({ report: { ok: false, checks: [{ kind, name: 'contoso_task', present: false, detail: '' }] } });
+  const verifying = (kind) => ({
+    legacy: { migrateAppSpec: (s) => s, validateForVerify: () => ({ ok: true, errors: [], warnings: [] }) },
+    files: {},
+    environment: { verifyDeployment: () => report(kind) },
+  });
+  const request = { op: 'app.verify', input: { spec: {}, env: ENV, specPath: 'app-spec.json', workspaceDir: 'w' } };
+  const options = { profile: 'local', capabilities: ['environment', 'files'] };
+  const known = await createEngine(verifying('entity'), options).run(request);
+  assert.equal(known.ok, true, JSON.stringify(known.error));
+  assert.equal(known.result.report.checks[0].kind, 'entity');
+  const unknown = await createEngine(verifying('zq-unknown'), options).run(request);
+  assert.deepEqual(unknown, fallbackEnvelope('app.verify'));
+  // A plan item's state is the same: three states, and nothing else is handed on.
+  const planning = (state) => ({
+    legacy: { planBuild: () => ({ ok: true, payload: { ok: true, dryRun: true, planItems: [{ phase: 'data-model', label: 'table', state }] } }) },
+    files: {},
+    environment: {},
+  });
+  const planRequest = { op: 'app.plan', input: { spec: {}, env: ENV, workspaceDir: 'w', options: {} } };
+  assert.equal((await createEngine(planning('reuse'), options).run(planRequest)).result.payload.planItems[0].state, 'reuse');
+  assert.deepEqual(await createEngine(planning('zq-state'), options).run(planRequest), fallbackEnvelope('app.plan'));
+});
+
+test('a long diagnostic list is counted from its own length, and only the entries the safe answer shows are read', async () => {
+  for (const total of [MAX_FINDINGS + 1, 12345]) {
+    const reads = new Set();
+    const errors = new Proxy(new Array(total).fill('entities[0]: bad'), {
+      get(target, key, receiver) {
+        if (typeof key === 'string' && /^\d+$/.test(key)) reads.add(key);
+        return Reflect.get(target, key, receiver);
+      },
+      getOwnPropertyDescriptor(target, key) {
+        if (typeof key === 'string' && /^\d+$/.test(key)) reads.add(key);
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    });
+    // An offline plan's payload carries the build's findings as its delegate gave them.
+    const ports = { legacy: { planBuild: () => ({ ok: true, payload: { ok: false, dryRun: true, errors, warnings: [] } }) }, files: {} };
+    const request = { op: 'app.plan', input: { spec: { solution: { uniqueName: 'ContosoTasks' } }, env: ENV, workspaceDir: 'w', options: { livePlan: false } } };
+    for (const profile of ['local', 'hosting']) {
+      reads.clear();
+      const envelope = await createEngine(ports, { profile, capabilities: ['files'] }).run(request);
+      assert.equal(envelope.ok, true, JSON.stringify(envelope.error));
+      const found = envelope.result.payload.errors;
+      assert.equal(found.count, total);
+      assert.equal(found.findings.length, MAX_FINDINGS);
+      assert.equal(found.truncated, true);
+      assert.ok(reads.size <= MAX_FINDINGS, `${profile}, ${total}: ${reads.size} entries were read, more than the ${MAX_FINDINGS} shown`);
+      assert.ok([...reads].every((k) => Number(k) < MAX_FINDINGS), `${profile}: an entry past the shown ones was read`);
+    }
+  }
+});

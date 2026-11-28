@@ -904,7 +904,7 @@ test('a bound protected item whose workspace copy differs from the server\'s is 
   const before = committed(h, 'customApi', 'contoso_calc');
   const id = before.records.find((r) => r.kind === 'customApi').id;
   await h.sdk.updateElement('customApi', id, '/description', 'Retained maker draft');
-  const { hasUnsyncedEdits } = require('../lib/unsynced-edits.js');
+  const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
   const dirty = () => hasUnsyncedEdits(h.sdk, 'customApi', id);
   assert.equal(await dirty(), true);
   const out = await pass(reopen(h), spec);
@@ -943,7 +943,7 @@ test('a workspace copy an earlier version left, which the SDK refuses, stops the
   const h = await harness();
   const spec = apiSpec();
   await created(h, spec);
-  const bundle = require('../vendor/cds-maker-sdk.cjs');
+  const bundle = require('../lib/sdk-bundle.js');
   const { LEGACY_COPY_CODE } = require('../lib/workspace-configuration-memory.js');
   // The refusal the workspace overlay raises at the SDK's first touch of a legacy copy it cannot prove clean
   // (lib/workspace-configuration-memory.js): an overwrite fetch is refused the same way, so an overwrite approval
@@ -1221,6 +1221,20 @@ test('the one send of an unsent rule publication is fenced: a refused publish st
   const done = await pass(reopen(h), ruleOnly());
   assert.equal(done.halt, null, done.halt && `${done.halt.code}: ${done.halt.message}`);
   assert.deepEqual(done.sent, []);
+});
+
+// The claim of an unsent rule publication arms the claiming invocation's witness (managed-epoch-hold.js) like markSending:
+// the same key's next write keeps it, so a late send granted under that key is handed off and one under another key is not.
+test('a keyed claim of an unsent rule publication arms that key\'s witness: after its own keyed note a grant under the key is handed off, under another key refused', async () => {
+  const h = await harness();
+  const { ruleId, token } = await savedUnpublishedRule(h, { settle: true });
+  const [key, other] = [Object.freeze({}), Object.freeze({})];
+  const { epoch } = h.store.claimUnsentRowEffect({ token, kind: 'rule-state', id: ruleId }, key);
+  h.store.noteSaved(token, { proof: null, acknowledgedRoot: true, phase: 'state-pending', epoch }, key);
+  const [grant, ran] = [{ kind: 'activation', rowId: ruleId, live: () => true }, []];
+  assert.throws(() => h.store.holdEpoch(token, epoch, () => ran.push('other'), grant, other), (e) => e.code === 'managed-settlement-pending');
+  h.store.holdEpoch(token, epoch, () => ran.push('own'), grant, key);
+  assert.deepEqual(ran, ['own']);
 });
 
 test('only one claim may send an unsent rule publication: an older claim is refused at dispatch, and a dispatched one is never claimed again', async () => {
@@ -2830,6 +2844,55 @@ const variablePosts = (out) => out.sent.filter(isVariableCreate).map((r) => r.pa
 const LOST_ANSWER = { statusCode: 503, body: { error: { code: '0x80040216', message: 'the answer was lost' } } };
 const VALUE_APPROVAL = 'adopt:environmentVariableValue:contoso_key/value';
 const said = (out) => `${out.halt ? `${out.halt.code}: ${out.halt.message}` : ''} ${JSON.stringify(out.step && out.step.outcome)}`;
+
+test('a resumed variable value opens its captured configuration scope before the managed send', async (t) => {
+  const { callClock, fresh, binding, measureCall } = require('./helpers/build-reach.js');
+  const transport = require('../lib/configuration-transport.js');
+  const events = [];
+  const error = new Error('managed value stopped before sending');
+  let mark;
+  let thrown;
+  const opener = binding(t, transport, 'withConfigurationWrite', {
+    invoke(real, receiver, args) {
+      mark = callClock(events);
+      try { return measureCall(mark, real, receiver, args); } catch (seen) { thrown = seen; throw seen; }
+    },
+  });
+  const protectedModule = fresh(require.resolve('../lib/configuration-protected.js'));
+  opener.replace();
+  const send = B.postPlannedVariableValue;
+  t.mock.method(B, 'postPlannedVariableValue', function (...args) {
+    assert.equal(this, B);
+    assert.equal(transport.inConfigurationWrite(), true);
+    mark('send');
+    return Reflect.apply(send, this, args);
+  });
+  for (const fail of [false, true]) {
+    const { h, allow } = await valueRefusedSecret();
+    allow();
+    const next = await laterProcess(h, [], { ...CURRENT, P: protectedModule });
+    const run = next.ctx.run;
+    t.mock.method(next.ctx, 'run', function (...args) {
+      assert.equal(this, next.ctx);
+      assert.deepEqual(opener.trace.at(-1), ['call before', undefined]);
+      mark('managed run');
+      if (fail) throw error;
+      return Reflect.apply(run, this, args);
+    });
+    const done = await pass(next, secretSpec(), secretValue());
+    assert.equal(!done.halt, !fail, said(done));
+    assert.deepEqual(variablePosts(done), fail ? [] : ['/environmentvariablevalues']);
+    const managedRun = events.findIndex(([name]) => name === 'managed run');
+    assert.ok(managedRun > 0);
+    assert.deepEqual(events.splice(0).slice(managedRun - 1, managedRun + (fail ? 2 : 3)), [
+      ['scope', 0], ['managed run', 0], ...(fail ? [['scope threw', 0]] : [['send', 0], ['scope returned', 0]]),
+    ]);
+  }
+  assert.equal(thrown, error);
+  assert.deepEqual(opener.trace.filter(([op]) => op.endsWith('before')), [
+    ['lookup before'], ['call before', undefined], ['call before', undefined],
+  ]);
+});
 
 // #847: the definition this run's own answer acknowledged is proved by a fresh exact read and receipted whenever its value
 // request did not complete — not only when the service refused it. A value whose answer was lost may have been sent, so

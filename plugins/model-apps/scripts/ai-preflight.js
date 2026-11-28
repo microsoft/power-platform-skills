@@ -9,9 +9,9 @@
 
 const { parseArgs, validateFlags, emitResult } = require('./lib/dataverse-auth.js');
 const { createAzHttpClient } = require('./lib/sdk-http-client.js');
+const { nodeTransport } = require('./host/node-transport.js');
 const { AI_APP_SETTING, AI_SETTING_CODEC, resolveAppModuleId, effectiveSettingValue, settingIsOn } = require('./lib/ai-app-settings.js');
-const { makeTempWorkspace } = require('./lib/temp-workspace.js');
-const fs = require('node:fs');
+const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 
 // Human-readable label + admin-action hint for each feature key returned by getAiReadiness.
@@ -160,10 +160,11 @@ async function main() {
   const workspaceDir = makeTempWorkspace('ai-preflight-');
 
   let report;
+  const workspace = sdkWorkspace(workspaceDir);
   try {
     const { createMakerSdk, createNodeWorkspaceStorage } = require('./lib/maker-sdk.js');
-    const httpClient = createAzHttpClient(env);
-    const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(workspaceDir), instanceUrl: env, httpClient });
+    const httpClient = createAzHttpClient(env, nodeTransport(env));
+    const sdk = workspace.holdSdk(createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(workspaceDir), instanceUrl: env, httpClient }));
     // Keep SDK construction inside the protected region too: a constructor failure happens after the
     // temp directory exists, so the finally must own both construction and init to avoid leaks.
     await sdk.initWorkspace();
@@ -210,13 +211,9 @@ async function main() {
       process.stderr.write('\nAll AI features are available (enabled, or already in effect).\n');
     }
   } finally {
-    // emitResult() calls process.exit(), so clean up the throwaway workspace BEFORE emitting.
-    try {
-      fs.rmSync(workspaceDir, { recursive: true, force: true });
-    } catch {
-      // This is an informational read-only probe; on Windows the SDK can briefly retain a handle,
-      // and cleanup must not turn an otherwise successful readiness report into a script failure.
-    }
+    // emitResult() calls process.exit(), so clean up the throwaway workspace BEFORE emitting. Quietly: this is an informational
+    // read-only probe, and cleanup must not turn an otherwise successful readiness report into a script failure.
+    workspace.cleanup({ quietly: true });
   }
 
   emitResult(true, { ok: true, ...report });

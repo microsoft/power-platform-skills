@@ -35,6 +35,7 @@ const {
 } = require('./lib/dataverse-auth');
 const { odataLit } = require('./lib/odata');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { nodeTransport } = require('./host/node-transport.js');
 
 // customapi.bindingtype is a Dataverse option set. Only the value→meaning mapping matters here;
 // a page invokes a record-bound API via boundTo, so we surface Entity as bound and Global as unbound.
@@ -84,7 +85,7 @@ function buildCustomApiFilter(entities) {
 // mapParameterKind). Because the rows arrive nested under their parent API there is no parent id to
 // group on — unlike the flat cross-API query this replaced.
 function parameterKindsFromRows(rows) {
-  // A null-prototype map, as a defence (lib/own-keys.js): a lookup of a name the API does not have reads as absent, never as a member of
+  // A null-prototype map, as a defence (engine/support/own-keys.js): a lookup of a name the API does not have reads as absent, never as a member of
   // Object.prototype (`constructor`, `toString`). It changes nothing a listing holds. A parameter's unique name carries no publisher prefix,
   // and Dataverse requires it to begin with a letter (measured live: HTTP 400 `0x800608ab` for one that does not), so no parameter is called
   // `__proto__` — the one name a plain object would have left out — while `constructor`, `toString` or `hasOwnProperty` were own entries of a
@@ -255,7 +256,9 @@ async function main() {
       envUrl,
       'GET',
       'customapis?$select=customapiid,uniquename,name,displayname,isfunction,bindingtype,boundentitylogicalname,isprivate' +
-        `&$filter=${filter}&$expand=${expand}`
+        `&$filter=${filter}&$expand=${expand}`,
+      null,
+      nodeTransport(envUrl)
     );
     ensureOk(apisRes, 'List custom APIs');
     if (!Array.isArray(apisRes.data?.value)) {

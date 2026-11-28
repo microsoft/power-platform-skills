@@ -44,6 +44,18 @@ function stagePlugin() {
     path.join(PLUGIN_ROOT, "scripts", "lib", "output-redaction.js"),
     path.join(root, "scripts", "lib", "output-redaction.js")
   );
+  // output-redaction.js takes its list of the texts of a token from the engine's scrubber.
+  fs.mkdirSync(path.join(root, "engine", "support"), { recursive: true });
+  fs.copyFileSync(
+    path.join(PLUGIN_ROOT, "engine", "support", "token-scrub.js"),
+    path.join(root, "engine", "support", "token-scrub.js")
+  );
+  // ...and its guard of a storage's writes from the engine's stored-text scrub.
+  fs.mkdirSync(path.join(root, "engine", "transport"), { recursive: true });
+  fs.copyFileSync(
+    path.join(PLUGIN_ROOT, "engine", "transport", "stored-text-scrub.js"),
+    path.join(root, "engine", "transport", "stored-text-scrub.js")
+  );
   // The staged hook must be the real source, not a rewritten stand-in.
   assert.equal(
     fs.readFileSync(path.join(root, "hooks", "run-skill-posttool-validation.js"), "utf8"),

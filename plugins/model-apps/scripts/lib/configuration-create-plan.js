@@ -35,7 +35,7 @@
 // require back into this module from there would see a half-built exports object).
 
 const crypto = require('crypto');
-const { canonicalJson, normalizeGuid } = require('./reconcile-common.js');
+const { canonicalJson, normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
 const { intentFor: defaultIntentFor } = require('./creates-capabilities.js');
 const { createIntentCatalog } = require('./creates-port.js');
 const A = require('./configuration-artifacts.js');

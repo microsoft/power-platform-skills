@@ -13,7 +13,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { generatedRuntimeTypes } = require('./helpers/generated-runtime-types.js');
 const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
-const { griffelStyleProblems } = require('../lib/griffel-styles.js');
+const { griffelStyleProblems } = require('../../engine/features/pages/griffel-styles.js');
 const { extractNavTargets, navMalformedRefs, strayPageRefs } = require('../lib/pageref-resolver.js');
 const { pageStructureProblems } = require('../lib/page-structure.js');
 

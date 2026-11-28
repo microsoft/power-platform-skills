@@ -224,7 +224,7 @@ function buildPublicationQueues() {
 function buildPublishPaths({ sdk, client, publish, barrier = null, recordBinding }) {
   const { preAppTables, publishTablesXml } = require('../../lib/table-publish.js');
   const { settleOwedPublishes } = require('../../lib/sdk-build.js');
-  const { createFeatureSettlement } = require('../../lib/reconcile-common.js');
+  const { createFeatureSettlement } = require('../../../engine/contract/declared-reconcile.js');
   const { describeWithheldApp } = require('../../lib/publication-barrier.js');
   const API = 'https://contoso.crm.dynamics.com/api/data/v9.2';
   const APP_ID = '0a0a0a0a-0000-4000-8000-000000000001';

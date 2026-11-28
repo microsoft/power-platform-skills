@@ -1,0 +1,72 @@
+'use strict';
+// The operation registry: the one list of what the engine can do. Each entry declares
+//   id                       — stable name ('area.verb'); hosts, profiles and generated tool definitions key on it;
+//   summary                  — one sentence, written for the person or agent choosing an operation;
+//   input                    — the JSON-schema-like shape of its input (input-shape.js checks it);
+//   mutates                  — whether it can change an environment or a file the caller owns;
+//   capabilities             — the optional ports it always needs; conditionalCapabilities — those a given input adds
+//                              ({ capability, when, applies(input) }: `when` is the condition in words, for the catalogue);
+//   calls                    — the methods run() calls on a capability's port ({ capability: [method, …] }); a capability with
+//                              none listed is presence only. The engine reads each needed port and each listed method once, checks
+//                              them, and hands run() those pinned bindings — so what was checked is what is called;
+//   legacy                   — the members of the legacy port run() still delegates to while its logic lives in scripts/ (a
+//                              migration seam, not a capability); an operation that lists none is never handed the port;
+//   native                   — true when its work runs in the engine over the host's per-call invocation ports (native-views.js)
+//                              rather than a legacy port: it is admitted on what that invocation offers and handed views over it;
+//   views                    — a native operation's views ('<group>.<member>', contract/native-views.js): the members of the views it
+//                              is handed, and the only ones — a view it does not list is not there to call. Checked at load;
+//   services                 — the engine services (services.js: 'url', 'facts') it always needs; conditionalServices — those a
+//                              given input adds ({ services, when, applies(input) }). A run that needs one the host did not give
+//                              is refused at admission (SERVICE_UNAVAILABLE), and describe() offers no operation whose own are absent;
+//   uses                     — the views beyond its input, ports and services that run() is handed: 'warn', 'failure' (with
+//                              CODES), 'safe' (bindings.js operationContext);
+//   tokens                   — the capability whose port its run's tokens go to; only a run whose input needs that port reads the
+//                              token source, the identity or the redactor (bindings.js usesTokens);
+//   features                 — 'spec' when every App Spec feature the input spec uses must be allowed, 'none' when it only reads;
+//   run(ctx)                 — the work, handed a frozen context of exactly what it declares — never the mode name;
+//   result                   — the schema of its successful answer (result-schema.js): each field's type and text class, from which a
+//                              safe answer is assembled. Checked here, at load: an operation without one, or with a broken one, is
+//                              the engine's defect and stops the engine loading rather than a run.
+// Order is the catalogue order.
+
+const { checkSchema } = require('../contract/result-schema.js');
+const { viewsProblem } = require('../contract/native-views.js');
+
+const OPERATIONS = Object.freeze([
+  require('./spec-validate.js'),
+  require('./spec-lint.js'),
+  require('./spec-render.js'),
+  require('./app-plan.js'),
+  require('./app-verify.js'),
+  require('./app-read.js'),
+  require('./app-teardown-plan.js'),
+]);
+
+/**
+ * A descriptor's defects, thrown: the engine's own, so it stops loading rather than failing a run.
+ * @param {object} op
+ */
+function checkDescriptor(op) {
+  checkSchema(op.result, op.id);
+  // A method listed for a capability the operation never needs could not be checked before the call it names, so it is a defect here.
+  const needed = [...op.capabilities, ...op.conditionalCapabilities.map((c) => c.capability)];
+  for (const [capability, methods] of Object.entries(op.calls || {})) {
+    if (!needed.includes(capability) || !Array.isArray(methods) || !methods.every((m) => typeof m === 'string')) {
+      throw new TypeError(`operation '${op.id}': calls.${capability} must list method names of a capability it needs`);
+    }
+  }
+  if (op.legacy !== undefined && !(Array.isArray(op.legacy) && op.legacy.length && op.legacy.every((m) => typeof m === 'string'))) {
+    throw new TypeError(`operation '${op.id}': legacy must list the legacy members it calls`);
+  }
+  const views = viewsProblem(op);
+  if (views) throw new TypeError(`operation '${op.id}': ${views}`);
+}
+
+for (const op of OPERATIONS) checkDescriptor(op);
+
+/** @param {string} id */
+function findOperation(id) {
+  return OPERATIONS.find((op) => op.id === id);
+}
+
+module.exports = { OPERATIONS, findOperation, checkDescriptor };

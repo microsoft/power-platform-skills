@@ -62,7 +62,7 @@
 // Neither the request nor the answer text is kept, logged or put in an error message: the errors name only part numbers
 // and fixed table names, and an answer is reduced to outcomes, statuses and a safe error code.
 
-const { canonicalJson, normalizeGuid } = require('./reconcile-common.js');
+const { canonicalJson, normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
 
 // The gate's refusal code (managed-create-transport.js MISMATCH). It is spelled here, not imported, because the gate
 // loads this module.

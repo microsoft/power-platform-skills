@@ -1,4 +1,5 @@
 'use strict';
+// `legacyRead: true`: main runs the older read, the one --include-managed takes, which these tests hand doubles of its parts. The plain command line reads through the engine's app.read; its record is download-oracle.test.js.
 
 const test = require('node:test');
 const assert = require('node:assert');
@@ -12,7 +13,7 @@ const {
 } = require('../download-model-app.js');
 const { writeBaseline } = require('../lib/deployed-baseline.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
 const APP_ID = '11111111-1111-1111-1111-111111111111';
 const APP_UNIQUE_ID = '22222222-2222-2222-2222-222222222222';
 const APP_UNIQUE = 'new_workspaceprobe';
@@ -71,6 +72,7 @@ function fakeMainDeps({ outDir, makeDownloadSdkImpl, runDownloadImpl, emitResult
     stderr: stderr || { write: () => {} },
     emitResult: (ok, payload) => emitResults.push({ ok, payload }),
     // The download only uses the verdict, so it must not pay the success-path `az account show`.
+    legacyRead: true,
     preflightAuth: async (url, opts) => { assert.strictEqual(opts && opts.identityOnSuccess, false); return { ok: true }; },
     makeGenpageSdk: () => ({ unused: true }),
     makeDownloadSdk: makeDownloadSdkImpl || (async () => ({ sdk, cleanup: () => {} })),
@@ -231,6 +233,7 @@ test('CLI argument errors exit before creating any SDK workspace', async () => {
       argv,
       stderr: { write: (s) => { text += s; } },
       exit: (code) => { exited = code; },
+      legacyRead: true,
       preflightAuth: async () => { throw new Error('preflight should not run'); },
       makeDownloadSdk: async () => { madeSdk = true; },
     });
@@ -248,6 +251,7 @@ test('auth failure reports through emitResult before creating the download SDK',
     argv: ['--env', ENV, '--app', APP_UNIQUE, '--out', outDir],
     stderr: { write: () => {} },
     emitResult: (ok, payload) => emitResults.push({ ok, payload }),
+    legacyRead: true,
     preflightAuth: async () => ({ ok: false, error: 'not authorized' }),
     makeDownloadSdk: async () => { madeSdk = true; },
   });
@@ -274,6 +278,7 @@ test('CLI keeps existing messages for inconclusive auth, display-name resolution
       argv: ['--env', ENV, '--app', appArg, '--out', outDir, ...(allowLossy ? ['--allow-lossy-download'] : [])],
       stderr: { write: (s) => { text += s; } },
       emitResult: (ok, payload) => emitResults.push({ ok, payload }),
+      legacyRead: true,
       preflightAuth: async () => auth,
       makeDownloadSdk: async () => ({ sdk, cleanup: () => {} }),
       makeGenpageSdk: () => ({}),
@@ -467,6 +472,7 @@ test('main wires the real download SDK factory to a throwaway workspace and stil
     argv: ['--env', ENV, '--app', APP_UNIQUE, '--out', outDir],
     stderr: { write: () => {} },
     emitResult: (ok, payload) => emitResults.push({ ok, payload }),
+    legacyRead: true,
     preflightAuth: async () => ({ ok: true }),
     createHttpClient: () => ({ get: async () => ({ status: 200, headers: {}, body: { value: [{ languagecode: 1033 }] } }) }),
     createNodeWorkspaceStorage: (workspaceDir) => {

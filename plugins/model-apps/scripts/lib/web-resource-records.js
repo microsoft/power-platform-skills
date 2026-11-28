@@ -77,7 +77,14 @@ function readUnconfirmedWebResources(workspaceDir, environment) {
   try { stat = fs.lstatSync(file); } catch (e) { if (e.code === 'ENOENT') return known; throw e; }
   // A plain, unlinked file of a sane size, as the page records are read: a record another location can alter, or a file that is not one, says nothing.
   if (!stat.isFile() || stat.isSymbolicLink() || stat.nlink > 1 || stat.size > MAX_BYTES) throw new Error(`${file} is not a plain file of a web-resource record`);
-  const record = JSON.parse(fs.readFileSync(file, 'utf8'));
+  return parseUnconfirmedWebResources(fingerprint, fs.readFileSync(file, 'utf8'), file);
+}
+
+// The entries of a record's text, as readUnconfirmedWebResources answers them; throws when the text is not a record of `fingerprint` this build
+// can read. Pure, so another store of the same bytes (lib/journal-node-files.js) reads them exactly as this file does.
+function parseUnconfirmedWebResources(fingerprint, text, file = 'the record') {
+  const known = new Map();
+  const record = JSON.parse(text);
   if (!record || record.schemaVersion !== SCHEMA_VERSION || record.environmentFingerprint !== fingerprint
     || !record.webResources || typeof record.webResources !== 'object' || Array.isArray(record.webResources)) {
     throw new Error(`${file} is not a web-resource record this build can read`);
@@ -102,6 +109,12 @@ function writeUnconfirmedWebResources(workspaceDir, environment, entries) {
     return;
   }
   const root = workspaceRoot(workspaceDir, true);
+  writeFileAtomic(recordFile(root, fingerprint), serializeUnconfirmedWebResources(fingerprint, entries));
+}
+
+// The text of the record of `entries` (a Map as readUnconfirmedWebResources answers it), or null when it is empty and the file is removed instead.
+function serializeUnconfirmedWebResources(fingerprint, entries) {
+  if (!entries.size) return null;
   const webResources = {};
   const revisions = {};
   // Sorted, so the entries are written in the same order whatever order they were recorded in.
@@ -111,7 +124,7 @@ function writeUnconfirmedWebResources(workspaceDir, environment, entries) {
   }
   // No revision, no key: a record of entries without one is written exactly as before there were revisions.
   const record = { schemaVersion: SCHEMA_VERSION, environmentFingerprint: fingerprint, webResources, ...(Object.keys(revisions).length ? { revisions } : {}) };
-  writeFileAtomic(recordFile(root, fingerprint), `${JSON.stringify(record)}\n`);
+  return `${JSON.stringify(record)}\n`;
 }
 
 /**
@@ -210,4 +223,7 @@ function openUnconfirmedWebResources({ workspaceDir, environment, warn, lease } 
   };
 }
 
-module.exports = { PREFIX, openUnconfirmedWebResources, readUnconfirmedWebResources, writeUnconfirmedWebResources, unconfirmedRecordPath };
+module.exports = {
+  PREFIX, SCHEMA_VERSION, MAX_BYTES, openUnconfirmedWebResources, readUnconfirmedWebResources, writeUnconfirmedWebResources, unconfirmedRecordPath,
+  parseUnconfirmedWebResources, serializeUnconfirmedWebResources, keyOf,
+};

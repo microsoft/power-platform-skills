@@ -5,7 +5,7 @@
 //
 // It is built over the plugin's raw az-token client (`createAzHttpClient`, lib/sdk-http-client.js), which takes ABSOLUTE urls on the
 // environment's origin and refuses any other, and over the SDK's own `dataverse.apiUrl(path)`, which says what the API root is — so the root
-// is never guessed or pinned to a version here. The shared readers in lib/app-components.js call it the way they call the SDK's client:
+// is never guessed or pinned to a version here. The shared readers in engine/features/app/app-components.js call it the way they call the SDK's client:
 //   reader.get('/appmodules?$select=...')              -> GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=...
 //   reader.getAbsolute('<the @odata.nextLink of a page>') -> the continuation, as the platform gave it
 //   reader.apiUrl('/appactions(...)')                  -> the absolute url, for a message

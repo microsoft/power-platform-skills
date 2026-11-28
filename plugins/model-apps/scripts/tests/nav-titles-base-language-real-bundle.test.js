@@ -1,4 +1,5 @@
 'use strict';
+// `legacyRead: true`: main runs the older read, the one --include-managed takes, which these tests hand doubles of its parts. The plain command line reads through the engine's app.read; its record is download-oracle.test.js.
 // REAL-BUNDLE tests for an environment whose base language is not 1033: its navigation titles in a download, and in the rebuild of what the download wrote.
 //
 // Reported on a Spanish-only environment (base language 3082, no other language provisioned): a download wrote an empty `label` / `title` for every area, group and
@@ -15,9 +16,9 @@ const os = require('node:os');
 const path = require('node:path');
 
 const { makeDownloadSdk, main } = require('../download-model-app.js');
-const { hydrateSpec } = require('../lib/hydrate-spec.js');
+const { hydrateSpec } = require('./helpers/node-read.js');
 const { appDef } = require('../lib/sdk-build.js');
-const { adoptLiveSitemap, describeSitemapNotes, chromeByTargetKey } = require('../lib/sitemap-merge.js');
+const { adoptLiveSitemap, describeSitemapNotes, chromeByTargetKey } = require('../../engine/features/app/sitemap-merge.js');
 const { createSitemapOrg, createSdk, sitemapXml, titles, json, ENV, APP_ID, APP_UNIQUE, DASH } = require('./helpers/app-sitemap-org.js');
 
 const DASHBOARD_NAME = 'Case overview';
@@ -125,6 +126,7 @@ function mainDeps(outDir, seen, extraArgv = []) {
       argv: ['--env', ENV, '--app', APP_UNIQUE, '--out', outDir, ...extraArgv],
       stderr: { write: (text) => { stderr.push(String(text)); } },
       emitResult: (ok, payload) => results.push({ ok, payload }),
+      legacyRead: true,
       preflightAuth: async () => ({ ok: true }),
       makeGenpageSdk: () => ({}),
       makeDownloadSdk: async (env, passed) => {

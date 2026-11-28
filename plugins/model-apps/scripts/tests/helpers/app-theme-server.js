@@ -34,7 +34,7 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { appPinServer } = require('./app-pin-server.js');
 const { APP } = require('./app-membership-sdk.js');
-const { SdkError, createMakerSdk, createNodeWorkspaceStorage } = require('../../vendor/cds-maker-sdk.cjs');
+const { SdkError, createMakerSdk, createNodeWorkspaceStorage } = require('../../lib/sdk-bundle.js');
 const { guardAppThemeReads, markThemeReadGuarded } = require('../../lib/app-theme-reads.js');
 
 const THEME_DEF = '11111111-0000-4000-8000-00000000aaaa';
@@ -68,6 +68,7 @@ function appThemeServer(t, { environmentTheme, row, pin = {}, solutionHeader = f
   const theme = {
     rows: [], webResources: [], resolved: new Map(), environment: new Map([[THEME_DEF, SENTINEL], [HEADER_DEF, SENTINEL]]),
     publishers: new Set(['contoso']), members: new Set(), solutionId: randomUUID(), requests: [], fail: [], after: [], inject: [], pages: new Map(),
+    refuse: [], refusedBeforeHandoff: [],
     // What RetrieveSetting answers as its SettingDetail; a test replaces it to serve a detail the policy must not place.
     settingDetail: (detail) => detail,
   };
@@ -277,12 +278,24 @@ function appThemeServer(t, { environmentTheme, row, pin = {}, solutionHeader = f
       if (mode === 'afterCommit') throw lost();
       return answer;
     };
+    // A write the client refuses BEFORE it is handed to the server (`refuseBeforeHandoff`): it is rejected here, ahead of
+    // `handle`, so it never reaches `theme.requests` — the shape of a pre-transport refusal such as a call entry that
+    // opens no call (engine/compat/sdk-v1-over-v2.js `gate-scope-refused`). The theme read policy's write count (the
+    // guard sits above this client) has already counted it.
+    const refusedBeforeHandoff = (method, url) => {
+      const index = theme.refuse.findIndex((entry) => `${method} ${relative(url)}`.startsWith(entry.match));
+      if (index < 0) return null;
+      const [entry] = theme.refuse.splice(index, 1);
+      theme.refusedBeforeHandoff.push(`${method} ${relative(url)}`);
+      return Promise.reject(Object.assign(new Error(`a ${method} was not sent: its client's call entry opened no call`), { code: entry.code }));
+    };
+    const write = (method, url, body, options, delegate) => refusedBeforeHandoff(method, url) || handle(method, url, body, options, delegate);
     return {
       get: (url, options) => handle('GET', url, undefined, options, () => base.get(url, options)),
-      post: (url, body, options) => handle('POST', url, body, options, () => base.post(url, body, options)),
-      patch: (url, body, options) => handle('PATCH', url, body, options, () => base.patch(url, body, options)),
-      put: (url, body, options) => handle('PUT', url, body, options, () => base.put(url, body, options)),
-      delete: (url, options) => handle('DELETE', url, undefined, options, () => base.delete(url, options)),
+      post: (url, body, options) => write('POST', url, body, options, () => base.post(url, body, options)),
+      patch: (url, body, options) => write('PATCH', url, body, options, () => base.patch(url, body, options)),
+      put: (url, body, options) => write('PUT', url, body, options, () => base.put(url, body, options)),
+      delete: (url, options) => write('DELETE', url, undefined, options, () => base.delete(url, options)),
       // The app's guarded publish is a `$batch` change set the pin server applies (or refuses on its guard): only when
       // it was applied does the app publish reach the theme rows.
       postRaw: async (url, text, ...rest) => {
@@ -326,6 +339,8 @@ function appThemeServer(t, { environmentTheme, row, pin = {}, solutionHeader = f
     // Every request that changes something, theme or app, in order, as `METHOD /path …` (bodies kept).
     writes: () => theme.requests.filter((line) => !line.startsWith('GET ')),
     failNext: (match, mode) => theme.fail.push({ match, mode }),
+    // Refuse the next write whose `METHOD /path` starts with `match` before it is handed to the server (see `write`).
+    refuseBeforeHandoff: (match, code = 'gate-scope-refused') => theme.refuse.push({ match, code }),
     afterNext: (match, fn) => theme.after.push({ match, fn }),
     injectRows: (match, rows, { page2 = false, arm, link, cycle = false } = {}) => theme.inject.push({ match, rows, page2, link, cycle, arm, armed: arm === undefined }),
     themeRow: () => theme.rows.find((candidate) => candidate.app === APP && candidate.def === THEME_DEF),

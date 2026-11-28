@@ -13,7 +13,7 @@
 // systemform row, whose `type` a test changes the way a platform would answer it.
 const test = require('node:test');
 const assert = require('node:assert');
-const ai = require('../lib/artifact-intent.js');
+const ai = require('../../engine/features/forms/artifact-intent.js');
 const { readDashboards } = require('../download-model-app.js');
 const { createHarness, seedForm, NOTES_CLASS_ID } = require('./helpers/form-store-harness.js');
 

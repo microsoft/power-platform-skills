@@ -29,13 +29,14 @@
 // a persona several flows name, and the metadata several personas share, are read once.
 const { odataLit } = require('./odata.js');
 const { SDK_ROLE_MARKER, BPF_ROLE_ACCESS } = require('./app-spec.js');
-const { depthFromMask, compileRolePrivileges, SCOPE_DEPTH, ACCESS_TYPE, DEPTH_RANK } = require('./role-privileges.js');
+const { depthFromMask, compileRolePrivileges, SCOPE_DEPTH, ACCESS_TYPE, DEPTH_RANK } = require('../../engine/features/security/role-privileges.js');
 const { appRoleIdsComplete } = require('./app-roles.js');
-const { readSolutionMembers } = require('./solution-membership.js');
-const { hasMoreOf } = require('./query-completeness.js');
+const { readSolutionMembers } = require('../../engine/features/solution/membership.js');
+const { hasMoreOf } = require('../../engine/support/query-completeness.js');
 
-// sdk-build.js owns personaRoleSpecFor and the role business-unit scoping verify and teardown use; the download loads it already.
-const build = () => require('./sdk-build.js');
+// The persona's role spec the build creates, and the role business-unit scoping verify and teardown use.
+const { personaRoleSpecFor } = require('./persona-role-spec.js');
+const { resolveRoleBusinessUnit, roleBuClause } = require('../../engine/features/security/role-lookup.js');
 
 // The one job a persona read from a role carries: the role says what it may do, not which job each privilege serves.
 const JOB_NAME = 'Privileges read from the environment';
@@ -121,11 +122,11 @@ function createPersonaProver({ sdk, appUniqueName, solutionUniqueName }) {
 
   async function proveRole(name) {
     const refuse = (why) => ({ ok: false, why });
-    const bu = await build().resolveRoleBusinessUnit(query, undefined, buCache);
+    const bu = await resolveRoleBusinessUnit(query, undefined, buCache);
     if (!bu) return refuse('the root business unit could not be read');
     let rows;
     try {
-      rows = await query('role', { select: ['roleid', 'name', 'description', 'ismanaged'], filter: `name eq '${odataLit(name)}'${build().roleBuClause(bu)}`, top: 5 });
+      rows = await query('role', { select: ['roleid', 'name', 'description', 'ismanaged'], filter: `name eq '${odataLit(name)}'${roleBuClause(bu)}`, top: 5 });
     } catch (e) {
       return refuse(`its role could not be read (${messageOf(e)})`);
     }
@@ -216,7 +217,7 @@ function createPersonaProver({ sdk, appUniqueName, solutionUniqueName }) {
     if (!privileges.length) return refuse('its role holds no privilege a job could declare');
     const persona = { persona: roleName, ...(appAccess ? {} : { appAccess: false }), jobs: [{ name: JOB_NAME, privileges }] };
 
-    const roleSpec = build().personaRoleSpecFor(persona);
+    const roleSpec = personaRoleSpecFor(persona);
     // Flattened as the SDK's createPersonaRole flattens a PersonaRoleSpec before it compiles it.
     const requests = [...roleSpec.jobs.flatMap((j) => j.privileges || []), ...(roleSpec.additionalPrivileges || [])];
     const entityPrivileges = new Map();

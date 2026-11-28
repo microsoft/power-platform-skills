@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { reconcilePageIds } = require('../lib/page-manifest.js');
+const { reconcilePageIds } = require('../../engine/features/pages/manifest.js');
 const { runTeardown: realRunTeardown } = require('../lib/sdk-teardown.js');
 const { runSdkBuild } = require('../lib/sdk-build.js');
 const { loadCli } = require('./helpers/cli-harness.js');
@@ -175,7 +175,7 @@ function sdkForPages(opts = {}) {
   // The app's CURRENT (saved, unpublished) layer, read through the Dataverse client as download reads it:
   // appmodules and sitemaps by RetrieveUnpublishedMultiple, e.g. { value: [{ appmoduleidunique, componentstate: 1 }] }.
   // By default it equals the published navigation (nothing pending), as on an environment with no unpublished edit.
-  // The page table's component type is answered in front of it, uncounted: the build's pages join the spec's solution (lib/page-solution.js).
+  // The page table's component type is answered in front of it, uncounted: the build's pages join the spec's solution (engine/features/pages/solution.js).
   if (!opts.noDataverse) {
     sdk.dataverse = {
       get: withPageType(async (url) => {
@@ -999,7 +999,7 @@ test('dry-run also lists absent manifest candidates without claiming their store
   assert.deepEqual(state.deletes, []);
 });
 
-test('teardown CLI dry-run lists live and absent page candidates without changing the app', async () => {
+test('teardown CLI dry-run lists live and absent page candidates without changing the app (the older plan, test seam)', async () => {
   const { sdk, state } = sdkForPages({ rows: [{ uxagentprojectid: OWN, name: 'Overview' }] });
   sdk.initWorkspace = async () => {};
   const s = {
@@ -1028,7 +1028,10 @@ test('teardown CLI dry-run lists live and absent page candidates without changin
       },
     },
   });
-  await cli.main();
+  // The older plan, kept on the command line behind main's test seam (the engine's plan reads no SDK: the pages cases of
+  // teardown-plan-oracle.test.js pin what it lists, and teardown-plan-command-pairs.test.js holds the command line as it is to this
+  // same answer, a live and a gone manifest candidate): it still lists both candidates and changes nothing.
+  await cli.main({ olderPlan: true });
   assert.equal(emissions.length, 1);
   assert.equal(emissions[0].ok, true);
   assert.match(cli.stderrText(), new RegExp(OWN));

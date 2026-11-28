@@ -12,7 +12,7 @@
 //
 // Read: every .js/.cjs/.mjs file under scripts/ and hooks/ — the scripts the skills run and their libraries, the hooks the host runs, and the
 // maintainers' tools in scripts/_vendor-build/ — but not tests/, the generated vendor/ bundle or node_modules/. Comments and the contents of strings,
-// templates and regular expressions are blanked first by the plugin's own lexer (lib/source-literals.js), so an exit named in a comment is not one.
+// templates and regular expressions are blanked first by the plugin's own lexer (engine/features/pages/source-literals.js), so an exit named in a comment is not one.
 // A call protects only as a statement of its own (`makeWritesBlocking(…);` or `x.makeWritesBlocking(…);`) — not as the body of an unbraced `if`,
 // `else` or loop, an arrow function or an operand — and the innermost `{ … }` around it must also hold the exit; when it is the first statement of a
 // `try` block, the block that holds that `try` (the write it protects is in the try, so that a stream that cannot be read fails with the write).
@@ -26,7 +26,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { blankLiterals } = require('../lib/source-literals.js');
+const { blankLiterals } = require('../../engine/features/pages/source-literals.js');
 
 const PLUGIN_ROOT = path.resolve(__dirname, '..', '..');
 const ROOTS = ['scripts', 'hooks', 'scripts/_vendor-build'].map((dir) => path.join(PLUGIN_ROOT, ...dir.split('/')));
@@ -144,7 +144,7 @@ function productionFiles() {
 
 const label = (file) => path.relative(PLUGIN_ROOT, file).split(path.sep).join('/');
 
-// Each exit left unprotected, per file: how many, and the bound that makes it safe. The USAGE constants are at most 425 bytes (teardown-model-app.js's,
+// Each exit left unprotected, per file: how many, and the bound that makes it safe. The USAGE constants are at most 425 bytes (teardown's, in lib/teardown-arguments.js,
 // the longest of either plugin, measured) and are the first thing the process writes, so an empty pipe takes them at once: a pipe takes at least 4 KiB
 // at once on either system, one page when Linux has shrunk it for a user over their pipe quota, and normally 64 KiB (Linux) or 16 KiB (macOS).
 const NOTHING = 'writes nothing before it ends';
@@ -169,6 +169,8 @@ const ALLOWED = {
   'scripts/launch-playwright-mcp.js': [2, 'the server\'s own end: a signal\'s name, or nothing (the server wrote its output itself)'],
   'scripts/lib/exit-cleanup.js': [2, `ends the process on a signal and ${NOTHING}`],
   'scripts/lib/feature-flags.js': [2, 'the CLI\'s constant usage line, and "enabled" or "disabled"'],
+  'scripts/lib/process-runner.js': [1, 'the synchronous tree call\'s helper writes its one JSON answer and exits only in that write\'s callback, once the answer is taken whole'],
+  'scripts/lib/teardown-arguments.js': [1, USAGE],
   'scripts/lib/telemetry/lib/emit-dispatcher.js': [1, `the detached dispatcher ${NOTHING}`],
   'scripts/lib/telemetry/lib/telemetry-config.js': [4, 'the shared telemetry library (shared/telemetry, copied into five plugins), which the telemetry skill runs without --plugin: constant sentences and the plugin\'s own name (about 1.2 KB measured), and the config folder\'s path once or twice; under the 4 KiB any pipe takes at once unless that path is over 1,400 characters'],
   'scripts/list-connections.js': [1, USAGE],
@@ -182,7 +184,6 @@ const ALLOWED = {
   'scripts/resolve-interaction-mode.js': [1, 'main prints {"ok":true,"interactive",…,"reason"} with a reason from a closed set of three (under 120 bytes)'],
   'scripts/run-tests.js': [1, 'main makes both streams blocking before its reports; its usage line is a constant'],
   'scripts/smoke-eval.js': [2, 'a constant usage line; main makes both streams blocking when it starts, before everything it forwards'],
-  'scripts/teardown-model-app.js': [1, USAGE],
   'scripts/verify-model-app.js': [1, USAGE],
   'scripts/write-app-spec-doc.js': [1, USAGE],
   'scripts/write-page-plan.js': [1, USAGE],

@@ -17,7 +17,7 @@ const path = require('node:path');
 const REPO_ROOT = path.resolve(__dirname, '..');
 // The model-apps TSX lexer, loaded from THIS checkout (never from the repository being checked, whose files a test may replace):
 // it blanks every comment, string, template and regex literal while keeping offsets, which is what finding a function's end needs.
-const { blankLiterals } = require(path.join(REPO_ROOT, 'plugins', 'model-apps', 'scripts', 'lib', 'source-literals.js'));
+const { blankLiterals } = require(path.join(REPO_ROOT, 'plugins', 'model-apps', 'engine', 'features', 'pages', 'source-literals.js'));
 
 const COPY_SETS = [
   {
@@ -25,19 +25,42 @@ const COPY_SETS = [
     verbatim: [
       ['scripts/lib/process-runner.js', 'scripts/lib/process-runner.js'],
       ['scripts/lib/sdk-http-client.js', 'scripts/lib/sdk-http-client.js'],
+      ['scripts/lib/dataverse-origin.js', 'scripts/lib/dataverse-origin.js'],
+      ['engine/contract/dataverse-origin.js', 'engine/contract/dataverse-origin.js'],
       ['scripts/lib/output-redaction.js', 'scripts/lib/output-redaction.js'],
-      ['scripts/lib/odata.js', 'scripts/lib/odata.js'],
-      ['scripts/lib/source-literals.js', 'scripts/lib/source-literals.js'],
+      ['engine/contract/odata.js', 'scripts/lib/odata.js'],
+      ['engine/features/pages/source-literals.js', 'scripts/lib/source-literals.js'],
       ['scripts/lib/interaction-mode.js', 'scripts/lib/interaction-mode.js'],
-      ['scripts/lib/nearest-name.js', 'scripts/lib/nearest-name.js'],
+      ['engine/contract/nearest-name.js', 'scripts/lib/nearest-name.js'],
       ['scripts/lib/utf8-stream.js', 'scripts/lib/utf8-stream.js'],
       ['scripts/lib/cli-failure.js', 'scripts/lib/cli-failure.js'],
+      ['engine/contract/cli-failure.js', 'engine/contract/cli-failure.js'],
+      ['engine/support/token-scrub.js', 'engine/support/token-scrub.js'],
+      ['engine/transport/stored-text-scrub.js', 'engine/transport/stored-text-scrub.js'],
+      ['scripts/lib/contract-host.js', 'scripts/lib/contract-host.js'],
+      ['engine/transport/http-client.js', 'engine/transport/http-client.js'],
+    ['engine/transport/answer-evidence.js', 'engine/transport/answer-evidence.js'],
+      ['engine/context/request-scope.js', 'engine/context/request-scope.js'],
+      ['engine/context/mark-join.js', 'engine/context/mark-join.js'],
+      ['engine/transport/send-hooks.js', 'engine/transport/send-hooks.js'],
+      ['engine/ports/url.js', 'engine/ports/url.js'],
+      ['engine/ports/shape.js', 'engine/ports/shape.js'],
+      ['engine/support/bytes.js', 'engine/support/bytes.js'],
+      ['engine/support/utf8.js', 'engine/support/utf8.js'],
+      ['engine/support/errors.js', 'engine/support/errors.js'],
+      ['engine/support/url-facts.js', 'engine/support/url-facts.js'],
       ['scripts/lib/telemetry/skill-completed.js', 'scripts/lib/telemetry/skill-completed.js'],
       ['scripts/check-auth.js', 'scripts/check-auth.js'],
       ['scripts/resolve-interaction-mode.js', 'scripts/resolve-interaction-mode.js'],
       ['scripts/vendor/cds-maker-sdk.cjs', 'scripts/vendor/cds-maker-sdk.cjs'],
       ['scripts/vendor/PROVENANCE.json', 'scripts/vendor/PROVENANCE.json'],
+      ['scripts/vendor/cds-maker-sdk.v2.core.cjs', 'scripts/vendor/cds-maker-sdk.v2.core.cjs'],
+      ['scripts/vendor/PROVENANCE.v2.json', 'scripts/vendor/PROVENANCE.v2.json'],
       ['scripts/vendor/.gitattributes', 'scripts/vendor/.gitattributes'],
+      ['scripts/tests/helpers/capability-ledger.js', 'scripts/tests/helpers/capability-ledger.js'],
+      ['scripts/tests/helpers/flag-probe-preload.js', 'scripts/tests/helpers/flag-probe-preload.js'],
+      ['scripts/tests/helpers/az-guard.js', 'scripts/tests/helpers/az-guard.js'],
+      ['scripts/tests/helpers/node-test-suite.js', 'scripts/tests/helpers/node-test-suite.js'],
     ].map(([source, copy]) => ({
       source: path.posix.join('plugins/model-apps', source),
       copy: path.posix.join('plugins/pcf', copy),
@@ -85,8 +108,8 @@ const COPY_SETS = [
         'readJsonArg',
         'emitResult',
       ],
+      // DATAVERSE_HOST is not listed: it lives in engine/contract/dataverse-origin.js, which pcf copies verbatim (above), so it is checked byte for byte there.
       requiredDeclarations: [
-        'DATAVERSE_HOST',
         'authTokenMemo',
       ],
     },

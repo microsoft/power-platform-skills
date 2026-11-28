@@ -1,4 +1,5 @@
 'use strict';
+// `legacyRead: true`: main runs the older read, the one --include-managed takes, which these tests hand doubles of its parts. The plain command line reads through the engine's app.read; its record is download-oracle.test.js.
 // Declared business rules (businessRules[].reconcile: "declared") wired into the build: the spec gate, the business-rules phase's
 // dispatch to the managed rule helper (lib/rule-settlement.js settleDeclaredRule), the halt it is given, the workflow effect gate the
 // build binds to its store (lib/deferred-workflow-gate.js), the "cannot host rules" skip, and a stored attempt whose declaration
@@ -25,7 +26,7 @@ const { sdkOver, clientOver } = require('./helpers/managed-wire.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const fs = require('node:fs');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
 const { buildModelApp, authorizationKeys } = require('../build-model-app.js');
 const { readerFor, isolatedReaderFor } = require('../verify-model-app.js');
 const { main: downloadMain } = require('../download-model-app.js');
@@ -211,6 +212,30 @@ test('a declared rule is created Draft under its catalog id, proved, then activa
   });
 });
 
+// The way out a lost activation's stop names, through the build: the maker activates the exact row by hand and reruns. The
+// rerun proves it by reading and sends no state change; the one write it may still make is the rule's solution membership,
+// which this wire never reports held (its solution read answers no rows), so it is exactly that add.
+test('a declared rule whose activation answer was lost: once the maker activates it by hand, the rebuild binds it, its one write the membership add', async () => {
+  await withRules(true, async () => {
+    const wire = createWorkflowWire();
+    const dir = makeTempDir('declared-rule-');
+    wire.script((e) => e.method === 'PATCH' && /^workflows\(/i.test(e.path), { error: 'socket hang up', code: 'ECONNRESET', unapplied: true });
+    assert.ok((await build(wire, dir, specWith([RULE]))).err);
+    const stuck = await build(wire, dir, specWith([RULE]));
+    assert.match(chainText(stuck.err), /Activate the rule yourself if it is as declared, then rerun: the run proves it by reading, and the state change is not sent again/);
+    assert.deepEqual(stuck.writes.filter((c) => /^workflows/i.test(c.path)), [], 'the activation is not sent again');
+    const id = storeOf(dir).readGroup('rule', `new_ticket/${RULE.name}`).pending.root.id;
+    Object.assign(wire.row(id), { statecode: 1, statuscode: 2, version: wire.row(id).version + 1 });
+    const out = await build(wire, dir, specWith([RULE]));
+    assert.equal(out.err, undefined, chainText(out.err));
+    assert.deepEqual(out.writes.map((c) => `${c.method} ${c.path}`), ['POST AddSolutionComponent']);
+    assert.ok(JSON.stringify(out.writes[0].body).includes(id), 'the add names the rule');
+    const { committed, pending } = storeOf(dir).readGroup('rule', `new_ticket/${RULE.name}`);
+    assert.equal(pending, null);
+    assert.equal(committed.root.id, id);
+  });
+});
+
 // #796, as for a declared process flow (sdk-build-declared-bpf.test.js): through the whole CLI assembly, its attempt told the table was created by
 // this invocation, a lag on the rule's identity read is read again in place within the build's one retry allowance, and once that is spent the
 // build stops with the service's own answer in the words the CLI prints (dataverse-auth.js emitResult: redactOutput(err.message)).
@@ -375,7 +400,7 @@ test('a removed declared rule whose create answer was lost fences its table and 
 
 // The SDK of an environment that cannot host business rules, refused before any request is sent.
 const capabilityMissing = (sdk) => {
-  sdk.executePrepared = async () => { throw Object.assign(new Error('business rule capability is unavailable before transport'), { code: 'BUSINESS_RULE_API_UNAVAILABLE' }); };
+  sdk.pushPrepared = async () => { throw Object.assign(new Error('business rule capability is unavailable before transport'), { code: 'BUSINESS_RULE_API_UNAVAILABLE' }); };
 };
 
 test('the capability-unavailable skip writes nothing, an adopted rule does not count as created, and the skip never hides a declared rule\'s outstanding write', async () => {
@@ -652,6 +677,7 @@ async function download(wire, out, argv, { plain, ...extra } = {}) {
     stderr: { write: (text) => { said.push(String(text)); return true; } },
     exit: () => {},
     emitResult: (ok, payload) => emitted.push({ ok, payload }),
+    legacyRead: true,
     preflightAuth: async () => ({ ok: true }),
     makeDownloadSdk: async () => ({ sdk: dl, cleanup() {} }),
     makeGenpageSdk: () => ({}),
@@ -899,7 +925,7 @@ test('a removed rule whose create never reached the transport is only noted: no 
     const wire = createWorkflowWire();
     const dir = makeTempDir('declared-rule-');
     const denied = await build(wire, dir, specWith([RULE]), {
-      configureSdk: (sdk) => { sdk.executePrepared = async () => { throw Object.assign(new Error('rule operation failed before transport'), { code: 'ECONNREFUSED' }); }; },
+      configureSdk: (sdk) => { sdk.pushPrepared = async () => { throw Object.assign(new Error('rule operation failed before transport'), { code: 'ECONNREFUSED' }); }; },
     });
     assert.ok(denied.err);
     assert.deepEqual(denied.writes, []);

@@ -1323,9 +1323,9 @@ for (const shape of ['a change set that is never closed', 'a part cut off in its
 }
 
 // ── The waits of a throttled page write are one budget, and what the service asked travels with the error ─────────────────────────────────────────────
-// A throttled answer's Retry-After is waited out WHOLE — the HTTP client's cap is for its own retries — but inside the budget a run allows its own retry layers for waiting out a throttle (lib/throttle-budget.js: five minutes). When the next
+// A throttled answer's Retry-After is waited out WHOLE — the HTTP client's cap is for its own retries — but inside the budget a run allows its own retry layers for waiting out a throttle (engine/transport/throttle-budget.js: five minutes). When the next
 // wait does not fit, the write stops: nothing more is sent, and the error says what the service asked and carries the moment before which nothing may be sent (`retryNotBefore`), for the layer that runs the build again.
-const { makeThrottleBudget } = require('../lib/throttle-budget.js');
+const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
 const asking = (seconds, until = Infinity) => (n) => (n <= until ? { status: 429, headers: { 'retry-after': String(seconds) } } : undefined);
 
 test('REAL BUNDLE: a Retry-After longer than the HTTP client\'s cap is waited out whole when it fits the budget — two minutes are two minutes', async () => {

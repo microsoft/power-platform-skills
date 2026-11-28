@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const {
   sha256, formProjection, formProjectionHash, sitemapProjection, sitemapProjectionHash,
   cellProjection, normId,
-} = require('../lib/projection.js');
+} = require('../../engine/build/changed-only/projection.js');
 
 // Minimal NEW-topology form intent: tabs → columns → sections → rows → cells.
 const field = (name, required) => ({ control: { fieldName: name, ...(required ? { isRequired: true } : {}) } });

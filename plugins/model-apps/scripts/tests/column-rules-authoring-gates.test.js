@@ -9,7 +9,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const { validateAppSpec } = require('../lib/app-spec.js');
-const { validateProvisionInput } = require('../lib/provision-input.js');
+const { validateProvisionInput } = require('../../engine/features/tables/provision-input.js');
 const { lintSpec } = require('../lint-app-spec.js');
 const { buildModelApp } = require('../build-model-app.js');
 const { provisionEntities } = require('../provision-entities.js');

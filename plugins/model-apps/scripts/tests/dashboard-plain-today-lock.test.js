@@ -1,0 +1,132 @@
+'use strict';
+// Today's route for a plain dashboard (one the spec does not declare under `reconcile: "declared"`): the command line's build entry over
+// the real vendored SDK, its own HTTP client and the publication barrier it always runs with, against the strict lifecycle fake. What it
+// reads and writes of its inputs, the promises it makes (its turns), the modules it loads, what it sends and in what order, and how its
+// create pin is prepared and answered are locked, so a change made for the engine route cannot move any of them here.
+//
+// The create pin (lib/dashboard-plain-publication.js) writes and reads back its `prepared` record entry exactly once before the one
+// physical create leaves, and is told the transport's own answer once, before the SDK's push settles.
+require('./helpers/own-temp-folder.js');
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+const asyncHooks = require('node:async_hooks');
+const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
+const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createMakerSdk } = require('../lib/maker-sdk.js');
+const { runSdkBuild } = require('../lib/sdk-build.js');
+const { buildModelApp } = require('../build-model-app.js');
+
+const PLUGIN = path.resolve(__dirname, '..', '..');
+const TOKEN = 'dashboard-plain-today-token-0123456789';
+const BOARD = 'Status board';
+const spec = () => ({
+  schemaVersion: 2,
+  solution: { uniqueName: 'ContosoBoards', displayName: 'Contoso Boards', publisherPrefix: 'contoso' },
+  app: { name: 'Boards', uniqueName: 'contoso_boards' },
+  entities: [{ schemaName: 'contact', displayName: 'Contact', existing: true, primaryAttribute: { schemaName: 'fullname', displayName: 'Full Name' }, columns: [] }],
+  dashboards: [{ name: BOARD, tiles: [{ type: 'iframe', url: 'https://contoso.example/status', name: 'Status' }] }],
+});
+
+const digest = (x) => crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex').slice(0, 16);
+const recording = (target, name, trace) => new Proxy(target, {
+  get(t, k, r) { if (typeof k === 'string') trace.push(`get ${name}.${k}`); return Reflect.get(t, k, r); },
+  set(t, k, v, r) { trace.push(`set ${name}.${String(k)}`); return Reflect.set(t, k, v, r); },
+  defineProperty(t, k, d) { trace.push(`define ${name}.${String(k)}`); return Reflect.defineProperty(t, k, d); },
+  deleteProperty(t, k) { trace.push(`delete ${name}.${String(k)}`); return Reflect.deleteProperty(t, k); },
+});
+// The SDK's workspace storage in memory, so the SDK's own saves add no thread-pool timing to the run.
+const memoryStorage = (root) => {
+  const files = new Map();
+  const at = (parts) => parts.join('/');
+  const under = (parts) => [...files.keys()].filter((f) => f === at(parts) || f.startsWith(`${at(parts)}/`));
+  return {
+    getRoot: () => root,
+    readText: async (parts) => (files.has(at(parts)) ? files.get(at(parts)) : null),
+    writeTextAtomic: async (parts, text) => { files.set(at(parts), String(text)); },
+    deleteFile: async (parts) => { files.delete(at(parts)); },
+    deleteByPrefix: async (parts) => { for (const f of under(parts)) files.delete(f); },
+    ensureContainer: async () => {},
+    exists: async (parts) => under(parts).length > 0,
+  };
+};
+const ROW_ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+// The build's dashboard record: `dashboard-publication.<sha256>.json` in its workspace (lib/dashboard-create-journal.js).
+const RECORD = /[\\/]dashboard-publication\.[0-9a-f]{64}\.json(\.[^\\/]*)?$/;
+const isCreate = (method, where, text) => method === 'POST' && /\/systemforms(\?|$)/.test(where) && /"type":"?0"?/.test(String(text || ''));
+
+// One build of the plain dashboard on today's route, narrowed to the solution and dashboards phases.
+async function todays() {
+  const org = createLifecycleOrg();
+  const dir = makeTempDir('dash-plain-today-');
+  const events = [];
+  const wire = [];
+  const record = [];
+  const transport = async (req) => {
+    const where = decodeURIComponent(new URL(req.url).pathname + new URL(req.url).search).replace(/^\/api\/data\/v9\.\d/, '');
+    wire.push(`${req.method} ${where}`.replace(ROW_ID, '<row>'));
+    if (isCreate(req.method, where, req.body)) events.push(`create leaves after the record: ${record.join(' ')}`);
+    return org.request(req);
+  };
+  const barrier = createPublicationBarrier();
+  // The pin the plain record asks the barrier for, watched: each answer it is told, and when its push settled (its release).
+  const watched = Object.freeze({
+    ...barrier,
+    pinCreate: (args) => {
+      const pin = barrier.pinCreate({ ...args, onAnswer: (res) => { events.push(`answer ${res && res.statusCode}`); return args.onAnswer(res); } });
+      return { ...pin, release: () => { events.push('push settled'); return pin.release(); } };
+    },
+  });
+  const client = createAzHttpClient(org.origin, { getToken: () => TOKEN, request: barrier.gateRequest(transport), sleep: async () => {} });
+  const sdk = createMakerSdk({ workspaceStorage: memoryStorage(path.join(dir, 'sdk')), instanceUrl: org.origin, httpClient: client, solutionUniqueName: 'ContosoBoards', languageCode: 1033 });
+  const provisionSdk = createMakerSdk({ workspaceStorage: memoryStorage(dir), instanceUrl: org.origin, httpClient: client, languageCode: 1033, createRecovery: 'adoptExact' });
+  await provisionSdk.initWorkspace();
+  const trace = [];
+  let turns = 0;
+  let counting = false;
+  const hook = asyncHooks.createHook({ init(id, type) { if (counting && type === 'PROMISE') turns += 1; } });
+  const { readFileSync, renameSync } = fs;
+  fs.readFileSync = function read(file, ...rest) { if (RECORD.test(String(file))) record.push('read'); return readFileSync.call(this, file, ...rest); };
+  fs.renameSync = function rename(from, to, ...rest) { if (RECORD.test(String(to))) record.push('write'); return renameSync.call(this, from, to, ...rest); };
+  let out;
+  try {
+    out = await buildModelApp(spec(), { apply: true, publish: true, env: org.origin, workspaceDir: dir, appDir: dir, retryDelayMs: 0, preResolvedLanguageCode: 1033 }, {
+      sdk, provisionSdk, publicationBarrier: watched, publicationSettle: { sleep: async () => {} }, warn: () => {}, log: () => {},
+      runBuild: async (s, o) => {
+        const opts = { ...o, phases: ['solution', 'dashboards'] };
+        hook.enable();
+        counting = true;
+        try { return await runSdkBuild(recording(s, 'spec', trace), recording(opts, 'opts', trace)); } finally { counting = false; hook.disable(); }
+      },
+    });
+  } finally {
+    fs.readFileSync = readFileSync;
+    fs.renameSync = renameSync;
+  }
+  const modules = Object.keys(require.cache).filter((f) => f.startsWith(PLUGIN) && !f.includes(`${path.sep}tests${path.sep}`)).map((f) => path.relative(PLUGIN, f).replace(/\\/g, '/')).sort();
+  return { ok: out.ok, errors: out.errors, trace, turns, wire, events, modules, record };
+}
+
+// Measured on the code before the engine route's plain dashboards were made to publish. A warm process: the first build also loads
+// modules the build requires lazily, which make promises of their own. The SDK then remembered each EntitySetName it was told: the
+// solution table's second lookup is no longer sent (wire 6f633dc06616e860, 19 requests → 18) and turns fell from 647.
+const TODAY = Object.freeze({ reads: '63717bb5c550b40c', turns: 639, wire: 'b78bea3ecc0d30bc', modules: '91b7246c2b14c87d' });
+
+test("today's route, a plain iframe dashboard: the same reads and writes of its inputs, turns, modules and requests", async () => {
+  await todays();
+  const r = await todays();
+  assert.equal(r.ok, true, JSON.stringify(r.errors));
+  const seen = { reads: digest(r.trace), turns: r.turns, wire: digest(r.wire), modules: digest(r.modules) };
+  assert.deepEqual(seen, TODAY);
+});
+
+test("today's route, a plain iframe dashboard: created once, published once, then added; its record prepared once before the create leaves and told the answer once before the push settles", async () => {
+  const r = await todays();
+  const posts = r.wire.filter((w) => w.startsWith('POST'));
+  assert.deepEqual(posts.filter((w) => /systemforms|PublishXml|AddSolutionComponent/.test(w)), ['POST /systemforms?$select=formid', 'POST /PublishXml', 'POST /AddSolutionComponent']);
+  assert.deepEqual(r.events, ['create leaves after the record: write read read', 'answer 201', 'push settled']);
+});

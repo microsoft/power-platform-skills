@@ -12,7 +12,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { renderAppSpecDoc } = require('../lib/app-spec-doc.js');
+const { renderAppSpecDoc } = require('../../engine/features/app/spec-doc.js');
 const { designGaps } = require('../write-app-spec-doc.js');
 const { extensionSpec, newAppSpec, grant, persona, appWithRoles } = require('./helpers/app-access-specs.js');
 

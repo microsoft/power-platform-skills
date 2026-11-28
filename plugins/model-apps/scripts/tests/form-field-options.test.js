@@ -31,7 +31,7 @@ const {
   normalizeFieldEntry,
   fieldOptionsMap,
   NON_FORM_RENDERABLE_TYPES,
-} = require(path.join(__dirname, '..', 'lib', 'artifact-intent.js'));
+} = require(path.join(__dirname, '..', '..', 'engine', 'features', 'forms', 'artifact-intent.js'));
 const { validateAppSpec } = require(path.join(__dirname, '..', 'lib', 'app-spec.js'));
 
 // ---------------------------------------------------------------------------
@@ -549,7 +549,7 @@ test('validation does not THROW on a non-iterable fields (the BigInt scan re-ite
 // so guessing wrong is destructive.
 
 const { validateAppSpec: validateSpec } = require('../lib/app-spec.js');
-const { compileFormIntent: compileIntent } = require('../lib/artifact-intent.js');
+const { compileFormIntent: compileIntent } = require('../../engine/features/forms/artifact-intent.js');
 
 function layoutSpec(form) {
   return {
@@ -608,7 +608,7 @@ test('__explicitLayout reports what was COMPILED, not what was requested', () =>
 // inline `fields[]` entry already refused an unknown key as an error, so the map now does the same,
 // over the same five keys. `name` is not one of them: in the map, the KEY names the field.
 
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
 const { buildModelApp } = require('../build-model-app.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 const { runScript } = require('./helpers/run-with-fakes.js');

@@ -1,7 +1,7 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert');
-const C = require('../lib/classify-changes.js');
+const C = require('../../engine/build/changed-only/classify.js');
 
 // A minimal ANNOTATED spec (pages carry __contentSha as annotateContentHashes would produce).
 function spec() {

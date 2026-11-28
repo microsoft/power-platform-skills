@@ -17,7 +17,7 @@
 // A read that fails is said — the bindings were not checked — and never read as "nothing is there"; a row that answers without a column the check needs (successful but incomplete) is said the same way, as
 // not checked, and never read as "compatible". Nothing is refused without evidence that contradicts the binding.
 //
-// BUILT-IN OPERATIONS. Two `actionBindings` names are not Custom APIs at all: WhoAmI and RetrieveVersion, the reviewed built-in Dataverse operations (lib/dataverse-operations.js). They are
+// BUILT-IN OPERATIONS. Two `actionBindings` names are not Custom APIs at all: WhoAmI and RetrieveVersion, the reviewed built-in Dataverse operations (engine/contract/dataverse-operations.js). They are
 // messages the platform defines, not rows of `customapi`, so reading `customapi` for them could only answer "not there" and send the author to deploy what cannot be deployed. A binding whose name
 // is EXACTLY one of them leaves the Custom API read — before the names are folded in case and cut into requests, so `whoami` beside `WhoAmI` is still read under its own spelling — and nothing is
 // read in its place: whether the environment or its page player offers the operation, and whether the signed-in user may call it, is said as NOT CHECKED, never as "compatible". A binding of that
@@ -26,7 +26,7 @@
 const { odataLit } = require('./odata.js');
 const { normalizePageSource } = require('./app-spec.js');
 const { PAGE_BINDINGS, statedPageBindings } = require('./page-bindings.js');
-const { getReviewedDataverseOperation } = require('./dataverse-operations.js');
+const { getReviewedDataverseOperation } = require('../../engine/contract/dataverse-operations.js');
 
 // A filter is bounded: the names of a long list are read in requests of this many, not in one URL.
 const CHUNK = 25;

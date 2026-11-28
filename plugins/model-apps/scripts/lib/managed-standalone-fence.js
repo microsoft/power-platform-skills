@@ -19,7 +19,7 @@ const path = require('path');
 const { PREFIX, CODES, openManagedContext, isStoreEnvironment } = require('./managed-bindings.js');
 const { createPublicationBarrier, describeWithheldApp } = require('./publication-barrier.js');
 const { applyWorkspaceOf } = require('./app-operation-lease.js');
-const { appUniqueName } = require('./app-unique-name.js');
+const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
 
 const STORE_FILE = new RegExp(`^${PREFIX.replace(/\./g, '\\.')}[0-9a-f]{64}\\.json$`, 'i');
 // The code of an app write a standalone entry refused because managed debt withholds a table or dashboard it may put live.
@@ -47,7 +47,7 @@ function storeFilesIn(workspaceDir) {
 const nonEmpty = (v) => typeof v === 'string' && v.trim() !== '';
 
 // The names the build gave the store (lib/sdk-build.js openBuildBindingGroups): the app's by the build's own rule
-// (lib/app-unique-name.js — `app.uniqueName` is optional, an authored spec derives it from the publisher prefix and the display
+// (engine/contract/app-unique-name.js — `app.uniqueName` is optional, an authored spec derives it from the publisher prefix and the display
 // name) and the solution's unique name. { app, solution }; `app` is null when the spec gives neither form, `solution` null when
 // it names none. Never a guess: a part the spec cannot give is null, and the caller decides whether that fails closed.
 function namesOf(spec) {

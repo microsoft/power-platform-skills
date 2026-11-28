@@ -10,10 +10,10 @@ const assert = require('node:assert');
 const placement = require('../lib/form-subgrid-placement.js');
 const { validateAppSpec, formLayoutNames, subgridPlacementProblems, subgridRelationshipName } = require('../lib/app-spec.js');
 const { lintAppSpec } = require('../lib/spec-lint.js');
-const { compileFormIntent } = require('../lib/artifact-intent.js');
+const { compileFormIntent } = require('../../engine/features/forms/artifact-intent.js');
 const { verifySpec } = require('../lib/verify-spec.js');
-const { renderFormWireframe } = require('../lib/form-preview.js');
-const { renderAppSpecDoc } = require('../lib/app-spec-doc.js');
+const { renderFormWireframe } = require('../../engine/features/forms/preview.js');
+const { renderAppSpecDoc } = require('../../engine/features/app/spec-doc.js');
 
 const SUBGRID_CLASS = '{E7A81278-8635-4D9E-8D4D-59480B391C5B}';
 

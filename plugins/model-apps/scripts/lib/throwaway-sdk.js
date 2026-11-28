@@ -21,6 +21,7 @@
 const fs = require('node:fs');
 const { createAzHttpClient } = require('./sdk-http-client.js');
 const { makeTempWorkspace } = require('./temp-workspace.js');
+const { disposeSdk } = require('../../engine/transport/sdk-lifetime.js');
 
 /**
  * Runs `run(make)` with a way to make SDK instances over one throwaway workspace folder, removed whichever way the run ends.
@@ -28,22 +29,30 @@ const { makeTempWorkspace } = require('./temp-workspace.js');
  * @param {string} options.env - a Dataverse https origin
  * @param {string} options.prefix - what the folder's name starts with (in the plugin's folder of the OS temp directory), so a folder left behind says whose it was
  * @param {object} [options.httpClient] - the SDK's HttpClient; the az-token one for `env` when omitted (a test seam). One client serves every instance made
+ * @param {object} [options.clientDeps] - the options the az-token client is made with when httpClient is omitted (e.g. the engine's getToken); none by default
  * @param {object} [options.deps] - a test seam: { makerSdk: { createMakerSdk, createNodeWorkspaceStorage }, createAzHttpClient }
  * @param {(make: (extra?: object) => object) => Promise<*>} run
  */
-async function withThrowawaySdk({ env, prefix, httpClient, deps = {} }, run) {
+async function withThrowawaySdk({ env, prefix, httpClient, clientDeps, deps = {} }, run) {
   const workspaceDir = makeTempWorkspace(prefix);
+  // Every instance `make` returned, ended before the folder goes (engine/transport/sdk-lifetime.js).
+  const made = [];
   try {
     const { createMakerSdk, createNodeWorkspaceStorage } = deps.makerSdk || require('./maker-sdk.js');
-    const client = httpClient || (deps.createAzHttpClient || createAzHttpClient)(env);
-    const make = (extra = {}) => createMakerSdk({
-      workspaceStorage: createNodeWorkspaceStorage(workspaceDir),
-      instanceUrl: env,
-      httpClient: client,
-      ...extra,
-    });
+    const client = httpClient || (deps.createAzHttpClient || createAzHttpClient)(env, ...(clientDeps ? [clientDeps] : []));
+    const make = (extra = {}) => {
+      const sdk = createMakerSdk({
+        workspaceStorage: createNodeWorkspaceStorage(workspaceDir),
+        instanceUrl: env,
+        httpClient: client,
+        ...extra,
+      });
+      made.push(sdk);
+      return sdk;
+    };
     return await run(make);
   } finally {
+    for (const sdk of made) disposeSdk(sdk);
     try {
       fs.rmSync(workspaceDir, { recursive: true, force: true });
     } catch {

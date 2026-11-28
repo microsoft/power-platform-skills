@@ -6,8 +6,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createRowTableServer } = require('./helpers/row-table-server.js');
 const { fakeManaged, fakePublication, fakeCreates, passThroughCreates, buildPublicationQueues } = require('./helpers/feature-ports.js');
-const { compileChartIntent, planChartReconcile, applyChartReconcile } = require('../lib/chart-reconcile.js');
-const { settledPublications } = require('../lib/reconcile-common.js');
+const { compileChartIntent, planChartReconcile, applyChartReconcile } = require('../../engine/features/charts/reconcile.js');
+const { settledPublications } = require('../../engine/contract/declared-reconcile.js');
 
 const CID = '44444444-0000-4000-8000-000000000001';
 const data = (groupBy = 'cr_priority', measures = '<attribute alias="aggregate_column" name="cr_caseid" aggregate="count" />') => '<datadefinition><fetchcollection><fetch mapping="logical" aggregate="true"><entity name="cr_case">'
@@ -363,7 +363,7 @@ const path = require('node:path');
 const { buildPublishPaths } = require('./helpers/feature-ports.js');
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { createFakeDataverse } = require('./helpers/fake-dataverse.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
 const runSdkBuild = inOwnFolder(require('../lib/sdk-build.js').runSdkBuild);
 
 const legacyChartSpec = () => ({

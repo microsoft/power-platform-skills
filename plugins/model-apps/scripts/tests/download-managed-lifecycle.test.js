@@ -66,7 +66,9 @@ async function builtLifecycle(spec, orgOptions = {}, buildOptions = {}) {
       await main({
         argv: ['--env', org.origin, '--app', appUniqueName(spec), '--out', out, ...(managed ? ['--include-managed', '--managed-manifest', store] : [])],
         stderr: { write: (t) => { said.push(String(t)); return true; } }, exit: () => {}, emitResult: (ok, payload) => { emitted = { ok, payload }; },
-        preflightAuth: async () => ({ ok: true }), httpClient: harness.client,
+        // The plain download reads through the engine, over the fake's socket as the command line's run does; the managed one keeps its
+        // own read, through the harness's client.
+        preflightAuth: async () => ({ ok: true }), ...(managed ? { httpClient: harness.client } : { transport: harness.commandLineTransport() }),
         ...(connections ? { connections: async () => connections.map((c) => ({ ...c })) } : {}),
       });
     } finally {
@@ -468,4 +470,52 @@ test('a reference a page names is restored only when the connections prove it bo
   ];
   for (const [where, text] of written) for (const canary of Object.values(CONFIG_CANARY)) assert.ok(!text.includes(canary), `${canary} in ${where}`);
   assert.deepEqual(org.unexpected, []);
+});
+// The download's connections read starts two Azure CLI token reads (lib/sdk-first.js powerAppsPreflight) before an SDK is made. The
+// download hands them the end of the process, as connector.js does: Ctrl+C while they run stops both Azure CLI trees — the program
+// doing the work, not only the shim Node started (helpers/secure-build-root.js fakeCli records each pid) — and pac is never asked.
+// The process is ended from JavaScript (process.emit), with nothing of the program's listening; the cleanup then ends it as cancelled
+// (lib/exit-cleanup.js), and that call is recorded here instead of carried out, so the test runner lives on to look.
+test('Ctrl+C while the download reads the connections\' tokens stops both Azure CLI trees, never asks pac, and ends the process as cancelled before it answers', async (t) => {
+  const { fakeCli, alive, until } = require('./helpers/secure-build-root.js');
+  const spec = configuredSpec();
+  spec.pages = [{ key: 'preview', name: 'Preview', purpose: 'Preview items', dataSources: ['contoso_item'], source: { kind: 'tsx', codeFile: 'KitchenPage.tsx' }, connectorBindings: [{ logicalName: 'contoso_sp', connectorId: SP }] }];
+  spec.appShell.areas[0].groups[0].subAreas.push({ page: 'preview', title: 'Preview' });
+  const usable = [{ connectionId: CONFIG_CANARY.connection, connectorId: SP, displayName: 'SharePoint' }];
+  const bindings = readDeploymentBindings({ ConnectionReferences: [{ LogicalName: 'contoso_sp', ConnectionId: CONFIG_CANARY.connection, ConnectorId: SP }] }, spec);
+  const app = await builtLifecycle(spec, { configuration: true }, { configurationBindings: bindings, connections: usable });
+  const fake = fakeCli(t);
+  // 'fail' after the hold: a read that is not stopped ends as a refusal, which is what would send the read to pac.
+  fake.set({ hold: 8000, mode: 'fail' });
+  const pac = [];
+  pacStandIn = async (args) => { pac.push(args); return { status: 0, stdout: JSON.stringify(usable), stderr: '' }; };
+  const saved = { exit: process.exit, kill: process.kill };
+  let answered = false;
+  const ends = [];
+  let pending = null;
+  try {
+    pending = app.download({ managed: true }).finally(() => { answered = true; });
+    const launches = await fake.started(2);
+    const natural = Math.min(...launches.map((l) => l.start + l.hold));
+    process.exit = (code) => { ends.push({ code, answered }); };
+    process.kill = (pid, signal) => { ends.push({ pid, signal, answered }); };
+    try {
+      process.emit('SIGINT');
+    } finally {
+      Object.assign(process, saved);
+    }
+    const goneBy = await until(() => launches.every((l) => !alive(l.pid) && !alive(l.child)), 1000);
+    const cancelled = process.platform === 'win32' ? { code: 0xC000013A, answered: false } : { pid: process.pid, signal: 'SIGINT', answered: false };
+    assert.deepEqual(ends, [cancelled], 'the process is ended as cancelled, before the download answered');
+    assert.ok(goneBy && Date.now() < natural, `both Azure CLI trees were stopped with the process: ${JSON.stringify(launches.map((l) => [alive(l.pid), alive(l.child)]))}`);
+    // What the program would do after the end it was not allowed to carry out: no fallback for a cancelled read.
+    const after = await pending;
+    assert.deepEqual(pac, [], 'pac was never asked');
+    assert.deepEqual(after.payload.managedConnectionReferences.restored, []);
+  } finally {
+    Object.assign(process, saved);
+    // A failed check must not leave the download running past the test.
+    if (pending) await pending.catch(() => {});
+    pacStandIn = null;
+  }
 });

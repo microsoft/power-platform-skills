@@ -1,12 +1,12 @@
 'use strict';
-// The engine's step guard (lib/entity-provision.js, makeRunner). Once a run's throttle budget has refused to wait for a throttled request (lib/throttle-budget.js, `decline`), the run is over: the build's retry loop stops with
+// The engine's step guard (lib/entity-provision.js, makeRunner). Once a run's throttle budget has refused to wait for a throttled request (engine/transport/throttle-budget.js, `decline`), the run is over: the build's retry loop stops with
 // `throttle-budget-exhausted` instead of running the phases again to meet the same answer. A refusal can be swallowed on its way up the engine — a best-effort step reports a failure and goes on, a fallback answers a refused request
 // with others — and the run would then go on sending requests to a service that asked it to hold back, and could even end as a success. So no step STARTS after a refusal; a step that is already running finishes. These tests hold
 // the guard on the runner itself; the column change set it was made for is held in table-columns-in-create.test.js, against the real SDK.
 const test = require('node:test');
 const assert = require('node:assert');
 const { makeRunner, runBestEffort, mapLimit, BuildHalt } = require('../lib/entity-provision.js');
-const { makeThrottleBudget, waitDoesNotFit } = require('../lib/throttle-budget.js');
+const { makeThrottleBudget, waitDoesNotFit } = require('../../engine/transport/throttle-budget.js');
 const { isTransientHalt } = require('../build-model-app.js');
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

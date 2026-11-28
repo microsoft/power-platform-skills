@@ -7,7 +7,7 @@
 // with or without an Accept-Language for the other language, unpublished or published — carries every label in 1033 alone. Neither does `RetrieveLocLabels` read
 // them (a form's `formxml` "does not support localized labels": HTTP 400), nor any other column of the form row. A translation export is the one read that does:
 //
-//   POST {env}/api/data/v9.2/solutions/Microsoft.Dynamics.CRM.ExportTranslation        { "SolutionName": "<uniquename>" }
+//   POST {env}/api/data/v9.0/solutions/Microsoft.Dynamics.CRM.ExportTranslation   { "SolutionName": "<uniquename>" }   ← v9.0: every route posts it under the SDK's own API root
 //   → 200 { "@odata.context": "…#Microsoft.Dynamics.CRM.ExportTranslationResponse", "ExportTranslationFile": "<base64 of a zip>" }
 //
 // The action is BOUND to the `solutions` collection: the unbound `POST …/ExportTranslation` answers 404. It exports the PUBLISHED layer (a caption changed in a
@@ -36,7 +36,7 @@
 // that language. A form's own name is a row with the column `name`, keyed by the form's id; an attribute's, a view's and a field's caption on a form are rows of their
 // own (`DisplayName`, `displayname` keyed by the cell's id). Only the rows of the column `displayname` are read, and they are looked up by (table, id).
 //
-// THE READ IS STRICT, because a pass is decided from it: the document must be one well-formed XML document of the plugin's strict reader (lib/strict-xml.js: no
+// THE READ IS STRICT, because a pass is decided from it: the document must be one well-formed XML document of the plugin's strict reader (engine/codec/strict-xml.js: no
 // document type declaration, no entity but the predefined ones, nothing it would read differently from the SDK's parser), the workbook must be the platform's
 // (its namespace, its sheet, its header), and a row, a cell or a type this does not understand makes the WHOLE export unreadable — never a skipped row, because the row
 // skipped could be the one that was needed. What `--verify` does with an export it cannot read is leave the captions UNVERIFIED, where they were before it read exports.
@@ -53,7 +53,7 @@
 // THE COST IS BOUNDED BEFORE IT IS PAID. The strict reader gives each element it answers the names of its ancestors, so a document of a few hundred kilobytes that
 // nests deep, or under ancestors with long names, would cost gigabytes: such a document is refused while it is read — by its depth, by the length of a name, and by the
 // number of elements answered — not after, when the process may already have run out of memory.
-const { readXmlElements, XML_PREDEFINED } = require('./strict-xml.js');
+const { readXmlElements, XML_PREDEFINED } = require('../../engine/codec/strict-xml.js');
 const { readZipEntry } = require('./zip-read.js');
 
 const WORKBOOK_ENTRY = 'CrmTranslations.xml';

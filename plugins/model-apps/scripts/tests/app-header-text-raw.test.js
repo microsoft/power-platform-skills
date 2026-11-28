@@ -1,5 +1,5 @@
 'use strict';
-// lib/app-header-text.js — the ways an app's header can be written that are not the SDK's own `patch`, and how the guard stands between the SDK and its client.
+// engine/transport/app-header-writes.js — the ways an app's header can be written that are not the SDK's own `patch`, and how the guard stands between the SDK and its client.
 //
 // The SDK writes through more than one door. Its `dataverse.postBatch(body, boundary)` sends a change set the CALLER rendered, through the client's `postRaw`; its `dataverse.post`
 // sends text as it is; its `dataverse.patchRaw` sends bytes. A PATCH of an app module row that rides in any of them is the same write as a `patch` of it, so a name or description that
@@ -9,7 +9,11 @@
 // The same over the real bundle and the plugin's own HTTP client is in app-header-text-transport.test.js; the reading of the batch itself is in batch-request.test.js.
 const test = require('node:test');
 const assert = require('node:assert');
-const { guardAppHeaderWrites, APP_HEADER_NOT_PLAIN_TEXT } = require('../lib/app-header-text.js');
+const appHeaderWrites = require('../../engine/transport/app-header-writes.js');
+const { parseUrlFacts } = require('../lib/contract-host.js');
+// The guard as every SDK is given it (engine/transport/sdk-session.js): reading addresses with the host's url port.
+const guardAppHeaderWrites = (client, makeError) => appHeaderWrites.guardAppHeaderWrites(client, makeError, { parseUrl: parseUrlFacts });
+const { APP_HEADER_NOT_PLAIN_TEXT } = appHeaderWrites;
 const { API, APP, renderChangeSet, renderDocumentedBatch } = require('./helpers/batch-bodies.js');
 
 const BATCH = `${API}/$batch`;

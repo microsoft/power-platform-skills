@@ -1,4 +1,5 @@
 'use strict';
+// `legacyRead: true`: main runs the older read, the one --include-managed takes, which these tests hand doubles of its parts. The plain command line reads through the engine's app.read; its record is download-oracle.test.js.
 // A generative page's connector and Custom API bindings, in an App Spec and through a download and a rebuild.
 //
 // A page holds two lists beside its data sources and its model, in its config.json: `connectorBindings` (each entry names a connection reference by its
@@ -20,17 +21,17 @@ const os = require('node:os');
 const path = require('node:path');
 const { validateAppSpec, pageBindingsProblem, statedPageBindings, migrateAppSpec, PAGE_BINDINGS } = require('../lib/app-spec.js');
 const { statableBindings } = require('../lib/page-bindings.js');
-const { hydrateSpec } = require('../lib/hydrate-spec.js');
+const { hydrateSpec } = require('./helpers/node-read.js');
 const { runDownload, parseDownloadedPages, pageBindingsReport, pageBindingsNote, main } = require('../download-model-app.js');
 const { runSdkBuild, BuildHalt } = require('../lib/sdk-build.js');
-const { classifyPages } = require('../lib/classify-changes.js');
-const { buildManifest } = require('../lib/page-manifest.js');
+const { classifyPages } = require('../../engine/build/changed-only/classify.js');
+const { buildManifest } = require('../../engine/features/pages/manifest.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 const { withPageType } = require('./helpers/page-component-type.js');
 const { currentReadSdk } = require('./helpers/app-membership-sdk.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { makeThrottleBudget } = require('../lib/throttle-budget.js');
+const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const APP_ID = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -419,7 +420,7 @@ test('pageBindingsNote says what a rebuild into another environment cannot bring
 });
 
 // ── the two reviewed built-in operations in a download ──────────────────────────────────────────────────────────────────────────
-// WhoAmI and RetrieveVersion are platform messages (lib/dataverse-operations.js), not Custom APIs: a download that lists them under `customApis` tells the operator to deploy something that
+// WhoAmI and RetrieveVersion are platform messages (engine/contract/dataverse-operations.js), not Custom APIs: a download that lists them under `customApis` tells the operator to deploy something that
 // cannot be deployed. An EXACT catalogue name is reported under `neededInTarget.dataverseOperations` instead — a legacy or contradictory entry too, since a parameter map does not make
 // the name a Custom API — and the binding itself is carried as the page holds it: not repaired, not certified. A list that holds an unsafe field is still left out whole.
 const WHO_AM_I = { name: 'WhoAmI', isFunction: true, displayName: 'Current Dataverse identity', parameterKinds: {} };
@@ -511,6 +512,8 @@ function downloadFixture(pages) {
     if (logical === 'webresource') return /_pagemanifest'/.test(opts.filter || '') ? [{ webresourceid: 'manifest', content: manifestContent }] : [];
     if (logical === 'solutioncomponent') return [{ _solutionid_value: SOLUTION_ID }];
     if (logical === 'solution') return [{ solutionid: SOLUTION_ID, uniquename: 'ContosoBindings', ismanaged: false }];
+    // The organization's base language: the build resolves it before any label is written and refuses when none is reported.
+    if (logical === 'organization') return [{ languagecode: 1033 }];
     return [];
   };
   sdk.updateWebResource = async (id, value) => { manifestContent = Buffer.from(value.content, 'utf8').toString('base64'); };
@@ -588,6 +591,7 @@ test('main puts pageBindings in the JSON result, and leaves it out when there is
       argv: ['--env', ENV, '--app', APP_UNIQUE, '--out', outDir],
       stderr: { write: () => {} },
       emitResult: (ok, payload) => results.push({ ok, payload }),
+      legacyRead: true,
       preflightAuth: async () => ({ ok: true }),
       makeGenpageSdk: () => ({}),
       makeDownloadSdk: async () => ({ sdk: { queryRecords: async (_set, opts = {}) => (/uniquename eq/.test(opts.filter || '') ? [{ appmoduleid: APP_ID }] : [{ uniquename: APP_UNIQUE }]) }, cleanup() {} }),
@@ -647,6 +651,7 @@ async function persisted(downloaded) {
     argv: ['--env', ENV, '--app', APP_UNIQUE, '--out', outDir],
     stderr: { write: () => {} },
     emitResult: (ok, payload) => printed.push({ ok, payload }),
+    legacyRead: true,
     preflightAuth: async () => ({ ok: true }),
     makeGenpageSdk: () => ({}),
     makeDownloadSdk: async () => ({ sdk: { queryRecords: async (_set, opts = {}) => (/uniquename eq/.test(opts.filter || '') ? [{ appmoduleid: APP_ID }] : [{ uniquename: APP_UNIQUE }]) }, cleanup() {} }),
@@ -803,7 +808,7 @@ async function downloadThenRebuild({ edit } = {}) {
   const before = genpage.of('update').length;
   const rebuilt = await runSdkBuild(spec, { sdk, genpage, appDir, env: ENV, apply: true, phases: PHASES });
   assert.ok(rebuilt.ok);
-  // `created.pages` is a null-prototype map (lib/own-keys.js: a page's key can be `constructor`), so its entries are compared.
+  // `created.pages` is a null-prototype map (engine/support/own-keys.js: a page's key can be `constructor`), so its entries are compared.
   assert.deepStrictEqual({ ...rebuilt.created.pages }, { weather: WEATHER_ID, detail: DETAIL_ID });
   const updates = genpage.of('update').slice(before);
   assert.strictEqual(updates.length, 2, 'one update per page');
@@ -882,6 +887,8 @@ function freshEnvironmentSdk() {
       if (e === 'sitemap') return /sitemapnameunique eq/.test(filter) ? [{ sitemapid: 'sm-1' }] : [{ sitemapxml: empty }];
       if (e === 'solution' || e === 'webresource' || e === 'systemform') return [];
       if (e === 'savedquery') return [{ savedqueryid: 'defview-x', isdefault: true }];
+      // The organization's base language: the build resolves it before any label is written and refuses when none is reported.
+      if (e === 'organization') return [{ languagecode: 1033 }];
       return [{ publisherid: 'pub-1' }];
     },
     findArtifact: async () => null,

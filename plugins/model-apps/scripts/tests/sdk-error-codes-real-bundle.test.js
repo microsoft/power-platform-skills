@@ -53,7 +53,8 @@ const { writeOutcome } = require('../lib/genpage-sdk.js');
 const { SdkError, ConnectionError } = require('../lib/maker-sdk.js');
 
 const SCRIPTS = path.resolve(__dirname, '..');
-const BUNDLE = path.join(SCRIPTS, 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.join(SCRIPTS, 'lib', 'sdk-bundle.js');
+const BUNDLE_TEXT = path.join(SCRIPTS, 'vendor', 'cds-maker-sdk.v2.core.cjs');
 const FIXTURE = path.join(__dirname, 'fixtures', 'sdk-error-codes.json');
 const CATEGORIES = ['connection', 'outcome-unknown', 'wraps-failure', 'page-pre-write', 'typed', 'diagnostic'];
 
@@ -122,7 +123,7 @@ const reset = () => new ConnectionError(URL, 0, 'Request failed: read ECONNRESET
 const badRequest = () => new ConnectionError(URL, 400, 'Bad Request');
 
 test('SDK codes: every code the bundled SDK can report is classified in fixtures/sdk-error-codes.json, and nothing more', () => {
-  const codes = codesIn(fs.readFileSync(BUNDLE, 'utf8'));
+  const codes = codesIn(fs.readFileSync(BUNDLE_TEXT, 'utf8'));
   const drift = describeCodeDrift(codes, fixture(), pluginMentions());
   assert.equal(drift, '', drift);
 });
@@ -183,7 +184,7 @@ test('SDK codes: each category holds in the plugin\'s retry policy and page outc
 // The guard of the guard: the scan sees a code in each form the bundle raises one, leaves enum names and constant names out, and the
 // drift message names a new and a removed code with the plugin files that name it — so the check can never pass because it sees nothing.
 test('SDK codes (meta): the scan finds a code in every form the bundle raises one, and the drift message names what moved', () => {
-  const codes = codesIn(fs.readFileSync(BUNDLE, 'utf8'));
+  const codes = codesIn(fs.readFileSync(BUNDLE_TEXT, 'utf8'));
   for (const code of [
     'VERSION_CONFLICT', // super("VERSION_CONFLICT", …) in a subclass
     'APP_UPDATE_OUTCOME_UNKNOWN', // new X.SdkError("APP_UPDATE_OUTCOME_UNKNOWN", …)

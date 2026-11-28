@@ -1,15 +1,7 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
-
-// Check both separator styles on every host: `D:page.tsx` is drive-relative on Windows,
-// and `page.tsx:extra` names an alternate stream rather than the declared source file.
-// See https://learn.microsoft.com/windows/win32/fileio/naming-a-file#naming-conventions
-function isAppSourcePath(relPath) {
-  if (typeof relPath !== 'string' || !relPath.trim() || /^[\\/]/.test(relPath) || /[:\0]/.test(relPath)) return false;
-  const normalized = path.posix.normalize(relPath.replace(/\\/g, '/'));
-  return normalized !== '.' && normalized !== '..' && !normalized.startsWith('../');
-}
+const { isAppSourcePath } = require('../../engine/contract/app-source-path.js');
 
 function within(root, file) {
   const rel = path.relative(root, file);

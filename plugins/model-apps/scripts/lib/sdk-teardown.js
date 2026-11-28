@@ -62,20 +62,27 @@
 // detail? } progress events the build engine does, so the orchestrator narrates teardown with
 // the identical phase-grouped, status-marked log.
 
-const { topoOrderEntities } = require('./_graph.js');
 const { serviceCodeOf, answeredErrorOf } = require('./retry-policy.js');
-const { appUniqueName, commandsByEntity, defaultViewColumns, enrichesDefaultViews, dashboardsInSolution, findDashboardsByName, findPinnedDashboard, resolveExistingFormId, resolveRoleBusinessUnit, roleBuClause, bpfFilter, partialEnrichment } = require('./sdk-build.js');
-const { manifestResourceName, parseManifestBase64 } = require('./page-manifest.js');
-const { relationshipSchemaName, manyToManySchemaName, lookupColumnsFor, SDK_ROLE_MARKER, canonicalPersonaName, FORM_GUID_RE } = require('./app-spec.js');
-const { selectSummaryTables } = require('./ai-candidates.js');
-const { specOptsIntoAi } = require('./ai-app-settings.js');
-const { savedPageRows, currentLayerRow } = require('./app-components.js');
-const { isRestrictedSolution } = require('./system-solutions.js');
-const { readSystemFormRootPresence } = require('./systemform-published.js');
-const { unreadableAnswer } = require('./collection-answers.js');
-const { fetchSitemap, navigationProof } = require('./sitemap-pages.js');
-const { unescapePacName } = require('./genpage-sdk.js');
-const { assertPageDeletionSafe, pageDeletionReferences, formText } = require('./page-reference-guard.js');
+const { FOREIGN_BAR_REASON } = require('../../engine/features/commands/bar-scope.js');
+const { guardedDeleteStep, guardedListing, guardedRoleListing, refusalParts, keptRowsError, resolveUnprovenError, stepFailedError, stoppedLabel } = require('../../engine/teardown/delete-outcomes.js');
+const runGuard = require('../../engine/teardown/run-guard.js');
+const { canBatchResetDefaultViewPublishes, recordDeferredResetPublish, settleDeferredResetPublishes, warnStoppedResetPublishes } = require('../../engine/teardown/reset-publishes.js');
+const { partialEnrichment } = require('../../engine/features/views/default-view-enrichment.js');
+const { dashboardsInSolution, findDashboardsByName, findPinnedDashboard } = require('../../engine/features/dashboards/dashboard-lookup.js');
+const { resolveExistingFormId } = require('../../engine/features/forms/form-lookup.js');
+const { resolveRoleBusinessUnit, roleBuClause } = require('../../engine/features/security/role-lookup.js');
+const { bpfFilter } = require('./bpf-def.js');
+// From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
+const { SDK_ROLE_MARKER, FORM_GUID_RE } = require('../../engine/contract/app-spec.js');
+const { savedPageRows } = require('../../engine/features/app/app-components.js');
+const { isRestrictedSolution } = require('../../engine/features/solution/system-solutions.js');
+const { readSystemFormRootPresence } = require('../../engine/features/forms/systemform-published.js');
+const { unreadableAnswer } = require('../../engine/transport/collection-answers.js');
+const { assertPageDeletionSafe, pageDeletionReferences } = require('../../engine/features/forms/page-reference-guard.js');
+const { resolvePageCandidates, dryRunFormBlockers, previewLines } = require('../../engine/teardown/page-preview.js');
+const { ownedPageReaders, presentFailure } = require('../../engine/teardown/preview.js');
+const { planTeardown, HELD_BY } = require('../../engine/teardown/plan.js');
+const { errMsg } = require('../../engine/support/err-msg.js');
 const { readPageOwnership, readPendingCreations, recordPageTeardown, completePageDeletions, completePendingCreations } = require('./page-ownership-records.js');
 const { danglingSitemapOf, deleteAppWithoutSitemap } = require('./app-sitemap-dangling.js');
 
@@ -85,12 +92,6 @@ const { odataLit } = require('./odata.js');
 const { openStandaloneManagedFence } = require('./managed-standalone-fence.js');
 const odataStr = odataLit;
 
-// Extract a readable error message from an SDK error or exception.
-function errMsg(err) {
-  if (err && err.message) return err.message;
-  if (typeof err === 'string') return err;
-  return String(err);
-}
 
 // The HTTP status of the answer an SDK error carries (its ConnectionError keeps it as `statusCode`), or 0 when the error is no
 // answer of the platform's — an SDK check that failed before any request was sent, such as a lookup that found nothing.
@@ -197,98 +198,6 @@ function failClosed(err) {
 // Solution component type codes used when reporting what still references a relationship.
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/dependency
 const DEPENDENT_COMPONENT_LABELS = { 1: 'table', 2: 'column', 10: 'relationship', 26: 'view', 59: 'chart', 60: 'form' };
-
-function canBatchResetDefaultViewPublishes(sdk) {
-  return typeof (sdk && sdk.publishArtifacts) === 'function'
-    && typeof (sdk && sdk.publishArtifact) === 'function'
-    && typeof (sdk && sdk.enrichDefaultViews) === 'function';
-}
-
-function recordDeferredResetPublish(ctx, logical, record) {
-  if (!ctx || !record) return;
-  for (const pending of record.pendingPublish || []) {
-    const first = (pending.artifacts || [])[0];
-    if (!first || !first.id || ctx.owedByTable.has(logical)) continue;
-    ctx.owedByTable.set(logical, { table: logical, type: first.type || 'view', id: first.id });
-  }
-}
-
-function warnDeferredResetPublishFailure(ctx, table, err) {
-  if (!ctx) return;
-  const message = `default-view reset for ${table} is saved but may still be unpublished: ${errMsg(err)} — `
-    + 'the next relationship delete may still report the lookup as still referenced until that table publishes';
-  ctx.warnings.push(message);
-  if (typeof ctx.warn === 'function') ctx.warn(message);
-}
-
-// A reset whose table publish the managed fence withholds (lib/managed-standalone-fence.js): a build of this app left a managed change on that table
-// unproved, or a publication of it that may have been sent and is not confirmed, and a publish now would put that saved state live. The reset stays
-// saved; the relationship delete that follows may then report the lookup as still referenced, which is the failure a re-run can finish.
-function warnWithheldResetPublish(ctx, table, why) {
-  const message = `default-view reset for ${table} is saved and was not published: ${why} — `
-    + 'the next relationship delete may still report the lookup as still referenced; build the app again to settle the managed change, then rerun the teardown';
-  ctx.warnings.push(message);
-  if (typeof ctx.warn === 'function') ctx.warn(message);
-}
-
-const TEARDOWN_RESET_PUBLISH = 'the teardown publish of default-view resets';
-
-function publishFailure(outcome) {
-  return outcome && outcome.publish && outcome.publish.kind === 'failed'
-    ? (outcome.publish.error || new Error('publish failed'))
-    : null;
-}
-
-// The reset step exists only so relationship deletes stop seeing those lookups on the built-in
-// default views. Saving the reset is not enough: until Dataverse publishes the table, the
-// relationship delete can still report the lookup as referenced. So every reset defers its publish
-// and this barrier pays that debt ONCE, after the last reset and before the first relationship
-// delete. One target still uses publishArtifact (request-for-request unchanged); several use the
-// SDK's publishArtifacts envelope and retry each failed target on its own, which the SDK README
-// prescribes because a shared failure can still have published some scopes.
-async function settleDeferredResetPublishes(sdk, ctx) {
-  if (!ctx || ctx.flushing || !ctx.owedByTable.size || typeof (sdk && sdk.publishArtifact) !== 'function') return;
-  ctx.flushing = true;
-  try {
-    const owed = [];
-    for (const target of ctx.owedByTable.values()) {
-      if (ctx.managedFenceError) warnWithheldResetPublish(ctx, target.table, `the app's managed binding store could not be read (${errMsg(ctx.managedFenceError)})`);
-      else if (ctx.barrier && !ctx.barrier.allow(target.table, TEARDOWN_RESET_PUBLISH)) warnWithheldResetPublish(ctx, target.table, 'a managed change of this table, made by a build, is not yet proved or may have been sent and is not confirmed');
-      else owed.push(target);
-    }
-    ctx.owedByTable.clear();
-    if (!owed.length) return;
-    const publishOne = async (target) => {
-      try {
-        const failed = publishFailure(await sdk.publishArtifact(target.type, target.id));
-        if (failed) warnDeferredResetPublishFailure(ctx, target.table, failed);
-      } catch (err) {
-        warnDeferredResetPublishFailure(ctx, target.table, err);
-      }
-    };
-    if (owed.length === 1 || typeof (sdk && sdk.publishArtifacts) !== 'function') {
-      for (const target of owed) await publishOne(target);
-      return;
-    }
-    let outcomes = null;
-    try {
-      outcomes = await sdk.publishArtifacts(owed.map((target) => ({ type: target.type, id: target.id })));
-    } catch {
-      outcomes = null;
-    }
-    const retry = [];
-    if (Array.isArray(outcomes) && outcomes.length === owed.length) {
-      outcomes.forEach((outcome, i) => {
-        if (outcome && outcome.publish && outcome.publish.kind === 'failed') retry.push(owed[i]);
-      });
-    } else {
-      retry.push(...owed);
-    }
-    for (const target of retry) await publishOne(target);
-  } finally {
-    ctx.flushing = false;
-  }
-}
 
 // Turn a blocked relationship delete into something an operator can act on.
 //
@@ -480,144 +389,14 @@ const KIND_HANDLERS = {
   genpage: {
     // A page another app still references is a SKIP, not a failure — see isDependencyBlocked.
     tolerateDependencyBlock: true,
-    async resolve(sdk, target) {
-      const ownership = readPageOwnership(target.workspaceDir, target.appUnique, target.env);
-      // A create this app started and never acknowledged leaves a "pending" record under the id it used. The page it was sending may exist by now — the answer was lost, or the key was
-      // bound to another page so no later build resumed it, and the request landed late — and then nothing else names it: no manifest entry, no receipt. The record is how it is found.
-      const pendingCreations = readPendingCreations(target.workspaceDir, target.appUnique, target.env);
-      if (typeof sdk.queryRecords !== 'function') {
-        if (ownership.created.length || ownership.teardown.length || pendingCreations.size) throw new Error('cannot read pages while local ownership records remain');
-        return [];
-      }
-      // The manifest lives in a web resource this same teardown deletes later (web-resources phase),
-      // so it is still readable here. runTeardown keeps it when this step fails, so a re-run can read
-      // it again.
-      let manifest = null;
-      try {
-        const rows = await sdk.queryRecords('webresource', {
-          select: ['content'],
-          filter: `name eq '${odataStr(target.manifestName)}'`,
-          top: 1,
-        });
-        if (rows && rows[0]) {
-          manifest = parseManifestBase64(rows[0].content);
-          if (!manifest) throw new Error('the stored manifest is unreadable');
-        }
-      } catch (err) {
-        // A failed read deletes nothing — a page we cannot prove we authored is never deleted — but it
-        // is a FAILED step, not "no pages". Read as an empty resolution, the step reported clean, the
-        // web-resources phase then deleted the manifest, and every later run found nothing: the pages
-        // stayed behind for good. As a failure, the manifest and the solution are kept for a re-run.
-        // `failClosed` stops runTeardown's not-found shortcut from turning a proxy's 404 back into "none".
-        // (No manifest row at all is different: the app never recorded a page, so [] is the truth.)
-        const e = new Error(`could not read the page manifest '${target.manifestName}' (${errMsg(err)}) — no page is deleted; re-run the teardown`);
-        e.failClosed = true;
-        throw e;
-      }
-      const candidateMap = new Map();
-      for (const p of (manifest && manifest.pages) || []) {
-        if (p && typeof p.pageId === 'string' && FORM_GUID_RE.test(p.pageId)) {
-          candidateMap.set(p.pageId.toLowerCase(), { id: p.pageId, key: p.key, name: p.name || p.key || p.pageId });
-        }
-      }
-      // A create can precede remote manifest persistence, and a teardown can outlive app deletion.
-      // Local records keep those ids discoverable without trusting an edited remote manifest.
-      for (const r of [...ownership.created, ...ownership.teardown]) {
-        if (!candidateMap.has(r.pageId)) candidateMap.set(r.pageId, { id: r.pageId, key: r.key, name: r.name });
-      }
-      // The names each pending create sent under its id. A page found under such an id is deleted only when its stored name is one of them — the corroboration a receipt gets, for the
-      // same reason: the id is one this app's build minted and told nobody, and the name is what it gave the page. The record alone authorizes nothing, and a page named otherwise
-      // is kept. An id the record names that is NOT in the environment is not reported as gone and its record is not consumed (see runTeardown): the request may still land.
-      const sentNames = new Map();
-      const pendingOnly = new Map();
-      for (const [key, entries] of pendingCreations) {
-        for (const entry of entries) {
-          sentNames.set(entry.pageId, new Set(entry.sent.map((s) => s.name)));
-          if (!candidateMap.has(entry.pageId)) pendingOnly.set(entry.pageId, { id: entry.pageId, key, name: entry.sent[0].name, pending: true });
-        }
-      }
-      const candidates = [...candidateMap.values()];
-      const lookups = [...candidates, ...pendingOnly.values()];
-      if (!lookups.length) return [];
-
-      // Only pages that still exist (a re-run, or a maker deleting one by hand, is not a failure). A page exists when the SAVED layer holds it. A plain read of the page table answers the PUBLISHED
-      // layer only, and a page that was created and never published — a build killed after the create change set, a publish that was refused and never finished, a standalone create nobody
-      // published — has no row there: it was "not found" and kept, with its conversation messages, although this workspace's pending record or receipt names it. The saved layer is what the
-      // build's own listing and apps.js read, so the three agree on which pages there are (savedPageRows says how).
-      let byId;
-      try {
-        if (!sdk.dataverse || typeof sdk.dataverse.get !== 'function') throw new Error('the pages cannot be read in their saved layer: no Dataverse client');
-        // Read the row name, not the editable name carried by the manifest. A page with a pending edit is answered in both layers: its current one is the authored row.
-        const found = await savedPageRows(sdk.dataverse, lookups.map((a) => a.id), { label: 'the generative pages' });
-        byId = new Map([...found].map(([id, pageRows]) => [id, currentLayerRow(pageRows)]));
-      } catch (err) {
-        // Same as the manifest read above: not being able to look deletes nothing and fails the step,
-        // so the manifest naming these pages survives for a re-run.
-        const e = new Error(`could not check which of the ${lookups.length} page(s) in '${target.manifestName}' still exist (${errMsg(err)}) — no page is deleted; re-run the teardown. Candidates: ${lookups.map((p) => `${p.id} ${JSON.stringify(p.name)} (stored name unreadable)`).join('; ')}`);
-        e.failClosed = true;
-        e.candidates = lookups;
-        throw e;
-      }
-      const present = lookups.filter((p) => byId.has(p.id.toLowerCase()));
-      const absent = candidates.filter((p) => !byId.has(p.id.toLowerCase())).map((p) => ({ ...p, absent: true }));
-      if (!present.length) return { items: [], kept: [], candidates: absent };
-      const published = target.appUnique ? await fetchSitemap(sdk, target.appUnique) : { ok: false, reason: 'app identity unavailable' };
-      // Proof is this app's navigation in either layer: a page saved into the app designer's navigation is
-      // this app's before it is published, and a download writes it from that layer (navigationProof). The
-      // current layer is read only when the published one leaves a present page unproven. Unlike the build,
-      // teardown may take the saved layer as proof: a DELETE of a page another app's saved navigation still
-      // references is refused by the platform (see isDependencyBlocked), and that refusal is a skip here.
-      // A page is in that navigation when an ENTRY of it names the page (navigationProof reads the entries of the sitemap, not the
-      // text of its XML): a GenPageId in a comment or a CDATA section names none, and a single-quoted one does.
-      // An app that was never published has no published layer at all — the plain read of it answers "not found",
-      // as it does for an app that is gone — so its saved navigation is the only proof there is: navigationProof
-      // looks for the app in its saved layer, and reads its navigation there when it finds it (`neverPublished`).
-      const membership = await navigationProof(sdk, target.appUnique, published, present.map((p) => p.id));
-      const savedNavUnread = !!(membership.currentNavigation && !membership.currentNavigation.ok);
-      const unreadDraft = savedNavUnread
-        ? ` (the app's saved but unpublished navigation could not be read: ${membership.currentNavigation.reason})`
-        : '';
-      // Confirmed app absence permits only local proof, never a name-only substitute for navigation.
-      const sitemapReadable = membership.ok || membership.reason === 'app-not-found';
-      // An app with no published layer has only its saved navigation, so that is what could not be read: "app sitemap unreadable (appmodule-query-failed)" alone would send an operator looking for a
-      // published sitemap that was never going to be there. A published app's message is exactly what it was.
-      const sitemapUnread = sitemapReadable ? '' : `app sitemap unreadable (${membership.neverPublished ? 'the app was never published, so its navigation is the one it saved, and that could not be read: ' : ''}${membership.reason}${membership.detail ? `: ${membership.detail}` : ''})`;
-      const placed = new Set(membership.ok ? membership.ids : []);
-      const specNames = new Map((target.pageEntries || []).map((p) => [p.key, p.name]));
-      const pending = new Set(ownership.teardown.map((p) => p.pageId));
-      const items = [];
-      const kept = [];
-      const errors = [];
-      for (const p of present) {
-        const row = byId.get(p.id.toLowerCase());
-        const nameReadable = typeof row.name === 'string' && row.name.length > 0;
-        const item = { id: p.id, key: p.key, name: nameReadable ? unescapePacName(row.name) : '[stored name unreadable]' };
-        const receipt = ownership.created.find((r) => r.key === p.key && r.pageId === p.id.toLowerCase());
-        // The names a receipted page may hold: what the spec calls it now (a build that updated it after a rename brought the page there) and what the receipt recorded when the build made, or adopted,
-        // it. A page the build adopted but did not use — its key is bound to another page, so no update ever renamed it — keeps the name the earlier create sent, which is the receipt's: the build proved
-        // it by that name and its source, told the user "teardown deletes it", and wrote this receipt for it. Comparing with the spec's current name alone kept it as "not proven" when the spec had been
-        // renamed since.
-        const receiptNames = new Set([specNames.get(p.key), receipt && receipt.name].filter(Boolean));
-        if (!sitemapReadable) {
-          kept.push({ ...item, reason: sitemapUnread });
-        } else if (!nameReadable) {
-          kept.push({ ...item, reason: 'stored page name is unreadable' });
-          errors.push(`page ${p.id}: stored page name is unreadable`);
-        } else if (placed.has(p.id.toLowerCase()) || pending.has(p.id.toLowerCase()) || (receipt && receiptNames.has(item.name)) || (sentNames.has(p.id.toLowerCase()) && sentNames.get(p.id.toLowerCase()).has(item.name))) {
-          items.push(item);
-        } else {
-          kept.push({ ...item, reason: p.pending
-            ? `a create this app started under this id was never acknowledged, but the page is named ${JSON.stringify(item.name)}, not what that create sent (${[...sentNames.get(p.id.toLowerCase())].map((n) => JSON.stringify(n)).join(', ')}) — it is not proven to be the page that create was sending; inspect this id and remove it manually only if it is yours`
-            : `not proven to belong to this app: no navigation membership or corroborated local creation receipt${unreadDraft}; inspect this id and remove it manually only if it is yours` });
-          // Unproven only because the saved navigation could not be read: it may be this app's page, and
-          // deleting the app now would remove both the navigation that can prove it and the manifest that
-          // lists it. That is unreadable proof, so the app is left intact for a re-run (runTeardown stops
-          // before app deletion on a readError), as an unreadable published sitemap already is.
-          if (savedNavUnread) errors.push(`page ${p.id}: cannot be proven or ruled out while the app's saved but unpublished navigation is unreadable (${membership.currentNavigation.reason})`);
-        }
-      }
-      if (!sitemapReadable) errors.push(sitemapUnread);
-      return { items, kept, candidates: [...items, ...kept, ...absent], ...(errors.length ? { readError: errors.join('; ') } : {}) };
+    // The resolution itself is the engine's (engine/teardown/page-preview.js), so the command line and the engine's preview find the same pages; the
+    // command line hands it this workspace's page-ownership records, read from the disk at once. Not `async`: the engine's function is the promise,
+    // so wrapping it adds no turn. A run handed the engine's checked readers (runTeardown's `opts.pageReaders`) resolves with those instead.
+    resolve(sdk, target, pageReaders) {
+      return resolvePageCandidates(sdk, target, pageReaders || {
+        ownership: () => readPageOwnership(target.workspaceDir, target.appUnique, target.env),
+        pendingCreations: () => readPendingCreations(target.workspaceDir, target.appUnique, target.env),
+      });
     },
     // Is the page REALLY gone? A "not found" from the delete is not proof, for the reason the app handler gives above: deleteStep tolerates it as "already gone" unless the handler can check, and for a page that is still there that would consume
     // its creation receipt and its pending record — what a later teardown finds the page by — and leave the page, with its conversation messages, behind. The SDK sends this DELETE without `MSCRM.IncludeUnpublished`, and its own notes say a by-id request on a
@@ -750,14 +529,14 @@ const KIND_HANDLERS = {
     // business unit that belongs to another app (cross-BU data loss). A hand-built or managed role that
     // merely shares the persona name is left untouched.
     async resolve(sdk, target) {
-      if (typeof sdk.queryRecords !== 'function' || typeof sdk.deleteSecurityRole !== 'function') return [];
+      if (typeof sdk.queryRecords !== 'function' || typeof sdk.deleteSecurityRole !== 'function') { if (this.guarded === true) throw new Error('this connection cannot read or delete security roles'); return []; }
       let rows;
       try {
         // Scope to the persona's business unit (explicit, else the org root BU the SDK defaults to). This
         // is a DESTRUCTIVE op, so if the BU can't be resolved we FAIL CLOSED and delete nothing — a
         // name-only fallback could delete a same-named SDK role in another BU that belongs to another app.
         const bu = await resolveRoleBusinessUnit((e, o) => sdk.queryRecords(e, o), target.businessUnitId, target._buCache || (target._buCache = {}));
-        if (!bu) return [];
+        if (!bu) { if (this.guarded === true) throw new Error('the business unit of the role could not be resolved'); return []; }
         // Roles table (logical `role`, set `roles`). name is an exact-match literal — never a wildcard —
         // so this can only ever resolve the persona's own role(s) in its BU.
         rows = await sdk.queryRecords('role', {
@@ -765,11 +544,12 @@ const KIND_HANDLERS = {
           filter: `name eq '${odataStr(target.name)}'${roleBuClause(bu)}`,
           top: 50,
         });
-      } catch {
+      } catch (e) { if (this.guarded === true) throw e; // a guarded handler's step is unresolved (see the runner's resolve)
         // A query failure (e.g. an old bundle without role support) means we cannot prove ownership,
         // so delete NOTHING rather than risk removing a role we did not author.
         return [];
       }
+      if (this.guarded === true) return guardedRoleListing({ rows, name: target.name, marker: SDK_ROLE_MARKER, appsUsing: (id) => sdk.queryRecords('appmodule', { select: ['appmoduleid'], filter: `appmoduleroles_association/any(x:x/roleid eq ${id})`, top: 1 }) }); // every row read whole, each kept one said why (engine/teardown/delete-outcomes.js)
       // Marker + unmanaged + in-BU proves WE authored this role. One more guard against cross-app data
       // loss: teardown deletes the app FIRST, so if the role is STILL associated with any app module, that
       // association belongs to ANOTHER app that shares this (same name+BU) persona — deleting the role
@@ -920,7 +700,7 @@ const KIND_HANDLERS = {
     async resolve(sdk, target) {
       const rows = await sdk.queryRecords('workflow', {
         select: ['workflowid', 'statecode'],
-        // DEFINITION rows only (see bpfFilter in sdk-build.js). Activating a process makes the
+        // DEFINITION rows only (see bpfFilter in bpf-def.js). Activating a process makes the
         // platform create a `type 2` activated copy parented to the definition; it refuses to delete
         // that copy directly (405) and removes it with its parent, so an unfiltered query would
         // produce a guaranteed per-flow teardown failure — the exact bug fixed for business rules.
@@ -988,7 +768,7 @@ const KIND_HANDLERS = {
     // bar would need a per-appaction delete capability in @maker-studio/cds-maker-sdk (SDK follow-up).
     async resolve(sdk, target) {
       if (!target.ownsTable) {
-        return { items: [], skipReason: "command bar on an existing/external table is not deleted — the SDK deletes the whole bar and cannot scope to this spec's buttons (per-button delete unsupported); remove it manually if intended" };
+        return { items: [], skipReason: FOREIGN_BAR_REASON };
       }
       const items = await sdk.resolveArtifact('command', { entity: target.entity });
       const bar = (items || []).map((x) => ({ id: x.id, entity: x.entity || target.entity, kind: 'bar' }));
@@ -1331,334 +1111,6 @@ const KIND_HANDLERS = {
   },
 };
 
-// Which tables the SPEC says hold a web resource or a global choice. While one of them exists the platform refuses to delete either
-// ("The <type>(<id>) component cannot be deleted because it is referenced by N other components" — a component is not deleted while
-// another depends on it, https://learn.microsoft.com/en-us/power-platform/alm/dependency-tracking-solution-components). It matters only
-// for a table this run KEEPS (runTeardownSteps, `keptTables`); a table that is deleted takes its references with it. Read the way the
-// build acted on the spec, so that it names no more than the build made:
-//   * an ICON: `entities[].vectorIcon` (an SVG web resource) and `entities[].icon` (a raster one), which the build sets on the table
-//     with setEntityIcon once the web resource exists. It checks the name lower-cased (`builtWrNames`, sdk-build.js), as the spec
-//     validator does — a web resource's name is not case-sensitive, so neither is this match.
-//   * a GLOBAL CHOICE a column binds: only a Choice or MultiChoice column does, and the build looks the choice up by the EXACT name the
-//     column gives (`globalChoiceIds[c.globalChoice]`, entity-provision.js columnOptions). A column that spells it in another letter
-//     case was never bound — it got inline options of its own — so it holds nothing here.
-// Only the spec is read: an icon or a binding made by hand in the environment is not in it, and nothing here can know of it.
-// Returns { icons, choices }: lower-cased web resource name -> holders, global choice name -> holders, each holder `{ table, by }`
-// with the table's lower-cased logical name, once per table.
-function tablesHolding(spec) {
-  const icons = new Map();
-  const choices = new Map();
-  const add = (holders, key, table, by) => {
-    const held = holders.get(key) || [];
-    if (!held.some((h) => h.table === table)) holders.set(key, [...held, { table, by }]);
-  };
-  for (const e of spec.entities || []) {
-    const table = String(e.schemaName).toLowerCase();
-    for (const icon of [e.vectorIcon, e.icon]) {
-      if (typeof icon === 'string' && icon) add(icons, icon.toLowerCase(), table, 'icon');
-    }
-    for (const c of e.columns || []) {
-      if (c && (c.type === 'Choice' || c.type === 'MultiChoice') && typeof c.globalChoice === 'string' && c.globalChoice) add(choices, c.globalChoice, table, 'column');
-    }
-  }
-  return { icons, choices };
-}
-
-// How a step is held, for the `(kept — …)` line of a step that waits for a table this run keeps. `table` is the name the table's own
-// step reports.
-const HELD_BY = {
-  icon: (table) => `it is the icon of table ${table}`,
-  column: (table) => `a column of table ${table} binds it`,
-  itself: (table) => `it relates table ${table} to itself`,
-};
-
-// Build the ordered teardown plan from an App Spec. Pure — no I/O. Each step names exactly one
-// artifact target (resolved live at execution time). Steps whose spec section is absent are
-// simply omitted, so a partial spec tears down only what it declares.
-function planTeardown(spec) {
-  const steps = [];
-  if (spec.app && spec.solution) {
-    steps.push({ kind: 'app', phase: 'app', label: `app module "${spec.app.name}"`, target: { uniqueName: appUniqueName(spec) } });
-    // Generative pages, AFTER the app. The SDK no longer deletes them — a page is
-    // referenced by an app, not owned by one, so the SDK reports them and the owner decides. We are
-    // the caller: only candidates proven by this app's sitemap or local records are deleted. Ordered after the
-    // app so the app's own sitemap reference is already gone and any dependency the platform still
-    // reports belongs to a GENUINE other consumer. Emitted for every app-bearing spec (not gated on
-    // spec.pages) so a spec that dropped its pages still cleans up what it previously created;
-    // resolve is a no-op when the manifest is absent or lists nothing.
-    steps.push({
-      kind: 'genpage',
-      phase: 'pages',
-      label: 'generative pages proven for this app',
-      target: {
-        manifestName: manifestResourceName(appUniqueName(spec)),
-        appUnique: appUniqueName(spec),
-        pageNames: (spec.pages || []).map((p) => p.name).filter((name) => typeof name === 'string' && name),
-        pageEntries: (spec.pages || []).map((p) => ({ key: p.key || p.name, name: p.name })),
-      },
-    });
-  }
-  // Persona security roles were once deleted right here, immediately after the app. They are now
-  // ordered AFTER the forms below, because `forms[].securityRoles` writes the role into the form's
-  // `formxml` as a `<DisplayConditions>` entry — which the platform treats as a real dependency.
-  // MEASURED live: deleting the role while its form still existed answered
-  //   HTTP 400 ... The Role(<id>) component cannot be deleted because it is referenced by 1 other
-  //   components
-  // and the same delete succeeded (204, zero dependencies) the moment the forms were gone. The
-  // original constraint that put roles early — a role holding a table's privileges can block that
-  // table's delete — is still satisfied, because forms are themselves deleted well before tables.
-  for (const d of spec.dashboards || []) {
-    // The solution travels with the step so the resolver can tell this app's dashboards from other
-    // apps' that share the name (see KIND_HANDLERS.dashboard).
-    steps.push({ kind: 'dashboard', phase: 'dashboards', label: `dashboard "${d.name}"`, target: { name: d.name, solutionUniqueName: spec.solution && spec.solution.uniqueName, ...(d.dashboardId ? { dashboardId: d.dashboardId } : {}) } });
-  }
-  // Command bars: FAIL-CLOSED (data-loss guard, PR #229 review). Only tear down the bar for a table
-  // THIS spec CREATES (existing !== true) — a brand-new table has no pre-existing foreign buttons, and
-  // its own table delete cascades the bar anyway. A command on an EXISTING/external table is left alone,
-  // because the SDK deletes the WHOLE entity command bar and cannot scope to this spec's buttons (see the
-  // commands handler). Validation guarantees a command's entity is one of spec.entities, so the
-  // `existing` flag cleanly distinguishes spec-created tables from adopted ones.
-  const specCreatedTables = new Set((spec.entities || []).filter((e) => e.existing !== true).map((e) => String(e.schemaName).toLowerCase()));
-  for (const entity of Object.keys(commandsByEntity(spec))) {
-    steps.push({ kind: 'commands', phase: 'commands', label: `command bar for ${entity}`, target: { entity, ownsTable: specCreatedTables.has(String(entity).toLowerCase()) } });
-  }
-  // Business rules BEFORE forms and tables: a rule is a workflow row bound to the entity, and an
-  // ACTIVE one blocks changes to what it references. It is also its own artifact rather than
-  // something a table delete cascades away.
-  for (const r of spec.businessRules || []) {
-    const entity = String(r.entity).toLowerCase();
-    steps.push({ kind: 'businessRules', phase: 'business-rules', label: `business rule "${r.name}" (${entity})`, target: { entity, name: r.name } });
-  }
-  // Business process flows, for the same reasons and in the same position: an activated BPF is a
-  // workflow row bound to the entity (plus a platform-owned backing table), so it has to go before
-  // the table it references and is not something a table delete cascades away.
-  for (const p of spec.businessProcessFlows || []) {
-    const entity = String(p.entity).toLowerCase();
-    steps.push({ kind: 'businessProcessFlows', phase: 'business-process-flows', label: `business process flow "${p.name}" (${entity})`, target: { entity, name: p.name } });
-  }
-  // Delete forms so a QuickView form referenced by another form's `quickViews[]` is removed AFTER its
-  // HOST form. The host embeds a quick-view CONTROL that references the QV form, so deleting the QV
-  // form first makes Dataverse 400 ("cannot be deleted because it is referenced by 1 other
-  // component"). Relying on the later table-delete cascade to clean the orphan is fragile (it does
-  // not fire for a QV form on a REUSED/surviving table), so order the delete: hosts first, referenced
-  // quick-view forms last.
-  const referencedQv = new Set();
-  for (const f of spec.forms || []) for (const qv of f.quickViews || []) if (qv && qv.form && qv.targetEntity) referencedQv.add(`${String(qv.targetEntity).toLowerCase()}|${qv.form}`);
-  // A form is a "referenced quick-view" only if it is a QuickView whose (entity, name) a host embeds —
-  // NOT merely a same NAME as some referenced QV (a same-named Main host must stay in the hosts-first
-  // group, else it'd be ordered after its own QV and the QV delete would 400 on the host reference).
-  const isReferencedQv = (f) => (f.formType || 'Main') === 'QuickView' && referencedQv.has(`${String(f.entity).toLowerCase()}|${f.name}`);
-  const namedForms = (spec.forms || []).filter((f) => f.name);
-  const orderedForms = [
-    ...namedForms.filter((f) => !isReferencedQv(f)),
-    ...namedForms.filter((f) => isReferencedQv(f)),
-  ];
-  for (const f of orderedForms) {
-    // Main forms get promoted to the entity default at build time; teardown reverses that before
-    // deleting (restoreStockMainForm), so flag them here.
-    const isMain = String(f.formType || f.type || 'main').toLowerCase() === 'main';
-    steps.push({ kind: 'form', phase: 'forms', label: `form "${f.name}" (${f.entity})`, target: { name: f.name, entity: String(f.entity).toLowerCase(), formType: f.formType, formId: f.formId, isMain } });
-  }
-  // Persona security roles — AFTER the forms, BEFORE the data model. See the note above the
-  // dashboards loop for why this moved: a form that names a role in its `<DisplayConditions>` holds a
-  // platform dependency on that role, so the role cannot be deleted until the form is. The role
-  // handler is SEC-1 safe (marker-gated) and BU-scoped. Uses the TRIMMED (canonical) persona name so
-  // it matches the name the SDK created.
-  for (const p of spec.personas || []) {
-    const name = canonicalPersonaName(p);
-    if (!name) continue;
-    steps.push({ kind: 'role', phase: 'security', label: `security role "${name}"`, target: { name, businessUnitId: p.businessUnitId } });
-  }
-  // `roleGrants[]` are deliberately NOT torn down. AB#6686429 asks for "safe teardown semantics that
-  // do not remove pre-existing grants", and the safe semantics are to do nothing at all:
-  //
-  //   * the ROLE belongs to someone else — deleting it is out of the question, and the marker gate
-  //     above already refuses (a foreign role carries no SDK_ROLE_MARKER), so no step is needed for that;
-  //   * the PRIVILEGES cannot be revoked safely either. `AddPrivilegesRole` is additive and does not
-  //     record who added what, so a teardown could not tell a privilege this spec granted from one the
-  //     role already held — or one a second spec granted. Removing "what the spec declares" would strip
-  //     access that predates us, which is precisely the outcome the bug asks to avoid, and is worse
-  //     than leaving a stale grant (extra access on a role its owner still administers in Maker).
-  //
-  // Consequence, stated in references/app-spec-schema-advanced.md: a roleGrant is one-way. Revoke in Maker.
-  for (const c of spec.charts || []) {
-    steps.push({ kind: 'chart', phase: 'charts', label: `chart "${c.name}" (${c.entity})`, target: { name: c.name, entity: String(c.entity).toLowerCase() } });
-  }
-  for (const v of spec.views || []) {
-    steps.push({ kind: 'view', phase: 'views', label: `view "${v.name}" (${v.entity})`, target: { name: v.name, entity: String(v.entity).toLowerCase() } });
-  }
-  // Gap 6: before deleting relationships, reset each child entity's built-in default views to a
-  // lookup-free column set — the build surfaces parent lookups there, and a lookup column on an
-  // un-deletable default view blocks the relationship's delete. Pure: defaultViewColumns(...,
-  // {includeLookups:false}) computes the reset set.
-  //
-  // Only where there is something of THIS build's to undo (#587 item 6): the build enriched the
-  // table's default views (`enrichesDefaultViews` — the build's own predicate, so the two cannot
-  // disagree), AND a relationship teardown will actually delete puts its lookup on the table. The
-  // reset REPLACES a view's column set, so running it anywhere else rewrites views nobody asked it
-  // to touch — every retained table of a downloaded spec, whose relationships are retained too.
-  for (const e of spec.entities || []) {
-    const logical = e.schemaName.toLowerCase();
-    if (!lookupColumnsFor(spec, logical).length) continue;
-    if (!enrichesDefaultViews(spec, e)) continue;
-    const deletesALookupHere = (spec.relationships || []).some((r) => r && r.type === 'OneToMany' && r.existing !== true
-      && String(r.referencing || '').toLowerCase() === logical);
-    if (!deletesALookupHere) continue;
-    steps.push({ kind: 'resetDefaultViews', phase: 'views', label: `reset default views for ${logical} (drop parent lookups)`, target: { entityLogical: logical, cols: defaultViewColumns(spec, e, { includeLookups: false }) } });
-  }
-  const selfRefRelSteps = [];
-  for (const r of spec.relationships || []) {
-    const schema = r.type === 'ManyToMany' ? manyToManySchemaName(r, spec.solution && spec.solution.publisherPrefix) : relationshipSchemaName(r, spec.solution && spec.solution.publisherPrefix);
-    const step = { kind: 'relationship', phase: 'relationships', label: `relationship ${schema}`, target: { schemaName: schema, existing: r.existing === true } };
-    // A SELF-referencing 1:N (a hierarchy — `referenced === referencing`) is deleted AFTER its table
-    // rather than before. Deleting it first fails:
-    //   ✗ relationship lph_org_lph_org — HTTP 400 … cannot be deleted because it is referenced by
-    //     2 other components.
-    // Its lookup lives on the same table that also hosts the form referencing it, so unlike a
-    // two-table relationship there is nothing left to unpick it from (Gap 6 above clears the default
-    // view, but the table's own main form still holds the lookup). MEASURED live: teardown printed
-    // that error and exited NON-ZERO on a run that then deleted the table and left the environment
-    // completely clean — a cry-wolf failure on the one operation whose report must be trustworthy.
-    // Self-referencing hierarchies became a mainstream shape once sample data could seed them (#544).
-    //
-    // DEFERRING rather than skipping is what keeps it safe for the table this build CREATED. If the
-    // table was deleted, the delete already cascaded this away and the step resolves to "not found",
-    // which this kind already tolerates (`tolerateNotFound: true`).
-    //
-    // If the table is RETAINED — `existing: true`, or one live discovery finds is not custom — the
-    // delete still RUNS, but it is not guaranteed to SUCCEED, and the spec alone cannot tell the two
-    // cases apart, which is why this is an ordering change and not a skip. Gap 6 above clears the
-    // lookup from the default views, but a form is a separate dependency and teardown only plans the
-    // forms the spec declares. LIVE-MEASURED: a retained `account` whose self-lookup was still on a
-    // main form the build authored but the CURRENT spec no longer lists produced
-    //   ✗ relationship pp668_account_account — HTTP 400 … referenced by 2 other components
-    // and left the relationship and its lookup behind. That failure is now reported with the
-    // identity of each blocking component (see describeBlockingDependencies) rather than a bare
-    // count, because the remaining cleanup is the operator's: teardown deliberately does NOT delete
-    // forms it cannot prove it authored — stripping a lookup out of somebody's main form is a worse
-    // outcome than leaving a lookup on a table they already own.
-    if (r.type === 'OneToMany' && String(r.referenced || '').toLowerCase() === String(r.referencing || '').toLowerCase()) {
-      // Held by its own table for as long as that table exists — the reason it is deferred. A table this run KEEPS (see
-      // `keptTables` in runTeardownSteps) keeps it too: the refused delete would be one more reported failure, not a deletion.
-      step.heldBy = [{ table: String(r.referenced).toLowerCase(), by: 'itself' }];
-      selfRefRelSteps.push(step);
-      continue;
-    }
-    steps.push(step);
-  }
-  // AI row-summary records must be removed BEFORE tables: the summary record references the
-  // table and would block its delete.
-  //
-  // Gated on the SHARED opt-in predicate, deliberately — NOT on `spec.ai.summaries`, and not on
-  // `selectSummaryTables` alone. `selectSummaryTables` owns the default-vs-override decision but is a
-  // CANDIDATE selector, not an opt-in test: handed a spec with no `ai` block at all it returns every
-  // entity with a descriptive column. The BUILD creates a summary per eligible table whenever the
-  // spec opts into `ai`, so a spec carrying only `ai.appFeatures` still gets one.
-  // Short-circuiting on `spec.ai.summaries` here meant teardown planned NOTHING for exactly that
-  // spec, and the orphaned `msdyn_aimodel` then blocked the table delete:
-  //   ✗ table new_uptakeorder — HTTP 400 … cannot be deleted because it is referenced by 1 other
-  //     components
-  // MEASURED live on a spec with `ai.appFeatures` and no `summaries` block. The failure is worse
-  // than a leaked record: teardown reports errors and leaves the TABLE — and any data in it —
-  // behind, on the one operation whose job is to remove them.
-  if (specOptsIntoAi(spec)) {
-    for (const schema of selectSummaryTables(spec)) {
-      const logical = String(schema).toLowerCase();
-      steps.push({ kind: 'aiSummary', phase: 'ai-summaries', label: `row summary ${logical}`, target: { entityLogicalName: logical } });
-    }
-  }
-  // Column visualizations on tables that SURVIVE teardown. A visualization is a
-  // `controlconfiguration` row bound to the attribute, so it is removed with the column when the
-  // table is deleted — but a retained table keeps whatever renderer this spec applied, which is
-  // residue on somebody else's table.
-  //
-  // A table is retained when the spec flags it `existing: true` OR when it turns out to be a
-  // system/non-custom table (the table handler detects that live and skips the delete). Planning only
-  // on the flag missed the second case, so a spec that declares a visualization on `account` without
-  // the flag left the renderer behind. Plan a candidate for EVERY declared visualization; the
-  // resolver above establishes ownership and skips a table whose value we did not author, and a
-  // table this spec really does delete simply reports nothing left to clear.
-  for (const e of spec.entities || []) {
-    const logical = String(e.schemaName).toLowerCase();
-    for (const c of e.columns || []) {
-      if (!c || !c.schemaName || c.visualization === undefined || c.visualization === 'None') continue;
-      steps.push({
-        kind: 'columnVisualization',
-        phase: 'data-model',
-        label: `column visualization ${logical}.${String(c.schemaName).toLowerCase()}`,
-        // `authored` is what makes the clear safe: teardown only removes a value this spec set.
-        target: { entityLogical: logical, columnLogical: String(c.schemaName).toLowerCase(), authored: c.visualization },
-      });
-    }
-  }
-  // Tables in REVERSE topological order: topoOrderEntities lists parents-before-children (build
-  // order); teardown deletes children-before-parents so a still-referenced parent never blocks.
-  for (const e of topoOrderEntities(spec).slice().reverse()) {
-    steps.push({ kind: 'table', phase: 'tables', label: `table ${e.schemaName}`, target: { logical: e.schemaName.toLowerCase(), schemaName: e.schemaName, existing: e.existing === true } });
-  }
-  // Self-referencing relationships, deferred from the relationships phase above — see the reasoning
-  // there. After the tables: gone with a deleted table (tolerated not-found), still deletable on a
-  // table this run retained.
-  for (const step of selfRefRelSteps) steps.push(step);
-  // Web resources AFTER tables (see the order note in the file header): a form's JS is referenced
-  // by its form (deleted in the forms phase), but a table's vector/raster ICON web resource is
-  // referenced by the TABLE — Dataverse rejects the delete with "referenced by N other components"
-  // while the table still exists, so it must come after the tables phase.
-  const declaredWrNames = new Set(
-    (spec.webResources || []).map((w) => w && w.name && String(w.name).toLowerCase()).filter(Boolean));
-  // `heldBy` on a web resource or global choice step names the tables whose existence blocks its delete (see tablesHolding); a step
-  // nothing holds carries none, so every other step is exactly what it was.
-  const { icons: iconHolders, choices: choiceHolders } = tablesHolding(spec);
-  for (const wr of spec.webResources || []) {
-    // `external:true` marks a web resource this app merely REFERENCES (a re-declared path/`$webresource`
-    // nav icon whose ownership can't be proven exclusive — see download-model-app iconWebResources). The
-    // build creates-if-missing so the icon works, but teardown must NOT delete it: a WR another app shares
-    // would break there (fail-safe — an orphan is recoverable, a deleted shared resource is not; same
-    // posture as the `existing:true` protection on downloaded tables). Skip it.
-    if (wr.external === true) continue;
-    const heldBy = iconHolders.get(String(wr.name).toLowerCase());
-    steps.push({ kind: 'webResource', phase: 'web-resources', label: `web resource ${wr.name}`, target: { name: wr.name }, ...(heldBy ? { heldBy } : {}) });
-  }
-  // The build generates a default app icon web resource (`<appUnique>_icon`) in the solution when
-  // the spec sets no explicit app.icon; it is referenced by the app module (deleted first), so it
-  // is safe to delete here. Without this step it leaks as an orphan the spec never declared (the
-  // solution delete removes the container, not the underlying webresource row). Skipped when
-  // app.icon is set — that image is a declared webResources[] entry handled by the loop above.
-  // ALSO skipped when the derived name collides with a DECLARED webResources[] entry: if that entry is
-  // `external:true` the loop deliberately protected it (a shared nav icon named `<appUnique>_icon`), so
-  // this derived delete must not clobber the skip and delete a shared resource; if it
-  // is a normal declared entry the loop already scheduled it, so skipping here just avoids a duplicate.
-  if (spec.app && spec.solution && !spec.app.icon) {
-    const generatedIcon = `${appUniqueName(spec)}_icon`;
-    if (!declaredWrNames.has(generatedIcon.toLowerCase())) {
-      steps.push({ kind: 'webResource', phase: 'web-resources', label: `web resource ${generatedIcon} (generated app icon)`, target: { name: generatedIcon } });
-    }
-  }
-  // The build derives a `<appUnique>_pagemanifest` web resource for EVERY app-bearing spec (not just
-  // those currently declaring pages). Always emit its teardown step so a spec that dropped its pages
-  // still cleans up the derived manifest. The manifest is referenced only by the (already-deleted) app
-  // module, so leaving it behind would orphan it in the solution. A not-found delete is idempotent —
-  // an app that never had pages adds a harmless no-op step. NOT gated on spec.pages. Same
-  // declared-name guard as the generated icon (protect an `external` collision; avoid a duplicate).
-  if (spec.app && spec.solution) {
-    const manifestName = manifestResourceName(appUniqueName(spec));
-    if (!declaredWrNames.has(manifestName.toLowerCase())) {
-      steps.push({ kind: 'webResource', phase: 'web-resources', label: `web resource ${manifestName} (page manifest)`, target: { name: manifestName } });
-    }
-  }
-  // Global option sets last (before the solution container): every column that bound one lives
-  // on a table deleted above, so the shared choice now has no dependents blocking its delete.
-  // (A table this run keeps still has its columns — `heldBy`, see tablesHolding.)
-  for (const gc of spec.globalChoices || []) {
-    const heldBy = choiceHolders.get(gc.name);
-    steps.push({ kind: 'globalChoice', phase: 'global-choices', label: `global choice ${gc.name}`, target: { name: gc.name, existing: gc.existing === true }, ...(heldBy ? { heldBy } : {}) });
-  }
-  if (spec.solution) {
-    steps.push({ kind: 'solution', phase: 'solution', label: `solution ${spec.solution.uniqueName}`, target: { uniqueName: spec.solution.uniqueName } });
-  }
-  return steps;
-}
-
 // Delete the resolved artifacts for one plan step via SDK methods. Returns `{ deletedIds,
 // skippedIds, skipped }` — artifacts that exist but were not removed, surfaced so a destructive run
 // is auditable rather than silently reporting "(0 deleted)". `skipped` carries a REASON per id
@@ -1678,13 +1130,40 @@ function planTeardown(spec) {
 // answered in `absentIds`. It is neither deleted nor skipped — nothing was there — and runTeardown reports it as a step that found nothing, like one whose resolver finds none.
 // So is a tolerated not-found the handler's `absentOnNotFound(err, item)` reads as "nothing was there" (a relationship the SDK's lookup did not find, a table its read did not list,
 // a global choice): a teardown run again used to report each of those `(1 deleted)`.
-async function deleteStep(sdk, handler, items, ctx) {
+// `run` is the step's place in its run: { guard (engine/teardown/run-guard.js — every send goes through it, and its map of handled ids is
+// consulted by every handler), kind, label, afterDelete(item, verdict) (a guarded step's per-row evidence), acknowledged (the ids whose
+// delete the service acknowledged are added to it) }. Without one — a single step on its own — the step has a guard of its own.
+async function deleteStep(sdk, handler, items, ctx, run = {}) {
+  const guard = run.guard || runGuard.createRunGuard();
+  const send = (item) => guard.effect('delete', () => handler.del(sdk, item, ctx));
+  const confirmAbsent = typeof handler.confirmAbsent === 'function' ? (item) => {
+    const absent = guard.effect('read', () => handler.confirmAbsent(sdk, item));
+    return runGuard.isStopped(absent) ? false : absent; // a read the guard did not make proves nothing
+  } : null;
+  // A conditional handler's answers follow their own total, fail-closed rules, none of the shortcuts below (engine/teardown/delete-outcomes.js); its row is "referenced"
+  // only on the platform's own dependency refusal — a 400 that says it is referenced by N other components — and never "undeletable".
+  if (handler.guarded === true) {
+    return guardedDeleteStep(items, {
+      handled: guard.handled, keyOf: (id) => guard.keyOf(run.kind, id), del: send, receipt: handler.receipt, confirmAbsent, statusOf: httpStatus, notFoundOf: isNotFound, trustWords: handler.trustWords,
+      ownReading: (err) => (handler.tolerateDependencyBlock && httpStatus(err) === 400 && /cannot be deleted because it is referenced by \d+ other component/i.test(errMsg(err)) ? 'referenced' : null),
+      stop: (entries) => guard.stop(entries.map((s) => ({ step: run.label, id: s.id === undefined ? null : s.id, outcome: s.reason, cause: s.cause }))),
+      afterDelete: run.afterDelete,
+    });
+  }
   const deletedIds = [];
   const absentIds = [];
   const skipped = [];
+  const handledIds = [];
+  // With no kind guarded the run is today's, where a repeated id is sent again (and its not-found tolerated); once any kind is guarded, an id is sent once per run.
+  const once = guard.guardedKinds.length > 0;
   for (const item of items) {
+    const key = guard.keyOf(run.kind, item && item.id);
+    if (once && key !== null && guard.handled.has(key)) { handledIds.push(item.id); continue; } // sent a delete earlier in this run: never a second one
+    if (key !== null) guard.handled.set(key, 'sent');
     try {
-      const outcome = await handler.del(sdk, item, ctx);
+      const outcome = await send(item);
+      if (runGuard.isStopped(outcome)) break; // not sent: the run has stopped
+      if (Array.isArray(run.acknowledged)) run.acknowledged.push(item.id);
       if (typeof handler.foundNothing === 'function' && handler.foundNothing(outcome)) absentIds.push(item.id);
       else deletedIds.push(item.id);
     } catch (err) {
@@ -1707,7 +1186,7 @@ async function deleteStep(sdk, handler, items, ctx) {
         // "already gone" OR "the atomic changeset rolled back and the record is still live", and
         // treating the second as a delete let teardown strip an app that still existed. A handler
         // exposing `confirmAbsent` gets to ask the platform instead of inferring.
-        if (typeof handler.confirmAbsent === 'function' && !(await handler.confirmAbsent(sdk, item))) {
+        if (typeof handler.confirmAbsent === 'function' && !(await confirmAbsent(item))) {
           throw err;
         }
         deletedIds.push(item.id);
@@ -1737,47 +1216,7 @@ async function deleteStep(sdk, handler, items, ctx) {
       throw err;
     }
   }
-  return { deletedIds, absentIds, skippedIds: skipped.map((s) => s.id), skipped };
-}
-
-// The dry run names what would stop the apply: the pages a dry run would delete are run through the same shared form scan the apply runs
-// (assertPageDeletionSafe in the apply's pre-loop below), so a page a form embeds is said to be kept, with the form named, instead of
-// "would delete" for a page the apply then keeps. It reads only when a page step has a page it would delete — the same +2 GETs as the
-// apply (one per form layer, plus one per continuation page), none on a plan with no such page. A preview only: the apply scans again
-// before it deletes anything, because a maker may change a form between the two runs.
-// Returns Map<step, { message, verdictOf(pageId) }> for each page step the apply would refuse; a step that would go ahead is absent.
-async function dryRunFormBlockers(sdk, plan, pageResolutions) {
-  const blockers = new Map();
-  for (const step of plan.filter((p) => p.kind === 'genpage')) {
-    const prepared = pageResolutions.get(step);
-    const resolved = prepared && !prepared.error && prepared.resolved;
-    if (!resolved || resolved.readError) continue;
-    const ids = (Array.isArray(resolved) ? resolved : resolved.items || []).map((item) => item.id);
-    if (!ids.length) continue;
-    let refs;
-    try {
-      refs = await pageDeletionReferences(sdk.dataverse, ids);
-    } catch (error) {
-      // A form the scan cannot read leaves it unknown whether one embeds a page: the apply refuses that too, so every page is kept.
-      const detail = errMsg(error);
-      blockers.set(step, { message: `the forms could not all be read, so the pages would be kept: ${detail}`, verdictOf: () => `kept — the forms could not all be read: ${detail}` });
-      continue;
-    }
-    if (refs.safe) continue;
-    const embeddedIn = (id) => refs.references.get(String(id).toLowerCase()) || refs.references.get(id) || [];
-    const embedded = ids.filter((id) => embeddedIn(id).length);
-    const unknown = refs.unknown.slice(0, 5).map((u) => `${formText(u)}: ${u.detail}`).join('; ') + (refs.unknown.length > 5 ? `; and ${refs.unknown.length - 5} more` : '');
-    const message = embedded.length
-      ? `${embedded.map((id) => `page ${id} is embedded in ${embeddedIn(id).map(formText).join(', ')}`).join('; ')} — the apply would keep every page, and the app`
-      : `it is not known whether a form embeds a page (${unknown}) — the apply would keep every page, and the app`;
-    blockers.set(step, {
-      message,
-      verdictOf: (id) => (embeddedIn(id).length
-        ? `kept — embedded in ${embeddedIn(id).map(formText).join(', ')}`
-        : embedded.length ? 'kept — another page of this app is embedded in a form' : `kept — it is not known whether a form embeds it: ${unknown}`),
-    });
-  }
-  return blockers;
+  return { deletedIds, absentIds, skippedIds: skipped.map((s) => s.id), skipped, ...(handledIds.length ? { handledIds } : {}) };
 }
 
 // Execute a teardown. Dry-run discovers page candidates when an SDK reader is supplied, without writes.
@@ -1794,7 +1233,19 @@ async function dryRunFormBlockers(sdk, plan, pageResolutions) {
 // its SDK's transport is gated by; `opts.managedFenceError`: the caller's discovery failed. Without either, an apply discovers that debt here. Either way a
 // table the debt withholds is not published by the resets' batched publish, in the step loop, the app-delete stop or the finally alike: that publish would put
 // live the saved state a build withheld. No store in the workspace changes nothing.
+//
+// `opts.pageReaders`: the engine's checked page-ownership readers (engine/teardown/page-readers.js createPageReaders), which the page step resolves
+// with and its record scans read, in place of this workspace's records read from the disk at once, each answer taken
+// once and each refusal made the run's own (engine/teardown/preview.js ownedPageReaders). Only the engine's teardown apply passes them
+// (host/teardown-records.js teardownPageReaders); with them, a page step that threw something wordless fails in fixed words (presentFailure).
+//
+// Everything effectful the run does goes through its run guard (engine/teardown/run-guard.js), made — and the plan checked against it —
+// before the first effect: once a step meets a survivor the guard has recorded it, and nothing after sends, reads, publishes or writes
+// evidence; the result carries the survivors (`survivors`, and `settled` for page evidence an earlier step settled) whatever ends the
+// run, a throw included. With no kind guarded, as today, the guard calls through and the plan is the planner's.
 async function runTeardown(spec, opts = {}, deps = {}) {
+  const guard = runGuard.createRunGuard({ handlers: KIND_HANDLERS });
+  const checked = runGuard.planFor(planTeardown(spec), guard);
   const deferredResetPublishes = {
     deferPublish: canBatchResetDefaultViewPublishes(deps.sdk),
     owedByTable: new Map(),
@@ -1804,62 +1255,93 @@ async function runTeardown(spec, opts = {}, deps = {}) {
     barrier: opts.publicationBarrier || null,
     managedFenceError: opts.managedFenceError || null,
   };
-  if (opts.apply === true && !deferredResetPublishes.barrier && !deferredResetPublishes.managedFenceError) {
+  if (opts.apply === true && !deferredResetPublishes.barrier && !deferredResetPublishes.managedFenceError && !checked.refusal) {
     try {
-      deferredResetPublishes.barrier = openStandaloneManagedFence({ environment: opts.env, workspaceDir: opts.workspaceDir, appDir: opts.appDir, spec }).barrier;
+      deferredResetPublishes.barrier = guard.effect('read', () => openStandaloneManagedFence({ environment: opts.env, workspaceDir: opts.workspaceDir, appDir: opts.appDir, spec })).barrier;
     } catch (error) {
       deferredResetPublishes.managedFenceError = error;
     }
   }
+  const holder = {};
   let result;
   try {
-    result = await runTeardownSteps(spec, opts, deps, deferredResetPublishes);
+    result = await runTeardownSteps(spec, opts, deps, deferredResetPublishes, guard, checked, holder);
+    return result;
+  } catch (error) {
+    if (!guard.stopped) throw error;
+    // A throw after the stop (a callback, the report) never replaces the survivor: the run's result is returned with it.
+    result = holder.result || { ok: false, dryRun: opts.apply !== true, deleted: {}, skipped: [], errors: [] };
+    result.errors.push({ step: '(teardown)', message: errMsg(error) });
     return result;
   } finally {
-    await settleDeferredResetPublishes(deps.sdk, deferredResetPublishes);
+    await guard.effect('publish', () => settleDeferredResetPublishes(deps.sdk, deferredResetPublishes));
+    if (guard.stopped) warnStoppedResetPublishes(deferredResetPublishes);
     if (deferredResetPublishes.warnings.length && result) result.warnings = deferredResetPublishes.warnings;
+    if (guard.stopped && result) Object.assign(result, { ok: false, survivors: guard.survivors() }, guard.settled().length ? { settled: guard.settled() } : {});
   }
 }
 
-async function runTeardownSteps(spec, opts, deps, deferredResetPublishes) {
+// The parts of a step's line besides its deletions, each skip reason in its own words. "undeletable" tells an operator there is nothing
+// to do; "still referenced" tells them another consumer holds it — a different situation with a different (possibly no) follow-up.
+function stepParts(keptLabels, skipped, handledIds, notAttemptedIds) {
+  const referenced = skipped.filter((s) => s.reason === 'referenced').length;
+  const undeletable = skipped.filter((s) => s.reason === 'undeletable').length;
+  const notRemoved = skipped.filter((s) => s.reason === 'failed');
+  const parts = [];
+  if (keptLabels.length) parts.push(`${keptLabels.length} kept: ${keptLabels.join('; ')}`);
+  if (undeletable) parts.push(`${undeletable} undeletable`);
+  if (referenced) parts.push(`${referenced} still referenced`);
+  if (notRemoved.length) parts.push(`${notRemoved.length} not removed: ${notRemoved.map((s) => s.detail).join('; ')}`);
+  parts.push(...refusalParts(skipped));
+  for (const [count, word] of [[handledIds.length, 'already handled'], [notAttemptedIds.length, 'not attempted']]) if (count) parts.push(`${count} ${word}`);
+  return parts;
+}
+
+// A plan refused before anything was sent (run-guard.js planFor): the refused step is kept as unresolved and every other step is not
+// attempted, in the preview and the apply alike — no read, no send.
+function refusedPlan(plan, refusal, apply, emit, holder) {
+  const at = refusal.survivorRows[0].step;
+  const labels = plan.map((p) => (p.label === at ? refusal.label : stoppedLabel(p.label, at)));
+  labels.forEach((label, i) => emit({ phase: plan[i].phase, status: 'skip', skip: plan[i].label === at ? refusal.keptRows : 'not-attempted', label, n: i + 1, total: plan.length }));
+  const errors = [{ step: at, message: errMsg(refusal) }];
+  holder.result = apply ? { ok: false, dryRun: false, deleted: {}, skipped: labels, errors } : { ok: false, dryRun: true, plan: labels, errors };
+  return holder.result;
+}
+
+// The app's page teardown records, read again once its page step has resolved or deleted. The command line's own reader answers at once
+// and nothing is awaited (the callers await only a thenable), so a run with no `pageReaders` keeps its schedule turn for turn
+// (scripts/tests/teardown-apply-schedule.test.js pins it); the engine's answer later, and a refusal of theirs fails the step like any other error.
+function pageTeardownRecords(guard, pageReaders, opts, step) {
+  if (!pageReaders) return guard.effect('read', () => readPageOwnership(opts.workspaceDir, step.target.appUnique, opts.env)).teardown;
+  return new Promise((resolve) => resolve(guard.effect('read', () => pageReaders.ownership()))).then((owned) => owned.teardown);
+}
+
+async function runTeardownSteps(spec, opts, deps, deferredResetPublishes, guard, checked, holder) {
   const emit = deps.emit || (() => undefined);
   const sdk = deps.sdk;
   const apply = opts.apply === true;
-  const plan = planTeardown(spec);
+  const pageReaders = ownedPageReaders(opts.pageReaders);
+  // Once a kind is guarded, the page manifest is deleted last, only by a run no survivor stopped, and a plan that would delete a table before a
+  // guarded child of it is refused before anything is sent (run-guard.js planFor); today the plan is the planner's.
+  const { plan, refusal } = checked;
   const total = plan.length;
+  if (refusal) return refusedPlan(plan, guard.raise(refusal), apply, emit, holder);
   const pageResolutions = new Map();
   // App deletion also removes its sitemap. Freeze candidate ids, stored names and membership
   // before that mutation, so the later page step cannot mistake a missing sitemap for proof.
   if (sdk) {
     for (const step of plan.filter((p) => p.kind === 'genpage')) {
       try {
-        pageResolutions.set(step, { resolved: await KIND_HANDLERS.genpage.resolve(sdk, { ...step.target, workspaceDir: opts.workspaceDir, env: opts.env }) });
+        pageResolutions.set(step, { resolved: await guard.effect('read', () => guard.handler('genpage').resolve(sdk, { ...step.target, workspaceDir: opts.workspaceDir, env: opts.env }, pageReaders)) });
       } catch (error) {
-        pageResolutions.set(step, { error });
+        pageResolutions.set(step, { error: pageReaders ? presentFailure(error) : error });
       }
     }
   }
 
   if (!apply) {
-    const labels = [];
-    const errors = [];
-    const formBlockers = await dryRunFormBlockers(sdk, plan, pageResolutions);
-    plan.forEach((p, i) => {
-      const prepared = pageResolutions.get(p);
-      const resolved = prepared && prepared.resolved;
-      const candidates = (resolved && resolved.candidates) || (prepared && prepared.error && prepared.error.candidates) || [];
-      const readError = prepared && (prepared.error ? errMsg(prepared.error) : resolved && resolved.readError);
-      if (readError) errors.push({ step: p.label, message: readError });
-      const blocked = formBlockers.get(p);
-      if (blocked) errors.push({ step: p.label, message: blocked.message });
-      const lines = candidates.length
-        ? candidates.map((item) => `${p.label}: ${item.id} ${JSON.stringify(item.name)} (${readError ? `kept — page proof unreadable: ${readError}` : item.absent ? 'not found — manifest name only' : item.reason ? `kept — ${item.reason}` : blocked ? blocked.verdictOf(item.id) : 'would delete'})`)
-        : [readError ? `${p.label} (page discovery failed: ${readError})` : p.label];
-      for (const label of lines) {
-        labels.push(label);
-        emit({ phase: p.phase, status: 'skip', label, n: i + 1, total });
-      }
-    });
+    const formBlockers = await dryRunFormBlockers(plan, pageResolutions, (ids) => guard.effect('read', () => pageDeletionReferences(sdk.dataverse, ids)));
+    const { labels, errors } = previewLines(plan, pageResolutions, formBlockers, emit);
     return { ok: errors.length === 0, dryRun: true, plan: labels, ...(errors.length ? { errors } : {}) };
   }
   if (!sdk || typeof sdk.resolveArtifact !== 'function') {
@@ -1867,11 +1349,14 @@ async function runTeardownSteps(spec, opts, deps, deferredResetPublishes) {
   }
 
   const result = { ok: true, dryRun: false, deleted: {}, skipped: [], errors: [] };
+  holder.result = result;
   // Resolve and durably record the ownership set BEFORE deleting its navigation proof. If either
   // discovery or persistence fails, leave the app intact so a page-less retry can prove its pages.
   for (const step of plan.filter((p) => p.kind === 'genpage')) {
     const prepared = pageResolutions.get(step);
     try {
+      // A guarded page step whose find failed or answered no complete listing (`{}`, null, a malformed row) stops the run here, before the app.
+      if (guard.isGuarded('genpage') && (!prepared || prepared.error || guardedListing(prepared.resolved) === null)) throw guard.raise(resolveUnprovenError(step, prepared && prepared.error));
       if (prepared && prepared.error) throw prepared.error;
       const resolved = prepared && prepared.resolved;
       if (resolved && resolved.readError) {
@@ -1881,9 +1366,10 @@ async function runTeardownSteps(spec, opts, deps, deferredResetPublishes) {
       const items = Array.isArray(resolved) ? resolved : (resolved && resolved.items) || [];
       // A page a form still embeds is refused here, before the app (and with it the navigation proof) is deleted and before any
       // record is written: one shared scan of every form in both layers (see the genpage handler). A refusal keeps everything.
-      if (items.length) await assertPageDeletionSafe(sdk.dataverse, items.map((item) => item.id));
-      if (items.length) recordPageTeardown(opts.workspaceDir, step.target.appUnique, items, opts.env);
+      if (items.length) await guard.effect('read', () => assertPageDeletionSafe(sdk.dataverse, items.map((item) => item.id)));
+      if (items.length) guard.effect('evidence', () => recordPageTeardown(opts.workspaceDir, step.target.appUnique, items, opts.env));
     } catch (e) {
+      if (!guard.stopped && guard.isGuarded('genpage')) guard.raise(stepFailedError(step, e));
       result.ok = false;
       result.errors.push({ step: step.label, message: errMsg(e) });
       emit({ phase: step.phase, status: 'error', label: step.label, n: plan.indexOf(step) + 1, total, detail: errMsg(e) });
@@ -1939,8 +1425,8 @@ async function runTeardownSteps(spec, opts, deps, deferredResetPublishes) {
       let removed = false;
       if (tablesGone.has(d.entity)) {
         try {
-          // Both layers of the row, each answered 404 with the missing-row code (lib/systemform-published.js); any other answer, or a read that cannot be made, proves nothing.
-          removed = (await readSystemFormRootPresence(sdk.dataverse, d.id)) === 'absent';
+          // Both layers of the row, each answered 404 with the missing-row code (engine/features/forms/systemform-published.js); any other answer, or a read that cannot be made, proves nothing.
+          removed = (await guard.effect('read', () => readSystemFormRootPresence(sdk.dataverse, d.id))) === 'absent'; // nothing is read after a stop: proves nothing
         } catch {
           removed = false;
         }
@@ -1965,7 +1451,7 @@ async function runTeardownSteps(spec, opts, deps, deferredResetPublishes) {
     if (deferredForms.length && myN > stepsBeforeTablesEnd) await settleDeferredForms();
     // The barrier for the batched default-view resets: nothing past the resets may run before they are
     // published (the relationship deletes that follow them are what the resets unblock).
-    if (step.kind !== 'resetDefaultViews') await settleDeferredResetPublishes(sdk, deferredResetPublishes);
+    if (step.kind !== 'resetDefaultViews') await guard.effect('publish', () => settleDeferredResetPublishes(sdk, deferredResetPublishes));
     emit({ phase: step.phase, status: 'start', label: step.label, n: myN, total });
     if (step.kind === 'webResource' && pagesFailed && pageManifests.has(String(step.target.name).toLowerCase())) {
       const why = `${step.label} (kept — the generative pages step failed, and a re-run needs this manifest to find remaining page candidates; it is deleted once that step succeeds)`;
@@ -1986,21 +1472,23 @@ async function runTeardownSteps(spec, opts, deps, deferredResetPublishes) {
       emit({ phase: step.phase, status: 'skip', skip: 'kept', label: why, n: myN, total });
       continue;
     }
-    const handler = KIND_HANDLERS[step.kind];
+    const handler = guard.handler(step.kind);
     try {
       let resolved;
       try {
         const prepared = pageResolutions.get(step);
         if (prepared && prepared.error) throw prepared.error;
-        resolved = prepared ? prepared.resolved : await handler.resolve(sdk, step.target);
+        resolved = prepared ? prepared.resolved : await guard.effect('read', () => handler.resolve(sdk, step.target));
       } catch (resolveErr) {
         // Resolving forms/charts/views filters by an entity's typecode; if that entity was never
         // created (partial build) or is already gone, Dataverse answers 400 "entity ... not found
         // in the MetadataCache". There is nothing to delete — treat it as an empty resolution. A resolver
         // marks an error `failClosed` when not being able to look is itself the failure (the dashboard
-        // ownership read): its message may quote a "not found", but it must never read as nothing there.
+        // ownership read): its message may quote a "not found", but it must never read as nothing there. Nor a guarded step's failed find (resolveUnprovenError).
+        if (handler.guarded === true) throw guard.raise(resolveUnprovenError(step, resolveErr));
         if (isNotFound(resolveErr) && !resolveErr.failClosed) { resolved = []; } else { throw resolveErr; }
       }
+      if (handler.guarded === true && guardedListing(resolved) === null) throw guard.raise(resolveUnprovenError(step, resolved && typeof resolved === 'object' && resolved.readError ? new Error(String(resolved.readError)) : null)); // `{}`, null, `kept: [{}]`: no listing, never "nothing there"
       // resolve returns either an array of items, or `{ items, skipReason }` when the step is
       // intentionally NOT torn down (e.g. a reused/system table the build did not create). The
       // reason is surfaced so a destructive run is auditable rather than silently omitting it.
@@ -2011,11 +1499,12 @@ async function runTeardownSteps(spec, opts, deps, deferredResetPublishes) {
       if (!Array.isArray(resolved) && resolved.readError) throw new Error(`${resolved.readError}; ${keptLabels.join('; ')}`);
       const skipReason = Array.isArray(resolved) ? null : (resolved.skipReason || (keptLabels.length ? keptLabels.join('; ') : null));
       if (step.kind === 'genpage' && !Array.isArray(resolved)) {
-        completePageDeletions(opts.workspaceDir, step.target.appUnique, (resolved.candidates || []).filter((p) => p.absent).map((p) => p.id), opts.env);
+        guard.effect('evidence', () => completePageDeletions(opts.workspaceDir, step.target.appUnique, (resolved.candidates || []).filter((p) => p.absent).map((p) => p.id), opts.env));
       }
       if (!items.length) {
         if (step.kind === 'genpage') {
-          const pending = readPageOwnership(opts.workspaceDir, step.target.appUnique, opts.env).teardown;
+          let pending = pageTeardownRecords(guard, pageReaders, opts, step);
+          if (pending && typeof pending.then === 'function') pending = await pending;
           if (pending.length) throw new Error(`proven pages remain undeleted: ${pending.map((p) => p.pageId).join(', ')}; keeping the manifest and solution`);
         }
         result.skipped.push(skipReason ? `${step.label} (${skipReason})` : step.label);
@@ -2048,35 +1537,54 @@ async function runTeardownSteps(spec, opts, deps, deferredResetPublishes) {
         emit({ phase: step.phase, status: 'skip', skip: 'kept', label: why, n: myN, total });
         continue;
       }
-      const { deletedIds, absentIds, skipped } = await deleteStep(sdk, handler, items, step.kind === 'resetDefaultViews' || step.kind === 'genpage' || step.kind === 'app' ? deferredResetPublishes : undefined);
+      const pageStep = step.kind === 'genpage';
+      const guardedPages = pageStep && handler.guarded === true;
+      const acknowledged = [];
+      // A guarded page step settles each page's evidence before it sends the next page's delete, so a survivor later in the step finds the earlier ones
+      // settled; a page's pending create is consumed only by a delete the service acknowledged, never by absence (the request may still land).
+      const afterDelete = guardedPages ? (item, verdict) => guard.effect('evidence', () => {
+        completePageDeletions(opts.workspaceDir, step.target.appUnique, [item.id], opts.env);
+        if (verdict === 'deleted') { completePendingCreations(opts.workspaceDir, step.target.appUnique, [item.id], opts.env); guard.settle(step.label, item.id); }
+      }) : undefined;
+      const { deletedIds, absentIds, skipped, handledIds = [], notAttemptedIds = [] } = await deleteStep(sdk, handler, items, step.kind === 'resetDefaultViews' || pageStep || step.kind === 'app' ? deferredResetPublishes : undefined, { guard, kind: step.kind, label: step.label, afterDelete, acknowledged });
       if (step.kind === 'table' && (deletedIds.length || absentIds.length)) tablesGone.add(String(step.target.logical).toLowerCase());
+      const parts = stepParts(keptLabels, skipped, handledIds, notAttemptedIds);
+      // The step met a survivor: the guard recorded it when it was met. What the step did delete is reported, and nothing more runs — no bookkeeping, no evidence.
+      if (guard.stopped) {
+        if (deletedIds.length) (result.deleted[step.kind] = result.deleted[step.kind] || []).push(...deletedIds);
+        if (parts.length) result.skipped.push(`${step.label} (${parts.join(', ')} — skipped)`);
+        throw keptRowsError(step, deletedIds.length, skipped, parts) || stepFailedError(step, new Error('the teardown stopped'));
+      }
+      if (pageStep && !guardedPages && absentIds.length) guard.effect('evidence', () => completePageDeletions(opts.workspaceDir, step.target.appUnique, absentIds, opts.env)); // a receipt settles on proven absence; a pending create (it may still land) and the check below do not
       // A removal that looked for its artifact itself and found none is a step that found nothing — the line and the counts a resolver that finds none gets — and not a deletion.
-      if (!deletedIds.length && !skipped.length && absentIds.length) {
+      let foundNothing = !deletedIds.length && !skipped.length && absentIds.length;
+      if (foundNothing && pageStep) {
+        let pending = pageTeardownRecords(guard, pageReaders, opts, step);
+        if (pending && typeof pending.then === 'function') pending = await pending;
+        foundNothing = !pending.length;
+      }
+      if (foundNothing) {
         result.skipped.push(step.label);
         emit({ phase: step.phase, status: 'skip', skip: 'not-found', label: `${step.label} (not found)`, n: myN, total });
         continue;
       }
       (result.deleted[step.kind] = result.deleted[step.kind] || []).push(...deletedIds);
-      if (step.kind === 'genpage') {
-        completePageDeletions(opts.workspaceDir, step.target.appUnique, deletedIds, opts.env);
-        // A page found under the id of a create that was never acknowledged and deleted: what the record stood for is settled — as far as anything can settle it. (An id that was only ABSENT is not: the request may still land.)
-        // A request still in flight when the page is deleted can make it again, and nothing here can tell it cannot: a client can neither cancel a request it gave up on nor know when it can no longer arrive, so a
-        // record kept "until it is settled" could never be consumed and --clear-workspace would wait for it for ever. Accepted, and said next to the build's own account of it (AGENTS.md, the pending records).
-        completePendingCreations(opts.workspaceDir, step.target.appUnique, deletedIds, opts.env);
-        const pending = readPageOwnership(opts.workspaceDir, step.target.appUnique, opts.env).teardown;
+      if (pageStep) {
+        if (!guardedPages) {
+          guard.effect('evidence', () => completePageDeletions(opts.workspaceDir, step.target.appUnique, deletedIds, opts.env));
+          // A page found under the id of a create that was never acknowledged and deleted: what the record stood for is settled — as far as anything can settle it. Only a delete
+          // the service acknowledged settles it: an id that was only ABSENT (a 404, even one a read confirmed) is not, as the request may still land.
+          // A request still in flight when the page is deleted can make it again, and nothing here can tell it cannot: a client can neither cancel a request it gave up on nor know when it can no longer arrive, so a
+          // record kept "until it is settled" could never be consumed and --clear-workspace would wait for it for ever. Accepted, and said next to the build's own account of it (AGENTS.md, the pending records).
+          // With no kind guarded the run is today's, which settles it on every page counted deleted (a tolerated 404 included).
+          guard.effect('evidence', () => completePendingCreations(opts.workspaceDir, step.target.appUnique, guard.guardedKinds.length ? acknowledged : deletedIds, opts.env));
+          for (const id of deletedIds) guard.settle(step.label, id); // reported only if a later step stops the run
+        }
+        let pending = pageTeardownRecords(guard, pageReaders, opts, step);
+        if (pending && typeof pending.then === 'function') pending = await pending;
         if (pending.length) throw new Error(`proven pages remain undeleted: ${pending.map((p) => p.pageId).join(', ')}; keeping the manifest and solution`);
       }
-      // Report each skip reason in its own words. "undeletable" tells an operator there is nothing
-      // to do; "still referenced" tells them another consumer holds it — a different situation with
-      // a different (possibly no) follow-up.
-      const referenced = skipped.filter((s) => s.reason === 'referenced').length;
-      const undeletable = skipped.filter((s) => s.reason === 'undeletable').length;
       const notRemoved = skipped.filter((s) => s.reason === 'failed');
-      const parts = [];
-      if (keptLabels.length) parts.push(`${keptLabels.length} kept: ${keptLabels.join('; ')}`);
-      if (undeletable) parts.push(`${undeletable} undeletable`);
-      if (referenced) parts.push(`${referenced} still referenced`);
-      if (notRemoved.length) parts.push(`${notRemoved.length} not removed: ${notRemoved.map((s) => s.detail).join('; ')}`);
       if (parts.length) {
         result.skipped.push(`${step.label} (${parts.join(', ')} — skipped)`);
       }
@@ -2090,13 +1598,21 @@ async function runTeardownSteps(spec, opts, deps, deferredResetPublishes) {
       const summary = [`${deletedIds.length} deleted`, ...parts].join(', ');
       emit({ phase: step.phase, status: 'ok', label: `${step.label} (${summary})`, n: myN, total });
     } catch (err) {
+      // A guarded step's failure is a survivor too — the fate of the rows it had not settled is unknown (delete-outcomes.js stepFailedError) — and the guard records it
+      // before anything else; once the guard has stopped, the survivors are its own, whatever this error says.
+      if (!guard.stopped && guard.isGuarded(step.kind)) guard.raise(err && err.keptRows ? err : stepFailedError(step, err));
+      const stopped = guard.stopped;
+      const shown = stopped && !(err && err.keptRows) ? stepFailedError(step, err) : err;
       result.ok = false;
       const message = errMsg(err);
       const entry = { step: step.label, message };
       result.errors.push(entry);
+      if (stopped) result.survivors = guard.survivors();
       // The last Main form of a table: reported once the tables step has decided (settleDeferredForms), not as a failure now.
-      if (step.kind === 'form' && err && err.lastMainFormRefusal) {
+      if (step.kind === 'form' && err && err.lastMainFormRefusal && !stopped) {
         deferredForms.push({ step, n: myN, id: err.lastMainFormRefusal.id, entity: String(err.lastMainFormRefusal.entity).toLowerCase(), entry });
+      } else if (shown && shown.keptRows) {
+        emit({ phase: step.phase, status: 'skip', skip: shown.keptRows, label: shown.label, n: myN, total });
       } else {
         emit({ phase: step.phase, status: 'error', label: step.label, n: myN, total, detail: message });
       }
@@ -2116,10 +1632,12 @@ async function runTeardownSteps(spec, opts, deps, deferredResetPublishes) {
       // `err.appDeleted` marks the other case: the app row WAS removed and only a cascade cleanup step
       // failed. There the dependents are already orphaned, so continuing removes them rather than
       // leaving more behind.
-      if (step.kind === 'app' && !err.appDeleted) {
+      // A step that kept a row this teardown owns as protected or unresolved stops the run too (the guard has stopped), so no parent can remove the
+      // row with it and no evidence is cleaned up; a re-run reads it again (the stop rule, engine/teardown/delete-outcomes.js).
+      if ((step.kind === 'app' && !err.appDeleted) || stopped) {
         for (let i = myN; i < plan.length; i += 1) {
           const rest = plan[i];
-          const why = `${rest.label} (not attempted — the app was not deleted)`;
+          const why = stopped ? stoppedLabel(rest.label, step.label) : `${rest.label} (not attempted — the app was not deleted)`;
           result.skipped.push(why);
           // Never queried, so the environment says nothing about it: counted apart from "not found".
           emit({ phase: rest.phase, status: 'skip', skip: 'not-attempted', label: why, n: i + 1, total });

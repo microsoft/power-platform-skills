@@ -1,4 +1,4 @@
-# 131 requests, 1 publishes
+# 122 requests, 1 publishes
 ## up to publish 1: importexportxml(entities(entity=contoso_project entity=contoso_task))
   4x DELETE /agentconversationmessages(<id>) -> 204
   4x DELETE /appactions(<id>) -> 204
@@ -35,8 +35,8 @@
   1x GET /appmodules?$select=appmoduleid,appmoduleidunique&$filter=uniquename eq 'contoso_kitchensink'&$top=1 -> 200
   1x GET /businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value eq null&$top=1 -> 200
   1x GET /roles?$select=roleid,name,description,ismanaged&$filter=name eq 'Kitchen Planner' and _businessunitid_value eq <id>&$top=50 -> 200
-  8x GET /savedqueries(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault -> 200
-  8x GET /savedqueries(<id>)?$select=savedqueryid -> 200
+  6x GET /savedqueries(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault -> 200
+  6x GET /savedqueries(<id>)?$select=savedqueryid -> 200
   1x GET /savedqueries?$select=savedqueryid,name&$filter=name eq 'My Open Tasks' and returnedtypecode eq 'contoso_task' -> 200
   1x GET /savedqueries?$select=savedqueryid,name&$filter=name eq 'Open Projects' and returnedtypecode eq 'contoso_project' -> 200
   1x GET /savedqueries?$select=savedqueryid,name&$filter=name eq 'Open Tasks' and returnedtypecode eq 'contoso_task' -> 200
@@ -78,13 +78,14 @@
   1x GET /RelationshipDefinitions?$filter=SchemaName eq 'contoso_project_contoso_project'&$select=MetadataId -> 200
   1x GET /RelationshipDefinitions?$filter=SchemaName eq 'contoso_project_contoso_task'&$select=MetadataId -> 200
   1x GET /RelationshipDefinitions?$filter=SchemaName eq 'contoso_tag_contoso_task'&$select=MetadataId -> 200
-  4x GET /savedqueries(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault -> 200
-  4x GET /savedqueries(<id>)?$select=savedqueryid -> 200
   1x GET /solutions?$select=solutionid,uniquename&$filter=uniquename eq 'ContosoKitchen'&$top=1 -> 200
   1x GET /webresourceset?$select=webresourceid,name&$filter=name eq 'contoso_kitchensink_icon'&$top=1 -> 200
   1x GET /webresourceset?$select=webresourceid,name&$filter=name eq 'contoso_kitchensink_pagemanifest'&$top=1 -> 200
   1x GET /webresourceset?$select=webresourceid,name&$filter=name eq 'contoso_project.js'&$top=1 -> 200
   1x GET /webresourceset?$select=webresourceid,name&$filter=name eq 'contoso_projecticon.svg'&$top=1 -> 200
+  1x GET /workflows?$select=workflowid,name,type,statecode&$filter=primaryentity eq 'contoso_project' and category eq 2 and (type eq 1 or type eq 2) -> 200
+  1x GET /workflows?$select=workflowid,name,type,statecode&$filter=primaryentity eq 'contoso_tag' and category eq 2 and (type eq 1 or type eq 2) -> 200
+  1x GET /workflows?$select=workflowid,name,type,statecode&$filter=primaryentity eq 'contoso_task' and category eq 2 and (type eq 1 or type eq 2) -> 200
 # shapes
 #1b71745d {ParameterXml:string}
 #97e1522c {description:string,fetchxml:string,layoutxml:string,name:string,returnedtypecode:string}

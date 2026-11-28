@@ -7,6 +7,7 @@ const path = require('node:path');
 const { execFileSync, spawn } = require('node:child_process');
 const { pluginTestFiles, sdkTestSpec, summarize, runPluginSuite, reportStrayFolders, withTempDir } = require('../run-tests.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { reportAzCalls, installAzGuard, runGuardedTestSuite, withCmdInPathext, assertNoPathDelimiter, assertResolves, guardedEnv, shimFor, assertQuotable } = require('./helpers/az-guard.js');
 const { PREVIOUS_RELEASE, BUNDLE_PATH } = require('./helpers/previous-bundle.js');
 
 test('pluginTestFiles discovers every *.test.js as a scripts/tests path, sorted', () => {
@@ -93,7 +94,7 @@ test('runPluginSuite runs the suite in a temporary folder of its own, names what
     '',
   ].join('\n'));
 
-  assert.deepStrictEqual(runPluginSuite(['clean.test.js'], { cwd: work, stdio: 'pipe', tempParent: parent }), { status: 0, left: [], made: [], kept: [] });
+  assert.deepStrictEqual(runPluginSuite(['clean.test.js'], { cwd: work, stdio: 'pipe', tempParent: parent }), { status: 0, left: [], made: [], kept: [], azCalls: [] });
   const leaky = runPluginSuite(['leaky.test.js'], { cwd: work, stdio: 'pipe', tempParent: parent });
   assert.strictEqual(leaky.status, 0, 'the leaking test itself passes: only the check catches it');
   assert.strictEqual(leaky.left.length, 1, leaky.left.join(', '));
@@ -130,7 +131,7 @@ test('runPluginSuite names a .maker-workspace the suite made in its working fold
   // One that was there before the run is nobody's to answer for, and stays as it is, with what is in it.
   fs.mkdirSync(path.join(work, '.maker-workspace'));
   fs.writeFileSync(path.join(work, '.maker-workspace', 'last-applied.json'), '{}');
-  assert.deepStrictEqual(run('clean.test.js'), { status: 0, left: [], made: [], kept: [] });
+  assert.deepStrictEqual(run('clean.test.js'), { status: 0, left: [], made: [], kept: [], azCalls: [] });
   assert.deepStrictEqual(fs.readdirSync(path.join(work, '.maker-workspace')), ['last-applied.json']);
 });
 
@@ -248,6 +249,139 @@ test('the regression gate runs the plugin suite through runPluginSuite and fails
   assert.match(source, /const plugin = runPluginSuite\(files, \{ cwd: pluginRoot \}\);/);
   assert.match(source, /results\.push\(\{ name: 'nothing left in the temporary folder', ok: plugin\.left\.length === 0 \}\);/);
   assert.match(source, /results\.push\(\{ name: 'nothing made in the plugin folder', ok: plugin\.made\.length === 0 \}\);/);
+  assert.match(source, /results\.push\(\{ name: 'no call to the stand-in az \(by name, through a shell or the process runner\)', ok: plugin\.azCalls\.length === 0 \}\);/);
+});
+
+// A test that drives production code without a fake token reaches lib/dataverse-auth.js readAzToken, which runs
+// `az account get-access-token` through the plugin's process runner: a real token on a signed-in machine, a failure on a CI
+// runner, where az is signed out. Every test process finds the guard's stand-in az first on PATH, so that call is answered
+// by the stand-in and recorded whatever the machine — even when the test caught the failure and passed. What the stand-in
+// does not see (a PATH rebuilt for a child, a full path, another native executable named az) is said in helpers/az-guard.js.
+test('runPluginSuite records a call to az by name through the process runner (the real token path), answered by the stand-in, not the machine\'s Azure CLI', () => {
+  const root = makeTempDir('runtests-az-');
+  const work = path.join(root, 'work');
+  const parent = path.join(root, 'temp');
+  fs.mkdirSync(work);
+  fs.mkdirSync(parent);
+  const auth = JSON.stringify(path.join(__dirname, '..', 'lib', 'dataverse-auth.js'));
+  fs.writeFileSync(path.join(work, 'token.test.js'), [
+    "const test = require('node:test');",
+    "const assert = require('node:assert');",
+    `const { getAuthToken } = require(${auth});`,
+    "test('asks for a token and swallows the failure', () => {",
+    "  let token;",
+    "  try { token = getAuthToken('https://contoso.crm.dynamics.com'); } catch { token = null; }",
+    "  assert.ok(!token, 'the stand-in az gives no token');",
+    '});',
+    '',
+  ].join('\n'));
+
+  const run = runPluginSuite(['token.test.js'], { cwd: work, stdio: 'pipe', tempParent: parent });
+  assert.strictEqual(run.status, 0, 'the test caught the failure and passed: only the record catches it');
+  assert.strictEqual(run.azCalls.length, 1, JSON.stringify(run.azCalls));
+  assert.deepStrictEqual(run.azCalls[0].args.slice(0, 2), ['account', 'get-access-token']);
+  assert.ok(run.azCalls[0].args.includes('https://contoso.crm.dynamics.com'), JSON.stringify(run.azCalls[0].args));
+  assert.deepStrictEqual(fs.readdirSync(parent), [], "the guard's folder is removed with the suite's");
+  assert.match(reportAzCalls(run.azCalls), /1 call\(s\) to the stand-in az while the suite ran[\s\S]*az account get-access-token[\s\S]*does not see a test that rebuilds PATH/);
+  assert.strictEqual(reportAzCalls([]), '');
+});
+
+// cmd.exe looks a bare `az` up with the extensions in PATHEXT: an inherited `.EXE` alone would skip the stand-in's az.cmd and
+// reach the next az on PATH. On Linux and macOS the shell finds the stand-in whatever PATHEXT says.
+test('a shell lookup of az finds the stand-in even when the inherited PATHEXT has no .CMD', () => {
+  const root = makeTempDir('runtests-az-pathext-');
+  const work = path.join(root, 'work');
+  const parent = path.join(root, 'temp');
+  fs.mkdirSync(work);
+  fs.mkdirSync(parent);
+  fs.writeFileSync(path.join(work, 'shell.test.js'), [
+    "const test = require('node:test');",
+    "const { execSync } = require('node:child_process');",
+    "test('starts az through a shell and swallows the failure', () => {",
+    "  try { execSync('az shell-marker', { stdio: 'ignore' }); } catch {}",
+    '});',
+    '',
+  ].join('\n'));
+
+  const run = runGuardedTestSuite(parent, ['shell.test.js'], { cwd: work, stdio: 'pipe', env: { ...process.env, PATHEXT: '.EXE' } });
+  assert.strictEqual(run.status, 0, String(run.stdout));
+  assert.deepStrictEqual(run.azCalls.map((call) => call.args), [['shell-marker']]);
+  assert.deepStrictEqual(fs.readdirSync(parent), []);
+});
+
+test('withCmdInPathext puts .CMD first in a Windows PATHEXT that lacks it, whatever its spelling, and leaves every other PATHEXT alone', () => {
+  assert.deepStrictEqual(withCmdInPathext({ PATHEXT: '.EXE', X: '1' }, 'win32'), { X: '1', PATHEXT: '.CMD;.EXE' });
+  assert.deepStrictEqual(withCmdInPathext({ Pathext: '.COM;.EXE', PATHEXT: '.EXE' }, 'win32'), { PATHEXT: '.CMD;.EXE' });
+  for (const env of [{ PATHEXT: '.COM;.EXE;.BAT;.cmd' }, {}, { PATHEXT: '' }]) assert.strictEqual(withCmdInPathext(env, 'win32'), env);
+  const posix = { PATHEXT: '.EXE' };
+  assert.strictEqual(withCmdInPathext(posix, 'linux'), posix);
+});
+
+// PATH is split at `;` on Windows and at `:` elsewhere: a stand-in's folder with that character in its path would be two PATH
+// entries, neither holding the stand-in. The run refuses before any test starts, and leaves nothing behind.
+test('a stand-in folder whose path has the PATH delimiter is refused before any test starts, and nothing is left behind', () => {
+  const root = makeTempDir('runtests-az-delim-');
+  const work = path.join(root, 'work');
+  const parent = path.join(root, `split${path.delimiter}path`);
+  fs.mkdirSync(work);
+  fs.mkdirSync(parent);
+  const marker = path.join(root, 'ran');
+  fs.writeFileSync(path.join(work, 'mark.test.js'), `require('node:test')('runs', () => require('node:fs').writeFileSync(${JSON.stringify(marker)}, ''));\n`);
+
+  assert.throws(() => runPluginSuite(['mark.test.js'], { cwd: work, stdio: 'pipe', tempParent: parent }), /az guard: the stand-in's folder .* splits PATH/);
+  assert.ok(!fs.existsSync(marker), 'no test ran');
+  assert.deepStrictEqual(fs.readdirSync(parent), []);
+});
+
+test('assertNoPathDelimiter refuses `:` on Linux and macOS and `;` on Windows, and only that', () => {
+  for (const platform of ['linux', 'darwin']) {
+    assert.throws(() => assertNoPathDelimiter('/tmp/split:path/plugin-az-guard-x', platform), /has ":", which splits PATH/);
+    assert.strictEqual(assertNoPathDelimiter('/tmp/split;path/plugin-az-guard-x', platform), '/tmp/split;path/plugin-az-guard-x');
+  }
+  assert.throws(() => assertNoPathDelimiter('C:\\t\\split;path\\plugin-az-guard-x', 'win32'), /has ";", which splits PATH/);
+  assert.strictEqual(assertNoPathDelimiter('C:\\t\\plugin-az-guard-x', 'win32'), 'C:\\t\\plugin-az-guard-x');
+});
+
+test('guardedEnv shows that the first PATH entry is the stand-in\'s folder holding the stand-in, rather than assuming it', () => {
+  const posix = { dir: '/t/g', shim: '/t/g/az' };
+  assert.deepStrictEqual(guardedEnv({ PATH: '/usr/bin' }, posix, { platform: 'linux', exists: (p) => p === '/t/g/az' }), { PATH: '/t/g:/usr/bin' });
+  assert.throws(() => guardedEnv({ PATH: '/usr/bin' }, posix, { platform: 'linux', exists: () => false }), /az guard: the first PATH entry is "\/t\/g"/);
+  assert.throws(() => assertResolves({ PATH: '/usr/bin:/t/g' }, posix, { platform: 'linux', exists: () => true }), /first PATH entry is "\/usr\/bin"/);
+  const win = { dir: 'C:\\g', shim: 'C:\\g\\az.cmd' };
+  assert.deepStrictEqual(guardedEnv({ Path: 'C:\\w', PATHEXT: '.EXE' }, win, { platform: 'win32', exists: () => true }), { PATH: 'C:\\g;C:\\w', PATHEXT: '.CMD;.EXE' });
+});
+
+// The shim cannot quote a `%` (cmd.exe expands it): setup fails before any test starts, and the folder it had made is gone.
+test('a stand-in setup that fails removes its folder before it throws', () => {
+  const root = makeTempDir('runtests-az-pct-');
+  const work = path.join(root, 'work');
+  const parent = path.join(root, 'pct%dir');
+  fs.mkdirSync(work);
+  fs.mkdirSync(parent);
+  fs.writeFileSync(path.join(work, 'clean.test.js'), "require('node:test')('makes nothing', () => {});\n");
+  assert.throws(() => installAzGuard(parent), /az guard: cannot quote/);
+  assert.throws(() => runPluginSuite(['clean.test.js'], { cwd: work, stdio: 'pipe', tempParent: parent }), /az guard: cannot quote/);
+  assert.deepStrictEqual(fs.readdirSync(parent), [], 'no plugin-az-guard-* folder, no suite folder');
+});
+
+test('the stand-in is a /bin/sh script of mode 0755 that execs node with every argument on Linux and macOS, and a .cmd on Windows', () => {
+  const quoted = '"/n" "/f" "/l"';
+  for (const platform of ['linux', 'darwin']) assert.deepStrictEqual(shimFor(platform, quoted), { name: 'az', text: '#!/bin/sh\nexec "/n" "/f" "/l" "$@"\n', mode: 0o755 });
+  assert.deepStrictEqual(shimFor('win32', quoted), { name: 'az.cmd', text: '@"/n" "/f" "/l" %*\r\n', mode: null });
+  assert.throws(() => assertQuotable('/a\\b', 'linux'), /cannot quote/);
+  assert.throws(() => assertQuotable('/a$b', 'darwin'), /cannot quote/);
+  assert.strictEqual(assertQuotable('C:\\a\\b', 'win32'), 'C:\\a\\b');
+
+  // And what installAzGuard writes on this machine is that text, with that mode where the system has one.
+  const guard = installAzGuard(makeTempDir('runtests-az-shim-'));
+  try {
+    const expected = shimFor(process.platform, [process.execPath, require.resolve('./helpers/az-guard.js'), path.join(guard.dir, 'az-calls.jsonl')].map((p) => `"${p}"`).join(' '));
+    assert.strictEqual(guard.shim, path.join(guard.dir, expected.name));
+    assert.strictEqual(fs.readFileSync(guard.shim, 'utf8'), expected.text);
+    if (process.platform !== 'win32') assert.strictEqual(fs.statSync(guard.shim).mode & 0o777, 0o755);
+  } finally {
+    guard.remove();
+  }
 });
 
 // --- CI workflow scoping ---------------------------------------------------------------------
@@ -280,10 +414,27 @@ const PCF_COPY_SYNC_PATHS = new Set([
   'plugins/pcf/scripts/lib/telemetry/skill-completed.js',
   'plugins/pcf/scripts/lib/telemetry/ikey.json',
   'plugins/pcf/scripts/lib/dataverse-auth.js',
+  'plugins/pcf/engine/support/token-scrub.js',
+  'plugins/pcf/engine/transport/stored-text-scrub.js',
+  'plugins/pcf/scripts/lib/contract-host.js',
+  'plugins/pcf/engine/transport/http-client.js',
+  'plugins/pcf/engine/context/request-scope.js',
+  'plugins/pcf/engine/context/mark-join.js',
+  'plugins/pcf/engine/transport/send-hooks.js',
+  'plugins/pcf/engine/ports/url.js',
+  'plugins/pcf/engine/ports/shape.js',
+  'plugins/pcf/engine/support/bytes.js',
+  'plugins/pcf/engine/support/utf8.js',
+  'plugins/pcf/engine/support/errors.js',
+  'plugins/pcf/engine/support/url-facts.js',
+  'plugins/pcf/scripts/lib/dataverse-origin.js',
+  'plugins/pcf/engine/contract/dataverse-origin.js',
   'plugins/pcf/scripts/check-auth.js',
   'plugins/pcf/scripts/resolve-interaction-mode.js',
   'plugins/pcf/scripts/vendor/cds-maker-sdk.cjs',
   'plugins/pcf/scripts/vendor/PROVENANCE.json',
+  'plugins/pcf/scripts/vendor/cds-maker-sdk.v2.core.cjs',
+  'plugins/pcf/scripts/vendor/PROVENANCE.v2.json',
   'plugins/pcf/scripts/vendor/.gitattributes',
   'plugins/pcf/skills/report-issue/report-issue-workflow.md',
   'plugins/pcf/skills/report-issue/SKILL.md',
@@ -526,15 +677,24 @@ test('the .npmrc that prevents the leak sits next to the package.json it governs
 // a lock file added to any other plugin tomorrow would be unprotected. This sweep is the backstop
 // for that: it does not demand the strip everywhere, only that no committed lock leaks a NON-PUBLIC
 // feed URL, which is the actual security property.
-function findLockFiles(dir, out = []) {
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === 'node_modules' || entry.name === '.git') continue;
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) findLockFiles(full, out);
-    else if (entry.name === 'package-lock.json') out.push(full);
-  }
-  return out;
+function findLockFiles(dir) {
+  // Scratch directories can disappear while another test walks the checkout. The index is the set this sweep is meant to check.
+  return execFileSync('git', ['ls-files', '-z', '--', ':(glob)**/package-lock.json'], { cwd: dir, encoding: 'utf8' })
+    .split('\0').filter(Boolean).map((name) => path.join(dir, name));
 }
+
+test('the lockfile sweep includes tracked root and nested lockfiles, not scratch output', () => {
+  const dir = makeTempDir('lockfile-sweep-');
+  execFileSync('git', ['init', '-q'], { cwd: dir });
+  const lockNames = ['package-lock.json', path.join('template', 'package-lock.json')];
+  for (const name of [...lockNames, path.join('scratch', 'package-lock.json')]) {
+    const file = path.join(dir, name);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, '{}');
+  }
+  execFileSync('git', ['add', '--', ...lockNames], { cwd: dir });
+  assert.deepStrictEqual(findLockFiles(dir).sort(), lockNames.map((name) => path.join(dir, name)).sort());
+});
 
 test('NO committed lock file anywhere in the repo records a non-public registry URL', () => {
   const locks = findLockFiles(REPO_ROOT);

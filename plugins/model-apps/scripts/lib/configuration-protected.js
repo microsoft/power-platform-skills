@@ -23,9 +23,10 @@
 
 const crypto = require('node:crypto');
 const B = require('./configuration-create-bindings.js');
+const E = require('./configuration-value-entrance.js');
 const A = require('./configuration-artifacts.js');
-const { normalizeGuid, isAuthorized, approvalKey, canonicalJson } = require('./reconcile-common.js');
-const { hasUnsyncedEdits } = require('./unsynced-edits.js');
+const { normalizeGuid, isAuthorized, approvalKey, canonicalJson } = require('../../engine/contract/declared-reconcile.js');
+const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
 const { defaultApprovalToken } = require('./managed-create-context.js');
 const { attemptProvenUnsent } = require('./managed-bindings.js');
 const { withConfigurationWrite } = require('./configuration-transport.js');
@@ -184,7 +185,7 @@ function parentIdOf(env, kind, portKey) {
  * A bound row read absent is `configuration-row-not-found` (never replaced by a namesake), an unreadable one or a binding
  * whose ids the declaration no longer derives is `create-identity-unverified`; both throw, typed.
  */
-async function locateItem(env, kind, key) {
+async function locateItem(env, kind, key, sink) {
   const { spec, store, dataverse, solution, bindings, componentTypes } = env;
   const portKey = A.portKeyOf(kind, key);
   const fresh = B.planOf(spec, { kind, key, bindings, solution, componentTypes, boundIdOf: parentIdOf(env, kind, portKey) });
@@ -202,7 +203,7 @@ async function locateItem(env, kind, key) {
   if (!root) throw stop(UNVERIFIED_CODE, `the binding of ${kind} "${fresh.key}" holds no root row`, { kind, key: fresh.key });
   const rootId = normalizeGuid(root.id);
   const read = async (r) => {
-    const got = await B.readConfigurationRow(dataverse, r.kind, normalizeGuid(r.id));
+    const got = await B.readConfigurationRow(dataverse, r.kind, normalizeGuid(r.id)); if (sink) sink(r.kind, normalizeGuid(r.id), got.state);
     if (got.state === 'absent') throw stop(B.NOT_FOUND_CODE, `the bound ${r.kind} of ${kind} "${fresh.key}" (${normalizeGuid(r.id)}) is gone; it is not replaced by a namesake`, { kind, key: fresh.key, id: normalizeGuid(r.id) });
     if (got.state !== 'present') throw stop(UNVERIFIED_CODE, `the bound ${r.kind} of ${kind} "${fresh.key}" could not be read`, { kind, key: fresh.key, id: normalizeGuid(r.id) });
     return got;
@@ -768,13 +769,13 @@ const PUBLISH_READ_INTERVAL_MS = 3000;
  * dispatched before it leaves; then the attempt is observed and settled. Answers the settled verdict.
  * See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/publishduplicaterule
  */
-async function publishOnce(env, ctx, item, scope = null) {
+async function publishOnce(env, ctx, item, scope = null, lease = undefined) {
   const { planned } = item;
   const id = planned.plan.rows[0].id;
   const attempt = ctx.claimEffect(item.token, { kind: 'rule-state', id });
   const classify = B.createSetClassifier([{ token: attempt.token, planned }]);
-  const sent = await ctx.run({ attempts: [attempt], classify, deleteCode: B.DELETE_CODE, label: `configuration publish duplicateRule ${planned.key}` },
-    () => env.dataverse.post(`/duplicaterules(${id})/Microsoft.Dynamics.CRM.PublishDuplicateRule`, {}));
+  const args = { attempts: [attempt], classify, deleteCode: B.DELETE_CODE, label: `configuration publish duplicateRule ${planned.key}` }, url = `/duplicaterules(${id})/Microsoft.Dynamics.CRM.PublishDuplicateRule`, managed = lease ? lease.managedPort : ctx.managedPort;
+  const sent = await (managed ? setThroughPort(managed, args, (dataverse) => dataverse.post(url, {})) : ctx.run(args, () => env.dataverse.post(url, {})));
   let observation = await B.observe(env.dataverse, planned);
   // Only a publish the service accepted (a 2xx answer) is waited for; a refused or unanswered one is judged by this one
   // read (it may still have been applied: a read that finds the rule published proves it, and nothing is ever sent
@@ -892,10 +893,10 @@ function valueOwed(env, ctx, item, observation) {
 /**
  * Send the value valueOwed proved owed, once, and settle the attempt (#847):
  *   1. capture the attempt (captureReadOnly) BEFORE a fresh read, and judge that read (valueOwed) again;
- *   2. claim the value under a new epoch (ctx.claimValue → store.claimUnsentValueRow): the store re-checks the capture
+ *   2. claim the value under a new epoch (ctx.claimValue, or a handed ctx.configurationPort's claimValue → store.claimUnsentValueRow): the store re-checks the capture
  *      and the attempt under its lease, and the context refuses a second claim in this process;
  *   3. read again and judge again after the claim, so a row changed meanwhile stops the send;
- *   4. send the ONE value POST (B.postPlannedVariableValue) in the send-once scope and the attempt's fenced create set,
+ *   4. send the ONE value POST (B.postPlannedVariableValue) in the send-once scope and the attempt's fenced create set (through a handed port, its valueWrite),
  *      classified so that only that value row's create passes; the transport seals it dispatched before it leaves;
  *   5. a definite unstarted refusal stops create-value-refused (the attempt stays pending; the next build may try again
  *      while its record still proves the value never left); any other unchecked answer is create-outcome-unknown and
@@ -903,7 +904,7 @@ function valueOwed(env, ctx, item, observation) {
  *   6. an acknowledged value is observed and settled; the item is present only when the attempt commits.
  * Answers { state: 'present', id } for resolve; anything else throws, typed.
  */
-async function completeValueOnce(env, ctx, item) {
+async function completeValueOnce(env, ctx, item, lease = undefined) {
   const { planned } = item;
   const { kind, key } = planned;
   const rootId = planned.plan.rows[0].id;
@@ -920,19 +921,18 @@ async function completeValueOnce(env, ctx, item) {
   const [capture] = ctx.captureReadOnly([item.token]);
   const first = await judge();
   const { value } = variableRowsOf(first.attempt);
-  const claimed = ctx.claimValue(item.token, { id: value.id, parentId: value.parentId, capture, declarationSha256: first.ready.declarationSha256 });
+  const C = lease ? lease.configurationPort : ctx.configurationPort, { claimValue, valueWrite } = C || {}, asked = () => ({ id: value.id, parentId: value.parentId, capture, declarationSha256: first.ready.declarationSha256 }), incomplete = () => stop('create-port-value-incomplete', `the configuration port's claim of the value of ${kind} "${key}" answered no claimed record and terminal; nothing was sent`, { kind, key, id: rootId });
+  if (C && (typeof claimValue !== 'function' || typeof valueWrite !== 'function')) throw stop('create-port-value-incomplete', `the value of ${kind} "${key}" runs only through a complete configuration port; nothing was claimed or sent`, { kind, key, id: rootId });
+  const pair = C ? portValuePair(await claimValue(item.token, asked(), { planned, key: value.key }), incomplete) : null;
+  const claimed = C ? pair.claimed : ctx.claimValue(item.token, asked());
   await judge();
-  const base = B.createSetClassifier([{ token: claimed.token, planned }]);
-  // Only the value row's own create: the definition, a PATCH, a $batch, a membership or any other row is refused unsent.
-  const classify = (req) => {
-    const d = base(req);
-    return d && d.type === 'rows' && d.token === claimed.token && d.rows.length === 1 && d.rows[0].kind === VALUE_ROW_KIND
-      && d.rows[0].key === value.key && normalizeGuid(d.rows[0].id) === value.id ? d : null;
-  };
-  // The service answers the created row (Prefer: return=representation); a body naming another row is not this create.
-  const acceptResult = (res) => res === undefined || res === null || res === ''
-    || (typeof res === 'object' && !Array.isArray(res) && !res.error && (res.environmentvariablevalueid === undefined || normalizeGuid(res.environmentvariablevalueid) === value.id));
-  const pushed = await withConfigurationWrite(() => ctx.run({ attempts: [claimed], classify, deleteCode: B.DELETE_CODE, label: `configuration value ${kind} ${key}`, acceptResult },
+  // Only the value row's own create passes, and only an empty answer or one naming this row settles the run: both made
+  // for this claim's record (attempt token, plan, value row key and id) by the shared factories (configuration-value-entrance.js).
+  // A handed port's valueWrite makes both itself from the claim it recorded, in its own scope and set; it is handed a label only.
+  const recorded = { token: claimed.token, planned, key: value.key, id: value.id };
+  const classify = C ? null : E.classifierFor(recorded), acceptResult = C ? null : E.acceptValueResult(recorded);
+  const viaPort = C ? valueWrite(pair.claimed, pair.terminal, { label: `configuration value ${kind} ${key}` }) : null, invalid = () => stop('create-port-answer-invalid', `the configuration port's value write of ${kind} "${key}" did not answer a result of this context's checked run; it is not sent again`, { kind, key, id: rootId });
+  const pushed = C ? portCheckedAnswer(ctx, await viaPort, invalid) : await withConfigurationWrite(() => ctx.run({ attempts: [claimed], classify, deleteCode: B.DELETE_CODE, label: `configuration value ${kind} ${key}`, acceptResult },
     () => B.postPlannedVariableValue(env.dataverse, planned)));
   const mine = ctx.facts(item.token).filter((f) => f.type === 'row' && f.kind === VALUE_ROW_KIND && f.key === value.key);
   const refused = !pushed.checked && !pushed.localError ? mine.find((f) => f.notStarted === true) : null;
@@ -1259,17 +1259,20 @@ async function preflightProtectedConfiguration({ spec, store, ctx, dataverse, so
 
 // The members a planned create still owes the solution, added in the create set's own scope (the classifier admits only
 // the planned memberships): POST /AddSolutionComponent { ComponentId, ComponentType, SolutionUniqueName, AddRequiredComponents }.
-async function addMissingMembers(dataverse, planned, scope) {
-  const seen = await B.observe(dataverse, planned);
+async function addMissingMembers(reader, planned, scope) {
+  const seen = await B.observe(reader, planned);
   const missing = seen.members.filter((m) => m.state === 'absent').map((m) => planned.plan.members.find((x) => x.id === m.id)).filter(Boolean);
   if (!missing.length) return { localError: null, error: null };
-  return scope(async () => {
+  return scope(async (dataverse = reader) => {
     for (const m of missing) {
       // eslint-disable-next-line no-await-in-loop
       await dataverse.post('/AddSolutionComponent', { ComponentId: m.id, ComponentType: m.componentType, SolutionUniqueName: planned.solution, AddRequiredComponents: false });
     }
   });
 }
+
+// The managed sets under a handed port and the per-operation seam of this file's protected ports.
+const { setThroughPort, portSetRefusal, sealOperationSeam, leaseBindingsOf, sealLeasePorts, portValuePair, portCheckedAnswer } = require('./configuration-protected-sets.js');
 
 /**
  * The create port configuration-artifacts.js uses for the protected kinds (configurationAcceptsPort accepts it):
@@ -1292,13 +1295,17 @@ async function addMissingMembers(dataverse, planned, scope) {
  *                                       added to the solution, and the attempt is observed and settled. Answers
  *                                       { outcome: 'updated', id, childIds, result }; anything else throws, typed.
  */
-function protectedConfigurationPort({ spec, store, ctx, dataverse, solution, bindings, apiBase = null, sdk = null }) {
+function protectedConfigurationPort({ spec, store, ctx, dataverse, solution, bindings, apiBase = null, sdk = null }, leaseGiven = undefined) {
+  // A build lease's own bindings, handed only by its hookup's sealed maker (configuration-protected-sets.js protectedLeasePort), checked and copied once; the export and today's route pass none.
+  const lease = leaseGiven === undefined ? undefined : leaseBindingsOf(leaseGiven);
   let envPromise = null;
   const env = () => (envPromise = envPromise || environmentOf({ spec, store, dataverse, solution, bindings }));
   // The items this port adopted (resolve), by kind and port key: the as-is plan the acceptance proved and the field
   // pointers its stop printed. This invocation's edit of such an item is held to exactly them (update); a later build has a
   // new port, and the item is an ordinary bound one there.
   const adoptedHere = new Map();
+  // The opener the per-operation seam hands the next body call (sealOperationSeam below), read at that body's first line.
+  let opening = null;
   const adopted = (kind, answer) => {
     if (!answer) return null;
     adoptedHere.set(`${kind}\u0000${answer.adoption.asIs.key}`, { asIs: answer.adoption.asIs, pointers: answer.adoption.pointers });
@@ -1351,11 +1358,11 @@ function protectedConfigurationPort({ spec, store, ctx, dataverse, solution, bin
         if (verdict.action === 'resume') return { state: 'absent', id: rootId };
         // A variable create whose value alone is owed and provably never left: sent once, fenced, then settled (#847).
         const value = verdict.action === 'halt' ? valueOwed(await env(), ctx, item, observation) : null;
-        if (value && value.ready) return completeValueOnce(await env(), ctx, item);
+        if (value && value.ready) return completeValueOnce(await env(), ctx, item, lease);
         if (value) verdict = value.halt;
         // A saved rule create whose initial publication provably never left: sent once, fenced, then settled.
         const owed = unsentPublication(ctx, item, rec);
-        if (owed) verdict = owed.would.action === 'commit' ? await publishOnce(await env(), ctx, item, hintScope) : owed.would;
+        if (owed) verdict = owed.would.action === 'commit' ? await publishOnce(await env(), ctx, item, hintScope, lease) : owed.would;
         // A stop judged from this resolve's own read, with no publication owed, is explained too (#808): its note, and the
         // original id on the stop, which the haltOf of an empty verdict does not carry.
         else noteStop(hintScope, item, observation, verdict);
@@ -1374,6 +1381,8 @@ function protectedConfigurationPort({ spec, store, ctx, dataverse, solution, bin
       throw stop(read.state === 'present' ? CONFLICT_CODE : UNVERIFIED_CODE, `the ${kind} "${item.planned.key}" derived id is ${read.state === 'present' ? 'taken by a row no binding holds' : 'unreadable'}`, { kind, key: item.planned.key, id: rootId });
     },
     async run({ kind, key }, fn) {
+      const open = opening, managed = lease ? lease.managedPort : ctx.managedPort;
+      if (managed && !open) throw portSetRefusal(kind, key, 'create');
       hintScope.notes.delete(noteKey(kind, A.portKeyOf(kind, key)));
       const item = await locateItem(await env(), kind, key);
       let resumed = null;
@@ -1393,9 +1402,11 @@ function protectedConfigurationPort({ spec, store, ctx, dataverse, solution, bin
       const classify = B.createSetClassifier([{ token: attempt.token, planned }]);
       const label = `configuration create ${kind} ${planned.key}`;
       const scope = (send, acceptResult) => ctx.run({ attempts: [attempt], classify, deleteCode: B.DELETE_CODE, label, acceptResult }, send);
+      // Under a handed port: the primary push set through the operation's opener, the membership an ordinary set of its own.
+      const setArgs = (more) => ({ attempts: [attempt], classify, deleteCode: B.DELETE_CODE, label, ...more });
       const id = planned.plan.rows[0].id;
       const childIds = Object.fromEntries(planned.rows.filter((r) => r.slot !== null).map((r) => [r.slot, r.id]));
-      const pushed = await scope(() => fn({ id, childIds }), B.acceptResultFor(planned));
+      const pushed = await (open ? open(setArgs({ acceptResult: B.acceptResultFor(planned), artifact: { kind, id } }), (g) => fn({ id, childIds }, g)) : scope(() => fn({ id, childIds }), B.acceptResultFor(planned)));
       // An operation refused before its first request (nothing counted, nothing dispatched) leaves no attempt behind, and
       // so does one whose every request the service refused unstarted (#847, refusedUnsent); one that may have sent
       // anything keeps it for recovery (ctx.release refuses it). The stop below stands either way.
@@ -1429,8 +1440,8 @@ function protectedConfigurationPort({ spec, store, ctx, dataverse, solution, bin
       if (pushed.error) throw pushed.error;
       if (pushed.localError) throw stop(pushed.localError.code || UNVERIFIED_CODE, String(pushed.localError.message || pushed.localError), { kind, key: planned.key, id });
       if (!pushed.checked) throw stop('create-outcome-unknown', `the ${kind} "${planned.key}" create was not acknowledged`, { kind, key: planned.key, id });
-      const added = await addMissingMembers(dataverse, planned, scope);
-      if (added.error || added.localError) throw stop('create-outcome-unknown', `the ${kind} "${planned.key}" solution membership was not acknowledged`, { kind, key: planned.key, id });
+      const added = await addMissingMembers(dataverse, planned, managed ? (send) => setThroughPort(managed, setArgs(), send) : scope);
+      if (!added || added.error || added.localError) throw stop('create-outcome-unknown', `the ${kind} "${planned.key}" solution membership was not acknowledged`, { kind, key: planned.key, id });
       const observation = await B.observe(dataverse, planned);
       const [settled] = ctx.settle([{ token: attempt.token, observation }]);
       if (settled.verdict.action !== 'commit') {
@@ -1451,8 +1462,11 @@ function protectedConfigurationPort({ spec, store, ctx, dataverse, solution, bin
      * every shape the protected path cannot make, before anything was sent.
      */
     updates: (kind) => kind === 'customApi' || kind === 'environmentVariable' || kind === 'connectionReference',
-    async update({ kind, key, id }, fn) {
-      const item = await locateItem(await env(), kind, key);
+    async update({ kind, key, id }, fn, sink) {
+      const open = opening, managed = lease ? lease.managedPort : ctx.managedPort;
+      if (managed && !open) throw portSetRefusal(kind, key, 'edit');
+      // Only the seam hands a proof sink (an exact edit a build root's driver runs); today's route passes none.
+      const item = await locateItem(await env(), kind, key, open ? sink : undefined);
       const { planned } = item;
       const at = (item.state === 'bound' || (item.state === 'pending' && item.edit)) && planned.plan.rows[0].id === normalizeGuid(id);
       if (!at) throw stop(UNVERIFIED_CODE, `the ${kind} "${planned.key}" is not bound at ${normalizeGuid(id)}`, { kind, key: planned.key });
@@ -1484,9 +1498,10 @@ function protectedConfigurationPort({ spec, store, ctx, dataverse, solution, bin
       const label = `configuration edit ${kind} ${planned.key}`;
       const batch = apiBase ? { batch: { apiBase, solution: planned.solution } } : {};
       const scope = (send, acceptResult) => ctx.run({ attempts: [attempt], classify, deleteCode: B.DELETE_CODE, label, acceptResult, ...batch }, send);
+      const setArgs = (more) => ({ attempts: [attempt], classify, deleteCode: B.DELETE_CODE, label, ...more });
       const childIds = Object.fromEntries(planned.rows.filter((r) => r.slot !== null && r.mode === 'create').map((r) => [r.slot, r.id]));
       const rootId = planned.plan.rows[0].id;
-      const pushed = await scope(() => fn({ childIds }), B.acceptResultFor(planned));
+      const pushed = await (open ? open(setArgs({ acceptResult: B.acceptResultFor(planned), ...batch, artifact: { kind, id: rootId } }), (g) => fn({ childIds }, g)) : scope(() => fn({ childIds }), B.acceptResultFor(planned)));
       // As in run(): an edit the SDK refused before its first request — a Custom API label edit on an environment with
       // more than one language (CUSTOM_API_LABELS_UNSUPPORTED) — is released, so the next build plans from the committed
       // group whatever it declares; kept, it held the group for a declaration that is never sent.
@@ -1498,8 +1513,8 @@ function protectedConfigurationPort({ spec, store, ctx, dataverse, solution, bin
       if (pushed.error) throw pushed.error;
       if (pushed.localError) throw stop(pushed.localError.code || UNVERIFIED_CODE, String(pushed.localError.message || pushed.localError), { kind, key: planned.key, id: rootId });
       if (!pushed.checked) throw stop('create-outcome-unknown', `the ${kind} "${planned.key}" edit was not acknowledged`, { kind, key: planned.key, id: rootId });
-      const added = await addMissingMembers(dataverse, planned, scope);
-      if (added.error || added.localError) throw stop('create-outcome-unknown', `the ${kind} "${planned.key}" solution membership was not acknowledged`, { kind, key: planned.key, id: rootId });
+      const added = await addMissingMembers(dataverse, planned, managed ? (send) => setThroughPort(managed, setArgs(batch), send) : scope);
+      if (!added || added.error || added.localError) throw stop('create-outcome-unknown', `the ${kind} "${planned.key}" solution membership was not acknowledged`, { kind, key: planned.key, id: rootId });
       const [settled] = ctx.settle([{ token: attempt.token, observation: await B.observe(dataverse, planned) }]);
       if (settled.verdict.action !== 'commit') throw stop(settled.verdict.code || UNVERIFIED_CODE, settled.verdict.message || `the ${kind} "${planned.key}" edit was not proved`, { kind, key: planned.key, id: rootId });
       return { outcome: 'updated', id: rootId, childIds, result: pushed.value };
@@ -1510,6 +1525,8 @@ function protectedConfigurationPort({ spec, store, ctx, dataverse, solution, bin
   const hintScope = scopeOf(port, spec, store);
   hintScope.resolve = port.resolve;
   hintScope.run = port.run;
+  // The per-operation seam a build root's driver runs this port's own create and exact edit through (protectedOperationSeam).
+  sealOperationSeam(port, ctx, { run: port.run, update: port.update, read: (kind, id) => B.readConfigurationRow(dataverse, kind, id) }, (open) => { opening = open; }, lease);
   // Provenance is fixed when a method is replaced, never inferred from the methods found afterwards: a wrapper that puts
   // the original back before it calls it and then throws a stop of its own would otherwise look like the original when
   // the stop is formatted. So each method is an accessor that reads and writes exactly as a plain property does (the
@@ -1619,7 +1636,7 @@ function createProtectedConfiguration({ store, gate, ctx, apiBase = null, retire
     if (source && typeof source === 'object') owned.add(source);
     return source;
   };
-  return {
+  const hookup = {
     store,
     gate,
     ctx,
@@ -1633,6 +1650,9 @@ function createProtectedConfiguration({ store, gate, ctx, apiBase = null, retire
     // publicationHintOf. No request is made.
     publicationHint: (query) => publicationHintOf({ store, owned }, query),
   };
+  // The private way a build root's lease makes the same port with its own bindings (protectedLeasePort); port above is unchanged.
+  sealLeasePorts(hookup, ({ spec, dataverse, solution, bindings, sdk }, lease) => own(protectedConfigurationPort({ spec, store, ctx, dataverse, solution, bindings, apiBase, sdk }, lease)));
+  return hookup;
 }
 
 /**
@@ -1861,7 +1881,8 @@ module.exports = {
   optInObligations,
   pendingSweep,
   preflightProtectedConfiguration,
-  protectedConfigurationPort,
+  // One argument, as it always took: a lease's own bindings reach a port only through its hookup's sealed accessor.
+  protectedConfigurationPort: (args) => protectedConfigurationPort(args),
   protectedVerifyPort,
   restoreProofOf,
   slotOf,

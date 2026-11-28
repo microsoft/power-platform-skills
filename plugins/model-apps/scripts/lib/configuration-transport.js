@@ -10,7 +10,7 @@
 // refresh. For a create, a second send can make a second row; for a PATCH or a DELETE it can answer for the second
 // send and hide that the first one's outcome was never seen. Only the code that starts the write knows the request
 // belongs to this feature, so it opens the scope (`withConfigurationWrite`) around exactly that SDK call, and the
-// client asks `configurationSendOnce(method, url)` for every request it sends:
+// client asks `configurationSendOnce(method, url, scope)` for every request it sends:
 //   - inside the scope, every mutating request (POST, PATCH, PUT, DELETE; a POST to `/$batch` included) is sent once,
 //     and the first answer is handed to the SDK as it came, so a lost answer stays an unknown outcome;
 //   - inside the scope a GET keeps its ordinary retry: a read changes nothing;
@@ -21,28 +21,31 @@
 // See: https://nodejs.org/api/async_context.html#class-asynclocalstorage
 //
 // The build composes this predicate with any it already has (the translation export's), e.g.
-//   createAzHttpClient(env, { sendOnce: (m, u) => isTranslationExport(m, u) || configurationSendOnce(m, u) })
+//   createAzHttpClient(env, { sendOnce: (m, u, s) => isTranslationExport(m, u) || configurationSendOnce(m, u, s) })
 // so an earlier predicate is never replaced.
 
+// The rule itself is engine/context/configuration-scope.js, where the scope is a facet a caller puts on its client
+// explicitly (engine/context/request-scope.js). The client passes the request's explicit scope as the third argument;
+// when it names the configuration facet, it decides, and the ambient AsyncLocalStorage scope below is not asked.
+
 const { AsyncLocalStorage } = require('node:async_hooks');
+const engine = require('../../engine/context/configuration-scope.js');
 
 const scope = new AsyncLocalStorage();
-const MUTATING = new Set(['POST', 'PATCH', 'PUT', 'DELETE']);
 
 // Run `fn` inside the send-once scope and return (or throw) exactly what it does.
 function withConfigurationWrite(fn) {
   if (typeof fn !== 'function') throw new TypeError('withConfigurationWrite: fn must be a function');
-  return scope.run({ configurationWrite: true }, fn);
+  return scope.run(engine.CONFIGURATION_WRITE, fn);
 }
 
 // The HTTP client's question: must this request be sent exactly once? `url` is not inspected: inside the scope the
 // method alone decides, so a write the SDK sends on a path this module never heard of is still covered.
-function configurationSendOnce(method) {
-  const store = scope.getStore();
-  if (!store || store.configurationWrite !== true) return false;
-  return MUTATING.has(String(method).toUpperCase());
+function configurationSendOnce(method, url, explicitScope) {
+  const own = explicitScope && explicitScope.configurationWrite !== undefined ? explicitScope : scope.getStore();
+  return engine.configurationSendOnce(method, url, own);
 }
 
-const inConfigurationWrite = () => !!(scope.getStore() && scope.getStore().configurationWrite === true);
+const inConfigurationWrite = () => engine.inConfigurationScope(scope.getStore());
 
 module.exports = { withConfigurationWrite, configurationSendOnce, inConfigurationWrite };

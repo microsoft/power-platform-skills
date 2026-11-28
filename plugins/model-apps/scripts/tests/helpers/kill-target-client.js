@@ -1,12 +1,14 @@
 'use strict';
 // The test side of helpers/kill-target.js: starts one of its processes, reads what it says, and kills it the way a timeout or "End task" does.
 const { spawn, spawnSync } = require('node:child_process');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
 const TARGET = path.join(__dirname, 'kill-target.js');
 const { systemTool } = require('./windows-system-tools.js');
+const { untilPidGone } = require('./pid-gone.js');
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // How long a test waits for one thing a process should do — a line, a file, its end. Each takes well under a second on a workstation and
 // seconds on a busy CI runner; a test that waits minutes for each of several things outlives the CI job, which is then cancelled with
@@ -57,11 +59,29 @@ function armWatchdog() {
 }
 armWatchdog();
 
-// A pid that no process has: one that ran and ended just now.
+// A pid that no process has, and that none will be given while the test runs. It used to be the pid of a process that ran and ended just now, but
+// Windows hands a freed pid out again within seconds on a busy machine — often to the icacls or PowerShell that the code under test starts itself —
+// and the code then rightly kept what "the dead run" left, failing the test about one time in twenty under load. So the pid is one that no system
+// assigns: Linux never goes above 2^22 (PID_MAX_LIMIT, https://man7.org/linux/man-pages/man5/proc.5.html), macOS above 99999, and Windows hands out
+// small multiples of 4 (it ignores the low two bits, so pid+1 names the same process as pid — never offset a real pid). A random one in
+// [2^30, 2^31) keeps two calls apart and fits the 10 digits a workspace name holds (lib/temp-workspace.js pidOfName).
+// The probes are capped: a pid that answers (or EPERM, "it exists") is skipped, but a machine where none of DEAD_PID_PROBES answers "no such
+// process" is not one this can find a free pid on, and any other error says the probe itself is broken — either ends with an error, never a loop.
+const DEAD_PID_PROBES = 64;
 function deadPid() {
-  const ended = spawnSync(process.execPath, ['-e', ''], { windowsHide: true, timeout: 30000 });
-  if (!Number.isInteger(ended.pid) || ended.pid <= 0) throw new Error('a process that ends was not started');
-  return ended.pid;
+  let last = null;
+  for (let probe = 0; probe < DEAD_PID_PROBES; probe += 1) {
+    const pid = 2 ** 30 + 4 * crypto.randomInt(2 ** 28);
+    try {
+      process.kill(pid, 0);
+      last = `pid ${pid} names a running process`;
+    } catch (e) {
+      if (e && e.code === 'ESRCH') return pid;
+      if (!e || e.code !== 'EPERM') throw new Error(`deadPid: probing pid ${pid} failed unexpectedly: ${(e && (e.code || e.message)) || e}`, { cause: e });
+      last = `pid ${pid} answered EPERM`;
+    }
+  }
+  throw new Error(`deadPid: none of ${DEAD_PID_PROBES} pids in [2^30, 2^31) answered "no such process" (the last: ${last})`);
 }
 
 // What must end before a test's folder can go: the processes it started and the holds it took, per test, newest first.
@@ -113,9 +133,9 @@ function privateTempRoot(t) {
 const tempEnv = (root) => ({ TMPDIR: root, TEMP: root, TMP: root });
 
 // Starts `node kill-target.js ...args`. Registers the kill for when the test ends, so a test that fails half way does not leave a process running.
-function startTarget(t, args, { env = {} } = {}) {
+function startTarget(t, args, { env = {}, spawnChild = spawn } = {}) {
   if (shuttingDown) throw new Error(`kill-target-client: this test file is being ended by its watchdog; ${args[0]} is not started`);
-  const child = spawn(process.execPath, [TARGET, ...args], {
+  const child = spawnChild(process.execPath, [TARGET, ...args], {
     env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1', ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
     windowsHide: true,
@@ -128,6 +148,8 @@ function startTarget(t, args, { env = {} } = {}) {
   child.stderr.on('data', (chunk) => { err += chunk; });
   const exited = new Promise((resolve) => child.once('exit', (code, signal) => resolve({ code, signal })));
   let ended = false;
+  let closed = false;
+  child.once('close', () => { closed = true; });
   exited.then(() => { ended = true; armWatchdog(); });
   // Every wait on this process ends: a process that does not end in EXIT_WAIT_MS fails the wait with what it said, instead of
   // holding the test file open until the CI job's own limit cancels the whole run with nothing reported.
@@ -139,34 +161,51 @@ function startTarget(t, args, { env = {} } = {}) {
   const target = {
     pid: child.pid,
     get exited() { return ending(); },
-    lines: () => out.split('\n').filter(Boolean),
+    // A data event may end halfway through `workspace <path>`. Wait for the newline or the end of the pipe.
+    lines: () => (closed ? out : out.slice(0, out.lastIndexOf('\n') + 1)).split('\n').filter(Boolean),
     stderr: () => err,
-    // The first line that matches, waiting for it; fails, with what the process said, if it ends first or the time runs out.
-    async waitFor(pattern, ms = WAIT_MS) {
-      const until = Date.now() + ms;
-      for (;;) {
-        const line = target.lines().find((l) => pattern.test(l));
-        if (line !== undefined) return line;
-        if (ended) {
-          // `exit` can come before the last of its output has been read.
-          await pause(50);
-          const late = target.lines().find((l) => pattern.test(l));
-          if (late !== undefined) return late;
-          throw new Error(`the process ended before it said ${pattern}: ${JSON.stringify({ stdout: out, stderr: err })}`);
-        }
-        if (Date.now() > until) throw new Error(`the process did not say ${pattern} in ${ms} ms: ${JSON.stringify({ stdout: out, stderr: err })}`);
-        await pause(25);
-      }
+    // `exit` says nothing about whether Node has read the last output; only `close` does.
+    waitFor(pattern, ms = WAIT_MS) {
+      return new Promise((resolve, reject) => {
+        const fail = (why) => {
+          cleanup();
+          reject(new Error(`${why}: ${JSON.stringify({ stdout: out, stderr: err })}`));
+        };
+        const check = () => {
+          const line = target.lines().find((l) => pattern.test(l));
+          if (line !== undefined) {
+            cleanup();
+            resolve(line);
+          } else if (closed) {
+            fail(`the process ended before it said ${pattern}`);
+          }
+        };
+        const cleanup = () => {
+          clearTimeout(timer);
+          child.stdout.off('data', check);
+          child.off('close', check);
+        };
+        const timer = setTimeout(() => fail(`the process did not say ${pattern} in ${ms} ms`), ms);
+        child.stdout.on('data', check);
+        child.on('close', check);
+        check();
+      });
     },
     // SIGKILL cannot be caught. On Windows `kill` is TerminateProcess whatever the signal: the process gets no word either.
+    // Resolves once the process has ended AND its pid is free again: what a test does next — a sweep, a next run — takes over what the process left only
+    // when no process has that pid, and Windows can give it to another one first (helpers/pid-gone.js).
     async kill() {
       if (!ended) child.kill('SIGKILL');
-      return ending();
+      const how = await ending();
+      await untilPidGone(child.pid);
+      return how;
     },
     // A signal a program can handle, sent the way a parent or a timeout sends one — POSIX only: on Windows it is TerminateProcess, as above. Resolves with how the process ended: `{ code, signal }`.
     async signal(name) {
       if (!ended) child.kill(name);
-      return ending();
+      const how = await ending();
+      await untilPidGone(child.pid);
+      return how;
     },
   };
   started.push({ args, pid: child.pid, child, isEnded: () => ended, said: () => ({ stdout: out.slice(-1000), stderr: err.slice(-1000), ended }) });
@@ -178,7 +217,9 @@ function startTarget(t, args, { env = {} } = {}) {
   const finish = () => {
     finished = finished || (async () => {
       try {
-        await target.kill();
+        // Only the end: nothing that follows reads the pid.
+        if (!ended) child.kill('SIGKILL');
+        await ending();
       } finally {
         child.stdout.destroy();
         child.stderr.destroy();

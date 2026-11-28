@@ -14,7 +14,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const { validateAppSpec } = require('../lib/app-spec.js');
-const { validateProvisionInput } = require('../lib/provision-input.js');
+const { validateProvisionInput } = require('../../engine/features/tables/provision-input.js');
 const { provisionEntities } = require('../provision-entities.js');
 const { entityFromMetadata } = require('../download-model-app.js');
 const { BUILDING_PROFILES, column, nameColumn, appSpec, provisionInput, tail, watchedDeps } = require('./helpers/column-gate-specs.js');

@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { validateFormPageEmbeds, planFormPageEmbeds, applyFormPageEmbeds, requireEmbedsApplied, runFormPageEmbeds, pagesPhaseMissingForEmbeds, requirePagesPhaseForEmbeds, verifyFormPageEmbed, formEmbedsOfPage, PAGE_ROWSPAN } = require('../lib/form-page-embeds.js');
 const { createCreatesPortDouble } = require('./helpers/creates-port-double.js');
-const { createMakerSdk } = require('../vendor/cds-maker-sdk.cjs');
+const { createMakerSdk } = require('../lib/sdk-bundle.js');
 const { createHarness, seedForm, guid, clone } = require('./helpers/form-store-harness.js');
 
 const PAGE = guid(42);

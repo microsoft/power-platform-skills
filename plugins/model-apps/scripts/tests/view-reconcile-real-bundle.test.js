@@ -6,14 +6,14 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createRowTableServer } = require('./helpers/row-table-server.js');
 const { fakeManaged, fakePublication, fakeCreates, passThroughCreates, buildPublicationQueues } = require('./helpers/feature-ports.js');
-const { settledPublications } = require('../lib/reconcile-common.js');
+const { settledPublications } = require('../../engine/contract/declared-reconcile.js');
 const {
   isDeclaredView,
   compileViewIntent,
   viewCreateArtifact,
   planViewReconcile,
   applyViewReconcile,
-} = require('../lib/view-reconcile.js');
+} = require('../../engine/features/views/reconcile.js');
 
 const VID = '22222222-0000-4000-8000-000000000001';
 const LAYOUT = '<grid name="resultset" object="2" jump="fullname" select="1" icon="1" preview="1"><row name="result" id="contactid"><cell name="fullname" width="300" disableSorting="1" /><cell name="emailaddress1" width="150" /></row></grid>';
@@ -338,6 +338,24 @@ test('a created view that cannot be read back stays unknown and records no guess
   // the maker's adoption decision, which the earlier unknown outcome asked for.
   assert.deepEqual(again.result.unchanged.map((u) => u.id), [id]);
   assert.deepEqual(again.result.managedBindings, []);
+});
+
+test('a view create whose answer was lost says the row may exist and no second create was sent; a refused create says only this attempt wrote nothing', async () => {
+  const view = { entity: 'account', name: 'New view', reconcile: 'declared', activeOnly: false, columns: ['name'] };
+  const outcome = async (push) => {
+    const srv = createRowTableServer({ tables: { savedqueries: 'savedqueryid' } });
+    const sdk = await srv.newSdk();
+    const ctx = { managed: fakeManaged(), creates: passThroughCreates() };
+    const plan = await planViewReconcile({ view, sdk }, ctx);
+    const pushing = new Proxy(sdk, { get(t, p) { return p === 'pushArtifact' ? push : (typeof t[p] === 'function' ? t[p].bind(t) : t[p]); } });
+    return (await applyViewReconcile(plan, { sdk: pushing }, ctx));
+  };
+  const lost = await outcome(async () => { throw new Error('Request failed: socket hang up'); });
+  assert.deepEqual(lost.unknown.map((u) => [u.code, u.message]), [['view-write-unknown', 'The create did not return a usable answer. The row may exist; no second create was sent. Check the table\'s views']]);
+  assert.deepEqual(lost.refused, []);
+  const refused = await outcome(async () => ({ saved: false }));
+  assert.deepEqual(refused.refused.map((r) => [r.code, r.message]), [['view-create-refused', 'this attempt did not create the view; it wrote nothing']]);
+  for (const r of [...lost.unknown, ...refused.refused]) assert.doesNotMatch(r.message, /nothing was written/);
 });
 
 // Publication follows settlement: a created view whose result carries an unknown leaves nothing in the

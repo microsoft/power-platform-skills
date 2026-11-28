@@ -23,7 +23,12 @@
 
 const { odataLit } = require('./odata.js');
 const { serviceCodeOf } = require('./retry-policy.js');
-const { SYSTEM_ADMIN_PROFILE_ID, SYSTEM_ADMIN_PROFILE_NAME, isAuthorized, emptyFeatureResult } = require('./schema-feature-contract.js');
+// pushFailed is the one rule for a push that failed by value.
+const { pushFailed } = require('./push-outcome.js');
+// The teardown's kept-profile notes are the engine's (engine/contract/field-security-notes.js): the command line and the engine's
+// teardown preview name the same profiles in the same words.
+const { fieldSecurityTeardownNotes } = require('../../engine/contract/field-security-notes.js');
+const { SYSTEM_ADMIN_PROFILE_ID, SYSTEM_ADMIN_PROFILE_NAME, isAuthorized, emptyFeatureResult } = require('../../engine/features/tables/schema-feature-contract.js');
 
 const lower = (v) => String(v == null ? '' : v).toLowerCase();
 const KIND = 'fieldSecurityProfile';
@@ -320,8 +325,7 @@ async function applyFieldSecurity(plan, ctx) {
           permissions: desired.permissions.map((x) => ({ ...x, ...(childIds && childIds[`${x.table}.${x.column}`] ? { id: childIds[`${x.table}.${x.column}`] } : {}) })),
         });
         const answer = await ctx.sdk.pushArtifact(KIND, id);
-        // Lazily: entity-provision requires this module, and pushFailed is the one rule for a push that failed by value.
-        if (require('./entity-provision.js').pushFailed(answer)) {
+        if (pushFailed(answer)) {
           const err = new Error(`the profile '${desired.name}' was not saved`);
           err.code = 'FIELD_SECURITY_PROFILE_NOT_SAVED';
           throw err;
@@ -453,18 +457,6 @@ async function verifyFieldSecurity(spec, ctx) {
     }
   }
   return checks;
-}
-
-// A teardown never deletes a field security profile: users and teams can hold one beyond this app, and a profile found by name may
-// be someone else's (planFieldSecurity adopts an exact match). So each declared profile is named as kept — its name only, never its
-// permissions or who holds it — the way the configuration items are (configuration-artifacts.js configurationTeardownNotes). A name
-// is quoted because a profile's name is free text with spaces ("HR Confidential"). The spec gate has already refused the platform's
-// System Administrator profile, so every name here is one the build may have created.
-function fieldSecurityTeardownNotes(spec) {
-  const profiles = spec && Array.isArray(spec.fieldSecurityProfiles) ? spec.fieldSecurityProfiles : [];
-  return profiles
-    .filter((p) => p && typeof p.name === 'string' && p.name.trim())
-    .map((p) => `field security profile "${p.name}" kept: a teardown does not delete field security profiles, which users and teams can hold beyond this app; remove it yourself once no one needs it`);
 }
 
 module.exports = {

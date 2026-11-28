@@ -1,11 +1,11 @@
 'use strict';
-// lib/batch-request.js: a multipart `$batch` REQUEST read the way the service reads it — the delimiters its Content-Type declares, a change set one level down, one
-// HTTP request in each part — or refused with the reason it cannot be read. The reader exists so that the guard of lib/app-header-text.js can see which rows a raw change
+// engine/codec/batch.js: a multipart `$batch` REQUEST read the way the service reads it — the delimiters its Content-Type declares, a change set one level down, one
+// HTTP request in each part — or refused with the reason it cannot be read. The reader exists so that the guard of engine/transport/app-header-writes.js can see which rows a raw change
 // set writes before it leaves the process; these tests pin what it accepts (the SDK's own rendering, the platform's documented layout and the spellings of it that are
 // still the same batch) and what it refuses (anything the guard could not be sure it reads as the service does).
 const test = require('node:test');
 const assert = require('node:assert');
-const { readBatchRequest } = require('../lib/batch-request.js');
+const { readBatchRequest } = require('../../engine/codec/batch.js');
 const { API, APP, renderChangeSet, renderDocumentedBatch } = require('./helpers/batch-bodies.js');
 
 const ROW = `${API}/appmodules(${APP})`;

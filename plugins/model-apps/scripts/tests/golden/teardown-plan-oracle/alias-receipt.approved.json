@@ -1,0 +1,9 @@
+{
+  "case": "alias-receipt",
+  "differences": [
+    "scratch",
+    "refused"
+  ],
+  "why": "The capitalisation of PAGE-OWNERSHIP.created.0e64e96b7c4dbc690d2aa4b98c1295265f60d474855ae011f522387fbcc95800.json differs from the name a build writes; check its original filename in a backup of this workspace before renaming it.",
+  "recordSha256": "19f6fc9035011533e4229910e07b896f47bc8c553282b4da759fa1645275bce8"
+}

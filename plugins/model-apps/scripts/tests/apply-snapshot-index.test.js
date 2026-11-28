@@ -1,7 +1,7 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { indexArtifacts } = require('../lib/apply-snapshot-index.js');
+const { indexArtifacts } = require('../../engine/build/changed-only/snapshot-index.js');
 
 function spec() {
   return {
@@ -81,7 +81,7 @@ test('optional projection hashes + sitemap hash are recorded when provided', () 
 
 test('missing/empty created maps are defensive (no throw, empty submaps)', () => {
   const a = indexArtifacts(spec(), {});
-  // `pages` (and `dashboards`) are null-prototype maps (lib/own-keys.js: a page's key can be `constructor`), so their entries are compared.
+  // `pages` (and `dashboards`) are null-prototype maps (engine/support/own-keys.js: a page's key can be `constructor`), so their entries are compared.
   assert.deepStrictEqual({ ...a.pages }, {});
   assert.deepStrictEqual(a.views, {});
   assert.deepStrictEqual(a.app, {});

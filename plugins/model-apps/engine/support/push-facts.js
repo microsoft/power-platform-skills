@@ -1,0 +1,137 @@
+'use strict';
+// What a push's consumers read of the facts the push-result adapter (engine/compat/push-result.js) leaves beside the legacy
+// fields. The adapter is wired in only for an SDK that answers typed outcomes; on the vendored bundle no result and no error
+// carries `pushFacts`, so every reader here answers "no facts" (null, false, []) and each consumer keeps exactly what it did.
+//
+// The facts are non-enumerable and frozen, on a result row or on a thrown error:
+//   { type, id, outcome, local?, followUp?, effects?, knownEffects?, primary?, publish?, publishScope?, reason?, error?, resend? }
+// e.g. a lost answer:          { type: 'view', id: '<id>', outcome: 'unknown', primary: 'unknown', knownEffects: [], resend: 'never' }
+//      saved, not recorded:    { type: 'view', id: '<id>', outcome: 'saved', local: { kind: 'notRecorded', error }, resend: 'never' }
+//      a later-row conflict:   { type: 'businessRule', id: '<id>', outcome: 'partial', primary: 'committed', effects: [ … ] }
+// and a deferred enrichment record carries `{ results, reconciliationRequired: [{ type, id }] }` instead.
+//
+// A consumer may wrap the error it was handed (a BuildHalt, a create annotation, an `Error` with a `cause`), so an error's facts
+// are looked for down its `cause` chain. Everything is read through own data-property descriptors: a getter is never run, and an
+// inherited or accessor `pushFacts` is no fact at all.
+
+const MAX_DEPTH = 8;
+
+function own(value, key) {
+  if (value === null || (typeof value !== 'object' && typeof value !== 'function')) return undefined;
+  try {
+    const d = Object.getOwnPropertyDescriptor(value, key);
+    return d && Object.prototype.hasOwnProperty.call(d, 'value') ? d.value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function* chain(value) {
+  let current = value;
+  for (let depth = 0; current !== null && current !== undefined && depth < MAX_DEPTH; depth += 1) {
+    yield current;
+    current = own(current, 'cause');
+  }
+}
+
+const factsHere = (value) => {
+  const facts = own(value, 'pushFacts');
+  return facts && typeof facts === 'object' && typeof own(facts, 'outcome') === 'string' ? facts : null;
+};
+
+/** The push facts of a result row, or of an error or any error beneath it; null when there are none (the vendored bundle). */
+function pushFactsOf(value) {
+  for (const link of chain(value)) {
+    const facts = factsHere(link);
+    if (facts) return facts;
+  }
+  return null;
+}
+
+/**
+ * Whether the push behind `value` must never be sent again: a write whose answer was lost (`unknown`), a write the server holds
+ * and the workspace did not record (`local.kind: 'notRecorded'`), or an answer the adapter could not read. Any link of the
+ * cause chain saying so is enough; nothing here ever says the opposite.
+ */
+function neverResend(value) {
+  for (const link of chain(value)) {
+    const facts = factsHere(link);
+    if (facts && own(facts, 'resend') === 'never') return true;
+  }
+  return false;
+}
+
+/** Whether the local workspace did not record what the server answered. */
+function notRecorded(facts) {
+  const local = own(facts, 'local');
+  return own(local, 'kind') === 'notRecorded';
+}
+
+/**
+ * Whether these facts prove a write that created the row: a save, or a partial push whose primary write committed. An adopted
+ * or unchanged answer wrote nothing (the row was already there), and an unknown one proves nothing.
+ */
+function createdEvidence(facts) {
+  if (!facts) return false;
+  const outcome = own(facts, 'outcome');
+  return outcome === 'saved' || (outcome === 'partial' && own(facts, 'primary') === 'committed');
+}
+
+/** Whether these facts say the push wrote nothing new: the row was adopted as it stood, or already held the change. */
+function wroteNothing(facts) {
+  const outcome = own(facts, 'outcome');
+  return outcome === 'adopted' || outcome === 'unchanged';
+}
+
+/** The mutations the facts say committed (a partial's `effects`, or what an unknown's `knownEffects` saw), as plain records. */
+function committedEffects(facts) {
+  const list = own(facts, 'effects') || own(facts, 'knownEffects');
+  return Array.isArray(list) ? list.filter((e) => e && typeof e === 'object') : [];
+}
+
+/** Each committed effect in words, as "<phase> <operation> <targetId>" (the parts present). */
+function committedEffectWords(facts) {
+  return committedEffects(facts).map((e) => [e.phase, e.operation, e.targetId].filter((part) => typeof part === 'string' && part).join(' '));
+}
+
+/**
+ * Whether a push answered as not saved may nevertheless have written to the server: its facts (on the row, or on the error it
+ * carries) say partial or unknown, list a committed effect, or forbid sending it again. A refusal with zero writes, and anything
+ * without facts (the vendored bundle), is false.
+ */
+function mayHaveWritten(value) {
+  for (const v of [value, own(value, 'error')]) {
+    if (neverResend(v)) return true;
+    const facts = pushFactsOf(v);
+    if (!facts) continue;
+    const outcome = own(facts, 'outcome');
+    if (outcome === 'partial' || outcome === 'unknown' || committedEffects(facts).length) return true;
+  }
+  return false;
+}
+
+/** The views a deferred default-view enrichment record says were saved and are not recorded by the workspace; [] when none. */
+function reconciliationRequiredOf(record) {
+  const facts = own(record, 'pushFacts');
+  const list = own(facts, 'reconciliationRequired');
+  if (!Array.isArray(list)) return [];
+  return list.filter((a) => a && typeof own(a, 'id') === 'string').map((a) => ({ type: own(a, 'type') || 'view', id: own(a, 'id') }));
+}
+
+/**
+ * The ids of the views a deferred default-view enrichment record (or the receipt an enrichment's error carries) cannot vouch for:
+ * each its pendingPublish marks reconciliation required, then each result that was not saved and may nevertheless have written
+ * (unknown, saved and not recorded, partial). A publish of their table would put a state nobody has reviewed live, so a caller
+ * withholds the whole table's. [] for a record without facts (the vendored bundle), which keeps each caller exactly as it was.
+ */
+function unsettledEnrichmentOf(record) {
+  const ids = reconciliationRequiredOf(record).map((a) => a.id);
+  const results = own(record, 'results');
+  for (const row of Array.isArray(results) ? results : []) {
+    const id = own(row, 'id');
+    if (own(row, 'saved') !== true && mayHaveWritten(row) && typeof id === 'string' && !ids.includes(id)) ids.push(id);
+  }
+  return ids;
+}
+
+module.exports = { pushFactsOf, neverResend, notRecorded, createdEvidence, wroteNothing, committedEffects, committedEffectWords, mayHaveWritten, reconciliationRequiredOf, unsettledEnrichmentOf };

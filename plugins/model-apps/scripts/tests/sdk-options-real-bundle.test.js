@@ -43,10 +43,11 @@ const { seedForeignWork, FOREIGN } = require('./helpers/lifecycle-harness.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const makerSdk = require('../lib/maker-sdk.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
 
 // Every option the scripts pass to createMakerSdk, and where its effect is pinned. Alphabetical, one per line.
 const SKILL_FACTORY_OPTIONS = {
+  callEntryOf: 'engine/tests/gate-claim-ownership.test.js — the SDK of a gate run opens each of its own calls at the client\'s call entry; sdk-v1-over-v2-slice.test.js — without it an ungated client is touched as before',
   createRecovery: 'form-create-recovery-real-bundle.test.js — a lost-answer Main form create is adopted with it, and halts without it',
   httpClient: 'every real-bundle test — the transport',
   instanceUrl: 'every real-bundle test — the environment the requests go to',

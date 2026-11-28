@@ -11,6 +11,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { loadCli } = require('./cli-harness.js');
+const { ambientBuildRequires } = require('./ambient-build-route.js');
 
 const SCRIPTS = path.join(__dirname, '..', '..');
 
@@ -33,6 +34,10 @@ function runCommand(spec, { org, appDir, apply = true, argv = ['--stage', 'data'
       // The changed-only flow's live identity (a WhoAmI and an app lookup the org does not model).
       './lib/changed-only-flow.js': { ...require('../../lib/changed-only-flow.js'), resolveLiveIdentity: async () => (typeof liveIdentity === 'function' ? liveIdentity() : liveIdentity || null) },
       './lib/entity-provision.js': { ...require('../../lib/entity-provision.js'), resolveAuthoringLanguage: async () => 1033 },
+      // The connections a declared reference may be bound to (build-model-app.js `connections`). The real read asks the Azure CLI for
+      // two tokens and then falls back to `pac connection list`: on a signed-in machine that is a real token and a real pac call, on a
+      // CI runner a failure. A failed read is what the build already meets there (the binding stays unproven), so it is answered here.
+      './list-connections.js': { ...require('../../list-connections.js'), readConnections: async () => { throw new Error('the connections are not read in this test'); } },
       './lib/sdk-http-client.js': {
         ...realHttp,
         createAzHttpClient: (env, o = {}) => realHttp.createAzHttpClient(env, { ...o, getToken: () => 'test-token-0123456789abcdef', request: (req) => org.request(req), sleep: async () => {} }),
@@ -59,6 +64,8 @@ function runCommand(spec, { org, appDir, apply = true, argv = ['--stage', 'data'
       },
       './lib/genpage-sdk.js': { ...require('../../lib/genpage-sdk.js'), makeGenpageSdk: () => ({ dispose: async () => ({ left: [] }) }) },
       './lib/telemetry/skill-completed.js': { ...require('../../lib/telemetry/skill-completed.js'), emitSkillCompleted: async () => {} },
+      // The client and SDKs above are the ambient host's, so the command's selection is made on that route.
+      ...ambientBuildRequires(),
     },
   });
   return (async () => {

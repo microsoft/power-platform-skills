@@ -4,7 +4,7 @@
 // stateful fake Dataverse the lifecycle tests share. Pinned here: nothing but GETs reaches the environment, a write
 // attempt is refused before it is sent and makes the result untrustworthy, a stale token is reported as stale (not
 // ready), a failed read is a per-item finding (never "absent" and never a reason to call the others ready), a row
-// artifact whose write plan the SDK cannot evaluate is never ready, a schema step is not dressed up as an artifact
+// artifact is ready only when a read proved it absent (a failed read leaves it unknown, never ready), a schema step is not dressed up as an artifact
 // preview, and the build's own workspace is not touched.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -15,7 +15,7 @@ const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness } = require('./helpers/lifecycle-harness.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const pp = require('../lib/push-preview.js');
-const { readOnlyHttpClient, READ_ONLY_WRITE_REFUSED, findingOf, publicError } = require('../lib/readonly-operations.js');
+const { readOnlyHttpClient, READ_ONLY_WRITE_REFUSED, findingOf, publicError } = require('../../engine/support/readonly-operations.js');
 const bar = require('./helpers/command-bar-org.js');
 
 const TOKEN = 'x'.repeat(48);
@@ -232,14 +232,44 @@ test('real bundle: a create previews as create/absent; a failed fetch is that it
   assert.equal(e.org.find('savedqueries', (v) => v.name === 'New view').length, 0, 'nothing was created');
 });
 
-test('real bundle: a row artifact whose write plan the SDK cannot evaluate is never ready (unknown, writePlan not evaluated)', async () => {
-  const e = await env();
-  const mark = e.org.requests.length;
-  const res = await pp.runPushPreview({ ...e.options, items: [{ key: 'ev', type: 'environmentVariable', create: { schemaName: 'contoso_Setting', displayName: 'Setting', type: 'string' } }] });
-  assert.deepEqual(nonGets(e.org, mark), []);
-  const [p] = res.previews;
-  assert.notEqual(p.outcome, 'ready');
-  assert.ok(p.notEvaluated.includes('writePlan'), JSON.stringify(p));
+// The v2 SDK evaluates every registered kind's write plan, a row artifact included: an environment variable's create reads
+// whether the definition already exists. So the row artifact is ready only on a read that proved it absent; when that read
+// fails the guard is not evaluated, the preview is unknown — never ready — and the run is not all evaluated.
+test('real bundle: a row artifact is ready only when its existence read proves it absent; a failed read leaves it unknown, never ready', async () => {
+  const org = createLifecycleOrg({ configuration: true });
+  const harness = createLifecycleHarness(org, makeTempDir('push-preview-row-'));
+  const built = await harness.measure(() => harness.build(spec));
+  if (built.error) throw built.error;
+  assert.equal(built.value.result.ok, true, JSON.stringify(built.value.result.errors));
+  const DEFINITIONS = /^\/environmentvariabledefinitions\?/;
+  let failReads = false;
+  const request = async (req) => {
+    const where = decodeURIComponent(new URL(req.url).pathname + new URL(req.url).search).replace(/^\/api\/data\/v9\.\d+/, '');
+    if (failReads && req.method === 'GET' && DEFINITIONS.test(where)) return { statusCode: 500, headers: {}, body: JSON.stringify({ error: { code: '0x80040216', message: 'An unexpected error occurred.' } }) };
+    return org.request(req);
+  };
+  const client = createAzHttpClient(org.origin, { getToken: () => TOKEN, request, sleep: async () => {} });
+  const items = [{ key: 'ev', type: 'environmentVariable', create: { schemaName: 'contoso_Setting', displayName: 'Setting', type: 'string' } }];
+  const options = { env: org.origin, httpClient: client, solutionUniqueName: 'ContosoTickets', languageCode: 1033, items };
+
+  let mark = org.requests.length;
+  const absent = await pp.runPushPreview(options);
+  assert.deepEqual(nonGets(org, mark), []);
+  assert.ok(org.requests.slice(mark).some((r) => DEFINITIONS.test(r.path)), 'the existence of the definition was read');
+  const [a] = absent.previews;
+  assert.deepEqual([a.action, a.outcome, a.concurrency.verdict, a.notEvaluated], ['create', 'ready', 'absent', []], JSON.stringify(a));
+  assert.equal(absent.allEvaluated, true);
+
+  failReads = true;
+  mark = org.requests.length;
+  const failed = await pp.runPushPreview(options);
+  assert.deepEqual(nonGets(org, mark), []);
+  const [f] = failed.previews;
+  assert.equal(f.outcome, 'unknown', JSON.stringify(f));
+  assert.ok(f.notEvaluated.includes('existence'), JSON.stringify(f));
+  assert.notEqual(f.concurrency.verdict, 'absent', 'a failed read is never "absent"');
+  assert.equal(failed.allEvaluated, false);
+  assert.equal(org.find('environmentvariabledefinitions', () => true).length, 0, 'nothing was created');
 });
 
 test('real bundle: batch mode previews exactly the prepared dirty set, and the build\u2019s own workspace is untouched', async () => {

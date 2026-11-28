@@ -5,14 +5,14 @@
 //
 // Usage:
 //   node provision-entities.js --env <orgUrl> --input @<path> [--apply] [--sample-data] [--language-code|--languageCode <lcid>]
-const fs = require('node:fs');
 const path = require('node:path');
-const { validateProvisionInput } = require('./lib/provision-input.js');
+const { validateProvisionInput } = require('../engine/features/tables/provision-input.js');
 const { makeRunner, provisionSolution, provisionDataModel, provisionSampleData, relationshipsInCreateOrder, checkLocalizedLabelLanguages } = require('./lib/entity-provision.js');
 const { quickCreateEnabledFor, normalizeLanguageCode, askedPrimaryNameLength, keyWaitsForNameLength } = require('./lib/app-spec.js');
 const { createAzHttpClient } = require('./lib/sdk-http-client.js');
-const { parseArgs, validateFlags, readAliasedFlag, readJsonArg, emitResult, readProvisionedLanguages } = require('./lib/dataverse-auth.js');
-const { makeTempWorkspace } = require('./lib/temp-workspace.js');
+const { nodeTransport } = require('./host/node-transport.js');
+const { parseArgs, validateFlags, readAliasedFlag, readJsonArg, emitResult, readProvisionedLanguages, dataverseRequest } = require('./lib/dataverse-auth.js');
+const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 
 // Construct the SDK against the vendored bundle + an az-token HttpClient. Two clients:
@@ -22,13 +22,13 @@ const { makeWritesBlocking } = require('./lib/output-redaction.js');
 //                  fetchEntityMetadata/queryRecords).
 async function makeSdk(env, input) {
   const { createMakerSdk, createNodeWorkspaceStorage } = require('./lib/maker-sdk.js');
-  const httpClient = createAzHttpClient(env);
+  const httpClient = createAzHttpClient(env, nodeTransport(env));
   const sdkTempDir = makeTempWorkspace('provision-');
   const provisionTempDir = makeTempWorkspace('provision-');
-  const cleanup = () => {
-    fs.rmSync(sdkTempDir, { recursive: true, force: true });
-    fs.rmSync(provisionTempDir, { recursive: true, force: true });
-  };
+  // Both instances are ended before their folders go (lib/temp-workspace.js sdkWorkspace).
+  const { holdSdk, cleanup } = sdkWorkspace([sdkTempDir, provisionTempDir]);
+  let sdk;
+  let provision;
   // Everything fallible after the directories exist runs INSIDE this guard, because the caller's
   // `finally { cleanup() }` only becomes reachable once this function RETURNS — so anything that
   // throws before the return strands both temp directories for the life of the machine.
@@ -38,17 +38,15 @@ async function makeSdk(env, input) {
   // touches the filesystem and can fail on its own. Guarding only the init left the first
   // construction outside the net. Matches provision-solution.js and ai-preflight.js, which already
   // keep construction inside their protected region for this exact reason.
-  let sdk;
-  let provision;
   try {
-    sdk = createMakerSdk({
+    sdk = holdSdk(createMakerSdk({
       workspaceStorage: createNodeWorkspaceStorage(sdkTempDir),
       instanceUrl: env,
       httpClient,
       solutionUniqueName: input.solution && input.solution.uniqueName,
-    });
+    }));
     await sdk.initWorkspace();
-    provision = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(provisionTempDir), instanceUrl: env, httpClient });
+    provision = holdSdk(createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(provisionTempDir), instanceUrl: env, httpClient }));
     await provision.initWorkspace();
   } catch (err) {
     cleanup();
@@ -371,7 +369,7 @@ async function main() {
       provision,
       // Only consulted for an explicit override, and any failure resolves to null so a build never
       // breaks on the diagnostic itself.
-      provisionedLanguages: () => readProvisionedLanguages(env),
+      provisionedLanguages: () => readProvisionedLanguages(env, (u, method, apiPath, body, options) => dataverseRequest(u, method, apiPath, body, { ...options, ...nodeTransport(u) })),
     };
 
     r = await provisionEntities(input, opts, deps);

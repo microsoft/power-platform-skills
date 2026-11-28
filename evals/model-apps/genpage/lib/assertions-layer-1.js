@@ -29,12 +29,12 @@ const { preservationProblems } = require('./preservation-contract.js');
 const { columnProblems } = require('./column-contract.js');
 const { escapeRe } = require('./source-evidence.js');
 const evidence = require('./expectation-evidence.js');
-const { blankLiterals } = require('../../../../plugins/model-apps/scripts/lib/source-literals.js');
+const { blankLiterals } = require('../../../../plugins/model-apps/engine/features/pages/source-literals.js');
 const { planTargets, sha256 } = require('../../../../plugins/model-apps/scripts/genpage-plan-provenance.js');
 // The gate provision-entities.js puts its input through, so an input the plugin would refuse is never graded as written right.
-const { validateProvisionInput } = require('../../../../plugins/model-apps/scripts/lib/provision-input.js');
+const { validateProvisionInput } = require('../../../../plugins/model-apps/engine/features/tables/provision-input.js');
 // How the plugin reads a choice option: a label (a string or a language map) numbered by its place, or an explicit `{ value, label }`.
-const { normalizeChoiceOptions, CHOICE_VALUE_BASE } = require('../../../../plugins/model-apps/scripts/lib/schema-feature-contract.js');
+const { normalizeChoiceOptions, CHOICE_VALUE_BASE } = require('../../../../plugins/model-apps/engine/features/tables/schema-feature-contract.js');
 const {
   writtenSemanticsProblems, readWrittenSemantics, readPreviewSemantics, requiredContractProblems, compareSemantics, semanticRecord,
   lookupEvidenceProblems, normalizeValue,

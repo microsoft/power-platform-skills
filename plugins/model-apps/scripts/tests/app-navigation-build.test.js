@@ -830,10 +830,10 @@ test('an existing app with an appShell that has no areas is refused by the navig
   } finally { fs.rmSync(appDir, { recursive: true, force: true }); }
 });
 
-// app.theme (Preview) on the two app-step shapes only this harness builds. lib/app-theme.js applyDeclaredAppTheme is
+// app.theme (Preview) on the two app-step shapes only this harness builds. engine/features/app/app-theme.js applyDeclaredAppTheme is
 // replaced by a recorder that queues the app's publication as the real one does, and verifyAppTheme (the build's read-back
 // after the paying publication) by one that records the call and answers live; app-theme-wiring.test.js has the rest.
-const appTheme = require('../lib/app-theme.js');
+const appTheme = require('../../engine/features/app/app-theme.js');
 function recordTheme(t, calls) {
   t.mock.method(appTheme, 'applyDeclaredAppTheme', async (spec, ctx) => {
     calls.push(['theme', ctx.appId]);

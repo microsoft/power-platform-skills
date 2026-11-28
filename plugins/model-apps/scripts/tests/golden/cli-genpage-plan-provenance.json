@@ -1,0 +1,285 @@
+{
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"Usage: node genpage-plan-provenance.js prepare --plan <path> OR verify --plan <path> --approved @<approved-plan-file> [--require-assumptions] [--require-observed-lookups --lookup-metadata <lookup-metadata.json>]\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/prepare-stray-argument": {
+    "argv": [
+      "prepare",
+      "stray"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"unexpected argument 'stray' — Usage: node genpage-plan-provenance.js prepare --plan <path> OR verify --plan <path> --approved @<approved-plan-file> [--require-assumptions] [--require-observed-lookups --lookup-metadata <lookup-metadata.json>]\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/prepare-unknown-flag": {
+    "argv": [
+      "prepare",
+      "--bogus"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"unknown flag --bogus — Usage: node genpage-plan-provenance.js prepare --plan <path> OR verify --plan <path> --approved @<approved-plan-file> [--require-assumptions] [--require-observed-lookups --lookup-metadata <lookup-metadata.json>]\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/prepare-with-verify-flag": {
+    "argv": [
+      "prepare",
+      "--plan",
+      "wd/genpage-plan.md",
+      "--require-assumptions"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"prepare takes --plan only — Usage: node genpage-plan-provenance.js prepare --plan <path> OR verify --plan <path> --approved @<approved-plan-file> [--require-assumptions] [--require-observed-lookups --lookup-metadata <lookup-metadata.json>]\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/prepare-without-plan": {
+    "argv": [
+      "prepare"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"error\":\"--plan is required\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/unknown-command": {
+    "argv": [
+      "frobnicate"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"Usage: node genpage-plan-provenance.js prepare --plan <path> OR verify --plan <path> --approved @<approved-plan-file> [--require-assumptions] [--require-observed-lookups --lookup-metadata <lookup-metadata.json>]\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/verify-approved-is-a-folder": {
+    "argv": [
+      "verify",
+      "--plan",
+      "wd/genpage-plan.md",
+      "--approved",
+      "@wd"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"action\":\"verify\",\"error\":\"could not read the approved plan: <RUN>/wd is not a regular file (a link, junction or folder) — the approved plan must be written in place\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/verify-approved-not-found": {
+    "argv": [
+      "verify",
+      "--plan",
+      "wd/genpage-plan.md",
+      "--approved",
+      "@wd/missing.md"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"action\":\"verify\",\"error\":\"could not read the approved plan: ENOENT: no such file or directory, lstat '<RUN>/wd/missing.md'\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/verify-lookup-metadata-not-found": {
+    "argv": [
+      "verify",
+      "--plan",
+      "wd/genpage-plan.md",
+      "--approved",
+      "@wd/.approved-genpage-plan.md",
+      "--lookup-metadata",
+      "wd/none.json"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"action\":\"verify\",\"planPath\":\"<RUN>/wd/genpage-plan.md\",\"approvedTargets\":[\"account-list.tsx\"],\"writtenTargets\":[\"account-list.tsx\"],\"writtenHash\":\"e9e0f6394b9f0609e1e636e541a916cec5ff1897fb1e99dd37debaf643a4636c\",\"semanticProblems\":[\"could not read the lookup metadata evidence: ENOENT: no such file or directory, lstat '<RUN>/wd/none.json'\"],\"error\":\"the written plan's semantic records are not the approved ones: could not read the lookup metadata evidence: ENOENT: no such file or directory, lstat '<RUN>/wd/none.json'\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/verify-lookup-metadata-unparseable": {
+    "argv": [
+      "verify",
+      "--plan",
+      "wd/genpage-plan.md",
+      "--approved",
+      "@wd/.approved-genpage-plan.md",
+      "--lookup-metadata",
+      "wd/bad.json"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"action\":\"verify\",\"planPath\":\"<RUN>/wd/genpage-plan.md\",\"approvedTargets\":[\"account-list.tsx\"],\"writtenTargets\":[\"account-list.tsx\"],\"writtenHash\":\"e9e0f6394b9f0609e1e636e541a916cec5ff1897fb1e99dd37debaf643a4636c\",\"semanticProblems\":[\"could not read the lookup metadata evidence: <JSON.parse error>\"],\"error\":\"the written plan's semantic records are not the approved ones: could not read the lookup metadata evidence: <JSON.parse error>\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/verify-lookup-metadata-without-value": {
+    "argv": [
+      "verify",
+      "--plan",
+      "wd/genpage-plan.md",
+      "--approved",
+      "@wd/.approved-genpage-plan.md",
+      "--lookup-metadata"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"--lookup-metadata needs a path — Usage: node genpage-plan-provenance.js prepare --plan <path> OR verify --plan <path> --approved @<approved-plan-file> [--require-assumptions] [--require-observed-lookups --lookup-metadata <lookup-metadata.json>]\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/verify-plan-not-found": {
+    "argv": [
+      "verify",
+      "--plan",
+      "wd/nothing.md",
+      "--approved",
+      "@wd/.approved-genpage-plan.md"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"action\":\"verify\",\"planPath\":\"<RUN>/wd/nothing.md\",\"approvedTargets\":[\"account-list.tsx\"],\"error\":\"planner did not write <RUN>/wd/nothing.md\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/verify-without-approved": {
+    "argv": [
+      "verify",
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"error\":\"--approved is required\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "prepare/edit-plan": {
+    "argv": [
+      "prepare",
+      "--plan",
+      "wd/genpage-edit-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"action\":\"prepare\",\"planPath\":\"<RUN>/wd/genpage-edit-plan.md\",\"quarantinedPath\":\"<RUN>/wd/.genpage-provenance/genpage-edit-plan.stale-21d1f2b9bd11.md\",\"staleHash\":\"21d1f2b9bd11f5c4446c167d8120eea3cf727be0abb6e08ae33ddb788e0c4eb7\"}\n",
+    "stderr": "",
+    "files": {
+      "wd/.genpage-provenance/genpage-edit-plan.stale-21d1f2b9bd11.md": "21d1f2b9bd11f5c4446c167d8120eea3cf727be0abb6e08ae33ddb788e0c4eb7",
+      "wd/genpage-edit-plan.md": "removed"
+    }
+  },
+  "prepare/plan-absent": {
+    "argv": [
+      "prepare",
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"action\":\"prepare\",\"planPath\":\"<RUN>/wd/genpage-plan.md\",\"quarantinedPath\":null}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "prepare/plan-present": {
+    "argv": [
+      "prepare",
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"action\":\"prepare\",\"planPath\":\"<RUN>/wd/genpage-plan.md\",\"quarantinedPath\":\"<RUN>/wd/.genpage-provenance/genpage-plan.stale-25ce4664b6a2.md\",\"staleHash\":\"25ce4664b6a260ca5d9a4ed63f052d6e82e3fe46413c6f63b9e48aa4d935a9a5\"}\n",
+    "stderr": "",
+    "files": {
+      "wd/.genpage-provenance/genpage-plan.stale-25ce4664b6a2.md": "25ce4664b6a260ca5d9a4ed63f052d6e82e3fe46413c6f63b9e48aa4d935a9a5",
+      "wd/genpage-plan.md": "removed"
+    }
+  },
+  "verify/26-customer-lookup": {
+    "argv": [
+      "verify",
+      "--plan",
+      "wd/genpage-plan.md",
+      "--approved",
+      "@wd/approved-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"action\":\"verify\",\"planPath\":\"<RUN>/wd/genpage-plan.md\",\"kind\":\"create\",\"targets\":[\"customer-lookup.tsx\"],\"writtenHash\":\"96ba32971bfd7409cf3580b00d1018755f47f85466b19643f3fe8dcf3382cd35\",\"semanticsHash\":\"7c0546b925ec9a8d70a0aa883197403116b8214a708a795ba33e6a84fabb1c97\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "verify/27-page-error-helper": {
+    "argv": [
+      "verify",
+      "--plan",
+      "wd/genpage-plan.md",
+      "--approved",
+      "@wd/approved-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"action\":\"verify\",\"planPath\":\"<RUN>/wd/genpage-plan.md\",\"kind\":\"create\",\"targets\":[\"order-approvals.tsx\"],\"writtenHash\":\"36d395158139cb51e1359e3ba90cc8f21e7ed3b3b3e454289aaa6388353f1310\",\"semanticsHash\":\"63d8d19210142a458d55cd6d9181628948d5a3e38cb567807aa0edd7accfd44d\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "verify/approved-other-plan": {
+    "argv": [
+      "verify",
+      "--plan",
+      "wd/genpage-plan.md",
+      "--approved",
+      "@wd/other.md"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"action\":\"verify\",\"planPath\":\"<RUN>/wd/genpage-plan.md\",\"approvedTargets\":[\"account-list.tsx\"],\"writtenTargets\":[\"account-edit.tsx\",\"account-list.tsx\"],\"writtenHash\":\"25ce4664b6a260ca5d9a4ed63f052d6e82e3fe46413c6f63b9e48aa4d935a9a5\",\"error\":\"the written plan targets account-edit.tsx, account-list.tsx, but the approved plan named account-list.tsx\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "verify/fixture-12": {
+    "argv": [
+      "verify",
+      "--plan",
+      "wd/genpage-plan.md",
+      "--approved",
+      "@wd/.approved-genpage-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"action\":\"verify\",\"planPath\":\"<RUN>/wd/genpage-plan.md\",\"kind\":\"create\",\"targets\":[\"account-list.tsx\"],\"writtenHash\":\"e9e0f6394b9f0609e1e636e541a916cec5ff1897fb1e99dd37debaf643a4636c\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "verify/fixture-12-require-assumptions": {
+    "argv": [
+      "verify",
+      "--plan",
+      "wd/genpage-plan.md",
+      "--approved",
+      "@wd/.approved-genpage-plan.md",
+      "--require-assumptions",
+      "--require-observed-lookups"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"action\":\"verify\",\"planPath\":\"<RUN>/wd/genpage-plan.md\",\"approvedTargets\":[\"account-list.tsx\"],\"writtenTargets\":[\"account-list.tsx\"],\"writtenHash\":\"e9e0f6394b9f0609e1e636e541a916cec5ff1897fb1e99dd37debaf643a4636c\",\"semanticProblems\":[\"the approved plan has no Assumptions section (write \\\"No assumptions.\\\" when nothing was assumed)\",\"the approved plan: account-list.tsx has no Data semantics (write \\\"None.\\\" when it has no relationship or filter)\",\"the approved plan: account-list.tsx has no Lookup metadata (write \\\"None.\\\" when it uses no lookup)\",\"the written plan has no Assumptions section (write \\\"No assumptions.\\\" when nothing was assumed)\",\"the written plan: account-list.tsx has no Data semantics (write \\\"None.\\\" when it has no relationship or filter)\",\"the written plan: account-list.tsx has no Lookup metadata (write \\\"None.\\\" when it uses no lookup)\",\"--require-observed-lookups needs --lookup-metadata <path>: the successful lookup metadata read\"],\"error\":\"the written plan's semantic records are not the approved ones: the approved plan has no Assumptions section (write \\\"No assumptions.\\\" when nothing was assumed) (and 6 more)\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "verify/fixture-14": {
+    "argv": [
+      "verify",
+      "--plan",
+      "wd/genpage-plan.md",
+      "--approved",
+      "@wd/.approved-genpage-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"action\":\"verify\",\"planPath\":\"<RUN>/wd/genpage-plan.md\",\"kind\":\"create\",\"targets\":[\"account-edit.tsx\",\"account-list.tsx\"],\"writtenHash\":\"25ce4664b6a260ca5d9a4ed63f052d6e82e3fe46413c6f63b9e48aa4d935a9a5\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "verify/fixture-14-approved-inline": {
+    "argv": [
+      "verify",
+      "--plan",
+      "wd/genpage-plan.md",
+      "--approved",
+      "## Genpage Plan\n\n### Pages (2 total)\n| Page | File | Purpose | Entities |\n|------|------|---------|----------|\n| Accounts | account-list.tsx | List of all Account records with search, sortable columns and an Edit action per row | account |\n| Edit Account | account-edit.tsx | Edit form for a single Account record opened from the Accounts list | account |\n\n### Data Strategy\n- Entities needed: account\n- Entities that exist: account\n- Entities to create: none\n- Connector bindings: none\n- Custom API bindings: none\n- Sample data: not applicable (no new entities)\n\n### App\n- Using: Contoso Sales (11111111-1111-4111-8111-111111111111)\n\n### Solution\n- Default / new (code-only flow; no solution question)\n\n### Localization\n- English only — no localization needed\n\n### Design\n- Re-planned after the Phase 5a page-file gate refused the earlier plan: both pages had been assigned account.tsx, so parallel builders would have overwritten each other. Pages, purposes and design are unchanged; only the file names (and the PAGEREF tokens derived from them) differ.\n- Accounts (account-list.tsx): all accounts, search, sortable columns, Edit action → Edit Account via PAGEREF_account-edit with data.accountId\n- Edit Account (account-edit.tsx): reads pageInput.data.accountId, saves changed fields with updateRow, Back → Accounts via PAGEREF_account-list\n"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"action\":\"verify\",\"planPath\":\"<RUN>/wd/genpage-plan.md\",\"kind\":\"create\",\"targets\":[\"account-edit.tsx\",\"account-list.tsx\"],\"writtenHash\":\"25ce4664b6a260ca5d9a4ed63f052d6e82e3fe46413c6f63b9e48aa4d935a9a5\"}\n",
+    "stderr": "",
+    "files": {}
+  }
+}

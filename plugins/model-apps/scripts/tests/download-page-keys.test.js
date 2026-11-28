@@ -1,4 +1,5 @@
 'use strict';
+// `legacyRead: true`: main runs the older read, the one --include-managed takes, which these tests hand doubles of its parts. The plain command line reads through the engine's app.read; its record is download-oracle.test.js.
 // A page's key is its identity in a rebuild. A spec that was deployed to another environment holds no page ids (they belong to the
 // environment it was downloaded from), so the environment it was deployed to binds each key to the page it created there, through
 // the page manifest it keeps. If a later download of the same app gave a page another key, that environment would update a different
@@ -391,6 +392,7 @@ async function cli(argv, runDownloadAnswer) {
     stderr: { write: (text) => { said.push(String(text)); return true; } },
     exit: (code) => { exited = code; },
     emitResult: (ok, payload) => emitted.push({ ok, payload }),
+    legacyRead: true,
     preflightAuth: async () => ({ ok: true }),
     makeDownloadSdk: async () => ({ sdk: { queryRecords: async () => [{ uniquename: APP_UNIQUE }] }, cleanup() {} }),
     makeGenpageSdk: () => ({}),

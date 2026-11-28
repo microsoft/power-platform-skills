@@ -28,7 +28,8 @@ const { verifySpec } = require('../lib/verify-spec.js');
 const { planTeardown, KIND_HANDLERS } = require('../lib/sdk-teardown.js');
 const { PHASES: STAGE_PHASES, STAGES } = require('../lib/stages.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE_TEXT = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.core.cjs');
 const dirs = [];
 test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });
 
@@ -278,19 +279,18 @@ test('bpfFilter selects the BPF definition only — not the activated copy, not 
   assert.match(bpfFilter('x', 'NEW_Ticket'), /primaryentity eq 'new_ticket'/, 'the entity is lower-cased');
 });
 
-test('every BPF query in build, verify and teardown goes through bpfFilter', () => {
+test('every BPF query in build, verify, teardown and the BPF settlement goes through bpfFilter', () => {
   // The business-rule equivalent of this test exists because an unfiltered query made teardown fail
-  // on every activated rule. Enforce the same discipline here by construction rather than by review.
-  for (const file of ['sdk-build.js', 'verify-spec.js', 'sdk-teardown.js']) {
-    const src = fs.readFileSync(path.join(__dirname, '..', 'lib', file), 'utf8');
-    const category4 = [...src.matchAll(/category eq 4/g)].length;
-    const inFilter = [...src.matchAll(/bpfFilter\(/g)].length;
-    if (file === 'sdk-build.js') {
-      assert.strictEqual(category4, 1, 'sdk-build.js defines the filter exactly once');
-    } else {
-      assert.strictEqual(category4, 0, `${file} must not hand-roll a category-4 filter`);
-      assert.ok(inFilter > 0, `${file} must use bpfFilter`);
-    }
+  // on every activated rule. Enforce the same discipline here by construction rather than by review:
+  // the filter is defined once, in bpf-def.js, and no module that queries flows hand-rolls it.
+  const read = (file) => fs.readFileSync(path.join(__dirname, '..', 'lib', file), 'utf8');
+  const central = read('bpf-def.js');
+  assert.strictEqual([...central.matchAll(/category eq 4/g)].length, 1, 'bpf-def.js defines the filter exactly once');
+  assert.match(central, /^function bpfFilter\(/m, 'the one definition is bpfFilter');
+  for (const file of ['sdk-build.js', 'verify-spec.js', 'sdk-teardown.js', 'bpf-settlement.js']) {
+    const src = read(file);
+    assert.strictEqual([...src.matchAll(/category eq 4/g)].length, 0, `${file} must not hand-roll a category-4 filter`);
+    assert.ok([...src.matchAll(/bpfFilter\(/g)].length > 0, `${file} must use bpfFilter`);
   }
 });
 
@@ -790,7 +790,7 @@ test('verify fails CLOSED when the workflow read itself errors', async () => {
 // business-rules was in exactly that state, which is why these assertions cover both phases.
 
 const { diffPhases } = require('../lib/phase-diff.js');
-const { classifyChanges } = require('../lib/classify-changes.js');
+const { classifyChanges } = require('../../engine/build/changed-only/classify.js');
 
 test('a flow-only edit is a real change, not a no-op', () => {
   const prior = specWith([FLOW]);
@@ -978,7 +978,7 @@ test('REGRESSION: a status-only edit is a full build but NOT permanent debt', ()
   // The build DOES converge status (the reuse branch flips statecode in both directions), so filing
   // `-edit-not-convergent` debt claimed a divergence that a rebuild removes. Anything else about the
   // flow genuinely is not reapplied, so it must still be recorded.
-  const { classifyChanges } = require('../lib/classify-changes.js');
+  const { classifyChanges } = require('../../engine/build/changed-only/classify.js');
   const draft = specWith([{ ...FLOW, status: 'Draft' }]);
   const active = specWith([{ ...FLOW, status: 'Active' }]);
 
@@ -999,7 +999,7 @@ test('REGRESSION: a securityRoles-only edit is a full build but NOT permanent de
   // newly-declared persona and REMOVES one that was dropped. Filing permanent debt disabled every
   // later fast apply over a divergence a full build erases. (`roleGrants[]` would NOT qualify: it is
   // additive and cannot revoke.)
-  const { classifyChanges } = require('../lib/classify-changes.js');
+  const { classifyChanges } = require('../../engine/build/changed-only/classify.js');
   const withPersonas = (personas) => {
     const s = specWith([personas ? { ...FLOW, securityRoles: { personas } } : { ...FLOW }]);
     s.personas = [{ persona: 'Dispatcher', jobs: [{ name: 'J', privileges: [{ entity: 'new_ticket', access: ['read'] }] }] }];
@@ -1019,7 +1019,7 @@ test('REGRESSION: a securityRoles-only edit is a full build but NOT permanent de
 
 test('REGRESSION: the same status-only rule applies to business rules', () => {
   // Business rules converge status in their reuse branch too, so they shared the bug and the fix.
-  const { classifyChanges } = require('../lib/classify-changes.js');
+  const { classifyChanges } = require('../../engine/build/changed-only/classify.js');
   const rule = (status) => ({
     solution: { uniqueName: 'BPF', displayName: 'BPF', publisherPrefix: 'new' },
     app: { name: 'BPF App', description: '' },
@@ -1038,7 +1038,7 @@ test('REAL BUNDLE: the 30-stage / 30-step ceilings match the SDK rule, not a mag
   // makes it worth pinning, and it cannot be pinned behaviourally: assert the bundle still states the
   // same number, so a re-vendor that changes the limit fails here rather than letting the spec quietly
   // reject flows the platform would now accept (or accept ones it would not).
-  const bundle = fs.readFileSync(BUNDLE, 'utf8');
+  const bundle = fs.readFileSync(BUNDLE_TEXT, 'utf8');
   const stageRule = bundle.match(/a BPF allows at most (\d+) stages/);
   const stepRule = bundle.match(/a stage allows at most (\d+) steps/);
   assert.ok(stageRule, "the bundle no longer states a stage ceiling — re-check what the SDK enforces");

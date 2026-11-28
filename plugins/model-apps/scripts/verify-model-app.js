@@ -47,6 +47,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { parseArgs, validateFlags, readLanguageCodeFlag, readJsonArg, emitResult, dataverseOrigin } = require('./lib/dataverse-auth.js');
 const { createAzHttpClient } = require('./lib/sdk-http-client.js');
+const { nodeTransport } = require('./host/node-transport.js');
+const { ambientPorts } = require('./host/ambient-ports.js');
 const { readTranslationLabels, isTranslationExport } = require('./lib/translation-labels.js');
 const { verifySpec } = require('./lib/verify-spec.js');
 const { readBaseline } = require('./lib/deployed-baseline.js');
@@ -54,29 +56,31 @@ const { readVerifyManifest, readLiveForm } = require('./lib/declared-form-io.js'
 const { readLiveDashboard } = require('./lib/declared-dashboard-io.js');
 const { readLiveRule } = require('./lib/declared-rule-io.js');
 const { readLiveBpf } = require('./lib/declared-bpf-io.js');
-const { appUniqueName } = require('./lib/sdk-build.js');
+const { appUniqueName } = require('../engine/contract/app-unique-name.js');
 const { validateAppSpec, migrateAppSpec } = require('./lib/app-spec.js');
 const { readRelationshipsOf, findRelationshipHolder } = require('./lib/relationship-metadata.js');
 const { odataLit } = require('./lib/odata.js');
+const { createNodeEngine, rethrow } = require('./host/engine-node-core.js');
 const { makeGenpageSdk } = require('./lib/genpage-sdk.js');
-const { leftOnDiskWarning } = require('./lib/left-on-disk.js');
-const { makeTempWorkspace } = require('./lib/temp-workspace.js');
-const { mapLimit } = require('./lib/entity-provision.js');
+const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
+const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');
+const { mapLimit } = require('../engine/support/map-limit.js');
 const { assertSafeOutputDir } = require('./lib/safe-fs.js');
-const { depthFromMask } = require('./lib/role-privileges.js');
-const { appEntityComponentsFor, appMainFormsFor, appComponentRows } = require('./lib/app-components.js');
-const { readChoiceAttributes } = require('./lib/view-filter-labels.js');
+const { depthFromMask } = require('../engine/features/security/role-privileges.js');
+const { appEntityComponentsFor, appMainFormsFor, appComponentRows } = require('../engine/features/app/app-components.js');
+const { readChoiceAttributes } = require('../engine/features/views/filter-labels.js');
 const { readStatusReasons, readAlternateKeys } = require('./lib/status-reasons-keys.js');
-const { readTableFlags } = require('./lib/schema-feature-contract.js');
-const { readExistingDateBehaviors } = require('./lib/date-behavior.js');
+const { readTableFlags } = require('../engine/features/tables/schema-feature-contract.js');
+const { readExistingDateBehaviors } = require('../engine/features/tables/date-behavior.js');
 const { verifyFieldSecurity } = require('./lib/field-security.js');
-const { sameFormXmlAcrossLayers } = require('./lib/formxml-layers.js');
+const { sameDashboardLayers } = require('../engine/features/forms/formxml-layers.js');
+const { orgLanguageOnce } = require('../engine/read/navigation-language.js');
 // The app's id and the ids of the roles associated with it live in lib/app-roles.js: the design document reads the same relationship. Still exported from here.
 const { appIdFor, appRoleIdsFor } = require('./lib/app-roles.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { createCommandStateTransport } = require('./lib/command-state-transport.js');
 const { verifyCommandStates } = require('./lib/command-state-read.js');
-const { uniqueKeys } = require('./lib/unique-keys.js');
+const { uniqueKeys } = require('../engine/support/unique-keys.js');
 
 // An SDK on a THROWAWAY workspace — a temporary folder `dispose()` removes — and never on the app folder's own.
 //
@@ -93,11 +97,11 @@ const { uniqueKeys } = require('./lib/unique-keys.js');
 // a second read of the same dashboard must not come from the first one's cache.
 async function throwawaySdk(env, httpClient, prefix, sdkOptions) {
   const dir = makeTempWorkspace(prefix);
-  const dispose = () => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* best-effort */ } };
+  const { holdSdk, cleanup } = sdkWorkspace(dir);
   try {
-    return { sdk: await makeProvision(env, dir, httpClient, sdkOptions), dispose };
+    return { sdk: await makeProvision(env, dir, httpClient, sdkOptions, holdSdk), dispose: () => cleanup({ quietly: true }) };
   } catch (e) {
-    dispose();
+    cleanup({ quietly: true });
     throw e;
   }
 }
@@ -108,18 +112,18 @@ async function throwawaySdk(env, httpClient, prefix, sdkOptions) {
 function isolatedReaderFor(env, opts = {}) {
   let client = opts.httpClient || null;
   const makeClient = opts.makeClient || createAzHttpClient;
-  // sdkOptions.themeReads: the app theme's read (readerFor's appTheme) asks for an SDK made with the strict theme read policy
-  // (lib/app-theme-reads.js); every other read gets the SDK it always got.
-  return async (sdkOptions) => throwawaySdk(env, client || (client = makeClient(env)), sdkOptions && sdkOptions.themeReads ? 'verify-theme-' : 'verify-dashboard-', sdkOptions);
+  // sdkOptions.themeReads: the theme's read (readerFor's appTheme), strict theme policy (lib/app-theme-reads.js), `verify-theme-` folder, read where it always was. Without it, `throwawayPrefix` names the folder ALONE (the engine's lease judges its own theme reads): one of the two names, else refused before a folder is made.
+  const nameOnly = (options) => { const named = options ? options.throwawayPrefix : undefined; if (named === undefined) return 'verify-dashboard-'; if (['verify-theme-', 'verify-dashboard-'].includes(named)) return named; throw new TypeError('verify: a throwaway folder is named verify-theme- or verify-dashboard-'); };
+  return async (sdkOptions) => throwawaySdk(env, client || (client = makeClient(env, nodeTransport(env))), sdkOptions && sdkOptions.themeReads ? 'verify-theme-' : nameOnly(sdkOptions), sdkOptions);
 }
 
-async function makeProvision(env, workspaceDir, httpClient = createAzHttpClient(env), sdkOptions = {}) {
+async function makeProvision(env, workspaceDir, httpClient = createAzHttpClient(env, nodeTransport(env)), sdkOptions = {}, holdSdk = (sdk) => sdk) {
   // A link at the workspace root would make the SDK storage follow it. Refuse before the
   // factory runs. An explicit real directory is created if missing, then re-checked.
   // The module's own fs, not a second copy: a caller that replaced fs must see the same create.
   assertSafeOutputDir(workspaceDir, { create: true, fs });
   const { createMakerSdk, createNodeWorkspaceStorage } = require('./lib/maker-sdk.js');
-  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(workspaceDir), instanceUrl: env, httpClient, ...(sdkOptions && sdkOptions.themeReads ? { themeReads: true } : {}) });
+  const sdk = holdSdk(createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(workspaceDir), instanceUrl: env, httpClient, ...(sdkOptions && sdkOptions.themeReads ? { themeReads: true } : {}) }));
   await sdk.initWorkspace();
   // Only the SDK is returned. The raw `httpClient` used to come back with it because the role
   // privilege check had no SDK surface to read `EntityDefinitions(...)?$select=Privileges`; the
@@ -190,11 +194,12 @@ function readerFor(sdk, appUnique, opts) {
   // The command rows are read with the run's raw client (opts.commandStateClient) at the SDK's own api root, as list-command-states.js reads them.
   const commandStateRoot = sdk && sdk.dataverse && typeof sdk.dataverse.apiUrl === 'function' ? (path) => sdk.dataverse.apiUrl(path) : null;
   sdk = singleFlightFirstReads(sdk);
+  const orgBase = orgLanguageOnce((path) => sdk.dataverse.get(path));
   // The page backend (lib/genpage-sdk.js): the environment's pages and one page's source. It reads by page id, so no app id is needed.
   const genpage = opts.genpage;
   const workspaceDir = opts.workspaceDir;
-  const { fetchSitemap: _fetchSitemap, sitemapGenPageIds: _sitemapGenPageIds } = require('./lib/sitemap-pages.js');
-  const { manifestResourceName: _manifestResourceName, parseManifestBase64: _parseManifestBase64 } = require('./lib/page-manifest.js');
+  const { fetchSitemap: _fetchSitemap, sitemapGenPageIds: _sitemapGenPageIds } = require('../engine/features/app/sitemap-pages.js');
+  const { manifestResourceName: _manifestResourceName, parseManifestBase64: _parseManifestBase64 } = require('../engine/features/pages/manifest.js');
 
   // Memoize fetchSitemap: both sitemapXml and sitemapPageIds share one live query (one snapshot).
   let sitemapP;
@@ -267,7 +272,7 @@ function readerFor(sdk, appUnique, opts) {
     columnVisualization: async (logical, columnLogical) => sdk.getColumnVisualization(String(logical).toLowerCase(), String(columnLogical).toLowerCase()),
     // choiceAttributes(entity, { languageCode }): the table's choice columns with every option and every
     // language of its labels — what the build resolves a view filter's option LABEL against, so verify expects
-    // the value the build wrote (lib/view-filter-labels.js). Raw client like the relationship reads below, for
+    // the value the build wrote (engine/features/views/filter-labels.js). Raw client like the relationship reads below, for
     // the reason that module gives. It never throws: a read that fails answers { state: 'error' }, which verify
     // reports as a label it could not resolve.
     choiceAttributes: (logical, o) => readChoiceAttributes(sdk.dataverse, logical, o || {}),
@@ -343,7 +348,7 @@ function readerFor(sdk, appUnique, opts) {
       return (rows || []).map((r) => ({
         privilegeId: String((r && r.privilegeid) || ''),
         // `privilegedepthmask` is a BITMASK and can carry several bits at once (7, 15, …), so the
-        // depth is the HIGHEST bit set — see depthFromMask in lib/role-privileges.js for why an
+        // depth is the HIGHEST bit set — see depthFromMask in engine/features/security/role-privileges.js for why an
         // exact-match lookup made correctly configured roles report as too shallow.
         depth: depthFromMask(r && r.privilegedepthmask),
       }));
@@ -397,8 +402,8 @@ function readerFor(sdk, appUnique, opts) {
     // translationLabels(solutionUniqueName): the captions of the solution's forms in EVERY provisioned language, from ONE translation export of the solution
     // (lib/translation-labels.js) — what a tab's or a section's caption is compared with in a language the form's own read does not carry. Answers
     // { ok: true, languages, lookup } or { ok: false, reason } and never throws. verifySpec asks for it at most once a pass, and only when a caption needs it; it is not cached
-    // here, because the reader is reused across verifies and the export is the published layer, which a later verify must see change.
-    translationLabels: (solutionUniqueName) => readTranslationLabels(sdk.dataverse, solutionUniqueName),
+    // here, because the reader is reused across verifies and the export is the published layer, which a later verify must see change. A caller that hands its own export client (opts.translationExportClient: the build's engine route) is asked alone, even when it has none.
+    translationLabels: (solutionUniqueName) => readTranslationLabels(Object.prototype.hasOwnProperty.call(opts, 'translationExportClient') ? opts.translationExportClient : sdk.dataverse, solutionUniqueName),
     // servedMainForms(entity): the Main forms the platform serves the user running verify for a table,
     // first to last — the order a user without a remembered form opens them in (AB#6736948). The public
     // RetrieveFilteredForms function is the platform's own answer to "which forms may this user open,
@@ -437,7 +442,7 @@ function readerFor(sdk, appUnique, opts) {
     // a throwaway workspace (opts.isolatedReader — isolatedReaderFor), never the build's, whose copy may hold
     // unpushed edits or be written by another process mid-read. Callers without one (tests) read through `sdk`.
     //
-    // "IS the published dashboard" is decided in the languages the published read carries (lib/formxml-layers.js,
+    // "IS the published dashboard" is decided in the languages the published read carries (engine/features/forms/formxml-layers.js,
     // sameFormXmlAcrossLayers), not by the two texts alone: the two reads do not carry the same languages. Live, in an
     // organization with Spanish provisioned beside its base language, the draft read held a 3082 label in every cell
     // that the published read did not, on a dashboard nothing had written since its publish, so every dashboard there
@@ -445,13 +450,10 @@ function readerFor(sdk, appUnique, opts) {
     // differs — a tile, a cell, an attribute, a label in a language it carries — is a change, and a FormXML that is not
     // one well-formed XML document is one too. Two equal texts are the same dashboard, as before.
     //
-    // For a user whose own language is the organization's second one, the published read carries both languages, the
-    // user's own first, and words a caption another way than the draft read does, on a dashboard nothing has written since
-    // its publish — so no text says that it is the published one. The platform does: the published row and the draft each
-    // answer an `@odata.etag`, the same one until the draft is written (live-measured; the row's `queryRecords` answer carries
-    // it beside the FormXML). When the two are the same and the published read carries more than one language, the reads
-    // are compared in everything but their captions: a tile that differs is still a change. With another token, none, or a
-    // published read of one language (a user of the base language), the rule above decides, as it always did.
+    // For a user whose own language is the organization's second one, the published read carries both languages (the user's own first) and words a
+    // caption another way than the draft, on a dashboard nothing has written since its publish. The two `@odata.etag`s are the same after a publish, and
+    // after an app's publish, which does not copy the draft (live-verified). At the same token, for such a read, only captions outside the organization's
+    // base language (orgBase: read once per reader, only then; unread, nothing is set aside) are excused — so an unpublished translation is not seen.
     //
     // Equal FormXML before and after does not prove the fetch between them read it: a draft saved and then put
     // back (A, then B, then A again) leaves both checks reading A while the fetch read B, and B's tiles passed. So
@@ -462,18 +464,18 @@ function readerFor(sdk, appUnique, opts) {
     // like one with no FormXML.
     // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/retrieveunpublished
     // and https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/perform-conditional-operations-using-web-api
-    // appTheme(spec): app.theme (Preview) as lib/app-theme.js verifyAppTheme reads it — [{ key, ok, state, code?, reasons? }].
+    // appTheme(spec): app.theme (Preview) as engine/features/app/app-theme.js verifyAppTheme reads it — [{ key, ok, state, code?, reasons? }].
     // Read on a throwaway SDK made with the strict theme read policy (opts.isolatedReader({ themeReads: true })): the
     // policy belongs to the SDK's client, and the run's own SDK was not made with it. Asked only for a spec that declares a
-    // theme (lib/verify-spec.js), so a spec without one loads nothing and reads nothing more.
+    // theme (lib/verify-spec.js), so a spec without one loads nothing and reads nothing more; each check is its own theme run, or only the caller's (opts.themeRunFor: the build's engine route), never then the ambient one.
     appTheme: async (spec) => {
       if (!opts.isolatedReader) throw new Error('the app theme reader needs an isolated reader');
       const appId = await appIdFor(sdk, appUnique);
       if (!appId) throw new Error(`app ${appUnique} was not found`);
       const reader = await opts.isolatedReader({ themeReads: true });
       try {
-        const { verifyAppTheme } = require('./lib/app-theme.js');
-        return await verifyAppTheme(spec, { sdk: reader.sdk, appId, solution: spec.solution && spec.solution.uniqueName });
+        const { verifyAppTheme } = require('../engine/features/app/app-theme.js');
+        return await verifyAppTheme(spec, { sdk: reader.sdk, themeRun: opts.themeRunFor ? opts.themeRunFor(reader.sdk) : require('./lib/app-theme-reads.js').ambientThemeRunFor(reader.sdk), appId, solution: spec.solution && spec.solution.uniqueName });
       } finally {
         reader.dispose();
       }
@@ -487,7 +489,8 @@ function readerFor(sdk, appUnique, opts) {
         const draftXml = draft.body && draft.body.formxml;
         if (!row || typeof row.formxml !== 'string' || typeof draftXml !== 'string') throw new Error(`the FormXML of dashboard ${dashboardId} could not be read`);
         const version = draft.body['@odata.etag'];
-        if (!sameFormXmlAcrossLayers(row.formxml, draftXml, { published: row['@odata.etag'], saved: version })) throw new Error(`dashboard ${dashboardId} has changes that are not published — publish it, then verify`);
+        const same = sameDashboardLayers(row.formxml, draftXml, { published: row['@odata.etag'], saved: version }, orgBase);
+        if (!(typeof same === 'boolean' ? same : await same)) throw new Error(`dashboard ${dashboardId} has changes that are not published — publish it, then verify`);
         if (typeof version !== 'string' || version === '') throw new Error(`the version of dashboard ${dashboardId} could not be read`);
         return { xml: row.formxml, version };
       };
@@ -596,7 +599,7 @@ function readerFor(sdk, appUnique, opts) {
   //
   // Two shape differences the mapping below absorbs:
   //  * The SDK returns camelCase `{ name, privilegeId, privilegeType, access?, scopes }`; the pure
-  //    comparison in lib/role-privileges.js reads Dataverse's PascalCase `{ Name, PrivilegeId,
+  //    comparison in engine/features/security/role-privileges.js reads Dataverse's PascalCase `{ Name, PrivilegeId,
   //    PrivilegeType }`, which is also what the eventual `ReplacePrivilegesRole` payload speaks. The
   //    comparison keeps the wire vocabulary and the adaptation happens here, at the seam.
   //  * The SDK THROWS for a table that exposes no privileges (an unknown or non-securable table is an
@@ -707,7 +710,7 @@ function readerFor(sdk, appUnique, opts) {
   return base;
 }
 
-// `--inspect-components`: the spec's command controls as lib/feature-verify.js targets, one per table. Each control is asked
+// `--inspect-components`: the spec's command controls as engine/verify/feature-verify.js targets, one per table. Each control is asked
 // about on the surface its `location` deploys to — the SDK's own mapping (its command adapter: MainTab → Form, HomeTab →
 // HomePageGrid, ContextualTab → SubGridStandard) — and a flyout's or split button's children under its caption (the
 // inspection walks through the group the adapter puts between them).
@@ -717,7 +720,7 @@ function readerFor(sdk, appUnique, opts) {
 // and never a pass — a caption cannot tell the build's row from another solution's. That is deliberate, not a gap to
 // paper over: a control becomes verifiable only once its row id is recorded, and until then the flag answers what it can
 // and fails the run rather than pass on a caption. No `appModuleId` either: the build binds a command bar to its table,
-// not to an app. A key is the table and caption, made unique over the whole spec (lib/unique-keys.js: `#2`, `#3`, … on a
+// not to an app. A key is the table and caption, made unique over the whole spec (engine/support/unique-keys.js: `#2`, `#3`, … on a
 // repeat, never a key another control already carries), so a line names the button the maker declared.
 const INSPECT_SURFACE = { MainTab: 'form', HomeTab: 'homeGrid', ContextualTab: 'subGrid' };
 const INSPECT_KIND = { Button: 'button', FlyoutAnchor: 'flyout', SplitButton: 'split' };
@@ -753,12 +756,12 @@ function componentTargetsFor(spec) {
 async function inspectComponents(sdk, spec) {
   const commands = componentTargetsFor(spec);
   if (!commands.length) return { ok: true, summary: { pass: 0, fail: 0, unverified: 0 }, problems: [], note: 'the spec declares no command controls, so there was nothing to inspect' };
-  const { verifyFeatures, describeFeatureCheck } = require('./lib/feature-verify.js');
+  const { verifyFeatures, describeFeatureCheck } = require('../engine/verify/feature-verify.js');
   try {
     const fv = await verifyFeatures(sdk, { commands, dashboards: [] });
     return { ok: fv.ok, summary: fv.summary, problems: fv.checks.filter((c) => c.status !== 'pass').map(describeFeatureCheck) };
   } catch (err) {
-    const { findingOf } = require('./lib/readonly-operations.js');
+    const { findingOf } = require('../engine/support/readonly-operations.js');
     const f = findingOf(err, 'INSPECTION_FAILED');
     return { ok: false, summary: null, problems: [`UNVERIFIED component inspection could not run: ${f.code}${f.statusCode !== undefined ? ` (HTTP ${f.statusCode})` : ''}: ${f.message}`] };
   }
@@ -768,6 +771,95 @@ async function inspectComponents(sdk, spec) {
 // characters, and a Spanish label or a Japanese form name in a message as others still. `ascii` writes every character above U+007E as a `\uXXXX` escape instead — the same JSON to any
 // parser, and nothing a code page can garble (asciiJson in lib/dataverse-auth.js). It is for the result only: stderr is for people and is written as it is.
 const RESULT_AS_ASCII = { ascii: true };
+
+// Validate the spec up front (consistent with teardown) so malformed input yields a structured
+// error instead of a later throw when dereferencing spec.entities / schemaName.
+// 'warn' is verify-only. A spec built before the collision gate must still be verifiable; the
+// endpoint check below names the holder. Every other entry point keeps the error.
+// `columnValues: 'warn'` is the same arrangement for the two column rules (an AutoNumber column needs a format; `required` is true, false or
+// "recommended"). They keep a BUILD from misreading a column's declaration, and verification creates and updates nothing — it only reads whether
+// each column exists — so the spec of an app an earlier release built from a value they refuse (an AutoNumber column made as plain text, a
+// `required: "true"` made not required) must still reach its deployment. The warning names the column and the fix for the next build. Not the
+// structural profile: that would also skip the checks of pages and forms that verification relies on.
+// `fieldOptionKeys: 'warn'` is the same arrangement for a key a form's `fieldOptions` entry does not take: the build refuses one, because it
+// would drop it and never apply the option, but a release before that check accepted it and built the form without the option — and
+// verification only reads that deployment. Every other finding about the entry stays an error.
+// `primaryAttributeKeys: 'warn'` is the same again for a key a table's `primaryAttribute` does not take: an earlier release accepted and
+// ignored it, and the table was built without it.
+// `viewKeys: 'warn'` is the same for a key a `views[]` entry or one of its filters does not take: the build refuses one, because it would
+// drop it and build the view without that part, but an earlier release accepted it — and verification only reads that deployment.
+// `declaredKeyCollisions: 'warn'` is the same for two declared views (or two declared charts) on one table with one name: a build refuses them,
+// because one --authorize adopt:/overwrite: approval would name both, but verification takes no approval and only reads what was deployed.
+function validateForVerify(spec) {
+  return validateAppSpec(spec, { profile: 'deploy', relationshipCollisions: 'warn', columnValues: 'warn', fieldOptionKeys: 'warn', primaryAttributeKeys: 'warn', viewKeys: 'warn', declaredKeyCollisions: 'warn' });
+}
+
+// The workspace refusals verifyDeployment throws, which main() reports itself (emitResult) and does not leave to main().catch — as when the check
+// was inline in main(). Identity only: a WeakSet holds nothing alive and carries nothing from one run to the next.
+const workspaceRefusals = new WeakSet();
+
+// The verification itself, for a spec validateForVerify accepted: the workspace check, the reads and the comparison, and the disposal of what
+// the run opened. It prints nothing but its warnings (through `warn`) and returns what main() prints: `report` is verifySpec's, `components`
+// the --inspect-components answer (undefined without it). It is the environment port of the engine's `app.verify`
+// (host/engine-node-host.js); a refused workspace link is thrown, which main() reports exactly as it did when it was inline. `getToken` is the one-process
+// dispatcher's: the engine's token for this run, in place of this process's own memo; the CLI gives none.
+async function verifyDeployment({ env, spec, specPath, workspaceDir, languageCode, inspectComponents: inspect }, { warn, getToken }) {
+  // Only the build's baseline is READ from here, so nothing is created: a folder that does not exist (or cannot be
+  // inspected) is simply one with no baseline. A LINK at the folder is still refused, as everywhere else the plugin
+  // takes a workspace — the baseline would be read from wherever the link points.
+  try {
+    assertSafeOutputDir(workspaceDir, { fs });
+  } catch (err) {
+    if (!(err && err.reason === 'uninspectable')) {
+      const refusal = err instanceof Error ? err : new Error(String(err));
+      workspaceRefusals.add(refusal);
+      throw refusal;
+    }
+  }
+  // The one request this run sends once whatever answers it is the translation export (isTranslationExport): a long action, which a re-send would run a second time.
+  const httpClient = ambientPorts.standaloneClient({ createAzHttpClient, nodeTransport }, env, { sendOnce: isTranslationExport, getToken });
+  // The SDK works in a throwaway workspace (see throwawaySdk), never the app folder's `.maker-workspace`: verify
+  // must run against any environment the app is deployed to, whichever one that folder was built against.
+  const session = await throwawaySdk(env, httpClient, 'verify-');
+  let r;
+  let components;
+  let genpage;
+  try {
+    // The page backend works in a throwaway workspace of its own, made when the first page is read (an app with no pages makes none) — not
+    // in this run's. A page read the pass gave up on can still be running when the pass ends, and only a workspace the backend made itself is
+    // one it can close: through lib/genpage-sdk.js dispose() that read can neither write into the folder once it is removed nor put it back.
+    // The run's HTTP client is shared, so the Azure CLI token is too.
+    genpage = makeGenpageSdk(env, { httpClient });
+    // The spec's baseline for this environment and app, when the workspace has one: an icon the build
+    // kept because it was changed in the designer since then is not a failure (AB#6726727). It is keyed by
+    // environment, so a folder built against another one yields none.
+    const baselineSpec = readBaseline(workspaceDir, { environment: dataverseOrigin(env), appUniqueName: appUniqueName(spec) }) || undefined;
+    // The managed bindings recorded in the same workspace for this environment, app and solution (lib/managed-bindings.js), read only:
+    // a bound view or chart is held to its bound id by a fresh read, a bound declared form to its declaration and last proof (with the
+    // group's consumer state, readVerifyManifest), a bound declared dashboard, business rule or business process flow likewise, and a pending or unusable group is listed as unverified.
+    const managedManifest = spec.solution && spec.solution.uniqueName
+      ? readVerifyManifest({ workspaceDir, environment: dataverseOrigin(env), appUniqueName: appUniqueName(spec), solutionUniqueName: spec.solution.uniqueName })
+      : undefined;
+    // `appDir`: a web resource's `contentPath` is read relative to the spec's folder, as the build reads it, to compare its content.
+    r = await verifySpec(spec, readerFor(session.sdk, appUniqueName(spec), { genpage, workspaceDir, commandStateClient: httpClient, isolatedReader: isolatedReaderFor(env, { httpClient }) }), { baselineSpec, languageCode, appDir: path.dirname(specPath), managedManifest });
+    // Only when asked, and before the SDK's workspace is disposed below.
+    if (inspect === true) components = await inspectComponents(session.sdk, spec);
+  } finally {
+    // Before the result is printed: emitResult ends the process, so a cleanup placed after it never ran.
+    // The backend first, and awaited: a page read the pass gave up on can still be running, and its workspace is closed and removed once the storage
+    // calls it had under way have settled — so nothing it does later can put the page's source back in the temp directory. dispose() joins the cleanup
+    // endPageReads started and gave up waiting for, so this answers only once every workspace is gone — or, at the bound, says which is not (a backend that
+    // cannot answer must not hold the process for ever, and must not be reported as done while a page's source is on disk).
+    try {
+      if (genpage && typeof genpage.dispose === 'function') {
+        const leftOnDisk = leftOnDiskWarning(await genpage.dispose({ waitMs: PAGE_READS_END_WAIT_MS }));
+        if (leftOnDisk) warn(leftOnDisk);
+      }
+    } catch { /* best-effort */ }
+    session.dispose();
+  }
+  return { report: r, components };
+}
 
 async function main() {
   const argv = process.argv.slice(2);
@@ -805,91 +897,36 @@ async function main() {
     process.exit(1);
   }
   const specPath = path.resolve(specArg.startsWith('@') ? specArg.slice(1) : specArg);
-  const spec = migrateAppSpec(readJsonArg('@' + specPath));
-  // Validate the spec up front (consistent with teardown) so malformed input yields a structured
-  // error instead of a later throw when dereferencing spec.entities / schemaName.
-  // 'warn' is verify-only. A spec built before the collision gate must still be verifiable; the
-  // endpoint check below names the holder. Every other entry point keeps the error.
-  // `columnValues: 'warn'` is the same arrangement for the two column rules (an AutoNumber column needs a format; `required` is true, false or
-  // "recommended"). They keep a BUILD from misreading a column's declaration, and verification creates and updates nothing — it only reads whether
-  // each column exists — so the spec of an app an earlier release built from a value they refuse (an AutoNumber column made as plain text, a
-  // `required: "true"` made not required) must still reach its deployment. The warning names the column and the fix for the next build. Not the
-  // structural profile: that would also skip the checks of pages and forms that verification relies on.
-  // `fieldOptionKeys: 'warn'` is the same arrangement for a key a form's `fieldOptions` entry does not take: the build refuses one, because it
-  // would drop it and never apply the option, but a release before that check accepted it and built the form without the option — and
-  // verification only reads that deployment. Every other finding about the entry stays an error.
-  // `primaryAttributeKeys: 'warn'` is the same again for a key a table's `primaryAttribute` does not take: an earlier release accepted and
-  // ignored it, and the table was built without it.
-  // `viewKeys: 'warn'` is the same for a key a `views[]` entry or one of its filters does not take: the build refuses one, because it would
-  // drop it and build the view without that part, but an earlier release accepted it — and verification only reads that deployment.
-  // `declaredKeyCollisions: 'warn'` is the same for two declared views (or two declared charts) on one table with one name: a build refuses them,
-  // because one --authorize adopt:/overwrite: approval would name both, but verification takes no approval and only reads what was deployed.
-  const v = validateAppSpec(spec, { profile: 'deploy', relationshipCollisions: 'warn', columnValues: 'warn', fieldOptionKeys: 'warn', primaryAttributeKeys: 'warn', viewKeys: 'warn', declaredKeyCollisions: 'warn' });
-  // A warning is printed for a person and kept for the result JSON in one step, so the two cannot differ: a caller that reads only the JSON must not
-  // lose what stderr says. The spec's are found before it is judged, so a spec that is refused reports the warnings it also has.
-  const warnings = [];
-  const warn = (message) => {
-    warnings.push(message);
-    process.stderr.write(`WARNING: ${message}\n`);
-  };
-  // A refused spec ends the run right after its warnings, so they are made blocking first (lib/output-redaction.js).
-  if (!v.ok) makeWritesBlocking(process.stdout, process.stderr);
-  for (const w of v.warnings || []) warn(w);
-  if (!v.ok) { emitResult(false, { ok: false, errors: v.errors, ...(warnings.length ? { warnings } : {}) }, RESULT_AS_ASCII); return; }
+  const rawSpec = readJsonArg('@' + specPath);
   const workspaceDir = workspaceArg || path.join(path.dirname(specPath), '.maker-workspace');
-  // Only the build's baseline is READ from here, so nothing is created: a folder that does not exist (or cannot be
-  // inspected) is simply one with no baseline. A LINK at the folder is still refused, as everywhere else the plugin
-  // takes a workspace — the baseline would be read from wherever the link points.
-  try {
-    assertSafeOutputDir(workspaceDir, { fs });
-  } catch (err) {
-    if (!(err && err.reason === 'uninspectable')) {
-      emitResult(false, err instanceof Error ? err : new Error(String(err)));
-      return;
-    }
+  // A verification is the engine's `app.verify`: it migrates the spec, validates it the way verification does (validateForVerify) and then
+  // reads the environment (verifyDeployment). A warning is printed for a person as it is found and kept for the result JSON in one step, so the
+  // two cannot differ: a caller that reads only the JSON must not lose what stderr says. The spec's are found before it is judged, so a spec
+  // that is refused reports the warnings it also has.
+  const validateThenBlock = (spec) => {
+    const v = validateForVerify(spec);
+    // A refused spec ends the run right after its warnings, so they are made blocking first (lib/output-redaction.js).
+    if (!v.ok) makeWritesBlocking(process.stdout, process.stderr);
+    return v;
+  };
+  const input = {
+    spec: rawSpec, env, specPath, workspaceDir,
+    ...(languageCode !== undefined ? { languageCode } : {}),
+    ...(flags['inspect-components'] === true ? { inspectComponents: true } : {}),
+  };
+  const envelope = await createNodeEngine({ env: process.env, legacy: { migrateAppSpec, validateForVerify: validateThenBlock }, environment: { verifyDeployment } })
+    .run({ op: 'app.verify', input }, { onWarning: (message) => process.stderr.write(`WARNING: ${message}\n`) });
+  const warnings = envelope.warnings;
+  if (!envelope.ok && envelope.error.code === 'SPEC_INVALID') {
+    emitResult(false, { ok: false, errors: envelope.error.details.errors, ...(warnings.length ? { warnings } : {}) }, RESULT_AS_ASCII);
+    return;
   }
-  // The one request this run sends once whatever answers it is the translation export (isTranslationExport): a long action, which a re-send would run a second time.
-  const httpClient = createAzHttpClient(env, { sendOnce: isTranslationExport });
-  // The SDK works in a throwaway workspace (see throwawaySdk), never the app folder's `.maker-workspace`: verify
-  // must run against any environment the app is deployed to, whichever one that folder was built against.
-  const session = await throwawaySdk(env, httpClient, 'verify-');
-  let r;
-  let components;
-  let genpage;
-  try {
-    // The page backend works in a throwaway workspace of its own, made when the first page is read (an app with no pages makes none) — not
-    // in this run's. A page read the pass gave up on can still be running when the pass ends, and only a workspace the backend made itself is
-    // one it can close: through lib/genpage-sdk.js dispose() that read can neither write into the folder once it is removed nor put it back.
-    // The run's HTTP client is shared, so the Azure CLI token is too.
-    genpage = makeGenpageSdk(env, { httpClient });
-    // The spec's baseline for this environment and app, when the workspace has one: an icon the build
-    // kept because it was changed in the designer since then is not a failure (AB#6726727). It is keyed by
-    // environment, so a folder built against another one yields none.
-    const baselineSpec = readBaseline(workspaceDir, { environment: dataverseOrigin(env), appUniqueName: appUniqueName(spec) }) || undefined;
-    // The managed bindings recorded in the same workspace for this environment, app and solution (lib/managed-bindings.js), read only:
-    // a bound view or chart is held to its bound id by a fresh read, a bound declared form to its declaration and last proof (with the
-    // group's consumer state, readVerifyManifest), a bound declared dashboard, business rule or business process flow likewise, and a pending or unusable group is listed as unverified.
-    const managedManifest = spec.solution && spec.solution.uniqueName
-      ? readVerifyManifest({ workspaceDir, environment: dataverseOrigin(env), appUniqueName: appUniqueName(spec), solutionUniqueName: spec.solution.uniqueName })
-      : undefined;
-    // `appDir`: a web resource's `contentPath` is read relative to the spec's folder, as the build reads it, to compare its content.
-    r = await verifySpec(spec, readerFor(session.sdk, appUniqueName(spec), { genpage, workspaceDir, commandStateClient: httpClient, isolatedReader: isolatedReaderFor(env, { httpClient }) }), { baselineSpec, languageCode, appDir: path.dirname(specPath), managedManifest });
-    // Only when asked, and before the SDK's workspace is disposed below.
-    if (flags['inspect-components'] === true) components = await inspectComponents(session.sdk, spec);
-  } finally {
-    // Before the result is printed: emitResult ends the process, so a cleanup placed after it never ran.
-    // The backend first, and awaited: a page read the pass gave up on can still be running, and its workspace is closed and removed once the storage
-    // calls it had under way have settled — so nothing it does later can put the page's source back in the temp directory. dispose() joins the cleanup
-    // endPageReads started and gave up waiting for, so this answers only once every workspace is gone — or, at the bound, says which is not (a backend that
-    // cannot answer must not hold the process for ever, and must not be reported as done while a page's source is on disk).
-    try {
-      if (genpage && typeof genpage.dispose === 'function') {
-        const leftOnDisk = leftOnDiskWarning(await genpage.dispose({ waitMs: PAGE_READS_END_WAIT_MS }));
-        if (leftOnDisk) warn(leftOnDisk);
-      }
-    } catch { /* best-effort */ }
-    session.dispose();
+  if (!envelope.ok) {
+    if (workspaceRefusals.has(envelope.error.cause)) { emitResult(false, envelope.error.cause); return; }
+    // An implementation's own error is thrown again, to reach main().catch as it did before; a refusal by the engine as an Error naming its code.
+    rethrow(envelope);
   }
+  const { report: r, components } = envelope.result;
   // Show `detail` on a failing check. Without it a READ that failed (throttling, auth expiry, a 5xx)
   // is indistinguishable from an artifact that is genuinely absent — verifySpec records the cause
   // but the operator saw only "✗ view: Active Orders" and would chase a phantom deployment drift.
@@ -927,4 +964,4 @@ if (require.main === module) {
   main().catch((err) => emitResult(false, err));
 }
 
-module.exports = { sitemapXmlFor, readerFor, appIdFor, appRoleIdsFor, isolatedReaderFor, componentTargetsFor, inspectComponents };
+module.exports = { sitemapXmlFor, readerFor, validateForVerify, verifyDeployment, appIdFor, appRoleIdsFor, isolatedReaderFor, componentTargetsFor, inspectComponents };

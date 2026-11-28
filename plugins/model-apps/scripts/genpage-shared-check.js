@@ -29,8 +29,9 @@
 
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
 const { makeGenpageSdk, GUID_RE } = require('./lib/genpage-sdk.js');
+const { nodeTransport } = require('./host/node-transport.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
-const { leftOnDiskWarning } = require('./lib/left-on-disk.js');
+const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
 
 // How long the backend's cleanup is waited for before the process ends: a storage call that never settles must not keep the script alive.
 const DISPOSE_WAIT_MS = 10000;
@@ -127,7 +128,7 @@ async function main(argv = process.argv.slice(2), deps = {}) {
     if (!(error instanceof UsageError)) throw error;
     return (deps.usageError || exitWithUsage)(error.message);
   }
-  const genpage = (deps.makeGenpageSdk || makeGenpageSdk)(command.env);
+  const genpage = (deps.makeGenpageSdk || makeGenpageSdk)(command.env, nodeTransport(command.env));
   // The backend's workspace is removed BEFORE anything is reported: emitResult ends the process, so a cleanup placed after it never runs.
   let outcome;
   let leftOnDisk = null;

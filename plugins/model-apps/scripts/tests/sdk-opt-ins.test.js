@@ -7,7 +7,7 @@
 //                    reads of fetchSolution. The page backend (lib/genpage-sdk.js) reads pages through the SDK, so it
 //                    creates its SDK with the option (4: a page is a handful of file reads, and verify and download read
 //                    many pages); `solutions.js inspect --include-artifacts` fetches a solution with the same window (4, the constant
-//                    lib/solution-inventory.js exports). The option is passed exactly when a script makes one of
+//                    engine/read/solution-inventory.js exports). The option is passed exactly when a script makes one of
 //                    those reads, so it can neither go missing from the page backend nor outlive the last read it is for.
 //   published:false  creates an app as a never-published draft that a later publish covers, saving a publish
 //                    round trip per create. A draft is not in the PUBLISHED projection that every app-existence
@@ -23,7 +23,7 @@ const path = require('node:path');
 const { appDef } = require('../lib/sdk-build.js');
 const { scriptsMatching } = require('./helpers/production-scripts.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
 const ENV = 'https://contoso.crm.dynamics.com';
 const ICON_ID = '11111111-2222-3333-4444-555555555555';
 const TABLE_METADATA_ID = '22222222-2222-2222-2222-222222222222';
@@ -174,9 +174,10 @@ test('the build creates every app published: its app definition leaves `publishe
 // fetchSolution() now returns kinds it used to drop (environment variables, connection references, field security profiles, Custom
 // APIs, duplicate-detection rules). No script calls upsertRecord, so that change reaches no maker; a script that starts to must read
 // `created === true` / `=== false` (never `!created`) — this fails until it is looked at. fetchSolution has one reader,
-// lib/solution-inventory.js (`solutions.js inspect --include-artifacts`), which reports every kind by name, including one it does
+// engine/read/solution-inventory.js (`solutions.js inspect --include-artifacts`), which reports every kind by name, including one it does
 // not know, and lists what it skipped (tests/solution-inventory.test.js); any other reader fails here until it is looked at.
+// engine/compat/sdk-v1-over-v2.js names both only to route the v1 call to its v2 family; it reads neither result and hands it back.
 test('no script reads upsertRecord(), and only the solution inventory reads fetchSolution(), whose results the bundled SDK changed', () => {
-  assert.deepStrictEqual(scriptsMatching(/\bupsertRecord\b/), [], 'upsertRecord: `created` is undefined unless reportCreated is asked; UPSERT_OUTCOME_UNKNOWN is never re-sent (lib/retry-policy.js)');
-  assert.deepStrictEqual(scriptsMatching(/\bfetchSolution\b/), ['lib/solution-inventory.js'], 'fetchSolution: it returns kinds the plugin does not model');
+  assert.deepStrictEqual(scriptsMatching(/\bupsertRecord\b/), ['engine/compat/sdk-v1-over-v2.js'], 'upsertRecord: `created` is undefined unless reportCreated is asked; UPSERT_OUTCOME_UNKNOWN is never re-sent (lib/retry-policy.js)');
+  assert.deepStrictEqual(scriptsMatching(/\bfetchSolution\b/), ['engine/compat/sdk-v1-over-v2.js', 'engine/read/solution-inventory.js'], 'fetchSolution: it returns kinds the plugin does not model');
 });

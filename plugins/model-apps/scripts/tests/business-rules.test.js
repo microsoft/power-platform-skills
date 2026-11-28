@@ -18,7 +18,8 @@ const fs = require('node:fs');
 const { validateAppSpec } = require('../lib/app-spec.js');
 const { businessRuleDef } = require('../lib/sdk-build.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE_TEXT = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.core.cjs');
 const dirs = [];
 test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });
 
@@ -1054,10 +1055,12 @@ test('REAL BUNDLE: every spec operator EXISTS in the SDK table, and none silentl
   // this test fail with "got 0" for a table that was fully intact. Match the alias as a wildcard, not
   // a literal: hardcoding a minified identifier is the same rebuild-unstable-string trap the build
   // engine documents for `err.name`, and here it costs a false failure rather than a silent pass.
-  const bundle = fs.readFileSync(BUNDLE, 'utf8');
+  // The v2 bundle inlines the enum, so an entry reads `IsGreaterThan:Pe.GreaterThan` with no `.WorkflowConditionOperator`
+  // segment; both spellings are matched, and the count and set checks below are unchanged.
+  const bundle = fs.readFileSync(BUNDLE_TEXT, 'utf8');
   const m = bundle.match(/\b[A-Za-z_$][\w$]*=\{Equals:[^}]*\}/);
   assert.ok(m, 'the operator table must be present in the vendored bundle');
-  const sdkOperators = [...m[0].matchAll(/(\w+):\s*[A-Za-z_$][\w$]*\.WorkflowConditionOperator\./g)].map((x) => x[1]);
+  const sdkOperators = [...m[0].matchAll(/(\w+):\s*[A-Za-z_$][\w$]*(?:\.WorkflowConditionOperator)?\.\w+/g)].map((x) => x[1]);
   assert.ok(sdkOperators.length >= 16, `expected the full table, got ${sdkOperators.length}: ${sdkOperators}`);
 
   const { BUSINESS_RULE_OPERATORS } = require('../lib/app-spec.js');
@@ -1556,13 +1559,13 @@ const LATER_PHASES = ['business-rules', 'dashboards', 'app-shell'];
 async function buildThroughAdapter(answerMember, spec = threeRules(), workflowRows = () => []) {
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
   const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+  const { createGatedDashboards } = require('./helpers/gated-dashboards.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'br-hist-'));
   dirs.push(dir);
   const memberPosts = [];
-  const httpClient = createAzHttpClient('https://contoso.crm.dynamics.com', {
-    getToken: () => 'TOK',
-    sleep: async () => {},
-    request: async ({ method, url }) => {
+  // The build's requests pass the publication barrier, as every build the CLI runs does, and its dashboard is created through it.
+  const seam = createGatedDashboards({
+    fallback: async ({ method, url }) => {
       if (method === 'POST' && /\/Microsoft\.Dynamics\.CRM\.CreateProcessWithWfomJson$/.test(String(url))) {
         memberPosts.push(String(url));
         return answerMember(memberPosts.length);
@@ -1570,9 +1573,10 @@ async function buildThroughAdapter(answerMember, spec = threeRules(), workflowRo
       return { statusCode: method === 'GET' ? 200 : 204, headers: {}, body: JSON.stringify({ value: [] }) };
     },
   });
+  const httpClient = createAzHttpClient('https://contoso.crm.dynamics.com', { getToken: () => 'TOK', sleep: async () => {}, request: seam.request });
   const real = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient });
   await real.initWorkspace();
-  const { sdk } = require('./helpers/mock-sdk.js').makeSimpleMockSdk();
+  const { sdk } = require('./helpers/mock-sdk.js').makeSimpleMockSdk({ dashboardGuids: true });
   // The mock SDK serves every other phase; the rows already there and the create, update and push of a rule are the ones under test.
   const initialQuery = sdk.queryRecords;
   const provision = { ...sdk, queryRecords: async (entity, opts) => (entity === 'workflow' ? workflowRows(memberPosts.length) : initialQuery(entity, opts)) };
@@ -1580,10 +1584,11 @@ async function buildThroughAdapter(answerMember, spec = threeRules(), workflowRo
     const original = provision[method];
     provision[method] = (...args) => (args[0] === 'businessRule' ? real[method](...args) : original(...args));
   }
+  seam.install(provision);
   const warnings = [];
   const events = [];
   const outcome = await runBuild({ ...spec, dashboards: [{ name: 'Later dashboard', tiles: [] }] }, {
-    sdk, provisionSdk: provision, apply: true, phases: LATER_PHASES, warn: (m) => warnings.push(m), emit: (e) => events.push(e),
+    sdk, provisionSdk: provision, apply: true, phases: LATER_PHASES, ...seam.runOpts, warn: (m) => warnings.push(m), emit: (e) => events.push(e),
   }).then((res) => ({ res }), (err) => ({ err }));
   const phasesRun = [...new Set(events.filter((e) => e.status === 'ok').map((e) => e.phase))];
   return { ...outcome, memberPosts, warnings, events, phasesRun };

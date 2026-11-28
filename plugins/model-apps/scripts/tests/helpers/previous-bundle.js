@@ -13,7 +13,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { execFileSync } = require('node:child_process');
+const { fromHistory } = require('./git-history.js');
 const { makeTempDir } = require('./temp-dirs.js');
 
 const PREVIOUS_RELEASE = '5b6866cfe02c716f729728becc76f312d1204527'; // model-apps 2.20.6
@@ -24,13 +24,10 @@ const IN_CI = Boolean(process.env.GITHUB_ACTIONS);
 function bytesOfPrevious() {
   const named = process.env.MODEL_APPS_PREVIOUS_BUNDLE;
   if (named) return { bytes: fs.readFileSync(named), from: named };
-  try {
-    // `cat-file blob` gives the committed bytes as they are: no checkout filter (line ends) is applied.
-    const bytes = execFileSync('git', ['cat-file', 'blob', `${PREVIOUS_RELEASE}:${BUNDLE_PATH}`], { cwd: __dirname, maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
-    return { bytes, from: `git ${PREVIOUS_RELEASE}` };
-  } catch {
-    return null;
-  }
+  // `cat-file blob` gives the committed bytes as they are: no checkout filter (line ends) is applied. Null only where the history
+  // does not hold the release; any other failure of git is thrown (helpers/git-history.js).
+  const bytes = fromHistory(['cat-file', 'blob', `${PREVIOUS_RELEASE}:${BUNDLE_PATH}`], { cwd: __dirname, maxBuffer: 64 * 1024 * 1024 });
+  return bytes ? { bytes, from: `git ${PREVIOUS_RELEASE}` } : null;
 }
 
 let loaded;

@@ -50,7 +50,7 @@
 //     for the id the refused send carried answering 404 — which proves it never started — read after the wait;
 //   - HTTP 429 with the generic solution-concurrency code 0x80071151 (SolutionConcurrencyFailure) and a message that begins "Cannot start": what the platform was measured to answer an import that meets another
 //     import or a publish. The code alone does not say that nothing started — its documented text says an installation or removal FAILED — so the refused send's job is read ONCE and AT ONCE (the row is final
-//     when the answer arrives), and the rule of lib/import-job-proof.js decides: the job does not exist (404), or it is finished and its log — read as one XML document, strictly — says that the import failed
+//     when the answer arrives), and the rule of engine/features/solution/import-job-proof.js decides: the job does not exist (404), or it is finished and its log — read as one XML document, strictly — says that the import failed
 //     with that error (`errorcode="-2147020463"`, `succeeded="failure"`) with the solution manifest and every component unprocessed (only the package's own checks processed). A job that is still running, one
 //     that failed after it began, a log that is not exactly that, or a read that fails is NOT proof: the import is sent once, and the failure says why, and to look up the import job before importing again.
 // At most five sends in all, after 10, 20, 40 and 60 s, or the platform's Retry-After when that asks for longer — waited WHOLE, in either of its forms — and inside one budget of five minutes of elapsed time from
@@ -119,10 +119,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
-const { parseArgs, validateFlags, emitResult, requireDataverseOrigin, makeRequest, webApiUrl, getAuthToken } = require('./lib/dataverse-auth.js');
+const { parseArgs, validateFlags, emitResult, requireDataverseOrigin, webApiUrl, getAuthToken } = require('./lib/dataverse-auth.js');
+const { nodeTransport } = require('./host/node-transport.js');
 const { createAzHttpClient, retryAfterMs, scrub, scrubBearer, MIN_SCRUBBED_TOKEN_LENGTH } = require('./lib/sdk-http-client.js');
 const { sdkFirst } = require('./lib/sdk-first.js');
-const { proveRefusedImport, PROOF_LOG } = require('./lib/import-job-proof.js');
+const { proveRefusedImport, PROOF_LOG } = require('../engine/features/solution/import-job-proof.js');
 const { runPac } = require('./lib/pac-fallback.js');
 const { assertPlainFileTarget, assertSafeOutputDir, writeFileSafe, removeTreeWithRetry } = require('./lib/safe-fs.js');
 const { makeTempWorkspace, pruneWorkspaceParents } = require('./lib/temp-workspace.js');
@@ -171,7 +172,7 @@ const LONG_ACTION = /\/(ExportSolution|StageSolution|ImportSolution)$/;
 //               failed is not one the platform says it refused to start, so the code alone sends nothing again. Measured on a Public-cloud environment, though, this is the code an import that meets another import
 //               or a publish is refused with, and its message begins "Cannot start another [Import] because there is a previous [Import] running at this moment" (a publish: "Cannot start the requested operation
 //               [Import] because there is another [Publish] running"): an answer with this code AND those words is looked into — the refused send's job is read once, at once, and sent again when it proves that
-//               nothing was applied (lib/import-job-proof.js has the rule and the measurements: a job that never existed, or one whose log says the import was refused at the lock before it processed anything).
+//               nothing was applied (engine/features/solution/import-job-proof.js has the rule and the measurements: a job that never existed, or one whose log says the import was refused at the lock before it processed anything).
 //               The words alone prove nothing; the job does. Any other words under this code are sent once.
 //   0x80071154  ConcurrentOperationFailure  "The current {0} operation failed due to another concurrent operation running at the same time": an operation that failed had started.
 //   0x8004F077, 0x80090412 (the customization lock of other services) and the service protection limits 0x80072321, 0x80072322, 0x80072326: a 429 of another kind, with another remedy.
@@ -719,10 +720,10 @@ const COMPOSED_MESSAGE = new WeakSet();
 
 // A client for ONE read: `sendOnce`, so a read that fails is not read again and the 401 refresh is not attempted. Both reads of an import job — the proof that a refused send did not start
 // (importJobIsAbsent) and the log of a failed one (readImportJobFailure) — are made through it, over the same seams as the import's own client (`http`: getToken, request, sleep, now).
-const readOnceClient = (env, http = {}) => createAzHttpClient(env, { ...http, sendOnce: () => true });
+const readOnceClient = (env, http = {}) => createAzHttpClient(env, { ...nodeTransport(env), ...http, sendOnce: () => true });
 
 // The Dataverse error code of the generic solution-concurrency failure (`SolutionConcurrencyFailure`). It is what the platform was MEASURED to answer an import that meets another import or a publish — never one of
-// LOCK_REFUSAL_CODES — with "Cannot start …" words; see concurrencyRefusalOf for why the words matter and lib/import-job-proof.js for what decides.
+// LOCK_REFUSAL_CODES — with "Cannot start …" words; see concurrencyRefusalOf for why the words matter and engine/features/solution/import-job-proof.js for what decides.
 const CONCURRENCY_REFUSAL_CODE = '0x80071151';
 // How the message of such a refusal begins: "Cannot start another [Import] because there is a previous [Import] running at this moment. …", or "Cannot start the requested operation [Import] because there is
 // another [Publish] running …". The documented text of the code alone ("The solution installation or removal failed due to …") does not begin so.
@@ -758,7 +759,7 @@ function lockRefusalOf(res) {
 /**
  * The other refusal that can be a refusal to start: `{ status: 429, code: '0x80071151' }` when the answer is HTTP 429, the code is SolutionConcurrencyFailure (in either case of its hex digits) AND the message
  * begins "Cannot start". The code alone says only that an installation or removal FAILED because another ran at the same time, which an operation that had started can say too, so the platform's own
- * words are required as well — but they are not what proves anything: the refused send's job does (readRefusedImportJob, lib/import-job-proof.js), and an answer whose words are another language's, or
+ * words are required as well — but they are not what proves anything: the refused send's job does (readRefusedImportJob, engine/features/solution/import-job-proof.js), and an answer whose words are another language's, or
  * whose message is missing, is sent once as every answer to an import was.
  */
 function concurrencyRefusalOf(res) {
@@ -794,7 +795,7 @@ async function importJobIsAbsent(env, importJobId, http) {
 }
 
 /**
- * What the job of a send refused with SolutionConcurrencyFailure proves — `{ proven: true, proof }` or `{ proven: false, why, reason }` (lib/import-job-proof.js has the rule, with what it rests on). One read, `sendOnce`,
+ * What the job of a send refused with SolutionConcurrencyFailure proves — `{ proven: true, proof }` or `{ proven: false, why, reason }` (engine/features/solution/import-job-proof.js has the rule, with what it rests on). One read, `sendOnce`,
  * of the three columns the rule looks at and no others: `progress` is the same for a running import and a refused one, and `solutionid` names a solution that was never made. A read that fails, answers
  * anything that is neither the job nor a 404, or gets no answer (a transport failure, no token) proves nothing: `answer` is then null.
  */
@@ -815,7 +816,7 @@ async function readRefusedImportJob(env, importJobId, http) {
  *   - one of LOCK_REFUSAL_CODES (lockRefusalOf — the status and the Dataverse error code, not words), together with the import job the refused send carried not existing (importJobIsAbsent), read AFTER the wait, so
  *     that it is the latest evidence before a second copy leaves;
  *   - SolutionConcurrencyFailure with "Cannot start …" words (concurrencyRefusalOf), which is what the platform was measured to answer an import that meets another import or a publish. Its job is read ONCE and AT
- *     ONCE (readRefusedImportJob) — the row of a refused send is final when the answer is in hand — and the rule of lib/import-job-proof.js decides: the job does not exist, or it is finished and its log says
+ *     ONCE (readRefusedImportJob) — the row of a refused send is final when the answer is in hand — and the rule of engine/features/solution/import-job-proof.js decides: the job does not exist, or it is finished and its log says
  *     the import failed with that error before it processed the solution or any component. A job that proves nothing ends the retry there (`onUnproven`), without a wait: the platform's refusal is the failure.
  * Then, for at most IMPORT_MAX_SENDS sends and inside IMPORT_RETRY_BUDGET_MS of elapsed time from the first refusal (the read of the job counts in it):
  *   [read the job — SolutionConcurrencyFailure]  →  wait the step of IMPORT_RESEND_WAITS_MS, or the platform's `Retry-After` when that asks for longer — WHOLE, uncapped  →  [read the job — a lock code]  →
@@ -897,7 +898,7 @@ async function sendImport(send, options, { env, http, sleep, onRefused, onStoppe
  * looked at where they are read, and the sentence the plugin puts around them is its own and is marked as composed (COMPOSED_MESSAGE) so that it is not looked at again.
  * `observe.onImportRefused({ importJobId, status, code, waitedMs, nextImportJobId[, proof] })` is what turns the one exception on, and the only caller that gives it is the import, which reports what it hears:
  * an ImportSolution the platform REFUSED TO START — HTTP 429 with a lock code (LOCK_REFUSAL_CODES), or with SolutionConcurrencyFailure and "Cannot start …" words — is sent again when the import job its refused
- * send carried proves that nothing was applied (sendImport), and the listener is told of each such send before it is made — with `proof` (lib/import-job-proof.js: PROOF_ABSENT or PROOF_LOG) for the refusals
+ * send carried proves that nothing was applied (sendImport), and the listener is told of each such send before it is made — with `proof` (engine/features/solution/import-job-proof.js: PROOF_ABSENT or PROOF_LOG) for the refusals
  * that were proven by the read of the job at once. Every other answer to ImportSolution, and every answer to the other two actions, is the first and the last send.
  * `observe.onImportRetryStopped({ importJobId, waitMs, spentMs })` is told when that retry ends for want of time, with the refusal it ends on (IMPORT_RETRY_BUDGET_MS, see sendImport).
  * `observe.onImportRetryUnproven({ importJobId, status, code, why, reason })` is told when it ends because the job of a refusal with SolutionConcurrencyFailure does not prove that nothing was applied.
@@ -905,7 +906,7 @@ async function sendImport(send, options, { env, http, sleep, onRefused, onStoppe
  * kind (exhaustedSentence; for SolutionConcurrencyFailure, what the job must show before the import is run again).
  */
 function solutionHttpClient(env, deps = {}, observe = {}) {
-  const send = deps.request || makeRequest;
+  const send = deps.request || nodeTransport(env).request;
   const sleep = deps.sleep || delay;
   return createAzHttpClient(env, {
     ...deps,
@@ -1379,7 +1380,7 @@ async function importFailure(err, { sanitize, settings, importJobId, env, deps, 
 
 // What a run that sent its import again reports, in the output: how many sends it took (`importAttempts`), and each send that was refused and waited out (`importRefusals`) — the job it carried,
 // the status and the code of the refusal, how long the run waited before the next send and, for a refusal with SolutionConcurrencyFailure, how its job proved that nothing was applied (`proof`: PROOF_ABSENT
-// or PROOF_LOG, see lib/import-job-proof.js). The last send is the output's own `importJobId`. Nothing but numbers, ids the plugin minted and the code it matched: no word of the platform's, so nothing in it
+// or PROOF_LOG, see engine/features/solution/import-job-proof.js). The last send is the output's own `importJobId`. Nothing but numbers, ids the plugin minted and the code it matched: no word of the platform's, so nothing in it
 // needs the sanitizer.
 const resendReport = (sends) => (sends.refusals.length > 0 ? { importAttempts: sends.refusals.length + 1, importRefusals: sends.refusals } : {});
 const secondsOf = (ms) => `${Math.round(ms / 100) / 10} s`;
@@ -1404,14 +1405,14 @@ const RETRY_BUDGET_TEXT = `${IMPORT_RETRY_BUDGET_MS / 60000} minutes`;
 const stoppedSentence = ({ waitMs, spentMs }) => `ImportSolution was not sent again: ${waitMs === null
   ? `the ${RETRY_BUDGET_TEXT} this run spends in all on sending it again were used up (${secondsOf(spentMs)}) before the next send`
   : `the next wait, ${secondsOf(waitMs)}, does not fit in what is left of the ${RETRY_BUDGET_TEXT} this run spends in all on sending it again (${secondsOf(spentMs)} are spent)`}. Run the import again when the other operation has finished.`;
-// Why a refusal with SolutionConcurrencyFailure was not sent again: the platform refused it, but its job does not prove that the refused send applied nothing of the package (`reason`: lib/import-job-proof.js, fixed
+// Why a refusal with SolutionConcurrencyFailure was not sent again: the platform refused it, but its job does not prove that the refused send applied nothing of the package (`reason`: engine/features/solution/import-job-proof.js, fixed
 // words and numbers only). The sentence says what to do — look at the job, and import again only when it shows nothing was imported — because the import may have started: sending it again would be a second copy.
 const unprovenSentence = ({ importJobId, code, reason }) => `ImportSolution was not sent again: the platform refused it (HTTP 429, code ${code}: another operation held the environment's customization lock), but ${reason}, so it is not proven that the refused send applied nothing of the package. Look up import job ${importJobId} (importjobs(${importJobId}) in the Web API, or the solution history in Maker) and run the import again only when that shows nothing was imported and the other operation has finished.`;
 // What a failure says when the sends ran out (IMPORT_MAX_SENDS) on a refusal — the fifth send's, whose job is not read, since the reads are for the refusals that can still be sent again, and the proofs of the sends
 // before it are of other jobs. It depends on what the code says of that send:
 //   - a lock code: the documented text of those codes says the operation could not be STARTED, and this is the advice a retry that ran out of sends has always ended with;
 //   - SolutionConcurrencyFailure: its documented text says an installation FAILED, and only the job of the send could say that nothing was applied. Nothing looked at it, so the failure never says "run the import again"
-//     outright: it says what to look up, and by what rule — the one that decided every earlier send (lib/import-job-proof.js: the job does not exist, or it is finished and its log says the import failed with this error
+//     outright: it says what to look up, and by what rule — the one that decided every earlier send (engine/features/solution/import-job-proof.js: the job does not exist, or it is finished and its log says the import failed with this error
 //     before it processed the solution or any component) — and that anything else means the import may be running or may have applied the package, which a second copy would repeat.
 // A fifth answer of any other kind (another 429, the code with other words) is not a refusal the retry knows: it is told of nothing and is judged like a first send, with the platform's own words and no advice.
 const exhaustedSentence = ({ importJobId, code }) => (code === CONCURRENCY_REFUSAL_CODE

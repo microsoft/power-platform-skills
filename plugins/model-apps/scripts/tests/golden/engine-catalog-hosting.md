@@ -1,0 +1,106 @@
+# Model-apps operations — hosting profile
+
+A sandboxed engine inside a multi-tenant service: no local tools, no disk of its own, no browser, and no durable ownership records yet.
+
+Capabilities supplied by this host: `files`, `environment`, `external`, `browser`, `compiler`, `journal`.
+
+| Operation | What it does | Changes anything | Needs |
+|---|---|---|---|
+| `spec.validate` | Check an App Spec against the schema and deploy rules, without touching an environment. | no | — |
+| `spec.lint` | Validate and lint an App Spec (schema errors first, then authoring advice), without touching an environment. | no | `files` when appDir is given |
+| `spec.render` | Render an App Spec for review: the whole-app preview, form wireframes, or the design document. | no | `environment` when view is doc and envUrl is given |
+| `app.plan` | Plan a build of an App Spec (dry run): list what would be created or changed, without changing anything. | no | `files`; `environment` when the plan is live (options.livePlan is not false) |
+| `app.verify` | Verify a deployed app against its App Spec: report what is present, missing or could not be checked. | no | `environment`; `files` |
+
+## `spec.validate`
+
+Check an App Spec against the schema and deploy rules, without touching an environment.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `spec` | any | yes | the App Spec as read from app-spec.json (a legacy spec is migrated first) |
+| `profile` | `design` \| `plan` \| `deploy` \| `structural` | no | strictness; default plan (deploy also requires every page to be implemented) |
+
+## `spec.lint`
+
+Validate and lint an App Spec (schema errors first, then authoring advice), without touching an environment.
+
+Not offered under this profile: `spec.lint.appDir`, when appDir is given — off: checking page source files reads a folder the caller names; a sandboxed engine has no app folder and must not read one a caller chooses.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `spec` | any | yes | the App Spec as read from app-spec.json |
+| `profile` | string | no | validation strictness: design, plan (default), deploy or structural |
+| `appDir` | string | no | the app folder; when given, page source files are checked to exist |
+
+## `spec.render`
+
+Render an App Spec for review: the whole-app preview, form wireframes, or the design document.
+
+Not offered under this profile: `spec.render.envUrl`, when view is doc and envUrl is given — off: the document's app roles are read from an environment the caller names; a sandboxed engine must not call an environment a caller chooses.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `spec` | any | yes | the App Spec as read from app-spec.json (a legacy spec is migrated first) |
+| `view` | `app` \| `form` \| `doc` | yes | app (whole-app preview), form (form wireframes) or doc (design document) |
+| `entity` | string | no | form view only: the table whose forms to draw (default: every form) |
+| `envUrl` | string | no | doc view only: the environment whose app roles to read and label the document with |
+
+## `app.plan`
+
+Plan a build of an App Spec (dry run): list what would be created or changed, without changing anything.
+
+Every App Spec feature the spec uses must be allowed (see the feature list below).
+
+Not offered under this profile: `app.plan.changedOnly`, when changedOnly is true — later: the changed-only fast path compares against a snapshot in the app workspace, which a sandboxed engine does not have.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `spec` | any | yes | the App Spec, migrated to schemaVersion 2 |
+| `env` | string | yes | the environment URL the plan is for |
+| `workspaceDir` | string | yes | the app workspace (baseline and snapshots are read from it, never written by a plan) |
+| `languageCode` | any | no | an explicit authoring language (LCID), when given |
+| `changedOnly` | boolean | no | plan the changed-only fast path |
+| `acknowledgeQuarantined` | string | no | the --acknowledge-quarantined-configuration value: the quarantine ids the maker accepts, as given |
+| `options` | object | yes | the build options of a dry run (phases, livePlan, approvals …), a closed list; apply is absent or false |
+
+## `app.verify`
+
+Verify a deployed app against its App Spec: report what is present, missing or could not be checked.
+
+Every App Spec feature the spec uses must be allowed (see the feature list below).
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `spec` | any | yes | the App Spec as read from app-spec.json (a legacy spec is migrated first) |
+| `env` | string | yes | the environment URL to verify |
+| `specPath` | string | yes | where the spec was read from; relative content paths resolve against its folder |
+| `workspaceDir` | string | yes | the app workspace whose baseline and managed bindings are read |
+| `languageCode` | any | no | the authoring language the build used (LCID), when given |
+| `inspectComponents` | boolean | no | also inspect command-bar controls |
+
+## App Spec features allowed
+
+- `schemaVersion` — App Spec schema version
+- `minimumPluginVersion` — lowest plugin release the spec needs
+- `languageCode` — authoring language of the labels
+- `solution` — the solution and publisher the app lives in
+- `app` — the model-driven app record
+- `appShell` — navigation (site map) and app shell
+- `design` — design contract (theme, branding)
+- `personas` — personas, their jobs and security roles
+- `roleGrants` — privileges granted to existing security roles
+- `entities` — tables and columns
+- `globalChoices` — global choices
+- `relationships` — table relationships
+- `forms` — main and quick-create forms
+- `views` — views
+- `charts` — charts
+- `dashboards` — dashboards
+- `businessRules` — business rules
+- `businessProcessFlows` — business process flows
+- `commands` — command bar buttons
+- `commandStates` — command visibility and enable rules
+- `webResources` — web resources
+- `sampleData` — sample records
+- `ai` — AI features (Copilot, prompts)

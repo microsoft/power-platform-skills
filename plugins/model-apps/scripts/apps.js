@@ -46,7 +46,7 @@
 //           Writes, in order: the app row and its sitemap (the SDK's create and push — which also pin the sitemap as an app
 //           component, give the app the System Administrator role so it can be opened, and write one app setting: see below), then the app
 //           (component 80), its sitemap (62) and each of its pages join the solution — adding the app module alone leaves its sitemap only in
-//           the default solution, and neither the app's add nor the sitemap's brings the pages its navigation opens (lib/page-solution.js says
+//           the default solution, and neither the app's add nor the sitemap's brings the pages its navigation opens (engine/features/pages/solution.js says
 //           how a page is added, and why) — and, only with --publish, the publish. A system solution (Default, Active, Basic) holds every
 //           component already, so nothing is added to it: the output says `systemSolution: true`, and `inSolution` is empty, which is not a failure.
 //
@@ -157,14 +157,15 @@ const { randomBytes, randomUUID } = require('node:crypto');
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
+const { nodeTransport } = require('./host/node-transport.js');
 const { pushFailed } = require('./lib/entity-provision.js');
-const { collectionRows, currentLayerRow, savedPageRows } = require('./lib/app-components.js');
-const { isRestrictedSolution } = require('./lib/system-solutions.js');
-const { readTargetSolution, readPageComponentType, pageComponent } = require('./lib/page-solution.js');
+const { collectionRows, currentLayerRow, savedPageRows } = require('../engine/features/app/app-components.js');
+const { isRestrictedSolution } = require('../engine/features/solution/system-solutions.js');
+const { readTargetSolution, readPageComponentType, pageComponent } = require('../engine/features/pages/solution.js');
 const { odataLit } = require('./lib/odata.js');
-const { genPageSubArea } = require('./lib/genpage-subarea.js');
+const { genPageSubArea } = require('../engine/features/app/genpage-subarea.js');
 const { makeGenpageSdk, unescapePacName } = require('./lib/genpage-sdk.js');
-const { leftOnDiskWarning } = require('./lib/left-on-disk.js');
+const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
 
 const USAGE = [
   'Usage:',
@@ -339,7 +340,7 @@ async function readApps(sdk) {
  * @param {object} [httpClient] - the SDK's HttpClient; the az-token one for `env` when omitted (a test seam)
  */
 async function listApps(env, args = {}, httpClient) {
-  const apps = await withThrowawaySdk({ env, httpClient, prefix: 'apps-' }, (make) => readApps(make()));
+  const apps = await withThrowawaySdk({ env, httpClient, clientDeps: nodeTransport(env), prefix: 'apps-' }, (make) => readApps(make()));
   const needle = typeof args.search === 'string' ? args.search.toLowerCase() : '';
   const kept = needle ? apps.filter((app) => app.name.toLowerCase().includes(needle) || app.uniqueName.toLowerCase().includes(needle)) : apps;
   return { ok: true, ...(needle ? { search: args.search } : {}), count: kept.length, apps: kept };
@@ -373,7 +374,7 @@ function inputRefusal(args) {
   return null;
 }
 
-// The unmanaged solution named `uniqueName`, as the platform spells it, is read by lib/page-solution.js `readTargetSolution` — the one reading
+// The unmanaged solution named `uniqueName`, as the platform spells it, is read by engine/features/pages/solution.js `readTargetSolution` — the one reading
 // genpage-upload.js --solution shares — which refuses, with SOLUTION_NOT_FOUND or SOLUTION_MANAGED, before anything is written.
 
 // The generative pages named by `ids`, as { id (lower-case), title } in the order of `ids`; a Refusal names every id that is no page.
@@ -450,7 +451,7 @@ function appDefinition({ name, description, uniqueName, pages, sitemapId, viewId
         groups: [{
           id: 'group_0_0',
           title: GROUP_TITLE,
-          // The one shape a page has as a sub-area (lib/genpage-subarea.js), shared with the build and the placement of a page.
+          // The one shape a page has as a sub-area (engine/features/app/genpage-subarea.js), shared with the build and the placement of a page.
           subAreas: pages.map((page, i) => genPageSubArea({ id: `sub_0_0_${i}`, title: page.title }, page.id)),
         }],
       }],
@@ -465,7 +466,7 @@ function appDefinition({ name, description, uniqueName, pages, sitemapId, viewId
 // "the default public view of a table" that the placement uses too. The backend is the page backend's own — its own throwaway workspace, removed whichever way this ends.
 //   -> { dataSources: [table…] (each once, in the order the pages name them), viewIds: [view id…], warnings: [text…] }
 async function readViewPins(env, httpClient, pages, makeBackend) {
-  const backend = makeBackend(env, httpClient ? { httpClient } : {});
+  const backend = makeBackend(env, httpClient ? { httpClient } : nodeTransport(env));
   let pins = null;
   try {
     const warnings = [];
@@ -500,7 +501,7 @@ async function readViewPins(env, httpClient, pages, makeBackend) {
 async function createApp(args, httpClient, seams = {}) {
   const refusal = inputRefusal(args);
   if (refusal) return failure(refusal, { written: false });
-  return withThrowawaySdk({ env: args.env, httpClient, prefix: 'apps-' }, async (make) => {
+  return withThrowawaySdk({ env: args.env, httpClient, clientDeps: nodeTransport(args.env), prefix: 'apps-' }, async (make) => {
     let plan;
     let writer;
     try {

@@ -137,7 +137,8 @@ const proofReads = (app) => [PUBLISHED_SITEMAP(app.sitemapId), SAVED_SITEMAP(app
 
 // What an ordinary teardown of this spec reads, by resource, in order: the page manifest's table and row; the app; the SDK's resolution of its sitemap (its
 // read of the app, its current layer, the link, the sitemap by id and in the saved layer, the layer and the link again, and the apps that name that
-// sitemap); then the generated web resources, the table the teardown keeps, and the solution.
+// sitemap); then the generated web resources, each sent to the web resource table's set name the run read first (the run keeps each table's set
+// name), the solution table's set name, and the solution.
 const ORDINARY_READS = [
   'GET EntityDefinitions', 'GET webresourceset', 'GET appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple', 'GET appmodules',
   'GET appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple', 'GET appmodulecomponents', 'GET sitemaps', 'GET sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple',

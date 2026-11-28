@@ -6,14 +6,14 @@
 // written out for a later apply either — the SDK binds an apply to the instance that issued the plan, so a plan on disk
 // would read as a promise this release cannot keep.
 //
-// Both SDKs sit on a transport that refuses every method but GET before it is sent (lib/readonly-operations.js), on
+// Both SDKs sit on a transport that refuses every method but GET before it is sent (engine/support/readonly-operations.js), on
 // top of the SDK's own read-only planning client, so a write attempt is refused twice and reported, never sent.
 //
 // Confidential inputs stay out of the result: environment-variable values and connection ids are counted, never echoed;
 // the package's bytes are hashed by the SDK and never printed.
 const zlib = require('node:zlib');
 const crypto = require('node:crypto');
-const { readOnlyHttpClient, isNonEmptyString } = require('./readonly-operations.js');
+const { readOnlyHttpClient, isNonEmptyString } = require('../../engine/support/readonly-operations.js');
 
 class PromotionPlanInputError extends Error {
   constructor(message) {

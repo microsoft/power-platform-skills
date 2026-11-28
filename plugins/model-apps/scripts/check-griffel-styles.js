@@ -4,7 +4,7 @@
 //
 // Compiling a page does not run `makeStyles` and TypeScript does not know Griffel's list, so a page with `borderWidth: '1px'` in a style object
 // compiles, uploads and then renders without the border (the browser console logs `@griffel/react: You are using unsupported shorthand CSS property`). The rule itself
-// — which ten properties, and where in the page they count — lives in lib/griffel-styles.js. This wrapper exists so the orchestrator, an AI following SKILL.md,
+// — which ten properties, and where in the page they count — lives in engine/features/pages/griffel-styles.js. This wrapper exists so the orchestrator, an AI following SKILL.md,
 // gets a yes/no answer it cannot talk itself past, instead of a grep it has to read the result of.
 //
 // It runs a second check on a file that is a page (one with a default export): does the page establish its own scroll context? The host shows a page in a
@@ -40,7 +40,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { griffelStyleProblems } = require('./lib/griffel-styles.js');
+const { griffelStyleProblems } = require('../engine/features/pages/griffel-styles.js');
 const { pageScrollProblems } = require('./lib/page-scroll.js');
 
 // `existing`: the page was not generated in this run (a downloaded page an edit touches, a maker's hand edit), so a missing scroll context

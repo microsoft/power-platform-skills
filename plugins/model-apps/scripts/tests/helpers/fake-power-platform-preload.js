@@ -24,7 +24,11 @@
 // getPowerAppsToken[Async], that is one per `az` process a real run would start) are written to when the process exits. The connection-references read a
 // script makes through `dataverseRequest` is answered without a token read here, so these counts are the reads of the SDK path and its preflight alone.
 //
-// This file must be loaded before the script: scripts destructure what they need from dataverse-auth.js when they load, which is after a preload.
+// The scripts send their Dataverse requests through the Node socket an entry script composes (host/node-transport.js), so that is replaced too: it hands
+// each request to `auth.makeRequest` when the request is made — the fake transport, or whatever a later preload wrapped it in (fake-stray-output-preload.js).
+//
+// This file must be loaded before the script: scripts destructure what they need from dataverse-auth.js and host/node-transport.js when they load, which is
+// after a preload.
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -53,13 +57,21 @@ if (config.instantWaits) {
   require('node:timers/promises').setTimeout = async (ms) => { cloud.state.waits.push(ms); };
 }
 auth.makeRequest = cloud.request;
+const nodeSocket = require(path.resolve(__dirname, '..', '..', 'host', 'node-transport.js'));
+nodeSocket.nodeTransport = () => ({ request: (opts) => auth.makeRequest(opts) });
+// The engine's port for an operation the command line runs through the engine (teardown-model-app.js's plan: host/app-teardown-plan.js),
+// over the same fake transport and signed with the fake's Azure CLI token, read as the older client read it: once, and again for a
+// fresh one after a 401 (request-http.js) — the run's own token source would start the real `az` for that fresh token. Its reading
+// stays the Node socket's: every case here is answered with a status, and a status is read alike by either reading.
+const { requestHttp } = require(path.resolve(__dirname, '..', '..', 'host', 'request-http.js'));
+nodeSocket.nodeEngineHttp = () => requestHttp({ request: (opts) => auth.makeRequest(opts), getToken: (origin, options) => auth.getAuthToken(origin, options) });
 auth.getAuthToken = () => { tokenReads.dataverse += 1; return config.noDataverseToken ? null : cloud.tokens.dataverse; };
 auth.getAuthTokenAsync = async () => auth.getAuthToken();
 auth.getPowerAppsToken = () => { tokenReads.powerApps += 1; return config.noPowerAppsToken ? null : cloud.tokens.powerApps; };
 auth.getPowerAppsTokenAsync = async () => auth.getPowerAppsToken();
 const realDataverseRequest = auth.dataverseRequest;
 auth.dataverseRequest = config.realDataverseRequest
-  ? (envUrl, method, apiPath, body, opts = {}) => realDataverseRequest(envUrl, method, apiPath, body, { request: cloud.request, getToken: () => cloud.tokens.dataverse, ...opts })
+  ? (envUrl, method, apiPath, body, opts = {}) => realDataverseRequest(envUrl, method, apiPath, body, { getToken: () => cloud.tokens.dataverse, ...opts, request: cloud.request })
   : async (envUrl, method, apiPath) => cloud.dataverseCollection(apiPath);
 
 process.on('exit', () => {

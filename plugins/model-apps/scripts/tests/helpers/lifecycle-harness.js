@@ -142,13 +142,23 @@ function kitchenSinkSpec() {
 // holds the page's source, and its `.maker-workspace` is the build's, as the CLI makes it next to app-spec.json.
 // `createMakerSdk` is the factory every command makes its SDK with: the vendored bundle's (lib/maker-sdk.js) unless a test hands in
 // another — workspace-upgrade-real-bundle.test.js makes the workspace with the PREVIOUS release's bundle and reads it with this one.
-function createLifecycleHarness(org, root, { createMakerSdk = createVendoredMakerSdk } = {}) {
+// `observer` lets a schedule replay (schedule-replay.js) watch and hold what the commands do; without one nothing changes:
+//   transport(request)  wraps the fake's transport once, for every client the commands make (below a gated build's publication barrier);
+//   aboveGate(request)  wraps a gated build's transport above the gate, so a request the gate answers itself, unsent, can be seen;
+//   line(kind, text)    is told each progress line, warning and stderr line as it is printed ('log', 'warn', 'stderr');
+//   attempt(ms)         is told each wait of a build between its whole-run attempts, before the build's own `sleep` runs;
+//   clientDeps          more deps of the production client the commands share (`random`, `sleep`: its backoff's jitter and wait), for
+//                       a test that holds another route's retries to that client's (teardown-plan-retry.test.js).
+function createLifecycleHarness(org, root, { createMakerSdk = createVendoredMakerSdk, observer = {}, legacyRead: legacyReadDefault = false } = {}) {
+  const transport = observer.transport ? observer.transport(org.request) : org.request;
+  const aboveGate = observer.aboveGate || ((request) => request);
+  const line = observer.line || (() => {});
   const appDir = path.join(root, 'app');
   const workspaceDir = path.join(appDir, '.maker-workspace');
   fs.mkdirSync(workspaceDir, { recursive: true });
   fs.writeFileSync(path.join(appDir, 'KitchenPage.tsx'), PAGE_SOURCE);
   // The production client, over the fake's transport: retries, change sets and the token scrubber are the ones a maker runs.
-  const client = createAzHttpClient(org.origin, { getToken: () => TOKEN, request: org.request, sleep: async () => {} });
+  const client = createAzHttpClient(org.origin, { getToken: () => TOKEN, request: transport, sleep: async () => {}, ...(observer.clientDeps || {}) });
   const throwaway = (prefix) => fs.mkdtempSync(path.join(root, prefix));
 
   // build-model-app.js: the two SDK instances its makeSdk makes — one that names the solution, and the header-less one that owns the app
@@ -157,21 +167,31 @@ function createLifecycleHarness(org, root, { createMakerSdk = createVendoredMake
   // for an apply its build lease refuses, so a second build a test starts beside a running one is given copies of its own.
   // `gated`: the build's client sends through the publication barrier the build is handed, as build-model-app.js makeSdk wires the
   // CLI's (publicationBarrier.gateRequest). A stable build (createIdentity "stable-v1") needs it: it refuses to send a create it cannot
-  // tie to its draft at the transport (creates-stable-build.js). Off by default, so every other lifecycle test sends what it always did.
+  // tie to its draft at the transport (creates-stable-build.js), and a plain dashboard create is published only when the barrier gates
+  // the transport (lib/dashboard-plain-publication.js). On by default, as the CLI always gates; a test of the ungated client passes false.
   // `configurationBindings`: what build-model-app.js main reads from --deployment-settings (readDeploymentBindings) — the current values
   // and connections the build binds to the spec's protected configuration. None by default, as a build without the option has none.
   // Protected configuration in play (configurationIdentity "stable-v1", or a store still holding its state) is wired as main wires it:
   // the deferred managed-create gate screens the build client's writes and is handed to the build, which binds it to its store, and a
   // configuration write is sent once (configurationSendOnce). `connections` are the environment's connections the build may bind a
   // reference to ({ connectionId, connectorId, displayName }, as the SDK lists them); the strict org does not model the listing.
+  // Without them the read fails, as it does on a machine with no Azure CLI sign-in: buildModelApp's own reader would
+  // otherwise ask the Azure CLI for real tokens and run the real `pac connection list`. A failed read and no reader are the same to the
+  // build (configuration-artifacts.js connectionInventory: no proof), so no build changes.
   // A build without protected configuration gets neither, so it sends what it always did.
   // `sleep`: the build's wait between its runs (buildModelApp's retry loop) — none by default; a test that records the waits, or changes the environment while one runs,
   // hands in its own.
-  async function build(spec, { apply = true, publish = true, sampleData = true, verify = true, appFolder = appDir, workspace = workspaceDir, sdkWorkspace = workspace, languageCode = 1033, gated = false, configurationBindings, connections, sleep = async () => {} } = {}) {
+  // `sendObserver`: the attempt send observer main() makes (managed-feature-contract.js createAttemptSendObserver), for a gated build:
+  // it sits inside the gate, as makeSdk nests it, and is handed to the build, which counts each write on the managed windows open when
+  // it leaves. None by default — the harness's builds have never had one, so nothing they send changes.
+  // `baselineSpec` is what the command line reads from the workspace before an apply (build-model-app.js runBuildCommand, readBaseline)
+  // and hands the build; buildModelApp itself reads none, so a test of a build that trusts a baseline passes the one the command read.
+  async function build(spec, { apply = true, publish = true, sampleData = true, verify = true, appFolder = appDir, workspace = workspaceDir, sdkWorkspace = workspace, languageCode = 1033, gated = true, sendObserver, configurationBindings, connections, baselineSpec, publicationSettle, sleep = async () => {} } = {}) {
+    if (sendObserver && !gated) throw new Error('lifecycle-harness: a send observer sits inside the publication barrier; pass gated: true with it');
     const publicationBarrier = gated ? createPublicationBarrier() : undefined;
     const managedCreateGate = apply && protectedConfigurationInPlay(spec, { apply: true, env: org.origin, workspaceDir: workspace, appDir: appFolder }) ? createDeferredManagedCreateGate() : null;
     const configured = managedCreateGate ? { sendOnce: (method, url) => configurationSendOnce(method, url), workflowEffectGate: composeWriteGates(managedCreateGate) } : {};
-    const buildClient = gated || managedCreateGate ? createAzHttpClient(org.origin, { getToken: () => TOKEN, request: publicationBarrier ? publicationBarrier.gateRequest(org.request) : org.request, sleep: async () => {}, ...configured }) : client;
+    const buildClient = gated || managedCreateGate ? createAzHttpClient(org.origin, { getToken: () => TOKEN, request: publicationBarrier ? aboveGate(publicationBarrier.gateRequest(sendObserver ? sendObserver.wrap(transport) : transport)) : transport, sleep: async () => {}, ...(observer.clientDeps || {}), ...configured }) : client;
     const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(throwaway('sdk-')), instanceUrl: org.origin, httpClient: buildClient, solutionUniqueName: spec.solution.uniqueName, languageCode });
     const provisionSdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(apply ? sdkWorkspace : throwaway('preview-')), instanceUrl: org.origin, httpClient: buildClient, languageCode, createRecovery: 'adoptExact' });
     await provisionSdk.initWorkspace();
@@ -186,8 +206,9 @@ function createLifecycleHarness(org, root, { createMakerSdk = createVendoredMake
         apply, publish, sampleData, verify, phases: PHASES, profile: apply ? 'deploy' : 'plan', nonInteractive: false,
         appDir: appFolder, env: org.origin, workspaceDir: workspace, preResolvedLanguageCode: apply ? languageCode : undefined,
         ...(configurationBindings ? { configurationBindings } : {}),
+        ...(baselineSpec ? { baselineSpec } : {}),
       }, {
-        sdk, provisionSdk, genpage, ...(publicationBarrier ? { publicationBarrier } : {}), ...(managedCreateGate ? { managedCreateGate } : {}), ...(connections ? { connections: async () => connections.map(connectionRowFromSdk) } : {}), sleep, warn: (m) => warnings.push(String(m)), log: (m) => log.push(String(m)), provisionedLanguages: async () => org.pageServer.languages.provisioned,
+        sdk, provisionSdk, genpage, ...(publicationBarrier ? { publicationBarrier } : {}), ...(publicationSettle ? { publicationSettle } : {}), ...(sendObserver ? { sendObserver } : {}), ...(managedCreateGate ? { managedCreateGate } : {}), connections: connections ? async () => connections.map(connectionRowFromSdk) : async () => { throw new Error('the connections of the environment are not read in this test'); }, sleep: observer.attempt ? async (ms) => { observer.attempt(ms); await sleep(ms); } : sleep, warn: (m) => { line('warn', m); warnings.push(String(m)); }, log: (m) => { line('log', m); log.push(String(m)); }, provisionedLanguages: async () => org.pageServer.languages.provisioned,
         verify: async (s, o) => verifySpec(s, readerFor(provisionSdk, appUniqueName(s), { genpage, workspaceDir: workspace }), o),
       });
       return { result, warnings, log };
@@ -196,21 +217,30 @@ function createLifecycleHarness(org, root, { createMakerSdk = createVendoredMake
     }
   }
 
-  // download-model-app.js main(), with the seams it gives: the result printer, the process exit, the auth probe, the HTTP client.
-  async function downloadApp(appUnique, outDir, { languageCode } = {}) {
+  // download-model-app.js main(), with the seams it gives: the result printer, the process exit, the auth probe, and the transport its own
+  // client is made over (the fake's socket, the token and the sleep): the download makes its client as the command line does, so its theme
+  // capture goes through the explicit theme read route (lib/download-theme-reads.js), which a client handed in ready-made cannot.
+  // `includeCapabilities` / `allowLossy` add the command line's --include-capabilities (which also captures the app's theme) and
+  // --allow-lossy-download; the lifecycle's own download gives neither. `legacyRead` runs the older read the command line keeps for
+  // --include-managed (main's `legacyRead`; the harness's `legacyRead` option makes it every download's default): the replays of
+  // app.read (app-read-replay.js) and the schedule replays' recordings (replay-lifecycle.js) are of it, not of app.read itself.
+  // The socket, token and sleep a command line run is handed (main's `transport`): the fake's, the run's own retries over it.
+  const commandLineTransport = () => ({ request: transport, getToken: () => TOKEN, sleep: async () => {} });
+  async function downloadApp(appUnique, outDir, { languageCode, includeCapabilities = false, allowLossy = false, legacyRead = legacyReadDefault } = {}) {
     let emitted;
     const stderr = [];
     // runDownload writes its WARNING lines to process.stderr itself (main's `stderr` seam carries the rest): both are what the maker reads.
     const write = process.stderr.write;
-    process.stderr.write = (text) => { stderr.push(String(text)); return true; };
+    process.stderr.write = (text) => { line('stderr', text); stderr.push(String(text)); return true; };
     try {
       await download.main({
-        argv: ['--env', org.origin, '--app', appUnique, '--out', outDir, ...(languageCode ? ['--language-code', String(languageCode)] : [])],
-        stderr: { write: (text) => { stderr.push(String(text)); return true; } },
+        argv: ['--env', org.origin, '--app', appUnique, '--out', outDir, ...(languageCode ? ['--language-code', String(languageCode)] : []), ...(includeCapabilities ? ['--include-capabilities'] : []), ...(allowLossy ? ['--allow-lossy-download'] : [])],
+        stderr: { write: (text) => { line('stderr', text); stderr.push(String(text)); return true; } },
         exit: (code) => { throw new Error(`download exited ${code}: ${stderr.join('')}`); },
         emitResult: (ok, payload) => { emitted = { ok, payload }; },
         preflightAuth: async () => ({ ok: true }),
-        httpClient: client,
+        transport: commandLineTransport(),
+        ...(legacyRead ? { legacyRead: true } : {}),
       });
     } finally {
       process.stderr.write = write;
@@ -236,7 +266,7 @@ function createLifecycleHarness(org, root, { createMakerSdk = createVendoredMake
     const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(throwaway('teardown-')), instanceUrl: org.origin, httpClient: client });
     await sdk.initWorkspace();
     const log = [];
-    const result = await teardownModelApp(spec, { apply, allowDestructive: apply, workspaceDir: workspace, env: org.origin }, { sdk, log: (m) => log.push(String(m)) });
+    const result = await teardownModelApp(spec, { apply, allowDestructive: apply, workspaceDir: workspace, env: org.origin }, { sdk, log: (m) => { line('log', m); log.push(String(m)); } });
     return { result, log };
   }
 
@@ -261,7 +291,7 @@ function createLifecycleHarness(org, root, { createMakerSdk = createVendoredMake
     return record;
   }
 
-  return { client, appDir, workspaceDir, build, download: downloadApp, verify, teardown, measure };
+  return { client, commandLineTransport, appDir, workspaceDir, build, download: downloadApp, verify, teardown, measure };
 }
 
 // Another maker's work, already in the environment before the kitchen sink is built: a solution of another publisher with a table (and
@@ -395,13 +425,13 @@ function deployedFeatures(org) {
   };
 }
 
-// The publishes a measured step sent (`measure` gives its marks), each as the tables and kinds it names: `app`, `page` and `webresource`
+// The publishes a measured step sent (`measure` gives its marks), each as the tables and kinds it names: `app`, `page`, `webresource` and `dashboard`
 // stand for the id of one.
 function publishesOf(org, step) {
   return org.requests.slice(step.mark, step.end).filter((r) => r.path === '/PublishXml').map((r) => {
     const xml = String(r.body.ParameterXml);
     const named = (tag) => [...xml.matchAll(new RegExp(`<${tag}>([^<]+)</${tag}>`, 'g'))].map((match) => match[1]);
-    return [...named('entity'), ...named('appmodule').map(() => 'app'), ...named('uxagentproject').map(() => 'page'), ...named('webresource').map(() => 'webresource')].join(' ');
+    return [...named('entity'), ...named('appmodule').map(() => 'app'), ...named('uxagentproject').map(() => 'page'), ...named('webresource').map(() => 'webresource'), ...named('dashboard').map(() => 'dashboard')].join(' ');
   });
 }
 

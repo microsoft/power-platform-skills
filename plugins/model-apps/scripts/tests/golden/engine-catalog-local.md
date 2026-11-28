@@ -1,0 +1,142 @@
+# Model-apps operations — local profile
+
+A maker or developer on their own machine with the plugin, pac and az: everything the CLIs do today.
+
+Capabilities supplied by this host: `files`, `environment`, `external`, `browser`, `compiler`, `journal`.
+
+| Operation | What it does | Changes anything | Needs |
+|---|---|---|---|
+| `spec.validate` | Check an App Spec against the schema and deploy rules, without touching an environment. | no | — |
+| `spec.lint` | Validate and lint an App Spec (schema errors first, then authoring advice), without touching an environment. | no | `files` when appDir is given |
+| `spec.render` | Render an App Spec for review: the whole-app preview, form wireframes, or the design document. | no | `environment` when view is doc and envUrl is given |
+| `app.plan` | Plan a build of an App Spec (dry run): list what would be created or changed, without changing anything. | no | `files`; `environment` when the plan is live (options.livePlan is not false) |
+| `app.verify` | Verify a deployed app against its App Spec: report what is present, missing or could not be checked. | no | `environment`; `files` |
+| `app.read` | Read a deployed model-driven app back into an App Spec, and publish it with its page tree into the output folder. | no | the host's ports, given with each call |
+| `app.teardown.plan` | Preview a teardown: list what removing an App Spec's app would delete, reading the environment and changing nothing. | no | the host's ports, given with each call |
+
+## `spec.validate`
+
+Check an App Spec against the schema and deploy rules, without touching an environment.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `spec` | any | yes | the App Spec as read from app-spec.json (a legacy spec is migrated first) |
+| `profile` | `design` \| `plan` \| `deploy` \| `structural` | no | strictness; default plan (deploy also requires every page to be implemented) |
+
+## `spec.lint`
+
+Validate and lint an App Spec (schema errors first, then authoring advice), without touching an environment.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `spec` | any | yes | the App Spec as read from app-spec.json |
+| `profile` | string | no | validation strictness: design, plan (default), deploy or structural |
+| `appDir` | string | no | the app folder; when given, page source files are checked to exist |
+
+## `spec.render`
+
+Render an App Spec for review: the whole-app preview, form wireframes, or the design document.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `spec` | any | yes | the App Spec as read from app-spec.json (a legacy spec is migrated first) |
+| `view` | `app` \| `form` \| `doc` | yes | app (whole-app preview), form (form wireframes) or doc (design document) |
+| `entity` | string | no | form view only: the table whose forms to draw (default: every form) |
+| `envUrl` | string | no | doc view only: the environment whose app roles to read and label the document with |
+
+## `app.plan`
+
+Plan a build of an App Spec (dry run): list what would be created or changed, without changing anything.
+
+Every App Spec feature the spec uses must be allowed (see the feature list below).
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `spec` | any | yes | the App Spec, migrated to schemaVersion 2 |
+| `env` | string | yes | the environment URL the plan is for |
+| `workspaceDir` | string | yes | the app workspace (baseline and snapshots are read from it, never written by a plan) |
+| `languageCode` | any | no | an explicit authoring language (LCID), when given |
+| `changedOnly` | boolean | no | plan the changed-only fast path |
+| `acknowledgeQuarantined` | string | no | the --acknowledge-quarantined-configuration value: the quarantine ids the maker accepts, as given |
+| `options` | object | yes | the build options of a dry run (phases, livePlan, approvals …), a closed list; apply is absent or false |
+
+## `app.verify`
+
+Verify a deployed app against its App Spec: report what is present, missing or could not be checked.
+
+Every App Spec feature the spec uses must be allowed (see the feature list below).
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `spec` | any | yes | the App Spec as read from app-spec.json (a legacy spec is migrated first) |
+| `env` | string | yes | the environment URL to verify |
+| `specPath` | string | yes | where the spec was read from; relative content paths resolve against its folder |
+| `workspaceDir` | string | yes | the app workspace whose baseline and managed bindings are read |
+| `languageCode` | any | no | the authoring language the build used (LCID), when given |
+| `inspectComponents` | boolean | no | also inspect command-bar controls |
+
+## `app.read`
+
+Read a deployed model-driven app back into an App Spec, and publish it with its page tree into the output folder.
+
+Every App Spec feature the spec uses must be allowed (see the feature list below).
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `app` | string | yes | the app to read: its id (GUID), its unique name, or an unambiguous display name |
+| `languageCode` | any | no | the language (LCID) to read the navigation titles in; else the one the earlier spec pins, else the environment's base language |
+| `allowLossy` | boolean | no | publish a spec that drops sitemap subareas it could not round-trip |
+| `resetPageKeys` | boolean | no | give a fresh key to each page the earlier spec keys ambiguously |
+| `includeCapabilities` | boolean | no | also read the app's capabilities (its theme among them) |
+
+## `app.teardown.plan`
+
+Preview a teardown: list what removing an App Spec's app would delete, reading the environment and changing nothing.
+
+Every App Spec feature the spec uses must be allowed (see the feature list below).
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `spec` | any | yes | the App Spec as read from app-spec.json (a legacy spec is migrated first) |
+
+## App Spec features allowed
+
+- `schemaVersion` — App Spec schema version
+- `minimumPluginVersion` — lowest plugin release the spec needs
+- `languageCode` — authoring language of the labels
+- `solution` — the solution and publisher the app lives in
+- `app` — the model-driven app record
+- `appShell` — navigation (site map) and app shell
+- `design` — design contract (theme, branding)
+- `personas` — personas, their jobs and security roles
+- `roleGrants` — privileges granted to existing security roles
+- `entities` — tables and columns
+- `fieldSecurityProfiles` — field security profiles (who may read or change secured columns)
+- `globalChoices` — global choices
+- `relationships` — table relationships
+- `forms` — main and quick-create forms
+- `views` — views
+- `charts` — charts
+- `dashboards` — dashboards
+- `businessRules` — business rules
+- `businessProcessFlows` — business process flows
+- `duplicateDetectionRules` — duplicate detection rules
+- `commands` — command bar buttons
+- `commandStates` — command visibility and enable rules
+- `webResources` — web resources
+- `pages` — generative pages
+- `sampleData` — sample records
+- `ai` — AI features (Copilot, prompts)
+- `environmentVariables` — environment variables (protected configuration)
+- `connectionReferences` — connection references (protected configuration)
+- `customApis` — Custom APIs (protected configuration)
+- `configurationIdentity` — identity of protected configuration items
+- `createIdentity` — deterministic ids for created components
+- `forms.declared` — managed form layouts (reconcile: declared)
+- `dashboards.declared` — managed dashboards (reconcile: declared)
+- `businessRules.declared` — managed business rules (reconcile: declared)
+- `businessProcessFlows.declared` — managed business process flows (reconcile: declared)
+- `views.declared` — managed views (reconcile: declared)
+- `charts.declared` — managed charts (reconcile: declared)
+- `webResources.declared` — managed web resource content (reconcile: declared)
+- `commands.managed` — managed command bars (keyed commands)

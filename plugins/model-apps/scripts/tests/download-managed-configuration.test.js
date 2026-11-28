@@ -1,4 +1,5 @@
 'use strict';
+// `legacyRead: true`: main runs the older read, the one --include-managed takes, which these tests hand doubles of its parts. The plain command line reads through the engine's app.read; its record is download-oracle.test.js.
 // The explicit managed download (download-model-app.js main, --include-managed --managed-manifest <store>) of protected configuration
 // (configurationIdentity "stable-v1"): the items are built into the strict configuration org by the real build command and the real
 // SDK bundle (helpers/configuration-command.js), downloaded through main with only its connections replaced, rebuilt from the
@@ -102,6 +103,7 @@ async function download(org, store, { out = makeTempDir('dl-cfg-out-'), managed 
     stderr: { write: (text) => { said.push(String(text)); return true; } },
     exit: () => {},
     emitResult: (ok, payload) => emitted.push({ ok, payload }),
+    legacyRead: true,
     preflightAuth: async () => ({ ok: true }),
     makeDownloadSdk: async () => ({ sdk: dl, cleanup() {} }),
     makeGenpageSdk: () => ({}),

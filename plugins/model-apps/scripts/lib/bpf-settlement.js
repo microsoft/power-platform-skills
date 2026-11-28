@@ -45,90 +45,34 @@
 //
 // Nothing here publishes: activating a flow is a state change, not PublishXml.
 
-const { intentSha256, normalizeGuid, isApproved } = require('./reconcile-common.js');
+const { intentSha256, normalizeGuid, isApproved } = require('../../engine/contract/declared-reconcile.js');
 const { runManagedFeature } = require('./managed-feature-contract.js');
 const { requestBodySha256 } = require('./workflow-effect-context.js');
 const { identityFor, reserveChildren } = require('./creates-catalog.js');
-const { uuidV5 } = require('./creates-identity.js');
 const { CODES, rootCreateAcknowledged } = require('./managed-bindings.js');
-const { createWorkflowDriver, createCopyGuard, answeredRefusal, coded, completionBytesFor, completionWithin, HASH_BOUND, NAME_BOUND, ACTIVE, DRAFT } = require('./workflow-drive.js');
-
-// sdk-build is required lazily: it is the module that will call this one, so a top-level require would be a cycle.
+const { createWorkflowDriver, createCopyGuard, answeredRefusal, coded, completionBytesFor, completionWithin, HASH_BOUND, NAME_BOUND, ACTIVE, DRAFT, workflowLifecycleRunner, activationDraftAt } = require('./workflow-drive.js');
+const { privateDraft } = require('./workflow-reclaim-workspace.js');
 const { markFreshTable, isFreshTableReadLag } = require('./retry-policy.js');
-const sdkBuild = () => require('./sdk-build.js');
+const { bpfDef, bpfFilter } = require('./bpf-def.js');
 
 const FAMILY = 'bpf';
 const ROOT_KIND = 'bpf';
 const ARTIFACT = 'bpf';
 const PROOF_SCHEMA = 'bpf/declared-1';
 const DEFAULT_ORDER = 100;
-const MAX_DESCRIPTION = 2000;
-const KEY_RE = /^[A-Za-z0-9_.-]{1,64}$/;
-// `securityRoles` is granted by the build from the stored backing table this module returns, never written here.
-const FLOW_KEYS = ['name', 'entity', 'reconcile', 'description', 'status', 'order', 'stages', 'securityRoles'];
-const STAGE_KEYS = ['key', 'name', 'entity', 'steps'];
-const STEP_KEYS = ['key', 'name', 'field', 'required'];
+const { lc, tableOf, nonempty, validateDeclaredBpf } = require('../../engine/contract/bpf-settlement.js');
 // The PATCH body the SDK sends for a Draft flow's push is these fields of the prepared record, when defined (measured
 // with the vendored bundle: GET workflows(<id>)?$select=…, then PATCH workflows(<id>) with exactly these keys).
 const PATCH_FIELDS = ['xaml', 'name', 'description', 'processorder'];
 const EDIT_REFUSED_REMEDY = 'A declared process flow can be created and adopted read-only; changing one that already exists stays off until '
   + 'conditional writes are enabled, because a local lock cannot stop another session changing the flow between the read and the write. '
   + 'Change the flow in the maker, then re-adopt it with a declaration that names its whole current body.';
-
-const lc = (v) => String(v == null ? '' : v).toLowerCase();
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 const isNotFound = (err) => !!err && (err.statusCode === 404 || err.status === 404 || (err.cause && (err.cause.statusCode === 404 || err.cause.status === 404)));
 const isDeclaredBpf = (flow) => !!flow && flow.reconcile === 'declared';
-const tableOf = (flow) => lc(flow && flow.entity);
 const bpfKey = (flow) => `${tableOf(flow)}/${String((flow && flow.name) || '')}`;
 const stageLocator = (k) => `stage:${k}`;
 const stepLocator = (sk, k) => `step:${sk}/${k}`;
-const nonempty = (s) => typeof s === 'string' && s.trim().length > 0;
-
-// ---------------------------------------------------------------------------------------------------------------
-// The declaration.
-
-function validateDeclaredBpf(flow) {
-  const errors = [];
-  if (!flow || typeof flow !== 'object' || Array.isArray(flow)) return ['a declared process flow must be an object'];
-  for (const k of Object.keys(flow)) if (!FLOW_KEYS.includes(k)) errors.push(`"${k}" is not managed on a declared process flow`);
-  if (!nonempty(flow.name)) errors.push('name is required');
-  if (!nonempty(flow.entity)) errors.push('entity is required');
-  if (flow.description !== undefined && (typeof flow.description !== 'string' || flow.description.length > MAX_DESCRIPTION)) {
-    errors.push(`description must be text of at most ${MAX_DESCRIPTION} characters`);
-  }
-  if (flow.order !== undefined && !(Number.isInteger(flow.order) && flow.order >= 0)) errors.push('order must be a whole number of 0 or more');
-  if (flow.status !== undefined && flow.status !== ACTIVE && flow.status !== DRAFT) errors.push('status must be Active or Draft');
-  if (flow.stages === undefined) return errors;
-  if (!Array.isArray(flow.stages) || !flow.stages.length) return [...errors, 'stages, when given, must list at least one stage'];
-  const stageKeys = new Set();
-  flow.stages.forEach((st, i) => {
-    const at = `stages[${i}]`;
-    if (!st || typeof st !== 'object' || Array.isArray(st)) { errors.push(`${at} must be an object`); return; }
-    for (const k of Object.keys(st)) {
-      if (!STAGE_KEYS.includes(k)) errors.push(`${at}: "${k}" is not managed (branching, stage actions and other stage settings are refused)`);
-    }
-    if (typeof st.key !== 'string' || !KEY_RE.test(st.key)) errors.push(`${at}: a declared stage needs a key (letters, digits, "_", "-", "."; at most 64)`);
-    else if (stageKeys.has(st.key)) errors.push(`${at}: the stage key "${st.key}" is used twice`);
-    else stageKeys.add(st.key);
-    if (!nonempty(st.name)) errors.push(`${at}: name is required`);
-    if (st.entity !== undefined && lc(st.entity) !== tableOf(flow)) errors.push(`${at}: a stage on another table is not managed`);
-    if (!Array.isArray(st.steps)) { errors.push(`${at}: steps must be a list`); return; }
-    const stepKeys = new Set();
-    st.steps.forEach((p, j) => {
-      const sat = `${at}.steps[${j}]`;
-      if (!p || typeof p !== 'object' || Array.isArray(p)) { errors.push(`${sat} must be an object`); return; }
-      for (const k of Object.keys(p)) if (!STEP_KEYS.includes(k)) errors.push(`${sat}: "${k}" is not managed`);
-      if (typeof p.key !== 'string' || !KEY_RE.test(p.key)) errors.push(`${sat}: a declared step needs a key`);
-      else if (stepKeys.has(p.key)) errors.push(`${sat}: the step key "${p.key}" is used twice in its stage`);
-      else stepKeys.add(p.key);
-      if (!nonempty(p.name)) errors.push(`${sat}: name is required`);
-      if (!nonempty(p.field)) errors.push(`${sat}: field is required`);
-      if (p.required !== undefined && typeof p.required !== 'boolean') errors.push(`${sat}: required must be true or false`);
-    });
-  });
-  return errors;
-}
 
 // ---------------------------------------------------------------------------------------------------------------
 // The flow as this module compares it.
@@ -251,34 +195,6 @@ function controlStepError(seq) {
     }
   }
   return null;
-}
-
-/** Every `ControlId` a retained XAML tree holds, lower-cased. */
-function controlIdsOf(tree) {
-  const out = new Set();
-  const walk = (n) => { for (const el of xElements(n)) { const v = xAttr(el, 'ControlId'); if (v) out.add(v.toLowerCase()); walk(el); } };
-  if (tree && typeof tree === 'object') walk(tree);
-  return out;
-}
-/*
- * The SDK mints a random `ControlId` for each control step it writes into new XAML (a fresh GUID per prepare), so staging
- * the same declaration twice gives two different bodies:
- *   <mcwb:Control ControlId="a6e5bd68-…" IsSystemControl="False" …>   then, from another process,   ControlId="11dcf977-…"
- * A create or edit that a later run sends again under its recorded token must be byte-identical to the body whose
- * sha256 the effect recorded (the send gate refuses anything else), so every ControlId the base row did not already
- * hold is replaced, in document order, by one derived from the flow's id, its ordinal and the held set. Held ids are
- * never touched: they are the live row's own. Each id appears once in the XAML, as that attribute value only.
- */
-function settleControlIds(rec, id, held) {
-  if (typeof rec.xaml !== 'string') return;
-  const base = [...held].sort();
-  let n = 0;
-  rec.xaml = rec.xaml.replace(/ControlId="([0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})"/g, (whole, v) => {
-    if (held.has(v.toLowerCase())) return whole;
-    const fixed = uuidV5(normalizeGuid(id), JSON.stringify(['bpf-control', 1, n, ...base]));
-    n += 1;
-    return `ControlId="${fixed}"`;
-  });
 }
 
 /** Why a retained XAML tree is not a linear flow of stages and control steps; null when it is. */
@@ -510,17 +426,18 @@ function wholeBodyErrors(flow, view) {
  *   opts              { workflowConditionalEdits?: true } turns on the edit path (off by default; the skill never writes it)
  *   halt              the build's halt factory (managedStop)
  *   ensureMembership  ({ root, records, recovering }) => solution membership of the workflow
- *   phase, label, barrier
+ *   phase, label, barrier; workflowEffect: a workflow port's effect, every write opened through it (lib/workflow-drive.js);
  *   httpClient, instanceUrl  needed for every state change, which carries If-Match: the default activation of the
  *                     attempt's own create as well as the edit path. Without them no activation is sent
  *   sendObserver      the build's createAttemptSendObserver, installed on the transport sdk and httpClient send through
  *                     (runManagedFeature): an attempt whose window shows nothing sent is continued under its own token
+ * @param {Function} [runFeature] the lease's bound runner the managed lifecycle runs on (workflowLifecycleRunner); today's route hands none
  * @returns {{ committed?: true, recovered?: boolean, noop?: true, id: string, uniqueName: string|null }} where
  *   `uniqueName` is the backing table the platform STORED for the flow (read back, never recomputed from its name):
  *   what security-role grants and the app's components must use.
  */
-async function settleDeclaredBpf(input) {
-  const { flow, sdk, store, catalog, approvals = null, opts = {}, halt, phase = 'business-process-flows', barrier, httpClient = null, instanceUrl = null, sendObserver = null, freshTable = null, retryFreshRead = null } = input || {};
+async function settleDeclaredBpf(input, runFeature = null) {
+  const { flow, sdk, store, catalog, approvals = null, opts = {}, halt, phase = 'business-process-flows', barrier, httpClient = null, instanceUrl = null, sendObserver = null, freshTable = null, retryFreshRead = null, workflowEffect = null } = input || {};
   const ensureMembership = (input && input.ensureMembership) || (async () => {});
   if (!isDeclaredBpf(flow)) throw coded(CODES.notSettled, 'settleDeclaredBpf takes a flow with reconcile: "declared"');
   if (!store || typeof store.snapshot !== 'function') throw coded(CODES.notSettled, 'settleDeclaredBpf needs the managed binding store');
@@ -536,19 +453,19 @@ async function settleDeclaredBpf(input) {
     kind, key: k, id, intentSha256: declarationSha256, origin, ...(parentKey ? { parentKey } : {}),
   });
   const run = { token: null, committed: null };
-  const { readVersion, attemptOf, effectOf, sendOnce, driveState, activateOwnCreate, refuseRecordedEdits } = createWorkflowDriver({
+  const { readVersion, attemptOf, effectOf, sendOnce, driveState, activateOwnCreate, refuseRecordedEdits, within, writer } = createWorkflowDriver({
     store, sdk, httpClient, instanceUrl, family: FAMILY, key, label, noun: 'process flow', driftCode: 'bpf-drift',
-    conditionalEdits: switchOn, editRefusedRemedy: EDIT_REFUSED_REMEDY,
+    conditionalEdits: switchOn, editRefusedRemedy: EDIT_REFUSED_REMEDY, effect: workflowEffect, claimed: Boolean(runFeature),
   });
   // The local SDK copy is checked before anything reads over it, reseeds or deletes it (an unsent edit stops the build).
   const guard = createCopyGuard({ sdk, artifact: ARTIFACT, label, noun: 'process flow' });
 
   // ----- reads.
-  async function readBody(id) {
+  // `privately` (a reclaim's deciding read only) reads the row in the lease's private workspace instead of fetching over this copy.
+  async function readBody(id, privately) {
     await guard.assertClean(id);
     try {
-      await sdk.fetchArtifact(ARTIFACT, id, { overwrite: true });
-      const art = await sdk.getArtifact(ARTIFACT, id);
+      const art = privately ? await privately() : (await sdk.fetchArtifact(ARTIFACT, id, { overwrite: true }), await sdk.getArtifact(ARTIFACT, id));
       if (!art) return { missing: true };
       const view = projectBpf(art);
       if (view.unsupported) throw coded('bpf-shape-unsupported', `${label}: ${view.unsupported}; this shape is not managed (nothing is changed)`);
@@ -561,10 +478,10 @@ async function settleDeclaredBpf(input) {
       throw coded(CODES.notSettled, `${label}: the flow ${id} could not be read`, { cause: err });
     }
   }
-  async function readLive(id) {
+  async function readLive(id, privately) {
     const row = await readVersion(id);
     if (!row) return { missing: true };
-    const view = await readBody(id);
+    const view = await readBody(id, privately);
     if (view.missing) return { missing: true, stranger: view.stranger === true };
     return { version: row.version, view };
   }
@@ -609,11 +526,14 @@ async function settleDeclaredBpf(input) {
   // ----- local SDK staging (no request). The local copy is laid out from the declaration or the proved read, so a
   // dirty earlier copy is never pushed (and never thrown away: it was refused before this, by the copy guard).
   const stepEl = (t, p) => ({ id: t.id, name: p.name, fieldName: lc(p.field), ...(p.required === true ? { required: true } : {}) });
-  async function stageCreate(id, map) {
+  // A reclaim's replan (`privately`) stages nothing here: its draft is prepared in the lease's private workspace (the real SDK's
+  // create and prepared push there), and this copy is never deleted, laid out or restored.
+  async function stageCreate(id, map, privately) {
     await guard.assertClean(id);
-    guard.noteStaged(id);
-    const def = sdkBuild().bpfDef(flow);
+    if (!privately) guard.noteStaged(id);
+    const def = bpfDef(flow);
     const stages = def.stages.map((st, i) => ({ ...st, id: map[i].id, steps: st.steps.map((p, j) => ({ ...p, id: map[i].steps[j].id })) }));
+    if (privately) return prepared(id, def.status, 'create', await privateDraft(privately.prepareDraft, { ...def, status: DRAFT, stages }, () => coded(CODES.notSettled, `${label}: a reclaimed activation is replanned in its private workspace only`)));
     try { await sdk.deleteArtifact(ARTIFACT, id); } catch { /* no local copy */ }
     await sdk.createArtifact(ARTIFACT, { ...def, id, status: DRAFT, stages });
     return prepared(id, def.status, 'create');
@@ -624,7 +544,6 @@ async function settleDeclaredBpf(input) {
   // stages again, and the edit must still end Active.
   async function stageEdit(id, view, map, baseStatus = view.status) {
     guard.noteStaged(id);
-    const held = controlIdsOf((((await sdk.getArtifact(ARTIFACT, id)) || {}).bag || {}).xaml);
     const stagesNow = async () => ((await sdk.getArtifact(ARTIFACT, id)) || {}).stages || [];
     if (flow.stages !== undefined) {
       for (let i = 0; i < flow.stages.length; i += 1) {
@@ -661,18 +580,25 @@ async function settleDeclaredBpf(input) {
       else await sdk.updateElement(ARTIFACT, id, '/description', flow.description);
     }
     if (flow.order !== undefined && flow.order !== live.order) await sdk.updateElement(ARTIFACT, id, '/order', flow.order);
-    return prepared(id, flow.status || baseStatus, 'edit', held);
+    return prepared(id, flow.status || baseStatus, 'edit');
   }
-  async function prepared(id, desiredStatus, mode, held = new Set()) {
-    const prep = await sdk.withArtifactLock(ARTIFACT, id, () => sdk.prepareArtifactUnlocked(ARTIFACT, id, undefined));
-    const rec = prep.payload && prep.payload.record;
-    if (!rec || typeof rec !== 'object') throw coded(CODES.notSettled, `${label}: the SDK prepared no workflow record`);
-    settleControlIds(rec, id, held);
-    // The SDK's own parser over the exact record it will send: the projection a fresh read must give back.
-    const sent = projectBpf(prep.reg.adapter.fromApiResponse(clone({ ...rec, statecode: 0 })));
+  async function prepared(id, desiredStatus, mode, made) {
+    // The SDK's public prepared push: writes nothing, and hands back (frozen) exactly the record `pushPrepared` will send,
+    // the version it is conditioned on, and the SDK's own parse of that record — the projection a fresh read must give
+    // back (its status is kept apart, savedShaOf). `pushPrepared` refuses, typed and before sending, if the workspace copy
+    // changed after this.
+    // A private preparation (`made`, a reclaim's) hands back only the projection: no record, body or version leaves its workspace.
+    const prep = made || await sdk.preparePush(ARTIFACT, id);
+    const rec = made ? null : prep.payload && prep.payload.record;
+    if (!made && (!rec || typeof rec !== 'object')) throw coded(CODES.notSettled, `${label}: the SDK prepared no workflow record`);
+    // The body is the same bytes on every prepare of the same flow, as a later run may send it again under its recorded token
+    // (the send gate refuses any other sha256): the SDK derives the ControlId of each control step it adds from the step's id,
+    // which the create catalog derives under the flow's id (reserveChildren), and keeps every ControlId the row already holds as read.
+    if (!prep.projection) throw coded('bpf-shape-unsupported', `${label}: the SDK gave no projection of the prepared flow`);
+    const sent = projectBpf(clone(prep.projection));
     if (sent.unsupported) throw coded('bpf-shape-unsupported', `${label}: ${sent.unsupported}`);
-    const body = mode === 'create' ? rec : Object.fromEntries(PATCH_FIELDS.filter((k) => rec[k] !== undefined).map((k) => [k, rec[k]]));
-    return { prep, desiredSha256: requestBodySha256(body), sent, desiredStatus, version: (prep.meta && prep.meta.etag) || null };
+    const body = made ? null : mode === 'create' ? rec : Object.fromEntries(PATCH_FIELDS.filter((k) => rec[k] !== undefined).map((k) => [k, rec[k]]));
+    return { prep, desiredSha256: body && requestBodySha256(body), sent, desiredStatus, version: prep.version || null };
   }
 
   // A staged projection must be exactly the map laid out with the declaration: a local edit the SDK took differently
@@ -741,8 +667,8 @@ async function settleDeclaredBpf(input) {
       if (create && create.desiredSha256 !== s.desiredSha256) throw coded(CODES.pending, `${label}: the create waiting to be sent was made from another declaration; restore it to finish`);
       failure = await sendOnce(token, create, {
         rowId: id, effect: 'create', request: { method: 'POST', shape: 'bpf-create' }, desiredSha256: s.desiredSha256, desiredState: null, expectedVersion: null,
-      }, () => sdk.withArtifactLock(ARTIFACT, id, () => sdk.executePrepared(s.prep)));
-      if (!failure) store.noteSaved(token, { proof: null, acknowledgedRoot: true, phase: 'state-pending' });
+      }, (w) => (w ? w.provision : sdk).pushPrepared(s.prep));
+      if (!failure) writer().noteSaved(token, { proof: null, acknowledgedRoot: true, phase: 'state-pending' });
     }
     return finishCreate(token, id, failure);
   }
@@ -770,7 +696,7 @@ async function settleDeclaredBpf(input) {
       // Acknowledged or not, a row that is not exactly what was sent (a substituted stage or step id included) binds nothing.
       const why = notTheSentFlow(expected, live.view);
       if (why) throw coded('create-completion-required', `${label}: ${why}; nothing is bound to it`);
-      store.confirmEffect(create.token, { observedSha256: create.desiredSha256 });
+      writer().confirmEffect(create.token, { observedSha256: create.desiredSha256 });
     }
     const { attempt } = attemptOf(token);
     // The store's one reading of the acknowledgement: honoured only for an attempt whose expected proof records no base
@@ -797,7 +723,7 @@ async function settleDeclaredBpf(input) {
   async function driveEdit(token, id, planned) {
     const base = planned.live;
     const baseSemantic = intentSha256(base.view.projection);
-    if (base.view.status === ACTIVE) await driveState(token, id, DRAFT, base.version, { conditional: true, observed: base.view.status });
+    if (base.view.status === ACTIVE) await driveState(token, id, DRAFT, base.version, { conditional: true, observed: base.view.status, editStep: true });
     // Read again whatever the state: the copy staged while planning is replaced by the row as it is now, so no local
     // edit is ever applied twice, and the body write carries the version of THIS read.
     const live = await readLive(id);
@@ -810,7 +736,7 @@ async function settleDeclaredBpf(input) {
     if (staged.version !== live.version) throw coded('bpf-drift', `${label}: the flow's version moved between two reads; nothing more is sent`);
     const failure = await sendOnce(token, null, {
       rowId: id, effect: 'body', request: { method: 'PATCH', shape: 'workflow-patch' }, desiredSha256: staged.desiredSha256, desiredState: null, expectedVersion: staged.version,
-    }, () => sdk.withArtifactLock(ARTIFACT, id, () => sdk.executePrepared(staged.prep)));
+    }, (w) => (w ? w.provision : sdk).pushPrepared(staged.prep));
     const body = effectOf(token, (e) => e.effect === 'body');
     if (body.state === 'definitely-unsent') throw coded('bpf-drift', `${label}: the flow changed on the server after it was read, so the edit was refused; it is not retried`, { cause: failure });
     const after = await readLive(id);
@@ -823,7 +749,7 @@ async function settleDeclaredBpf(input) {
       }
       throw coded(failure ? CODES.pending : 'create-completion-required', `${label}: the edit is not proved by a fresh read; it is not sent again`, { cause: failure });
     }
-    store.confirmEffect(body.token, { observedSha256: body.desiredSha256 });
+    writer().confirmEffect(body.token, { observedSha256: body.desiredSha256 });
     if (staged.desiredStatus === ACTIVE && after.view.status !== ACTIVE) await driveState(token, id, ACTIVE, after.version, { conditional: true, observed: after.view.status });
   }
 
@@ -858,7 +784,8 @@ async function settleDeclaredBpf(input) {
   }
 
   // ----- the four steps.
-  async function resolve({ committed, pending }) {
+  async function resolve(input) {
+    const { committed, pending } = input;
     run.committed = committed;
     run.pending = pending || null;
     const errors = validateDeclaredBpf(flow);
@@ -866,7 +793,9 @@ async function settleDeclaredBpf(input) {
     if (pending && pending.declarationSha256 !== declarationSha256) {
       throw coded(CODES.pending, `${label}: an earlier change was prepared from another declaration of this flow; restore that declaration to finish it`);
     }
-    return committed ? resolveManaged(committed) : resolveNew();
+    // A reclaim (the engine route's alone) sends again this attempt's own refused activation, so its row is not looked up as a new
+    // create's (resolveNew): the plan is laid out as the create the attempt recorded, and the contract sends only exactly that plan.
+    return committed ? resolveManaged(committed) : runFeature && input.reclaiming === true ? { mode: 'create', id: pending.root.id } : resolveNew();
   }
 
   async function resolveManaged(committed) {
@@ -911,7 +840,7 @@ async function settleDeclaredBpf(input) {
     let atId;
     for (;;) {
       try {
-        sameName = await sdk.queryRecords('workflow', { select: ['workflowid'], filter: sdkBuild().bpfFilter(flow.name, table), paginate: true });
+        sameName = await sdk.queryRecords('workflow', { select: ['workflowid'], filter: bpfFilter(flow.name, table), paginate: true });
         atId = await readVersion(id);
         break;
       } catch (err) {
@@ -953,7 +882,7 @@ async function settleDeclaredBpf(input) {
   async function plan(input) {
     const planned = await planChange(input);
     if (!planned || planned.noop === true) return planned;
-    const recorded = (input.continuing || input.resuming) && run.pending ? run.pending.declaration : undefined;
+    const recorded = (input.continuing || input.resuming || (runFeature && input.reclaiming)) && run.pending ? run.pending.declaration : undefined;
     const declaration = recorded !== undefined ? recorded : clone(flow);
     return { ...planned, declaration, completionBytes: completionWithin(completionBytesOf(planned, declaration), label, 'process flow', 'stages or steps') };
   }
@@ -976,7 +905,7 @@ async function settleDeclaredBpf(input) {
     return completionBytesFor([records, proof, proof, consumerState, declaration, planned.expected]);
   }
 
-  async function planChange({ resolution }) {
+  async function planChange({ resolution, reclaiming, prepareDraft }) {
     const root = (id) => ({ kind: ROOT_KIND, key, id });
     if (resolution.mode === 'noop') return { noop: true };
     if (resolution.mode === 'adopt') {
@@ -988,7 +917,7 @@ async function settleDeclaredBpf(input) {
     if (resolution.mode === 'create') {
       const { id, map } = createMap();
       if (id !== resolution.id) throw coded(CODES.notSettled, `${label}: the catalog answered two ids for one flow`);
-      const staged = await stageCreate(id, map);
+      const staged = await stageCreate(id, map, runFeature && reclaiming === true ? { prepareDraft } : null);
       checkStaged(staged.sent, map);
       const expected = expectedOf({ id, sent: staged.sent, desiredStatus: staged.desiredStatus, map, live: null });
       return { root: root(id), expected, declarationSha256, publication: null, mode: 'create', staged, map, proved: staged.sent.projection };
@@ -1015,7 +944,10 @@ async function settleDeclaredBpf(input) {
     return { root: root(id), expected, declarationSha256, publication: null, mode: 'edit', live, map, proved: staged.sent.projection };
   }
 
-  async function apply({ token, plan: planned }) {
+  async function apply(arg, keyed) {
+    const { token, plan: planned } = arg;
+    // On the engine route the lease's runner hands the claimed window's keyed facet: this apply's notes and sends go through it.
+    if (keyed) return within(keyed, () => (arg.reclaiming === true ? reclaimActivation(token, planned) : apply({ token, plan: planned })));
     run.token = token;
     if (planned.mode === 'adopt') return { mode: 'adopt', acknowledged: false, map: planned.map };
     if (planned.mode === 'declaration') return { mode: 'declaration', acknowledged: false, sent: false, map: planned.map };
@@ -1026,6 +958,16 @@ async function settleDeclaredBpf(input) {
     }
     await driveEdit(token, planned.root.id, { live: planned.live, map: planned.map, expected: planned.expected });
     return { mode: 'edit', acknowledged: false, map: planned.map };
+  }
+
+  // The claimed apply of a reclaim, as for a rule (rule-settlement.js reclaimActivation): no create; the note through the new
+  // owner's facet, refused under any epoch but this claim's; finishCreate's fresh read and proof of the flow (its reserved stages
+  // and steps included); then the STORED activation once, If-Match the held ETag, or create-completion-required with nothing sent.
+  async function reclaimActivation(token, planned) {
+    run.token = token;
+    if (planned.mode !== 'create') throw coded(CODES.notSettled, `${label}: only the activation of this attempt's own create is sent again`);
+    writer().noteSaved(token, { proof: null, acknowledgedRoot: true, phase: 'state-pending' });
+    return { mode: 'create', ...(await finishCreate(token, planned.root.id, null)), map: planned.map };
   }
 
   async function prove({ token, expected, applied, recovering }) {
@@ -1151,8 +1093,13 @@ async function settleDeclaredBpf(input) {
 
   let out;
   try {
-    out = await runManagedFeature({
-      phase, family: FAMILY, key, label, knownScopes: [], knownIds: [], store, barrier, halt,
+    // On the engine route the lease's runner supplies the store it latched and the owner, and no barrier carries its holds: the
+    // feature names none of them, and an observer it names is refused there before anything is marked or sent.
+    out = await (workflowLifecycleRunner({ runFeature, workflowEffect, halt, phase, label }) || runManagedFeature)({
+      phase, family: FAMILY, key, label, knownScopes: [], knownIds: [],
+      // The engine route's feature also answers the one read a reclaim of its refused activation is decided on (activationDraftAt).
+      // Its clean-copy check comes before either read; the body (`readBody(id, privately)`) is read in the lease's private workspace.
+      ...(runFeature ? { activationPending: (o) => guard.assertClean(o.rowId).then(() => activationDraftAt(o, (id) => readLive(id, o.readBody), (view) => !notTheSentFlow(o.expected, view) && statusFor(o.expected, view.projection) === ACTIVE)) } : { store, barrier }), halt,
       preflight, resolve, plan, apply, prove, ensureMembership, resumeCreate, adoptionApproved: approved,
       ...(sendObserver ? { sendObserver } : {}),
       // The catalog's incarnation token of this key: a plan made before its root was retired again is refused by the store

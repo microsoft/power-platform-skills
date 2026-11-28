@@ -38,12 +38,14 @@ const os = require('node:os');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
 const { scriptsMatching } = require('./helpers/production-scripts.js');
+const { pastTransientRefusal } = require('./helpers/transient-fs.js');
 const { isWorkspaceOrgMismatch, workspaceBindingError, workspaceBindingNote } = require('../lib/workspace-binding.js');
 const { recordPageCreation } = require('../lib/page-ownership-records.js');
 const { workspaceParent } = require('../lib/temp-workspace.js');
 
 const scriptsDir = path.join(__dirname, '..');
-const BUNDLE = path.join(scriptsDir, 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.join(scriptsDir, 'lib', 'sdk-bundle.js');
+const V1_BUNDLE = path.join(scriptsDir, 'vendor', 'cds-maker-sdk.cjs');
 // What the scripts make their SDK with: the bundle, given the vendored compiler (lib/maker-sdk.js).
 const FACTORY = path.join(scriptsDir, 'lib', 'maker-sdk.js');
 const WORKSPACE_ENV = 'https://contoso.crm.dynamics.com';
@@ -72,9 +74,13 @@ function inertClient(requests = []) {
 // manifest and its empty folders, nothing saved. `built` adds the baseline a build that finished writes beside them, so
 // the folder holds something, as one a build was run in does.
 async function workspaceFor(instanceUrl, dir = tempDir('binding-ws-'), { built = false } = {}) {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
+  // The SDK refuses to be made for a URL with a path, so a workspace that records one is an OLD workspace: the earlier SDK
+  // (v1, kept in vendor/ as the tests' oracle) recorded the URL it was given as it was. That bundle makes it, as it did.
+  const recordsPath = new URL(instanceUrl).pathname.replace(/\/+$/, '') !== '';
+  const { createMakerSdk, createNodeWorkspaceStorage } = require(recordsPath ? V1_BUNDLE : BUNDLE);
   const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl, httpClient: inertClient() });
   await sdk.initWorkspace();
+  if (typeof sdk.dispose === 'function') sdk.dispose();
   if (built) fs.writeFileSync(path.join(dir, 'last-applied.json'), '{}\n');
   return dir;
 }
@@ -92,14 +98,15 @@ async function mismatchFrom(dir, instanceUrl) {
   throw new Error('expected the bundle to refuse this workspace');
 }
 
-// Every file under `dir` with the hash of its bytes, so "nothing was written" is a comparison, not a hope.
+// Every file under `dir` with the hash of its bytes, so "nothing was written" is a comparison, not a hope. The test's own look is waited out for a
+// moment on Windows when a scanner refuses it (helpers/transient-fs.js); what it finds is compared as it is.
 function treeOf(dir) {
   const out = {};
   const walk = (current) => {
-    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
+    for (const entry of pastTransientRefusal(() => fs.readdirSync(current, { withFileTypes: true }))) {
       const full = path.join(current, entry.name);
       if (entry.isDirectory()) { out[`${path.relative(dir, full)}/`] = 'dir'; walk(full); }
-      else out[path.relative(dir, full)] = crypto.createHash('sha256').update(fs.readFileSync(full)).digest('hex');
+      else out[path.relative(dir, full)] = crypto.createHash('sha256').update(pastTransientRefusal(() => fs.readFileSync(full))).digest('hex');
     }
   };
   walk(dir);
@@ -360,11 +367,31 @@ for (const [what, add] of Object.entries(SOMETHING_SAVED)) {
 
 // --- what a dry run says about the folder it did not use ----------------------------------------------
 
-// The read-only probe a dry run puts to the folder: a real SDK over it, which the plugin asks for its manifest and nothing else.
+// The read-only probe a dry run puts to the folder (scripts/build-model-app.js): a real SDK over a store that can be read and never
+// written, which the plugin asks for its manifest and nothing else.
 function probeFor(dir, instanceUrl) {
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
-  return createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl, httpClient: inertClient() });
+  const { readOnlyWorkspaceStorage } = require('../lib/workspace-binding.js');
+  return createMakerSdk({ workspaceStorage: readOnlyWorkspaceStorage(createNodeWorkspaceStorage(dir)), instanceUrl, httpClient: inertClient() });
 }
+
+test('the dry run\'s probe is made read-only, disposed once asked, and gives no note when it cannot even be made', async () => {
+  const { probeWorkspaceBindingNote } = require('../lib/workspace-binding.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
+  const empty = tempDir('binding-probe-');
+  const disposed = [];
+  const making = (options) => {
+    const sdk = createMakerSdk(options);
+    const dispose = sdk.dispose;
+    return Object.assign(Object.create(sdk), { dispose: () => { disposed.push(true); dispose(); } });
+  };
+  const ctx = { env: RUN_ENV, workspaceDir: empty, httpClient: inertClient() };
+  assert.strictEqual(await probeWorkspaceBindingNote(making, createNodeWorkspaceStorage(empty), ctx), null);
+  assert.deepStrictEqual(fs.readdirSync(empty), [], 'the probe wrote nothing');
+  assert.strictEqual(disposed.length, 1, 'the probe was disposed');
+  const refused = () => { throw new Error('no SDK'); };
+  assert.strictEqual(await probeWorkspaceBindingNote(refused, createNodeWorkspaceStorage(empty), ctx), null);
+});
 
 test('the preview note: a folder that belongs to this environment, or has no workspace yet, gets none — and asking opens and writes nothing', async () => {
   const nowhere = path.join(tempDir('binding-note-'), 'nowhere');
@@ -522,6 +549,8 @@ function readOnlyClient(requests = []) {
 // build-model-app.js with the real bundle and the real emitter (in its own sandbox, so exit is catchable).
 // Only authentication and the language read are stubbed — they are network, and the run must stop before
 // anything else is asked of the environment. `client` replaces the inert HTTP client, for a run that is to read.
+// The stubs are the ambient host's edges, so the build is pinned to the ambient route: the engine route takes its token through its own
+// ports, ignores these stubs and would ask `az` for one.
 function loadBuild(argv, { requests = [], sdkTempDirs = [], client = null } = {}) {
   const authCli = loadCli(path.join(scriptsDir, 'lib', 'dataverse-auth.js'));
   const real = require(FACTORY);
@@ -529,6 +558,7 @@ function loadBuild(argv, { requests = [], sdkTempDirs = [], client = null } = {}
     argv,
     env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
     requires: {
+      ...require('./helpers/ambient-build-route.js').ambientBuildRequires(),
       './lib/dataverse-auth.js': { ...authCli.exports, preflightAuth: async () => ({ ok: true }) },
       './lib/entity-provision.js': { resolveAuthoringLanguage: async () => 1033 },
       './lib/sdk-http-client.js': { createAzHttpClient: () => client || inertClient(requests), SQL_DEADLOCK_VICTIM: /Sql Number: 1205/ },

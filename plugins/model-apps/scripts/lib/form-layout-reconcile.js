@@ -58,7 +58,7 @@ const {
   quickViewCellIntent,
   formEventsRegionIntent,
   sectionGridWidth,
-} = require('./artifact-intent.js');
+} = require('../../engine/features/forms/artifact-intent.js');
 const { formColumnsOf } = require('./app-spec.js');
 const {
   TIMELINE_CLASS_ID,
@@ -72,10 +72,11 @@ const {
 } = require('./form-timeline.js');
 const { runManagedFeature, publishManagedScope } = require('./managed-feature-contract.js');
 const { rootCreateAcknowledged, COMPLETION_BASE_BYTES, COMPLETION_MAX_BYTES } = require('./managed-bindings.js');
-const { readSystemFormPublication, readSystemFormRootPresence, systemFormLayerSha256 } = require('./systemform-published.js');
+const { readSystemFormPublication, readSystemFormRootPresence, systemFormLayerSha256 } = require('../../engine/features/forms/systemform-published.js');
 const { tablesPublishXml } = require('./table-publish.js');
-const { postPublishXml } = require('./publish-xml.js');
-const { hasUnsyncedEdits } = require('./unsynced-edits.js');
+const { postPublishXml } = require('../../engine/codec/publish-xml.js');
+const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
+const { rateLimitedCreate } = require('../../engine/transport/answer-evidence.js');
 const {
   refusal,
   isApproved,
@@ -85,7 +86,7 @@ const {
   canonicalJson,
   normalizeGuid,
   intentSha256,
-} = require('./reconcile-common.js');
+} = require('../../engine/contract/declared-reconcile.js');
 
 // The managed binding family of a declared form (managed-bindings.js), and the schema of its composite proof.
 const FAMILY = 'form';
@@ -102,18 +103,10 @@ const FORM_EVENTS = new Set(['onload', 'onsave', 'onchange']);
 //   __skey   the key a section's helper spacers are recorded under
 //   __repaired  a timeline host replaced whole by the repair (its old cells are not obstacles)
 const MARKERS = ['__fresh', '__track', '__skey', '__repaired'];
-
-const lc = (v) => String(v == null ? '' : v).trim().toLowerCase();
+const { lc, isDeclaredForm, tableOf, formTypeOf, formLayoutKey } = require('../../engine/contract/form-layout-reconcile.js');
 const idText = (v) => normalizeGuid(v) || lc(v);
 const sameId = (a, b) => !!idText(a) && idText(a) === idText(b);
 const clone = (v) => JSON.parse(JSON.stringify(v));
-
-function isDeclaredForm(form) {
-  return !!form && form.reconcile === 'declared';
-}
-
-const tableOf = (form) => lc(form && (form.table || form.entity));
-const formTypeOf = (form) => (form && form.formType) || 'Main';
 // A form type as the systemform `type` code, so the spec's name ('QuickView'), the SDK's name and a raw
 // code compare alike (systemform type: Main 2, QuickViewForm 6, QuickCreate 7, Card 11 —
 // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/systemform).
@@ -123,12 +116,6 @@ const formTypeCode = (t) => {
   if (named !== undefined) return named;
   return Number.isFinite(Number(t)) && String(t).trim() !== '' ? Number(t) : lc(t);
 };
-
-// The form type is part of the key: a Main and a Quick Create form of one table may share a name, and
-// they are different forms.
-function formLayoutKey(form) {
-  return `${tableOf(form)}/${lc(formTypeOf(form))}/${lc(form && form.name)}`;
-}
 
 // readOnly / hidden as the author wrote them: true, false, or undefined (said nothing). The additive
 // compiler keeps only `true` (it must never un-hide a maker's control), so the declared path reads the
@@ -1718,12 +1705,12 @@ function stillProven(children, lastChildren, tabs) {
  *   Only this run's own CREATE answer acknowledges the root (origin `created`); an edit's answer acknowledges only
  *   the children the plan reserved as new and sent (the child-create receipt), so a form that was already there is
  *   `adopted` at any id, and the cells this build adds to it are `created`. The plan answers the authored declaration
- *   (declarationOf), which the attempt records before anything is sent; the commit keeps it as the group's
- *   originalDeclaration and as consumerState.declaration (what verify and download restore), a recovery's included.
+ *   (declarationOf), which the attempt records before anything is sent; the commit keeps it as the group's originalDeclaration
+ *   and as consumerState.declaration (what verify and download restore), a recovery's included. runFeature: the engine route's bound runner.
  * Answers { key, formId, action: 'noop'|'noChange'|'update'|'create'|'recovered', continued?, resumed?, group }. Every refusal, unknown
  * outcome or failed proof throws the error the halt factory makes (the build stops; the form's table is withheld).
  */
-async function reconcileDeclaredForm(input, ctx = {}) {
+async function reconcileDeclaredForm(input, ctx = {}, runFeature = runManagedFeature) {
   const { form, spec, def, sdk, hosts, events, beforePush, resolveExisting } = input || {};
   const key = formLayoutKey(form);
   const table = tableOf(form) || lc(def && def.entityLogicalName);
@@ -1906,15 +1893,14 @@ async function reconcileDeclaredForm(input, ctx = {}) {
       await resetOwnCopy(p, formId);
       throw err;
     }
-    // The save answer acknowledges what this request made: the root only when it was the root's CREATE, and the
-    // children the plan reserved as new and sent in it.
+    // The save answer acknowledges what this request made: the root only when it was the root's CREATE, and the children the plan reserved as new and sent in it.
     if (pushed.outcome === 'saved') return { sent: true, acknowledged: true, created: !!p.create, newChildren: p.newChildren || [] };
     await resetOwnCopy(p, formId);
     if (pushed.outcome === 'refused') throw codeError('form-layout-rejected', `the form was not saved (${pushed.code || 'refused'})`);
-    throw codeError('form-layout-write-unknown', 'the form write did not settle; the next run proves it from a fresh read before anything else');
+    const limited = p.create ? rateLimitedCreate(pushed.failure, 'form', def.name, formId) : null;
+    throw codeError('form-layout-write-unknown', limited ? `${limited.words}${limited.refused ? '' : ' The next run proves it from a fresh read before anything else.'}` : 'the form write did not settle; the next run proves it from a fresh read before anything else');
   };
-  // The local SDK materialisation and its ONE push. A recovery that sends the attempt again (continuing, resuming)
-  // redoes it whole, exactly as a first run does, from the copy the preflight proved clean.
+  // The local SDK materialisation and its ONE push. A recovery that sends the attempt again (continuing, resuming) redoes it whole, exactly as a first run does, from the copy the preflight proved clean.
   const sendCreate = async (p, formId) => {
     const art = await sdk.createArtifact(ARTIFACT, {
       id: formId, name: def.name, entityLogicalName: def.entityLogicalName, formType: p.formType, status: def.status,
@@ -2026,7 +2012,7 @@ async function reconcileDeclaredForm(input, ctx = {}) {
     };
   };
 
-  const { result, committedGroup } = await runManagedFeature({
+  const { result, committedGroup } = await runFeature({
     phase, family: FAMILY, key, label, knownScopes: [scope], knownIds: knownId ? [knownId] : [],
     store, barrier: ctx.barrier, halt, preflight, resolve, plan, apply, prove, ensureMembership,
     // The build's send observer (createAttemptSendObserver), installed on the transport sdk.dataverse sends through:
@@ -2058,7 +2044,7 @@ async function reconcileDeclaredForm(input, ctx = {}) {
 
 /**
  * The publish callback of a declared form table (publishManagedScope's `publish`): ONE plain PublishXml naming only
- * `table`, through postPublishXml (lib/publish-xml.js), which re-sends only a SQL deadlock victim. The client answers
+ * `table`, through postPublishXml (engine/codec/publish-xml.js); the client re-sends it only as a SQL deadlock victim. The client answers
  *   { status, headers, body }       e.g. { status: 204, headers: {}, body: undefined } for a publish that ran
  * and throws only when the transport failed. A 2xx answer is returned UNCHANGED, for the shared publication to judge
  * (publishAnswerFailure) and confirm by a fresh read. Anything else is a failure this callback knows of, and is thrown

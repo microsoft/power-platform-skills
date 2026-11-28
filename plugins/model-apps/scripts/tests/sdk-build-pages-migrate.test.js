@@ -56,6 +56,8 @@ function mockSdk() {
       if (e === 'webresource') return [];
       if (e === 'systemform') return [];
       if (e === 'savedquery') return [{ savedqueryid: 'defview-x', isdefault: true }];
+      // The organization's base language: the build resolves it before any label is written and refuses when none is reported.
+      if (e === 'organization') return [{ languagecode: 1033 }];
       return [{ publisherid: 'pub-1' }];
     },
     findArtifact: async (kind) => { calls.push({ name: 'findArtifact', args: [kind] }); return null; },

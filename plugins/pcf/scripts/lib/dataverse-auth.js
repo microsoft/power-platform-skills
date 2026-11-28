@@ -6,97 +6,19 @@
 // Retained function bodies match model-apps except emitResult, which intentionally keeps
 // the pcf CLI contract: Error payloads also emit { ok:false, error } JSON on stdout.
 const { nearestName } = require('./nearest-name.js');
-const { execFileAsync, runSync, killProcessTree } = require('./process-runner.js');
+const { execFileAsync, runSync, endCall } = require('./process-runner.js');
 const { azTimeoutMs, azTimeoutAdvice, cliFailureKind } = require('./cli-failure.js');
-// Every access token read from the Azure CLI below is noted, so that nothing the process writes can carry it (lib/output-redaction.js). That module requires nothing, so it can be required here at the top, which
+// Every access token read from the Azure CLI below is noted, so that nothing the process writes can carry it (lib/output-redaction.js). That module requires nothing of the plugin but the token list (engine/support/token-scrub.js, which requires nothing), so it can be required here at the top, which
 // lib/sdk-http-client.js — it requires this file — cannot be.
 const outputRedaction = require('./output-redaction.js');
+// What `dataverseRequest` hands back when it fails is scrubbed of the tokens it sent by the same scrubber the plugin's Dataverse HttpClient uses. It is a module of
+// its own (it requires only the list of what is taken out of a token), so this file can require it at the top without requiring lib/sdk-http-client.js, which
+// requires this one.
+const { scrub, scrubAnswer, MIN_SCRUBBED_TOKEN_LENGTH } = require('../../engine/support/token-scrub.js');
+const { mayResend } = require('../../engine/transport/answer-evidence.js');
 
-// Dataverse environment hosts, one family per cloud (the same families power-pages accepts in
-// scripts/lib/validation-helpers.js, plus the non-numbered `crm<ring>` labels such as crmtest):
-//   Commercial/GCC: <org>[.api].crm<region>.dynamics.com   e.g. contoso.crm.dynamics.com, contoso.crm4.dynamics.com
-//   GCC High:       <org>[.api].crm.microsoftdynamics.us
-//   DoD:            <org>[.api].crm.appsplatform.us
-//   China:          <org>[.api].crm.dynamics.cn
-// See: https://learn.microsoft.com/power-apps/developer/data-platform/discovery-service#global-discovery-service
-const DATAVERSE_HOST = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.(?:api\.)?(?:crm[a-z0-9]*\.dynamics\.com|crm\.microsoftdynamics\.us|crm\.appsplatform\.us|crm\.dynamics\.cn)$/;
-
-/**
- * The canonical origin of a Dataverse environment URL, or null when the value is anything else.
- *
- * Every Dataverse call starts here: the result is the `--resource` a token is requested for, the base
- * every request URL is built on, and the only origin a token is ever sent to. So the RAW text is
- * checked, not a parsed-and-reserialised URL: it must be literally `https://` + a host of letters,
- * digits, dots and hyphens, optionally followed by slashes. Parsing first would not do: the URL
- * parser accepts characters in a path, and in some hosts, that must never reach a command line.
- * @returns {string|null} e.g. "https://contoso.crm.dynamics.com"
- */
-function dataverseOrigin(value) {
-  if (typeof value !== 'string') return null;
-  const m = /^https:\/\/([A-Za-z0-9.-]+)\/*$/i.exec(value.trim());
-  if (!m) return null;
-  const host = m[1].toLowerCase();
-  return DATAVERSE_HOST.test(host) ? `https://${host}` : null;
-}
-
-function requireDataverseOrigin(value) {
-  const origin = dataverseOrigin(value);
-  if (!origin) {
-    throw new Error(
-      `'${value}' is not a Dataverse environment URL. Pass the environment's https origin only, `
-        + 'for example https://contoso.crm.dynamics.com (no path, query, port or credentials).'
-    );
-  }
-  return origin;
-}
-
-// Every path handed to `dataverseRequest` must stay under this root. `dataverse-request.js` is an
-// escape hatch an agent drives with free text, so a path such as "../../../XRMServices/…" must not
-// reach another endpoint with the user's token. The origin cannot move: the validated origin is
-// followed by `/api/…`, so everything the caller adds is path, query or fragment (an absolute URL
-// passed as the path stays text under the root). The path can move, in two places:
-//   1. The client. `makeRequest` sends the WHATWG-parsed `pathname`, and the parser resolves `.` and
-//      `..` segments, their percent-encoded spellings (`%2e%2e`, `.%2E`) and, for https, `\` as `/`.
-//      See https://url.spec.whatwg.org/#double-dot-path-segment
-//   2. The server. Measured on a live environment: Dataverse decodes `%2F` and `%5C` (either case)
-//      into separators once, then resolves dot segments again:
-//        "..%2Fv9.0%2FWhoAmI"  → served /api/data/v9.0/WhoAmI (200)
-//        "..%5Cv9.0%5CWhoAmI"  → served /api/data/v9.0/WhoAmI (200)
-//        "%252e%252e/…"        → 404 (decoded once only)
-//      `%u002f`, an overlong `%c0%af` and a fullwidth solidus were not read as separators, and a `..`
-//      followed by `%00`, `%09`, `%20` or `;` was not read as `..` (400 or 404, never the parent).
-// So both readings are checked. A leading slash stays allowed: Dataverse answers
-// `/api/data/v9.2//WhoAmI` like `/api/data/v9.2/WhoAmI`. A query is not checked, because no
-// endpoint resolves dot segments inside one.
-const WEB_API_ROOT = '/api/data/v9.2/';
-
-/**
- * The request URL for a path under the Dataverse Web API root; throws when the path, as the client
- * sends it or as the server then decodes it, would leave that root.
- * @param {string} origin - a value returned by requireDataverseOrigin
- * @param {string} apiPath - e.g. "EntityDefinitions(LogicalName='account')"
- * @returns {string} e.g. "https://contoso.crm.dynamics.com/api/data/v9.2/EntityDefinitions(LogicalName='account')"
- */
-function webApiUrl(origin, apiPath) {
-  if (typeof apiPath !== 'string') {
-    throw new Error(`A Dataverse Web API path must be text (got ${apiPath === null ? 'null' : typeof apiPath}).`);
-  }
-  const url = `${origin}${WEB_API_ROOT}${apiPath}`;
-  const sent = new URL(url);
-  const served = new URL(origin + sent.pathname.replace(/%2f|%5c/gi, '/')).pathname;
-  const escaped = !sent.pathname.startsWith(WEB_API_ROOT) ? sent.pathname
-    : !served.startsWith(WEB_API_ROOT) ? served
-      : null;
-  if (escaped !== null) {
-    throw new Error(
-      `The path '${apiPath}' leaves the Dataverse Web API root ${WEB_API_ROOT} (it resolves to '${escaped}'). `
-        + `Pass a path relative to that root, for example "EntityDefinitions(LogicalName='account')". `
-        + "A '..' segment cannot step out of it, whether written plainly, percent-encoded (%2e%2e) or "
-        + 'joined by an encoded slash (%2F, %5C).'
-    );
-  }
-  return url;
-}
+// The environment origin and the Web API URL checks (lib/dataverse-origin.js): every token below is requested only for such an origin, and every request URL is built with them.
+const { dataverseOrigin, requireDataverseOrigin, webApiUrl } = require('./dataverse-origin.js');
 
 /**
  * Gets an Azure CLI access token for the given Dataverse environment URL.
@@ -131,7 +53,8 @@ function peekAuthToken(envUrl) {
 // The Azure CLI read behind getAuthToken (above), with one memo, one failure record and one budget. In model-apps the same
 // function also reads that plugin's Power Apps service token; this copy keeps only what getAuthToken needs. `resource` is the
 // `--resource` of `az account get-access-token`, and getAuthToken passes only a checked Dataverse origin, so nothing here accepts
-// a caller's text as a resource.
+// a caller's text as a resource. A TREE call (process-runner.js runSync `tree`): a timeout ends az's whole process tree before the
+// read returns (getAuthTokenAsync, below, says why that matters).
 // See: https://learn.microsoft.com/cli/azure/account#az-account-get-access-token
 function readAzToken(resource, opts = {}) {
   const exec = opts.exec || runSync;
@@ -142,7 +65,7 @@ function readAzToken(resource, opts = {}) {
     const out = exec(
       'az',
       ['account', 'get-access-token', '--resource', resource, '--query', 'accessToken', '-o', 'tsv'],
-      { encoding: 'utf8', timeout: azTimeoutMs(), stdio: ['ignore', 'pipe', 'pipe'] }
+      { encoding: 'utf8', timeout: azTimeoutMs(), stdio: ['ignore', 'pipe', 'pipe'] }, { tree: true }
     );
     const token = out.trim() || null;
     // `az account get-access-token` is expensive on a cold Windows process, but an immediate
@@ -161,11 +84,14 @@ function readAzToken(resource, opts = {}) {
 
 // `opts.signal` (an AbortSignal) lets a caller that started this read beside other probes cancel it when
 // one of them already decides the run (check-auth: an `az account show` verdict ends it before the token
-// matters). The abort ends the child's whole PROCESS TREE (killProcessTree): on Windows `az` is a batch shim
-// run under cmd.exe, and the signal Node would send on its own reaches only that wrapper, leaving `az`'s Python
-// process running after this one exits — which is why the signal is NOT handed to the child's start. A cancelled
-// read resolves null WITHOUT noting a failure: nothing was wrong with the Azure CLI, and a remembered 'failed'
-// would be reported later as if it were.
+// matters); `opts.onProcessEnd` (lib/exit-cleanup.js's, handed in by a caller that has it) cancels it when
+// the process ends. The child is started as a TREE call (process-runner.js execFileAsync `tree`), so a cancel
+// and the timeout both end the whole PROCESS TREE before the read settles: on Windows `az` is a batch shim run
+// under cmd.exe, and Node's own signal or timeout reaches only that wrapper, leaving `az`'s Python process
+// running after this one exits — which is why the signal is NOT handed to the child's start. A cancelled read
+// resolves null WITHOUT noting a failure and without keeping what the CLI answered: nothing was wrong with the
+// Azure CLI, a remembered 'failed' would be reported later as if it were, and an answer that comes after the
+// cancel is one the caller has stopped waiting for.
 function getAuthTokenAsync(envUrl, opts = {}) {
   const resource = dataverseOrigin(envUrl);
   if (!resource) return Promise.resolve(null);
@@ -182,8 +108,10 @@ function readAzTokenAsync(resource, opts = {}) {
   return new Promise((resolve) => {
     let child = null;
     let settled = false;
-    const stop = () => (opts.killTree || killProcessTree)(child);
-    const stopListening = () => { settled = true; if (opts.signal) opts.signal.removeEventListener('abort', stop); };
+    let ended = false;
+    const stop = () => (opts.killTree || endCall)(child);
+    const release = opts.onProcessEnd ? opts.onProcessEnd(() => { ended = true; stop(); }) : () => {};
+    const stopListening = () => { settled = true; release(); if (opts.signal) opts.signal.removeEventListener('abort', stop); };
     try {
       child = exec(
         'az',
@@ -191,8 +119,8 @@ function readAzTokenAsync(resource, opts = {}) {
         { encoding: 'utf8', timeout: azTimeoutMs(), windowsHide: true },
         (error, stdout) => {
           stopListening();
+          if (ended || (opts.signal && opts.signal.aborted)) { resolve(null); return; }
           if (error) {
-            if (opts.signal && opts.signal.aborted) { resolve(null); return; }
             if (opts.fresh) authTokenMemo.delete(resource);
             noteTokenFailure(resource, error);
             resolve(null);
@@ -205,7 +133,8 @@ function readAzTokenAsync(resource, opts = {}) {
           if (token) { authTokenMemo.set(resource, token); tokenFailures.delete(resource); outputRedaction.noteToken(token); }
           else { authTokenMemo.delete(resource); noteTokenFailure(resource, null); }
           resolve(token);
-        }
+        },
+        { tree: true }
       );
       if (opts.signal && !settled) opts.signal.addEventListener('abort', stop, { once: true });
     } catch (e) {
@@ -247,7 +176,7 @@ function azIdentity(deps = {}) {
     const out = (deps.exec || runSync)(
       'az',
       ['account', 'show', '--query', '{user:user.name,tenantId:tenantId}', '-o', 'json'],
-      { encoding: 'utf8', timeout: azTimeoutMs(), stdio: ['ignore', 'pipe', 'pipe'] }
+      { encoding: 'utf8', timeout: azTimeoutMs(), stdio: ['ignore', 'pipe', 'pipe'] }, { tree: true }
     );
     const parsed = JSON.parse(out);
     return parsed && parsed.user ? { user: parsed.user, tenantId: parsed.tenantId || '(unknown)' } : null;
@@ -272,6 +201,7 @@ function azIdentity(deps = {}) {
  * because misattributing those would send the user down exactly the wrong path, which is the bug
  * this fixes, mirrored.
  *
+ * `deps.transport` is the caller's socket (`{ request }`, host/node-transport.js), handed to the WhoAmI request.
  * Dependencies are injected for tests. Returns `{ ok: true, identity }` or `{ ok: false, error }`
  * and never throws — it is a diagnostic.
  *
@@ -330,7 +260,7 @@ async function preflightAuth(envUrl, deps = {}) {
     // The token acquired above is HANDED OVER rather than re-fetched: `dataverseRequest` would
     // otherwise shell out to `az account get-access-token` a second time for the same origin, and
     // that call cold-starts the Azure CLI runtime — seconds, on the path a user is waiting on.
-    res = await request(origin, 'GET', 'WhoAmI', null, { includeHeaders: true, token });
+    res = await request(origin, 'GET', 'WhoAmI', null, { includeHeaders: true, token, ...(deps.transport || {}) });
   } catch (e) {
     // A transport failure says nothing about identity, so it must not be reported as one — and must
     // not BLOCK. See the `inconclusive` contract below.
@@ -506,9 +436,8 @@ async function dataverseRequest(envUrl, method, apiPath, body = null, opts = {})
   // What this call hands back or throws is what its callers print when it fails — `ensureOk` quotes `data.error.message`, and list-connections.js prints the failure of its connection-references read — and
   // an authorization layer, or a gateway, that rejects a token may repeat it in the answer: whole, or one part of it, in the body or in a header. The text of a transport failure can repeat the request it was
   // sending, too. So every token this call sent (the one a 401 replaced as well: a service may repeat either) is taken out of an answer that is NOT a success, and out of that text, by the scrubber the
-  // plugin's Dataverse HttpClient uses — the one scrubber, in lib/sdk-http-client.js; it is required here, and not at the top of the file, because that module requires this one when it loads. A success is
+  // plugin's Dataverse HttpClient uses — the one scrubber, in engine/support/token-scrub.js. A success is
   // the caller's data and is returned exactly as it came, whatever it holds. A value shorter than MIN_SCRUBBED_TOKEN_LENGTH is no access token and is never taken out (a test's stand-in token is one).
-  const { scrub, scrubAnswer, MIN_SCRUBBED_TOKEN_LENGTH } = require('./sdk-http-client.js');
   const tokensSent = new Set();
   const scrubText = (text) => [...tokensSent].reduce((out, sent) => scrub(out, sent), String(text));
   const scrubValue = (value) => [...tokensSent].reduce((out, sent) => scrubAnswer(out, sent), value);
@@ -535,7 +464,8 @@ async function dataverseRequest(envUrl, method, apiPath, body = null, opts = {})
       if (res.incompleteResponse && String(method).toUpperCase() === 'POST') {
         throw new Error(`Request failed: ${scrubText(res.error)} — the server had already answered ${res.statusCode}, so this POST may have been applied; it was not re-sent. Check the result before running it again.`);
       }
-      if (attempt < maxRetries) continue;
+      // Not re-sent: a failure the port decided alone once the request may have been sent (engine/transport/answer-evidence.js).
+      if (attempt < maxRetries && mayResend(res)) continue;
       throw new Error(`Request failed: ${scrubText(res.error)}`);
     }
 

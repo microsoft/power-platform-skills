@@ -1,5 +1,5 @@
 'use strict';
-// Component-level verification (lib/feature-verify.js): declared command controls inspected by the REAL vendored
+// Component-level verification (engine/verify/feature-verify.js): declared command controls inspected by the REAL vendored
 // SDK's `inspectArtifact('command')` over stored `appaction` rows, and the dashboard creation witness over the
 // stateful fake Dataverse the lifecycle tests share. Pinned here: only a row-id `present` passes; a caption is
 // discovery; missing, ambiguous, misplaced and indeterminate stay distinct and none of them passes; a disabled
@@ -13,7 +13,7 @@ const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness } = require('./helpers/lifecycle-harness.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
-const fv = require('../lib/feature-verify.js');
+const fv = require('../../engine/verify/feature-verify.js');
 
 const { ORIGIN, APP, OTHER_APP, id, barClient, sdkOver, BAR } = require('./helpers/command-bar-org.js');
 

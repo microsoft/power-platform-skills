@@ -3,7 +3,7 @@
 
 // Writes two files into a working dir to make it editor-friendly:
 //   package.json   — installable manifest with the deps from
-//                    scripts/lib/supported-dependencies.js
+//                    engine/features/pages/supported-dependencies.js
 //   genpage.d.ts   — ambient global declarations only: `window.Xrm` and
 //                    the bare `Xrm` identifier with the navigation/utility
 //                    surface used by generative pages, plus the
@@ -45,7 +45,7 @@ const {
   buildDependencyMap,
   buildDevDependencyMap,
   FEATURE_RUNTIME_KEYS,
-} = require('./lib/supported-dependencies.js');
+} = require('../engine/features/pages/supported-dependencies.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 
 const VALID_FEATURES = new Set(Object.keys(FEATURE_RUNTIME_KEYS));

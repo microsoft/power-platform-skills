@@ -7,7 +7,7 @@
 //   verify-model-app  the verifier's catalog: is each declared table there, or missing
 //
 // The SDK's findTables() reads a 2xx answer with no `value` list as "no tables" (`body.value ?? []`), and a sign-in or proxy page, `{}` and `null` are such answers. lib/maker-sdk.js now holds the one read
-// to being a list (lib/collection-answers.js), so each caller meets a failure — TABLES_UNREADABLE — where it used to meet an empty environment. These tests run the REAL bundle and the REAL HTTP client over a
+// to being a list (engine/transport/collection-answers.js), so each caller meets a failure — TABLES_UNREADABLE — where it used to meet an empty environment. These tests run the REAL bundle and the REAL HTTP client over a
 // fake that records every request, and each caller's own code on top; every one of them drew the wrong conclusion before. `{ "value": [] }` is still an empty answer, and on the normal path the same
 // requests go out in the same order as when the bundle's own factory makes the SDK.
 const test = require('node:test');
@@ -16,7 +16,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const bundle = require('../vendor/cds-maker-sdk.cjs');
+const bundle = require('../lib/sdk-bundle.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
 const { runTeardown } = require('../lib/sdk-teardown.js');
 const { findExistingTable, provisionDataModel, BuildHalt } = require('../lib/entity-provision.js');
@@ -32,6 +32,8 @@ const ORIGIN = 'https://contoso.crm.dynamics.com';
 const TABLE_LIST = 'GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity';
 const NARROW = (logical) => `GET /EntityDefinitions(LogicalName='${logical}')?$select=LogicalName,EntitySetName`;
 const DELETE_TABLE = (logical) => `DELETE /EntityDefinitions(LogicalName='${logical}')`;
+// The v2 SDK refuses a table delete while the table still has business rules, so it reads them first (none here).
+const RULES_READ = (logical) => `GET /workflows?$select=workflowid,name,type,statecode&$filter=primaryentity eq '${logical}' and category eq 2 and (type eq 1 or type eq 2)`;
 
 // --- a fake environment over the low-level transport of the plugin's az-token client -----------------------------------------------------------------------------------------------
 
@@ -74,6 +76,7 @@ function createOrg({ tables = [], list, narrow, deleteAnswer, nextPage } = {}) {
         ? json(200, { LogicalName: one[1], EntitySetName: `${one[1]}s` })
         : json(404, { error: { code: '0x80060888', message: `Resource not found for the segment 'EntityDefinitions(LogicalName='${one[1]}')'.` } });
     }
+    if (method === 'GET' && /^\/workflows\?/.test(apiPath)) return json(200, { value: [] });
     if (method === 'DELETE' && one) {
       org.tables.delete(one[1]);
       return org.deleteAnswer || { statusCode: 204, headers: {}, body: '' };
@@ -107,7 +110,7 @@ test('TEARDOWN: a custom table is deleted — one read of the table list, then t
   const result = await tearDown(t, viaFactory, createMakerSdk);
   const unguarded = await tearDown(t, viaBundle, bundle.createMakerSdk);
   assert.deepStrictEqual([result.ok, result.deleted, result.errors], [true, { table: ['new_widget'] }, []]);
-  assert.deepStrictEqual(viaFactory.requests, [TABLE_LIST, DELETE_TABLE('new_widget')]);
+  assert.deepStrictEqual(viaFactory.requests, [TABLE_LIST, RULES_READ('new_widget'), DELETE_TABLE('new_widget')]);
   assert.deepStrictEqual(viaFactory.requests, viaBundle.requests);
   assert.deepStrictEqual(result, unguarded);
 });
@@ -120,7 +123,7 @@ test('TEARDOWN: a system table is left alone, `{ "value": [] }` goes on to the d
   // An empty list is an empty answer: nothing proves the table is a system one, and it is not there to be refused either; the delete tolerates its absence.
   const empty = createOrg({ list: json(200, { value: [] }) });
   const goneAlready = await tearDown(t, empty);
-  assert.deepStrictEqual([goneAlready.ok, empty.requests], [true, [TABLE_LIST, DELETE_TABLE('new_widget')]]);
+  assert.deepStrictEqual([goneAlready.ok, empty.requests], [true, [TABLE_LIST, RULES_READ('new_widget'), DELETE_TABLE('new_widget')]]);
   // A refusal of the read says nothing about the table — not that it is gone, not that it is not a system table — so the step fails
   // with the reason and no delete is sent; a re-run once the read answers finishes it.
   const refused = createOrg({ tables: [WIDGET], list: json(403, { error: { message: 'The user is not a member of the organization.' } }) });

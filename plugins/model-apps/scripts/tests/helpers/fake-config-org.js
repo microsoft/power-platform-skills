@@ -149,7 +149,7 @@ function createConfigOrg(options = {}) {
   for (const [logicalName, objectTypeCode, entitySetName] of [['connectionreference', 10132, 'connectionreferences'], ['customapi', 10133, 'customapis'],
     ['customapirequestparameter', 10134, 'customapirequestparameters'], ['customapiresponseproperty', 10135, 'customapiresponseproperties'],
     ['duplicaterule', 4414, 'duplicaterules'], ['duplicaterulecondition', 4416, 'duplicateruleconditions'],
-    ['solution', 7100, 'solutions'], ['solutioncomponent', 7103, 'solutioncomponents']]) {
+    ['solution', 7100, 'solutions'], ['solutioncomponent', 7103, 'solutioncomponents'], ['organization', 1019, 'organizations']]) {
     if (!tables.has(logicalName)) tables.set(logicalName, { logicalName, duplicateDetectionEnabled: false, attributes: [], objectTypeCode, entitySetName });
   }
   let version = 1;
@@ -349,6 +349,9 @@ function createConfigOrg(options = {}) {
 
   // The duplicate-detection publish job: `PublishDuplicateRule` queues an asyncoperation that, once read, has completed and set the
   // rule to Published (statecode 1, statuscode 2). Learn: duplicaterule StatusCode — 0/0 Unpublished, 0/1 Publishing, 1/2 Published.
+  // IMMEDIATE COMPLETION, by design of this double: the job is already completed and the rule already Published when the action
+  // answers, so no read ever sees 0/1 Publishing. A recording that publishes a rule through it pins the build's handling of a job
+  // that has completed, never its polling of one still in progress.
   function publishRule(id) {
     const row = sets.get('duplicaterules').get(normGuid(id));
     if (!row) return failure(404, '0x80040217', `duplicaterule With Id = ${id} Does Not Exist`);
@@ -496,6 +499,8 @@ function createConfigOrg(options = {}) {
     if (pathPart === '/AddSolutionComponent' && method === 'POST') return addSolutionComponent(body);
     // The languages provisioned in the org; a Custom API label edit is written only when exactly one is (else it is refused).
     if (pathPart === '/RetrieveProvisionedLanguages()' && method === 'GET') return json(200, { RetrieveProvisionedLanguages: options.languages || [1033] });
+    // The organization's base language, which a build resolves before it writes any label (it refuses when none is reported).
+    if (pathPart === '/organizations' && method === 'GET') return json(200, { value: [{ languagecode: (options.languages || [1033])[0] }] });
     if (pathPart === '/WhoAmI()' && method === 'GET') return json(200, { UserId: '00000000-0000-0000-0000-0000000000aa', BusinessUnitId: randomUUID(), OrganizationId: randomUUID() });
     m = /^\/([a-z]+)(?:\(([^)]+)\))?$/.exec(pathPart);
     if (!m || !SETS[m[1]]) throw new Unmodelled('the path');

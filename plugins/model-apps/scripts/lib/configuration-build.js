@@ -61,14 +61,14 @@ const preflightHalt = (preflightCode, message) => new BuildHalt(message, { phase
  * The default build's create capability (#807), or an unavailable one with the reason (never a fallback to another route):
  *   { available: true, writer, spec, dataverse, workspaceDir, context, kindTable }  |  { available: false, reason }
  * Made from the bridge build-model-app.js makeSdk attaches to the build's SDK (lib/configuration-create-writer.js): the raw
- * client, the durable app workspace the receipt lives in, the header-less reader and the receipt's context. The modules
- * load only here, so a build without configuration loads none of them.
+ * client, the durable app workspace the receipt lives in, the header-less reader and the receipt's context; on a build root's
+ * lease from `leaseBridge` alone (leaseCreateBridge). The modules load only here, so a build without configuration loads none of them.
  */
-function createUnitsFor({ spec, sdk, provision, opts = {}, appUniqueName }) {
+function createUnitsFor({ spec, sdk, provision, opts = {}, appUniqueName }, leaseBridge) {
   const W = require('./configuration-create-writer.js');
   const S = require('./configuration-create-state.js');
   const P = require('./configuration-create-plan.js');
-  const bridge = W.configurationCreateBridgeOf(sdk) || W.configurationCreateBridgeOf(provision);
+  const bridge = leaseBridge || W.configurationCreateBridgeOf(sdk) || W.configurationCreateBridgeOf(provision);
   if (!bridge) return { available: false, reason: 'the build has no configuration create writer (its SDK carries no create bridge)' };
   const workspaceDir = bridge.workspaceDir || (typeof opts.workspaceDir === 'string' && opts.workspaceDir ? opts.workspaceDir : null);
   if (!workspaceDir) return { available: false, reason: 'the build has no durable app workspace for the create receipt' };
@@ -91,6 +91,16 @@ function createUnitsFor({ spec, sdk, provision, opts = {}, appUniqueName }) {
   const writer = W.createDefaultConfigurationWriter({ bridge, dataverse, workspaceDir, context, ...(bridge.sleep ? { sleep: bridge.sleep } : {}) });
   return Object.freeze({ available: true, writer, spec, dataverse, workspaceDir, context, kindTable: P.CONFIGURATION_CREATE_RECEIPT_KIND_TABLE });
 }
+
+// The default writer's bridge on a build root's lease, never the bridge an SDK carries (only an ambient build attaches one,
+// host/ambient-build-host.js, and its client sends outside the lease). Each compiled row is posted through the configuration-write
+// child the lease's write scope hands its function: the child view's raw client (`{ status, headers, body }` per request) sends with
+// the lease's lineage and sends a mutation once. Not the lease's SDK inside the scope: that SDK is bound to the lease's own view, not
+// the child, so its write is retried. The receipt's workspace and language come from opts (workspaceDir, preResolvedLanguageCode).
+const leaseCreateBridge = (sdk, scope) => Object.freeze({
+  httpClient: Object.freeze({ post: (url, body, options) => scope.write((child) => child.dataverse.post(url, body, options)) }),
+  apiUrl: (path) => sdk.dataverse.apiUrl(path),
+});
 
 // The App Spec's configuration roots as the receipt guard matches them (lib/configuration-create-recovery.js
 // assertDeferredUnitsExcluded): kind tag, port key, every name the root answers to, and the root a declaration depends on
@@ -153,7 +163,9 @@ function sweepPendingConfiguration(spec, opts = {}) {
  * @param {object} parts.opts           the build's opts: creates, managed, managedIdOf, configurationBindings, authorizedDestructive (Set), connections
  * @param {string} parts.appUniqueName  the app's unique name (sdk-build appUniqueName(spec)), for the management records
  */
-function createConfigurationRuntime({ spec, sdk, provision, opts = {}, appUniqueName } = {}) {
+function createConfigurationRuntime(parts = {}, view = undefined, scope) {
+  if (scope !== undefined && view === undefined) throw Object.assign(new TypeError('createConfigurationRuntime: a write scope comes with its lease\'s view (null on a plain lease), never alone, so the build\'s options are never its hookup'), { code: 'not-composed' });
+  const { spec, sdk, provision, opts = {}, appUniqueName } = parts;
   if (!spec || !sdk) throw new TypeError('createConfigurationRuntime: spec and sdk are required');
   precomputeIntents(spec);
   // Protected configuration (`configurationIdentity: "stable-v1"`) is loaded only when the App Spec opts in, so a build
@@ -161,11 +173,12 @@ function createConfigurationRuntime({ spec, sdk, provision, opts = {}, appUnique
   // over its hookup (`opts.protectedConfiguration`, lib/configuration-protected.js createProtectedConfiguration over the
   // build's binding store, send-once gate and managed create context); without it nothing protected can be proved, so the
   // preflight stops the build before any write (create-identity-unverified) rather than fall back to name lookup.
-  const protectedOptIn = spec.configurationIdentity === 'stable-v1';
-  const hookup = protectedOptIn && opts.protectedConfiguration && typeof opts.protectedConfiguration.port === 'function' ? opts.protectedConfiguration : null;
+  const protectedOptIn = spec.configurationIdentity === 'stable-v1', selected = VIEWS.has(view) ? view : null;
+  // A view of literal null is the engine body on a plain lease: no protected source at all, never the build's options' hookup.
+  const hookup = selected ? (protectedOptIn ? selected : null) : view !== null && protectedOptIn && opts.protectedConfiguration && typeof opts.protectedConfiguration.port === 'function' ? opts.protectedConfiguration : null;
   // `sdk` is the workspace the build reads protected rows into: the preflight refuses to read over a local copy with edits.
   const protectedArgs = () => ({ spec, dataverse: sdk.dataverse, solution: spec.solution && spec.solution.uniqueName, bindings: opts.configurationBindings, sdk });
-  const protectedPort = hookup ? hookup.port(protectedArgs()) : null;
+  const protectedPort = hookup ? (selected ? selected.port : hookup.port(protectedArgs())) : null;
   // The hookup's read-only advice for a stopped duplicate rule whose first publication is not confirmed (#808), captured
   // once with the port: a reader installed on the hookup later is not consulted.
   const publicationHint = hookup && typeof hookup.publicationHint === 'function' ? hookup.publicationHint : null;
@@ -187,8 +200,10 @@ function createConfigurationRuntime({ spec, sdk, provision, opts = {}, appUnique
     // (the plain pass-through), and half using it would send these creates under random ids; otherwise the helper
     // uses its default, the plain pass-through (lib/creates-passthrough.js): without the protected opt-in the
     // configuration kinds load no stable-id module. Ordinary creation never depends on a port being supplied. Under the
-    // protected opt-in the port is the protected one, always: exact ids from the binding store, never a name.
-    creates: protectedPort || (C.configurationAcceptsPort(opts.creates) ? opts.creates : undefined),
+    // protected opt-in the port is the protected one, always: exact ids from the binding store, never a name. Over a lease (scope) the
+    // options' port is never read: there it is the root's own ordinary allocator (theme, field security, page embeds), and the lease
+    // decides the configuration kinds' creates — its selected port, or the default writer over the lease's write scope.
+    creates: protectedPort || (scope === undefined && C.configurationAcceptsPort(opts.creates) ? opts.creates : undefined),
     managed: opts.managed,
     bindings: opts.configurationBindings,
     solutionUniqueName: spec.solution && spec.solution.uniqueName,
@@ -222,9 +237,16 @@ function createConfigurationRuntime({ spec, sdk, provision, opts = {}, appUnique
   // (configuration-artifacts.js defaultCreates). It is its own property, so the protected port above (ctx.creates) is never
   // replaced or wrapped. A protected build and a caller that hands over a port of its own keep their route. A build whose SDK
   // carries no bridge (made by build-model-app.js makeSdk for an apply) still classifies its plan, and any new row then
-  // stops the step with nothing sent (configuration-create-shape-refused): there is no fallback.
-  const createUnits = !protectedOptIn && !ctx.creates ? createUnitsFor({ spec, sdk, provision, opts, appUniqueName }) : null;
+  // stops the step with nothing sent (configuration-create-shape-refused): there is no fallback. A build root's lease (`scope`) posts
+  // through its own write scope, whatever bridge its SDK carries (leaseCreateBridge).
+  const createUnits = !protectedOptIn && !ctx.creates ? createUnitsFor({ spec, sdk, provision, opts, appUniqueName }, scope && leaseCreateBridge(sdk, scope)) : null;
   if (createUnits) Object.defineProperty(ctx, 'createUnits', { value: createUnits, enumerable: false });
+  // A build root's lease hands its own write scope and edit terminal (the third argument; read only when given, never from
+  // opts): an edit then pushes through the lease's terminal (configuration-artifacts.js editsOf). Never the create port.
+  if (scope !== undefined) Object.defineProperties(ctx, { write: { value: scope.write }, edits: { value: scope.edits } });
+  // An opted-in body on a selected view creates through the lease's creation entrance (scope.creates), bound privately to this context
+  // (configuration-body-creates.js): `ctx.creates` stays the selected port, which still plans, resolves and proves every item.
+  if (scope !== undefined && selected && protectedOptIn) require('./configuration-body-creates.js').bindBodyCreates(ctx, scope.creates);
   const portIntact = () => Boolean(protectedPort) && !portSwapped && ctx.creates === protectedPort
     && protectedPort.resolve === protectedMethods.resolve && protectedPort.run === protectedMethods.run;
   // What this run last observed of each item a page can name, `<kind>:<lower key>` -> blocker | null. Filled by
@@ -270,7 +292,7 @@ function createConfigurationRuntime({ spec, sdk, provision, opts = {}, appUnique
     async preflight() {
       const fail = preflightHalt;
       // The store's own debt first, whatever this App Spec still declares (sweepPendingConfiguration).
-      sweepPendingConfiguration(spec, opts);
+      sweepPendingConfiguration(spec, selected || view === null ? { warn: opts.warn, protectedConfiguration: selected } : opts);
       if (!protectedOptIn) {
         // The default build's create receipt (#807), a local read of the app workspace only: an open unit, an invalid or
         // foreign receipt, a declaration that brings back a deferred unit's root, or an unacknowledged quarantine stops the
@@ -296,7 +318,7 @@ function createConfigurationRuntime({ spec, sdk, provision, opts = {}, appUnique
         // read only, and only when the build handed its hookup over; an App Spec that never opted in has nothing there.
         // The hookup answers it itself (createProtectedConfiguration obligations), so a default build never requires the
         // protected modules from here.
-        const obligations = opts.protectedConfiguration && opts.protectedConfiguration.obligations;
+        const obligations = selected ? selected.obligations : view !== null && opts.protectedConfiguration && opts.protectedConfiguration.obligations;
         if (typeof obligations !== 'function') return { halts: [] };
         const { halts } = obligations({ spec });
         if (!halts.length) return { halts };
@@ -408,4 +430,39 @@ function createConfigurationRuntime({ spec, sdk, provision, opts = {}, appUnique
   };
 }
 
-module.exports = { createConfigurationRuntime, sweepPendingConfiguration, namedByPages };
+// The engine body's entry (a build root's lease only): the same runtime over the view the root selected for that lease —
+// its one port, made once through the lease's own bindings, and the preflight, sweep, obligations and publication hint of
+// the hookup that made it — so the body never makes a second port and never takes a hookup from opts. Exactly those five
+// own data members (the port an object, the rest functions), each read once, or a typed refusal before anything is read.
+// A carried answer must also be frozen (each descriptor already read: no second read, no getter run), as the root's selection is.
+const VIEWS = new WeakSet(), VIEW_KEYS = ['port', 'preflight', 'sweep', 'obligations', 'publicationHint'];
+function viewOf(view, frozen) {
+  const got = view !== null && typeof view === 'object' && Object.getPrototypeOf(view) === Object.prototype ? VIEW_KEYS.map((k) => Object.getOwnPropertyDescriptor(view, k)) : null;
+  const fit = (d, i) => d && 'value' in d && (VIEW_KEYS[i] === 'port' ? d.value !== null && typeof d.value === 'object' : typeof d.value === 'function') && !(frozen && (d.writable || d.configurable));
+  if (!got || !got.every(fit) || Reflect.ownKeys(view).length !== VIEW_KEYS.length || (frozen && Object.isExtensible(view))) throw Object.assign(new TypeError(`the engine's configuration runtime needs exactly { ${VIEW_KEYS.join(', ')} }`), { code: 'configuration-view-incomplete' });
+  const selected = Object.freeze(Object.fromEntries(VIEW_KEYS.map((k, i) => [k, got[i].value])));
+  VIEWS.add(selected);
+  return selected;
+}
+const createEngineConfigurationRuntime = (parts, view, scope) => createConfigurationRuntime(parts, viewOf(view, false), scope);
+
+// The engine body's configuration (sdk-build.js, only when it runs over a lease's operations): the lease's carrier asked once per
+// run of the phases, whether or not the App Spec uses a configuration kind, and the write scope and edit terminal of the lease's
+// configuration port (never as the context's create port), and its creation entrance as a frozen `{ run }` over the lease's own (on its own
+// receiver), for the protected body creates alone. Literal null is a plain lease (`=== null`, never a falsy answer); anything else is
+// checked whole before any member is run, and a carrier's own refusal (lease-finished, protected-store-missing) propagates. Every
+// member is taken as an own data member, so no getter is run to obtain one.
+const dataOf = (o, k) => { const d = o !== null && typeof o === 'object' ? Object.getOwnPropertyDescriptor(o, k) : undefined; return d && 'value' in d ? d.value : undefined; };
+function carriedConfiguration(bound, ops) {
+  const port = dataOf(ops, 'configuration'), [write, edits, creates] = ['run', 'edits', 'creates'].map((k) => dataOf(port, k));
+  const configurationView = dataOf(bound, 'configurationView'), createsRun = dataOf(creates, 'run');
+  // A non-function `run` would leave the artifacts' write scope to fall back to the ambient one (writeScopeOf), so the port's
+  // scope, edit terminal and creation entrance are checked here with the carrier rather than discovered mid-build.
+  if (typeof configurationView !== 'function' || typeof write !== 'function' || typeof dataOf(edits, 'run') !== 'function' || typeof createsRun !== 'function') {
+    throw Object.assign(new TypeError('the engine build was not handed its lease\'s configuration carrier and port'), { code: 'configuration-carrier-missing' });
+  }
+  const answer = Reflect.apply(configurationView, bound, []);
+  return { view: answer === null ? null : viewOf(answer, true), scope: { write, edits, creates: Object.freeze({ run: (desc, work) => Reflect.apply(createsRun, creates, [desc, work]) }) } };
+}
+
+module.exports = { createConfigurationRuntime, createEngineConfigurationRuntime, carriedConfiguration, sweepPendingConfiguration, namedByPages };

@@ -7,7 +7,7 @@
 require('./helpers/own-temp-folder.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { typescriptProviderOptions, TYPESCRIPT_PROVIDER_INVALID } = require('../lib/typescript-provider.js');
+const { typescriptProviderOptions, TYPESCRIPT_PROVIDER_INVALID } = require('../../engine/features/pages/typescript-provider.js');
 const { pageStructure } = require('../lib/page-structure.js');
 const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
 const { makeGenpageSdk } = require('../lib/genpage-sdk.js');

@@ -10,7 +10,7 @@ const fs = require('node:fs');
 
 const { makeRunner, provisionDataModel } = require('../lib/entity-provision.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 
 // `route(verb, path, body)` answers a request by its decoded path below the API root (e.g. `/EntityDefinitions(...)`), or returns
@@ -87,7 +87,7 @@ test('REAL BUNDLE: a declared secured column whose columns read failed and whose
 // ------------------------------------------------------------------------------------------------ column types from the existing read
 
 test('REAL BUNDLE: the findColumns rows verification already reads carry the type the column-type check needs, with no other request', async () => {
-  const { columnTypeChecks } = require('../lib/schema-feature-contract.js');
+  const { columnTypeChecks } = require('../../engine/features/tables/schema-feature-contract.js');
   const r = realSdk((verb, p) => {
     if (verb === 'GET' && /\/Attributes\?\$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute$/.test(p)) {
       return ok({ value: [
@@ -360,7 +360,12 @@ test('REAL BUNDLE: a build with sample data secures a declared secured lookup th
   let seededAfter = -1;
   try {
     await r.sdk.initWorkspace();
-    r.sdk.seedRecordGraph = async () => { seededAfter = r.requests.length; return { createdIds: { new_ticket: ['11111111-1111-4111-8111-111111111111'] } }; };
+    const seed = async () => { seededAfter = r.requests.length; return { createdIds: { new_ticket: ['11111111-1111-4111-8111-111111111111'] } }; };
+    r.sdk.seedRecordGraph = seed;
+    // The build seeds through a write-counting view of the SDK (entity-provision.js provisionSampleData), a new SDK object made by
+    // `withTransport`: the stand-in seeder goes on that view too, or the real one would run against a server that holds no table.
+    const viewOf = r.sdk.withTransport;
+    r.sdk.withTransport = (wrap) => Object.assign(viewOf.call(r.sdk, wrap), { seedRecordGraph: seed });
     const spec = Object.assign(specOf([{ schemaName: 'new_accountid', displayName: 'Account', type: 'Lookup', isSecured: true }]), {
       app: { name: 'Lookup Probe' }, sampleData: { new_ticket: [{ new_name: 'Row' }] },
     });

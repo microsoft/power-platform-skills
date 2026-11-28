@@ -176,6 +176,10 @@ test('a teardown deletes the one generated icon its lookup answers ($top=1) — 
 // for the first build and an unchanged rebuild of the same spec. The lease is a file in the workspace: a build that meets no other sends exactly
 // this, and a request the lease added would show here. Since then the build's own verify reads each web resource the spec declares, with
 // its content (one GET /webresourceset in each run: the spec declares one).
+// On the v2 SDK the writes are unchanged, and each table's EntitySetName is read as often as before (GET /EntityDefinitions(): the compat
+// entry remembers a set name for the SDK, as the v1 SDK did); the other reads differ: the app
+// publish no longer brackets itself with re-reads of the app, its sitemap and its layer (rebuild -1 /appmodules(), -3 and -1
+// RetrieveUnpublishedMultiple, -2 /appmodulecomponents, -1 /sitemaps()).
 const ALONE = {
   build: {
     'GET /appmodulecomponents': 5,
@@ -214,18 +218,18 @@ const ALONE = {
     // The rebuild's app update re-adds the app's components unpublished; before that action the bundled SDK reads the app row's token
     // (+1 GET /appmodules()) and, as it matches the one it holds, the app's current layer (+1 RetrieveUnpublishedMultiple) and that
     // layer's components (+1 GET /appmodulecomponents). Every component is there, so the action is sent as before: no write changes.
-    'GET /appmodulecomponents': 20,
+    'GET /appmodulecomponents': 18,
     'GET /appmodules': 6,
-    'GET /appmodules()': 7,
-    'GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()': 23,
+    'GET /appmodules()': 6,
+    'GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()': 20,
     'GET /EntityDefinitions': 1,
     'GET /EntityDefinitions()': 10,
     'GET /EntityDefinitions()/Attributes': 2,
     'GET /savedqueries': 1,
     'GET /savedqueryvisualizations': 1,
     'GET /sitemaps': 3,
-    'GET /sitemaps()': 6,
-    'GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()': 6,
+    'GET /sitemaps()': 5,
+    'GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()': 5,
     'GET /solutioncomponents': 1,
     'GET /solutions': 3,
     'GET /systemforms': 1,

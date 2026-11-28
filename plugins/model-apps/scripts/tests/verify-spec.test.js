@@ -3616,7 +3616,7 @@ test('REAL BUNDLE: verify fails a column deployed with another type, says so by 
   const os = require('node:os');
   const path = require('node:path');
   const { readerFor } = require('../verify-model-app.js');
-  const B = require(path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs'));
+  const B = require(path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js'));
   const label = (l) => ({ UserLocalizedLabel: { Label: l, LanguageCode: 1033 }, LocalizedLabels: [{ Label: l, LanguageCode: 1033 }] });
   const run = async (spec) => {
     const dir = fsx.mkdtempSync(path.join(os.tmpdir(), 'verify-types-'));
@@ -3667,7 +3667,7 @@ test('REAL BUNDLE: verify holds declared date behaviours, table flags and field 
   const os = require('node:os');
   const path = require('node:path');
   const { readerFor } = require('../verify-model-app.js');
-  const B = require(path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs'));
+  const B = require(path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js'));
   const PROFILE = '11111111-1111-4111-8111-111111111111';
   const USER = '33333333-3333-4333-8333-333333333333';
   const label = (l) => ({ UserLocalizedLabel: { Label: l, LanguageCode: 1033 }, LocalizedLabels: [{ Label: l, LanguageCode: 1033 }] });
@@ -3880,7 +3880,7 @@ test('readManagedManifest: read-only; no store and a non-https target are empty,
   assert.strictEqual(fs.readFileSync(file, 'utf8'), '{ "not": "a store"');
   assert.notStrictEqual(bytes, '');
 });
-// CHART CONTENT (lib/chart-verify.js). The deployed row a chart's checks read: the SDK's own scratch datadescription and presentation
+// CHART CONTENT (engine/features/charts/verify.js). The deployed row a chart's checks read: the SDK's own scratch datadescription and presentation
 // (ChartAdapter in scripts/vendor/cds-maker-sdk.cjs), with the parts each test varies.
 const chartData = ({ entity = 'new_o', group = 'new_status', agg = 'count', measureOn, inner = '', extraAttrs = '', categories } = {}) => '<datadefinition><fetchcollection>'
   + `<fetch mapping="logical" aggregate="true"><entity name="${entity}"><attribute alias="agg_0" name="${measureOn || `${entity}id`}" aggregate="${agg}" />`

@@ -20,7 +20,7 @@
 //     and a `noChange` artifact is still written by an actual push (the SDK supports a no-edit push). It is neither an
 //     approval nor a lock.
 //
-// Transport: every SDK this module makes is given lib/readonly-operations.js's read-only client, so a write attempt —
+// Transport: every SDK this module makes is given engine/support/readonly-operations.js's read-only client, so a write attempt —
 // a defect of the SDK or of this module — is refused before it is sent and shows up as `writeAttempts > 0`.
 //
 // Cost: GETs proportional to the prepared artifacts, their dependencies and (with `layers`) one layer read per written
@@ -32,12 +32,13 @@
 // included), and a prepared artifact a batch preview gave no answer for (`notInBatch`: the batch previews only
 // artifacts with local edits), is reported in `notEvaluated` with its reason — never dropped — and `allEvaluated` is
 // false while one remains. Failures are reported
-// as codes, HTTP statuses and fixed words only (lib/readonly-operations.js findingOf): a service's or the SDK's own
+// as codes, HTTP statuses and fixed words only (engine/support/readonly-operations.js findingOf): a service's or the SDK's own
 // message can quote a record value.
 
 const fs = require('node:fs');
 const { makeTempWorkspace } = require('./temp-workspace.js');
-const { GUID_RE, READ_ONLY_WRITE_REFUSED, readOnlyHttpClient, findingOf, publicError, checkClosedObject, isNonEmptyString } = require('./readonly-operations.js');
+const { disposeSdk } = require('../../engine/transport/sdk-lifetime.js');
+const { GUID_RE, READ_ONLY_WRITE_REFUSED, readOnlyHttpClient, findingOf, publicError, checkClosedObject, isNonEmptyString } = require('../../engine/support/readonly-operations.js');
 
 // The artifact types the SDK's push (and therefore its preview) covers. `genPage` is left out on purpose: a page's
 // local copy is made by the page backend (lib/genpage-sdk.js), not by pointer edits, so a prepared page edit here
@@ -62,7 +63,8 @@ const EDIT_OPS = Object.freeze({
   remove: ['op', 'pointer'],
   move: ['op', 'from', 'to', 'options'],
 });
-const DISCLAIMER = 'A preview reads only. "ready" means the push\'s own checks passed now; it does not approve, lock or guarantee the write, and a "noChange" artifact is still written by an actual push.';
+// The words are the engine's (engine/contract/result-registries.js): app.plan declares them as an engine value, so a hosted plan keeps them.
+const { PUSH_PREVIEW_DISCLAIMER: DISCLAIMER } = require('../../engine/contract/result-registries.js');
 
 /**
  * Validates prepared items (closed keys, unique keys, canonical GUIDs, known edit ops) before anything is read.
@@ -162,6 +164,8 @@ async function preparePushPreview({ env, httpClient, items, solutionUniqueName, 
     dispose() {
       if (handle.disposed) return;
       handle.disposed = true;
+      // Ended before its folder goes (engine/transport/sdk-lifetime.js).
+      disposeSdk(handle.sdk);
       try { fs.rmSync(workspaceDir, { recursive: true, force: true }); } catch { /* a leftover throwaway folder is swept by the next run (lib/temp-workspace.js) */ }
     },
   };

@@ -11,9 +11,9 @@
 
 const { odataLit } = require('./odata.js');
 const { labelText, labelAliases } = require('./app-spec.js');
-const { readMetadata } = require('./lookup-labels.js');
-const { optionCastUrl, parseOptions } = require('./view-filter-labels.js');
-const { statusReasonTargets } = require('./entity-provision.js');
+const { readMetadata } = require('../../engine/features/tables/lookup-labels.js');
+const { optionCastUrl, parseOptions } = require('../../engine/features/views/filter-labels.js');
+const { statusReasonTargets } = require('../../engine/features/tables/status-reason-targets.js');
 
 const lc = (s) => String(s == null ? '' : s).toLowerCase();
 
@@ -79,7 +79,7 @@ async function answerOf(read) {
 const unreadable = (answer) => `could not be read: ${answer.state === 'absent' ? 'the environment answered that the table is not there' : answer.why || 'no answer'}`;
 
 // The checks of a table's declared status reasons against what readStatusReasons answered — one per reason, in the spec's order, each
-// named `<table>.<label>` (its label in the spec's language) and held to what the build gives it (statusReasonTargets, entity-provision.js):
+// named `<table>.<label>` (its label in the spec's language) and held to what the build gives it (statusReasonTargets, engine/features/tables/status-reason-targets.js):
 //   present    one of the table's status reasons carries the label, in any language it is written in, under that state — and at the value
 //              the spec pins, when it pins one
 //   different  the label is there, under the other state or at another value than the pinned one: said, with both

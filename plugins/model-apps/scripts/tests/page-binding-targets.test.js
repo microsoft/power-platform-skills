@@ -541,7 +541,7 @@ test('a malformed connectorid or connectionid in a successful answer is NOT CHEC
 });
 
 // ── the two reviewed built-in operations: WhoAmI and RetrieveVersion ────────────────────────────────────────────────────────────
-// They are platform messages, not rows of `customapi` (lib/dataverse-operations.js), so a `customapi` read cannot find them and an `api-missing` warning would tell the author to deploy
+// They are platform messages, not rows of `customapi` (engine/contract/dataverse-operations.js), so a `customapi` read cannot find them and an `api-missing` warning would tell the author to deploy
 // something that is not deployable. An EXACT catalogue name leaves the Custom API read before the names are folded in case and cut into chunks; it is reported as not checked — its
 // availability in the environment or player and the user's permissions are not known — and never as "compatible". A preserved one whose declarations do not explicitly say "unbound
 // Function, no inputs" is warned of and left as it is. A name in another case (`whoami`), and every other name, stays a Custom API name.

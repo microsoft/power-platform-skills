@@ -16,8 +16,10 @@
 
 const {
   usesCommandStates, normalizeCommandStates, diffCommandFlags, commandStateApprovalKey, commandTablePublishApprovalKey, codeForReasons, canonicalOrigin,
-  CommandStateError, SPEC_FLAG, validateCommandStates, serviceAnswerText,
+  CommandStateError, validateCommandStates, serviceAnswerText,
 } = require('./command-state-contract.js');
+// The spec flag is the engine contract's own constant, which lib/command-state-contract.js only re-exports.
+const { SPEC_FLAG } = require('../../engine/contract/command-state-contract.js');
 const { resolveCommandStateContext, readCommandStateRow, decodeCommandStateRow, errorCode, NOT_FOUND, readFailureText } = require('./command-state-read.js');
 const { PHASES, STAGES } = require('./stages.js');
 

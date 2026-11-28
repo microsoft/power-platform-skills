@@ -74,6 +74,17 @@ function writesOf(org, step) {
   }).sort();
 }
 
+// The reads one step made beyond another's, as `path: count` (each path decoded, every GUID a placeholder).
+function extraReads(org, step, baseOrg, base) {
+  const count = (o, st) => o.requests.slice(st.mark, st.end).filter((r) => r.method === 'GET')
+    .reduce((m, r) => { const k = decodeURIComponent(String(r.path)).replace(GUID, '<id>'); m[k] = (m[k] || 0) + 1; return m; }, {});
+  const a = count(org, step);
+  const b = count(baseOrg, base);
+  const out = {};
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if ((a[k] || 0) !== (b[k] || 0)) out[k] = (a[k] || 0) - (b[k] || 0);
+  return out;
+}
+
 test('reads that meet the lag of a table the build just created are read again in place: every write and publish equals the run with no lag', async () => {
   const control = world('control');
   const clean = await build(control);
@@ -93,8 +104,9 @@ test('reads that meet the lag of a table the build just created are read again i
   assert.deepEqual(step.writes, clean.writes);
   assert.equal(step.writes['POST PublishXml'], clean.writes['POST PublishXml']);
   assert.equal(step.writes['PATCH savedqueries'], clean.writes['PATCH savedqueries']);
-  // The lag answers are given before the fake sees the request, so the reads it served are the run with no lag's, one for one.
-  assert.equal(step.reads, clean.reads, 'the reads that met the lag were each made again once, and nothing else was read');
+  // The lag answers are given before the fake sees the request, so the reads it served are the run with no lag's, one for one: each read
+  // made again goes to the table's set name the run already holds, so nothing else is read.
+  assert.deepEqual(extraReads(lagged.org, step, control.org, clean), {}, 'the reads that met the lag were each made again once, and nothing else was read');
 });
 
 test('a form lookup that meets the lag on a table this build created is read again: a spec that names the stock "Information" form reconciles that one form', async () => {

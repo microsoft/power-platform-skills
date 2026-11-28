@@ -7,29 +7,40 @@
 // qualifies what it proves (a same-named declared view present only as a distinct row, not attributed to its key: #845).
 
 const { odataLit } = require('./odata.js');
-const { distinctRows, hasMoreOf } = require('./query-completeness.js');
+const { distinctRows, hasMoreOf } = require('../../engine/support/query-completeness.js');
 const { matchContainer, isEngineOwnedSection, isEngineHostSection, claimedByAuthoredName } = require('./form-container-match.js');
 const { authoredSectionNames, authoredTabNames } = require('./app-spec.js');
 const { sitemapEntityTables } = require('./app-spec.js');
 // XML_TAG / XML_ATTR are the one tag and attribute grammar for FormXML and SiteMap XML; they live with
 // liveNavEntries in sitemap-pages.js so the form-identity scan and the navigation reader cannot drift.
-const { decodeXmlEntities, liveNavEntries, XML_TAG, XML_ATTR } = require('./sitemap-pages.js');
-const { normalizePageSource, relationshipSchemaName, manyToManySchemaName, SDK_ROLE_MARKER, canonicalPersonaName, bpfUniqueName, BPF_ROLE_ACCESS, generatedTabName, generatedSectionName, formColumnsOf, formLayoutNames, subgridRelationshipName, normalizeLanguageCode, isLocalizedLabelMap, FORM_TYPE_CODE } = require('./app-spec.js');
+const { decodeXmlEntities, liveNavEntries, XML_TAG, XML_ATTR } = require('../../engine/features/app/sitemap-pages.js');
+// From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
+const { normalizePageSource, relationshipSchemaName, manyToManySchemaName, SDK_ROLE_MARKER, canonicalPersonaName, bpfUniqueName, BPF_ROLE_ACCESS, generatedTabName, generatedSectionName, formColumnsOf, formLayoutNames, subgridRelationshipName, normalizeLanguageCode, isLocalizedLabelMap, FORM_TYPE_CODE } = require('../../engine/contract/app-spec.js');
 const { sameRelationship, compareRelationship, describeRelationship, describeIncomplete } = require('./relationship-metadata.js');
-const { resolveExistingFormId, resolveRoleBusinessUnit, roleBuClause, appUniqueName, businessRuleFilter, bpfFilter, viewDef, dashboardsInSolution, findDashboardsByName, findPinnedDashboard, webResourceContentState } = require('./sdk-build.js');
-const { DASHBOARD_LAUNCHER_URL, isDashboardLauncherUrl, subAreaTargetKey, specSubAreaTargetKey, specSubAreas, chromeByTargetKey, keepsLiveValue } = require('./sitemap-merge.js');
+const { resolveExistingFormId } = require('../../engine/features/forms/form-lookup.js');
+const { resolveRoleBusinessUnit, roleBuClause } = require('../../engine/features/security/role-lookup.js');
+const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
+const { businessRuleFilter } = require('./business-rule-filter.js');
+const { viewDef } = require('./view-def.js');
+const { dashboardsInSolution, findDashboardsByName, findPinnedDashboard } = require('../../engine/features/dashboards/dashboard-lookup.js');
+const { webResourceContentState } = require('./web-resource-content.js');
+const { bpfFilter } = require('./bpf-def.js');
+const { DASHBOARD_LAUNCHER_URL, isDashboardLauncherUrl, subAreaTargetKey, specSubAreaTargetKey, specSubAreas, chromeByTargetKey, keepsLiveValue } = require('../../engine/features/app/sitemap-merge.js');
 // Recorded on an icon check the build's keep rule satisfies (keepsLiveValue, sitemap-merge.js).
 const KEPT_BY_DESIGNER = 'kept as the environment has it: changed in the designer since the spec\u2019s baseline, which the spec still matches';
 const { extractNavTargets, strayPageRefs, describePageRefLocations } = require('./pageref-resolver.js');
-const { AI_APP_SETTING, resolveAiFlags, specOptsIntoAi, featureWantValue, sameSettingValue, resolveAppModuleId, proveAppOverride, proofBudget } = require('./ai-app-settings.js');
-const { declaredPrivileges, compareRolePrivileges } = require('./role-privileges.js');
+const { AI_APP_SETTING, resolveAiFlags, specOptsIntoAi, featureWantValue, sameSettingValue, proofBudget } = require('../../engine/contract/ai-app-settings.js');
+const { resolveAppModuleId, proveAppOverride } = require('./ai-app-settings.js');
+const { declaredPrivileges, compareRolePrivileges } = require('../../engine/features/security/role-privileges.js');
 const { resolveSurfaces } = require('./surface-resolver.js');
 const { selectSummaryTables } = require('./ai-candidates.js');
-const { isVisualizationUnsupported, mapLimit, resolveLanguageCode } = require('./entity-provision.js');
+const { isVisualizationUnsupported } = require('./visualization-support.js');
+const { resolveLanguageCode } = require('./language-code.js');
+const { mapLimit } = require('../../engine/support/map-limit.js');
 const { settleCaption } = require('./translation-labels.js');
-const { sectionGridWidth, mergeFieldOptions, fieldOptionsMap, normalizeFieldEntry, compileFormIntent, isNonFieldControl, formFieldLogicals, declaredSectionByField } = require('./artifact-intent.js');
+const { sectionGridWidth, mergeFieldOptions, fieldOptionsMap, normalizeFieldEntry, compileFormIntent, isNonFieldControl, formFieldLogicals, declaredSectionByField } = require('../../engine/features/forms/artifact-intent.js');
 // The fields an explicit layout prunes, as the destructive gate and the build's prune pass both name them.
-const { formRemovals } = require('./op-diff.js');
+const { formRemovals } = require('../../engine/features/app/op-diff.js');
 const { rowOccupancy } = require('./form-occupancy.js');
 const { wantsTimeline, timelineVerifyProblem, FULL_BUILD, TIMELINE_CLASS_ID } = require('./form-timeline.js');
 const { isDeclaredForm, formLayoutKey, verifyDeclaredForm } = require('./form-layout-reconcile.js');
@@ -38,23 +49,24 @@ const { verifyDeclaredDashboard } = require('./declared-dashboard-io.js');
 const { verifyDeclaredRule, declaredRulesByKey } = require('./declared-rule-io.js');
 const { verifyDeclaredBpf, declaredBpfsByKey } = require('./declared-bpf-io.js');
 const { declaredFeatureOn } = require('./declared-features.js');
-const { isDeclaredChart, declaredChartKey } = require('./chart-reconcile.js');
-const { chartContentChecks } = require('./chart-verify.js');
+const { isDeclaredChart, declaredChartKey } = require('../../engine/features/charts/reconcile.js');
+const { chartContentChecks } = require('../../engine/features/charts/verify.js');
 const { childRelationshipsFor } = require('./app-spec.js');
 const { placementOf, resolvePlacement, columnSequence, neighbourOf, tokenLabel, findGridSection, AUTO_TAB_NAME } = require('./form-subgrid-placement.js');
 const { formOrderSpecOf, isDeclaredFormOn, isMainForm, selectDefaultForm, plannedMainFormSequence, displayConditionsOrder, compareServedOrder } = require('./form-order.js');
-const { hasLabelUses, resolveViewFilterLabels, memoizeChoiceReader, describeProblem } = require('./view-filter-labels.js');
-const { hostsCustomControl } = require('./dashboard-tiles.js');
-const { formEmbedsOfPage, verifyFormPageEmbed } = require('./form-page-embeds.js');
+const { hasLabelUses, resolveViewFilterLabels, memoizeChoiceReader, describeProblem } = require('../../engine/features/views/filter-labels.js');
+const { hostsCustomControl } = require('../../engine/features/dashboards/tiles.js');
+const { formEmbedsOfPage } = require('../../engine/contract/form-page-embeds.js');
+const { verifyFormPageEmbed } = require('./form-page-embeds.js');
 const { answerOf, statusReasonChecks, alternateKeyChecks } = require('./status-reasons-keys.js');
-const { columnTypeChecks, declaredTableFlags, verifyTableFlags } = require('./schema-feature-contract.js');
-const { verifyDateBehaviors } = require('./date-behavior.js');
-const { isDeclaredView, declaredViewKey, compileViewIntent } = require('./view-reconcile.js');
-const { normalizeGuid } = require('./reconcile-common.js');
-const { declaredViewGroups, createOwnerLedger, viewCandidates, matchDistinctRows } = require('./view-assignment.js');
-const { expectedQuickFindProjection } = require('./quick-find.js');
-const { readXmlElements, XML_PREDEFINED } = require('./strict-xml.js');
-const { usesCommandStates, normalizeCommandStates } = require('./command-state-contract.js');
+const { columnTypeChecks, declaredTableFlags, verifyTableFlags } = require('../../engine/features/tables/schema-feature-contract.js');
+const { verifyDateBehaviors } = require('../../engine/features/tables/date-behavior.js');
+const { isDeclaredView, declaredViewKey, compileViewIntent } = require('../../engine/features/views/reconcile.js');
+const { normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
+const { declaredViewGroups, createOwnerLedger, viewCandidates, matchDistinctRows } = require('../../engine/features/views/assignment.js');
+const { expectedQuickFindProjection } = require('../../engine/features/views/quick-find.js');
+const { readXmlElements, XML_PREDEFINED } = require('../../engine/codec/strict-xml.js');
+const { usesCommandStates, normalizeCommandStates } = require('../../engine/contract/command-state-contract.js');
 
 // How many verification reads may be in flight at once. A verify pass is nothing but reads, but each is a
 // Dataverse request that already retries on its own 429s (lib/sdk-http-client.js), so the bound is small:
@@ -65,7 +77,7 @@ const VERIFY_CONCURRENCY = 4;
 
 // The pass as an ordered list of tasks. Every check of a verify pass is a task that reads and then reports
 // into ITS OWN buffer; the report is the buffers joined in task order, which is the order the checks have
-// always been reported in, whatever order the reads answered in. The pool is entity-provision's mapLimit,
+// always been reported in, whatever order the reads answered in. The pool is mapLimit (engine/support/map-limit.js),
 // the limiter every other bounded fan-out of this plugin uses, with its `firstInOrder` rule: tasks START in
 // list order, nothing starts once one has failed, and the failure that is thrown is the one of the
 // lowest-numbered task — the error a pass that ran them one after another would have met first.
@@ -335,7 +347,7 @@ async function verifySpec(spec, read, opts = {}) {
   const readChoices = typeof read.choiceAttributes === 'function'
     ? memoizeChoiceReader((entity) => read.choiceAttributes(entity, { languageCode: spec.languageCode }))
     : null;
-  // #845: which row is the view. A DECLARED view (views[].reconcile "declared") is found as the build finds it (lib/view-reconcile.js
+  // #845: which row is the view. A DECLARED view (views[].reconcile "declared") is found as the build finds it (engine/features/views/reconcile.js
   // planViewReconcile): by the row its managed binding in this workspace (`opts.managedManifest`) records, else by its `viewId` pin,
   // and only then by its name on its table. Two declared views may share one name on one table under two keys (views[].key; a managed
   // download writes one for each view), and the build makes and binds a row for each: the name finds only one of them, so the other
@@ -559,7 +571,7 @@ async function verifySpec(spec, read, opts = {}) {
     if (row) for (const c of await viewContentChecks(v, ordinal, row)) add(c.kind, viewName, c.present, c.detail);
   };
 
-  // #845: two or more DECLARED views that share one name on one table under distinct keys (lib/view-assignment.js
+  // #845: two or more DECLARED views that share one name on one table under distinct keys (engine/features/views/assignment.js
   // declaredViewGroups) each need a row of their own, and a read by the name answers one row for all of them. So a group that is not
   // wholly bound or pinned is proven as a group, once, by its first member's task (a promise every member, and the sub-grid check,
   // awaits — it reads only for itself, so it never waits on a task queued behind it):
@@ -834,7 +846,7 @@ async function verifySpec(spec, read, opts = {}) {
     const found = (await viewGroupResult(group)).identity.get(ordinal);
     return found || { key: declaredViewKey(target), open: notAttributed };
   };
-  // CHARTS — presence, then content. A chart is found, then held to what the spec says it is (lib/chart-verify.js chartContentChecks):
+  // CHARTS — presence, then content. A chart is found, then held to what the spec says it is (engine/features/charts/verify.js chartContentChecks):
   // its type, the query it draws (table, group-by column, measure), and the description and title the build owns. A chart that exists
   // with another type, grouping, measure or an added filter used to pass on its name alone.
   //
@@ -909,7 +921,7 @@ async function verifySpec(spec, read, opts = {}) {
   // Assistant), but the App Spec cannot describe it and the build never writes or edits it, so the chart and view it carries are
   // not ones the spec declares: holding it to them failed a dashboard the build had left untouched. It is skipped, not listed
   // `unverified`, because that is for a check verify sets out to make and cannot decide, and this is one it never makes — the
-  // same answer as before the SDK change. The classification is the download's (lib/dashboard-tiles.js), so the two agree.
+  // same answer as before the SDK change. The classification is the download's (engine/features/dashboards/tiles.js), so the two agree.
   //
   // Existence is checked for every dashboard. The tile check needs `dashboardComponents` on the
   // reader (additive and reader-gated, like the other content checks); the CLI's reader supplies it.
@@ -927,7 +939,7 @@ async function verifySpec(spec, read, opts = {}) {
   // cannot be told apart. A name can also match another app's dashboard (names are not unique, and
   // Dataverse compares them ignoring case, most accents and trailing spaces), so with several matches
   // it is the one the app's solution holds — the one the build reuses (dashboardsInSolution,
-  // sdk-build.js). The dashboard check below and the sitemap subarea check both ask this, so the two
+  // dashboard-lookup.js). The dashboard check below and the sitemap subarea check both ask this, so the two
   // can never pick different dashboards: live, the subarea check took the first match, and a
   // same-named dashboard of another app sorted first and failed a correctly wired app. Memoized per
   // name, so each name is read once.
@@ -1903,7 +1915,7 @@ async function verifySpec(spec, read, opts = {}) {
   }
 
   // Web resources: each declared one exists and — unless it is `external`, a shared web resource the build reuses as it finds it and never
-  // writes — holds the content the spec gives it, compared exactly as the build compares it (webResourceContentState, sdk-build.js). A
+  // writes — holds the content the spec gives it, compared exactly as the build compares it (webResourceContentState, web-resource-content.js). A
   // rebuild never writes the content of a web resource that exists (references/app-spec-schema-advanced.md), so a content edit that was not
   // recreated would otherwise verify PASS while the old script runs. Best-effort like the command check: only when the reader can read a web
   // resource (`webResource(name)` -> { id, content } or null). A read that fails is a failed check, as there; a spec content this machine
@@ -2097,8 +2109,11 @@ async function verifySpec(spec, read, opts = {}) {
   // dashboard and page ids this verify resolves, so an entry missing from the sitemap (or a sitemap
   // that could not be read) still fails. Resolved once, and only if an icon check fails.
   let keepContext = null;
+  // The build merges into the SAVED sitemap and this check reads the PUBLISHED one, so the two meet only once the app is published:
+  // after a build whose app publish was refused (sdk-build.js marks its `skipped`, handed here as `environmentSkipped`), a differing
+  // published icon is the old copy still served, not one the build kept, and it fails.
   const keptByBuild = async (sa, field) => {
-    if (!opts.baselineSpec) return false;
+    if (!opts.baselineSpec || (opts.environmentSkipped && opts.environmentSkipped.appPublishRefused === true)) return false;
     if (!keepContext) keepContext = (async () => {
       const ids = { dashboards: {}, pages: {} };
       const dashboards = [];
@@ -2545,7 +2560,7 @@ async function verifySpec(spec, read, opts = {}) {
     // same pattern), so an existence-only reader behaves exactly as before. Proving the role ROW
     // exists says nothing about what it GRANTS: a role created with the wrong access, or one whose
     // privilege write failed after the row landed, verified clean until this check existed.
-    // SUBSET semantics — see lib/role-privileges.js for why equality would be wrong.
+    // SUBSET semantics — see engine/features/security/role-privileges.js for why equality would be wrong.
     if (row && typeof read.rolePrivileges === 'function' && typeof read.entityPrivileges === 'function') {
       const declared = declaredPrivileges(p);
       let actual = null;
@@ -2930,7 +2945,7 @@ async function verifySpec(spec, read, opts = {}) {
   // missing — the API is deployed; whether it runs is not something a read can prove. A reader without the getter says so. Under
   // `configurationIdentity: "stable-v1"` the getter reads each item at the id the workspace's binding store holds (`opts.managedManifest`),
   // and an item whose attempt is still pending (managed-settlement-pending) proves nothing yet: it is unverified, never a pass.
-  if (require('./configuration-artifacts.js').usesConfiguration(spec)) {
+  if (require('../../engine/contract/configuration-artifacts.js').usesConfiguration(spec)) {
     plan.section(async ({ add, unverified }) => {
       if (!read || typeof read.configuration !== 'function') {
         unverified.push('configuration (this reader cannot read configuration items)');
@@ -3086,7 +3101,7 @@ async function verifySpec(spec, read, opts = {}) {
 
 // The definition rows of a `top: 50` duplicate read, counted by DISTINCT `workflowid` (a paginating server can
 // repeat a row, which is still one rule), and whether the read said more rows exist than it carries
-// (lib/query-completeness.js; `hasMore` is read from the SDK's own array, before any copy). A row without its id —
+// (engine/support/query-completeness.js; `hasMore` is read from the SDK's own array, before any copy). A row without its id —
 // only a hand-made reader returns one — cannot be told apart from another, so then the rows count as they come.
 function workflowRowsOf(rows) {
   const d = distinctRows(rows || [], 'workflowid');
@@ -4043,7 +4058,7 @@ function layoutColumnNames(xml) {
 }
 
 // The column names a spec view's layout must carry, lower-cased as layoutColumnNames returns them. A legacy view lists
-// names; a declared view (lib/view-reconcile.js) may list `{ name, width }` objects and joined-table columns, whose cell is
+// names; a declared view (engine/features/views/reconcile.js) may list `{ name, width }` objects and joined-table columns, whose cell is
 // named `<join alias or table>.<column>`, so its names come from the build's own compile of the view rather than from
 // String(c), which made every object column "[object object]" and failed a correctly built view. A declared view that
 // does not compile keeps each entry's own name: validation reports it, and this check only says what is missing.
@@ -4136,7 +4151,7 @@ function quickFindColumnsOf(fetchxml) {
   return { columns };
 }
 
-// The Quick Find check of one table that declares `quickFind` (lib/quick-find.js): the table's ONE default Quick Find view
+// The Quick Find check of one table that declares `quickFind` (engine/features/views/quick-find.js): the table's ONE default Quick Find view
 // (querytype 4, isdefault — the build's exact-one rule) must store exactly the declared list, in order. No view, several, a
 // read that fails or a find filter that is not a list all fail the check with the reason: the build would not have written
 // the list there either. The rows are also filtered here, as a reader may answer the whole set.
@@ -4229,7 +4244,7 @@ function appShellReferencesPage(spec, key) {
   return false;
 }
 
-// A feature check (`{ kind, target, status: pass | fail | unknown, detail }`, lib/schema-feature-contract.js, lib/date-behavior.js,
+// A feature check (`{ kind, target, status: pass | fail | unknown, detail }`, engine/features/tables/schema-feature-contract.js, engine/features/tables/date-behavior.js,
 // lib/field-security.js) into the report: pass and fail are checks, unknown is `unverified` with what could not be read.
 function reportFeatureChecks(checks, add, unverified) {
   for (const c of checks) {

@@ -1,0 +1,198 @@
+'use strict';
+// The route oracle of build, data and verify fails on each planted fault of the kinds it exists to catch: a durable mark
+// missing, a write the run no longer waits for, a header that changed its casing or went missing, and two requests that traded
+// places. Each fault is a file `--require`d into the replay after the recorder, and each must fail its scenario with a diff
+// that names what changed.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const kit = require('./helpers/route-oracle-kit.js');
+const { recordingsSkip } = require('./helpers/recordings-dir.js');
+
+const { tempDir, runner } = kit;
+const skip = recordingsSkip('route-oracle');
+
+const VIEWS = ['/savedqueries(f0e00000-0000-4000-8000-0000000008c6)?$select=savedqueryid', '/savedqueries(f0e00000-0000-4000-8000-0000000008c7)?$select=savedqueryid'];
+const SET_NAMES = ["/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName", "/EntityDefinitions(LogicalName='systemform')?$select=EntitySetName"];
+const RULE = '/duplicaterules';
+const RULE_CONDITION = '/duplicateruleconditions';
+const RECEIPT_ROW = '/webresourceset(f0e00000-0000-4000-8000-0000000008d2)';
+const RECEIPT_READS = [`${RECEIPT_ROW}?$select=name%2Cdisplayname%2Cwebresourcetype%2Ccontent%2Cdescription`, `${RECEIPT_ROW}?$select=content`];
+const VARIABLE = ['/environmentvariabledefinitions?$select=environmentvariabledefinitionid', '/environmentvariablevalues?$select=environmentvariablevalueid'];
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// A diff line is `     - <line> <recorded>` or `     + <line> <replayed>`, the line cut to a window around its first change.
+const FAULTS = {
+  'a durable mark missing': {
+    code: kit.DROP_FIRST_FSYNC,
+    diff: /^\s+-\s+\d+ \{"ev":"mark","op":"fsyncSync"/m,
+  },
+  // The write's mark comes back later in the run than it was recorded (the line it left is "-", where it lands now "+").
+  'a write whose join was dropped': {
+    code: kit.UNJOINED_WRITE,
+    // The unjoined write lands after the rename that should follow it; the diff may show
+    // either half of that pair as the moved line, so pin the pair rather than one side.
+    diff: /^\s+\+\s+\d+ \{"ev":"mark","op":"promises\.(writeFile|rename)"/m,
+  },
+  'a header that changed its casing': {
+    code: kit.LOWERCASE_MAXVERSION,
+    diff: /^\s+\+\s+\d+ .*\["odata-maxversion","string","4\.0"\]/m,
+  },
+  'two default-view requests that traded places': {
+    code: kit.swapUrls(...VIEWS),
+    diff: new RegExp(`^\\s+\\+\\s+\\d+ \\{"ev":"send","op":"GET [^"]*${esc(VIEWS[1])}","call":1,"attempt":1,"offer":`, 'm'),
+  },
+  // The command-state PATCH on appactions is conditional on the etag it read; sent bare it would overwrite a row changed since.
+  'a command-state write sent without its If-Match': {
+    code: kit.dropIfMatch(String(/\/appactions\(/)),
+    diff: /^\s+-\s+\d+ .*\["If-Match","string","W\/\\"\d+\\""\]/m,
+  },
+  // The duplicate rule is created before its condition, which names it; the condition sent first lands on the rule's URL.
+  // The app theme's setting row is rewritten conditional on the version read; sent bare it would overwrite another writer's.
+  'a theme write sent without its If-Match': {
+    code: kit.dropIfMatch(String(/\/appsettings\(/)),
+    diff: /^\s+-\s+\d+ .*\["If-Match","string","W\/\\"\d+\\""\]/m,
+  },
+  'a duplicate rule and its condition that traded places': {
+    code: kit.swapUrls(RULE, RULE_CONDITION),
+    diff: new RegExp(`^\\s+\\+\\s+\\d+ \\{"ev":"send","op":"POST [^"]*${esc(RULE_CONDITION)}","call":1,"attempt":1,`, 'm'),
+  },
+  // The receipt of an unconfirmed web-resource write is cleared only after the rewrite's published read-back; kept, the next
+  // build would rewrite the row again.
+  'an unconfirmed-write receipt never cleared': {
+    code: kit.KEEP_RECEIPT,
+    diff: /^\s+-\s+\d+ \{"ev":"mark","op":"unlinkSync","path":"<run>\/app\/\.maker-workspace\/web-resource-unconfirmed\./m,
+  },
+  // The receipt rewrite reads the recorded row before it writes and reads its content back after the publish; traded, the
+  // read-back would come first and the write would go out unverified.
+  'the receipt row read and its read-back that traded places': {
+    code: kit.swapUrls(...RECEIPT_READS),
+    // The send line is long, so the diff shows it from a window (`…`) before its op: the first read's offer now carries the read-back's URL.
+    // Offer 8: the SDK remembers the web resource table's set name, so one lookup fewer is offered before it (9 when it was asked again).
+    diff: new RegExp(`^\\s+\\+\\s+\\d+ .*"op":"GET [^"]*${esc(RECEIPT_READS[1])}","call":1,"attempt":1,"offer":8,`, 'm'),
+  },
+  // The declared form's layout is rewritten conditional on the version read; sent bare it would overwrite a maker's edit.
+  'a form layout write sent without its If-Match': {
+    code: kit.dropIfMatch(String(/\/systemforms\(/)),
+    diff: /^\s+-\s+\d+ .*\["If-Match","string","W\/\\"\d+\\""\]/m,
+  },
+  // The variable's value names its definition; the value sent first lands on the definition's URL.
+  'a variable definition and its value that traded places': {
+    code: kit.swapUrls(...VARIABLE),
+    diff: new RegExp(`^\\s+\\+\\s+\\d+ .*"op":"POST [^"]*${esc(VARIABLE[1])}","call":1,"attempt":1,`, 'm'),
+  },
+  // The bound API's root edit inside the change set is conditional on the version the set holds; the part sent bare would
+  // overwrite an edit made since. The header is the part's own, inside the $batch body, so the outer request is unchanged.
+  'a change-set root edit sent without its If-Match': {
+    code: kit.wrapTransport(`
+    const body = typeof req.body === 'string' ? req.body : Buffer.isBuffer(req.body) ? req.body.toString('utf8') : null;
+    if (body !== null && /\\/\\$batch$/.test(String(req.url))) return inner.request({ ...req, body: body.replace(/If-Match: [^\\r\\n]*\\r\\n/g, '') });
+    return inner.request(req);`),
+    diff: /^\s+-\s+\d+ .*If-Match: W\/\\"\d+\\"/m,
+  },
+  // A page update's parts overwrite the page's files and row unconditionally (If-Match: *, which fails only on a row that is gone);
+  // sent with no If-Match at all, a part would create a row the page never had. The header is the part's own, inside the $batch body.
+  'a page update part sent without its If-Match': {
+    code: kit.wrapTransport(`
+    const body = typeof req.body === 'string' ? req.body : Buffer.isBuffer(req.body) ? req.body.toString('utf8') : null;
+    if (body !== null && /\\/\\$batch$/.test(String(req.url))) return inner.request({ ...req, body: body.replace(/If-Match: \\*\\r\\n/g, '') });
+    return inner.request(req);`),
+    diff: /^\s+-\s+\d+ .*If-Match: \*/m,
+  },
+  'two entity-set reads that traded places': {
+    code: kit.swapUrls(...SET_NAMES),
+    diff: new RegExp(`^\\s+\\+\\s+\\d+ \\{"ev":"send","op":"GET [^"]*${esc(SET_NAMES[1])}","call":1,"attempt":1,"offer":1,`, 'm'),
+  },
+};
+
+// Each operation's fullest command-line recording, and the faults it can show: verify writes no durable mark of its own and
+// patches no view, so it carries the header, the swapped reads and its throwaway workspace's write; the data stage run alone
+// (stage-cold) makes nothing durable with fsync and patches no view, so it carries the header and its manifest's write.
+const CASES = [
+  ['build', 'cold-representative', ['a durable mark missing', 'a header that changed its casing', 'two default-view requests that traded places']],
+  ['data', 'build-embedded', ['a durable mark missing', 'a header that changed its casing', 'two default-view requests that traded places']],
+  ['data', 'stage-cold', ['a write whose join was dropped', 'a header that changed its casing']],
+  ['verify', 'built-app', ['a write whose join was dropped', 'a header that changed its casing', 'two entity-set reads that traded places']],
+  // One of each family the build and verify recordings gained for producers no earlier recording reached: duplicate rules, a
+  // command-state write, a declared web resource's update, a protected Custom API edit, and verify's caption export.
+  ['build', 'duplicate-rule-new', ['a duplicate rule and its condition that traded places']],
+  ['build', 'command-state-new', ['a command-state write sent without its If-Match']],
+  ['build', 'web-resource-declared-update', ['a write whose join was dropped']],
+  ['build', 'theme-changed', ['a theme write sent without its If-Match']],
+  ['build', 'theme-removed', ['a write whose join was dropped']],
+  ['build', 'duplicate-rule-protected-new', ['a durable mark missing']],
+  ['build', 'custom-api-flat-new', ['a write whose join was dropped']],
+  ['build', 'dashboard-declared-published', ['a durable mark missing']],
+  ['build', 'form-declared-published', ['a header that changed its casing']],
+  ['build', 'custom-api-described', ['a durable mark missing']],
+  ['verify', 'captions-exported', ['a write whose join was dropped']],
+  // And one for every other recording that carries a reach marker, so each marked exchange sits in a recording that fails on a
+  // fault (the markers themselves are held by route-oracle-build.test.js, with their own negative controls).
+  ['build', 'command-state-conflict', ['a command-state write sent without its If-Match']],
+  ['build', 'theme-change-refused', ['a theme write sent without its If-Match']],
+  ['build', 'custom-api-child-added', ['a write whose join was dropped']],
+  ['build', 'custom-api-child-described', ['a header that changed its casing']],
+  ['build', 'custom-api-response-added', ['a durable mark missing']],
+  ['build', 'duplicate-rule-lost', ['a header that changed its casing']],
+  ['build', 'web-resource-new', ['a header that changed its casing']],
+  ['build', 'web-resource-declared-new', ['a durable mark missing']],
+  ['build', 'web-resource-changed-unwritten', ['a write whose join was dropped']],
+  ['build', 'web-resource-receipt-rewrite', ['an unconfirmed-write receipt never cleared', 'the receipt row read and its read-back that traded places']],
+  ['build', 'form-declared-edited', ['a form layout write sent without its If-Match']],
+  ['data', 'stage-protected-configuration', ['a variable definition and its value that traded places']],
+  ['data', 'stage-verify', ['a header that changed its casing']],
+  ['verify', 'build-captions-inline', ['a write whose join was dropped']],
+  ['build', 'custom-api-edited-widened', ['a change-set root edit sent without its If-Match', 'a header that changed its casing']],
+  ['build', 'dashboard-declared-acknowledged-interrupted', ['a durable mark missing', 'a header that changed its casing']],
+  ['build', 'dashboard-declared-acknowledged-rerun', ['a write whose join was dropped', 'a durable mark missing']],
+  ['build', 'page-new', ['a durable mark missing', 'a header that changed its casing']],
+  ['build', 'page-unchanged', ['a write whose join was dropped']],
+  ['build', 'page-changed', ['a page update part sent without its If-Match']],
+  // The whole-build retry and the unproved workflow effect whose declaration is gone (absent, and legacy). The retry's replay waits
+  // out the HTTP client's real backoff (~30 s), so it carries one fault.
+  ['build', 'whole-build-retry', ['a durable mark missing']],
+  ['build', 'workflow-rule-undeclared-pending', ['a write whose join was dropped', 'a header that changed its casing']],
+  ['build', 'workflow-rule-legacy-fenced', ['a write whose join was dropped']],
+];
+
+for (const [op, scenario, faults] of CASES) {
+  for (const fault of faults) {
+    test(`--check fails ${op}/${scenario} on ${fault}`, { skip }, (t) => {
+      const work = tempDir(t, 'fault');
+      const preload = path.join(work, 'fault.js');
+      fs.writeFileSync(preload, FAULTS[fault].code);
+      const { status, out } = runner(['--check', '--operation', op, '--only', scenario, '--preload', preload], { work });
+      assert.equal(status, 1, out);
+      assert.match(out, new RegExp(`^FAIL ${op}/${scenario}$`, 'm'));
+      assert.match(out, FAULTS[fault].diff);
+      assert.match(out, /route oracle check: 0 ok, 1 failed/);
+    });
+  }
+}
+
+// The interrupted dashboard's rerun rests on its predecessor's cut-off create having been carried out: the probe reads the
+// committed form back (200) before the build halts on the unacknowledged create. Recorded again over a predecessor whose create
+// was never carried out, the probe answers 404 and the recording is not the committed one — the same-id saved layer is what the
+// scenario pins, not an unsent local copy. --check answers from the file and cannot see this, so this records.
+test('dashboard-declared-unacknowledged-rerun recorded over a create that was never carried out is not the committed recording', { skip }, (t) => {
+  const work = tempDir(t, 'fault-chain');
+  const preload = path.join(work, 'fault.js');
+  fs.writeFileSync(preload, kit.UNCOMMITTED_CHAIN);
+  const name = 'dashboard-declared-unacknowledged-rerun';
+  const committed = path.join(kit.ORACLE, 'build', `${name}.jsonl`);
+  const sha = kit.linesOf(path.join(kit.ORACLE, 'build'), name)[0].source.sha;
+  const out = path.join(work, 'out');
+  const run = runner(['--operation', 'build', '--only', name, '--source-sha', sha, '--out-dir', out, '--preload', preload], { work });
+  // The recorder accepts it (nothing it checks is broken: the run halts either way), so what fails is the comparison with the
+  // committed recording — the probe's answer is the first line that differs.
+  assert.equal(run.status, 0, run.out);
+  const lines = kit.linesOf(path.join(out, 'build'), name);
+  const probe = lines.findIndex((l) => l.ev === 'send' && /\/systemforms\([^)]*\)\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublished\(\)/.test(l.op));
+  assert.ok(probe > 0, 'the rerun probes the saved layer');
+  assert.equal(lines.find((l, n) => n > probe && l.ev === 'answer' && l.op === lines[probe].op).status, 404, 'no saved layer over an uncarried create');
+  const committedLines = kit.linesOf(path.join(kit.ORACLE, 'build'), name);
+  assert.equal(committedLines.find((l, n) => n > probe && l.ev === 'answer' && l.op === lines[probe].op).status, 200);
+  assert.notEqual(fs.readFileSync(path.join(out, 'build', `${name}.jsonl`), 'utf8'), fs.readFileSync(committed, 'utf8'));
+});

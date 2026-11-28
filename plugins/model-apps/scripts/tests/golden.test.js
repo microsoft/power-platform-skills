@@ -33,7 +33,7 @@ for (const name of ['project-tracker', 'support-desk']) {
 }
 
 test('sitemap-XML golden: area + subarea icons', async () => {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
   const os = require('node:os');
   const spec = {
     solution: { uniqueName: 'GoldA', publisherPrefix: 'new' },

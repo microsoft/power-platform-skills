@@ -46,7 +46,7 @@
 // the JSX tree and has to follow one component into another (`GeneratedComponent → PageErrorBoundary → PageBody`), which a lexer cannot.
 // Loading the parser costs ~0.2 s, once per command, and only for a file that has a default export.
 
-const { isStackOverflow } = require('./page-nesting.js');
+const { isStackOverflow } = require('../../engine/support/page-nesting.js');
 
 const REMEDY_KEYS = 'height: "100%", overflowY: "auto", boxSizing: "border-box"';
 const RULE_REFERENCE = 'references/rules.md, "Page Layout"';

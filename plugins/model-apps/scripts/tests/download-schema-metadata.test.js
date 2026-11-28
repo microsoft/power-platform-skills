@@ -2,8 +2,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { readColumnOptions, columnOptionFields, primaryColumnOptionFields } = require('../lib/download-column-options.js');
-const { readStatusOptions, statusReasonsFromOptions, alternateKeysFromMetadata, alternateKeyMatches } = require('../lib/table-schema-metadata.js');
+const { readColumnOptions, columnOptionFields, primaryColumnOptionFields } = require('../../engine/features/tables/download-column-options.js');
+const { readStatusOptions, statusReasonsFromOptions, alternateKeysFromMetadata, alternateKeyMatches } = require('../../engine/features/tables/schema-metadata.js');
 const { iconWebResources, labelFromDataverse, entityFromMetadata } = require('../download-model-app.js');
 const { makeRunner, provisionDataModel } = require('../lib/entity-provision.js');
 

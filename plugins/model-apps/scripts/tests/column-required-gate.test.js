@@ -13,11 +13,11 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const { validateAppSpec } = require('../lib/app-spec.js');
-const { validateProvisionInput } = require('../lib/provision-input.js');
+const { validateProvisionInput } = require('../../engine/features/tables/provision-input.js');
 const { provisionEntities } = require('../provision-entities.js');
 const { makeRunner, provisionDataModel } = require('../lib/entity-provision.js');
 const { entityFromMetadata } = require('../download-model-app.js');
-const { renderAppSpecDoc } = require('../lib/app-spec-doc.js');
+const { renderAppSpecDoc } = require('../../engine/features/app/spec-doc.js');
 const { BUILDING_PROFILES, column, nameColumn, appSpec, provisionInput, tail, watchedDeps } = require('./helpers/column-gate-specs.js');
 
 const FORMAT_HINT = 'give it a format such as "C-{SEQNUM:5}", or use type "Text" for a plain text column';

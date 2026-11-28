@@ -1,7 +1,7 @@
 'use strict';
 
 const { extractNavTargets, resolvePageRefs, navTargetParity, strayPageRefs, describePageRefLocations, navigationFrontier } = require('../../../../plugins/model-apps/scripts/lib/pageref-resolver.js');
-const { WS } = require('../../../../plugins/model-apps/scripts/lib/source-literals.js');
+const { WS } = require('../../../../plugins/model-apps/engine/features/pages/source-literals.js');
 const { workflowCalls, isUpload, resultObject } = require('./workflow-evidence.js');
 const { artifactText, commandInfo, fileName, isGuid, pathKey } = require('./evidence-utils.js');
 

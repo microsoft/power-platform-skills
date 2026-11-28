@@ -119,7 +119,8 @@ test('build: a pin answer that arrives reads and writes nothing more than the bu
   assert.equal(changeSets.length, 1);
   assert.deepEqual(warnings, []);
   for (const key of ALL) assert.ok(state.members.has(key), key);
-  // The trail the build made before the recovery existed: 49 requests, these writes, in this order.
+  // The trail the build made before the recovery existed: these writes, in this order, and 49 requests, as on the v1 SDK. (The v2 SDK
+  // keeps a table's EntitySetName for one public call; the engine keeps it for the run, so each table's set name is read once.)
   const writes = state.requests.filter((line) => !line.startsWith('GET ')).map((line) => line.replace(/^(\S+ \S+?)(?:\?\S*)? .*$/, '$1').replace(/https:\/\/[^/]+\/api\/data\/v9\.\d/, ''));
   assert.deepEqual(writes, ['POST /AddSolutionComponent', 'PATCH /sitemaps(55555555-0000-4000-8000-000000000001)', 'BATCH PATCH', 'POST /PublishXml', 'POST /AddSolutionComponent']);
   assert.equal(state.requests.length, 49, state.requests.join('\n'));

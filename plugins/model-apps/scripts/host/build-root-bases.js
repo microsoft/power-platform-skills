@@ -1,0 +1,49 @@
+'use strict';
+
+// The Node host's SDK bases for the build root (build-root.js, its `bases` part): the two SDK instances a build works through,
+// made exactly as the command's ambient construction makes them (ambient-build-host.js makeSdk) — the solution one over a
+// throwaway workspace and with the solution's header, the header-less provision one over the app folder's workspace and
+// recovering a lost create's answer — but over the root's Dataverse session, each told how to read a run client's call entry.
+// They are made without the theme read policy: on this route theme reads go through the theme port, not the SDK's own guard.
+// The workspaces are this host's storage, which is why they are a part: the root itself does no I/O.
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+const { makeTempWorkspace, sdkWorkspace } = require('../lib/temp-workspace.js');
+const { workspaceBindingError } = require('../lib/workspace-binding.js');
+const { usesConfiguration } = require('../lib/configuration-artifacts.js');
+const { callEntryOf } = require('../../engine/context/scope-lineage.js');
+const { assertWorkspaceDir } = require('./ambient-build-host.js');
+
+/**
+ * @param {object} input the build's EngineInput (env, spec, workspaceDir, persistent, authoringLanguageCode)
+ * @param {object} client the root's main Dataverse session
+ * @returns {Promise<Readonly<{sdk: object, provisionSdk: object, release: () => void}>>} `release` ends both and removes the throwaway folder
+ */
+async function makeBuildBases(input, client) {
+  assertWorkspaceDir(input.workspaceDir, { create: input.persistent });
+  const tempDir = makeTempWorkspace('model-app-');
+  const { holdSdk, cleanup } = sdkWorkspace(tempDir);
+  const provisionDir = input.persistent ? input.workspaceDir : path.join(tempDir, 'preview-workspace');
+  const language = input.authoringLanguageCode ? { languageCode: input.authoringLanguageCode } : {};
+  const over = { instanceUrl: input.env, httpClient: client, callEntryOf, ...language };
+  const spec = input.spec || {};
+  try {
+    const sdk = holdSdk(createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(tempDir), ...over, solutionUniqueName: spec.solution && spec.solution.uniqueName }));
+    const provisionSdk = holdSdk(createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(provisionDir), ...over, createRecovery: 'adoptExact' }));
+    if (!input.persistent) fs.mkdirSync(provisionDir);
+    try {
+      await provisionSdk.initWorkspace();
+    } catch (err) {
+      throw workspaceBindingError(err, { env: input.env, workspaceDir: input.workspaceDir }) || err;
+    }
+    if (usesConfiguration(spec)) await sdk.initWorkspace();
+    return Object.freeze({ sdk, provisionSdk, release: cleanup });
+  } catch (err) {
+    cleanup({ quietly: true });
+    throw err;
+  }
+}
+
+module.exports = { makeBuildBases };

@@ -12,7 +12,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createWorkflowWire, ORIGIN } = require('./helpers/workflow-wire.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { openManagedBindings, classifyPersisted, CODES, DECLARATION_MAX_BYTES } = require('../lib/managed-bindings.js');
 const { createWorkflowEffectGate } = require('../lib/workflow-effect-context.js');
@@ -22,7 +22,7 @@ const { createIntentCatalog } = require('../lib/creates-catalog.js');
 const { BuildHalt } = require('../lib/entity-provision.js');
 const { RETRY } = require('../lib/retry-policy.js');
 const { settleDeclaredBpf, validateDeclaredBpf } = require('../lib/bpf-settlement.js');
-const { canonicalJson } = require('../lib/reconcile-common.js');
+const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
 const { largestFlow } = require('./helpers/workflow-largest.js');
 
 const APP = 'contoso_app';
@@ -62,12 +62,12 @@ const catalogOf = (flow = FLOW) => createIntentCatalog([{ catalogKind: 'bpf', ke
 
 // Run one settlement in a fresh process; answers { result | error, from, p, membership } with the wire position it
 // started at and the wire position at each solution-membership call.
-// `failLocally`: the first `executePrepared` throws on this side, after the effect is recorded and before any request
+// `failLocally`: the first `pushPrepared` throws on this side, after the effect is recorded and before any request
 // leaves (a local failure of the SDK's own send step), so the write stays definitely unsent.
 function failFirstSend(sdk) {
-  const real = sdk.executePrepared.bind(sdk);
+  const real = sdk.pushPrepared.bind(sdk);
   let failed = false;
-  sdk.executePrepared = async (...args) => {
+  sdk.pushPrepared = async (...args) => {
     if (!failed) { failed = true; throw Object.assign(new Error('the prepared request could not be built'), { code: 'LOCAL_SEND_FAILED' }); }
     return real(...args);
   };
@@ -514,6 +514,62 @@ test('an answered refusal or a lost answer to an activation is not proof that it
   assert.equal(again.error && again.error.code, CODES.pending);
   assert.deepEqual(writesSince(wire, again.from), []);
   assert.deepEqual(wire.deleted, []);
+});
+
+// The way out a lost final-state answer's stop names (workflow-drive.js driveState): the maker sets the exact row to the
+// declared state by hand and reruns. The rerun proves it by reading, binds it, and sends no state change; the row's solution
+// membership is still asserted (sdk-build-declared-bpf.test.js shows that add on the wire).
+test('a lost final-state answer: once the maker sets the row to the declared state by hand, the rerun binds it by reading, with no workflow write', async () => {
+  const lost = { error: 'socket hang up', code: 'ECONNRESET', unapplied: true };
+  const toActive = async () => {
+    const wire = createWorkflowWire();
+    const dir = makeTempDir('bpf-settle-');
+    wire.script((e) => e.method === 'PATCH', lost);
+    return { wire, dir, decl: FLOW, extra: {}, first: await settle(wire, dir, FLOW) };
+  };
+  const toDraft = async () => {
+    const { wire, dir } = await created();
+    const decl = { ...FLOW, status: 'Draft' };
+    wire.script((e) => e.method === 'PATCH', lost);
+    return { wire, dir, decl, extra: { opts: SWITCH }, first: await settle(wire, dir, decl, { opts: SWITCH }) };
+  };
+  for (const [state, start, by] of [['Active', toActive, { statecode: 1, statuscode: 2 }], ['Draft', toDraft, { statecode: 0, statuscode: 1 }]]) {
+    const { wire, dir, decl, extra, first } = await start();
+    assert.equal(first.error && first.error.code, CODES.pending, state);
+    const stuck = await settle(wire, dir, decl, extra);
+    assert.equal(stuck.error && stuck.error.code, CODES.pending, state);
+    assert.match(stuck.error.cause.message, state === 'Active' ? /Activate the process flow yourself if it is as declared, then rerun/ : /Set the process flow to Draft in Maker yourself if it is as declared, then rerun/);
+    assert.deepEqual(writesSince(wire, stuck.from), [], `${state}: never sent again`);
+    const row = [...wire.rows.values()][0];
+    Object.assign(row, by, { version: row.version + 1 });
+    const out = await settle(wire, dir, decl, extra);
+    assert.ifError(out.error);
+    assert.deepEqual(writesSince(wire, out.from), [], `${state}: no workflow write`);
+    assert.ok(wire.lines(out.from).includes('GET workflows(<id>)?$select'), `${state}: proved by reading the row`);
+    assert.equal(out.p.store.readGroup('bpf', KEY).pending, null);
+    assert.equal(committedOf(out.p).root.id, row.workflowid, `${state}: the exact row is bound`);
+    assert.equal(out.membership.length, 1, `${state}: its membership is asserted once`);
+    assert.deepEqual([row.statecode, row.statuscode], [by.statecode, by.statuscode]);
+  }
+});
+
+// The Draft that opens an opt-in edit of an Active flow is not a state the spec declares, so its stop offers no "set it
+// yourself" way out: a Draft set by hand leaves the old body, and the rerun still stops on the edit's proof, sending nothing.
+test('a lost answer to the Draft that opens an edit: a Draft set by hand does not finish the edit, and the rerun stops on its proof with no write', async () => {
+  const { wire, dir, id } = await created();
+  const before = wire.row(id).xaml;
+  wire.script((e) => e.method === 'PATCH' && e.body && e.body.statecode === 0, { error: 'socket hang up', code: 'ECONNRESET', unapplied: true });
+  const first = await settle(wire, dir, GROWN, { opts: SWITCH });
+  assert.equal(first.error && first.error.code, CODES.pending);
+  assert.match(first.error.cause.message, /setting the process flow Draft, the first step of its edit, is not proved yet and is not sent again\. Setting it Draft yourself does not complete the edit/);
+  assert.doesNotMatch(first.error.cause.message, /in Maker yourself if it is as declared/);
+  Object.assign(wire.row(id), { statecode: 0, statuscode: 1, version: wire.row(id).version + 1 });
+  const again = await settle(wire, dir, GROWN, { opts: SWITCH });
+  assert.equal(again.error && again.error.code, CODES.pending);
+  assert.match(again.error.cause.message, /an earlier edit of this flow is not proved by the row as it is now; it is not sent again/);
+  assert.deepEqual(writesSince(wire, again.from), [], 'no write');
+  assert.equal(committedOf(again.p).root.id, id, 'the earlier binding is kept');
+  assert.equal(wire.row(id).xaml, before, 'the old body stays');
 });
 
 const flowCopy = (dir, id) => [path.join(dir, 'sdk', 'business-process-flows', `${id}.json`), path.join(dir, 'sdk', '.metadata', 'business-process-flows', `${id}.meta.json`)];

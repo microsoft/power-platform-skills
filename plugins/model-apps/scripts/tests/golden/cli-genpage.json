@@ -1,0 +1,541 @@
+{
+  "contract/add-to-app-draft-with-value": {
+    "argv": [
+      "add-to-app",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-id",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "--draft",
+      "yes"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --draft takes no value (got 'yes')\nUsage: node scripts/genpage.js add-to-app --env <envUrl> --app-id <guid> --page-id <guid> [--title <text>] [--draft] [--app-dir <folder>]\n",
+    "files": {}
+  },
+  "contract/add-to-app-without-app-id": {
+    "argv": [
+      "add-to-app",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--page-id",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --app-id is required\nUsage: node scripts/genpage.js add-to-app --env <envUrl> --app-id <guid> --page-id <guid> [--title <text>] [--draft] [--app-dir <folder>]\n",
+    "files": {}
+  },
+  "contract/delete-without-page-id": {
+    "argv": [
+      "delete",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --page-id is required\nUsage: node scripts/genpage.js delete --env <envUrl> --page-id <guid> [--allow-destructive]\n",
+    "files": {}
+  },
+  "contract/download-bad-page-id": {
+    "argv": [
+      "download",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--page-id",
+      "nope",
+      "--output-directory",
+      "out"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --page-id 'nope' is not an id: expected a GUID such as 0f8fad5b-d9cb-469f-a165-70867728950e\nUsage: node scripts/genpage.js download --env <envUrl> --page-id <guid>[,<guid>...] --output-directory <dir> [--app-id <guid>]\n",
+    "files": {}
+  },
+  "contract/download-without-output-directory": {
+    "argv": [
+      "download",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--page-id",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --output-directory is required\nUsage: node scripts/genpage.js download --env <envUrl> --page-id <guid>[,<guid>...] --output-directory <dir> [--app-id <guid>]\n",
+    "files": {}
+  },
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ a command is required: list, download, types, add-to-app, remove-from-app, delete or prepare-compiler-refresh\nUsage: node scripts/genpage.js <command> --env <envUrl> [flags]\n  node scripts/genpage.js list --env <envUrl> [--app-id <guid>] [--include-unpublished]\n  node scripts/genpage.js download --env <envUrl> --page-id <guid>[,<guid>...] --output-directory <dir> [--app-id <guid>]\n  node scripts/genpage.js types --env <envUrl> --data-sources <table>[,<table>...] --output-file <file> [--detail none|colors|descriptions]\n  node scripts/genpage.js add-to-app --env <envUrl> --app-id <guid> --page-id <guid> [--title <text>] [--draft] [--app-dir <folder>]\n  node scripts/genpage.js remove-from-app --env <envUrl> --app-id <guid> --page-id <guid> [--allow-empty-navigation] [--draft] [--app-dir <folder>]\n  node scripts/genpage.js delete --env <envUrl> --page-id <guid> [--allow-destructive]\n  node scripts/genpage.js prepare-compiler-refresh --env <envUrl> --page-id <guid> --file <page.tsx> [--expected-base-sha256 <hex>] [--output-file <file>]\n",
+    "files": {}
+  },
+  "contract/list-bad-app-id": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-id",
+      "not-a-guid"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --app-id 'not-a-guid' is not an id: expected a GUID such as 0f8fad5b-d9cb-469f-a165-70867728950e\nUsage: node scripts/genpage.js list --env <envUrl> [--app-id <guid>] [--include-unpublished]\n",
+    "files": {}
+  },
+  "contract/list-bad-env": {
+    "argv": [
+      "list",
+      "--env",
+      "contoso"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ 'contoso' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials).\nUsage: node scripts/genpage.js list --env <envUrl> [--app-id <guid>] [--include-unpublished]\n",
+    "files": {}
+  },
+  "contract/list-env-without-value": {
+    "argv": [
+      "list",
+      "--env"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --env requires a value\nUsage: node scripts/genpage.js list --env <envUrl> [--app-id <guid>] [--include-unpublished]\n",
+    "files": {}
+  },
+  "contract/list-no-az": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"could not list the environment's generative pages: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "could not list the environment's generative pages: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
+    "files": {}
+  },
+  "contract/list-unknown-flag": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--bogus",
+      "x"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --bogus\nUsage: node scripts/genpage.js list --env <envUrl> [--app-id <guid>] [--include-unpublished]\n",
+    "files": {}
+  },
+  "contract/list-without-env": {
+    "argv": [
+      "list"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --env is required\nUsage: node scripts/genpage.js list --env <envUrl> [--app-id <guid>] [--include-unpublished]\n",
+    "files": {}
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ a command is required: list, download, types, add-to-app, remove-from-app, delete or prepare-compiler-refresh\nUsage: node scripts/genpage.js <command> --env <envUrl> [flags]\n  node scripts/genpage.js list --env <envUrl> [--app-id <guid>] [--include-unpublished]\n  node scripts/genpage.js download --env <envUrl> --page-id <guid>[,<guid>...] --output-directory <dir> [--app-id <guid>]\n  node scripts/genpage.js types --env <envUrl> --data-sources <table>[,<table>...] --output-file <file> [--detail none|colors|descriptions]\n  node scripts/genpage.js add-to-app --env <envUrl> --app-id <guid> --page-id <guid> [--title <text>] [--draft] [--app-dir <folder>]\n  node scripts/genpage.js remove-from-app --env <envUrl> --app-id <guid> --page-id <guid> [--allow-empty-navigation] [--draft] [--app-dir <folder>]\n  node scripts/genpage.js delete --env <envUrl> --page-id <guid> [--allow-destructive]\n  node scripts/genpage.js prepare-compiler-refresh --env <envUrl> --page-id <guid> --file <page.tsx> [--expected-base-sha256 <hex>] [--output-file <file>]\n",
+    "files": {}
+  },
+  "contract/prepare-without-file": {
+    "argv": [
+      "prepare-compiler-refresh",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--page-id",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "--output-file",
+      "out/base.tsx"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --file is required\nUsage: node scripts/genpage.js prepare-compiler-refresh --env <envUrl> --page-id <guid> --file <page.tsx> [--expected-base-sha256 <hex>] [--output-file <file>]\n",
+    "files": {}
+  },
+  "contract/types-bad-detail": {
+    "argv": [
+      "types",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--data-sources",
+      "account",
+      "--output-file",
+      "out/t.ts",
+      "--detail",
+      "all"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --detail must be one of: none, colors, descriptions (got 'all')\nUsage: node scripts/genpage.js types --env <envUrl> --data-sources <table>[,<table>...] --output-file <file> [--detail none|colors|descriptions]\n",
+    "files": {}
+  },
+  "contract/types-without-data-sources": {
+    "argv": [
+      "types",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--output-file",
+      "out/t.ts"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --data-sources is required\nUsage: node scripts/genpage.js types --env <envUrl> --data-sources <table>[,<table>...] --output-file <file> [--detail none|colors|descriptions]\n",
+    "files": {}
+  },
+  "contract/unknown-command": {
+    "argv": [
+      "publish",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown command 'publish': list, download, types, add-to-app, remove-from-app, delete or prepare-compiler-refresh\nUsage: node scripts/genpage.js <command> --env <envUrl> [flags]\n  node scripts/genpage.js list --env <envUrl> [--app-id <guid>] [--include-unpublished]\n  node scripts/genpage.js download --env <envUrl> --page-id <guid>[,<guid>...] --output-directory <dir> [--app-id <guid>]\n  node scripts/genpage.js types --env <envUrl> --data-sources <table>[,<table>...] --output-file <file> [--detail none|colors|descriptions]\n  node scripts/genpage.js add-to-app --env <envUrl> --app-id <guid> --page-id <guid> [--title <text>] [--draft] [--app-dir <folder>]\n  node scripts/genpage.js remove-from-app --env <envUrl> --app-id <guid> --page-id <guid> [--allow-empty-navigation] [--draft] [--app-dir <folder>]\n  node scripts/genpage.js delete --env <envUrl> --page-id <guid> [--allow-destructive]\n  node scripts/genpage.js prepare-compiler-refresh --env <envUrl> --page-id <guid> --file <page.tsx> [--expected-base-sha256 <hex>] [--output-file <file>]\n",
+    "files": {}
+  },
+  "fake/add-to-app": {
+    "argv": [
+      "add-to-app",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-id",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"appId\":\"22222222-2222-4222-8222-222222222222\",\"pageId\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\",\"added\":true,\"alreadyPlaced\":false,\"title\":\"alpha\",\"appEdited\":true,\"published\":true,\"pinnedViews\":[\"66666666-6666-4666-8666-666666666666\"],\"dataSources\":[\"account\"],\"languageCode\":1033}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fake/add-to-app-draft": {
+    "argv": [
+      "add-to-app",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-id",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "--draft"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"appId\":\"22222222-2222-4222-8222-222222222222\",\"pageId\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\",\"added\":true,\"alreadyPlaced\":false,\"title\":\"alpha\",\"appEdited\":true,\"published\":false,\"pendingPublish\":true,\"placementState\":\"saved\",\"pinnedViews\":[\"66666666-6666-4666-8666-666666666666\"],\"dataSources\":[\"account\"],\"languageCode\":1033,\"warnings\":[\"app 22222222-2222-4222-8222-222222222222 was saved and not published, as asked: the pages show in the app once it is published\"]}\n",
+    "stderr": "⚠ app 22222222-2222-4222-8222-222222222222 was saved and not published, as asked: the pages show in the app once it is published\n",
+    "files": {}
+  },
+  "fake/add-to-app-publish-fails": {
+    "argv": [
+      "add-to-app",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-id",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"the navigation of app 22222222-2222-4222-8222-222222222222 and the default views of the tables the pages read were saved, but publishing the app failed (HTTP 503 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: PublishXml unavailable) \\u2014 the pages are in the app's saved navigation and show once it is published\",\"code\":\"GENPAGE_APP_PUBLISH_FAILED\",\"pageId\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\",\"appId\":\"22222222-2222-4222-8222-222222222222\",\"saved\":true}\n",
+    "stderr": "the navigation of app 22222222-2222-4222-8222-222222222222 and the default views of the tables the pages read were saved, but publishing the app failed (HTTP 503 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: PublishXml unavailable) — the pages are in the app's saved navigation and show once it is published\n",
+    "files": {}
+  },
+  "fake/add-to-app-retitle": {
+    "argv": [
+      "add-to-app",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-id",
+      "55555555-5555-4555-8555-555555555555",
+      "--title",
+      "New title"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"appId\":\"22222222-2222-4222-8222-222222222222\",\"pageId\":\"55555555-5555-4555-8555-555555555555\",\"added\":false,\"alreadyPlaced\":true,\"appEdited\":false,\"published\":false,\"pinnedViews\":[],\"dataSources\":[\"account\"],\"languageCode\":1033,\"warnings\":[\"the page was already in the app's navigation, so --title was not applied: an entry that is there is left as it is\"]}\n",
+    "stderr": "⚠ the page was already in the app's navigation, so --title was not applied: an entry that is there is left as it is\n",
+    "files": {}
+  },
+  "fake/delete": {
+    "argv": [
+      "delete",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--page-id",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "--allow-destructive"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"deleted\":{\"pageId\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\",\"name\":\"alpha\",\"fileRows\":4,\"conversationMessages\":2},\"historyRemoved\":true,\"verified\":true}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fake/delete-in-app": {
+    "argv": [
+      "delete",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--page-id",
+      "55555555-5555-4555-8555-555555555555"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"page \\\"Existing\\\" (55555555-5555-4555-8555-555555555555) was not deleted: the navigation of this app names it \\u2014 \\\"Review\\\" (contoso_review, id 22222222-2222-4222-8222-222222222222). Dataverse refuses to delete a page an app still names, and an app left pointing at a deleted page shows an error where the page was. Take the page out of that app first (genpage.js remove-from-app), then delete it.\",\"code\":\"GENPAGE_IN_APP\",\"pageId\":\"55555555-5555-4555-8555-555555555555\",\"outcome\":\"nothing\",\"apps\":[{\"uniqueName\":\"contoso_review\",\"savedOnly\":false,\"appId\":\"22222222-2222-4222-8222-222222222222\",\"name\":\"Review\"}]}\n",
+    "stderr": "page \"Existing\" (55555555-5555-4555-8555-555555555555) was not deleted: the navigation of this app names it — \"Review\" (contoso_review, id 22222222-2222-4222-8222-222222222222). Dataverse refuses to delete a page an app still names, and an app left pointing at a deleted page shows an error where the page was. Take the page out of that app first (genpage.js remove-from-app), then delete it.\n",
+    "files": {}
+  },
+  "fake/delete-unconfirmed": {
+    "argv": [
+      "delete",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--page-id",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"page \\\"alpha\\\" (bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb) was not deleted: deleting it removes the page, its 4 file rows and its 2 conversation messages. Nothing was changed; run the same command with --allow-destructive to delete them\",\"code\":\"GENPAGE_DELETE_NOT_CONFIRMED\",\"pageId\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\",\"outcome\":\"nothing\",\"fileRows\":4,\"conversationMessages\":2}\n",
+    "stderr": "page \"alpha\" (bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb) was not deleted: deleting it removes the page, its 4 file rows and its 2 conversation messages. Nothing was changed; run the same command with --allow-destructive to delete them\n",
+    "files": {}
+  },
+  "fake/download": {
+    "argv": [
+      "download",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--page-id",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa,bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "--output-directory",
+      "out"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"outputDirectory\":\"<RUN>/out\",\"pages\":[{\"pageId\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\",\"name\":\"\\u00dcberblick \\u2014 \\u00dcbersicht\",\"directory\":\"<RUN>/out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\",\"files\":[\"page.tsx\",\"config.json\",\"prompt.txt\"]},{\"pageId\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\",\"name\":\"alpha\",\"directory\":\"<RUN>/out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\",\"files\":[\"page.tsx\",\"config.json\",\"prompt.txt\"]}]}\n",
+    "stderr": "",
+    "files": {
+      "out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/config.json": "cd219b9221c668f6dcffb57fbf82690d4435c01f89957e8fa1da43e03b750fca",
+      "out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/page.tsx": "b1c81269c6245f7bdf37fab4051ff6468fefdce5a0797553fd65f6d56aed8369",
+      "out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/prompt.txt": "cdd0be98a55f39a0440ade2bdf01415d99a1ebc357809c343fc5cc05be2ef293",
+      "out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/config.json": "cd219b9221c668f6dcffb57fbf82690d4435c01f89957e8fa1da43e03b750fca",
+      "out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/page.tsx": "0ff32b8a64b37143162074511b4a488ab7caa54732adf5760d9f025b5625f2a7",
+      "out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/prompt.txt": "94a72c074cfe574742c9e99e863322f73feff82981d065ff65a0308f44f19f62"
+    }
+  },
+  "fake/download-missing-page": {
+    "argv": [
+      "download",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--page-id",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa,cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "--output-directory",
+      "out"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"nothing was downloaded: page cccccccc-cccc-4ccc-8ccc-cccccccccccc: page cccccccc-cccc-4ccc-8ccc-cccccccccccc does not exist in this environment\",\"code\":\"GENPAGE_NOT_FOUND\",\"failed\":[{\"pageId\":\"cccccccc-cccc-4ccc-8ccc-cccccccccccc\",\"code\":\"GENPAGE_NOT_FOUND\",\"error\":\"page cccccccc-cccc-4ccc-8ccc-cccccccccccc does not exist in this environment\"}]}\n",
+    "stderr": "nothing was downloaded: page cccccccc-cccc-4ccc-8ccc-cccccccccccc: page cccccccc-cccc-4ccc-8ccc-cccccccccccc does not exist in this environment\n",
+    "files": {}
+  },
+  "fake/list": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"scope\":\"environment\",\"count\":3,\"pages\":[{\"pageId\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\",\"name\":\"alpha\"},{\"pageId\":\"55555555-5555-4555-8555-555555555555\",\"name\":\"Existing\"},{\"pageId\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\",\"name\":\"\\u00dcberblick \\u2014 \\u00dcbersicht\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fake/list-in-app": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"scope\":\"app\",\"appId\":\"22222222-2222-4222-8222-222222222222\",\"layer\":\"published\",\"count\":1,\"pages\":[{\"pageId\":\"55555555-5555-4555-8555-555555555555\",\"name\":\"Existing\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fake/list-in-app-unpublished": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--include-unpublished"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"scope\":\"app\",\"appId\":\"22222222-2222-4222-8222-222222222222\",\"layer\":\"saved\",\"count\":2,\"pages\":[{\"pageId\":\"55555555-5555-4555-8555-555555555555\",\"name\":\"Existing\",\"title\":\"Existing\"},{\"pageId\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\",\"name\":\"alpha\",\"title\":\"Page bbbb\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fake/list-refused-401": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"could not list the environment's generative pages: HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: injected\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "could not list the environment's generative pages: HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: injected\n",
+    "files": {}
+  },
+  "fake/list-refused-403": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"could not list the environment's generative pages: HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: injected\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "could not list the environment's generative pages: HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: injected\n",
+    "files": {}
+  },
+  "fake/list-refused-404": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"could not list the environment's generative pages: HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: injected\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "could not list the environment's generative pages: HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: injected\n",
+    "files": {}
+  },
+  "fake/list-refused-429": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"could not list the environment's generative pages: HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: injected\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "could not list the environment's generative pages: HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: injected\n",
+    "files": {}
+  },
+  "fake/list-refused-500": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"could not list the environment's generative pages: HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: injected\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "could not list the environment's generative pages: HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: injected\n",
+    "files": {}
+  },
+  "fake/prepare-compiler-refresh": {
+    "argv": [
+      "prepare-compiler-refresh",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--page-id",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "--file",
+      "local/page.tsx",
+      "--output-file",
+      "out/base.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"pageId\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\",\"action\":\"refresh\",\"marker\":\"// model-apps compiler refresh: iterator-v1\",\"baseSha256\":\"b1c81269c6245f7bdf37fab4051ff6468fefdce5a0797553fd65f6d56aed8369\",\"proposedSource\":\"export default function Page() { return <div>Gr\\u00fc\\u00dfe</div>; }\\r\\n// model-apps compiler refresh: iterator-v1\\r\\n\",\"proposedSha256\":\"4ff9c16589960818e21fc52dcb1e7d9b81838b5220a53519e352aace01a0132a\",\"diff\":\"--- page aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa (deployed, sha256 b1c81269c6245f7bdf37fab4051ff6468fefdce5a0797553fd65f6d56aed8369)\\n+++ page aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa (compiler refresh proposal)\\n@@ appended at the end of the source @@\\n export default function Page() { return <div>Gr\\u00fc\\u00dfe</div>; }\\n+// model-apps compiler refresh: iterator-v1\",\"writes\":0,\"outputFile\":\"<RUN>/out/base.tsx\"}\n",
+    "stderr": "",
+    "files": {
+      "out/base.tsx": "4ff9c16589960818e21fc52dcb1e7d9b81838b5220a53519e352aace01a0132a"
+    }
+  },
+  "fake/prepare-compiler-refresh-differs": {
+    "argv": [
+      "prepare-compiler-refresh",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--page-id",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "--file",
+      "local/page.tsx",
+      "--output-file",
+      "out/base.tsx"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"the local source is not the source page aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa holds (local d4c246d522ab4d978ecdb2dc5b0c767da04f86ad24b6ae36c98c56e367534a0e, deployed b1c81269c6245f7bdf37fab4051ff6468fefdce5a0797553fd65f6d56aed8369). Nothing was changed; download the page, or upload the local change first, then prepare the refresh.\",\"code\":\"COMPILER_REFRESH_BASE_MISMATCH\",\"pageId\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\",\"outcome\":\"nothing\",\"baseSha256\":\"b1c81269c6245f7bdf37fab4051ff6468fefdce5a0797553fd65f6d56aed8369\"}\n",
+    "stderr": "the local source is not the source page aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa holds (local d4c246d522ab4d978ecdb2dc5b0c767da04f86ad24b6ae36c98c56e367534a0e, deployed b1c81269c6245f7bdf37fab4051ff6468fefdce5a0797553fd65f6d56aed8369). Nothing was changed; download the page, or upload the local change first, then prepare the refresh.\n",
+    "files": {}
+  },
+  "fake/remove-from-app": {
+    "argv": [
+      "remove-from-app",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-id",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"appId\":\"22222222-2222-4222-8222-222222222222\",\"pageId\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\",\"removed\":[{\"area\":\"Main\",\"group\":\"Pages\",\"count\":1}],\"wasInNavigation\":true,\"appEdited\":true,\"published\":true,\"entriesLeft\":1,\"provedPublished\":true}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fake/remove-from-app-last-page": {
+    "argv": [
+      "remove-from-app",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-id",
+      "55555555-5555-4555-8555-555555555555"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"taking page 55555555-5555-4555-8555-555555555555 out of app 22222222-2222-4222-8222-222222222222 would leave its navigation with no entry: the platform accepts that on an app that exists, but the app would open on nothing. Nothing was changed. Add the entry that should replace it first, or \\u2014 if an app with an empty navigation is what is meant \\u2014 ask for it explicitly (genpage.js remove-from-app --allow-empty-navigation)\",\"code\":\"GENPAGE_NAVIGATION_WOULD_BE_EMPTY\",\"pageId\":\"55555555-5555-4555-8555-555555555555\",\"appId\":\"22222222-2222-4222-8222-222222222222\",\"outcome\":\"nothing\"}\n",
+    "stderr": "taking page 55555555-5555-4555-8555-555555555555 out of app 22222222-2222-4222-8222-222222222222 would leave its navigation with no entry: the platform accepts that on an app that exists, but the app would open on nothing. Nothing was changed. Add the entry that should replace it first, or — if an app with an empty navigation is what is meant — ask for it explicitly (genpage.js remove-from-app --allow-empty-navigation)\n",
+    "files": {}
+  },
+  "fake/types": {
+    "argv": [
+      "types",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--data-sources",
+      "Account",
+      "--output-file",
+      "out/RuntimeTypes.ts"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"outputFile\":\"<RUN>/out/RuntimeTypes.ts\",\"dataSources\":[\"account\"],\"detail\":\"none\",\"bytes\":9786}\n",
+    "stderr": "",
+    "files": {
+      "out/RuntimeTypes.ts": "1b1afcb7cfb704587a0f0f159cabd8b3ca85ce64f8985f4944b908774be5a5ab"
+    }
+  },
+  "fake/types-unknown-table": {
+    "argv": [
+      "types",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--data-sources",
+      "account,NoSuchTable",
+      "--output-file",
+      "out/RuntimeTypes.ts"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"table 'nosuchtable' does not exist in this environment, so no types were generated \\u2014 a table is named by its logical name (e.g. 'account', or 'contoso_project' for a custom table with its publisher prefix), not by its display name\",\"code\":\"GENPAGE_TABLE_NOT_FOUND\",\"table\":\"nosuchtable\"}\n",
+    "stderr": "table 'nosuchtable' does not exist in this environment, so no types were generated — a table is named by its logical name (e.g. 'account', or 'contoso_project' for a custom table with its publisher prefix), not by its display name\n",
+    "files": {}
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "about": "Findings the strict scan (engine/tests/strict-bundle.test.js) makes on engine files outside the shipped bundle's closure, kept here because fixing them is not a local change. Each entry waives ONE occurrence: the same file, kind, detail and trimmed source line (`site`), so a second use needs its own entry. This list only shrinks: the test fails on a new finding and on an entry that no longer occurs.",
+  "findings": [
+    {
+      "file": "engine/pages/typescript-script.js",
+      "kind": "free",
+      "detail": "Function (a global outside the allow-list)",
+      "site": "return Function(`return ${wrapped}`)();",
+      "reason": "The default `evaluate` turns the vendored TypeScript compiler's text into code with the Function constructor, by design: a host that forbids code generation from strings passes its own `evaluate` (Node: vm.runInThisContext). Removing the default would change what existing callers get; the module is not reached from engine/index.js, so the shipped bundle does not contain it."
+    }
+  ]
+}

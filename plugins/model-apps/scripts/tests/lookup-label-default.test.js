@@ -26,9 +26,9 @@ const {
   relationshipSchemaName,
 } = require('../lib/app-spec.js');
 const { makeRunner, provisionDataModel, relationshipsInCreateOrder } = require('../lib/entity-provision.js');
-const { compileFormIntent } = require('../lib/artifact-intent.js');
+const { compileFormIntent } = require('../../engine/features/forms/artifact-intent.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
 
 const project = (extra) => ({ schemaName: 'contoso_Project', displayName: 'Project', primaryAttribute: { schemaName: 'contoso_name' }, columns: [], ...extra });
 const task = (extra) => ({ schemaName: 'contoso_Task', displayName: 'Task', primaryAttribute: { schemaName: 'contoso_name' }, columns: [], ...extra });
@@ -1048,7 +1048,7 @@ test('ADO 6691205 plan: a declared parent with no displayName that the build may
 
 // ── 6. an existing FORM's lookup cell (REAL bundle) ───────────────────────────────────────────────
 
-const { repairLookupCellLabels } = require('../lib/lookup-cell-labels.js');
+const { repairLookupCellLabels } = require('../../engine/features/forms/lookup-cell-labels.js');
 
 // A real form carrying the lookup's cell, labelled `cellLabel`, beside an ordinary field cell.
 async function formWithLookupCell(cellLabel, lookupField = 'contoso_projectid') {
@@ -1303,10 +1303,10 @@ test('ADO 6691205 rebuild: a cell a maker relabelled differently from its column
 
 // ── 8. every surface that SHOWS a lookup label goes through the same rule ─────────────────────────
 
-const { schemaFacts } = require('../lib/schema-facts.js');
-const { renderFormWireframe } = require('../lib/form-preview.js');
-const { renderAppPreview } = require('../lib/app-preview.js');
-const { renderAppSpecDoc } = require('../lib/app-spec-doc.js');
+const { schemaFacts } = require('../../engine/features/tables/schema-facts.js');
+const { renderFormWireframe } = require('../../engine/features/forms/preview.js');
+const { renderAppPreview } = require('../../engine/features/app/preview.js');
+const { renderAppSpecDoc } = require('../../engine/features/app/spec-doc.js');
 
 const shown = () => specOf([project(), task()], [
   oneToMany('contoso_project', { schemaName: 'contoso_ProjectId' }),

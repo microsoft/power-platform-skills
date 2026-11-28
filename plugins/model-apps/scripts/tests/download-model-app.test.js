@@ -1,4 +1,5 @@
 'use strict';
+// `legacyRead: true`: main runs the older read, the one --include-managed takes, which these tests hand doubles of its parts. The plain command line reads through the engine's app.read; its record is download-oracle.test.js.
 // Also guards https://github.com/microsoft/power-platform-skills/issues/494 — download did not read
 // artifact descriptions back, so a downloaded spec silently lost every description on rebuild.
 const { test } = require('node:test');
@@ -1108,8 +1109,8 @@ test('readDashboards withholds a dashboard whose name cannot be read, instead of
 
 // ── assignPageKeys + missingDownloads + full round-trip ──────────────
 const { assignPageKeys, missingDownloads, runDownload, recoverAppSolution, appComponentEntities } = require('../download-model-app.js');
-const { reconcilePageIds, buildManifest } = require('../lib/page-manifest.js');
-const { hydrateSpec } = require('../lib/hydrate-spec.js');
+const { reconcilePageIds, buildManifest } = require('../../engine/features/pages/manifest.js');
+const { hydrateSpec } = require('./helpers/node-read.js');
 const { validateAppSpec } = require('../lib/app-spec.js');
 // `enrichesDefaultViews` gates the destructive default-view rewrite; a DOWNLOADED table is flagged
 // `existing: true` because ownership is unprovable, so it must never trigger that rewrite.
@@ -1650,7 +1651,9 @@ test('runDownload replaces the pages tree as a whole — a page deleted since th
 // folders were made, to check nothing is written or removed through them.
 
 const { spawnSync } = require('node:child_process');
-const { writePageTree, generatedFolders, GUARDED_FS_METHODS } = require('../download-model-app.js');
+const { writePageTree, generatedFolders } = require('../download-model-app.js');
+// The guarded-fs table is data: taken from the Node host that owns it, so the download script hands the read no module's data.
+const { GUARDED_FS_METHODS } = require('../host/node/page-tree-swap.js');
 const { freshRenameWaitTotal } = require('./helpers/short-rename-wait.js');
 const { SWAP_A, SWAP_B, DOWNLOADED_A, seedEditedPages, treeBytes, swapGenpage, swapDownload } = require('./helpers/page-swap.js');
 
@@ -2257,6 +2260,7 @@ async function cliDownload(t, out, { argv = [], wrap, validateAppSpec, ask = (ar
       stderr: { write: (text) => { said.push(String(text)); return true; } },
       exit: () => {},
       emitResult: (ok, payload) => emitted.push({ ok, payload }),
+      legacyRead: true,
       preflightAuth: async () => ({ ok: true }),
       makeDownloadSdk: async () => ({ sdk, cleanup() {} }),
       makeGenpageSdk: () => genpage,
@@ -2869,8 +2873,10 @@ test('writePageTree, the staged readback and their helpers make no raw fs read, 
     assert.ok(GUARDED_FS_METHODS[name], `${name} is guarded`);
   }
   const source = read('download-model-app.js');
-  for (const name of ['writePageTree', 'warnStrandedPageTrees', 'ownedDir', 'generatedFolders', 'assertPageTreeReplaceable', 'assertNoPlantedPageLinks', 'makeHiddenDir', 'makePageStage', 'runDownload', 'parseDownloadedPages']) {
-    const text = body(source, name);
+  const swapSource = read(path.join('host', 'node', 'page-tree-swap.js'));
+  const SWAP = ['writePageTree', 'warnStrandedPageTrees', 'ownedDir', 'generatedFolders', 'assertPageTreeReplaceable', 'assertNoPlantedPageLinks', 'makeHiddenDir', 'makePageStage'];
+  for (const name of [...SWAP, 'runDownload', 'parseDownloadedPages']) {
+    const text = body(SWAP.includes(name) ? swapSource : source, name);
     assert.deepStrictEqual(text.match(raw('fs|fsImpl')) || [], [], `${name}: a raw fs call`);
     // A read goes through the fs the function is given (the guarded one, for a folder the download made), never node's own.
     assert.deepStrictEqual(text.match(raw('fs', READING)) || [], [], `${name}: a raw fs read`);
@@ -3481,6 +3487,26 @@ test('appComponentEntities is best-effort — every failure path yields [] so do
   }, COMPONENT_APP_ID), []);
 });
 
+// The engine's reader has no stderr: it hands each note to the `warn` it is given and refuses to run without one. The download's
+// export (the Node wrapper, lib/app-components.js) still writes each note as a WARNING line on stderr when handed none.
+test('appComponentEntities: the engine reader needs a warn; the exported one writes its notes to stderr as before', async () => {
+  const failing = { dataverse: { get: async () => { throw new Error('layer read refused'); } }, queryRecords: async () => [] };
+  const engine = require('../../engine/features/app/app-components.js');
+  await assert.rejects(engine.appComponentEntities(failing, COMPONENT_APP_ID), TypeError);
+  const handed = [];
+  assert.deepStrictEqual(await engine.appComponentEntities(failing, COMPONENT_APP_ID, (m) => handed.push(m)), []);
+  assert.ok(handed.length > 0 && handed.every((m) => typeof m === 'string' && m.length > 0), 'each note is handed to warn');
+  const written = [];
+  const original = process.stderr.write;
+  process.stderr.write = (chunk) => { written.push(String(chunk)); return true; };
+  try {
+    assert.deepStrictEqual(await appComponentEntities(failing, COMPONENT_APP_ID), []);
+  } finally {
+    process.stderr.write = original;
+  }
+  assert.deepStrictEqual(written, handed.map((m) => `WARNING: ${m}\n`));
+});
+
 test('runDownload: a sitemap table with no primary name HARD-FAILS naming it; a component-only one is dropped', async () => {
   // The riskiest new behaviour (hard-failing a previously-working download) had no executable
   // coverage — the old test only called entityFromMetadata directly, so the branch it named
@@ -3898,7 +3924,7 @@ const makeRead = (over = {}) => ({
 // Plugin gap, not an SDK one: the SDK already exposes getAppSettings/retrieveSetting; the download
 // called neither.
 test('#514: hydrateSpec round-trips newLook and headerNavigationRefresh when the app overrides them', async () => {
-  const { hydrateSpec } = require('../lib/hydrate-spec.js');
+  const { hydrateSpec } = require('./helpers/node-read.js');
   const spec = await hydrateSpec(makeRead({
     app: { name: 'A', description: '', uniquename: 'p_a', newLook: true, headerNavigationRefresh: true },
   }));
@@ -3909,7 +3935,7 @@ test('#514: hydrateSpec round-trips newLook and headerNavigationRefresh when the
 test('#514: an app with NO override omits them, so the rebuild keeps inheriting', async () => {
   // Omitting is the faithful representation: the build leaves an omitted field alone, so emitting a
   // value for an inherited setting would invent an override the app never had.
-  const { hydrateSpec } = require('../lib/hydrate-spec.js');
+  const { hydrateSpec } = require('./helpers/node-read.js');
   const spec = await hydrateSpec(makeRead({ app: { name: 'A', description: '', uniquename: 'p_a' } }));
   assert.ok(!('newLook' in spec.app), 'no newLook key when the app has no override');
   assert.ok(!('headerNavigationRefresh' in spec.app), 'no headerNavigationRefresh key either');
@@ -3917,7 +3943,7 @@ test('#514: an app with NO override omits them, so the rebuild keeps inheriting'
 
 test('#514: an explicit OFF round-trips as false, not as absent', async () => {
   // false and absent mean different things: false is an explicit override, absent is inheritance.
-  const { hydrateSpec } = require('../lib/hydrate-spec.js');
+  const { hydrateSpec } = require('./helpers/node-read.js');
   const spec = await hydrateSpec(makeRead({
     app: { name: 'A', description: '', uniquename: 'p_a', newLook: false, headerNavigationRefresh: false },
   }));
@@ -4059,7 +4085,7 @@ test('#564 roundTrippedAware stops the report claiming a DECLARED global choice 
 });
 
 test('#564 hydrateSpec emits globalChoices ONLY when the app actually binds one', async () => {
-  const { hydrateSpec: hydrate } = require('../lib/hydrate-spec.js');
+  const { hydrateSpec: hydrate } = require('./helpers/node-read.js');
   const base = {
     app: async () => ({ name: 'A', description: '', siteMap: { areas: [] } }),
     pages: async () => [],

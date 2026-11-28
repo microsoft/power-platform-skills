@@ -1,5 +1,5 @@
 'use strict';
-// A page whose elements nest too deeply to compile is refused with a code, and nothing is written (lib/page-nesting.js).
+// A page whose elements nest too deeply to compile is refused with a code, and nothing is written (engine/support/page-nesting.js).
 // V8's default stack runs out in TypeScript's recursive parse at roughly a thousand nested elements (fewer on the first compile of a process, whose frames are
 // larger), and the compiler then throws a bare `RangeError: Maximum call stack size exceeded` out of `transpileModule`. These tests drive the REAL SDK bundle and
 // the vendored compiler over the fake of the tables behind a page (helpers/fake-genpage-server.js), so what is proven is what a push does, on whichever runtime runs them.
@@ -8,7 +8,7 @@ require('./helpers/own-temp-folder.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const { makeGenpageSdk, writeOutcome, PRE_WRITE_REFUSALS } = require('../lib/genpage-sdk.js');
-const { guardPageNesting, isStackOverflow, PAGE_NESTING_TOO_DEEP, PAGE_NESTING_MESSAGE } = require('../lib/page-nesting.js');
+const { guardPageNesting, isStackOverflow, PAGE_NESTING_TOO_DEEP, PAGE_NESTING_MESSAGE } = require('../../engine/support/page-nesting.js');
 const { SdkError, createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
 const { pageStructure, pageStructureProblems } = require('../lib/page-structure.js');
 const { guessedPageViews, parseViews } = require('../lib/typescript-views.js');

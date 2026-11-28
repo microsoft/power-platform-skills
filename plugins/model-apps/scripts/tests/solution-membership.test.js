@@ -5,7 +5,7 @@
 // these pin the helper's contract with the SDK reader stubbed, including every way the proof can fail.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { readSolutionMembers, createSolutionMembership, ensureSolutionComponent } = require('../lib/solution-membership.js');
+const { readSolutionMembers, createSolutionMembership, ensureSolutionComponent } = require('../../engine/features/solution/membership.js');
 
 const SOL = '11111111-2222-4333-8444-555555555555';
 const A = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -145,7 +145,7 @@ test('solution membership: without a membership, or when the add fails, ensureSo
 
 // ------------------------------------------------------------------- views, charts and forms vouched for by their table
 //
-// The rows below are the shapes the platform returns (see the header of lib/solution-membership.js), and the reader
+// The rows below are the shapes the platform returns (see the header of engine/features/solution/membership.js), and the reader
 // answers the query the way it does: only the types asked for, only the columns selected, the primary key always.
 //   a table      { solutioncomponentid, objectid: <MetadataId>, componenttype: 1, rootcomponentbehavior: 0 | 1 | 2 }
 //   a component  { solutioncomponentid, objectid: <its own id>, componenttype: 26 | 59 | 60 | …, rootcomponentbehavior: null }

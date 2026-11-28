@@ -1,4 +1,5 @@
 'use strict';
+// `legacyRead: true`: main runs the older read, the one --include-managed takes, which these tests hand doubles of its parts. The plain command line reads through the engine's app.read; its record is download-oracle.test.js.
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -270,7 +271,7 @@ test('downloaded ownership survives rebuild and teardown planning', async () => 
     });
     assert.strictEqual(rebuild.ok, true);
     assert.strictEqual(rebuild.created.app, APP_ID, 'a display-name rename cannot redirect the rebuild');
-    // `created.pages` is a null-prototype map (lib/own-keys.js: a page's key can be `constructor`), so its entries are compared.
+    // `created.pages` is a null-prototype map (engine/support/own-keys.js: a page's key can be `constructor`), so its entries are compared.
     assert.deepStrictEqual({ ...rebuild.created.pages }, { overview: OVERVIEW_ID, detail: DETAIL_ID });
     assert.ok(!fixture.calls.some((c) => ['createTable', 'createRelationship', 'enrichDefaultViews'].includes(c.method)),
       `reused tables and relationships are not recreated or enriched: ${JSON.stringify(fixture.calls.filter((c) => ['createTable', 'createRelationship', 'enrichDefaultViews'].includes(c.method)))}`);
@@ -328,15 +329,26 @@ test('downloaded ownership survives rebuild and teardown planning', async () => 
     assert.deepStrictEqual(calls, [], 'absence of destructive approval prevents every remote call');
     assert.deepStrictEqual(fs.readFileSync(snapshotStore.snapshotPath(workspaceDir)), before, 'approval refusal leaves eligibility untouched');
 
-    const lease = snapshotStore.acquireLease(workspaceDir);
-    assert.strictEqual(lease.ok, true);
+    // Another writer holds the workspace lease when the teardown fences the snapshot. It is taken at the fence, not before the teardown starts:
+    // the teardown's own lease takes the workspace lease first, at its start, and would wait for it there instead (lib/app-operation-lease.js).
+    const realTombstone = snapshotStore.tombstoneSnapshot;
+    let lease = null;
+    snapshotStore.tombstoneSnapshot = (...args) => {
+      lease = snapshotStore.acquireLease(workspaceDir);
+      assert.strictEqual(lease.ok, true);
+      return realTombstone(...args);
+    };
     try {
       const blocked = await teardownModelApp(spec, { apply: true, allowDestructive: true, workspaceDir }, { sdk });
+      assert.ok(lease, 'the teardown reached its fence');
       assert.strictEqual(blocked.ok, false);
       assert.match(blocked.errors.join(' '), /could not fence.*nothing was deleted/);
       assert.deepStrictEqual(calls, [], 'tombstone contention prevents every remote call');
       assert.deepStrictEqual(fs.readFileSync(snapshotStore.snapshotPath(workspaceDir)), before);
-    } finally { snapshotStore.releaseLease(lease); }
+    } finally {
+      snapshotStore.tombstoneSnapshot = realTombstone;
+      snapshotStore.releaseLease(lease);
+    }
 
     const events = [];
     const clean = await teardownModelApp(spec, { apply: true, allowDestructive: true, workspaceDir }, { sdk, emit: (e) => events.push(e) });
@@ -528,6 +540,7 @@ async function redeployAfterRedownload(earlierKeyOfId, { fromEmptyFolder = false
       const sdk = await readerOf();
       await main({
         argv: ['--env', ENV, '--app', APP_UNIQUE, '--out', sourceDir, ...flags],
+        legacyRead: true,
         preflightAuth: async () => ({ ok: true }),
         makeDownloadSdk: async () => ({ sdk, cleanup() {} }),
         makeGenpageSdk: () => source.genpage,

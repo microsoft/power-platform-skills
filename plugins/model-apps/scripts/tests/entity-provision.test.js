@@ -22,6 +22,8 @@ function mockSdk(existing = {}) {
       createAlternateKey: async () => ({}),
     },
     provision: {
+      // The organization names its base language: a label is never written in a language nobody chose.
+      queryRecords: async (set) => (set === 'organization' ? [{ languagecode: 1033 }] : []),
       findTables: async (s) => (existing[s.toLowerCase()] ? [{ logicalName: s.toLowerCase(), entitySetName: `${s.toLowerCase()}s` }] : []),
       findColumns: async () => [],
       fetchEntityMetadata: async (l) => ({ logicalName: l, entitySetName: `${l}s`, relationships: [] }),
@@ -1036,6 +1038,157 @@ test('provisionSampleData does NOT warn when the primary name gives a stable key
   assert.ok(!labels.some((l) => /no idempotency key/.test(l)), 'a keyed spec must not warn');
 });
 
+// --- a step that finds what it makes already there is reported as a reuse, not as created ----------------------------------
+// The sample-data step runs over the shipped SDK, whose seeder reuses a row it finds by name and returns that row's id exactly
+// as it returns a new one, and over the real HTTP client, the layer that sends a throttled request again; the environment here
+// holds the rows named in `present`. `refuse` answers that many first POSTs with a service-protection 429 (nothing committed).
+// `sent` collects every request; `view` 'none' takes the SDK's views away (the step as it was before it had one), 'throws' makes
+// asking for one throw.
+async function seedOver(present, { entity = 'new_log', rows = ['A', 'B'], selfParents = {}, refuse = 0, sent = [], view = 'real' } = {}) {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
+  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+  const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'seed-reuse-'));
+  const writes = [];
+  let made = 0;
+  const answer = (statusCode, body, headers = {}) => ({ statusCode, headers, body: body === undefined ? '' : JSON.stringify(body) });
+  const request = async ({ method, url, body }) => {
+    sent.push(`${method} ${url}${body ? ` ${body}` : ''}`);
+    if (method === 'GET') {
+      if (/EntityDefinitions\(LogicalName=/.test(url)) return answer(200, { LogicalName: entity, EntitySetName: `${entity}s`, PrimaryIdAttribute: `${entity}id` });
+      return answer(200, { value: present.map((name, i) => ({ new_name: name, [`${entity}id`]: `0000000${i}-0000-4000-8000-000000000000` })) });
+    }
+    writes.push(url);
+    if (writes.length <= refuse) return answer(429, { error: { code: '0x80072322', message: 'Number of requests exceeded the limit of 6000 over time window of 300 seconds.' } }, { 'retry-after': '1' });
+    const id = () => `1111111${made++}-0000-4000-8000-000000000000`;
+    const targets = JSON.parse(body).Targets;
+    if (targets) return answer(200, { Ids: targets.map(id) });
+    return answer(204, undefined, { 'odata-entityid': `https://contoso.crm.dynamics.com/api/data/v9.2/${entity}s(${id()})` });
+  };
+  const httpClient = createAzHttpClient('https://contoso.crm.dynamics.com', { getToken: () => 'TOK', request, sleep: async () => {} });
+  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(ws), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient, languageCode: 1033 });
+  if (view === 'none') sdk.withTransport = undefined;
+  if (view === 'throws') sdk.withTransport = () => { throw new Error('no view'); };
+  const events = [];
+  try {
+    await sdk.initWorkspace();
+    const spec = {
+      solution: { uniqueName: 'S', publisherPrefix: 'new' },
+      entities: [{ schemaName: entity, displayName: 'Log', primaryAttribute: { schemaName: 'new_name' }, columns: [] }],
+      relationships: Object.keys(selfParents).length ? [{ type: 'OneToMany', referenced: entity, referencing: entity, lookup: { schemaName: 'new_ParentId', displayName: 'Parent' } }] : [],
+      sampleData: { [entity]: rows.map((name) => (selfParents[name] ? { new_name: name, $parent: { entity, match: { new_name: selfParents[name] } } } : { new_name: name })) },
+    };
+    const dataModel = { entities: { [entity]: { logicalName: entity, entitySetName: `${entity}s` } }, statusReasonValues: {} };
+    await provisionSampleData({ sdk, provision: {}, runner: makeRunner({ emit: (e) => events.push(e), total: 1 }), spec, dataModel });
+  } finally {
+    sdk.dispose();
+    fs.rmSync(ws, { recursive: true, force: true });
+  }
+  return { writes, ended: events.filter((e) => e.status !== 'start').map((e) => `${e.status} ${e.label}`) };
+}
+
+test('sample rows all found by name send no write and end as a reuse, not as created', async () => {
+  assert.deepStrictEqual(await seedOver(['A', 'B']), { writes: [], ended: ['skip 2 record(s) -> new_log (exists — reuse)'] });
+});
+
+test('sample rows created, wholly or in part, still end as done', async () => {
+  const created = await seedOver([]);
+  assert.deepStrictEqual(created.ended, ['ok 2 record(s) -> new_log']);
+  assert.strictEqual(created.writes.length, 1);
+  assert.deepStrictEqual((await seedOver(['A'])).ended, ['ok 2 record(s) -> new_log']);
+});
+
+// The view only decides how the step is reported. Seeding through it sends what seeding through the SDK itself sends (the step as it
+// was before it had a view), and a view that cannot be made leaves the step exactly as it was: the same requests, ended as done.
+test('the write-counting view adds no request, and a view that cannot be made neither halts the seed nor changes what it sends', async () => {
+  for (const present of [['A', 'B'], ['A'], []]) {
+    const before = [];
+    const was = await seedOver(present, { sent: before, view: 'none' });
+    assert.deepStrictEqual(was.ended, ['ok 2 record(s) -> new_log'], `${present}: before the view, every seed ended as done`);
+    const viewed = [];
+    await seedOver(present, { sent: viewed });
+    assert.deepStrictEqual(viewed, before, `${present}: the view adds no request`);
+    const thrown = [];
+    assert.deepStrictEqual(await seedOver(present, { sent: thrown, view: 'throws' }), was, `${present}: no view, the step as before`);
+    assert.deepStrictEqual(thrown, before, `${present}: no view, the same requests`);
+  }
+});
+
+const CREATE = 'https://contoso.crm.dynamics.com/api/data/v9.0/new_orgs/Microsoft.Dynamics.CRM.CreateMultiple';
+// A hierarchy on one table seeds in waves, one SDK call each (#544), all under one step: the step is a reuse only when no wave wrote.
+test('sample rows seeded in self-reference waves end as a reuse only when no wave wrote, and a re-sent refusal still counts as done', async () => {
+  const tree = { entity: 'new_org', rows: ['Root', 'Child', 'Grandchild'], selfParents: { Child: 'Root', Grandchild: 'Child' } };
+  assert.deepStrictEqual(await seedOver(['Root', 'Child', 'Grandchild'], tree), { writes: [], ended: ['skip 3 record(s) -> new_org (exists — reuse)'] });
+  const firstWaveOnly = await seedOver(['Child', 'Grandchild'], tree);
+  assert.deepStrictEqual(firstWaveOnly, { writes: [CREATE], ended: ['ok 3 record(s) -> new_org'] });
+  // The client waits the 429 out and sends the same create again: two attempts on the wire, one create, and the step is done.
+  const refused = await seedOver(['Child', 'Grandchild'], { ...tree, refuse: 1 });
+  assert.deepStrictEqual(refused, { writes: Array(2).fill(CREATE), ended: ['ok 3 record(s) -> new_org'] });
+});
+
+test('the write-counting view reads other properties through, symbol-keyed too, and looks an optional verb up when it is used', async () => {
+  const CALL_ENTRY = Symbol.for('power-platform-skills.model-apps.call-entry');
+  const entry = {};
+  const transport = {
+    [CALL_ENTRY]: entry,
+    label: 'base',
+    get(url) { return Promise.resolve({ self: this === transport, url }); },
+    post() { throw new Error('refused before sending'); },
+  };
+  const seed = (probe) => async () => {
+    const events = [];
+    const sdk = { withTransport: (wrap) => { const view = wrap(transport); return { seedRecordGraph: async () => { await probe(view); return { createdIds: { new_log: [] } }; } }; } };
+    const spec = { entities: [{ schemaName: 'new_log', primaryAttribute: { schemaName: 'new_name' }, columns: [] }], relationships: [], sampleData: { new_log: [{ new_name: 'A' }] } };
+    const dataModel = { entities: { new_log: { logicalName: 'new_log', entitySetName: 'new_logs' } }, statusReasonValues: {} };
+    await provisionSampleData({ sdk, provision: {}, runner: makeRunner({ emit: (e) => events.push(e), total: 1 }), spec, dataModel });
+    return events.filter((e) => e.status !== 'start').map((e) => `${e.status} ${e.label}`);
+  };
+  // Reads only: the symbol and other properties come from the transport, an absent verb reads as absent, `get` runs on the transport.
+  assert.deepStrictEqual(await seed(async (view) => {
+    assert.strictEqual(view[CALL_ENTRY], entry);
+    assert.strictEqual(view.label, 'base');
+    assert.strictEqual(view.postRaw, undefined);
+    assert.deepStrictEqual(await view.get('u'), { self: true, url: 'u' });
+  })(), ['skip 1 record(s) -> new_log (exists — reuse)']);
+  // A synchronous throw and a rejection reach the caller as they are.
+  await seed(async (view) => {
+    assert.throws(() => view.post(), /refused before sending/);
+    transport.patch = function patch(x) { return Promise.reject(Object.assign(new Error('rejected'), { self: this === transport, x })); };
+    await assert.rejects(view.patch(7), (e) => e.message === 'rejected' && e.self === true && e.x === 7);
+  })();
+  delete transport.patch;
+  // A verb the transport gains while the view is live is found when it is used and is the only write, so it alone makes
+  // the group `ok`; its own return value (this promise) comes back as it is, and once the transport drops it the live view
+  // reads it as absent again.
+  const pending = Promise.resolve({ status: 204 });
+  const gained = await seed(async (view) => {
+    assert.strictEqual(view.postRaw, undefined);
+    transport.postRaw = function postRaw(x) { return this === transport && x === 7 ? pending : null; };
+    const returned = view.postRaw(7);
+    assert.strictEqual(returned, pending);
+    await returned;
+    delete transport.postRaw;
+    assert.strictEqual(view.postRaw, undefined);
+  })();
+  assert.deepStrictEqual(gained, ['ok 1 record(s) -> new_log']);
+});
+
+test('a solution found by its unique name ends as a reuse and creates nothing; a new one ends as done', async () => {
+  const run = async (existing) => {
+    const events = [];
+    const created = [];
+    const provision = {
+      queryRecords: async (set) => (set === 'solution' && existing ? [{ solutionid: 'sol-1' }] : set === 'publisher' ? [{ publisherid: 'pub-1' }] : []),
+      createSolution: async (o) => { created.push(o.uniqueName); return { id: 'sol-2' }; },
+    };
+    await provisionSolution({ provision, runner: makeRunner({ emit: (e) => events.push(e), total: 1 }), solution: { uniqueName: 'S', publisherPrefix: 'new' } });
+    return { created, ended: events.filter((e) => e.status !== 'start').map((e) => `${e.status} ${e.label}`) };
+  };
+  assert.deepStrictEqual(await run(true), { created: [], ended: ['skip solution S (exists — reuse)'] });
+  assert.deepStrictEqual(await run(false), { created: ['S'], ended: ['ok solution S'] });
+});
+
 test('provisionSolution ESCAPES the solution uniquename in the OData filter (no injection/break)', async () => {
   const calls = [];
   const provision = { queryRecords: async (set, opts) => { calls.push({ set, filter: opts.filter }); return set === 'solution' ? [{ solutionid: 's' }] : []; } };
@@ -1248,7 +1401,7 @@ test('requireSuccessfulPush distinguishes an already-exists collision from a ver
     (e) => {
       assert.strictEqual(e.name, 'BuildHalt');
       assert.strictEqual(e.code, 'already-exists');
-      assert.match(e.message, /To reset it, stop any other build or teardown using the \.maker-workspace directory \(or the --workspace one\), then delete everything in it except last-applied\.json, destructive-approval\.json, web-resource-unconfirmed\.\*\.json \(the durable ids needed to recover unconfirmed web-resource writes\), dashboard-creation\.\*\.json \(the ids of the dashboards an interrupted build created before they joined the solution\) and the page-ownership\.\*\.json records \(the receipts and pending records of the pages the app created: nothing else can find them\), and re-run the build to adopt the existing row\./, 'the halt must name the step that clears it, keeping the baseline, the approval record and the page and resource records');
+      assert.match(e.message, /To reset it, stop any other build or teardown using the \.maker-workspace directory \(or the --workspace one\), then delete everything in it except last-applied\.json, destructive-approval\.json, web-resource-unconfirmed\.\*\.json \(the durable ids needed to recover unconfirmed web-resource writes\), dashboard-creation\.\*\.json \(the ids of the dashboards an interrupted build created before they joined the solution\) and the page-ownership\.\*\.json records \(the receipts and pending records of the pages the app created: nothing else can find them\), and the ordinary-view-create\.\*\.json records together with the view draft each names \(views\/<id>\.json: a view create stopped with its outcome unknown, which the next build sends once at that same ID, or confirms by reads\), and re-run the build to adopt the existing row\./, 'the halt must name the step that clears it, keeping the baseline, the approval record, the page and resource records and the kept view creates');
       assert.match(e.message, /halts here again/, 'and say why a plain re-run does not');
       assert.doesNotMatch(e.message, /re-download the app/);
       assert.doesNotMatch(e.message, /adopt it \(fetchArtifact\)/, 'a plain fetch adopts nothing here — it must not be prescribed');
@@ -1266,7 +1419,7 @@ test('requireSuccessfulPush distinguishes an already-exists collision from a ver
 test('REAL BUNDLE: the already-exists remedy works — the same workspace halts again, a fresh one adopts the row', async () => {
   const fs = require('node:fs');
   const os = require('node:os');
-  const { createMakerSdk, createNodeWorkspaceStorage } = require(path.join(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs'));
+  const { createMakerSdk, createNodeWorkspaceStorage } = require(path.join(__dirname, '..', 'lib', 'sdk-bundle.js'));
   const rows = new Map();
   const wire = [];
   const srv = { honourPrefer: false };

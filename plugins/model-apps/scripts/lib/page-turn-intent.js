@@ -17,8 +17,8 @@
 //
 // The record proves the REQUEST, not that anything was sent or committed, not ownership of the page, not approval and not a lock: the page's version tokens, the upload's
 // lease and its base marker stay what protects a page from another writer. Equal requests can still compile differently against changed live metadata.
-const { sha256 } = require('./hash.js');
-const { genpageError, sourceText, dataSourcesOf, bindingOf } = require('./page-content.js');
+const { sha256Hex: sha256 } = require('../../engine/support/sha256.js');
+const { genpageError, sourceText, dataSourcesOf, bindingOf } = require('../../engine/features/pages/content.js');
 
 const TURN_RECORD_FORMAT = 2;
 const TURN_REQUEST_DOMAIN = 'genpage-turn-request/2';

@@ -376,6 +376,36 @@ const PATTERNS = [
       '// C4 outranks C5 when both are set',
     ],
   },
+  {
+    name: 'decision-pointer',
+    scope: 'any',
+    why: 'a numbered decision of an internal ruling: "DEC-0001", "(DEC-0002, DEC-0003)". The number indexes a document this repository does not hold; say what the rule allows, its bound and why.',
+    re: /\bDEC-\d+\b/,
+    bad: [
+      '// pinned by DEC-0001: the draft is the store note',
+      "test('the cold helper launch is allowed in six fixtures (DEC-0004)', () => {});",
+      "const entry = { id: 'helper', reason: 'see DEC-0005' };",
+    ],
+  },
+  {
+    name: 'ruling-label-id',
+    scope: 'any',
+    why: 'a ruling label used as the first part of an identifier: "E1-identity-read", "D2b-reclaim". The label names an item of an internal ruling; the rest of the id already says what it is, so drop the label.',
+    re: /['"\x60][EDSPHN]\d[ab]?-[a-z][\w-]*['"\x60]/,
+    bad: ["  id: 'E1-identity-read',", "absorbed: { 'E5-content-length': 3 }", 'const key = `D2b-reclaim-ledger`;'],
+  },
+  {
+    name: 'ruling-label-in-prose',
+    scope: 'note',
+    why: 'a ruling label read as a pointer in prose: "E1\'s WhoAmI", "(E5)", "the D2b scenarios". Names that are data ("P1", "(P2, P3)" for the pages of a test) and chart or byte names ("D3.js", "E2 80 94") are not flagged; a possessive label, an E or D label alone in parentheses, and a lettered D label are.',
+    re: new RegExp(String.raw`${TOKEN_START}[EDSPHN]\d[ab]?'s\b|\((?:E\d|D\d[ab]?)\)|${TOKEN_START}D\d[ab]${TOKEN_END}`),
+    bad: [
+      "// Today's redundant WhoAmI (E1's) may stand before the identity read",
+      '// its headers may differ only as the wire allows (E5)',
+      '// the two D2b scenarios stay red',
+      'assert.ok(ok, "only E1\'s read is extra");',
+    ],
+  },
 ];
 
 // Text that must stay unflagged; each entry is [file name, text]. Most are real lines of this plugin.
@@ -471,6 +501,12 @@ const LEGITIMATE = [
   ['a.js', '// found in review: three issues were reported against the importer'],
   ['a.js', '// a per-table OVERRIDE that beats the default, and an override of the default view'],
   ['a.js', '// the important part is that a minor change keeps its key; Major versions bump'],
+  // Letters and digits that are names, not ruling labels: a chart library, the bytes of a sequence, the pages of a test, a token in test data.
+  ['a.md', '- **No external libraries** — only React, Fluent UI V9, approved Fluent icons, D3.js for charts'],
+  ['a.js', '// a raw U+2014 em dash reaches the reader as UTF-8 bytes E2 80 94 read as code page 437'],
+  ['a.js', '// the same root scrolls (P2, P3); a bare root (P1) clips'],
+  ['a.js', "return { dispatchToken: 'D1' };"],
+  ['a.js', "const entry = { id: 'identity-read', reason: 'the redundant WhoAmI before the identity read' };"],
 ];
 
 // How a comment is told in a file that `lex` cannot read (Markdown, XML, plain text): by the look of the line. A line that opens with a comment lead is

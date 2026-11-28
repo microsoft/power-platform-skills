@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { runDownload } = require('../download-model-app.js');
 const { runSdkBuild } = require('../lib/sdk-build.js');
-const { buildManifest } = require('../lib/page-manifest.js');
+const { buildManifest } = require('../../engine/features/pages/manifest.js');
 const { validateAppSpec } = require('../lib/app-spec.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 const { currentReadSdk } = require('./helpers/app-membership-sdk.js');
@@ -58,7 +58,7 @@ test('download-hydrate-rebuild preserves page identity name model and bindings',
         logicalName: logical, schemaName: logical, displayName: 'Item',
         primaryNameAttribute: 'contoso_name', entitySetName: 'contoso_items', attributes: [], relationships: [],
       });
-      // The rebuild's pages join the app's solution, so the page table's component type is read first (lib/page-solution.js).
+      // The rebuild's pages join the app's solution, so the page table's component type is read first (engine/features/pages/solution.js).
       sdk.dataverse = { get: withPageType(async () => ({ status: 200, body: { value: [] } })) };
       sdk.queryRecords = async (logical, opts = {}) => {
         if (logical === 'appmodule') return [{ appmoduleid: APP_ID, appmoduleidunique: APP_UNIQUE_ID, uniquename: APP_UNIQUE }];
@@ -67,6 +67,8 @@ test('download-hydrate-rebuild preserves page identity name model and bindings',
         if (logical === 'webresource') return /_pagemanifest'/.test(opts.filter || '') ? [{ webresourceid: 'manifest', content: manifestContent }] : [];
         if (logical === 'solutioncomponent') return [{ _solutionid_value: SOLUTION_ID }];
         if (logical === 'solution') return [{ solutionid: SOLUTION_ID, uniquename: 'ContosoRoundtrip', ismanaged: false }];
+        // The organization's base language: the build resolves it before any label is written and refuses when none is reported.
+        if (logical === 'organization') return [{ languagecode: 1033 }];
         return [];
       };
       sdk.updateWebResource = async (id, value) => {
@@ -119,7 +121,7 @@ test('download-hydrate-rebuild preserves page identity name model and bindings',
         const rebuilt = await runSdkBuild(spec, { sdk, genpage, appDir, env: ENV, apply: true, phases: ['solution', 'data-model', 'app-shell', 'pages'] });
         assert.ok(rebuilt.ok);
         assert.strictEqual(rebuilt.created.app, APP_ID);
-        // `created.pages` is a null-prototype map (lib/own-keys.js: a page's key can be `constructor`), so its entries are compared.
+        // `created.pages` is a null-prototype map (engine/support/own-keys.js: a page's key can be `constructor`), so its entries are compared.
         assert.deepStrictEqual({ ...rebuilt.created.pages }, { overview: OVERVIEW_ID, detail: DETAIL_ID });
         const updates = genpage.of('update').slice(start);
         assert.strictEqual(updates.length, 2, 'exactly one update per page');

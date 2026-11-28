@@ -24,7 +24,8 @@
 const path = require('node:path');
 const { parseArgs, validateFlags, emitResult } = require('./lib/dataverse-auth.js');
 const { makeGenpageSdk } = require('./lib/genpage-sdk.js');
-const { leftOnDiskWarning } = require('./lib/left-on-disk.js');
+const { nodeTransport } = require('./host/node-transport.js');
+const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
 const { writeFileSafe } = require('./lib/safe-fs.js');
 const {
   pageHash,
@@ -111,7 +112,7 @@ async function check(flags, emit, deps) {
   let genpage;
   let leftOnDisk = null;
   try {
-    genpage = makeBackend(flags.env);
+    genpage = makeBackend(flags.env, nodeTransport(flags.env));
     deployedText = (await genpage.read(flags['page-id'])).source;
   } catch (e) {
     downloadError = (e && e.message) || String(e);

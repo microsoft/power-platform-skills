@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 // Lists the BUILT-IN Dataverse operations a generative page may bind — exactly WhoAmI and RetrieveVersion — from the reviewed catalogue in
-// lib/dataverse-operations.js. The genpage-customapi-builder agent offers them to the maker beside (not inside) the Custom APIs that
+// engine/contract/dataverse-operations.js. The genpage-customapi-builder agent offers them to the maker beside (not inside) the Custom APIs that
 // list-custom-apis.js discovers, and writes a binding only for an operation the maker selects.
 //
 // It asks the environment NOTHING: no token, no request, no $metadata read, so it takes no environment URL. The catalogue is what is offered, not
@@ -27,7 +27,7 @@
 //                          "outputPrivacy": "identity", "invocation": "user-triggered", "requiresExplicitSelection": true },
 //                        { "name": "RetrieveVersion", …, "response": { "typeName": "Microsoft.Dynamics.CRM.RetrieveVersionResponse",
 //                          "properties": { "Version": "Edm.String" } }, "outputPrivacy": "service-version", … } ] }
-// Only `name`, `isFunction`, `displayName` and `parameterKinds` of an operation ever go into a page's actionBindings (lib/dataverse-operations.js
+// Only `name`, `isFunction`, `displayName` and `parameterKinds` of an operation ever go into a page's actionBindings (engine/contract/dataverse-operations.js
 // toActionBinding); the other members describe the operation to the author.
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { exitIfDataverseOperationsDisabled } = require('./lib/feature-flags.js');
@@ -74,7 +74,7 @@ function offered(operation, name) {
 function listing() {
   let catalogue;
   try {
-    catalogue = require('./lib/dataverse-operations.js').getDataverseOperationCatalogue();
+    catalogue = require('../engine/contract/dataverse-operations.js').getDataverseOperationCatalogue();
   } catch {
     return null;
   }

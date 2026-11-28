@@ -33,7 +33,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { canonicalJson, normalizeGuid } = require('./reconcile-common.js');
+const { canonicalJson, normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
 const { environmentFingerprint, workspaceRoot } = require('./page-ownership-records.js');
 const { writeFileAtomic } = require('./apply-snapshot-store.js');
 const { withRecordLease } = require('./record-lease.js');
@@ -85,6 +85,7 @@ const COMPLETION_MAX_BYTES = 8 * (1 << 20);
 // How deep a feature's consumer state keeps its copy of the declaration in the file (env → groups → [i] →
 // consumerState → declaration → flow → …), so the copy's indentation is counted; deeper than any family nests it.
 const CONSUMER_COPY_DEPTH = 8;
+const CHECKED_READ = Symbol('checked read'); // a change's answer that it found its note already held: mutate then writes nothing
 // The reservation for an attempt: its `completionBytes`, never less than the base plus one indented copy of its
 // declaration (`kept`, the plain-data snapshot checkDeclaration answered). A minimum above COMPLETION_MAX_BYTES is
 // refused (`managed-binding-store-full`), never clamped: a reservation the store knows is too small would let the
@@ -145,6 +146,10 @@ const CODES = Object.freeze({
   // A configuration request that its attempt's row protocol does not allow (a row it did not prepare under that id, a
   // second send of a row or effect): refused before the request leaves.
   requestMismatch: 'managed-create-request-mismatch',
+  // An effect outcome the explicit write gates asked to note only for one dispatch (noteEffectOutcome `expect`), when the
+  // record is no longer that dispatch: nothing is written. The same code as engine/context/workflow-effect-gate.js
+  // OUTCOME_STALE, which the gates read it by.
+  outcomeStale: 'managed-effect-outcome-stale',
 });
 
 // The configuration families (lib/configuration-create-bindings.js): one group per declared environment variable,
@@ -1658,27 +1663,27 @@ function openManagedBindings({ workspaceDir, environment, appUniqueName, solutio
     return barrier;
   };
 
-  // One change: take the lease, reread the disk, apply `change` to a copy, write, reread and compare.
+  // One change: take the lease, reread the disk, apply `change` to a copy, write, reread and compare. `fenced` (a keyed family write's token): refused BEFORE anything is written unless `key` still holds its claim's witness (managed-epoch-hold.js witnessedAt).
   // `admit: true`: the write is a new obligation, written before its send (prepareAttempt, markPublishDispatch):
   // it must leave PREPARE_RESERVE_BYTES free beyond every pending attempt's unused reservation, its own included.
   // `change(next, disk, spend, admitHere)`: a write made for an attempt after its send calls `spend(token)` to charge
   // what it adds to that attempt's own reservation (see COMPLETION_BASE_BYTES); a change that acquires or enlarges a
   // reservation (markSending) calls `admitHere()`, and is then admitted exactly as `admit: true`: the new reservation
   // and the shared reserve must both fit beside every other one.
-  function mutate(change, { admit = false } = {}) {
+  function mutate(change, { admit = false, key, fenced } = {}) {
     const root = workspaceRoot(workspaceDir, true);
     const full = path.join(root, ctx.file);
     // A workspace created after the store was opened: later reads (refresh) must look at the file this write makes.
     ctx.root = root;
     ctx.full = full;
     const lease = withRecordLease(root, ctx.file, () => {
-      const disk = readStoreFile({ ...ctx, root, full }) || { envelope: emptyEnvelope(ctx.expect), invalidGroups: new Map() };
+      const disk = readStoreFile({ ...ctx, root, full }) || { envelope: emptyEnvelope(ctx.expect), invalidGroups: new Map() }; if (fenced !== undefined && !require('./managed-epoch-hold.js').witnessedAt(ctx, fenced, key, disk.envelope.revision)) throw storeError(CODES.pending, 'another write broke the claim this invocation holds of the attempt; nothing was written');
       const next = clone(disk.envelope);
       // Every attempt the change spent for, in the order it first said so. A set mutation (markAttemptSetSending, a
       // seal for several rows) names more than one, and each of them must pay for what it adds.
       const spenders = [];
       let admitNow = false;
-      const answer = change(next, disk, (token) => { if (!spenders.includes(token)) spenders.push(token); }, () => { admitNow = true; });
+      const answer = change(next, disk, (token) => { if (!spenders.includes(token)) spenders.push(token); }, () => { admitNow = true; }); if (answer === CHECKED_READ) return { answer };
       if (answer && typeof answer.then === 'function') throw storeError(CODES.notSettled, 'a managed binding change must be synchronous');
       next.revision = disk.envelope.revision + 1;
       // The first configuration-family unit upgrades the file to version 2 in this same write; a version-2 file stays 2,
@@ -1724,17 +1729,16 @@ function openManagedBindings({ workspaceDir, environment, appUniqueName, solutio
       try { write(full, text); } catch (e) {
         throw storeError(CODES.writeFailed, `the managed binding store could not be written (${e.code || e.message})`, { cause: e });
       }
-      // Reopen and compare: the atomic writer redacts token-shaped text, so a write that changed an authoritative
-      // field is a failure, and so is a file this process cannot read back. Never conclude the old file is intact.
+      // Reopen and compare: the atomic writer redacts token-shaped text, so a write that changed an authoritative field is a failure, and so is a file this process cannot read back. Never conclude the old file is intact.
       let reread;
       try { reread = readStoreFile({ ...ctx, root, full }); } catch (e) {
         throw storeError(CODES.writeFailed, `the managed binding store did not reopen clean after the write (${e.message})`, { cause: e });
       }
       if (!reread || reread.sha256 !== wanted) throw storeError(CODES.writeFailed, 'the managed binding store did not read back what was written');
-      return { reread, answer };
+      return { reread, answer, before: disk.envelope.revision, spenders };
     }, deps.lease);
     if (!lease.ok) throw storeError(CODES.busy, `the managed binding store is busy: ${lease.reason}`);
-    state = lease.value.reread;
+    if (lease.value.answer === CHECKED_READ) return undefined; state = lease.value.reread; require('./managed-epoch-hold.js').carry(ctx, lease.value.before, lease.value.spenders, state.envelope.revision, key);
     return lease.value.answer;
   }
 
@@ -1832,9 +1836,8 @@ function openManagedBindings({ workspaceDir, environment, appUniqueName, solutio
     // attempt's effects are read or touched.
     if (effects.some((e) => e.state !== 'confirmed' && e.state !== 'fulfilled')) throw storeError(CODES.pending, `the managed ${a.family} "${a.key}" has a workflow effect that is not confirmed`);
     const old = env.groups.find((g) => g.family === a.family && g.key === a.key) || null;
-    // A publish of the old generation that may have been sent is settled first (a read-only confirmation, or it stays
-    // blocked). Carried over a new generation, a later read of the OLD layer would confirm the NEW group and drop
-    // the new generation's own debt; the new debt is never folded into the old dispatch either.
+    // A publish of the old generation that may have been sent is settled first (a read-only confirmation, or it stays blocked). Carried over a new
+    // generation, a later read of the OLD layer would confirm the NEW group and drop the new generation's own debt; the new debt is never folded into the old dispatch either.
     if (old && old.publication && UNCERTAIN.has(old.publication.state)) {
       throw storeError(CODES.publicationUncertain, `the managed ${a.family} "${a.key}" has a publish that may have been sent and is not proved live; a new generation is committed only after it is confirmed`, blockedPublication(old.publication.scope, old.publication.dispatchToken));
     }
@@ -1892,8 +1895,7 @@ function openManagedBindings({ workspaceDir, environment, appUniqueName, solutio
     }
     const rootRec = merged.find((r) => r.kind === a.root.kind && r.key === a.root.key);
     if (!rootRec || String(rootRec.id).toLowerCase() !== a.root.id) throw storeError(CODES.completion, `the managed ${a.family} "${a.key}" root was not observed under its expected id`);
-    // The created dashboard root's create evidence: minted from this attempt's acknowledged receipt, or kept from
-    // the generation before for the same root. Never carried to another root, and gone with a retired group.
+    // The created dashboard root's create evidence: minted from this attempt's acknowledged receipt, or kept from the generation before for the same root. Never carried to another root, and gone with a retired group.
     const oldRoot = old ? old.records.find((r) => r.kind === a.root.kind && r.key === a.root.key) : null;
     let marker = null;
     if (oldRoot && oldRoot.localCreateDraft && String(oldRoot.id).toLowerCase() === a.root.id) marker = clone(oldRoot.localCreateDraft);
@@ -1908,13 +1910,15 @@ function openManagedBindings({ workspaceDir, environment, appUniqueName, solutio
         throw storeError(CODES.groupInvalid, `a managed group commit was refused before it was written: the proposed ${e.kind} "${e.key}" carries create evidence only the store records`);
       }
     }
+    // The adopted dashboard root's draft digest, the store's own as the marker above: minted, carried or refused there.
+    const refusedDigest = a.family === 'dashboard' && require('./dashboard-retained-draft.js').settleRetainedDigest({ attempt: a, old, proposed, merged, adoptionApproved });
+    if (refusedDigest) throw storeError(CODES.groupInvalid, `a managed group commit was refused before it was written: ${refusedDigest}`);
     for (const child of a.expected.children) {
       const got = merged.find((r) => r.kind === child.kind && r.key === child.key);
       if (!got || String(got.id).toLowerCase() !== String(child.id).toLowerCase()) throw storeError(CODES.completion, `the managed ${a.family} "${a.key}" lacks the expected ${child.kind} "${child.key}"`);
     }
-    // The original declaration is the attempt's own, recorded before it sent, and nothing the caller passes here can
-    // replace it; the feature's consumer state is kept exactly as proved. A generation whose attempt recorded none
-    // keeps none: an older generation's original never describes this one.
+    // The original declaration is the attempt's own, recorded before it sent, and nothing the caller passes here can replace it;
+    // the feature's consumer state is kept exactly as proved. A generation whose attempt recorded none keeps none: an older generation's original never describes this one.
     const committed = {
       family: a.family, key: a.key, generation: newToken(), previousGeneration: old ? old.generation : null,
       root: a.root, proofSchema: proofSchema || a.expected.proofSchema, records: merged, proof, consumerState,
@@ -1946,6 +1950,7 @@ function openManagedBindings({ workspaceDir, environment, appUniqueName, solutio
       state = readStoreFile(ctx) || { envelope: emptyEnvelope(ctx.expect), invalidGroups: new Map(), sha256: null };
       return snapshotOf(state);
     },
+    holdEpoch(token, epoch, handOff, grant, key) { return require('./managed-epoch-hold.js').holdAttemptEpoch({ root: workspaceRoot(workspaceDir, false), ctx, read: readStoreFile, error: storeError, CODES }, token, epoch, handOff, deps.lease, grant, key); },
     lookup(kind, key) {
       // Which group a record belongs to is the caller's business: any group that holds (kind, key) answers, but only
       // when that group has no pending attempt — an older root must not authorize a plan past an interrupted change.
@@ -2053,9 +2058,9 @@ function openManagedBindings({ workspaceDir, environment, appUniqueName, solutio
      *   'first'     the attempt must still be `prepared`: a second run on the same prepared attempt is refused;
      *   'continue'  the attempt must still prove nothing it sent was carried out (attemptProvenUnsent: a window at zero,
      *               no acknowledgement or saved observation, its effects unsent) and the caller must observe its sends;
-     *   'resume'    the attempt must still be a create no answer acknowledged (resumableCreate);
+     *   'resume'    the attempt must still be a create no answer acknowledged (resumableCreate) — with a fingerprint observation, also a rule or flow create with no window, the store exactly as read, whose window it opens possibly sent (managed-epoch-hold.js admitUnwindowed); 'reclaim' (managed-activation-reclaim.js): its refused activation, the store exactly as read;
      * otherwise `managed-settlement-pending`, nothing written. Any mark, claimed or not, over a group whose publish may
-     * have been sent and is not proved live is `managed-publication-unconfirmed` (carrying blockedPublication's fields), nothing written. 'continue' and 'resume' move the window to a new epoch, so
+     * have been sent and is not proved live is `managed-publication-unconfirmed` (carrying blockedPublication's fields), nothing written. 'continue', 'resume' and 'reclaim' move the window to a new epoch, so
      * a dispatch counted under the old one — a run that read the same zero earlier, or a retry of an older run — is
      * refused unsent (noteAttemptDispatch). A claim takes over a zero window rather than waiting for an earlier claimant:
      * a run that died between its claim and its first send would otherwise strand the attempt, and the epoch already
@@ -2067,19 +2072,20 @@ function openManagedBindings({ workspaceDir, environment, appUniqueName, solutio
      * a new obligation (every other reservation and the shared reserve kept free). A refusal (`managed-binding-store-full`)
      * writes nothing and comes before the send: the attempt, its phase, window, token and hold stay as they were.
      */
-    markSending(token, expected, { observed = false, claim, completionBytes, resumeObservation } = {}) {
-      if (claim !== undefined && claim !== 'first' && claim !== 'continue' && claim !== 'resume') throw storeError(CODES.notSettled, `markSending cannot claim an attempt to "${claim}"`);
-      if (resumeObservation !== undefined && (claim !== 'resume' || typeof resumeObservation !== 'string' || !DASHBOARD_CREATE_RESUME.test(resumeObservation))) {
-        throw storeError(CODES.notSettled, 'markSending takes resumeObservation only with claim "resume", as observeDashboardCreateResume answered it');
+    markSending(token, expected, { observed = false, claim, completionBytes, resumeObservation } = {}, key) {
+      if (claim !== undefined && claim !== 'first' && claim !== 'continue' && claim !== 'resume' && claim !== 'reclaim') throw storeError(CODES.notSettled, `markSending cannot claim an attempt to "${claim}"`);
+      const R = require('./managed-activation-reclaim.js'), fp = (claim === 'reclaim' || claim === 'resume') && R.isObservation(resumeObservation);
+      if (claim === 'reclaim' ? !fp : resumeObservation !== undefined && !fp && (claim !== 'resume' || typeof resumeObservation !== 'string' || !DASHBOARD_CREATE_RESUME.test(resumeObservation))) {
+        throw storeError(CODES.notSettled, 'markSending takes resumeObservation only with claim "resume", as observeDashboardCreateResume answered it or as the file was fingerprinted before a root was read absent, and always with claim "reclaim", as the activation reclaim fingerprinted it');
       }
       checkCompletionBytes(completionBytes, 'markSending `completionBytes`');
-      let epoch = null;
+      let [epoch, opened] = [null, null];
       // Written before the send, with the expected proof, so a refusal here comes before the send. An attempt whose
       // reservation is already adequate spends it, so content written since its prepare cannot strand it unsent.
       mutate((env, disk, spend, admitHere) => {
         const a = requireAttempt(env, disk, token);
         // Taken before anything below changes `env`: the observation is of the file as it was reread under the lease.
-        const observedNow = resumeObservation !== undefined ? dashboardCreateResumeObservation(env, a.family, a.key) : null;
+        const observedNow = resumeObservation === undefined ? null : fp ? R.fingerprint(env, a.family, a.key) : dashboardCreateResumeObservation(env, a.family, a.key);
         if (a.expected !== null && canonicalJson(a.expected) !== canonicalJson(expected)) {
           throw storeError(CODES.completion, 'a sent attempt keeps the expected proof it was sent with');
         }
@@ -2094,16 +2100,17 @@ function openManagedBindings({ workspaceDir, environment, appUniqueName, solutio
         }
         if (claim === 'first' && a.phase !== 'prepared') throw storeError(CODES.pending, `${name} attempt was marked sending by another run`);
         if (claim === 'continue' && !(observed === true && attemptProvenUnsent(a, env.workflowEffects))) throw storeError(CODES.pending, `${name} attempt no longer shows that nothing it sent was carried out; it is not sent again`);
-        if (claim === 'resume' && resumeObservation !== undefined) {
+        if (claim === 'resume' && resumeObservation !== undefined && !fp) {
           // The early-receipt branch: a receipted dashboard create read absent in both layers since `resumeObservation`.
           // Anything that moved since (a send counted, a receipt, a commit) may have put the row back after that read.
           if (!(observed === true && dashboardCreateResumable(group, a, env.workflowEffects))) throw storeError(CODES.pending, `${name} attempt is no longer a receipted create that may be sent again; it is not sent again`);
           if (observedNow !== resumeObservation) throw storeError(CODES.conflict, `${name} changed since its root was read absent; it is not sent again in this run`);
         } else if (claim === 'resume') {
+          if (fp) opened = require('./managed-epoch-hold.js').admitUnwindowed(a, resumableCreate(group, a, env.workflowEffects), { keyed: key !== undefined, observed, observedNow, resumeObservation, fail: (code, why) => storeError(CODES[code], `${name} ${why}`) });
           if (!resumableCreate(group, a, env.workflowEffects)) throw storeError(CODES.pending, `${name} attempt is no longer a create no answer acknowledged; it is not sent again`);
           // A receipted create is resumed only through its fenced branch above.
           if (dashboardCreateAcknowledged(a)) throw storeError(CODES.pending, `${name} create was acknowledged; it is sent again only after a fenced absence read`);
-        }
+        } else if (claim === 'reclaim') require('./managed-activation-reclaim.js').admitReclaim(group, a, env.workflowEffects, { observed, observedNow, resumeObservation, fail: (code, why) => storeError(CODES[code], `${name} ${why}`) });
         const need = completionReserveFor(a.declaration, completionBytes, name);
         if (!a.completionReserve || a.completionReserve.bytes < need) {
           a.completionReserve = { bytes: need, used: a.completionReserve ? a.completionReserve.used : 0 };
@@ -2115,7 +2122,7 @@ function openManagedBindings({ workspaceDir, environment, appUniqueName, solutio
         if (a.phase === 'prepared') {
           a.phase = 'sending';
           if (observed === true) a.sendWindow = { possible: 0, notStarted: 0, epoch: 1 };
-        } else if ((claim === 'continue' || claim === 'resume') && a.sendWindow) {
+        } else if (opened) a.sendWindow = opened; else if ((claim === 'continue' || claim === 'resume' || claim === 'reclaim') && a.sendWindow) {
           a.sendWindow.epoch += 1;
           // The receipt follows the epoch in the same write: the new send has neither dispatched nor been answered, and
           // an answer to an older epoch's POST never acknowledges it. The root and the draft and body hashes stay.
@@ -2123,39 +2130,37 @@ function openManagedBindings({ workspaceDir, environment, appUniqueName, solutio
         }
         epoch = a.sendWindow ? a.sendWindow.epoch : null;
       });
-      return { epoch };
+      require('./managed-epoch-hold.js').arm(ctx, token, epoch, state.envelope.revision, key); return { epoch };
     },
     /**
      * The send observer, synchronously before a mutation leaves the transport inside the attempt's window: count it as
      * possibly applied. A throw (the attempt is gone, the store cannot be written, or `epoch` is not the window's current
      * epoch because another run has claimed the attempt since) leaves the request unsent. An attempt with no window (sent
      * unobserved) is left as it is: nothing it could say would make it provable. A window opened without an epoch (a
-     * direct caller; runManagedFeature always passes the one markSending answered) is counted but not fenced.
+     * direct caller; runManagedFeature always passes the one markSending answered) is counted but not fenced; an explicit null epoch over a rule's or flow's window (a run that marked it while it had none, before another claimed it) is refused, as here below.
      */
-    noteAttemptDispatch(token, epoch) {
+    noteAttemptDispatch(token, epoch, key) {
       mutate((env, disk, spend) => {
-        const a = requireAttempt(env, disk, token);
-        spend(token);
+        const a = requireAttempt(env, disk, token); spend(token);
         if (!a.sendWindow) return;
-        if (epoch !== undefined && epoch !== null && a.sendWindow.epoch !== epoch) throw storeError(CODES.pending, `the managed ${a.family} "${a.key}" attempt was claimed by another run since this send began; the request is not sent`);
+        if (epoch !== undefined && (epoch === null ? WORKFLOW_FAMILIES.has(a.family) : a.sendWindow.epoch !== epoch)) throw storeError(CODES.pending, `the managed ${a.family} "${a.key}" attempt was claimed by another run since this send began; the request is not sent`);
         a.sendWindow.possible += 1;
-      });
+      }, { key });
     },
     /**
      * The send observer, after the service answered one counted mutation with a rejection that says it was not carried
      * out (lib/managed-feature-contract.js notStartedAnswer), while the window that counted it was still open: move it
      * from possible to notStarted. Nothing else lowers `possible`, so a lost answer, a crash, an answer under another
-     * epoch or a failed write here leaves the attempt possibly sent.
+     * epoch (a null one over a rule's or flow's window included) or a failed write here leaves the attempt possibly sent.
      */
-    noteAttemptNotStarted(token, epoch) {
+    noteAttemptNotStarted(token, epoch, key) {
       mutate((env, disk, spend) => {
-        const a = requireAttempt(env, disk, token);
-        spend(token);
+        const a = requireAttempt(env, disk, token); spend(token);
         if (!a.sendWindow || a.sendWindow.possible < 1) throw storeError(CODES.notSettled, 'the managed attempt has no counted send to answer');
-        if (epoch !== undefined && epoch !== null && a.sendWindow.epoch !== epoch) throw storeError(CODES.pending, 'the managed attempt was claimed by another run since this send was counted; it stays possibly applied');
+        if (epoch !== undefined && (epoch === null ? WORKFLOW_FAMILIES.has(a.family) : a.sendWindow.epoch !== epoch)) throw storeError(CODES.pending, 'the managed attempt was claimed by another run since this send was counted; it stays possibly applied');
         a.sendWindow.possible -= 1;
         a.sendWindow.notStarted += 1;
-      });
+      }, { key });
     },
     /**
      * Record, before the create POST of a new dashboard root leaves, what it sends (the receipt's immutable part):
@@ -2166,7 +2171,7 @@ function openManagedBindings({ workspaceDir, environment, appUniqueName, solutio
      * Refusals write nothing: `managed-settlement-pending` (another epoch), `create-completion-required` (other hashes),
      * `managed-not-settled` (not such an attempt).
      */
-    noteDashboardCreateDraft(token, { sendEpoch, rootId, draftSha256, bodySha256 } = {}) {
+    noteDashboardCreateDraft(token, { sendEpoch, rootId, draftSha256, bodySha256 } = {}, key) {
       const root = normalizeGuid(rootId);
       if (!root || !HEX64.test(String(draftSha256)) || !HEX64.test(String(bodySha256)) || !Number.isSafeInteger(sendEpoch) || sendEpoch < 1) {
         throw storeError(CODES.notSettled, 'noteDashboardCreateDraft needs the send epoch, the root id and the draft and body hashes');
@@ -2190,14 +2195,14 @@ function openManagedBindings({ workspaceDir, environment, appUniqueName, solutio
           return;
         }
         a.dashboardCreate = { formatVersion: 1, rootId: root, sendEpoch, draftSha256, bodySha256, dispatchToken: null, acknowledged: false };
-      });
+      }, { key, fenced: key && token });
     },
     /**
      * The observed transport, synchronously before the exact create POST of the receipt leaves (createAttemptSendObserver
      * withDashboardCreateReceipt): the receipt's dispatch token, minted once per epoch and kept by a retry of that same
      * POST. Answers { dispatchToken }. Grants no acknowledgement and lowers no count. A refusal leaves the POST unsent.
      */
-    noteDashboardCreateDispatch(token, { sendEpoch, bodySha256 } = {}) {
+    noteDashboardCreateDispatch(token, { sendEpoch, bodySha256 } = {}, key) {
       let dispatchToken = null;
       mutate((env, disk, spend) => {
         const a = requireAttempt(env, disk, token);
@@ -2208,7 +2213,7 @@ function openManagedBindings({ workspaceDir, environment, appUniqueName, solutio
         if (d.bodySha256 !== bodySha256) throw storeError(CODES.completion, `the managed ${a.family} "${a.key}" create body is not the one its receipt was recorded for; it is not sent`);
         if (d.dispatchToken === null) d.dispatchToken = newToken();
         dispatchToken = d.dispatchToken;
-      });
+      }, { key, fenced: key && token });
       return { dispatchToken };
     },
     /**
@@ -2216,7 +2221,7 @@ function openManagedBindings({ workspaceDir, environment, appUniqueName, solutio
      * answer is handed back: the receipt is acknowledged. Idempotent. It is not a save: no phase, saved observation,
      * group or hold changes. A refusal (another epoch, dispatch or body) acknowledges nothing.
      */
-    noteDashboardCreateAnswer(token, { sendEpoch, dispatchToken, bodySha256 } = {}) {
+    noteDashboardCreateAnswer(token, { sendEpoch, dispatchToken, bodySha256 } = {}, key) {
       mutate((env, disk, spend) => {
         const a = requireAttempt(env, disk, token);
         spend(token);
@@ -2225,7 +2230,7 @@ function openManagedBindings({ workspaceDir, environment, appUniqueName, solutio
         if (!a.sendWindow || a.sendWindow.epoch !== sendEpoch || d.sendEpoch !== sendEpoch) throw storeError(CODES.pending, `the managed ${a.family} "${a.key}" attempt was claimed by another run since this send began; its answer acknowledges nothing`);
         if (d.bodySha256 !== bodySha256) throw storeError(CODES.notSettled, `the managed ${a.family} "${a.key}" answer is to another create body`);
         d.acknowledged = true;
-      });
+      }, { key, fenced: key && token });
     },
     /**
      * Before the early-receipt branch reads its root by id in both layers: rereads the file and answers { observation },
@@ -2256,13 +2261,13 @@ function openManagedBindings({ workspaceDir, environment, appUniqueName, solutio
      *                             root's adoption approval, never turns a child the group already holds into a creation,
      *                             and grants no deletion.
      *   epoch                     optional: the send window epoch the caller's answer came under; another epoch (the
-     *                             attempt was claimed by another run since) is `managed-settlement-pending`, nothing written.
+     *                             attempt was claimed by another run since) is `managed-settlement-pending`, nothing written. `fence` true (a keyed failed-create acknowledgement): so is a `key` that no longer holds its claim's witness. `fence` 'reclaim' (the lifecycle's, after its own reclaim claim succeeded): the same fence, and the attempt must hold its acknowledged root at state-pending under that epoch; the note it already holds is a checked read, nothing written.
      * A configuration attempt's ROOT RECEIPT alone — { proof: null, acknowledgedRoot: true, phase: 'sending', epoch } —
      * is written the moment a checked save acknowledged the root create, before any read-back or membership request:
      * it sets only the acknowledgement, and the attempt stays `sending` (no saved observation), so its remaining
      * requests can still be sent under it. It needs the current epoch and a root the row protocol prepared as a create.
      */
-    noteSaved(token, { proof, acknowledgedRoot = false, acknowledgedChildCreates = [], phase = 'saved', epoch } = {}) {
+    noteSaved(token, { proof, acknowledgedRoot = false, acknowledgedChildCreates = [], phase = 'saved', epoch } = {}, key, fence) {
       const rootReceipt = phase === 'sending';
       if (rootReceipt && !(proof === null && acknowledgedRoot === true && Array.isArray(acknowledgedChildCreates) && acknowledgedChildCreates.length === 0 && epoch !== undefined)) {
         throw storeError(CODES.notSettled, 'a receipt written while an attempt is still sending records its acknowledged root create alone, under its epoch');
@@ -2276,6 +2281,7 @@ function openManagedBindings({ workspaceDir, environment, appUniqueName, solutio
         if (epoch !== undefined && !(a.sendWindow && a.sendWindow.epoch === epoch)) {
           throw storeError(CODES.pending, `the managed ${a.family} "${a.key}" attempt was claimed by another run since this send began; its answer is not recorded`);
         }
+        const was = fence === 'reclaim' ? canonicalJson(a) : null; if (was !== null && (rootReceipt || epoch === undefined || a.acknowledgedRoot !== true || a.phase !== 'state-pending')) throw storeError(CODES.notSettled, `the managed ${a.family} "${a.key}" reclaim finds no acknowledged root awaiting its state; nothing is recorded`);
         if (rootReceipt) {
           const root = a.rowProtocol ? a.rowProtocol.rows.find((r) => r.parentId === null && r.kind === a.root.kind && r.key === a.root.key) : null;
           if (!isRowFamily(a.family) || a.phase !== 'sending' || !root || root.mode !== 'create' || rowIdKey(root.id) !== rowIdKey(a.root.id) || a.expected.baseObservation !== null) {
@@ -2287,8 +2293,7 @@ function openManagedBindings({ workspaceDir, environment, appUniqueName, solutio
         if (acknowledgedRoot === true && a.expected.baseObservation !== null) {
           throw storeError(CODES.notSettled, `the managed ${a.family} "${a.key}" edited an existing root; an answer to an edit never acknowledges a create`);
         }
-        // A create sent under a receipt is acknowledged by the receipt alone: an SDK result (saved, adopted, a no-op)
-        // that the observed transport did not receipt never makes the root this build's creation.
+        // A create sent under a receipt is acknowledged by the receipt alone: an SDK result (saved, adopted, a no-op) that the observed transport did not receipt never makes the root this build's creation.
         if (acknowledgedRoot === true && a.dashboardCreate && !dashboardCreateAcknowledged(a)) {
           throw storeError(CODES.notSettled, `the managed ${a.family} "${a.key}" create has no receipt of its answer; nothing else acknowledges it`);
         }
@@ -2310,8 +2315,8 @@ function openManagedBindings({ workspaceDir, environment, appUniqueName, solutio
         // An acknowledged create is never forgotten by a later observation that lost the answer.
         a.acknowledgedRoot = a.acknowledgedRoot || acknowledgedRoot === true;
         a.savedObservation = { phase, proof: proof === undefined ? null : proof, acknowledgedRoot: a.acknowledgedRoot };
-        a.phase = phase;
-      });
+        a.phase = phase; if (was !== null && canonicalJson(a) === was) return CHECKED_READ;
+      }, { key, fenced: fence === true || fence === 'reclaim' ? token : undefined });
     },
     /**
      * Replace the whole group of the attempt `token` with the observed complete set, remove the attempt, and bump the
@@ -2541,7 +2546,7 @@ function openManagedBindings({ workspaceDir, environment, appUniqueName, solutio
      * publish goes through the same fenced transport as the original (markRowEffectDispatch seals it dispatched before
      * it leaves, once): a publish that was, or may have been, dispatched is never claimed again. Answers { epoch }.
      */
-    claimUnsentRowEffect({ token, kind, id } = {}) {
+    claimUnsentRowEffect({ token, kind, id } = {}, key) {
       if (kind !== 'rule-state') throw storeError(CODES.notSettled, `claimUnsentRowEffect claims a rule's state only, not a ${kind}`);
       let epoch = null;
       mutate((env, disk, spend) => {
@@ -2559,7 +2564,7 @@ function openManagedBindings({ workspaceDir, environment, appUniqueName, solutio
         a.phase = 'sending';
         epoch = a.sendWindow.epoch;
       });
-      return { epoch };
+      require('./managed-epoch-hold.js').arm(ctx, token, epoch, state.envelope.revision, key); return { epoch };
     },
     /**
      * Claim the ONE value row of an unfinished environment-variable create that its own record proves was never
@@ -3070,7 +3075,7 @@ function openManagedBindings({ workspaceDir, environment, appUniqueName, solutio
      * maker's deactivation, say) is never undone by sending it again. Any other unsettled effect of the same kind on the
      * row is refused.
      */
-    recordWorkflowEffect(effect) {
+    recordWorkflowEffect(effect, key) {
       const rec = effectRecord(effect);
       const same = (e) => canonicalJson([e.attemptToken, e.baseGeneration, e.family, e.key, e.rowId, e.effect, e.request, e.desiredSha256, e.desiredState, e.expectedVersion])
         === canonicalJson([rec.attemptToken, rec.baseGeneration, rec.family, rec.key, rec.rowId, rec.effect, rec.request, rec.desiredSha256, rec.desiredState, rec.expectedVersion]);
@@ -3084,30 +3089,50 @@ function openManagedBindings({ workspaceDir, environment, appUniqueName, solutio
         if (open.length === 1 && open[0].state === 'definitely-unsent' && open[0].dispatchToken === null && same(open[0])) { reused = clone(open[0]); return; }
         if (open.length) throw storeError(CODES.pending, `the workflow row ${rec.rowId} already has an unsettled ${rec.effect} effect`);
         env.workflowEffects.push(rec);
-      });
+      }, { key });
       return reused || clone(rec);
     },
-    markEffectDispatching(token, dispatchToken) {
-      tokenField(dispatchToken, 'the dispatch token');
+    markEffectDispatching(token, dispatchToken, key, claim) {
+      // Keyed, the claim is proved inside this change, under its lease (managed-epoch-hold.js markClaim); unkeyed, as ever.
+      tokenField(dispatchToken, 'the dispatch token'); const own = key === undefined && claim === undefined ? null : require('./managed-epoch-hold.js').markClaim(key, claim, (why) => storeError(CODES.notSettled, why));
       mutate((env, disk, spend) => {
-        const e = env.workflowEffects.find((x) => x.token === token);
-        if (!e || e.state !== 'definitely-unsent') throw storeError(CODES.notSettled, 'the workflow effect is not waiting to be sent');
+        const e = env.workflowEffects.find((x) => x.token === token); if (!e || e.state !== 'definitely-unsent') throw storeError(CODES.notSettled, 'the workflow effect is not waiting to be sent');
+        if (own && !own.owns(checkEffectOwner(env, disk, e), e)) throw storeError(CODES.pending, 'the workflow effect is not one its claim may send now; nothing was written');
         spend(e.attemptToken);
-        e.state = 'dispatching';
-        e.dispatchToken = dispatchToken;
-      });
+        e.state = 'dispatching'; e.dispatchToken = dispatchToken;
+      }, own ? { key, fenced: own.token } : { key });
     },
-    noteEffectOutcome(token, outcome) {
+    /**
+     * Note what the answer to an effect's dispatch says (see lib/workflow-effect-context.js). `expect` — `{ dispatchToken }`
+     * — comes from the explicit write gates (engine/gates/gate-run.js) and the ambient gate's 412 note: the outcome is
+     * then noted only while the effect is still dispatching under that very dispatch and its attempt is still pending at
+     * the effect's generation, in the same change that writes it; otherwise (the effect committed away, too) nothing is
+     * written and CODES.outcomeStale is thrown (the reply came after another dispatch, note, confirmation or attempt, and
+     * must not overwrite what that recorded — a late 412 must not make an unconfirmed effect sendable again). That is
+     * decided before the precondition below, so a record that moved on answers outcomeStale, the reply's lateness,
+     * rather than CODES.notSettled, which the gates keep as a failure. Without `expect` the transition is what it always was.
+     */
+    noteEffectOutcome(token, outcome, expect, key) {
       if (outcome !== 'definite-no-start' && outcome !== 'unconfirmed') throw storeError(CODES.notSettled, `unknown effect outcome ${outcome}`);
+      if (expect !== undefined && !(isObj(expect) && nonempty(expect.dispatchToken))) throw storeError(CODES.notSettled, 'an expected dispatch names its dispatch token');
       mutate((env, disk, spend) => {
         const e = env.workflowEffects.find((x) => x.token === token);
+        if (expect !== undefined) {
+          // A named dispatch was minted by a successful mark, so a missing effect was committed away: the answer is late.
+          if (!e) throw storeError(CODES.outcomeStale, 'the workflow effect this answer is for is no longer recorded');
+          const a = findAttempt(env, e.attemptToken);
+          const pending = !!a && a.family === e.family && a.key === e.key && a.baseGeneration === e.baseGeneration;
+          if (e.state !== 'dispatching' || e.dispatchToken !== expect.dispatchToken || !pending) {
+            throw storeError(CODES.outcomeStale, 'the workflow effect is no longer the dispatch this answer is for');
+          }
+        }
         if (!e || !UNCERTAIN.has(e.state)) throw storeError(CODES.notSettled, 'the workflow effect was not dispatched');
         spend(e.attemptToken);
         if (outcome === 'definite-no-start') { e.state = 'definitely-unsent'; e.dispatchToken = null; } else e.state = 'unconfirmed';
-      });
+      }, { key });
     },
     /** A fresh read proved the effect's desired body (create, body) or state on its row: confirm it without sending again. */
-    confirmEffect(token, { observedSha256, observedState } = {}) {
+    confirmEffect(token, { observedSha256, observedState } = {}, key) {
       mutate((env, disk, spend) => {
         const e = env.workflowEffects.find((x) => x.token === token);
         // A fulfilled change was never sent by this attempt, so it is never called confirmed (a confirmed effect claims
@@ -3117,7 +3142,7 @@ function openManagedBindings({ workspaceDir, environment, appUniqueName, solutio
         const proved = e.effect === 'state' ? observedState === e.desiredState : observedSha256 === e.desiredSha256;
         if (!proved) throw storeError(CODES.notSettled, 'the observed workflow row does not prove the effect');
         e.state = 'confirmed';
-      });
+      }, { key });
     },
     /**
      * A state change this attempt never sent (definitely-unsent, no dispatch token) whose desired state a fresh read
@@ -3158,7 +3183,7 @@ function openManagedBindings({ workspaceDir, environment, appUniqueName, solutio
      * unsent and never dispatched is fulfilled in place; any other unsettled state effect on the row is refused.
      * Answers the fulfilled (or answered) record.
      */
-    recordFulfilledEffect(effect, { observedState, observedVersion } = {}) {
+    recordFulfilledEffect(effect, { observedState, observedVersion } = {}, key) {
       const rec = effectRecord(effect);
       if (rec.effect !== 'state') throw storeError(CODES.notSettled, 'only a state change can be found fulfilled without sending it');
       let out = null;
@@ -3178,7 +3203,7 @@ function openManagedBindings({ workspaceDir, environment, appUniqueName, solutio
         fulfilInto(rec, observedState, observedVersion);
         env.workflowEffects.push(rec);
         out = clone(rec);
-      });
+      }, { key });
       return out;
     },
     // The barrier operations, forwarded so one handle carries the whole contract of a managed feature.

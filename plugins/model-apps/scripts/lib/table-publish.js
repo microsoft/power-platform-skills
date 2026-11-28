@@ -11,10 +11,10 @@
 // nothing says the app holds a form or a chart of them.
 // Both go through the raw client the build already uses for table metadata (`provision.dataverse`): the SDK's artifact publish names a table only through
 // a form, view or chart it holds in its workspace, and a table the build did not change has none.
-const { collectionRows, readAppComponentInventory, TABLE_NAME } = require('./app-components.js');
+const { collectionRows, readAppComponentInventory, TABLE_NAME } = require('../../engine/features/app/app-components.js');
 const { sitemapEntityTables } = require('./app-spec.js');
 const { odataLit } = require('./odata.js');
-const { postPublishXml } = require('./publish-xml.js');
+const { postPublishXml } = require('../../engine/codec/publish-xml.js');
 
 // Lower-case logical names, each once, in the order given; a name that cannot be a table's is left out. `add` and `list` of one collection.
 function namesCollector() {
@@ -128,17 +128,17 @@ const tablesPublishXml = (names) => `<importexportxml><entities>${names.map((t) 
 // Reported by value, never thrown: the callers publish what a maker saved or what a label repair changed, none of which may stop a build. The
 // client answers `{ status, body }` and does not throw on an HTTP error (lib/sdk-http-client.js); a transport failure does throw. The client
 // sends a publish once, so a refusal — the customization lock's 429 included — is reported as it came; a deadlock victim is sent again by
-// postPublishXml (lib/publish-xml.js). A refusal's platform text, when it gives one, is kept: `{ "error": { "code": "0x80040217", "message": "..." } }`.
+// the client alone (lib/sdk-http-client.js; see engine/codec/publish-xml.js). A refusal's platform text, when it gives one, is kept: `{ "error": { "code": "0x80040217", "message": "..." } }`.
 // `facts: true` adds `facts` to a failure: the answer's status, its `error.code` and a thrown failure's `code`, as they came and UNCHECKED. A caller
 // that must not print the platform's text (a build with commandStates) words the failure from them alone, through a formatter that checks each
 // (lib/command-state-contract.js serviceAnswerText). Without it the answer is exactly what it always was.
-async function publishTablesXml(client, tables, { sleep, facts = false } = {}) {
+async function publishTablesXml(client, tables, { facts = false } = {}) {
   const names = Array.isArray(tables) ? tables : [];
   if (!names.length) return { ok: true };
   const failed = (reason, answer) => (facts ? { ok: false, reason, facts: answer } : { ok: false, reason });
   if (!client || typeof client.post !== 'function') return failed('no client to publish with', {});
   try {
-    const response = await postPublishXml(client, tablesPublishXml(names), { sleep });
+    const response = await postPublishXml(client, tablesPublishXml(names));
     if (response && response.status >= 200 && response.status < 300) return { ok: true };
     const error = response && response.body && typeof response.body === 'object' ? response.body.error : undefined;
     const said = error && error.message;
@@ -298,8 +298,8 @@ const CHART_COMPONENT = 59;
 // Complete or nothing: a list that left out a table the app holds a form of would let the build publish less than it should without saying so, and a
 // partial list handed back would invite a caller to treat it as the whole. The component list names ids; one that no lookup answers for (a stale
 // component, a record the caller may not read), or that an answer cannot place (no usable table, two different tables), is such a hole.
-// The lookup is in the SAVED layer because the component list is: a form or chart a maker added to the app in the designer and never published is in the
-// list, and a plain read of it, which answers the published layer only, would not find it and would disable the protection of every other table the app holds.
+// Use the SAVED layer to match the current component list: plain lookups may omit draft forms and charts, leaving their tables unprotected.
+// Type-0 dashboard identity is a visibility exception; it does not make plain reads a complete source for all components.
 // Never throws: a build that cannot tell what the app holds publishes only what it changed, and says so (describeUnreadAppComponents).
 async function readAppFormChartTables(sdk, appId) {
   const none = (reason) => ({ ok: false, reason });

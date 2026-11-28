@@ -259,7 +259,7 @@ test('an SDK not made over a guarded client is refused before anything is read',
   assert.doesNotThrow(() => assertThemeReadGuard(sdk));
 });
 
-test('the setting row key must be an active key over the four layer attributes; a proven key is read once per client', async () => {
+test('the setting row key must be an active key over the four layer attributes; a proven key is read once per run', async () => {
   const KEYS = "/EntityDefinitions(LogicalName='appsetting')/Keys";
   const keys = (value, extra) => routes([[KEYS, ok(value, extra)]]);
   const cases = [
@@ -274,9 +274,22 @@ test('the setting row key must be an active key over the four layer attributes; 
     await assert.rejects(assertThemeIdentityConstraint(transport(answers)), (error) => error.code === IDENTITY_UNPROVEN);
   }
   const client = transport(keys([{ LogicalName: 'k', KeyAttributes: [...KEY_ATTRIBUTES].reverse().map((name) => name.toUpperCase()), EntityKeyIndexStatus: 'Active' }]));
-  await assertThemeIdentityConstraint(client);
-  await assertThemeIdentityConstraint(client);
+  // The proof is the run's: one run reads the key once, a second run (a later build or download) reads it again, and a call
+  // with no run to keep it on reads it every time. Nothing is remembered by the module, so nothing carries between runs.
+  const run = { keyProven: false };
+  await assertThemeIdentityConstraint(client, undefined, run);
+  await assertThemeIdentityConstraint(client, undefined, run);
   assert.equal(client.log.length, 1);
+  assert.equal(run.keyProven, true);
+  await assertThemeIdentityConstraint(client, undefined, { keyProven: false });
+  assert.equal(client.log.length, 2);
+  await assertThemeIdentityConstraint(client);
+  await assertThemeIdentityConstraint(client);
+  assert.equal(client.log.length, 4);
+  // A key that is not Active proves nothing on the run either.
+  const inactive = { keyProven: false };
+  await assert.rejects(assertThemeIdentityConstraint(transport(cases[1]), undefined, inactive), (error) => error.code === IDENTITY_UNPROVEN);
+  assert.equal(inactive.keyProven, false);
 });
 
 test('readThemeSettingIdentity observes where the app\'s theme row is now, or refuses a row it cannot place', async () => {
@@ -296,4 +309,73 @@ test('readThemeSettingIdentity observes where the app\'s theme row is now, or re
   await assert.rejects(readThemeSettingIdentity(transport(routes([[`/settingdefinitions`, ok([])]])), APP), (error) => error.code === READ_INCOMPLETE);
   await assert.rejects(readThemeSettingIdentity(transport(routes([[`/settingdefinitions`, definition], [`/appsettings`, ok([], { '@odata.nextLink': `${ROOT}/appsettings?p=2` })]])), APP), (error) => error.code === READ_INCOMPLETE, 'an unjudged first page is not the whole answer');
   await assert.rejects(readThemeSettingIdentity(transport(routes([])), 'not-a-guid'), (error) => error.code === READ_INCOMPLETE);
+});
+
+// The theme runs of one build root, one per base (themeRunsOver): what the engine route keeps where the ambient route keeps a
+// run per SDK (ambientThemeRunFor). A theme left unknown, the setting type and the memberships proven are facts about what was
+// done through ONE base, so they stay with it across leases, retries and the inline verify; the setting row key is a fact about
+// the environment, so the bases answered with the SAME client object (the root's one Dataverse session) share it, and bases
+// answered with different objects (each SDK's own `.dataverse`, which differ even over one HTTP client) share nothing.
+const { themeRunsOver, THEME_BASES } = require('../lib/app-theme-reads.js');
+const themePort = () => Object.freeze({ guarded: () => true, open: (sdk, _descriptor, work) => work({}, sdk) });
+
+test('per-base theme runs: two bases answered with the same client object share the key proof and nothing else; different objects share nothing', () => {
+  const client = {};
+  const ports = { provision: themePort(), sdk: themePort() };
+  const runs = themeRunsOver((base) => ({ reads: ports[base], client }));
+  const provision = runs.open('provision');
+  const solution = runs.open('sdk');
+  assert.notEqual(provision, solution);
+  assert.equal(provision.reads, ports.provision, 'each base reads through its own port');
+  assert.equal(solution.reads, ports.sdk);
+  provision.unknown.add(APP);
+  provision.members.add(ROW);
+  provision.settingType = 12345;
+  assert.deepEqual([solution.unknown.size, solution.members.size, solution.settingType], [0, 0, undefined], 'what one base did is not the other\'s');
+  assert.equal(solution.keyProven, false);
+  provision.keyProven = true;
+  assert.equal(solution.keyProven, true, 'the key proven through one base is proven for the other base over the same client');
+  // Two SDKs made over one HTTP client still have two `.dataverse` objects: a binder that answers those shares nothing.
+  const sdks = { provision: { dataverse: {} }, sdk: { dataverse: {} } };
+  const apart = themeRunsOver((base) => ({ reads: ports[base], client: sdks[base].dataverse }));
+  apart.open('provision').keyProven = true;
+  assert.equal(apart.open('sdk').keyProven, false, 'bases answered with different client objects share no key proof');
+  assert.equal(themeRunsOver((base) => ({ reads: ports[base], client })).open('sdk').keyProven, false, 'another root keeps its own proof');
+});
+
+test('per-base theme runs: a second open of a base, as a retry or the inline verify makes it, gets the same run; its port is asked once', () => {
+  const asked = [];
+  const runs = themeRunsOver((base) => { asked.push(base); return { reads: themePort(), client: {} }; });
+  const first = runs.open('provision');
+  first.unknown.add(APP);
+  const again = runs.open('provision');
+  assert.equal(again, first, 'the same run, so a theme left unknown is not set again and a proven key is not read again');
+  assert.deepEqual(asked, ['provision']);
+  assert.ok(Object.isFrozen(runs));
+  assert.deepEqual([...THEME_BASES], ['provision', 'sdk']);
+});
+
+test('per-base theme runs: an open of a base made while that base\'s first open is still being made gets the same run', () => {
+  const inner = [];
+  let depth = 0;
+  let runs;
+  runs = themeRunsOver((base) => { if (depth < 2) { depth += 1; inner.push(runs.open(base)); } return { reads: themePort(), client: {} }; });
+  const outer = runs.open('provision');
+  assert.equal(inner.length, 2);
+  for (const run of inner) assert.equal(run, outer, 'one run per base, whichever open finished first');
+  assert.equal(runs.open('provision'), outer);
+});
+
+test('per-base theme runs: a base name that is not the root\'s, or a port that is not one, is refused and nothing is made', () => {
+  let asked = 0;
+  const runs = themeRunsOver(() => { asked += 1; return { reads: themePort(), client: {} }; });
+  for (const base of ['solution', 'Provision', 'provisionSdk', '', undefined, null, 1, {}, { toString: () => 'provision' }, ['provision'], Symbol('provision'), 'constructor', '__proto__', 'hasOwnProperty']) {
+    assert.throws(() => runs.open(base), (error) => error instanceof TypeError && /theme run/.test(error.message), String(typeof base === 'symbol' ? 'symbol' : JSON.stringify(base)));
+  }
+  assert.equal(asked, 0, 'no port was asked for a name that is not a base');
+  const answers = [undefined, null, {}, { reads: {} }, { reads: { guarded: () => true } }, { reads: { guarded: () => true, open: () => {} } }];
+  const broken = themeRunsOver(() => answers.shift());
+  for (let i = 0; i < 6; i += 1) assert.throws(() => broken.open('provision'), TypeError, 'a port that is not a frozen { guarded, open } is refused');
+  assert.throws(() => themeRunsOver(undefined), TypeError);
+  assert.ok(runs.open('provision'), 'a refusal leaves the registry usable');
 });

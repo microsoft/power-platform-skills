@@ -90,7 +90,7 @@ function downloadSdk({
         return { status: 200, body: { value: draft
           ? [{ sitemapid: SITEMAP, sitemapxml: publishedXml, componentstate: 0 }, current] : [current] } };
       }
-      // The --include-capabilities reads (lib/date-behavior.js, lib/schema-feature-contract.js readTableFlags), answered per table.
+      // The --include-capabilities reads (engine/features/tables/date-behavior.js, engine/features/tables/schema-feature-contract.js readTableFlags), answered per table.
       const capability = /^\/EntityDefinitions\(LogicalName='([^']+)'\)(\/Attributes\/Microsoft\.Dynamics\.CRM\.DateTimeAttributeMetadata)?\?\$select=(IsDuplicateDetectionEnabled|LogicalName,DateTimeBehavior)/.exec(url);
       if (capability && capabilityReads) {
         calls.push({ capability: `${capability[2] ? 'dates' : 'flags'} ${capability[1]}` });
@@ -543,9 +543,9 @@ test('a downloaded secured column asks for 2.21.0 without the flag, and a higher
   assert.equal(kept.result.spec.minimumPluginVersion, '2.24.0');
 });
 
-// app.theme (Preview). lib/app-theme.js downloadAppTheme (its reads are pinned in app-theme*.test.js) is replaced by an
+// app.theme (Preview). engine/features/app/app-theme.js downloadAppTheme (its reads are pinned in app-theme*.test.js) is replaced by an
 // answer; what is pinned is where runDownload asks for it, and what it writes, refuses or exports with that answer.
-const appTheme = require('../lib/app-theme.js');
+const appTheme = require('../../engine/features/app/app-theme.js');
 const OWN_LOGO = 'contoso_/images/logo.svg';
 const themeAnswer = (t, answer) => {
   const asked = [];

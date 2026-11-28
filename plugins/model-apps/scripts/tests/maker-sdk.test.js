@@ -3,6 +3,10 @@
 // refuses to push a page whose source changed (GENPAGE_COMPILER_UNAVAILABLE), so a script that required the bundle directly would make an
 // instance that fails only when a page is first pushed. This pins the wiring and that no production script goes around it — and the one
 // option the factory adds, `connectivity`, which hands a caller that asks the plugin's Power Apps service client.
+//
+// The 'goes around it' checks read the scripts' text for the bundle's file name. They catch a literal require and a path built from the
+// literal name; they are a guard on the file name, not proof against a load whose name is computed (joined from parts, or read from
+// elsewhere), which no text search can see.
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
@@ -24,14 +28,27 @@ test('an SDK made through lib/maker-sdk.js is given the vendored compiler, lazil
 
 test('lib/maker-sdk.js exports the bundle\'s surface, with createMakerSdk wired', () => {
   const sdk = require('../lib/maker-sdk.js');
-  const bundle = require('../vendor/cds-maker-sdk.cjs');
+  const bundle = require('../lib/sdk-bundle.js');
   for (const name of Object.keys(bundle)) assert.ok(name in sdk, `${name} is exported`);
   assert.notStrictEqual(sdk.createMakerSdk, bundle.createMakerSdk, 'the wired factory, not the bundle\'s');
   assert.strictEqual(sdk.createNodeWorkspaceStorage, bundle.createNodeWorkspaceStorage);
 });
 
-test('no production script requires the SDK bundle itself — only lib/maker-sdk.js does', () => {
-  assert.deepStrictEqual(scriptsMatching(/require\([^)]*vendor\/cds-maker-sdk\.cjs/), ['lib/maker-sdk.js']);
+test('no production script requires the SDK bundle itself — only lib/maker-sdk.js does, through lib/sdk-bundle.js', () => {
+  // But for the hosted core handed to the engine: the Node host's command lines (host/node-command-run.js vendoredSdk) give a read-only
+  // operation the core itself as its SDK port, attested by its bytes, and the engine makes its own SDK from it. Those runs only read —
+  // they never push a page — so the compiler this factory wires is not one they need.
+  assert.deepStrictEqual(scriptsMatching(/require\([^)]*vendor\/cds-maker-sdk[.\w]*\.cjs/), ['host/node-command-run.js', 'lib/sdk-bundle.js']);
+  assert.deepStrictEqual(scriptsMatching(/require\([^)]*sdk-bundle\.js/), ['lib/maker-sdk.js']);
+});
+
+test('the SDK core is loaded by the host alone: no engine module, and no other script, names it in code', () => {
+  // The engine is handed its SDK through the `sdk` port and never loads one (engine/ports/sdk.js); a host composes that port, and
+  // the Node host's command lines take that port from host/node-command-run.js. Naming the file at all is what is pinned — not only a
+  // literal require — so a path built and required later (`require(path.join(..., 'cds-maker-sdk.v2.core.cjs'))`) is caught too.
+  const naming = scriptsMatching(/cds-maker-sdk[.\w]*\.cjs/);
+  assert.deepStrictEqual(naming, ['host/node-command-run.js', 'lib/sdk-bundle.js']);
+  assert.deepStrictEqual(naming.filter((label) => label.startsWith('engine/')), [], 'no engine module loads the SDK');
 });
 
 // --- `connectivity`: the Power Apps service client, for a caller that asks ------------------------------------------------------------

@@ -7,10 +7,10 @@
 // leaves each deployed stage where it is in the process — a stage added or renamed, a step added, renamed, rebound, made required or
 // optional or moved — and REFUSES (with the reason and what to do) any that removes a stage or a step or reorders the stages,
 // applying no stage or step edit of that flow (its Active/Draft state is converged on its own). The platform facts it rests on, and what is
-// still to be measured live, are in lib/bpf-stages.js.
+// still to be measured live, are in engine/features/process-flows/stages.js.
 //
 // Layered like business-process-flows.test.js:
-//   1. the pure plan (lib/bpf-stages.js) — which edits are applied, which refused, and how;
+//   1. the pure plan (engine/features/process-flows/stages.js) — which edits are applied, which refused, and how;
 //   2. the build over an artifact-aware double of the SDK's element surface — what is written, in what order, how it is reported;
 //   3. the change classifier — an edit the build applies is not debt, one it refuses is;
 //   4. the REAL BUNDLE over a fake Dataverse that serves the flow's own XAML — what actually goes over the wire for an Active and a
@@ -26,10 +26,10 @@ const { validateAppSpec } = require('../lib/app-spec.js');
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { bpfDef, runSdkBuild: runSdkBuildInPlace, inspectBpfStages, applyBpfStages } = require('../lib/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
-const { desiredBpfStages, deployedBpfStages, diffBpfStages, describeBpfEdit, describeBpfRefusals } = require('../lib/bpf-stages.js');
-const { classifyChanges } = require('../lib/classify-changes.js');
+const { desiredBpfStages, deployedBpfStages, diffBpfStages, describeBpfEdit, describeBpfRefusals } = require('../../engine/features/process-flows/stages.js');
+const { classifyChanges } = require('../../engine/build/changed-only/classify.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
 const tempDirs = [];
 test.after(() => { for (const d of tempDirs) fs.rmSync(d, { recursive: true, force: true }); });
 const clone = (v) => JSON.parse(JSON.stringify(v));

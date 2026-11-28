@@ -378,7 +378,7 @@ test('a single foreign 1:N keeps its deployed name and a same-environment rebuil
   const events = [];
   await provisionDataModel({
     sdk: buildSdk, provision, runner: makeRunner({ emit: (e) => events.push(e), total: 8 }),
-    spec: built, apply: true, sleep: async () => {},
+    spec: built, apply: true, preResolvedLanguageCode: 1033, sleep: async () => {},
   });
   assert.strictEqual(created, 0);
   assert.ok(events.some((e) => e.status === 'skip' && /legacy_ProjectTask/.test(e.label) && /\(exists\)/.test(e.label)), JSON.stringify(events));

@@ -1,0 +1,438 @@
+{
+  "profile": {
+    "name": "local",
+    "summary": "A maker or developer on their own machine with the plugin, pac and az: everything the CLIs do today."
+  },
+  "capabilities": [
+    "files",
+    "environment",
+    "external",
+    "browser",
+    "compiler",
+    "journal"
+  ],
+  "operations": [
+    {
+      "id": "spec.validate",
+      "summary": "Check an App Spec against the schema and deploy rules, without touching an environment.",
+      "mutates": false,
+      "capabilities": [],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [
+          "spec"
+        ],
+        "properties": {
+          "spec": {
+            "type": "any",
+            "description": "the App Spec as read from app-spec.json (a legacy spec is migrated first)"
+          },
+          "profile": {
+            "type": "string",
+            "enum": [
+              "design",
+              "plan",
+              "deploy",
+              "structural"
+            ],
+            "description": "strictness; default plan (deploy also requires every page to be implemented)"
+          }
+        }
+      }
+    },
+    {
+      "id": "spec.lint",
+      "summary": "Validate and lint an App Spec (schema errors first, then authoring advice), without touching an environment.",
+      "mutates": false,
+      "capabilities": [],
+      "conditionalCapabilities": [
+        {
+          "capability": "files",
+          "when": "appDir is given"
+        }
+      ],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [
+          "spec"
+        ],
+        "properties": {
+          "spec": {
+            "type": "any",
+            "description": "the App Spec as read from app-spec.json"
+          },
+          "profile": {
+            "type": "string",
+            "description": "validation strictness: design, plan (default), deploy or structural"
+          },
+          "appDir": {
+            "type": "string",
+            "description": "the app folder; when given, page source files are checked to exist"
+          }
+        }
+      }
+    },
+    {
+      "id": "spec.render",
+      "summary": "Render an App Spec for review: the whole-app preview, form wireframes, or the design document.",
+      "mutates": false,
+      "capabilities": [],
+      "conditionalCapabilities": [
+        {
+          "capability": "environment",
+          "when": "view is doc and envUrl is given"
+        }
+      ],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [
+          "spec",
+          "view"
+        ],
+        "properties": {
+          "spec": {
+            "type": "any",
+            "description": "the App Spec as read from app-spec.json (a legacy spec is migrated first)"
+          },
+          "view": {
+            "type": "string",
+            "enum": [
+              "app",
+              "form",
+              "doc"
+            ],
+            "description": "app (whole-app preview), form (form wireframes) or doc (design document)"
+          },
+          "entity": {
+            "type": "string",
+            "description": "form view only: the table whose forms to draw (default: every form)"
+          },
+          "envUrl": {
+            "type": "string",
+            "description": "doc view only: the environment whose app roles to read and label the document with"
+          }
+        }
+      }
+    },
+    {
+      "id": "app.plan",
+      "summary": "Plan a build of an App Spec (dry run): list what would be created or changed, without changing anything.",
+      "mutates": false,
+      "capabilities": [
+        "files"
+      ],
+      "conditionalCapabilities": [
+        {
+          "capability": "environment",
+          "when": "the plan is live (options.livePlan is not false)"
+        }
+      ],
+      "features": "spec",
+      "input": {
+        "type": "object",
+        "required": [
+          "spec",
+          "env",
+          "workspaceDir",
+          "options"
+        ],
+        "properties": {
+          "spec": {
+            "type": "any",
+            "description": "the App Spec, migrated to schemaVersion 2"
+          },
+          "env": {
+            "type": "string",
+            "description": "the environment URL the plan is for"
+          },
+          "workspaceDir": {
+            "type": "string",
+            "description": "the app workspace (baseline and snapshots are read from it, never written by a plan)"
+          },
+          "languageCode": {
+            "type": "any",
+            "description": "an explicit authoring language (LCID), when given"
+          },
+          "changedOnly": {
+            "type": "boolean",
+            "description": "plan the changed-only fast path"
+          },
+          "acknowledgeQuarantined": {
+            "type": "string",
+            "description": "the --acknowledge-quarantined-configuration value: the quarantine ids the maker accepts, as given"
+          },
+          "options": {
+            "type": "object",
+            "description": "the build options of a dry run (phases, livePlan, approvals …), a closed list; apply is absent or false"
+          }
+        }
+      }
+    },
+    {
+      "id": "app.verify",
+      "summary": "Verify a deployed app against its App Spec: report what is present, missing or could not be checked.",
+      "mutates": false,
+      "capabilities": [
+        "environment",
+        "files"
+      ],
+      "conditionalCapabilities": [],
+      "features": "spec",
+      "input": {
+        "type": "object",
+        "required": [
+          "spec",
+          "env",
+          "specPath",
+          "workspaceDir"
+        ],
+        "properties": {
+          "spec": {
+            "type": "any",
+            "description": "the App Spec as read from app-spec.json (a legacy spec is migrated first)"
+          },
+          "env": {
+            "type": "string",
+            "description": "the environment URL to verify"
+          },
+          "specPath": {
+            "type": "string",
+            "description": "where the spec was read from; relative content paths resolve against its folder"
+          },
+          "workspaceDir": {
+            "type": "string",
+            "description": "the app workspace whose baseline and managed bindings are read"
+          },
+          "languageCode": {
+            "type": "any",
+            "description": "the authoring language the build used (LCID), when given"
+          },
+          "inspectComponents": {
+            "type": "boolean",
+            "description": "also inspect command-bar controls"
+          }
+        }
+      }
+    },
+    {
+      "id": "app.read",
+      "summary": "Read a deployed model-driven app back into an App Spec, and publish it with its page tree into the output folder.",
+      "mutates": false,
+      "capabilities": [],
+      "conditionalCapabilities": [],
+      "features": "spec",
+      "native": true,
+      "input": {
+        "type": "object",
+        "required": [
+          "app"
+        ],
+        "properties": {
+          "app": {
+            "type": "string",
+            "description": "the app to read: its id (GUID), its unique name, or an unambiguous display name"
+          },
+          "languageCode": {
+            "type": "any",
+            "description": "the language (LCID) to read the navigation titles in; else the one the earlier spec pins, else the environment's base language"
+          },
+          "allowLossy": {
+            "type": "boolean",
+            "description": "publish a spec that drops sitemap subareas it could not round-trip"
+          },
+          "resetPageKeys": {
+            "type": "boolean",
+            "description": "give a fresh key to each page the earlier spec keys ambiguously"
+          },
+          "includeCapabilities": {
+            "type": "boolean",
+            "description": "also read the app's capabilities (its theme among them)"
+          }
+        }
+      }
+    },
+    {
+      "id": "app.teardown.plan",
+      "summary": "Preview a teardown: list what removing an App Spec's app would delete, reading the environment and changing nothing.",
+      "mutates": false,
+      "capabilities": [],
+      "conditionalCapabilities": [],
+      "features": "spec",
+      "native": true,
+      "input": {
+        "type": "object",
+        "required": [
+          "spec"
+        ],
+        "properties": {
+          "spec": {
+            "type": "any",
+            "description": "the App Spec as read from app-spec.json (a legacy spec is migrated first)"
+          }
+        }
+      }
+    }
+  ],
+  "features": [
+    {
+      "key": "schemaVersion",
+      "summary": "App Spec schema version"
+    },
+    {
+      "key": "minimumPluginVersion",
+      "summary": "lowest plugin release the spec needs"
+    },
+    {
+      "key": "languageCode",
+      "summary": "authoring language of the labels"
+    },
+    {
+      "key": "solution",
+      "summary": "the solution and publisher the app lives in"
+    },
+    {
+      "key": "app",
+      "summary": "the model-driven app record"
+    },
+    {
+      "key": "appShell",
+      "summary": "navigation (site map) and app shell"
+    },
+    {
+      "key": "design",
+      "summary": "design contract (theme, branding)"
+    },
+    {
+      "key": "personas",
+      "summary": "personas, their jobs and security roles"
+    },
+    {
+      "key": "roleGrants",
+      "summary": "privileges granted to existing security roles"
+    },
+    {
+      "key": "entities",
+      "summary": "tables and columns"
+    },
+    {
+      "key": "fieldSecurityProfiles",
+      "summary": "field security profiles (who may read or change secured columns)"
+    },
+    {
+      "key": "globalChoices",
+      "summary": "global choices"
+    },
+    {
+      "key": "relationships",
+      "summary": "table relationships"
+    },
+    {
+      "key": "forms",
+      "summary": "main and quick-create forms"
+    },
+    {
+      "key": "views",
+      "summary": "views"
+    },
+    {
+      "key": "charts",
+      "summary": "charts"
+    },
+    {
+      "key": "dashboards",
+      "summary": "dashboards"
+    },
+    {
+      "key": "businessRules",
+      "summary": "business rules"
+    },
+    {
+      "key": "businessProcessFlows",
+      "summary": "business process flows"
+    },
+    {
+      "key": "duplicateDetectionRules",
+      "summary": "duplicate detection rules"
+    },
+    {
+      "key": "commands",
+      "summary": "command bar buttons"
+    },
+    {
+      "key": "commandStates",
+      "summary": "command visibility and enable rules"
+    },
+    {
+      "key": "webResources",
+      "summary": "web resources"
+    },
+    {
+      "key": "pages",
+      "summary": "generative pages"
+    },
+    {
+      "key": "sampleData",
+      "summary": "sample records"
+    },
+    {
+      "key": "ai",
+      "summary": "AI features (Copilot, prompts)"
+    },
+    {
+      "key": "environmentVariables",
+      "summary": "environment variables (protected configuration)"
+    },
+    {
+      "key": "connectionReferences",
+      "summary": "connection references (protected configuration)"
+    },
+    {
+      "key": "customApis",
+      "summary": "Custom APIs (protected configuration)"
+    },
+    {
+      "key": "configurationIdentity",
+      "summary": "identity of protected configuration items"
+    },
+    {
+      "key": "createIdentity",
+      "summary": "deterministic ids for created components"
+    },
+    {
+      "key": "forms.declared",
+      "summary": "managed form layouts (reconcile: declared)"
+    },
+    {
+      "key": "dashboards.declared",
+      "summary": "managed dashboards (reconcile: declared)"
+    },
+    {
+      "key": "businessRules.declared",
+      "summary": "managed business rules (reconcile: declared)"
+    },
+    {
+      "key": "businessProcessFlows.declared",
+      "summary": "managed business process flows (reconcile: declared)"
+    },
+    {
+      "key": "views.declared",
+      "summary": "managed views (reconcile: declared)"
+    },
+    {
+      "key": "charts.declared",
+      "summary": "managed charts (reconcile: declared)"
+    },
+    {
+      "key": "webResources.declared",
+      "summary": "managed web resource content (reconcile: declared)"
+    },
+    {
+      "key": "commands.managed",
+      "summary": "managed command bars (keyed commands)"
+    }
+  ]
+}

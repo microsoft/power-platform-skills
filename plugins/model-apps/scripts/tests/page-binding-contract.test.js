@@ -85,7 +85,7 @@ test('declared Custom API kinds: discovery and validation use one immutable pure
   }
   visit(require.cache[require.resolve('../lib/page-bindings.js')]);
   assert.ok(!visited.has(require.resolve('../list-custom-apis.js')), 'production statability never loads the CLI entry point');
-  assert.deepStrictEqual(require.cache[require.resolve('../lib/custom-api-kinds.js')].children, []);
+  assert.deepStrictEqual(require.cache[require.resolve('../../engine/contract/custom-api-kinds.js')].children, []);
 });
 
 test('declared Custom API kinds: both App Spec references agree with the runtime vocabulary', () => {

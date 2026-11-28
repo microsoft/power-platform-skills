@@ -14,7 +14,7 @@
 // app's id; the lock file names are derived from that name exactly as a build derives them from its spec, so both name the same file. An app whose
 // name cannot be read is refused before anything is written (fail closed: an edit under no lease is the race this exists to stop).
 const { acquireAppPagesLease, applyWorkspaceOf, withAppBuildLease } = require('./app-operation-lease.js');
-const { genpageError } = require('./page-content.js');
+const { genpageError } = require('../../engine/features/pages/content.js');
 
 const GENPAGE_APP_LEASE_UNRESOLVED = 'GENPAGE_APP_LEASE_UNRESOLVED';
 

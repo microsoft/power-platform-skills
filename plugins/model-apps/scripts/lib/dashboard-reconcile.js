@@ -69,7 +69,7 @@
 //
 // Publication goes through ONE adapter (publishDeclaredDashboard) over publishManagedScope: one permit, one scope, the
 // dashboard's own id in a `<dashboard>` envelope. Its layers are read by the shared `dashboard` reader of
-// lib/managed-layer-readers.js, so the publication debt records the hash that reader answers (systemFormRootLayerSha256:
+// engine/features/managed/layer-readers.js, so the publication debt records the hash that reader answers (systemFormRootLayerSha256:
 // content, type and table).
 // A layer read that fails there is a hold for the run, never a retry.
 //
@@ -86,9 +86,9 @@ const {
   pushIfChanged,
   normalizeGuid,
   rulesOf,
-} = require('./reconcile-common.js');
-const { hasUnsyncedEdits } = require('./unsynced-edits.js');
-const { readRetainedCopy } = require('./dashboard-recovery-workspace.js');
+} = require('../../engine/contract/declared-reconcile.js');
+const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
+const { readRetainedCopy, runnerOf, permitFacet, createWiring, retainedAdoption, unsentCopyMessage, requestRetainedDigest, requireRetainedPresent, unknownWriteMessage } = require('./dashboard-recovery-workspace.js');
 const { expectedCreateBody } = require('./create-request-body.js');
 // Loaded lazily, by the one accessor below: reseedBag runs only for a declared dashboard's create, and a default build must not
 // load the stable-identity modules (creates-port.test.js walks every require edge of the default build).
@@ -96,23 +96,14 @@ const identity = () => require('./creates-identity.js');
 const { rootCreateAcknowledged: storeRootCreateAcknowledged, dashboardCreateAcknowledged } = require('./managed-bindings.js');
 const contract = require('./managed-feature-contract.js');
 const { runManagedFeature, publishManagedScope, CREATION_RECORD_UNSETTLED, PUBLICATION_UNVERIFIED, PUBLICATION_REFUSED } = contract;
-const { readSystemFormPublication, readSystemFormRootPresence, systemFormRootLayerSha256 } = require('./systemform-published.js');
+const { readSystemFormPublication, readSystemFormRootPresence, systemFormRootLayerSha256 } = require('../../engine/features/forms/systemform-published.js');
 const { normalizeLanguageCode } = require('./app-spec.js');
-const { LAYER_READERS } = require('./managed-layer-readers.js');
+const { LAYER_READERS } = require('../../engine/features/managed/layer-readers.js');
 
 const KIND = 'dashboard';
 const TILE_KIND = 'dashboard-tile';
 const PROOF_SCHEMA = 'dashboard-v1';
-const KEY_RE = /^[A-Za-z0-9_.-]{1,64}$/;
-// The <parameters> a spec tile AUTHORS, per tile type. The rest of what dashboardComponent emits (IsUserView,
-// ChartGridMode, RecordsPerPage) are creation defaults: owning them would reset a maker's per-tile settings on
-// every rebuild.
-const OWNED_PARAMS = {
-  chart: ['TargetEntityType', 'ViewId', 'VisualizationId'],
-  list: ['TargetEntityType', 'ViewId'],
-  iframe: ['Url'],
-  webresource: ['WebResourceName'],
-};
+const { OWNED_PARAMS, lc, isDeclaredDashboard, dashboardKey, validateDeclaredDashboard } = require('../../engine/contract/dashboard-reconcile.js');
 const GUID_PARAMS = new Set(['ViewId', 'VisualizationId']);
 // Catalog locators of a dashboard's children (creates-capabilities.js CHILD_KINDS).
 const SEED_TAB = 'seed-tab';
@@ -127,13 +118,10 @@ const tileChildren = (tileKey) => [
   { locator: controlLocator(tileKey), childKind: 'dashboardControl', keyParts: [tileKey, 'control'] },
   { locator: cellLocator(tileKey), childKind: 'dashboardCell', keyParts: [tileKey, 'cell'] },
 ];
-
-const lc = (s) => String(s == null ? '' : s).toLowerCase();
 const bareId = (id) => String(id == null ? '' : id).replace(/[{}]/g, '').toLowerCase();
 const braced = (id) => `{${bareId(id)}}`;
 const sha = (value) => crypto.createHash('sha256').update(canonicalJson(value)).digest('hex');
 const isNotFound = (err) => !!err && (err.statusCode === 404 || err.status === 404);
-const positiveInt = (v) => Number.isInteger(v) && v > 0;
 // A declared dashboard is a GLOBAL one: the SDK reads a row's `objecttypecode` into `entityLogicalName`, null for
 // "none" and the table's logical name for a dashboard that belongs to a table.
 const isGlobal = (art) => !!art && (art.entityLogicalName === null || art.entityLogicalName === undefined);
@@ -147,44 +135,6 @@ function stop(code, message, details = {}) {
 // The maker's workspace SDK: the scope's source when the settle has a workspace scope (dashboard-recovery-workspace.js),
 // whose `currentSdk` may be an isolated one; the settle's own SDK otherwise.
 const sourceSdkOf = (s) => (s.workspaceScope && s.workspaceScope.sourceSdk) || s.sdk;
-
-function isDeclaredDashboard(d) {
-  return !!d && d.reconcile === 'declared';
-}
-
-function dashboardKey(dashboard) {
-  return dashboard && typeof dashboard.key === 'string' && dashboard.key ? dashboard.key : lc(String((dashboard && dashboard.name) || '').trim());
-}
-
-/** Shape errors of a declared dashboard (validation surfaces the same list). */
-function validateDeclaredDashboard(dashboard) {
-  const errors = [];
-  const seen = new Set();
-  const pinnedIds = new Map();
-  if (dashboard && dashboard.description !== undefined && typeof dashboard.description !== 'string') {
-    errors.push('description must be a string; omit it to keep the live description, or set "" to clear it');
-  }
-  const tiles = dashboard && Array.isArray(dashboard.tiles) ? dashboard.tiles : [];
-  if (!tiles.length) errors.push('tiles[] is required in declared mode');
-  tiles.forEach((t, i) => {
-    const at = `tiles[${i}]`;
-    if (!t || typeof t.key !== 'string' || !KEY_RE.test(t.key)) errors.push(`${at}: key is required in declared mode (letters, digits, '_', '.', '-'; at most 64)`);
-    else if (seen.has(t.key)) errors.push(`${at}: key '${t.key}' is used twice`);
-    else seen.add(t.key);
-    if (t && t.componentId !== undefined && !normalizeGuid(t.componentId)) errors.push(`${at}: componentId must be a GUID`);
-    else if (t && t.componentId !== undefined) {
-      const cid = normalizeGuid(t.componentId);
-      if (pinnedIds.has(cid)) errors.push(`${at}: componentId '${cid}' is already pinned by tiles[${pinnedIds.get(cid)}]; one control belongs to one key`);
-      else pinnedIds.set(cid, i);
-    }
-    if (t && !OWNED_PARAMS[t.type]) errors.push(`${at}: type must be one of ${Object.keys(OWNED_PARAMS).join('|')}`);
-    if (t && t.name !== undefined && (typeof t.name !== 'string' || !t.name)) errors.push(`${at}: name must be a non-empty string when set`);
-    for (const span of ['colspan', 'rowspan']) {
-      if (t && t[span] !== undefined && !positiveInt(t[span])) errors.push(`${at}: ${span} must be a positive integer when set`);
-    }
-  });
-  return errors;
-}
 
 /** Owned value of a parameter, normalized the way the platform compares it. */
 function paramValue(name, value) {
@@ -312,7 +262,9 @@ function projectionSha256(root, tiles) {
 
 // The cell attributes a declared tile authors: its spans. The semantic projection compares them.
 const AUTHORED_CELL_ATTRS = new Set(['colspan', 'rowspan']);
-// The SDK's default language (its DEFAULT_LCID): the label a tile's name is read from when the caller names no other.
+// The label a tile's name is read from when a READER names no language (verify and download read with an SDK made without one).
+// A read only: a proof recorded in another language then does not match, so the dashboard is reported not proved, never passed.
+// A settle never uses it: it refuses without a resolved language (settleDeclaredDashboard, dashboardAdapter).
 const DEFAULT_LCID = 1033;
 
 const mapChildren = (el, fn) => ({ ...el, c: (el.c || []).map((ch) => (ch && ch.node ? { ...ch, node: fn(ch.node) } : fn(ch))) });
@@ -616,7 +568,7 @@ function appendKeepsLayout(live, intended, additionIds, managedTypes, languageCo
  *   managed       the managed tiles by key and bare control id, [{ key, id }];
  *   seedIds       [tabId, sectionId] of the catalog seed for a dashboard this build created, [] otherwise. When given,
  *                 the seed tab and section must each be on exactly one element of their role, the section in the tab;
- *   languageCode  the SDK's language (sdk.languageCode; 1033 when omitted): which label a tile's name is read from.
+ *   languageCode  the SDK's language (sdk.languageCode; DEFAULT_LCID when omitted): which label a tile's name is read from.
  * Answers:
  *   root                { name, dashboardType, global, description } as read. Both hashes are of the root as read, so a
  *                       table-scoped or non-Standard root never matches a committed proof (always Standard and global),
@@ -747,14 +699,25 @@ const snapshotSha256 = (art) => sha(JSON.parse(JSON.stringify({
   layoutType: art.layoutType, components: art.components, bag: art.bag,
 })));
 
-/** The SDK's own dashboard adapter (the functions its fetch and push use); throws `dashboard-unreadable` without it. */
-function dashboardAdapter(sdk, key) {
-  const reg = sdk && sdk.registrations && typeof sdk.registrations.get === 'function' ? sdk.registrations.get(KIND) : null;
-  const adapter = reg && reg.adapter;
-  if (!adapter || ['toArtifact', 'fromArtifact', 'createDefault'].some((f) => typeof adapter[f] !== 'function')) {
+/**
+ * The SDK's own dashboard row codec — the functions its fetch and push use, exported from the bundle root (readDashboardRow,
+ * writeDashboardRow, defaultDashboard) — bound to `languageCode`: the language a tile's caption is written and read in. The
+ * SDK requires one, and so does this: a dashboard is never modelled in a language nobody resolved (on an organization whose
+ * base language is not English a guessed 1033 would model captions the write does not make). Throws `dashboard-unreadable`
+ * when the bundle has no codec or the language is not a language code.
+ */
+function dashboardAdapter(languageCode, key) {
+  const bundle = require('./maker-sdk.js');
+  const lcid = normalizeLanguageCode(languageCode);
+  if (lcid === null) throw stop('dashboard-unreadable', `no language was resolved to read and write dashboard "${key}" in, so it cannot be proved against its saved row`);
+  if (['readDashboardRow', 'writeDashboardRow', 'defaultDashboard'].some((f) => typeof bundle[f] !== 'function')) {
     throw stop('dashboard-unreadable', `the SDK offers no reader and writer of a dashboard row, so dashboard "${key}" cannot be proved against its saved row`);
   }
-  return adapter;
+  return {
+    toArtifact: (row) => bundle.readDashboardRow(row, lcid),
+    fromArtifact: (art) => bundle.writeDashboardRow(art, lcid),
+    createDefault: (definition) => bundle.defaultDashboard(definition, lcid),
+  };
 }
 
 // A dashboard's systemform `type`: 0 a Standard dashboard, 10 an interactive one. Any other type is not a dashboard
@@ -766,13 +729,13 @@ const dashboardTypeOf = (type) => (type === 0 ? 'Standard' : type === 10 ? 'Inte
  * The dashboard as stored in ONE saved row: `saved` is the row readSystemFormPublication answered with its root fields,
  *   { formid, name, description, formxml, type, objecttypecode }
  * (its RetrieveUnpublished layer, the row systemFormRootLayerSha256 hashes), turned into the SDK's artifact by the
- * SDK's own dashboard adapter — the very function its fetch uses — so its components and bag are parsed exactly as the
+ * SDK's own dashboard row reader (dashboardAdapter) — the very function its fetch uses — so its components and bag are parsed exactly as the
  * SDK's read was. Its content, its type and its table all come from that one GET: a row whose type or table changed
  * after the SDK's read is read as it now is, never with the root of an earlier read. Throws `dashboard-unreadable`
  * when the SDK offers no such adapter or cannot parse the row: without it no proof can be bound to the hashed row.
  */
-function savedSnapshot(sdk, saved, key) {
-  const adapter = dashboardAdapter(sdk, key);
+function savedSnapshot(languageCode, saved, key) {
+  const adapter = dashboardAdapter(languageCode, key);
   let parsed;
   try {
     parsed = JSON.parse(JSON.stringify(adapter.toArtifact({
@@ -793,7 +756,7 @@ function savedSnapshot(sdk, saved, key) {
  * then, from another call,  cell [["id","{9b2e...}"], ...]
  * so the same declaration gave a different create draft on every run. A create's receipt pins the POST to the hash of
  * that whole draft, and a proven-unsent create continued by a later run must send the same one, so the id is derived
- * (UUIDv5 under the section's catalog id, as bpf-settlement.js settleControlIds derives its ControlIds) rather than kept.
+ * (UUIDv5 under the section's catalog id, so the same declaration always gives the same bytes) rather than kept.
  */
 function reseedBag(seedBag, tabId, sectionId) {
   const bag = JSON.parse(JSON.stringify(seedBag || {}));
@@ -940,7 +903,7 @@ function setAtPointer(obj, pointer, value) {
  * (nothing was sent).
  */
 function intendedDashboard(s, r) {
-  const adapter = dashboardAdapter(s.sdk, s.key);
+  const adapter = dashboardAdapter(s.languageCode, s.key);
   try {
     let art;
     if (r.create) {
@@ -1042,7 +1005,7 @@ function requireOriginalDeclaration(key, { committed, pending }) {
  *     the create and before the SDK recorded it (retainedCreateDraft): with a workspace scope, the copy is left as it
  *     is and the rest of the settle reads and writes through an isolated workspace (`s.sdk` from here on).
  */
-async function preflightDashboard(s, { committed, pending }) {
+async function preflightDashboard(s, { committed, pending, effects }) {
   const { key, dashboard, catalog } = s;
   // The maker's own workspace is the one inspected, even when an earlier preflight of this settle already isolated it.
   const sdk = sourceSdkOf(s);
@@ -1053,9 +1016,9 @@ async function preflightDashboard(s, { committed, pending }) {
   let isolate = null;
   for (const id of [...new Set(ids.map(normalizeGuid).filter(Boolean))]) {
     if (!(await hasUnsyncedEdits(sdk, KIND, id))) continue;
-    const draftSha256 = await retainedCreateDraft(s, id, { committed, pending });
+    const draftSha256 = await retainedCreateDraft(s, id, { committed, pending, effects });
     if (!draftSha256) {
-      throw stop('create-completion-required', `the workspace copy of dashboard "${key}" holds edits that were never sent; save them into the spec or discard the copy before the build reconciles it`, { category: 'workspace-copy-unsent-edits', id });
+      throw stop('create-completion-required', (await unsentCopyMessage(key, id, pending, sdk)) || `the workspace copy of dashboard "${key}" holds edits that were never sent; save them into the spec or discard the copy before the build reconciles it`, { category: 'workspace-copy-unsent-edits', id });
     }
     isolate = { id, draftSha256 };
   }
@@ -1073,13 +1036,13 @@ async function preflightDashboard(s, { committed, pending }) {
  * draft hash when it is, null otherwise (the caller's unsent-edits refusal stands). It is only when all of these hold:
  *   - `id` is the pending attempt's root and that attempt durably recorded the create's acknowledgement (its receipt,
  *     managed-bindings.js dashboardCreateAcknowledged), or the committed group's root created by this build, whose
- *     record keeps the create evidence (`localCreateDraft`);
+ *     record keeps the create evidence (`localCreateDraft`); a create the store proves never started continues (`effects`:
+ *     dashboard-create-reopen.js); one whose answer was lost, or a root adopted from one, is the maker's to adopt (retainedAdoption);
  *   - the settle has a workspace scope to isolate the rest of its work in (a caller without one keeps the refusal);
  *   - the SDK reads the copy locally and consistently, as a pending create or a synced copy (creates-local.js), and
- *     the whole artifact hashes to the recorded draft hash. Nothing is normalised first: any change, even one the
- *     create's serializer would drop, refuses.
+ *     the whole artifact hashes to the recorded draft hash. Nothing is normalised first: any change refuses.
  */
-async function retainedCreateDraft(s, id, { committed, pending }) {
+async function retainedCreateDraft(s, id, { committed, pending, effects }) {
   const scope = s.workspaceScope;
   if (!scope || typeof scope.activateIsolated !== 'function' || typeof scope.assertSourceUnchanged !== 'function') return null;
   let recorded = null;
@@ -1090,7 +1053,7 @@ async function retainedCreateDraft(s, id, { committed, pending }) {
     const marker = rootRec && rootRec.origin === 'created' ? rootRec.localCreateDraft : null;
     if (marker && normalizeGuid(marker.rootId) === id) recorded = marker.draftSha256;
   }
-  if (!recorded) return null;
+  if (!recorded) return (effects && pending?.sendWindow?.notStarted > 0 && await require('./dashboard-create-reopen.js').reopenedDraft(s, id, { committed, pending, effects })) || retainedAdoption(s, id, { committed, pending }, readSystemFormRootPresence);
   try {
     const art = await readRetainedCopy(sourceSdkOf(s), id);
     return art && typeof art === 'object' && sha(art) === recorded ? recorded : null;
@@ -1140,7 +1103,7 @@ async function resolveDashboard(s, committed, pending) {
   }
   // The root is judged on the saved row the publication read answered — its type and table read in the same GET as
   // its content — and the SDK's read must be that same snapshot (below).
-  const snap = savedSnapshot(sdk, pub.saved, key);
+  const snap = savedSnapshot(s.languageCode, pub.saved, key);
   if (live.dashboardType !== 'Standard' || snap.dashboardType !== 'Standard') throw stop('dashboard-interactive-unsupported', `dashboard "${key}" is not a standard dashboard; only a standard one is reconciled, and it was left as it is`);
   if (!isGlobal(live) || !isGlobal(snap)) throw stop('dashboard-scope-unsupported', `dashboard "${key}" belongs to a table; only a global dashboard is reconciled, and it was left as it is`);
   // The plan below is built from the SDK's read, and its base observation hashes the publication read's saved row: two
@@ -1387,14 +1350,14 @@ function completionBound(s, entries, declaration) {
  * Send the planned change once: a create, or the edits and appends of an existing dashboard, in one push.
  * A create sent through the build's gated, observed connection (the run's publication barrier gates it and the send
  * observer is installed on it) is receipted (createReceipted): the service's answer to the one create POST is recorded
- * in the binding store before the SDK sees it. Without that connection a create is sent as before, with no receipt.
+ * in the binding store before the SDK sees it. Without that connection a create is sent as before, with no receipt. On the engine route (a scope of the lease) every create is receipted through the apply's own receipt and its selection's dry create (createWiring), and refused when either is missing.
  */
-async function applyDashboard(s, r, { token = null, sendEpoch = null } = {}) {
+async function applyDashboard(s, r, { token = null, sendEpoch = null } = {}, engine) {
   const { sdk, key } = s;
   const id = r.id;
   if (!r.writes) return { createdRoot: false, createdTiles: [] };
   let pushed;
-  const receipted = r.create && receiptable(s, token, sendEpoch);
+  let wire = null; const receipted = r.create && (engine ? (wire = createWiring(s.workspaceScope, engine.receipt, s.barrier)) : receiptable(s, token, sendEpoch));
   try {
     if (r.create) {
       const art = await sdk.createArtifact(KIND, { name: s.dashboard.name, ...(r.description ? { description: r.description } : {}), id });
@@ -1415,13 +1378,13 @@ async function applyDashboard(s, r, { token = null, sendEpoch = null } = {}) {
   }
   let descriptor = false;
   if (receipted) {
-    pushed = await createReceipted(s, r, { token, sendEpoch });
+    pushed = await createReceipted(s, r, { token, sendEpoch }, wire);
     descriptor = true;
   } else {
     pushed = r.create ? await pushChecked(sdk, KIND, id) : await pushIfChanged(sdk, KIND, id);
   }
   if (pushed.outcome === 'refused') throw stop('dashboard-rejected', `the edit of dashboard "${key}" was refused`, { rules: pushed.rules || [] });
-  if (pushed.outcome === 'unknown') throw stop('dashboard-write-unknown', `the write of dashboard "${key}" did not report its outcome; check the dashboard`);
+  if (pushed.outcome === 'unknown') throw stop('dashboard-write-unknown', unknownWriteMessage(s, r, pushed.failure));
   return { createdRoot: r.create, createdTiles: r.additions.map((e) => e.tileKey), ...(descriptor ? { descriptor: true } : {}) };
 }
 
@@ -1447,26 +1410,26 @@ function receiptable(s, token, sendEpoch) {
  *      the observer's receipt scope, which records its dispatch before it leaves and the service's answer before the SDK
  *      sees it. A store failure there is raised as itself after the push, never read as the push's own outcome.
  */
-async function createReceipted(s, r, { token, sendEpoch }) {
+async function createReceipted(s, r, { token, sendEpoch }, wire) {
   const { sdk, key, store, barrier } = s;
   const id = r.id;
   const changed = (why, extra = {}) => stop('create-local-draft-changed', `the local copy of dashboard "${key}" is not the draft this build assembled (${why}); nothing was sent`, { id, ...extra });
   if (!r.createDraft || typeof r.createDraft !== 'object') throw changed('no draft was modelled');
   const local = await sdk.getArtifact(KIND, id);
   if (canonicalJson(local) !== canonicalJson(r.createDraft)) throw changed('the assembled copy differs from the modelled one');
-  let body;
-  try {
-    body = await expectedCreateBody(sdk, { kind: KIND, collection: 'systemforms', idField: 'formid', load: 'write' }, id, r.createDraft);
-  } catch (err) {
-    throw changed('the body its create would send could not be worked out', { cause: err });
-  }
+  let body; try { body = await expectedCreateBody(sdk, { kind: KIND, collection: 'systemforms', idField: 'formid', load: 'write' }, id, r.createDraft, ...(wire ? [wire.dry] : [])); }
+  catch (err) { throw changed('the body its create would send could not be worked out', { cause: err }); }
+  // The maker's copy an isolated scope keeps (a refused create continued, preflightDashboard) must still be, whole, the draft it
+  // was isolated as when its create is sent again: checked here, after the local work and just before the send. Not asked
+  // when the scope is not isolated, so a create from the maker's own workspace takes no turn more than it did.
+  if (s.workspaceScope && s.workspaceScope.isolated) await s.workspaceScope.assertSourceUnchanged();
   const want = canonicalJson(body);
   const bodySha256 = crypto.createHash('sha256').update(want).digest('hex');
-  store.noteDashboardCreateDraft(token, { sendEpoch, rootId: id, draftSha256: sha(r.createDraft), bodySha256 });
+  const runReceipt = wire ? wire.prepare({ rootId: id, draftSha256: sha(r.createDraft), bodySha256 }) : void store.noteDashboardCreateDraft(token, { sendEpoch, rootId: id, draftSha256: sha(r.createDraft), bodySha256 });
   const pin = barrier.pinCreate({ collection: 'systemforms', idField: 'formid', id, matches: (b) => canonicalJson(b) === want });
   let pushed;
   try {
-    pushed = await s.sendObserver.withDashboardCreateReceipt({ store, token, sendEpoch, rootId: id, bodySha256 }, () => pushChecked(sdk, KIND, id));
+    pushed = await (runReceipt ? runReceipt((f) => pushChecked(f, KIND, id)) : s.sendObserver.withDashboardCreateReceipt({ store, token, sendEpoch, rootId: id, bodySha256 }, () => pushChecked(sdk, KIND, id)));
   } finally {
     pin.release();
   }
@@ -1570,7 +1533,7 @@ async function proveDashboard(s, expected, applied, { token = null, recovering =
   // Everything below is proved on the saved row the publication read answered — its content, type and table from one
   // GET, the row whose hash becomes the committed savedSha256 and the publication's desired hash — never on the SDK's
   // earlier read of it: a change landing between the two GETs would otherwise be published without ever being proved.
-  const saved = savedSnapshot(sdk, pub.saved, key);
+  const saved = savedSnapshot(s.languageCode, pub.saved, key);
   let seedIds = [];
   if (created) {
     const { childIds } = s.catalog.reserveChildren(KIND, key, { actualRootId: id, children: SEED_CHILDREN });
@@ -1641,6 +1604,8 @@ async function proveDashboard(s, expected, applied, { token = null, recovering =
     ...found.map(({ child, parts }) => record(TILE_KIND, child.key, child.id, parts, { origin: originOf(TILE_KIND, child.key, createdTiles.has(child.key)), parentKey: key })),
     record(KIND, key, id, { description: String(saved.description == null ? '' : saved.description) }, { origin: originOf(KIND, key, created) }),
   ];
+  // A recovered create no answer acknowledged asks the store for its isolated draft's digest (dashboard-retained-draft.js).
+  if (recovering && !rootCreateAcknowledged) requestRetainedDigest(s, attempt, records[records.length - 1]);
   // The debt's desired hash is the one the shared `dashboard` layer reader answers, so publishManagedScope compares like with like:
   // of the saved row as compared with the published one (savedCompared, systemform-published.js). The proof's savedSha256 stays the
   // hash of the saved row as read — it says which saved layer was proved, and compares with no other layer.
@@ -1712,7 +1677,8 @@ async function proveDashboard(s, expected, applied, { token = null, recovering =
  *   workspaceScope       the dashboard workspace scope (dashboard-recovery-workspace.js withDashboardWorkspaceScope over
  *                        `sdk`), or none: with it, a workspace copy that is exactly this build's own acknowledged create
  *                        draft is kept as it is and the settle works in an isolated workspace instead
- *                        (preflightDashboard); without it such a copy stops as any other unsent edit does;
+ *                        (preflightDashboard); without it such a copy stops as any other unsent edit does. A scope opened
+ *                        over the lease's coordinator (engine route) runs the attempt on its bound runner (runnerOf);
  *   provisionedLanguages the organization's languages: an async function answering LCIDs (the build's
  *                        `() => readProvisionedLanguages(env)`, dataverse-auth.js) or the list itself. Read only when the
  *                        write creates a tile; without a usable answer such a write stops before it is sent;
@@ -1747,7 +1713,9 @@ async function settleDeclaredDashboard(args) {
     resolvedId: args.resolvedId || null,
     approvals: args.approvals || {},
     ctx: args.ctx || {},
-    languageCode: (sdk && sdk.languageCode) || DEFAULT_LCID,
+    // The SDK's language as it was resolved for this build, and null when it was given none: the adapter then refuses before
+    // anything is read or sent (dashboardAdapter), never labels a tile in a language nobody resolved.
+    languageCode: normalizeLanguageCode(sdk && sdk.languageCode),
     provisionedLanguages: args.provisionedLanguages,
     lastPlan: null,
   };
@@ -1760,9 +1728,10 @@ async function settleDeclaredDashboard(args) {
   const knownIds = [...new Set(known.filter(Boolean))];
   let resolution = null;
   let id = null;
-  let run;
+  let run, runner;
   try {
-    run = await runManagedFeature({
+    // On the engine route the scope's bound runner (runnerOf), which supplies the owner itself: no owner or observer is handed.
+    run = await ((runner = runnerOf(s.workspaceScope)) || runManagedFeature)({
       phase: 'dashboards', family: KIND, key, label, knownScopes: [], knownIds, store, barrier, halt,
       ...(args.sendObserver ? { sendObserver: args.sendObserver } : {}),
       adoptionApproved: s.adoptApproved,
@@ -1774,10 +1743,14 @@ async function settleDeclaredDashboard(args) {
       // stops, and the documented settle-then-publish sequence never reaches its publisher.
       client: sdk.dataverse,
       readers: LAYER_READERS,
-      preflight: async ({ committed, pending }) => preflightDashboard(s, { committed, pending }),
+      preflight: async ({ committed, pending, effects }) => preflightDashboard(s, { committed, pending, effects }),
       // A create names its root id (the catalog id), so an attempt whose create no answer acknowledged is resumed when
-      // both layers of that row read absent; a read that fails is the wrapper's hold (never caught here).
-      resumeCreate: async ({ pending }) => ({ root: await readSystemFormRootPresence(sdk.dataverse, pending.root.id) }),
+      // both layers of that row read absent; a read that fails is the wrapper's hold (never caught here). A recovered draft's row read present at preflight stops instead (requireRetainedPresent): its approval adopts, it never creates again.
+      resumeCreate: async ({ pending }) => {
+        const root = await readSystemFormRootPresence(sdk.dataverse, pending.root.id);
+        if (root === 'absent') requireRetainedPresent(s, pending.root.id);
+        return { root };
+      },
       resolve: async ({ committed, pending }) => {
         if (!catalog || typeof catalog.identityFor !== 'function') throw stop('dashboard-spec-invalid', `${label} has no create catalog`);
         resolution = await resolveDashboard(s, committed, pending);
@@ -1788,7 +1761,7 @@ async function settleDeclaredDashboard(args) {
         s.lastPlan = planDashboard(s, r, committed);
         return s.lastPlan;
       },
-      apply: async ({ resolution: r, token, sendEpoch }) => applyDashboard(s, r, { token, sendEpoch }),
+      apply: async ({ resolution: r, token, sendEpoch }, receipt) => applyDashboard(s, r, { token, sendEpoch }, runner ? { receipt } : undefined),
       prove: async ({ token, expected, applied, recovering, declaration }) => { id = expected.rootId; return proveDashboard(s, expected, applied, { token, recovering, declaration }); },
       // A retained create draft (preflightDashboard) must still be exactly as recorded when this settle binds: checked
       // before membership and again just before the commit. Neither claims a lock on the copy; it is never overwritten,
@@ -1851,7 +1824,7 @@ function publishOutcome(answer, id) {
  * dashboard's own id — and one group, published by the SDK's `<dashboard>` envelope:
  *   POST PublishXml {"ParameterXml":"<importexportxml><dashboards><dashboard>ID</dashboard></dashboards></importexportxml>"}
  * The pre-send check reads every committed group on the scope with its family's shared reader
- * (lib/managed-layer-readers.js; a dashboard is a systemform row, read by readSystemFormRootLayers) over the SDK's
+ * (engine/features/managed/layer-readers.js; a dashboard is a systemform row, read by readSystemFormRootLayers) over the SDK's
  * Dataverse client; no group is filtered or skipped here, and this adapter brings no reader of its own. A publication
  * left uncertain by an earlier run (sent, its confirmation not written) is confirmed by that read first, not resent.
  * Outcomes:
@@ -1871,19 +1844,21 @@ function publishOutcome(answer, id) {
  *     `managed-publication-reader-missing` — a covered family with no shared reader, a defect no rerun in the run heals)
  *     is rethrown, the scope blocked for the run.
  * Every managed dashboard publish goes through here, so a change of the publication contract touches one place.
+ * `publication`, when the build's lease hands one, is the producer half for the scope's workspace selection; the publish runs under its permit, on the facet it hands.
  * Answers { sent, withheld, held, confirmed, code? }.
  */
-async function publishDeclaredDashboard({ store, barrier, sdk, key, id, newToken, settle } = {}) {
+async function publishDeclaredDashboard({ store, barrier, sdk, key, id, newToken, settle, publication } = {}) {
   const gate = barrier || store;
   const scope = scopeOf(id);
   try {
     requireOriginalDeclaration(key, store.readGroup(KIND, key));
     const out = await publishManagedScope({
       store, barrier: gate, scope, groups: [{ family: KIND, key }], path: `declared dashboard "${key}"`, newToken, settle,
-      client: sdk.dataverse,
-      publish: async () => {
-        await sdk.fetchArtifact(KIND, scope.id);
-        return publishOutcome(await sdk.publishArtifact(KIND, scope.id), scope.id);
+      client: sdk.dataverse, publication,
+      publish: async (facet) => {
+        const via = publication ? permitFacet(facet) : sdk;
+        await via.fetchArtifact(KIND, scope.id);
+        return publishOutcome(await via.publishArtifact(KIND, scope.id), scope.id);
       },
     });
     return { ...out, held: false };

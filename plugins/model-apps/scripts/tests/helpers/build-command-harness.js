@@ -9,6 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./temp-dirs.js');
 const { loadCli } = require('./cli-harness.js');
+const { ambientBuildRequires } = require('./ambient-build-route.js');
 const { sha256 } = require('../../lib/hash.js');
 const realEntityProvision = require('../../lib/entity-provision.js');
 const realSdkBuild = require('../../lib/sdk-build.js');
@@ -38,9 +39,13 @@ function appFolder(spec) {
 //   engine(held, opts)      the engine (runSdkBuild) — `opts` is what buildModelApp hands it — and what it answers (else a success);
 //   verify(held)            the inline verify (else a pass);
 //   writeBaseline(held)     called as the baseline is written (the real one is written after it); it may throw;
-//   live                    the live identity a --changed-only apply reads for the app (else the real read, which asks the environment).
+//   live                    the live identity a --changed-only apply reads for the app (else the real read, which asks the environment);
+//   modules                 further modules the command loads, by the id it requires them with (a test-loader fixture, never a production hook);
+//   ambientRoute            true (the default): the doubles above are the ambient host's, so the command hands its selection the ambient
+//                           host by name (helpers/ambient-build-route.js); false names none, and the selection is made from the invocation
+//                           alone, as a maker's run has it.
 // `calls` lists, in order, which doubles ran.
-function command(folder, { argv = [], apply = true, auth, language, makeSdk, openJournal, engine, verify, writeBaseline, live } = {}) {
+function command(folder, { argv = [], apply = true, auth, language, makeSdk, openJournal, engine, verify, writeBaseline, live, modules = {}, ambientRoute = true } = {}) {
   const held = () => fs.existsSync(folder.lock);
   const authCli = loadCli(path.join(SCRIPTS, 'lib', 'dataverse-auth.js'));
   const printed = { at: null, ok: null, heldThen: null, payload: null };
@@ -80,6 +85,9 @@ function command(folder, { argv = [], apply = true, auth, language, makeSdk, ope
     const realJournal = require('../../lib/build-journal.js');
     requires['./lib/build-journal.js'] = { ...realJournal, openJournal: (...a) => { note('journal'); openJournal(held); return realJournal.openJournal(...a); } };
   }
+  if (ambientRoute) Object.assign(requires, ambientBuildRequires());
+  // Copied as descriptors, so a module given as a getter is read each time the command requires it (a test can see when that is).
+  Object.defineProperties(requires, Object.getOwnPropertyDescriptors(modules));
   const cli = loadCli(path.join(SCRIPTS, 'build-model-app.js'), {
     argv: ['--env', ENV, '--spec', `@${folder.specPath}`, ...(apply ? ['--apply'] : []), ...argv],
     env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },

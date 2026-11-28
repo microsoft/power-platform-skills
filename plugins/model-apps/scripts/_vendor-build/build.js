@@ -1,6 +1,7 @@
 /* Dev-only bundler: @maker-studio/cds-maker-sdk -> self-contained CJS the plugin vendors.
  * Run: node plugins/model-apps/scripts/_vendor-build/build.js --sdk <path-to-sdk-repo>
  *      or set POWER_PLATFORM_UX_SDK_ROOT=<path-to-sdk-repo>
+ *      v2: add --v2 --codes-table <file> --codes-catalog <dir> (and, from source, --from-src --deps <dir>); see build-v2.js
  * Not shipped. Re-run only when the SDK source changes.
  *
  * After rebuilding, run the vendored-SDK contract tests against the new bundle:
@@ -31,7 +32,32 @@ if (!argSdk) {
   console.error('   or: set POWER_PLATFORM_UX_SDK_ROOT=<path-to-sdk-repo>');
   process.exit(2);
 }
-const SDK_ENTRY = path.join(argSdk, 'packages/cds-maker-sdk/lib/index.js');
+// `--v2` builds the SDK's v2 entries into SEPARATE artifacts beside the v1 one (a hosted core, Node adapters and one
+// declaration file: build-v2.js), so both can be loaded side by side while the plugin moves onto v2 behind a
+// compatibility entry. Without the flag this script builds exactly what it always built.
+const V2 = process.argv.includes('--v2');
+// `--from-src` bundles the SDK's TypeScript sources (and its workspace dependencies' sources) directly, for a checkout
+// whose `lib/` folders were never built. The monorepo's own build needs its private package feed; esbuild strips types
+// file by file (every package compiles with `isolatedModules`), so the emitted JavaScript matches what the package's own
+// compiler would produce for the same source. Third-party packages come from `--deps <dir>` (a plain npm install).
+const FROM_SRC = process.argv.includes('--from-src');
+const argDeps = (() => {
+  const i = process.argv.indexOf('--deps');
+  return i > -1 ? process.argv[i + 1] : null;
+})();
+// Every value given for a flag that may repeat: `--adapter-private-copy a --adapter-private-copy b` -> ['a', 'b'].
+const argValues = (flag) => process.argv.flatMap((a, i) => (a === flag && i + 1 < process.argv.length ? [process.argv[i + 1]] : []));
+// `--v2` inputs that depend on how one SDK commit lays out its source, named by the maintainer who runs the build rather than
+// written into this repository (build-v2.js says what each is for):
+//   --codes-table <file>             the SDK's generated safe-error table (a .ts file)       required with --v2
+//   --codes-catalog <dir>            the folder of the SDK's error catalog area files        required with --v2
+//   --adapter-private-copy <module>  a further stateless core module the Node adapters may carry a copy of (repeatable)
+const argCodesTable = argValues('--codes-table')[0] || null;
+const argCodesCatalog = argValues('--codes-catalog')[0] || null;
+const argAdapterPrivateCopies = argValues('--adapter-private-copy');
+const LIB_OR_SRC = FROM_SRC ? 'src' : 'lib';
+const ENTRY_EXT = FROM_SRC ? '.ts' : '.js';
+const SDK_ENTRY = path.join(argSdk, `packages/cds-maker-sdk/${LIB_OR_SRC}/index${ENTRY_EXT}`);
 /**
  * The optional filesystem adapter, a SEPARATE entry point since the SDK made injected storage
  * mandatory (`@maker-studio/cds-maker-sdk/node`).
@@ -41,9 +67,9 @@ const SDK_ENTRY = path.join(argSdk, 'packages/cds-maker-sdk/lib/index.js');
  * of it, so a single `require('./vendor/cds-maker-sdk.cjs')` still yields everything the plugin
  * uses: `createMakerSdk` plus `createNodeWorkspaceStorage`.
  */
-const SDK_NODE_ENTRY = path.join(argSdk, 'packages/cds-maker-sdk/lib/node/index.js');
+const SDK_NODE_ENTRY = path.join(argSdk, `packages/cds-maker-sdk/${LIB_OR_SRC}/node/index${ENTRY_EXT}`);
 const OUTFILE = path.resolve(__dirname, '../vendor/cds-maker-sdk.cjs');
-const PROVENANCE = path.resolve(__dirname, '../vendor/PROVENANCE.json');
+const PROVENANCE = path.resolve(__dirname, V2 ? '../vendor/PROVENANCE.v2.json' : '../vendor/PROVENANCE.json');
 const esbuild = require('esbuild');
 
 if (!fs.existsSync(SDK_ENTRY)) {
@@ -88,7 +114,7 @@ function sdkProvenance(root) {
   // `null` means the git call FAILED (not a checkout, git missing, permissions) and is kept
   // distinct from `0`. Conflating "unknown" with "clean" is what makes a provenance record lie, so
   // the two are recorded differently and treated differently below.
-  const dirtyRaw = git(['status', '--porcelain', '--', 'packages/cds-maker-sdk']);
+  const dirtyRaw = git(['status', '--porcelain', '--', FROM_SRC ? 'packages' : 'packages/cds-maker-sdk']);
   const entryMtime = fs.statSync(SDK_ENTRY).mtime.toISOString();
   // A `lib/` older than the newest `src/` file means tsc was not re-run — the exact stale-build trap.
   //
@@ -120,14 +146,31 @@ function sdkProvenance(root) {
     dirtySdkPackage: dirtyRaw === null ? null : dirtyRaw.split('\n').filter(Boolean).length,
     libBuiltAt: entryMtime,
     newestSrcAt: newestSrc ? newestSrc.toISOString() : null,
-    libIsStale: !!(newestSrc && newestSrc > fs.statSync(SDK_ENTRY).mtime),
+    // Built from the sources themselves there is no `lib/` to be stale.
+    libIsStale: !FROM_SRC && !!(newestSrc && newestSrc > fs.statSync(SDK_ENTRY).mtime),
+    fromSrc: FROM_SRC || undefined,
     // NOSTUB materially changes the OUTPUT (it disables the stub plugin, pulling the real shell/UI
     // packages into the bundle), so a record that omitted it could not explain a hash difference.
     nostub: !!process.env.NOSTUB,
     esbuildVersion: require('esbuild/package.json').version,
     nodeVersion: process.version,
     builtAt: new Date().toISOString(),
+    // A from-source build takes its third-party packages from a plain npm install, so their resolved versions are part
+    // of what produced the bundle.
+    thirdPartyPackages: argDeps ? thirdPartyVersions(argDeps) : undefined,
   };
+}
+
+function thirdPartyVersions(dir) {
+  try {
+    const lock = JSON.parse(fs.readFileSync(path.join(dir, 'package-lock.json'), 'utf8'));
+    return Object.fromEntries(Object.entries(lock.packages || {})
+      .filter(([k]) => k.startsWith('node_modules/'))
+      .map(([k, v]) => [k.slice('node_modules/'.length), v.version])
+      .sort(([a], [b]) => a.localeCompare(b)));
+  } catch {
+    return null;
+  }
 }
 
 const prov = sdkProvenance(argSdk);
@@ -214,18 +257,65 @@ const stubPlugin = {
   },
 };
 
-esbuild
+// Resolves the monorepo's own packages to their TypeScript sources (`--from-src`). The package graph is read from the
+// monorepo's project list, so a package is found by name wherever it lives; its built entry (`lib/x.js`, `lib-cjs/x.js`,
+// a root `index.js`) maps to the matching file under `src/`. A package that is not checked out fails the build by name
+// rather than being silently skipped.
+function workspaceSourcePlugin(root) {
+  const rushText = fs.readFileSync(path.join(root, 'rush.json'), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '');
+  const folders = new Map(JSON.parse(rushText).projects.map((p) => [p.packageName, p.projectFolder]));
+  const first = (candidates) => candidates.find((c) => fs.existsSync(c) && fs.statSync(c).isFile());
+  return {
+    name: 'workspace-src',
+    setup(build) {
+      build.onResolve({ filter: /^@[^/]+\/[^/]+/ }, (args) => {
+        const m = /^(@[^/]+\/[^/]+)(?:\/(.*))?$/.exec(args.path);
+        const folder = m && folders.get(m[1]);
+        if (!folder) return undefined;
+        const pkgDir = path.join(root, folder);
+        if (!fs.existsSync(path.join(pkgDir, 'package.json'))) {
+          return { errors: [{ text: `workspace package ${m[1]} is not checked out (${folder})` }] };
+        }
+        let sub = m[2];
+        if (!sub) sub = JSON.parse(fs.readFileSync(path.join(pkgDir, 'package.json'), 'utf8')).main || 'index.js';
+        sub = sub.replace(/^\.\//, '').replace(/\/$/, '').replace(/\.js$/, '');
+        sub = /^(lib|lib-cjs)(\/|$)/.test(sub) ? sub.replace(/^(lib|lib-cjs)/, 'src') : `src/${sub}`;
+        const base = path.join(pkgDir, sub);
+        const hit = first([`${base}.ts`, `${base}.tsx`, path.join(base, 'index.ts'), path.join(base, 'index.tsx'), `${base}.js`]);
+        if (!hit) return { errors: [{ text: `no source for ${args.path} under ${folder}` }] };
+        return { path: hit };
+      });
+    },
+  };
+}
+
+// v2 is vendored as a hosted core plus Node adapters (and their declarations); see build-v2.js.
+if (V2) {
+  require('./build-v2.js')
+    .run({
+      esbuild, sdkRoot: argSdk, depsDir: argDeps, fromSrc: FROM_SRC, stubPlugin, workspaceSourcePlugin,
+      nostub: !!process.env.NOSTUB, prov, allowUnreproducible: ALLOW_UNREPRODUCIBLE, provenancePath: PROVENANCE,
+      codesTable: argCodesTable, codesCatalog: argCodesCatalog, adapterPrivateCopies: argAdapterPrivateCopies,
+    })
+    .catch((err) => {
+      console.error('BUNDLE FAILED:', err && err.message ? err.message : err);
+      // exitCode rather than exit(): the message (which may list many hygiene problems) is flushed before Node ends.
+      process.exitCode = 1;
+    });
+} else esbuild
   .build({
     // A virtual entry that re-exports BOTH published entry points, so the vendored artifact keeps
     // its single-`require` shape. `resolveDir` is the SDK's lib directory, so the two relative
     // specifiers below resolve exactly as they would from inside the package.
     stdin: {
-      contents:
-        "export * from './index.js';\n" + "export * from './node/index.js';\n",
+      contents: "export * from './index.js';\n" + "export * from './node/index.js';\n",
       resolveDir: path.dirname(SDK_ENTRY),
       sourcefile: 'vendor-entry.js',
-      loader: 'js',
+      loader: FROM_SRC ? 'ts' : 'js',
     },
+    nodePaths: argDeps ? [path.resolve(argDeps, 'node_modules')] : [],
     bundle: true,
     platform: 'node',
     format: 'cjs',
@@ -247,7 +337,7 @@ esbuild
     // (below) instead. NOTE: bundled third-party OSS (lodash/axios/uuid/crypto-js/graphql/xmldom) still
     // warrants a THIRD-PARTY-NOTICES file for a public release — an OSS-review follow-up, not captured here.
     legalComments: 'none',
-    plugins: process.env.NOSTUB ? [] : [stubPlugin],
+    plugins: [...(process.env.NOSTUB ? [] : [stubPlugin]), ...(FROM_SRC ? [workspaceSourcePlugin(argSdk)] : [])],
     banner: {
       // Copyright banner (kept verbatim through minify) + a headless browser-global shim for the
       // transitive shell-* deps that touch `window` at import (e.g. shell-telemetry's ErrorHandler).

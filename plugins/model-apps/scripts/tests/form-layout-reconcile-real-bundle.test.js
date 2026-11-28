@@ -13,15 +13,15 @@ const assert = require('node:assert/strict');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { guid, createHarness, seedForm, NOTES_CLASS_ID } = require('./helpers/form-store-harness.js');
 const { createManagedWire, sdkOver, clientOver, ORIGIN } = require('./helpers/managed-wire.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
 const { createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
-const { compileFormIntent } = require('../lib/artifact-intent.js');
+const { compileFormIntent } = require('../../engine/features/forms/artifact-intent.js');
 const { slotGrid, rowOccupancy } = require('../lib/form-occupancy.js');
 const { openManagedContext, COMPLETION_BASE_BYTES, COMPLETION_MAX_BYTES } = require('../lib/managed-bindings.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { createIntentCatalog } = require('../lib/creates-catalog.js');
 const flr = require('../lib/form-layout-reconcile.js');
-const { systemFormLayerSha256 } = require('../lib/systemform-published.js');
+const { systemFormLayerSha256 } = require('../../engine/features/forms/systemform-published.js');
 
 const harnesses = [];
 test.after(() => { for (const h of harnesses) h.cleanup(); });
@@ -990,17 +990,17 @@ test('fieldOptions is part of what the build settles: true, false, then absent e
   assert.equal((await reconcile(h, absent, ctx)).result.action, 'noop');
 });
 
-// The managed wire with a row version per form: the SDK's optimistic concurrency reads an etag with every form it loads.
-const etagged = (wire) => {
-  let rev = 1;
-  return { ...wire, request: async (req) => {
-    const r = await wire.request(req);
-    const m = String(req.method).toUpperCase();
-    if (m === 'PATCH') rev += 1;
-    if (m === 'GET' && /systemforms\(/i.test(req.url)) r.headers = { ...(r.headers || {}), etag: `W/"${rev}"` };
-    return r;
-  } };
-};
+// The managed wire with a row version per form: the SDK's optimistic concurrency reads an etag with every form it loads. It is
+// the token the wire's own read serves, as the platform's does (the plain read its published token, RetrieveUnpublished the
+// saved one): a counter of the test's own would name a token no read serves, which the wire, like the platform, refuses 412.
+const etagged = (wire) => ({ ...wire, request: async (req) => {
+  const r = await wire.request(req);
+  if (String(req.method).toUpperCase() !== 'GET' || !/systemforms\(/i.test(req.url) || (r.headers || {}).etag || !r.body) return r;
+  let tag;
+  try { tag = JSON.parse(r.body)['@odata.etag']; } catch { tag = undefined; }
+  if (tag) r.headers = { ...(r.headers || {}), etag: tag };
+  return r;
+} });
 // A published form of new_ticket on the wire: one section of one-field rows, its ids offset by `n`.
 async function onWire(wire, id, name, n) {
   const h = createHarness({ formId: id, formName: name });

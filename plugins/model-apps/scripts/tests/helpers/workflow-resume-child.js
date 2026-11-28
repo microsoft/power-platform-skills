@@ -9,7 +9,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { createWorkflowWire, ORIGIN } = require('./workflow-wire.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../../vendor/cds-maker-sdk.cjs');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../lib/sdk-bundle.js');
 const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
 const { openManagedBindings } = require('../../lib/managed-bindings.js');
 const { createWorkflowEffectGate } = require('../../lib/workflow-effect-context.js');

@@ -12,7 +12,7 @@ const util = require('node:util');
 const { spawnSync } = require('node:child_process');
 const { redactTokens, needlesOf, guardStream, guardWorkspaceStorage, TOKEN_MARKER } = require('../lib/output-redaction.js');
 const { scrub } = require('../lib/sdk-http-client.js');
-const bundle = require('../vendor/cds-maker-sdk.cjs');
+const bundle = require('../lib/sdk-bundle.js');
 const { PARTS, TOKEN, SECRETS } = require('./helpers/synthetic-token.js');
 const { leaksIn } = require('./helpers/token-leaks.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
@@ -696,7 +696,9 @@ test('a guarded workspace storage whose methods keep private state still works �
 
 test('REAL BUNDLE: the SDK made by the factory works over a storage whose methods keep private state — as it does made by the bundle — and writes its manifest through it', async () => {
   const { createMakerSdk } = require('../lib/maker-sdk.js');
-  const httpClient = { get: async () => { throw new Error('no service call is expected'); } };
+  // Every verb a real HttpClient has: the v2 SDK refuses, when it is made, a client without get, post, patch and delete.
+  const none = async () => { throw new Error('no service call is expected'); };
+  const httpClient = { get: none, post: none, patch: none, delete: none };
   for (const [label, create] of [['the bundle', bundle.createMakerSdk], ['the factory', createMakerSdk]]) {
     const storage = new PrivateStorage();
     const sdk = create({ workspaceStorage: storage, instanceUrl: 'https://contoso.crm.dynamics.com', httpClient });

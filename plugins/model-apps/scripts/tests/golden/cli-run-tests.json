@@ -1,0 +1,11 @@
+{
+  "contract/with-sdk-without-path": {
+    "argv": [
+      "--with-sdk"
+    ],
+    "exit": 2,
+    "stdout": "",
+    "stderr": "Usage: node scripts/run-tests.js [--with-sdk <sdk-repo-path>]\n",
+    "files": {}
+  }
+}

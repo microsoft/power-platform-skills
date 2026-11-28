@@ -1,0 +1,69 @@
+'use strict';
+// The one owned copy of a request's untrusted input, taken at the start of run() before anything else looks at it. The shape check,
+// the operation cell, the request policy, feature detection and the operation itself all read this copy and nothing else, so what is
+// admitted is what is dispatched: an input whose getters answer one value to the policy and another to the build has no getters
+// here, and a caller that changes its object after handing it over changes nothing the engine reads.
+//
+// The copy is engine/support/clone.js's (plain data only: no accessor, no custom prototype, no inherited property, no Map, Set, Date,
+// class instance, function, undefined or cycle), frozen as it is made — one walk, no second pass. Bytes are refused before any
+// copying: no operation's input takes any, and a frozen object cannot hold them (a typed array's elements cannot be frozen).
+//
+// The walk is iterative, so no depth overflows the stack; what bounds it is the profile's `limits` (engine/profiles/*.json):
+// `inputNodes`, how many values the input may hold, and `inputDepth`, how deep it may nest (null: no depth bound). Past either,
+// the input is refused as too-large or too-deep. What is not plain data stays out of `input`:
+// the host's own values live in the ports (createEngine's first argument), the per-call facts in run()'s second argument, and the
+// policy and rollout in createEngine's options.
+//
+// An operation that hands part of the input to code that may change it (the legacy implementations migrate a spec in place) passes
+// `copy(value)`, a mutable copy of its own, never the frozen snapshot.
+
+const { clonePlain } = require('./support/clone.js');
+
+const REFUSALS = Object.freeze({
+  SUPPORT_NOT_PLAIN_DATA: 'not-plain-data', SUPPORT_CYCLE: 'cycle', SUPPORT_TOO_DEEP: 'too-deep', SUPPORT_TOO_LARGE: 'too-large',
+});
+
+// A data property of a value the engine did not make, read without running its code: a getter or a Proxy trap that throws, or an
+// accessor, reads as absent.
+function ownData(value, key) {
+  try {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    return descriptor && 'value' in descriptor ? descriptor.value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * @param {unknown} value the untrusted input
+ * @param {{ inputNodes: number, inputDepth: number|null }} limits the profile's
+ * @returns {{ value: unknown } | { refusal: { code: 'not-plain-data'|'cycle'|'too-deep'|'too-large', path: Array<string|number> } }}
+ *   `path` is where the copy stopped, as clone.js reports it; it can hold a caller's keys, so a safe answer filters it (safe-envelope.js)
+ */
+function snapshot(value, limits) {
+  let copy;
+  const depth = limits.inputDepth === null ? {} : { maxDepth: limits.inputDepth };
+  try {
+    copy = clonePlain(value, { maxNodes: limits.inputNodes, ...depth, bytes: false, freeze: true });
+  } catch (thrown) {
+    // clone.js refuses with a coded SupportError; a Proxy's trap can throw anything at all, which is a refusal too.
+    const isObject = thrown !== null && typeof thrown === 'object';
+    const code = isObject ? REFUSALS[ownData(thrown, 'code')] : undefined;
+    const details = isObject ? ownData(thrown, 'details') : undefined;
+    const at = code && details !== null && typeof details === 'object' ? ownData(details, 'path') : undefined;
+    const path = Array.isArray(at) ? at.filter((token) => typeof token === 'string' || Number.isSafeInteger(token)) : [];
+    return { refusal: { code: code || 'not-plain-data', path } };
+  }
+  return { value: copy };
+}
+
+/**
+ * A mutable copy of (part of) a snapshot, for code that may change what it is handed. The snapshot was bounded when it was taken,
+ * so this copy needs no bound of its own: maxNodes alone lifts the default depth bound (clone.js).
+ * @template T @param {T} value @returns {T}
+ */
+function copy(value) {
+  return clonePlain(value, { maxNodes: Number.MAX_SAFE_INTEGER });
+}
+
+module.exports = { snapshot, copy };

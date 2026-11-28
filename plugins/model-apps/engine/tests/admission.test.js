@@ -1,0 +1,730 @@
+'use strict';
+// Admission: what run() does with a request before an operation starts, and the one guarded boundary around everything it does.
+//
+//   - the request is copied ONCE, at the start, into an owned, frozen plain-data snapshot (support/clone.js); an accessor, a custom
+//     prototype or a value that is not plain data is INVALID_INPUT, and an inherited property never counts. Shape, operation cell,
+//     request policy, feature detection and the operation itself read only that snapshot;
+//   - the profile's operation cell is consulted before any feature is extracted;
+//   - construction and admission read no property of the host's ports: capability presence comes from explicit, inert metadata
+//     (`options.capabilities`, a list of names), and the token source, the redactor and the identity are read only once a request
+//     has been admitted;
+//   - under 'safe' nothing escapes: a throw anywhere from admission to settlement — the token source's identity, a redactor getter,
+//     a result accessor — is a fixed, newly built envelope, and run() never rejects;
+//   - full diagnostics are a local-host choice: `diagnostics: 'full'` with the hosting profile is refused when the engine is made.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createEngine, CAPABILITIES, CODES } = require('../index.js');
+const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
+
+const ENV = 'https://contoso.crm.dynamics.com';
+const spec = (over = {}) => ({
+  solution: { uniqueName: 'ContosoTasks', publisherPrefix: 'contoso' },
+  app: { name: 'Task Tracker' },
+  entities: [{ schemaName: 'contoso_task', displayName: 'Task', primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' }, columns: [] }],
+  ...over,
+});
+const plan = (s, extra = {}) => ({ op: 'app.plan', input: { spec: s, env: ENV, workspaceDir: 'w', options: {}, ...extra } });
+
+// Ports that answer: the plan delegate records the spec it was handed, so a test can compare it with the one admitted.
+function answeringPorts() {
+  const seen = [];
+  const legacy = {
+    migrateAppSpec: (s) => s,
+    validateAppSpec: () => ({ errors: [], warnings: [] }),
+    planBuild: (command) => { seen.push(command); return { ok: true, payload: { planned: true } }; },
+  };
+  return { ports: { legacy, files: {}, environment: {} }, seen };
+}
+// The engine services the command line gives (services.js), so an author runs as it does there.
+const SERVICES = Object.freeze({ url: { parse: nodeUrlFacts }, facts: { pluginVersion: '2.25.0' } });
+const engineOf = (ports, options = {}) => createEngine(ports, { profile: 'local', capabilities: [...CAPABILITIES], services: SERVICES, ...options });
+
+test('the spec dispatched is the spec admitted: a changing accessor is refused, not read twice', async () => {
+  for (const profile of ['local', 'hosting']) {
+    const { ports, seen } = answeringPorts();
+    let reads = 0;
+    const input = { env: ENV, workspaceDir: 'w', options: {} };
+    Object.defineProperty(input, 'spec', { enumerable: true, get: () => (reads++ === 0 ? spec() : spec({ pages: [{ key: 'home' }] })) });
+    const envelope = await engineOf(ports, { profile }).run({ op: 'app.plan', input });
+    assert.equal(envelope.ok, false, profile);
+    assert.equal(envelope.error.code, CODES.INVALID_INPUT, profile);
+    assert.equal(reads, 0, `${profile}: the accessor is never run`);
+    assert.equal(seen.length, 0, `${profile}: nothing was dispatched`);
+  }
+});
+
+test('the input budget is the profile\'s: local copies any depth within a budget no parsed file reaches, hosting refuses past its limits', async () => {
+  const PROFILES = require('../profiles/index.js');
+  assert.deepEqual(PROFILES.local.limits, { inputNodes: 2 ** 31, inputDepth: null });
+  assert.deepEqual(PROFILES.hosting.limits, { inputNodes: 200000, inputDepth: 128 });
+  let deep = 'leaf';
+  for (let i = 0; i < 135; i += 1) deep = [deep];
+  const wide = new Array(PROFILES.hosting.limits.inputNodes).fill(0);
+  const validate = (s) => ({ op: 'spec.validate', input: { spec: s } });
+  for (const [label, s, hosted] of [['135 levels deep', spec({ x: deep }), 'too-deep'], ['more values than the hosting budget', spec({ x: wide }), 'too-large']]) {
+    const local = await engineOf(answeringPorts().ports).run(validate(s));
+    assert.equal(local.ok, true, `local, ${label}: ${JSON.stringify(local.error)}`);
+    const { ports, seen } = answeringPorts();
+    const refused = await engineOf(ports, { profile: 'hosting' }).run(validate(s));
+    assert.equal(refused.error && refused.error.code, CODES.INVALID_INPUT, `hosting, ${label}`);
+    assert.equal(refused.error.details.findings[0].code, hosted, label);
+    assert.deepEqual(refused.error.details.findings[0].path.slice(0, 3), ['input', 'spec', '*'], label);
+    assert.equal(seen.length, 0, label);
+  }
+  // 135 levels are within the hosting budget's node count; only its depth limit refuses them.
+  assert.equal((await engineOf(answeringPorts().ports, { profile: 'hosting' }).run(validate(spec({ x: [[['leaf']]] })))).ok, true);
+});
+
+test('verify copies the admitted spec once: the delegate owns the migrated copy, and the rest of the input is copied without it', async () => {
+  const verifyOp = require('../operations/app-verify.js');
+  const admitted = Object.freeze({ spec: Object.freeze(spec()), env: ENV, specPath: 'app-spec.json', workspaceDir: 'w' });
+  const copied = [];
+  const copy = (value) => { copied.push(value); return JSON.parse(JSON.stringify(value)); };
+  let handed;
+  const ports = {
+    legacy: { migrateAppSpec: (s) => s, validateForVerify: () => ({ ok: true, warnings: [] }) },
+    environment: { verifyDeployment: (input) => { handed = input; return { report: {} }; } },
+  };
+  await verifyOp.run({ input: admitted, ports, warn: () => {}, failure: () => null, CODES, copy });
+  assert.equal(copied.filter((v) => v === admitted.spec || (v && v.spec === admitted.spec)).length, 1, 'the spec is copied once');
+  assert.deepEqual(handed.spec, spec());
+  assert.ok(!Object.isFrozen(handed) && !Object.isFrozen(handed.spec), 'the delegate owns what it is handed');
+  assert.equal(handed.specPath, 'app-spec.json');
+});
+
+test('an inherited section never counts, for admission or for the operation', async () => {
+  const { ports, seen } = answeringPorts();
+  const inherited = Object.create({ pages: [{ key: 'home' }] });
+  Object.assign(inherited, spec());
+  const envelope = await engineOf(ports, { profile: 'hosting' }).run(plan(inherited));
+  assert.equal(envelope.error && envelope.error.code, CODES.INVALID_INPUT, 'a custom prototype is not plain data');
+  assert.equal(seen.length, 0);
+  // With a plain object, what the operation is handed is the admitted copy: no `pages` anywhere, own or inherited.
+  const ok = await engineOf(ports, { profile: 'local' }).run(plan(spec()));
+  assert.equal(ok.ok, true, JSON.stringify(ok.error));
+  assert.equal(seen.length, 1);
+  assert.equal('pages' in seen[0].spec, false);
+});
+
+test('values that are not plain data are refused as invalid input, under both profiles, before any port', async () => {
+  const bad = [
+    ['a Map', spec({ entities: new Map() })],
+    ['a Date', spec({ app: new Date(0) })],
+    ['a class instance', spec({ app: new (class App {})() })],
+    ['a function', spec({ app: () => 1 })],
+    ['bytes', spec({ app: new Uint8Array(2) })],
+    ['a cycle', (() => { const s = spec(); s.app.self = s; return s; })()],
+    ['undefined in a list', spec({ entities: [undefined] })],
+  ];
+  for (const profile of ['local', 'hosting']) {
+    for (const [label, value] of bad) {
+      const { ports, seen } = answeringPorts();
+      const envelope = await engineOf(ports, { profile }).run(plan(value));
+      assert.equal(envelope.error && envelope.error.code, CODES.INVALID_INPUT, `${profile} ${label}`);
+      assert.equal(envelope.error.outcome, 'nothing', `${profile} ${label}`);
+      assert.equal(seen.length, 0, `${profile} ${label}`);
+    }
+  }
+});
+
+test('the operation is handed a copy it may change, and changing it changes neither the caller nor a later run', async () => {
+  const mutating = {
+    legacy: { planBuild: ({ spec: s }) => { s.app.name = 'changed by the operation'; return { ok: true, payload: {} }; } },
+    files: {},
+  };
+  const original = spec();
+  const envelope = await engineOf(mutating).run(plan(original, { options: { livePlan: false } }));
+  assert.equal(envelope.ok, true, JSON.stringify(envelope.error));
+  assert.equal(original.app.name, 'Task Tracker');
+});
+
+test('admission order: the operation name, then the input snapshot and its shape, then the operation cell, then any feature', async () => {
+  // The operation's name is read first, as the request's own data property, and resolved: an unknown name is UNKNOWN_OPERATION
+  // whatever its input holds — an accessor (never run) or a value that is not plain data.
+  const input = { env: ENV, workspaceDir: 'w', options: {} };
+  Object.defineProperty(input, 'spec', { enumerable: true, get() { assert.fail('the spec was read'); } });
+  const unknown = await engineOf(answeringPorts().ports, { profile: 'hosting' }).run({ op: 'app.frobnicate', input });
+  assert.equal(unknown.error.code, CODES.UNKNOWN_OPERATION, 'the name is resolved first, and no accessor is read');
+  const dated = await engineOf(answeringPorts().ports, { profile: 'hosting' }).run({ op: 'app.frobnicate', input: { spec: new Date(0) } });
+  assert.equal(dated.error.code, CODES.UNKNOWN_OPERATION, 'an unknown name wins over a bad input');
+  const named = { input: { spec: spec() } };
+  Object.defineProperty(named, 'op', { enumerable: true, get() { assert.fail('the op was read through an accessor'); } });
+  assert.equal((await engineOf(answeringPorts().ports).run(named)).error.code, CODES.UNKNOWN_OPERATION, 'an op behind an accessor names nothing');
+  // For a known operation the input is snapshotted and shape-checked before the operation cell: an operation the profile has off,
+  // asked with an input of the wrong shape, is INVALID_INPUT.
+  const { createEngineWithProfile } = require('../create-with-profile.js');
+  const PROFILES = require('../profiles/index.js');
+  const off = JSON.parse(JSON.stringify(PROFILES.hosting));
+  off.operations['app.plan'] = 'off';
+  off.reasons['app.plan'] = 'not offered here';
+  const offEngine = createEngineWithProfile(answeringPorts().ports, off, { capabilities: [...CAPABILITIES] });
+  const misshapen = await offEngine.run({ op: 'app.plan', input: { spec: spec(), env: ENV, workspaceDir: 'w', options: {}, extra: 1 } });
+  assert.equal(misshapen.error.code, CODES.INVALID_INPUT, 'the shape is checked before the cell');
+  const notPlain = await offEngine.run({ op: 'app.plan', input: { spec: new Date(0), env: ENV, workspaceDir: 'w', options: {} } });
+  assert.equal(notPlain.error.code, CODES.INVALID_INPUT, 'the snapshot is taken before the cell');
+  // The operation's own option schema is part of the shape: it too is checked before the cell.
+  const badOption = await offEngine.run(plan(spec(), { options: { livePlan: 'no' } }));
+  assert.equal(badOption.error.code, CODES.INVALID_INPUT, "the operation's options are checked before the cell");
+  assert.deepEqual(badOption.error.details.findings, [{ code: 'wrong-type', path: ['options', 'livePlan'] }]);
+  assert.equal((await offEngine.run(plan(spec()))).error.code, CODES.NOT_ENABLED_IN_PROFILE, 'a well-shaped input meets the cell');
+  // The cell, and an operation variant's, come before any feature is extracted.
+  const s = spec({ pages: [{ key: 'home' }] });
+  const variant = await engineOf(answeringPorts().ports, { profile: 'hosting' }).run(plan(s, { changedOnly: true }));
+  assert.equal(variant.error.code, CODES.NOT_ENABLED_IN_PROFILE);
+  assert.equal(variant.error.details.variant, 'app.plan.changedOnly', 'the operation variant is refused before the pages feature');
+});
+
+test('the request is classified from its descriptors and its prototype: no Symbol.toStringTag is read, own or inherited', async () => {
+  let reads = 0;
+  const tag = { enumerable: false, configurable: true, get() { reads += 1; return 'Object'; } };
+  const own = plan(spec());
+  Object.defineProperty(own, Symbol.toStringTag, tag);
+  const proto = {};
+  Object.defineProperty(proto, Symbol.toStringTag, tag);
+  const inherited = Object.assign(Object.create(proto), plan(spec()));
+  const nested = Object.create(Object.create(null));
+  Object.assign(nested, plan(spec()));
+  for (const [label, request] of [['own', own], ['inherited', inherited], ['a null-prototype object as prototype', nested]]) {
+    for (const profile of ['local', 'hosting']) {
+      const { ports, seen } = answeringPorts();
+      const envelope = await engineOf(ports, { profile }).run(request);
+      assert.equal(envelope.error && envelope.error.code, CODES.INVALID_INPUT, label + ' ' + profile);
+      assert.equal(seen.length, 0, label);
+    }
+  }
+  assert.equal(reads, 0, 'the tag getter never ran');
+  // A plain object, of this realm or with a null prototype, is admitted as before.
+  const bare = Object.assign(Object.create(null), plan(spec()));
+  assert.equal((await engineOf(answeringPorts().ports, { profile: 'hosting' }).run(bare)).ok, true);
+  const vm = require('node:vm');
+  const foreign = vm.runInNewContext('({})');
+  Object.assign(foreign, plan(spec()));
+  assert.equal((await engineOf(answeringPorts().ports, { profile: 'hosting' }).run(foreign)).ok, true, "another realm's plain object");
+});
+
+test('an array where the shape declares an object is invalid input, and reaches no delegate', async () => {
+  for (const profile of ['local', 'hosting']) {
+    const { ports, seen } = answeringPorts();
+    const envelope = await engineOf(ports, { profile }).run(plan(spec(), { options: [] }));
+    assert.equal(envelope.error && envelope.error.code, CODES.INVALID_INPUT, profile);
+    assert.deepEqual(envelope.error.details.findings, [{ code: 'wrong-type', path: ['options'] }], profile);
+    assert.equal(seen.length, 0, profile);
+  }
+  const full = await engineOf(answeringPorts().ports, { diagnostics: 'full' }).run(plan(spec(), { options: [] }));
+  assert.match(full.error.message, /'options' must be an object, got array/);
+});
+
+test('a changed-only plan is a named later refusal under hosting, and runs under local', async () => {
+  const hosted = await engineOf(answeringPorts().ports, { profile: 'hosting' }).run(plan(spec(), { changedOnly: true }));
+  assert.equal(hosted.error.code, CODES.NOT_ENABLED_IN_PROFILE);
+  assert.match(hosted.error.message, /'app\.plan\.changedOnly' is 'later' in the 'hosting' profile: \S/);
+  assert.deepEqual(Object.keys(hosted.error.details).sort(), ['cell', 'operation', 'profile', 'reason', 'variant']);
+  for (const changedOnly of [false, undefined]) {
+    const ok = await engineOf(answeringPorts().ports, { profile: 'hosting' }).run(plan(spec(), changedOnly === undefined ? {} : { changedOnly }));
+    assert.equal(ok.ok, true, JSON.stringify(ok.error));
+  }
+  const { ports, seen } = answeringPorts();
+  const local = await engineOf(ports, { profile: 'local' }).run(plan(spec(), { changedOnly: true }));
+  assert.equal(local.ok, true, JSON.stringify(local.error));
+  assert.equal(seen[0].changedOnly, true);
+});
+
+// The authoring operations' two seams that follow a caller-named place — lint's app folder and the document's environment — are
+// profile cells, so a hosting engine refuses them by name even when its host declares and binds both capabilities (a host may well
+// supply `files` and `environment` for other operations). Under local the same engine shape reaches the host, as it always has.
+test('lint with an app folder and the document with an environment are refused under hosting even when the host supplies both', async () => {
+  const { createMemoryHost } = require('./helpers/memory-host.js');
+  const host = createMemoryHost();
+  const calls = [];
+  const ports = {
+    files: { appSourceFileErrors: () => { calls.push('files'); return []; } },
+    environment: { readAppAccess: async () => { calls.push('environment'); return { roles: [] }; } },
+  };
+  const options = { capabilities: ['files', 'environment'], services: { url: host.ports.url, facts: { pluginVersion: '0.0.0-test' } } };
+  const requests = [
+    ['spec.lint.appDir', 'files', { op: 'spec.lint', input: { spec: spec(), appDir: 'app' } }],
+    ['spec.render.envUrl', 'environment', { op: 'spec.render', input: { spec: spec(), view: 'doc', envUrl: ENV } }],
+  ];
+  for (const [variant, port, request] of requests) {
+    const hosted = await createEngine(ports, { profile: 'hosting', ...options }).run(request);
+    assert.equal(hosted.ok, false, variant);
+    assert.equal(hosted.error.code, CODES.NOT_ENABLED_IN_PROFILE, `${variant}: ${hosted.error.message}`);
+    assert.equal(hosted.error.details.variant, variant);
+    assert.equal(hosted.error.details.cell, 'off');
+    assert.deepEqual(calls, [], `${variant}: the ${port} port is never called under hosting`);
+    // The same operation without the seam still runs under hosting.
+    const { appDir, envUrl, ...plain } = request.input;
+    const without = await createEngine(ports, { profile: 'hosting', ...options }).run({ op: request.op, input: plain });
+    assert.equal(without.ok, true, `${request.op} without the seam: ${JSON.stringify(without.error)}`);
+    assert.deepEqual(calls, []);
+    const local = await createEngine(ports, { profile: 'local', ...options }).run(request);
+    assert.equal(local.ok, true, `${variant} under local: ${JSON.stringify(local.error)}`);
+    assert.deepEqual(calls, [port], `${variant}: local calls the ${port} port`);
+    calls.length = 0;
+  }
+  host.assertDone();
+});
+
+test('the profile decides before any hook is read; the warning listener is read once, after admission; an author never reads enabledKinds', async () => {
+  const services = { url: { parse: nodeUrlFacts }, facts: { pluginVersion: '2.25.0' } };
+  const throwing = Object.defineProperties({}, {
+    onWarning: { enumerable: true, get() { throw new Error('onWarning read'); } },
+    enabledKinds: { enumerable: true, get() { throw new Error('enabledKinds read'); } },
+  });
+  const refusals = [
+    ['spec.lint.appDir', { op: 'spec.lint', input: { spec: spec(), appDir: 'app' } }],
+    ['spec.render.envUrl', { op: 'spec.render', input: { spec: spec(), view: 'doc', envUrl: ENV } }],
+    ['app.plan.changedOnly', plan(spec(), { changedOnly: true })],
+  ];
+  for (const [variant, request] of refusals) {
+    const envelope = await createEngine({}, { profile: 'hosting', capabilities: [...CAPABILITIES], services }).run(request, throwing);
+    assert.equal(envelope.error.code, CODES.NOT_ENABLED_IN_PROFILE, `${variant}: ${JSON.stringify(envelope.error)}`);
+    assert.equal(envelope.error.details.variant, variant);
+  }
+  // The whole admission precedes the listener, the method shapes of the declared ports included: a port bound without the method
+  // the run would call is CAPABILITY_UNAVAILABLE, not the listener's throw answered as OPERATION_FAILED.
+  const unbound = [
+    ['files', { op: 'spec.lint', input: { spec: spec(), appDir: 'app' } }],
+    ['environment', { op: 'spec.render', input: { spec: spec(), view: 'doc', envUrl: ENV } }],
+  ];
+  for (const [capability, request] of unbound) {
+    for (const diagnostics of ['full', 'safe']) {
+      const envelope = await createEngine({ [capability]: {} }, { profile: 'local', diagnostics, capabilities: [...CAPABILITIES], services }).run(request, throwing);
+      assert.equal(envelope.ok, false, `${capability} ${diagnostics}`);
+      assert.equal(envelope.error.code, CODES.CAPABILITY_UNAVAILABLE, `${capability} ${diagnostics}: ${JSON.stringify(envelope.error)}`);
+    }
+  }
+  const reads = [];
+  const counting = Object.defineProperties({}, {
+    onWarning: { enumerable: true, get() { reads.push('onWarning'); return () => {}; } },
+    enabledKinds: { enumerable: true, get() { reads.push('enabledKinds'); return ['table']; } },
+  });
+  const authors = [['spec.validate', { spec: spec() }], ['spec.lint', { spec: spec() }], ['spec.render', { spec: spec(), view: 'app' }], ['spec.render', { spec: spec(), view: 'form' }]];
+  for (const [op, input] of authors) {
+    for (const [profile, diagnostics] of [['local', 'full'], ['local', 'safe'], ['hosting', 'safe']]) {
+      reads.length = 0;
+      const envelope = await createEngine({}, { profile, diagnostics, services }).run({ op, input }, counting);
+      assert.equal(envelope.ok, true, `${op} ${profile}/${diagnostics}: ${JSON.stringify(envelope.error)}`);
+      assert.deepEqual(reads, ['onWarning'], `${op} ${profile}/${diagnostics}`);
+    }
+  }
+});
+
+test('an inline author does no credential work: no token source, identity or redactor is read, so one that throws fails nothing', async () => {
+  const services = { url: { parse: nodeUrlFacts }, facts: { pluginVersion: '2.25.0' } };
+  const authors = [['spec.validate', { spec: spec() }], ['spec.lint', { spec: spec() }], ['spec.render', { spec: spec(), view: 'app' }],
+    ['spec.render', { spec: spec(), view: 'form' }], ['spec.render', { spec: spec(), view: 'doc' }]];
+  for (const [op, input] of authors) {
+    for (const [profile, diagnostics] of [['local', 'full'], ['local', 'safe'], ['hosting', 'safe']]) {
+      const label = `${op} ${input.view || ''} ${profile}/${diagnostics}`;
+      // Every port read throws and is logged: the token source, the redactor, the implementation port and each capability.
+      const { ports, log } = instrumentedPorts();
+      const envelope = await createEngine(ports, { profile, diagnostics, services, capabilities: [...CAPABILITIES] }).run({ op, input });
+      assert.equal(envelope.ok, true, `${label}: ${JSON.stringify(envelope.error)}`);
+      assert.deepEqual(log, [], label);
+      // A token source whose identity throws, handed over as a plain port.
+      const identityThrows = { tokens: { read: () => ({ token: null }), now: () => 0, identity() { throw new Error('identity read'); } }, redact() { throw new Error('redactor called'); } };
+      const answered = await createEngine(identityThrows, { profile, diagnostics, services }).run({ op, input });
+      assert.equal(answered.ok, true, `${label}: ${JSON.stringify(answered.error)}`);
+    }
+  }
+});
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// No port touched. The outer ports object is a Proxy whose every trap fails the test, and each top-level member an accessor that
+// does; only the accesses an accepted run makes once admitted are answered, and recorded.
+
+function instrumentedPorts({ answer = {} } = {}) {
+  const log = [];
+  const target = {};
+  for (const name of ['legacy', ...CAPABILITIES, 'tokens', 'redact']) {
+    Object.defineProperty(target, name, {
+      enumerable: true,
+      get() {
+        log.push(name);
+        if (Object.prototype.hasOwnProperty.call(answer, name)) return answer[name];
+        throw new Error(`port touched: ${name}`);
+      },
+    });
+  }
+  const fail = (trap) => () => { log.push(`trap:${trap}`); throw new Error(`ports touched: ${trap}`); };
+  const ports = new Proxy(target, {
+    get(t, key) {
+      if (typeof key === 'string' && Object.prototype.hasOwnProperty.call(t, key)) return Reflect.get(t, key);
+      log.push(`get:${String(key)}`);
+      throw new Error(`ports touched: ${String(key)}`);
+    },
+    has: fail('has'),
+    ownKeys: fail('ownKeys'),
+    getOwnPropertyDescriptor: fail('getOwnPropertyDescriptor'),
+    getPrototypeOf: fail('getPrototypeOf'),
+    set: fail('set'),
+    defineProperty: fail('defineProperty'),
+    deleteProperty: fail('deleteProperty'),
+  });
+  return { ports, log };
+}
+
+// spec.render's cross-field rules are part of admission: an option the chosen view does not take is refused from the snapshot, before
+// any port, binding, redactor or token is read — even when the doc view's environment capability is missing, which is checked later.
+// The message is the command line's own wording under full diagnostics; under safe ones the finding.
+test("spec.render's inapplicable options are refused in admission, with the command line's wording, before any read", async () => {
+  const cases = [
+    [{ view: 'app', spec: {}, envUrl: ENV }, 'envUrl', `'envUrl' applies to the doc view only`],
+    [{ view: 'doc', entity: 'task', envUrl: ENV, spec: {} }, 'entity', `'entity' applies to the form view only`],
+  ];
+  for (const [input, path, wording] of cases) {
+    for (const [profile, diagnostics, capabilities] of [['local', 'full', [...CAPABILITIES]], ['local', 'full', []], ['local', 'safe', []], ['hosting', 'safe', [...CAPABILITIES]], ['hosting', 'safe', []]]) {
+      const label = `${JSON.stringify(input)} ${profile} ${diagnostics} ${capabilities.length}`;
+      const { ports, log } = instrumentedPorts();
+      const envelope = await createEngine(ports, { profile, capabilities, diagnostics }).run({ op: 'spec.render', input });
+      assert.deepEqual(log, [], `${label}: nothing read`);
+      assert.equal(envelope.ok, false, label);
+      assert.equal(envelope.error.code, CODES.INVALID_INPUT, `${label}: ${JSON.stringify(envelope.error)}`);
+      if (diagnostics === 'full') {
+        assert.deepEqual(envelope.error, { code: CODES.INVALID_INPUT, message: wording, retry: false, outcome: 'nothing' }, label);
+      } else {
+        assert.equal(envelope.error.message, `invalid input for 'spec.render': not-applicable at ${path}`, label);
+        assert.deepEqual(envelope.error.details.findings, [{ code: 'not-applicable', path: [path] }], label);
+      }
+    }
+  }
+});
+
+test('making an engine reads no property of the ports', () => {
+  for (const profile of ['local', 'hosting']) {
+    const { ports, log } = instrumentedPorts();
+    const engine = createEngine(ports, { profile, capabilities: [...CAPABILITIES] });
+    engine.describe();
+    assert.deepEqual(log, [], profile);
+  }
+});
+
+test('every kind of refusal reads no property of the ports', async () => {
+  const keyless = spec({ solution: { publisherPrefix: 'contoso' } });
+  const cases = [
+    ['unknown operation', 'hosting', { op: 'app.frobnicate', input: {} }, CODES.UNKNOWN_OPERATION],
+    ['not an object', 'hosting', 'app.plan', CODES.UNKNOWN_OPERATION],
+    ['not plain data', 'hosting', plan(spec({ app: new Date(0) })), CODES.INVALID_INPUT],
+    ['input shape', 'hosting', { op: 'spec.render', input: { view: 'map', spec: spec() } }, CODES.INVALID_INPUT],
+    ['plan options', 'local', plan(spec(), { options: { apply: 'yes' } }), CODES.INVALID_INPUT],
+    ['malformed section', 'hosting', plan(spec({ webResources: {} })), CODES.INVALID_INPUT],
+    ['operation variant', 'hosting', plan(spec(), { changedOnly: true }), CODES.NOT_ENABLED_IN_PROFILE],
+    ['feature cell', 'hosting', plan(spec({ pages: [{ key: 'home' }] })), CODES.NOT_ENABLED_IN_PROFILE],
+    ['rollout flag', 'local', plan(spec({ forms: [{ entity: 'contoso_task', name: 'Main', reconcile: 'declared' }] })), CODES.FEATURE_DISABLED],
+    ['request rule', 'hosting', plan(keyless), CODES.POLICY_REFUSED],
+    ['capability', 'local', plan(spec()), CODES.CAPABILITY_UNAVAILABLE, []],
+  ];
+  for (const [label, profile, request, code, capabilities = [...CAPABILITIES]] of cases) {
+    for (const diagnostics of profile === 'local' ? ['safe', 'full'] : ['safe']) {
+      const { ports, log } = instrumentedPorts();
+      const envelope = await createEngine(ports, { profile, capabilities, diagnostics }).run(request, { enabledKinds: undefined });
+      assert.equal(envelope.error && envelope.error.code, code, `${label} ${diagnostics}: ${JSON.stringify(envelope.error)}`);
+      assert.deepEqual(log, [], `${label} ${diagnostics}`);
+    }
+  }
+});
+
+test('an accepted run reads only the bindings it declared, and the redactor and token source only when it does credential work', async () => {
+  const started = [];
+  const legacy = { planBuild: () => { started.push('legacy'); return { ok: true, payload: {} }; } };
+  const { ports, log } = instrumentedPorts({ answer: { legacy, files: {}, redact: undefined, tokens: undefined } });
+  const engine = createEngine(ports, { profile: 'hosting', capabilities: [...CAPABILITIES] });
+  const envelope = await engine.run(plan(spec(), { options: { livePlan: false } }));
+  assert.equal(envelope.ok, true, JSON.stringify(envelope.error));
+  assert.deepEqual(started, ['legacy'], 'the operation started');
+  // A plan hands no token to any port, so it reads neither the redactor nor the token source: only its two bindings.
+  assert.deepEqual(log, ['legacy', 'files'], `a plan reads its bindings and nothing else: ${log.join(', ')}`);
+  // An operation that runs in the engine reads no port at all: neither a capability, the legacy port, nor the credential ones.
+  const native = instrumentedPorts({ answer: { redact: undefined, tokens: undefined } });
+  const validated = await createEngine(native.ports, { profile: 'hosting', capabilities: [...CAPABILITIES], services: SERVICES }).run({ op: 'spec.validate', input: { spec: spec() } });
+  assert.equal(validated.ok, true, JSON.stringify(validated.error));
+  assert.deepEqual(native.log, [], `spec.validate reads no port: ${native.log.join(', ')}`);
+});
+
+test('capability metadata is a closed list of names, checked when the engine is made', () => {
+  for (const capabilities of ['files', ['files', 'disk'], [1], { files: true }, null]) {
+    assert.throws(() => createEngine({}, { profile: 'local', capabilities }), (err) => err instanceof TypeError && /capabilities/.test(err.message), JSON.stringify(capabilities));
+  }
+  const described = createEngine({}, { profile: 'local', capabilities: ['files', 'files'] }).describe();
+  assert.deepEqual(described.capabilities, ['files']);
+  assert.deepEqual(createEngine({}, { profile: 'local' }).describe().capabilities, [], 'no metadata: no capability');
+  // Presence in the ports object is not what the engine looks at.
+  assert.deepEqual(createEngine({ files: {}, environment: {} }, { profile: 'local' }).describe().capabilities, []);
+});
+
+test('a capability declared but not bound is CAPABILITY_UNAVAILABLE once admitted, before the operation starts', async () => {
+  const started = [];
+  const legacy = new Proxy({}, { get: (_, key) => (...args) => { started.push(String(key)); return { ok: true, payload: {} }; } });
+  const verify = { op: 'app.verify', input: { spec: spec(), env: 'https://contoso.crm.dynamics.com', specPath: 'app-spec.json', workspaceDir: '.maker-workspace' } };
+  const cases = [
+    ['offline plan, no files port', plan(spec(), { options: { livePlan: false } }), { legacy }, 'files'],
+    ['verify, no environment port', verify, { legacy, files: {} }, 'environment'],
+    ['verify, environment bound to null', verify, { legacy, files: {}, environment: null }, 'environment'],
+    ['live plan, environment a number', plan(spec()), { legacy, files: {}, environment: 1 }, 'environment'],
+  ];
+  for (const [label, request, ports, capability] of cases) {
+    for (const diagnostics of ['safe', 'full']) {
+      started.length = 0;
+      const envelope = await createEngine(ports, { profile: 'local', capabilities: [...CAPABILITIES], diagnostics }).run(request);
+      assert.equal(envelope.ok, false, label);
+      assert.equal(envelope.error.code, CODES.CAPABILITY_UNAVAILABLE, `${label} ${diagnostics}: ${JSON.stringify(envelope.error)}`);
+      assert.equal(envelope.error.details.capability, capability, label);
+      assert.equal(envelope.error.outcome, 'nothing', label);
+      assert.deepEqual(started, [], `${label}: nothing dispatched`);
+    }
+  }
+  // Bound, the same requests reach their operation.
+  const bound = await createEngine({ legacy, files: {} }, { profile: 'local', capabilities: ['files'] }).run(plan(spec(), { options: { livePlan: false } }));
+  assert.equal(bound.ok, true, JSON.stringify(bound.error));
+  assert.ok(started.includes('planBuild'));
+});
+
+test('the binding checked is the binding dispatched: each capability port, and each method the operation calls on it, is read once', async () => {
+  const verify = { op: 'app.verify', input: { spec: spec(), env: 'https://contoso.crm.dynamics.com', specPath: 'app-spec.json', workspaceDir: '.maker-workspace' } };
+  const render = { op: 'spec.render', input: { spec: spec(), view: 'doc', envUrl: 'https://contoso.crm.dynamics.com' } };
+  const legacy = {
+    migrateAppSpec: (s) => s, validateForVerify: () => ({ ok: true, warnings: [] }), validateAppSpec: () => ({ errors: [], warnings: [] }),
+    renderAppSpecDoc: () => '# doc', designGaps: () => [],
+  };
+  const verifier = { verifyDeployment() { return { report: { ok: true, checks: [] } }; }, readAppAccess: async () => ({ ok: true }) };
+  for (const diagnostics of ['safe', 'full']) {
+    // A port whose getter answers the verifier the first time and nothing the second: read once, so the run is the first answer's.
+    let portReads = 0;
+    const flaky = { legacy, files: {} };
+    Object.defineProperty(flaky, 'environment', { enumerable: true, get: () => (portReads++ === 0 ? verifier : undefined) });
+    const pinned = await createEngine(flaky, { profile: 'local', capabilities: [...CAPABILITIES], diagnostics }).run(verify);
+    assert.equal(pinned.ok, true, diagnostics + ' ' + JSON.stringify(pinned.error));
+    assert.equal(portReads, 1, 'the port is read once');
+    // A method whose getter answers differently the second time: read once too.
+    let methodReads = 0;
+    let calls = 0;
+    const environment = {};
+    Object.defineProperty(environment, 'verifyDeployment', { enumerable: true, get: () => (methodReads++ === 0 ? function verifyDeployment() { calls += 1; assert.equal(this, environment, 'called on its port'); return { report: { ok: true, checks: [] } }; } : undefined) });
+    const method = await createEngine({ legacy, files: {}, environment }, { profile: 'local', capabilities: [...CAPABILITIES], diagnostics }).run(verify);
+    assert.equal(method.ok, true, diagnostics + ' ' + JSON.stringify(method.error));
+    assert.deepEqual([methodReads, calls], [1, 1]);
+    // A port bound but without the method an operation calls is unavailable before dispatch, not a late OPERATION_FAILED.
+    for (const [label, request, port, started] of [
+      ['verify, {}', verify, {}, 'validateForVerify'],
+      ['verify, a method that is not a function', verify, { verifyDeployment: 'yes' }, 'validateForVerify'],
+      ['render doc, {}', render, {}, 'renderAppSpecDoc'],
+    ]) {
+      const seen = [];
+      const watched = Object.fromEntries(Object.entries(legacy).map(([k, fn]) => [k, (...args) => { seen.push(k); return fn(...args); }]));
+      const envelope = await createEngine({ legacy: watched, files: {}, environment: port }, { profile: 'local', capabilities: [...CAPABILITIES], diagnostics }).run(request);
+      assert.equal(envelope.error && envelope.error.code, CODES.CAPABILITY_UNAVAILABLE, label + ' ' + diagnostics + ' ' + JSON.stringify(envelope.error));
+      assert.equal(envelope.error.details.capability, 'environment', label);
+      assert.equal(envelope.error.outcome, 'nothing', label);
+      assert.ok(!seen.includes(started), label + ': nothing dispatched');
+    }
+  }
+  // A presence-only capability (files for a plan: the operation calls nothing on it) is still checked for presence only.
+  const marker = await createEngine({ legacy: answeringPorts().ports.legacy, files: {} }, { profile: 'local', capabilities: ['files'] }).run(plan(spec(), { options: { livePlan: false } }));
+  assert.equal(marker.ok, true, JSON.stringify(marker.error));
+});
+
+// The legacy port an operation that delegates is handed holds the members it declares (op.legacy) and nothing more, so the
+// crossings ratchet, which records those declarations, sees all an operation can reach. Each member is read where the operation
+// reaches it, as when the operation read the host's port itself, and still called on the host's own object.
+test('an operation that delegates is handed only the legacy members it declares, each read when reached and called on the host object', async () => {
+  const { pinLegacy } = require('../bindings.js');
+  const reads = [];
+  const host = { tag: 'host', migrateAppSpec(s) { return { s, self: this.tag }; }, validateForVerify: 'not callable', planBuild: () => 'undeclared' };
+  const watched = new Proxy(host, { get: (target, key) => { reads.push(key); return target[key]; } });
+  const pinned = pinLegacy(watched, ['migrateAppSpec', 'validateForVerify', 'absent']);
+  assert.deepEqual(reads, [], 'pinning reads no member');
+  assert.deepEqual(Object.keys(pinned), ['migrateAppSpec', 'validateForVerify', 'absent']);
+  assert.ok(Object.isFrozen(pinned));
+  assert.equal(pinned.planBuild, undefined, 'a member the operation does not declare is not there');
+  assert.deepEqual(pinned.migrateAppSpec(1), { s: 1, self: 'host' });
+  assert.equal(pinned.validateForVerify, 'not callable');
+  assert.deepEqual(reads, ['migrateAppSpec', 'tag', 'validateForVerify'], 'read when reached; `this.tag` is the method reading its own object');
+  for (const port of [undefined, null, 1]) assert.equal(pinLegacy(port, ['planBuild']), port);
+  // Through the engine: app.verify declares migrateAppSpec and validateForVerify, and reads no other member of the host's port.
+  const seen = [];
+  const legacy = new Proxy({ migrateAppSpec: (s) => s, validateForVerify: () => ({ ok: true, warnings: [] }), planBuild: () => ({}) }, { get: (t, k) => { seen.push(k); return t[k]; } });
+  const environment = { verifyDeployment: () => ({ report: { ok: true, checks: [] } }) };
+  const verify = { op: 'app.verify', input: { spec: spec(), env: ENV, specPath: 'app-spec.json', workspaceDir: '.maker-workspace' } };
+  const envelope = await createEngine({ legacy, files: {}, environment }, { profile: 'local', capabilities: [...CAPABILITIES] }).run(verify);
+  assert.equal(envelope.ok, true, JSON.stringify(envelope.error));
+  assert.deepEqual(seen, ['migrateAppSpec', 'validateForVerify']);
+  // Which failure a run answers follows the order the operation works in: a migration that fails is the answer, and the verify
+  // gate's member, whose getter would fail too, is never read.
+  for (const diagnostics of ['full', 'safe']) {
+    const order = [];
+    const failing = {};
+    Object.defineProperty(failing, 'migrateAppSpec', { enumerable: true, get() { order.push('migrateAppSpec'); return () => { throw new Error('migration failed'); }; } });
+    Object.defineProperty(failing, 'validateForVerify', { enumerable: true, get() { order.push('validateForVerify'); throw new Error('verify gate unavailable'); } });
+    const answer = await createEngine({ legacy: failing, files: {}, environment }, { profile: 'local', capabilities: [...CAPABILITIES], diagnostics }).run(verify);
+    assert.equal(answer.ok, false, diagnostics);
+    if (diagnostics === 'full') assert.equal(answer.error.message, 'migration failed');
+    assert.deepEqual(order, ['migrateAppSpec'], diagnostics);
+  }
+});
+
+// A binding whose lookup THROWS is not a missing capability: the binding was there and failed. Its own exception settles through the
+// operation's usual failure path, as on the base (681084ee), where the operation read the port itself: under 'full' the thrown text
+// and the very error as `cause`, under 'safe' the fixed envelope. Each binding is still read once, and nothing is dispatched.
+test('a binding whose lookup throws keeps its own error: the implementation port, a capability port and a method, on both modes', async () => {
+  const verify = { op: 'app.verify', input: { spec: spec(), env: ENV, specPath: 'app-spec.json', workspaceDir: '.maker-workspace' } };
+  const offlinePlan = plan(spec(), { options: { livePlan: false } });
+  const legacy = { migrateAppSpec: (s) => s, validateForVerify: () => ({ ok: true, warnings: [] }) };
+  const throwing = (target, key, boom, counter) => Object.defineProperty(target, key, { enumerable: true, get() { counter.reads += 1; throw boom; } });
+  const cases = [
+    ['a lazy legacy binding', offlinePlan, (boom, counter) => throwing({ files: {}, environment: {} }, 'legacy', boom, counter)],
+    ['a capability port', verify, (boom, counter) => throwing({ legacy, files: {} }, 'environment', boom, counter)],
+    ['a capability method', verify, (boom, counter) => ({ legacy, files: {}, environment: throwing({}, 'verifyDeployment', boom, counter) })],
+  ];
+  for (const [label, request, portsOf] of cases) {
+    for (const diagnostics of ['full', 'safe']) {
+      const boom = new Error('implementation adapter unavailable');
+      const counter = { reads: 0 };
+      const envelope = await createEngine(portsOf(boom, counter), { profile: 'local', capabilities: [...CAPABILITIES], diagnostics }).run(request);
+      assert.equal(envelope.ok, false, label);
+      assert.equal(envelope.error.code, CODES.OPERATION_FAILED, `${label} ${diagnostics}: ${JSON.stringify(envelope.error)}`);
+      assert.equal(envelope.error.outcome, 'nothing', label);
+      assert.equal(counter.reads, 1, `${label}: read once`);
+      if (diagnostics === 'full') {
+        assert.equal(envelope.error.message, 'implementation adapter unavailable', label);
+        assert.equal(envelope.error.cause, boom, `${label}: the very error is the cause`);
+      } else {
+        assert.equal(envelope.error.message, `operation '${request.op}' failed; it changed nothing`, label);
+        assert.ok(!('cause' in envelope.error), label);
+        assert.ok(!JSON.stringify(envelope).includes('adapter'), label);
+      }
+    }
+  }
+  // An operation that lists no legacy member never reads that port, so a throwing one cannot fail it.
+  for (const request of [{ op: 'spec.validate', input: { spec: spec() } }, { op: 'spec.lint', input: { spec: spec() } }, { op: 'spec.render', input: { spec: spec(), view: 'app' } }]) {
+    const counter = { reads: 0 };
+    const envelope = await createEngine(throwing({}, 'legacy', new Error('implementation adapter unavailable'), counter), { profile: 'local', services: SERVICES }).run(request);
+    assert.equal(envelope.ok, true, `${request.op}: ${JSON.stringify(envelope.error)}`);
+    assert.equal(counter.reads, 0, `${request.op}: the legacy port is never read`);
+  }
+});
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// The guarded boundary.
+
+const FAILED_SAFE = (envelope, label) => {
+  assert.equal(envelope.ok, false, label);
+  assert.equal(envelope.error.code, CODES.OPERATION_FAILED, label);
+  assert.equal(typeof envelope.error.message, 'string', label);
+  assert.ok(!/contoso|secret|Bearer/.test(JSON.stringify(envelope)), `${label}: ${JSON.stringify(envelope)}`);
+  assert.ok(!('cause' in envelope.error), label);
+};
+
+test("under 'safe', a throw from the token source's identity, the redactor, or a result accessor is a fixed envelope, never a rejection", async () => {
+  const secret = new Error(`identity at ${ENV}: Bearer secret-token-value-0123456789`);
+  // The credential cases need a run that does credential work: a verification, whose tokens go to the environment's port.
+  let verified = 0;
+  const verifying = () => ({
+    legacy: { migrateAppSpec: (s) => s, validateForVerify: () => ({ ok: true, warnings: [] }) },
+    files: {},
+    environment: { verifyDeployment: () => { verified += 1; return { report: { ok: true, checks: [] } }; } },
+  });
+  const verify = { request: { op: 'app.verify', input: { spec: spec(), env: ENV, specPath: 'app-spec.json', workspaceDir: 'w' } }, capabilities: ['environment', 'files'] };
+  // The result accessor needs an answer the engine did not build itself: the plan's delegate (an offline plan reads files only).
+  const offline = { request: plan(spec(), { options: { livePlan: false } }), capabilities: ['files'] };
+  const cases = [
+    ['identity()', { ...verifying(), tokens: { read: () => ({ token: null }), now: () => 0, identity() { throw secret; } } }, verify],
+    ['a redact getter', Object.defineProperty(verifying(), 'redact', { enumerable: true, get() { throw secret; } }), verify],
+    ['a tokens getter', Object.defineProperty(verifying(), 'tokens', { enumerable: true, get() { throw secret; } }), verify],
+    ['a result accessor', { legacy: { planBuild: () => Object.defineProperty({}, 'ok', { enumerable: true, get() { throw secret; } }) }, files: {} }, offline],
+  ];
+  for (const [label, ports, { request, capabilities }] of cases) {
+    let envelope;
+    await assert.doesNotReject(async () => { envelope = await createEngine(ports, { profile: 'hosting', capabilities }).run(request); }, label);
+    FAILED_SAFE(envelope, label);
+  }
+  assert.equal(verified, 0, 'no verification whose credentials failed was dispatched');
+  // A redactor that throws while the answer is scrubbed (a token was obtained, so it is called). Reading roles from a named
+  // environment is a local-only variant of the doc view, so this case runs under local — still with safe diagnostics.
+  const token = 'eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.secret';
+  const tokens = { read: () => ({ token, expiresOn: null }), now: () => 0, identity: () => 'maker' };
+  const reading = {
+    tokens,
+    redact() { throw secret; },
+    environment: { readAppAccess: async (url, s, { tokens: t }) => { await t.get(url); return { roles: [] }; } },
+  };
+  const envelope = await createEngine(reading, { profile: 'local', capabilities: ['environment'] })
+    .run({ op: 'spec.render', input: { view: 'doc', spec: spec(), envUrl: ENV } });
+  FAILED_SAFE(envelope, 'a throwing redactor');
+});
+
+test('a failed token initialization fails that run with nothing dispatched, and is tried again on the next: it never becomes optional', async () => {
+  let reads = 0;
+  let dispatched = 0;
+  // A verification, whose tokens go to the environment's port: its delegate counts the dispatches.
+  const legacy = { migrateAppSpec: (s) => s, validateForVerify: () => ({ ok: true, warnings: [] }) };
+  const environment = { verifyDeployment: () => { dispatched += 1; return { report: { ok: true, checks: [] } }; } };
+  const capabilities = ['environment', 'files'];
+  const verify = () => ({ op: 'app.verify', input: { spec: spec(), env: ENV, specPath: 'app-spec.json', workspaceDir: 'w' } });
+  const ports = Object.defineProperty({ legacy, files: {}, environment }, 'tokens', { enumerable: true, get() { reads += 1; throw new Error('the token source is broken'); } });
+  const engine = createEngine(ports, { profile: 'hosting', capabilities });
+  for (const attempt of [1, 2]) {
+    const envelope = await engine.run(verify());
+    FAILED_SAFE(envelope, `run ${attempt}`);
+    assert.equal(reads, attempt, `run ${attempt}: the source is read again`);
+    assert.equal(dispatched, 0, `run ${attempt}: nothing was dispatched`);
+  }
+  // A source that comes good is then used; a source that is intentionally absent stays optional, as before.
+  let healthy = false;
+  const recovering = Object.defineProperty({ legacy, files: {}, environment }, 'tokens', {
+    enumerable: true,
+    get() { if (!healthy) throw new Error('not yet'); return { read: () => ({ token: null }), now: () => 0, identity: () => 'maker' }; },
+  });
+  const later = createEngine(recovering, { profile: 'hosting', capabilities });
+  assert.equal((await later.run(verify())).ok, false);
+  healthy = true;
+  assert.equal((await later.run(verify())).ok, true);
+  assert.equal((await createEngine({ legacy, files: {}, environment }, { profile: 'hosting', capabilities }).run(verify())).ok, true);
+});
+
+test('a failed token initialization leaves nothing half-made: the next healthy run reads a fresh source, once, and keeps it', async () => {
+  let dispatched = 0;
+  // A verification, whose tokens go to the environment's port: its delegate counts the dispatches.
+  const legacy = { migrateAppSpec: (s) => s, validateForVerify: () => ({ ok: true, warnings: [] }) };
+  const environment = { verifyDeployment: () => { dispatched += 1; return { report: { ok: true, checks: [] } }; } };
+  // Each read of ports.tokens answers the next stage: a getter that throws; a source whose cache cannot be made (its
+  // refreshBeforeMs getter throws, after its read and clock were taken); then a healthy source.
+  const stages = [];
+  let healthyRefreshReads = 0;
+  const halfMade = { read: () => ({ token: null }), now: () => 0, identity: () => 'maker', get refreshBeforeMs() { throw new Error('not yet'); } };
+  const healthy = { read: () => ({ token: null }), now: () => 0, identity: () => 'maker', get refreshBeforeMs() { healthyRefreshReads += 1; return 1000; } };
+  const answers = [() => { throw new Error('the token source is broken'); }, () => halfMade, () => healthy];
+  const ports = Object.defineProperty({ legacy, files: {}, environment }, 'tokens', {
+    enumerable: true,
+    get() { stages.push(stages.length); return answers[Math.min(stages.length - 1, answers.length - 1)](); },
+  });
+  const engine = createEngine(ports, { profile: 'hosting', capabilities: ['environment', 'files'] });
+  const run = () => engine.run({ op: 'app.verify', input: { spec: spec(), env: ENV, specPath: 'app-spec.json', workspaceDir: 'w' } });
+  FAILED_SAFE(await run(), 'the getter throws');
+  FAILED_SAFE(await run(), 'the cache cannot be made');
+  assert.equal(dispatched, 0, 'neither failed attempt dispatched');
+  assert.equal(stages.length, 2, 'each failed attempt read the source afresh');
+  assert.equal((await run()).ok, true, 'the healthy source is used');
+  assert.equal(stages.length, 3, 'the healthy run read the source once more, not reusing anything from the failed attempt');
+  assert.equal(healthyRefreshReads, 1, 'the cache was made from the fresh source, once');
+  assert.equal((await run()).ok, true);
+  assert.equal(stages.length, 3, 'once initialized, the source is kept: it is not read again');
+  assert.equal(dispatched, 2);
+});
+
+test('a request that is not an object, or whose op is not a string, is an unknown operation that echoes nothing', async () => {
+  const engine = createEngine({}, { profile: 'hosting' });
+  for (const request of [undefined, null, 'app.plan', 7, [], { op: 7 }, { op: { toString: () => 'app.plan' } }, { op: `${ENV}/secret` }]) {
+    const envelope = await engine.run(request);
+    assert.equal(envelope.error.code, CODES.UNKNOWN_OPERATION, JSON.stringify(request));
+    assert.equal(envelope.op, null);
+    assert.ok(!envelope.error.message.includes('contoso'), envelope.error.message);
+  }
+});
+
+test("full diagnostics are a local-host choice: 'full' with the hosting profile is refused when the engine is made", () => {
+  assert.throws(() => createEngine({}, { profile: 'hosting', diagnostics: 'full' }), (err) => err instanceof TypeError && /full.*local/.test(err.message));
+  assert.doesNotThrow(() => createEngine({}, { profile: 'hosting', diagnostics: 'safe' }));
+  assert.doesNotThrow(() => createEngine({}, { profile: 'local', diagnostics: 'full' }));
+});

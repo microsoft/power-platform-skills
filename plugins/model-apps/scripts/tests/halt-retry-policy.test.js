@@ -33,6 +33,8 @@ const { BuildHalt, makeRunner, requireSuccessfulPush, findExistingTable, resolve
 const { buildModelApp, isTransientHalt } = require('../build-model-app.js');
 const { SdkError, ConnectionError, createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
 const { serviceFailure } = require('../lib/retry-policy.js');
+const { acquireLease } = require('../lib/apply-snapshot-store.js');
+const { createFakeDataverse } = require('./helpers/fake-dataverse.js');
 
 const SCRIPTS = path.join(__dirname, '..');
 // What a maker may call anything — a view, a role, a persona, a flow, a folder — and what no halt may be judged by.
@@ -50,9 +52,15 @@ const POLICY = {
   'language-not-provisioned': { kinds: ['never'] },
   'localized-label-language-not-provisioned': { kinds: ['never'] },
   'already-exists': { kinds: ['never'] },
+  // An ordinary form or view create answered 408/425/429/502/503/504 or ended by a timeout once it could have left (lib/push-outcome.js unansweredCreateHalt): it may have landed, and a run
+  // again drafts it under a new id, so it is final whatever the answer would say. The SDK raises the same code for a create whose answer it sees was lost.
+  'ARTIFACT_CREATE_OUTCOME_UNKNOWN': { kinds: ['never'] },
+  // A rerun that found the record of a view create an earlier run stopped, and cannot prove it may send that create again at its id (lib/ordinary-view-continuation.js):
+  // a run again finds the same record, draft and row, and only the maker's check of that id changes them (lost-create-resend.test.js holds each refusal end to end).
+  'view-continuation-refused': { kinds: ['never'] },
   'version-conflict': { kinds: ['never'] },
   'table-probe-inconclusive': { kinds: ['by-failure'] },
-  // The table list the build falls back to, answered with a success that is no list of tables (lib/collection-answers.js): a run again reads the same answer, and signing in
+  // The table list the build falls back to, answered with a success that is no list of tables (engine/transport/collection-answers.js): a run again reads the same answer, and signing in
   // again is the maker's. Its message quotes the table's name in lower case, so it is held by a test of its own below rather than by a row of ROWS.
   'table-list-unreadable': { kinds: ['never'], via: 'unreadable-table-list-callers.test.js' },
   // The alternate key that waited for its table's name column length, when that length could not be set: the stop is as transient as the failure of the length step it wraps
@@ -66,6 +74,9 @@ const POLICY = {
   // Running the phases again releases neither, and the refusal quotes the lock's path, which holds the maker's folder.
   'build-locked': { kinds: ['never'] },
   'build-lease-invalid': { kinds: ['never'] },
+  // The workspace's lease is held at a build's start: by a --clear-workspace that is moving the folder, or by a writer that does not let go within the bounded wait.
+  // Running the phases again takes it no sooner, and the refusal quotes the lease's path, which holds the maker's folder.
+  'workspace-busy': { kinds: ['never'] },
   // The managed binding store (lib/managed-bindings.js) exists and cannot be trusted: a run again reads the same file. Held through the real engine and CLI openers.
   'managed-binding-store-unreadable': { kinds: ['never'], via: 'create-stable-identities.test.js' },
   'publication-risk-accepted': { kinds: ['never'], via: 'sdk-build-declared-forms.test.js' },
@@ -100,7 +111,7 @@ const POLICY = {
   'pages-publish-failed': { kinds: ['by-failure'], via: PAGES },
   'pages-dangling-navref': { kinds: ['never'], via: PAGES },
   'pages-update-identity-mismatch': { kinds: ['never'], via: PAGES },
-  // The page table's component type, which a page needs to join the spec's solution (lib/page-solution.js), could not be read: raised before any page is written, and as transient as
+  // The page table's component type, which a page needs to join the spec's solution (engine/features/pages/solution.js), could not be read: raised before any page is written, and as transient as
   // the read it wraps (a 503 is run again; a refusal, or an answer with no type in it, is the service's to say). Held failure by failure beside the page doubles.
   'pages-solution-type-unreadable': { kinds: ['by-failure'], via: PAGES },
   // A connector binding whose connection reference in the environment written to is for another connector (lib/page-binding-targets.js): raised at preflight, before anything is
@@ -123,12 +134,17 @@ const POLICY = {
   // reference or a Custom API the configuration step did not leave usable stops before the first page write. A run again reads the same spec and the same items.
   'configuration-intent-invalid': { kinds: ['never'], via: 'configuration-artifacts-real-bundle.test.js' },
   'configuration-prerequisite-not-applied': { kinds: ['never'], via: 'configuration-artifacts-real-bundle.test.js' },
+  // On the engine route the build opens by having the lease's workflow port bind the store its owner latched, when a rule or flow is declared or the store
+  // holds a workflow effect (lib/workflow-drive.js bindWorkflowPort). A port that cannot bind — nothing latched, a lease no longer running — stops it before
+  // any request: running the phases again in the same attempt meets the same port. The phases' own stop of this code is managedStop's (DYNAMIC, never).
+  'workflow-state-path-unavailable': { kinds: ['never'], via: 'workflow-engine-build.test.js' },
 };
 // The sites whose code is an expression, on purpose: the code is decided at run time, so the policy cannot be read off a literal.
 const DYNAMIC = [
   { file: 'lib/sdk-build.js', expr: 'stopCode', kind: 'by-failure', what: 'a declared artifact that did not settle (managedStop): the code of its own first finding; never retried, save an identity read that met the metadata-cache lag of a table this invocation created (isFreshTableReadLag, #796), which the build\'s bounded retry rides out' },
   { file: 'lib/entity-provision.js', expr: 'shown.code', kind: 'by-failure', what: 'the runner wraps every failed step with the code of what failed (command-state-contract.js checkedDisplay: the error\'s own, or `sdk-error`; a table publication\'s error in a build with commandStates keeps its own only when it has a system code\'s shape)' },
-  { file: 'lib/entity-provision.js', expr: 'sdkCode', kind: 'by-failure', what: 'a push the SDK refused by value, with the code the SDK gave' },
+  { file: 'lib/push-outcome.js', expr: 'sdkCode', kind: 'by-failure', what: 'a push the SDK refused by value, with the code the SDK gave' },
+  { file: 'lib/push-outcome.js', expr: 'haltCode', kind: 'never', what: 'a push whose write may stand on the server unknown to the workspace (its answer lost, or saved and not recorded — the push facts say never send it again), with the code the push answered: a run again would send it again' },
   { file: 'lib/sdk-build.js', expr: 'verdict.code', kind: 'never', what: 'the navigation verdict (app-navigation-empty): a re-run reads the same spec' },
   { file: 'lib/sdk-build.js', expr: 'incomplete[0].code', kind: 'never', what: 'the end of a build that ran every phase and saved its changes, but left a publication owed or an exact Main-form list unproven (error.incomplete): running the phases again would push the saved change again and cannot settle what is withheld or unknown; the maker re-runs once the cause is cleared' },
   { file: 'build-model-app.js', expr: 'err.code', kind: 'never', what: 'a halt that stops service writes (the retirement the build could not confirm, managed-not-settled), said again on a later attempt of the run (stoppedAfterEarlierAttempts): the code of the halt it says again; never retried, as that halt is not' },
@@ -141,8 +157,14 @@ const DYNAMIC = [
 ];
 // Object literals that carry `phase`, `code` and `recoverable` and are not halts.
 const NOT_HALTS = [{ file: 'build-model-app.js', what: 'the journal record of a halt, written after the retry decision' }];
-// The files whose errors are all made by lib/retry-policy.js (see the scan).
-const ENGINE_FILES = ['lib/sdk-build.js', 'lib/entity-provision.js'];
+// The files whose errors are all made by lib/retry-policy.js (see the scan): the engine and the table provisioning, and every module
+// whose body was moved out of either unchanged (the readers, projections, scheduler and leaves the build and verify share).
+const ENGINE_FILES = [
+  'lib/sdk-build.js', 'lib/entity-provision.js', 'lib/dashboard-plain-publication.js', '../engine/features/forms/dashboard-create-projection.js',
+  'lib/bpf-def.js', 'lib/build-halt.js', 'lib/business-rule-filter.js', '../engine/features/commands/commands-by-entity.js', '../engine/features/dashboards/dashboard-lookup.js', '../engine/features/views/default-view-enrichment.js',
+  '../engine/features/forms/form-lookup.js', 'lib/language-code.js', '../engine/support/map-limit.js', 'lib/persona-role-spec.js', 'lib/push-outcome.js', '../engine/features/security/role-lookup.js',
+  '../engine/contract/solution-component-types.js', '../engine/features/tables/status-reason-targets.js', 'lib/view-def.js', 'lib/visualization-support.js', 'lib/web-resource-content.js',
+];
 
 // ── 1. The enumeration ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 const sites = scanHaltSites(SCRIPTS);
@@ -387,6 +409,8 @@ const ROWS = {
     return buildHalt(bpfSpec(LABEL), bpfDouble({ queryRecords: async (entity) => { if (entity === 'workflow') { asked += 1; return asked === 1 ? [] : [{ workflowid: ROLE, name: 'Another flow', primaryentity: 'contoso_other' }]; } return entity === 'businessunit' ? [{ businessunitid: BU }] : []; } }), ['business-process-flows']);
   },
   'already-exists': () => haltOf(() => requireSuccessfulPush({ saved: false, error: Object.assign(new Error('permanent refusal'), { code: 'ARTIFACT_ALREADY_EXISTS' }) }, `view ${LABEL}`)),
+  'ARTIFACT_CREATE_OUTCOME_UNKNOWN': () => haltOf(async () => { throw require('../lib/push-outcome.js').unansweredCreateHalt(new ConnectionError(`${ENV}/api/data/v9.0/savedqueries?$select=savedqueryid`, 503, 'Service Unavailable', 'Service Unavailable'), { type: 'view', id: ROLE, name: LABEL }); }),
+  'view-continuation-refused': () => haltOf(async () => { throw require('../lib/push-outcome.js').viewContinuationRefused(LABEL, ROLE, 'its record of that create cannot be read'); }),
   'version-conflict': () => haltOf(() => requireSuccessfulPush({ saved: false, error: Object.assign(new Error('permanent refusal'), { code: 'VERSION_CONFLICT' }) }, `view ${LABEL}`)),
   'app-header-unpublished': () => haltOf(() => haltOnUnpublishedAppHeader({ fetchArtifact: async () => ({}) }, APP, { saved: false, error: Object.assign(new Error('publish first'), { code: 'APP_DRAFT_HEADER_NOT_WRITABLE' }) }, LABEL)),
   'app-copy-unpushed-edits': () => haltOf(() => refuseUnpushedAppCopy({ listArtifacts: async () => [{ id: APP, isDirty: true }] }, APP, LABEL)),
@@ -412,6 +436,13 @@ const ROWS = {
     return halt;
   },
   'build-lease-invalid': () => haltOf(() => runSdkBuild(loopSpec(), { apply: true, workspaceDir: path.join(tempDir('halt-policy-build'), LABEL), buildLease: LABEL, phases: [] })),
+  // A --clear-workspace holding the workspace's lease while it moves the folder: the lease, and its claim reserved with the lease's own token.
+  'workspace-busy': () => {
+    const workspace = path.join(tempDir('halt-policy-build'), LABEL);
+    const clearing = acquireLease(workspace);
+    fs.writeFileSync(`${clearing.path}.reclaim`, clearing.token);
+    return haltOf(() => runSdkBuild(loopSpec(), { apply: true, workspaceDir: workspace, phases: [] }));
+  },
   'language-not-provisioned': () => haltOf(() => resolveLanguageCode({ spec: {}, languageCode: 1031, provisionedLanguages: async () => [1033] })),
   'localized-label-language-not-provisioned': () => haltOf(() => checkLocalizedLabelLanguages({ entities: [{ schemaName: LABEL, displayName: { 1033: 'Name', 3082: 'Nombre' }, columns: [] }] }, async () => [1033])),
   'table-probe-inconclusive': ({ failure }) => haltOf(() => findExistingTable({ dataverse: { get: async () => { throw failure || Object.assign(new Error('bad request'), { statusCode: 400 }); } } }, LABEL, { hasLocalizedLabels: true, attempts: 1 })),
@@ -483,9 +514,9 @@ test('halt policy: the runner\'s halt follows the failure it wraps — typed ref
 });
 
 // The table list the build falls back to when the narrow read of a table is inconclusive, answered with a success that is no list of tables — a sign-in page, here — through the
-// guard every SDK a script makes carries (lib/collection-answers.js guardTableLists): the build cannot tell whether the table exists, and stops before any create.
+// guard every SDK a script makes carries (engine/transport/collection-answers.js guardTableLists): the build cannot tell whether the table exists, and stops before any create.
 test('halt policy: table-list-unreadable is raised for a table named like a transient error, and is never run again', async () => {
-  const { guardTableLists } = require('../lib/collection-answers.js');
+  const { guardTableLists } = require('../../engine/transport/collection-answers.js');
   const tableList = guardTableLists({ get: async () => ({ status: 200, headers: {}, body: '<html><title>Sign in to your account</title></html>' }) });
   const provision = {
     dataverse: { get: async () => ({ status: 500, headers: {}, body: { error: { message: 'An unexpected error occurred.' } } }) },
@@ -510,23 +541,25 @@ test('halt policy: a push refused by value follows the SDK\'s failure — a code
 
 // The SDK's own sentence, from the bundle. `enrichDefaultViews` of a build without --publish picks the table's default views, saves each and publishes them, and when that publish fails it throws an SdkError of
 // its own — a sentence that names the table and holds the publish error's message, with no cause. The service's answer is in it and the maker's table is too, and a logical name is any word, with a prefix
-// (`contoso_customizationlockexception`): so what the rule reads out of it is checked on the error the real bundle builds, not on one written to look like it. Only what talks to the service is replaced — the saves of the views and
-// the publish; the choice of the views and the sentence are the bundle's.
+// (`contoso_customizationlockexception`): so what the rule reads out of it is checked on the error the real bundle builds, not on one written to look like it. The bundle reads and saves the table's
+// platform-made default views on the stateful fake Dataverse (helpers/fake-dataverse.js); only the answer to the publish is replaced:
+//   POST /PublishXml  → `statusCode` > 0: { status, body: { error: { message } } }, the service's answer, which the SDK turns into its ConnectionError;
+//                       `statusCode` 0: the transport throws the words after the SDK's "Request failed: ", which the SDK adds again.
 async function bundleWrapper(table, publishError) {
-  const views = [0, 1].map((state) => ({
-    savedqueryid: `33333333-3333-4333-8333-33333333333${state}`, name: `${state ? 'Inactive' : 'Active'} Items`, canbedeleted: { Value: false }, createdon: '2026-01-01T00:00:00Z',
-    fetchxml: `<fetch><entity name="${table}"><filter><condition attribute="statecode" operator="eq" value="${state}"/></filter></entity></fetch>`,
-  }));
-  const sdk = createMakerSdk({
-    instanceUrl: ENV,
-    workspaceStorage: createNodeWorkspaceStorage(tempDir('halt-policy-sdk')),
-    httpClient: { get: async (url) => { assert.match(url, /\/savedqueries\?/); return { status: 200, headers: {}, body: { value: views } }; } },
-  });
+  const fake = createFakeDataverse({ entities: { [table]: { attributes: { contoso_name: 'String', contoso_description: 'String' } } } });
+  fake.seedDefaultViews(table, 'Items');
+  const httpClient = {
+    ...fake.httpClient,
+    post: async (url, body, options) => {
+      if (!/\/PublishXml$/.test(new URL(url).pathname)) return fake.httpClient.post(url, body, options);
+      // The case's own words: its ConnectionError's message is "HTTP <status> from <url>: <words>" or "Transport failure reaching <url>: <words>".
+      const words = publishError.message.slice(publishError.message.indexOf(`${publishError.url}: `) + publishError.url.length + 2);
+      if (publishError.statusCode > 0) return { status: publishError.statusCode, headers: {}, body: { error: { message: words } } };
+      throw new Error(words.replace(/^Request failed: /, ''));
+    },
+  };
+  const sdk = createMakerSdk({ instanceUrl: ENV, workspaceStorage: createNodeWorkspaceStorage(tempDir('halt-policy-sdk')), httpClient });
   await sdk.initWorkspace();
-  sdk.fetchArtifact = async () => ({});
-  sdk.updateElement = async () => ({});
-  sdk.pushArtifact = async (type, id) => ({ type, id, saved: true });
-  sdk.publishArtifact = async () => ({ publish: { kind: 'failed', error: publishError } });
   return sdk;
 }
 const defaultViewsSpec = (table) => ({
@@ -625,6 +658,9 @@ async function personaRoleRefused(label, messageFor) {
     httpClient: {
       get: async (url) => {
         if (/businessunits/i.test(url)) return { status: 200, headers: {}, body: { value: [{ businessunitid: businessUnit }] } };
+        // The SDK reads the caller before it creates a role, so a role it made is later told apart from one it did not.
+        // https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/whoami
+        if (/\/WhoAmI(\(\))?$/i.test(String(url))) return { status: 200, headers: {}, body: { UserId: '55555555-5555-4555-8555-555555555555', BusinessUnitId: businessUnit, OrganizationId: '66666666-6666-4666-8666-666666666666' } };
         const table = /EntityDefinitions\(LogicalName='([^']+)'\)/.exec(String(url));
         if (table) return { status: 200, headers: {}, body: { LogicalName: table[1], Privileges: [{ PrivilegeId: table[1] === 'appmodule' ? '33333333-3333-4333-8333-333333333333' : '11111111-1111-4111-8111-111111111111', Name: `prvRead${table[1]}`, PrivilegeType: 'Read', CanBeBasic: true, CanBeLocal: true, CanBeDeep: true, CanBeGlobal: true }] } };
         return { status: 200, headers: {}, body: { value: [] } };

@@ -13,7 +13,7 @@ Primary references: [`references/pcf-hosts.md`](references/pcf-hosts.md), [`refe
 - `lock/standard` and `lock/virtual` — committed dependency snapshots used by scaffolds and CI.
 - `templates/`, `shared/`, `recipes/` and `pipelines/` — generated-project source material.
 - `scripts/` and `scripts/lib/` — PCF CLIs and shared helpers.
-- `scripts/vendor/cds-maker-sdk.cjs` — self-contained vendored SDK bundle copied from model-apps.
+- `scripts/vendor/cds-maker-sdk.v2.core.cjs` — the vendored SDK's hosted core, copied from model-apps; it requires no module. pcf does not copy model-apps' Node adapters file (pcf needs no file-system workspace store and no compiler loader). `lib/sdk-core.js` installs the headless `window` the core reads at load (only when none exists) and then loads it. `lib/pcf-dataverse.js` (`makePcfSdk`) uses its native families on one connection: Records `queryRecords` and Discovery `readResource`; it opens no workspace. The older `cds-maker-sdk.cjs` copy is no longer loaded; it stays, byte-identical, until model-apps removes its own.
 - `hooks/` — lifecycle hook registration and the PCF write-safety guard.
 - `skills/pcf/` — skill workflow files.
 - `skills/report-issue/` — bundled shared bug-report workflow.
@@ -46,7 +46,7 @@ The `pcf-code-gate.js` / `PCF_PAGES_API` guard check is a conservative static he
 - Named external CLIs (`az`, `pac`, `npm`/`npx` shims, `git`, `dotnet`) go through `scripts/lib/process-runner.js`, which resolves them to absolute executables and starts them with `shell:false`; Windows batch shims such as `pac.cmd` run under checked `cmd.exe` arguments inside that runner. Resolved JavaScript entry points (for example `npm-cli.js`, `pcf-scripts`, and Jest) run under the current Node as `process.execPath <file>` with an argv array and `shell:false` via `scripts/lib/node-tool.js`; never use `npm run` or `npx` when the JS entry point is known. PCF's `pac-exec.js` is only a result-shape adapter over the runner.
 - Versions come only from `compatibility-matrix.json` and lockfiles under `lock/`; no other PCF toolchain version source is allowed.
 - Dataverse write surfaces use documented APIs. The `customcontrol` table is never written; Learn marks it internal-use only.
-- Raw Dataverse reads are allowed only where the vendored SDK has no modeled method, with a WHY comment naming the missing method such as `RetrieveUnpublished` or `RetrieveDependentComponents`.
+- Dataverse reads go through the vendored SDK: `RetrieveUnpublished` and `RetrieveDependentComponents` are governed `readResource` reads. A raw request is allowed only where the SDK has no member, with a WHY comment naming it (today only the `PublishAllXml` re-send in `pcf-push.js`).
 
 ## Finding-id families
 
@@ -131,6 +131,13 @@ Any integration with `/model-apps:app-builder` stays at the skill level. With bo
 | Deploy, binding, verification or inventory behavior | `references/pcf-deploy.md`, `references/pcf-testing.md`, `docs/pcf-design.md`, relevant CLI tests and eval cases. |
 | Copied model-apps helper behavior | Refresh the pcf copy and update `scripts/validate-plugin-copies.js`, `scripts/tests/model-apps-copies.test.js` or workflow path filters when the source list changes. |
 | Capability evidence or preview status | `docs/pcf-capabilities.md`, `docs/pcf-design.md`, `README.md`, and `CHANGELOG.md`. |
+| A script, flag, subcommand, hook, capability heading or skill journey added, renamed or dropped | `docs/capability-ledger.json` (see "Capability ledger"). |
+
+## Capability ledger
+
+`docs/capability-ledger.json` maps every entry script with each flag and subcommand, every hook in `hooks/hooks.json`, every capability heading of `docs/pcf-capabilities.md` and every heading of the skill flows in `skills/pcf/` and `skills/telemetry/` to what serves it and the test that exercises it. For a flag, `passedBy` names a test that actually runs the script with that flag; a flag no test passes yet is listed under `untestedFlags`. `scripts/tests/capability-ledger.test.js` fails when something has no row, a row points at something gone, or a script, flag or hook disappears without being marked `"retired"` (or listed in `"retiredFlags"`) with the reason. Refresh with `node scripts/tests/helpers/capability-ledger.js --write`: it adds rows and updates `passedBy` but never removes a row; fill any `TODO` by hand. `report-issue` is a shared skill owned by `shared/skills/` and is not listed.
+
+The ledger reads flags and test text, not behaviour: a flag still accepted but ignored is caught only by a test that asserts its effect (as `pcf-inventory.test.js` and `pcf-verify-cli.test.js` do for `--workspace`). `scripts/tests/helpers/capability-ledger.js` and `flag-probe-preload.js` are verbatim copies of model-apps' (the PCF-specific part is `capability-ledger.config.js`); refresh them with `Copy-Item`.
 
 ## Testing commands
 

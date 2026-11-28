@@ -1,5 +1,5 @@
 'use strict';
-// ORACLE test of the strict XML reader (lib/strict-xml.js, which every page of a teardown is proven by) against the parser the bundled SDK reads an app's sitemap with.
+// ORACLE test of the strict XML reader (engine/codec/strict-xml.js, which every page of a teardown is proven by) against the parser the bundled SDK reads an app's sitemap with.
 //
 // A page is deleted when an element of the app's sitemap names it. Two readers see that document: the reader here (navigationGenPageIds, over strict-xml.js), whose answer decides what is recorded and deleted, and
 // the SDK's own (`collectGenPageIds`, in the bundle's app delete: xmldom's DOMParser with an error handler, then every SubArea at any depth), which decides whether the app can be deleted at all. They must not disagree
@@ -13,11 +13,11 @@
 // And, because an oracle that accepts nothing proves nothing, the documents the generator knows the answer to are checked against that answer too: ids that are real entries are found, decoys that are text — in
 // comments, CDATA sections, processing instructions, attribute values and markers that interleave — are not.
 //
-// The oracle is the bundle's own xmldom, not a copy: the SDK installs it as `globalThis.DOMParser` when its sitemap code runs (`installDomShim`), and Node has none of its own. Nothing in production code depends on that.
+// The oracle is the bundle's own xmldom, not a copy: the SDK installs it as `globalThis.DOMParser` when its XML code runs (`installDomShim`; the same xmldom module its sitemap reader uses), and Node has none of its own. Nothing in production code depends on that.
 const test = require('node:test');
 const assert = require('node:assert');
 const { withThrowawaySdk } = require('../lib/throwaway-sdk.js');
-const { navigationGenPageIds } = require('../lib/sitemap-pages.js');
+const { navigationGenPageIds } = require('../../engine/features/app/sitemap-pages.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const A = '11111111-1111-4111-8111-111111111111';
@@ -33,10 +33,11 @@ let Parser;
 test.before(async () => {
   assert.strictEqual(typeof globalThis.DOMParser, 'undefined', 'this test takes the bundle\'s xmldom from the DOMParser its sitemap code installs; something else defines one');
   await withThrowawaySdk({ env: ORIGIN, prefix: 'contoso-xmldom-oracle-', httpClient: { get: async () => ({ status: 404, body: {} }) } }, async (make) => {
-    // The app adapter reads a sitemap: running it is what installs xmldom's DOMParser.
-    make().requireRegistration('app').adapter.fromApiResponse({ $sitemap: { sitemapxml: '<SiteMap/>' } });
+    // A new chart is made in the workspace (no request): its XML code runs, and that is what installs xmldom's DOMParser. (A new app's
+    // default is plain data; its sitemap XML is only read or written later.)
+    await make().createArtifact('chart', { entityLogicalName: 'account', name: 'Oracle' });
   });
-  assert.strictEqual(typeof globalThis.DOMParser, 'function', 'the bundle no longer installs xmldom as globalThis.DOMParser when its sitemap code runs: take the oracle from where the bundle puts it now');
+  assert.strictEqual(typeof globalThis.DOMParser, 'function', 'the bundle no longer installs xmldom as globalThis.DOMParser when its XML code runs: take the oracle from where the bundle puts it now');
   Parser = globalThis.DOMParser;
 });
 

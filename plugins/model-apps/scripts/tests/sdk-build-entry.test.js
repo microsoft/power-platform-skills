@@ -1,0 +1,343 @@
+'use strict';
+
+// The build's two entries (lib/sdk-build-entry.js): the ambient prologue every caller uses today, and the engine pair whose
+// `run` takes only operations its own `seal` saw for a lease that is still ready. Each refusal is decided before anything of the
+// caller's is read, so the traps below count every read of a refused call's arguments: they must stay at zero.
+
+require('./helpers/own-temp-folder.js');
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { entriesOver, BUILD_ENTRY_CODES, ROOT_OWNED_OPTS } = require('../lib/sdk-build-entry.js');
+const sdkBuild = require('../lib/sdk-build.js');
+
+const REFUSED = (e) => e && e.code === BUILD_ENTRY_CODES.REFUSED;
+
+// An object every read of which is counted: get, has, own keys, descriptors, prototype. `hasOwnProperty` reads a descriptor, so
+// `reads.descriptors` is NOT a read of a value; `reads.values` is.
+function trapped(target = {}) {
+  const reads = { values: 0, other: 0 };
+  const proxy = new Proxy(target, {
+    get(t, k, r) { reads.values += 1; return Reflect.get(t, k, r); },
+    has(t, k) { reads.other += 1; return Reflect.has(t, k); },
+    ownKeys(t) { reads.other += 1; return Reflect.ownKeys(t); },
+    getOwnPropertyDescriptor(t, k) { reads.other += 1; return Reflect.getOwnPropertyDescriptor(t, k); },
+    getPrototypeOf(t) { reads.other += 1; return Reflect.getPrototypeOf(t); },
+  });
+  return { proxy, reads };
+}
+
+function harness() {
+  const calls = [];
+  const body = async (spec, opts, ops) => { calls.push({ spec, opts, ops }); return { ok: true }; };
+  return { calls, ...entriesOver(body) };
+}
+
+// Every lease the root seals carries its record for the body (build-root-leases.js); one that carries nothing is refused at `run`.
+// It carries its own create port too, beside its SDKs.
+const CREATES = Object.freeze({ run: async () => ({ outcome: 'created' }) });
+function lease(state = 'ready') {
+  const box = { state };
+  return { box, ref: { state: () => box.state, sdk: { name: 'lease-sdk' }, provisionSdk: { name: 'lease-provision-sdk' }, creates: CREATES, bound: {} } };
+}
+
+test('ambient prologue: two arguments reach the body unchanged, as today', async () => {
+  const h = harness();
+  const spec = {};
+  const opts = { apply: false, sdk: { name: 'caller-sdk' } };
+  assert.deepEqual(await h.runSdkBuild(spec, opts), { ok: true });
+  assert.equal(h.calls.length, 1);
+  assert.equal(h.calls[0].spec, spec);
+  assert.equal(h.calls[0].opts, opts, 'the same options object: the ambient route reads its SDK fields from it as before');
+  assert.equal(h.calls[0].ops, undefined);
+  await h.runSdkBuild(spec);
+  assert.deepEqual(h.calls[1].opts, {}, 'opts defaults to {}');
+});
+
+test('ambient prologue: the body is handed exactly two arguments, never a third the engine route carries', async () => {
+  const seen = [];
+  const { runSdkBuild } = entriesOver(async (...args) => { seen.push(args.length); return { ok: true }; });
+  await runSdkBuild({}, { apply: false });
+  await runSdkBuild({});
+  assert.deepEqual(seen, [2, 2]);
+});
+
+test('ambient prologue: a third argument is refused before any argument is read', async () => {
+  const h = harness();
+  const spec = trapped();
+  const opts = trapped({ apply: true });
+  const ops = trapped();
+  await assert.rejects(h.runSdkBuild(spec.proxy, opts.proxy, ops.proxy), REFUSED);
+  await assert.rejects(h.runSdkBuild(spec.proxy, opts.proxy, undefined), REFUSED, 'an explicit undefined third argument too');
+  assert.deepEqual([spec.reads, opts.reads, ops.reads], [{ values: 0, other: 0 }, { values: 0, other: 0 }, { values: 0, other: 0 }]);
+  assert.equal(h.calls.length, 0);
+});
+
+test('ambient prologue: an own `operations` is refused without running its getter; an inherited one is not the caller\'s option', async () => {
+  const h = harness();
+  let ran = 0;
+  const opts = Object.defineProperty({ apply: true }, 'operations', { enumerable: true, get() { ran += 1; return {}; } });
+  await assert.rejects(h.runSdkBuild({}, opts), REFUSED);
+  await assert.rejects(h.runSdkBuild({}, { operations: undefined }), REFUSED, 'an own key, whatever its value');
+  assert.equal(ran, 0);
+  assert.equal(h.calls.length, 0);
+  await h.runSdkBuild({}, Object.create({ operations: {} }));
+  assert.equal(h.calls.length, 1);
+});
+
+test('the module\'s exported runSdkBuild is the ambient prologue, and createEngineEntry is exported beside it', async () => {
+  await assert.rejects(sdkBuild.runSdkBuild({}, {}, {}), REFUSED);
+  await assert.rejects(sdkBuild.runSdkBuild({}, { operations: {} }), REFUSED);
+  const pair = sdkBuild.createEngineEntry();
+  assert.ok(Object.isFrozen(pair));
+  assert.deepEqual(Object.keys(pair).sort(), ['run', 'seal']);
+});
+
+test('engine run: a genuine token of this pair, for a ready lease, runs the body over frozen opts carrying the lease\'s SDKs', async () => {
+  const h = harness();
+  const { seal, run } = h.createEngineEntry();
+  const ops = Object.freeze({ configuration: {} });
+  const { ref } = lease();
+  const sealed = seal(ops, ref);
+  const opts = { apply: true, env: 'https://contoso.crm.dynamics.com' };
+  await run({ s: 1 }, opts, sealed);
+  const [{ opts: got, ops: gotOps }] = h.calls;
+  assert.ok(Object.isFrozen(got));
+  assert.notEqual(got, opts, 'the caller\'s object is not handed on');
+  assert.equal(got.env, opts.env);
+  assert.equal(got.sdk, ref.sdk);
+  assert.equal(got.provisionSdk, ref.provisionSdk);
+  assert.equal(gotOps, ops);
+  assert.deepEqual(Object.keys(opts).sort(), ['apply', 'env'], 'the caller\'s options are not changed');
+});
+
+test('engine run: fake, copied, foreign and retired tokens are refused before any read of the token, the options or the spec', async () => {
+  const h = harness();
+  const mine = h.createEngineEntry();
+  const theirs = h.createEngineEntry();
+  const ops = Object.freeze({});
+  const live = lease();
+  const genuine = mine.seal(ops, live.ref);
+  const foreign = theirs.seal(ops, lease().ref);
+  const retiredLease = lease();
+  const retired = mine.seal(ops, retiredLease.ref);
+  retiredLease.box.state = 'finished-ok';
+  const fake = trapped(Object.create(null));
+  const copy = trapped({ ...genuine });
+  const wrapped = trapped(genuine);
+  const cases = [['fake', fake.proxy], ['copied', copy.proxy], ['proxied genuine', wrapped.proxy], ['foreign', foreign], ['retired', retired], ['missing', undefined], ['primitive', 'sealed']];
+  for (const [name, token] of cases) {
+    const spec = trapped();
+    const opts = trapped({ apply: true });
+    await assert.rejects(mine.run(spec.proxy, opts.proxy, token), REFUSED, name);
+    assert.deepEqual([spec.reads, opts.reads], [{ values: 0, other: 0 }, { values: 0, other: 0 }], `${name}: nothing of the caller's was read`);
+  }
+  assert.deepEqual([fake.reads, copy.reads, wrapped.reads], [{ values: 0, other: 0 }, { values: 0, other: 0 }, { values: 0, other: 0 }], 'and no trap of a token ran');
+  assert.equal(h.calls.length, 0);
+  await mine.run({}, {}, genuine);
+  assert.equal(h.calls.length, 1, 'the genuine token of the same pair still runs');
+});
+
+test('engine run: a lease that stops being ready, or whose state cannot be read, retires its token', async () => {
+  const h = harness();
+  const { seal, run } = h.createEngineEntry();
+  const l = lease();
+  const sealed = seal(Object.freeze({}), l.ref);
+  await run({}, {}, sealed);
+  for (const state of ['finishing', 'finished-ok', 'ended']) {
+    l.box.state = state;
+    await assert.rejects(run({}, {}, sealed), REFUSED, state);
+  }
+  const throwing = seal(Object.freeze({}), { state: () => { throw new Error('unreadable'); } });
+  await assert.rejects(run({}, {}, throwing), REFUSED);
+  assert.equal(h.calls.length, 1);
+});
+
+test('engine run: every root-owned option is refused by its own key, its getter never run', async () => {
+  const h = harness();
+  const { seal, run } = h.createEngineEntry();
+  const sealed = seal(Object.freeze({}), lease().ref);
+  for (const key of ROOT_OWNED_OPTS) {
+    let ran = 0;
+    const opts = Object.defineProperty({ apply: true }, key, { enumerable: true, get() { ran += 1; return {}; } });
+    await assert.rejects(run({}, opts, sealed), (e) => REFUSED(e) && e.message.includes(key), key);
+    assert.equal(ran, 0, key);
+  }
+  await assert.rejects(run({}, null, sealed), REFUSED, 'options that are not an object');
+  assert.equal(h.calls.length, 0);
+});
+
+// The body publishes, settles and reports through the run's publication barrier, the one the root's write parts screen the transport
+// with and the root reports from as it ends (build-root-leases.js): sealed beside the SDKs, never a caller's.
+test('engine run: the lease\'s publication barrier reaches the body from the seal\'s record and a caller\'s is refused unread; a lease that names none leaves the body its own', async () => {
+  const h = harness();
+  const { seal, run } = h.createEngineEntry();
+  const barrier = Object.freeze({ name: 'run-barrier' });
+  const sealed = seal(Object.freeze({}), { ...lease().ref, publicationBarrier: barrier });
+  assert.ok(ROOT_OWNED_OPTS.includes('publicationBarrier'));
+  let ran = 0;
+  const own = Object.defineProperty({ apply: true }, 'publicationBarrier', { enumerable: true, get() { ran += 1; return {}; } });
+  await assert.rejects(run({}, own, sealed), (e) => REFUSED(e) && /publicationBarrier is the root's/.test(e.message));
+  assert.deepEqual([ran, h.calls.length], [0, 0]);
+  await run({}, Object.create({ publicationBarrier: {} }), sealed);
+  assert.equal(h.calls[0].opts.publicationBarrier, barrier, 'the sealed barrier, never an inherited one');
+  for (const ref of [lease().ref, { ...lease().ref, publicationBarrier: null }]) await run({}, {}, seal(Object.freeze({}), ref));
+  assert.deepEqual(h.calls.slice(1).map((c) => Object.hasOwn(c.opts, 'publicationBarrier')), [false, false]);
+  for (const given of [{ ...lease().ref, publicationBarrier: 'barrier' }, Object.defineProperty({ ...lease().ref }, 'publicationBarrier', { enumerable: true, get() { ran += 1; return barrier; } })]) {
+    assert.throws(() => seal(Object.freeze({}), given), (e) => REFUSED(e) && /publication barrier/.test(e.message));
+  }
+  assert.equal(ran, 0, 'no getter of the lease is run');
+});
+
+// The theme set, field security profiles and form page embeds create through `opts.creates`: on the engine route that is the lease's
+// own port, sealed by the root, and a caller's (the command's plain pass-through among them) never stands in for it.
+test('engine run: the lease\'s create port reaches the body from the seal\'s own record; an own `creates` is refused unread in every form, an inherited one never copied', async () => {
+  const h = harness();
+  const { seal, run } = h.createEngineEntry();
+  const sealed = seal(Object.freeze({}), lease().ref);
+  let ran = 0;
+  const port = Object.freeze({ run() { ran += 1; } });
+  const forms = [
+    { creates: port },
+    { creates: undefined },
+    Object.defineProperty({}, 'creates', { value: port, enumerable: false }),
+    Object.defineProperty({}, 'creates', { enumerable: true, get() { ran += 1; return port; } }),
+  ];
+  for (const opts of forms) await assert.rejects(run({}, opts, sealed), (e) => REFUSED(e) && /creates is the root's/.test(e.message));
+  assert.deepEqual([ran, h.calls.length], [0, 0]);
+  await run({}, Object.create({ creates: port }), sealed);
+  assert.equal(h.calls[0].opts.creates, CREATES, 'the sealed port, never the inherited one');
+  // The ambient entry does not read the list: today's callers hand their port as they always did.
+  await h.runSdkBuild({}, { creates: port });
+  assert.equal(h.calls[1].opts.creates, port);
+  assert.equal(ran, 0);
+});
+
+test('engine seal: the lease\'s create port is kept as sealed, a frozen object with its own `run` function given as values; without one the run is refused before the body', async () => {
+  const h = harness();
+  const { seal, run } = h.createEngineEntry();
+  const { creates, ...bare } = lease().ref;
+  assert.equal(creates, CREATES);
+  const opts = trapped({ apply: true });
+  await assert.rejects(run({}, opts.proxy, seal(Object.freeze({}), bare)), (e) => REFUSED(e) && /no create port/.test(e.message));
+  assert.deepEqual(opts.reads, { values: 0, other: 0 }, 'refused from the record alone');
+  let ran = 0;
+  const fn = () => {};
+  const malformed = [
+    Object.defineProperty({ ...bare }, 'creates', { enumerable: true, get() { ran += 1; return CREATES; } }),
+    { ...bare, creates: undefined },
+    { ...bare, creates: null },
+    { ...bare, creates: { run: fn } },
+    { ...bare, creates: Object.freeze(Object.create({ run: fn })) },
+    { ...bare, creates: Object.freeze(Object.defineProperty({}, 'run', { enumerable: true, get() { ran += 1; return fn; } })) },
+    { ...bare, creates: Object.freeze({ run: 'run' }) },
+  ];
+  for (const given of malformed) assert.throws(() => seal(Object.freeze({}), given), (e) => REFUSED(e) && /create port/.test(e.message));
+  assert.equal(ran, 0, 'no getter of the lease or its port is run');
+  const later = { ...lease().ref };
+  const sealed = seal(Object.freeze({}), later);
+  later.creates = Object.freeze({ run: fn });
+  await run({}, {}, sealed);
+  assert.deepEqual([h.calls.length, h.calls[0].opts.creates], [1, CREATES], 'a port swapped on the lease after its seal is not the one handed');
+});
+
+test('engine seal: only frozen operations, only for a lease that can say whether it is ready', () => {
+  const { seal } = harness().createEngineEntry();
+  assert.throws(() => seal({}, lease().ref), REFUSED, 'unfrozen operations');
+  assert.throws(() => seal(null, lease().ref), REFUSED);
+  assert.throws(() => seal(Object.freeze({}), {}), REFUSED, 'a lease with no state reader');
+  const a = seal(Object.freeze({}), lease().ref);
+  const b = seal(Object.freeze({}), lease().ref);
+  assert.notEqual(a, b, 'one token per seal');
+  assert.ok(Object.isFrozen(a));
+  assert.equal(Object.getPrototypeOf(a), null);
+  assert.deepEqual(Reflect.ownKeys(a), [], 'the token carries nothing a caller can read');
+});
+
+// What the root carries to the build body beside the operations (today the opener of the lease's workspace coordinators) travels
+// only in the sealer's private record: the body is handed it as its own argument, never inside the operations, the options or
+// anything the caller names, and each seal keeps its own copy, so another pair's or another seal's never answers for it.
+function carrierHarness() {
+  const calls = [];
+  return { calls, ...entriesOver(async (...args) => { calls.push(args); return { ok: true }; }) };
+}
+
+test('engine run: what the root carries reaches the body from the seal\'s own record, never through the operations or the options', async () => {
+  const h = carrierHarness();
+  const { seal, run } = h.createEngineEntry();
+  const ops = Object.freeze({ publication: Object.freeze(() => undefined) });
+  const workspaces = () => 'coordinator';
+  const given = { workspaces };
+  const sealed = seal(ops, { ...lease().ref, bound: given });
+  given.workspaces = () => 'swapped';
+  await run({}, { apply: true }, sealed);
+  const [[, opts, gotOps, bound]] = h.calls;
+  assert.equal(gotOps, ops, 'the operations are handed as sealed');
+  assert.ok(Object.isFrozen(bound) && bound !== given, 'the body is handed the seal\'s own frozen copy');
+  assert.deepEqual(Reflect.ownKeys(bound), ['workspaces']);
+  assert.equal(bound.workspaces, workspaces, 'as it was at the seal');
+  for (const key of ['bound', 'workspaces']) {
+    assert.equal(Object.hasOwn(gotOps, key) || Object.hasOwn(opts, key), false, `${key} is in neither the operations nor the options`);
+  }
+  await run({}, {}, seal(ops, lease().ref));
+  assert.deepEqual(h.calls[1].length, 4);
+  assert.deepEqual(Reflect.ownKeys(h.calls[1][3]), [], 'an empty carrier hands an empty frozen copy');
+  assert.ok(Object.isFrozen(h.calls[1][3]));
+});
+
+// The body's engine-only work reads the carrier (sdk-build.js createCallInputs keeps `bound` only when one is handed): without one,
+// its stable creates are made with no lease runner or creation port, as today's route makes them, outside the lease.
+test('engine run: operations sealed for a lease that carries nothing for the body are refused before anything of the caller\'s is read', async () => {
+  const h = carrierHarness();
+  const { seal, run } = h.createEngineEntry();
+  const { bound, ...bare } = lease().ref;
+  const sealed = seal(Object.freeze({}), bare);
+  const spec = trapped();
+  const opts = trapped({ apply: true });
+  await assert.rejects(run(spec.proxy, opts.proxy, sealed), (e) => REFUSED(e) && /carries nothing/.test(e.message));
+  assert.deepEqual([spec.reads, opts.reads], [{ values: 0, other: 0 }, { values: 0, other: 0 }]);
+  assert.equal(h.calls.length, 0);
+});
+
+test('engine run: two seals of one set of operations, in this pair or another, each hand the body their own carrier', async () => {
+  const h = carrierHarness();
+  const mine = h.createEngineEntry();
+  const theirs = h.createEngineEntry();
+  const ops = Object.freeze({});
+  const [first, second, other] = [() => 1, () => 2, () => 3];
+  const a = mine.seal(ops, { ...lease().ref, bound: { workspaces: first } });
+  const b = mine.seal(ops, { ...lease().ref, bound: { workspaces: second } });
+  const c = theirs.seal(ops, { ...lease().ref, bound: { workspaces: other } });
+  await mine.run({}, {}, a);
+  await mine.run({}, {}, b);
+  await assert.rejects(mine.run({}, {}, c), REFUSED, 'another pair\'s record is foreign');
+  await theirs.run({}, {}, c);
+  assert.deepEqual(h.calls.map((args) => args[3].workspaces), [first, second, other]);
+});
+
+test('engine run: a caller that names a carried key is refused before its getter runs; a carrier the seal cannot own is refused', async () => {
+  const h = carrierHarness();
+  const { seal, run } = h.createEngineEntry();
+  const sealed = seal(Object.freeze({}), { ...lease().ref, bound: { workspaces: () => undefined } });
+  for (const key of ['bound', 'workspaces']) {
+    assert.ok(ROOT_OWNED_OPTS.includes(key), `${key} is the root's`);
+    let ran = 0;
+    const opts = Object.defineProperty({ apply: true }, key, { enumerable: true, get() { ran += 1; return {}; } });
+    await assert.rejects(run({}, opts, sealed), (e) => REFUSED(e) && e.message.includes(key), key);
+    assert.equal(ran, 0, key);
+  }
+  let ran = 0;
+  const getter = Object.defineProperty({}, 'workspaces', { enumerable: true, get() { ran += 1; return () => undefined; } });
+  for (const [what, bound] of [['not an object', 'workspaces'], ['an unknown member', { workspaces: () => undefined, owner: () => undefined }], ['a member that is not a function', { workspaces: {} }], ['a member given by a getter', getter]]) {
+    assert.throws(() => seal(Object.freeze({}), { ...lease().ref, bound }), REFUSED, what);
+  }
+  assert.equal(ran, 0, 'a carried member is never read through a getter');
+  assert.equal(h.calls.length, 0);
+});
+
+test('the build body keeps what the root carries in its call inputs only when it is carried: today\'s route has no such member', () => {
+  const bound = Object.freeze({ workspaces: () => undefined });
+  const opts = { sdk: {} };
+  assert.equal(sdkBuild.createCallInputs({}, opts, bound).bound, bound);
+  assert.equal(Object.hasOwn(sdkBuild.createCallInputs({}, opts), 'bound'), false);
+  assert.equal(Object.hasOwn(sdkBuild.createCallInputs({}, opts, undefined), 'bound'), false);
+});

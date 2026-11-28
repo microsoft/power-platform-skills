@@ -27,6 +27,7 @@
 
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
 const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
+const { nodeTransport } = require('./host/node-transport.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { readLookupMetadata } = require('./lib/lookup-metadata.js');
 
@@ -54,7 +55,7 @@ function tableNames(text) {
  * @param {object} [httpClient] - the SDK's HttpClient; the az-token one for `env` when omitted (a test seam)
  */
 async function readLookups(env, { tables }, httpClient) {
-  return withThrowawaySdk({ env, httpClient, prefix: 'get-lookup-metadata-' }, async (make) => {
+  return withThrowawaySdk({ env, httpClient, clientDeps: nodeTransport(env), prefix: 'get-lookup-metadata-' }, async (make) => {
     const sdk = make();
     // fetchEntityMetadata keeps what it read in the SDK's workspace, which must exist first: a local folder, no request.
     await sdk.initWorkspace();

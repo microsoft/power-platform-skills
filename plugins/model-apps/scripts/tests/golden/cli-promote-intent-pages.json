@@ -1,0 +1,206 @@
+{
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node scripts/promote-intent-pages.js --spec @<app-folder>/app-spec.json --working-dir <dir>\n",
+    "files": {}
+  },
+  "contract/pages-not-array": {
+    "argv": [
+      "--spec",
+      "@app/app-spec.json",
+      "--working-dir",
+      "app"
+    ],
+    "exit": 3,
+    "stdout": "",
+    "stderr": "app spec \"pages\" must be an array (got object)\n",
+    "files": {}
+  },
+  "contract/spec-array": {
+    "argv": [
+      "--spec",
+      "@app/app-spec.json",
+      "--working-dir",
+      "app"
+    ],
+    "exit": 3,
+    "stdout": "",
+    "stderr": "app spec at <RUN>/app/app-spec.json is not a JSON object\n",
+    "files": {}
+  },
+  "contract/spec-not-found": {
+    "argv": [
+      "--spec",
+      "@app/app-spec.json",
+      "--working-dir",
+      "app"
+    ],
+    "exit": 3,
+    "stdout": "",
+    "stderr": "cannot read app spec at <RUN>/app/app-spec.json: ENOENT: no such file or directory, open '<RUN>/app/app-spec.json'\n",
+    "files": {}
+  },
+  "contract/spec-only": {
+    "argv": [
+      "--spec",
+      "@app/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node scripts/promote-intent-pages.js --spec @<app-folder>/app-spec.json --working-dir <dir>\n",
+    "files": {}
+  },
+  "contract/spec-positional": {
+    "argv": [
+      "app/app-spec.json",
+      "--working-dir",
+      "app"
+    ],
+    "exit": 3,
+    "stdout": "{\n  \"ok\": false,\n  \"promoted\": [],\n  \"failed\": [\n    {\n      \"index\": 0,\n      \"key\": \"overview\",\n      \"file\": \"overview.tsx\",\n      \"problems\": [\n        \"file was never written\"\n      ]\n    },\n    {\n      \"index\": 1,\n      \"key\": \"order-detail\",\n      \"file\": \"order-detail.tsx\",\n      \"problems\": [\n        \"file was never written\"\n      ]\n    }\n  ]\n}\n",
+    "stderr": "promotion aborted — 2 of 2 page(s) failed validation; app-spec.json was NOT modified\n  - overview.tsx: file was never written\n  - order-detail.tsx: file was never written\n",
+    "files": {}
+  },
+  "contract/spec-unparseable": {
+    "argv": [
+      "--spec",
+      "@app/app-spec.json",
+      "--working-dir",
+      "app"
+    ],
+    "exit": 3,
+    "stdout": "",
+    "stderr": "cannot read app spec at <RUN>/app/app-spec.json: <JSON.parse error>\n",
+    "files": {}
+  },
+  "contract/spec-with-bom": {
+    "argv": [
+      "--spec",
+      "@app/app-spec.json",
+      "--working-dir",
+      "app"
+    ],
+    "exit": 3,
+    "stdout": "",
+    "stderr": "cannot read app spec at <RUN>/app/app-spec.json: <JSON.parse error>\n",
+    "files": {}
+  },
+  "contract/spec-without-value": {
+    "argv": [
+      "--spec",
+      "--working-dir",
+      "app"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --spec requires a value\nUsage: node scripts/promote-intent-pages.js --spec @<app-folder>/app-spec.json --working-dir <dir>\n",
+    "files": {}
+  },
+  "contract/unknown-flag": {
+    "argv": [
+      "--bogus"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --bogus\nUsage: node scripts/promote-intent-pages.js --spec @<app-folder>/app-spec.json --working-dir <dir>\n",
+    "files": {}
+  },
+  "contract/working-dir-only": {
+    "argv": [
+      "--working-dir",
+      "app"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node scripts/promote-intent-pages.js --spec @<app-folder>/app-spec.json --working-dir <dir>\n",
+    "files": {}
+  },
+  "promote/all-pages-written": {
+    "argv": [
+      "--spec",
+      "@app/app-spec.json",
+      "--working-dir",
+      "app"
+    ],
+    "exit": 3,
+    "stdout": "{\n  \"ok\": false,\n  \"promoted\": [],\n  \"failed\": [\n    {\n      \"index\": 0,\n      \"key\": \"overview\",\n      \"file\": \"overview.tsx\",\n      \"problems\": [\n        \"navigatesTo declares order-detail but the code never navigates there\"\n      ]\n    }\n  ]\n}\n",
+    "stderr": "promotion aborted — 1 of 2 page(s) failed validation; app-spec.json was NOT modified\n  - overview.tsx: navigatesTo declares order-detail but the code never navigates there\n",
+    "files": {}
+  },
+  "promote/name-scope": {
+    "argv": [
+      "--spec",
+      "@app/app-spec.json",
+      "--working-dir",
+      "app"
+    ],
+    "exit": 3,
+    "stdout": "{\n  \"ok\": false,\n  \"promoted\": [],\n  \"failed\": [\n    {\n      \"index\": 0,\n      \"key\": \"straight-quote\",\n      \"file\": \"straight-quote.tsx\",\n      \"problems\": [\n        \"file was never written\"\n      ]\n    },\n    {\n      \"index\": 1,\n      \"key\": \"apostrophe\",\n      \"file\": \"apostrophe.tsx\",\n      \"problems\": [\n        \"file was never written\"\n      ]\n    },\n    {\n      \"index\": 2,\n      \"key\": \"typographic\",\n      \"file\": \"typographic.tsx\",\n      \"problems\": [\n        \"file was never written\"\n      ]\n    }\n  ]\n}\n",
+    "stderr": "promotion aborted — 3 of 3 page(s) failed validation; app-spec.json was NOT modified\n  - straight-quote.tsx: file was never written\n  - apostrophe.tsx: file was never written\n  - typographic.tsx: file was never written\n",
+    "files": {}
+  },
+  "promote/no-intent-pages": {
+    "argv": [
+      "--spec",
+      "@app/app-spec.json",
+      "--working-dir",
+      "app"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"promoted\":[],\"message\":\"no intent pages to promote\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "promote/one-page-missing": {
+    "argv": [
+      "--spec",
+      "@app/app-spec.json",
+      "--working-dir",
+      "app"
+    ],
+    "exit": 3,
+    "stdout": "{\n  \"ok\": false,\n  \"promoted\": [],\n  \"failed\": [\n    {\n      \"index\": 0,\n      \"key\": \"overview\",\n      \"file\": \"overview.tsx\",\n      \"problems\": [\n        \"navigatesTo declares order-detail but the code never navigates there\"\n      ]\n    },\n    {\n      \"index\": 1,\n      \"key\": \"order-detail\",\n      \"file\": \"order-detail.tsx\",\n      \"problems\": [\n        \"file was never written\"\n      ]\n    }\n  ]\n}\n",
+    "stderr": "promotion aborted — 2 of 2 page(s) failed validation; app-spec.json was NOT modified\n  - overview.tsx: navigatesTo declares order-detail but the code never navigates there\n  - order-detail.tsx: file was never written\n",
+    "files": {}
+  },
+  "promote/page-roundtrip": {
+    "argv": [
+      "--spec",
+      "@app/app-spec.json",
+      "--working-dir",
+      "app"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"promoted\":[{\"key\":\"revenue\",\"codeFile\":\"revenue.tsx\"},{\"key\":\"help\",\"codeFile\":\"help.tsx\"},{\"key\":\"archive\",\"codeFile\":\"archive.tsx\"}],\"specPath\":\"<RUN>/app/app-spec.json\"}\n",
+    "stderr": "",
+    "files": {
+      "app/app-spec.json": "14f88115cf192dcac0fda50e2ce90d491c2f6f7e4caf463642f2ca7bf7fa8818"
+    }
+  },
+  "promote/page-truncated": {
+    "argv": [
+      "--spec",
+      "@app/app-spec.json",
+      "--working-dir",
+      "app"
+    ],
+    "exit": 3,
+    "stdout": "{\n  \"ok\": false,\n  \"promoted\": [],\n  \"failed\": [\n    {\n      \"index\": 0,\n      \"key\": \"overview\",\n      \"file\": \"overview.tsx\",\n      \"problems\": [\n        \"navigatesTo declares order-detail but the code never navigates there\"\n      ]\n    },\n    {\n      \"index\": 1,\n      \"key\": \"order-detail\",\n      \"file\": \"order-detail.tsx\",\n      \"problems\": [\n        \"no complete default export — no real `export default` (or `export { X as default }`), or the file ends inside it, so the host cannot mount the page\"\n      ]\n    }\n  ]\n}\n",
+    "stderr": "promotion aborted — 2 of 2 page(s) failed validation; app-spec.json was NOT modified\n  - overview.tsx: navigatesTo declares order-detail but the code never navigates there\n  - order-detail.tsx: no complete default export — no real `export default` (or `export { X as default }`), or the file ends inside it, so the host cannot mount the page\n",
+    "files": {}
+  },
+  "promote/pages-not-written": {
+    "argv": [
+      "--spec",
+      "@app/app-spec.json",
+      "--working-dir",
+      "app"
+    ],
+    "exit": 3,
+    "stdout": "{\n  \"ok\": false,\n  \"promoted\": [],\n  \"failed\": [\n    {\n      \"index\": 0,\n      \"key\": \"overview\",\n      \"file\": \"overview.tsx\",\n      \"problems\": [\n        \"file was never written\"\n      ]\n    },\n    {\n      \"index\": 1,\n      \"key\": \"order-detail\",\n      \"file\": \"order-detail.tsx\",\n      \"problems\": [\n        \"file was never written\"\n      ]\n    }\n  ]\n}\n",
+    "stderr": "promotion aborted — 2 of 2 page(s) failed validation; app-spec.json was NOT modified\n  - overview.tsx: file was never written\n  - order-detail.tsx: file was never written\n",
+    "files": {}
+  }
+}

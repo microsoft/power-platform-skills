@@ -9,7 +9,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
-const bundle = require('../vendor/cds-maker-sdk.cjs');
+const bundle = require('../lib/sdk-bundle.js');
 const { createMakerSdk, withVendoredCompiler } = require('../lib/maker-sdk.js');
 const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
 const { completeBatchStatus } = require('../lib/sdk-http-client.js');

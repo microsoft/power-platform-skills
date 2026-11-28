@@ -1,4 +1,5 @@
 'use strict';
+// `legacyRead: true`: main runs the older read, the one --include-managed takes, which these tests hand doubles of its parts. The plain command line reads through the engine's app.read; its record is download-oracle.test.js.
 // Output writes into a folder the user named must not follow a link left at that name.
 // A symbolic link, a directory junction, or a hard link would make the write land on some
 // other file. These tests pin each sink: refuse, leave the other name unchanged, and keep
@@ -16,6 +17,7 @@ const { main: downloadMain, runDownload } = require('../download-model-app.js');
 const { readerFor } = require('../verify-model-app.js');
 const { buildModelApp } = require('../build-model-app.js');
 const { loadCli } = require('./helpers/cli-harness.js');
+const { ambientBuildRequires } = require('./helpers/ambient-build-route.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 
 const KEEP = 'KEEP-OUTSIDE\n';
@@ -329,6 +331,7 @@ function captureDownload(argv, extra = {}) {
       throw err;
     },
     emitResult: (ok, payload) => { emitted.push({ ok, payload }); },
+    legacyRead: true,
     preflightAuth: async () => { calls.auth += 1; return { ok: true }; },
     makeDownloadSdk: async () => {
       calls.sdk += 1;
@@ -606,6 +609,7 @@ test('download refuses a junction at .maker-workspace before writing the baselin
     stderr: { write: (s) => { stderr.push(String(s)); return true; } },
     exit: () => {},
     emitResult: () => {},
+    legacyRead: true,
     preflightAuth: async () => ({ ok: true }),
     makeDownloadSdk: async () => ({ sdk: { queryRecords: async () => [] }, cleanup() {} }),
     runDownload: async () => ({
@@ -948,6 +952,7 @@ test('a folder at build-log.jsonl is the journal\'s best-effort case, not a refu
     requires: {
       './lib/dataverse-auth.js': {
         ...realAuth,
+        legacyRead: true,
         preflightAuth: async () => { authCalls += 1; return { ok: true }; },
         emitResult: (ok, payload) => {
           const err = new Error(payload instanceof Error ? payload.message : (payload && (payload.error || payload.message)) || String(payload));
@@ -964,6 +969,7 @@ test('a folder at build-log.jsonl is the journal\'s best-effort case, not a refu
         ...require('../lib/entity-provision.js'),
         resolveAuthoringLanguage: async () => 1033,
       },
+      ...ambientBuildRequires(),
     },
   });
   let halted = null;

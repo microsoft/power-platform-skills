@@ -1,0 +1,164 @@
+'use strict';
+// The earlier app-spec.json read through the host's `sources` port (engine/read/prior-snapshot.js): one confined capture, the
+// prior-data readers over it, the pin it gives, and the approved difference for a linked spec — nothing is read through it,
+// nothing is preserved from it, and ONE structured fact says so, right after the page-keys warning. The negative control: an
+// ordinary earlier spec gives exactly what the command line's readers over the file give.
+
+const { test } = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { pagesApp, swapGenpage } = require('./helpers/page-swap.js');
+const { traceDownload, withHiddenTable, keyedSpec, SCENARIOS, SWAP_A, SWAP_B } = require('./helpers/download-trace.js');
+const { readModelApp, specFileReaders, priorSpecReaders, loadPageParser, nodeReadServices } = require('../download-model-app.js');
+const { createMemoryHost } = require('../../engine/tests/helpers/memory-host.js');
+const { takeSources } = require('../../engine/ports/sources.js');
+const { createNodeSources } = require('../host/node/sources.js');
+const {
+  capturePriorSpec, priorSnapshotReaders, priorPinnedLanguageCode, PRIOR_SPEC_UNSAFE_NOT_PRESERVED,
+} = require('../../engine/read/prior-snapshot.js');
+
+const services = nodeReadServices();
+const FACT = { code: PRIOR_SPEC_UNSAFE_NOT_PRESERVED, notPreserved: ['languageCode', 'minimumPluginVersion'] };
+const KEYED = keyedSpec([{ key: 'alpha', pageId: SWAP_A }, { key: 'beta', pageId: SWAP_B }]);
+const taken = (port) => takeSources(port).port;
+const memorySources = (form, table) => {
+  const host = createMemoryHost({ sources: { form, files: table.files || {}, problems: table.problems || [] } });
+  return { host, sources: taken(host.ports.sources) };
+};
+
+test('a capture of the earlier spec answers its state in either form, and a handle is released on every exit', async () => {
+  for (const form of ['files', 'handle']) {
+    const cases = [
+      [{}, { state: 'absent' }],
+      [{ files: { 'app-spec.json': KEYED } }, { state: 'present', text: KEYED }],
+      [{ problems: [{ path: 'app-spec.json', kind: 'unsafe' }] }, { state: 'unsafe', kind: 'unsafe' }],
+      [{ problems: [{ path: 'app-spec.json', kind: 'not-a-file' }] }, { state: 'problem', kind: 'not-a-file' }],
+    ];
+    for (const [table, want] of cases) {
+      const { host, sources } = memorySources(form, table);
+      const capture = await capturePriorSpec(sources);
+      const seen = { state: capture.state, ...(capture.kind ? { kind: capture.kind } : {}), ...(capture.bytes ? { text: Buffer.from(capture.bytes).toString('utf8') } : {}) };
+      assert.deepStrictEqual(seen, want, `${form} ${JSON.stringify(table)}`);
+      assert.ok(Object.isFrozen(capture));
+      host.assertDone();
+    }
+  }
+  const released = [];
+  const failing = { form: 'handle', snapshot: async () => ({ kind: 'handle', read: async () => { throw new Error('injected read failure'); }, list: async () => ({ paths: [] }), release: () => { released.push('release'); } }) };
+  await assert.rejects(capturePriorSpec(taken(failing)), /injected read failure/);
+  assert.deepStrictEqual(released, ['release']);
+  const silent = { form: 'files', snapshot: async () => ({ kind: 'files', files: [], problems: [] }) };
+  await assert.rejects(capturePriorSpec(taken(silent)), /answered neither the earlier spec nor a problem for it/);
+  const misshapen = { form: 'files', snapshot: async () => ({ kind: 'handle', read: async () => ({ problem: 'missing' }), list: async () => ({ paths: [] }), release() {} }) };
+  await assert.rejects(capturePriorSpec(taken(misshapen)), /the port contract refuses/);
+});
+
+test('the readers over an ordinary capture answer what the readers over its text answer; the pin is what the command line pins', async () => {
+  const { sources } = memorySources('files', { files: { 'app-spec.json': KEYED } });
+  const capture = await capturePriorSpec(sources);
+  const readers = priorSnapshotReaders(capture);
+  const held = priorSpecReaders(KEYED);
+  assert.deepStrictEqual(readers.pageKeys('test_pages', { livePageIds: [SWAP_A, SWAP_B] }), held.pageKeys('test_pages', { livePageIds: [SWAP_A, SWAP_B] }));
+  assert.strictEqual(readers.exists(), true);
+  assert.strictEqual(readers.text(), KEYED);
+  assert.strictEqual(readers.withheld(), null);
+  assert.strictEqual(priorPinnedLanguageCode(capture), 1031);
+  // A leading byte order mark is kept, as fs.readFileSync(path, 'utf8') keeps it: the pin probe's JSON.parse then pins nothing.
+  const marked = await capturePriorSpec(memorySources('files', { files: { 'app-spec.json': `\uFEFF${KEYED}` } }).sources);
+  assert.strictEqual(priorSnapshotReaders(marked).text(), `\uFEFF${KEYED}`);
+  assert.strictEqual(priorPinnedLanguageCode(marked), undefined);
+  assert.strictEqual(priorPinnedLanguageCode(await capturePriorSpec(memorySources('files', { files: { 'app-spec.json': '{ "app": ' } }).sources)), undefined);
+});
+
+test('the readers over an unsafe capture read nothing, keep no page key, pin nothing, and give the fact once', async () => {
+  const capture = await capturePriorSpec(memorySources('handle', { problems: [{ path: 'app-spec.json', kind: 'unsafe' }] }).sources);
+  const readers = priorSnapshotReaders(capture);
+  const keys = readers.pageKeys('test_pages', { livePageIds: [SWAP_A] });
+  assert.strictEqual(keys.problem, 'it is not a regular file with one name (unsafe)');
+  assert.strictEqual(keys.keys.size, 0);
+  assert.strictEqual(readers.exists(), false);
+  assert.strictEqual(priorPinnedLanguageCode(capture), undefined);
+  const fact = readers.withheld();
+  assert.deepStrictEqual(fact, FACT);
+  assert.ok(Object.isFrozen(fact) && Object.isFrozen(fact.notPreserved));
+  assert.strictEqual(readers.withheld(), null, 'once');
+  // An unreadable spec of another kind is said to be unreadable where it is read, as the file's readers say it; no fact.
+  const denied = priorSnapshotReaders(await capturePriorSpec(memorySources('files', { problems: [{ path: 'app-spec.json', kind: 'denied' }] }).sources));
+  assert.strictEqual(denied.pageKeys('test_pages').problem, 'denied');
+  assert.strictEqual(denied.exists(), true);
+  assert.throws(() => denied.text(), (error) => error.code === 'denied');
+  assert.strictEqual(denied.withheld(), null);
+});
+
+test('the Node sources answer a symbolic link and a hard link at app-spec.json unsafe, and an ordinary file present', async (t) => {
+  const dir = makeTempDir('dl-prior-snapshot-');
+  const elsewhere = path.join(makeTempDir('dl-prior-elsewhere-'), 'spec.json');
+  fs.writeFileSync(elsewhere, KEYED);
+  const specPath = path.join(dir, 'app-spec.json');
+  const stateOf = async () => (await capturePriorSpec(taken(createNodeSources({ root: dir }).port))).state;
+  assert.strictEqual(await stateOf(), 'absent');
+  fs.linkSync(elsewhere, specPath);
+  assert.strictEqual(await stateOf(), 'unsafe', 'a hard link');
+  fs.rmSync(specPath);
+  let symlinked = true;
+  try {
+    fs.symlinkSync(elsewhere, specPath, 'file');
+  } catch (error) {
+    if (error.code !== 'EPERM') throw error;
+    symlinked = false;
+  }
+  if (symlinked) {
+    assert.strictEqual(await stateOf(), 'unsafe', 'a symbolic link');
+    fs.rmSync(specPath);
+  } else {
+    t.diagnostic('SKIPPED: this platform does not let an unelevated process create a symbolic link; the hard link above is the case checked');
+  }
+  fs.copyFileSync(elsewhere, specPath);
+  assert.strictEqual(await stateOf(), 'present');
+});
+
+// One download of the app with pages and a hidden table (so the authored options are read late, and app.tables is written), with
+// `prior` as the earlier spec's readers.
+async function download(prior, { pages = true } = {}) {
+  let result = null;
+  const run = async (app, o) => {
+    const subject = pages ? app : { ...pagesApp([]), sdk: withHiddenTable(pagesApp([]).sdk), genpage: swapGenpage() };
+    result = await readModelApp(subject.sdk, { genpage: subject.genpage, outDir: o, appId: subject.appId, appUnique: subject.appUnique }, { prior, parser: loadPageParser, services });
+    return result;
+  };
+  const traced = await traceDownload(run, 'HELD-OUT-FOLDER', SCENARIOS['options-read-late']);
+  assert.strictEqual(traced.outcome, 'ok', traced.outcome);
+  return result;
+}
+
+test('an ordinary earlier spec through a capture preserves languageCode and the floor exactly as the file does, and reports no fact', async () => {
+  const out = makeTempDir('dl-prior-control-');
+  fs.writeFileSync(path.join(out, 'app-spec.json'), KEYED);
+  const viaFile = await download(specFileReaders(path.join(out, 'app-spec.json')));
+  const viaCapture = await download(priorSnapshotReaders(await capturePriorSpec(taken(createNodeSources({ root: out }).port))));
+  assert.strictEqual(viaCapture.spec.languageCode, 1031);
+  assert.strictEqual(viaCapture.spec.minimumPluginVersion, '9.0.0');
+  assert.deepStrictEqual(viaCapture.spec, viaFile.spec);
+  assert.deepStrictEqual(viaCapture.warnings, viaFile.warnings);
+  assert.ok(viaCapture.warnings.every((w) => typeof w === 'string'));
+});
+
+test('a linked earlier spec preserves nothing; the fact comes once, right after the page-keys warning, or at the late read with no pages', async () => {
+  const unsafe = async () => priorSnapshotReaders(await capturePriorSpec(memorySources('files', { problems: [{ path: 'app-spec.json', kind: 'unsafe' }] }).sources));
+  const none = await download(priorSpecReaders(null));
+  const linked = await download(await unsafe());
+  assert.strictEqual(linked.spec.languageCode, undefined);
+  assert.deepStrictEqual(linked.spec, none.spec, 'exactly as with no earlier spec');
+  const at = linked.warnings.findIndex((w) => typeof w !== 'string');
+  assert.deepStrictEqual(linked.warnings[at], FACT);
+  assert.match(linked.warnings[at - 1], /^WARNING: the app-spec\.json in HELD-OUT-FOLDER could not be read \(it is not a regular file with one name \(unsafe\)\), so the page keys/);
+  assert.strictEqual(linked.warnings.filter((w) => typeof w !== 'string').length, 1);
+  assert.deepStrictEqual(linked.warnings.filter((w) => typeof w === 'string').slice(1), none.warnings);
+  const pageless = await download(await unsafe(), { pages: false });
+  const pagelessNone = await download(priorSpecReaders(null), { pages: false });
+  assert.deepStrictEqual(pageless.spec, pagelessNone.spec);
+  assert.deepStrictEqual(pageless.warnings.filter((w) => typeof w !== 'string'), [FACT]);
+  assert.deepStrictEqual(pageless.warnings.filter((w) => typeof w === 'string'), pagelessNone.warnings);
+});

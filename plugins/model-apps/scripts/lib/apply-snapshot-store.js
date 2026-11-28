@@ -137,6 +137,8 @@ function createExclusive(file, text) {
 //   file     the lock's file name in the workspace, instead of `apply-snapshot.lock`
 //   stamp    what the token holds, instead of { pid, at }: the owner record of lib/process-owner.js, which says who may
 //            be proven gone later (the token always gets a `rnd` of its own besides)
+//   rnd      that `rnd`, instead of a draw of Math.random: for a holder that cannot share the lock with another holder of
+//            its own process, and must not move the random stream (lib/app-operation-lease.js, the workspace lease at a build's start)
 //   isStale  (held, heldRaw) => boolean, the caller's own rule for "abandoned", instead of the one above. `held` is what the
 //            lock holds as JSON (null when it is not), `heldRaw` its text. A rule that answers true only for a holder it can
 //            PROVE is gone also stops the age rule above: a lock with no readable token is never old enough.
@@ -150,7 +152,7 @@ function acquireLease(workspaceDir, deps = {}) {
   const staleMs = deps.staleMs != null ? deps.staleMs : LEASE_STALE_MS;
   fs.mkdirSync(workspaceDir, { recursive: true });
   const lp = deps.file ? path.join(workspaceDir, deps.file) : leasePath(workspaceDir);
-  const token = JSON.stringify({ ...(deps.stamp || { pid, at: now() }), rnd: Math.random().toString(36).slice(2) });
+  const token = JSON.stringify({ ...(deps.stamp || { pid, at: now() }), rnd: typeof deps.rnd === 'string' && deps.rnd ? deps.rnd : Math.random().toString(36).slice(2) });
   const tryCreate = () => {
     // Not createExclusive: a write that fails after the create leaves a tokenless lock, which ages into a
     // reclaimable one (below) — removing it instead could delete a lock another writer has since reclaimed.
@@ -651,7 +653,9 @@ function releaseTombstone(workspaceDir, teardownId, deps = {}) {
       bumpGeneration(disk, newGeneration());
       writeSnapshotAtomic(workspaceDir, disk);
       if (deps.keep) return { ok: true, deleted: false, kept: true, left: others.length > 0 };
-      return { ok: true, deleted: false, left: true, reason: `${others.length} other teardown(s) of this workspace are still running` };
+      // `others`: the entries that kept it, and `staleMs` how long after its last beat one stops counting — for a caller that names
+      // them (lib/teardown-apply-end.js keptSnapshot).
+      return { ok: true, deleted: false, left: true, reason: `${others.length} other teardown(s) of this workspace are still running`, others: others.map((t) => ({ pid: t.pid })), staleMs: TEARDOWN_STALE_MS };
     }
     fs.rmSync(snapshotPath(workspaceDir), { force: true });
     // Distrust markers go with it: they say a snapshot here cannot be trusted, and the app it described is gone.

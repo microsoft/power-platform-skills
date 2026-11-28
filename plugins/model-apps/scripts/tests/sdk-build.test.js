@@ -7,6 +7,7 @@ const path = require('node:path');
 const { commandDef, chartDef, runSdkBuild: runSdkBuildWithRealWaits, planFor, resolvePhases, compileFormIntent, formFieldLogicals, viewDef, appDef, defaultViewColumns, enrichesDefaultViews, artifactIdentityQuery, resolveExistingFormId, FORM_TYPE_CODE, dashboardTileOpts, PHASES, appUniqueName, personaRoleSpecFor } = require('../lib/sdk-build.js');
 const { validateAppSpec } = require('../lib/app-spec.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { createGatedDashboards } = require('./helpers/gated-dashboards.js');
 const { withPageType } = require('./helpers/page-component-type.js');
 const { RETRY } = require('../lib/retry-policy.js');
 // The AI phase's proof after a publish waits 500 ms between reads of an override row that is not there yet, as --verify
@@ -135,6 +136,8 @@ function mockSdk(opts = {}) {
     queryRecords: async (e, o) => {
       calls.push({ name: 'queryRecords', args: [e, o] });
       const filter = (o && o.filter) || '';
+      // The organization's base language: the build resolves it before any label is written and refuses when none is reported.
+      if (e === 'organization') return [{ languagecode: 1033 }];
       if (e === 'solution') return opts.solutionMembers ? [{ solutionid: MEMBER_SOLUTION_ID }] : opts.solutionExists ? [{ solutionid: 's' }] : [];
       // The components the solution is proven to hold, `[componenttype, objectid]` pairs — the one
       // read the build makes (solution-membership.js) before it re-adds anything it reuses.
@@ -327,7 +330,8 @@ function mockSdk(opts = {}) {
     enrichDefaultViews: async (logical, cols, o2) => { calls.push({ name: 'enrichDefaultViews', args: [logical, cols, o2] }); return { updated: [`defview-${logical}`] }; },
     createArtifact: (t, def) => {
       calls.push({ name: 'createArtifact', args: [t, def] });
-      const id = `${t}-${++idc}`;
+      // `dashboardGuids`: a dashboard takes a GUID, as a real one does, for a build whose dashboard create goes through the gate (gatedDashboards).
+      const id = t === 'dashboard' && opts.dashboardGuids ? `dd000000-0000-4000-8000-${String(++idc).padStart(12, '0')}` : `${t}-${++idc}`;
       let art;
       if (t === 'form') { art = seedForm(id, []); art.name = def.name; art.entityLogicalName = def.entityLogicalName; art.formType = def.formType; art.status = def.status; }
       else if (t === 'dashboard') art = Object.assign({ id, components: [] }, def);
@@ -1524,7 +1528,7 @@ test('#583 the deferred routing-description push refuses a copy holding an earli
   await assert.rejects(runSdkBuild(spec, { sdk, apply: true, phases: appShellPhases }), (e) => {
     assert.strictEqual(e.code, 'app-copy-unpushed-edits', e.message);
     assert.match(e.message, /holds edits an earlier run did not push/);
-    assert.match(e.message, /To reset it, stop any other build or teardown using the \.maker-workspace directory \(or the --workspace one\), then delete everything in it except last-applied\.json, destructive-approval\.json, web-resource-unconfirmed\.\*\.json \(the durable ids needed to recover unconfirmed web-resource writes\), dashboard-creation\.\*\.json \(the ids of the dashboards an interrupted build created before they joined the solution\) and the page-ownership\.\*\.json records \(the receipts and pending records of the pages the app created: nothing else can find them\), and re-run\./, 'the baseline, the approval record and the page and resource records are kept');
+    assert.match(e.message, /To reset it, stop any other build or teardown using the \.maker-workspace directory \(or the --workspace one\), then delete everything in it except last-applied\.json, destructive-approval\.json, web-resource-unconfirmed\.\*\.json \(the durable ids needed to recover unconfirmed web-resource writes\), dashboard-creation\.\*\.json \(the ids of the dashboards an interrupted build created before they joined the solution\) and the page-ownership\.\*\.json records \(the receipts and pending records of the pages the app created: nothing else can find them\), and the ordinary-view-create\.\*\.json records together with the view draft each names \(views\/<id>\.json: a view create stopped with its outcome unknown, which the next build sends once at that same ID, or confirms by reads\), and re-run\./, 'the baseline, the approval record, the page and resource records and the kept view creates are kept');
     return true;
   });
   assert.strictEqual(appCalls(calls, 'addElement', (c) => c.args[2] === '').length, 0, 'nothing applied');
@@ -1590,7 +1594,7 @@ test('#583 when the workspace copy cannot be reset, the halt names the workspace
   const { sdk } = mockSdk({ artifactsExist: true, appPushThrows: 'APP_DRAFT_HEADER_NOT_WRITABLE', failOverwriteFetch: true });
   await assert.rejects(runSdkBuild(routingSpec(), { sdk, apply: true, phases: appShellPhases }), (e) => {
     assert.strictEqual(e.code, 'app-header-unpublished', e.message);
-    assert.match(e.message, /then re-run the build\. First reset the workspace, which still holds this run's unpushed copy of the app \(a re-run would refuse to overwrite it\): stop any other build or teardown using the \.maker-workspace directory \(or the --workspace one\), then delete everything in it except last-applied\.json, destructive-approval\.json, web-resource-unconfirmed\.\*\.json \(the durable ids needed to recover unconfirmed web-resource writes\), dashboard-creation\.\*\.json \(the ids of the dashboards an interrupted build created before they joined the solution\) and the page-ownership\.\*\.json records \(the receipts and pending records of the pages the app created: nothing else can find them\)\./);
+    assert.match(e.message, /then re-run the build\. First reset the workspace, which still holds this run's unpushed copy of the app \(a re-run would refuse to overwrite it\): stop any other build or teardown using the \.maker-workspace directory \(or the --workspace one\), then delete everything in it except last-applied\.json, destructive-approval\.json, web-resource-unconfirmed\.\*\.json \(the durable ids needed to recover unconfirmed web-resource writes\), dashboard-creation\.\*\.json \(the ids of the dashboards an interrupted build created before they joined the solution\) and the page-ownership\.\*\.json records \(the receipts and pending records of the pages the app created: nothing else can find them\), and the ordinary-view-create\.\*\.json records together with the view draft each names \(views\/<id>\.json: a view create stopped with its outcome unknown, which the next build sends once at that same ID, or confirms by reads\)\./);
     return true;
   });
 });
@@ -1760,7 +1764,7 @@ test('a push refused for an earlier version\u2019s workspace copy halts with the
   };
   await assert.rejects(runSdkBuild(makeSpec(), { sdk, apply: true, phases: appShellPhases }), (e) => {
     assert.strictEqual(e.code, 'ARTIFACT_PROJECTION_STALE', e.message);
-    assert.match(e.message, /To reset it, stop any other build or teardown using the \.maker-workspace directory \(or the --workspace one\), then delete everything in it except last-applied\.json, destructive-approval\.json, web-resource-unconfirmed\.\*\.json \(the durable ids needed to recover unconfirmed web-resource writes\), dashboard-creation\.\*\.json \(the ids of the dashboards an interrupted build created before they joined the solution\) and the page-ownership\.\*\.json records \(the receipts and pending records of the pages the app created: nothing else can find them\), and re-run/);
+    assert.match(e.message, /To reset it, stop any other build or teardown using the \.maker-workspace directory \(or the --workspace one\), then delete everything in it except last-applied\.json, destructive-approval\.json, web-resource-unconfirmed\.\*\.json \(the durable ids needed to recover unconfirmed web-resource writes\), dashboard-creation\.\*\.json \(the ids of the dashboards an interrupted build created before they joined the solution\) and the page-ownership\.\*\.json records \(the receipts and pending records of the pages the app created: nothing else can find them\), and the ordinary-view-create\.\*\.json records together with the view draft each names \(views\/<id>\.json: a view create stopped with its outcome unknown, which the next build sends once at that same ID, or confirms by reads\), and re-run/);
     return true;
   });
 });
@@ -2540,7 +2544,7 @@ test('formDef forces single-column sections for a field-heavy QuickCreate form',
 // live: "HTTP 400 … systemforms: Columns in a section must be set to '1'. Found '11'." for a Quick View whose
 // auto layout went to two columns past six fields, which failed the build mid-run.
 test('formDef forces single-column sections for a field-heavy QuickView form, auto and explicit', () => {
-  const { sectionGridWidth } = require('../lib/artifact-intent.js');
+  const { sectionGridWidth } = require('../../engine/features/forms/artifact-intent.js');
   const spec = makeSpec();
   const cust = spec.entities.find((e) => e.schemaName === 'new_customer');
   cust.columns = Array.from({ length: 8 }, (_, i) => ({ schemaName: `new_c${i}`, displayName: `C${i}`, type: 'Text' }));
@@ -2674,7 +2678,7 @@ test('a sub-grid whose child has no resolvable view at all is skipped, not fatal
   spec.relationships.push({ type: 'ManyToMany', entity1: 'new_customer', entity2: 'new_tag' });
   spec.forms[0].subgrids.push({ childEntity: 'new_tag', label: 'Tags' });
   const { sdk, calls } = mockSdk();
-  sdk.queryRecords = async () => []; // no default view exists
+  sdk.queryRecords = async (set) => (set === 'organization' ? [{ languagecode: 1033 }] : []); // no default view exists
   const events = [];
   await runSdkBuild(spec, { sdk, apply: true, emit: (e) => events.push(e) });
   const sub = find(calls, 'addSubGrid').map((c) => c.args[1]).find((s) => s.targetEntity === 'new_tag');
@@ -2895,6 +2899,16 @@ test('commands: a functional button is built with a JS on-click action + static 
   assert.ok(find(calls, 'pushArtifact').some((c) => c.args[0] === 'command'), 'command pushed');
 });
 
+// The seam every build the CLI runs has for a dashboard's create (helpers/gated-dashboards.js): a build over the mock SDK without it sends
+// no dashboard create (a test below pins that). `rows`: formid → { saved, published }; a later build over the same organisation and
+// workspace is given the same `rows` and `appDir`.
+function gatedDashboards(mockOpts = {}, { appDir = makeTempDir('sdkb-dash-'), rows = new Map() } = {}) {
+  const run = mockSdk({ ...mockOpts, dashboardGuids: true });
+  const seam = createGatedDashboards({ rows });
+  seam.install(run.sdk, (t, id) => run.calls.push({ name: 'pushArtifact', args: [t, id] }));
+  return { ...run, rows, runOpts: { ...seam.runOpts, appDir } };
+}
+
 test('dashboards: chart + list tiles resolve the created view/visualization ids', async () => {
   const spec = makeSpec(); // has view "Active Tickets" + chart "By Priority" on new_ticket
   spec.dashboards = [
@@ -2903,8 +2917,8 @@ test('dashboards: chart + list tiles resolve the created view/visualization ids'
       { type: 'list', view: 'Active Tickets', name: 'Recent' },
     ] },
   ];
-  const { sdk, calls } = mockSdk();
-  await runSdkBuild(spec, { sdk, apply: true });
+  const { sdk, calls, runOpts } = gatedDashboards();
+  await runSdkBuild(spec, { sdk, apply: true, ...runOpts });
   const dash = find(calls, 'createArtifact').find((c) => c.args[0] === 'dashboard');
   assert.ok(dash && dash.args[1].name === 'Ops', 'dashboard artifact created');
   // Dashboard tiles are now added via addElement('/components', dashboardComponent(...))
@@ -2944,8 +2958,8 @@ test('dashboards: a tile the spec does not size is built 12 rows by 1 column, an
       { type: 'list', view: 'Active Tickets', name: 'Strip', rowspan: 1 },
     ] },
   ];
-  const { sdk, calls } = mockSdk();
-  await runSdkBuild(spec, { sdk, apply: true });
+  const { sdk, calls, runOpts } = gatedDashboards();
+  await runSdkBuild(spec, { sdk, apply: true, ...runOpts });
   const sizes = find(calls, 'addElement')
     .filter((c) => c.args[0] === 'dashboard' && c.args[2] === '/components')
     .map((c) => [c.args[3].name, c.args[3].rowspan, c.args[3].colspan]);
@@ -2974,8 +2988,8 @@ test('descriptions: a form and a dashboard are CREATED with the authored descrip
   const spec = makeSpec();
   spec.forms[0].description = 'Primary intake form for support agents.';
   spec.dashboards = [{ name: 'Ops', description: 'At-a-glance queue health.', tiles: [{ type: 'list', view: 'Active Tickets', name: 'Recent' }] }];
-  const { sdk, calls } = mockSdk();
-  await runSdkBuild(spec, { sdk, apply: true });
+  const { sdk, calls, runOpts } = gatedDashboards();
+  await runSdkBuild(spec, { sdk, apply: true, ...runOpts });
   const form = find(calls, 'createArtifact').find((c) => c.args[0] === 'form');
   assert.strictEqual(form.args[1].description, 'Primary intake form for support agents.');
   const dash = find(calls, 'createArtifact').find((c) => c.args[0] === 'dashboard');
@@ -2986,8 +3000,8 @@ test('descriptions: a form and a dashboard with none OMIT the key (a rebuild mus
   // Sending `description: ''` would erase whatever a maker typed in the UI on the next rebuild.
   const spec = makeSpec();
   spec.dashboards = [{ name: 'Ops', tiles: [{ type: 'list', view: 'Active Tickets', name: 'Recent' }] }];
-  const { sdk, calls } = mockSdk();
-  await runSdkBuild(spec, { sdk, apply: true });
+  const { sdk, calls, runOpts } = gatedDashboards();
+  await runSdkBuild(spec, { sdk, apply: true, ...runOpts });
   const form = find(calls, 'createArtifact').find((c) => c.args[0] === 'form');
   assert.ok(!('description' in form.args[1]), 'form payload omits description');
   const dash = find(calls, 'createArtifact').find((c) => c.args[0] === 'dashboard');
@@ -3180,66 +3194,62 @@ test('dashboards: a full lookup page is re-read in full, so the app\'s own canno
 test('dashboards: a new dashboard is still created + pushed + added to the solution', async () => {
   const spec = makeSpec();
   spec.dashboards = [{ name: 'Ops', tiles: [{ type: 'list', view: 'Active Tickets', name: 'Recent' }] }];
-  const { sdk, calls } = mockSdk(); // nothing pre-exists
-  const result = await runSdkBuild(spec, { sdk, apply: true });
+  const { sdk, calls, rows, runOpts } = gatedDashboards(); // nothing pre-exists
+  const result = await runSdkBuild(spec, { sdk, apply: true, ...runOpts });
   assert.ok(find(calls, 'createArtifact').some((c) => c.args[0] === 'dashboard'), 'dashboard created when absent');
   assert.ok(find(calls, 'pushArtifact').some((c) => c.args[0] === 'dashboard'), 'dashboard pushed');
   assert.ok(result.created.dashboards.Ops, 'created id recorded');
+  assert.ok(rows.get(result.created.dashboards.Ops).published, 'and published');
+  assert.ok(find(calls, 'addSolutionComponent').some((c) => c.args[0].componentType === 60 && c.args[0].componentId === result.created.dashboards.Ops), 'and added to the solution');
 });
 
-// Solution membership is the only later proof that a dashboard is this app's. A push that landed but
-// whose add-to-solution then failed left the dashboard outside it for good: a rebuild reused it as a
-// lone name match without ever adding it, and teardown kept it while its tiles blocked the chart and
-// view deletes. The build now undoes the push, and says exactly what is left when it cannot. Whether
-// the halt is auto-retried follows what is left: nothing (safe — the cause's status is kept) or the
-// dashboard (never — a retry would reuse it outside the solution, whatever transient text it quotes).
-test('dashboards: a dashboard the build cannot add to its solution is removed again, never left outside it', async () => {
+// A build over an SDK whose requests do not pass the publication barrier (a direct caller's own client) cannot write the record entry
+// that must be read back before a create leaves, so the create is not sent: the artifact is made locally, nothing is pushed or added.
+test('dashboards: a build whose client the publication barrier does not gate sends no dashboard create, and says so', async () => {
+  const spec = makeSpec();
+  spec.dashboards = [{ name: 'Ops', tiles: [{ type: 'list', view: 'Active Tickets', name: 'Recent' }] }];
+  const { sdk, calls } = mockSdk();
+  let error = null;
+  await runSdkBuild(spec, { sdk, apply: true }).catch((e) => { error = e; });
+  assert.match(String(error && error.message), /The create for dashboard "Ops" was not sent: this build cannot record it before it is sent \(its requests do not pass the publication barrier\)\./);
+  assert.ok(find(calls, 'createArtifact').some((c) => c.args[0] === 'dashboard'), 'the local artifact is made');
+  assert.ok(!find(calls, 'pushArtifact').some((c) => c.args[0] === 'dashboard'), 'nothing is pushed');
+  assert.ok(!find(calls, 'addSolutionComponent').some((c) => /^dashboard-/.test(c.args[0].componentId)), 'nothing is added');
+});
+
+// Solution membership is the only later proof that a dashboard is this app's. A dashboard whose add to the solution failed was once
+// deleted again; no build deletes a dashboard now (lib/dashboard-plain-publication.js). The row stays, published, and so does its record
+// entry, which notes the add as uncertain: the next build reads membership and adds it, under the same id, without a second create.
+test('dashboards: a dashboard the build cannot add to its solution is kept with its record, and the next build adds it', async () => {
   const { isTransientHalt } = require(path.join(__dirname, '..', 'build-model-app.js'));
   const spec = makeSpec();
   spec.dashboards = [{ name: 'Ops', tiles: [{ type: 'list', view: 'Active Tickets', name: 'Recent' }] }];
-  const attempt = async ({ cause, undoFails = false, rowRemains = true, rowUnreadable = false }) => {
-    const { sdk, calls } = mockSdk();
-    const add = sdk.addSolutionComponent;
-    // Forms are component type 60 too, so fail only the add for the dashboard that was just pushed.
-    sdk.addSolutionComponent = async (o) => {
-      const last = find(calls, 'pushArtifact').at(-1);
-      if (o.componentType === 60 && last && last.args[0] === 'dashboard' && last.args[1] === o.componentId) throw cause;
-      return add(o);
-    };
-    sdk.deleteRemoteArtifact = async (t, id) => { calls.push({ name: 'deleteRemoteArtifact', args: [t, id] }); if (undoFails) throw new Error('EPERM: operation not permitted, unlink'); };
-    const query = sdk.queryRecords;
-    sdk.queryRecords = async (set, q) => {
-      if (set === 'systemform' && /^formid eq /.test((q && q.filter) || '')) {
-        if (rowUnreadable) throw new Error('HTTP 500');
-        return rowRemains ? [{ formid: q.filter.slice('formid eq '.length) }] : [];
-      }
-      return query(set, q);
-    };
-    let error = null;
-    await runSdkBuild(spec, { sdk, apply: true }).catch((e) => { error = e; });
-    const pushed = find(calls, 'pushArtifact').find((c) => c.args[0] === 'dashboard');
-    return { error, pushed, undo: find(calls, 'deleteRemoteArtifact') };
-  };
+  const appDir = makeTempDir('sdkb-dash-');
+  const rows = new Map();
+  // The solution exists and does not hold the dashboard: the add that failed did not land.
+  const org = { solutionExists: true, dashboardsInSolution: [] };
+  const first = gatedDashboards(org, { appDir, rows });
+  const add = first.sdk.addSolutionComponent;
   const busy = Object.assign(new Error('HTTP 503 Service Unavailable'), { statusCode: 503 });
-  const undone = await attempt({ cause: busy });
-  assert.ok(undone.error, 'the build halts');
-  assert.match(undone.error.message, /dashboard "Ops" could not be added to solution '[^']+' \(HTTP 503 Service Unavailable\), so it was removed again — re-run to create it afresh/);
-  assert.deepStrictEqual(undone.undo.map((c) => c.args), [['dashboard', undone.pushed.args[1]]], 'the dashboard just pushed is the one removed');
-  assert.strictEqual(isTransientHalt(undone.error), true, 'nothing is left behind, so a 503 is still auto-retried');
+  first.sdk.addSolutionComponent = async (o) => { if (o.componentType === 60 && rows.has(o.componentId)) throw busy; return add(o); };
+  first.sdk.deleteRemoteArtifact = async (t, id) => { first.calls.push({ name: 'deleteRemoteArtifact', args: [t, id] }); };
+  let error = null;
+  await runSdkBuild(spec, { sdk: first.sdk, apply: true, ...first.runOpts }).catch((e) => { error = e; });
+  const [id] = [...rows.keys()];
+  assert.ok(error && id, 'the build halts after the create');
+  assert.match(error.message, new RegExp(`dashboard "Ops" was created \\(${id}\\) but could not be added to solution '[^']+' \\(HTTP 503 Service Unavailable\\)\\. It was not removed: its record is kept, and the next build checks whether it is in the solution and adds it if not\\.`));
+  assert.deepStrictEqual(find(first.calls, 'deleteRemoteArtifact'), [], 'nothing is deleted');
+  assert.ok(rows.get(id).published, 'it was published before the add');
+  // Was auto-retried while the undo left nothing behind; now a dashboard outside the solution is left, so the halt is the maker's (a refusal).
+  assert.strictEqual(isTransientHalt(error), false, 'a dashboard left outside the solution is not re-run on its own');
 
-  const lock = new Error('Microsoft.Crm.ObjectModel.CustomizationLockException: try again later');
-  const stranded = await attempt({ cause: lock, undoFails: true });
-  assert.match(stranded.error.message, /dashboard "Ops" was created \([^)]+\) but could not be added to solution '[^']+' \(.*CustomizationLockException.*\), and removing it again failed \(EPERM.*\) — add it to the solution or delete it in Maker before re-running/);
-  assert.strictEqual(isTransientHalt(stranded.error), false, 'a retry would reuse the stranded dashboard outside the solution');
-  assert.strictEqual(isTransientHalt((await attempt({ cause: busy, undoFails: true, rowUnreadable: true })).error), false, 'when its absence cannot be read, it is assumed to be there');
-
-  // The row went but the local workspace copy could not be removed: nothing is left outside the
-  // solution, so it is reported (and retried) as removed.
-  const localOnly = await attempt({ cause: busy, undoFails: true, rowRemains: false });
-  assert.match(localOnly.error.message, /so it was removed again — re-run to create it afresh/);
-  assert.strictEqual(isTransientHalt(localOnly.error), true);
+  const second = gatedDashboards(org, { appDir, rows });
+  const result = await runSdkBuild(spec, { sdk: second.sdk, apply: true, ...second.runOpts });
+  assert.strictEqual(result.created.dashboards.Ops, id, 'the same dashboard');
+  assert.ok(!find(second.calls, 'createArtifact').some((c) => c.args[0] === 'dashboard'), 'not created again');
+  assert.strictEqual(find(second.calls, 'addSolutionComponent').filter((c) => c.args[0].componentId === id).length, 1, 'added once');
+  assert.strictEqual(rows.size, 1, 'one dashboard in the organisation');
 });
-
 test('commands: an existing command bar is reused (no duplicate) and reported in result.created', async () => {
   const spec = makeSpec();
   spec.webResources = [{ name: 'new_ticket.js', type: 'js', content: 'var T={a:function(){}};' }];
@@ -3420,9 +3430,9 @@ test('app-shell: a page subarea resolves to a GenPage subarea with the built gen
 });
 
 // A page placed on its own (lib/genpage-sdk.js placeInApp, and apps.js around a first page) is a sub-area of the same shape the build writes for a page of an App Spec: both come from
-// genPageSubArea (lib/genpage-subarea.js), so a navigation holds one shape of GenPage entry whoever put the page there.
+// genPageSubArea (engine/features/app/genpage-subarea.js), so a navigation holds one shape of GenPage entry whoever put the page there.
 test('app-shell: the GenPage subarea the build writes is the one genPageSubArea builds — a page placed on its own has the same shape', () => {
-  const { genPageSubArea, genPageSubAreaId } = require('../lib/genpage-subarea.js');
+  const { genPageSubArea, genPageSubAreaId } = require('../../engine/features/app/genpage-subarea.js');
   const spec = makeSpec();
   spec.pages = [{ name: 'Overview', codeFile: 'o.tsx' }];
   spec.appShell.areas[0].groups[0].subAreas.push({ page: 'Overview', title: 'Overview' });
@@ -6816,7 +6826,7 @@ test('dashboards: same-named charts on different tables do not cross-wire a tile
   // Declared LAST, so a name-only key ends on this one.
   spec.charts.push({ entity: 'new_customer', name: 'By Priority', chartType: 'Pie', groupBy: 'new_tier', measure: 'count' });
   spec.dashboards = [{ name: 'Ops', tiles: [{ type: 'chart', chart: 'By Priority', view: 'Active Tickets' }] }];
-  const { sdk, calls } = mockSdk();
+  const { sdk, calls, runOpts } = gatedDashboards();
   const chartIdByEntity = {};
   const create = sdk.createArtifact;
   const record = (t, def, art) => { if (t === 'chart' && art) chartIdByEntity[String(def.entityLogicalName).toLowerCase()] = art.id; return art; };
@@ -6824,7 +6834,7 @@ test('dashboards: same-named charts on different tables do not cross-wire a tile
     const art = create(t, def);
     return art && typeof art.then === 'function' ? art.then((a) => record(t, def, a)) : record(t, def, art);
   };
-  await runSdkBuild(spec, { sdk, apply: true });
+  await runSdkBuild(spec, { sdk, apply: true, ...runOpts });
   assert.ok(chartIdByEntity.new_ticket && chartIdByEntity.new_customer, `both charts are built: ${JSON.stringify(chartIdByEntity)}`);
   const tile = find(calls, 'addElement').find((c) => c.args[0] === 'dashboard' && c.args[2] === '/components').args[3];
   assert.strictEqual(tile.parameters.TargetEntityType, 'new_ticket');
@@ -10293,4 +10303,29 @@ test('--preview-push: repeated plan keys are made unique without taking a key an
     assert.deepStrictEqual(items.map((i) => i.key), keys.map((k) => `form:new_customer:${k}`), names.join(', '));
     assert.deepStrictEqual(validatePreviewItems(items).errors, [], 'the preview accepts the input');
   }
+});
+
+test('field security over the engine entry: the profile is created through the lease\'s own create port, under the ids it allocated; the command\'s port is never called', async () => {
+  const { createEngineEntry } = require('../lib/sdk-build.js');
+  const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
+  const { configuration, configurationView } = require('./helpers/plain-configuration-lease.js');
+  // The engine deps hand the body the command's options without the root's own: its create port among them.
+  const { withoutRootOwned } = require('../host/engine-build-deps.js');
+  const MINTED = '55555555-5555-4555-8555-555555555555';
+  const ids = [MINTED, '66666666-6666-4666-8666-666666666666'];
+  const allocator = createPassthroughCreates({ newId: () => ids.shift() });
+  const kinds = [];
+  const leasePort = Object.freeze({ run: (desc, execute) => { kinds.push(desc.kind); return allocator.run(desc, execute); } });
+  let callerPort = 0;
+  const run = fieldSecurityRun({ port: false });
+  const pair = createEngineEntry();
+  const sealed = pair.seal(Object.freeze({ configuration }), { state: () => 'ready', sdk: run.sdk, provisionSdk: run.sdk, creates: leasePort, bound: { configurationView } });
+  const command = { apply: true, phases: DATA_STAGE, ...appFolderOf({}), creates: Object.freeze({ run: () => { callerPort += 1; throw new Error('the command\'s create port was called'); } }) };
+  const r = await pair.run(fieldSecuritySpec(), withoutRootOwned(command), sealed);
+  assert.strictEqual(r.ok, true, JSON.stringify(r));
+  assert.deepStrictEqual(kinds, ['fieldSecurityProfile'], 'one allocation, on the lease\'s port');
+  const [created] = find(run.calls, 'createProfile').map((c) => c.args[0]);
+  assert.deepStrictEqual([created.id, created.permissions.map((p) => p.id)], [MINTED, ['66666666-6666-4666-8666-666666666666']], 'the deep insert carries the ids the lease\'s port allocated');
+  assert.deepStrictEqual(r.created.fieldSecurityProfiles, { hr: { id: MINTED, origin: 'created' } });
+  assert.strictEqual(callerPort, 0, 'the command\'s port is never called');
 });

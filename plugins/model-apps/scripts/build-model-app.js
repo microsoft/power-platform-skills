@@ -37,7 +37,7 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { sha256 } = require('./lib/hash.js');
 const { validateAppSpec, migrateAppSpec, normalizePageSource, normalizeLanguageCode, specDeclaresAttribute } = require('./lib/app-spec.js');
-const { runSdkBuild, openBuildBindingGroups, protectedConfigurationInPlay, planFor, appUniqueName, compileFormIntent, resolveExistingFormId, normalizeFormId, settleOwedPublishes, collectOwedPublishes, settleOwedLengths } = require('./lib/sdk-build.js');
+const { runSdkBuild, createEngineEntry, openBuildBindingGroups, protectedConfigurationInPlay, planFor, appUniqueName, compileFormIntent, resolveExistingFormId, normalizeFormId, settleOwedPublishes, collectOwedPublishes, settleOwedLengths } = require('./lib/sdk-build.js');
 const { authorizeFlag } = require('./lib/cli-failure.js');
 const { specTables } = require('./lib/table-publish.js');
 const { stagePhasesOrResolve, PHASES, STAGES } = require('./lib/stages.js');
@@ -45,14 +45,14 @@ const { stagePhasesOrResolve, PHASES, STAGES } = require('./lib/stages.js');
 // bakes it into the App/Form/Dashboard adapters.
 const { resolveAuthoringLanguage, BuildHalt, findExistingTable, entityHasLocalizedLabels } = require('./lib/entity-provision.js');
 const { createAzHttpClient, SQL_DEADLOCK_VICTIM } = require('./lib/sdk-http-client.js');
+const { nodeTransport } = require('./host/node-transport.js');
 const { createPublicationBarrier, describeWithheld } = require('./lib/publication-barrier.js');
-const { usesCommandStates, commandStateAuthorizationKeys } = require('./lib/command-state-contract.js');
+const { commandStateAuthorizationKeys } = require('./lib/command-state-contract.js');
 const { commandStateMode, createCommandStatePublicationObserver } = require('./lib/command-state-run.js');
-const { commandStateSendOnce } = require('./lib/command-state-transport.js');
-const { RETRY, judgeFailure, retryPolicyFor, throttleAskOf, publishLockRefusalOf } = require('./lib/retry-policy.js');
-const { makeThrottleBudget, waitDoesNotFit } = require('./lib/throttle-budget.js');
-const { workspaceBindingError, workspaceBindingNote } = require('./lib/workspace-binding.js');
-const { parseArgs, validateFlags, readAliasedFlag, readJsonArg, emitResult, dataverseRequest, readProvisionedLanguages, preflightAuth, dataverseOrigin } = require('./lib/dataverse-auth.js');
+const { RETRY, judgeFailure, retryPolicyFor, throttleAskOf, publishLockRefusalOf, causeChain } = require('./lib/retry-policy.js');
+const { makeThrottleBudget, waitDoesNotFit } = require('../engine/transport/throttle-budget.js');
+const { workspaceBindingError, probeWorkspaceBindingNote } = require('./lib/workspace-binding.js');
+const { parseArgs, validateFlags, readAliasedFlag, readJsonArg, emitResult, dataverseRequest, readProvisionedLanguages, readOrgLanguageCode, preflightAuth, dataverseOrigin } = require('./lib/dataverse-auth.js');
 const { openJournal } = require('./lib/build-journal.js');
 const { assertSafeOutputDir, assertPlainFileTarget, writeFileSafe } = require('./lib/safe-fs.js');
 const { diffPhases, summarizeDiff } = require('./lib/phase-diff.js');
@@ -60,7 +60,7 @@ const { annotateContentHashes, appSourceFileErrors } = require('./lib/content-ha
 const { baselinePath, confinedReader, writeBaseline, readBaseline } = require('./lib/deployed-baseline.js');
 const { runChangedOnlyApply, resolveLiveIdentity, PROTECTED_CONFIGURATION_FULL } = require('./lib/changed-only-flow.js');
 const applySnapshotStore = require('./lib/apply-snapshot-store.js');
-const { classifyOps, sitemapTargets } = require('./lib/op-diff.js');
+const { classifyOps, sitemapTargets } = require('../engine/features/app/op-diff.js');
 const { navigationHolds } = require('./lib/app-navigation.js');
 // Unattended-mode detection lives in one module so /app-builder and /genpage cannot drift apart
 // on what "unattended" means. Re-exported from here because callers and tests already import it
@@ -71,21 +71,20 @@ const { envTruthy } = require('./lib/interaction-mode.js');
 // `verify-model-app.js` pass. Reuses the read-only reconcile core + the SDK reader (DRY — same code the
 // standalone verifier runs). The sibling CLI is safe to require (it has a `require.main` guard).
 const { verifySpec } = require('./lib/verify-spec.js');
-const { isTranslationExport } = require('./lib/translation-labels.js');
 const { readerFor, isolatedReaderFor } = require('./verify-model-app.js');
 const { makeGenpageSdk } = require('./lib/genpage-sdk.js');
-const { leftOnDiskWarning } = require('./lib/left-on-disk.js');
-const { makeTempWorkspace } = require('./lib/temp-workspace.js');
+const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
+const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');
+const { engineBuildDeps, ENGINE_MADE } = require('./host/engine-build-deps.js');
 const { createPassthroughCreates } = require('./lib/creates-passthrough.js');
 // The configuration kinds (lib/configuration-artifacts.js): the --authorize tokens they claim, the --deployment-settings bindings, the
 // send-once scope of their writes (lib/configuration-transport.js), and the connection inventory a reference's binding is proven
 // against, read as list-connections.js reads it (the SDK first, pac when the SDK's route is refused).
-const { configurationAuthorizationKeys, readDeploymentBindings, usesConfiguration } = require('./lib/configuration-artifacts.js');
-const { configurationSendOnce } = require('./lib/configuration-transport.js');
+const { configurationAuthorizationKeys, readDeploymentBindings } = require('./lib/configuration-artifacts.js');
 const { readConnections } = require('./list-connections.js');
-const { isDeclaredView, compileViewIntent } = require('./lib/view-reconcile.js');
-const { approvalKey } = require('./lib/reconcile-common.js');
-const { isDeclaredChart, compileChartIntent } = require('./lib/chart-reconcile.js');
+const { isDeclaredView, compileViewIntent } = require('../engine/features/views/reconcile.js');
+const { approvalKey } = require('../engine/contract/declared-reconcile.js');
+const { isDeclaredChart, compileChartIntent } = require('../engine/features/charts/reconcile.js');
 const { isDeclaredForm, formLayoutKey } = require('./lib/form-layout-reconcile.js');
 const { captionSharingNoteOf } = require('./lib/form-caption-sharing.js');
 const { isDeclaredDashboard, dashboardKey } = require('./lib/dashboard-reconcile.js');
@@ -98,20 +97,10 @@ const { assertConfigurationCreatesClear, acknowledgeQuarantines } = require('./l
 const { legacyConfigurationArtifacts, checkLegacyConfigurationPair } = require('./lib/workspace-configuration-memory.js');
 const { publicationRiskApproval } = require('./lib/managed-bindings.js');
 const { readVerifyManifest } = require('./lib/declared-form-io.js');
-const { createAttemptSendObserver } = require('./lib/managed-feature-contract.js');
 const { emitSkillCompleted, createStepTally } = require('./lib/telemetry/skill-completed.js');
-
-// The folder an app's workspace lives in, checked before anything is built on it. An APPLY makes the folder if it is
-// missing and re-checks it (mkdir on an existing junction succeeds, so the re-check is what refuses one). A DRY RUN
-// only ever reads from it, so a folder that is not there — or cannot be inspected — is just one with no workspace; a
-// link or a file in its place is refused either way, as everywhere the plugin takes a workspace.
-function assertWorkspaceDir(workspaceDir, { create }) {
-  try {
-    assertSafeOutputDir(workspaceDir, { create });
-  } catch (err) {
-    if (create || !(err && err.reason === 'uninspectable')) throw err;
-  }
-}
+const { createNodeEngine, rethrow } = require('./host/engine-node-core.js');
+const { makeAmbientBuild, ambientBuildHost, assertWorkspaceDir, buildSendOnce } = require('./host/ambient-build-host.js');
+const { selectBuildHost, engineInput, engineBootstrap, settleNet } = require('./host/build-host-select.js');
 
 // #807: every environment-variable and connection-reference pair (copy + last-synced snapshot) an earlier plugin version left in
 // `workspaceDir`, orphans included, must be absent or proven clean (lib/workspace-configuration-memory.js
@@ -124,173 +113,30 @@ async function assertLegacyConfigurationCopiesClean(workspaceDir) {
   for (const { folder, id } of legacyConfigurationArtifacts(storage)) await checkLegacyConfigurationPair(storage, folder, id, { refuse });
 }
 
-// Construct the SDK against the vendored bundle + an az-token HttpClient. Two clients:
-//   sdk          — carries solutionUniqueName (metadata + record writes auto-join the
-//                  solution via the MSCRM.SolutionUniqueName header). Its workspace is a throwaway, prepared
-//                  only for a spec with configuration items: they are the one thing written through it as
-//                  an artifact (see below); for every other spec it does no workspace I/O.
-//   provisionSdk — header-less; owns a workspace. In an APPLY (`persistent`) that is the app
-//                  folder's PERSISTENT one: every discovery read (findTables/findColumns/
-//                  fetchEntityMetadata) and every artifact (views/charts/forms/app) lands there, so
-//                  the app folder accumulates the metadata for reuse/edits — and opening it binds it
-//                  to the environment of this run (lib/workspace-binding.js). In a DRY RUN it is a
-//                  throwaway inside the SDK's own temp dir: a preview builds nothing, so it must not
-//                  bind a folder to an environment it only previewed (the next --apply, against the
-//                  environment the operator meant, would be refused), and every read its live plan
-//                  makes goes to the server anyway. The persistent folder is only ASKED, read-only,
-//                  which environment it belongs to, and the answer comes back as `folderNote` so the
-//                  preview can warn that an --apply would stop. Construction is offline (no token
-//                  until first call).
-async function makeSdk(env, spec, workspaceDir, languageCode, { persistent = true, throttle, previewPush = false, publicationBarrier, sendObserver, workflowEffectGate, managedCreateGate } = {}) {
-  // A link at the workspace root would make the provision SDK's storage follow it. Refuse
-  // before either constructor: the first SDK does not use this directory, but once the
-  // directory has been refused the factory must not run at all.
-  assertWorkspaceDir(workspaceDir, { create: persistent });
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('./lib/maker-sdk.js');
-  // The one client of both SDK instances and of verify's isolated reader draws its waits for a throttled answer from the run's budget (`throttle`, made by main()).
-  // The build's own `--verify` reads a form's captions in a language the form read does not carry from a translation export (verify-model-app.js readerFor), through this client:
-  // that request is sent once whatever answers it (isTranslationExport), as in the standalone verify — a long action, which a re-send would run a second time.
-  // The publication barrier checks every publish request when it is dispatched (publicationBarrier.gateRequest). The send observer of managed
-  // attempts (managed-feature-contract.js createAttemptSendObserver) sits INSIDE the gate, so a request the barrier answers itself is never counted
-  // as sent; with no attempt's window open it passes every request untouched.
-  // A configuration write (lib/configuration-transport.js) is sent once too: a re-sent create can make a second row, and a re-sent PATCH or
-  // DELETE can hide that the first send's outcome was never seen. Outside that scope the predicate answers false, so nothing else changes.
-  // A declared business rule's or process flow's workflow write is screened by the gate of the store that holds its effect
-  // (lib/deferred-workflow-gate.js): main() makes the gate only when one of those features is on, and the build binds it to its
-  // store; with no gate the client is made exactly as before.
-  // Protected configuration's deferred managed-create gate (lib/managed-create-transport.js), made by main() only while protected
-  // configuration is in play, shares that one slot with it through composeWriteGates: both screen every request, and one both claim is
-  // refused unsent. It is installed on this one client, so the requests the SDK sends without the solution header (an environment
-  // variable value's create, a duplicate rule's publication) are screened as well. Inert outside a protected create set.
-  const writeGate = managedCreateGate ? require('./lib/managed-create-transport.js').composeWriteGates(workflowEffectGate, managedCreateGate) : workflowEffectGate;
-  const httpClient = createAzHttpClient(env, { throttle, sendOnce: (method, url) => isTranslationExport(method, url) || configurationSendOnce(method, url), ...(publicationBarrier ? { request: publicationBarrier.gateRequest(sendObserver ? sendObserver.wrap() : undefined) } : {}), ...(writeGate ? { workflowEffectGate: writeGate } : {}) });
-  // commandStates (lib/command-state-run.js): a client of their own, made only for a spec that declares them, through which nothing but the
-  // command-state transport sends (lib/command-state-transport.js: the appaction reads and one row PATCH). Its row PATCH is sent once, whatever
-  // answers it (commandStateSendOnce): a conditional write sent again after an unseen answer would hide whether the first one landed. It is
-  // screened by the same publication barrier and write gate as the client above.
-  const commandStateClient = usesCommandStates(spec)
-    ? createAzHttpClient(env, { throttle, sendOnce: commandStateSendOnce, ...(publicationBarrier ? { request: publicationBarrier.gateRequest(sendObserver ? sendObserver.wrap() : undefined) } : {}), ...(writeGate ? { workflowEffectGate: writeGate } : {}) })
-    : undefined;
-  const sdkTempDir = makeTempWorkspace('model-app-');
-  const cleanup = () => {
-    fs.rmSync(sdkTempDir, { recursive: true, force: true });
-  };
-  // Inside the temp dir that `cleanup` removes, so a preview has nothing more to strand.
-  const provisionDir = persistent ? workspaceDir : path.join(sdkTempDir, 'preview-workspace');
-  // Everything fallible after the directory exists runs INSIDE this guard, because the caller's
-  // `finally { cleanup() }` only becomes reachable once this function RETURNS — so anything that
-  // throws before the return strands the throwaway workspace for the life of the machine.
-  //
-  // That deliberately includes the `createMakerSdk` CONSTRUCTORS, not just `initWorkspace`: the
-  // constructor now builds the injected-storage adapter (`createNodeWorkspaceStorage`), so it
-  // touches the filesystem and can fail on its own. Guarding only the init left both constructions
-  // outside the net. Matches provision-solution.js and ai-preflight.js, which already keep
-  // construction inside their protected region for this exact reason.
-  //
-  // `workspaceDir` is deliberately NOT removed — it is the caller's durable workspace, not a
-  // throwaway, so a failed run must leave it exactly as it found it.
-  let sdk;
-  let provisionSdk;
-  let folderNote = null;
-  try {
-    sdk = createMakerSdk({
-      // A throwaway workspace: only the configuration items work in it (prepared below), and each of them re-reads the server's copy.
-      workspaceStorage: createNodeWorkspaceStorage(sdkTempDir),
-      instanceUrl: env,
-      httpClient,
-      solutionUniqueName: spec.solution && spec.solution.uniqueName,
-      // #455: the App, Form and Dashboard adapters bake this in at construction, so it is the ONLY
-      // way to stop sitemap titles and FormXML labels being written at a hardcoded 1033. Omitted
-      // (undefined) means the SDK's own DEFAULT_LCID, which preserves the previous behaviour exactly.
-      ...(languageCode ? { languageCode } : {}),
-    });
-    provisionSdk = createMakerSdk({
-      workspaceStorage: createNodeWorkspaceStorage(provisionDir),
-      instanceUrl: env,
-      httpClient,
-      // Must match the `sdk` instance above: `pushArtifact` refuses a push whose stored artifact
-      // language disagrees with the SDK performing it (for language-sensitive registrations), so two
-      // instances at different LCIDs would make every push of a fetched artifact fail.
-      ...(languageCode ? { languageCode } : {}),
-      // A form create whose answer was lost converges instead of halting. The HTTP client re-sends a POST that
-      // got no answer; when the first attempt had committed, the SDK sees the re-send's 412 for the id it minted
-      // and, without this, reports ARTIFACT_ALREADY_EXISTS — a halt a re-run repeats until the workspace is
-      // reset by hand (requireSuccessfulPush). With it the SDK reads that row and adopts it ONLY when it is
-      // exactly what was sent, writing nothing (a Main form only; anything else is refused with the reason,
-      // and the halt is as before). It is on THIS instance because it pushes every form. This instance is
-      // header-less, so no solution membership is demanded of the row — a form joins its solution after its
-      // push. An adoption reports `saved: false`; pushFailed knows that is not a failure.
-      createRecovery: 'adoptExact',
-      // app.theme (Preview) runs on THIS instance (lib/sdk-build.js ensureThemeApplied): its reads go through the strict
-      // theme read policy only when the spec declares a theme, so a spec without one makes exactly the requests it made before.
-      ...(spec.app && spec.app.theme !== undefined ? { themeReads: true } : {}),
-    });
-    if (!persistent) fs.mkdirSync(provisionDir);
-    try {
-      await provisionSdk.initWorkspace();
-    } catch (err) {
-      // `initWorkspace` is where the SDK refuses a workspace that belongs to another environment, before it
-      // reads or writes anything, and where it reads a manifest the JSON parser may reject. That is an
-      // operator's problem to solve, not a crash: say which environments are involved and what the safe ways
-      // forward are (lib/workspace-binding.js). Only an apply can meet it: a preview's workspace is brand new.
-      throw workspaceBindingError(err, { env, workspaceDir }) || err;
-    }
-    // The configuration items (environment variables, connection references, Custom APIs, duplicate-detection rules) are written through
-    // `sdk`, because their creates must join the solution, and the SDK writes each one as an artifact: it creates it in the workspace, pushes
-    // it, and reads the server's copy back with `fetchArtifact(…, { overwrite: true })`. Every one of those refuses a workspace that was never
-    // prepared (WORKSPACE_NOT_INITIALIZED), so without this a spec that declared one halted at the data model, every time.
-    // Prepared only for a spec that uses them (lib/configuration-artifacts.js usesConfiguration, the test the engine makes before building
-    // their runtime), so every other spec keeps the client it had. Preparing sends no request: it reads and writes this throwaway folder only
-    // (manifest.json and the kind folders), which is removed with the rest of the run's temporary files.
-    if (usesConfiguration(spec)) await sdk.initWorkspace();
-    // The default build's new configuration rows (lib/configuration-create-writer.js) are sent through this one authenticated
-    // client, never through `sdk`'s solution-scoped writes, so that the writer alone decides each request's headers (a value row
-    // and a rule's publication carry no solution header). Held for `sdk` by lib/configuration-create-bridge.js (no requires, so the writer and its
-    // stable-identity modules load only when the configuration runtime compiles a create), with the durable app
-    // workspace its receipt lives in and the header-less provision SDK its proof reads use, both handed over apart from this
-    // temporary solution SDK. An apply only: a preview never writes a receipt.
-    if (persistent && usesConfiguration(spec)) {
-      require('./lib/configuration-create-bridge.js').attachConfigurationCreateBridge(sdk, {
-        httpClient, apiUrl: (p) => sdk.dataverse.apiUrl(p), workspaceDir, reader: provisionSdk, environmentUrl: env, authoringLanguageCode: languageCode,
-      });
-    }
-    if (!persistent) {
-      // The preview did not open the app folder's workspace, so it cannot be refused by it — but an --apply
-      // would be, and the operator is better told now than after the plan has been read and approved.
-      try {
-        const probe = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(workspaceDir), instanceUrl: env, httpClient });
-        folderNote = await workspaceBindingNote(probe, { env, workspaceDir });
-      } catch { /* advisory only: nothing here may stop a preview */ }
-    }
-  } catch (err) {
-    cleanup();
-    throw err;
-  }
-  // Only the two SDK instances, the cleanup and verify's isolated dashboard reader are returned (and, for a
-  // preview, the note it owes about the app folder). The raw `httpClient` used to come back with them so the
-  // caller could wire verify's role-privilege reader — that read had no SDK surface and had to compose an
-  // absolute `EntityDefinitions(...)?$select=Privileges` request itself. The vendored bundle now exposes
-  // `getEntityPrivileges`, so the reader takes the SDK and the raw client has no caller. Returning it anyway
-  // would advertise a bypass this file no longer takes.
-  //
-  // The isolated reader is built HERE so it shares this client, and with it the Azure CLI token: made by the
-  // caller, it created a client of its own, and a second `az account get-access-token`, for every build's
-  // dashboard verify. Each read still gets its own throwaway workspace and SDK (verify-model-app.js).
-  const isolatedReader = isolatedReaderFor(env, { httpClient });
-  // `--preview-push` hands the SDK's push preview a client to read with (lib/push-preview.js), and only then. It
-  // is the same client wrapped read-only, so it can be given out without the bypass above: a write through it is
-  // refused before it is sent. Undefined otherwise, so a run without the flag gets nothing it did not get before.
-  const previewHttpClient = previewPush ? require('./lib/readonly-operations.js').readOnlyHttpClient(httpClient).client : undefined;
-  return { sdk, provisionSdk, cleanup, isolatedReader, folderNote, previewHttpClient, commandStateClient };
-}
+// What the ambient build host (host/ambient-build-host.js) is handed: what a test replaces at this entry, as this entry requires it, and when.
+// Workspace binding, temp workspace and the verifier load with this file, so a loader hands back what was loaded then; the maker SDK loads
+// only when the host reaches it, after sign-in and the language read, as before. Named loaders, never `require` itself, so the host loads nothing else.
+const ambientCaptured = ({ transport, spec, env, workspaceDir, opts }) => Object.freeze({
+  createHttpClient: createAzHttpClient, nodeTransport: transport, runner: runSdkBuild,
+  makerSdk: () => require('./lib/maker-sdk.js'), tempWorkspace: () => ({ makeTempWorkspace, sdkWorkspace }),
+  workspaceBinding: () => ({ workspaceBindingError, probeWorkspaceBindingNote }), verifySpec: () => ({ isolatedReaderFor }),
+  predicates: gatePredicates({ spec, env, workspaceDir, opts }),
+});
 
-// The build's own `--verify` reader, from everything makeSdk returned (`made`): the same readers standalone verify gets (verify-model-app.js),
+// Whether this invocation's build needs the workflow effect gate (a rule or a business process flow is declared) and the managed-create
+// gate (protected configuration is in play on an apply). The ambient host reads them where it makes those gates; the engine host is told.
+const gatePredicates = ({ spec, env, workspaceDir, opts }) => Object.freeze({
+  workflow: () => declaredFeatureOn('rules') || declaredFeatureOn('bpf'),
+  managed: () => opts.apply && protectedConfigurationInPlay(spec, { apply: true, env, workspaceDir, appDir: opts.appDir }),
+});
+
+// The build's own `--verify` reader, from everything makeSdk returned (`made`, host/ambient-build-host.js): the same readers standalone verify gets (verify-model-app.js),
 // so a check that needs one of them is never silently weaker inline. It takes the whole makeSdk result, not a hand-picked list, because a
 // reader this call forgets fails every entry it checks: commandStates' rows are read with `commandStateClient`, and without it every declared
 // entry failed inline verify after the build had applied it.
-function inlineVerifyReader(made, spec, { genpage, workspaceDir }) {
+function inlineVerifyReader(made, spec, { genpage, workspaceDir, ...readers }) {
   return readerFor(made.provisionSdk, appUniqueName(spec), {
-    genpage, workspaceDir, isolatedReader: made.isolatedReader,
+    genpage, workspaceDir, isolatedReader: made.isolatedReader, ...readers,
     ...(made.commandStateClient ? { commandStateClient: made.commandStateClient } : {}),
   });
 }
@@ -560,7 +406,7 @@ function blockedPublicationOf(err) {
     // Only an approval that spells exactly this scope AND the dispatch the refusal carries: the round trip is the store's
     // spelling, so a refusal can never offer one dispatch's decision for another.
     if (publicationRiskApproval(scope, e.dispatchToken) !== e.approval) continue;
-    return { scope, dispatchToken: e.dispatchToken, approval: e.approval, remedy: e.remedy };
+    return { scope, dispatchToken: e.dispatchToken, approval: e.approval, remedy: e.remedy, sent: e.sent };
   }
   return null;
 }
@@ -576,7 +422,7 @@ const scopeLabel = (scope) => (scope.type === 'table' ? `table ${scope.table}` :
 function offerPublicationRisk(err, { say } = {}) {
   const blocked = blockedPublicationOf(err);
   if (!blocked || typeof say !== 'function') return null;
-  say(`a managed publish of ${scopeLabel(blocked.scope)} was sent and could not be confirmed (dispatch ${blocked.dispatchToken}): ${blocked.remedy}. Check what is live there; to accept that this lost publish may still complete, run the build again with ${authorizeFlag(blocked.approval)}`);
+  say(`a managed publish of ${scopeLabel(blocked.scope)} ${blocked.sent === false ? 'may have been sent' : 'was sent'} and could not be confirmed (dispatch ${blocked.dispatchToken}): ${blocked.remedy}. Check what is live there; to accept that this lost publish may still complete, run the build again with ${authorizeFlag(blocked.approval)}`);
   return blocked;
 }
 
@@ -718,7 +564,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
     : baseEmit;
   const sleep = deps.sleep || ((ms) => new Promise((res) => setTimeout(res, ms)));
   // One budget for all the waiting a run does when a service throttles — the HTTP client's waits before it sends a throttled read, publish, delete or column create again, the page backend's waits between the sends of a page write (a `$batch` the
-  // client never re-sends) and this loop's own waits before it runs a phase again — so the run can neither wait twenty silent minutes for one page nor forget, where one layer hands over to the other, what the service asked (lib/throttle-budget.js).
+  // client never re-sends) and this loop's own waits before it runs a phase again — so the run can neither wait twenty silent minutes for one page nor forget, where one layer hands over to the other, what the service asked (engine/transport/throttle-budget.js).
   // main() makes it before the SDK and hands it to the client the SDK is made over, to the page backend (through the engine's `throttle`) and here (`deps.throttle`); a caller that gives none gets one of its own, which only the layers it is handed to
   // draw from. The waits that are not for a throttle — a 5xx, a reset connection, a deadlock victim — keep the clients' own schedules and are not drawn. `now` is the clock the page backend stamps the moment before which nothing may be sent on
   // (`retryNotBefore`): a test seam, with `sleep`.
@@ -829,6 +675,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
       return { ok: false, errors: [msg] };
     }
     try {
+      // On the engine route this is the only discovery, in an attempt lease: the command holds no provision SDK there (host/engine-build-deps.js).
       state = deps.discoverOpDiffState
         ? await deps.discoverOpDiffState(spec, deps.provisionSdk)
         : await discoverOpDiffState(spec, deps.provisionSdk);
@@ -964,13 +811,15 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
   // The connections a declared connection reference may be bound to, read as list-connections.js reads them. A function, called by the
   // configuration step only when a binding or a page's readiness needs proof (once per pass), so a spec without references never reads them.
   // Without an environment (a test double) there is no reader, and a bound reference stays unproven rather than assumed bound.
-  const connections = deps.connections || (opts.env ? async () => (await readConnections(opts.env)).value : undefined);
+  // On the engine route the run's root owns the connections reader and the publication barrier (Built): no default is made for it here.
+  const ambientRoute = deps.route !== 'engine';
+  const connections = deps.connections || (ambientRoute && opts.env ? async () => (await readConnections(opts.env)).value : undefined);
   // What failed attempts still owe for the views and forms they saved and deferred (sdk-build.js: the default-view
   // enrichment 4b, the reconcile of existing views and forms), by target. Every attempt re-runs every phase, but a
   // later one can halt before the step an earlier one owed from, so each debt is kept until a publish phase pays it
   // (`owedPaid`), and the final halt settles the rest.
   const owedAcrossAttempts = new Map();
-  const publicationBarrier = deps.publicationBarrier || createPublicationBarrier();
+  const publicationBarrier = deps.publicationBarrier || (ambientRoute ? createPublicationBarrier() : undefined);
   // What failed attempts still owe for the primary name column of a table they created and did not finish setting the length of
   // (sdk-build.js: `owedLengths` on the halt, the records the data-model phase keeps). Handed to every attempt, which pays what it can
   // at the end of its own data-model phase; what a halt carries replaces it, being everything that is still owed. A halt that carries
@@ -979,7 +828,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
   // The tables an attempt of THIS invocation created, by the acknowledged answer of the create (entity-provision.js, provisionDataModelSteps). The set itself is handed to every attempt and lives as long as
   // the invocation, because the retry runs the whole build again: the next attempt finds the table and reuses it, and only this set remembers that this build made it. It decides whether the platform's
   // metadata-cache lag on a table's default views is the lag of a table just created (retry-policy.js, markFreshTable): the server's answers, and the build's own stop before a default view whose copy
-  // names no table is sent (sdk-build.js, guardDefaultViewCopies), which that lag causes when it reaches the view's read. The retry loop below bounds the invocation, so the set adds no retries of its own.
+  // names no table is sent (the SDK's enrichDefaultViews, answered by sdk-build.js defaultViewStop), which that lag causes when it reaches the view's read. The retry loop below bounds the invocation, so the set adds no retries of its own.
   const createdTables = new Set();
   // The ONE retry allowance of this invocation (`maxRetries`), spent by the whole-build retry below and by a read of a table this
   // invocation created that met the table's metadata-cache lag (#796). Such a read is read again where it failed (sdk-build.js
@@ -1006,14 +855,17 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
   let bindingGroups = deps.bindingGroups || null;
   let riskCheckedAtStart = false;
   let r;
-  // How many waits the HTTP client has been refused by the budget (lib/throttle-budget.js, `declined`): the count at the start of a run of the phases says whether one happened in it.
+  // How many waits the HTTP client has been refused by the budget (engine/transport/throttle-budget.js, `declined`): the count at the start of a run of the phases says whether one happened in it.
   const declinedCount = () => (typeof throttle.declined === 'function' ? throttle.declined().count : 0);
   for (let attempt = 1; ; attempt++) {
     counts.ok = counts.skip = counts.error = 0; // summary reflects the final (successful) attempt
     if (stepTally) stepTally.reset();
     const declinedBefore = declinedCount();
     try {
-      if (!bindingGroups) bindingGroups = openBuildBindingGroups(spec, { apply: opts.apply, env: opts.env, workspaceDir: opts.workspaceDir, appDir: opts.appDir, barrier: publicationBarrier });
+      if (!bindingGroups) {
+        bindingGroups = openBuildBindingGroups(spec, { apply: opts.apply, env: opts.env, workspaceDir: opts.workspaceDir, appDir: opts.appDir, barrier: publicationBarrier });
+        if (deps.latchBindingGroups) deps.latchBindingGroups(bindingGroups); // once, as it opens: the engine's root binds its ports to it
+      }
       // A typed publication-risk approval is taken once, as the store opens and before the first phase, and never later in
       // the run (acceptPublicationRiskAtStart). A run that records one stops here: the store's quarantine of that scope was
       // installed when it opened, so this run could only be withheld by it. One whose recording cannot be confirmed halts
@@ -1034,7 +886,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
       r = await runBuild(spec, {
         publicationBarrier,
         ...(bindingGroups ? { bindingGroups } : {}),
-        ...(deps.sendObserver ? { sendObserver: deps.sendObserver } : {}),
+        ...(deps.sendObserver ? { sendObserver: deps.sendObserver } : {}), ...(deps.publicationSettle ? { publicationSettle: deps.publicationSettle } : {}), // a test's read-back pacing (sdk-build.js)
         // The client's workflow effect gate (lib/deferred-workflow-gate.js), which the engine binds to this store.
         ...(deps.workflowEffectGate ? { workflowEffectGate: deps.workflowEffectGate } : {}),
         // Protected configuration's managed-create gate (made only while protected configuration is in play), which the engine binds
@@ -1072,7 +924,8 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
         provisionedLanguages: deps.provisionedLanguages,
         warn: deps.warn,
         genpage: deps.genpage, // injectable seam for tests (lib/genpage-sdk.js's shape); else made from env
-        typescript: deps.typescript, // the caller's TypeScript provider (lib/typescript-provider.js); absent → the vendored compiler, loaded lazily
+        transport: deps.transport, // the socket that page backend sends on (host/node-transport.js); absent, lib/dataverse-auth.js makeRequest
+        typescript: deps.typescript, // the caller's TypeScript provider (engine/features/pages/typescript-provider.js); absent → the vendored compiler, loaded lazily
         workspaceDir: opts.workspaceDir, // lease/staging live under the real workspace dir
         // The build lease this apply holds (or borrowed from its caller): every attempt borrows it, so none of them takes a second one.
         buildLease,
@@ -1119,7 +972,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
         phase: err && err.phase, code: 'throttle-budget-exhausted', recoverable: true, cause: err, retry: retryPolicyFor(err), statusCode: 429,
       });
       // A throttle that stopped a request in THIS run of the phases: the HTTP client draws its waits from the budget too, and a wait that does not fit is not taken — the answer comes back as the 429 it is, which carries nothing of what the service
-      // asked (the SDK's error holds no headers), and the client tells the budget instead (`declined`, lib/throttle-budget.js). The service said it was not ready for longer than the run may wait, so running the phases again would meet the
+      // asked (the SDK's error holds no headers), and the client tells the budget instead (`declined`, engine/transport/throttle-budget.js). The service said it was not ready for longer than the run may wait, so running the phases again would meet the
       // same answer: stop here, as for a wait of the build's own that does not fit — and so on the last run as on the first.
       const refused = transient && ask.throttled && declinedCount() > declinedBefore ? throttle.declined() : null;
       // A publish the customization lock refused (lib/retry-policy.js, publishLockRefusalOf: a 429 with a lock's code, to the publish of a web resource the build
@@ -1176,31 +1029,32 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
       // (`owedPaid`: the halt of a step that runs after it, the AI features' re-confirmation, say). What the phase
       // published is live, and a line that says the build stopped before it would be false.
       const hadPublishPhase = opts.apply && opts.publish && (opts.phases || PHASES).includes('publish') && !(err && err.phase === 'preflight') && !(err && err.owedPaid);
-      // A halt that ends the invocation before any service write (`stopsServiceWrites`: a dashboard or form retirement
-      // the build could not confirm, sdk-build.js haltOnUnconfirmedRetirements, or a publication risk accepted as the run
-      // started, or whose recording could not be confirmed, acceptPublicationRiskAtStart) sends nothing here either: neither the
-      // publish an EARLIER attempt of this run deferred, nor the name column length it owed. The store that attempt and
-      // this one read can no longer be trusted, so this run stops sending. What is left is said instead, and stays
-      // recoverable: the next build reconciles the same views and forms and publishes their tables again (publishReconciled,
+      // A halt that ends the invocation before any service write (`stopsServiceWrites`: a dashboard or form retirement the build could not confirm, sdk-build.js haltOnUnconfirmedRetirements, or a publication risk accepted as the run
+      // started, or whose recording could not be confirmed, acceptPublicationRiskAtStart) sends nothing here either: neither the publish an EARLIER attempt of this run deferred, nor the name column length it owed. The store that attempt and
+      // this one read can no longer be trusted, so this run stops sending. What is left is said instead, and stays recoverable: the next build reconciles the same views and forms and publishes their tables again (publishReconciled,
       // which publishes a form or view it finds unchanged too); a name column length it cannot set, because a build never
       // rewrites the column of a table it finds (provisionDataModel), so the warning says the length to set. Every other
-      // halt settles as before.
-      const writesStopped = !!(err && err.stopsServiceWrites === true);
+      // halt settles as before. On the engine route it settles in a post lease of the run's own root (engine-build-deps.js settleHalt), and the root then ends before the journal closes (deps.complete).
+      const writesStopped = !!(err && err.stopsServiceWrites === true) || !publicationBarrier;
       if (writesStopped) {
         halted = stoppedAfterEarlierAttempts(err, attempt, [...owedAcrossAttempts.values()], owedLengths, deps.warn);
+      } else if (!ambientRoute) {
+        const settleOptions = hadPublishPhase ? { tables: specTables(spec) } : undefined, owed = [...owedAcrossAttempts.values()].filter((t) => publicationBarrier.allowTarget(t, 'settle after a halt'));
+        await deps.settleHalt(err, halted, { owed, tables: settleOptions && settleOptions.tables, lengths: owedLengths, warn: deps.warn }, { publish: (provision) => settleOwedPublishes(provision, owed, deps.warn, commandStateObserver ? { ...settleOptions, checked: true } : settleOptions), withheld: () => { if (typeof deps.warn === 'function') for (const w of publicationBarrier.withheld()) deps.warn((causeChain(err).map((e) => e.withheldText).find(Boolean) || describeWithheld)(w)); }, lengths: (sdk, provision) => settleOwedLengths({ sdk, provision, spec, owed: owedLengths, warn: deps.warn, sleep }) });
       } else {
         // A build with commandStates (the run made the feature's observer) has the settle say a failed publish by its checked facts only.
         const settleOptions = hadPublishPhase ? { tables: specTables(spec) } : undefined;
         await settleOwedPublishes(deps.provisionSdk || deps.sdk, [...owedAcrossAttempts.values()].filter((t) => publicationBarrier.allowTarget(t, 'settle after a halt')), deps.warn, commandStateObserver ? { ...settleOptions, checked: true } : settleOptions);
       }
-      if (typeof deps.warn === 'function') for (const w of publicationBarrier.withheld()) deps.warn(describeWithheld(w));
+      if ((ambientRoute || writesStopped) && typeof deps.warn === 'function' && publicationBarrier) for (const w of publicationBarrier.withheld()) deps.warn((causeChain(err).map((e) => e.withheldText).find(Boolean) || describeWithheld)(w)); // Both walks read only the in-memory halt error's own chain (.cause, statusCode, withheldText): no turn, request, write or output.
       // And set the name column length of a table whose debt no attempt got as far as paying (the last one halted before its data-model phase).
-      if (!writesStopped) await settleOwedLengths({ sdk: deps.sdk, provision: deps.provisionSdk || deps.sdk, spec, owed: owedLengths, warn: deps.warn, sleep });
+      if (ambientRoute && !writesStopped) await settleOwedLengths({ sdk: deps.sdk, provision: deps.provisionSdk || deps.sdk, spec, owed: owedLengths, warn: deps.warn, sleep });
       // A managed publish no fresh read can settle: say what the maker may decide, for the next run (offerPublicationRisk). Nothing
       // is recorded here: an approval is accepted only as a run starts (acceptPublicationRiskAtStart). The halt stands.
       offerPublicationRisk(halted, { say: deps.warn || log });
       reportCommandStatesOfHalt(err, halted, deps.warn || log);
       if (journal) journal.close({ status: 'halt', phase: halted && halted.phase, code: halted && halted.code, recoverable: !!(halted && halted.recoverable), message: String((halted && halted.message) || halted), ...counts });
+      if (!ambientRoute) await deps.complete({ r: null, thrown: { error: halted } }); // the root ends; a failed end is recorded on the halt
       throw halted;
     }
   }
@@ -1324,6 +1178,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
       }
     }
     if (journal) journal.close({ status: 'complete', ...counts, appId: r.created && r.created.app, ...(r.verify ? { verify: r.verify.ok ? 'pass' : 'fail' } : {}) });
+    if (!ambientRoute) r = await deps.complete({ r, thrown: null }, !r.verify || r.verify.ok ? deps.before : undefined); // the root ends; a failed end replaces r
   } else if (journal) {
     journal.close({ status: r && r.dryRun ? 'dry-run' : 'done', ...counts });
   }
@@ -1504,7 +1359,7 @@ function backoffMs(attempt) {
 // The wait before the next run after a web-resource publish the customization lock refused (lib/retry-policy.js, publishLockRefusalOf): ~30 s, 60 s, 90 s, with the same jitter. The
 // lock is held for as long as the operation that holds it runs — a solution import, another publish — which is a minute and more, so the ordinary backoff spent all
 // three runs while it was still held (#848). The runs are the same three: only the wait before each is longer. 180 s in all, inside the five-minute budget a run
-// allows itself for waiting out a throttle (lib/throttle-budget.js), which a 429 draws from.
+// allows itself for waiting out a throttle (engine/transport/throttle-budget.js), which a 429 draws from.
 const LOCK_WAITS_MS = Object.freeze([30000, 60000, 90000]);
 function lockWaitMs(attempt) {
   return LOCK_WAITS_MS[Math.min(attempt, LOCK_WAITS_MS.length) - 1] + Math.floor(Math.random() * 1000);
@@ -1524,7 +1379,7 @@ const readLanguageFlag = (flags) => readAliasedFlag(flags, 'language-code', 'lan
 //   tableFlags:<table>                  turning duplicate detection off, which unpublishes the table's duplicate rules
 // and to ONE approval a declared view, chart or Quick Find view asks for, named by the artifact's family and id:
 //   adopt:view:<table>/<name>           taking over an existing view of that name the spec (reconcile: "declared") has not managed
-//   adopt:chart:<table>/<name>          the same for a declared chart (lib/view-reconcile.js, lib/chart-reconcile.js)
+//   adopt:chart:<table>/<name>          the same for a declared chart (engine/features/views/reconcile.js, engine/features/charts/reconcile.js)
 //   overwrite:view:<table>/<name>       replacing the changes made on the server since the build last wrote it, or a local copy
 //   overwrite:chart:<table>/<name>      that differs from the server's (sdk-build.js, refuseUnsentCopy)
 //   overwrite:quickfind:<table>         replacing a local copy of a table's Quick Find view (entities[].quickFind) that differs
@@ -1622,7 +1477,7 @@ function authorizationKeys(argv, spec) {
   problems.push(...commandStates.problems);
   // The ids each approval family's artifacts carry in this spec. A view's or chart's is the reconcile's intent key, `<table>/<name>`
   // with the table in lower case (a spec whose declared artifact does not compile fails validation before any key is used); a Quick
-  // Find view's (entities[].quickFind, lib/quick-find.js) is its table, in lower case.
+  // Find view's (entities[].quickFind, engine/features/views/quick-find.js) is its table, in lower case.
   // A declared form's (forms[].reconcile "declared", lib/form-layout-reconcile.js) is its layout key, `<table>/<form type>/<name>`,
   // all in lower case (formLayoutKey); only while the declared form build is on (lib/declared-features.js), as validation allows it.
   const declared = { view: new Set(), chart: new Set(), quickfind: new Set(), form: new Set() };
@@ -1965,8 +1820,7 @@ async function main() {
     process.stderr.write(`✗ ${flagError}\n${USAGE}\n`);
     process.exit(1);
   }
-  // validateFlags has already rejected a bare or empty --env/--spec, so each is now either absent
-  // or a non-empty string; the typeof dance these lines used to carry is subsumed by it.
+  // validateFlags has already rejected a bare or empty --env/--spec: each is now absent or a non-empty string.
   const env = flags.env;
   const specArg = flags.spec || positional[0];
   if (!env || !specArg) {
@@ -1991,6 +1845,7 @@ async function main() {
   const specPath = path.resolve(specArg.startsWith('@') ? specArg.slice(1) : specArg);
   const spec = migrateAppSpec(readJsonArg('@' + specPath));
   const workspaceDir = flags.workspace || path.join(path.dirname(specPath), '.maker-workspace');
+  const decided = await require('./lib/dashboard-decision-command.js').recordDashboardDecision(argv, { apply: flags.apply === true, workspaceDir, env, appUniqueName: appUniqueName(spec), solutionUniqueName: spec.solution && spec.solution.uniqueName, warn: (m) => process.stderr.write(`⚠ ${m}\n`) }); if (decided) return emitResult(decided.ok, decided.ok ? { ok: true, message: decided.message } : new Error(`✗ ${decided.message}`)); // a dashboard key: record it, then stop
   const authorization = authorizationKeys(argv, spec);
   if (authorization.error) {
     makeWritesBlocking(process.stdout, process.stderr);
@@ -2121,16 +1976,28 @@ async function main() {
       tally: createStepTally(),
     };
   }
+  // A dry run is the engine's `app.plan`, whose implementation is still runBuildCommand (passed in as its port); the apply path
+  // does not go through the engine yet.
   const outcome = opts.apply
     ? await withAppBuildLease({ workspaceDir, appUniqueName: appUniqueName(spec), warn: (m) => process.stderr.write(`⚠ ${m}\n`) },
       (buildLease) => runBuildCommand({ ...command, opts: { ...opts, buildLease }, stepTally: completionRun.tally }))
-    : await runBuildCommand({ ...command, opts });
+    : await planThroughEngine(command, opts);
   await reportCompletion(completionRun, { ok: outcome.ok, payload: outcome.payload });
   emitResult(outcome.ok, outcome.payload);
 }
 
 // The apply this process is running, for skill_completed telemetry; null for a dry run or before an apply starts.
 let completionRun = null;
+
+// A dry run through the engine (`app.plan`). The engine checks the request — its shape, the capabilities, the local profile and the
+// rollout flags of every App Spec feature the spec uses — and then calls runBuildCommand exactly as main() did before, so the
+// answer, and everything printed on the way, is unchanged. A thrown error is thrown again, to reach main().catch as before.
+async function planThroughEngine({ env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined }, opts) {
+  const envelope = await createNodeEngine({ env: process.env, legacy: { planBuild: runBuildCommand } })
+    .run({ op: 'app.plan', input: { spec, env, workspaceDir, languageCode, changedOnly, acknowledgeQuarantined, options: opts } });
+  if (!envelope.ok) rethrow(envelope);
+  return envelope.result;
+}
 
 // What an apply's result says, in the closed vocabulary of lib/telemetry/skill-completed.js — never its messages.
 //   ok                                   → success
@@ -2154,7 +2021,7 @@ function completionFor(run, { ok, payload, error }) {
   if (ok) return { outcome: 'success', eventInfo };
   if (error) {
     const code = error && error.code;
-    if (code === 'build-locked' || code === 'pages-locked' || code === 'build-lease-invalid') return { outcome: 'failure', errorClass: 'locked', eventInfo };
+    if (code === 'build-locked' || code === 'pages-locked' || code === 'build-lease-invalid' || code === 'workspace-busy') return { outcome: 'failure', errorClass: 'locked', eventInfo };
     const phase = error && typeof error.phase === 'string' ? error.phase : undefined;
     return phase
       ? { outcome: 'failure', errorClass: 'halted', eventInfo: { ...eventInfo, haltPhase: phase } }
@@ -2192,7 +2059,17 @@ async function reportCompletion(run, result, emit = emitSkillCompleted) {
 // Everything main() does once the command line has been checked: auth, the authoring language, the SDK, the journal, the build and the baseline.
 // Answers { ok, payload } for main() to print: a refusal of the identity as the `{ ok: false, error }` it has always printed, and otherwise the
 // build's result, `ok` only when the build and its verify succeeded.
-async function runBuildCommand({ env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts, stepTally }) {
+async function runBuildCommand(input) {
+  const { env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts, stepTally } = input;
+  // Chosen here, once for the whole invocation (host/build-host-select.js); the engine host's module is read only when it is the one asked for.
+  const host = selectBuildHost(input, { ambient: ambientBuildHost, engine: () => require('./host/engine-build-host.js').engineBuildHost });
+  // The engine entry pair, made once for this invocation (lib/sdk-build-entry.js): its sealer goes to the host, its runner stays here.
+  const engineEntry = host === ambientBuildHost ? null : createEngineEntry();
+  // The socket every Dataverse request of this run goes out on (host/node-transport.js): the SDK's clients, the page backend's, and the reads made through lib/dataverse-auth.js
+  // dataverseRequest. On the engine route only the reads made before the root use it (host/build-host-select.js onceEach says which, and why they are allowed).
+  const transport = nodeTransport(env);
+  const dataverseRead = (u, method, apiPath, body, options) => dataverseRequest(u, method, apiPath, body, { ...options, ...transport });
+  const boot = engineEntry ? engineBootstrap(dataverseRequest, () => readProvisionedLanguages(env, dataverseRead)) : null;
   // #455: the App, Form and Dashboard adapters bake the authoring LCID in at CONSTRUCTION, so it
   // has to be resolved before the SDK exists — which is why this reads over the transport hatch
   // rather than through `provision.queryRecords`. Resolving here also means the provisioned-language
@@ -2213,7 +2090,7 @@ async function runBuildCommand({ env, spec, languageCode, changedOnly, workspace
   // — none of which names the actual cause. Dry runs skip it: they perform no writes and need no
   // identity. An INCONCLUSIVE verdict never blocks; see preflightAuth.
   if (opts.apply) {
-    const auth = await preflightAuth(env, { identityOnSuccess: false });
+    const auth = await preflightAuth(env, { identityOnSuccess: false, transport, ...(boot && { request: boot.request }) });
     // A single, already-explained failure uses `error`, not `errors: [...]`. `emitResult` reserves
     // the array for a genuine PARTIAL failure and summarises it as a COUNT ("completed with 1
     // error(s); see stdout JSON") — which would replace a message written specifically to tell the
@@ -2223,7 +2100,7 @@ async function runBuildCommand({ env, spec, languageCode, changedOnly, workspace
     if (auth.inconclusive) process.stderr.write(`⚠ ${auth.error}\n`);
   }
   const authoringLanguageCode = opts.apply
-    ? await resolveAuthoringLanguage({ envUrl: env, languageCode, spec, warn: (m) => process.stderr.write(`⚠ ${m}\n`) })
+    ? await resolveAuthoringLanguage({ envUrl: env, languageCode, spec, warn: (m) => process.stderr.write(`⚠ ${m}\n`), readOrg: (u) => readOrgLanguageCode(u, dataverseRead), provisionedLanguages: boot ? boot.bootstrap.provisionedLanguages : () => readProvisionedLanguages(env, dataverseRead) })
     : undefined;
   // Reuse the SAME resolved value for the data-model phase instead of repeating the org read and the
   // provisioned-languages probe. A disagreement between the two would label columns in one language
@@ -2257,46 +2134,6 @@ async function runBuildCommand({ env, spec, languageCode, changedOnly, workspace
     if (opts.apply) throw err;
     process.stderr.write(`⚠ ${err && err.message ? err.message : String(err)} An --apply of this App Spec stops here until the files are dealt with.\n`);
   }
-  // Construct for both dry-run and apply: proves the vendored bundle + adapter wire up
-  // (offline), and apply needs it. A spec validation error short-circuits before any write.
-  // Only an apply opens (and so binds) the app folder's workspace; a dry run works in a throwaway one and
-  // hands back a note when the folder would stop an --apply.
-  // The run's budget for waiting out a throttled service (lib/throttle-budget.js), made before anything that sends so that every layer draws from the one: the HTTP client the SDK is made over, the page backend (through the engine's
-  // `throttle`) and the build's own retry loop (`deps.throttle`). A wait of more than a few seconds is announced on stderr — stdout carries the JSON result.
-  const throttle = makeThrottleBudget({ warn: (m) => process.stderr.write(`⚠ ${m}\n`) });
-  const publicationBarrier = createPublicationBarrier();
-  const sendObserver = createAttemptSendObserver();
-  // The workflow effect gate of declared business rules and process flows, bound to the managed binding store once the build opens
-  // it (lib/deferred-workflow-gate.js). Made only while one of those features is on, so with both off the client is unchanged.
-  const workflowEffectGate = declaredFeatureOn('rules') || declaredFeatureOn('bpf') ? require('./lib/deferred-workflow-gate.js').createDeferredWorkflowGate() : null;
-  // Protected configuration's deferred managed-create gate, made only for an apply where protected configuration is in play: the App
-  // Spec sets configurationIdentity "stable-v1", or the workspace's binding store still holds configuration state after the opt-in was
-  // removed (sdk-build.js protectedConfigurationInPlay, a local read that sends nothing). Otherwise none is made and no protected module
-  // is loaded, so such a build sends, prints and loads exactly what it did before. The engine binds it to the binding store.
-  const managedCreateGate = opts.apply && protectedConfigurationInPlay(spec, { apply: true, env, workspaceDir, appDir: opts.appDir })
-    ? require('./lib/managed-create-transport.js').createDeferredManagedCreateGate() : null;
-  const made = await makeSdk(env, spec, workspaceDir, authoringLanguageCode, { persistent: opts.apply, throttle, previewPush: opts.previewPush === true && !opts.apply, publicationBarrier, sendObserver, ...(workflowEffectGate ? { workflowEffectGate } : {}), ...(managedCreateGate ? { managedCreateGate } : {}) });
-  const { sdk, provisionSdk, cleanup, folderNote, previewHttpClient, commandStateClient } = made;
-  if (folderNote) process.stderr.write(`⚠ ${folderNote}\n`);
-  // Durable build journal (apply runs only): a per-run record of steps + where a run halted,
-  // written to <workspace>/build-log.jsonl. Resume = re-run the same command (idempotent).
-  // Opened here, after the SDK exists, so a refusal still runs cleanup. The preflight above
-  // is what keeps a link present at the start from constructing the SDK at all.
-  let journal = null;
-  try {
-    journal = opts.apply
-      ? openJournal(workspaceDir, { app: spec.app && spec.app.name, solution: spec.solution && spec.solution.uniqueName, apply: true, phases: opts.phases })
-      : null;
-  } catch (err) {
-    cleanup();
-    throw err;
-  }
-  // Surface the live-progress files so a long build is observable even if this process's stdout is
-  // buffered by the launching shell (e.g. piping through Select-Object). `build-status.json` holds the
-  // current step; `build-log.jsonl` is the full trace.
-  if (journal && journal.statusPath) {
-    process.stderr.write(`▸ live progress: read "${journal.statusPath}" for the current step (or tail "${journal.path}").\n`);
-  }
   // #3 (track the diff): on a DRY-RUN, if a prior apply left a snapshot, report which phases changed
   // since — so a small edit is visibly "only pages changed", not a re-read of the whole plan. Advisory
   // only (it does not yet gate --apply; see docs/app-builder-capabilities.md). Never fatal.
@@ -2307,31 +2144,62 @@ async function runBuildCommand({ env, spec, languageCode, changedOnly, workspace
   const readContent = confinedReader(appDirAbs);
   // The environment and app a baseline must describe to count (see deployed-baseline.js).
   const baselineIdentity = { environment: dataverseOrigin(env), appUniqueName: appUniqueName(spec) };
-  // AB#6726727: the same snapshot is the sitemap rewrite's baseline. Read BEFORE the apply, which
-  // replaces it on success; a missing or mismatched one just means the spec wins and the build says so.
-  if (opts.apply) opts.baselineSpec = readBaseline(workspaceDir, baselineIdentity) || undefined;
-  if (!opts.apply) {
-    try {
-      if (fs.existsSync(lastAppliedPath)) {
-        const prior = JSON.parse(fs.readFileSync(lastAppliedPath, 'utf8'));
-        // Annotate the CURRENT spec with on-disk content hashes so a .tsx / contentPath byte edit that
-        // left the spec JSON identical is still reported changed. `prior` was persisted already annotated
-        // (below). NOTE: a snapshot written by a pre-#2 build has no __contentSha, so the first dry-run
-        // after upgrade may over-report pages/web-resources as changed — a one-time, fail-safe direction
-        // (over-report), corrected on the next apply which re-persists WITH hashes.
-        process.stderr.write(`\n▸ ${summarizeDiff(diffPhases(annotateContentHashes(spec, readContent), prior))}\n`);
-      }
-    } catch { /* advisory only — never block a dry-run */ }
-  }
+  // Construct for both dry-run and apply: proves the vendored bundle + adapter wire up
+  // (offline), and apply needs it. A spec validation error short-circuits before any write.
+  // Only an apply opens (and so binds) the app folder's workspace; a dry run works in a throwaway one and
+  // hands back a note when the folder would stop an --apply.
+  // The run's budget for waiting out a throttled service (engine/transport/throttle-budget.js), made before anything that sends so that every layer draws from the one: the HTTP client the SDK is made over, the page backend (through the engine's
+  // `throttle`) and the build's own retry loop (`deps.throttle`). A wait of more than a few seconds is announced on stderr — stdout carries the JSON result.
+  const throttle = makeThrottleBudget({ warn: (m) => process.stderr.write(`⚠ ${m}\n`) });
+  const engineIn = engineEntry ? engineInput({ env, spec, workspaceDir, authoringLanguageCode, throttle, opts, seal: engineEntry.seal, gates: gatePredicates({ spec, env, workspaceDir, opts }), bootstrap: boot.bootstrap }) : null;
+  const built = engineIn ? await host.make(engineIn) : await makeAmbientBuild({
+    route: 'ambient', env, spec, workspaceDir, authoringLanguageCode, throttle, persistent: opts.apply, apply: opts.apply,
+    previewPush: opts.previewPush === true && !opts.apply, captured: ambientCaptured({ transport, spec, env, workspaceDir, opts }),
+  });
+  // From here a host construction (on the engine route, a root) is made: whatever throws below, the journal's open included, reaches `net`,
+  // which ends it once with the outcome; a failure to end it is recorded on the error that stopped the run, never in its place.
+  const net = settleNet(built);
+  const { made = ENGINE_MADE, publicationBarrier, sendObserver, workflowEffectGate, managedCreateGate } = built;
+  const { sdk, provisionSdk, cleanup, folderNote, previewHttpClient, commandStateClient } = made;
+  if (folderNote) process.stderr.write(`⚠ ${folderNote}\n`);
   let r;
   try {
+    // Durable build journal (apply runs only): a per-run record of steps + where a run halted,
+    // written to <workspace>/build-log.jsonl. Resume = re-run the same command (idempotent).
+    // Opened here, after the SDK exists, so a refusal still runs cleanup. The preflight above
+    // is what keeps a link present at the start from constructing the SDK at all.
+    const journal = opts.apply
+      ? openJournal(workspaceDir, { app: spec.app && spec.app.name, solution: spec.solution && spec.solution.uniqueName, apply: true, phases: opts.phases })
+      : null;
+    // Surface the live-progress files so a long build is observable even if this process's stdout is
+    // buffered by the launching shell (e.g. piping through Select-Object). `build-status.json` holds the
+    // current step; `build-log.jsonl` is the full trace.
+    if (journal && journal.statusPath) {
+      process.stderr.write(`▸ live progress: read "${journal.statusPath}" for the current step (or tail "${journal.path}").\n`);
+    }
+    // AB#6726727: the same snapshot is the sitemap rewrite's baseline. Read BEFORE the apply, which
+    // replaces it on success; a missing or mismatched one just means the spec wins and the build says so.
+    if (opts.apply) opts.baselineSpec = readBaseline(workspaceDir, baselineIdentity) || undefined;
+    if (!opts.apply) {
+      try {
+        if (fs.existsSync(lastAppliedPath)) {
+          const prior = JSON.parse(fs.readFileSync(lastAppliedPath, 'utf8'));
+          // Annotate the CURRENT spec with on-disk content hashes so a .tsx / contentPath byte edit that
+          // left the spec JSON identical is still reported changed. `prior` was persisted already annotated
+          // (below). NOTE: a snapshot written by a pre-#2 build has no __contentSha, so the first dry-run
+          // after upgrade may over-report pages/web-resources as changed — a one-time, fail-safe direction
+          // (over-report), corrected on the next apply which re-persists WITH hashes.
+          process.stderr.write(`\n▸ ${summarizeDiff(diffPhases(annotateContentHashes(spec, readContent), prior))}\n`);
+        }
+      } catch { /* advisory only — never block a dry-run */ }
+    }
     // deps.verify: the real reconcile, wired to the live provision SDK. Only invoked when
     // opts.verify AND the build applied successfully. Constructed here (not in buildModelApp) so the
     // core stays free of SDK-reader wiring and fully injectable for tests.
     const deps = {
       log: (m) => process.stderr.write(m + '\n'),
       warn: (m) => process.stderr.write(`⚠ ${m}\n`),
-      sdk, provisionSdk, journal, throttle, stepTally, publicationBarrier, sendObserver,
+      sdk, provisionSdk, journal, throttle, stepTally, publicationBarrier, sendObserver, latchBindingGroups: built.latchBindingGroups,
     ...(commandStateClient ? { commandStateClient } : {}),
       ...(workflowEffectGate ? { workflowEffectGate } : {}),
       ...(managedCreateGate ? { managedCreateGate } : {}),
@@ -2345,7 +2213,7 @@ async function runBuildCommand({ env, spec, languageCode, changedOnly, workspace
       verify: async (s, verifyOpts) => {
         // The page reads go through a backend of their own, in a throwaway workspace — not the app folder's `.maker-workspace`, which
         // would be left holding a copy of every page read — removed as soon as this verify ends.
-        const genpage = makeGenpageSdk(env, { throttle });
+        const genpage = makeGenpageSdk(env, { throttle, ...transport });
         try {
           return await verifySpec(s, inlineVerifyReader(made, s, { genpage, workspaceDir }), verifyOpts);
         } finally {
@@ -2358,14 +2226,18 @@ async function runBuildCommand({ env, spec, languageCode, changedOnly, workspace
       // The set of LCIDs this organization actually has. Injected so the pure lib stays free of
       // transport; consulted for an EXPLICIT `--language-code` / spec `languageCode`, and by a declared
       // dashboard write that creates a tile (dashboard-reconcile.js tileCaptionLanguages).
-      provisionedLanguages: () => readProvisionedLanguages(env),
+      provisionedLanguages: () => readProvisionedLanguages(env, dataverseRead),
+      // The socket the pages phase's own page backend sends on (lib/sdk-build.js).
+      transport,
+      ...(engineIn ? engineBuildDeps(built, engineEntry.run, { opts, bootstrap: engineIn.bootstrap, discoverOpDiffState, journal: net.closing(journal), complete: net.complete, disposed: (left) => { const w = leftOnDiskWarning(left); if (w) process.stderr.write(`⚠ ${w}\n`); },
+        verifyOver: (s, lease, genpage, verifyOpts, { isolateOnly, ...readers }) => verifySpec(s, isolateOnly(inlineVerifyReader(lease, s, { genpage, workspaceDir, ...readers })), verifyOpts) }) : {}),
     };
     // Protected configuration in play (the managed-create gate exists) takes no changed-only shortcut: its debt sweep, its opt-in-removed
     // stop and its read-only preflight run in the engine before the build's first service change, and the snapshot a no-op or a fast
     // apply would trust does not describe the configuration rows (an unreadable store, a bound row deleted, an edit the protected path
     // refuses all leave it as it was). So such a --changed-only apply is the full build below, which also applies the edits; a pending
     // obligation stops it, never a success.
-    if (changedOnly && opts.apply && !managedCreateGate) {
+    if (changedOnly && opts.apply && !(engineIn ? engineIn.managed : managedCreateGate)) {
       // #changed-only: the flow decides fast (pages-only via the sdk-build seams) vs full, gated on the
       // persisted snapshot's eligibility + a live identity check (WhoAmI orgId + app discovery). It calls
       // buildModelApp itself (injected) and manages the snapshot lifecycle (invalidate-before-write +
@@ -2377,18 +2249,18 @@ async function runBuildCommand({ env, spec, languageCode, changedOnly, workspace
       const gate = validateForBuild(spec, opts);
       if (!gate.ok) r = { ok: false, errors: gate.errors };
       else r = await runChangedOnlyApply({
-        spec, opts,
+        spec, opts, engineRoute: Boolean(engineIn),
         deps: {
           ...deps,
           buildModelApp,
           buildDeps: deps,
           readContent,
-          resolveLiveIdentity: () => resolveLiveIdentity({
-            sdk: provisionSdk,
+          resolveLiveIdentity: (lease) => (deps.inLease || ((read) => read(provisionSdk)))((sdk) => resolveLiveIdentity({
+            sdk,
             envUrl: env,
             appUniqueName: appUniqueName(spec),
-            whoAmI: (u) => dataverseRequest(u, 'GET', 'WhoAmI'),
-          }),
+            whoAmI: engineIn ? engineIn.bootstrap.whoAmI : (u) => dataverseRead(u, 'GET', 'WhoAmI'),
+          }), lease),
         },
       });
     } else {
@@ -2407,6 +2279,9 @@ async function runBuildCommand({ env, spec, languageCode, changedOnly, workspace
       r = await buildModelApp(spec, opts, deps);
       if (changedOnly && opts.apply && r && typeof r === 'object') r = { ...r, changedOnly: { decision: 'full', reason: PROTECTED_CONFIGURATION_FULL } };
     }
+    r = await net.ok(r); // a root that fails to end replaces a success; on the ambient route r comes back as it is
+  } catch (error) {
+    throw await net.thrown(error);
   } finally {
     cleanup();
   }
@@ -2421,4 +2296,4 @@ async function runBuildCommand({ env, spec, languageCode, changedOnly, workspace
 if (require.main === module) {
   main().catch(reportMainFailure);
 }
-module.exports = { buildModelApp, inlineVerifyReader, authorizationKeys, planFor, isTransientHalt, checkCollisions, discoverOpDiffState, envTruthy, parseLanguageCode, assertSnapshotInvalidated, persistAppliedBaseline, completionFor, reportCompletion, haltDisplay, reportMainFailure };
+module.exports = { buildModelApp, buildSendOnce, runBuildCommand, inlineVerifyReader, authorizationKeys, planFor, isTransientHalt, checkCollisions, discoverOpDiffState, envTruthy, parseLanguageCode, assertSnapshotInvalidated, persistAppliedBaseline, completionFor, reportCompletion, haltDisplay, reportMainFailure };

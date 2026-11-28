@@ -15,7 +15,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { blankLiterals, blankNonCodePreservingTemplateExpressions, commentRanges, endsMidStatement, findElisionMarker, hasDefaultExport, hasUnbalancedBrackets } = require('../lib/source-literals.js');
+const { blankLiterals, blankNonCodePreservingTemplateExpressions, commentRanges, endsMidStatement, findElisionMarker, hasDefaultExport, hasUnbalancedBrackets } = require('../../engine/features/pages/source-literals.js');
 const { typescriptViews, guessedPageViews, setParserCheck } = require('../lib/typescript-views.js');
 const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
 const { resolvePageRefs, strayPageRefs, navigationFrontier, navReferencedKeys } = require('../lib/pageref-resolver.js');
@@ -155,6 +155,31 @@ test('parser check: the shapes the lexer refused after a guess resolve their nav
       setParserCheck(true);
     }
   }
+});
+
+// The page readers hold no compiler and no switch of their own (engine/features/pages/typescript-views.js createPageViews): a set parses with the parser it is
+// handed, keeps its own parses, and asks its check before each; the navigation oracle in the engine reads a page only with readers its caller hands it — the
+// host wrappers hand this process's set (lib/typescript-views.js, lib/pageref-resolver.js), the download's read one of its own per read.
+test('parser check: a set of page readers parses with the parser it is handed and keeps its own parses; the engine oracle reads a page only with readers handed in', () => {
+  const { createPageViews } = require('../../engine/features/pages/typescript-views.js');
+  const engineResolver = require('../../engine/features/pages/pageref-resolver.js');
+  const [what, snippet] = GUESSED_SHAPES[0];
+  const code = WRAP(snippet);
+  let loads = 0;
+  const loader = () => { loads += 1; return ts; };
+  const first = createPageViews({ defaultLoader: loader });
+  assert.deepEqual(first.typescriptViews(code), typescriptViews(code), `${what}: the views are the host's`);
+  first.typescriptViews(code);
+  assert.equal(loads, 1, 'a set parses a text once');
+  createPageViews({ defaultLoader: loader }).typescriptViews(code);
+  assert.equal(loads, 2, 'another set keeps its own parses');
+  assert.equal(createPageViews({ defaultLoader: loader, parserCheck: () => false }).typescriptViews(code), null, 'its check off: no views');
+  assert.equal(loads, 2, 'its check off: no parse');
+  assert.throws(() => createPageViews().typescriptViews(code), { code: 'PAGE_PARSER_UNAVAILABLE' }, 'a set handed no parser has none to give');
+  const sources = () => new Map([['page', { code }]]);
+  const keyToId = new Map([['detail', ID]]);
+  assert.throws(() => engineResolver.resolvePageRefs(sources(), keyToId), TypeError, 'the engine oracle has no page readers of its own');
+  assert.equal(engineResolver.resolvePageRefs(sources(), keyToId, { pageViews: first }).deployment.get('page'), reading(code).deployed, `${what}: it resolves as the host does`);
 });
 
 // JSX text with a `//` note on one line and a later line that starts with a `/`, where a member of a type may begin (valid-pages.js, heldOpenLinePages): the lexer
@@ -304,6 +329,8 @@ const ONLY_TYPESCRIPT_TAKES = [
   ['an empty list of type arguments', 'type E = Array<>;', false],
   ['`readonly` before an array type', 'type R2 = readonly string[];', true], ['a method named `yield`', 'interface Y { yield<U>(y: U): void; }', true],
   ['a property named `let`', 'const o = { let: 1, static: 2 }; const q = o.let;', true], ['a predicate in a return type', 'declare function isS(x: unknown): x is string;', true],
+  // To the parser the `const` of `as const` is a type reference named `const`, a reserved word; it is a const assertion, which Babel and esbuild take too.
+  ['a const assertion', "const modes = ['grid', 'list'] as const;", true],
 ];
 
 test('parser check: grammar only TypeScript\'s parser takes keeps the lexer\'s reading; what both parsers take is read as TypeScript parses it', () => {

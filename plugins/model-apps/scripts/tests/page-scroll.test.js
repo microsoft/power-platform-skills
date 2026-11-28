@@ -18,7 +18,7 @@ const { execFileSync, spawnSync } = require('node:child_process');
 
 const { analyzePageScroll, pageScrollProblems, REMEDY_KEYS } = require('../lib/page-scroll.js');
 const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
-const { griffelStyleProblems } = require('../lib/griffel-styles.js');
+const { griffelStyleProblems } = require('../../engine/features/pages/griffel-styles.js');
 
 const ts = loadVendoredTypeScript();
 const PLUGIN = path.join(__dirname, '..', '..');

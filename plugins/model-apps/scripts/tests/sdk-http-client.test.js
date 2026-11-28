@@ -1448,7 +1448,7 @@ test('the strict parser agrees with the old one on every well-formed answer, and
   assert.ok(stricter > 50, `the damaged answers the old parser took for proof, and this one does not: ${stricter}`);
 });
 
-// The page backend honours what a throttled answer asks for whole, inside a budget of its own (lib/throttle-budget.js); the client's own retries keep the cap.
+// The page backend honours what a throttled answer asks for whole, inside a budget of its own (engine/transport/throttle-budget.js); the client's own retries keep the cap.
 test('retryAfterMs and batchRetryAfterMs cap what they read at RETRY_AFTER_CAP_MS unless a caller names another cap — a caller that decides for itself whether a wait fits passes Infinity', () => {
   const NOW = Date.parse('2026-09-30T10:00:00Z');
   assert.strictEqual(retryAfterMs({ 'retry-after': '600' }), RETRY_AFTER_CAP_MS);
@@ -1462,11 +1462,11 @@ test('retryAfterMs and batchRetryAfterMs cap what they read at RETRY_AFTER_CAP_M
 });
 
 // ── A run's throttle budget ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-// The client's waits for a THROTTLED answer — HTTP 429, alone or as every operation of a `$batch` — are drawn from the budget a run allows itself for waiting out a throttled service (lib/throttle-budget.js) when the caller
+// The client's waits for a THROTTLED answer — HTTP 429, alone or as every operation of a `$batch` — are drawn from the budget a run allows itself for waiting out a throttled service (engine/transport/throttle-budget.js) when the caller
 // gives one (`deps.throttle`; the pcf plugin, which keeps a copy of this file, has none, and a client made without one waits exactly as it always did). A budgeted client waits what the service asked WHOLE — the cap of a minute is for
 // the client's own bound, which the budget now is — and a wait that does not fit is not taken: the throttled answer comes back as it came, as when the sends run out, and the budget is told what the service asked. What is not
 // throttling keeps its own schedule and is never drawn: a 5xx (a customization lock, a SQL deadlock, a gateway), a transport failure. Every wait here runs on a clock the wait moves, as a real one does.
-const { makeThrottleBudget, refusedWait } = require('../lib/throttle-budget.js');
+const { makeThrottleBudget, refusedWait } = require('../../engine/transport/throttle-budget.js');
 const ORG = 'https://org.crm.dynamics.com';
 const READ = `${ORG}/api/data/v9.2/accounts`;
 const CLOCK_START = Date.parse('2026-09-30T10:00:00Z');
@@ -1791,7 +1791,7 @@ test('sendOnce names a request by its method and URL, so a record DELETE it does
 // `POST …/PublishXml` is never sent again by this client for a 429 of the customization lock, a 5xx or a failure of the transport: a publish the lock refused
 // is not shown to have changed nothing, and an accepted re-send of one was measured publishing old content. Only the two answers that prove the platform never
 // started it are answered with a second send: a 401 (the token is refreshed) and a 429 of the service protection limits, whose documented codes ask for it.
-// A deadlock victim is re-sent by the layer above (the SDK's publishXml, or lib/publish-xml.js), never here (sdk-resend-layers.test.js counts the layers).
+// A deadlock victim is re-sent by the layer above (the SDK's publishXml, or engine/codec/publish-xml.js), never here (sdk-resend-layers.test.js counts the layers).
 const { scrub: scrubToken, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal } = require('../lib/sdk-http-client.js');
 const PUBLISH = `${ORG}/api/data/v9.2/PublishXml`;
 const PUBLISH_BODY = { ParameterXml: '<importexportxml><entities><entity>contoso_task</entity></entities></importexportxml>' };
@@ -1804,13 +1804,14 @@ const PUBLISH_ONCE_ANSWERS = [
   ['a 429 with no code', () => ({ statusCode: 429, headers: { 'retry-after': '1' }, body: '{"error":{"message":"Too many requests"}}' })],
   ['a 429 whose body is not JSON', () => ({ statusCode: 429, headers: {}, body: '<html>busy</html>' })],
   ['a 500 that carries a lock code', () => lockAnswer(500, '0x80071151')],
-  ['a 500 SQL deadlock victim', () => ({ statusCode: 500, headers: {}, body: JSON.stringify({ error: { code: '0x80044150', message: ' Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205' } }) })],
+  // A unique-key violation whose SQL text quotes a deadlock's number: the LAST number (2627) decides, so it is not a deadlock victim.
+  ['a 500 whose SQL text quotes 1205 but ends in another number', () => ({ statusCode: 500, headers: {}, body: JSON.stringify({ error: { code: '0x80044150', message: 'Sql error: Violation of UNIQUE KEY constraint \'ndx_name\'. The duplicate key value is (Sql Number: 1205). CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 2627' } }) })],
   ['a 502', () => ({ statusCode: 502, headers: {}, body: 'Bad Gateway' })],
   ['a 503', () => ({ statusCode: 503, headers: { 'retry-after': '1' }, body: 'Service Unavailable' })],
   ['a 504', () => ({ statusCode: 504, headers: {}, body: 'Gateway Timeout' })],
 ];
 
-test('publish once: a PublishXml answered 429 by the lock or a 5xx — a lock code, a deadlock victim, a gateway — is sent ONCE, and its answer reaches the caller as it came, the token taken out', async () => {
+test('publish once: a PublishXml answered 429 by the lock or a 5xx — a lock code, a SQL error that is not a deadlock, a gateway — is sent ONCE, and its answer reaches the caller as it came, the token taken out', async () => {
   for (const [what, answer] of PUBLISH_ONCE_ANSWERS) {
     const slept = [];
     const { request, calls } = fakeTransport(() => (calls.length <= 1 ? answer() : { statusCode: 204, headers: {}, body: '' }));
@@ -1824,6 +1825,19 @@ test('publish once: a PublishXml answered 429 by the lock or a 5xx — a lock co
     try { sent = JSON.parse(first.body); } catch { sent = first.body; }
     assert.deepStrictEqual(res.body, typeof sent === 'string' ? sent : JSON.parse(scrubToken(first.body, PUBLISH_TOKEN)), `${what}: the body it was answered with — its code and its words — with the token taken out`);
     assert.ok(!JSON.stringify(res.body).includes(PUBLISH_TOKEN), `${what}: no access token in what the caller is given`);
+  }
+});
+
+test('a PublishXml that lost a SQL deadlock is re-sent by this client — the one layer that does — 1 s, 2 s, 4 s apart, four sends at most', async () => {
+  const victim = () => ({ statusCode: 500, headers: {}, body: JSON.stringify({ error: { code: '0x80044150', message: ' Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205' } }) });
+  for (const [what, clearsAfter, sends, waits, status] of [['one deadlock', 1, 2, [1000], 204], ['a deadlock that never clears', Infinity, 4, [1000, 2000, 4000], 500]]) {
+    const slept = [];
+    const { request, calls } = fakeTransport(() => (calls.length <= clearsAfter ? victim() : { statusCode: 204, headers: {}, body: '' }));
+    const http = createAzHttpClient(ORG, { getToken: () => 'TOK', request, sleep: async (ms) => { slept.push(ms); } });
+    const res = await http.post(PUBLISH, PUBLISH_BODY);
+    assert.strictEqual(calls.length, sends, what);
+    assert.deepStrictEqual(slept, waits, what);
+    assert.strictEqual(res.status, status, what);
   }
 });
 
@@ -1880,16 +1894,19 @@ test('publish once: PublishAllXml and the action named with its namespace are pu
   assert.strictEqual(await sends(`${ORG}/api/data/v9.2/PublishAllXml`), 1, 'PublishAllXml');
   assert.strictEqual(await sends(`${ORG}/api/data/v9.0/Microsoft.Dynamics.CRM.PublishXml`), 1, 'the namespace-qualified PublishXml');
   assert.strictEqual(await sends(`${ORG}/api/data/v9.2/new_PublishXml`), 2, 'a custom action is not a publish');
-  assert.strictEqual(await sends(`${ORG}/api/data/v9.2/systemforms`), 2, 'a form create is re-sent after the lock, as before');
+  assert.strictEqual(await sends(`${ORG}/api/data/v9.2/accounts`), 2, 'a create elsewhere is re-sent after the lock, as before');
+  assert.strictEqual(await sends(`${ORG}/api/data/v9.2/systemforms`), 1, 'a form create is not: the lock is no proof that the create did not run');
   assert.strictEqual(await sends(PUBLISH, 'get'), 2, 'a read of the same address is not a publish');
 });
 
-test('publish once: a form create refused by the lock, or answered 503, is still re-sent on its schedule — six sends at most, as before', async () => {
+test('a create elsewhere refused by the lock, or answered 503, is still re-sent on its schedule — six sends at most, as before; a form create is sent once', async () => {
   for (const answer of [lockAnswer(429, '0x80071151'), { statusCode: 503, headers: {}, body: 'busy' }]) {
-    const { request, calls } = fakeTransport(answer);
-    const http = createAzHttpClient(ORG, { getToken: () => 'TOK', request, sleep: async () => {} });
-    assert.strictEqual((await http.post(`${ORG}/api/data/v9.2/systemforms`, { name: 'Main' })).status, answer.statusCode);
-    assert.strictEqual(calls.length, 6, String(answer.statusCode));
+    for (const [url, sends] of [[`${ORG}/api/data/v9.2/accounts`, 6], [`${ORG}/api/data/v9.2/systemforms`, 1]]) {
+      const { request, calls } = fakeTransport(answer);
+      const http = createAzHttpClient(ORG, { getToken: () => 'TOK', request, sleep: async () => {} });
+      assert.strictEqual((await http.post(url, { name: 'Main' })).status, answer.statusCode);
+      assert.strictEqual(calls.length, sends, `${answer.statusCode} ${url}`);
+    }
   }
 });
 
@@ -2016,4 +2033,335 @@ test('repeating one ambiguous request does not grow the ledger toward the bound'
   const { http } = clientOver((opts) => (opts.url.includes('/ambiguous') ? { statusCode: 503, headers: {}, body: '' } : REFUSED));
   for (let i = 0; i < MAX_AMBIGUOUS_SENDS + 5; i++) await http.post(ambiguousUrl(0), {});
   assert.strictEqual((await http.post(MEMBER_POST, {})).body[HTTP_SEND_HISTORY].earlierAmbiguous, false);
+});
+
+// A ROW CREATE — an unconditional POST to the organisation's `savedqueries` or `systemforms` collection — is sent at most once
+// on an answer that may mean it was applied: the service may hold the row, and a second send would make it twice or be refused
+// against it. It is sent again only on evidence that it never left, or on an answer that proves the service did not run it.
+const { createLegacyRequest } = require('../../engine/transport/legacy-request.js');
+const { isRowCreate, provedNotDispatched, mayResend, mayResendSafeRead, stampAnswerEvidence } = require('../../engine/transport/answer-evidence.js');
+const ROW_CREATES = [`${ORG}/api/data/v9.2/savedqueries`, `${ORG}/api/data/v9.0/savedqueries?$select=savedqueryid`, `${ORG}/api/data/v9.2/systemforms`,
+  `${ORG}/api/data/v9.0/systemforms/?$select=formid`, `${ORG}/api/data/v9.2/SavedQueries`];
+const NEAR_MISSES = [
+  ['a keyed row', 'post', `${ORG}/api/data/v9.2/savedqueries(00000000-0000-0000-0000-000000000001)`],
+  ['a bound action', 'post', `${ORG}/api/data/v9.2/savedqueries(00000000-0000-0000-0000-000000000001)/Microsoft.Dynamics.CRM.contoso_Act`],
+  ['a navigation property', 'post', `${ORG}/api/data/v9.2/systemforms(00000000-0000-0000-0000-000000000001)/contoso_nav/$ref`],
+  ['another collection', 'post', `${ORG}/api/data/v9.2/savedqueryvisualizations`],
+  ['a create of an ordinary row', 'post', `${ORG}/api/data/v9.2/accounts`],
+  ['a collection one segment down', 'post', `${ORG}/contoso/api/data/v9.2/savedqueries`],
+  ['an update of the row', 'patch', `${ORG}/api/data/v9.2/savedqueries(00000000-0000-0000-0000-000000000001)`],
+  ['a read of the collection', 'get', `${ORG}/api/data/v9.2/savedqueries?$select=savedqueryid`],
+];
+const OK = { statusCode: 204, headers: {}, body: '' };
+const VICTIM = { statusCode: 500, headers: {}, body: JSON.stringify({ error: { code: '0x80044150', message: ' Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205' } }) };
+const PROTECTION = { statusCode: 429, headers: { 'retry-after': '1' }, body: JSON.stringify({ error: { code: '0x80072322', message: 'Number of requests exceeded the limit of 6000 over time window of 300 seconds.' } }) };
+// The failures that leave a create possibly applied, as the older socket (lib/dataverse-auth.js makeRequest) and the server answer them.
+const MAYBE_APPLIED = [
+  ['a reset before any answer', { error: 'socket hang up', code: 'ECONNRESET' }],
+  ['a read reset', { error: 'read ECONNRESET', code: 'ECONNRESET' }],
+  ['a timeout', { error: 'Request timed out' }],
+  ['an answer cut off after its status', { error: 'Response aborted before it completed', incompleteResponse: true, statusCode: 204 }],
+  ...PUBLISH_ONCE_ANSWERS.map(([what, answer]) => [what, answer()]),
+  // Retry-After is a delay, not proof the create did not run, and a 503 is no service-protection refusal whatever its body.
+  ['a 503 with Retry-After and a throttle-looking body', { statusCode: 503, headers: { 'retry-after': '0' }, body: JSON.stringify({ error: { code: '0x80072322', message: 'Number of requests exceeded the limit of 6000 over time window of 300 seconds.' } }) }],
+  // The older socket's words for a name that did not resolve: a code in a string is no evidence the request never left.
+  ['a name that did not resolve, unstamped', { error: 'getaddrinfo EAI_AGAIN contoso.crm.dynamics.com', code: 'EAI_AGAIN' }],
+];
+const sendOf = (http, method, url) => (method === 'get' ? http.get(url) : http[method](url, { name: 'Open Projects' }));
+
+test('a row create of a view or a form that may have been applied is sent once — a reset, a timeout, a cut answer, a lock or a gateway: no second create, and the outcome goes back as it came', async () => {
+  for (const url of ROW_CREATES) {
+    for (const [what, failure] of MAYBE_APPLIED) {
+      const slept = [];
+      const { request, calls } = fakeTransport(() => (calls.length <= 1 ? failure : OK));
+      const http = createAzHttpClient(ORG, { getToken: () => 'TOK', request, sleep: async (ms) => { slept.push(ms); } });
+      const res = await http.post(url, { name: 'Open Projects' }).then((r) => r.status, (err) => err.message);
+      assert.strictEqual(calls.length, 1, `${url} ${what}: one create`);
+      assert.deepStrictEqual(slept, [], `${url} ${what}: nothing waited for`);
+      assert.strictEqual(res, failure.statusCode && !failure.error ? failure.statusCode : res, `${url} ${what}`);
+      if (failure.error) assert.match(String(res), /^Request failed: /, `${url} ${what}: reported, not answered`);
+    }
+  }
+});
+
+test('a row create is still re-sent on the answers that prove it did not run: a 401 with a fresh token, the service protection 429, a deadlock victim', async () => {
+  for (const url of ROW_CREATES) {
+    for (const [what, refusal] of [['a 401', { statusCode: 401, headers: {}, body: '' }], ['the service protection 429', PROTECTION], ['a deadlock victim', VICTIM]]) {
+      const { request, calls } = fakeTransport(() => (calls.length <= 1 ? refusal : OK));
+      const http = createAzHttpClient(ORG, { getToken: () => 'TOK', request, sleep: async () => {} });
+      assert.strictEqual((await http.post(url, { name: 'Open Projects' })).status, 204, `${url} ${what}`);
+      assert.strictEqual(calls.length, 2, `${url} ${what}: the refused send and the one that was accepted`);
+    }
+    // The budget still wins: a create the service protection keeps refusing is sent as often as any other POST, no more.
+    const budget = async (target) => { const { request, calls } = fakeTransport(PROTECTION); await createAzHttpClient(ORG, { getToken: () => 'TOK', request, sleep: async () => {} }).post(target, { name: 'Open Projects' }); return calls.length; };
+    assert.strictEqual(await budget(url), await budget(`${ORG}/api/data/v9.2/accounts`), `${url}: the retry budget`);
+    // A plain refusal stays a refusal, sent once, as before.
+    for (const status of [400, 409]) {
+      const refused = { statusCode: status, headers: {}, body: JSON.stringify({ error: { code: '0x80040237', message: 'A record with matching key values already exists.' } }) };
+      const { request, calls } = fakeTransport(refused);
+      const http = createAzHttpClient(ORG, { getToken: () => 'TOK', request, sleep: async () => {} });
+      assert.strictEqual((await http.post(url, { name: 'Open Projects' })).status, status, `${url} ${status}`);
+      assert.strictEqual(calls.length, 1, `${url} ${status}`);
+    }
+  }
+});
+
+test('the near misses of a row create — a keyed row, an action, a navigation property, another collection or root, an update, a read — keep the retry they had', async () => {
+  for (const [what, method, url] of NEAR_MISSES) {
+    for (const failure of [{ error: 'socket hang up', code: 'ECONNRESET' }, { statusCode: 503, headers: {}, body: 'busy' }]) {
+      const { request, calls } = fakeTransport(() => (calls.length <= 1 ? failure : { statusCode: 200, headers: {}, body: '{}' }));
+      const http = createAzHttpClient(ORG, { getToken: () => 'TOK', request, sleep: async () => {} });
+      assert.strictEqual((await sendOf(http, method, url)).status, 200, `${what} ${failure.statusCode || failure.code}`);
+      assert.strictEqual(calls.length, 2, `${what} ${failure.statusCode || failure.code}: sent again, as before`);
+    }
+  }
+  // A batch is sent once whatever it carries, as before.
+  const { request, calls } = fakeTransport({ error: 'socket hang up', code: 'ECONNRESET' });
+  const http = createAzHttpClient(ORG, { getToken: () => 'TOK', request, sleep: async () => {} });
+  await assert.rejects(http.batch ? http.batch(`${ORG}/api/data/v9.2/$batch`, 'x') : http.post(`${ORG}/api/data/v9.2/$batch`, 'x'), /^Error: Request failed: /);
+  assert.strictEqual(calls.length, 1, '$batch');
+});
+
+test('over the engine socket a row create is re-sent only when the port proves nothing left: a name that did not resolve, not a reset Node described', async () => {
+  const socket = (outcome, words) => {
+    const sends = [];
+    const port = { credentials: 'host', audiences: ['dataverse'], idleTimeout: true, send: async (call) => { sends.push(call.method); return { ...outcome }; } };
+    return { request: createLegacyRequest({ http: port, deadlineMs: 1000, maxResponseBytes: 1000, describeFailure: () => words }), sends };
+  };
+  const NOT_SENT = [{ kind: 'not-sent', cause: 'dns-temporary' }, { message: 'getaddrinfo EAI_AGAIN contoso.crm.dynamics.com', code: 'EAI_AGAIN' }];
+  const RESET = [{ kind: 'no-answer', cause: 'reset', phase: 'before-headers' }, { message: 'socket hang up', code: 'ECONNRESET' }];
+  const sends = async ([outcome, words], url) => {
+    const s = socket(outcome, words);
+    const http = createAzHttpClient(ORG, { request: s.request, getToken: () => 'TOK', sleep: async () => {} });
+    await assert.rejects(http.post(url, { name: 'Open Projects' }), /^Error: Request failed: /);
+    return s.sends.length;
+  };
+  const elsewhere = `${ORG}/api/data/v9.2/accounts`;
+  for (const url of ROW_CREATES) {
+    assert.strictEqual(await sends(NOT_SENT, url), await sends(NOT_SENT, elsewhere), `${url}: a not-sent keeps the count any POST has`);
+    assert.ok(await sends(NOT_SENT, url) > 1, `${url}: and that count re-sends it`);
+    assert.strictEqual(await sends(RESET, url), 1, `${url}: a reset Node described is no proof it did not run`);
+    assert.strictEqual(await sends([{ kind: 'not-sent', cause: 'cancelled' }, null], url), 1, `${url}: an invocation that ended does not restart`);
+    assert.strictEqual(await sends([{ kind: 'not-sent', cause: 'timeout' }, null], url), 1, `${url}: nor one past its deadline`);
+  }
+  assert.ok(await sends(RESET, elsewhere) > 1, 'a reset POST elsewhere keeps its retry');
+});
+
+test('the row-create rule is read from the method and the path alone; the older rules for every other caller are unchanged', () => {
+  for (const url of ROW_CREATES) assert.strictEqual(isRowCreate('POST', new URL(url).pathname), true, url);
+  for (const [, method, url] of NEAR_MISSES) assert.strictEqual(isRowCreate(method.toUpperCase(), new URL(url).pathname), false, url);
+  assert.strictEqual(isRowCreate('POST', `/api/data/v9.2/savedqueries?$select=savedqueryid`), false, 'the path, never the query');
+  assert.strictEqual(isRowCreate('POST', '/api/data/v9.2/$batch'), false);
+  assert.strictEqual(isRowCreate('POST', null), false, 'no URL is no create');
+  const stamped = (evidence) => stampAnswerEvidence({ error: 'x' }, evidence);
+  const cases = [
+    ['an unstamped answer', { error: 'socket hang up' }, [true, true, false]],
+    ['a diagnosed reset', stamped({ kind: 'no-answer', cause: 'reset', phase: 'before-headers', diagnosed: true }), [true, true, false]],
+    ['a reset the port decided', stamped({ kind: 'no-answer', cause: 'reset', phase: 'before-headers', diagnosed: false }), [false, true, false]],
+    ['a diagnosed not-sent', stamped({ kind: 'not-sent', cause: 'dns-temporary', diagnosed: true }), [true, true, true]],
+    ['a not-sent the port decided', stamped({ kind: 'not-sent', cause: 'other', diagnosed: false }), [true, true, true]],
+    ['a cancelled not-sent', stamped({ kind: 'not-sent', cause: 'cancelled', diagnosed: false }), [false, false, false]],
+    ['a not-sent past the deadline', stamped({ kind: 'not-sent', cause: 'timeout', diagnosed: false }), [false, false, false]],
+  ];
+  for (const [what, answer, want] of cases) assert.deepStrictEqual([mayResend(answer), mayResendSafeRead(answer), provedNotDispatched(answer)], want, what);
+});
+// A row create whose answer was LOST is thrown marked for the SDK (its HOSTING.md, "A create whose answer was lost"): an own,
+// non-enumerable, non-writable, non-configurable data property under a registered symbol, value exactly `true`, so the SDK stops the
+// create with its sent id rather than as a bare connection failure. Only a possibly handed-off reset before headers or a 2xx cut off
+// after its status qualifies; anything that proves nothing left, ended by a local clock or cancellation, or already said how it ended
+// (a refusal's status), and any request that is not the exact unconditional collection create, is thrown unmarked as before.
+const LOST_MARK = Symbol.for('cds-maker-sdk.createAnswerLost');
+const { createAnswerLost } = require('../../engine/transport/answer-evidence.js');
+const markOf = (err) => Object.getOwnPropertyDescriptor(err, LOST_MARK);
+async function thrownBy(failure, send, deps = {}) {
+  const { request, calls } = fakeTransport(failure);
+  const http = createAzHttpClient(ORG, { getToken: () => 'TOK', request, sleep: async () => {}, ...deps });
+  const err = await send(http).then(() => assert.fail('expected a failure'), (e) => e);
+  return { err, calls };
+}
+const LOST_SHAPES = [
+  ['a reset before any answer', { error: 'socket hang up', code: 'ECONNRESET' }],
+  ['Node\u2019s hang-up without a code', { error: 'socket hang up' }],
+  ['a read reset', { error: 'read ECONNRESET', code: 'ECONNRESET' }],
+  ['a 204 cut off after its status', { error: 'Response aborted before it completed', incompleteResponse: true, statusCode: 204 }],
+  ['a 201 cut off after its status', { error: 'aborted', code: 'ECONNRESET', incompleteResponse: true, statusCode: 201 }],
+];
+
+test('a view or form create whose answer was lost is thrown marked: own, hidden, fixed, exactly true — and still sent once', async () => {
+  for (const url of ROW_CREATES) {
+    for (const [what, failure] of LOST_SHAPES) {
+      const { err, calls } = await thrownBy(failure, (http) => http.post(url, { name: 'Open Projects' }));
+      assert.strictEqual(calls.length, 1, `${url} ${what}: one create`);
+      assert.deepStrictEqual(markOf(err), { value: true, writable: false, enumerable: false, configurable: false }, `${url} ${what}`);
+      assert.strictEqual(Object.getOwnPropertySymbols(err).includes(LOST_MARK), true);
+      assert.ok(!Object.keys(err).some((k) => /lost/i.test(k)) && !JSON.stringify(err).includes('createAnswerLost'), `${what}: the mark is not serialized`);
+      assert.match(err.message, /^Request failed: /, `${url} ${what}: the words are unchanged`);
+    }
+  }
+});
+
+test('nothing else is marked: a local timeout, an aborted call, a cut refusal, a full answer, a read, an action, a batch, another collection, a no-start', async () => {
+  const create = `${ORG}/api/data/v9.2/savedqueries`;
+  const post = (url) => (http) => http.post(url, { name: 'Open Projects' });
+  const unmarked = [
+    ['a local timeout', { error: 'Request timed out after 300000ms', code: 'ETIMEDOUT' }, post(create)],
+    ['a timeout in words', { error: 'Request timed out' }, post(create)],
+    ['an aborted call', { error: 'The operation was aborted', code: 'ABORT_ERR' }, post(create)],
+    ['a 412 cut off', { error: 'aborted', incompleteResponse: true, statusCode: 412 }, post(create)],
+    ['a 503 cut off', { error: 'aborted', incompleteResponse: true, statusCode: 503 }, post(create)],
+    ['a refused connection', { error: 'connect ECONNREFUSED 127.0.0.1:443', code: 'ECONNREFUSED' }, post(create)],
+    ['a reset of an ordinary create', { error: 'socket hang up', code: 'ECONNRESET' }, post(`${ORG}/api/data/v9.2/accounts`)],
+    ['a reset of a chart create', { error: 'socket hang up', code: 'ECONNRESET' }, post(`${ORG}/api/data/v9.2/savedqueryvisualizations`)],
+    ['a reset of an action', { error: 'socket hang up', code: 'ECONNRESET' }, post(`${ORG}/api/data/v9.2/savedqueries(00000000-0000-0000-0000-000000000001)/Microsoft.Dynamics.CRM.contoso_Act`)],
+    ['a reset of an update', { error: 'socket hang up', code: 'ECONNRESET' }, (http) => http.patch(`${ORG}/api/data/v9.2/savedqueries(00000000-0000-0000-0000-000000000001)`, { name: 'x' })],
+    ['a reset of a read', { error: 'socket hang up', code: 'ECONNRESET' }, (http) => http.get(`${create}?$select=savedqueryid`)],
+    ['a reset of a batch', { error: 'socket hang up', code: 'ECONNRESET' }, (http) => (http.batch ? http.batch(`${ORG}/api/data/v9.2/$batch`, 'x') : http.post(`${ORG}/api/data/v9.2/$batch`, 'x'))],
+  ];
+  for (const [what, failure, send] of unmarked) {
+    const { err } = await thrownBy(failure, send);
+    assert.strictEqual(markOf(err), undefined, what);
+  }
+  // A complete answer is an answer: a 503 at a create is returned as it came, never thrown marked.
+  const { request } = fakeTransport({ statusCode: 503, headers: {}, body: 'busy' });
+  const http = createAzHttpClient(ORG, { getToken: () => 'TOK', request, sleep: async () => {} });
+  const res = await http.post(create, { name: 'Open Projects' }).then((r) => r, (e) => e);
+  assert.strictEqual(res instanceof Error ? markOf(res) : undefined, undefined, 'a complete 503');
+});
+
+test('over the engine socket the mark follows the port\u2019s evidence: a reset or a cut 2xx, never a no-start, a cancellation or the deadline', async () => {
+  const over = (outcome, words) => {
+    const port = { credentials: 'host', audiences: ['dataverse'], idleTimeout: true, send: async () => ({ ...outcome }) };
+    return createLegacyRequest({ http: port, deadlineMs: 1000, maxResponseBytes: 1000, describeFailure: () => words });
+  };
+  const url = `${ORG}/api/data/v9.2/systemforms`;
+  const cases = [
+    ['a reset before headers', [{ kind: 'no-answer', cause: 'reset', phase: 'before-headers' }, { message: 'socket hang up', code: 'ECONNRESET' }], true],
+    ['a not-sent', [{ kind: 'not-sent', cause: 'dns-temporary' }, { message: 'getaddrinfo EAI_AGAIN contoso.crm.dynamics.com', code: 'EAI_AGAIN' }], false],
+    ['a cancelled call', [{ kind: 'not-sent', cause: 'cancelled' }, null], false],
+    ['the deadline', [{ kind: 'no-answer', cause: 'timeout', phase: 'before-headers' }, { message: 'Request timed out', code: 'ETIMEDOUT' }], false],
+  ];
+  for (const [what, [outcome, words], marked] of cases) {
+    const http = createAzHttpClient(ORG, { request: over(outcome, words), getToken: () => 'TOK', sleep: async () => {} });
+    const err = await http.post(url, { name: 'Open Projects' }).then(() => assert.fail(what), (e) => e);
+    assert.strictEqual(markOf(err) ? markOf(err).value : undefined, marked ? true : undefined, what);
+  }
+  // The rule itself, on the answers the port stamps: a cut answer counts only with a success status.
+  const stamped = (answer, evidence) => stampAnswerEvidence(answer, evidence);
+  assert.strictEqual(createAnswerLost(stamped({ error: 'x', incompleteResponse: true, statusCode: 204 }, { kind: 'no-answer', cause: 'reset', phase: 'after-headers', diagnosed: false })), true);
+  assert.strictEqual(createAnswerLost(stamped({ error: 'x', incompleteResponse: true, statusCode: 500 }, { kind: 'no-answer', cause: 'reset', phase: 'after-headers', diagnosed: false })), false);
+  assert.strictEqual(createAnswerLost(stamped({ error: 'x' }, { kind: 'no-answer', cause: 'other', phase: 'before-headers', diagnosed: false })), false, 'a port verdict that is not a reset');
+});
+
+test('the mark costs no URL parse on a healthy call and at most one on a lost answer after headers', async () => {
+  const engine = require('../../engine/transport/http-client.js');
+  const { dataverseOrigin, tokenFailureMessage } = require('../lib/dataverse-auth.js');
+  const { parseUrlFacts } = require('../lib/contract-host.js');
+  const parses = async (answer, url) => {
+    let n = 0;
+    const host = {
+      request: async () => ({ ...answer }), getToken: () => 'TOK', now: Date.now, random: Math.random, sleep: async () => {},
+      url: { parse: (u) => { n += 1; return parseUrlFacts(u); } }, parseDate: Date.parse, dataverseOrigin, tokenFailureMessage,
+    };
+    const http = engine.createHttpClient(ORG, host);
+    n = 0;
+    await http.post(url, { name: 'Open Projects' }).then(() => {}, () => {});
+    return n;
+  };
+  const create = `${ORG}/api/data/v9.2/savedqueries`, elsewhere = `${ORG}/api/data/v9.2/accounts`;
+  assert.strictEqual(await parses(OK, create), await parses(OK, elsewhere), 'a healthy create parses no more than any POST');
+  const cut = { error: 'aborted', incompleteResponse: true, statusCode: 204 };
+  assert.ok(await parses(cut, create) - await parses(cut, elsewhere) <= 1, 'a cut 2xx: at most one more');
+  const refusalCut = { error: 'aborted', incompleteResponse: true, statusCode: 412 };
+  assert.strictEqual(await parses(refusalCut, create), await parses(refusalCut, elsewhere), 'a cut refusal is not eligible: none');
+});
+
+// A failure costs no URL parse a healthy send of the same request does not: the path is read once per call, where the origin is
+// checked, and the failure branches reuse it — for every POST, a row create or not, retried or sent once.
+test('a failing POST parses its URL exactly as often as a healthy one, a row create or not, retried or sent once', async () => {
+  const engine = require('../../engine/transport/http-client.js');
+  const { dataverseOrigin, tokenFailureMessage } = require('../lib/dataverse-auth.js');
+  const { parseUrlFacts } = require('../lib/contract-host.js');
+  const parses = async (answer, url, once) => {
+    let n = 0;
+    const host = {
+      request: async () => ({ ...answer }), getToken: () => 'TOK', now: Date.now, random: Math.random, sleep: async () => {}, sendOnce: () => once,
+      url: { parse: (u) => { n += 1; return parseUrlFacts(u); } }, parseDate: Date.parse, dataverseOrigin, tokenFailureMessage,
+    };
+    const http = engine.createHttpClient(ORG, host);
+    n = 0;
+    await http.post(url, { name: 'Open Projects' }).then(() => {}, () => {});
+    return n;
+  };
+  const failures = [
+    ['a reset', { error: 'socket hang up', code: 'ECONNRESET' }], ['a timeout', { error: 'Request timed out' }],
+    ['a cut 2xx', { error: 'aborted', incompleteResponse: true, statusCode: 204 }], ['a cut refusal', { error: 'aborted', incompleteResponse: true, statusCode: 412 }],
+    ['a 503', { statusCode: 503, headers: {}, body: 'busy' }], ['a lock 429', { statusCode: 429, headers: {}, body: '{}' }],
+  ];
+  const urls = [...NEAR_MISSES.filter(([, method]) => method === 'post').map(([, , url]) => url), ...ROW_CREATES];
+  for (const once of [false, true]) {
+    for (const url of urls) {
+      const healthy = await parses(OK, url, once);
+      for (const [what, answer] of failures) assert.strictEqual(await parses(answer, url, once), healthy, `${url} ${what}${once ? ', sent once' : ''}`);
+    }
+  }
+});
+
+// A CONDITIONAL POST to the collections (If-Match, If-None-Match) is not the row create the rule is about: it keeps the rules every
+// other request has, send for send.
+test('a conditional POST to the view or form collection keeps the ordinary rules: a 503 or a reset is sent as often as at any collection', async () => {
+  const sends = async (answer, url, headers) => {
+    const { request, calls } = fakeTransport(answer);
+    const http = createAzHttpClient(ORG, { getToken: () => 'TOK', request, sleep: async () => {} });
+    await http.post(url, { name: 'Open Projects' }, { headers }).then(() => {}, () => {});
+    return calls.length;
+  };
+  for (const headers of [{ 'If-None-Match': '*' }, { 'if-match': '*' }]) {
+    for (const answer of [{ statusCode: 503, headers: {}, body: 'busy' }, { error: 'socket hang up', code: 'ECONNRESET' }]) {
+      for (const url of ROW_CREATES) {
+        assert.strictEqual(await sends(answer, url, headers), await sends(answer, `${ORG}/api/data/v9.2/accounts`, headers), `${url} ${JSON.stringify(headers)} ${answer.statusCode || answer.error}`);
+      }
+    }
+    assert.strictEqual(isRowCreate('POST', '/api/data/v9.2/savedqueries', headers), false, JSON.stringify(headers));
+  }
+  assert.ok(await sends({ statusCode: 503, headers: {}, body: 'busy' }, `${ORG}/api/data/v9.2/savedqueries`, {}) === 1, 'control: the unconditional create is sent once');
+  assert.strictEqual(isRowCreate('POST', '/api/data/v9.2/savedqueries', { 'MSCRM.SolutionUniqueName': 'contoso' }), true, 'control: another header changes nothing');
+});
+
+// The caller's options can be a getter and its headers a proxy, so each look is observable: the row-create rule judges the header
+// names the conditional test already listed, and a POST anywhere reads and lists them as it did before the rule — once for that
+// test and once per send — healthy or failing, at a row-create collection or not.
+test('the row-create rule reads and lists the caller\u2019s headers no more often than before it existed, on every POST', async () => {
+  const probe = async (url, answer, names) => {
+    let gets = 0, lists = 0;
+    const options = { get headers() { gets += 1; return new Proxy(names, { ownKeys: (t) => { lists += 1; return Reflect.ownKeys(t); } }); } };
+    const { request, calls } = fakeTransport(answer);
+    await createAzHttpClient(ORG, { getToken: () => 'TOK', request, sleep: async () => {} }).post(url, { name: 'Open Projects' }, options).then(() => {}, () => {});
+    return [gets, lists, calls.length];
+  };
+  const targets = [...ROW_CREATES, `${ORG}/api/data/v9.2/accounts`, `${ORG}/api/data/v9.2/PublishXml`, `${ORG}/api/data/v9.2/EntityDefinitions`, `${ORG}/api/data/v9.2/savedqueryvisualizations`];
+  const answers = [OK, { statusCode: 503, headers: {}, body: 'busy' }, { error: 'socket hang up', code: 'ECONNRESET' }, { statusCode: 412, headers: {}, body: '{}' }];
+  for (const url of targets) for (const answer of answers) for (const names of [{}, { 'MSCRM.SolutionUniqueName': 'contoso' }, { 'If-Match': '*' }, { 'If-None-Match': '*' }]) {
+    const [gets, lists, sends] = await probe(url, answer, names);
+    assert.deepStrictEqual([gets, lists], [sends + 1, sends + 1], `${url} ${answer.statusCode || answer.error} ${JSON.stringify(names)}`);
+  }
+});
+
+// The older socket's words for a connection that never carried the request — a TLS handshake or a TCP connect that was reset —
+// and for a local timeout, even one that came after a success status, are no lost answer: none of them is thrown marked.
+test('the older socket\u2019s TLS or connect reset and its local timeouts are not marked, at a view or a form create', async () => {
+  const unmarked = [
+    ['a reset in the TLS handshake', { error: 'Client network socket disconnected before secure TLS connection was established', code: 'ECONNRESET' }],
+    ['a reset of the TCP connect', { error: 'connect ECONNRESET 203.0.113.10:443', code: 'ECONNRESET' }],
+    ['a local timeout before headers', { error: 'Request timed out' }],
+    ['a local timeout after a 201', { error: 'Request timed out before the response completed', incompleteResponse: true, statusCode: 201 }],
+  ];
+  for (const url of ROW_CREATES) {
+    for (const [what, failure] of unmarked) {
+      assert.strictEqual(createAnswerLost(failure), false, what);
+      const { err, calls } = await thrownBy(failure, (http) => http.post(url, { name: 'Open Projects' }));
+      assert.strictEqual(markOf(err), undefined, `${url} ${what}`);
+      assert.strictEqual(calls.length, 1, `${url} ${what}: still sent once`);
+    }
+  }
+  assert.strictEqual(createAnswerLost({ error: 'read ECONNRESET', code: 'ECONNRESET' }), true, 'control: a reset after the connection was made is a loss');
 });

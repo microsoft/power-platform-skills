@@ -28,7 +28,7 @@ const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { makeRunner, provisionDataModel, BuildHalt, ALREADY_EXISTS_CODES } = require('../lib/entity-provision.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
 const ORG = 'https://contoso.crm.dynamics.com';
 
 const ok = (body) => ({ status: 200, body });
@@ -361,7 +361,7 @@ test('a status reason refused in Spanish because its value is taken (0x80044310)
   assert.deepStrictEqual(english.unmodelled, []);
   assert.strictEqual(english.error, undefined, english.error && english.error.message);
   assert.ok(english.steps.includes('skip status reason contoso_Project: En revision (exists)'), english.steps.join(' | '));
-  // `statusReasonValues` holds each table's reasons in a null-prototype map (lib/own-keys.js: a label can be `__proto__`); its JSON is compared.
+  // `statusReasonValues` holds each table's reasons in a null-prototype map (engine/support/own-keys.js: a label can be `__proto__`); its JSON is compared.
   assert.deepStrictEqual(JSON.parse(JSON.stringify(english.result.statusReasonValues)), { contoso_project: { 'En revision': { value: 100000000, stateCode: 0 } } }, 'the pinned value is kept for the sample data');
   const spanish = await build(STATUSED, statusRefusedWith(refused('0x80044310', 'El valor de estado 100000000 no es valido para el conjunto de opciones 00000000-0000-0000-0000-000000000001 porque ya existe otra opcion con ese valor')));
   assert.strictEqual(spanish.error, undefined, spanish.error && spanish.error.message);

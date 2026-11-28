@@ -13,7 +13,7 @@
 //     --settings-file` are only its fallback).
 //     Both are custom tables whose ObjectTypeCode varies by environment, so their
 //     component types are discovered from EntityDefinitions before any mutation
-//     (lib/page-solution.js holds the read, and how a page is added, for every path that adds one).
+//     (engine/features/pages/solution.js holds the read, and how a page is added, for every path that adds one).
 //
 // The app id is optional: with none, only the pages (and connection references) are added. That is how a page made into
 // an app that is not the run's own — or one whose add failed after it was made — joins a solution: a page is a component of
@@ -37,7 +37,8 @@ const {
 const { odataLit } = require('./lib/odata');
 const { FORM_GUID_RE } = require('./lib/app-spec');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
-const { UXAGENTPROJECT_LOGICAL_NAME, PAGE_ADD_REQUIRED_COMPONENTS, componentTypePath, componentTypeOf } = require('./lib/page-solution.js');
+const { nodeTransport } = require('./host/node-transport.js');
+const { UXAGENTPROJECT_LOGICAL_NAME, PAGE_ADD_REQUIRED_COMPONENTS, componentTypePath, componentTypeOf } = require('../engine/features/pages/solution.js');
 const APPMODULE_COMPONENT_TYPE = 80;
 const CONNECTION_REFERENCE_LOGICAL_NAME = 'connectionreference';
 
@@ -48,12 +49,12 @@ async function addComponent(envUrl, solutionUniqueName, componentId, componentTy
     SolutionUniqueName: solutionUniqueName,
     AddRequiredComponents: addRequired,
   };
-  const res = await dataverseRequest(envUrl, 'POST', 'AddSolutionComponent', body);
+  const res = await dataverseRequest(envUrl, 'POST', 'AddSolutionComponent', body, nodeTransport(envUrl));
   ensureOk(res, `Add component ${componentId} (type ${componentType}) to ${solutionUniqueName}`);
 }
 
 async function resolveEntityComponentType(envUrl, logicalName) {
-  const res = await dataverseRequest(envUrl, 'GET', componentTypePath(logicalName));
+  const res = await dataverseRequest(envUrl, 'GET', componentTypePath(logicalName), null, nodeTransport(envUrl));
   ensureOk(res, `Resolve component type for ${logicalName}`);
   return componentTypeOf(res.data, logicalName);
 }
@@ -64,7 +65,7 @@ async function resolveConnectionReferences(envUrl, refs) {
     const query =
       `connectionreferences?$filter=connectionreferencelogicalname eq '${odataLit(logicalName)}'` +
       '&$select=connectionreferenceid&$top=1';
-    const lookup = await dataverseRequest(envUrl, 'GET', query);
+    const lookup = await dataverseRequest(envUrl, 'GET', query, null, nodeTransport(envUrl));
     ensureOk(lookup, `Lookup connection reference ${logicalName}`);
     const id = lookup.data?.value?.[0]?.connectionreferenceid;
     if (!id) throw new Error(`Connection reference '${logicalName}' not found in env`);

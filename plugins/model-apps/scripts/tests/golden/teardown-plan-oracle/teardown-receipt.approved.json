@@ -1,0 +1,7 @@
+{
+  "case": "teardown-receipt",
+  "differences": [
+    "scratch"
+  ],
+  "recordSha256": "b05604e215bad92d6f605600e93b06c69685a3948b83032d8b723b895db68aab"
+}

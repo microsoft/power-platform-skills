@@ -5,10 +5,12 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 const { createCreatesPort, createCreatesPortForSpec, primaryDispatchEvidence } = require('../lib/creates-port.js');
 const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
 const { intentFor, capabilityFor, allocates, kindAliasOf, DESCRIPTORS } = require('../lib/creates-capabilities.js');
 const { stableCreateIdV1 } = require('../lib/creates-identity.js');
+const { checkBuildRouteEdges, BUILD_ROUTE_SELECTION } = require('./helpers/architecture.js');
 
 const SOL = { kind: 'solution', solution: 'contosocore' };
 const TABLE = { kind: 'table', solution: 'contosocore', table: 'contoso_order' };
@@ -233,28 +235,38 @@ test('the spec decides the mode: no createIdentity and no new feature intents is
 // so the engine's, the spec gate's and the flow reader's (declared-bpf-io.js) requires of it are gated edges as well. The
 // dashboard helper (dashboard-reconcile.js) derives its seed cell ids with creates-identity.js only on a declared dashboard's
 // create, and its workspace scope (dashboard-recovery-workspace.js) reads a retained create copy with creates-local.js only for
-// a declared dashboard; each through one lazy accessor, so those edges are gated too. Verify (verify-model-app.js, which the
+// a declared dashboard; each through one lazy accessor, so those edges are gated too. A refused dashboard create's continuation
+// (dashboard-create-reopen.js) reads that copy with creates-local.js only inside the decision that reopens it, a gated edge too. The record of an ordinary view create stopped
+// with its outcome unknown (ordinary-view-continuation.js) reads the copy it kept with creates-local.js only when a rerun reopens it,
+// so that edge is gated as well. Verify (verify-model-app.js, which the
 // build requires for its inline --verify) requires configuration-protected.js only for an App Spec with configurationIdentity,
 // so that edge is gated as well. The build command requires managed-create-transport.js only to make (and compose) the managed create
-// gate of an apply where protected configuration is in play (sdk-build.js protectedConfigurationInPlay), and the engine requires the
-// configuration hookup's modules only inside protectedConfigurationFor, which it calls only once that gate exists; those edges are gated
-// too. The configuration runtime (configuration-build.js, made only for an App Spec that declares configuration) requires the default
+// gate of an apply where protected configuration is in play (sdk-build.js protectedConfigurationInPlay; the ambient build host,
+// host/ambient-build-host.js, makes it on the command's predicate); the engine requires the managed create context and the
+// configuration hookup's modules only where it asks the context's hookup factory (protectedConfigurationFor) for the hookup, which it
+// does only once that gate exists; those edges are gated too. The configuration runtime (configuration-build.js, made
+// only for an App Spec that declares configuration) requires the default
 // create writer and its plan and receipt modules (#807) only inside createUnitsFor and the receipt guard only in a preflight that has its
 // capability, and configuration-artifacts.js requires the plan and
 // receipt modules only inside the create-unit helpers a step with ctx.createUnits calls; build-model-app.js attaches the writer's bridge
 // through configuration-create-bridge.js, which requires nothing. The configuration create receipt guard (configuration-create-guard.js,
 // which every build entry calls) loads the receipt modules only through lazy accessors, and only after its fast path found evidence in
 // the workspace. Verify (verify-spec.js) requires creates-stable-build.js only to derive the stable id of a declared view that shares
-// its name with another under createIdentity (#845). Those edges are gated too. Apart
+// its name with another under createIdentity (#845). Those edges are gated too. The build requires view-publication-recovery.js only
+// when the workspace store holds a managed publish that may have been sent (routeStored answers it); that edge is gated too. Apart
 // from those gated edges the default build must load none of the new modules, and must still hand the engine the plain pass-through.
-const GATED_EDGES = [['sdk-build.js', 'creates-stable-build.js'], ['verify-spec.js', 'creates-stable-build.js'], ['sdk-build.js', 'creates-catalog.js'], ['sdk-build.js', 'rule-settlement.js'], ['app-spec.js', 'rule-settlement.js'], ['declared-rule-io.js', 'rule-settlement.js'], ['sdk-build.js', 'bpf-settlement.js'], ['app-spec.js', 'bpf-settlement.js'], ['declared-bpf-io.js', 'bpf-settlement.js'], ['dashboard-reconcile.js', 'creates-identity.js'], ['dashboard-recovery-workspace.js', 'creates-local.js'], ['verify-model-app.js', 'configuration-protected.js'],
-  ['build-model-app.js', 'managed-create-transport.js'], ['sdk-build.js', 'managed-create-context.js'], ['sdk-build.js', 'configuration-create-bindings.js'], ['sdk-build.js', 'configuration-protected.js'],
+const GATED_EDGES = [['sdk-build.js', 'creates-stable-build.js'], ['verify-spec.js', 'creates-stable-build.js'], ['sdk-build.js', 'creates-catalog.js'], ['sdk-build.js', 'rule-settlement.js'], ['app-spec.js', 'rule-settlement.js'], ['declared-rule-io.js', 'rule-settlement.js'], ['sdk-build.js', 'bpf-settlement.js'], ['app-spec.js', 'bpf-settlement.js'], ['declared-bpf-io.js', 'bpf-settlement.js'], ['dashboard-reconcile.js', 'creates-identity.js'], ['dashboard-recovery-workspace.js', 'creates-local.js'], ['dashboard-create-reopen.js', 'creates-local.js'], ['ordinary-view-continuation.js', 'creates-local.js'], ['verify-model-app.js', 'configuration-protected.js'],
+  ['ambient-build-host.js', 'managed-create-transport.js'], ['sdk-build.js', 'managed-create-context.js'], ['sdk-build.js', 'view-publication-recovery.js'], ['sdk-build.js', 'configuration-create-bindings.js'], ['sdk-build.js', 'configuration-protected.js'],
   ['configuration-build.js', 'configuration-create-writer.js'], ['configuration-build.js', 'configuration-create-state.js'], ['configuration-build.js', 'configuration-create-plan.js'], ['configuration-build.js', 'configuration-create-recovery.js'],
   ['configuration-artifacts.js', 'configuration-create-plan.js'], ['configuration-artifacts.js', 'configuration-create-state.js'],
   ['configuration-create-guard.js', 'configuration-create-recovery.js'], ['configuration-create-guard.js', 'configuration-create-state.js'], ['configuration-create-guard.js', 'configuration-create-plan.js']];
 const SCRIPTS = path.join(__dirname, '..');
 const NEW_MODULES = ['creates-identity.js', 'creates-capabilities.js', 'creates-port.js', 'creates-catalog.js'].map((f) => path.join(SCRIPTS, 'lib', f));
-function requireGraph(entry, { gated = false } = {}) {
+// The build command reaches the engine route only through its one lazy edge (BUILD_ROUTE_SELECTION, checked site by site); a
+// walk of today's route cuts that edge alone, and the feature-gated edges above stay as they are.
+const PLUGIN = path.join(SCRIPTS, '..');
+const SELECTION = [BUILD_ROUTE_SELECTION.importer, BUILD_ROUTE_SELECTION.target].map((f) => path.join(PLUGIN, f));
+function requireGraph(entry, { gated = false, cut = false } = {}) {
   const seen = new Set();
   const stack = [entry];
   while (stack.length) {
@@ -266,14 +278,22 @@ function requireGraph(entry, { gated = false } = {}) {
       let target = path.resolve(path.dirname(file), m[2]);
       if (!fs.existsSync(target) && fs.existsSync(`${target}.js`)) target = `${target}.js`;
       if (gated && GATED_EDGES.some(([from, to]) => path.basename(file) === from && path.basename(target) === to)) continue;
+      if (cut && file === SELECTION[0] && target === SELECTION[1]) continue;
       if (/\.js$/.test(target) && fs.existsSync(target) && !target.includes(`${path.sep}vendor${path.sep}`)) stack.push(target);
     }
   }
   return seen;
 }
 
-test('the default build loads none of the stable-identity modules and still wires the plain pass-through', () => {
-  const graph = requireGraph(path.join(SCRIPTS, 'build-model-app.js'), { gated: true });
+// Today's route, as the build command loads it with the engine edge cut: every module, as sorted plugin-relative paths joined by
+// line feeds, hashed. A module that joins or leaves today's route's reach changes it.
+const TODAYS_ROUTE = { modules: 440, sha256: '35f6ea88da54076a773a7cfdb6142f22b6e705d8b60ed80fb35260bf2bb9c64c' };
+
+test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
+  assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');
+  const graph = requireGraph(path.join(SCRIPTS, 'build-model-app.js'), { gated: true, cut: true });
+  const reached = [...graph].map((f) => path.relative(PLUGIN, f).split(path.sep).join('/')).sort();
+  assert.deepEqual({ modules: reached.length, sha256: crypto.createHash('sha256').update(reached.join('\n')).digest('hex') }, TODAYS_ROUTE, 'today\'s route loads exactly the modules it did');
   assert.ok(graph.has(path.join(SCRIPTS, 'lib', 'sdk-build.js')), 'the walk reaches the engine (control)');
   assert.ok(requireGraph(path.join(SCRIPTS, 'build-model-app.js')).has(path.join(SCRIPTS, 'lib', 'creates-port.js')), 'the gated edge is the wiring (control)');
   const engine = fs.readFileSync(path.join(SCRIPTS, 'lib', 'sdk-build.js'), 'utf8');
@@ -287,10 +307,11 @@ test('the default build loads none of the stable-identity modules and still wire
   // The business-rule helper is required only inside the rules phase's declared branches (its dispatch and the sweep of a stored
   // attempt whose declaration was removed, both behind the flag) and by the spec gate for a declared rule.
   assert.equal(engine.match(/require\('\.\/rule-settlement\.js'\)/g).length, 2);
-  assert.equal(fs.readFileSync(path.join(SCRIPTS, 'lib', 'app-spec.js'), 'utf8').match(/require\('\.\/rule-settlement\.js'\)/g).length, 1);
+  // The spec gate's rule validation is the pure contract half (engine/contract/rule-settlement.js), which loads no runtime module.
+  assert.equal(fs.readFileSync(path.join(SCRIPTS, '..', 'engine', 'contract', 'app-spec.js'), 'utf8').match(/require\('\.\/rule-settlement\.js'\)/g).length, 1);
   // The process-flow helper likewise: the dispatch and the sweep in the engine, and the spec gate for a declared flow.
   assert.equal(engine.match(/require\('\.\/bpf-settlement\.js'\)/g).length, 2);
-  assert.equal(fs.readFileSync(path.join(SCRIPTS, 'lib', 'app-spec.js'), 'utf8').match(/require\('\.\/bpf-settlement\.js'\)/g).length, 1);
+  assert.equal(fs.readFileSync(path.join(SCRIPTS, '..', 'engine', 'contract', 'app-spec.js'), 'utf8').match(/require\('\.\/bpf-settlement\.js'\)/g).length, 1);
   // The rule reader loads it only through one lazy accessor, which verify and the download call only for a committed rule group.
   assert.match(fs.readFileSync(path.join(SCRIPTS, 'lib', 'declared-rule-io.js'), 'utf8'), /^const settlement = \(\) => require\('\.\/rule-settlement\.js'\);$/m);
   assert.equal(fs.readFileSync(path.join(SCRIPTS, 'lib', 'declared-rule-io.js'), 'utf8').match(/require\('\.\/rule-settlement\.js'\)/g).length, 1);
@@ -304,28 +325,40 @@ test('the default build loads none of the stable-identity modules and still wire
   const dashboardScope = fs.readFileSync(path.join(SCRIPTS, 'lib', 'dashboard-recovery-workspace.js'), 'utf8');
   assert.match(dashboardScope, /^const createsLocal = \(\) => require\('\.\/creates-local\.js'\);$/m);
   assert.equal(dashboardScope.match(/require\('\.\/creates-local\.js'\)/g).length, 1);
+  // A refused create's continuation reads the copy the same way, only inside the decision that reopens it.
+  const reopen = fs.readFileSync(path.join(SCRIPTS, 'lib', 'dashboard-create-reopen.js'), 'utf8');
+  assert.match(reopen, /^ {4}local = await require\('\.\/creates-local\.js'\)\.readLocalCreateState\(/m);
+  assert.equal(reopen.match(/require\('\.\/creates-local\.js'\)/g).length, 1);
   // Verify loads the protected configuration only behind the opt-in.
   const verifier = fs.readFileSync(path.join(SCRIPTS, 'verify-model-app.js'), 'utf8');
   assert.match(verifier, /spec\.configurationIdentity === 'stable-v1'\r?\n\s*\? require\('\.\/lib\/configuration-protected\.js'\)/);
   assert.equal(verifier.match(/require\('\.\/lib\/configuration-protected\.js'\)/g).length, 1);
   // The build command makes the managed create gate only for an apply with protected configuration in play, and makeSdk composes it
-  // only when it was given one; the engine loads the hookup's modules only in protectedConfigurationFor, called only with that gate.
+  // only when it was given one; the engine loads the managed create context and the configuration driver only to ask the context's
+  // hookup factory for the hookup, behind that gate.
+  // The command states the predicate; its ambient host (host/ambient-build-host.js) makes and composes the gate.
   const command = fs.readFileSync(path.join(SCRIPTS, 'build-model-app.js'), 'utf8');
-  assert.match(command, /const writeGate = managedCreateGate \? require\('\.\/lib\/managed-create-transport\.js'\)\.composeWriteGates\(workflowEffectGate, managedCreateGate\) : workflowEffectGate;/);
-  assert.match(command, /const managedCreateGate = opts\.apply && protectedConfigurationInPlay\(spec, \{ apply: true, env, workspaceDir, appDir: opts\.appDir \}\)\r?\n\s*\? require\('\.\/lib\/managed-create-transport\.js'\)\.createDeferredManagedCreateGate\(\) : null;/);
-  assert.equal(command.match(/require\('\.\/lib\/managed-create-transport\.js'\)/g).length, 2);
-  const hookup = engine.slice(engine.indexOf('function protectedConfigurationFor('), engine.indexOf('// The entry every caller enters by.'));
+  const host = fs.readFileSync(path.join(SCRIPTS, 'host', 'ambient-build-host.js'), 'utf8');
+  assert.match(host, /const writeGate = managedCreateGate \? require\('\.\.\/lib\/managed-create-transport\.js'\)\.composeWriteGates\(workflowEffectGate, managedCreateGate\) : workflowEffectGate;/);
+  assert.match(command, /managed: \(\) => opts\.apply && protectedConfigurationInPlay\(spec, \{ apply: true, env, workspaceDir, appDir: opts\.appDir \}\),/);
+  assert.match(host, /const managedCreateGate = captured\.predicates\.managed\(\) \? require\('\.\.\/lib\/managed-create-transport\.js'\)\.createDeferredManagedCreateGate\(\) : null;/);
+  assert.equal(host.match(/require\('\.\.\/lib\/managed-create-transport\.js'\)/g).length, 2);
+  assert.equal(command.match(/managed-create-transport\.js/g), null, 'the command no longer requires it itself');
+  assert.match(engine, /if \(opts\.managedCreateGate && workflowStore && !opts\.protectedConfiguration\) \{\n {4}opts\.managedCreateGate\.bind\(workflowStore\);\n {4}const \{ \.\.\.given \} = opts;\n {4}const hookupArgs = \[opts\.managedCreateGate, workflowStore, [^\n]*\];\n {4}const made = protectedHookups\.get\(opts\.managedCreateGate\);\n {4}const hookup = made && made\.store === workflowStore \? made : require\('\.\/managed-create-context\.js'\)\.protectedConfigurationFor\(\.\.\.hookupArgs, \(\) => \{ const \{ NOT_FOUND_CODE \} = require\('\.\/configuration-create-bindings\.js'\); const \{ createProtectedConfiguration \} = require\('\.\/configuration-protected\.js'\); return /);
+  assert.match(engine, /^const protectedHookups = new WeakMap\(\);/m);
+  assert.equal(engine.match(/protectedHookups\.(get|set)\(/g).length, 2, 'the hookups are kept by their gate only where the engine asks for one');
   for (const m of ['managed-create-context', 'configuration-create-bindings', 'configuration-protected']) {
-    assert.equal(hookup.match(new RegExp(`require\\('\\./${m}\\.js'\\)`, 'g')).length, 1, `${m}.js is required in the hookup factory`);
-    assert.equal(engine.match(new RegExp(`require\\('\\./${m}\\.js'\\)`, 'g')).length, 1, `${m}.js is required nowhere else in the engine`);
+    assert.equal(engine.match(new RegExp(`require\\('\\./${m}\\.js'\\)`, 'g')).length, 1, `${m}.js is required only where the engine asks for the hookup`);
   }
-  assert.match(engine, /if \(opts\.managedCreateGate && workflowStore && !opts\.protectedConfiguration\) \{/);
-  assert.equal(engine.match(/protectedConfigurationFor\(/g).length, 2, 'defined once, called once behind the gate');
+  assert.equal(engine.match(/protectedConfigurationFor\(/g).length, 1, 'the engine asks for the hookup once, behind the gate, and defines none');
+  const context = fs.readFileSync(path.join(SCRIPTS, 'lib', 'managed-create-context.js'), 'utf8');
+  assert.equal(context.match(/function protectedConfigurationFor\(/g).length, 1, 'the hookup factory is the context\'s own');
+  assert.equal(context.match(/require\('\.\/configuration-[a-z-]+\.js'\)/g), null, 'the generic context requires no configuration driver');
   // The default create writer (#807): the build attaches its bridge through a module that requires nothing, the configuration runtime
   // requires the writer, plan and receipt modules only inside createUnitsFor, and configuration-artifacts.js requires the plan and the
   // receipt modules only inside the create-unit helpers.
-  assert.match(command, /require\('\.\/lib\/configuration-create-bridge\.js'\)\.attachConfigurationCreateBridge\(sdk, \{/);
-  assert.equal(command.match(/require\('\.\/lib\/configuration-create-(writer|plan|state|bindings)\.js'\)/g), null, 'the build command requires none of the create modules');
+  assert.match(host, /require\('\.\.\/lib\/configuration-create-bridge\.js'\)\.attachConfigurationCreateBridge\(sdk, \{/);
+  for (const src of [command, host]) assert.equal(src.match(/require\('\.\.?\/lib\/configuration-create-(writer|plan|state|bindings)\.js'\)/g), null, 'the build command and its host require none of the create modules');
   assert.equal(fs.readFileSync(path.join(SCRIPTS, 'lib', 'configuration-create-bridge.js'), 'utf8').match(/require\(/g), null, 'the bridge requires nothing');
   const runtime = fs.readFileSync(path.join(SCRIPTS, 'lib', 'configuration-build.js'), 'utf8');
   const unitsFactory = runtime.slice(runtime.indexOf('function createUnitsFor('), runtime.indexOf('function createDeclarationsOf('));
@@ -355,6 +388,122 @@ test('the default build loads none of the stable-identity modules and still wire
   assert.match(build, /const creates = deps\.creates \|\| createPassthroughCreates\(\);/);
   // Control: the walk would see a new module if something required it.
   assert.ok(requireGraph(path.join(SCRIPTS, 'lib', 'creates-port.js')).has(path.join(SCRIPTS, 'lib', 'creates-identity.js')));
+});
+
+// The refused create's continuation edges above, run: a declared dashboard's build that meets no refusal, on either route, each an
+// OS process of its own (helpers/dashboard-lost-create.js), loads the dashboard helper that would require the continuation, and
+// never the continuation itself. A walk of the source cannot see this: it reaches the module through those lazy edges either way.
+test('a declared dashboard build that meets no refusal never loads the refused create\'s continuation, on either route', async () => {
+  const L = require('./helpers/dashboard-lost-create.js');
+  const { appFolder } = require('./helpers/build-command-harness.js');
+  const { makeOrg } = require('./helpers/route-oracle-org.js');
+  const was = { options: process.env.NODE_OPTIONS, file: process.env.LOADED_MODULES_FILE };
+  try {
+    for (const route of L.ROUTES) {
+      const app = L.spec();
+      const folder = appFolder(app);
+      const list = path.join(path.dirname(folder.appDir), 'loaded.jsonl');
+      // The forked build inherits this environment (helpers/ordinary-view-processes.js copies it when it forks). NODE_OPTIONS reads
+      // a backslash as an escape, so the preload's path is given with forward slashes, which Node accepts on Windows too.
+      const preload = path.join(__dirname, 'helpers', 'loaded-modules-preload.js').split(path.sep).join('/');
+      process.env.NODE_OPTIONS = `${was.options || ''} --require "${preload}"`.trim();
+      process.env.LOADED_MODULES_FILE = list;
+      const run = await L.build(route, { app, folder, orgOf: makeOrg() });
+      assert.strictEqual(run.exit, 0, `${route}: ${run.stderr.slice(-1500)}`);
+      const loaded = new Set(fs.readFileSync(list, 'utf8').split('\n').filter(Boolean).flatMap((line) => JSON.parse(line)));
+      assert.ok(loaded.has(path.join(SCRIPTS, 'lib', 'dashboard-reconcile.js')), `${route}: the dashboard helper was loaded (control)`);
+      assert.ok(!loaded.has(path.join(SCRIPTS, 'lib', 'dashboard-create-reopen.js')), `${route}: the continuation was not loaded`);
+    }
+  } finally {
+    for (const [name, value] of [['NODE_OPTIONS', was.options], ['LOADED_MODULES_FILE', was.file]]) {
+      if (value === undefined) delete process.env[name]; else process.env[name] = value;
+    }
+  }
+});
+
+// The engine's guarded hookup block, run as written over a traced `require`: binding the gate, copying the caller's options (their
+// getters run), then the three module lookups and the hookup's construction, in that order; a retry over the same gate and store
+// looks up nothing and reads nothing. The order decides which failure a caller sees when an option getter and a module lookup would both
+// throw. `ctl` is read at each call: `failLookup` names a module whose lookup throws, `factoryThrows` makes reading the context's hookup
+// factory throw. Reads of the context's exports are traced too (`read <export>`).
+function hookupBlockRunner(t, events, ctl = {}) {
+  const engine = fs.readFileSync(path.join(SCRIPTS, 'lib', 'sdk-build.js'), 'utf8');
+  const start = engine.indexOf('  if (opts.managedCreateGate && workflowStore && !opts.protectedConfiguration) {');
+  const block = engine.slice(start, engine.indexOf('\n  }\n', start) + 4);
+  assert.ok(start > 0 && block.includes('protectedConfigurationFor('), 'the guarded block is found (control)');
+  const context = require('../lib/managed-create-context.js');
+  const own = Object.getOwnPropertyDescriptor(context, 'createManagedCreateContext');
+  t.after(() => Object.defineProperty(context, 'createManagedCreateContext', own));
+  const makeContext = () => { events.push('context'); return {}; };
+  Object.defineProperty(context, 'createManagedCreateContext', { configurable: true, enumerable: true, get: () => { events.push('read createManagedCreateContext'); return makeContext; } });
+  const traced = new Proxy(context, { get: (target, key) => {
+    if (key === 'protectedConfigurationFor') {
+      events.push('read protectedConfigurationFor');
+      if (ctl.factoryThrows) throw new Error('reading the hookup factory failed');
+    }
+    return Reflect.get(target, key);
+  } });
+  const tracedRequire = (id) => {
+    events.push(`lookup ${path.basename(id)}`);
+    if (ctl.failLookup && id.endsWith(ctl.failLookup)) throw new Error('the lookup failed');
+    if (id === './managed-create-context.js') return traced;
+    if (id === './configuration-create-bindings.js') return { NOT_FOUND_CODE: 'not-found' };
+    if (id === './configuration-protected.js') return { createProtectedConfiguration: ({ store }) => { events.push('construct'); return { store }; } };
+    throw new Error(`unexpected lookup ${id}`);
+  };
+  // What the engine module keeps at module level for this block is declared once per runner, as the engine module declares it: a lazily
+  // kept module (`kept || (kept = require(...))`) or the hookups kept by their gate (`<name>.get(opts.managedCreateGate)`).
+  const memo = [...new Set([...block.matchAll(/(\w+) \|\| \(\1 = require\(/g)].map((m) => m[1]))].map((n) => `let ${n} = null;`);
+  const kept = [...new Set([...block.matchAll(/(\w+)\.get\(opts\.managedCreateGate\)/g)].map((m) => m[1]))].map((n) => `const ${n} = new WeakMap();`);
+  // eslint-disable-next-line no-new-func
+  return new Function('require', `${[...memo, ...kept].join('\n')}\nreturn (opts, workflowStore) => { let configurationOpts = opts;\n${block}\nreturn configurationOpts; };`)(tracedRequire);
+}
+
+// Reading the hookup factory off the context module right after looking the module up is the one read a cold call adds to what the
+// build did before the factory moved there: the factory lives in that module, so it cannot be read before the module is looked up.
+const COLD_HOOKUP = ['lookup managed-create-context.js', 'read protectedConfigurationFor', 'read createManagedCreateContext',
+  'lookup configuration-create-bindings.js', 'lookup configuration-protected.js', 'context', 'construct'];
+
+test('the protected configuration hookup copies the options before it looks up any module, and a retry over the same gate looks up and reads none', (t) => {
+  const events = [];
+  const ctl = {};
+  const run = hookupBlockRunner(t, events, ctl);
+  const gate = { bind: () => events.push('bind') };
+  const store = {};
+  const opts = { managedCreateGate: gate, env: 'https://contoso.crm.dynamics.com', get probe() { events.push('option getter'); return 'p'; } };
+  const first = run(opts, store);
+  assert.deepEqual(events, ['bind', 'option getter', ...COLD_HOOKUP]);
+  assert.equal(first.probe, 'p');
+  events.length = 0;
+  const again = run(opts, store);
+  assert.deepEqual(events, ['bind', 'option getter'], 'a retry over the same gate and store reuses its hookup and looks up and reads no module');
+  assert.equal(again.protectedConfiguration, first.protectedConfiguration);
+  events.length = 0;
+  ctl.factoryThrows = true;
+  assert.equal(run(opts, store).protectedConfiguration, first.protectedConfiguration, 'a retry never reads the factory, so a factory that would throw is not reached');
+  assert.deepEqual(events, ['bind', 'option getter']);
+  ctl.factoryThrows = false;
+  // Another gate (another invocation) looks the context module up again: no module is kept across gates, so a module swapped or
+  // failing between them is seen.
+  events.length = 0;
+  const other = { managedCreateGate: { bind: () => events.push('bind') }, env: opts.env };
+  Object.defineProperty(other, 'probe', Object.getOwnPropertyDescriptor(opts, 'probe'));
+  const second = run(other, store);
+  assert.deepEqual(events, ['bind', 'option getter', ...COLD_HOOKUP]);
+  assert.notEqual(second.protectedConfiguration, first.protectedConfiguration);
+  events.length = 0;
+  ctl.failLookup = 'managed-create-context.js';
+  const third = { managedCreateGate: { bind: () => events.push('bind') }, env: opts.env };
+  Object.defineProperty(third, 'probe', Object.getOwnPropertyDescriptor(opts, 'probe'));
+  assert.throws(() => run(third, store), /the lookup failed/);
+  assert.deepEqual(events, ['bind', 'option getter', 'lookup managed-create-context.js'], 'on a new gate the context lookup comes first, and its failure wins');
+});
+test('a throwing option getter wins over a failing module lookup in the protected configuration hookup', (t) => {
+  const events = [];
+  const run = hookupBlockRunner(t, events, { failLookup: 'configuration-protected.js' });
+  const opts = { managedCreateGate: { bind: () => events.push('bind') }, env: 'https://contoso.crm.dynamics.com', get probe() { throw new Error('the option getter threw'); } };
+  assert.throws(() => run(opts, {}), /the option getter threw/);
+  assert.deepEqual(events, ['bind']);
 });
 
 // --- the semantic theme setter: an answer is applied only when it says what happened ------------------------------------------------
@@ -424,7 +573,7 @@ test('a stable port refuses an unknown kind before anything runs; known unprotec
   assert.strictEqual((await createCreatesPort({ mode: 'passthrough' }).run({ kind: 'chrat', key: 'x' }, async ({ id }) => ({ id }))).outcome, 'created');
 });
 test('a create stop is a refusal only with the port\u2019s pre-send certificate: the same code from a step after the send is an unknown outcome', async () => {
-  const { createThroughPort } = require('../lib/reconcile-common.js');
+  const { createThroughPort } = require('../../engine/contract/declared-reconcile.js');
   const { markPreSend } = require('../lib/creates-port.js');
   const portThrowing = (err) => ({ creates: { run: async () => { throw err; } } });
   const request = { kind: 'view', key: 'contoso_order|active' };

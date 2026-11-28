@@ -20,6 +20,7 @@ const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { kitchenSinkSpec, createLifecycleHarness, seedForeignWork, publishesOf, diffContents, appUniqueName } = require('./helpers/lifecycle-harness.js');
+const { specs: { appSpec: representativeAppSpec } } = require('./fixtures/route-oracle/build/scenarios.js');
 
 const spec = kitchenSinkSpec();
 const APP = appUniqueName(spec);
@@ -53,8 +54,9 @@ const TEARDOWN_PLAN = [
   'app module "Kitchen Sink"',
   'generative pages proven for this app: <id> "Kitchen Page" (would delete)',
   'dashboard "Kitchen Overview"',
-  'command bar for contoso_project',
-  'form "Project" (contoso_project)',
+  // Before the dry run named a command bar's scope, this line was the step's label alone: 'command bar for contoso_project'.
+  "command bar for contoso_project (would delete — the command bar of contoso_project, a table this spec creates: first the command rows a listing finds bound to it (contextvalue eq 'contoso_project', at most 200, children first; a listing that fails deletes none of them), then the bar; buttons on other tables are not touched)",
+    'form "Project" (contoso_project)',
   'form "Task Quick Create" (contoso_task)',
   'form "Task" (contoso_task)',
   'form "Project Card" (contoso_project)',
@@ -89,9 +91,11 @@ const UNPUBLISHED_REBUILD_PUBLISHES = {
   contoso_task: 5, // the views "Open Tasks" and "My Open Tasks"; the default-view enrichment; the forms "Task Quick Create" and "Task"
   app: 1, // the app after the sitemap finalize, the last publish
 };
-// ...and what it leaves saved but not published, for the maker's own publish: the two Main forms whose default flag and security roles
-// were written again, and the new look setting saved after the app's publish.
-const UNPUBLISHED_AFTER = ['appsettings <id>', 'systemforms Project', 'systemforms Task'];
+// ...and what it leaves saved but not published, for the maker's own publish: the Main form whose default flag and security roles
+// were written again, and the new look setting saved after the app's publish. The other Main form so written, Task, is the app's: the
+// app's publish clears its pending save (live-verified: its tokens become one and its unpublished read answers componentstate 0) and
+// copies none of its content, which is no loss here, since the values written again are the ones it already published.
+const UNPUBLISHED_AFTER = ['appsettings <id>', 'systemforms Project'];
 
 // The rebuild of the downloaded spec. Its tables are existing and it carries no form, view, chart or command, so nothing of the data
 // model or the record UI is rewritten, except its declared icon assignment/publish pair; the app writes remain its own.
@@ -108,7 +112,8 @@ const DOWNLOADED_REBUILD_WRITES = {
 // either — and what declaring them adds: one read of the table's status column and one of its keys, for the one table that declares them.
 // (The status column read is the same request the view filter's label read of that table makes among its four; it is not shared, because
 // that read is made only for a table a view filters by a label, and sharing it would cost every other table three reads more.)
-// 76: the two web resources the spec declares are read once each, with their content, for the web-resource check.
+// 76: the two web resources the spec declares are read once each, with their content, for the web-resource check; and each table's
+// EntitySetName is asked once for the SDK's lifetime (102 when each SDK call that read records asked it again, 26 such reads).
 const VERIFY_READS_WITHOUT = 76;
 const VERIFY_READS_ADDED = [
   "GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
@@ -116,6 +121,149 @@ const VERIFY_READS_ADDED = [
 ];
 
 // ====================================================================================================================================
+
+// A type-0 dashboard's create publishes its identity and token (live-verified on 9.2.26102.148 and 9.2.26115.1), and with no window after
+// it (as on 9.2.26102.148) its captions too, asked for here explicitly, so there one outside navigation needs no publish of its own. With
+// the window (9.2.26115.1, the doubles' default model) the build publishes it: the last dashboard test below.
+test('dashboard outside navigation: its create publishes it, a rebuild reuses it, and teardown deletes it once', async () => {
+  const app = representativeAppSpec();
+  const group = app.appShell.areas[0].groups[0];
+  group.subAreas = group.subAreas.filter((area) => !area.dashboard);
+  const [{ name }] = app.dashboards;
+  const org = createLifecycleOrg({ createPublishesDashboardCaptions: true });
+  const harness = createLifecycleHarness(org, makeTempDir('dash-no-nav-'));
+  const creates = (mark) => org.since(mark).filter((r) => r.method === 'POST' && /^\/systemforms(?:\?|$)/.test(r.path) && Number(r.body.type) === 0);
+
+  const first = clean(await harness.measure(() => harness.build(app)), 'the first build');
+  assert.equal(first.value.result.ok, true, JSON.stringify(first.value.result.errors));
+  const id = first.value.result.created.dashboards[name];
+  assert.deepEqual(creates(first.mark).map((r) => r.body.formid), [id]);
+  assert.ok(!first.unpublished.includes(`systemforms ${name}`), 'the create published the dashboard');
+
+  const again = clean(await harness.measure(() => harness.build(app)), 'the rebuild');
+  assert.equal(again.value.result.ok, true, JSON.stringify(again.value.result.errors));
+  assert.deepEqual(creates(again.mark).map((r) => r.body.formid), [], 'the rebuild sends no dashboard create');
+  assert.equal(again.value.result.created.dashboards[name], id);
+  assert.ok(again.value.log.some((line) => line.includes(`dashboard "${name}" (exists — reuse;`)), 'the rebuild reports reuse');
+  assert.ok(!again.unpublished.includes(`systemforms ${name}`), 'the dashboard is still published before teardown');
+
+  const teardown = clean(await harness.measure(() => harness.teardown(app)), 'teardown');
+  assert.equal(teardown.value.result.ok, true, JSON.stringify(teardown.value.result.errors));
+  assert.deepEqual(org.since(teardown.mark).filter((r) => r.method === 'DELETE' && r.path === `/systemforms(${id})`).map((r) => r.status), [204]);
+  assert.deepEqual(org.find('systemforms', (row) => row.type === 0), [], 'no dashboard row survives teardown');
+});
+
+// An app's publish makes a dashboard's two tokens one without copying its saved layer (live-verified; helpers/fake-lifecycle-org.js). The
+// fake's published read carries every stored language, as the read of a user whose own language is the organization's second one does
+// (helpers/dashboard-two-language-reads.js), so verify meets the same token on two contents that differ in a base-language caption.
+test('dashboard publication in verify: a base caption saved but not published is not passed after an app publish makes the two tokens one', async () => {
+  const app = representativeAppSpec();
+  const [{ name }] = app.dashboards;
+  const org = createLifecycleOrg();
+  const harness = createLifecycleHarness(org, makeTempDir('dash-app-publish-'));
+  const built = clean(await harness.measure(() => harness.build(app)), 'the build');
+  assert.equal(built.value.result.ok, true, JSON.stringify(built.value.result.errors));
+  const id = built.value.result.created.dashboards[name];
+  const [{ appmoduleid }] = org.find('appmodules', () => true);
+  const send = async (method, where, body) => {
+    const res = await org.request({ url: `${org.API}${where}`, method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    assert.ok(res.statusCode < 300, `${method} ${where}: ${res.body}`);
+  };
+  const publish = (inner) => send('POST', '/PublishXml', { ParameterXml: `<importexportxml>${inner}</importexportxml>` });
+  const verdict = async (label) => {
+    const run = clean(await harness.measure(() => harness.verify(app)), label);
+    return run.value.checks.find((c) => c.kind === 'dashboard' && c.name === name);
+  };
+  // The tokens verify meets: its two reads of the dashboard (scripts/verify-model-app.js publishedDashboard), sent here in the same
+  // shapes, and the proof that verify sent exactly these.
+  const plainRead = `/systemforms?$select=formid,formxml&$filter=formid eq ${id}&$top=1`;
+  const savedRead = `/systemforms(${id})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formxml`;
+  const tokens = async () => {
+    const get = async (where) => JSON.parse((await org.request({ url: `${org.API}${where}`, method: 'GET', headers: {} })).body);
+    const [plain] = (await get(plainRead)).value;
+    return [plain['@odata.etag'], (await get(savedRead))['@odata.etag']];
+  };
+
+  // A maker translates every caption and publishes the dashboard: two languages in every label group of both layers.
+  const [{ formxml }] = org.find('systemforms', (row) => row.formid === id);
+  const translated = formxml.replace(/<label description="([^"]*)" languagecode="1033" \/>/g, (tag, text) => `${tag}<label description="${text} (es)" languagecode="3082" />`);
+  assert.notEqual(translated, formxml);
+  await send('PATCH', `/systemforms(${id})`, { formxml: translated });
+  await publish(`<dashboards><dashboard>${id}</dashboard></dashboards>`);
+  assert.equal((await verdict('verify of the published dashboard')).present, true);
+  // Then renames a base-language caption and saves it without publishing: verify says so.
+  const renamed = translated.replace(/(<label description=")([^"]*)(" languagecode="1033" \/>)/, '$1Renamed$3');
+  assert.notEqual(renamed, translated);
+  await send('PATCH', `/systemforms(${id})`, { formxml: renamed });
+  assert.match((await verdict('verify of the saved edit')).detail, /has changes that are not published/);
+  const [plainBefore, savedBefore] = await tokens();
+  assert.notEqual(plainBefore, savedBefore, 'before the app publish verify meets two tokens');
+  // An app publish copies no caption text to the dashboard's published layer (the saved edit changed only a caption); it makes its two
+  // tokens one. Verify still says so.
+  await publish(`<appmodules><appmodule>${appmoduleid}</appmodule></appmodules>`);
+  const [plainAfter, savedAfter] = await tokens();
+  assert.ok(plainAfter, 'the plain read carries a token');
+  assert.equal(plainAfter, savedAfter, 'after the app publish verify meets one token');
+  const plain = await org.request({ url: `${org.API}/systemforms(${id})?$select=formxml`, method: 'GET', headers: {} });
+  assert.ok(!JSON.parse(plain.body).formxml.includes('description="Renamed"'), 'the published layer still holds the old caption');
+  const mark = org.since(0).length;
+  const after = await verdict('verify after the app publish');
+  const sent = org.since(mark).map((r) => decodeURIComponent(r.path));
+  for (const shape of [plainRead, savedRead]) assert.ok(sent.includes(shape), `verify reads ${shape}: ${sent.filter((p) => p.includes(id)).join(' | ')}`);
+  assert.equal(after.present, false, 'the published dashboard still shows the old caption');
+  assert.match(after.detail, /has changes that are not published/);
+});
+
+// On 9.2.26115.1 a type-0 dashboard's create publishes its identity and token, and its captions were seen blank on the published read for a
+// period after it (live-verified; the doubles' default models that window at its worst, helpers/platform-labels.js): until its own publish
+// lands, its published read shows every caption blank, at the saved read's token.
+// A declared dashboard in an organization with two languages is written with captions in both, so that published read carries both and verify's
+// equal-token reading decides — on the organization's base language (engine/features/forms/formxml-layers.js).
+test('dashboard publication in verify: a created dashboard whose publish never landed fails verify — equal tokens, blank published captions', async () => {
+  const app = { ...representativeAppSpec(), minimumPluginVersion: '2.21.0', createIdentity: 'stable-v1' };
+  app.dashboards = [{ ...app.dashboards[0], reconcile: 'declared', tiles: app.dashboards[0].tiles.map((t) => ({ key: 'status', ...t })) }];
+  const [{ name }] = app.dashboards;
+  const org = createLifecycleOrg({ provisionedLanguages: [1033, 3082] });
+  // The dashboard's own publish is lost on the way: it never reaches the organization.
+  let lost = 0;
+  const transport = (request) => async (req) => {
+    if (/\/PublishXml$/.test(new URL(req.url).pathname) && String(req.body).includes('<dashboards>')) { lost += 1; throw Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }); }
+    return request(req);
+  };
+  const harness = createLifecycleHarness(org, makeTempDir('dash-blank-'), { observer: { transport } });
+  const built = await harness.measure(() => harness.build(app, { gated: true }));
+  assert.ok(lost > 0, 'the build sent its dashboard publish');
+  const [{ formid: id }] = org.find('systemforms', (row) => row.type === 0 && row.name === name);
+  const get = async (where) => JSON.parse((await org.request({ url: `${org.API}${where}`, method: 'GET', headers: {} })).body);
+  const [plain] = (await get(`/systemforms?$select=formid,formxml&$filter=formid eq ${id}&$top=1`)).value;
+  const saved = await get(`/systemforms(${id})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formxml`);
+  assert.equal(plain['@odata.etag'], saved['@odata.etag'], 'verify meets one token');
+  assert.ok(!/description="[^"]/.test(plain.formxml), 'the published read shows every caption blank');
+  assert.match(saved.formxml, /description="Status"/, 'the saved read holds the captions');
+  assert.deepEqual([...new Set([...plain.formxml.matchAll(/languagecode="(\d+)"/g)].map((m) => m[1]))].sort(), ['1033', '3082'], 'the published read carries both languages');
+  const run = clean(await harness.measure(() => harness.verify(app)), 'verify');
+  const check = run.value.checks.find((c) => c.kind === 'dashboard' && c.name === name);
+  assert.equal(check.present, false, `the published dashboard shows blank captions (the build: ${JSON.stringify(built.value && built.value.result.errors)})`);
+  assert.match(check.detail, /has changes that are not published/);
+});
+
+// The plain dashboard path of the build (scripts/lib/sdk-build.js, a dashboard the spec does not declare under `reconcile: "declared"`).
+// After a create, its published captions may still read blank when verify runs (9.2.26115.1, at no known time), and an app publish does not
+// publish them (live-verified). So the build settles the publication of the dashboard it created (lib/dashboard-plain-publication.js):
+// under the doubles' default, the window still open, it publishes that one dashboard, and its own verify passes.
+test('dashboard outside the declared path: the build publishes the dashboard it creates, whose published captions may still read blank when verify runs', async () => {
+  const app = representativeAppSpec();
+  const [{ name }] = app.dashboards;
+  const org = createLifecycleOrg();
+  const harness = createLifecycleHarness(org, makeTempDir('dash-newer-'));
+  const first = clean(await harness.measure(() => harness.build(app)), 'the build');
+  assert.equal(first.value.result.ok, true, JSON.stringify(first.value.result.errors));
+  const id = first.value.result.created.dashboards[name];
+  assert.deepEqual(publishesOf(org, first).filter((p) => p === 'dashboard').length, 1, 'one publish of the dashboard');
+  assert.ok(org.since(first.mark).some((r) => r.path === '/PublishXml' && String(r.body.ParameterXml).includes(`<dashboard>${id}</dashboard>`)), 'it names the created id');
+  assert.ok(first.unpublished.includes(`systemforms ${name}`) === false, 'the dashboard the build created is published');
+  assert.deepEqual([first.value.result.verify.ok, first.value.result.verify.missing], [true, []], 'its own verify passes');
+});
 
 test('lifecycle scenarios: a dry run of the build writes nothing, against an empty environment and against the built one', async () => {
   // An empty environment: everything would be created, nothing may be.

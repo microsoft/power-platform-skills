@@ -302,7 +302,11 @@ function solutionHarness({ argv, sdkFactoryThrows = null, initThrows = null, rmT
       fs: fsStub,
       // The throwaway workspace is made by the plugin's one maker of them (lib/temp-workspace.js), which works on the real file system: the harness stands
       // in for it with the very call the script made before it existed, so what this test pins — that it is made, and removed on every exit path — is as it was.
-      './lib/temp-workspace.js': { makeTempWorkspace: (prefix) => fsStub.mkdtempSync(path.join(require('node:os').tmpdir(), prefix)) },
+      // Its removal (sdkWorkspace) is the real one, removing through this stub.
+      './lib/temp-workspace.js': {
+        makeTempWorkspace: (prefix) => fsStub.mkdtempSync(path.join(require('node:os').tmpdir(), prefix)),
+        sdkWorkspace: (dirs) => require('../lib/temp-workspace.js').sdkWorkspace(dirs, { rmSync: fsStub.rmSync }),
+      },
       './lib/dataverse-auth': {
         parseArgs: real.parseArgs,
         validateFlags: real.validateFlags,

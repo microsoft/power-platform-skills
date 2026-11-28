@@ -121,7 +121,7 @@ function generatedFetch(entity, statecode) {
 }
 
 function bundleHarness(entities) {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
   const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'teardown-publish-once-'));
   bundleWorkspaces.push(workspace);
   const GENERATED_AT = '2026-09-30T10:00:00Z';

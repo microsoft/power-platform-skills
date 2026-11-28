@@ -86,6 +86,8 @@ function pagesEnvironment({ existing = false, existingSitemap = { areas: [] } } 
       if (set === 'solution') return [];
       if (set === 'webresource' || set === 'uxagentproject' || set === 'systemform') return [];
       if (set === 'savedquery') return [{ savedqueryid: 'defview-x', isdefault: true }];
+      // The build resolves the label language before it writes and refuses when the organization reports none.
+      if (set === 'organization') return [{ languagecode: 1033 }];
       return [{ publisherid: 'pub-1' }];
     },
     findArtifact: async (kind) => (kind === 'app' && existing ? 'app-existing' : null),

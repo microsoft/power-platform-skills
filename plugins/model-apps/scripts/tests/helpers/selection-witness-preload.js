@@ -1,0 +1,57 @@
+'use strict';
+// `--require`d into a child that runs the build command line, to see which build host the product's own selection chose and whether the
+// process read any build-route environment variable. It is passive: it chooses nothing and hands every answer back unchanged.
+//
+// THE SELECTION. host/build-host-select.js selectBuildHost is wrapped as the module loads, before build-model-app.js destructures it; the
+// wrapper notes whether a host was named and what the real selection chose (or the code it threw).
+//
+// THE READS. process.env is swapped for a view of itself that counts every look-up (get, `in`, descriptor) of a name containing
+// `BUILD_ROUTE`, whoever makes it; every other name is answered as before.
+//
+// At exit it writes the file SELECTION_WITNESS_LOG names (read once, here, before the swap), e.g.
+//   { "selections": [{ "named": false, "route": "engine" }], "routeReads": [] }
+const fs = require('node:fs');
+const path = require('node:path');
+const Module = require('node:module');
+
+const out = process.env.SELECTION_WITNESS_LOG;
+if (!out) throw new Error('selection-witness-preload: set SELECTION_WITNESS_LOG');
+
+const selections = [];
+const routeReads = [];
+const noted = (key) => { if (typeof key === 'string' && key.includes('BUILD_ROUTE')) routeReads.push(key); };
+// Listing the whole environment (Object.keys, as lib/process-runner.js does to find PATH without regard to case) asks for each name's
+// descriptor in turn; that is not a look-up of the name, so a descriptor asked for by a listing is not counted.
+const ENUMERATING = /^\s*at Object\.(keys|entries|values|getOwnPropertyDescriptors) \(/;
+const real = process.env;
+process.env = new Proxy(real, {
+  get(t, key) { noted(key); return Reflect.get(t, key); },
+  has(t, key) { noted(key); return Reflect.has(t, key); },
+  getOwnPropertyDescriptor(t, key) { if (!ENUMERATING.test(new Error().stack.split('\n')[2] || '')) noted(key); return Reflect.getOwnPropertyDescriptor(t, key); },
+});
+
+const SELECTOR = path.resolve(__dirname, '..', '..', 'host', 'build-host-select.js');
+const fold = (p) => (process.platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p));
+const load = Module._load;
+let wrapped = false;
+Module._load = function witnessedLoad(request, parent, isMain) {
+  const exported = load.apply(this, arguments);
+  if (wrapped || !exported || typeof exported.selectBuildHost !== 'function') return exported;
+  if (fold(Module._resolveFilename(request, parent, isMain)) !== fold(SELECTOR)) return exported;
+  wrapped = true;
+  const select = exported.selectBuildHost;
+  exported.selectBuildHost = function witnessedSelect(input, hosts) {
+    const named = Object.prototype.hasOwnProperty.call(input, 'host');
+    try {
+      const host = select.call(this, input, hosts);
+      selections.push({ named, route: host === hosts.ambient ? 'ambient' : 'engine' });
+      return host;
+    } catch (error) {
+      selections.push({ named, route: { threw: (error && error.code) || null } });
+      throw error;
+    }
+  };
+  return exported;
+};
+
+process.on('exit', () => fs.writeFileSync(out, JSON.stringify({ selections, routeReads })));

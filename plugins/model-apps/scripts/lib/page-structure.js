@@ -18,9 +18,9 @@
 // a copy that keeps ordinary string bodies, accepted prose that merely MENTIONS an export:
 //   /* export default */                                -> accepted
 //   const prose = "export default GeneratedComponent";   -> accepted
-const { blankLiterals, endsMidStatement, findElisionMarker, hasDefaultExport, hasUnbalancedBrackets, trimTrivia, WS } = require('./source-literals.js');
+const { blankLiterals, endsMidStatement, findElisionMarker, hasDefaultExport, hasUnbalancedBrackets, trimTrivia, WS } = require('../../engine/features/pages/source-literals.js');
 const { guessedPageViews } = require('./typescript-views.js');
-const { PAGE_NESTING_TOO_DEEP, PAGE_NESTING_MESSAGE } = require('./page-nesting.js');
+const { PAGE_NESTING_TOO_DEEP, PAGE_NESTING_MESSAGE } = require('../../engine/support/page-nesting.js');
 
 // A line that opens a markdown fence, after the white space TypeScript skips (source-literals.js, isTrivia): U+0085 and the zero-width space before a fence are white space to it.
 const MARKDOWN_FENCE = new RegExp(`^${WS}*(\`\`\`|~~~)`, 'm');

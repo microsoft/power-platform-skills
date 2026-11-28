@@ -4,7 +4,7 @@
 // row landed — verified clean. This is a metadata read, not a runtime check.
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { declaredPrivileges, compareRolePrivileges, compileRolePrivileges, depthFromMask } = require('../lib/role-privileges.js');
+const { declaredPrivileges, compareRolePrivileges, compileRolePrivileges, depthFromMask } = require('../../engine/features/security/role-privileges.js');
 const { verifySpec } = require('../lib/verify-spec.js');
 
 // A realistic privilege set as EntityDefinitions returns it.

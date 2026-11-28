@@ -1,0 +1,41 @@
+{
+  "commit": "ae528bb4e056974553476c067b2df7f9e005707a",
+  "dirtySdkPackage": 0,
+  "libBuiltAt": "2026-11-26T19:29:33.958Z",
+  "newestSrcAt": "2026-11-26T23:25:35.773Z",
+  "libIsStale": false,
+  "fromSrc": true,
+  "nostub": false,
+  "esbuildVersion": "0.28.1",
+  "nodeVersion": "v26.13.0",
+  "builtAt": "2026-11-26T23:31:19.490Z",
+  "thirdPartyPackages": {
+    "@xmldom/xmldom": "0.8.15",
+    "compare-versions": "3.4.0",
+    "hoist-non-react-statics": "3.3.2",
+    "lodash": "4.18.1",
+    "p-defer": "3.0.0",
+    "querystringify": "2.2.0",
+    "react-is": "16.13.1",
+    "requires-port": "1.0.0",
+    "url-parse": "1.5.9",
+    "uuid": "11.1.1"
+  },
+  "typescriptVersion": "5.8.3",
+  "rollupVersion": "4.24.0",
+  "rollupPluginDtsVersion": "6.1.1",
+  "files": {
+    "cds-maker-sdk.v2.core.cjs": {
+      "sha256": "108e49f532fbd3d07baa8d2f3864a4839d548ff0cd946690d61699c173e77d89",
+      "bytes": 1349974
+    },
+    "cds-maker-sdk.v2.node.cjs": {
+      "sha256": "62abf6f30fa5a8e7d135e07ad07c4fa46cf3f7c68bbbac3c5a91b81af6f837a6",
+      "bytes": 5175
+    },
+    "cds-maker-sdk.v2.d.ts": {
+      "sha256": "fcc652095ccce8186ea60945e573a9f95908cad1c26f03a74d6da4df1e9b3dad",
+      "bytes": 105887
+    }
+  }
+}

@@ -276,7 +276,7 @@ test('the manifest step halts on exit 2 instead of carrying on over a stale pack
 // that writes, edits or accepts a page names them, and every orchestrator runs scripts/check-griffel-styles.js on the page before it transpiles or uploads it. Nothing executes
 // those instructions, so — as with the Connectors line above — a document that drops the rule or the command is invisible until a page ships without its border. The rule is ONE
 // text, stated in the same words in every document (whitespace aside: they wrap their lines differently), so a correction to one cannot leave another stating the old rule.
-const { UNSUPPORTED_GRIFFEL_SHORTHANDS } = require('../lib/griffel-styles.js');
+const { UNSUPPORTED_GRIFFEL_SHORTHANDS } = require('../../engine/features/pages/griffel-styles.js');
 
 const squash = (text) => text.replace(/\s+/g, ' ');
 const GRIFFEL_RULE = [

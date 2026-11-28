@@ -1,0 +1,156 @@
+'use strict';
+// The per-run redaction scope (engine/redaction.js) and what the engine hands back through it (engine/index.js settle).
+//
+// An operation answers plain JSON-serializable data, whether or not its run obtained a token: a value that is not (a Map, a typed
+// array, a class instance) is refused either way, so such a defect fails in a test with no token, not first in a live run that holds
+// one. An Error is the one non-plain value with a known shape. Once a run has obtained a token, everything it hands back is copied
+// with that token taken out, an Error becoming a plain object of its scrubbed fields; a run that obtained none holds nothing to
+// scrub, and hands back the very values it was given.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const { createRedactionScope } = require('../redaction.js');
+const { createEngine, CODES } = require('../index.js');
+
+const TOKEN = 'synthetic-token-value-0123456789abcdef';
+const scoped = () => {
+  const scope = createRedactionScope();
+  scope.note(TOKEN);
+  return scope;
+};
+const holdsToken = (value) => JSON.stringify(value).includes(TOKEN);
+
+// Every kind of value that is not plain data, each made fresh.
+function notPlainData() {
+  class Holder { constructor() { this.token = TOKEN; } }
+  const cycle = { name: 'loop' };
+  cycle.self = cycle;
+  return [
+    new Map([['k', TOKEN]]), new Set([TOKEN]), new WeakMap(), new Uint8Array(4), Buffer.from(TOKEN), new ArrayBuffer(8), new DataView(new ArrayBuffer(8)),
+    new Date(0), /x/, Promise.resolve(TOKEN), new Holder(), new String(TOKEN), () => TOKEN, Symbol('s'), 10n, cycle,
+  ];
+}
+const kindName = (value) => (typeof value === 'symbol' ? 'symbol' : Object.prototype.toString.call(value));
+
+test('a scope that noted no secret hands back the very value when it is plain data, an Error included, and refuses any other', () => {
+  const scope = createRedactionScope();
+  for (const value of [{ a: TOKEN, list: [1, null, { b: true }] }, [TOKEN], TOKEN, 1, null, undefined, new Error(TOKEN), { error: new TypeError(TOKEN) }]) {
+    assert.equal(scope.scrub(value), value);
+  }
+  for (const value of notPlainData()) {
+    assert.throws(() => scope.scrub({ at: [value] }), (error) => {
+      assert.equal(error.code, CODES.NOT_PLAIN_DATA);
+      assert.match(error.message, /^the value\.at\[0\]\S* is /, 'it says where (a cycle where it closes)');
+      return true;
+    }, kindName(value));
+  }
+});
+
+test('strings, arrays and plain objects — of another realm too, or with no prototype — are copied with the secret taken out', () => {
+  const scope = scoped();
+  const other = vm.runInNewContext('(t) => ({ list: [t, { deep: t }], n: 1, ok: true, none: null })')(TOKEN);
+  const bare = Object.assign(Object.create(null), { [`key ${TOKEN}`]: `value ${TOKEN}` });
+  const out = scope.scrub({ other, bare, text: `a ${TOKEN} b`, missing: undefined });
+  assert.deepEqual(JSON.parse(JSON.stringify(out)), {
+    other: { list: ['[REDACTED]', { deep: '[REDACTED]' }], n: 1, ok: true, none: null },
+    bare: { 'key [REDACTED]': 'value [REDACTED]' },
+    text: 'a [REDACTED] b',
+  });
+  assert.ok('missing' in out, 'a key whose value is undefined is kept, as it was');
+});
+
+test('an Error becomes a plain object of its scrubbed fields — name, message, its own fields, its cause, its errors — and no stack', () => {
+  const scope = scoped();
+  const cause = new TypeError(`refused ${TOKEN}`);
+  const error = Object.assign(new Error(`the service said ${TOKEN}`, { cause }), { status: 401, response: { headers: { Authorization: `Bearer ${TOKEN}` } } });
+  const out = scope.scrub({ error, many: new AggregateError([new RangeError(TOKEN)], 'two'), foreign: vm.runInNewContext('new Error(t)', { t: TOKEN }) });
+  assert.deepEqual(out.error, {
+    name: 'Error',
+    message: 'the service said [REDACTED]',
+    status: 401,
+    response: { headers: { Authorization: 'Bearer [REDACTED]' } },
+    cause: { name: 'TypeError', message: 'refused [REDACTED]' },
+  });
+  assert.deepEqual(out.many, { name: 'AggregateError', message: 'two', errors: [{ name: 'RangeError', message: '[REDACTED]' }] });
+  assert.deepEqual(out.foreign, { name: 'Error', message: '[REDACTED]' });
+  assert.equal(Object.getPrototypeOf(out.error), Object.prototype, 'a plain object, not an Error');
+  assert.ok(!holdsToken(out));
+});
+
+test('any other value that is not plain data is refused with NOT_PLAIN_DATA rather than handed back, whether or not it holds the secret', () => {
+  const scope = scoped();
+  for (const value of notPlainData()) {
+    assert.throws(() => scope.scrub({ [`at ${TOKEN}`]: [value] }), (error) => {
+      assert.equal(error.code, CODES.NOT_PLAIN_DATA);
+      assert.match(error.message, /at \[REDACTED\]/, 'it says where, with the secret taken out of the path');
+      assert.ok(!error.message.includes(TOKEN));
+      return true;
+    }, kindName(value));
+  }
+  // The same object twice, side by side, is not a cycle.
+  const shared = { s: TOKEN };
+  assert.deepEqual(scope.scrub([shared, shared]), [{ s: '[REDACTED]' }, { s: '[REDACTED]' }]);
+});
+
+// An engine whose `app.verify` reads a token (or does not) and then answers with what the test says.
+function engineAnswering(answer, { token = true } = {}) {
+  const ports = {
+    legacy: { migrateAppSpec: (spec) => spec, validateForVerify: () => ({ ok: true, warnings: [] }) },
+    files: {},
+    environment: {
+      verifyDeployment: async (input, { warn, tokens }) => {
+        if (token) tokens.get(input.env);
+        return answer(warn);
+      },
+    },
+    tokens: { identity: () => 'someone', read: () => ({ token: TOKEN, expiresOn: null, identity: 'someone' }), now: () => 0 },
+  };
+  return createEngine(ports, { profile: 'local', capabilities: ['files', 'environment'], diagnostics: 'full' });
+}
+const verify = { op: 'app.verify', input: { spec: {}, env: 'https://contoso.crm.dynamics.com', specPath: 'app-spec.json', workspaceDir: '.maker-workspace' } };
+
+test('a run that obtained a token and answers a value that is not plain data is refused with NOT_PLAIN_DATA, its contents not handed back', async () => {
+  const fromResult = await engineAnswering(() => ({ found: new Map([['secret', TOKEN]]) })).run(verify);
+  assert.equal(fromResult.ok, false);
+  assert.equal(fromResult.result, null);
+  assert.deepEqual({ ...fromResult.error, message: undefined }, { code: CODES.NOT_PLAIN_DATA, message: undefined, retry: false, outcome: 'nothing' });
+  assert.match(fromResult.error.message, /result\.found/);
+  const fromWarning = await engineAnswering((warn) => { warn(new Uint8Array(2)); return {}; }).run(verify);
+  assert.equal(fromWarning.error.code, CODES.NOT_PLAIN_DATA);
+  assert.deepEqual(fromWarning.warnings, []);
+  assert.ok(!holdsToken([fromResult, fromWarning]));
+});
+
+test('a run that obtained a token hands back its error with the cause and every field scrubbed — the cause a plain object', async () => {
+  const thrown = Object.assign(new Error(`the service said ${TOKEN}`), { response: { headers: { Authorization: `Bearer ${TOKEN}` } } });
+  const failed = await engineAnswering(() => { throw thrown; }).run(verify);
+  assert.equal(failed.error.code, CODES.OPERATION_FAILED);
+  assert.equal(failed.error.message, 'the service said [REDACTED]');
+  assert.deepEqual(failed.error.cause, { name: 'Error', message: 'the service said [REDACTED]', response: { headers: { Authorization: 'Bearer [REDACTED]' } } });
+  assert.ok(!Object.keys(failed.error).includes('cause'), 'the cause stays out of a serialised envelope');
+  const heard = [];
+  const warned = await engineAnswering((warn) => { warn(new Error(`warned ${TOKEN}`)); return { at: TOKEN }; }).run(verify, { onWarning: (w) => heard.push(w) });
+  assert.deepEqual([warned.result, warned.warnings, heard], [{ at: '[REDACTED]' }, [{ name: 'Error', message: 'warned [REDACTED]' }], [{ name: 'Error', message: 'warned [REDACTED]' }]]);
+});
+
+test('a value that is not plain data is refused the same whether or not the run obtained a token', async () => {
+  for (const answer of [() => ({ found: new Map([['k', 'v']]) }), (warn) => { warn(new Uint8Array(2)); return {}; }, () => ({ when: new Date(0) })]) {
+    const withToken = await engineAnswering(answer).run(verify);
+    const heard = [];
+    const without = await engineAnswering(answer, { token: false }).run(verify, { onWarning: (w) => heard.push(w) });
+    assert.equal(without.ok, false);
+    assert.equal(without.error.code, CODES.NOT_PLAIN_DATA);
+    assert.deepEqual(without, withToken);
+    assert.deepEqual(heard, [], 'a warning that is not plain data is not passed on either');
+  }
+});
+
+test('a run that obtained no token hands back the very values it was given: the result, and the Error as the cause', async () => {
+  const plain = { found: [{ name: 'account', ok: true }], at: null };
+  const ok = await engineAnswering(() => plain, { token: false }).run(verify);
+  assert.equal(ok.ok, true);
+  assert.equal(ok.result, plain);
+  const thrown = new Error('no token here');
+  const failed = await engineAnswering(() => { throw thrown; }, { token: false }).run(verify);
+  assert.equal(failed.error.cause, thrown);
+});

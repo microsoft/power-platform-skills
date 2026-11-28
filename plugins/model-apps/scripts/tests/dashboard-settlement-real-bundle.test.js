@@ -9,16 +9,20 @@ const { spawnSync } = require('node:child_process');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { createManagedWire, sdkOver, clientOver } = require('./helpers/managed-wire.js');
-const { canonicalJson } = require('../lib/reconcile-common.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
+const { ORIGIN, createManagedWire: createWire, sdkOver, clientOver } = require('./helpers/managed-wire.js');
+// These cases use the wire's default, the worst-case model of the window after a dashboard's create (helpers/managed-wire.js header;
+// blank published captions seen for a period on 9.2.26115.1): its identity and token are published, its captions read blank on the
+// published read until its own publish, so the build's own publish is owed. Pinned here so a change of the default does not move them.
+const createManagedWire = (options = {}) => createWire({ ...options, platform: { createPublishesDashboardCaptions: false, ...(options.platform || {}) } });
+const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
 const X = require('./helpers/dashboard-formxml.js');
 const { openManagedContext } = require('../lib/managed-bindings.js');
 const { writeFileAtomic } = require('../lib/apply-snapshot-store.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { publishDeclaredDashboard, projectDashboard, preservationMatches, committedProjectionInput, committedDeclaration, canonicalDeclaration, validateDeclaredDashboard } = require('../lib/dashboard-reconcile.js');
 const { createAttemptSendObserver, publishManagedScope } = require('../lib/managed-feature-contract.js');
-const { LAYER_READERS } = require('../lib/managed-layer-readers.js');
+const { LAYER_READERS } = require('../../engine/features/managed/layer-readers.js');
 const { ENV, APP, SOL, OPEN, ALL, catalogFor, declared, settle, makerRun, treeBytes, scopedSettle } = require('./helpers/dashboard-maker-run.js');
 // The $select of the publication read of a systemform's saved layer (systemform-published.js), with and without its
 // root fields; the SDK's own fetch selects more, so a probe that injects between the two reads can tell them apart.
@@ -102,6 +106,32 @@ test('a missing declared dashboard is created under its catalog id with catalog 
   assert.deepEqual((await settle(next, d)).result, { noop: true });
   assert.equal((await publish(next, 'ops', id)).sent, false);
   assert.equal(w.wire.writes().length, before, 'an unchanged, published dashboard sends no write and no publish');
+});
+
+// The vendored SDK sends a dashboard PATCH's If-Match from a plain read of the row (readSystemFormRowEtag), which answers the PUBLISHED
+// token (live-verified on 9.2.26115.1) — the one the service checks it against (helpers/managed-wire.js header). So a second
+// saved-only edit, sent while the saved token has moved away from the published one, still lands.
+test('two saved-only edits in a row through the SDK each send the published token as If-Match and land', async () => {
+  const w = await world();
+  const d = declared([{ key: 'open', type: 'list', view: 'Open cases' }]);
+  const id = (await settle(w, d)).id;
+  assert.equal((await publish(w, 'ops', id)).sent, true);
+  const plainToken = async () => JSON.parse((await w.wire.request({ method: 'GET', url: `${ORIGIN}/api/data/v9.0/systemforms(${id})?$select=formid` })).body)['@odata.etag'];
+  const savedToken = async () => JSON.parse((await w.wire.request({ method: 'GET', url: `${ORIGIN}/api/data/v9.0/systemforms(${id})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid` })).body)['@odata.etag'];
+  const published = await plainToken();
+  const patches = () => w.wire.log.filter((e) => e.method === 'PATCH' && e.path.toLowerCase() === `systemforms(${id})`);
+  for (const view of ['All cases', 'Open cases']) {
+    const edit = await rerun(w);
+    const before = patches().length;
+    const out = await settle(edit, declared([{ key: 'open', type: 'list', view: 'Open cases', name: `Edit ${view}` }]));
+    assert.equal(out.result.committed, true, JSON.stringify(out.result));
+    const sent = patches().slice(before);
+    assert.ok(sent.length > 0);
+    for (const e of sent) assert.equal(Object.entries(e.headers).find(([k]) => k.toLowerCase() === 'if-match')[1], published, 'the If-Match is the published token');
+    assert.notEqual(await savedToken(), published, 'the saved token has moved away from it');
+    assert.equal(await plainToken(), published);
+  }
+  assert.match(w.wire.saved.get(id).formxml, /Edit Open cases/, 'the second edit landed');
 });
 
 test('an adopted dashboard: the pinned keyed tile is edited in place, a new tile is appended under catalog ids, the foreign tile and the omitted parts stay byte-identical; one scoped publish', async () => {
@@ -524,7 +554,7 @@ test('a create whose assembled copy is not the draft that was modelled is not se
 
 test('a create acknowledged by its receipt before the SDK recorded it recovers from the retained copy: one POST, created, published, no approval, the copy untouched; the next build does not stop', async () => {
   const workspaceDir = makeTempDir('dash-maker-ws-');
-  const w = await makerRun({ workspaceDir, cutCreateAnswer: true });
+  const w = await makerRun({ wire: createManagedWire(), workspaceDir, cutCreateAnswer: true });
   const d = declared([{ key: 'open', type: 'list', view: 'Open cases' }]);
   const id = catalogFor(d).identityFor('dashboard', 'ops').derivedId;
   assert.ok(await codeOf(settle(w, d)), 'the lost answer stops the run');
@@ -560,7 +590,7 @@ test('a create acknowledged by its receipt before the SDK recorded it recovers f
 
 test('a retained copy edited after its acknowledged create is not recovered over: the build stops on the unsent edits and keeps the copy', async () => {
   const workspaceDir = makeTempDir('dash-maker-ws-');
-  const w = await makerRun({ workspaceDir, cutCreateAnswer: true });
+  const w = await makerRun({ wire: createManagedWire(), workspaceDir, cutCreateAnswer: true });
   const d = declared([{ key: 'open', type: 'list', view: 'Open cases' }]);
   const id = catalogFor(d).identityFor('dashboard', 'ops').derivedId;
   assert.ok(await codeOf(settle(w, d)));
@@ -589,6 +619,7 @@ function crashThenRecover(timing) {
     wireFile: path.join(root, 'wire.json'),
     crashFile: path.join(root, 'crash.json'),
     output: path.join(root, 'recover.json'),
+    platform: { createPublishesDashboardCaptions: false },
   };
   fs.mkdirSync(files.dir);
   fs.mkdirSync(files.workspaceDir);

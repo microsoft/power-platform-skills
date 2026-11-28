@@ -1,0 +1,61 @@
+'use strict';
+// The callers of the AMBIENT theme read route (lib/app-theme-reads.js, scoped by AsyncLocalStorage), a shrink-only ratchet. The
+// download captures an app's theme through the explicit route (lib/download-theme-reads.js, the gate run's `themeRead` facet); the
+// build and verify still open their theme scopes the ambient way, around work that is not only reads. AsyncLocalStorage is a Node
+// API, so no caller may be added: a new theme operation takes the explicit route, and a caller that moves off the ambient one
+// lowers its count here (an entry at 0 is deleted). A use is a line of code (not a comment) outside the ambient module that names
+// its port (`ambientThemeReads`), asks an SDK for the ambient guard (`themeReads: true`), or loads the module.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const ROOT = path.join(__dirname, '..', '..');
+const SOURCES = ['scripts', 'engine'];
+const AMBIENT_MODULE = 'scripts/lib/app-theme-reads.js';
+const USE = /\bambientThemeReads\b|\bthemeReads: true\b|require\(['"][^'"]*app-theme-reads(?:\.js)?['"]\)/;
+// Generated or vendored: never a caller of the plugin's own modules.
+const SKIP = new Set(['scripts/lib/sdk-bundle.js']);
+
+const BASELINE = Object.freeze({
+  'scripts/host/ambient-build-host.js': 1, // the build's SDK on the ambient route, when the spec declares app.theme
+  // The engine build root's one theme registry (build-lease-ports.js createLeaseThemes): it binds the theme runs once per root,
+  // opened only by base name and only for the lease being worked, so a family never looks a run up ambiently. It loads the module
+  // for that binding and the base names alone; the count is of lines, so this entry cannot narrow the use further than that.
+  'scripts/host/build-lease-ports.js': 1,
+  'scripts/lib/maker-sdk.js': 1, // the loader behind the SDK option `themeReads` (engine/transport/sdk-session.js)
+  'scripts/lib/sdk-build.js': 1, // the build's theme run
+  'scripts/verify-model-app.js': 3, // verify's theme reader: its SDK, the request for it, and its theme run
+});
+
+function walk(dir, out) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const abs = path.join(dir, entry.name);
+    if (entry.isDirectory()) { if (entry.name !== 'tests' && entry.name !== 'node_modules') walk(abs, out); } else if (entry.name.endsWith('.js')) out.push(abs);
+  }
+  return out;
+}
+const isComment = (line) => /^\s*(\/\/|\*|\/\*)/.test(line);
+
+function ambientUses() {
+  const uses = {};
+  for (const abs of SOURCES.flatMap((dir) => walk(path.join(ROOT, dir), []))) {
+    const rel = path.relative(ROOT, abs).split(path.sep).join('/');
+    if (rel === AMBIENT_MODULE || SKIP.has(rel)) continue;
+    const count = fs.readFileSync(abs, 'utf8').split(/\r?\n/).filter((line) => !isComment(line) && USE.test(line)).length;
+    if (count) uses[rel] = count;
+  }
+  return uses;
+}
+
+test('the ambient theme read route has no caller beyond its baseline, and the download is not one', () => {
+  const uses = ambientUses();
+  assert.equal(uses['scripts/download-model-app.js'], undefined, 'the download captures the theme through the explicit route');
+  for (const [file, count] of Object.entries(uses)) {
+    assert.ok(file in BASELINE, `${file} uses the ambient theme read route (${count} line(s)): take the explicit route (lib/download-theme-reads.js) instead`);
+    assert.ok(count <= BASELINE[file], `${file} has ${count} ambient theme read uses, more than its baseline ${BASELINE[file]}`);
+  }
+  // Shrink-only: a count that fell is lowered here, so the ratchet holds at the new level.
+  assert.deepEqual(uses, BASELINE, 'an ambient theme read use was removed: lower BASELINE to match (delete an entry at 0)');
+});

@@ -42,6 +42,7 @@ const {
 const { sdkFirst, connectivity } = require('./lib/sdk-first.js');
 const { PAC_READ_TIMEOUT_MS, PAC_BANNER, LINE_BREAK, LEFTOVER_ADVICE, pacErrorText, stopClaim } = require('./lib/pac-fallback.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { nodeTransport } = require('./host/node-transport.js');
 
 function normalizeHeader(header) {
   return String(header).toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -455,13 +456,14 @@ function failureLine(error) {
 // The environment's connections as rows (connectionRowFromSdk's shape): the SDK's read, or `pac connection list` when the SDK refuses
 // (lib/sdk-first.js), answered as sdkFirst answers ({ source, value[, fallback, warnings] }). One definition for every reader of them:
 // this script, a build's proof of a connection reference's binding (build-model-app.js) and a managed download's (download-model-app.js),
-// so a download cannot call a reference bound on connections a rebuild would not see. `env` is a validated Dataverse origin.
-async function readConnections(env) {
+// so a download cannot call a reference bound on connections a rebuild would not see. `env` is a validated Dataverse origin; `deps` goes to sdkFirst (a download hands its process end in).
+async function readConnections(env, deps = {}) {
   return sdkFirst(env, {
     ...connectivity,
+    clientDeps: nodeTransport,
     fromSdk: async (sdk) => (await sdk.listConnections()).map(connectionRowFromSdk),
     fromPac: async (refusal) => listConnectionsWithPac(env, refusal),
-  });
+  }, deps);
 }
 
 async function main() {
@@ -496,7 +498,9 @@ async function main() {
     const refsRes = await dataverseRequest(
       env,
       'GET',
-      'connectionreferences?$select=connectionreferencelogicalname,connectorid,connectionid'
+      'connectionreferences?$select=connectionreferencelogicalname,connectorid,connectionid',
+      null,
+      nodeTransport(env)
     );
     ensureOk(refsRes, 'List connection references');
     const connectionReferences = (refsRes.data?.value || [])

@@ -16,8 +16,9 @@ const fs = require('node:fs');
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
 const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
 const { createAzHttpClient } = require('./lib/sdk-http-client.js');
+const { nodeTransport } = require('./host/node-transport.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
-const { findingOf } = require('./lib/readonly-operations.js');
+const { findingOf } = require('../engine/support/readonly-operations.js');
 const runner = require('./lib/data-fix-runner.js');
 
 const USAGE = [
@@ -72,7 +73,7 @@ function optionsOf(flags) {
   return options;
 }
 
-async function run(verb, flags, env, httpClient = createAzHttpClient(env)) {
+async function run(verb, flags, env, httpClient = createAzHttpClient(env, nodeTransport(env))) {
   return withThrowawaySdk({ env, httpClient, prefix: 'data-fix-' }, async (make) => {
     const base = { origin: env, httpClient, makeSdk: (client) => make({ httpClient: client }), appDir: flags['app-dir'] };
     if (verb === 'plan') return runner.planDataFix({ ...base, request: flags.parsedRequest });
@@ -107,7 +108,7 @@ async function main() {
     result = await run(verb, flags, env);
   } catch (err) {
     // Code, HTTP status and fixed (or this plugin's own) words only: a service's error text can quote a row value
-    // (lib/readonly-operations.js findingOf). The SDK's column refusals name the column and the reason only
+    // (engine/support/readonly-operations.js findingOf). The SDK's column refusals name the column and the reason only
     // (DataFixColumnsInvalidError.issues); `details` is printed only for the runner's own errors, which build it.
     const { code, statusCode, message } = findingOf(err, 'DATA_FIX_FAILED');
     const issues = err && Array.isArray(err.issues) ? err.issues.map((i) => ({ column: i.column, reason: i.reason })) : undefined;

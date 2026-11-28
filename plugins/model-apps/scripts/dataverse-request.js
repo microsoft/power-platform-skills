@@ -27,8 +27,9 @@
 //   0 - Request completed (check status field for HTTP result)
 //   1 - Fatal error (no token, invalid args, network failure after retries)
 
-const { dataverseRequest, parseArgs, validateFlags, readJsonArg } = require('./lib/dataverse-auth');
+const { dataverseRequest, socketForBody, parseArgs, validateFlags, readJsonArg } = require('./lib/dataverse-auth');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { nodeTransport } = require('./host/node-transport.js');
 
 async function main() {
   const argv = process.argv.slice(2);
@@ -67,7 +68,7 @@ async function main() {
   }
 
   try {
-    const res = await dataverseRequest(envUrl, method, apiPath, body, { includeHeaders, timeout });
+    const res = await dataverseRequest(envUrl, method, apiPath, body, { ...socketForBody(method, body, nodeTransport(envUrl)), includeHeaders, timeout });
     // An answer can be megabytes, and the process exits right after printing it: blocking writes put the whole text in the pipe
     // first (on Linux and macOS a pipe's writes are queued, and process.exit does not wait for them — lib/output-redaction.js).
     makeWritesBlocking(process.stdout, process.stderr);

@@ -18,8 +18,9 @@
 
 const { parseArgs, validateFlags, emitResult } = require('./lib/dataverse-auth');
 const { createAzHttpClient } = require('./lib/sdk-http-client');
+const { nodeTransport } = require('./host/node-transport');
 const { odataLit } = require('./lib/odata.js');
-const { makeTempWorkspace } = require('./lib/temp-workspace.js');
+const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 
 /**
@@ -155,14 +156,15 @@ async function main() {
 
   let result;
   let error;
+  const workspace = sdkWorkspace(sdkTempDir);
   try {
     const { createMakerSdk, createNodeWorkspaceStorage } = require('./lib/maker-sdk.js');
-    const httpClient = createAzHttpClient(envUrl);
-    const sdk = createMakerSdk({
+    const httpClient = createAzHttpClient(envUrl, nodeTransport(envUrl));
+    const sdk = workspace.holdSdk(createMakerSdk({
       workspaceStorage: createNodeWorkspaceStorage(sdkTempDir), // unused workspace (no metadata persistence needed)
       instanceUrl: envUrl,
       httpClient,
-    });
+    }));
     // initWorkspace() is INSIDE the try so the finally below always removes the temp workspace, even
     // if SDK construction or init itself throws (otherwise a failed constructor leaked sdkTempDir).
     // Consistent with teardown-model-app's fail-safe pattern; harmless for the Dataverse-only ops here.
@@ -181,14 +183,10 @@ async function main() {
   } catch (e) {
     error = e;
   } finally {
-    // emitResult() calls process.exit(), so remove the temp workspace BEFORE emitting.
-    try {
-      require('fs').rmSync(sdkTempDir, { recursive: true, force: true });
-    } catch {
-      // Preserve the primary provisioning error. Temp cleanup is best-effort because Windows can keep
-      // a transient handle open after SDK initialization, and masking the real Dataverse/SDK failure
-      // would make the script harder to recover.
-    }
+    // emitResult() calls process.exit(), so remove the temp workspace BEFORE emitting. Quietly, to preserve the
+    // primary provisioning error: Windows can keep a transient handle open after SDK initialization, and masking
+    // the real Dataverse/SDK failure would make the script harder to recover.
+    workspace.cleanup({ quietly: true });
   }
 
   if (error) emitResult(false, error);

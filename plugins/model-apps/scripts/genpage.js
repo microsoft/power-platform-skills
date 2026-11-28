@@ -150,7 +150,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
 const { makeGenpageSdk, pageFolderFiles, dataSourcesOf, GUID_RE, unescapePacName } = require('./lib/genpage-sdk.js');
-const { leftOnDiskWarning } = require('./lib/left-on-disk.js');
+const { nodeTransport } = require('./host/node-transport.js');
+const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
 const { assertSafeOutputDir, assertPlainFileTarget, writeFileSafe, removeFileSafe, sameFile } = require('./lib/safe-fs.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { withStandalonePagesLease } = require('./lib/standalone-page-lease.js');
@@ -589,7 +590,7 @@ async function main(argv = process.argv.slice(2), deps = {}) {
       return emit(false, failureOf(error));
     }
   }
-  const genpage = fence && fence.barrier ? (deps.makeGenpageSdk || makeGenpageSdk)(command.env, { publicationBarrier: fence.barrier }) : (deps.makeGenpageSdk || makeGenpageSdk)(command.env);
+  const genpage = (deps.makeGenpageSdk || makeGenpageSdk)(command.env, { ...nodeTransport(command.env), ...(fence && fence.barrier ? { publicationBarrier: fence.barrier } : {}) });
   // The backend's workspace is removed BEFORE anything is reported: emitResult ends the process, so a cleanup placed after it never runs, and that workspace holds the page's source. The
   // outcome is settled first and emitted outside the try, for the same reason: an exit inside it would be caught as a failure of the verb. dispose() says, in `{ left }`, which folder it
   // could not remove (a handle a scanner holds); that goes out with the result, as a warning, so a success that left a page's source in the temp directory says so.

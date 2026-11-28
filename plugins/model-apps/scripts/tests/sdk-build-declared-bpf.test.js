@@ -1,4 +1,5 @@
 'use strict';
+// `legacyRead: true`: main runs the older read, the one --include-managed takes, which these tests hand doubles of its parts. The plain command line reads through the engine's app.read; its record is download-oracle.test.js.
 // Declared business process flows (businessProcessFlows[].reconcile: "declared") wired into the build: the spec gate, the
 // business-process-flows phase's dispatch to the managed flow helper (lib/bpf-settlement.js settleDeclaredBpf), the halt it is
 // given, the workflow effect gate the build binds to its store (lib/deferred-workflow-gate.js), the backing table it hands to the
@@ -29,7 +30,7 @@ const { sdkOver, clientOver } = require('./helpers/managed-wire.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const fs = require('node:fs');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
 const { buildModelApp, authorizationKeys } = require('../build-model-app.js');
 const { readerFor, isolatedReaderFor } = require('../verify-model-app.js');
 const { main: downloadMain } = require('../download-model-app.js');
@@ -206,6 +207,30 @@ test('a declared flow is created Draft under its catalog ids, proved, then activ
     assert.deepEqual(again.writes.filter((c) => /^workflows/i.test(c.path)), [], 'the same declaration again is a no-op');
     assert.equal(again.out.created.businessProcessFlows[KEY], id);
     assert.equal(again.out.created.bpfBackingTables[KEY], first.out.created.bpfBackingTables[KEY]);
+  });
+});
+
+// The way out a lost activation's stop names, through the build: the maker activates the exact row by hand and reruns. The
+// rerun proves it by reading and sends no state change; the one write it may still make is the flow's solution membership,
+// which this wire never reports held (its solution read answers no rows), so it is exactly that add.
+test('a declared flow whose activation answer was lost: once the maker activates it by hand, the rebuild binds it, its one write the membership add', async () => {
+  await withBpf(true, async () => {
+    const wire = createWorkflowWire();
+    const dir = makeTempDir('declared-bpf-');
+    wire.script((e) => e.method === 'PATCH' && /^workflows\(/i.test(e.path), { error: 'socket hang up', code: 'ECONNRESET', unapplied: true });
+    assert.ok((await build(wire, dir, specWith([FLOW]))).err);
+    const stuck = await build(wire, dir, specWith([FLOW]));
+    assert.match(chainText(stuck.err), /Activate the process flow yourself if it is as declared, then rerun: the run proves it by reading, and the state change is not sent again/);
+    assert.deepEqual(stuck.writes.filter((c) => /^workflows/i.test(c.path)), [], 'the activation is not sent again');
+    const id = storeOf(dir).readGroup('bpf', GROUP).pending.root.id;
+    Object.assign(wire.row(id), { statecode: 1, statuscode: 2, version: wire.row(id).version + 1 });
+    const out = await build(wire, dir, specWith([FLOW]));
+    assert.equal(out.err, undefined, chainText(out.err));
+    assert.deepEqual(out.writes.map((c) => `${c.method} ${c.path}`), ['POST AddSolutionComponent']);
+    assert.ok(JSON.stringify(out.writes[0].body).includes(id), 'the add names the flow');
+    const { committed, pending } = storeOf(dir).readGroup('bpf', GROUP);
+    assert.equal(pending, null);
+    assert.equal(committed.root.id, id);
   });
 });
 
@@ -618,6 +643,7 @@ async function download(wire, out, argv, { plain, personas, appId, ...extra } = 
     stderr: { write: (text) => { said.push(String(text)); return true; } },
     exit: () => {},
     emitResult: (ok, payload) => emitted.push({ ok, payload }),
+    legacyRead: true,
     preflightAuth: async () => ({ ok: true }),
     makeDownloadSdk: async () => ({ sdk: dl, cleanup() {} }),
     makeGenpageSdk: () => ({}),
@@ -1666,7 +1692,7 @@ test('a removed flow whose operation was never sent is only noted: no read of it
     const wire = createWorkflowWire();
     const dir = makeTempDir('declared-bpf-');
     const denied = await build(wire, dir, specWith([FLOW]), {
-      configureSdk: (sdk) => { sdk.executePrepared = async () => { throw Object.assign(new Error('flow operation unavailable'), { code: 'BPF_API_UNAVAILABLE' }); }; },
+      configureSdk: (sdk) => { sdk.pushPrepared = async () => { throw Object.assign(new Error('flow operation unavailable'), { code: 'BPF_API_UNAVAILABLE' }); }; },
     });
     assert.ok(denied.err);
     assert.deepEqual(denied.writes, []);
@@ -1806,7 +1832,7 @@ for (const [family, f] of Object.entries(FAMILIES)) {
         return raw(req);
       };
       const failFirst = await build(wire, dir, f.spec(f.decl), { ...f.opts, configureSdk: (sdk) => {
-        sdk.executePrepared = async () => { throw Object.assign(new Error('before transport'), { code: 'ECONNREFUSED' }); };
+        sdk.pushPrepared = async () => { throw Object.assign(new Error('before transport'), { code: 'ECONNREFUSED' }); };
       } });
       assert.ok(failFirst.err);
       const firstToken = storeOf(dir).readGroup(family, f.key).effects[0].token;

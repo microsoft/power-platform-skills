@@ -41,38 +41,17 @@
 //
 // Nothing here publishes: a business rule has no PublishXml scope (its activation is the state change above).
 
-const { canonicalJson, intentSha256, normalizeGuid, isApproved } = require('./reconcile-common.js');
+const { canonicalJson, intentSha256, normalizeGuid, isApproved } = require('../../engine/contract/declared-reconcile.js');
 const { runManagedFeature } = require('./managed-feature-contract.js');
 const { requestBodySha256 } = require('./workflow-effect-context.js');
 const { identityFor } = require('./creates-catalog.js');
 const { CODES, rootCreateAcknowledged } = require('./managed-bindings.js');
 const { HTTP_SEND_HISTORY } = require('./sdk-http-client.js');
-const { createWorkflowDriver, createCopyGuard, answeredRefusal, causeChain, leavesOutcomeOpen, coded, completionBytesFor, completionWithin, HASH_BOUND, ACTIVE, DRAFT } = require('./workflow-drive.js');
-
-// sdk-build is required lazily: it is the module that will call this one, so a top-level require would be a cycle.
+const { createWorkflowDriver, createCopyGuard, answeredRefusal, causeChain, leavesOutcomeOpen, coded, completionBytesFor, completionWithin, HASH_BOUND, ACTIVE, DRAFT, workflowLifecycleRunner, activationDraftAt } = require('./workflow-drive.js');
+const { privateDraft } = require('./workflow-reclaim-workspace.js');
 const { markFreshTable, isFreshTableReadLag } = require('./retry-policy.js');
-const sdkBuild = () => require('./sdk-build.js');
-
-// ---------------------------------------------------------------------------------------------------------------
-// The declaration: its shape, its compiler (compileRuleIntent; sdk-build's businessRuleDef, kept for undeclared rules, compiles a
-// legacy rule the same way) and the node projection.
-
-const KEY_RE = /^[A-Za-z0-9_.-]{1,64}$/;
-const LOGICS = ['AND', 'OR'];
-// The payload field of each legacy action, and the closed key set of every action shape.
-const ACTION_KEYS = {
-  SetVisibility: ['visible'],
-  LockUnlock: ['lock'],
-  SetBusinessRequired: ['required'],
-  SetFieldValue: ['value', 'dataType'],
-  SetDefaultValue: ['value', 'dataType'],
-  ShowErrorMessage: ['errorMessage'],
-  Recommendation: ['recommendationTitle', 'messageText', 'acceptanceText', 'applyActions'],
-};
-const ACTION_TYPES = Object.keys(ACTION_KEYS);
-const NEW_ACTION_TYPES = ['SetDefaultValue', 'ShowErrorMessage', 'Recommendation'];
-const CONDITION_KEYS = ['key', 'field', 'operator', 'value', 'dataType'];
-const APPLY_ACTION_KEYS = ['key', 'field', 'value', 'dataType'];
+const { businessRuleFilter } = require('./business-rule-filter.js');
+const { LOGICS, lc, isDeclaredRule, ruleKey, ruleShapeErrors, validateDeclaredRule } = require('../../engine/contract/rule-settlement.js');
 
 // `valueWorkflowType` in SDK terms: the platform's WorkflowAttributeType as a numeric string. Moved here from
 // sdk-build so the one compiler owns it. A condition literal keeps the type it is sent with (measured: an
@@ -95,19 +74,7 @@ function workflowAttributeType(dataType) {
 // shape checks, so a top-level require would be a cycle.
 const appSpec = () => require('./app-spec.js');
 const isValueless = (op) => appSpec().BUSINESS_RULE_VALUELESS_OPERATORS.has(op);
-const lc = (v) => String(v == null ? '' : v).toLowerCase();
 const isNotFound = (err) => !!err && (err.statusCode === 404 || err.status === 404 || (err.cause && (err.cause.statusCode === 404 || err.cause.status === 404)));
-// A literal the platform can hold as a `Value` operand. An object, array or null is refused rather than coerced
-// (String({}) is "[object Object]").
-const isLiteral = (v) => typeof v === 'string' || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v));
-
-function isDeclaredRule(rule) {
-  return !!rule && rule.reconcile === 'declared';
-}
-
-function ruleKey(rule) {
-  return rule && rule.key ? String(rule.key) : `${lc(rule && rule.entity)}/${String((rule && rule.name) || '')}`;
-}
 
 /** One compiled action node. Legacy shapes compile byte-identically to the earlier businessRuleDef. */
 function compileAction(a, id) {
@@ -170,86 +137,6 @@ function compileRuleIntent(rule) {
       falseBranch: [],
     },
   };
-}
-
-/**
- * Shape errors of one rule that the general spec gate does not cover: the declared opt-in, conditionLogic, node
- * keys, the closed key sets and payloads of every action shape (the three newer shapes always, the legacy ones
- * in declared mode), literal-only values and recommendation apply-actions. `checkField(field, what)`, when given,
- * is called for every nested apply-action field (the caller already checks top-level fields).
- * @returns {string[]}
- */
-function ruleShapeErrors(rule, { checkField } = {}) {
-  const errors = [];
-  if (!rule || typeof rule !== 'object' || Array.isArray(rule)) return errors;
-  const label = `business rule '${rule.name || '(unnamed)'}'`;
-  const declared = rule.reconcile === 'declared';
-  if (rule.reconcile !== undefined && rule.reconcile !== 'declared') errors.push(`${label}: reconcile must be "declared" when present`);
-  if (rule.conditionLogic !== undefined && !LOGICS.includes(rule.conditionLogic)) errors.push(`${label}: conditionLogic must be AND|OR`);
-  if (rule.key !== undefined && (typeof rule.key !== 'string' || !KEY_RE.test(rule.key))) errors.push(`${label}: key must match ${KEY_RE}`);
-  const seen = new Set();
-  const checkKey = (node, what) => {
-    if (node.key === undefined) {
-      if (declared) errors.push(`${label}: ${what} needs a key (reconcile: "declared")`);
-      return;
-    }
-    if (typeof node.key !== 'string' || !KEY_RE.test(node.key)) { errors.push(`${label}: ${what} key must match ${KEY_RE}`); return; }
-    if (seen.has(node.key)) errors.push(`${label}: key '${node.key}' is used twice (keys are unique across conditions, actions and apply-actions)`);
-    seen.add(node.key);
-  };
-  const closed = (node, allowed, what) => {
-    for (const k of Object.keys(node)) if (!allowed.includes(k)) errors.push(`${label}: ${what} does not take '${k}'`);
-  };
-  const dataTypeOk = (node, what) => {
-    if (node.dataType !== undefined && !appSpec().BUSINESS_RULE_DATA_TYPES.includes(node.dataType)) errors.push(`${label}: ${what} dataType must be one of ${appSpec().BUSINESS_RULE_DATA_TYPES.join('|')}`);
-  };
-  const literal = (v, what) => { if (!isLiteral(v)) errors.push(`${label}: ${what} must be a literal string, number or boolean`); };
-  const nonEmptyText = (v, what) => { if (typeof v !== 'string' || !v.trim()) errors.push(`${label}: ${what} must be a non-empty string`); };
-
-  (Array.isArray(rule.conditions) ? rule.conditions : []).forEach((c, i) => {
-    if (!c || typeof c !== 'object' || Array.isArray(c)) return;
-    const what = `condition ${i + 1}`;
-    checkKey(c, what);
-    if (declared) closed(c, CONDITION_KEYS, what);
-    if (c.value !== undefined && c.value !== null && c.value !== '') literal(c.value, `${what} value`);
-  });
-  (Array.isArray(rule.actions) ? rule.actions : []).forEach((a, i) => {
-    if (!a || typeof a !== 'object' || Array.isArray(a)) return;
-    const what = `action ${i + 1} (${a.type})`;
-    if (!ACTION_TYPES.includes(a.type)) { errors.push(`${label}: action type must be one of ${ACTION_TYPES.join('|')}`); return; }
-    checkKey(a, what);
-    if (declared || NEW_ACTION_TYPES.includes(a.type)) closed(a, ['key', 'type', 'field', 'label', ...ACTION_KEYS[a.type]], what);
-    if (a.type === 'SetFieldValue' && a.value !== undefined) literal(a.value, `${what} value`);
-    if (a.type === 'SetDefaultValue') {
-      if (a.value === undefined) errors.push(`${label}: ${what} needs 'value'`);
-      else literal(a.value, `${what} value`);
-      dataTypeOk(a, what);
-    }
-    if (a.type === 'ShowErrorMessage') nonEmptyText(a.errorMessage, `${what} errorMessage`);
-    if (a.type === 'Recommendation') {
-      nonEmptyText(a.recommendationTitle, `${what} recommendationTitle`);
-      nonEmptyText(a.messageText, `${what} messageText`);
-      if (a.acceptanceText !== undefined && typeof a.acceptanceText !== 'string') errors.push(`${label}: ${what} acceptanceText must be a string`);
-      // Measured: the SDK stores a recommendation's title as its display name, so a different label could not persist.
-      if (a.label !== undefined && a.label !== a.recommendationTitle) errors.push(`${label}: ${what} label must equal recommendationTitle (the platform shows the title as the action's name)`);
-      if (!Array.isArray(a.applyActions) || !a.applyActions.length) {
-        errors.push(`${label}: ${what} needs a non-empty applyActions[]`);
-      } else {
-        a.applyActions.forEach((p, j) => {
-          const pw = `${what} applyActions ${j + 1}`;
-          if (!p || typeof p !== 'object' || Array.isArray(p)) { errors.push(`${label}: ${pw} must be an object`); return; }
-          checkKey(p, pw);
-          closed(p, APPLY_ACTION_KEYS, pw);
-          if (typeof p.field !== 'string' || !p.field) errors.push(`${label}: ${pw} needs a field`);
-          else if (typeof checkField === 'function') checkField(p.field, pw);
-          if (p.value === undefined) errors.push(`${label}: ${pw} needs 'value'`);
-          else literal(p.value, `${pw} value`);
-          dataTypeOk(p, pw);
-        });
-      }
-    }
-  });
-  return errors;
 }
 
 // Never compared: per-read random ids, parser bags, display metadata the platform derives from the column, label
@@ -349,17 +236,6 @@ function declaredNodes(rule) {
     if (a.type === 'Recommendation') (a.applyActions || []).forEach((p, j) => out.push({ nodeKey: p.key, list: 'applyActions', decl: p, parent: entry, position: j }));
   });
   return out;
-}
-
-/** Every reason this declared rule cannot be settled, before any request: its shape. [] when it can. */
-const RULE_SCOPES = ['Entity', 'AllForms'];
-function validateDeclaredRule(rule, opts) {
-  if (!isDeclaredRule(rule)) return ['the rule is not declared (reconcile: "declared")'];
-  const errors = ruleShapeErrors(rule, opts);
-  // The scopes this helper stages and proves: the table (Entity) and all forms (AllForms). A single-form scope needs a
-  // form id this declaration cannot name, so it is refused rather than half-written.
-  if (rule.scope !== undefined && !RULE_SCOPES.includes(rule.scope)) errors.push(`business rule '${rule.name || '(unnamed)'}': scope must be one of ${RULE_SCOPES.join('|')}`);
-  return errors;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -622,15 +498,16 @@ function isAvailabilityRefusal(err) {
  *   opts              { workflowConditionalEdits?: true } turns on the edit path (off by default; the skill never writes it)
  *   halt              the build's halt factory (managedStop)
  *   ensureMembership  ({ root, records, recovering }) => solution membership of the workflow
- *   phase, label, barrier
+ *   phase, label, barrier; workflowEffect: a workflow port's effect, every write opened through it (lib/workflow-drive.js);
  *   httpClient, instanceUrl  needed for every state change, which carries If-Match: the default activation of the
  *                     attempt's own create as well as the edit path. Without them no activation is sent
  *   sendObserver      the build's createAttemptSendObserver, installed on the transport sdk and httpClient send through
  *                     (runManagedFeature): an attempt whose window shows nothing sent is continued under its own token
+ * @param {Function} [runFeature] the lease's bound runner the managed lifecycle runs on (workflowLifecycleRunner); today's route hands none
  * @returns {{ committed?: true, recovered?: boolean, noop?: true, skipped?: 'unavailable', id?: string, cause?: Error }}
  */
-async function settleDeclaredRule(input) {
-  const { rule, sdk, store, catalog, approvals = null, opts = {}, halt, phase = 'business-rules', barrier, httpClient = null, instanceUrl = null, sendObserver = null, freshTable = null, retryFreshRead = null } = input || {};
+async function settleDeclaredRule(input, runFeature = null) {
+  const { rule, sdk, store, catalog, approvals = null, opts = {}, halt, phase = 'business-rules', barrier, httpClient = null, instanceUrl = null, sendObserver = null, freshTable = null, retryFreshRead = null, workflowEffect = null } = input || {};
   const ensureMembership = (input && input.ensureMembership) || (async () => {});
   if (!isDeclaredRule(rule)) throw coded(CODES.notSettled, 'settleDeclaredRule takes a rule with reconcile: "declared"');
   if (!store || typeof store.snapshot !== 'function') throw coded(CODES.notSettled, 'settleDeclaredRule needs the managed binding store');
@@ -649,17 +526,16 @@ async function settleDeclaredRule(input) {
 
   // ----- reads and writes (lib/workflow-drive.js): the version is read before the body, every write is sent once inside
   // its persisted effect, and an unproved write is proved by reading, never sent again.
-  const { readVersion, attemptOf, effectOf, sendOnce, noteNoStart, driveState, activateOwnCreate, refuseRecordedEdits } = createWorkflowDriver({
+  const { readVersion, attemptOf, effectOf, sendOnce, noteNoStart, driveState, activateOwnCreate, refuseRecordedEdits, within, writer } = createWorkflowDriver({
     store, sdk, httpClient, instanceUrl, family: FAMILY, key, label, noun: 'rule', driftCode: 'rule-drift',
-    conditionalEdits: switchOn, editRefusedRemedy: EDIT_REFUSED_REMEDY,
+    conditionalEdits: switchOn, editRefusedRemedy: EDIT_REFUSED_REMEDY, effect: workflowEffect, claimed: Boolean(runFeature),
   });
   // The local SDK copy is checked before anything reads over it, reseeds or deletes it (an unsent edit stops the build).
   const guard = createCopyGuard({ sdk, artifact: ARTIFACT, label, noun: 'rule' });
-  async function readBody(id) {
+  async function readBody(id, privately) {
     await guard.assertClean(id);
     try {
-      await sdk.fetchArtifact(ARTIFACT, id, { overwrite: true });
-      const art = await sdk.getArtifact(ARTIFACT, id);
+      const art = privately ? await privately() : (await sdk.fetchArtifact(ARTIFACT, id, { overwrite: true }), await sdk.getArtifact(ARTIFACT, id));
       if (!art) return { missing: true };
       const view = projectRule(art);
       if (view.unsupported) throw coded('rule-shape-unsupported', `${label}: ${view.unsupported}; this shape is not managed (nothing is changed)`);
@@ -670,20 +546,21 @@ async function settleDeclaredRule(input) {
       throw coded(CODES.notSettled, `${label}: the rule ${id} could not be read`, { cause: err });
     }
   }
-  async function readLive(id) {
+  async function readLive(id, privately) {
     const row = await readVersion(id);
     if (!row) return { missing: true };
-    const view = await readBody(id);
+    const view = await readBody(id, privately);
     if (view.missing) return { missing: true };
     return { version: row.version, view };
   }
 
   // ----- local SDK staging (no request). The local copy is laid out from the declaration or the proved read, so a
-  // dirty earlier copy is never pushed (and never thrown away: it was refused before this, by the copy guard).
-  async function stageCreate(id) {
+  // dirty earlier copy is never pushed (and never thrown away: it was refused before this, by the copy guard). A reclaim's replan stages nothing here.
+  async function stageCreate(id, privately) {
     await guard.assertClean(id);
-    guard.noteStaged(id);
+    if (!privately) guard.noteStaged(id);
     const def = compileRuleIntent(rule);
+    if (privately) return prepared(id, def.status, await privateDraft(privately.prepareDraft, { ...def, status: DRAFT }, () => coded(CODES.notSettled, `${label}: a reclaimed activation is replanned in its private workspace only`)));
     try { await sdk.deleteArtifact(ARTIFACT, id); } catch { /* no local copy */ }
     await sdk.createArtifact(ARTIFACT, { ...def, id, status: DRAFT });
     await sdk.updateElement(ARTIFACT, id, '/rootCondition', def.rootCondition);
@@ -697,13 +574,16 @@ async function settleDeclaredRule(input) {
     if ((rule.scope || 'Entity') !== liveScope) await sdk.updateElement(ARTIFACT, id, '/scope', rule.scope || 'Entity');
     return prepared(id, rule.status || ACTIVE);
   }
-  async function prepared(id, desiredStatus) {
-    const prep = await sdk.withArtifactLock(ARTIFACT, id, () => sdk.prepareArtifactUnlocked(ARTIFACT, id, undefined));
-    const body = { Entity: prep.payload.Entity, WfomJson: prep.payload.WfomJson };
-    // The SDK's own parser over the exact body it will send: the projection a fresh read must give back.
-    const sent = projectRule(prep.reg.adapter.fromApiResponse(clone(body)));
+  async function prepared(id, desiredStatus, made) {
+    // The SDK's public prepared push: writes nothing, and hands back (frozen) exactly the payload `pushPrepared` will send,
+    // the version it is conditioned on, and the SDK's own parse of that payload — the projection a fresh read must give
+    // back. `pushPrepared` refuses, typed and before sending, if the workspace copy changed after this.
+    const prep = made || await sdk.preparePush(ARTIFACT, id);
+    const body = made ? null : { Entity: prep.payload.Entity, WfomJson: prep.payload.WfomJson };
+    if (!prep.projection) throw coded('rule-shape-unsupported', `${label}: the SDK gave no projection of the prepared rule`);
+    const sent = projectRule(clone(prep.projection));
     if (sent.unsupported) throw coded('rule-shape-unsupported', `${label}: ${sent.unsupported}`);
-    return { prep, desiredSha256: requestBodySha256(body), sent, desiredStatus, version: (prep.meta && prep.meta.etag) || null };
+    return { prep, desiredSha256: body && requestBodySha256(body), sent, desiredStatus, version: prep.version || null };
   }
 
   function expectedOf({ id, sent, desiredStatus, slots, live }) {
@@ -732,9 +612,9 @@ async function settleDeclaredRule(input) {
       if (create && create.desiredSha256 !== s.desiredSha256) throw coded(CODES.pending, `${label}: the create waiting to be sent was made from another declaration; restore it to finish`);
       failure = await sendOnce(token, create, {
         rowId: id, effect: 'create', request: { method: 'POST', shape: 'rule-create' }, desiredSha256: s.desiredSha256, desiredState: null, expectedVersion: null,
-      }, () => sdk.withArtifactLock(ARTIFACT, id, () => sdk.executePrepared(s.prep)));
+      }, (w) => (w ? w.provision : sdk).pushPrepared(s.prep));
       create = effectOf(token, (e) => e.effect === 'create');
-      if (!failure) store.noteSaved(token, { proof: null, acknowledgedRoot: true, phase: 'state-pending' });
+      if (!failure) writer().noteSaved(token, { proof: null, acknowledgedRoot: true, phase: 'state-pending' });
       // The documented availability answer to a create (see isAvailabilityRefusal), with a fresh read that finds no
       // row and no rule of the name, is the one refusal recorded as never started: it is what lets the next run resume
       // the same create (resumeCreate) once the environment can host business rules.
@@ -768,7 +648,7 @@ async function settleDeclaredRule(input) {
       if (statusFor(expected, live.view.projection) === null) {
         throw coded('create-completion-required', `${label}: the workflow ${id} is not the rule this build sent; nothing is bound to it`);
       }
-      store.confirmEffect(create.token, { observedSha256: create.desiredSha256 });
+      writer().confirmEffect(create.token, { observedSha256: create.desiredSha256 });
     }
     const { attempt } = attemptOf(token);
     // The store's one reading of the acknowledgement: honoured only for an attempt whose expected proof records no base
@@ -797,7 +677,7 @@ async function settleDeclaredRule(input) {
     const baseSemantic = intentSha256(base.view.projection);
     let live = base;
     if (live.view.status === ACTIVE) {
-      await driveState(token, id, DRAFT, live.version, { conditional: true, observed: live.view.status });
+      await driveState(token, id, DRAFT, live.version, { conditional: true, observed: live.view.status, editStep: true });
       live = await readLive(id);
       if (live.missing || intentSha256(live.view.projection) !== baseSemantic) throw coded('rule-drift', `${label}: the rule changed on the server while it was being edited; nothing more is sent`);
     }
@@ -808,14 +688,14 @@ async function settleDeclaredRule(input) {
     if (staged.version !== live.version) throw coded('rule-drift', `${label}: the rule's version moved between two reads; nothing more is sent`);
     const failure = await sendOnce(token, null, {
       rowId: id, effect: 'body', request: { method: 'POST', shape: 'rule-update' }, desiredSha256: staged.desiredSha256, desiredState: null, expectedVersion: staged.version,
-    }, () => sdk.withArtifactLock(ARTIFACT, id, () => sdk.executePrepared(staged.prep)));
+    }, (w) => (w ? w.provision : sdk).pushPrepared(staged.prep));
     const body = effectOf(token, (e) => e.effect === 'body');
     if (body.state === 'definitely-unsent') throw coded('rule-drift', `${label}: the rule changed on the server after it was read, so the edit was refused; it is not retried`, { cause: failure });
     live = await readLive(id);
     if (live.missing || savedShaOf(live.view.projection, staged.desiredStatus) !== planned.expected.sentProjectionSha256) {
       throw coded(failure ? CODES.pending : 'rule-drift', `${label}: the edit is not proved by a fresh read; it is not sent again`, { cause: failure });
     }
-    store.confirmEffect(body.token, { observedSha256: body.desiredSha256 });
+    writer().confirmEffect(body.token, { observedSha256: body.desiredSha256 });
     if (staged.desiredStatus === ACTIVE && live.view.status !== ACTIVE) await driveState(token, id, ACTIVE, live.version, { conditional: true, observed: live.view.status });
   }
 
@@ -824,7 +704,7 @@ async function settleDeclaredRule(input) {
   async function nothingCreated(id) {
     try {
       if (await readVersion(id)) return false;
-      const rows = await sdk.queryRecords('workflow', { select: ['workflowid'], filter: sdkBuild().businessRuleFilter(rule.name, table), paginate: true });
+      const rows = await sdk.queryRecords('workflow', { select: ['workflowid'], filter: businessRuleFilter(rule.name, table), paginate: true });
       return Array.isArray(rows) && rows.length === 0;
     } catch {
       return false;
@@ -854,7 +734,8 @@ async function settleDeclaredRule(input) {
   }
 
   // ----- the four steps.
-  async function resolve({ committed, pending }) {
+  async function resolve(input) {
+    const { committed, pending } = input;
     run.committed = committed;
     run.pending = pending || null;
     const errors = validateDeclaredRule(rule);
@@ -862,7 +743,9 @@ async function settleDeclaredRule(input) {
     if (pending && pending.declarationSha256 !== declarationSha256) {
       throw coded(CODES.pending, `${label}: an earlier change was prepared from another declaration of this rule; restore that declaration to finish it`);
     }
-    return committed ? resolveManaged(committed) : resolveNew();
+    // A reclaim (the engine route's alone) sends again this attempt's own refused activation, so its row is not looked up as a new
+    // create's (resolveNew): the plan is laid out as the create the attempt recorded, and the contract sends only exactly that plan.
+    return committed ? resolveManaged(committed) : runFeature && input.reclaiming === true ? { mode: 'create', id: pending.root.id } : resolveNew();
   }
 
   async function resolveManaged(committed) {
@@ -896,7 +779,7 @@ async function settleDeclaredRule(input) {
     let atId;
     for (;;) {
       try {
-        sameName = await sdk.queryRecords('workflow', { select: ['workflowid'], filter: sdkBuild().businessRuleFilter(rule.name, table), paginate: true });
+        sameName = await sdk.queryRecords('workflow', { select: ['workflowid'], filter: businessRuleFilter(rule.name, table), paginate: true });
         atId = await readVersion(id);
         break;
       } catch (err) {
@@ -936,7 +819,7 @@ async function settleDeclaredRule(input) {
   async function plan(input) {
     const planned = await planChange(input);
     if (!planned || planned.noop === true) return planned;
-    const recorded = (input.continuing || input.resuming) && run.pending ? run.pending.declaration : undefined;
+    const recorded = (input.continuing || input.resuming || (runFeature && input.reclaiming)) && run.pending ? run.pending.declaration : undefined;
     const declaration = recorded !== undefined ? recorded : clone(rule);
     return { ...planned, declaration, completionBytes: completionWithin(completionBytesOf(planned, declaration), label, 'business rule', 'conditions, actions or recommendation apply-actions') };
   }
@@ -952,7 +835,7 @@ async function settleDeclaredRule(input) {
     return completionBytesFor([[recordOf(planned.root.id, 'adopted')], proof, proof, consumerState, declaration, planned.expected]);
   }
 
-  async function planChange({ resolution }) {
+  async function planChange({ resolution, reclaiming, prepareDraft }) {
     const root = (id) => ({ kind: ROOT_KIND, key, id });
     if (resolution.mode === 'noop') return { noop: true };
     if (resolution.mode === 'adopt') {
@@ -963,7 +846,7 @@ async function settleDeclaredRule(input) {
     }
     if (resolution.mode === 'create') {
       const { id } = resolution;
-      const staged = await stageCreate(id);
+      const staged = await stageCreate(id, runFeature && reclaiming === true ? { prepareDraft } : null);
       const slots = positionalSlots(rule);
       const expected = expectedOf({ id, sent: staged.sent, desiredStatus: staged.desiredStatus, slots, live: null });
       return { root: root(id), expected, declarationSha256, publication: null, mode: 'create', staged, slots };
@@ -983,7 +866,10 @@ async function settleDeclaredRule(input) {
     return { root: root(id), expected, declarationSha256, publication: null, mode: 'edit', live, root2: edited, slots, staged };
   }
 
-  async function apply({ token, plan: planned }) {
+  async function apply(arg, keyed) {
+    const { token, plan: planned } = arg;
+    // On the engine route the lease's runner hands the claimed window's keyed facet: this apply's notes and sends go through it.
+    if (keyed) return within(keyed, () => (arg.reclaiming === true ? reclaimActivation(token, planned) : apply({ token, plan: planned })));
     run.token = token;
     if (planned.mode === 'adopt') return { mode: 'adopt', acknowledged: false };
     if (planned.mode === 'create') return { mode: 'create', ...(await driveCreate(token, planned.root.id, planned.staged)), slots: planned.slots };
@@ -993,6 +879,17 @@ async function settleDeclaredRule(input) {
     }
     await driveEdit(token, planned.root.id, { live: planned.live, root: planned.root2, expected: planned.expected });
     return { mode: 'edit', acknowledged: false, slots: planned.slots };
+  }
+
+  // The claimed apply of a reclaim (engine route only; the lifecycle's reclaim read the row still the Draft at the held ETag and
+  // claimed the attempt again): no create is sent. The note through the new owner's facet is refused under any epoch but this
+  // claim's; finishCreate reads the row again and proves its body, and activateOwnCreate sends the STORED activation once,
+  // If-Match that ETag — a row moved since (another version or body) stops create-completion-required, nothing sent.
+  async function reclaimActivation(token, planned) {
+    run.token = token;
+    if (planned.mode !== 'create') throw coded(CODES.notSettled, `${label}: only the activation of this attempt's own create is sent again`);
+    writer().noteSaved(token, { proof: null, acknowledgedRoot: true, phase: 'state-pending' });
+    return { mode: 'create', ...(await finishCreate(token, planned.root.id, null)), slots: planned.slots };
   }
 
   async function prove({ token, expected, applied, recovering }) {
@@ -1106,7 +1003,7 @@ async function settleDeclaredRule(input) {
   const haltOrSkip = (ph, lbl, code, extra) => {
     const cause = extra && extra.cause;
     if (cause && cause[SKIP]) {
-      try { (barrier || store).release(run.token); } catch { /* nothing held */ }
+      try { (runFeature ? store : barrier || store).release(run.token); } catch { /* nothing held */ }
       return Object.assign(new Error(cause.message), { [SKIP]: true, cause: cause.cause });
     }
     return halt(ph, lbl, code, extra);
@@ -1131,8 +1028,13 @@ async function settleDeclaredRule(input) {
   }
 
   try {
-    const out = await runManagedFeature({
-      phase, family: FAMILY, key, label, knownScopes: [], knownIds: [], store, barrier, halt: haltOrSkip,
+    // On the engine route the lease's runner supplies the store it latched and the owner, and no barrier carries its holds: the
+    // feature names none of them, and an observer it names is refused there before anything is marked or sent.
+    const out = await (workflowLifecycleRunner({ runFeature, workflowEffect, halt, phase, label }) || runManagedFeature)({
+      phase, family: FAMILY, key, label, knownScopes: [], knownIds: [],
+      // The engine route's feature also answers the one read a reclaim of its refused activation is decided on (activationDraftAt).
+      // Its clean-copy check comes before either read; the body (`readBody(id, privately)`) is read in the lease's private workspace.
+      ...(runFeature ? { activationPending: (o) => guard.assertClean(o.rowId).then(() => activationDraftAt(o, (id) => readLive(id, o.readBody), (view) => statusFor(o.expected, view.projection) === ACTIVE)) } : { store, barrier }), halt: haltOrSkip,
       preflight, resolve, plan, apply, prove, ensureMembership, resumeCreate, adoptionApproved: approved,
       ...(sendObserver ? { sendObserver } : {}),
       // The catalog's incarnation token of this key: a plan made before its root was retired again is refused by the store

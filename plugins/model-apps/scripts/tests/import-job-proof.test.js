@@ -1,5 +1,5 @@
 'use strict';
-// lib/import-job-proof.js — what the job of an import the platform REFUSED to start proves about whether that import applied anything.
+// engine/features/solution/import-job-proof.js — what the job of an import the platform REFUSED to start proves about whether that import applied anything.
 //
 // The platform answers an import that meets another import or a publish with HTTP 429 and 0x80071151, "Cannot start another [Import] because there is a previous [Import] running …". Measured on a
 // Public-cloud environment, the refused send's `importjobs(<id>)` is then one of two things: it never exists (the refusal came at the first lock check), or it exists and is final by the time the answer
@@ -11,7 +11,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const {
   refusedBeforeAnyComponent, proveRefusedImport, MAX_JOB_LOG_CHARS, CONCURRENCY_ERRORCODE, PROOF_ABSENT, PROOF_LOG,
-} = require('../lib/import-job-proof.js');
+} = require('../../engine/features/solution/import-job-proof.js');
 const { importLog, LOGS, jobRow, rootOf, CAPTURED_STATES, LOCK_ERRORCODE, REFUSAL_STATUS } = require('./helpers/import-job-logs.js');
 
 const refused = (options) => LOGS.refused(options);

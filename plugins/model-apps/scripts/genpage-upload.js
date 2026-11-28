@@ -79,12 +79,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { parseArgs, validateFlags, emitResult } = require('./lib/dataverse-auth.js');
 const { makeGenpageSdk, suppliedButBlank, sourceText, dataSourcesOf, normalizeTurnId, readTurnRecord } = require('./lib/genpage-sdk.js');
+const { nodeTransport } = require('./host/node-transport.js');
 const { appTurnStore } = require('./lib/page-turn-store.js');
 const { withStandalonePagesLease } = require('./lib/standalone-page-lease.js');
 const { openStandaloneAppWriteFence } = require('./lib/managed-standalone-fence.js');
-const { makeThrottleBudget } = require('./lib/throttle-budget.js');
-const { leftOnDiskWarning } = require('./lib/left-on-disk.js');
-const { griffelStyleProblems, griffelProblemsNotIn, describeGriffelRefusal, describeGriffelWarning } = require('./lib/griffel-styles.js');
+const { makeThrottleBudget } = require('../engine/transport/throttle-budget.js');
+const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
+const { griffelStyleProblems, griffelProblemsNotIn, describeGriffelRefusal, describeGriffelWarning } = require('../engine/features/pages/griffel-styles.js');
 const { commandArgOrPlaceholder } = require('./lib/cli-failure.js');
 const genpageBase = require('./lib/genpage-base.js');
 const { writeFileSafe } = require('./lib/safe-fs.js');
@@ -511,7 +512,7 @@ async function main(argv = process.argv.slice(2), deps = {}) {
   });
   if (styleProblems.length && !updating) return emit(false, stylesRefusal(styleProblems));
 
-  // The waiting a run does for a throttled service is bounded at five minutes (lib/throttle-budget.js): this one budget is the page write's and the backend's HTTP client's alike — its reads and its publish wait out a throttle too. A wait of more
+  // The waiting a run does for a throttled service is bounded at five minutes (engine/transport/throttle-budget.js): this one budget is the page write's and the backend's HTTP client's alike — its reads and its publish wait out a throttle too. A wait of more
   // than a few seconds is announced on stderr — stdout carries the JSON result — so that a command that is silent for minutes is not mistaken for a hung one.
   const warn = (message) => process.stderr.write(`WARNING: ${message}\n`);
   // An upload that names an app writes in it and publishes it, which puts live the saved forms the app holds. So the managed debt of the app's workspace
@@ -527,7 +528,7 @@ async function main(argv = process.argv.slice(2), deps = {}) {
       return emit(false, { ok: false, appId: flags['app-id'], code: (e && e.code) || 'managed-binding-store-unreadable', outcome: 'nothing', error: String((e && e.message) || e) });
     }
   }
-  const genpage = makeBackend(flags.env, { warn, throttle: makeThrottleBudget({ warn }), ...(turnId ? { turnBindings: appTurnStore(flags['app-dir']) } : {}), ...(fence && fence.barrier ? { publicationBarrier: fence.barrier } : {}) });
+  const genpage = makeBackend(flags.env, { ...nodeTransport(flags.env), warn, throttle: makeThrottleBudget({ warn }), ...(turnId ? { turnBindings: appTurnStore(flags['app-dir']) } : {}), ...(fence && fence.barrier ? { publicationBarrier: fence.barrier } : {}) });
   // The backend's workspace is removed BEFORE anything is reported: emitResult calls process.exit, so a cleanup placed after an emit never
   // runs, and that workspace holds the page's source. dispose() answers when the storage calls the backend had under way have settled and the
   // folder is gone — or says, in `{ left }`, which folder is not (a handle a scanner holds), and that is reported with the result: a success that left

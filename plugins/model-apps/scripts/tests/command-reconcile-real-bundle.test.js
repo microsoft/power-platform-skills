@@ -9,7 +9,7 @@ const { createCommandBarServer } = require('./helpers/command-bar-server.js');
 const { fakeCreates, fakeManaged } = require('./helpers/feature-ports.js');
 const {
   validateManagedCommands, planCommandReconcile, applyCommandReconcile, expectedCommandQueries, isManagedEntity,
-} = require('../lib/command-reconcile.js');
+} = require('../../engine/features/commands/reconcile.js');
 const { commandDef } = require('../lib/sdk-build.js');
 
 const WR = '66666666-6666-6666-6666-666666666666';

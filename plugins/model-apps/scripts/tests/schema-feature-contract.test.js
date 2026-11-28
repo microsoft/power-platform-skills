@@ -1,10 +1,10 @@
 'use strict';
-// The schema-feature contract (lib/schema-feature-contract.js): the option-value normalizer every choice consumer shares, the
+// The schema-feature contract (engine/features/tables/schema-feature-contract.js): the option-value normalizer every choice consumer shares, the
 // validation of the new data-model fields, the column-type comparison a verify uses, and the table-flag plan/apply/verify.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const c = require('../lib/schema-feature-contract.js');
+const c = require('../../engine/features/tables/schema-feature-contract.js');
 
 function spec(extra = {}) {
   return Object.assign({

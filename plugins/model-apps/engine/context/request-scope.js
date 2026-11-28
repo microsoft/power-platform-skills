@@ -1,0 +1,116 @@
+'use strict';
+// Explicit request scope: the write authority of one operation, carried by the object that sends its requests rather
+// than by the async call stack.
+//
+// Today each gate keeps its authority in an AsyncLocalStorage store (lib/configuration-transport.js,
+// lib/workflow-effect-context.js, ...) and the HTTP client asks the gate about every request it sends. That works for
+// requests the vendored maker SDK makes on its own schedule, because ALS follows every continuation of the wrapped call.
+// It needs `node:async_hooks`, which a bare V8 host does not have.
+//
+// The explicit form: the caller makes a scope object and wraps its client once, `scopedClient(client, scope)`. Every
+// request sent through the wrapped client has the scope associated with its `options` object, in a field only this module
+// reads, and the HTTP client reads it with `scopeOf` and hands it to `sendOnce(method, url, scope)` and `gate.screen({ ..., scope })`. Authority goes where the wrapped client
+// goes and nowhere else: a request sent through the plain client has no scope, however it is interleaved.
+//
+// The consequence (the key finding of this proof of concept): a request the SDK sends is in scope only when the SDK
+// sends it through the wrapped client. An SDK built over the shared client sees no scope. So the explicit form needs
+// either an SDK view per scope, built over the wrapped client, or an SDK call that takes the client per call.
+//
+// Facets: a scope is a plain object of named facets (`configurationWrite`, `workflowEffect`, ...). A nested wrap merges
+// facet by facet, the inner value winning, which is what a nested `als.run` of the same store does for that store and
+// what separate stores do for different facets.
+
+// Held in private class fields stamped on the object, never as a property: a property — even under a private symbol,
+// even non-enumerable — is reachable by reflection (Object.getOwnPropertySymbols, Reflect.ownKeys) and copied by a spread,
+// so any code a request passes through (an injected socket, an observer, a wrapper) could read the write authority and
+// attach it to a request of its own. A private field is invisible to reflection and to a spread, and only this module's
+// class can read it. So an options object is in scope only by its identity: a copy is a new request with no scope, unless
+// a trusted rewrite hands the scope on (transferRequestScope). The field lives on the object, as the property did, so the
+// module keeps no table of its own (the engine's no-module-state rule), and the client and the code that reads the scope
+// back must load this same module — in one realm, one copy.
+// This makes the scope private, not yet bound: withRequestScope and transferRequestScope still attach whatever scope they are
+// given, so binding a scope to the live operation that may use it is a separate step.
+//
+// The stamping idiom: a base constructor that returns another object makes `this` in the subclass constructor that object,
+// so the subclass's private field is added to it. Every object stamped here is a fresh copy this module made, so it is
+// extensible.
+class Stamp {
+  constructor(target) { return target; }
+}
+// request options object -> frozen scope
+class ScopeMark extends Stamp {
+  #scope;
+  constructor(target, scope) { super(target); this.#scope = scope; }
+  static read(target) { return target !== null && typeof target === 'object' && #scope in target ? target.#scope : null; }
+}
+// scoped client -> frozen { client: the unscoped client underneath, scope }
+class WrapperMark extends Stamp {
+  #wrapped;
+  constructor(target, wrapped) { super(target); this.#wrapped = wrapped; }
+  static read(target) { return target !== null && typeof target === 'object' && #wrapped in target ? target.#wrapped : null; }
+}
+const METHODS = ['get', 'post', 'patch', 'delete', 'put', 'postRaw', 'patchRaw'];
+// The argument index of `options` for each client method: (url, options) or (url, body, options).
+const OPTIONS_AT = { get: 1, delete: 1, post: 2, patch: 2, put: 2, postRaw: 2, patchRaw: 2 };
+
+/** The scope a request was sent under, or null. */
+function scopeOf(options) {
+  return ScopeMark.read(options);
+}
+
+// A fresh copy of `options` (its own enumerable properties) in `scope`.
+function attach(options, scope) {
+  const out = { ...options };
+  new ScopeMark(out, scope);
+  return out;
+}
+
+function mergeScopes(outer, inner) {
+  if (!outer) return Object.freeze({ ...inner });
+  return Object.freeze({ ...outer, ...inner });
+}
+
+/**
+ * A client whose every request carries `scope`. Methods the client does not have stay absent, so the SDK's own
+ * feature checks (e.g. "has postRaw") answer as they did. `withScope(next)` nests.
+ * @param {object} client an HTTP client (get, post, patch, delete, put, postRaw?, patchRaw?)
+ * @param {object} scope plain object of facets
+ */
+function scopedClient(client, scope) {
+  if (!client || typeof client.get !== 'function') throw new TypeError('scopedClient: a client is required');
+  if (!scope || typeof scope !== 'object') throw new TypeError('scopedClient: a scope object is required');
+  const parent = WrapperMark.read(client);
+  const base = parent ? parent.client : client;
+  const merged = mergeScopes(parent ? parent.scope : null, scope);
+  const wrapped = {};
+  for (const m of METHODS) {
+    if (typeof base[m] !== 'function') continue;
+    const at = OPTIONS_AT[m];
+    wrapped[m] = (...args) => {
+      const options = args[at] && typeof args[at] === 'object' ? args[at] : {};
+      const own = scopeOf(options);
+      args[at] = attach(options, own ? mergeScopes(merged, own) : merged);
+      return base[m](...args);
+    };
+  }
+  wrapped.withScope = (next) => scopedClient(wrapped, next);
+  new WrapperMark(wrapped, Object.freeze({ client: base, scope: merged }));
+  return wrapped;
+}
+
+/** `options` with `scope` attached the way scopeOf reads it, or `options` itself when there is no scope. */
+function withRequestScope(options, scope) {
+  return scope ? attach(options, scope) : options;
+}
+
+/**
+ * A rewrite of a request, in the scope of the request it rewrites: `to` (copied) carries `from`'s scope, or is `to` itself
+ * when `from` has none. For a wrapper that sends a changed copy of the request it was handed (the publication barrier's
+ * trimmed publish), so the copy is judged by the authority the original was.
+ */
+function transferRequestScope(from, to) {
+  const scope = scopeOf(from);
+  return scope ? attach(to, scope) : to;
+}
+
+module.exports = { scopeOf, scopedClient, withRequestScope, transferRequestScope };
