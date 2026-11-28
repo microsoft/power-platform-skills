@@ -100,7 +100,10 @@ function copyPlugin(t, root = tempDir(t, 'copy')) {
   const tests = path.join(PLUGIN, 'scripts', 'tests');
   fs.cpSync(PLUGIN, copy, {
     recursive: true,
-    filter: (src) => {
+    // Node 20 hands the filter each path namespaced on Windows (`\\?\D:\a\…\scripts\tests\x.test.js`), which path.relative
+    // does not take to be under `tests`, so the whole test folder came along; the path is compared without that prefix.
+    filter: (given) => {
+      const src = process.platform === 'win32' ? given.replace(/^\\\\\?\\/, '') : given;
       if (['.git', '.maker-workspace', 'node_modules', 'scenarios.js'].includes(path.basename(src))) return false;
       const rel = path.relative(tests, src);
       if (rel.startsWith('..') || path.isAbsolute(rel) || rel === '') return true;
