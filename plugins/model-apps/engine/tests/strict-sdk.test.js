@@ -38,6 +38,10 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+// The planted values that cannot cross are bytes detached in each realm with ArrayBuffer.prototype.transfer, which V8 ships from
+// Node 21 on. Node 20's V8 (11.3) has it behind a flag, which a vm context takes up only when it is set before the process makes
+// its first one (set later, the planted test still met no transfer), so it is set here, before any realm, and only where missing.
+if (typeof ArrayBuffer.prototype.transfer !== 'function') require('node:v8').setFlagsFromString('--harmony-rab-gsab-transfer');
 
 const { bundleEngine } = require('../../scripts/host/bundle-engine.js');
 const { compareWithNode } = require('./helpers/strict-driver.js');
