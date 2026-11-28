@@ -165,9 +165,13 @@ async function teardownOn(route, options = {}) {
   })), env };
 }
 
-// The run's folder, wherever a path names it (a refusal names the lock file it found), as <root>: each run builds in its own.
+// The run's folder, wherever a path names it (a refusal names the lock file it found), as <root>: each run builds in its own. A
+// route that resolves the folder prints its real path, which on macOS is not the path it was given (/private/var/… for /var/…),
+// so that is a form of the folder too, matched first since it holds the other.
 function rooted(root, value) {
-  const forms = [root, JSON.stringify(root).slice(1, -1)];
+  let real = root;
+  try { real = fs.realpathSync.native(root); } catch { /* gone already: only the given path */ }
+  const forms = [...(real === root ? [] : [real, JSON.stringify(real).slice(1, -1)]), root, JSON.stringify(root).slice(1, -1)];
   const walk = (v) => {
     if (typeof v === 'string') return forms.reduce((text, form) => text.split(form).join('<root>'), v);
     if (Array.isArray(v)) return v.map(walk);

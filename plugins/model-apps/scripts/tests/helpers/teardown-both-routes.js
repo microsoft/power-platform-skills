@@ -23,7 +23,9 @@
 //     is `<leftover>-<random>` and `(pid <leftover>)`: each route's child makes its own, so its pid is each route's own;
 //   - in the files of workspace and temp: a `"pid":` field (a killed run's lease lock, lib/app-operation-lease.js, e.g.
 //     `{"v":1,"pid":17468,"at":1735689600000,"host":"oracle-host","platform":"win32","rnd":"…"}`, its tombstone's `teardowns`
-//     entry, a temp workspace's owner file) is `"pid":<pid>`.
+//     entry, a temp workspace's owner file) is `"pid":<pid>`, and the Linux-only `"ns"` and `"start"` fields of such a stamp are
+//     dropped;
+//   - the run's folder is also known by its real path (macOS: /private/var/… for /var/…).
 //   Not in requests or calls: a run's folder or process id there is a difference (the digits of a process id can occur anywhere
 //   in a digest's hex, and one route's pid replaced in one route's digest would be a difference neither route made).
 // Generated ids are NOT normalised: the child's crypto.randomUUID is a counter (`dec0de00-0000-4000-8000-<n>`), so both routes
@@ -65,7 +67,12 @@ const bytesOf = (buffer) => {
 
 /** The observation with the run's folder and its process id written as described above, in the fields named there only. */
 function normalised(run, pid, seen, leftovers = []) {
-  const forms = [run, JSON.stringify(run).slice(1, -1), run.split(path.sep).join('/')];
+  // The run's folder as a route may print it: as given, and by its real path, which a route that resolves its workspace prints
+  // (macOS: the temp folder /var/… is /private/var/…). The real path comes first: it holds the given one.
+  let real = run;
+  try { real = fs.realpathSync.native(run); } catch { /* gone already: only the given path */ }
+  const formsOf = (dir) => [dir, JSON.stringify(dir).slice(1, -1), dir.split(path.sep).join('/')];
+  const forms = [...(real === run ? [] : formsOf(real)), ...formsOf(run)];
   const tempName = new RegExp(`(?<=[A-Za-z]-)${pid}-[A-Za-z0-9]{6}(?![A-Za-z0-9])`, 'g');
   // What a run writes about where it ran: its folder, and the name of a temp workspace. Only in what it printed and the files
   // it wrote.
@@ -73,6 +80,12 @@ function normalised(run, pid, seen, leftovers = []) {
   const local = (text) => left.reduce((t, [name, said]) => t.replace(name, '<leftover>-<random>').replace(said, '(pid <leftover>)'),
     forms.reduce((t, form) => t.split(form).join('<run>'), text).replace(tempName, '<pid>-<random>'));
   const field = new RegExp(`("pid":\\s*)${pid}(?![0-9])`, 'g');
+  // A Linux owner stamp (lib/process-owner.js ownerStamp) also carries the process's pid namespace and its boot id and start ticks
+  // after `platform` — `"platform":"linux","ns":"pid:[4026531836]","start":"<boot id>:25548"` — which are each route's own child's,
+  // as its pid is. They are dropped, with their comma, so a stamp reads as it does on every other system.
+  const owner = (text) => text.replace(field, '$1<pid>')
+    .replace(/,\s*"ns":\s*"pid:\[\d+\]"/g, '')
+    .replace(/,\s*"start":\s*"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}:\d+"/gi, '');
   const strings = (v, fn) => {
     if (typeof v === 'string') return fn(v);
     if (v && typeof v === 'object' && Object.keys(v).length === 1 && typeof v.base64 === 'string') return v;
@@ -84,11 +97,11 @@ function normalised(run, pid, seen, leftovers = []) {
     ...seen,
     stdout: strings(seen.stdout, local),
     stderr: strings(seen.stderr, local),
-    temp: strings(seen.temp, (text) => local(text).replace(field, '$1<pid>')),
+    temp: strings(seen.temp, (text) => owner(local(text))),
     home: strings(seen.home, local),
     // The lease's lock and the tombstone's `teardowns` entry (workspace), and a temp workspace's owner file (temp), carry the
     // process id as a `"pid":` field.
-    workspace: strings(seen.workspace, (text) => local(text).replace(field, '$1<pid>')),
+    workspace: strings(seen.workspace, (text) => owner(local(text))),
   };
 }
 
