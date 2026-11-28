@@ -21,6 +21,7 @@ const { makeTempDir } = require('./temp-dirs.js');
 const { runSet, PHASES, THEME_PHASES, SETS, storedFor, captureText, recordingFile, sidecarFile, readSidecar } = require('./replay-lifecycle.js');
 const { parseSchedule } = require('./schedule-replay.js');
 const { checkInvariants, classifyChange } = require('./replay-trace.js');
+const { isRecordedTrace } = require('./seeded-names.js');
 const { GOLDEN_DIR } = require('./golden.js');
 const { recordingsSkip } = require('./recordings-dir.js');
 
@@ -80,7 +81,7 @@ function replaySetTests(set, { family = 'lifecycle', route = 'older' } = {}) {
         assert.equal(stagedRenames(result.text), 0, `${set} ${phase}: app.read's staging renames no swap folder into the staging folder`);
         assert.equal(stagedRenames(stored[phase].trace), stagedTrees(result.text), `${set} ${phase}: each tree app.read stages is one rename in the recording`);
         assert.equal(withoutStagingInternals(result.text), withoutStagingInternals(stored[phase].trace), `${set} ${phase}: beyond the staging folder's internals, the trace differs from the older read's recording`);
-      } else if (result.text !== stored[phase].trace) {
+      } else if (!isRecordedTrace(stored[phase].trace, result.text)) {
         const verdict = classifyChange(stored[phase].trace, result.text);
         assert.fail([
           `${set} ${phase}: the trace differs from ${recordingFile(phase, stored[phase].set, 'trace')} (${verdict.kind}):`,

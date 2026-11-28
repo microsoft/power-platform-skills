@@ -14,6 +14,7 @@ const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { recordingsDir, recordingsSkip } = require('./helpers/recordings-dir.js');
 const { renderTrace, outcomeText, masker, checkInvariants, classifyChange, INVARIANTS } = require('./helpers/replay-trace.js');
+const { isRecordedTrace } = require('./helpers/seeded-names.js');
 
 const ORG = 'https://contoso.crm.dynamics.com/api/data/v9.2';
 const ok = (req) => Promise.resolve({ statusCode: 200, headers: {}, body: JSON.stringify({ asked: req.url }) });
@@ -282,6 +283,18 @@ test('a path under the root prints as on Windows, where the recordings were made
   assert.equal(masker({ root: '/tmp/run-1' })('"/tmp/run-1/download/app-spec.json" in /tmp/run-1'), '"<root>\\download\\app-spec.json" in <root>');
   // A path elsewhere keeps its slashes.
   assert.equal(masker({ root: '/tmp/run-1' })('/usr/bin/az'), '/usr/bin/az');
+});
+
+test('off Windows a seeded hidden name is compared by the order it appears in, not by where in the seeded stream it was drawn', () => {
+  const swap = (outer, inner, last = inner) => `file write d/.download-pages.<pid>.${outer}.tmp/.pages-replace.<pid>.${inner}.tmp/new/p #1\nfile rename d/.pages-replace.<pid>.${last}.tmp -> d/pages\n`;
+  const recorded = swap('0f2259de', '75c91629');
+  assert.equal(isRecordedTrace(recorded, swap('eedee40f', '2259de75'), 'linux'), true);
+  assert.equal(isRecordedTrace(recorded, swap('eedee40f', '2259de75'), 'win32'), false, 'on Windows the stream position is pinned');
+  assert.equal(isRecordedTrace(recorded, recorded, 'win32'), true);
+  // Two names that were one, or one name that was two, still differ; so does anything but the hex.
+  assert.equal(isRecordedTrace(recorded, swap('eedee40f', 'eedee40f'), 'linux'), false);
+  assert.equal(isRecordedTrace(recorded, swap('eedee40f', '2259de75', 'aaaaaaaa'), 'linux'), false);
+  assert.equal(isRecordedTrace(recorded, swap('eedee40f', '2259de75').replace('#1', '#2'), 'linux'), false);
 });
 
 // ---- the trace keeps what the identity leaves out -----------------------------------------------------------------------------------
