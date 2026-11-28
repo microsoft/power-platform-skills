@@ -1768,9 +1768,17 @@ function normalizerOf(run) {
     const hit = under(s, temps) || under(s, roots);
     return hit ? hit[0] + pids(hit[1]) : pids(s);
   };
+  // A Linux owner stamp (lib/process-owner.js ownerStamp) carries two fields no other system writes, after `platform`:
+  //   {"v":1,"pid":4242,"at":…,"host":"oracle-host","platform":"linux","ns":"pid:[4026531836]","start":"<boot id>:9822","rnd":"x"}
+  // the pid namespace and the process's boot id and start ticks, which differ from run to run. They are dropped, with their comma,
+  // so a run on Linux records the text (and so the bytes and hash) a run elsewhere does. Only those exact value shapes are dropped,
+  // at any level of JSON escaping, as for `pid` and `platform`; SCOPE.normalized is in every recording's header, so it is not
+  // changed to name them.
   const text = (t) => String(t)
     .replace(/(\\*"pid\\*"\s*:\s*)-?\d+/g, '$1<pid>')
-    .replace(/(\\*"platform\\*"\s*:\s*\\*")[^"\\]*(\\*")/g, '$1<platform>$2');
+    .replace(/(\\*"platform\\*"\s*:\s*\\*")[^"\\]*(\\*")/g, '$1<platform>$2')
+    .replace(/,\s*\\*"ns\\*"\s*:\s*\\*"pid:\[\d+\]\\*"/g, '')
+    .replace(/,\s*\\*"start\\*"\s*:\s*\\*"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}:\d+\\*"/gi, '');
   // A path a command prints (`read "C:\\…\\run\\app\\.maker-workspace\\build-status.json" for the current step`): any of
   // the folders, written with either separator, then the rest of the path up to a space, quote or line end.
   const rootText = [...temps.map(([abs]) => abs), ...rootsOf(run.dirs, run.pluginDir, host.privateTemp).map(([abs]) => abs)]

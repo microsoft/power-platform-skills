@@ -441,3 +441,21 @@ test('recording twice gives the same bytes', { skip }, (t) => {
     assert.ok(fs.readFileSync(path.join(work, 'first', 'teardown', file)).equals(fs.readFileSync(path.join(work, 'second', 'teardown', file))), `${file} differs between two recordings`);
   }
 });
+
+// A Linux owner stamp (lib/process-owner.js ownerStamp) adds the pid namespace and the process's start, both different from run to run;
+// the recording of a lock left in the run folder, and of one written as it runs, is the one a run on any other system makes.
+test('a lock stamped on Linux records the text, bytes and hash of the same lock stamped elsewhere', (t) => {
+  const recordOf = (stamp) => {
+    const work = tempDir(t, 'linux-stamp');
+    const dirs = Object.fromEntries(['run', 'temp', 'home', 'bin', 'work'].map((d) => [d, path.join(work, d)]));
+    for (const d of Object.values(dirs)) fs.mkdirSync(d);
+    for (const s of ['stdout', 'stderr']) { dirs[s] = path.join(work, `${s}.txt`); fs.writeFileSync(dirs[s], ''); }
+    const text = JSON.stringify({ v: 1, pid: 4242, at: 1735689600000, host: 'oracle-host', ...stamp, rnd: 'workspace-take' });
+    fs.writeFileSync(path.join(dirs.run, 'apply-snapshot.lock'), text);
+    const events = [{ ev: 'host', pid: 4242 }, { ev: 'mark', op: 'writeFileSync', path: path.join(dirs.run, 'apply-snapshot.lock'), data: { text } }];
+    return recorder.oracleLines({}, { events, dirs, azCalls: [], exit: { status: 0 } }).split('\n').slice(1).filter((l) => !/"ev":"(temp|home)-left"/.test(l)).join('\n');
+  };
+  const elsewhere = recordOf({ platform: 'win32' });
+  assert.match(elsewhere, /"ev":"file","path":"<run>\/apply-snapshot\.lock"/);
+  assert.equal(recordOf({ platform: 'linux', ns: 'pid:[4026531836]', start: '7357b5af-0481-471b-9963-32dd95a57198:9822' }), elsewhere);
+});
