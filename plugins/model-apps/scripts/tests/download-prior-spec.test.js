@@ -199,7 +199,9 @@ test('a hard-linked spec swapped for a link after it was captured: the warning n
 // any spec that cannot be read whole, never drops its pins nor reads a file it did not list.
 const transitions = {
   'gains a second name after it was listed': { stage: 'listed', act: (file, elsewhere) => fs.linkSync(file, path.join(elsewhere, 'twin.json')) },
-  'is replaced by a symbolic link after it was listed': { stage: 'looked', act: (file, elsewhere) => { fs.rmSync(file); fs.symlinkSync(path.join(elsewhere, 'other.json'), file, 'file'); } },
+  // Moved away rather than removed: on Windows a removed file the read still holds open keeps its name until that handle closes
+  // where Node removes without POSIX semantics (Node 20), so the link could not be made in its place; a moved one frees the name at once.
+  'is replaced by a symbolic link after it was listed': { stage: 'looked', act: (file, elsewhere) => { fs.renameSync(file, path.join(elsewhere, 'moved.json')); fs.symlinkSync(path.join(elsewhere, 'other.json'), file, 'file'); } },
   'is a symbolic link replaced by a regular file after it was listed': { link: true, stage: 'looked', act: (file) => { fs.rmSync(file); fs.writeFileSync(file, `${JSON.stringify({ languageCode: 1031 })}\n`); } },
 };
 // The capture of an ordinary earlier spec in `out` with `act` run at `stage` of its read; null when this platform cannot make a link.
