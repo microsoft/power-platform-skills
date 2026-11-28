@@ -7,6 +7,7 @@ const path = require('node:path');
 const { execFileSync, spawn } = require('node:child_process');
 const { pluginTestFiles, sdkTestSpec, summarize, runPluginSuite, reportStrayFolders, withTempDir } = require('../run-tests.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { shardOption, filesOfShard } = require('./helpers/test-shard.js');
 const { reportAzCalls, installAzGuard, runGuardedTestSuite, withCmdInPathext, assertNoPathDelimiter, assertResolves, guardedEnv, shimFor, assertQuotable } = require('./helpers/az-guard.js');
 const { PREVIOUS_RELEASE, BUNDLE_PATH } = require('./helpers/previous-bundle.js');
 
@@ -46,6 +47,44 @@ test('pluginTestFiles descends into subdirectories (a nested suite must not be s
     path.join('scripts', 'tests', 'top.test.js'),
   ]);
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+// CI runs the suite in parts (run-tests.js --shard, helpers/test-shard.js), one job each. The parts of one total must together run
+// every file exactly once: a file dealt to no part, or to two, would be dropped or run twice without any job noticing.
+test('the parts of one total share no file and together hold every file of the real suite, each in the suite\'s order', () => {
+  const files = pluginTestFiles(path.join(__dirname));
+  for (const total of [1, 2, 3, 4, 7]) {
+    const parts = Array.from({ length: total }, (_, at) => filesOfShard(files, { index: at + 1, total }));
+    assert.ok(parts.every((part) => part.length > 0), `every part of ${total} has files`);
+    assert.strictEqual(parts.flat().length, files.length, `the parts of ${total} hold as many files as the suite`);
+    assert.deepStrictEqual([...parts.flat()].sort(), [...files].sort(), `and the same files (${total})`);
+    for (const part of parts) assert.deepStrictEqual(part, files.filter((file) => part.includes(file)));
+  }
+  // Dealt round-robin, as Node's own --test-shard does: files next to each other land in different parts.
+  assert.deepStrictEqual(filesOfShard(['a', 'b', 'c', 'd', 'e'], { index: 2, total: 2 }), ['b', 'd']);
+  assert.deepStrictEqual(filesOfShard(['a', 'b', 'c', 'd', 'e'], { index: 1, total: 2 }), ['a', 'c', 'e']);
+  assert.strictEqual(filesOfShard(files, null), files, 'no part asked for: the whole suite');
+});
+
+test('--shard takes one <index>/<total> with the index from 1 to the total, and anything else that names it is a usage error', () => {
+  assert.deepStrictEqual(shardOption([]), { shard: null });
+  assert.deepStrictEqual(shardOption(['--with-sdk', 'sdk']), { shard: null });
+  assert.deepStrictEqual(shardOption(['--shard=1/4']), { shard: { index: 1, total: 4 } });
+  assert.deepStrictEqual(shardOption(['--with-sdk', 'sdk', '--shard=4/4']), { shard: { index: 4, total: 4 } });
+  const malformed = [['--shard'], ['--shard', '1/4'], ['--shard=0/4'], ['--shard=5/4'], ['--shard=1/0'], ['--shard=01/4'], ['--shard=1'],
+    ['--shard=a/b'], ['--shard=-1/4'], ['--shard=1/4 '], ['--shard=1/4', '--shard=2/4']];
+  for (const args of malformed) {
+    assert.deepStrictEqual(shardOption(args), { error: 'Usage: node scripts/run-tests.js [--shard=<index>/<total>] [--with-sdk <sdk-repo-path>]' }, args.join(' '));
+  }
+});
+
+// A malformed part must stop the run before the suite starts: run as a whole suite, or as no files, a job would pass or fail on the wrong files.
+// The bare `--with-sdk` is a usage error of its own, checked after this one: a runner that did not read --shard stops there (with the
+// other usage line) instead of running the whole suite inside this test.
+test('run-tests.js refuses a part past the total with the usage line and exit code 2, before anything else, and runs no test', () => {
+  const result = require('node:child_process').spawnSync(process.execPath, [path.join(__dirname, '..', 'run-tests.js'), '--shard=5/4', '--with-sdk'], { encoding: 'utf8', timeout: 60000 });
+  assert.ifError(result.error);
+  assert.deepStrictEqual([result.status, result.stdout, result.stderr], [2, '', 'Usage: node scripts/run-tests.js [--shard=<index>/<total>] [--with-sdk <sdk-repo-path>]\n']);
 });
 
 test('sdkTestSpec resolves the package dir and reports presence', () => {
@@ -390,6 +429,8 @@ test('the stand-in is a /bin/sh script of mode 0755 that execs node with every a
 // failure. This is a text assertion rather than a YAML parse because the repo ships no YAML
 // dependency and the properties that matter are all line-level.
 const WORKFLOW = path.resolve(__dirname, '..', '..', '..', '..', '.github', 'workflows', 'model-apps-script-tests.yml');
+// The step that runs the suite: the plugin's own test command, for the part of the suite its matrix entry names, of `total`.
+const SUITE_RUN = /^ {14}run: node scripts\/run-tests\.js --shard=\$\{\{ matrix\.shard \}\}\/(\d+)[ \t]*$/m;
 // The one exception: the sources this plugin ships physical copies of. A change to one is NOT
 // unrelated — telemetry-lib-copy.test.js fails when a copy drifts from its source, and it should
 // fail in the PR that edited the source, not in the next model-apps PR, whose author did not cause it.
@@ -529,7 +570,7 @@ test('the model-apps CI workflow runs the suite once with pinned TypeScript and 
   // is the plugin's own command.
   const commit = /git fetch --no-tags --depth=1 origin ([0-9a-f]{40})\b/.exec(job);
   assert.ok(commit, 'the released lexer is fetched by a full commit hash');
-  assert.match(job, /^ {14}run: node scripts\/run-tests\.js[ \t]*$/m, 'the plugin\'s own test command runs');
+  assert.match(job, SUITE_RUN, 'the plugin\'s own test command runs');
   assert.match(job, /^ {14}working-directory: plugins\/model-apps[ \t]*$/m, 'from the plugin\'s directory');
   // Where the history has that commit, it must be the release: a hash that names another commit would compare
   // the lexer with the wrong one. (A shallow clone, which is what CI has, does not have it; the job fetches it.)
@@ -554,7 +595,7 @@ test('the model-apps CI workflow gives every suite run the previous release\'s S
     assert.ok(fetchAt >= 0, `${id} fetches the previous release (${PREVIOUS_RELEASE}) by its hash`);
     assert.ok(job.includes(`git cat-file blob FETCH_HEAD:${BUNDLE_PATH} > "$RUNNER_TEMP/previous-cds-maker-sdk.cjs"`), `${id} extracts its bundle under RUNNER_TEMP`);
     assert.match(job, /echo "MODEL_APPS_PREVIOUS_BUNDLE=\$RUNNER_TEMP\/previous-cds-maker-sdk\.cjs" >> "\$GITHUB_ENV"/, `${id} names it to the later steps`);
-    assert.ok(fetchAt < job.search(/^ {14}run: node scripts\/run-tests\.js[ \t]*$/m), `${id} fetches it before the suite runs`);
+    assert.ok(fetchAt < job.search(SUITE_RUN), `${id} fetches it before the suite runs`);
   }
 });
 
@@ -570,7 +611,7 @@ test('the model-apps CI workflow gives every suite run the release before this o
     assert.ok(fetchAt >= 0, `${id} fetches the release (${DOWNGRADE_RELEASE}) by its hash`);
     assert.ok(job.includes('git archive -o "$RUNNER_TEMP/model-apps-downgrade.tar" FETCH_HEAD plugins/model-apps/.plugin/plugin.json plugins/model-apps/scripts/lib plugins/model-apps/scripts/vendor'), `${id} extracts its manifest and code under RUNNER_TEMP`);
     assert.match(job, /echo "MODEL_APPS_DOWNGRADE_SCRIPTS=\$RUNNER_TEMP\/model-apps-downgrade\/plugins\/model-apps\/scripts" >> "\$GITHUB_ENV"/, `${id} names it to the later steps`);
-    assert.ok(fetchAt < job.search(/^ {14}run: node scripts\/run-tests\.js[ \t]*$/m), `${id} fetches it before the suite runs`);
+    assert.ok(fetchAt < job.search(SUITE_RUN), `${id} fetches it before the suite runs`);
   }
 });
 
@@ -617,6 +658,26 @@ test('the model-apps CI workflow runs the eval job on every system and Node vers
   assert.match(evals, /^ {12}fail-fast: false[ \t]*$/m, 'and one entry that fails does not cancel the others');
   assert.deepStrictEqual(matrixList(oracles, 'node'), matrixList(suite, 'node'), 'the lexer oracles run on every Node version');
   assert.match(oracles, /^ {18}node-version: \$\{\{ matrix\.node \}\}[ \t]*$/m);
+});
+
+// One job could not run the whole suite inside its time limit on a hosted Windows runner, so each job that runs it runs one part of it
+// (run-tests.js --shard). The parts of a system / Node version cell must be 1 to N of the same N, or a file runs in no job of that cell
+// (or in two), and the POSIX re-run, which is not split, runs once a cell.
+test('the model-apps CI workflow runs every test file exactly once a cell: the suite jobs run parts 1 to N of N, and the POSIX re-run once', () => {
+  const wf = fs.readFileSync(WORKFLOW, 'utf8');
+  for (const id of ['test-model-apps-scripts', 'test-model-apps-lexer-oracles']) {
+    const job = workflowJob(wf, id);
+    const runs = job.split('\n').filter((line) => /run-tests\.js/.test(line) && /^ {14}run:/.test(line));
+    assert.strictEqual(runs.length, 1, `${id} runs the suite once`);
+    const run = SUITE_RUN.exec(job);
+    assert.ok(run, `${id} runs the part its matrix entry names`);
+    const total = Number(run[1]);
+    assert.deepStrictEqual(matrixList(job, 'shard'), Array.from({ length: total }, (_, at) => String(at + 1)), `${id}'s parts are 1 to ${total}`);
+    assert.match(job, new RegExp(`^ {8}name: ${id} \\(.*part \\$\\{\\{ matrix\\.shard \\}\\} of ${total}\\)[ \\t]*$`, 'm'), `${id}'s name says which part`);
+  }
+  const suite = workflowJob(wf, 'test-model-apps-scripts');
+  const posix = suite.slice(suite.indexOf('- name: run-model-apps-posix-cells'));
+  assert.match(posix, /^ {14}if: runner\.os != 'Windows' && matrix\.shard == 1[ \t]*$/m, 'the POSIX re-run runs in the first part of a cell only');
 });
 
 // --- committed lock files must not carry a registry URL ---------------------------------------

@@ -672,6 +672,7 @@
       "scripts/teardown-model-app.js": 8,
       "scripts/tests/helpers/az-guard.js": 2,
       "scripts/tests/helpers/node-test-suite.js": 2,
+      "scripts/tests/helpers/test-shard.js": 0,
       "scripts/verify-model-app.js": 8,
       "scripts/write-app-spec-doc.js": 8,
       "scripts/write-page-plan.js": 4

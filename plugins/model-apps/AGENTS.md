@@ -5881,6 +5881,9 @@ When you do go direct, all four of these apply:
 # Plugin unit suite only (node:test):
 node scripts/run-tests.js
 
+# One part of it, as each CI job runs it (here the second of four; the four together run every file once):
+node scripts/run-tests.js --shard=2/4
+
 # Plugin suite + the vendored SDK's Jest suite (Node 20):
 NODE20_BIN=/path/to/node20/bin node scripts/run-tests.js --with-sdk /path/to/sdk-repo
 ```

@@ -1,20 +1,19 @@
 #!/usr/bin/env node
 'use strict';
-// One-command regression gate for model-apps. Runs the full plugin node:test suite and, with
-// `--with-sdk <sdk-repo-path>`, the vendored SDK's Jest suite under Node 20 (the canvas native module
-// is built for the Node-20 ABI; the default Node fails to load it). Prints a combined PASS/FAIL and
-// exits non-zero on any failure — the "did I break anything?" gate to run before every commit.
-// The plugin suite runs in a temporary folder of its own, and the run also fails when a test leaves
-// a file or folder in it, or makes a `.maker-workspace` in the plugin's own folder, which is the
-// folder the suite runs in (runPluginSuite, below). That one is removed again only when it is empty:
-// what is in it may be another process's, and the run deletes nothing it cannot show to be its own.
+// One-command regression gate for model-apps. Runs the full plugin node:test suite (or, with `--shard=<index>/<total>`, one part of it, as each CI job
+// does: tests/helpers/test-shard.js) and, with `--with-sdk <sdk-repo-path>`, the vendored SDK's Jest suite under Node 20 (the canvas native module is
+// built for the Node-20 ABI; the default Node fails to load it). Prints a combined PASS/FAIL and exits non-zero on any failure — the "did I break
+// anything?" gate to run before every commit. The plugin suite runs in a temporary folder of its own, and the run also fails when a test leaves a file or
+// folder in it, or makes a `.maker-workspace` in the plugin's own folder, which is the folder the suite runs in (runPluginSuite, below). That one is
+// removed again only when it is empty: what is in it may be another process's, and the run deletes nothing it cannot show to be its own.
 //
 // Usage:
-//   node scripts/run-tests.js                       # plugin suite only
+//   node scripts/run-tests.js [--shard=2/4]         # plugin suite only (or the second of its four parts)
 //   node scripts/run-tests.js --with-sdk <sdk-repo>
 //   NODE20_BIN=C:/path/to/node20/dir node scripts/run-tests.js --with-sdk <sdk-repo>
 
 const { runGuardedTestSuite, reportAzCalls } = require('./tests/helpers/az-guard.js');
+const { shardOption, filesOfShard } = require('./tests/helpers/test-shard.js');
 const { spawnResultSync, withPathFirst } = require('./lib/process-runner.js');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -148,6 +147,8 @@ function withTempDir(env, dir) {
 
 function main(argv) {
   const args = argv.slice(2);
+  const { shard, error: shardError } = shardOption(args);
+  if (shardError) { process.stderr.write(`${shardError}\n`); return 2; }
   const sdkIdx = args.indexOf('--with-sdk');
   const sdkPath = sdkIdx > -1 && args[sdkIdx + 1] && !args[sdkIdx + 1].startsWith('--') ? args[sdkIdx + 1] : null;
   if (sdkIdx > -1 && !sdkPath) {
@@ -159,11 +160,10 @@ function main(argv) {
   const pluginRoot = path.join(__dirname, '..');
   const results = [];
 
-  // 1) Plugin suite (current Node).
-  // The engine's own tests (engine/tests) run in the same suite: a test folder the runner does not walk never runs.
+  // 1) Plugin suite (current Node), with the engine's own tests (engine/tests): a test folder the runner does not walk never runs.
   const engineTests = path.join(pluginRoot, 'engine', 'tests');
-  const files = [...pluginTestFiles(path.join(__dirname, 'tests')), ...(fs.existsSync(engineTests) ? pluginTestFiles(engineTests, path.join('engine', 'tests')) : [])];
-  process.stdout.write(`\n=== plugin node:test (${files.length} files) ===\n`);
+  const files = filesOfShard([...pluginTestFiles(path.join(__dirname, 'tests')), ...(fs.existsSync(engineTests) ? pluginTestFiles(engineTests, path.join('engine', 'tests')) : [])], shard);
+  process.stdout.write(`\n=== plugin node:test (${files.length} files${shard ? `, part ${shard.index} of ${shard.total}` : ''}) ===\n`);
   const plugin = runPluginSuite(files, { cwd: pluginRoot });
   results.push({ name: 'plugin node:test', ok: plugin.status === 0 });
   // What follows is this process's own report, and `process.exit(main())` follows it at once: blocking writes put it in the

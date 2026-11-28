@@ -81,11 +81,13 @@ concurrency:
 
 jobs:
     test-model-apps-scripts:
-        name: test-model-apps-scripts (${{ matrix.os }}, node ${{ matrix.node }})
+        name: test-model-apps-scripts (${{ matrix.os }}, node ${{ matrix.node }}, part ${{ matrix.shard }} of 4)
         runs-on: ${{ matrix.os }}
-        # The suite takes 8-15 minutes on Linux and macOS and up to about 20 on Windows, where Node 20 is the
-        # slowest and has been cancelled at a 20-minute limit while passing. A test that hangs (a child
-        # process waiting on stdin, say) would otherwise hold the job for the six-hour default.
+        # On a hosted runner, which has few cores, the whole suite takes about 40 minutes on Linux, 50 on macOS and an hour on
+        # Windows: one job a cell was cancelled at this limit half way through. So each system / Node version cell runs it in
+        # four parts side by side (`shard` below; run-tests.js --shard deals the sorted file list round-robin, so the four parts
+        # of a cell together run every file exactly once), each about a quarter of that. A test that hangs (a child process
+        # waiting on stdin, say) would otherwise hold the job for the six-hour default.
         timeout-minutes: 30
         # Defense-in-depth: opt this CI job out of telemetry transmission so a test
         # that forgets to isolate emission can never POST to a real collector. The
@@ -105,6 +107,11 @@ jobs:
                 node:
                     - 20
                     - 22
+                shard:
+                    - 1
+                    - 2
+                    - 3
+                    - 4
         steps:
             - name: checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -150,13 +157,14 @@ jobs:
             - name: run-model-apps-script-tests
               shell: bash
               working-directory: plugins/model-apps
-              run: node scripts/run-tests.js
+              run: node scripts/run-tests.js --shard=${{ matrix.shard }}/4
 
             # The tests that skip on Windows (signals, file modes, uid checks) are meant for these cells, and node:test counts
             # a skipped test as a pass. posix-cells.js re-runs the files that hold them (its list is checked against every test
-            # file by posix-cells.test.js) and fails when one of them was skipped, not run, todo or failed here.
+            # file by posix-cells.test.js) and fails when one of them was skipped, not run, todo or failed here. Once a cell:
+            # in its first part.
             - name: run-model-apps-posix-cells
-              if: runner.os != 'Windows'
+              if: runner.os != 'Windows' && matrix.shard == 1
               shell: bash
               working-directory: plugins/model-apps
               run: node scripts/tests/posix-cells.js
@@ -228,9 +236,10 @@ jobs:
     # CI. This job installs them for the test run only, outside the plugin (which ships no dependencies), at
     # exact versions, so a new parser release can never turn a green run red without a commit.
     test-model-apps-lexer-oracles:
-        name: test-model-apps-lexer-oracles (node ${{ matrix.node }})
+        name: test-model-apps-lexer-oracles (node ${{ matrix.node }}, part ${{ matrix.shard }} of 4)
         runs-on: ubuntu-latest
-        # The sweeps and the differential take a few minutes on top of the suite.
+        # The sweeps and the differential take a few minutes on top of the suite, which runs in four parts here too (see
+        # test-model-apps-scripts above).
         timeout-minutes: 30
         env:
             POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: "1"
@@ -245,6 +254,11 @@ jobs:
                 node:
                     - 20
                     - 22
+                shard:
+                    - 1
+                    - 2
+                    - 3
+                    - 4
         steps:
             - name: checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -309,7 +323,7 @@ jobs:
             - name: run-model-apps-script-tests-with-parsers
               shell: bash
               working-directory: plugins/model-apps
-              run: node scripts/run-tests.js
+              run: node scripts/run-tests.js --shard=${{ matrix.shard }}/4
 
     # The build route's live parity recordings (scripts/tests/route-parity.live.js): every route-oracle scenario recorded on today's
     # route and twice on the engine route, the backoff scenarios, the cold helper launch's probes and the epoch holds — a few hundred

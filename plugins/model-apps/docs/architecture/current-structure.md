@@ -50,12 +50,12 @@ can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeS
 - Modules that require the SDK directly: 2
   - `scripts/host/node-command-run.js`
   - `scripts/lib/sdk-bundle.js`
-- Modules whose require closure reaches the SDK: 57 of 663
+- Modules whose require closure reaches the SDK: 57 of 664
 
 ## Coupling at a glance
 
 - Require cycles: 3 strongly connected group(s), 10 modules, 14 requires inside them.
-- Modules whose require closure reaches no hard I/O built-in: 436 of 663.
+- Modules whose require closure reaches no hard I/O built-in: 437 of 664.
 
 [guardrails.md](guardrails.md) explains how these numbers are measured and kept from growing.
 

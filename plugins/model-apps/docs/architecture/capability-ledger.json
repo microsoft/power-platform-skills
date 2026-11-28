@@ -1070,11 +1070,12 @@
     "run-tests.js": {
       "servedBy": ["script:run-tests.js"],
       "profile": [],
-      "sourceFlags": ["with-sdk"],
+      "sourceFlags": ["with-sdk", "shard"],
       "notFlags": [],
       "tests": ["scripts/tests/run-tests.test.js", "scripts/tests/golden/cli-run-tests.json"],
       "passedBy": {
-        "--with-sdk": "scripts/tests/golden/cli-run-tests.json"
+        "--with-sdk": "scripts/tests/golden/cli-run-tests.json",
+        "--shard": "scripts/tests/run-tests.test.js"
       },
       "untestedFlags": [],
       "note": "Never probed: running it runs the suite."
