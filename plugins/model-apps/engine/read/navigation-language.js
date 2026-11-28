@@ -16,18 +16,22 @@ const ORG_LANGUAGE_QUERY = 'organizations?$select=languagecode&$top=1';
 /**
  * The organization's base language (LCID) from `request()`, which answers `{ status, data }` for every HTTP response; null when
  * it could not be determined. Fail-soft: a thrown request, a non-2xx (an error envelope would otherwise read as "no rows"), or an
- * answer with no valid LCID is null.
+ * answer with no valid LCID is null. `failed(why)`, when given, is told why no row could be read — the transport's error,
+ * `HTTP <status>`, or a 2xx that is not the organization rows — so its caller can say the environment was not reached or did not
+ * answer, rather than that it names no language. A row that was read, whatever it holds, is no failed read and is not reported.
  */
-async function orgLanguageCode(request, { strict = false } = {}) {
+async function orgLanguageCode(request, { strict = false, failed } = {}) {
+  const fail = (why) => { if (typeof failed === 'function') failed(why); return null; };
   try {
     const res = await request();
-    if (!res || res.status < 200 || res.status >= 300) return null;
-    const row = res.data && Array.isArray(res.data.value) ? res.data.value[0] : null;
+    if (!res || res.status < 200 || res.status >= 300) return fail(res ? `HTTP ${res.status}` : 'no answer');
+    if (!res.data || !Array.isArray(res.data.value)) return fail(`HTTP ${res.status} without the organization rows`);
+    const row = res.data.value[0] || null;
     // `strict`: only the JSON number the Web API answers for an Edm.Int32 — Number() would read `true` as 1 and "0x409" as 1033.
     const lcid = row && (strict && typeof row.languagecode !== 'number' ? NaN : Number(row.languagecode));
     return Number.isInteger(lcid) && lcid > 0 && lcid <= 65535 ? lcid : null;
-  } catch {
-    return null;
+  } catch (err) {
+    return fail((err && err.message) || String(err));
   }
 }
 

@@ -51,7 +51,7 @@ const { commandStateAuthorizationKeys } = require('./lib/command-state-contract.
 const { commandStateMode, createCommandStatePublicationObserver } = require('./lib/command-state-run.js');
 const { RETRY, judgeFailure, retryPolicyFor, throttleAskOf, publishLockRefusalOf, causeChain } = require('./lib/retry-policy.js');
 const { makeThrottleBudget, waitDoesNotFit } = require('../engine/transport/throttle-budget.js');
-const { workspaceBindingError, probeWorkspaceBindingNote } = require('./lib/workspace-binding.js');
+const { workspaceBindingError, probeWorkspaceBindingNote, probeWorkspaceBindingError } = require('./lib/workspace-binding.js');
 const { parseArgs, validateFlags, readAliasedFlag, readJsonArg, emitResult, dataverseRequest, readProvisionedLanguages, readOrgLanguageCode, preflightAuth, dataverseOrigin } = require('./lib/dataverse-auth.js');
 const { openJournal } = require('./lib/build-journal.js');
 const { assertSafeOutputDir, assertPlainFileTarget, writeFileSafe } = require('./lib/safe-fs.js');
@@ -2100,7 +2100,7 @@ async function runBuildCommand(input) {
     if (auth.inconclusive) process.stderr.write(`⚠ ${auth.error}\n`);
   }
   const authoringLanguageCode = opts.apply
-    ? await resolveAuthoringLanguage({ envUrl: env, languageCode, spec, warn: (m) => process.stderr.write(`⚠ ${m}\n`), readOrg: (u) => readOrgLanguageCode(u, dataverseRead), provisionedLanguages: boot ? boot.bootstrap.provisionedLanguages : () => readProvisionedLanguages(env, dataverseRead) })
+    ? await resolveAuthoringLanguage({ envUrl: env, languageCode, spec, warn: (m) => process.stderr.write(`⚠ ${m}\n`), readOrg: (u, failed) => readOrgLanguageCode(u, dataverseRead, failed), refusedFirst: () => probeWorkspaceBindingError(require('./lib/maker-sdk.js'), { env, workspaceDir }), provisionedLanguages: boot ? boot.bootstrap.provisionedLanguages : () => readProvisionedLanguages(env, dataverseRead) })
     : undefined;
   // Reuse the SAME resolved value for the data-model phase instead of repeating the org read and the
   // provisioned-languages probe. A disagreement between the two would label columns in one language

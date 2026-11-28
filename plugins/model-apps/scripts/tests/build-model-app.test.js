@@ -215,10 +215,53 @@ test('language resolution ignores an invalid override and still honors a valid s
   assert.strictEqual(lc, 1031);
 });
 
+// A read that FAILED is no language the organization lacks: the environment was not reached, or did not answer with its organization row. The
+// stop says that, names the environment and the cause, and sends the maker to --env, the sign-in and the network — not to --language-code,
+// which would only carry the build to its next request to the same environment.
+const unreadableLanguage = (env, cause) => (err) => err.code === 'LANGUAGE_UNRESOLVED' && err.transient === false
+  && err.message === `could not read the organization's base language from ${env} (${cause}); the environment could not be reached or did not answer with its organization row, so nothing was written. Check --env, the sign-in and the network, then run again.`;
+
 test('language resolution refuses when org-language discovery fails, naming the cause', async () => {
   await assert.rejects(async () => {
     await resolveLanguageCode({ provision: { queryRecords: async () => { throw new Error('boom'); } }, spec: {}, warn: () => {} });
-  }, unresolvedLanguage(/base language \(the organization read failed: boom\)/));
+  }, unreadableLanguage('the environment', 'boom'));
+});
+
+test('an apply that cannot read the base language says the environment was not reached or did not answer, names it and the cause, and does not ask for a language code', async () => {
+  const { resolveAuthoringLanguage } = require('../lib/entity-provision.js');
+  const { readOrgLanguageCode } = require('../lib/dataverse-auth.js');
+  const env = 'https://fabrikam.crm.dynamics.com';
+  const over = (request) => resolveAuthoringLanguage({ envUrl: env, spec: {}, warn: () => {}, readOrg: (url, failed) => readOrgLanguageCode(url, request, failed), provisionedLanguages: async () => null });
+  const notFound = 'Request failed: getaddrinfo ENOTFOUND fabrikam.crm.dynamics.com';
+  for (const [answer, cause] of [
+    [async () => { throw new Error(notFound); }, notFound],
+    [async () => { throw new Error('Request failed: connect ECONNREFUSED'); }, 'Request failed: connect ECONNREFUSED'],
+    [async () => ({ status: 401, data: null }), 'HTTP 401'],
+    [async () => ({ status: 403, data: { value: [{ languagecode: 1031 }] } }), 'HTTP 403'],
+    [async () => ({ status: 503, data: 'Service Unavailable' }), 'HTTP 503'],
+    [async () => ({ status: 200, data: '<html>sign in</html>' }), 'HTTP 200 without the organization rows'],
+  ]) await assert.rejects(over(answer), unreadableLanguage(env, cause), cause);
+  // The organization's row WAS read and names no usable language: that is still a missing language, and still says how to name one.
+  for (const value of [[], [{ languagecode: null }], [{ languagecode: 0 }], [{ languagecode: 'de-DE' }]]) {
+    await assert.rejects(over(async () => ({ status: 200, data: { value } })), unresolvedLanguage(/base language \(organization\.languagecode was missing or not a valid LCID\)/), JSON.stringify(value));
+  }
+  assert.strictEqual(await over(async () => ({ status: 200, data: { value: [{ languagecode: 1031 }] } })), 1031);
+});
+
+// The build's halt for a workspace folder of another environment comes when its SDK opens the folder, which is made with the language, so
+// after this read. A build that cannot read the language asks for that later stop first, and reports it in place of its own.
+test('a language refusal is preceded by the stop the build would meet later, when there is one; a read that succeeds, or verify\'s hook, never asks', async () => {
+  const halt = Object.assign(new Error('the build stopped: the workspace folder belongs to another environment'), { code: 'WORKSPACE_ORG_MISMATCH' });
+  let asked = 0;
+  const first = async () => { asked += 1; return halt; };
+  const failing = { queryRecords: async () => { throw new Error('HTTP 503'); } };
+  await assert.rejects(resolveLanguageCode({ provision: failing, spec: {}, refusedFirst: first }), (err) => err === halt);
+  await assert.rejects(resolveLanguageCode({ provision: { queryRecords: async () => [] }, spec: {}, refusedFirst: first }), (err) => err === halt);
+  assert.strictEqual(asked, 2);
+  await assert.rejects(resolveLanguageCode({ provision: failing, spec: {}, refusedFirst: async () => null }), unreadableLanguage('the environment', 'HTTP 503'));
+  assert.strictEqual(await resolveLanguageCode({ provision: { queryRecords: async () => [{ languagecode: 1036 }] }, spec: {}, refusedFirst: first }), 1036);
+  assert.strictEqual(await resolveLanguageCode({ provision: failing, spec: {}, refusedFirst: first, undetermined: () => null }), null);
+  assert.strictEqual(asked, 2);
 });
 
 // A caller that has to KNOW the language rather than choose one — `--verify`, holding an existing deployment to the language its labels were
@@ -247,7 +290,7 @@ test('language resolution lets a caller that must not guess take the failure, wi
   assert.strictEqual(await resolveLanguageCode({ provision: { queryRecords: async () => [{ languagecode: 1036 }] }, spec: {}, undetermined: unknown }), 1036);
   assert.deepStrictEqual(asked, []);
   // And a build that passes no hook refuses, typed, without a warning standing in for the refusal.
-  await assert.rejects(async () => { await resolveLanguageCode({ provision: { queryRecords: async () => { throw new Error('boom'); } }, spec: {}, warn: (m) => warnings.push(m) }); }, unresolvedLanguage(/boom/));
+  await assert.rejects(async () => { await resolveLanguageCode({ provision: { queryRecords: async () => { throw new Error('boom'); } }, spec: {}, warn: (m) => warnings.push(m) }); }, unreadableLanguage('the environment', 'boom'));
   assert.deepStrictEqual(warnings, []);
 });
 
@@ -3104,11 +3147,12 @@ test('every unresolved base language refuses, typed, not just the read-threw pat
     ['empty result set', { queryRecords: async () => [] }],
     ['null languagecode', { queryRecords: async () => [{ languagecode: null }] }],
     ['non-LCID languagecode', { queryRecords: async () => [{ languagecode: 'de-DE' }] }],
-    ['read threw', { queryRecords: async () => { throw new Error('boom'); } }],
   ];
   for (const [name, provision] of cases) {
     await assert.rejects(async () => { await resolveLanguageCode({ provision, spec: {}, warn: () => {} }); }, unresolvedLanguage(/base language/), name);
   }
+  const threw = { queryRecords: async () => { throw new Error('boom'); } };
+  await assert.rejects(async () => { await resolveLanguageCode({ provision: threw, spec: {}, warn: () => {} }); }, unreadableLanguage('the environment', 'boom'), 'read threw');
 });
 
 test('a successful org read does NOT warn', async () => {
@@ -3151,8 +3195,7 @@ test('an unreadable base language stops the build through the CLI path, before a
   try { outcome = await buildModelApp(desk, { apply: true, env: 'https://x' }, { sdk, warn: () => {} }); } catch (err) { outcome = err; }
   const words = outcome instanceof Error ? `${outcome.code} ${outcome.message}` : JSON.stringify(outcome);
   assert.ok(!(outcome && outcome.ok === true), 'a build whose label language is unknown must not report success');
-  assert.match(words, /base language \(the organization read failed: org read blocked\)/);
-  assert.match(words, /--language-code/);
+  assert.ok(unreadableLanguage('the environment', 'org read blocked')(outcome), words);
   assert.ok(!calls.some((c) => ['createTable', 'createColumn', 'createRelationship'].includes(c[0])), 'no schema is written');
 });
 

@@ -393,6 +393,36 @@ test('the dry run\'s probe is made read-only, disposed once asked, and gives no 
   assert.strictEqual(await probeWorkspaceBindingNote(refused, createNodeWorkspaceStorage(empty), ctx), null);
 });
 
+test('an apply that stops before it opens the app folder asks the folder for the halt it would meet there, writing nothing and sending nothing', async () => {
+  const { probeWorkspaceBindingError } = require('../lib/workspace-binding.js');
+  const real = require(FACTORY);
+  const requests = [];
+  const disposed = [];
+  const factory = { ...real, createMakerSdk: (options) => {
+    const sdk = real.createMakerSdk({ ...options, httpClient: inertClient(requests) });
+    const dispose = sdk.dispose;
+    return Object.assign(Object.create(sdk), { dispose: () => { disposed.push(true); dispose(); } });
+  } };
+  const foreign = await workspaceFor(WORKSPACE_ENV, undefined, { built: true });
+  const expected = workspaceBindingError(await mismatchFrom(foreign, RUN_ENV), { env: RUN_ENV, workspaceDir: foreign });
+  const before = treeOf(foreign);
+  const halt = await probeWorkspaceBindingError(factory, { env: RUN_ENV, workspaceDir: foreign });
+  assert.deepStrictEqual({ code: halt.code, message: halt.message }, { code: expected.code, message: expected.message });
+  assert.strictEqual(await probeWorkspaceBindingError(factory, { env: WORKSPACE_ENV, workspaceDir: foreign }), null, 'its own environment');
+  assert.deepStrictEqual(treeOf(foreign), before, 'nothing in the folder is touched');
+  const nowhere = path.join(tempDir('binding-halt-'), 'nowhere');
+  assert.strictEqual(await probeWorkspaceBindingError(factory, { env: RUN_ENV, workspaceDir: nowhere }), null, 'no folder yet');
+  assert.ok(!fs.existsSync(nowhere), 'and none is made');
+  const empty = tempDir('binding-halt-empty-');
+  assert.strictEqual(await probeWorkspaceBindingError(factory, { env: RUN_ENV, workspaceDir: empty }), null, 'no workspace yet');
+  assert.deepStrictEqual(fs.readdirSync(empty), [], 'and none is opened');
+  fs.writeFileSync(path.join(empty, 'manifest.json'), '{"instanceUrl": ');
+  assert.strictEqual((await probeWorkspaceBindingError(factory, { env: RUN_ENV, workspaceDir: empty })).code, 'WORKSPACE_MANIFEST_INVALID', 'a manifest the parser rejects');
+  assert.deepStrictEqual(requests, [], 'no request is sent');
+  assert.strictEqual(disposed.length, 5, 'every probe is disposed');
+  assert.strictEqual(await probeWorkspaceBindingError({ ...real, createMakerSdk: () => { throw new Error('no SDK'); } }, { env: RUN_ENV, workspaceDir: foreign }), null, 'a probe that cannot be made gives no halt');
+});
+
 test('the preview note: a folder that belongs to this environment, or has no workspace yet, gets none — and asking opens and writes nothing', async () => {
   const nowhere = path.join(tempDir('binding-note-'), 'nowhere');
   assert.strictEqual(await workspaceBindingNote(probeFor(nowhere, RUN_ENV), { env: RUN_ENV, workspaceDir: nowhere }), null);
@@ -591,6 +621,65 @@ test('build --apply against another environment\u2019s workspace halts before to
   assert.ok(!fs.existsSync(path.join(app.workspace, 'build-log.jsonl')) && !fs.existsSync(path.join(app.workspace, 'build-status.json')));
   assert.ok(sdkTempDirs.length >= 1 && sdkTempDirs.every((d) => d === app.workspace || !fs.existsSync(d)), 'the throwaway workspace the build made is removed again');
 });
+
+// --- an environment that cannot be reached ---------------------------------------------------------------
+
+// The build as it meets RUN_ENV when its host name does not resolve: the sign-in check cannot reach it (inconclusive, so it only warns) and
+// the base-language read throws the transport's error, through the real language resolution. The language read is counted; the SDK's
+// client sends nothing. On both routes: what is pinned here happens before the host is made.
+const UNREACHABLE = `Request failed: getaddrinfo ENOTFOUND ${new URL(RUN_ENV).hostname}`;
+function loadUnreachableBuild(argv, { route, requests = [], languageReads = [] }) {
+  const auth = loadCli(path.join(scriptsDir, 'lib', 'dataverse-auth.js')).exports;
+  const real = require(FACTORY);
+  return loadCli(path.join(scriptsDir, 'build-model-app.js'), {
+    argv,
+    env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
+    requires: {
+      ...(route === 'ambient' ? require('./helpers/ambient-build-route.js').ambientBuildRequires() : {}),
+      './lib/dataverse-auth.js': {
+        ...auth,
+        preflightAuth: async () => ({ ok: false, inconclusive: true, error: `the identity check could not reach ${RUN_ENV}: ${UNREACHABLE}` }),
+        readOrgLanguageCode: (url, _request, failed) => auth.readOrgLanguageCode(url, async () => { languageReads.push(url); throw new Error(UNREACHABLE); }, failed),
+      },
+      './lib/sdk-http-client.js': { createAzHttpClient: () => inertClient(requests), SQL_DEADLOCK_VICTIM: /Sql Number: 1205/ },
+      './lib/maker-sdk.js': { ...real, createMakerSdk: (options) => real.createMakerSdk({ ...options, httpClient: inertClient(requests) }) },
+    },
+  });
+}
+
+for (const route of ['ambient', 'engine']) {
+  test(`build --apply (${route} route) against an environment it cannot reach, from another environment\u2019s workspace, stops at the workspace halt and touches nothing`, async () => {
+    const app = appFolder();
+    await workspaceFor(WORKSPACE_ENV, app.workspace, { built: true });
+    const expected = workspaceBindingError(await mismatchFrom(app.workspace, RUN_ENV), { env: RUN_ENV, workspaceDir: app.workspace });
+    const before = treeOf(app.workspace);
+    const requests = [];
+    const languageReads = [];
+    const cli = loadUnreachableBuild(['--env', RUN_ENV, '--spec', `@${app.spec}`, '--apply'], { route, requests, languageReads });
+    await assert.rejects(cli.main(), (err) => {
+      assert.strictEqual(err.code, 'WORKSPACE_ORG_MISMATCH', err.message);
+      assert.strictEqual(err.message, expected.message, 'the halt an apply meets when it opens the folder');
+      return true;
+    });
+    assert.ok(!cli.stderr.join('').includes('base language'), cli.stderr.join(''));
+    assert.strictEqual(languageReads.length, 1, 'the identity and language reads are made as before; nothing else is asked');
+    assert.deepStrictEqual(requests, [], 'nothing is sent through an SDK');
+    assert.deepStrictEqual(treeOf(app.workspace), before, 'nothing is written into the foreign workspace');
+  });
+
+  test(`build --apply (${route} route) against an environment it cannot reach, from a fresh folder, says the environment could not be reached, not that a language code is missing`, async () => {
+    const app = appFolder();
+    const requests = [];
+    const cli = loadUnreachableBuild(['--env', RUN_ENV, '--spec', `@${app.spec}`, '--apply'], { route, requests });
+    await assert.rejects(cli.main(), (err) => {
+      assert.strictEqual(err.code, 'LANGUAGE_UNRESOLVED', err.message);
+      assert.strictEqual(err.message, `could not read the organization's base language from ${RUN_ENV} (${UNREACHABLE}); the environment could not be reached or did not answer with its organization row, so nothing was written. Check --env, the sign-in and the network, then run again.`);
+      return true;
+    });
+    assert.deepStrictEqual(requests, []);
+    assert.deepStrictEqual(treeOf(app.workspace), {}, 'the folder an --apply opens is left empty: no workspace is written');
+  });
+}
 
 // --- a dry run opens nothing --------------------------------------------------------------------------
 

@@ -58,16 +58,18 @@ async function checkProvisioned(lcid, source, provisionedLanguages) {
 
 // Dataverse label payloads must use an LCID the org actually has provisioned. Resolve an explicit
 // CLI override first, then an App Spec override, then the org's base `organization.languagecode`,
-// and only fall back to 1033 if discovery itself fails so an unrelated read error does not block
-// the whole build.
+// else refuse before anything is written (below).
 //
-// `undetermined(reason)` replaces that fallback for a caller that has to KNOW the language instead of
+// `undetermined(reason)` replaces that refusal for a caller that has to KNOW the language instead of
 // choosing one — `--verify`, which holds an existing deployment to the language its labels were
 // written in. For it a 1033 picked because the organization could not be read is an assumption about
 // what was built, not evidence of it: it would pass a stale caption as readily as it fails a correct
 // one. The hook is told why, and whatever it answers is what comes back; only a failure to determine
 // reaches it, never a language the caller was given or the organization reported.
-async function resolveLanguageCode({ provision, spec, languageCode, warn, provisionedLanguages, undetermined }) {
+//
+// `environment` names the environment in the refusal; `refusedFirst()` is asked, before it refuses, for a stop the caller would meet
+// later (below).
+async function resolveLanguageCode({ provision, spec, languageCode, warn, provisionedLanguages, undetermined, environment, refusedFirst }) {
   // A supplied-but-invalid value is DISCARDED, not honoured — but it must not be discarded in
   // silence. "You gave me nothing" and "you gave me something I could not use" are different facts,
   // and only the second means the caller believes they pinned a language and is wrong. The CLI flags
@@ -94,10 +96,25 @@ async function resolveLanguageCode({ provision, spec, languageCode, warn, provis
   // with an opaque "The language code 1033 is not a valid language for this organization". The bundled SDK refuses a label with
   // no language for the same reason. A caller that can carry on without a language (verify reports such labels unverified) says
   // so with `undetermined`, and is answered by it.
-  const fallback = (reason) => {
+  //
+  // A read that FAILED (`unread`, the cause) is told apart from a row with no language: the environment was not reached (DNS, a refused or
+  // timed-out connection, TLS) or answered with something other than its organization row (HTTP 401, 403, 5xx). Its remedy is --env, the
+  // sign-in or the network; a --language-code would only carry the build on to its next request to the same environment.
+  //
+  // `refusedFirst()`: the build's halt for a workspace folder of another environment comes when its SDK opens the folder, and the SDK is
+  // made with the language, so after this read. Asked here, on the refusal's path only, so that halt is still the stop a build reports
+  // (lib/workspace-binding.js probeWorkspaceBindingError); an error it answers is thrown in place of the refusal.
+  const fallback = (reason, unread) => {
     if (typeof undetermined === 'function') return undetermined(reason);
-    throw refusal(`could not determine the organization's base language (${reason}); nothing was written. `
-      + 'Pass --language-code (or --languageCode) <lcid>, or set "languageCode" in the App Spec.', { code: LANGUAGE_UNRESOLVED });
+    return refuse(unread === undefined
+      ? `could not determine the organization's base language (${reason}); nothing was written. `
+        + 'Pass --language-code (or --languageCode) <lcid>, or set "languageCode" in the App Spec.'
+      : `could not read the organization's base language from ${environment || 'the environment'} (${unread}); the environment could not be reached `
+        + 'or did not answer with its organization row, so nothing was written. Check --env, the sign-in and the network, then run again.');
+  };
+  const refuse = async (message) => {
+    const first = typeof refusedFirst === 'function' ? await refusedFirst() : null;
+    throw first || refusal(message, { code: LANGUAGE_UNRESOLVED });
   };
 
   if (!provision || typeof provision.queryRecords !== 'function') {
@@ -109,7 +126,8 @@ async function resolveLanguageCode({ provision, spec, languageCode, warn, provis
   try {
     rows = await provision.queryRecords('organization', { select: ['languagecode'], top: 1 });
   } catch (err) {
-    return fallback(`the organization read failed: ${(err && err.message) || err}`);
+    const unread = (err && err.message) || String(err);
+    return fallback(`the organization read failed: ${unread}`, unread);
   }
   const orgLanguage = normalizeLanguageCode(rows && rows[0] && rows[0].languagecode);
   if (orgLanguage) return orgLanguage;

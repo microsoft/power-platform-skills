@@ -674,18 +674,18 @@ async function readProvisionedLanguages(envUrl, request = dataverseRequest) {
  * a chicken-and-egg the transport hatch resolves. Same class of read as `WhoAmI`.
  *
  * Fail-soft, for the same reason as {@link readProvisionedLanguages}: a caller that cannot learn the
- * base language must fall back and say so, not fail the build.
+ * base language must say so, not crash; `failed(why)`, when given, is told why no row could be read (orgLanguageCode).
  *
  * @param {string} envUrl
  * @param {Function} [request=dataverseRequest] injectable transport for tests
  * @returns {Promise<number|null>} the base LCID, or null when it could not be determined
  */
-function readOrgLanguageCode(envUrl, request = dataverseRequest) {
+function readOrgLanguageCode(envUrl, request = dataverseRequest, failed) {
   // Status-gated for the same reason as readProvisionedLanguages: dataverseRequest resolves { status, data } for every HTTP
-  // response, so an error envelope would otherwise read as "no rows" and silently become the 1033 fallback (orgLanguageCode).
+  // response, so an error envelope would otherwise read as "no rows": a language the organization lacks (orgLanguageCode).
   // Not `async`: it hands on orgLanguageCode's own promise, so the read settles on the promise turn it did before it moved to
   // engine/read (an `async` wrapper returning a promise adds turns, which reorders a run's concurrent reads).
-  return orgLanguageCode(() => request(envUrl, 'GET', ORG_LANGUAGE_QUERY));
+  return orgLanguageCode(() => request(envUrl, 'GET', ORG_LANGUAGE_QUERY), failed && { failed });
 }
 
 /**

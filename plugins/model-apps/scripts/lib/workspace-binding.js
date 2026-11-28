@@ -396,7 +396,31 @@ async function probeWorkspaceBindingNote(createMakerSdk, storage, { env, workspa
   }
 }
 
+// The halt an --apply meets when its SDK opens the app folder's workspace (workspaceBindingError), asked of the folder before then: null
+// when the folder is fine for this run, holds no workspace yet, or cannot be asked. Asked only by a build that stops before it opens the
+// folder — at the base-language read, which the SDK is made with (lib/language-code.js refusedFirst) — so that a folder of another
+// environment is still the stop it reports. Over the read-only view of the folder and an HTTP client that refuses every request, so
+// asking writes nothing and sends nothing. The two makers are lib/maker-sdk.js's.
+async function probeWorkspaceBindingError({ createMakerSdk, createNodeWorkspaceStorage }, { env, workspaceDir }) {
+  const refuse = async () => { throw new Error('the workspace probe sends no request'); };
+  const httpClient = { get: refuse, post: refuse, patch: refuse, delete: refuse, put: refuse, postRaw: refuse };
+  let probe;
+  try {
+    probe = createMakerSdk({ workspaceStorage: readOnlyWorkspaceStorage(createNodeWorkspaceStorage(workspaceDir)), instanceUrl: env, httpClient });
+    await probe.getManifest();
+    return null;
+  } catch (err) {
+    try {
+      return workspaceBindingError(err, { env, workspaceDir });
+    } catch {
+      return null;
+    }
+  } finally {
+    if (probe && typeof probe.dispose === 'function') probe.dispose();
+  }
+}
+
 module.exports = {
   WORKSPACE_ORG_MISMATCH, WORKSPACE_MANIFEST_INVALID, WORKSPACE_PROBE_READ_ONLY, isWorkspaceOrgMismatch, workspaceBindingError, workspaceBindingNote,
-  readOnlyWorkspaceStorage, probeWorkspaceBindingNote,
+  readOnlyWorkspaceStorage, probeWorkspaceBindingNote, probeWorkspaceBindingError,
 };

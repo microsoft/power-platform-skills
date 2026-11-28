@@ -270,7 +270,7 @@ test('provision-entities honors an explicit language override and an input langu
 
 test('provision-entities refuses, before any write, when the base language cannot be read', async () => {
   // It used to warn and write every label in 1033, which on a non-English organization stamps a language nobody chose or fails
-  // later with an opaque Dataverse 400. Now it stops and says how to name the language, and nothing is created.
+  // later with an opaque Dataverse 400. Now it stops, names the read that failed and what to check, and nothing is created.
   const d = mockDeps();
   d.provision.queryRecords = async (set) => {
     if (set === 'organization') throw new Error('org read blocked');
@@ -281,7 +281,7 @@ test('provision-entities refuses, before any write, when the base language canno
   const words = outcome instanceof Error ? `${outcome.code} ${outcome.message}` : JSON.stringify(outcome);
   assert.ok(!(outcome && outcome.ok === true), 'a build whose language is unknown must not report success');
   assert.match(words, /base language/i);
-  assert.match(words, /--language-code/);
+  assert.match(words, /\(org read blocked\).*Check --env, the sign-in and the network/);
   assert.deepStrictEqual(d.calls, [], 'nothing is written');
 });
 

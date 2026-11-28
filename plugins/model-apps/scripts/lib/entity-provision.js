@@ -1686,12 +1686,12 @@ async function provisionSolution({ sdk, provision, runner, solution }) {
 // this reads over the transport hatch instead.
 //
 // Same precedence as `resolveLanguageCode`, and deliberately so: an explicit CLI flag, then the App
-// Spec field, then the organization's base language, then 1033. The explicit branches are also
+// Spec field, then the organization's base language, else a refusal before anything is written. The explicit branches are also
 // checked against the provisioned set here, so the halt happens once — before the SDK exists and
 // long before any label is written.
 //
-// `readOrg` / `provisionedLanguages` are injected for tests.
-async function resolveAuthoringLanguage({ envUrl, languageCode, spec, warn, readOrg, provisionedLanguages }) {
+// `readOrg(url, failed)` / `provisionedLanguages` are injected for tests; a read `failed(why)` and `refusedFirst`: see resolveLanguageCode.
+async function resolveAuthoringLanguage({ envUrl, languageCode, spec, warn, readOrg, provisionedLanguages, refusedFirst }) {
   const readOrgLcid = readOrg || ((url) => readOrgLanguageCode(url));
   const probe = provisionedLanguages || (() => readProvisionedLanguages(envUrl));
   return await resolveLanguageCode({
@@ -1700,14 +1700,16 @@ async function resolveAuthoringLanguage({ envUrl, languageCode, spec, warn, read
     provision: {
       queryRecords: async (set) => {
         if (set !== 'organization') return [];
-        const lcid = await readOrgLcid(envUrl);
+        let unread = null;
+        const lcid = await readOrgLcid(envUrl, (why) => { unread = why; });
+        if (unread !== null) throw serviceFailure(unread);
         return lcid ? [{ languagecode: lcid }] : [];
       },
     },
     spec,
-    languageCode,
+    languageCode, environment: envUrl,
     warn,
-    provisionedLanguages: probe,
+    provisionedLanguages: probe, refusedFirst,
   });
 }
 
