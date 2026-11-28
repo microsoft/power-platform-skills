@@ -2,7 +2,8 @@
 // The skill and agent texts are what the model reads to run a build. An edit that splices two lines into one can cut a
 // sentence mid-span and lose the text between (a teardown paragraph once lost "`--allow-destructive` is required for
 // `teardown --apply`" that way) while every phrase-pinning test still passes. Such a cut almost always leaves an inline code span
-// or a bold run open, so every prose paragraph must close what it opens. Fenced code is skipped; a paragraph ends at a blank
+// or a bold run open, so every prose paragraph must close what it opens — code spans, bold runs and parentheses (counted outside code
+// spans, where a literal `(` is quoted). Fenced code is skipped; a paragraph ends at a blank
 // line, a heading, a table row or a list item, so a span that legitimately wraps onto the next line of the same paragraph is fine.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -43,7 +44,8 @@ function unclosed(text) {
   let fenced = false;
   const flush = () => {
     const prose = outsideCode(para.join('\n'));
-    if (prose === null || (prose.match(/\*\*/g) || []).length % 2) found.push(`line ${start + 1}: ${para[0].trim().slice(0, 80)}`);
+    const count = (re) => (prose.match(re) || []).length;
+    if (prose === null || count(/\*\*/g) % 2 || count(/\(/g) !== count(/\)/g)) found.push(`line ${start + 1}: ${para[0].trim().slice(0, 80)}`);
     para = [];
   };
   text.split(/\r?\n/).forEach((line, i) => {
@@ -58,7 +60,7 @@ function unclosed(text) {
   return found;
 }
 
-test('every prose paragraph of the skill and agent texts closes the code spans and bold runs it opens', () => {
+test('every prose paragraph of the skill and agent texts closes the code spans, bold runs and parentheses it opens', () => {
   const files = ['skills', 'agents'].flatMap((dir) => markdownFiles(path.join(PLUGIN, dir)));
   assert.ok(files.some((f) => f.endsWith(path.join('app-builder', 'SKILL.md'))), 'the app-builder skill is among the texts checked');
   const damaged = files.flatMap((file) => unclosed(fs.readFileSync(file, 'utf8')).map((where) => `${path.relative(PLUGIN, file)} ${where}`));
@@ -69,4 +71,6 @@ test('the paragraph check finds a span cut by a spliced line, and passes the sam
   const whole = 'add `--apply\n--allow-destructive` to delete (`--clear-workspace` also prunes `.maker-workspace/`), inside a fenced ` ``` ` block.\n**`--allow-destructive` is required** — or it\nrefuses.';
   assert.deepStrictEqual(unclosed(whole), []);
   assert.deepStrictEqual(unclosed('add `--apply\n--allow-destructive` to delete (`--clear-workspace` also prunes `.maker-refuses.'), ['line 1: add `--apply']);
+  assert.deepStrictEqual(unclosed('a dry run (it only reads\nrefuses.'), ['line 1: a dry run (it only reads'], 'a parenthesis left open');
+  assert.deepStrictEqual(unclosed('a dry run (it only reads `(`) refuses.'), [], 'a parenthesis inside a code span is not counted');
 });
