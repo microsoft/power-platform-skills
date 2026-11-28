@@ -60,9 +60,18 @@ function replayRouting(extra = {}) {
  * `phase(step, { schedule, choose, answerFor, seed })` replays one lifecycle step and answers the replay's result with `text` (the
  * canonical trace), `trail` (the request trail, as the golden test writes it) and `step` (the phase).
  */
+const realOf = (p) => {
+  try { return fs.realpathSync.native(p); } catch (error) {
+    if (error.code !== 'ENOENT' || path.dirname(p) === p) throw error;
+    return path.join(realOf(path.dirname(p)), path.basename(p));
+  }
+};
 async function openLifecycle({ seed = 1, observer = {}, root: given, createMakerSdk, legacyRead = false } = {}) {
   // A test passes a folder from helpers/temp-dirs.js (removed when its file ends); the recording command makes its own.
-  const root = given || fs.mkdtempSync(path.join(os.tmpdir(), 'schedule-replay-'));
+  // By its real path: the command line's download names the folders it stages by the output folder's real path, so a temporary
+  // folder reached through a link or a short name (a Windows runner's TEMP is C:\Users\RUNNER~1\…, macOS's /var is /private/var)
+  // would leave them outside the <root> the trace masks. A given folder may not exist yet (the harness makes it): its parent's is taken.
+  const root = realOf(given || fs.mkdtempSync(path.join(os.tmpdir(), 'schedule-replay-')));
   const routing = replayRouting(observer);
   let org;
   let harness;
