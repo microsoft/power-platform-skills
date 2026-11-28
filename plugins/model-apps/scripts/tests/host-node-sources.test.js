@@ -411,24 +411,41 @@ function denyRead(target) {
     if (!who) return null;
     const denied = spawnSync('icacls.exe', [target, '/deny', `${who}:(R)`], { encoding: 'utf8', windowsHide: true });
     if (denied.status !== 0) return null;
-    return () => spawnSync('icacls.exe', [target, '/remove:d', who], { windowsHide: true });
+    return stopped(target, () => spawnSync('icacls.exe', [target, '/remove:d', who], { windowsHide: true }));
   }
   if (typeof process.getuid === 'function' && process.getuid() === 0) return null;
   const mode = fs.statSync(target).mode;
   fs.chmodSync(target, fs.statSync(target).isDirectory() ? 0o311 : 0o000);
-  return () => fs.chmodSync(target, mode);
+  return stopped(target, () => fs.chmodSync(target, mode));
+}
+
+// `undo` when a read of `target` is now refused, and null (the denial undone) when it is not. A denying ACE does not stop every
+// account: Node opens a file with backup semantics (libuv's fs__open), which a token with the backup privilege reads past, and a
+// hosted Windows runner's administrator read the denied file. With nothing the account cannot read, the test has no premise.
+function stopped(target, undo) {
+  try {
+    if (fs.statSync(target).isDirectory()) fs.readdirSync(target); else fs.readFileSync(target);
+  } catch (e) {
+    if (e.code === 'EPERM' || e.code === 'EACCES') return undo;
+    undo();
+    throw e;
+  }
+  undo();
+  return null;
 }
 
 test('node sources: a file the account cannot read is denied, and a folder it cannot list fails the prefix that covers it', async (t) => {
   const dir = fresh();
   const undoFile = denyRead(at(dir, 'pages/home.tsx'));
-  if (!undoFile) { t.skip('this account cannot be denied a read (it is the superuser)'); return; }
+  const cannot = 'this account cannot be denied a read (it is the superuser, or reads past a denying ACE)';
+  if (!undoFile) { t.skip(cannot); return; }
   try {
     assert.deepEqual(view(await take(local(dir), { include: ['lib/util.ts'], prefixes: ['pages/'] })), {
       'lib/util.ts': SOURCE_FILES['lib/util.ts'], 'pages/about.tsx': SOURCE_FILES['pages/about.tsx'], 'pages/home.tsx': { problem: 'denied' },
     });
   } finally { undoFile(); }
   const undoFolder = denyRead(at(dir, 'pages'));
+  if (!undoFolder) { t.skip(cannot); return; }
   try {
     const answer = view(await take(local(dir), { include: ['lib/util.ts'], prefixes: ['pages/', 'lib/'] }));
     assert.deepEqual(answer['pages/'], { problem: 'denied' });
