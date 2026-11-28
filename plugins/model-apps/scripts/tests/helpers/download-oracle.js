@@ -107,6 +107,14 @@ function normalizer({ work, port }) {
   };
 }
 
+// A link's target as the case wrote it. Node 20's libuv (1.46) reads a Windows junction's target back with a separator after it
+// (`C:\work\real\` for a junction made to `C:\work\real`); later ones do not, so that one separator is not kept, unless it is
+// a drive's own (`C:\`).
+function linkTarget(full) {
+  const target = fs.readlinkSync(full);
+  return process.platform === 'win32' ? target.replace(/([^:\\])\\$/, '$1') : target;
+}
+
 // Every entry under `dir`, by its path from `dir` with '/': a folder, a file (its text, or its size, digest and bytes; how many names it has), or a
 // symbolic link (its target as the case wrote it).
 function filesOf(dir, normalize) {
@@ -116,7 +124,7 @@ function filesOf(dir, normalize) {
       const full = path.join(at, name);
       const rel = `${prefix}${name}`;
       const stat = fs.lstatSync(full);
-      if (stat.isSymbolicLink()) out[rel] = { link: normalize(fs.readlinkSync(full)).replace(/\\/g, '/') };
+      if (stat.isSymbolicLink()) out[rel] = { link: normalize(linkTarget(full)).replace(/\\/g, '/') };
       else if (stat.isDirectory()) { out[`${rel}/`] = { folder: true }; walk(full, `${rel}/`); } else {
         const bytes = fs.readFileSync(full);
         const names = stat.nlink > 1 ? { names: stat.nlink } : {};
