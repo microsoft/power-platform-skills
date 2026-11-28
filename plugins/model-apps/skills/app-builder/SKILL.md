@@ -893,7 +893,9 @@ so tell the user the publisher stays and can be removed in Maker once nothing us
 form still embeds (the `MscrmControls.UxAgentControl` control) and stops with an error that names the form, before it deletes
 anything; the dry run names the same form and reports itself as failed. Tell the user, have them take the page off that form
 (or delete the form, if it is theirs), then run teardown again. **Dry-run by default**; add `--apply
---allow-destructive` to actually delete (`--clear-workspace` also prunes `.maker-touches nothing. The dry run sends no write and makes no temporary folder; what it lists is what the apply deletes.
+--allow-destructive` to actually delete (`--clear-workspace` also prunes `.maker-workspace/`).
+**`--allow-destructive` is required for `teardown --apply`** — without it teardown refuses and
+touches nothing. The dry run sends no write and makes no temporary folder; what it lists is what the apply deletes.
 Where a step deletes conditionally (a row only while it is still what the run read), an owned row that changed since —
 or whose outcome cannot be established — is kept, and the run stops at that step (nonzero exit, naming the row and the
 cause); a re-run reads live state again. A table publish that names any table a build still
