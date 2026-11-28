@@ -37,6 +37,22 @@ function refusing(refusals = [], before = null) {
     return isCreate(req) && n < refusals.length ? refusals[n++] : null;
   };
 }
+// Which view creates the organisation has received, by view name, and a wait for one to arrive: a test orders two views built at once.
+// A wait that would never end fails the run within twenty seconds instead of hanging it.
+function arrivals() {
+  const seen = new Set();
+  const waiting = [];
+  return {
+    see(name) { seen.add(name); for (const check of waiting.splice(0)) check(); },
+    until(name) {
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error(`the create of view '${name}' never arrived`)), 20000);
+        const check = () => (seen.has(name) ? (clearTimeout(timer), resolve()) : waiting.push(check));
+        check();
+      });
+    },
+  };
+}
 const build = (route, { app, folder, orgOf, answer }) => inProcess({ kind: 'build', route, spec: app, folder, argv: RESUME_ARGV }, { orgOf, answer: answer || refusing() });
 const viewsOn = async (orgOf) => JSON.parse((await orgOf.request({ method: 'GET', url: `${orgOf.origin}/api/data/v9.0/savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryid,name`, headers: {} })).body).value.filter((r) => r.name === 'Open Projects');
 const attempt = (folder) => (bindingStore(folder).attempts || [])[0];
@@ -264,7 +280,20 @@ test('a refused declared view create beside another credits only its own attempt
       const folder = appFolder(app);
       const orgOf = org.makeOrg();
       const left = { 'Open Projects': [...SIX], 'All Projects': both ? [...SIX] : [] };
-      const run = await build(route, { app, folder, orgOf, answer: async (req) => (isCreate(req) && left[JSON.parse(req.body).name].length ? left[JSON.parse(req.body).name].shift() : null) });
+      // Today's route builds the two views at once, so whether the sibling's create leaves while the refused view's window is open is
+      // the scheduler's to decide: where it left before that window opened (seen on macOS), nothing of the sibling's was counted there
+      // and the refusal was proved. The overlap this test is about is pinned instead: the sibling goes on past its lookup by name only
+      // once the refused view's first create has left (its window is open), and that view's last refusal waits for the sibling's create.
+      const overlap = route === 'today' && !both ? arrivals() : null;
+      const run = await build(route, { app, folder, orgOf, answer: async (req) => {
+        const name = isCreate(req) ? JSON.parse(req.body).name : null;
+        if (overlap) {
+          if (name) overlap.see(name);
+          if (req.method === 'GET' && decodeURIComponent(req.url).includes("name eq 'All Projects'")) await overlap.until('Open Projects');
+          if (name === 'Open Projects' && left[name].length === 1) await overlap.until('All Projects');
+        }
+        return name && left[name].length ? left[name].shift() : null;
+      } });
       const sent = creates(run.wire).map((w) => JSON.parse(w.body));
       const sends = (name) => sent.filter((b) => b.name === name);
       const store = bindingStore(folder);
