@@ -428,21 +428,23 @@ test('the paired missing-token, failed-org-lookup and cancel probes differ by th
     assert.ok(at(E, paSpawn) > lastAt(E, isLookupSend), 'engine: the helper after the last lookup');
   }
 
-  // The cut: both routes end as a cancellation; the engine, whose handler runs, ends the helper's tree and removes both its
+  // The cut: both routes end as a cancellation; the engine, whose handler runs, ends the helper's tree and (on Windows) removes both its
   // workspaces (leaving a seeded foreign one and its maker's file alone), while today, which runs no JavaScript there, leaves its own base
   // and nothing else. After the cut nothing is sent, pac never starts, nothing is printed. Today's next run sweeps that base.
-  const CUT = process.platform === 'win32' ? { status: 3221225786, signal: null } : { status: null, signal: 'SIGINT' };
+  // Off Windows the handler ends the process by raising the signal again: it ends BY the signal, and no `exit` event runs (lib/exit-cleanup.js).
+  const RAISED = process.platform !== 'win32';
+  const CUT = RAISED ? { status: null, signal: 'SIGINT' } : { status: 3221225786, signal: null };
   const BASE = '<private-temp>/model-app-<pid>-<tempdir-1>';
   for (const name of ['cancel', 'cancel-foreign']) {
     const p = await probe(name, { restart: name === 'cancel' });
     const res = residual(p.r);
     assert.deepEqual(p.r.over, []);
     // Windows records the handler's own exit with STATUS_CONTROL_C_EXIT; elsewhere the handler raises the signal again, which records none.
-    assert.deepEqual(Object.keys(res).sort(), ['durable', 'marks', 'offers', ...(process.platform === 'win32' ? ['output'] : []), 'process', 'wire']);
+    assert.deepEqual(Object.keys(res).sort(), ['durable', 'marks', 'offers', ...(!RAISED ? ['output'] : []), 'process', 'wire']);
     isLookup(onlyOn(res, 'wire', 'engine', [16, 16])[0], 1, 200, RAW);
     assert.equal(onlyOn(res, 'offers', 'engine', [14, 14]).length, 1);
     assert.deepEqual(onlyOn(res, 'process', 'engine', [4, 4]), [{ ev: 'kill-tree' }]);
-    if (process.platform === 'win32') assert.deepEqual(onlyOn(res, 'output', 'engine', [5, 5]), [{ ev: 'exit', code: -1073741510 }]);
+    if (!RAISED) assert.deepEqual(onlyOn(res, 'output', 'engine', [5, 5]), [{ ev: 'exit', code: -1073741510 }]);
     for (const route of ['today', 'engine']) {
       assert.deepEqual(p.runs[route].exit, CUT, route);
       const L = events(p.runs[route]);
@@ -459,23 +461,31 @@ test('the paired missing-token, failed-org-lookup and cancel probes differ by th
     const [[left], [right]] = [res.durable[0].removed, res.durable[0].added];
     assert.equal(left.ev, 'temp-left');
     assert.equal(right.ev, 'temp-left');
-    const foreignEntries = name === 'cancel-foreign' ? right.entries : [];
+    const foreignEntries = name === 'cancel-foreign' ? right.entries.filter((e) => e === '<private-temp>' || e.startsWith('<private-temp>/foreign-')) : [];
     if (name === 'cancel-foreign') {
       assert.equal(foreignEntries.length, 4, JSON.stringify(foreignEntries));
       assert.deepEqual(foreignEntries.map((e) => e.replace(/foreign-\d+-seeded/, 'F')), ['<private-temp>', '<private-temp>/F', '<private-temp>/F/.owner.json', '<private-temp>/F/maker.txt']);
-    } else assert.deepEqual(right.entries, []);
+    }
+    // Where the signal is raised again no `exit` event runs, so the workspaces are not removed at the cut (lib/temp-workspace.js, THE END OF A
+    // RUN: a POSIX signal is not covered), as today's are not. The engine then leaves what today leaves, and its own
+    // `sdk-first-` workspace, which holds its owner record and nothing else; the next run sweeps both.
+    if (!RAISED) assert.deepEqual(right.entries, foreignEntries);
+    else assert.deepEqual([...right.entries].sort(), [...left.entries, SDK, `${SDK}/.owner.json`].sort(), 'the engine left more than today and its own owner record');
     const own = left.entries.filter((e) => !foreignEntries.includes(e));
     assert.deepEqual(own.filter((e) => e !== '<private-temp>' && e !== BASE && !e.startsWith(`${BASE}/`)), [], 'today left more than its own base');
     assert.ok(own.includes(BASE));
     const names = own.filter((e) => e.startsWith(`${BASE}/`) && !e.slice(BASE.length + 1).includes('/')).map((e) => e.slice(BASE.length + 1)).filter((n) => n !== '.owner.json');
     const marks = onlyOn(res, 'marks', 'engine', [107, 107]);
     assert.deepEqual(marks.slice(0, 4).map(shape), SDK_SETUP);
-    let at = removal(marks, 4, childrenOf(BASE, names));
-    at = removal(marks, at, childrenOf(SDK, []));
-    assert.deepEqual(marks.slice(at).map(shape), [{ op: 'rmdirSync', path: '<private-temp>', ...(name === 'cancel-foreign' ? { failed: 'ENOTEMPTY' } : {}) }]);
+    if (!RAISED) {
+      let at = removal(marks, 4, childrenOf(BASE, names));
+      at = removal(marks, at, childrenOf(SDK, []));
+      assert.deepEqual(marks.slice(at).map(shape), [{ op: 'rmdirSync', path: '<private-temp>', ...(name === 'cancel-foreign' ? { failed: 'ENOTEMPTY' } : {}) }]);
+    } else assert.equal(marks.length, SDK_SETUP.length, 'the engine removed something at the cut');
     if (name !== 'cancel') continue;
     // The next run on the same folders, nothing cut: each releases the dead run's lock; today also sweeps its base, the very children the
-    // engine removed at the cut. Today's next run also leaves an empty `<home>/AppData/Roaming` that no file call of the child makes (Windows).
+    // engine removed at the cut (on Windows; elsewhere the engine's next run sweeps its base and its `sdk-first-` workspace, see above).
+    // Today's next run also leaves an empty `<home>/AppData/Roaming` that no file call of the child makes (Windows).
     const next = compare(p.restarts.today, p.restarts.engine);
     const after = residual(next.r);
     assert.deepEqual(next.r.over, []);
@@ -484,22 +494,35 @@ test('the paired missing-token, failed-org-lookup and cancel probes differ by th
     assert.equal(after.output.length, 1);
     const { removed: said, added: says } = after.output[0];
     const pidless = (e) => e.text.replace(/pid \d+/g, 'pid <n>');
-    assert.equal(says.length, 1);
+    assert.equal(says.length, RAISED ? 2 : 1);
     assert.equal(said.length, 2);
     assert.match(says[0].text, /released the build lock/);
     assert.equal(pidless(said[0]), pidless(says[0]));
     assert.match(said[1].text, /^⚠ removed 1 temporary workspace left in <private-temp> by a run that is no longer running — it held page source and the environment's address: model-app-(\d+)-\w{6} \(pid \1\)\n$/);
+    if (RAISED) assert.match(says[1].text, /^⚠ removed 2 temporary workspaces left in <private-temp> by runs that are no longer running — they held page source and the environment's address: model-app-(\d+)-\w{6} \(pid \1\), sdk-first-\1-\w{6} \(pid \1\)\n$/);
+    // A dead run's workspace swept: its children, its owner file renamed aside, the folder, and the renamed file. Returns what follows it.
+    const sweep = (marks, children, folder) => {
+      const first = marks[0];
+      const dead = (first.op === 'renameSync' ? first.from : first.path).replace(/\/[^/]*$/, '');
+      assert.match(dead, folder);
+      assert.deepEqual(marks.slice(0, children.length).map(shape), children.map((n) => ({ op: 'rmSync', path: `${dead}/${n}`, recursive: true })));
+      const [renamed, ...rest] = marks.slice(children.length, children.length + 3).map(shape);
+      assert.deepEqual(renamed, { op: 'renameSync', path: renamed.path, from: `${dead}/.owner.json` });
+      assert.deepEqual(rest, [{ op: 'rmdirSync', path: dead }, { op: 'rmSync', path: renamed.path, recursive: false }]);
+      return marks.slice(children.length + 3);
+    };
+    const MODEL_APP = /^<private-temp>\/model-app-\d+-\w{6}$/;
     assert.equal(after.marks.length, 1);
-    const { removed: swept, added: none } = after.marks[0];
-    assert.deepEqual(none.map(shape), [{ op: 'mkdirSync', path: '<private-temp>' }]);
-    assert.deepEqual(none[0].created, false);
-    assert.deepEqual(shape(swept[0]), { op: 'mkdirSync', path: '<private-temp>', failed: 'EEXIST' });
-    const dead = swept[1].path.slice(0, swept[1].path.lastIndexOf('/'));
-    assert.match(dead, /^<private-temp>\/model-app-\d+-\w{6}$/);
-    assert.deepEqual(swept.slice(1, 1 + names.length).map(shape), names.map((n) => ({ op: 'rmSync', path: `${dead}/${n}`, recursive: true })));
-    const [renamed, ...rest] = swept.slice(1 + names.length).map(shape);
-    assert.deepEqual(renamed, { op: 'renameSync', path: renamed.path, from: `${dead}/.owner.json` });
-    assert.deepEqual(rest, [{ op: 'rmdirSync', path: dead }, { op: 'rmSync', path: renamed.path, recursive: false }]);
+    const { removed: swept, added: engineSwept } = after.marks[0];
+    if (!RAISED) {
+      assert.deepEqual(engineSwept.map(shape), [{ op: 'mkdirSync', path: '<private-temp>' }]);
+      assert.deepEqual(engineSwept[0].created, false);
+      assert.deepEqual(shape(swept[0]), { op: 'mkdirSync', path: '<private-temp>', failed: 'EEXIST' });
+      assert.deepEqual(sweep(swept.slice(1), names, MODEL_APP), []);
+    } else {
+      assert.deepEqual(sweep(swept, names, MODEL_APP), []);
+      assert.deepEqual(sweep(sweep(engineSwept, names, MODEL_APP), [], /^<private-temp>\/sdk-first-\d+-\w{6}$/), []);
+    }
     if (after.durable) {
       assert.equal(after.durable.length, 1);
       const [[was], [is]] = [after.durable[0].removed, after.durable[0].added];
