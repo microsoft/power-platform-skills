@@ -18,7 +18,9 @@ const ORACLE = recordingsDir('route-oracle');
 
 function tempDir(t, name) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `route-oracle-${name}-`));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  // Retried: on a hosted Windows runner, the folder a run just used can still be open for a moment after the run's process exited
+  // (rmdir answered EBUSY on its `run\app`), and rm retries EBUSY only when asked to. A folder held open for longer still fails.
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   return dir;
 }
 
