@@ -1,11 +1,11 @@
 'use strict';
 
 // The open flags and the small checks the Node sources adapter (sources.js) uses, kept apart so that adapter stays within its
-// module size: how a file and a folder are opened, whether descriptors can be opened through /proc, and how the capture
-// describes what it met at a path for this host's own diagnostics.
+// module size: how a file and a folder are opened, whether descriptors can be opened through /proc, how the capture
+// describes what it met at a path for this host's own diagnostics, and which listed name is a segment.
 
 const fs = require('fs');
-const { sameIdentity } = require('./source-names.js');
+const { isWin, segmentOf, sameIdentity } = require('./source-names.js');
 
 // The flags Windows does not define are 0 there: its 'checked' confinement does not rely on them.
 const { O_RDONLY } = fs.constants;
@@ -56,4 +56,14 @@ function observation(entry) {
   return Object.freeze({ kind: entry.problem, cause: entry.cause || entry.problem, identity: identity || undefined, ...(entry.unlisted ? { unlisted: true } : {}) });
 }
 
-module.exports = { FILE_FLAGS, FOLDER_FLAGS, probeDescriptors, causeOf, observation };
+// A Windows libuv before 1.47 (Node 20 ships 1.46.0) gives an opendir entry's name through WideCharToMultiByte, which puts U+FFFD
+// (EF BF BD) in the place of an unpaired surrogate; from 1.47 the name comes as WTF-8, which segmentOf refuses. There a listed
+// U+FFFD may stand for a name that is no string, which the listing cannot tell apart from a real U+FFFD, so it is taken for one:
+// its prefix fails, and a name the volume does not hold is never answered for it. Compare src/win/util.c,
+// uv__convert_utf16_to_utf8, at https://github.com/libuv/libuv/blob/v1.46.0/src/win/util.c and .../v1.47.0/src/win/util.c
+const LOSSY_NAMES = isWin && (([major, minor]) => major === 1 && minor < 47)(process.versions.uv.split('.').map(Number));
+const REPLACEMENT = Buffer.from('\ufffd', 'utf8');
+// A listed entry's raw name as a segment (segmentOf), or null.
+const nameOf = (raw) => (LOSSY_NAMES && raw.includes(REPLACEMENT) ? null : segmentOf(raw));
+
+module.exports = { FILE_FLAGS, FOLDER_FLAGS, probeDescriptors, causeOf, observation, nameOf };

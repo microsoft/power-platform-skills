@@ -91,17 +91,9 @@ const DEFAULT_MAX_SCAN = MAX_SOURCE_FILES;
 // bounds again and again: entries read from folders (walks and looks together), and bytes read from files.
 const DEFAULT_MAX_VISITS = 2 * (MAX_SOURCE_FILES + DEFAULT_MAX_FOLDERS);
 const DEFAULT_MAX_READ_BYTES = 2 * MAX_SOURCE_BYTES;
-const { isWin, winUnsafeSegment, segmentOf, foldPeers, anyFoldCollision, sameIdentity, sameVersion, usableIdentity, fileKind, listingKind } = require('./source-names.js');
-const { FILE_FLAGS, FOLDER_FLAGS, probeDescriptors, causeOf, observation } = require('./source-checks.js');
+const { isWin, winUnsafeSegment, foldPeers, anyFoldCollision, sameIdentity, sameVersion, usableIdentity, fileKind, listingKind } = require('./source-names.js');
+const { FILE_FLAGS, FOLDER_FLAGS, probeDescriptors, causeOf, observation, nameOf } = require('./source-checks.js');
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
-// A Windows libuv before 1.47 (Node 20 ships 1.46.0) gives an opendir entry's name through WideCharToMultiByte, which puts U+FFFD
-// (EF BF BD) in the place of an unpaired surrogate; from 1.47 the name comes as WTF-8, which segmentOf refuses. There a listed
-// U+FFFD may stand for a name that is no string, which the listing cannot tell apart from a real U+FFFD, so it is taken for one:
-// its prefix fails, and a name the volume does not hold is never answered for it. Compare src/win/util.c,
-// uv__convert_utf16_to_utf8, at https://github.com/libuv/libuv/blob/v1.46.0/src/win/util.c and .../v1.47.0/src/win/util.c
-const LOSSY_NAMES = isWin && (([major, minor]) => major === 1 && minor < 47)(process.versions.uv.split('.').map(Number));
-const REPLACEMENT = Buffer.from('\ufffd', 'utf8');
-const nameOf = (raw) => (LOSSY_NAMES && raw.includes(REPLACEMENT) ? null : segmentOf(raw));
 
 // A charge over one of the capture's bounds, naming it: the capture is refused whole, wherever in it the charge falls.
 class OverBound { constructor(bound) { this.bound = bound; } }
