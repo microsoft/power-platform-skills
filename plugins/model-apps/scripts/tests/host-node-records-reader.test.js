@@ -75,7 +75,9 @@ test('a bound folder that is removed or replaced is refused, never read as empty
   fs.writeFileSync(path.join(root, NAME), '{}\n');
   const { port } = createNodeRecordReader({ root, clock });
   assert.equal((await port.list('page-ownership.')).entries.length, 1);
-  fs.rmSync(root, { recursive: true });
+  // Moved away rather than deleted, so the folder keeps its inode: Linux hands a freed inode to the next folder made at once, and a
+  // folder made again with the same (device, inode) is the reader's documented limit (host/node/records-reader.js), not this case.
+  fs.renameSync(root, `${root}-moved`);
   await assert.rejects(port.list('page-ownership.'));
   await assert.rejects(port.read(NAME));
   fs.mkdirSync(root);
