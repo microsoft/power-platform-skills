@@ -25,7 +25,8 @@
 //
 // What is masked, so the text is the same on every machine and every run, and what is kept:
 //   - the temporary root is <root>, and the process id is <pid> where the run writes it (pidSites: a `pid` field, a temporary file
-//     or folder name) and nowhere else;
+//     or folder name) and nowhere else; a path under a POSIX root is written with Windows' separator (`<root>\download\app-spec.json`),
+//     as the recordings, made on Windows, hold it (masker, below);
 //   - a GUID the run itself minted (crypto.randomUUID during the replay, schedule-replay.js run().minted; any spelling: braces and case
 //     do not matter) prints as <new1>, <new2>, … by the order it was MINTED, not where it first appears, so which minted row a request
 //     names, a body links or an answer hands back is part of the text: two runs that mint the same ids but use them the other way round
@@ -83,6 +84,7 @@ function pidSites(pid) {
  */
 function masker({ root, clock = null, nameHashes = null, minted = [], pid = process.pid } = {}) {
   const rootForms = root ? [root, root.replace(/\\/g, '/'), root.replace(/\\/g, '\\\\'), JSON.stringify(root).slice(1, -1)] : [];
+  const posixRoot = Boolean(root) && !root.includes('\\');
   const pidPattern = pidSites(pid);
   const hashes = new Map();
   const hashOf = (h) => {
@@ -101,6 +103,12 @@ function masker({ root, clock = null, nameHashes = null, minted = [], pid = proc
   return (text) => {
     let s = String(text);
     for (const form of rootForms) s = s.split(form).join('<root>');
+    // The recordings were made on Windows, where a path the run names under its root (the download's `dir` and the spec it wrote, in
+    // a download's end value) is `<root>\download\app-spec.json`; under a POSIX root the same path is `<root>/download/app-spec.json`,
+    // so every outcome digest naming one differed off Windows. Measured over every in-order replay on Windows, each such path is a
+    // plain string with single backslashes, never JSON-escaped text and never written with `/`, so a POSIX path under the root takes
+    // the Windows separator and the recorded text is unchanged. A Windows root (it has a backslash) is left as it was.
+    if (posixRoot) s = s.replace(/<root>((?:\/[^\s"'/\\]+)+)/g, (m, rest) => `<root>${rest.replace(/\//g, '\\')}`);
     return s.replace(HASH, hashOf).replace(GUID, idOf).replace(TIMESTAMP, timeOf).replace(EPOCH_MS, epochOf).replace(pidPattern, (m, label) => (label ? `${label}<pid>` : '<pid>'));
   };
 }

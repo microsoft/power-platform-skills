@@ -13,7 +13,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { recordingsDir, recordingsSkip } = require('./helpers/recordings-dir.js');
-const { renderTrace, outcomeText, checkInvariants, classifyChange, INVARIANTS } = require('./helpers/replay-trace.js');
+const { renderTrace, outcomeText, masker, checkInvariants, classifyChange, INVARIANTS } = require('./helpers/replay-trace.js');
 
 const ORG = 'https://contoso.crm.dynamics.com/api/data/v9.2';
 const ok = (req) => Promise.resolve({ statusCode: 200, headers: {}, body: JSON.stringify({ asked: req.url }) });
@@ -273,6 +273,15 @@ test('classifyChange: identical, new, reads, reordered and other', () => {
   const other = classifyChange(base, answered);
   assert.equal(other.kind, 'other');
   assert.ok(other.lines.includes('  - answer to PATCH /x #11111111 o1: 204') && other.lines.includes('  + answer to PATCH /x #11111111 o1: 412'), other.lines.join('\n'));
+});
+
+test('a path under the root prints as on Windows, where the recordings were made, whatever the root\'s system', () => {
+  const value = (root, sep) => ({ value: { dir: [root, 'download'].join(sep), payload: { spec: [root, 'download', 'app-spec.json'].join(sep) } } });
+  const windows = outcomeText(value('C:\\T\\run-1', '\\'), masker({ root: 'C:\\T\\run-1' }));
+  assert.equal(outcomeText(value('/tmp/run-1', '/'), masker({ root: '/tmp/run-1' })), windows);
+  assert.equal(masker({ root: '/tmp/run-1' })('"/tmp/run-1/download/app-spec.json" in /tmp/run-1'), '"<root>\\download\\app-spec.json" in <root>');
+  // A path elsewhere keeps its slashes.
+  assert.equal(masker({ root: '/tmp/run-1' })('/usr/bin/az'), '/usr/bin/az');
 });
 
 // ---- the trace keeps what the identity leaves out -----------------------------------------------------------------------------------
