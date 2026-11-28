@@ -7,7 +7,7 @@ const path = require('node:path');
 const { execFileSync, spawn } = require('node:child_process');
 const { pluginTestFiles, sdkTestSpec, summarize, runPluginSuite, reportStrayFolders, withTempDir } = require('../run-tests.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { shardOption, filesOfShard } = require('./helpers/test-shard.js');
+const { shardOption, filesOfShard } = require('../lib/test-shard.js');
 const { reportAzCalls, installAzGuard, runGuardedTestSuite, withCmdInPathext, assertNoPathDelimiter, assertResolves, guardedEnv, shimFor, assertQuotable } = require('./helpers/az-guard.js');
 const { PREVIOUS_RELEASE, BUNDLE_PATH } = require('./helpers/previous-bundle.js');
 
@@ -49,7 +49,7 @@ test('pluginTestFiles descends into subdirectories (a nested suite must not be s
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-// CI runs the suite in parts (run-tests.js --shard, helpers/test-shard.js), one job each. The parts of one total must together run
+// CI runs the suite in parts (run-tests.js --shard, lib/test-shard.js), one job each. The parts of one total must together run
 // every file exactly once: a file dealt to no part, or to two, would be dropped or run twice without any job noticing.
 test('the parts of one total share no file and together hold every file of the real suite, each in the suite\'s order', () => {
   const files = pluginTestFiles(path.join(__dirname));

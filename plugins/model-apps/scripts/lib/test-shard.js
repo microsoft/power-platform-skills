@@ -1,5 +1,6 @@
 'use strict';
-// One part of the plugin suite, for a CI job that runs only that part. On a hosted runner, which has few cores, the whole suite
+// One part of the plugin suite, for a CI job that runs only that part (scripts/run-tests.js). It lives here, not under tests/, because
+// no shipped file may load a test file. On a hosted runner, which has few cores, the whole suite
 // takes about an hour on Windows, so the workflow splits each system / Node version cell into parts that run side by side, each
 // well inside its job's time limit. `--shard=<index>/<total>` is the form of Node's own --test-shard (the index counts from 1), but
 // Node's option cannot be used here: helpers/node-test-suite.js starts the suite through run() and refuses every test option.

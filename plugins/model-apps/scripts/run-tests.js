@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 // One-command regression gate for model-apps. Runs the full plugin node:test suite (or, with `--shard=<index>/<total>`, one part of it, as each CI job
-// does: tests/helpers/test-shard.js) and, with `--with-sdk <sdk-repo-path>`, the vendored SDK's Jest suite under Node 20 (the canvas native module is
+// does: lib/test-shard.js) and, with `--with-sdk <sdk-repo-path>`, the vendored SDK's Jest suite under Node 20 (the canvas native module is
 // built for the Node-20 ABI; the default Node fails to load it). Prints a combined PASS/FAIL and exits non-zero on any failure — the "did I break
 // anything?" gate to run before every commit. The plugin suite runs in a temporary folder of its own, and the run also fails when a test leaves a file or
 // folder in it, or makes a `.maker-workspace` in the plugin's own folder, which is the folder the suite runs in (runPluginSuite, below). That one is
@@ -13,7 +13,7 @@
 //   NODE20_BIN=C:/path/to/node20/dir node scripts/run-tests.js --with-sdk <sdk-repo>
 
 const { runGuardedTestSuite, reportAzCalls } = require('./tests/helpers/az-guard.js');
-const { shardOption, filesOfShard } = require('./tests/helpers/test-shard.js');
+const { shardOption, filesOfShard } = require('./lib/test-shard.js');
 const { spawnResultSync, withPathFirst } = require('./lib/process-runner.js');
 const fs = require('node:fs');
 const os = require('node:os');
