@@ -338,11 +338,20 @@ const nameMatcher = (name) => new RegExp(`^${name.split('${}').map((part) => par
 function verdictOf(cells, tests, platform, root = PLUGIN_ROOT) {
   const problems = [];
   let required = 0;
+  // node:test names a file as the module loader found it, through every link: on macOS a file under the temp folder
+  // /var/folders/… is reported as /private/var/folders/…, as is a checkout reached through a linked folder. A path that cannot be
+  // resolved (gone, or never there) is compared as it is.
+  const seen = new Map();
+  const real = (file) => {
+    const abs = path.resolve(root, file);
+    if (!seen.has(abs)) { try { seen.set(abs, fs.realpathSync(abs)); } catch { seen.set(abs, abs); } }
+    return seen.get(abs);
+  };
   for (const cell of cells) {
     if (!cell.runsOn.includes(platform)) continue;
     required++;
     const matches = nameMatcher(cell.name);
-    const found = tests.filter((t) => t.file && path.resolve(root, t.file) === path.resolve(root, cell.file) && matches.test(t.name));
+    const found = tests.filter((t) => t.file && real(t.file) === real(cell.file) && matches.test(t.name));
     const where = `${cell.file}: "${cell.name}"`;
     if (!found.length) problems.push(`${where} was not run`);
     for (const t of found) {

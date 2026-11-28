@@ -8,6 +8,10 @@ const { committed, write, copy, copyDir, withBom, committedFilesUnder, contract 
 const { GENPAGE_FIXTURES, APP_FIXTURES, PLUGIN } = require('./cli-characterization.js');
 
 const SAMPLES = path.join(PLUGIN, 'samples');
+// The folder as a child started in it names it (process.cwd(), so path.resolve): getcwd(3) answers the physical path on Linux and macOS — on
+// macOS the temp folder /var/folders/… is /private/var/folders/… — and Windows answers the folder as it was given (a short name such as
+// RUNNER~1 stays short). A stamp written for the page the child checks names it so, as the child's own --stamp would.
+const cwdOf = (dir) => (process.platform === 'win32' ? dir : fs.realpathSync(dir));
 const fixture = (rel) => path.join(GENPAGE_FIXTURES, rel);
 const samplePages = () => fs.readdirSync(SAMPLES).filter((n) => n.endsWith('.tsx')).sort();
 const fixturePages = () => committedFilesUnder(GENPAGE_FIXTURES, /\.tsx$/);
@@ -94,7 +98,7 @@ function genpageWorkerOutput() {
     { script, id: 'stamp/not-there-yet', argv: ['--file', 'wd/page.tsx', '--stamp'] },
     { script, id: 'stamp/unreadable-stamp', setup: (ctx) => { copy(ctx, path.join(SAMPLES, '1-account-grid.tsx'), 'wd/page.tsx'); write(ctx, 'wd/.page.tsx.dispatch-stamp.json', '{ nope'); }, argv: ['--file', 'wd/page.tsx'] },
     { script, id: 'stamp/other-page', setup: (ctx) => { copy(ctx, path.join(SAMPLES, '1-account-grid.tsx'), 'wd/page.tsx'); write(ctx, 'wd/.page.tsx.dispatch-stamp.json', JSON.stringify({ filePath: path.join(ctx.run, 'wd', 'other.tsx'), existed: false })); }, argv: ['--file', 'wd/page.tsx'] },
-    { script, id: 'stamp/never-written-since', setup: (ctx) => { copy(ctx, path.join(SAMPLES, '1-account-grid.tsx'), 'wd/page.tsx'); write(ctx, 'wd/.page.tsx.dispatch-stamp.json', JSON.stringify({ filePath: path.join(ctx.run, 'wd', 'page.tsx'), existed: false })); }, argv: ['--file', 'wd/page.tsx'] },
+    { script, id: 'stamp/never-written-since', setup: (ctx) => { copy(ctx, path.join(SAMPLES, '1-account-grid.tsx'), 'wd/page.tsx'); write(ctx, 'wd/.page.tsx.dispatch-stamp.json', JSON.stringify({ filePath: path.join(cwdOf(ctx.run), 'wd', 'page.tsx'), existed: false })); }, argv: ['--file', 'wd/page.tsx'] },
     { script, id: 'mutation/truncated', setup: (ctx) => write(ctx, 'page.tsx', committed(path.join(SAMPLES, '1-account-grid.tsx')).slice(0, 1500)), argv: ['--file', 'page.tsx'] },
     { script, id: 'mutation/empty-file', setup: (ctx) => write(ctx, 'page.tsx', ''), argv: ['--file', 'page.tsx'] },
     { script, id: 'mutation/no-default-export', setup: (ctx) => write(ctx, 'page.tsx', "import * as React from 'react';\nexport function Page() { return <div/>; }\n"), argv: ['--file', 'page.tsx'] },

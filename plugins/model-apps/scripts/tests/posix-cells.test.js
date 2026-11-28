@@ -112,3 +112,15 @@ test('on Windows the runner fails without running anything: every listed test sk
   assert.match(said, /FAIL {2}the listed tests run on linux and darwin; this is win32/);
   assert.equal(status, 1);
 });
+
+// node:test reports a file as the loader found it, through every link (on macOS the temp folder /var/folders/… is /private/var/folders/…):
+// a listed file named through a linked folder is still the file that ran.
+test('a listed test whose file is named through a linked folder is matched to the file node:test reports', () => {
+  const dir = makeTempDir('posix-cells-linked-');
+  fs.mkdirSync(path.join(dir, 'real'));
+  fs.writeFileSync(path.join(dir, 'real', 'x.test.js'), '');
+  fs.symlinkSync(path.join(dir, 'real'), path.join(dir, 'link'), 'junction');
+  const cells = [{ file: path.join(dir, 'link', 'x.test.js'), name: 'runs', runsOn: ['darwin'] }];
+  const ran = [{ name: 'runs', file: fs.realpathSync(path.join(dir, 'real', 'x.test.js')), skip: false, todo: false, passed: true }];
+  assert.deepEqual(verdictOf(cells, ran, 'darwin', dir), { required: 1, problems: [] });
+});
