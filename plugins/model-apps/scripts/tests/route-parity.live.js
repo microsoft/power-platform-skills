@@ -237,8 +237,11 @@ test('the paired missing-token, failed-org-lookup and cancel probes differ by th
           '    const timer = setInterval(() => {',
           `      if (!fs.existsSync(calls) || !fs.readFileSync(calls, 'utf8').includes('${PA}')) return;`,
           '      clearInterval(timer);',
-          "      if (process.listenerCount('SIGINT') > 0 && process.platform === 'win32') process.emit('SIGINT', 'SIGINT');",
-          "      else if (process.platform === 'win32') process.reallyExit(0xC000013A);",
+          "      if (process.listenerCount('SIGINT') > 0 && process.platform === 'win32') { process.emit('SIGINT', 'SIGINT'); return; }",
+          // Every other cut ends the process with no exit handler running (off Windows the handler raises the signal again), so the
+          // engine preload's port snapshot is written now, as the recorder's own cut writes it (route-oracle-recorder.js cancel).
+          "      if (typeof global.__modelAppsRouteParityCut === 'function') global.__modelAppsRouteParityCut();",
+          "      if (process.platform === 'win32') process.reallyExit(0xC000013A);",
           "      else process.kill(process.pid, 'SIGINT');",
           '    }, 10);',
           '}');
