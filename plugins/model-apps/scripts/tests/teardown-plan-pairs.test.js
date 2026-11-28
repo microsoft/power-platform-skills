@@ -35,7 +35,13 @@ const GONE_B = '55555555-0000-4000-8000-000000000002';
 const pageLines = (plan) => plan.filter((label) => label.startsWith(PAGES_STEP));
 const gone = (id, name) => `${PAGES_STEP}: ${id} "${name}" (not found — manifest name only)`;
 const caseWorkspace = (root) => path.join(root, 'case', 'app', '.maker-workspace');
-const same = (a, b) => path.resolve(String(a)) === path.resolve(String(b));
+// Two names of one folder: as the test made it, or by its real path, which the command line lists and reads by (a hosted Windows
+// runner's temporary folder is an 8.3 name, `C:\Users\RUNNER~1\…`; macOS's is under /var, a link to /private/var).
+const realOf = (p) => { try { return fs.realpathSync.native(p); } catch { return null; } };
+const same = (a, b) => {
+  const [x, y] = [path.resolve(String(a)), path.resolve(String(b))];
+  return x === y || (path.basename(x) === path.basename(y) && realOf(x) !== null && realOf(x) === realOf(y));
+};
 
 // The build's creation receipt, copied as the build wrote it, and a teardown receipt for each page in `teardown`.
 function workspaceOf(teardown) {

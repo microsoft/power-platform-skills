@@ -13,9 +13,20 @@ const at = Number(process.env.REWRITE_AT || 1);
 const { readFileSync, openSync, writeFileSync } = fs;
 let reads = 0;
 let busy = false;
+// The route may open the receipt by its real path, which is not the path the test was handed when the temporary folder is reached
+// through another name (a hosted Windows runner's is an 8.3 name, `C:\Users\RUNNER~1\…`; macOS's is under /var, a link to
+// /private/var). So a path is the receipt when it resolves to it, or when both are one real file; the real path is asked only of a
+// path with the receipt's own name.
+const realOf = (p) => { try { return fs.realpathSync.native(p); } catch { return null; } };
+const realTarget = target && realOf(target);
+const isTarget = (given) => {
+  const resolved = path.resolve(given);
+  if (resolved.toLowerCase() === target.toLowerCase()) return true;
+  return path.basename(resolved) === path.basename(target) && Boolean(realTarget) && realOf(resolved) === realTarget;
+};
 
 function reading(given) {
-  if (!target || busy || typeof given !== 'string' || path.resolve(given).toLowerCase() !== target.toLowerCase()) return;
+  if (!target || busy || typeof given !== 'string' || !isTarget(given)) return;
   reads += 1;
   if (reads !== at) return;
   busy = true;

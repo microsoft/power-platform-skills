@@ -248,10 +248,13 @@ for (const target of ['listing', 'record']) {
   test(`a ${target} the host is denied fails the preview on both sides`, async (t) => {
     const root = makeTempDir('teardown-plan-engine-');
     t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    // The workspace by each name it has: as made under the temporary folder, and its real path, which the command line reads a
+    // record by (a hosted Windows runner's temporary folder is an 8.3 name, `C:\Users\RUNNER~1\…`; macOS's is under /var, a link to
+    // /private/var).
     const denied = (p, ws) => {
       if (typeof p !== 'string') return false;
       const resolved = path.resolve(p);
-      return target === 'listing' ? resolved === ws : path.dirname(resolved) === ws && /^page-ownership\.created\./.test(path.basename(resolved));
+      return target === 'listing' ? ws.includes(resolved) : ws.includes(path.dirname(resolved)) && /^page-ownership\.created\./.test(path.basename(resolved));
     };
     let ws = null;
     const real = { readdirSync: fs.readdirSync, opendirSync: fs.opendirSync, readFileSync: fs.readFileSync, openSync: fs.openSync };
@@ -268,7 +271,7 @@ for (const target of ['listing', 'record']) {
       workspace: (built, at) => {
         fs.mkdirSync(at);
         for (const name of real.readdirSync(built.workspace).filter((n) => n.startsWith('page-ownership.'))) fs.copyFileSync(path.join(built.workspace, name), path.join(at, name));
-        ws = path.resolve(at);
+        ws = [path.resolve(at), fs.realpathSync.native(at)];
       },
     });
     const answering = hostAnswering(recorded.sent);
