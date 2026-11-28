@@ -116,3 +116,25 @@ test('a stop that fails with an error event settles the run once and leaves no w
   await new Promise((resolve) => setTimeout(resolve, 400));
   assert.equal(destroyed, 0, 'a wait for close was armed after the run had settled');
 });
+
+// Node names the path of a failed file-system call as Windows resolved it and as POSIX was given it; both record as the one path the
+// goldens hold, a path given whole is not moved, and a case that runs elsewhere has its relative paths read from where it ran.
+test('a file-system error records the same path whether the system printed it resolved or as it was given', { timeout: 60000 }, async () => {
+  const workDir = makeTempDir('cli-runner-fs-error-');
+  const preload = path.join(workDir, 'print.js');
+  fs.writeFileSync(preload, [
+    "const path = require('node:path');",
+    "const said = (p) => `ENOENT: no such file or directory, open '${p}'`;",
+    "process.stderr.write([said('nowhere.json'), said(path.resolve('nowhere.json')), `EPERM: operation not permitted, rename 'a.tmp' -> '${path.resolve('b.json')}'`, \"open 'nowhere.json'\", ''].join('\\n'));",
+    'process.exit(0);',
+  ].join('\n'));
+  const cases = [
+    { script: 'apps.js', id: 'in-run', argv: [], preload },
+    { script: 'apps.js', id: 'in-out', argv: [], preload, cwd: (ctx) => ctx.out },
+  ];
+  const { 'apps.js': got } = await runCases(workDir, cases);
+  const lines = (where) => [`ENOENT: no such file or directory, open '${where}/nowhere.json'`, `ENOENT: no such file or directory, open '${where}/nowhere.json'`,
+    `EPERM: operation not permitted, rename '${where}/a.tmp' -> '${where}/b.json'`, "open 'nowhere.json'", ''].join('\n');
+  assert.strictEqual(got['in-run'].stderr, lines('<RUN>'));
+  assert.strictEqual(got['in-out'].stderr, lines('<RUN>/out'));
+});

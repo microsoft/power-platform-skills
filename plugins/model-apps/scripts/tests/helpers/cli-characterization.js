@@ -141,6 +141,18 @@ function applyExtra(text, extra = []) {
   return extra.reduce((acc, [pattern, replacement]) => acc.replace(pattern, replacement), text);
 }
 
+// A Node file-system error names its path as Windows resolved it and as POSIX was given it: reading `nowhere.json` in a run's folder fails
+//   on Windows  ENOENT: no such file or directory, open 'C:\…\runs\3\nowhere.json'
+//   elsewhere   ENOENT: no such file or directory, open 'nowhere.json'
+// (libuv's message, https://nodejs.org/api/errors.html#class-systemerror), and the goldens hold the first, as `<RUN>/nowhere.json`. So a
+// path in such a message that is not absolute is resolved against the folder the child ran in, then normalized as every other path is.
+// An absolute one (or one already normalized, `<RUN>/…`) is left alone, so nothing changes where the path was already whole.
+function fsErrorPaths(cwd, roots) {
+  const whole = (p) => (/^(?:[A-Za-z]:[\\/]|[\\/]|<)/.test(p) ? p : normalizePaths(path.resolve(cwd, p), roots));
+  return [/(\b[A-Z][A-Z0-9]+: [^,\n'"]*, [a-z]+ )'([^'\n]+)'(?: -> '([^'\n]+)')?/g,
+    (_, head, from, to) => `${head}'${whole(from)}'${to === undefined ? '' : ` -> '${whole(to)}'`}`];
+}
+
 function record(buf, roots, extra = []) {
   const raw = buf.toString('utf8');
   // A lossy decode would let two different byte strings record as one text; refuse that rather than pin something else.
@@ -260,8 +272,8 @@ function runOnce({ script, argv, preload, env = {} }, runDir, roots) {
     return {
       argv: argv.map((a) => normalizePaths(a, roots)),
       exit: signal ? `signal ${signal}` : code,
-      stdout: record(stdout, roots),
-      stderr: record(stderr, roots),
+      stdout: record(stdout, roots, [fsErrorPaths(runDir, roots)]),
+      stderr: record(stderr, roots, [fsErrorPaths(runDir, roots)]),
       files,
     };
   }, { label: `${script} ${argv.join(' ')}` });
@@ -414,9 +426,10 @@ function runCase(def, runDir, limits = {}) {
   });
   const argv = typeof def.argv === 'function' ? def.argv(ctx) : (def.argv || []);
   const roots = caseRoots(runDir);
-  const extra = [MKDTEMP_SUFFIX, JSON_PARSE_ERROR, ...(def.normalize || [])];
+  const cwd = def.cwd ? def.cwd(ctx) : runDir;
+  const extra = [fsErrorPaths(cwd, roots), MKDTEMP_SUFFIX, JSON_PARSE_ERROR, ...(def.normalize || [])];
   const args = [...(def.preload ? ['--require', def.preload] : []), path.join(SCRIPTS, def.script), ...argv];
-  return runChild(args, { cwd: def.cwd ? def.cwd(ctx) : runDir, env: childEnv, stdio: ['ignore', 'pipe', 'pipe'] }, (code, signal, stdout, stderr) => {
+  return runChild(args, { cwd, env: childEnv, stdio: ['ignore', 'pipe', 'pipe'] }, (code, signal, stdout, stderr) => {
     const files = {};
     const left = new Set(listFiles(runDir));
     for (const rel of left) {
