@@ -88,18 +88,30 @@ const codesOf = (error) => {
   return codes;
 };
 const ended = (owned) => ({ failed: owned.failed, error: owned.error ? String(owned.error && owned.error.message) : null, codes: codesOf(owned.error), end: owned.outcome.status });
+// Node gives a keep-alive socket back to the agent's pool only once the response has ended AND the request has finished
+// (lib/_http_client.js: responseOnEnd releases only when `req.writableFinished`, else requestOnFinish does, and the socket's
+// 'free' comes a tick after either). A GET here resolves at the response's end, so on a loaded machine the next GET can be asked
+// for before the earlier request's 'finish', find no free socket, and open a second connection (a Windows runner on Node 20
+// counted 2 for 4 requests). So each GET first waits, bounded, until the global agent holds no socket in use; a route that never
+// gives its socket back still ends the wait, and the second connection it then makes is what the test counts.
+const RELEASE_WAIT_MS = 2000;
+async function released() {
+  const until = Date.now() + RELEASE_WAIT_MS;
+  while (Object.values(https.globalAgent.sockets).some((list) => list.length) && Date.now() < until) await new Promise((resolve) => setImmediate(resolve));
+}
+const getWho = async (client) => { await released(); return client.get(`${ORIGIN}${WHO}`); };
 const ROUTES = {
   async older() {
     const client = createAzHttpClient(ORIGIN, nodeTransport(ORIGIN));
     const bodies = [];
-    for (let i = 0; i < config.perRoute; i += 1) bodies.push(await client.get(`${ORIGIN}${WHO}`));
+    for (let i = 0; i < config.perRoute; i += 1) bodies.push(await getWho(client));
     return { bodies };
   },
   async engine() {
     const root = openTeardownApply({ env: ORIGIN, managed: { publicationBarrier: createPublicationBarrier() }, host: processSocket() });
     const owned = await root.own(async ({ client }) => {
       const bodies = [];
-      for (let i = 0; i < config.perRoute; i += 1) bodies.push(await client.get(`${ORIGIN}${WHO}`));
+      for (let i = 0; i < config.perRoute; i += 1) bodies.push(await getWho(client));
       return { bodies };
     });
     return { ...owned.value, ...ended(owned) };
@@ -111,7 +123,7 @@ const ROUTES = {
   async 'engine-readers'() {
     const root = openTeardownApply({ env: ORIGIN, managed: { publicationBarrier: createPublicationBarrier() }, host: processSocket() });
     const owned = await root.own(async ({ client }) => {
-      const bodies = [await client.get(`${ORIGIN}${WHO}`)];
+      const bodies = [await getWho(client)];
       const before = { requests: seen.requests.length, sockets };
       const readers = teardownPageReaders({ env: ORIGIN, spec: READER_SPEC, workspaceDir: config.workspace });
       const ownership = await readers.ownership();
@@ -123,7 +135,7 @@ const ROUTES = {
         requests: seen.requests.length - before.requests,
         sockets: sockets - before.sockets,
       };
-      bodies.push(await client.get(`${ORIGIN}${WHO}`));
+      bodies.push(await getWho(client));
       read.throughGet = { requests: seen.requests.length - before.requests, sockets: sockets - before.sockets };
       return { bodies, read };
     });
