@@ -11,6 +11,7 @@ const { spawnSync } = require('node:child_process');
 const recorder = require('./route-oracle-recorder.js');
 const { readFixture, MAX_BYTES, SCENARIOS } = require('../record-route-oracle.js');
 const { recordingsDir } = require('./recordings-dir.js');
+const { removeTreeSync } = require('./remove-tree.js');
 
 const PLUGIN = path.resolve(__dirname, '..', '..', '..');
 const RUNNER = path.join(__dirname, '..', 'record-route-oracle.js');
@@ -18,9 +19,8 @@ const ORACLE = recordingsDir('route-oracle');
 
 function tempDir(t, name) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `route-oracle-${name}-`));
-  // Retried: on a hosted Windows runner, the folder a run just used can still be open for a moment after the run's process exited
-  // (rmdir answered EBUSY on its `run\app`), and rm retries EBUSY only when asked to. A folder held open for longer still fails.
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+  // On a hosted Windows runner, the folder a run just used can still be held for a moment after the run's process exited (helpers/remove-tree.js).
+  t.after(() => removeTreeSync(dir));
   return dir;
 }
 

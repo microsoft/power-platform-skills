@@ -14,16 +14,13 @@ const test = require('node:test');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { removeTreeSync } = require('./remove-tree.js');
 
 const made = [];
 
 test.after(() => {
-  for (const dir of made.splice(0)) {
-    // On Windows a folder can refuse removal for a moment after a child process that used it exits (EBUSY, EPERM,
-    // ENOTEMPTY while a scanner or a detached hook still holds a file in it). Node retries exactly those errors, with
-    // a back-off that grows by retryDelay each time, so these settings wait up to about five seconds in all.
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-  }
+  // A folder a child process just used can refuse its removal for a moment on Windows (helpers/remove-tree.js).
+  for (const dir of made.splice(0)) removeTreeSync(dir);
 });
 
 /**
