@@ -35,6 +35,7 @@ const { runSet, SETS, RECORDING_DIR, recordingFile, readRecording, captureText, 
 const { scheduleText } = require('./helpers/schedule-replay.js');
 const { checkInvariants, classifyChange } = require('./helpers/replay-trace.js');
 const { GOLDEN_DIR } = require('./helpers/golden.js');
+const { isRecordedTrace } = require('./helpers/seeded-names.js');
 
 const args = process.argv.slice(2);
 const check = args.includes('--check');
@@ -84,7 +85,8 @@ async function recordSet(set, family) {
     },
   });
   let changed = 0;
-  for (const { phase, schedule, trace, sequential, sidecars } of pending) {
+  for (const entry of pending) {
+    const { phase, schedule, trace, sequential, sidecars } = entry;
     for (const [kind, text] of Object.entries(sidecars || {})) {
       const before = readOrNull(sidecarFile(phase, kind));
       const same = before !== null && norm(before) === text;
@@ -100,7 +102,10 @@ async function recordSet(set, family) {
       continue;
     }
     const before = readOrNull(traceFile);
-    const verdict = classifyChange(before, trace);
+    // Off Windows the seeded byte stream runs three bytes behind the Windows recordings (helpers/seeded-names.js), so a trace that
+    // differs only in where its hidden names were drawn is the recording: it is reported identical, and the recording is kept.
+    if (before !== null && isRecordedTrace(norm(before), trace)) entry.stored = norm(before);
+    const verdict = classifyChange(before, entry.stored ?? trace);
     const previousSchedule = readOrNull(scheduleFile);
     const scheduleSame = previousSchedule !== null && norm(previousSchedule) === schedule;
     if (verdict.kind !== 'identical' || !scheduleSame) changed += 1;
@@ -115,14 +120,14 @@ async function recordSet(set, family) {
   }
   if (!check) {
     fs.mkdirSync(RECORDING_DIR, { recursive: true });
-    for (const { phase, schedule, trace, sequential, sidecars } of pending) {
+    for (const { phase, schedule, trace, stored, sequential, sidecars } of pending) {
       for (const [kind, text] of Object.entries(sidecars || {})) fs.writeFileSync(sidecarFile(phase, kind), text);
       if (sequential) {
         for (const kind of ['schedule', 'trace']) fs.rmSync(recordingFile(phase, set, kind), { force: true });
         continue;
       }
       fs.writeFileSync(recordingFile(phase, set, 'schedule'), schedule);
-      fs.writeFileSync(recordingFile(phase, set, 'trace'), trace);
+      fs.writeFileSync(recordingFile(phase, set, 'trace'), stored ?? trace);
     }
   }
   return { changed, refused: false };
