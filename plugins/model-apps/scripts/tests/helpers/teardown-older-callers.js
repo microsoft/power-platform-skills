@@ -123,7 +123,7 @@ const IMPORTED = {
     'record-schedule-replays.js', 'schedule-replay.test.js',
   ],
   'helpers/replay-trace.js': [
-    'gate-replay.test.js', 'schedule-replay-pid.test.js', 'schedule-replay-witnesses.test.js',
+    'gate-replay.test.js', 'schedule-replay-host.test.js', 'schedule-replay-pid.test.js', 'schedule-replay-witnesses.test.js',
   ],
   'helpers/op-closure.js': [
     'helpers/als-census.js', 'helpers/op-closure-coverage.js', 'helpers/op-closure-preload.js',
