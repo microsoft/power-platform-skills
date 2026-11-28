@@ -58,7 +58,18 @@ function fdLine(op, fd) {
   if (typeof fd === 'number' && fd <= 2) return null;
   return `${op} fd:${writableFds.has(fd) ? writableFds.get(fd) : '<not opened writable here>'}`;
 }
-const record = (line) => { if (line !== null && !ignored.has(line.replace(/^\S+ /, ''))) note(line); };
+// A call Node's own fs implementation makes is part of the public call already logged, so it is not logged again. Node 20 and 22
+// implement rm (and cp) in JavaScript over the public entries (lib/internal/fs/rimraf.js), loaded on its first use — after this
+// preload wrapped them — so without this one `rm <mkdtemp1>` would also be logged as each unlink and rmdir it made, under the
+// namespaced `//?/` path (`rmdir //?/<mkdtemp1>`). Node 24 removes in C++, where no such call is seen. The caller is the first
+// frame outside this file, e.g. `    at rimrafSync (node:internal/fs/rimraf:213:7)` or `    at node:internal/fs/rimraf:121:5`.
+function fromNodeItself() {
+  const held = {};
+  Error.captureStackTrace(held, fromNodeItself);
+  const caller = held.stack.split('\n').slice(1).find((frame) => !frame.includes(__filename));
+  return caller !== undefined && /^\s*at (?:.*\()?node:internal\//.test(caller);
+}
+const record = (line) => { if (line !== null && !ignored.has(line.replace(/^\S+ /, '')) && !fromNodeItself()) note(line); };
 
 function wrap(target, name, lineOf, after) {
   const original = target[name];
