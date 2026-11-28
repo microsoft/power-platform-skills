@@ -4,7 +4,8 @@
 // node:test reports a skipped test as passed, so a test that only a POSIX cell can run (a real signal, a permission bit, /proc)
 // would stay green on every cell if it skipped there too, for whatever reason, and nobody would see it. CELLS below lists every
 // such test in scripts/tests and engine/tests, with the platforms it must run on; posix-cells.test.js scans the sources and fails
-// when a test that skips on Windows is not listed (or a listed one no longer does). Run on a Linux or macOS cell, this file runs
+// when a test that skips on Windows is not listed (or a listed one no longer does). ACCOUNT_CELLS adds, by hand, the tests whose skip
+// the account decides rather than the platform. Run on a Linux or macOS cell, this file runs
 // the listed files and fails when a listed test meant for that platform is skipped, todo, failed or not found:
 //
 //   node scripts/tests/posix-cells.js        (from plugins/model-apps; the ubuntu and macos cells of test-model-apps-scripts run it)
@@ -61,6 +62,17 @@ const CELLS = [
   { file: "scripts/tests/temp-workspace.test.js", name: "POSIX: a record beside a folder that is really a link, or that is a file, or a record that is itself a link or a folder, is left alone — nothing is followed", runsOn: ["linux", "darwin"] },
   { file: "scripts/tests/temp-workspace.test.js", name: "POSIX: a cursor that is a link is no cursor — it is not followed, and what it points at is not written to — and a sweep that has no use for a cursor does not remove a link either", runsOn: ["linux", "darwin"] },
   { file: "scripts/tests/token-helper-lifetime.test.js", name: "connector.js: a real SIGINT while its preflight reads the tokens stops both Azure CLI trees, pac is never asked, and the process still ends by the signal (POSIX)", runsOn: ["linux", "darwin"] },
+];
+
+// The tests that skip when the ACCOUNT reads or removes past a denial, not by the platform, so the scan cannot see them: a hosted
+// Windows runner's administrator holds the backup and restore privileges and goes past a denying entry (Node opens and removes with
+// backup semantics), so there they skip, with their reason. The Linux and macOS runners' accounts are not root, so those cells are
+// where a denial is shown to hold, and a skip there must fail the cell. Listed by hand; posix-cells.test.js checks each is declared.
+const ACCOUNT_CELLS = [
+  { file: "scripts/tests/host-node-sources.test.js", name: "node sources: a file the account cannot read is denied, and a folder it cannot list fails the prefix that covers it", runsOn: ["linux", "darwin"] },
+  { file: "scripts/tests/host-node-storage.test.js", name: "a release whose folder will not go keeps it recorded and registered — a leftover the next open removes — and does not forget it", runsOn: ["linux", "darwin"] },
+  { file: "scripts/tests/teardown-plan-command-records.test.js", name: "DECLARED DIFFERENCE — a receipt this account may not read: each route as declared", runsOn: ["linux", "darwin"] },
+  { file: "scripts/tests/teardown-plan-command-records.test.js", name: "DECLARED DIFFERENCE — a workspace folder this account may not list: each route as declared", runsOn: ["linux", "darwin"] },
 ];
 
 const PLATFORM_WORD = /\bprocess\s*\.\s*(?:platform|getuid|geteuid)\b|\bos\s*\.\s*platform\s*\(/;
@@ -364,7 +376,7 @@ function verdictOf(cells, tests, platform, root = PLUGIN_ROOT) {
 }
 
 // `platform`, `cells`, `run`, `root` and `write` are seams for posix-cells.test.js.
-function main({ platform = process.platform, cells = CELLS, root = PLUGIN_ROOT, run, write = (text) => process.stdout.write(text) } = {}) {
+function main({ platform = process.platform, cells = [...CELLS, ...ACCOUNT_CELLS], root = PLUGIN_ROOT, run, write = (text) => process.stdout.write(text) } = {}) {
   if (!POSIX_PLATFORMS.includes(platform)) {
     write(`\n=== POSIX cells ===\n  FAIL  the listed tests run on ${POSIX_PLATFORMS.join(' and ')}; this is ${platform}\n`);
     return 1;
@@ -391,4 +403,4 @@ function main({ platform = process.platform, cells = CELLS, root = PLUGIN_ROOT, 
 
 if (require.main === module) process.exit(main());
 
-module.exports = { CELLS, scan, scanSource, verdictOf, main };
+module.exports = { CELLS, ACCOUNT_CELLS, scan, scanSource, verdictOf, main };

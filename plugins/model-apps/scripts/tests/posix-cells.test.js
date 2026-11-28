@@ -7,12 +7,27 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { CELLS, scan, scanSource, verdictOf, main } = require('./posix-cells.js');
+const { CELLS, ACCOUNT_CELLS, scan, scanSource, verdictOf, main } = require('./posix-cells.js');
 
 test('the list is every test in scripts/tests and engine/tests that skips on Windows and runs on Linux or macOS', () => {
   const { cells, issues } = scan();
   assert.deepEqual(issues, []);
   assert.deepEqual(cells, CELLS, 'a test that skips on Windows is listed in posix-cells.js CELLS, and a listed one still skips there');
+});
+
+test('each test whose skip the account decides is declared under its listed name in its file, and is not also a platform cell', () => {
+  for (const cell of ACCOUNT_CELLS) {
+    assert.ok(!CELLS.some((c) => c.file === cell.file && c.name === cell.name), `${cell.name} is listed once`);
+    const text = fs.readFileSync(path.join(__dirname, '..', '..', cell.file), 'utf8');
+    // A name written in place, or made in a loop: test(`DECLARED DIFFERENCE — ${name}: …`) over an object whose key gives `${name}`.
+    const declared = [...text.matchAll(/\btest\(\s*(['`])((?:\\.|(?!\1)[^\\])*)\1/g)].some(([, , written]) => {
+      if (written === cell.name) return true;
+      const parts = written.split(/\$\{[^}]*\}/);
+      if (parts.length !== 2 || !cell.name.startsWith(parts[0]) || !cell.name.endsWith(parts[1])) return false;
+      return text.includes(`'${cell.name.slice(parts[0].length, cell.name.length - parts[1].length)}': {`);
+    });
+    assert.ok(declared, `${cell.file} declares "${cell.name}"`);
+  }
 });
 
 test('a test that skips on Windows and is not listed is found, in a file the list already covers', () => {
