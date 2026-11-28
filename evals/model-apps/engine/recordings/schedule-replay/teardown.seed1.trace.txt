@@ -1,6 +1,6 @@
 # teardown: 122 sends, 122 releases, 13 record operations
-file create app/.maker-workspace/apply-snapshot.lock #487cd16792a9
-file create app/.maker-workspace/app-build.<hash1>.lock #ebbd1873b068
+file create app/.maker-workspace/apply-snapshot.lock #04b061c31374
+file create app/.maker-workspace/app-build.<hash1>.lock #643209ed26b1
 file remove app/.maker-workspace/apply-snapshot.lock
 file create app/.maker-workspace/apply-snapshot.lock #8647f9bdff72
 file write app/.maker-workspace/apply-snapshot.json #035fe3c0f93d

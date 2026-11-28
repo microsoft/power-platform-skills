@@ -1,7 +1,7 @@
 # build: 403 sends, 403 releases, 184 record operations
 file write app/.maker-workspace/manifest.json #9d019da6531b
-file create app/.maker-workspace/apply-snapshot.lock #487cd16792a9
-file create app/.maker-workspace/app-build.<hash1>.lock #ebbd1873b068
+file create app/.maker-workspace/apply-snapshot.lock #04b061c31374
+file create app/.maker-workspace/app-build.<hash1>.lock #643209ed26b1
 file remove app/.maker-workspace/apply-snapshot.lock
 s1 GET /EntityDefinitions(LogicalName='solution')?$select=EntitySetName #-
 s2 GET /EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName #-
@@ -477,7 +477,7 @@ file replace app/.maker-workspace/dashboards/<new676>.json #de5530c02af1
 file replace app/.maker-workspace/manifest.json #970359b77e0f
 file replace app/.maker-workspace/dashboards/<new676>.json #b18feb419569
 file replace app/.maker-workspace/manifest.json #970359b77e0f
-file create app/.maker-workspace/dashboard-publication.<hash2>.json.lock #83c96d0670cc
+file create app/.maker-workspace/dashboard-publication.<hash2>.json.lock #7847069c9d7d
 file write app/.maker-workspace/dashboard-publication.<hash2>.json #edffa4873c35
 file remove app/.maker-workspace/dashboard-publication.<hash2>.json.lock
 s147 POST /systemforms?$select=formid #88f4a5371aa7 prefer=return=representation
@@ -485,14 +485,14 @@ s147 POST /systemforms?$select=formid #88f4a5371aa7 prefer=return=representation
 file replace app/.maker-workspace/dashboards/<new676>.json #b18feb419569
 file replace app/.maker-workspace/manifest.json #970359b77e0f
 file write app/.maker-workspace/.metadata/dashboards/<new676>.meta.json #6a2339fdfa8e
-file create app/.maker-workspace/dashboard-publication.<hash2>.json.lock #661a9554993a
+file create app/.maker-workspace/dashboard-publication.<hash2>.json.lock #8d2efbcca5cd
 file replace app/.maker-workspace/dashboard-publication.<hash2>.json #704d55367337
 file remove app/.maker-workspace/dashboard-publication.<hash2>.json.lock
 s148 GET /systemforms(<new676>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,description,formxml,type,objecttypecode,istabletenabled #-
   <- s148 200 #ab9a505b10e8
 s149 GET /systemforms(<new676>)?$select=formid,name,description,formxml,type,objecttypecode,istabletenabled #-
   <- s149 200 #da7955cfb749
-file create app/.maker-workspace/dashboard-publication.<hash2>.json.lock #499b60940df7
+file create app/.maker-workspace/dashboard-publication.<hash2>.json.lock #cdd2761b0e5e
 file replace app/.maker-workspace/dashboard-publication.<hash2>.json #d46737c3a8a4
 file remove app/.maker-workspace/dashboard-publication.<hash2>.json.lock
 s150 POST /PublishXml #09fc524b30d4 publish=importexportxml(dashboards(dashboard=#id))
@@ -501,18 +501,18 @@ s151 GET /systemforms(<new676>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$se
   <- s151 200 #5d44ea0a294b
 s152 GET /systemforms(<new676>)?$select=formid,name,description,formxml,type,objecttypecode,istabletenabled #-
   <- s152 200 #5d44ea0a294b
-file create app/.maker-workspace/dashboard-publication.<hash2>.json.lock #d2db927be032
+file create app/.maker-workspace/dashboard-publication.<hash2>.json.lock #d8bd2a1c2911
 file replace app/.maker-workspace/dashboard-publication.<hash2>.json #d53d7cb7d2f5
 file remove app/.maker-workspace/dashboard-publication.<hash2>.json.lock
-file create app/.maker-workspace/dashboard-publication.<hash2>.json.lock #02abb9d0762b
+file create app/.maker-workspace/dashboard-publication.<hash2>.json.lock #06412cc68ecc
 file replace app/.maker-workspace/dashboard-publication.<hash2>.json #de429de36bd3
 file remove app/.maker-workspace/dashboard-publication.<hash2>.json.lock
 s153 POST /AddSolutionComponent #765f2d75011a
   <- s153 200 #3911fb3e45a7
-file create app/.maker-workspace/dashboard-publication.<hash2>.json.lock #02b11e9fb8bf
+file create app/.maker-workspace/dashboard-publication.<hash2>.json.lock #824fae82f3db
 file replace app/.maker-workspace/dashboard-publication.<hash2>.json #cb664dbce03a
 file remove app/.maker-workspace/dashboard-publication.<hash2>.json.lock
-file create app/.maker-workspace/dashboard-publication.<hash2>.json.lock #b94b6ceece10
+file create app/.maker-workspace/dashboard-publication.<hash2>.json.lock #d6f720be634d
 file remove app/.maker-workspace/dashboard-publication.<hash2>.json
 file remove app/.maker-workspace/dashboard-publication.<hash2>.json.lock
 log   [49/58] ✓ dashboard "Kitchen Overview" (3 tile(s))
@@ -609,8 +609,8 @@ s194 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmodulei
 s195 POST /PublishXml #792ec0ba3a47 publish=importexportxml(appmodules(appmodule=#id))
   <- s195 204 #01ba4719c80b
 log   [51/58] ✓ app "Kitchen Sink"
-file create app/.maker-workspace/app-pages.<hash1>.lock #724749f3eade
-file create app/.maker-workspace/pages-contoso_kitchensink.lock #8c36f69e701c
+file create app/.maker-workspace/app-pages.<hash1>.lock #6cfab515ad69
+file create app/.maker-workspace/pages-contoso_kitchensink.lock #f3d61a40b877
 s196 GET /uxagentprojects?$select=uxagentprojectid,name #-
   <- s196 200 #be8ce1618849
 s197 GET /appmodules?$select=appmoduleid,appmoduleidunique&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #-

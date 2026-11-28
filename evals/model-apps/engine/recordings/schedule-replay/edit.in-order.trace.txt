@@ -1,6 +1,6 @@
 # edit: 387 sends, 387 releases, 138 record operations
-file create app/.maker-workspace/apply-snapshot.lock #487cd16792a9
-file create app/.maker-workspace/app-build.<hash1>.lock #e7d6de06e341
+file create app/.maker-workspace/apply-snapshot.lock #04b061c31374
+file create app/.maker-workspace/app-build.<hash1>.lock #d1df1f6c916e
 file remove app/.maker-workspace/apply-snapshot.lock
 s1 GET /EntityDefinitions(LogicalName='solution')?$select=EntitySetName #-
 s2 GET /EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName #-
@@ -474,8 +474,8 @@ s146 GET /EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName #-
 s147 GET /sitemaps?$select=sitemapid&$filter=sitemapnameunique eq 'contoso_kitchensink'&$top=1 #-
   <- s147 200 #7e00cb51158d
 log   [54/61] ✓ app "Kitchen Sink"
-file create app/.maker-workspace/app-pages.<hash1>.lock #608a72d8d238
-file create app/.maker-workspace/pages-contoso_kitchensink.lock #4a24742e6580
+file create app/.maker-workspace/app-pages.<hash1>.lock #6209960413b1
+file create app/.maker-workspace/pages-contoso_kitchensink.lock #2e329e3ce373
 s148 GET /uxagentprojects?$select=uxagentprojectid,name #-
   <- s148 200 #b73b3ac0aefb
 s149 GET /appmodules?$select=appmoduleid,appmoduleidunique&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #-
