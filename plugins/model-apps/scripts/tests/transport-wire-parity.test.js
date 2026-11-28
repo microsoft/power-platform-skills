@@ -702,6 +702,12 @@ test('an answer that arrives before an upload is all read: the same reply, the w
     try {
       // With its own Content-Length, so both frame the body by length and the server can read it as it comes.
       const upload = await Promise.race([send({ url: `${server.origin}/upload`, method: 'POST', headers: { 'Content-Length': String(SIZE) }, body: 'x'.repeat(SIZE) }), wait(5000)]);
+      // The answer can settle the upload while the body is still going out. On Windows the loopback socket takes the whole body at
+      // once, so it is out by then; on Linux and macOS it is not, and a request sent now finds the connection still busy and opens a
+      // second one (as the agent should). So the next request is sent once the server has read the whole body, and the client a
+      // moment later has seen its write end, which is when the connection goes back to the pool.
+      for (let i = 0; i < 100 && !server.requests.some((r) => r.head.startsWith('POST ')); i += 1) await new Promise((resolve) => { setTimeout(resolve, 50); });
+      await new Promise((resolve) => { setTimeout(resolve, 50); });
       const next = await Promise.race([send({ url: `${server.origin}/next`, method: 'GET', headers: {} }), wait(2000)]);
       results[label] = { upload, next, connections: server.connections(), requests: server.requests.map((r) => `${r.connection} ${r.head.split('\r\n')[0]} ${r.body.length}`) };
     } finally {
