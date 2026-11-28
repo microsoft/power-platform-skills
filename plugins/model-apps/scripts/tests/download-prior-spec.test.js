@@ -240,12 +240,20 @@ for (const [name, how] of Object.entries(transitions)) {
 // After the read, what is seen depends on how this platform opens a file beneath the root (host/node/sources.js, confinement): one
 // that reads through a descriptor it holds ('descriptors') took the file whole before the swap, and keeps its bytes and pins — the
 // publication's last check then refuses the link (below); one that checks the entry again after the read ('checked') sees the swap
-// and refuses before sign-in.
+// and refuses before sign-in. A descriptor's read still refuses as changed when the move marked the file itself: its fstat after the
+// read compares the status-change time, and Linux's file systems (ext4, tmpfs) mark it on a rename, where others need not.
 test('an ordinary earlier spec replaced by a symbolic link after it was read: refused before sign-in where the entry is checked after the read, read whole where the read held its descriptor', async (t) => {
-  const ran = await captureChanging(t, { stage: 'read', act: transitions['is replaced by a symbolic link after it was listed'].act });
+  const swap = transitions['is replaced by a symbolic link after it was listed'].act;
+  let marked = null;
+  const act = (file, elsewhere) => {
+    const before = fs.statSync(file, { bigint: true }).ctimeNs;
+    swap(file, elsewhere);
+    marked = fs.statSync(path.join(elsewhere, 'moved.json'), { bigint: true }).ctimeNs !== before;
+  };
+  const ran = await captureChanging(t, { stage: 'read', act });
   if (!ran) return;
   const { confinement } = createNodeSources({ root: ran.out }).description;
-  if (confinement === 'checked') {
+  if (confinement === 'checked' || marked) {
     assert.equal(ran.prior.refusal && ran.prior.refusal.code, 'prior-spec-unreadable', JSON.stringify(ran.prior.refusal || ran.prior.capture));
     assert.match(ran.prior.refusal.error, /could not be read whole \(changed\)/, ran.prior.refusal.error);
   } else {
