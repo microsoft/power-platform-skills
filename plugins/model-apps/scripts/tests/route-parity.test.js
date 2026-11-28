@@ -841,6 +841,12 @@ test('the cross-route comparison fails closed on what no rule vouches for', () =
   // A send the recorder tied to an offer that had already settled, or to an offer of another method, is no send of that call.
   throwsOn('engine', [{ ...ok[0], offer: 1, afterSettle: true }, ok[1]], /a send owned by an offer that had already settled/);
   throwsOn('today', [{ ...ok[0], offer: 1, methodDiffers: true }, ok[1]], /a send whose method is not its offer's/);
+  // A run a probe cut itself ends by its signal off Windows (route-oracle-recorder.js endOf): read, and compared as any end is.
+  throwsOn('today', [...ok, { ev: 'end', signal: 'SIGINT', code: 1 }], /a end field no projection rule knows \(code\)/);
+  const bySignal = (signal) => [...ok, { ev: 'end', signal }];
+  assert.deepEqual(differing(bySignal('SIGINT'), bySignal('SIGINT')), []);
+  assert.deepEqual(differing(bySignal('SIGINT'), bySignal('SIGTERM')), ['output']);
+  assert.deepEqual(differing(bySignal('SIGINT'), [...ok, { ev: 'end', status: 1 }]), ['output']);
 });
 
 test('the engine route\'s role calls, nested offers and managed-create window are compared as today\'s offers and reach', () => {

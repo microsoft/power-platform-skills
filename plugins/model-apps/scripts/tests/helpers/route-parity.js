@@ -304,7 +304,10 @@ const KNOWN_FIELDS = Object.freeze({
   stderr: ['ev', 'text'],
   cancel: ['ev', 'signal', 'handled', 'after'],
   exit: ['ev', 'code'],
-  end: ['ev', 'status', 'cancelled'],
+  // How the process ended (route-oracle-recorder.js endOf), compared whole: a cancel the recorder delivered is `cancelled`; any other
+  // end is its exit status, or off Windows the signal that ended it — `{"ev":"end","signal":"SIGINT"}` for a run a probe cut itself
+  // (route-parity.live.js), which Windows records as a status.
+  end: ['ev', 'status', 'signal', 'cancelled'],
   file: ['ev', 'path', 'text', 'bytes', 'sha256'],
   dir: ['ev', 'path'],
   'temp-left': ['ev', 'entries'],
