@@ -1805,6 +1805,11 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   either flag alone is refused before sign-in, and an engine refusal never falls back to it. A test that exercises the
   older route passes `legacyRead: true`; on the engine route an older-route double is refused by name
   (`LEGACY_ONLY_SEAMS`). The approved differences are listed in `docs/architecture/guardrails.md`.
+  **On Windows with a libuv before 1.47 (Node 20), a listed name holding U+FFFD fails the prefix that lists it**
+  (`scripts/host/node/source-checks.js`, `LOSSY_NAMES`), so such a name in the output folder refuses the earlier spec's
+  read (`prior-spec-unreadable`): that libuv lists an unpaired surrogate as U+FFFD too, and answering it would read a
+  name the volume does not hold. Elsewhere the name is listed as it is and a real U+FFFD file is read
+  (`tests/host-node-sources.test.js` pins both).
   **`app-spec.json` is checked with the tree, written after it.** Right after `stagedPages.check`, `main` runs
   `assertFileReplaceable` (`lib/safe-fs.js`) on the spec: the refusals `writeFileSafe` would make at write
   time (a link, a folder, a hard link — `UNSAFE_OUTPUT` — or a read-only file, `IO_ERROR` `read-only`), plus a

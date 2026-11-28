@@ -611,6 +611,21 @@ test('node sources: a name that is not a string — not UTF-8 on POSIX, an unpai
   assert.deepEqual(view(await take(local(dir), { include: ['lib/util.ts'], prefixes: ['pages/'] })), { 'lib/util.ts': SOURCE_FILES['lib/util.ts'], 'pages/': { problem: 'unsafe' } });
 });
 
+test('node sources: a real U+FFFD in a listed name is read — except on Windows with a libuv before 1.47, which fails the prefix that lists it', async () => {
+  const dir = fresh();
+  write(dir, 'pages/\ufffd.ts', 'export const replaced = 4;\n');
+  // libuv before 1.47 (Node 20) lists an unpaired surrogate on Windows as U+FFFD too, so there a listed U+FFFD cannot be told from
+  // a name that is no string, and it is refused rather than read as a name the volume may not hold (host/node/source-checks.js,
+  // LOSSY_NAMES). Every other system lists the name as it is, so the real file is read like any other.
+  const [major, minor] = process.versions.uv.split('.').map(Number);
+  const lossy = process.platform === 'win32' && major === 1 && minor < 47;
+  const pages = Object.fromEntries(Object.entries(SOURCE_FILES).filter(([p]) => p.startsWith('pages/')));
+  assert.deepEqual(view(await take(local(dir), { include: ['lib/util.ts'], prefixes: ['pages/'] })), {
+    'lib/util.ts': SOURCE_FILES['lib/util.ts'],
+    ...(lossy ? { 'pages/': { problem: 'unsafe' } } : { ...pages, 'pages/\ufffd.ts': 'export const replaced = 4;\n' }),
+  });
+});
+
 test('node sources (POSIX): a named pipe is not-a-file and never blocks the read', async (t) => {
   if (process.platform === 'win32') { cannot(t, `a named pipe is not a folder entry on ${process.platform}`); return; }
   const dir = fresh();
