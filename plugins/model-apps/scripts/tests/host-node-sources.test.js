@@ -273,7 +273,9 @@ test('node sources: an ancestor swapped for a link before a file\'s open — and
 const PAST = new Date(Date.now() - 3600 * 1000);
 test('node sources: a file replaced, grown or rewritten in place at the same size between its listing and the checks after its read is unsafe', async () => {
   const cases = {
-    replaced: (file) => { fs.rmSync(file); fs.writeFileSync(file, `${SOURCE_FILES['pages/home.tsx']}// another file\n`); },
+    // Moved out of the root, not removed: Node 20 on Windows removes a file the adapter holds open without POSIX semantics, so its
+    // name stays taken until the close and the new file could not be made in its place.
+    replaced: (file) => { fs.renameSync(file, path.join(fresh({}), 'home.tsx')); fs.writeFileSync(file, `${SOURCE_FILES['pages/home.tsx']}// another file\n`); },
     grown: (file) => fs.appendFileSync(file, '// more\n'),
     rewritten: (file) => fs.writeFileSync(file, SOURCE_FILES['pages/home.tsx'].replace('1', '9')),
   };
