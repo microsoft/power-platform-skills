@@ -217,10 +217,14 @@ for (const [label, first, second] of [['a token that names no principal first', 
         return { statusCode: 401, headers: {}, body: '' };
       },
     }, { root });
-    assert.equal(refusals, 2, 'both refusals were sent');
-    assert.equal(record.exit, 1, record.stderr);
-    assert.equal(JSON.parse(record.stdout).code, 'IDENTITY_CHANGED', record.stdout);
-    assert.ok(!JSON.stringify(record).includes(TESTER), 'the other account\'s token is never sent');
+    // What the command did, in every message below: this test once failed on one CI runner (ubuntu, Node 20) with one refusal
+    // instead of two, and that failure said nothing more — the exit, its words and the requests tell where the run stopped.
+    const ran = JSON.stringify({ exit: record.exit, stdout: record.stdout, stderr: record.stderr, requests: record.requests });
+    // The sign-in rule first, so a failure of the count below still says whether the rule held.
+    assert.ok(!JSON.stringify(record).includes(TESTER), `the other account's token is never sent: ${ran}`);
+    assert.equal(refusals, 2, `both refusals were sent: ${ran}`);
+    assert.equal(record.exit, 1, ran);
+    assert.equal(JSON.parse(record.stdout).code, 'IDENTITY_CHANGED', ran);
     const at = record.requests.findIndex((line) => sitemapRead.test(line));
     assert.deepEqual(record.requests.slice(at + 1), [], 'no request leaves once the other account\'s token was refused');
     assert.equal(record.files['out/app-spec.json'].text, EARLIER_SPEC);
