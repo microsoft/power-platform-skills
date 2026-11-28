@@ -32,10 +32,19 @@ const PREFIX = 'page-ownership.';
  */
 function install(env) {
   const folder = env.STUB_LISTING_DIR && path.resolve(env.STUB_LISTING_DIR);
+  // The command line may list the folder by its real path, which on macOS is not the path a test was handed: the temporary folder
+  // is under /var, a link to /private/var. So a path is the folder when it resolves to it, or when both are one real folder; the
+  // real path is asked only of a path with the folder's own name.
+  const realOf = (p) => { try { return fs.realpathSync.native(p); } catch { return null; } };
+  const realFolder = folder && realOf(folder);
   const reverse = env.STUB_LISTING_REVERSE === '1';
   const later = new Set(String(env.STUB_LISTING_LATER || '').split(',').filter(Boolean));
-  const same = (given) => Boolean(folder) && (typeof given === 'string' || Buffer.isBuffer(given))
-    && path.resolve(String(given)) === folder;
+  const same = (given) => {
+    if (!folder || (typeof given !== 'string' && !Buffer.isBuffer(given))) return false;
+    const resolved = path.resolve(String(given));
+    if (resolved === folder) return true;
+    return path.basename(resolved) === path.basename(folder) && Boolean(realFolder) && realOf(resolved) === realFolder;
+  };
   // How many listings of the folder each API has answered, and how many of them are the first scan: LATER's names are left out of those.
   const listings = { readdir: 0, opendir: 0 };
   const FIRST_SCAN = { readdir: 1, opendir: 2 };

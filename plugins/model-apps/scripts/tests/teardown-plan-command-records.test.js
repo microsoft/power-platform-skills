@@ -536,3 +536,24 @@ for (const [name, workspace] of Object.entries(AGREEING)) {
     }
   });
 }
+// A command line may list the workspace by its real path: on macOS the temporary folder a test is handed is under /var, a link to
+// /private/var, and process.cwd() answers the real one. The stub must change that listing too, or every scenario above runs on the
+// volume's own listing there. A link to the folder (a junction on Windows) stands in for /var.
+test('the stubbed listing is the folder\'s whether the folder is named by its own path or through a link to it', () => {
+  const { install } = require('./helpers/stub-listing.js');
+  const base = makeTempDir('stub-listing-link-');
+  const real = path.join(base, 'real', '.maker-workspace');
+  fs.mkdirSync(real, { recursive: true });
+  for (const name of ['a.txt', 'b.txt']) fs.writeFileSync(path.join(real, name), '');
+  fs.mkdirSync(path.join(base, 'link'));
+  fs.symlinkSync(path.join(base, 'real'), path.join(base, 'link', 'real'), process.platform === 'win32' ? 'junction' : 'dir');
+  const volume = fs.readdirSync(real);
+  const undo = install({ STUB_LISTING_DIR: path.join(base, 'link', 'real', '.maker-workspace'), STUB_LISTING_REVERSE: '1' });
+  try {
+    assert.deepEqual(fs.readdirSync(real), [...volume].reverse());
+    assert.deepEqual(fs.readdirSync(path.join(base, 'link', 'real', '.maker-workspace')), [...volume].reverse());
+    assert.deepEqual(fs.readdirSync(base), ['link', 'real'], 'another folder lists as the volume lists it');
+  } finally {
+    undo();
+  }
+});
