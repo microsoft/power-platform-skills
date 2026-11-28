@@ -493,6 +493,17 @@ test('a release whose folder will not go keeps it recorded and registered — a 
       assert.equal(spawnSync('icacls.exe', [file, '/deny', `${who}:(D)`], { windowsHide: true }).status, 0);
       assert.equal(spawnSync('icacls.exe', [dir, '/deny', `${who}:(DC)`], { windowsHide: true }).status, 0);
     } catch (error) { undo(); throw error; }
+    // A denying ACE does not stop every account: Node removes with backup semantics (libuv's fs__unlink), which a token holding the
+    // restore privilege deletes past, and a hosted Windows runner's administrator removed the denied folder. The denied file is
+    // removed first: if it goes, there is nothing this account cannot remove, and the test has no premise.
+    let removable = false;
+    try { fs.unlinkSync(file); removable = true; } catch (error) { if (error.code !== 'EPERM' && error.code !== 'EACCES') { undo(); throw error; } }
+    if (removable) {
+      undo();
+      await opened.release();
+      t.skip('this account removes past a denying ACE (it holds the restore privilege)');
+      return;
+    }
   } else {
     fs.chmodSync(dir, 0o500);
     undo = () => fs.chmodSync(dir, 0o700);
