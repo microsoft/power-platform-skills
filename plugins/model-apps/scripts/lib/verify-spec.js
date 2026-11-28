@@ -1348,8 +1348,8 @@ async function verifySpec(spec, read, opts = {}) {
   // then the spec's `languageCode`, then the organization's base language. A build run with the flag in an organization whose base language
   // is another one publishes its captions in the flag's language, so a verify that held them to the organization's called them missing.
   //
-  // Known or not: the build falls back to 1033 when it cannot read the organization, but for the build that is a CHOICE of language, and here
-  // it would be evidence about what an existing deployment was written in — a guess that passes a stale caption as readily as it fails a
+  // Known or not: the build stops rather than pick a language when it cannot read the organization, and here a picked language would pass as
+  // evidence about what an existing deployment was written in — a guess that passes a stale caption as readily as it fails a
   // correct one. So when nothing answers, the string labels are reported `unverified` with the reason (`undetermined`), not held to a language.
   // `fromOrganization` says the language was inferred, not given, so a mismatch can tell the maker a build run with another one needs the flag.
   // Read once per pass, and only when a form authors a string label.

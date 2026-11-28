@@ -3610,10 +3610,10 @@ test('readOrgLanguageCode queries the PLURAL entity set', async () => {
 // the only other test touching it calls `provisionDataModel` directly, bypassing this seam entirely.
 //
 // Why the drop matters rather than merely wasting a round trip: without the pre-resolved value the
-// data-model phase re-resolves, and `resolveLanguageCode` falls back to 1033 when the org read
-// fails. On a transient failure (429, socket timeout, token refresh mid-flight) the SDK is already
-// baked at the resolved LCID while the columns land at 1033 — a split-language app, which is the
-// precise failure this threading exists to prevent.
+// data-model phase re-resolves with a second org read. On a transient failure of that read (429, socket
+// timeout, token refresh mid-flight) it once fell back to 1033 while the SDK was already baked at the
+// resolved LCID — a split-language app, which is the precise failure this threading exists to prevent —
+// and it now stops a build the first read had already cleared.
 test('buildModelApp forwards preResolvedLanguageCode to the build (the literal drops what it does not name)', async () => {
   const seen = [];
   const r = await buildModelApp(

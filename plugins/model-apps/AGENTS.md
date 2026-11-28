@@ -1143,7 +1143,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   once per build and threads it into every label-emitting SDK call in that phase (tables, columns,
   customer columns, global choices, status reasons, alternate keys, relationships); precedence is
   `--language-code` → App Spec `languageCode` → the org's base language, and when none of them names one the build
-  STOPS before writing (`LANGUAGE_UNRESOLVED`, a refusal that names the flag; a read that failed names the environment and its cause instead, and both yield to the `WORKSPACE_ORG_MISMATCH` halt when the app folder belongs to another environment — `refusedFirst`) — there is no 1033 fallback, and the
+  STOPS before writing (`LANGUAGE_UNRESOLVED`, a refusal that names the flag; a read that failed names the environment and its cause instead, and both yield to the `WORKSPACE_ORG_MISMATCH` / `WORKSPACE_MANIFEST_INVALID` halt the app folder would meet later — `refusedFirst`) — there is no 1033 fallback, and the
   bundled SDK refuses a plain-string label written with no language for the same reason (`--verify` resolves the language its
   string tab and section labels were written in by the same precedence — it takes the same flag — and when it cannot it
   lists those labels unverified (its `undetermined` hook), and compares them only in a language its form read carries: see the form-layout paragraph). Without this, an org
