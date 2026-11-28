@@ -107,6 +107,22 @@ function denyList(folder) {
   fs.chmodSync(folder, 0o000);
   return () => fs.chmodSync(folder, 0o755);
 }
+// Whether this account is kept out by those denials at all, asked once on a folder and a file of its own: root reads past a mode of
+// 000, and so does a Windows administrator holding the backup privilege past a denying entry (a hosted Windows runner's account),
+// since Node opens every file with backup semantics. Such an account cannot be shown a record it may not read.
+let denialsHold = null;
+function accountIsDenied() {
+  if (denialsHold !== null) return denialsHold;
+  const probe = makeTempDir('teardown-plan-denial-');
+  const file = path.join(probe, 'record.json');
+  fs.writeFileSync(file, '{}');
+  const refused = (deny, read) => {
+    const undo = deny();
+    try { read(); return false; } catch { return true; } finally { undo(); }
+  };
+  denialsHold = refused(() => denyRead(file), () => fs.readFileSync(file)) && refused(() => denyList(probe), () => fs.readdirSync(probe));
+  return denialsHold;
+}
 // The gone page 'Gone A''s receipt with its bytes changed by change (its name, and so the identity it is listed under, unchanged).
 const goneAChanged = (change) => (built, ws) => {
   withGone(built, ws);
@@ -420,7 +436,7 @@ for (const [name, scenario] of Object.entries(AT_LIMITS)) {
 
 for (const [name, declared] of Object.entries(DECLARED)) {
   test(`DECLARED DIFFERENCE — ${name}: each route as declared`, async (t) => {
-    if (declared.lock && process.platform !== 'win32' && process.getuid && process.getuid() === 0) return t.skip('an administrator reads every file');
+    if (declared.lock && !accountIsDenied()) return t.skip('this account reads past the denial (root, or a Windows administrator holding the backup privilege)');
     const older = await runRoute(name, declared, 'older');
     if (older.skipped) return t.skip(older.skipped);
     declared.older(older, null, older);
