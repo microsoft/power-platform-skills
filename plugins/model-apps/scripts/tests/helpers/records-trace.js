@@ -159,7 +159,16 @@ function traceSteps(root, { onStep } = {}) {
   const lstat = fs.lstatSync;
   const ids = markerLabels(dir);
   let depth = 0;
-  const mine = (p) => typeof p === 'string' && path.dirname(path.resolve(p)) === dir;
+  // The folder by either name: as the caller gave it, or its real path, which the adapter works under (a hosted Windows runner's
+  // temporary folder is an 8.3 name, `C:\Users\RUNNER~1\…`; macOS's is under /var, a link to /private/var). Asked once the folder
+  // is there: a trace may start before it is made.
+  let realDir = null;
+  const isDir = (p) => {
+    if (p === dir) return true;
+    if (realDir === null) { try { realDir = fs.realpathSync.native(dir); } catch { return false; } }
+    return p === realDir;
+  };
+  const mine = (p) => typeof p === 'string' && isDir(path.dirname(path.resolve(p)));
   const base = (p) => normalName(path.basename(p), ids);
   const locksNow = () => fs.readdirSync(dir).filter((n) => /\.(lock|reclaim)$/.test(n)).sort().map((n) => {
     try { return [normalName(n, ids), normalContent(n, fs.readFileSync(path.join(dir, n)), ids)]; } catch { return [normalName(n, ids), 'gone']; }
@@ -209,7 +218,7 @@ function traceSteps(root, { onStep } = {}) {
   wrap('rmSync', removal);
   wrap('mkdirSync', {
     before: (target) => !exists(target, lstat),
-    after: (_r, absent, target) => (absent && typeof target === 'string' && (path.resolve(target) === dir || mine(target)) ? `mkdir ${path.basename(target)}` : null),
+    after: (_r, absent, target) => (absent && typeof target === 'string' && (isDir(path.resolve(target)) || mine(target)) ? `mkdir ${path.basename(target)}` : null),
   });
   return {
     steps,

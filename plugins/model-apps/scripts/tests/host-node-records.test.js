@@ -95,7 +95,14 @@ const real = {
   linkSync: fs.linkSync, unlinkSync: fs.unlinkSync,
 };
 const injections = [];
-const inRoot = (p, root) => typeof p === 'string' && path.dirname(path.resolve(p)) === root;
+// A root by either name: as the test made it, or its real path, which the adapter works under (a hosted Windows runner's temporary
+// folder is an 8.3 name, `C:\Users\RUNNER~1\…`; macOS's is under /var, a link to /private/var).
+const realRoots = new Map();
+const realRoot = (root) => {
+  if (!realRoots.has(root)) { try { realRoots.set(root, fs.realpathSync.native(root)); } catch { return root; } }
+  return realRoots.get(root);
+};
+const inRoot = (p, root) => typeof p === 'string' && [root, realRoot(root)].includes(path.dirname(path.resolve(p)));
 const fault = (code, syscall, p) => Object.assign(new Error(`${code}: injected, ${syscall} '${p}'`), { code, syscall, path: p });
 function take(match) {
   const at = injections.findIndex(match);
