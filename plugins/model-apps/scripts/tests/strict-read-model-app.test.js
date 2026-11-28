@@ -76,7 +76,7 @@ for (const phase of Object.keys(EXPECT)) {
   test(`${phase}: the bundled read in the strict realm answers the recorded download's read, from its recorded answers alone`, async () => {
     const { record, text, trace } = await byPhase(phase);
     assert.ok(trace, `no stored in-order trace for ${phase}`);
-    // Byte for byte on Windows, where the recordings were made; elsewhere with the seeded names' stream position set aside (helpers/seeded-names.js).
+    // Byte for byte but for the seeded names' stream position, which the machine's temp folder moves (helpers/seeded-names.js).
     if (!isRecordedTrace(trace, text)) assert.equal(text, trace, `${phase}: the replay is not the recorded download (its merged trace differs)`);
     assert.equal(record.themeReads, phase !== 'download' && phase !== 'theme-off', 'the theme port is handed in exactly when the theme is captured');
     assert.equal(record.parserCalls, 0, 'the recorded download did not ask for the page parser');

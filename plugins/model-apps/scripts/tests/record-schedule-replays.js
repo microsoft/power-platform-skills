@@ -102,8 +102,9 @@ async function recordSet(set, family) {
       continue;
     }
     const before = readOrNull(traceFile);
-    // Off Windows the seeded byte stream runs three bytes behind the Windows recordings (helpers/seeded-names.js), so a trace that
-    // differs only in where its hidden names were drawn is the recording: it is reported identical, and the recording is kept.
+    // The seeded byte stream's position depends on the machine's temp folder (helpers/seeded-names.js: no hold off Windows, an access
+    // list read back from a folder made again), so a trace that differs only in where its hidden names were drawn is the recording: it
+    // is reported identical, and the recording is kept.
     if (before !== null && isRecordedTrace(norm(before), trace)) entry.stored = norm(before);
     const verdict = classifyChange(before, entry.stored ?? trace);
     const previousSchedule = readOrNull(scheduleFile);

@@ -285,16 +285,17 @@ test('a path under the root prints as on Windows, where the recordings were made
   assert.equal(masker({ root: '/tmp/run-1' })('/usr/bin/az'), '/usr/bin/az');
 });
 
-test('off Windows a seeded hidden name is compared by the order it appears in, not by where in the seeded stream it was drawn', () => {
+test('a seeded hidden name is compared by the order it appears in, not by where in the seeded stream the machine\'s temp folder left it', () => {
   const swap = (outer, inner, last = inner) => `file write d/.download-pages.<pid>.${outer}.tmp/.pages-replace.<pid>.${inner}.tmp/new/p #1\nfile rename d/.pages-replace.<pid>.${last}.tmp -> d/pages\n`;
   const recorded = swap('0f2259de', '75c91629');
-  assert.equal(isRecordedTrace(recorded, swap('eedee40f', '2259de75'), 'linux'), true);
-  assert.equal(isRecordedTrace(recorded, swap('eedee40f', '2259de75'), 'win32'), false, 'on Windows the stream position is pinned');
-  assert.equal(isRecordedTrace(recorded, recorded, 'win32'), true);
+  assert.equal(isRecordedTrace(recorded, recorded), true);
+  // No hold (POSIX), and an access list read back from a plugin temp folder made again (a Windows runner).
+  assert.equal(isRecordedTrace(recorded, swap('eedee40f', '2259de75')), true);
+  assert.equal(isRecordedTrace(recorded, swap('16294e59', '190b92d3')), true);
   // Two names that were one, or one name that was two, still differ; so does anything but the hex.
-  assert.equal(isRecordedTrace(recorded, swap('eedee40f', 'eedee40f'), 'linux'), false);
-  assert.equal(isRecordedTrace(recorded, swap('eedee40f', '2259de75', 'aaaaaaaa'), 'linux'), false);
-  assert.equal(isRecordedTrace(recorded, swap('eedee40f', '2259de75').replace('#1', '#2'), 'linux'), false);
+  assert.equal(isRecordedTrace(recorded, swap('eedee40f', 'eedee40f')), false);
+  assert.equal(isRecordedTrace(recorded, swap('eedee40f', '2259de75', 'aaaaaaaa')), false);
+  assert.equal(isRecordedTrace(recorded, swap('eedee40f', '2259de75').replace('#1', '#2')), false);
 });
 
 // ---- the trace keeps what the identity leaves out -----------------------------------------------------------------------------------
