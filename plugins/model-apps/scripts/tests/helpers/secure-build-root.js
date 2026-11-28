@@ -200,6 +200,19 @@ function fakeCli(t) {
     }
   }
   const system = process.platform === 'win32' ? [path.join(process.env.SystemRoot || 'C:\\Windows', 'System32')] : ['/usr/bin', '/bin'];
+  // A machine with no Azure CLI and no pac, but the system's own tools. On Linux /usr/bin may hold a real `az` (GitHub's Ubuntu images
+  // install one there), so PATH cannot simply be the system folders: it is a folder of links to the one system tool the stopping of a
+  // process tree runs by name (lib/process-runner.js: `ps`). Windows' System32 has neither CLI.
+  const withoutCliPath = () => {
+    if (process.platform === 'win32') return system.join(path.delimiter);
+    const tools = path.join(dir, 'system');
+    if (!fs.existsSync(tools)) {
+      fs.mkdirSync(tools);
+      const ps = system.map((d) => path.join(d, 'ps')).find((p) => fs.existsSync(p));
+      if (ps) fs.symlinkSync(ps, path.join(tools, 'ps'));
+    }
+    return tools;
+  };
   const saved = { path: process.env.PATH, timeout: process.env.POWER_PLATFORM_SKILLS_AZ_TIMEOUT_MS };
   const restore = (name, value) => { if (value === undefined) delete process.env[name]; else process.env[name] = value; };
   process.env.PATH = [bin, ...system].join(path.delimiter);
@@ -212,7 +225,7 @@ function fakeCli(t) {
     pac: () => lines(pacLog),
     set: (conf) => fs.writeFileSync(config, JSON.stringify({ hold: 0, mode: 'token', token: LIVE_TOKEN, ...conf })),
     setPac: (conf) => fs.writeFileSync(pacConfig, JSON.stringify({ hold: 0, rows: null, ...conf })),
-    withoutCli: () => { process.env.PATH = system.join(path.delimiter); },
+    withoutCli: () => { process.env.PATH = withoutCliPath(); },
     started: async (count) => {
       assert.ok(await until(() => launches().length >= count), `${count} launch(es) of the Azure CLI`);
       return launches();

@@ -99,7 +99,8 @@ test('an Azure CLI that does not answer in time: both routes say how long it was
   if (process.platform === 'win32') {
     fs.writeFileSync(path.join(slow, 'az.cmd'), `@"${path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'ping.exe')}" -n 4 127.0.0.1 >nul\r\n`);
   } else {
-    fs.writeFileSync(path.join(slow, 'az'), '#!/bin/sh\nsleep 3\n');
+    // By its full name, as ping.exe is above: PATH holds only this folder, so a bare `sleep` is not found and the CLI fails at once.
+    fs.writeFileSync(path.join(slow, 'az'), '#!/bin/sh\n/bin/sleep 3\n');
     fs.chmodSync(path.join(slow, 'az'), 0o755);
   }
   await withEnv({ PATH: slow, POWER_PLATFORM_SKILLS_AZ_TIMEOUT_MS: '1000' }, async () => {

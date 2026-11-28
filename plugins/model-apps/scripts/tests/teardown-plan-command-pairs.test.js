@@ -90,7 +90,8 @@ function slowAz(bin) {
   if (process.platform === 'win32') {
     fs.writeFileSync(path.join(bin, 'az.cmd'), `@"${path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'ping.exe')}" -n 4 127.0.0.1 >nul\r\n`);
   } else {
-    fs.writeFileSync(path.join(bin, 'az'), '#!/bin/sh\nsleep 3\n');
+    // By its full name, as ping.exe is above: PATH holds only this folder, so a bare `sleep` is not found and the CLI fails at once.
+    fs.writeFileSync(path.join(bin, 'az'), '#!/bin/sh\n/bin/sleep 3\n');
     fs.chmodSync(path.join(bin, 'az'), 0o755);
   }
 }
