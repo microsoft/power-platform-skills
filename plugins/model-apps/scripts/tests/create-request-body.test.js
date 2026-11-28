@@ -217,6 +217,11 @@ test('only an absent fifth argument selects today\'s route: an explicit undefine
 // unchanged; its content swapped in for the run, then restored), and pinned here: the route must keep parsing the same
 // strings at the same points and never ask the throwaway SDK for its API root. A change to the vendored SDK may move the
 // counts; re-pin only after checking that this file itself made no new parse, read or call.
+//
+// The counts are of every promise made, Node's own included, and the throwaway SDK saves its workspace through fs/promises, for
+// which Node 20 to 24 make more promises than Node 26 does (plain promises and awaits make the same count on each). So the trace
+// below carries Node 26's counts, and EARLIER_NODE_COUNTS the counts of the same lines on Node 20, 22 and 24, as measured on each;
+// the lines themselves are the same on every version.
 const AMBIENT_TRACE = [
   'view',
   '1 sdk.dataverse',
@@ -294,6 +299,24 @@ const AMBIENT_TRACE = [
   "691 today's body",
 ];
 
+const EARLIER_NODE_COUNTS = Object.freeze({
+  view: [1, 1, 1, 1, 1, 3, 3, 3, 3, 3, 3, 5, 5, 294, 294, 462, 462, 547, 548, 548, 549, 561, 565, 565, 565],
+  chart: [1, 1, 1, 1, 1, 3, 3, 3, 3, 3, 3, 5, 5, 293, 293, 461, 461, 543, 550, 550, 550],
+  dashboard: [1, 1, 1, 1, 1, 3, 3, 3, 3, 3, 3, 5, 5, 294, 294, 463, 463, 793, 793, 872, 872, 954, 961, 961, 961],
+});
+const COUNTED = /^(\d+) /;
+// A trace as its lines without their counts, and its counts by kind.
+const linesOf = (trace) => trace.map((line) => line.replace(COUNTED, ''));
+const countsOf = (trace) => {
+  const counts = {};
+  let kind;
+  for (const line of trace) {
+    const m = COUNTED.exec(line);
+    if (m) counts[kind].push(Number(m[1])); else counts[(kind = line)] = [];
+  }
+  return counts;
+};
+
 async function ambientTrace(drafts, sdk) {
   const async_hooks = require('node:async_hooks');
   const trace = [];
@@ -338,7 +361,8 @@ async function ambientTrace(drafts, sdk) {
 test('today\'s route parses the same URLs and reads the same members, at the same promise counts, and asks the throwaway SDK nothing', async () => {
   const { sdk, drafts } = await world();
   const trace = await ambientTrace(drafts, sdk);
-  assert.deepEqual(trace, AMBIENT_TRACE);
+  assert.deepEqual(linesOf(trace), linesOf(AMBIENT_TRACE));
+  assert.deepEqual(countsOf(trace), Number(process.versions.node.split('.')[0]) >= 26 ? countsOf(AMBIENT_TRACE) : EARLIER_NODE_COUNTS);
 });
 
 // A stand-in SDK whose push is `push(client)`, for the shapes of write the vendored SDK does not send but the capture must refuse.

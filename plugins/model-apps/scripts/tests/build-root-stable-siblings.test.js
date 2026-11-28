@@ -123,6 +123,9 @@ async function todays(spec) {
 // Measured on the code before the engine route's stable creates were serialized. A warm process: the first build of a fixture
 // also loads modules the build requires lazily, which makes promises of their own. Each turns count is 2 more since the SDK remembers
 // each table's collection name: one promise keeps a lookup's answer, for each of the two lookups sent. Every request is as measured.
+// The turns are Node 26's. They count Node's own promises too, and the build's file work goes through fs/promises, for which Node
+// 20, 22 and 24 make more promises than Node 26 does: as measured on each, the same 244 more on every fixture here.
+const EARLIER_NODE_TURNS = Number(process.versions.node.split('.')[0]) >= 26 ? 0 : 244;
 const TODAY = Object.freeze({
   'two views on one table': { reads: '69faba594f4aa62e', turns: 2983, order: '31e2fe65ad79abac', requests: '5f9deeb61b723e06', rows: 'e546e3de0224b5dd' },
   'two views on two tables': { reads: '69faba594f4aa62e', turns: 3001, order: '31e2fe65ad79abac', requests: '1ddedb8183735637', rows: 'c17f7f2b1987eeba' },
@@ -136,7 +139,7 @@ for (const [name, spec] of Object.entries(FIXTURES)) {
     const r = await todays(spec);
     assert.equal(r.failure, '');
     const seen = { reads: digest(r.trace), turns: r.turns, order: digest(r.order), requests: digest(r.requests), rows: digest(r.rows) };
-    assert.deepEqual(seen, TODAY[name]);
+    assert.deepEqual(seen, { ...TODAY[name], turns: TODAY[name].turns + EARLIER_NODE_TURNS });
     // The views phase and the charts phase run one after the other, so a view and a chart never overlap.
     if (name !== 'a view and a chart') assert.ok(r.most > 1, `two artifacts of one phase in flight at once (${r.most})`);
     assert.ok(!Object.keys(require.cache).some((f) => f.endsWith('stable-create-lane.js')), "today's route never loads the engine's lane");
