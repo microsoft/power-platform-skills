@@ -8,7 +8,7 @@ evidence and trade-offs behind a change live in its PR, in `docs/`, or in the li
 ## [Unreleased]
 
 - **Custom page telemetry enabled by default:** `/genpage` can instrument pages with Application Insights when you explicitly ask to measure or track something. Set `GENPAGE_ENABLE_CUSTOM_TELEMETRY=0` to disable it for a run; plugin usage telemetry is unchanged.
-- **Node builds use the new build engine.**
+- **Node builds use the new build engine;** no 1033 language fallback.
 - **Safer teardown:** dry runs only read; applies hold back publishes they cannot prove safe and stop before deleting the app if page ownership is unclear.
 - **New dashboards are published** by the build and never deleted; a dashboard whose creation could not be confirmed waits for your decision (`docs/plain-dashboard-publication.md`).
 - **After a lost answer,** a rule or flow conflict is not resent but left unknown until checked; a lost state change names its fix.
