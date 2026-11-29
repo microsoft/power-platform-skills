@@ -254,8 +254,9 @@ function bodyRecord(text) {
 /**
  * Every way a rebuild differs from what is committed, one line each: the commit, each file (and whether it is the same past its banner),
  * then each code-table difference (sdk-codes.js codeTableDifferences). Empty when the rebuild reproduces the committed files.
- * @param {{ provenance: { commit: string, files: object }, bodies: object, codes: object }} recorded the committed PROVENANCE.v2.json, the
- *   bodyRecord of each committed file, and the committed code table
+ * @param {{ provenance: { commit: string, files: object }, bodies: object, codes: object, onDisk?: object }} recorded the committed
+ *   PROVENANCE.v2.json, the bodyRecord of each committed file, the committed code table, and (optional) the fileRecord of each committed
+ *   file, held to its PROVENANCE record: a vendored file edited without a rebuild is a difference even when the rebuild matches the record
  * @param {{ provenance: object, bodies: object, codes: object }} built the same three for the rebuild
  */
 function checkDifferences(recorded, built) {
@@ -264,6 +265,14 @@ function checkDifferences(recorded, built) {
   const a = recorded.provenance.files || {};
   const b = built.provenance.files || {};
   const show = (r) => (r ? `${r.sha256} (${r.bytes} bytes)` : 'nothing');
+  if (recorded.onDisk) {
+    for (const name of Object.keys(a).sort()) {
+      const disk = recorded.onDisk[name];
+      if (!disk || disk.sha256 !== a[name].sha256 || disk.bytes !== a[name].bytes) {
+        out.push(`${name}: the committed file is ${show(disk)}, PROVENANCE.v2.json records ${show(a[name])}`);
+      }
+    }
+  }
   for (const name of [...new Set([...Object.keys(a), ...Object.keys(b)])].sort()) {
     if (a[name] && b[name] && a[name].sha256 === b[name].sha256 && a[name].bytes === b[name].bytes) continue;
     const ra = recorded.bodies[name];
@@ -317,6 +326,7 @@ async function run(options) {
     provenance: JSON.parse(fs.readFileSync(path.join(VENDOR, 'PROVENANCE.v2.json'), 'utf8')),
     bodies: bodiesOf(VENDOR, names),
     codes: JSON.parse(fs.readFileSync(CODES_TABLE, 'utf8')),
+    onDisk: Object.fromEntries(names.filter((n) => fs.existsSync(path.join(VENDOR, n))).map((n) => [n, fileRecord(path.join(VENDOR, n))])),
   }, { provenance, bodies: bodiesOf(outDir, names), codes: { sdkCommit: prov.commit, codes: codeList } });
   console.log(`check against the committed files: ${differences.length ? `${differences.length} difference(s)` : 'identical'}`);
   for (const d of differences) console.log(`  ${d}`);

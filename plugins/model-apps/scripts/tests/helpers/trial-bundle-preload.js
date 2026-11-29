@@ -124,8 +124,10 @@ function install() {
   const option = `--require ${JSON.stringify(__filename.replace(/\\/g, '/'))}`;
   const withLane = (env) => {
     const out = { ...env };
-    // Windows environment names are case-insensitive, and a copied environment may spell one differently.
-    const named = (name) => Object.keys(out).find((k) => k.toUpperCase() === name) || name;
+    // Windows environment names are case-insensitive, and a copied environment may spell one differently; elsewhere `node_options`
+    // is another variable, which the child would not read as NODE_OPTIONS.
+    const sameName = process.platform === 'win32' ? (k, name) => k.toUpperCase() === name : (k, name) => k === name;
+    const named = (name) => Object.keys(out).find((k) => sameName(k, name)) || name;
     const options = named('NODE_OPTIONS');
     if (!(out[options] || '').includes(option)) out[options] = `${out[options] || ''} ${option}`.trim();
     // Added only when the environment does not name it: one that sets it, even to nothing, keeps its own (the lane's own test
