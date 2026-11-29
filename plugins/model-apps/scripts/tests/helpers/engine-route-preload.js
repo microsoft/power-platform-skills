@@ -12,12 +12,14 @@
 //
 // THE WITNESS. A module that loaded proves nothing about where an apply sent, so the witness counts sends instead: the root's
 // write parts make the evidenced port of each invocation (host/build-write-parts.js, through host/node-transport.js
-// `evidencedEngineHttp`), and that port's own record lists every attempt made through it. The export is wrapped here, before the
+// `evidencedEngineHttp`), and so does the plan host for a plan or a preview (host/build-plan-host.js), and that port's own record
+// lists every attempt made through it. The export is wrapped here, before the
 // write parts load and destructure it, and hands back the port and its evidence unchanged, so the root's `covers` check and every
 // send are the product's own. At exit the witness reads each port's attempts and writes
 //   <work>/route-witness.json   { "selections": [{ "named": false, "route": "engine" }],
 //                                 "ports": [{ "attempts": 3, "requests": ["GET /api/data/v9.0/…", …] }],
-//                                 "edges": [{ "target": "host", "frames": [{ "fn": "engine", "file": "scripts/build-model-app.js" }, …] }, …] }
+//                                 "edges": [{ "target": "host", "frames": [{ "fn": "engine", "file": "scripts/build-model-app.js" }, …] }, …],
+//                                 "ambient": { "clients": 0, "builds": 0 } }
 // beside the recorder's own files, outside the run folder, so it is never one of the run's files. Its write is still a mark in the
 // stream (the recorder marks every write, on any path); helpers/route-parity.js takes exactly that one line out before comparing.
 //
@@ -38,24 +40,47 @@ require('./route-parity-clock.js').installRouteClock({ Module: require('node:mod
 
 const selections = [];
 const SELECTOR = path.join(__dirname, '..', '..', 'host', 'build-host-select.js');
+const PLAN_HOST = path.join(__dirname, '..', '..', 'host', 'build-plan-host.js');
+// TODAY'S CONSTRUCTION. A plan or a preview on the plan host makes no ambient build and no az client of today's: every read goes
+// through the plan host's engine session. Both constructors are counted as their modules load (before build-model-app.js
+// destructures them), each call handed to the real one with its arguments and its answer unchanged, so a run that constructs
+// today's client again is seen even if it sends nothing through it.
+const ambient = { clients: 0, builds: 0 };
+const COUNTED = [
+  { file: path.join(__dirname, '..', '..', 'lib', 'sdk-http-client.js'), name: 'createAzHttpClient', count: 'clients' },
+  { file: path.join(__dirname, '..', '..', 'host', 'ambient-build-host.js'), name: 'makeAmbientBuild', count: 'builds' },
+];
+// The plan host's identity, read off the module cache only: the selection's own `plan` callback loads it, and this never calls it.
+const planHostOf = () => { const m = require.cache[PLAN_HOST]; return m && m.exports ? m.exports.planBuildHost : undefined; };
+const routeOf = (host, hosts) => (host === hosts.ambient ? 'ambient' : host !== undefined && host === planHostOf() ? 'plan' : 'engine');
 // Windows paths compare without case (route-oracle-recorder.js runEntry folds them the same way).
 const fold = (p) => (process.platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p));
 const Module = require('node:module');
 const loadModule = Module._load;
 let selectorWrapped = false;
+const counted = new Set();
 Module._load = function witnessedLoad(request, parent, isMain) {
   const exported = loadModule.apply(this, arguments);
-  if (selectorWrapped || !exported || typeof exported.selectBuildHost !== 'function') return exported;
+  if (!exported || typeof exported !== 'object') return exported;
+  const wanted = COUNTED.filter((c) => !counted.has(c.file) && typeof exported[c.name] === 'function');
+  if ((selectorWrapped || typeof exported.selectBuildHost !== 'function') && !wanted.length) return exported;
   let resolved = null;
   try { resolved = Module._resolveFilename(request, parent, isMain); } catch { /* the load above already answered */ }
-  if (!resolved || fold(resolved) !== fold(SELECTOR)) return exported;
+  if (!resolved) return exported;
+  for (const c of wanted) {
+    if (fold(resolved) !== fold(c.file)) continue;
+    counted.add(c.file);
+    const real = exported[c.name];
+    exported[c.name] = function countedConstruction(...args) { ambient[c.count] += 1; return real.apply(this, args); };
+  }
+  if (selectorWrapped || typeof exported.selectBuildHost !== 'function' || fold(resolved) !== fold(SELECTOR)) return exported;
   selectorWrapped = true;
   const select = exported.selectBuildHost;
   exported.selectBuildHost = function witnessedSelect(input, hosts) {
     const noted = { named: Object.prototype.hasOwnProperty.call(input, 'host') };
     try {
       const host = select.call(this, input, hosts);
-      selections.push({ ...noted, route: host === hosts.ambient ? 'ambient' : 'engine' });
+      selections.push({ ...noted, route: routeOf(host, hosts) });
       return host;
     } catch (error) {
       selections.push({ ...noted, route: { threw: (error && error.code) || null } });
@@ -72,7 +97,15 @@ const evidenceOut = global.__modelAppsRouteOracleEvidence || null;
 transport.evidencedEngineHttp = function witnessedEngineHttp(...args) {
   const result = evidenced.apply(this, args);
   const index = made.push(result.evidence);
-  return evidenceOut ? { ...result, evidence: enteredEvidence(result.evidence, index) } : result;
+  if (!evidenceOut) return result;
+  const evidence = enteredEvidence(result.evidence, index);
+  // The plan host's port (host/build-plan-host.js): no write root reads its attempts, so no reader is ever registered on its
+  // evidence and its sends would have no entry to stand at. On a run the selection put on the plan host, the port made is that
+  // session's, and the preload registers the entry reader itself, answering null — exactly what the port records with no reader —
+  // so each read's entry is observed at the like boundary and nothing of the send, its record or the plan host changes.
+  const last = selections[selections.length - 1];
+  if (last && last.route === 'plan') evidence.offers(() => null);
+  return { ...result, evidence };
 };
 
 // THE PORT ENTRY (evidence sidecar on only). Today's recorder records a send where the SDK enters its port, synchronously; the
@@ -130,5 +163,5 @@ process.on('exit', () => {
     return { attempts: attempts.length, requests: attempts.map((a) => a.request) };
   });
   snapshot('exit');
-  fs.writeFileSync(path.join(path.dirname(config.events), WITNESS), JSON.stringify({ selections, ports, edges }));
+  fs.writeFileSync(path.join(path.dirname(config.events), WITNESS), JSON.stringify({ selections, ports, edges, ambient }));
 });
