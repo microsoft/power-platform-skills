@@ -35,7 +35,7 @@ The diff touches any of, under `plugins/model-apps/`:
    flipped on in an earlier release?
 6. **Release metadata.** Does `CHANGELOG.md` describe the user-visible change, briefly? Is a version
    bump made in the plugin manifest the release process expects?
-7. **Vendored bundles.** Does a re-vendor update its `PROVENANCE.json`, keep existing `.maker-workspace`
+7. **Vendored bundles.** Does a re-vendor update its `PROVENANCE.v2.json`, keep existing `.maker-workspace`
    folders usable or say how they upgrade, and keep the `*-real-bundle.test.js` tests passing against the
    new bundle?
 8. **Telemetry.** Does a new field fit the schema the telemetry README documents, carry nothing a maker
