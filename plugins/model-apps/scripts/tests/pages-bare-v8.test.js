@@ -4,7 +4,7 @@
 // The realm (helpers/bare-commonjs.js) is a `vm` context with only the ECMAScript built-ins (its `console` is deleted too) and a CommonJS loader
 // running inside it over the module texts this file hands in. The host's jobs are what a hosted service would do: unpack the vendored compiler
 // (brotli, a file read — Node here) and hand its TEXT in; the realm turns the text into the compiler (engine/pages/typescript-script.js). The two other
-// capabilities a page check needs come in as ports: `hash` (engine/pages/sha256.js, loaded in the realm) and the source as a string.
+// capabilities a page check needs come in as ports: `hash` (engine/support/sha256.js, loaded in the realm) and the source as a string.
 //
 // Every committed page (samples and evaluation fixtures), and the generated pages on which the lexer guesses so the parser settles the guess (the
 // parser path runs in the realm too), goes through: prepareGenpage (structure, nesting, parse diagnostics, RuntimeTypes, every hash), pageStructure,
@@ -24,7 +24,7 @@ const live = require('./helpers/live-shaped-pages.js');
 const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
 
 const ROOTS = ['scripts/lib/prepare-genpage.js', 'scripts/lib/page-structure.js', 'engine/features/pages/griffel-styles.js', 'scripts/lib/pageref-resolver.js',
-  'scripts/lib/page-scroll.js', 'engine/support/page-nesting.js', 'engine/pages/sha256.js', 'engine/pages/typescript-script.js'];
+  'scripts/lib/page-scroll.js', 'engine/support/page-nesting.js', 'engine/support/sha256.js', 'engine/pages/typescript-script.js'];
 // The two Node-only modules on the path, kept OUT of the realm: a path that reaches either (the vendored compiler's loader, Node's crypto) fails
 // in the realm and is recorded, so the byte-equal answers below are not an accident of a swallowed error.
 const NODE_ONLY = ['scripts/lib/typescript-compiler.js', 'scripts/lib/hash.js'];
@@ -107,7 +107,7 @@ test('every page is checked and prepared in a bare V8 realm with the answer Node
   const bareTs = realm.require('engine/pages/typescript-script.js').typescriptFromScript(script.text, { version: script.version });
   const loadMs = performance.now() - loadStart;
   const heapCompiler = heapUsed();
-  const bareHash = realm.require('engine/pages/sha256.js').sha256Hex;
+  const bareHash = realm.require('engine/support/sha256.js').sha256Hex;
   const bareCheck = realm.run(`(${checkPage.toString()})`);
   const bareReq = realm.require;
 
