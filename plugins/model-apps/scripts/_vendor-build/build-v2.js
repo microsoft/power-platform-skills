@@ -2,7 +2,7 @@
  *
  *   ../vendor/cds-maker-sdk.v2.core.cjs   the HOSTED core: exactly the graph the SDK's own `npm run hosting` evaluates
  *                                         (its hosted bundle entry — the root entry's values and the `./dataverse` exports
- *                                         — with browser export conditions and the package redirects HOSTING.md lists).
+ *                                         — with browser export conditions and the package redirects the SDK's hosting guide lists).
  *                                         CommonJS so `require` loads it, but it requires NOTHING: no Node built-in, no
  *                                         package. The same file is meant for the CLI skill, PCF and a hosted service.
  *   ../vendor/cds-maker-sdk.v2.node.cjs   the Node adapters: the package's `./node` entry (the file-system workspace store
@@ -15,7 +15,7 @@
  * the plugin runs reads it, so it is kept out of the folder every marketplace install copies.
  *
  * Why the core may not require a Node built-in at all: a host engine without Node (an embedded V8, a bare `vm` context)
- * evaluates this file with only the bootstrap HOSTING.md documents. The SDK's own hosted build leaves `fs`/`path`/`os`
+ * evaluates this file with only the bootstrap the SDK's hosting guide documents. The SDK's own hosted build leaves `fs`/`path`/`os`
  * external "because a hosted engine has none"; this build REFUSES them instead, so a regression that reaches for one fails
  * here, naming the importer, rather than in a host at load or first call.
  */
@@ -139,7 +139,7 @@ const COPYRIGHT = `/*!
  * rebuild via scripts/_vendor-build/build.js --v2.
  */`;
 
-// The Node host's half of the documented bootstrap. HOSTING.md names three LOAD obligations — setTimeout, window and
+// The Node host's half of the documented bootstrap. The SDK's hosting guide names three LOAD obligations — setTimeout, window and
 // process — and Node supplies two. This installs a headless `window` (and the `navigator`/`document`/`self` aliases the
 // bundled shell packages read) before the adapters file requires the core, so `require(NODE_FILE)` first is the Node way
 // to load the pair. It is NOT in the core: a non-Node host installs its own before evaluating the core.
