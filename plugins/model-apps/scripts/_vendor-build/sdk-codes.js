@@ -296,11 +296,20 @@ if (require.main === module) {
   try { ts = require('typescript'); } catch { ts = require('../lib/typescript-compiler.js').loadVendoredTypeScript(); }
   if (check) {
     const root = path.resolve(arg('--sdk'));
-    // Paths in the checkout, as git names them: relative, with '/'. An absolute path inside the checkout is accepted too.
-    const inRepo = (p) => (path.isAbsolute(p) ? path.relative(root, p) : p).split(path.sep).join('/');
+    // Paths in the checkout, as git names them: relative, with '/'. An absolute path inside the checkout is accepted too; one
+    // outside it (`../x`, `a/../../x`, another folder) is refused before anything is taken out of git or written.
+    const { pathInside, materialise } = require('./sdk-at-commit.js');
+    for (const p of [tableFile, catalogDir]) {
+      if (pathInside(root, p) === null) {
+        require('../lib/output-redaction.js').makeWritesBlocking(process.stderr);
+        console.error(`REFUSING: with --check, ${p} must be a path in the checkout.`);
+        process.exit(2);
+      }
+    }
+    const inRepo = (p) => pathInside(root, p).split(path.sep).join('/');
     const scratch = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'sdk-codes-at-'));
     try {
-      const { commit } = require('./sdk-at-commit.js').materialise({
+      const { commit } = materialise({
         root, rev: arg('--commit'), dest: scratch, paths: [inRepo(tableFile), inRepo(catalogDir)],
       });
       const { codes, findings } = enumerateSdkCodes({ tableFile: path.join(scratch, inRepo(tableFile)), catalogDir: path.join(scratch, inRepo(catalogDir)), ts });

@@ -17,6 +17,7 @@ const BUILD_DIR = path.join(__dirname, '..', '_vendor-build');
 const { resolveCommit, materialise, materialiseSdk } = require('../_vendor-build/sdk-at-commit.js');
 const { checkDifferences, bodyRecord } = require('../_vendor-build/build-v2.js');
 const { codeTableDifferences } = require('../_vendor-build/sdk-codes.js');
+const { readSdkTsconfig } = require('../_vendor-build/build-dts.js');
 
 const git = (cwd, ...args) => {
   const r = spawnSync('git', args, { cwd, encoding: 'utf8' });
@@ -147,6 +148,13 @@ test('checkDifferences names the commit, every differing file — saying whether
     'codes: C_CODE: built, not recorded',
   ]);
   assert.deepEqual(codeTableDifferences(recorded.codes, built.codes), checkDifferences(recorded, built).filter((l) => l.startsWith('codes: ')).map((l) => l.slice(7)));
+  // The committed files themselves are held to their PROVENANCE record too: a vendored file edited (or missing) without a rebuild
+  // is a difference even when the rebuild matches the record.
+  const edited = { ...JSON.parse(JSON.stringify(recorded)), onDisk: { 'core.cjs': rec('1', 10), 'node.cjs': rec('7', 20) } };
+  assert.deepEqual(checkDifferences(edited, same), [
+    'node.cjs: the committed file is 7 (20 bytes), PROVENANCE.v2.json records 2 (20 bytes)',
+    'x.d.ts: the committed file is nothing, PROVENANCE.v2.json records 3 (30 bytes)',
+  ]);
 });
 
 test('bodyRecord drops only the leading /*! … */ banner, so a banner-only change is told apart from a change to the code', () => {
@@ -197,4 +205,63 @@ test('build.js refuses a check or an out folder without --v2, a commit without -
   const outside = node([path.join(BUILD_DIR, 'build.js'), '--sdk', root, '--v2', '--from-src', '--commit', first, '--codes-table', path.join(sdk, 'table.ts')]);
   assert.equal(outside.status, 2, outside.stderr);
   assert.match(outside.stderr, /with --commit, .*table\.ts must be a path in the checkout/);
+  // A relative path that climbs out through `..` is outside too, however it starts.
+  const climbs = node([path.join(BUILD_DIR, 'build.js'), '--sdk', root, '--v2', '--from-src', '--commit', first, '--codes-table', 'packages/../../outside.ts']);
+  assert.equal(climbs.status, 2, climbs.stderr);
+  assert.match(climbs.stderr, /with --commit, packages\/\.\.\/\.\.\/outside\.ts must be a path in the checkout/);
+});
+
+test('sdk-codes --check refuses a table or catalog path outside the checkout before taking anything out of git', () => {
+  const { root, first } = monorepo();
+  for (const [flag, value] of [['--table', '../outside.ts'], ['--catalog', 'packages/../../outside'], ['--table', path.join(path.dirname(root), 'x.ts')]]) {
+    const args = { '--table': 'packages/cds-maker-sdk/src/errors/table.ts', '--catalog': 'packages/cds-maker-sdk/src/catalog', [flag]: value };
+    const r = node([path.join(BUILD_DIR, 'sdk-codes.js'), '--check', '--sdk', root, '--commit', first, ...Object.entries(args).flat()]);
+    assert.equal(r.status, 2, `${flag} ${value}: ${r.stdout}${r.stderr}`);
+    assert.ok(r.stderr.includes(`${value} must be a path in the checkout`), r.stderr);
+  }
+});
+
+test('a tsconfig extends chain that would write or read outside the materialised commit is refused, and nothing is written outside', () => {
+  const { root } = monorepo();
+  write(root, 'tools/escaped.json', '{}');
+  // [extends, the build-config project's folder, the check that refuses it]. The mirror of a node_modules link sits deeper than the
+  // project it links to, so only a project folder deeper than the mirror reads inside the repository while writing outside dest.
+  for (const [ext, folder, refusal] of [
+    ['../../../escaped.json', 'tools/build-config', /outside the repository/],
+    ['./node_modules/@contoso/build-config/../../../escaped.json', 'tools/build-config', /outside the repository/],
+    ['./node_modules/@contoso/build-config/../../../../../../escaped.json', 'tools/a/b/c/d/e/build-config', /outside the materialised commit/],
+  ]) {
+    write(root, 'packages/cds-maker-sdk/tsconfig.json', JSON.stringify({ extends: ext }));
+    const rush = fs.readFileSync(path.join(root, 'rush.json'), 'utf8').replace(/"tools\/[^"]*build-config"/, JSON.stringify(folder));
+    write(root, 'rush.json', rush);
+    git(root, 'add', '-A');
+    git(root, 'commit', '-q', '-m', `extends ${ext}`);
+    const parent = makeTempDir('vendor-check-escape-');
+    const dest = path.join(parent, 'a', 'b', 'c');
+    assert.throws(() => materialiseSdk({ root, rev: 'HEAD', dest }), refusal, ext);
+    assert.deepEqual(fs.readdirSync(parent, { recursive: true }).filter((name) => String(name).endsWith('escaped.json')), [], ext);
+  }
+});
+
+// The declaration build reads the SDK's own tsconfig. One whose `extends` cannot be resolved (a checkout without its packages
+// installed) parses with a TS5083 error and every inherited option missing — strictNullChecks silently off, which changes the
+// emitted types. That is refused, by name, instead of building other types.
+test('the declaration build refuses a tsconfig it cannot read whole, and reads one that resolves', () => {
+  const ts = require('../lib/typescript-compiler.js').loadVendoredTypeScript();
+  // The vendored compiler has no ts.sys: a host reading the real files, listing no folder (the build names its own entries).
+  const host = {
+    useCaseSensitiveFileNames: process.platform !== 'win32', getCurrentDirectory: () => process.cwd(), readDirectory: () => [],
+    fileExists: (f) => fs.existsSync(f), readFile: (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : undefined),
+  };
+  const dir = makeTempDir('vendor-check-tsconfig-');
+  write(dir, 'pkg/tsconfig.json', JSON.stringify({ extends: './node_modules/@contoso/build-config/tsconfig.base.json', include: ['src'] }));
+  assert.throws(() => readSdkTsconfig(ts, path.join(dir, 'pkg', 'tsconfig.json'), host), (error) => {
+    assert.match(error.message, /REFUSING the SDK's tsconfig .*tsconfig\.json/);
+    assert.match(error.message, /TS5083/);
+    assert.match(error.message, /install the checkout's packages, or build with --commit/);
+    return true;
+  });
+  write(dir, 'pkg/node_modules/@contoso/build-config/tsconfig.base.json', JSON.stringify({ compilerOptions: { strict: true } }));
+  // No source files is not an error of the tsconfig: the build names its own entries.
+  assert.equal(readSdkTsconfig(ts, path.join(dir, 'pkg', 'tsconfig.json'), host).options.strict, true);
 });

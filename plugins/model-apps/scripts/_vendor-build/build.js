@@ -101,8 +101,8 @@ const sdkRoot = atCommit ? atCommit.dest : argSdk;
 // read from the commit taken out of it; the checkout's own copies may be of another commit.
 const atCommitPath = (p) => {
   if (!p || !atCommit) return p;
-  const rel = path.isAbsolute(p) ? path.relative(path.resolve(argSdk), p) : p;
-  if (rel.startsWith('..') || path.isAbsolute(rel)) {
+  const rel = require('./sdk-at-commit.js').pathInside(argSdk, p);
+  if (rel === null) {
     makeWritesBlocking(process.stdout, process.stderr);
     console.error(`REFUSING: with --commit, ${p} must be a path in the checkout.`);
     process.exit(2);

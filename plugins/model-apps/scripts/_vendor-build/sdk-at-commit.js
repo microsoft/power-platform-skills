@@ -43,6 +43,16 @@ function resolveCommit(root, rev) {
 const readAt = (root, commit, file) => git(root, ['show', `${commit}:${file}`]);
 
 /**
+ * `candidate` (absolute, or relative to `base`) as a path relative to `base`, or null when it is not inside `base`. Resolved first,
+ * so `a/../../x` is outside however it starts; `..` alone, `../…`, and a path on another drive (path.relative returns it absolute)
+ * are all outside.
+ */
+function pathInside(base, candidate) {
+  const rel = path.relative(path.resolve(base), path.resolve(base, candidate));
+  return rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel) ? null : rel;
+}
+
+/**
  * Writes the given repository paths, as they are at the commit, under `dest` (created if missing).
  * @param {{ root: string, rev: string, dest: string, paths: string[] }} options paths relative to the repository root, '/'-separated
  * @returns {{ commit: string, dest: string }}
@@ -104,8 +114,9 @@ function writeTsconfigChain(root, commit, dest, projects, sdkFolder) {
     if (typeof ext !== 'string') throw new Error(`${source} at ${commit}: only a single "extends" path is followed`);
     const file = ext.endsWith('.json') ? ext : `${ext}.json`;
     const viaProject = NODE_MODULES_EXTENDS.exec(file);
+    const from = source;
     if (viaProject && projects.has(viaProject[1])) {
-      source = `${projects.get(viaProject[1])}/${viaProject[2]}`;
+      source = path.posix.normalize(`${projects.get(viaProject[1])}/${viaProject[2]}`);
       target = path.join(path.dirname(target), 'node_modules', ...viaProject[1].split('/'), ...viaProject[2].split('/'));
     } else if (file.startsWith('./') || file.startsWith('../')) {
       source = path.posix.normalize(path.posix.join(path.posix.dirname(source), file));
@@ -113,6 +124,11 @@ function writeTsconfigChain(root, commit, dest, projects, sdkFolder) {
     } else {
       throw new Error(`${source} at ${commit} extends ${ext}, which is not a file of the commit`);
     }
+    // A `..` in the chain must neither read a file above the repository's root nor write one outside dest.
+    if (source === '..' || source.startsWith('../') || path.posix.isAbsolute(source)) {
+      throw new Error(`${from} at ${commit} extends ${ext}, which is outside the repository`);
+    }
+    if (pathInside(dest, target) === null) throw new Error(`${from} at ${commit} extends ${ext}, which is outside the materialised commit`);
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, readAt(root, commit, source));
   }
@@ -134,4 +150,4 @@ function materialiseSdk({ root, rev, dest }) {
   return { commit, dest, projects: closure };
 }
 
-module.exports = { resolveCommit, materialise, materialiseSdk, workspaceClosure };
+module.exports = { resolveCommit, materialise, materialiseSdk, workspaceClosure, pathInside };

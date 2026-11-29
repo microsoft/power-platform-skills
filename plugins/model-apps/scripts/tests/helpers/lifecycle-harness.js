@@ -15,6 +15,7 @@ const { verifySpec } = require('../../lib/verify-spec.js');
 const { readerFor } = require('../../verify-model-app.js');
 const { appUniqueName, protectedConfigurationInPlay } = require('../../lib/sdk-build.js');
 const { createDeferredManagedCreateGate, composeWriteGates } = require('../../lib/managed-create-transport.js');
+const { createDeferredWorkflowGate } = require('../../lib/deferred-workflow-gate.js');
 const { configurationSendOnce } = require('../../lib/configuration-transport.js');
 const { usesConfiguration } = require('../../lib/configuration-artifacts.js');
 const { connectionRowFromSdk } = require('../../list-connections.js');
@@ -186,12 +187,17 @@ function createLifecycleHarness(org, root, { createMakerSdk = createVendoredMake
   // it leaves. None by default — the harness's builds have never had one, so nothing they send changes.
   // `baselineSpec` is what the command line reads from the workspace before an apply (build-model-app.js runBuildCommand, readBaseline)
   // and hands the build; buildModelApp itself reads none, so a test of a build that trusts a baseline passes the one the command read.
-  async function build(spec, { apply = true, publish = true, sampleData = true, verify = true, appFolder = appDir, workspace = workspaceDir, sdkWorkspace = workspace, languageCode = 1033, gated = true, sendObserver, configurationBindings, connections, baselineSpec, publicationSettle, sleep = async () => {} } = {}) {
+  async function build(spec, { apply = true, publish = true, sampleData = true, verify = true, appFolder = appDir, workspace = workspaceDir, sdkWorkspace = workspace, languageCode = 1033, gated = true, sendObserver, configurationBindings, connections, baselineSpec, publicationSettle, workflowGate = false, sleep = async () => {} } = {}) {
     if (sendObserver && !gated) throw new Error('lifecycle-harness: a send observer sits inside the publication barrier; pass gated: true with it');
     const publicationBarrier = gated ? createPublicationBarrier() : undefined;
     const managedCreateGate = apply && protectedConfigurationInPlay(spec, { apply: true, env: org.origin, workspaceDir: workspace, appDir: appFolder }) ? createDeferredManagedCreateGate() : null;
-    const configured = managedCreateGate ? { sendOnce: (method, url) => configurationSendOnce(method, url), workflowEffectGate: composeWriteGates(managedCreateGate) } : {};
-    const buildClient = gated || managedCreateGate ? createAzHttpClient(org.origin, { getToken: () => TOKEN, request: publicationBarrier ? aboveGate(publicationBarrier.gateRequest(sendObserver ? sendObserver.wrap(transport) : transport)) : transport, sleep: async () => {}, ...(observer.clientDeps || {}), ...configured }) : client;
+    // `workflowGate`: the workflow effect gate of declared business rules and process flows, as the command line makes it for a spec
+    // that declares one (host/ambient-build-host.js): a deferred gate the build binds to its binding store, sharing the client's one
+    // gate slot with the managed-create gate. Off by default, so no other build changes; without it such a build refuses to send them.
+    const workflowEffectGate = workflowGate ? createDeferredWorkflowGate() : null;
+    const writeGates = managedCreateGate || workflowEffectGate ? { workflowEffectGate: composeWriteGates(workflowEffectGate, managedCreateGate) } : {};
+    const configured = managedCreateGate ? { sendOnce: (method, url) => configurationSendOnce(method, url), ...writeGates } : writeGates;
+    const buildClient = gated || managedCreateGate || workflowEffectGate ? createAzHttpClient(org.origin, { getToken: () => TOKEN, request: publicationBarrier ? aboveGate(publicationBarrier.gateRequest(sendObserver ? sendObserver.wrap(transport) : transport)) : transport, sleep: async () => {}, ...(observer.clientDeps || {}), ...configured }) : client;
     const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(throwaway('sdk-')), instanceUrl: org.origin, httpClient: buildClient, solutionUniqueName: spec.solution.uniqueName, languageCode });
     const provisionSdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(apply ? sdkWorkspace : throwaway('preview-')), instanceUrl: org.origin, httpClient: buildClient, languageCode, createRecovery: 'adoptExact' });
     await provisionSdk.initWorkspace();
@@ -208,7 +214,7 @@ function createLifecycleHarness(org, root, { createMakerSdk = createVendoredMake
         ...(configurationBindings ? { configurationBindings } : {}),
         ...(baselineSpec ? { baselineSpec } : {}),
       }, {
-        sdk, provisionSdk, genpage, ...(publicationBarrier ? { publicationBarrier } : {}), ...(publicationSettle ? { publicationSettle } : {}), ...(sendObserver ? { sendObserver } : {}), ...(managedCreateGate ? { managedCreateGate } : {}), connections: connections ? async () => connections.map(connectionRowFromSdk) : async () => { throw new Error('the connections of the environment are not read in this test'); }, sleep: observer.attempt ? async (ms) => { observer.attempt(ms); await sleep(ms); } : sleep, warn: (m) => { line('warn', m); warnings.push(String(m)); }, log: (m) => { line('log', m); log.push(String(m)); }, provisionedLanguages: async () => org.pageServer.languages.provisioned,
+        sdk, provisionSdk, genpage, ...(publicationBarrier ? { publicationBarrier } : {}), ...(publicationSettle ? { publicationSettle } : {}), ...(sendObserver ? { sendObserver } : {}), ...(managedCreateGate ? { managedCreateGate } : {}), ...(workflowEffectGate ? { workflowEffectGate } : {}), connections: connections ? async () => connections.map(connectionRowFromSdk) : async () => { throw new Error('the connections of the environment are not read in this test'); }, sleep: observer.attempt ? async (ms) => { observer.attempt(ms); await sleep(ms); } : sleep, warn: (m) => { line('warn', m); warnings.push(String(m)); }, log: (m) => { line('log', m); log.push(String(m)); }, provisionedLanguages: async () => org.pageServer.languages.provisioned,
         verify: async (s, o) => verifySpec(s, readerFor(provisionSdk, appUniqueName(s), { genpage, workspaceDir: workspace }), o),
       });
       return { result, warnings, log };

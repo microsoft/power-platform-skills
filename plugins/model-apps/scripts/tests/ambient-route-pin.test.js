@@ -104,20 +104,25 @@ test('the child preload names the ambient host to the build entry\'s own selecto
 
 test('the recorder hands each committed recording of the build command line the ambient preload and every other recording nothing', () => {
   const { buildRoutePreloads, AMBIENT_PRELOAD: given, PLUGIN_DIR } = require('./helpers/route-oracle-recorder.js');
+  const { buildRouteOf } = require('./record-route-oracle.js');
   assert.strictEqual(given, AMBIENT_PRELOAD);
   const root = require('./helpers/recordings-dir.js').recordingsDir('route-oracle');
-  const count = { build: 0, none: 0 };
+  const count = { build: 0, product: 0, none: 0 };
   for (const operation of fs.readdirSync(root).filter((name) => fs.statSync(path.join(root, name)).isDirectory())) {
     for (const file of fs.readdirSync(path.join(root, operation)).filter((name) => name.endsWith('.jsonl'))) {
       const text = fs.readFileSync(path.join(root, operation, file), 'utf8');
-      const { entry } = JSON.parse(text.slice(0, text.indexOf('\n'))).source;
-      const build = entry === 'scripts/build-model-app.js';
-      assert.deepStrictEqual(buildRoutePreloads(entry), build ? [AMBIENT_PRELOAD] : [], `${operation}/${file} (${entry})`);
-      count[build ? 'build' : 'none'] += 1;
-      if (!build) assert.throws(() => buildRoutePreloads(entry, 'ambient'), /chooses no build route/, `${operation}/${file}: no route is named for it`);
+      const header = JSON.parse(text.slice(0, text.indexOf('\n')));
+      const { entry } = header.source;
+      // A recording of the product's own selection (the plan recordings) is replayed with nothing injected, as it was recorded.
+      const route = buildRouteOf(header);
+      const runsBuild = entry === 'scripts/build-model-app.js';
+      const build = runsBuild && route === undefined;
+      assert.deepStrictEqual(buildRoutePreloads(entry, route), build ? [AMBIENT_PRELOAD] : [], `${operation}/${file} (${entry})`);
+      count[build ? 'build' : runsBuild ? 'product' : 'none'] += 1;
+      if (!runsBuild) assert.throws(() => buildRoutePreloads(entry, 'ambient'), /chooses no build route/, `${operation}/${file}: no route is named for it`);
     }
   }
-  assert.deepStrictEqual(count, { build: 85, none: 17 }, '76 build, 7 data and 2 inline-verify recordings run the build command line; 17 others do not');
+  assert.deepStrictEqual(count, { build: 85, product: 18, none: 17 }, '76 build, 7 data and 2 inline-verify recordings run the build command line on the ambient route; 18 plan recordings run it on the product\'s own selection; 17 others do not');
   const BUILD = 'scripts/build-model-app.js';
   assert.deepStrictEqual(buildRoutePreloads(BUILD, null), [], 'null: the product\'s own selection, nothing injected');
   const copy = path.join(path.dirname(PLUGIN_DIR), 'a-copy');
