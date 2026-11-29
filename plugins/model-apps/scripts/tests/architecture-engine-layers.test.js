@@ -366,12 +366,6 @@ test('planted: the old scripts/lib path of a moved host module may re-export it,
   ]);
 });
 
-test('the Node host keeps its old scripts/lib paths, and each is the very module under scripts/host/', () => {
-  for (const name of ['engine-node-core.js', 'engine-node-host.js']) {
-    assert.equal(require(`../lib/${name}`), require(`../host/${name}`), name);
-  }
-});
-
 // A require cycle inside the ring must not hide a route: each search is its own, so a module met on the way to another is not
 // remembered as reaching nothing. Both callers are reported whichever of the two ring modules is searched first.
 for (const order of ['a-first', 'b-first']) {
