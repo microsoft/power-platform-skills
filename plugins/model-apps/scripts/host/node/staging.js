@@ -16,12 +16,16 @@
 //                               in place) refuses the commit — and the staging folder removed (the download's
 //                               WARNING lines when it cannot be), a folder found replaced by a link at any check refusing the
 //                               commit; then the earlier app-spec.json held to what the run read of it (priorSpec, holdPriorSpec);
-//                               then, only when a tree is due, the refusals writePageTree and the spec's write would make,
-//                               made without writing (as the download makes them, before it publishes); 'tree': writePageTree,
-//                               the swap of pages/; 'spec': app-spec.json written; and the deployed baseline, best-effort, from
-//                               the spec bytes staged, with an UNSAFE_OUTPUT failure named in a WARNING line as the download does.
+//                               then, for the managed download, its binding store held unchanged (managed.storeCheck); then,
+//                               when a tree is due (the spec alone, for a managed download with none), the refusals
+//                               writePageTree and the spec's write would make, made without writing (as the download makes
+//                               them, before it publishes); then the managed download's fragments file (managed.fragments);
+//                               'tree': writePageTree, the swap of pages/; 'spec': app-spec.json written; and the deployed
+//                               baseline, best-effort, from the spec bytes staged, with an UNSAFE_OUTPUT failure named in a
+//                               WARNING line as the download does.
 //
-// The managed fragments file is not published here: the managed download keeps its own route, so its key is refused at write().
+// The managed fragments file is written by the host's own hook (managed.fragments, lib/managed-fragments.js), never through a key:
+// it is made exclusively under a name chosen when it is made, so its key is refused at write().
 // What failed, and the error it failed with, is kept for the invocation (`failure()`), never put in an answer: the port answers
 // only the contract's kinds, and the caller says what they mean in its own words.
 //
@@ -137,13 +141,19 @@ function heldToWritten(stageFs, file, written) {
  * @param {{ maxEntries: number, maxTotalBytes: number }} [options.limits]
  * @param {typeof fs} [options.fs]          for tests: a faulty fs under every check and write
  * @param {Function} [options.writeBaseline] for tests: a baseline write that fails
+ * @param {{ storeCheck: () => void, fragments: () => void }} [options.managed]
+ *        the managed download's two last checks, each refusing the publication (step 'checks', subject 'managed-store' or
+ *        'managed-fragments') when it throws: the binding store unchanged, and the fragments file written (see publish)
  * @returns {{ port: object, failure: () => ({ step: string, subject: string, error: unknown } | null) }}
  */
-function createNodeStaging({ outDir, environment, appUniqueName, warn, priorSpec = null, limits = DEFAULT_LIMITS, fs: fsImpl = fs, writeBaseline = writeDeployedBaseline } = {}) {
+function createNodeStaging({ outDir, environment, appUniqueName, warn, priorSpec = null, limits = DEFAULT_LIMITS, fs: fsImpl = fs, writeBaseline = writeDeployedBaseline, managed = null } = {}) {
   for (const [name, value] of Object.entries({ outDir, environment, appUniqueName })) {
     if (typeof value !== 'string' || value.length === 0) throw new TypeError(`createNodeStaging: \`${name}\` is a non-empty string`);
   }
   if (typeof warn !== 'function') throw new TypeError('createNodeStaging: `warn` is a function');
+  if (managed !== null && (typeof managed.storeCheck !== 'function' || typeof managed.fragments !== 'function')) {
+    throw new TypeError('createNodeStaging: `managed` is { storeCheck(), fragments() }');
+  }
   const bounds = Object.freeze({ maxEntries: limits.maxEntries, maxTotalBytes: limits.maxTotalBytes });
   stagingOverLimit(bounds, { entries: 0, bytes: 0 });
   // As the download names them: pages/ under the resolved folder (runDownload), the spec and the workspace under the folder as given.
@@ -195,9 +205,23 @@ function createNodeStaging({ outDir, environment, appUniqueName, warn, priorSpec
       if (priorSpec) {
         try { holdPriorSpec(specPath, priorSpec, fsImpl); } catch (e) { fail('checks', 'prior-spec', e); return REFUSED; }
       }
+      // The managed download's order (download-model-app.js before the read moved): the binding store is held to the revision its
+      // restore first read, then the tree and the spec are checked as replaceable — the spec even with no tree, so that every
+      // refusal a look beforehand can make comes before the fragments file is written — and only then is the fragments file
+      // written, before the tree and the spec.
+      if (managed) {
+        try { managed.storeCheck(); } catch (e) { fail('checks', 'managed-store', e); return REFUSED; }
+      }
       if (treeDue) {
         try { assertPageTreeReplaceable(pagesRoot, fsImpl); } catch (e) { fail('checks', 'pages', e); return REFUSED; }
+      }
+      if (treeDue || managed) {
         try { assertFileReplaceable(specPath, { fs: fsImpl }); } catch (e) { fail('checks', 'spec', e); return REFUSED; }
+      }
+      if (managed) {
+        try { managed.fragments(); } catch (e) { fail('checks', 'managed-fragments', e); return REFUSED; }
+      }
+      if (treeDue) {
         try { writePageTree(pagesRoot, pages, { fs: fsImpl, warn }); } catch (e) { fail('tree', 'pages', e); return uncertain('checks', 'tree'); }
       }
       const specText = textOf(spec.bytes);

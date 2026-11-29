@@ -21,7 +21,9 @@
 //             what the download did when its loader gave no parser. Its provenance is optional to the run: one that cannot be read
 //             gives the port a stand-in identity (provenanceIdentity), and the loader, which reads it again, gives no parser;
 //   clock, entropy, cancel, url, storage: this host's adapters (node/*.js). The clock is always the Node clock, even under a caller's
-//             transport: the run's drain waits on its sleep, which answers the contract's outcomes.
+//             transport: the run's drain waits on its sleep, which answers the contract's outcomes;
+//   managed   on the explicit managed download only (--include-managed --managed-manifest): the command line's restore, which the
+//             run calls inside its own read session, and the publication's two last checks of it (managedRestore).
 // The token source, the socket's reading, the SDK port, the adapters and the invocation's frame are every command's
 // (node-command-run.js); what is the download's own is below.
 //
@@ -36,7 +38,10 @@
 //   - the one fact an unsafe earlier spec gives (PRIOR_SPEC_UNSAFE_NOT_PRESERVED) as ONE warning line naming the folder;
 //   - a refusal as the payload the command line answered (`details`, which this host's 'full' answers carry);
 //   - a publication that failed as the error the command line threw at that step (staging.failure()), except an earlier spec that
-//     changed after the run read it, which refuses the publication with its own answer (priorChangedRefusal);
+//     changed after the run read it, which refuses the publication with its own answer (priorChangedRefusal), and the managed
+//     download's store and fragments checks, which answer as the command line answered them;
+//   - a managed restore that refused (its store not this app's, or unreadable) as the command line's refusal, and a managed
+//     download's result with the restore's keys where the command line put them;
 //   - an implementation's throw as that throw.
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -52,7 +57,17 @@ const { commandSignIn } = require('../lib/engine-node-tokens.js');
 const { dataverseOrigin } = require('../lib/dataverse-auth.js');
 const { writeBaseline } = require('../lib/deployed-baseline.js');
 const { makeWritesBlocking } = require('../lib/output-redaction.js');
-const { enginePluginVersion, ownVersionWords } = require('../lib/app-spec.js');
+const { enginePluginVersion, ownVersionWords, validateAppSpec } = require('../lib/app-spec.js');
+const { restoreManagedForms } = require('../lib/declared-form-io.js');
+const { restoreManagedDashboards } = require('../lib/declared-dashboard-io.js');
+const { restoreManagedRules } = require('../lib/declared-rule-io.js');
+const { restoreManagedBpfs } = require('../lib/declared-bpf-io.js');
+const { restoreManagedViews } = require('../lib/declared-view-io.js');
+const { restoreManagedCharts } = require('../lib/declared-chart-io.js');
+const { restoreManagedConfiguration } = require('../lib/declared-configuration-io.js');
+const { storeRevision, assertStoreUnchanged } = require('../lib/managed-restore-report.js');
+const { settleFragments } = require('../lib/managed-fragments.js');
+const { readConnections } = require('../list-connections.js');
 const { loadPageParser } = require('./download-read.js');
 const { capturePriorSpec, priorSnapshotReaders, priorPinnedLanguageCode, PRIOR_SPEC_UNSAFE_NOT_PRESERVED, LOCAL_PRIOR_SPEC_MAX_BYTES } = require('../../engine/read/prior-snapshot.js');
 const { pageKeysRead } = require('../../engine/read/prior-spec.js');
@@ -272,16 +287,124 @@ function thrownAgain(error) {
 }
 
 /**
- * One run of `app.read` for the app `selection` names.
- * @returns {Promise<{ envelope: object, failure: object | null, treeDue: boolean }>}
+ * The explicit managed download's restore (--include-managed --managed-manifest), made for one run: the port the run calls inside
+ * its own read session (engine/native-views.js `managed`, operations/app-read.js), the two last checks the publication makes
+ * (node/staging.js `managed`), and what the command line answers of it. It is the command line's own restore, moved and not
+ * changed: the seven families of lib/declared-*-io.js in the same order, each reading through the session's reads (the managed
+ * read policy admits exactly theirs: engine/transport/read-policy.js MANAGED_READS), with the same lines on stderr and the
+ * same result keys, so a managed download prints, writes and answers what it did before its read moved onto the engine.
+ * @param {{ env: string, file: string, outDir: string, connections?: Function, write: (text: string) => void }} context
  */
-async function runOnce({ env, outDir, prior, selection, input, http, reading, onWarning, stderr }) {
+function managedRestore({ env, file, outDir, connections, write }) {
+  // The proved items the restore leaves out only for what the download cannot bring (lib/managed-fragments.js).
+  const fragments = [];
+  const restored = {};
+  let storeRev = null;
+  let appUnique;
+  let refusal = null;
+  let settled = null;
+  const port = Object.freeze({
+    async restore({ spec, reader, languageCode, appUniqueName, publisher }) {
+      appUnique = appUniqueName;
+      // The store's bytes as the restore first reads them: every family reads the file on its own, so a build that rewrote it in
+      // between would have them prove against two revisions. Rechecked before anything is published (storeCheck). A store that
+      // cannot be read here is left to the restore, which names a missing or foreign file in its own words.
+      try { storeRev = storeRevision(file); } catch { /* named by the restore below */ }
+      const source = {
+        // The run's own session reads, with the language they were read in (the dashboard proof compares labels in it).
+        sdk: Object.freeze({ ...reader, languageCode }),
+        spec,
+        file,
+        environment: dataverseOrigin(env),
+        appUniqueName,
+        solutionUniqueName: spec.solution && spec.solution.uniqueName,
+        validate: (s) => validateAppSpec(s, { profile: 'plan', reconstructed: true }),
+        fragments,
+        publisher,
+        // The environment's connections, read as a build reads them (list-connections.js readConnections), and only when a page names a
+        // connection reference whose row holds a connection: such a reference is restored only when they prove it bound to its
+        // connector (lib/declared-configuration-io.js acceptReference). A failed read proves nothing, so the reference is left out
+        // (page-unready); it never stops the download. It is the build's own read (list-connections.js: its own SDK, else pac), not
+        // the run's session's, so it is kept as the command line made it; no recorded download reads it. Handed the process end:
+        // Ctrl+C stops its token reads.
+        connections: connections || (async () => (await readConnections(dataverseOrigin(env), { onProcessEnd: require('../lib/exit-cleanup.js').onProcessEnd })).value),
+      };
+      try {
+        restored.forms = await restoreManagedForms(source);
+        restored.dashboards = await restoreManagedDashboards(source);
+        restored.rules = await restoreManagedRules(source);
+        restored.bpfs = await restoreManagedBpfs(source);
+        restored.views = await restoreManagedViews(source);
+        restored.charts = await restoreManagedCharts(source);
+        restored.configuration = await restoreManagedConfiguration(source);
+      } catch (e) {
+        // The run's session ends failed and nothing is published; the command line answers this, not the run's generic failure.
+        refusal = { ok: false, code: (e && e.code) || 'managed-manifest-unusable', error: `${(e && e.message) || e}. Nothing was written.` };
+        throw e;
+      }
+      const { forms, dashboards, rules, bpfs, views, charts, configuration } = restored;
+      for (const s of forms.stale) write(`WARNING: managed form ${s.key} was not restored: ${s.reason}. It is left out of forms[], as every form is without --include-managed.\n`);
+      for (const l of forms.libraries || []) write(`NOTE: handler library '${l.name}' of managed form ${l.forms.join(', ')} was downloaded into webResources[] as external: a build reuses it where it exists without writing its content, creates it where it is missing, and a teardown never deletes it.\n`);
+      for (const s of dashboards.stale) write(`WARNING: managed dashboard ${s.key} was not restored: ${s.reason}. Its dashboard is downloaded as every dashboard is without --include-managed.\n`);
+      for (const s of rules.stale) write(`WARNING: managed business rule ${s.key} was not restored: ${s.reason}. It is left out of businessRules[], as every business rule is without --include-managed.\n`);
+      for (const s of bpfs.stale) write(`WARNING: managed business process flow ${s.key} was not restored: ${s.reason}. It is left out of businessProcessFlows[], as every process flow is without --include-managed.\n`);
+      for (const p of bpfs.personas || []) write(`NOTE: persona '${p.name}' was written from its role as it is now; a build owns a persona's role, so a privilege added to that role outside the spec is removed by the next build.\n`);
+      for (const o of views.omitted) write(`WARNING: managed view ${o.key || o.id} was not restored: ${o.reason}. It is left out of views[], as every view is without --include-managed.\n`);
+      for (const o of charts.omitted) write(`WARNING: managed chart ${o.key || o.id} was not restored: ${o.reason}. It is left out of charts[], as every chart is without --include-managed.\n`);
+      // Protected configuration: an item left out is named as every family's is; an item restored without some of its parts (a
+      // default, a value, a connection) names those parts, never their values.
+      for (const [list, r] of Object.entries(configuration)) {
+        for (const o of r.omitted) write(`WARNING: managed ${o.kind} ${o.key || o.id} was not restored: ${o.reason}. It is left out of ${list}[], as every ${o.kind} is without --include-managed.\n`);
+        for (const w of r.withheld) write(`NOTE: managed ${w.kind} ${w.key || w.id} was restored without ${w.fields.join(', ')}: ${w.reason}.\n`);
+      }
+      // The ids put back into the spec, by inventory class: the run takes them off the report its read deferred.
+      return { restoredIds: { views: views.restored.map((r) => r.id), charts: charts.restored.map((r) => r.id) } };
+    },
+  });
+  const staging = Object.freeze({
+    storeCheck: () => assertStoreUnchanged(file, storeRev),
+    fragments: () => {
+      settled = settleFragments(outDir, { app: appUnique, items: fragments });
+      if (settled) write(`WARNING: ${settled.keys.length} managed item(s) left out only for what the download could not bring are written ready to paste in ${settled.file}: add each "paste" entry to app-spec.json together with what its "needs" lists (from the spec it was built from), then build.\n`);
+    },
+  });
+  // The result's managed keys, each only when it has something to say, in the command line's order. A view or chart family says
+  // something only when it restored or left out a group, and a configuration list only when it restored, left out or withheld
+  // part of an item: a store with none of them answers what a managed download answered before they were restored, byte for byte.
+  function results() {
+    const { forms, dashboards, rules, bpfs, views, charts, configuration } = restored;
+    const familyResult = (r) => (r && (r.restored.length || r.omitted.length) ? { restored: r.restored.map((x) => x.key), omitted: r.omitted } : null);
+    const viewsResult = familyResult(views);
+    const chartsResult = familyResult(charts);
+    const configurationResults = {};
+    for (const [list, r] of Object.entries(configuration || {})) {
+      if (!r.restored.length && !r.omitted.length && !r.withheld.length) continue;
+      configurationResults[CONFIGURATION_RESULTS[list]] = { restored: r.restored.map((x) => x.key), omitted: r.omitted, ...(r.withheld.length ? { withheld: r.withheld } : {}) };
+    }
+    return {
+      ...(forms ? { managedForms: forms } : {}), ...(dashboards ? { managedDashboards: dashboards } : {}), ...(rules ? { managedRules: rules } : {}),
+      ...(bpfs ? { managedBpfs: bpfs } : {}), ...(viewsResult ? { managedViews: viewsResult } : {}), ...(chartsResult ? { managedCharts: chartsResult } : {}),
+      ...configurationResults, ...(settled ? { managedFragments: settled } : {}),
+    };
+  }
+  return Object.freeze({ port, staging, refusal: () => refusal, results });
+}
+const CONFIGURATION_RESULTS = Object.freeze({ environmentVariables: 'managedEnvironmentVariables', connectionReferences: 'managedConnectionReferences', customApis: 'managedCustomApis', duplicateDetectionRules: 'managedDuplicateDetectionRules' });
+
+/**
+ * One run of `app.read` for the app `selection` names.
+ * @returns {Promise<{ envelope: object, failure: object | null, treeDue: boolean, managed: object | null }>}
+ */
+async function runOnce({ env, outDir, prior, selection, input, http, reading, onWarning, stderr, managed: makeManaged = null }) {
+  // A fresh restore for each run: a run refused for another app restored nothing, and the run opened again restores afresh.
+  const managed = makeManaged ? makeManaged() : null;
   const staging = createNodeStaging({
     outDir,
     environment: dataverseOrigin(env),
     appUniqueName: selection.uniqueName,
     warn: (line) => stderr.write(line),
     priorSpec: priorHeld(prior),
+    ...(managed ? { managed: managed.staging } : {}),
     // The baseline names the app as the spec read names it — its saved layer's unique name, the layer the whole read came from — not
     // as the run was opened for (the name it was given, compared without case). A draft app is named this way too: its published
     // projection has no name, and a baseline stamped with none is one the next build refuses (deployed-baseline.js readBaseline).
@@ -302,21 +425,25 @@ async function runOnce({ env, outDir, prior, selection, input, http, reading, on
       });
     },
   });
-  const invocation = localInvocation(env, {
-    sources: replayed(prior.answer),
-    sdk: vendoredSdk(),
-    http,
-    ...hostPorts(),
-    staging: port,
-    compiler: vendoredCompiler(),
-  }, { app: selection, reading });
+  const invocation = {
+    ...localInvocation(env, {
+      sources: replayed(prior.answer),
+      sdk: vendoredSdk(),
+      http,
+      ...hostPorts(),
+      staging: port,
+      compiler: vendoredCompiler(),
+    }, { app: selection, reading }),
+    // The managed restore, only on a managed download: a plain run's invocation is exactly what it was.
+    ...(managed ? { managed: managed.port } : {}),
+  };
   // This plugin's version as the download validated the spec with it before the read moved onto the engine: as the contract compares
   // it ('9oops' as 9), and an unknown one (unreadable, empty) as one that meets no floor the download writes, its refusal then worded
   // with the version as it stands (SPEC_INVALID below). The engine takes no value that is not a version, and without one it would
   // refuse the whole read before anything was read (lib/app-spec.js enginePluginVersion).
   const engine = createNodeEngine({ profile: 'local', capabilities: [], env: process.env, pluginVersion: enginePluginVersion() });
   const envelope = await engine.run({ op: 'app.read', input: { app: input.app, ...input.options } }, { invocation, onWarning });
-  return { envelope, failure: staging.failure(), treeDue };
+  return { envelope, failure: staging.failure(), treeDue, managed };
 }
 
 /**
@@ -326,13 +453,15 @@ async function runOnce({ env, outDir, prior, selection, input, http, reading, on
  * @param {string} options.appArg        the app as the command line was given it
  * @param {string} options.outDir        the output folder, resolved
  * @param {object} options.prior         capturePrior(outDir)
- * @param {{ languageCode?: number, allowLossy: boolean, resetPageKeys: boolean, includeCapabilities: boolean }} options.options
+ * @param {{ languageCode?: number, allowLossy: boolean, resetPageKeys: boolean, includeCapabilities: boolean, includeManaged?: boolean }} options.options
+ * @param {string} [options.managedManifestFile] with `includeManaged`, the binding store the restore proves from
+ * @param {Function} [options.connections] with `includeManaged`, the environment's connections (tests); else read as a build reads them
  * @param {{ request: Function, getToken?: Function }} [options.transport] a caller's transport (tests); else the Node socket
  * @param {object} [options.tokens] with a transport, a tokens port to sign with instead of its getToken (tests only)
  * @param {object} [options.source] without a transport, the command's token source the sign-in check read through (signInCheck)
  * @param {{ write: (text: string) => void }} options.stderr
  */
-async function readForDownload({ env, appArg, outDir, prior, options, transport, tokens, source: signedIn, stderr }) {
+async function readForDownload({ env, appArg, outDir, prior, options, managedManifestFile, connections, transport, tokens, source: signedIn, stderr }) {
   const specOnDisk = path.join(outDir, SPEC);
   let socket = null;
   // The command's token source, shared by every run it opens: ONE token memo for the command (lib/engine-node-tokens.js), each run
@@ -350,8 +479,10 @@ async function readForDownload({ env, appArg, outDir, prior, options, transport,
   // How the older route's client read that socket, so the run reads, waits and resends as it did (run-transport.js takeReading).
   const reading = transport ? requestReading(transport, { answerLimits: LOCAL_ANSWER_LIMITS }) : SOCKET_READING;
   const onWarning = warningPrinter({ outDir, capture: prior.capture, seen: prior.seen, write: (text) => stderr.write(text) });
-  const input = { app: appArg, options: { ...(options.languageCode === undefined ? {} : { languageCode: options.languageCode }), allowLossy: options.allowLossy, resetPageKeys: options.resetPageKeys, includeCapabilities: options.includeCapabilities } };
-  let ran = await runOnce({ env, outDir, prior, selection: { uniqueName: appArg }, input, http: httpOfRun(), reading, onWarning, stderr });
+  const includeManaged = options.includeManaged === true;
+  const input = { app: appArg, options: { ...(options.languageCode === undefined ? {} : { languageCode: options.languageCode }), allowLossy: options.allowLossy, resetPageKeys: options.resetPageKeys, includeCapabilities: options.includeCapabilities, ...(includeManaged ? { includeManaged: true } : {}) } };
+  const managed = includeManaged ? () => managedRestore({ env, file: managedManifestFile, outDir, connections, write: (text) => stderr.write(text) }) : null;
+  let ran = await runOnce({ env, outDir, prior, selection: { uniqueName: appArg }, input, http: httpOfRun(), reading, onWarning, stderr, managed });
   const other = !ran.envelope.ok && ran.envelope.error.details && ran.envelope.error.details.selection === 'other-app' ? ran.envelope.error.details : null;
   if (other && typeof other.uniqueName === 'string') {
     // The first run announced a display-name match the moment its lookup found the app (operations/app-read.js); the run opened again
@@ -359,15 +490,30 @@ async function readForDownload({ env, appArg, outDir, prior, options, transport,
     const told = displayNameResolved(appArg, other.uniqueName);
     let repeated = false;
     const onceTold = (warning) => { if (warning === told && !repeated) { repeated = true; return; } onWarning(warning); };
-    ran = await runOnce({ env, outDir, prior, selection: { uniqueName: other.uniqueName, ...(typeof other.appId === 'string' ? { appId: other.appId } : {}) }, input, http: httpOfRun(), reading, onWarning: onceTold, stderr });
+    ran = await runOnce({ env, outDir, prior, selection: { uniqueName: other.uniqueName, ...(typeof other.appId === 'string' ? { appId: other.appId } : {}) }, input, http: httpOfRun(), reading, onWarning: onceTold, stderr, managed });
   }
   const { envelope } = ran;
+  // The managed restore's own refusal (a store that is not this app's, or cannot be read) ended the run's session failed: the
+  // command line answers it as it did, not as the run's failure.
+  const restoreRefused = ran.managed && ran.managed.refusal();
+  if (restoreRefused) return [false, restoreRefused];
   if (ran.failure && ran.failure.step === 'checks' && ran.failure.subject === 'prior-spec') return [false, priorChangedRefusal(specOnDisk)];
+  if (ran.failure && ran.failure.step === 'checks' && ran.failure.subject === 'managed-store') {
+    const e = ran.failure.error;
+    return [false, { ok: false, code: e && e.code, error: `${(e && e.message) || e}. Nothing was written.` }];
+  }
+  if (ran.failure && ran.failure.step === 'checks' && ran.failure.subject === 'managed-fragments') {
+    const e = ran.failure.error;
+    return [false, { ok: false, code: (e && e.code) || 'managed-fragments-unwritable', error: (e && e.message) || String(e) }];
+  }
   const failed = publicationError(ran.failure, { outDir, specOnDisk, treeDue: ran.treeDue });
   if (failed) throw failed;
   if (envelope.ok) {
     const { publication: _published, ...result } = envelope.result;
-    return [true, { ok: true, ...result, spec: specOnDisk }];
+    if (!ran.managed) return [true, { ok: true, ...result, spec: specOnDisk }];
+    // The managed keys go where the command line put them: after everything else, before the field security profiles.
+    const { fieldSecurityProfiles, ...rest } = result;
+    return [true, { ok: true, ...rest, spec: specOnDisk, ...ran.managed.results(), ...(fieldSecurityProfiles ? { fieldSecurityProfiles } : {}) }];
   }
   const { error } = envelope;
   const details = error.details || {};
@@ -390,23 +536,24 @@ async function readForDownload({ env, appArg, outDir, prior, options, transport,
   return [false, { ok: false, error: words ? `${error.message.replace(/\.\s*$/, '')}. ${words}` : error.message }];
 }
 
-// The command line's route choice (download-model-app.js main). The plain download reads through `app.read`; the managed download
-// (--include-managed) keeps the script's own read: its restore reads the SDK session and the spec between the read and the
-// publication, which app.read does not hand out. `legacyRead` is the test seam that keeps the older route for a test that hands it
-// doubles of its parts. No failure of the engine's route falls back to the older one.
+// The command line's route choice (download-model-app.js main). Every download reads through `app.read`; the managed download
+// (--include-managed) too, its restore made inside the run's own read session (managedRestore). `legacyRead` is the test seam that
+// keeps the older route for a test that hands it doubles of its parts. No failure of the engine's route falls back to the older one.
 //
 // The seams only the older read takes: its SDK, its client and its reads. Handed to a run that takes the engine's route, a double
 // would be ignored and the run would go out on the real socket instead of the test's, so it is refused by name, and a test says
-// which route it means rather than reaching a network by accident.
+// which route it means rather than reaching a network by accident. `connections` is the one a managed run still takes: the
+// environment's connections are its restore's own read (managedRestore), and a plain run, which never reads them, refuses it.
 const LEGACY_ONLY_SEAMS = Object.freeze(['makeDownloadSdk', 'makeGenpageSdk', 'runDownload', 'validateAppSpec', 'httpClient', 'createHttpClient', 'createMakerSdk', 'createNodeWorkspaceStorage', 'mkdtempSync', 'rmSync', 'connections']);
+const MANAGED_SEAMS = Object.freeze(['connections']);
 
 /**
  * The engine route's start, before sign-in: refuse an older-route double, then read the earlier spec ONCE (capturePrior). The
  * language it pins comes from that read, and the run reads the same answer (a link or a hard link pins nothing and is not read
  * through). A spec that is there and cannot be read refuses the run here, through io, and answers null: nothing was sent.
  */
-async function engineRoutePrior(deps, outDir, io) {
-  const ignored = LEGACY_ONLY_SEAMS.filter((name) => deps[name] !== undefined);
+async function engineRoutePrior(deps, outDir, io, { managed = false } = {}) {
+  const ignored = LEGACY_ONLY_SEAMS.filter((name) => deps[name] !== undefined && !(managed && MANAGED_SEAMS.includes(name)));
   if (ignored.length) throw new Error(`download main: ${ignored.join(', ')} ${ignored.length === 1 ? 'is a double' : 'are doubles'} of the older read's parts, which this run does not take; pass legacyRead: true, or a transport`);
   const prior = await capturePrior(outDir);
   if (!prior.refusal) return prior;
