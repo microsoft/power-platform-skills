@@ -15,6 +15,7 @@ const {
   runCli,
 } = require('../../../scripts/lib/power-platform-api');
 const { resolveGovernanceContext } = require('./governance-context');
+const { UUID_REGEX } = require('../../../scripts/lib/validation-helpers');
 
 const HELP = `list-portals.js — Lists Power Pages portals in an environment.
 
@@ -56,14 +57,39 @@ function normalize(site) {
   // websiteUrl, ...) but PascalCase on some rings. Accept either casing so the
   // portal list isn't silently filtered to empty.
   return {
-    portalId: site.id || site.Id || null,
+    portalId: site.id ?? site.Id ?? null,
     name: site.name || site.Name || null,
-    websiteUrl: site.websiteUrl || site.WebsiteUrl || null,
-    websiteRecordId: site.websiteRecordId || site.WebsiteRecordId || null,
+    websiteUrl: site.websiteUrl ?? site.WebsiteUrl ?? null,
+    websiteRecordId: site.websiteRecordId ?? site.WebsiteRecordId ?? null,
     type: site.type || site.Type || null,
     status: site.status || site.Status || null,
     createdOn: site.createdOn || site.CreatedOn || site.created || site.Created || null,
   };
+}
+
+function hasValidIdentity(site) {
+  const isGuid = (value) => typeof value === 'string' && UUID_REGEX.test(value)
+    && value !== '00000000-0000-0000-0000-000000000000';
+  if (!isGuid(site.id ?? site.Id)) return false;
+
+  // Validate supplied aliases before normalization: e.g. { id: "<guid>", Id: false }
+  // must not hide a malformed identity behind the preferred casing.
+  for (const field of ['id', 'Id', 'websiteRecordId', 'WebsiteRecordId']) {
+    if (site[field] != null && !isGuid(site[field])) return false;
+  }
+  for (const field of ['websiteUrl', 'WebsiteUrl']) {
+    const value = site[field];
+    if (value == null) continue;
+    // URL parsing can remove control characters or normalize backslashes.
+    // Reject them before parsing rather than repair an untrusted identity.
+    if (typeof value !== 'string' || !/^https?:\/\//i.test(value) || /[\s\u0000-\u001f\u007f\\]/.test(value)) return false;
+    try {
+      if (!new URL(value).hostname) return false;
+    } catch {
+      return false;
+    }
+  }
+  return true;
 }
 
 // Prioritized ordering for the portal picker. When the environment has more
@@ -134,9 +160,9 @@ async function fetchPortalsPaged(ctx) {
       return { portals, error: 'List portals failed: malformed response; expected a value array. Inventory is incomplete.' };
     }
     const sites = body.value.map((site) =>
-      site && typeof site === 'object' && !Array.isArray(site) ? normalize(site) : null);
-    if (sites.some((site) => !site || typeof site.portalId !== 'string' || !site.portalId.trim())) {
-      return { portals, error: 'List portals failed: malformed portal record; expected a non-empty host ID. Inventory is incomplete.' };
+      site && typeof site === 'object' && !Array.isArray(site) && hasValidIdentity(site) ? normalize(site) : null);
+    if (sites.some((site) => !site)) {
+      return { portals, error: 'List portals failed: malformed portal record; expected non-zero GUID identity fields and absolute HTTP(S) website URLs when supplied. Inventory is incomplete.' };
     }
     portals.push(...sites);
     const nextLink = body['@odata.nextLink'] ?? body.nextLink;

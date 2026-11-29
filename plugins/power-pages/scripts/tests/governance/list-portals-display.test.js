@@ -16,6 +16,7 @@ function loadInventory(request) {
   const realRequire = createRequire(filename);
   const sandbox = {
     module: { exports: {} },
+    URL,
     require(name) {
       if (name === '../../../scripts/lib/power-platform-api') {
         return { request, runCli() {} };
@@ -25,6 +26,10 @@ function loadInventory(request) {
   };
   vm.runInNewContext(fs.readFileSync(filename, 'utf8'), sandbox, { filename });
   return sandbox.module.exports.fetchPortalsPaged;
+}
+
+function inventoryId(index = 1) {
+  return `11111111-1111-4111-8111-${String(index).padStart(12, '0')}`;
 }
 
 function portal(over = {}) {
@@ -40,21 +45,21 @@ function portal(over = {}) {
 
 test('normalize surfaces status and createdOn (camelCase)', () => {
   const n = normalize({
-    id: 'a',
+    id: inventoryId(),
     name: 'Portal_1',
     websiteUrl: 'https://x',
     type: 'Trial',
     status: 'StateConfigured',
     createdOn: '2026-07-19T07:30:42',
   });
-  assert.equal(n.portalId, 'a');
+  assert.equal(n.portalId, inventoryId());
   assert.equal(n.status, 'StateConfigured');
   assert.equal(n.createdOn, '2026-07-19T07:30:42');
   assert.equal(n.type, 'Trial');
 });
 
 test('normalize tolerates PascalCase Status/CreatedOn', () => {
-  const n = normalize({ Id: 'a', Name: 'P', Status: 'StateConfigured', CreatedOn: '2026-01-01T00:00:00' });
+  const n = normalize({ Id: inventoryId(), Name: 'P', Status: 'StateConfigured', CreatedOn: '2026-01-01T00:00:00' });
   assert.equal(n.status, 'StateConfigured');
   assert.equal(n.createdOn, '2026-01-01T00:00:00');
 });
@@ -133,9 +138,9 @@ test('inventory follows both continuation link casings and normalizes every page
   const context = {};
   const calls = [];
   const pages = [
-    { value: [{ id: 'a' }], '@odata.nextLink': 'https://api.example.com/websites?skip=10&select=Id' },
-    { value: [{ Id: 'b' }], nextLink: 'https://api.example.com/websites?skip=20' },
-    { value: [{ id: 'c' }], '@odata.nextLink': null },
+    { value: [{ id: inventoryId(1) }], '@odata.nextLink': 'https://api.example.com/websites?skip=10&select=Id' },
+    { value: [{ Id: inventoryId(2) }], nextLink: 'https://api.example.com/websites?skip=20' },
+    { value: [{ id: inventoryId(3) }], '@odata.nextLink': null },
   ];
   const fetch = loadInventory(async (args) => {
     assert.equal(args.context, context);
@@ -146,7 +151,7 @@ test('inventory follows both continuation link casings and normalizes every page
   });
   const result = await fetch(context);
   assert.equal(result.error, undefined);
-  assert.deepEqual(Array.from(result.portals, (site) => site.portalId), ['a', 'b', 'c']);
+  assert.deepEqual(Array.from(result.portals, (site) => site.portalId), [inventoryId(1), inventoryId(2), inventoryId(3)]);
   assert.deepEqual(calls, [undefined, '10', '20']);
 });
 
@@ -175,21 +180,93 @@ test('malformed portal records cannot silently disappear from inventory', async 
   }
 });
 
+test('inventory accepts valid identity casings and absent or null optional fields', async () => {
+  for (const site of [
+    { id: inventoryId() },
+    { Id: 'ABCDEFAB-1234-4567-89AB-000000000001', WebsiteRecordId: inventoryId(2), WebsiteUrl: 'https://www.contoso.com/' },
+    { id: inventoryId(), websiteRecordId: inventoryId(2), websiteUrl: 'http://www.contoso.com/' },
+    { id: inventoryId(), websiteRecordId: null, websiteUrl: null },
+    { id: null, Id: inventoryId(), websiteRecordId: null, WebsiteRecordId: inventoryId(2), websiteUrl: null, WebsiteUrl: 'https://www.contoso.com/' },
+  ]) {
+    const fetch = loadInventory(async () => ({ ok: true, body: { value: [site] } }));
+    const result = await fetch({});
+    assert.equal(result.error, undefined);
+    assert.equal(result.portals.length, 1);
+    assert.equal(result.portals[0].portalId, site.id ?? site.Id);
+    assert.equal(result.portals[0].websiteRecordId, site.websiteRecordId ?? site.WebsiteRecordId ?? null);
+    assert.equal(result.portals[0].websiteUrl, site.websiteUrl ?? site.WebsiteUrl ?? null);
+  }
+});
+
+test('malformed GUID identity fields cannot be hidden by valid casing aliases', async () => {
+  for (const field of ['id', 'Id', 'websiteRecordId', 'WebsiteRecordId']) {
+    for (const value of ['', ' ', 'not-a-guid', '00000000-0000-0000-0000-000000000000', ` ${inventoryId()}`, 0, false, {}, []]) {
+      const site = {
+        id: inventoryId(), Id: inventoryId(),
+        websiteRecordId: inventoryId(2), WebsiteRecordId: inventoryId(2),
+        [field]: value,
+      };
+      const fetch = loadInventory(async () => ({ ok: true, body: { value: [site] } }));
+      const result = await fetch({});
+      assert.match(result.error, /malformed portal record.*incomplete/, field);
+      assert.equal(result.portals.length, 0);
+    }
+  }
+});
+
+test('malformed website URLs cannot be hidden by valid casing aliases', async () => {
+  for (const field of ['websiteUrl', 'WebsiteUrl']) {
+    for (const value of [
+      '', ' ', 'not-a-url', '/relative', 'https://', 'https:/www.contoso.com',
+      'ftp://www.contoso.com/', 'https://www.contoso.com:bad/',
+      'https://www.con\ntoso.com/', 'https://www.contoso.com/\u0000',
+      'https:\\\\www.contoso.com', 0, false, {}, [],
+    ]) {
+      const site = {
+        id: inventoryId(),
+        websiteUrl: 'https://www.contoso.com/', WebsiteUrl: 'https://www.contoso.com/',
+        [field]: value,
+      };
+      const fetch = loadInventory(async () => ({ ok: true, body: { value: [site] } }));
+      const result = await fetch({});
+      assert.match(result.error, /malformed portal record.*incomplete/, field);
+      assert.equal(result.portals.length, 0);
+    }
+  }
+});
+
+test('an invalid identity on a later page stops paging and retains only earlier pages', async () => {
+  let calls = 0;
+  const fetch = loadInventory(async () => {
+    calls += 1;
+    return {
+      ok: true,
+      body: calls === 1
+        ? { value: [{ id: inventoryId() }], nextLink: '?skip=10' }
+        : { value: [{ id: inventoryId(2) }, { id: inventoryId(3), websiteUrl: false }], nextLink: '?skip=20' },
+    };
+  });
+  const result = await fetch({});
+  assert.match(result.error, /malformed portal record.*incomplete/);
+  assert.deepEqual(Array.from(result.portals, (site) => site.portalId), [inventoryId()]);
+  assert.equal(calls, 2);
+});
+
 test('a malformed later page retains earlier records only with an inventory error', async () => {
   const fetch = loadInventory(async ({ query }) => ({
     ok: true,
-    body: query.skip ? {} : { value: [{ id: 'a' }], nextLink: '?skip=10' },
+    body: query.skip ? {} : { value: [{ id: inventoryId() }], nextLink: '?skip=10' },
   }));
   const result = await fetch({});
   assert.match(result.error, /malformed response.*incomplete/);
   assert.equal(result.portals.length, 1);
-  assert.equal(result.portals[0].portalId, 'a');
+  assert.equal(result.portals[0].portalId, inventoryId());
 });
 
 test('a failed later inventory request preserves the failure and earlier records', async () => {
   const fetch = loadInventory(async ({ query }) => query.skip
     ? { ok: false, statusCode: 403, error: { message: 'Access denied' } }
-    : { ok: true, body: { value: [{ id: 'a' }], nextLink: '?skip=10' } });
+    : { ok: true, body: { value: [{ id: inventoryId() }], nextLink: '?skip=10' } });
   const result = await fetch({});
   assert.match(result.error, /403.*Access denied/);
   assert.equal(result.portals.length, 1);
@@ -203,7 +280,7 @@ test('present but unusable pagination links return an incomplete-inventory error
     let calls = 0;
     const fetch = loadInventory(async () => {
       calls += 1;
-      return { ok: true, body: { value: [{ id: 'a' }], '@odata.nextLink': nextLink } };
+      return { ok: true, body: { value: [{ id: inventoryId() }], '@odata.nextLink': nextLink } };
     });
     const result = await fetch({});
     assert.match(result.error, /invalid or non-advancing pagination.*incomplete/);
@@ -216,7 +293,7 @@ test('repeated or backwards pagination cursors report incomplete inventory', asy
     let calls = 0;
     const fetch = loadInventory(async ({ query }) => {
       calls += 1;
-      return { ok: true, body: { value: [{ id: `site-${calls}` }], nextLink: query.skip ? nextLink : '?skip=10' } };
+      return { ok: true, body: { value: [{ id: inventoryId(calls) }], nextLink: query.skip ? nextLink : '?skip=10' } };
     });
     const result = await fetch({});
     assert.match(result.error, /non-advancing pagination.*incomplete/);
@@ -229,7 +306,7 @@ test('the inventory page limit is an error only when more pages remain', async (
     let calls = 0;
     const fetch = loadInventory(async () => {
       calls += 1;
-      const body = { value: [{ id: `site-${calls}` }] };
+      const body = { value: [{ id: inventoryId(calls) }] };
       if (morePages || calls < 500) body.nextLink = `?skip=${calls}`;
       return { ok: true, body };
     });
