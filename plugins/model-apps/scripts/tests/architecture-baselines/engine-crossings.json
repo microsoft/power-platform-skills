@@ -11,8 +11,6 @@
     "engine/operations/app-teardown-plan.js records.read": "Declared view: reads one page-ownership record the list named, READ-ONLY, only while the read session runs; a name that is not a page-ownership record is refused before the port is asked.",
     "engine/operations/app-teardown-plan.js session.read": "Declared view: the one read session app.teardown.plan declares, over the run transport and the gate run (engine/gates/session-root.js); it hands the read-only facade, the run's binding to the host's app selection and the canonical origin the records are keyed by, and closes the session and the records view on every path.",
     "engine/operations/app-verify.js environment.verifyDeployment": "Verifying a deployment reads the environment; the reads are the environment capability's, so they stay a port call until verify is an engine family over the records port.",
-    "engine/operations/app-verify.js legacy.migrateAppSpec": "app.verify still migrates through the Node host's wrapper; it goes when app.verify judges the spec in the engine, as the authoring operations do.",
-    "engine/operations/app-verify.js legacy.validateForVerify": "The verify-time validation (scripts/verify-model-app.js) still runs in Node; it goes with the verify family's move into the engine.",
     "engine/operations/spec-lint.js files.appSourceFileErrors": "A local-only seam: with appDir, lint checks the page source files on disk. One narrow call through the files capability; a host that does not give files is refused a request with appDir (CAPABILITY_UNAVAILABLE).",
     "engine/operations/spec-render.js environment.readAppAccess": "A local-only seam: with envUrl, the design document reads the app's roles from the environment. One narrow call through the environment capability; a host that does not give it is refused a request with envUrl (CAPABILITY_UNAVAILABLE)."
   },
@@ -20,8 +18,6 @@
     "crossings": {
       "engine/operations/app-plan.js legacy.planBuild": 1,
       "engine/operations/app-verify.js environment.verifyDeployment": 1,
-      "engine/operations/app-verify.js legacy.migrateAppSpec": 1,
-      "engine/operations/app-verify.js legacy.validateForVerify": 1,
       "engine/operations/spec-lint.js files.appSourceFileErrors": 1,
       "engine/operations/spec-render.js environment.readAppAccess": 1
     },
