@@ -688,6 +688,21 @@ test('on the engine route a partial apply that is not changed-only ends as today
   assert.deepStrictEqual(seen.engine, seen.today);
 });
 
+// A dry run from the real entry with each option the dry run's closing line reads: `app.plan` admits a closed set of options
+// (engine/operations/app-plan.js PLAN_OPTIONS), so what that line needs is set inside runBuildCommand, never in the command's options.
+test('a --changed-only or --stage data dry run from the real entry is admitted by the plan and ends with its summary', async (t) => {
+  const spec = pageSpec();
+  for (const argv of [['--changed-only'], ['--changed-only', '--no-live-plan'], ['--stage', 'data']]) {
+    const folder = appFolder(spec);
+    writePage(folder, 'Kitchen');
+    const run = engineEntryOver(t).main(spec, { apply: false, folder, argv: ['--non-interactive', ...argv] });
+    const settled = await run.result;
+    const stderr = run.run.cli.stderrText();
+    assert.strictEqual(settled.exitCode, 0, `${argv.join(' ')}: ${settled.thrown ? settled.thrown.message : JSON.stringify(run.run.printed.payload).slice(0, 600)} ${stderr.slice(-600)}`);
+    assert.strictEqual(run.run.printed.payload.dryRun, true, argv.join(' '));
+    assert.match(stderr, /▢ dry run — /, argv.join(' '));
+  }
+});
 // ---- The command's workspaces are bound before its journal opens --------------------------------------------------------------------
 // Each file under `dir` by its path, with its content's hash.
 function treeOf(dir) {

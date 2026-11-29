@@ -1077,7 +1077,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
     if (unprobed) parts.push(`${unprobed} not probed`);
     if (removing) parts.push(removing);
     // A dry run does not invite an apply that would stop: a step marked to stop the build (the spec-only summary counts those too: with no live probe the navigation check can still refuse a spec), or the collision gate above, which refuses an unattended apply of an app that exists without --allow-destructive — a flag an unattended caller must not add on its own, so the remedy is named here, before the apply.
-    const refusal = opts.nonInteractive === true && opts.allowDestructive !== true && r.appExists === true ? `An unattended apply (--non-interactive) will refuse${opts.changedOnlyPlan ? ' unless --changed-only finds that only page content changed (that fast apply does not run this check)' : ''}: app '${appUniqueName(spec)}' already exists, and updating it needs --allow-destructive. Pass that flag only when the maker has approved updating this app, or run the apply interactively.` : '';
+    const refusal = opts.nonInteractive === true && opts.allowDestructive !== true && r.appExists === true ? `An unattended apply (--non-interactive) will refuse${deps.changedOnlyPlan ? ' unless --changed-only finds that only page content changed (that fast apply does not run this check)' : ''}: app '${appUniqueName(spec)}' already exists, and updating it needs --allow-destructive. Pass that flag only when the maker has approved updating this app, or run the apply interactively.` : '';
     const closing = wouldHalt ? `Fix the steps marked ? above, then re-run with --apply to execute.${refusal ? ` ${refusal}` : ''}` : refusal || 'Re-run with --apply to execute.';
     log(r.livePlan
       ? `\n▢ dry run — ${parts.join(', ')} (${r.planItems.length} steps). ${closing}`
@@ -1954,7 +1954,7 @@ async function main() {
     env,
     workspaceDir,
     // --preview-push: only when given, so the options of a run without it are what they were.
-    ...(flags['preview-push'] === true ? { previewPush: true } : {}), ...(changedOnly && flags.apply !== true ? { changedOnlyPlan: true } : {}), // a --changed-only dry run's apply may be the pages-only fast one
+    ...(flags['preview-push'] === true ? { previewPush: true } : {}),
   };
   // An APPLY runs under the app's build lease from here to its result (lib/app-operation-lease.js): taken after the arguments, the spec and the
   // paths have been checked, and BEFORE the auth check, the language read, the SDK's workspace, the journal, the baseline and the snapshot — so a
@@ -2202,7 +2202,7 @@ async function runBuildCommand(input) {
       sdk, provisionSdk, journal, throttle, stepTally, publicationBarrier, sendObserver, latchBindingGroups: built.latchBindingGroups,
     ...(commandStateClient ? { commandStateClient } : {}),
       ...(workflowEffectGate ? { workflowEffectGate } : {}),
-      ...(managedCreateGate ? { managedCreateGate } : {}),
+      ...(managedCreateGate ? { managedCreateGate } : {}), ...(changedOnly && !opts.apply && !(engineIn ? engineIn.managed : managedCreateGate) ? { changedOnlyPlan: true } : {}), // a dry run's closing line: its unmanaged apply may be the pages-only fast one
       ...(previewHttpClient ? { previewHttpClient } : {}),
       // The role-privileges check must actually RUN here. verify-spec skips it unless BOTH
       // `rolePrivileges` and `entityPrivileges` readers are present, and `entityPrivileges` used to
