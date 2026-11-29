@@ -3249,7 +3249,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
       }
     }
     const commandStatePlan = await planCommandStatesForDryRun(spec, opts, provision, has), appExists = await appExistsForDryRun(appSeen, { spec, provision, ask: opts.probeAppExistence === true && canProbe && !has('app-shell') });
-    return {
+    return Object.defineProperty({ // appExists is for the closing line only, never printed with the result
       ok: true,
       dryRun: true,
       livePlan: canProbe,
@@ -3257,8 +3257,8 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
       planItems: plan.map((p) => ({ phase: p.phase, label: p.label, ...(p.state ? { state: p.state } : {}), ...(p.stateWhy ? { stateWhy: p.stateWhy } : {}), ...(p.wouldHalt ? { wouldHalt: true } : {}),
         ...(p.op ? { op: p.op, destructive: p.destructive, description: p.description, publication: p.publication } : {}) })),
       ...(preview ? { pushPreview: preview } : {}),
-      ...(commandStatePlan ? { commandStatePlan } : {}), ...(appExists !== undefined ? { appExists } : {}),
-    };
+      ...(commandStatePlan ? { commandStatePlan } : {}),
+    }, 'appExists', { value: appExists, enumerable: false });
   }
 
   // commandStates: a partial apply, an apply without --publish, or one with keyed commands[] is refused here, before anything is read or written.
