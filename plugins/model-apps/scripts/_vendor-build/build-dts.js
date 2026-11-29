@@ -3,7 +3,8 @@
 // bundles, in three steps that all run here so the file is reproducible from this repository's build script alone:
 //   1. tsc (the exact version pinned in this folder's package.json) emits declarations only, from the SDK package's own
 //      tsconfig, with every monorepo package resolved to its checked-out source (the same map esbuild uses, from
-//      rush.json) and `@types/node` from this folder;
+//      rush.json) and `@types/node` from this folder. The SDK package is found in that map by the name its own package.json
+//      gives (sdk-package.js), which the caller passes: this repository does not write the name down;
 //   2. rollup-plugin-dts bundles them into ONE file, inlining every monorepo package so no specifier leaves the file;
 //   3. dts-hygiene.js strips every comment (the SDK's doc comments cite documents outside this repository) and refuses
 //      the output if any comment, external specifier, triple-slash directive or source map survives.
@@ -15,7 +16,6 @@ const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
 
 const OUT_DIR = path.join(__dirname, '.dts-out');
 const DTS_FILE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.d.ts');
-const SDK_PACKAGE = '@maker-studio/cds-maker-sdk';
 // The SDK entries whose exports the vendored files carry: the root entry, its ./dataverse and ./node subpaths, and the
 // hosted bundle entry the core file is built from.
 const ENTRIES = ['index', 'dataverse/index', 'node/index', 'hosted/bundleEntry'];
@@ -28,8 +28,8 @@ function rushFolders(sdkRoot) {
   return new Map(JSON.parse(text).projects.map((p) => [p.packageName, p.projectFolder.replace(/\\/g, '/')]));
 }
 
-function emitDeclarations(ts, sdkRoot, depsDir, folders) {
-  const sdkDir = path.join(sdkRoot, folders.get(SDK_PACKAGE));
+function emitDeclarations(ts, sdkRoot, depsDir, folders, sdkName) {
+  const sdkDir = path.join(sdkRoot, folders.get(sdkName));
   // The package's own tsconfig (and the base it extends) supplies lib, jsx, strictness and interop flags; the
   // overrides below only turn it into a single declaration-only emit over the whole monorepo, without maps.
   const parsed = ts.getParsedCommandLineOfConfigFile(path.join(sdkDir, 'tsconfig.json'), {}, {
@@ -60,10 +60,10 @@ function emitDeclarations(ts, sdkRoot, depsDir, folders) {
   return { diagnostics: diagnostics.length, outFolder: (pkgName) => path.join(OUT_DIR, folders.get(pkgName), 'src') };
 }
 
-async function bundleDeclarations(sdkRoot, folders, outFolder) {
+async function bundleDeclarations(sdkRoot, folders, outFolder, sdkName) {
   const { rollup } = require('rollup');
   const dts = require('rollup-plugin-dts').default;
-  const sdkOut = outFolder(SDK_PACKAGE);
+  const sdkOut = outFolder(sdkName);
   const rel = (e) => `./${path.relative(OUT_DIR, path.join(sdkOut, e)).replace(/\\/g, '/')}`;
   const entry = path.join(OUT_DIR, 'vendor-entry.d.ts');
   // The hosted entry first: the core's runtime exports, then the root entry, ./dataverse and ./node.
@@ -97,13 +97,15 @@ async function bundleDeclarations(sdkRoot, folders, outFolder) {
   return { code: output[0].code, conflicts: [...new Set(conflicts)], warnings };
 }
 
-async function buildDts({ sdkRoot, depsDir }) {
+async function buildDts({ sdkRoot, depsDir, sdkName }) {
   const ts = require('typescript');
   const folders = rushFolders(sdkRoot);
+  // The name is the key into the monorepo's project list; one the list does not have would otherwise fail as a path error.
+  if (!folders.has(sdkName)) throw new Error(`the SDK checkout's rush.json has no project named as its SDK package is (${sdkName})`);
   fs.rmSync(OUT_DIR, { recursive: true, force: true });
   try {
-    const emitted = emitDeclarations(ts, sdkRoot, depsDir, folders);
-    const bundled = await bundleDeclarations(sdkRoot, folders, emitted.outFolder);
+    const emitted = emitDeclarations(ts, sdkRoot, depsDir, folders, sdkName);
+    const bundled = await bundleDeclarations(sdkRoot, folders, emitted.outFolder, sdkName);
     for (const w of bundled.warnings) console.warn(`  d.ts warning ${w}`);
     // The hygiene check uses the compiler vendored with the plugin, the same one its test uses.
     const vts = loadVendoredTypeScript();

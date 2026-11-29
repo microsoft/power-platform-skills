@@ -31,6 +31,7 @@ const NODE_FILE = 'cds-maker-sdk.v2.node.cjs';
 // The repository's model-apps evaluation tree, beside the plugin rather than in it: a test input, not something an install needs.
 const CODES_TABLE = path.resolve(__dirname, '..', '..', '..', '..', 'evals', 'model-apps', 'sdk', 'cds-maker-sdk.v2.codes.json');
 const { enumerateSdkCodes, pinnedProjection, pinDifferences } = require('./sdk-codes.js');
+const { hostedRedirectFilter } = require('./sdk-package.js');
 
 // Every spelling of a Node built-in an import may use: `fs`, `node:fs`, `fs/promises`.
 const BUILTINS = new Set(builtinModules.flatMap((m) => [m, `node:${m}`]));
@@ -47,17 +48,17 @@ function refuseNodeBuiltins() {
   };
 }
 
-// The SDK's hosted redirects (its scripts/hosted-redirects.js): browser-shell packages whose behaviour is inert in a host
-// are replaced with the SDK's own shims. The shim is the package's SOURCE when building from source.
-function hostedRedirects(sdkPackageDir, fromSrc) {
+// The SDK's hosted redirects (the ones its own hosted build applies): browser-shell packages whose behaviour is inert in a host
+// are replaced with the SDK's own shims. The shim is the package's SOURCE when building from source. The redirected package is
+// of the SDK's own scope, which the checkout names (sdk-package.js), so it is matched under that scope rather than written out.
+function hostedRedirects(sdkPackageDir, fromSrc, scope) {
   const shim = fromSrc
     ? path.join(sdkPackageDir, 'src', 'hosted', 'shellTelemetryShim.ts')
     : path.join(sdkPackageDir, 'lib', 'hosted', 'shellTelemetryShim.js');
-  const redirects = { '@maker-studio/shell-telemetry': shim };
   return {
     name: 'sdk-hosted-redirects',
     setup(build) {
-      build.onResolve({ filter: /^@maker-studio\/shell-telemetry(\/.*)?$/ }, () => ({ path: redirects['@maker-studio/shell-telemetry'] }));
+      build.onResolve({ filter: hostedRedirectFilter(scope) }, () => ({ path: shim }));
     },
   };
 }
@@ -134,7 +135,7 @@ function moduleLoads(ts, text) {
 
 const COPYRIGHT = `/*!
  * Copyright (C) Microsoft Corporation. All rights reserved.
- * Vendored build of @maker-studio/cds-maker-sdk (v2). Generated — do not edit by hand;
+ * Vendored build of the Maker SDK (v2). Generated — do not edit by hand;
  * rebuild via scripts/_vendor-build/build.js --v2.
  */`;
 
@@ -176,8 +177,8 @@ function reportWarnings(label, warnings) {
 // rollup and rollup-plugin-dts do not export their package.json, so read it from the install directly.
 const pkgVersion = (name) => JSON.parse(fs.readFileSync(path.join(__dirname, 'node_modules', name, 'package.json'), 'utf8')).version;
 
-async function buildV2({ esbuild, sdkRoot, depsDir, fromSrc, stubPlugin, workspaceSourcePlugin, nostub, adapterPrivateCopies = [] }) {
-  const pkgDir = path.join(sdkRoot, 'packages', 'cds-maker-sdk');
+async function buildV2({ esbuild, sdkRoot, depsDir, fromSrc, stubPlugin, workspaceSourcePlugin, nostub, sdkPackage, adapterPrivateCopies = [] }) {
+  const pkgDir = sdkPackage.dir;
   const srcDir = path.join(pkgDir, fromSrc ? 'src' : 'lib');
   const ext = fromSrc ? '.ts' : '.js';
   const common = {
@@ -201,7 +202,7 @@ async function buildV2({ esbuild, sdkRoot, depsDir, fromSrc, stubPlugin, workspa
     outfile: path.join(VENDOR, CORE_FILE),
     loader: { '.css': 'empty', '.scss': 'empty', '.svg': 'empty', '.png': 'empty', '.gif': 'empty' },
     // Redirect first, so the SDK's own shell-telemetry shim wins over the generic stub for that one package.
-    plugins: [refuseNodeBuiltins(), hostedRedirects(pkgDir, fromSrc), lodashWithoutNodeUtil(), ...(nostub ? [] : [stubPlugin]), ...wsPlugins],
+    plugins: [refuseNodeBuiltins(), hostedRedirects(pkgDir, fromSrc, sdkPackage.scope), lodashWithoutNodeUtil(), ...(nostub ? [] : [stubPlugin]), ...wsPlugins],
     banner: { js: COPYRIGHT },
   });
 
@@ -244,7 +245,7 @@ async function run(options) {
   // Read before anything is written: a commit whose table and catalog disagree refuses with the vendored files untouched.
   const codeList = enumerateCodes(options.codesTable, options.codesCatalog);
   const built = await buildV2(options);
-  const dtsFile = await require('./build-dts.js').buildDts({ sdkRoot: options.sdkRoot, depsDir: options.depsDir });
+  const dtsFile = await require('./build-dts.js').buildDts({ sdkRoot: options.sdkRoot, depsDir: options.depsDir, sdkName: options.sdkPackage.name });
   const files = {
     [CORE_FILE]: fileRecord(built.coreFile),
     [NODE_FILE]: fileRecord(built.nodeFile),
