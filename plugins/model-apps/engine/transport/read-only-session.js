@@ -68,7 +68,16 @@ const THEMED_READ_SURFACE = Object.freeze({
   dataverse: Object.freeze(['get']),
 });
 // The teardown preview's surface (TEARDOWN_PLAN_SURFACE) is defined with its reads, in teardown-read-shapes.js.
-const APPROVED_SURFACES = Object.freeze([READ_MODEL_APP_SURFACE, THEMED_READ_SURFACE, TEARDOWN_PLAN_SURFACE]);
+// What the explicit managed download's restore (scripts/lib/declared-*-io.js) uses besides app.read's own: `getArtifact`, the
+// workspace copy of a declaration it has just fetched, which it proves against the store. Handed only to a session made for a
+// managed LOCAL app.read (gates/session-root.js `managed`); the reads it sends are held to read-policy.js's managed targets. A
+// persona's role proof (`getEntityPrivileges`, lib/persona-restore.js) is not on it: no managed case reads one, so a store that
+// names one is refused rather than read unseen.
+const MANAGED_READ_SURFACE = Object.freeze({
+  members: Object.freeze([...READ_MODEL_APP_SURFACE.members, 'getArtifact']),
+  dataverse: READ_MODEL_APP_SURFACE.dataverse,
+});
+const APPROVED_SURFACES = Object.freeze([READ_MODEL_APP_SURFACE, THEMED_READ_SURFACE, TEARDOWN_PLAN_SURFACE, MANAGED_READ_SURFACE]);
 // The surface each read-only operation's root session hands out; a theme capture's child scope is THEMED_READ_SURFACE's.
 const OPERATION_SURFACES = Object.freeze(Object.assign(Object.create(null), {
   'app.read': READ_MODEL_APP_SURFACE,
@@ -89,6 +98,7 @@ const ARGUMENT_SHAPES = Object.freeze({
   queryRecords: Object.freeze([TEXT, OPTIONS]),
   resolveArtifact: Object.freeze([TEXT, OPTIONS]),
   getAppTheme: Object.freeze([TEXT]),
+  getArtifact: Object.freeze([TEXT, TEXT]),
   apiUrl: Object.freeze([TEXT]),
   get: Object.freeze([TEXT, OPTIONS]),
   getAbsolute: Object.freeze([TEXT, OPTIONS]),
@@ -579,6 +589,7 @@ function readOnlyFacade(sdk, { makeError, surface = READ_MODEL_APP_SURFACE, call
 }
 module.exports = {
   createCheckedTransport, readOnlyFacade, READ_MODEL_APP_SURFACE, THEMED_READ_SURFACE, TEARDOWN_PLAN_SURFACE, OPERATION_SURFACES,
+  MANAGED_READ_SURFACE,
   READ_ONLY_SESSION_WRITE_REFUSED: WRITE_REFUSED, SESSION_CLOSED, READ_ONLY_SURFACE_INCOMPLETE: SURFACE_INCOMPLETE,
   SESSION_SURFACE_UNAPPROVED: SURFACE_UNAPPROVED, SESSION_RESULT_UNAPPROVED: RESULT_UNAPPROVED, SESSION_READ_FAILED: READ_FAILED,
   SESSION_ARGUMENT_UNAPPROVED: ARGUMENT_UNAPPROVED, ARGUMENT_SHAPES,

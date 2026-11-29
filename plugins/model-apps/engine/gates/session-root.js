@@ -74,7 +74,7 @@ const { takeClock } = require('../ports/clock.js');
 const { missingAtAdmission } = require('../ports/requirements.js');
 const { guardWorkspaceStorage } = require('../transport/workspace-storage-guard.js');
 const { createReadPolicy } = require('../transport/read-policy.js');
-const { createCheckedTransport, readOnlyFacade, OPERATION_SURFACES, THEMED_READ_SURFACE, SESSION_CLOSED } = require('../transport/read-only-session.js');
+const { createCheckedTransport, readOnlyFacade, OPERATION_SURFACES, THEMED_READ_SURFACE, MANAGED_READ_SURFACE, SESSION_CLOSED } = require('../transport/read-only-session.js');
 const { admitDeclaration, SESSION_ROOT_CODES: CODES } = require('./session-admission.js');
 const { createGateRun } = require('./gate-run.js');
 const { callEntryOf } = require('../context/scope-lineage.js'); // given to the SDK below: its clients are this run's
@@ -151,8 +151,13 @@ function readPrepared(answer) {
  * @returns {{ run(declaration: object, use: (sessions: object, themes: object) => unknown, options?: { prepare?: (get: Function) => unknown }): Promise<object>, fault(): (Error|null), refuse(error: Error): Error }} `refuse`: a refused credential (native-views.js): faults the run and stops its sends
  */
 function createSessionRoot(parts) {
-  const { transport, createSession, makeError, drainMs, profile, operation = 'app.read', boundApp = null } = parts || {};
+  const { transport, createSession, makeError, drainMs, profile, operation = 'app.read', boundApp = null, managed = false } = parts || {};
   if (typeof makeError !== 'function') throw new TypeError('createSessionRoot: makeError is required');
+  // A managed restore's reads (read-policy.js MANAGED_READ_ADDITIONS) are the explicit managed download's alone: a root asked for
+  // them by anything but a local app.read is the composition's defect, refused before a session is opened.
+  if (managed !== false && !(managed === true && operation === 'app.read' && profile === 'local')) {
+    throw new TypeError('createSessionRoot: only a local app.read reads for a managed restore');
+  }
   if (!transport || typeof transport.openSession !== 'function' || typeof transport.origin !== 'string' || typeof transport.claimGateIssuer !== 'function') {
     throw new TypeError('createSessionRoot: transport is a run transport (run-transport.js), with origin, openSession and claimGateIssuer');
   }
@@ -175,8 +180,8 @@ function createSessionRoot(parts) {
   const storage = ports.storage.port;
   const cancel = ports.cancel.port;
   const clock = ports.clock.port;
-  const policy = createReadPolicy({ origin: transport.origin, makeError, operation, profile });
-  const surface = OPERATION_SURFACES[operation];
+  const policy = createReadPolicy({ origin: transport.origin, makeError, operation, profile, managed });
+  const surface = managed ? MANAGED_READ_SURFACE : OPERATION_SURFACES[operation];
   // Kept past `run`: a call after close still faults what is published. Sealed by the cancel (session-fault.js).
   const fault = createSessionFault({ sealed: () => cancel.isCancelled() === true });
 

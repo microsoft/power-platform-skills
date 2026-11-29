@@ -11,7 +11,7 @@ const { createMemoryHost } = require('./helpers/memory-host.js');
 const { composeHost } = require('../ports/capabilities.js');
 const { createSessionRoot, admitDeclaration, SESSION_ROOT_CODES: CODES } = require('../gates/session-root.js');
 const { createRunTransport } = require('../transport/run-transport.js');
-const { READ_MODEL_APP_SURFACE, SESSION_CLOSED } = require('../transport/read-only-session.js');
+const { READ_MODEL_APP_SURFACE, MANAGED_READ_SURFACE, SESSION_CLOSED } = require('../transport/read-only-session.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const APPS = '/api/data/v9.2/appmodules';
@@ -56,6 +56,8 @@ function fakeSdkFactory(order, behaviour = {}) {
       fetchArtifactList: tracked(async () => []),
       fetchEntityMetadata: tracked(async () => ({})),
       getSolution: tracked(async () => ({})),
+      // The workspace copy a managed restore proves (read-only-session.js MANAGED_READ_SURFACE); sends nothing.
+      getArtifact: tracked(async (kind, id) => ({ kind, id })),
       createRecord: (set, body) => client.post(`${instanceUrl}/api/data/v9.2/${set}`, body),
       dataverse: {
         get: (path) => client.get(`${instanceUrl}${path}`),
@@ -161,9 +163,10 @@ function rootOver(host, order, opts = {}) {
     clock: opts.clock || host.ports.clock,
     makeError: refusal,
     drainMs: opts.drainMs === undefined ? 1000 : opts.drainMs,
-    profile: 'hosting',
+    profile: opts.profile || 'hosting',
     offers,
     ...(opts.operation ? { operation: opts.operation } : {}),
+    ...(opts.managed !== undefined ? { managed: opts.managed } : {}),
     ...(opts.boundApp ? { boundApp: opts.boundApp } : {}),
   });
   return { root, sdks, transport, storage };
@@ -488,6 +491,34 @@ test('a root runs the one operation it was made for: that operation\'s surface a
   const download = rootOver(host, order);
   assert.match((await download.root.run(plan(APP), () => order.push('use'))).error.message, /this root runs app.read, not app.teardown.plan/);
   assert.throws(() => rootOver(host, order, { operation: 'app.build' }), /operation is app.read or app.teardown.plan/);
+  host.assertDone();
+});
+
+test('a managed root is a local app.read\'s alone: it hands the restore\'s workspace read and admits its reads; a plain root does neither', async () => {
+  const CONNECTION_READ = '/api/data/v9.0/connectionreferences(00000000-0000-0000-0000-0000000000c1)?$select=connectionreferenceid';
+  const host = createMemoryHost({ credentials: 'engine' });
+  host.http.expect({ method: 'GET', path: CONNECTION_READ, headers: { authorization: `Bearer ${TOKEN}` }, reply: { status: 200, body: { connectionreferenceid: 'c1' } } });
+  const order = [];
+  const local = () => ({ ...declare(APP), facts: { ...FACTS, profile: 'local' } });
+  // A local host's offers: the hosting ones and the download staging a local app.read needs.
+  const offers = [...composeHost(host.ports).offers, { capability: 'sdk' }, { capability: 'staging', purpose: 'download', limits: { maxEntries: 10, maxTotalBytes: 1000 } }];
+  const managed = rootOver(host, order, { profile: 'local', managed: true, offers }).root;
+  const ok = await managed.run(local(), async ({ app }) => {
+    assert.deepEqual(Object.keys(app).sort(), [...MANAGED_READ_SURFACE.members, 'dataverse'].sort());
+    assert.deepEqual(await app.getArtifact('view', 'v1'), { kind: 'view', id: 'v1' });
+    return app.dataverse.get(CONNECTION_READ);
+  });
+  assert.equal(ok.status, 'ok', ok.error && ok.error.message);
+  // The same read on a plain local root: no workspace read is handed, and the read is refused unsent.
+  const plain = await rootOver(host, order, { profile: 'local', offers }).root.run(local(), async ({ app }) => {
+    assert.equal(app.getArtifact, undefined);
+    return app.dataverse.get(CONNECTION_READ);
+  });
+  assert.deepEqual([plain.status, plain.error.code], ['failed', 'READ_ONLY_SESSION_WRITE_REFUSED']);
+  // Only a local app.read root is made managed: hosting, the teardown preview, or a managed that is not `true` is refused when made.
+  for (const opts of [{ managed: true }, { profile: 'hosting', managed: true }, { profile: 'local', managed: true, operation: 'app.teardown.plan' }, { profile: 'local', managed: 'yes' }]) {
+    assert.throws(() => rootOver(host, order, opts), /only a local app.read reads for a managed restore/, JSON.stringify(opts));
+  }
   host.assertDone();
 });
 
