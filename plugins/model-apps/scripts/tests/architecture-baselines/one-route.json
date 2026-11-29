@@ -21,7 +21,8 @@
       "scripts/teardown-model-app.js runOlder": 2,
       "scripts/teardown-model-app.js olderPlan": 1,
       "scripts/verify-model-app.js ambientPorts": 2,
-      "scripts/verify-model-app.js ambient-ports": 1
+      "scripts/verify-model-app.js ambient-ports": 1,
+      "engine/bindings.js legacyRead": 2
     },
     "construction": {
       "scripts/ai-preflight.js createAzHttpClient": 1,
