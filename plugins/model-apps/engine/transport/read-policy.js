@@ -125,6 +125,38 @@ const NEVER_IN_URL = /[\0-\x1f\x7f#\\]|[^\S ]/;
 // What a PATH never carries besides: a space or a percent-encoding — the path is matched as the literal text of the targets.
 const NEVER_IN_PATH = /[ %]/;
 const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+// What the explicit managed download (--include-managed) reads beyond app.read's own targets: its restore proves each declaration
+// the binding store names against the environment (scripts/lib/declared-*-io.js) through the run's own read-only session. Kept
+// apart from APP_READ_TARGETS and out of OPERATION_READS, so a plain download is held to exactly its own list, and a session is
+// widened only when it is made for a managed LOCAL app.read (createReadPolicy `managed`). Each one is a target a managed download
+// golden requests (scripts/tests/download-oracle-managed.test.js holds the list to them both ways):
+//   connectionreferences, environmentvariabledefinitions, environmentvariablevalues   managed-configuration
+//   RetrieveUnpublished bound to a view or a chart row   managed-views-charts, managed-stale-view, managed-store-changed
+//   RetrieveProcessWithWfomJson bound to a workflow row  managed-rule
+// A store family no golden reads yet (custom APIs, duplicate-detection rules, a persona's role privileges) is NOT listed: a managed
+// run that reaches one is refused, never admitted unseen. RetrieveProcessWithWfomJson is sent with no parentheses
+// (`workflows(<id>)/Microsoft.Dynamics.CRM.RetrieveProcessWithWfomJson`), so it is listed `bare`, and admitted only in that form.
+const MANAGED_READ_ADDITIONS = Object.freeze({
+  entitySets: Object.freeze(['connectionreferences', 'environmentvariabledefinitions', 'environmentvariablevalues']),
+  boundFunctions: Object.freeze({
+    'Microsoft.Dynamics.CRM.RetrieveUnpublished': freezeAll({ binding: 'row', sets: ['savedqueries', 'savedqueryvisualizations'] }),
+    'Microsoft.Dynamics.CRM.RetrieveProcessWithWfomJson': freezeAll({ binding: 'row', sets: ['workflows'], bare: true }),
+  }),
+});
+const MANAGED_READ_TARGETS = Object.freeze({
+  ...APP_READ_TARGETS,
+  entitySets: Object.freeze([...APP_READ_TARGETS.entitySets, ...MANAGED_READ_ADDITIONS.entitySets].sort()),
+  boundFunctions: Object.freeze({
+    ...APP_READ_TARGETS.boundFunctions,
+    ...Object.fromEntries(Object.entries(MANAGED_READ_ADDITIONS.boundFunctions).map(([name, added]) => [name, own(APP_READ_TARGETS.boundFunctions, name)
+      ? freezeAll({ ...APP_READ_TARGETS.boundFunctions[name], sets: [...APP_READ_TARGETS.boundFunctions[name].sets, ...added.sets].sort() })
+      : added])),
+  }),
+});
+const MANAGED_READS = Object.freeze({
+  targets: MANAGED_READ_TARGETS,
+  refusal: (root, path, query, headers, signed) => pathRefusal(path, MANAGED_READ_TARGETS) || queryRefusal(query) || headersRefusal(headers, signed, READ_HEADERS),
+});
 // Each operation a read-only session is made for, with its own rule for what is left of a read once the checks every read shares
 // have passed (the method, the body, the origin, the characters, a Web API root): `targets` its list (the entity sets of which a
 // continuation folds the case: continuation-chain.js), `refusal(root, path, query, headers, signed)` why the rest is not a read of
@@ -212,7 +244,10 @@ function pathRefusal(path, targets) {
     if (rest.length === 0) return null;
     if (rest.length === 1) {
       const call = FUNCTION_SEGMENT.exec(rest[0]);
-      const bound = call && call[2] === '' && own(targets.boundFunctions, call[1]) ? targets.boundFunctions[call[1]] : null;
+      // A function listed `bare` is admitted only as sent with no parentheses, every other only with empty ones (MANAGED_READ_ADDITIONS).
+      const name = call ? (call[2] === '' ? call[1] : null) : rest[0];
+      const listed = name !== null && own(targets.boundFunctions, name) ? targets.boundFunctions[name] : null;
+      const bound = listed && (listed.bare === true) === !call ? listed : null;
       if (bound && bound.sets.includes(set) && (bound.binding === 'row') === keyed) return null;
       return `'${path}' is not a read of ${set} this operation sends`;
     }
@@ -276,11 +311,12 @@ function headersRefusal(headers, signed, allowed = READ_HEADERS) {
  * @param {{ method: unknown, url: unknown, headers?: unknown, body?: unknown }} request
  * @param {{ origin: string, signed: boolean, operation: string }} at `origin` the pinned environment origin; `signed` whether the
  *   request is the one leaving (exactly one Authorization) or the caller's (none); `operation` whose targets (OPERATION_READS);
- *   one that is not listed, or none, is refused
+ *   one that is not listed, or none, is refused; `managed` (app.read only) adds a managed restore's targets (MANAGED_READ_ADDITIONS)
  * @returns {string | null}
  */
-function readShapeRefusal(request, { origin, signed, operation }) {
+function readShapeRefusal(request, { origin, signed, operation, managed = false }) {
   if (typeof operation !== 'string' || !own(OPERATION_READS, operation)) return `no read policy is made for ${String(operation)}`;
+  if (managed !== false && (managed !== true || operation !== 'app.read')) return `no managed read policy is made for ${operation}`;
   if (request === null || typeof request !== 'object') return 'it is not a request';
   const { method, url, headers, body } = request;
   if (method !== 'GET') return `${String(method)} is not a read`;
@@ -294,24 +330,29 @@ function readShapeRefusal(request, { origin, signed, operation }) {
   const question = target.indexOf('?');
   const path = question < 0 ? target : target.slice(0, question);
   const query = question < 0 ? '' : target.slice(question + 1);
-  return OPERATION_READS[operation].refusal(root[0], path, query, headers, signed);
+  return (managed ? MANAGED_READS : OPERATION_READS[operation]).refusal(root[0], path, query, headers, signed);
 }
 
 /**
  * The read-only policy of one session of `operation`, for the pinned `origin`.
  * @param {{ origin: string, operation: string, makeError: (code: string, message: string) => Error, profile?: 'local' | 'hosting' }}
  *   options `operation` the one operation whose targets the session is held to; one that is not listed, or none, is refused when
- *   the policy is made. `profile` the host's (default hosting), which picks how the session retries and waits (SESSION_SETTINGS)
+ *   the policy is made. `profile` the host's (default hosting), which picks how the session retries and waits (SESSION_SETTINGS).
+ *   `managed` adds the managed restore's targets (MANAGED_READ_ADDITIONS), only to app.read on the local profile (the explicit
+ *   managed download's): anything else asking for it is refused when the policy is made, so a hosting run is never widened
  * @returns {Readonly<{ origin: string, operation: string, entitySets: ReadonlyArray<string>, resendSafeReads: boolean,
  *   throttleBudget: boolean, admitCall(scope: unknown, request: object): void, admitSend(scope: unknown, request: object): void }>}
  */
-function createReadPolicy({ origin, operation, makeError, profile = 'hosting' } = {}) {
+function createReadPolicy({ origin, operation, makeError, profile = 'hosting', managed = false } = {}) {
   if (typeof origin !== 'string' || !/^https:\/\/[^/]+$/.test(origin)) throw new TypeError('createReadPolicy: origin is a pinned https origin');
   if (typeof operation !== 'string' || !own(OPERATION_READS, operation)) throw new TypeError(`createReadPolicy: operation is ${OPERATIONS.join(' or ')}`);
   if (typeof makeError !== 'function') throw new TypeError('createReadPolicy: makeError is required');
   if (profile !== 'local' && profile !== 'hosting') throw new TypeError('createReadPolicy: profile is local or hosting');
+  if (managed !== false && !(managed === true && operation === 'app.read' && profile === 'local')) {
+    throw new TypeError('createReadPolicy: only a local app.read reads for a managed restore');
+  }
   const admit = (signed) => (scope, request) => {
-    const why = readShapeRefusal(request, { origin, signed, operation });
+    const why = readShapeRefusal(request, { origin, signed, operation, managed });
     if (why !== null) {
       const error = makeError(WRITE_REFUSED, `This operation only reads: a request was refused before it was sent (${why}).`);
       throw error;
@@ -319,7 +360,7 @@ function createReadPolicy({ origin, operation, makeError, profile = 'hosting' } 
   };
   const { resendSafeReads, throttleBudget } = SESSION_SETTINGS[operation][profile];
   return Object.freeze({
-    origin, operation, entitySets: OPERATION_READS[operation].targets.entitySets, resendSafeReads, throttleBudget, admitCall: admit(false), admitSend: admit(true),
+    origin, operation, entitySets: (managed ? MANAGED_READS : OPERATION_READS[operation]).targets.entitySets, resendSafeReads, throttleBudget, admitCall: admit(false), admitSend: admit(true),
   });
 }
 
@@ -329,4 +370,5 @@ const readsThroughSession = (operation) => typeof operation === 'string' && own(
 module.exports = {
   createReadPolicy, readShapeRefusal, readsThroughSession, READ_TARGETS, API_VERSIONS, READ_QUERY_OPTIONS, READ_HEADERS, TUNNEL_HEADERS,
   READ_ONLY_SESSION_WRITE_REFUSED: WRITE_REFUSED, READ_POLICY_OPERATIONS: OPERATIONS, READ_SESSION_SETTINGS: SESSION_SETTINGS,
+  MANAGED_READ_ADDITIONS,
 };

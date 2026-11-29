@@ -236,3 +236,62 @@ test('the policy is the operation\'s own: an operation that lists no read target
     assert.notEqual(readShapeRefusal(call(`${API}/appmodules`), { origin: ORIGIN, signed: false, operation }), null, String(operation));
   }
 });
+
+// The explicit managed download (--include-managed) restores what its binding store proves through the same read-only session, and
+// its restore reads a few targets a plain download never sends. They are admitted only by a policy made for a managed LOCAL app.read:
+// a plain policy, a hosting one, and any other operation's refuse them as before, and a managed policy refuses every target it does
+// not list (each listed one is a target a managed download golden requests: download-oracle-managed.test.js holds that).
+const W1 = '980e136f-9599-5738-843c-d7bc41c41bb9';
+const MANAGED_ONLY = [
+  `${V90}/environmentvariabledefinitions(${W1})?$select=environmentvariabledefinitionid,schemaname`,
+  `${V90}/environmentvariablevalues?$select=environmentvariablevalueid&$filter=_environmentvariabledefinitionid_value%20eq%20${W1}`,
+  `${V90}/environmentvariablevalues(${W1})?$select=environmentvariablevalueid,value`,
+  `${V90}/connectionreferences(${W1})?$select=connectionreferenceid`,
+  `${V90}/workflows(${W1})/Microsoft.Dynamics.CRM.RetrieveProcessWithWfomJson`,
+  `${V90}/savedqueries(${W1})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name`,
+  `${V90}/savedqueryvisualizations(${W1})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name`,
+];
+
+test('a managed restore\'s reads are refused by a plain app.read policy, local or hosting, and by a managed policy only for what it does not list', () => {
+  const { MANAGED_READ_ADDITIONS } = require('../transport/read-policy.js');
+  assert.deepEqual([...MANAGED_READ_ADDITIONS.entitySets], ['connectionreferences', 'environmentvariabledefinitions', 'environmentvariablevalues']);
+  assert.deepEqual(Object.keys(MANAGED_READ_ADDITIONS.boundFunctions).sort(), ['Microsoft.Dynamics.CRM.RetrieveProcessWithWfomJson', 'Microsoft.Dynamics.CRM.RetrieveUnpublished']);
+  const managed = createReadPolicy({ origin: ORIGIN, operation: 'app.read', makeError: refusal, profile: 'local', managed: true });
+  for (const profile of ['local', 'hosting']) {
+    const plain = createReadPolicy({ origin: ORIGIN, operation: 'app.read', makeError: refusal, profile });
+    for (const url of MANAGED_ONLY) {
+      assert.throws(() => plain.admitSend(null, send(url)), (e) => e.code === READ_ONLY_SESSION_WRITE_REFUSED, `${profile} plain: ${url}`);
+      assert.notEqual(readShapeRefusal(call(url), { origin: ORIGIN, signed: false, operation: 'app.read' }), null, url);
+    }
+  }
+  for (const url of MANAGED_ONLY) {
+    assert.doesNotThrow(() => managed.admitSend(null, send(url)), url);
+    assert.equal(readShapeRefusal(call(url), { origin: ORIGIN, signed: false, operation: 'app.read', managed: true }), null, url);
+  }
+  // What a plain download reads, a managed one still reads.
+  for (const [url, headers] of WIRE) assert.doesNotThrow(() => managed.admitSend(null, send(url, { headers: { ...SIGNED, ...headers } })), url);
+  // Not listed, so refused: a store family no managed case reads yet (custom APIs, duplicate-detection rules, a persona's role), a
+  // listed function bound to a set it is not listed for, or called in the other form, and a write still.
+  const unlisted = [
+    `${V90}/customapis?$select=uniquename`,
+    `${V90}/duplicaterules?$select=name`,
+    `${V90}/roles(${W1})?$select=name`,
+    `${V90}/roles(${W1})/roleprivileges_association?$select=name`,
+    `${V90}/workflows(${W1})/Microsoft.Dynamics.CRM.RetrieveProcessWithWfomJson()`,
+    `${V90}/workflows/Microsoft.Dynamics.CRM.RetrieveProcessWithWfomJson`,
+    `${V90}/systemforms(${W1})/Microsoft.Dynamics.CRM.RetrieveProcessWithWfomJson`,
+    `${V90}/savedqueries(${W1})/Microsoft.Dynamics.CRM.RetrieveUnpublished`,
+    `${V90}/appmodules(${W1})/Microsoft.Dynamics.CRM.RetrieveUnpublished()`,
+    `${V90}/connectionreferences(${W1})/connectionid`,
+  ];
+  for (const url of unlisted) assert.throws(() => managed.admitSend(null, send(url)), (e) => e.code === READ_ONLY_SESSION_WRITE_REFUSED, url);
+  assert.throws(() => managed.admitSend(null, send(MANAGED_ONLY[3], { method: 'DELETE' })), (e) => e.code === READ_ONLY_SESSION_WRITE_REFUSED);
+});
+
+test('a managed read policy is made only for app.read on the local profile: a hosting profile or another operation gains nothing', () => {
+  assert.throws(() => createReadPolicy({ origin: ORIGIN, operation: 'app.read', makeError: refusal, profile: 'hosting', managed: true }), TypeError);
+  assert.throws(() => createReadPolicy({ origin: ORIGIN, operation: 'app.read', makeError: refusal, managed: true }), TypeError);
+  assert.throws(() => createReadPolicy({ origin: ORIGIN, operation: 'app.teardown.plan', makeError: refusal, profile: 'local', managed: true }), TypeError);
+  for (const managed of ['yes', 1, null]) assert.throws(() => createReadPolicy({ origin: ORIGIN, operation: 'app.read', makeError: refusal, profile: 'local', managed }), TypeError, String(managed));
+  for (const url of MANAGED_ONLY) assert.notEqual(readShapeRefusal(call(url), { origin: ORIGIN, signed: false, operation: 'app.teardown.plan', managed: true }), null, url);
+});

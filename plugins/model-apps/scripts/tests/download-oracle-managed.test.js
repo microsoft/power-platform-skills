@@ -94,3 +94,33 @@ test('a store that changes while read, or is not a store, fails the download bef
   assert.equal(alone.exit, 1);
   assert.match(text(alone.stderr), /--include-managed and --managed-manifest <file> are given together/);
 });
+
+// The managed download reads through app.read's read-only session, widened for a managed restore by exactly what one needs
+// (read-policy.js MANAGED_READ_ADDITIONS). Held both ways against what the goldens request: everything a managed case reads is
+// admitted by the managed policy, what the plain policy refuses is only a listed addition, and every listed addition is read by at
+// least one case, so a target added without a case to need it fails here, and so does a case that reads one the list lacks.
+// WhoAmI is the sign-in probe, sent before and outside the session, so neither policy is asked about it.
+test('the managed read targets are exactly the ones the managed goldens read beyond a plain download', () => {
+  const { readShapeRefusal, MANAGED_READ_ADDITIONS } = require('../../engine/transport/read-policy.js');
+  const origin = 'https://contoso.crm.dynamics.com';
+  const added = new Map([...MANAGED_READ_ADDITIONS.entitySets, ...Object.keys(MANAGED_READ_ADDITIONS.boundFunctions)].map((target) => [target, []]));
+  // The target a request names: the bound function it calls, else the entity set it reads.
+  const target = (url) => {
+    const path = new URL(url).pathname.replace(/^\/api\/data\/v9\.\d\//, '');
+    const call = /\/(Microsoft\.Dynamics\.CRM\.\w+)(?:\(\))?$/.exec(path);
+    return call ? call[1] : /^\w+/.exec(path)[0];
+  };
+  for (const name of Object.keys(CASES).filter((n) => n.startsWith('managed-'))) {
+    for (const line of golden(name).requests) {
+      // "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid [h1]"
+      const [, method, url] = /^(\S+) (\S+) \[h\d+\]$/.exec(line);
+      if (/\/WhoAmI$/.test(url)) continue;
+      const request = { method, url };
+      assert.equal(readShapeRefusal(request, { origin, signed: false, operation: 'app.read', managed: true }), null, `${name}: ${url}`);
+      if (readShapeRefusal(request, { origin, signed: false, operation: 'app.read' }) === null) continue;
+      assert.ok(added.has(target(url)), `${name} reads ${target(url)}, which a plain download does not and the managed list does not name`);
+      added.get(target(url)).push(name);
+    }
+  }
+  for (const [listed, cases] of added) assert.notEqual(cases.length, 0, `${listed} is admitted for a managed restore, but no managed case reads it`);
+});
