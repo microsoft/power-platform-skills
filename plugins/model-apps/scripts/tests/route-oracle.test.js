@@ -1,9 +1,10 @@
 'use strict';
 // The route oracle of teardown: the committed recordings under evals/model-apps/engine/recordings/route-oracle/teardown say what the command line does
-// (helpers/route-oracle-recorder.js), and record-route-oracle.js --check replays and compares them. They are controls of the retained
-// older entry (helpers/teardown-older-entry.js), not recordings of the shipped --apply, which runs on the engine route: the shipped
-// route is held to them by teardown-scenarios-both-routes.test.js, which compares the two over one socket. These tests prove the
-// check is one a later route can be held to: it passes on today's code, it passes where the recordings must still be read
+// (helpers/route-oracle-recorder.js), and record-route-oracle.js --check replays and compares them. They are recordings of the shipped
+// --apply on the engine route (helpers/teardown-engine-entry.js; the scenario module says `route: 'product'`), whose Node requests
+// the recorder answers below the engine, so a fault planted in a send is planted there (kit.wrapProductRequest); the one scenario
+// below the entry (gate-below-entry) still drives the request port the recorder fakes. These tests prove the
+// check is one a later change can be held to: it passes on today's code, it passes where the recordings must still be read
 // (a copy of the plugin with no git, no scenario modules, and with named modules denied), it fails on each planted fault of
 // the kinds it exists to catch, it passes on each change it says it does not see (SCOPE.doesNotSee), and a recording is
 // reproducible to the byte.
@@ -16,7 +17,7 @@ const recorder = require('./helpers/route-oracle-recorder.js');
 const kit = require('./helpers/route-oracle-kit.js');
 const { recordingsSkip } = require('./helpers/recordings-dir.js');
 
-const { ORACLE, tempDir, runner, copyPlugin, lib, wrapTransport, SWITCH_MARKER, deniedAfterSwitch } = kit;
+const { ORACLE, tempDir, runner, copyPlugin, lib, wrapProductRequest, SWITCH_MARKER, deniedAfterSwitch } = kit;
 const RECORDINGS = path.join(ORACLE, 'teardown');
 const skip = recordingsSkip('route-oracle');
 
@@ -35,20 +36,26 @@ test('the recordings cover a transport retry, a delayed answer and the transport
   assert.ok(below.some((l) => l.ev === 'stdout' && /withheld/.test(l.text)), 'the gate withholds a table');
   // Through the client the real entry built: a probe the gate trims (sent), one it withholds and one it refuses (not sent).
   const probed = linesOf('gate-at-entry-client');
-  assert.equal(probed[0].source.entry, 'scripts/tests/helpers/teardown-older-entry.js');
+  assert.equal(probed[0].source.entry, 'scripts/tests/helpers/teardown-engine-entry.js');
   assert.deepEqual(probed.filter((l) => l.ev === 'probe').map((l) => l.name), probed[0].inputs.probes.map((p) => p.name));
   assert.equal(probed.filter((l) => l.ev === 'no-send').length >= 2, true);
 });
 
 // The gate boundary (SCOPE.sees: gate): each physical send (each attempt) of another method than GET or HEAD made through the gated
-// client follows the gate's verdict on it, and a request the gate answered itself is never sent.
+// client follows the gate's verdict on it, and a request the gate answered itself is never sent. The publication gate's verdict
+// is `publication` below the entry (gateRequest) and `publish` on the engine route (publishScreen, asked at each publish). The
+// engine route refuses, unsent, a request the gate trimmed after its port call (settled `gate-scope-refused`): its verdicts
+// are owed no send.
 test('every write teardown sends follows the publication gate\'s verdict on it', { skip }, () => {
   for (const name of fixtureNames()) {
     const lines = linesOf(name);
     if (!lines.some((l) => l.ev === 'gate')) continue;
     const pending = new Map();
+    const opOfOffer = new Map();
     for (const l of lines) {
-      if (l.ev === 'gate' && l.gate === 'publication' && ['pass', 'cut'].includes(l.verdict)) pending.set(l.op, (pending.get(l.op) || 0) + 1);
+      if (l.ev === 'offer') opOfOffer.set(l.o, `${l.call.toUpperCase()} ${l.url}`);
+      if (l.ev === 'settle' && l.error && l.error.code === 'gate-scope-refused') pending.delete(opOfOffer.get(l.o));
+      if (l.ev === 'gate' && ['publication', 'publish'].includes(l.gate) && ['pass', 'cut'].includes(l.verdict)) pending.set(l.op, (pending.get(l.op) || 0) + 1);
       if (l.ev === 'send' && !/^(GET|HEAD) /.test(l.op) && pending.get(l.op)) pending.set(l.op, pending.get(l.op) - 1);
     }
     assert.ok([...pending.values()].every((n) => n === 0), `${name}: a verdict with no send after it ${JSON.stringify([...pending])}`);
@@ -159,27 +166,27 @@ const FAULTS = {
   },
   // A header of every send changes its casing.
   'changed-header-casing': {
-    code: kit.LOWERCASE_MAXVERSION,
+    code: kit.LOWERCASE_PRODUCT_MAXVERSION,
     diff: /^\s*\+ +\d+ .*\["odata-maxversion","string","4\.0"\]/m,
   },
   // A header VALUE changes inside effect-bearing data: the If-Match of the view whose ETag is a timestamp.
   'changed-if-match-timestamp': {
-    code: wrapTransport(`
-    const headers = { ...(req.headers || {}) };
-    for (const k of Object.keys(headers)) if (k.toLowerCase() === 'if-match') headers[k] = String(headers[k]).replace('2024-06-01', '2024-06-02');
-    return inner.request({ ...req, headers });`),
+    code: wrapProductRequest(`
+  const headers = { ...options.headers };
+  for (const k of Object.keys(headers)) if (k.toLowerCase() === 'if-match') headers[k] = String(headers[k]).replace('2024-06-01', '2024-06-02');
+  return send(target, { ...options, headers });`),
     diff: /^\s*\+ +\d+ .*\["If-Match","string","W\/\\"2024-06-02T00:00:00Z\\""\]/m,
   },
   // Two sends trade places: the two relationship deletes go out in the other order.
   'reordered-sends': {
-    code: kit.swapUrls('/RelationshipDefinitions(0a7c1e00-0000-4000-8000-000000000031)', '/RelationshipDefinitions(0a7c1e00-0000-4000-8000-000000000032)'),
+    code: kit.swapProductUrls('/RelationshipDefinitions(0a7c1e00-0000-4000-8000-000000000031)', '/RelationshipDefinitions(0a7c1e00-0000-4000-8000-000000000032)'),
     diff: /^\s*\+ +\d+ .*"op":"DELETE [^"]*\/RelationshipDefinitions\(0a7c1e00-0000-4000-8000-000000000032\)","call":1,"attempt":1,"offer":34,/m,
   },
   // A transport policy input changes: the time a write may wait.
   'changed-timeout': {
-    code: wrapTransport(`
-    return inner.request(req.method === 'PATCH' ? { ...req, timeout: 1 } : req);`),
-    diff: /^\s*\+ +\d+ .*"policy":\{"includeHeaders":true,"timeout":1\}/m,
+    code: wrapProductRequest(`
+  return send(target, options.method === 'PATCH' ? { ...options, timeout: 1 } : options);`),
+    diff: /^\s*\+ +\d+ .*"policy":\{"agent":\{"type":"Agent"\},"timeout":1\}/m,
   },
   // A write under the temporary folder through the promise API, before the first request.
   'stray-async-write': {
@@ -198,15 +205,15 @@ process.on('exit', () => require('node:fs').writeFileSync(require('node:path').j
   },
   // A header the product sends whose name the recorder once used for its own bookkeeping: recorded as sent, never erased.
   'header-named-like-an-old-offer-tag': {
-    code: wrapTransport(`
-    return inner.request({ ...req, headers: { ...(req.headers || {}), 'x-route-oracle-offer': 'app-value' } });`),
+    code: wrapProductRequest(`
+  return send(target, { ...options, headers: { ...options.headers, 'x-route-oracle-offer': 'app-value' } });`),
     diff: /^\s*\+ +\d+ .*\["x-route-oracle-offer","string","app-value"\]/m,
   },
   // A socket asked for below the port (SCOPE.doesNotSee "below the port"): refused, and an event of its own.
   'socket-asked-for': {
-    code: wrapTransport(`
-    try { require('node:net').connect(443, 'contoso.crm.dynamics.com'); } catch { /* refused */ }
-    return inner.request(req);`),
+    code: wrapProductRequest(`
+  try { require('node:net').connect(443, 'contoso.crm.dynamics.com'); } catch { /* refused */ }
+  return send(target, options);`),
     diff: /^\s*\+ +\d+ \{"ev":"network-refused","what":"net\.connect"\}/m,
   },
   // The barrier permits what it holds: the upstream trim of the reset publish is lost.
@@ -265,17 +272,28 @@ fs.readSync(fd, Buffer.alloc(4), 0, 4, 0);
 fs.closeSync(fd);
 `,
   },
-  // The form a body is handed over in: text handed over as its bytes.
+  // The form a body is handed over in: the engine's Buffer handed over as a plain Uint8Array of the same bytes.
   'the form a body was handed over in': {
-    code: wrapTransport(`
-    return inner.request(typeof req.body === 'string' ? { ...req, body: Buffer.from(req.body, 'utf8') } : req);`),
+    code: wrapProductRequest(`
+  const req = send(target, options);
+  const asBytes = (chunk) => {
+    if (!Buffer.isBuffer(chunk)) return chunk;
+    global.__oracleOmissionSeen = true;
+    return new Uint8Array(chunk);
+  };
+  const write = req.write;
+  const end = req.end;
+  req.write = (chunk, ...more) => write.call(req, asBytes(chunk), ...more);
+  req.end = (chunk, ...more) => end.call(req, asBytes(chunk), ...more);
+  return req;`),
   },
   // A non-enumerable request option, and the loss of the request scope a request carried (a copy drops both).
   'non-enumerable request options': {
-    code: wrapTransport(`
-    const copy = { ...req };
-    Object.defineProperty(copy, 'oracleUnseen', { value: { any: 'thing' }, enumerable: false });
-    return inner.request(copy);`),
+    code: wrapProductRequest(`
+  const copy = { ...options };
+  Object.defineProperty(copy, 'oracleUnseen', { value: { any: 'thing' }, enumerable: false });
+  global.__oracleOmissionSeen = true;
+  return send(target, copy);`),
   },
 };
 for (const [name, omission] of Object.entries(OMITTED)) {
@@ -283,7 +301,10 @@ for (const [name, omission] of Object.entries(OMITTED)) {
     const scenario = omission.scenario || 'no-debt';
     const work = tempDir(t, name.replace(/\W+/g, '-'));
     const preload = path.join(work, 'omission.js');
-    fs.writeFileSync(preload, omission.code);
+    // A plant that sets `__oracleOmissionSeen` must have met what it changes: a run in which it never fired ends otherwise, so
+    // the check would fail rather than pass on a change it never made.
+    const witnessed = /__oracleOmissionSeen/.test(omission.code) ? "process.on('exit', () => { if (!global.__oracleOmissionSeen) process.exitCode = 97; });\n" : '';
+    fs.writeFileSync(preload, omission.code + witnessed);
     const { status, out } = runner(['--check', '--only', scenario, '--preload', preload], { work });
     assert.equal(status, 0, out);
   });
@@ -310,10 +331,15 @@ function recordThenCheck(t, name, scenario, recordCode, checks) {
   assert.equal(rec.status, 0, rec.out);
   return Object.fromEntries(Object.entries(checks).map(([label, code]) => [label, runner(['--check', '--only', scenario, '--fixtures-dir', recorded, '--preload', preload(label, code)], { work })]));
 }
-// At the first request, before it is sent: work of a preload's own, awaited, so it falls at one place in the stream.
-const atFirstRequest = (body) => wrapTransport(`
-    if (!global.__oracleFirst) { global.__oracleFirst = true; return (async () => { ${body} })().then(() => inner.request(req)); }
-    return inner.request(req);`);
+// At the first request, before it is sent: work of a preload's own, awaited, so it falls at one place in the stream. Node hands
+// the request object back at once, so what waits is its hand-over (`end`), where the recorder records the send.
+const atFirstRequest = (body) => wrapProductRequest(`
+  const req = send(target, options);
+  if (global.__oracleFirst) return req;
+  global.__oracleFirst = true;
+  const end = req.end;
+  req.end = (...args) => { (async () => { ${body} })().then(() => end.apply(req, args)); return req; };
+  return req;`);
 
 // Order kept where it may be causal: two awaited writes, one after the other, in the other order fail; the same order passes.
 test('two sequential async writes in the other order fail the check', (t) => {
@@ -365,7 +391,8 @@ require('node:fs').createWriteStream(require('node:path').join(require('node:os'
 });
 
 // The cancel port a request port is made with: what isCancelled() answers at each send is compared; the rest of the port is
-// not used by the fake port (SCOPE.doesNotSee).
+// not used by the fake port (SCOPE.doesNotSee). Made below the entry (gate-below-entry), the one teardown scenario whose sends go
+// through the request port the recorder fakes (host/node-transport.js nodeTransport); the entry's own sends are the engine's.
 test('a cancel port: a send seeing it cancelled fails the check, and its subscribe() is outside the oracle', (t) => {
   const withCancel = (cancelled, subscribe) => `'use strict';
 const transport = require(${lib('host', 'node-transport.js')});
@@ -373,7 +400,7 @@ const make = transport.nodeTransport;
 transport.nodeTransport = (env, overrides = {}) => make(env, { ...overrides, cancel: { isCancelled: () => ${cancelled}, subscribe: ${subscribe} } });
 `;
   const quiet = '() => () => {}';
-  const runs = recordThenCheck(t, 'cancel-port', 'no-debt', withCancel(false, quiet), {
+  const runs = recordThenCheck(t, 'cancel-port', 'gate-below-entry', withCancel(false, quiet), {
     same: withCancel(false, quiet),
     subscribeDiffers: withCancel(false, "() => { throw new Error('never asked'); }"),
     cancelled: withCancel(true, quiet),
@@ -391,39 +418,46 @@ test('every declared omission has its test', () => {
   assert.equal(tested.length, recorder.SCOPE.doesNotSee.length);
 });
 
-// The transport gate's verdicts are events (SCOPE.sees, from a test-side wrapper of the barrier): removing the gate fails every
-// recording. On the plain command-line ones the gate passed every request the teardown made (the teardown asks the barrier
-// before it builds a publish), so they differ only in the missing verdicts — no send, answer or write moves; the two that offer
-// the gate what it exists to stop, through the entry's client and below the entry, differ in what is sent too.
+// The transport gate's verdicts are events (SCOPE.sees, from a test-side wrapper of the barrier): removing the gate — the
+// publication screen the engine route asks at each publish it hands over (publishScreen), and the gate the scenario below the
+// entry wraps its port in (gateRequest) — fails every recording in which the gate decided. On the plain command-line ones the
+// gate passed every publish the teardown made (the teardown asks the barrier before it builds a publish), so they differ only
+// in the missing verdicts — no send, answer or write moves; one that never builds a publish (the debt withholds it) has no
+// verdict to lose and stays identical; the two that offer the gate what it exists to stop, through the entry's client and below
+// the entry, differ in what is sent too.
 test('removing the transport gate removes its verdicts, and changes what is sent only where the gate is probed', { skip }, (t) => {
   const work = tempDir(t, 'no-gate');
   const preload = path.join(work, 'no-gate.js');
-  fs.writeFileSync(preload, wrapBarrier('barrier.gateRequest = (request) => request;'));
-  const only = ['debt-publish-trimmed', 'debt-publish-withheld', 'gate-at-entry-client', 'gate-below-entry'].flatMap((n) => ['--only', n]);
+  fs.writeFileSync(preload, wrapBarrier(`const publishScreen = barrier.publishScreen.bind(barrier);
+  barrier.publishScreen = () => ({ ...publishScreen(), screen: (req) => ({ req }) });
+  barrier.gateRequest = (request) => request;`));
+  const only = ['no-debt', 'debt-publish-trimmed', 'debt-publish-withheld', 'gate-at-entry-client', 'gate-below-entry'].flatMap((n) => ['--only', n]);
   const { status, out } = runner(['--check', ...only, '--preload', preload], { work });
   assert.equal(status, 1, out);
   const sections = Object.fromEntries(out.split(/^(?=ok {3}|FAIL )/m).map((s) => [(s.match(/^(?:ok|FAIL)\s+([^\s:]+)/) || [])[1], s]));
   const changed = (name) => (sections[`teardown/${name}`] || '').split('\n').filter((l) => /^\s+[+-] +\d+ /.test(l));
-  for (const plain of ['debt-publish-trimmed', 'debt-publish-withheld']) {
+  for (const plain of ['no-debt', 'debt-publish-trimmed']) {
     assert.match(out, new RegExp(`FAIL teardown/${plain}`));
     const lines = changed(plain);
     assert.ok(lines.length > 0, out);
-    assert.ok(lines.every((l) => /^\s+- +\d+ \{"ev":"gate","gate":"publication",.*"verdict":"pass"\}$/.test(l)), lines.join('\n'));
+    assert.ok(lines.every((l) => /^\s+- +\d+ \{"ev":"gate","gate":"publish",.*"verdict":"pass"\}$/.test(l)), lines.join('\n'));
   }
+  assert.match(out, /ok {3}teardown\/debt-publish-withheld: identical/);
   for (const probed of ['gate-at-entry-client', 'gate-below-entry']) {
     assert.match(out, new RegExp(`FAIL teardown/${probed}`));
     assert.ok(changed(probed).some((l) => /\{"ev":"send"/.test(l)), out);
   }
 });
 
-// The same removal made in the entry's source, as the switch will make it: the recording through the entry's client fails.
+// The same removal made in the source the entry runs (engine/gates/dispatch-facets.js: the one place a handed-over request is
+// shown to the barrier's publication screen): the recording through the entry's client fails.
 test('removing the gate from the entry\'s source fails the recording that probes the entry\'s client', { skip }, (t) => {
   const { root, copy, runnerPath } = copyPlugin(t);
-  const entry = path.join(copy, 'scripts', 'teardown-model-app.js');
-  const gated = 'publicationBarrier ? publicationBarrier.gateRequest(request) : request';
+  const entry = path.join(copy, 'engine', 'gates', 'dispatch-facets.js');
+  const gated = 'const s = port.screen(shown, permit ? { token: permit.token, own: permit.own } : null);';
   const source = fs.readFileSync(entry, 'utf8');
-  assert.equal(source.split(gated).length, 2, 'the entry wraps its port in the gate once');
-  fs.writeFileSync(entry, source.replace(gated, 'request'));
+  assert.equal(source.split(gated).length, 2, 'the run shows a handed-over request to the publication screen once');
+  fs.writeFileSync(entry, source.replace(gated, 'const s = { req: shown };'));
   const { status, out } = runner(['--check', '--only', 'gate-at-entry-client'], { work: root, runnerPath });
   assert.equal(status, 1, out);
   assert.match(out, /FAIL teardown\/gate-at-entry-client/);

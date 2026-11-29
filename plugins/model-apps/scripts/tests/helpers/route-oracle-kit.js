@@ -134,6 +134,30 @@ const swapUrls = (a, b) => wrapTransport(`
     const url = String(req.url);
     const swapped = url.endsWith(a) ? url.slice(0, -a.length) + b : url.endsWith(b) ? url.slice(0, -b.length) + a : url;
     return inner.request({ ...req, url: swapped });`);
+// The same plants for a recording of the product route (its scenario module says `route: 'product'`): the engine's sends are Node
+// requests (scripts/host/node/http.js dispatch), `require('node:https').request(href, { method, headers, agent, timeout })`, which
+// the recorder answers below the engine (route-parity-node-request.js). A preload loads after the recorder, so this wraps the
+// recorder's own answer; the engine looks `request` up at each send. `send(target, options)` hands one on; the body is not in the
+// options but written to the request the call gives back (`req.end(chunk)`).
+const wrapProductRequest = (body) => `'use strict';
+const https = require('node:https');
+const request = https.request;
+https.request = function productRequest(target, options, ...rest) {
+  const send = (t, o) => request.call(this, t, o, ...rest);
+  ${body}
+};
+`;
+// Two sends trade places, on the product route.
+const swapProductUrls = (a, b) => wrapProductRequest(`
+  const a = ${JSON.stringify(a)};
+  const b = ${JSON.stringify(b)};
+  const url = String(target);
+  return send(url.endsWith(a) ? url.slice(0, -a.length) + b : url.endsWith(b) ? url.slice(0, -b.length) + a : url, options);`);
+// The OData-MaxVersion header of every send of the product route changes its casing.
+const LOWERCASE_PRODUCT_MAXVERSION = wrapProductRequest(`
+  const headers = { ...options.headers };
+  if (headers['OData-MaxVersion'] !== undefined) { headers['odata-maxversion'] = headers['OData-MaxVersion']; delete headers['OData-MaxVersion']; }
+  return send(target, { ...options, headers });`);
 // The OData-MaxVersion header of every send changes its casing.
 const LOWERCASE_MAXVERSION = wrapTransport(`
     const headers = { ...(req.headers || {}) };
@@ -222,5 +246,5 @@ function deniedAfterSwitch(dir = SCENARIOS) {
 
 module.exports = {
   PLUGIN, RUNNER, ORACLE, tempDir, runner, fixtureNames, linesOf, assertRecordingsWellFormed, copyPlugin,
-  lib, wrapTransport, swapUrls, dropIfMatch, LOWERCASE_MAXVERSION, DROP_FIRST_FSYNC, UNJOINED_WRITE, KEEP_RECEIPT, UNCOMMITTED_CHAIN, SLOW_DISK, SWITCH_MARKER, deniedAfterSwitch,
+  lib, wrapTransport, swapUrls, dropIfMatch, LOWERCASE_MAXVERSION, wrapProductRequest, swapProductUrls, LOWERCASE_PRODUCT_MAXVERSION, DROP_FIRST_FSYNC, UNJOINED_WRITE, KEEP_RECEIPT, UNCOMMITTED_CHAIN, SLOW_DISK, SWITCH_MARKER, deniedAfterSwitch,
 };
