@@ -153,7 +153,7 @@ const { isRestrictedSolution } = require('../../engine/features/solution/system-
 const { tableRefs, pinAppTables, publishAppComponents, resolveMainForms, appComponentsFor, applyAppMainForms, explainAppPushWarnings, savedPageRows,
   declaredAppPins, pinDeclaredArtifacts, createdViewIds } = require('./app-components.js');
 const { pinIntentOf, pinWarningOf, reconcileUnconfirmedPin } = require('./app-pin-recovery.js');
-const { createAppPublication } = require('./app-publication-policy.js');
+const { createAppPublication, noteAppPublishLock } = require('./app-publication-policy.js');
 const { appWriteTables, appPushTables, preAppTables, publishTablesXml, readSavedNotPublished, describeSavedNotPublished, readAppFormChartTables, describePreAppRefusal, describeUnreadAppComponents } = require('./table-publish.js');
 const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
 const { uniqueKeys } = require('../../engine/support/unique-keys.js');
@@ -172,7 +172,7 @@ const { isAppTextMap, appTextKind, localizedAppText } = require('../../engine/tr
 // service's words, never a message that quotes what the maker named. tests/halt-retry-policy.test.js enumerates the halts in this file and holds each to a table.
 const { securedBeforeSeed, planFieldSecurity, applyFieldSecurity, assignFieldSecurity } = require('./field-security.js');
 const { declaredTableFlags } = require('../../engine/features/tables/schema-feature-contract.js');
-const { RETRY, isTransientStatus, judgeFailure, retryPolicyFor, retryFrom, refusal, serviceFailure, withCause, lockRefusalText, noteAppPublishLock, markFreshTable, isFreshTableReadLag, freshTableLagAnswer, unsentDefaultView } = require('./retry-policy.js');
+const { RETRY, isTransientStatus, judgeFailure, retryPolicyFor, retryFrom, refusal, serviceFailure, withCause, lockRefusalText, markFreshTable, isFreshTableReadLag, freshTableLagAnswer, unsentDefaultView } = require('./retry-policy.js');
 const { createPublicationBarrier, describeWithheld, describeWithheldApp } = require('./publication-barrier.js');
 const { createFeatureSettlement, refusal: featureRefusal, isAuthorized, approvalKey } = require('../../engine/contract/declared-reconcile.js');
 const { createPassthroughCreates } = require('./creates-passthrough.js');
