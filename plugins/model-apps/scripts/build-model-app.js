@@ -1076,9 +1076,9 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
     if (wouldHalt) parts.push(`${wouldHalt} would stop the build`);
     if (unprobed) parts.push(`${unprobed} not probed`);
     if (removing) parts.push(removing);
-    // A dry run that says a step would stop the build must not then tell the maker to run it. The spec-only summary counts those steps too: with no live
-    // probe the navigation check can still refuse a spec on its own, and it marks the app step the same way.
-    const closing = wouldHalt ? 'Fix the steps marked ? above, then re-run with --apply to execute.' : 'Re-run with --apply to execute.';
+    // A dry run does not invite an apply that would stop: a step marked to stop the build (the spec-only summary counts those too: with no live probe the navigation check can still refuse a spec), or the collision gate above, which refuses an unattended apply of an app that exists without --allow-destructive — a flag an unattended caller must not add on its own, so the remedy is named here, before the apply.
+    const refusing = !wouldHalt && opts.nonInteractive === true && opts.allowDestructive !== true && r.planItems.some((p) => p.phase === 'app-shell' && p.state === 'reuse');
+    const closing = wouldHalt ? 'Fix the steps marked ? above, then re-run with --apply to execute.' : refusing ? `An unattended apply (--non-interactive) will refuse: app '${appUniqueName(spec)}' already exists, and updating it needs --allow-destructive. Pass that flag only when the maker has approved updating this app, or run the apply interactively.` : 'Re-run with --apply to execute.';
     log(r.livePlan
       ? `\n▢ dry run — ${parts.join(', ')} (${r.planItems.length} steps). ${closing}`
       : `\n▢ dry run — ${r.planItems.length} steps, spec-only (no live probe; --no-live-plan)${wouldHalt ? `, ${wouldHalt} would stop the build` : ''}${removing ? `, ${removing}` : ''}. ${closing}`);

@@ -1687,6 +1687,30 @@ test('collision gate: --allow-destructive lets a non-interactive run proceed to 
   assert.ok(calls.some((c) => c[0] === 'createSolution'), 'proceeded past the gate into the build');
 });
 
+// The apply above refuses an existing app when the run is unattended. A dry run of that same run said "Re-run with --apply to execute",
+// and an unattended caller must not add --allow-destructive on its own, so an additive edit could never apply and nothing said so before
+// the apply. The dry run now predicts that refusal and names the remedy; an interactive dry run, one given the flag, and one for a new
+// app keep the summary they always had. It writes nothing either way.
+test('collision gate: a non-interactive dry run of an existing app says the apply will refuse, and names the remedy', async () => {
+  const dryRun = async (app, opts) => {
+    const { sdk, calls } = mockSdk();
+    sdk.queryRecords = async (set) => (set === 'organization' ? [{ languagecode: 1033 }] : set === 'appmodule' ? (app ? [{ appmoduleid: 'app-x' }] : []) : set === 'solution' ? [] : [{ publisherid: 'pub-1' }]);
+    sdk.findArtifact = async (kind) => (kind === 'app' && app ? { id: 'app-x' } : null);
+    const logs = [];
+    const r = await buildModelApp(desk, { apply: false, env: 'https://x', livePlan: true, ...opts }, { sdk, provisionSdk: sdk, log: (m) => logs.push(m) });
+    assert.strictEqual(r.dryRun, true);
+    assert.deepStrictEqual(calls, [], 'a dry run writes nothing');
+    const summary = logs.filter((l) => /▢ dry run —/.test(l));
+    assert.strictEqual(summary.length, 1, logs.join('\n'));
+    return summary[0];
+  };
+  const unattended = await dryRun(true, { nonInteractive: true });
+  assert.match(unattended, / An unattended apply \(--non-interactive\) will refuse: app 'new_supportdesk' already exists, and updating it needs --allow-destructive\. Pass that flag only when the maker has approved updating this app, or run the apply interactively\.$/, unattended);
+  assert.doesNotMatch(unattended, /Re-run with --apply to execute/);
+  for (const [app, opts] of [[true, {}], [true, { nonInteractive: true, allowDestructive: true }], [false, { nonInteractive: true }]]) {
+    assert.match(await dryRun(app, opts), /\. Re-run with --apply to execute\.$/, JSON.stringify({ app, opts }));
+  }
+});
 test('destructive gate: build halts on a form-field removal without --allow-destructive', async () => {
   const { sdk, calls } = mockSdk();
   const def = Object.assign(formOf(['new_name']), { __explicitLayout: true, __primaryField: 'new_name' });

@@ -403,7 +403,9 @@ that mode:
 Suppressing interaction never authorizes destructive work. An unattended
 existing-app apply still requires `--allow-destructive` wherever the build
 normally requires it; `POWER_PLATFORM_SKILLS_NONINTERACTIVE` only suppresses
-prompts.
+prompts. The unattended dry run says so before the apply: when the app already
+exists, its summary ends `An unattended apply (--non-interactive) will refuse`
+and names the flag. Halt there and report it; do not add the flag yourself.
 
 Carry the resolved mode through subprocesses: when it is unattended, append
 `--non-interactive` to every `build-model-app.js` invocation (dry-run, data
@@ -986,8 +988,8 @@ node "${PLUGIN_ROOT}/scripts/teardown-model-app.js" \
     forms phase but not the pages phase — run both.
 - **`--non-interactive`** — suppress interactive prompts (for automation / CI). A non-interactive
   build that encounters an existing app **fails** instead of warning-and-proceeding, unless
-  `--allow-destructive` is also set. Does **not** grant destructive authority on its own — only
-  `--allow-destructive` does.
+  `--allow-destructive` is also set; its dry run says so in its last line. Does **not** grant
+  destructive authority on its own — only `--allow-destructive` does.
 - **`POWER_PLATFORM_SKILLS_NONINTERACTIVE=1`** (or `true`) — env-var equivalent of
   `--non-interactive`. Same semantics: suppresses prompts only, never authorizes destructive ops.
   Set this in CI job environments to avoid interactive-prompt hangs.
