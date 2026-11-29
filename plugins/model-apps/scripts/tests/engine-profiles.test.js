@@ -32,7 +32,7 @@ const allCapabilities = () => Object.fromEntries(CAPABILITIES.map((c) => [c, {}]
 // Which capabilities a host has is inert metadata it passes beside its ports; the engine never probes the ports to find out.
 // Every capability, and every engine service (the Node host's URL parser and this plugin's version), as the command line has.
 const SERVICES = Object.freeze({ url: createNodeUrl(), facts: Object.freeze({ pluginVersion: '2.25.0' }) });
-const every = (options) => ({ capabilities: [...CAPABILITIES], services: SERVICES, ...options });
+const every = (options) => ({ capabilities: [...CAPABILITIES, 'legacy'], services: SERVICES, ...options });
 // What every profile classifies (the engine's internal factory checks each profile against the same lists).
 const KNOWN = { operations: [...REQUEST_OPERATIONS, ...OPERATION_VARIANTS], features: SPEC_FEATURES.map((f) => f.key), rules: RULES };
 

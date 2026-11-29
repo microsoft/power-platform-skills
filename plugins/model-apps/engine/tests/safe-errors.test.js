@@ -449,7 +449,7 @@ const markedPlan = (s, extra = {}) => ({ op: 'app.plan', input: { spec: s, env: 
 const planning = (answer = { ok: true, payload: { planned: true } }) => ({
   legacy: { migrateAppSpec: (s) => s, planBuild: () => answer }, files: {}, environment: {},
 });
-const hostingEngine = (ports = planning()) => createEngine(ports, { services: SERVICES, profile: 'hosting', capabilities: [...CAPABILITIES] });
+const hostingEngine = (ports = planning()) => createEngine(ports, { services: SERVICES, profile: 'hosting', capabilities: [...CAPABILITIES, 'legacy'] });
 const localEngine = (ports, options = {}) => createEngine(ports, { services: SERVICES, profile: 'local', capabilities: [...CAPABILITIES], ...options });
 
 const MARKED_CASES = {
@@ -464,7 +464,7 @@ const MARKED_CASES = {
     const profile = JSON.parse(JSON.stringify(PROFILES.hosting));
     profile.operations['app.plan'] = 'off';
     profile.reasons['app.plan'] = 'not offered here';
-    return createEngineWithProfile(planning(), profile, { capabilities: [...CAPABILITIES] }).run(markedPlan(markedSpec()));
+    return createEngineWithProfile(planning(), profile, { capabilities: [...CAPABILITIES, 'legacy'] }).run(markedPlan(markedSpec()));
   },
   'error:NOT_ENABLED_IN_PROFILE:variant': () => hostingEngine().run(markedPlan(markedSpec(), { changedOnly: true })),
   'error:NOT_ENABLED_IN_PROFILE:feature': () => hostingEngine().run(markedPlan(markedSpec({ pages: [{ key: 'zqmark', name: 'zqmark' }] }))),

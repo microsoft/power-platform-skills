@@ -206,7 +206,7 @@ test("the final raw answer of every operation, on each of its producers' branche
 test("a hosted plan keeps the push preview's fixed disclaimer, the producer's own words", async () => {
   const branch = BRANCHES.find((b) => b.label === 'a dry run with the real, empty push preview');
   for (const profile of ['local', 'hosting']) {
-    const safe = await createEngine(branch.ports(), { profile, capabilities: [...CAPABILITIES] }).run({ op: branch.op, input: branch.input });
+    const safe = await createEngine(branch.ports(), { profile, capabilities: [...CAPABILITIES, 'legacy'] }).run({ op: branch.op, input: branch.input });
     assert.equal(safe.ok, true, `${profile}: ${JSON.stringify(safe.error)}`);
     assert.equal(safe.result.payload.pushPreview.disclaimer, DISCLAIMER, profile);
   }
