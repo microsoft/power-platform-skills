@@ -36,7 +36,7 @@ const NODE_CAPABILITIES = Object.freeze({
 
 /**
  * The rollout flags, as data: the GenPage flags (feature-flags.js: env var, then the committed file, then off) and the declared
- * feature switches (declared-features.js), the latter under `declared:<name>` — the names engine/features/spec-features.js uses.
+ * feature switches (declared-features.js), the latter under `declared:<name>` — the names engine/contract/spec-features.js uses.
  * @param {Record<string, string | undefined>} env
  */
 function rolloutFlags(env) {

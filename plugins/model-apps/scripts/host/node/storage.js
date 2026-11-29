@@ -2,8 +2,8 @@
 // The `storage` port for a Node host (engine/ports/storage.js defines it): the SDK's own workspace store over folders on this
 // machine, made by the code that makes them today.
 //
-// A TESTED PROTOTYPE, NOT A CONFORMING ADAPTER. One production path uses it: the download command line's read (app-read-download.js)
-// opens the one scratch workspace app.read's session root asks for, in the local profile, for one invocation of a short-lived
+// A TESTED PROTOTYPE, NOT A CONFORMING ADAPTER. Production makes it in one place (../node-command-run.js hostPorts), for two command lines: the download's read
+// (app-read-download.js) opens the one scratch workspace app.read's session root asks for, and the teardown preview (app-teardown-plan.js) offers it to app.teardown.plan — each in the local profile, for one invocation of a short-lived
 // process. Its tests are scripts/tests/host-node-storage.test.js. It must not be wired into another path until what it still
 // does not show is shown:
 //   - work the SDK starts that its session does not count as a call under way (and so does not refuse disposal for) is not
@@ -554,4 +554,4 @@ async function withStorageSession(port, request, options, run) {
 }
 
 // `budgeted` is exported for its own tests: the accounting under calls that overlap, which the port's cases cannot reach.
-module.exports = { createNodeStorage, withStorageSession, budgeted, TEMPORARY_PREFIX, DEFAULT_MAX_TEMPORARY, DEFAULT_MAX_TEMPORARY_BYTES };
+module.exports = { createNodeStorage, withStorageSession, budgeted, TEMPORARY_PREFIX };

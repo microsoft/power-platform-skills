@@ -863,5 +863,9 @@ const maxBytes = 768 * 1024;
 // own, in send order, in recording and replay alike.
 const answerTurn = 'immediate';
 
-// `specs`: the apps the verify scenarios (../verify/scenarios.js) build and then verify, so both operations record the same app.
-module.exports = { operation: 'build', entry: ENTRY, maxBytes, answerTurn, scenarios, specs: { appSpec, THEME, PUBLISH } };
+// `specs`: the apps the verify scenarios (../verify/scenarios.js) build and then verify, and the plan scenarios (../plan/scenarios.js)
+// plan and preview, so the operations record the same apps.
+module.exports = {
+  operation: 'build', entry: ENTRY, maxBytes, answerTurn, scenarios,
+  specs: { appSpec, THEME, PUBLISH, REBUILD, APPLY, ruleSpec, declaredFormSpec, declaredDashboardSpec, noteFormSpec, managedSpec, protectedSpec, SETTINGS, CONFIGURATION, configSpec, pageSpec, PAGE_FILES, CHAINED_IDS, viewSpec },
+};

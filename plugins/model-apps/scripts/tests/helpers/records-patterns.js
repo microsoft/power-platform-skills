@@ -160,10 +160,6 @@ const adapter = {
 // family, so there is no today's side to compare with here; the kill tests check what it leaves on its own.
 adapter['exclusive-create'] = async ({ port }, { name, text: body }) => (await port.createExclusive(name, bytes(body))).kind;
 
-// The journal families (helpers/records-journal-patterns.js): asynchronous on both sides, so their callers await either side.
-const journal = require('./records-journal-patterns.js');
-Object.assign(legacy, journal.legacy);
-Object.assign(adapter, journal.adapter);
 // The configuration quarantine (helpers/records-quarantine-patterns.js).
 const quarantine = require('./records-quarantine-patterns.js');
 Object.assign(legacy, quarantine.legacy);

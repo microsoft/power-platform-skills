@@ -1976,8 +1976,8 @@ async function main() {
       tally: createStepTally(),
     };
   }
-  // A dry run is the engine's `app.plan`, whose implementation is still runBuildCommand (passed in as its port); the apply path
-  // does not go through the engine yet.
+  // A dry run is admitted by the engine's `app.plan`, whose implementation is still runBuildCommand (passed in as its port). Either way
+  // runBuildCommand picks the build host (host/build-host-select.js): an apply runs on the engine's; a dry run or a --preview-push on the ambient one.
   const outcome = opts.apply
     ? await withAppBuildLease({ workspaceDir, appUniqueName: appUniqueName(spec), warn: (m) => process.stderr.write(`⚠ ${m}\n`) },
       (buildLease) => runBuildCommand({ ...command, opts: { ...opts, buildLease }, stepTally: completionRun.tally }))

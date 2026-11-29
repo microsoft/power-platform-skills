@@ -617,3 +617,45 @@ test('with no client to post a table publish with, a table withheld for a pendin
   assert.equal(barrier.blocks('new_ticket'), true, 'coverage held the table');
   assert.deepEqual(sdkPublishes.filter((p) => /appmodule|new_ticket/i.test(p)), [], `neither the app nor the held table: ${sdkPublishes}`);
 });
+
+// A hold on one table while other tables are owed a publish. The engine's write route refuses, unsent, a PublishXml that names a
+// held table beside an unheld one (the barrier's trim cannot reach a call already prepared), where the older route sent the rest.
+// That refusal is only a backstop because the build never composes such a request: each publish it owes is asked of the barrier
+// per table before it is recorded and again before it is sent, and the managed publisher publishes one table per request.
+test('under a hold the build composes no publish naming the held table beside another: the held table is left out by the build\u2019s own ask, each other table is still published, and nothing is cut when sent', async () => {
+  const table = (schemaName, displayName) => ({ schemaName, displayName, existing: true, primaryAttribute: { schemaName: 'new_title', displayName: 'Title' }, columns: [] });
+  const spec = {
+    solution: { uniqueName: 'ContosoSD', displayName: 'Contoso SD', publisherPrefix: 'new' },
+    app: { name: 'Support', uniqueName: 'contoso_Support' },
+    entities: [table('new_note', 'Note'), table('new_ticket', 'Ticket')],
+    views: [{ entity: 'new_note', name: 'Active Notes', columns: ['new_title'] }, { entity: 'new_ticket', name: 'Active Tickets', columns: ['new_title'] }],
+  };
+  const { sdk } = makeSimpleMockSdk();
+  // Every publish as the build composes it, one entry per request, before any transport could cut it.
+  const composed = [];
+  const find = sdk.findArtifact;
+  sdk.findArtifact = async (kind, identity) => (kind === 'view' ? `view-${identity.entity}` : find(kind, identity));
+  sdk.publishArtifact = async (type, id) => { composed.push([`${type} ${id}`]); return { type, id, shipped: true, publish: { kind: 'verified' } }; };
+  sdk.publishArtifacts = async (targets) => { composed.push(targets.map(({ type, id }) => `${type} ${id}`)); return targets.map(({ type, id }) => ({ type, id, shipped: true, publish: { kind: 'verified' } })); };
+  sdk.dataverse = { apiUrl: (p) => p, get: async () => ({ status: 404, body: null }) };
+  const barrier = createPublicationBarrier();
+  const dir = makeTempDir('once-held-beside-');
+  const { store } = openManagedContext({ workspaceDir: dir, environment: 'https://contoso.crm.dynamics.com', appUniqueName: 'contoso_Support', solutionUniqueName: 'ContosoSD', barrier });
+  barrier.hold('pending-ticket', [{ type: 'table', table: 'new_ticket' }], [], 'a change to Ticket that is not yet proved');
+  const opts = { sdk, apply: true, publish: true, phases: ['views', 'publish'], changedOnly: { resolvedAppId: 'a1b2c3d4-0000-4000-8000-0000000000aa' }, workspaceDir: dir, appDir: dir, publicationBarrier: barrier, bindingGroups: { store }, warn: () => {}, proofDelayMs: 0 };
+  const error = await runSdkBuild(spec, opts).then(() => null, (e) => e);
+  // The app is not written: it could hold a form of the held table. The other table's reconciled view is still published — alone.
+  assert.equal(error && error.code, 'publication-withheld', String(error && error.stack));
+  assert.deepEqual(composed, [['view view-new_note']], 'one request, and nothing of the held table in it');
+  // The held table was left out where the build asked for it by name, so no request had to be cut on its way out.
+  const [held, ...others] = barrier.withheld();
+  assert.deepEqual([held.table, others.length], ['new_ticket', 0]);
+  assert.ok(held.skipped.includes('view Active Tickets'), JSON.stringify(held.skipped));
+  assert.ok(!held.skipped.includes('publish request (checked when sent)'), `nothing was cut when sent: ${JSON.stringify(held.skipped)}`);
+  // The managed publisher asks per table too, and publishes one table per request (managed-scope-publisher.js): the held one is
+  // withheld whole, its publish never started.
+  const { publishManagedScope } = require('../lib/managed-feature-contract.js');
+  let started = 0;
+  const asked = await publishManagedScope({ store, barrier, scope: { type: 'table', table: 'new_ticket' }, groups: [], carry: true, client: { get: async () => ({ status: 404, body: null }) }, publish: async () => { started += 1; } });
+  assert.deepEqual([asked, started], [{ sent: false, withheld: true, confirmed: [] }, 0]);
+});

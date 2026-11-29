@@ -14,13 +14,11 @@ const { readCorpus } = require('./helpers/app-spec-contract-corpus.js');
 
 const SAMPLES = path.join(__dirname, '..', '..', 'samples');
 
-// Corpus specs on which an operation throws under both profiles: a malformed shape the renderer or validator does not guard
-// against (#70: entity columns that are not a list; #460: a web resource whose name is not a string). Both profiles must
-// crash alike there, and nowhere else in this slice.
+// Corpus specs on which an operation throws under both profiles: a malformed shape the renderer does not guard against (#70:
+// entity columns that are not a list). Both profiles must crash alike there, and nowhere else in this slice — #460, a web
+// resource whose name is not a string, stays in the slice because the validator now answers it with a finding under both.
 const CRASHES = new Set([
   'corpus#70 | spec.render app',
-  ...['spec.validate design', 'spec.validate plan', 'spec.validate deploy', 'spec.validate structural', 'spec.lint', 'spec.render form']
-    .map((label) => `corpus#460 | ${label}`),
 ]);
 
 function fixtures() {

@@ -1163,6 +1163,13 @@ if it was given): that publishes the page and places it, without the check of th
 update makes — for that page only — and a page that already holds the content is published, not written again.
 Never create the page a second time.
 
+**A name the app already has.** A create with `--add-to-sitemap` is refused, nothing written, with
+`"code": "page-name-taken"` when the app's navigation already has a page with that title; `existingPageId` is
+that page. Do what the message says: to change that page, switch to the edit flow for it; for a second page,
+ask the user for another name and rewrite `page-name.txt`. `"code": "page-names-unreadable"` means that check
+could not read the app's navigation or the environment's base language: nothing was written. Run the same command
+again; never drop `--add-to-sitemap` to get past it.
+
 Applies in Phase 6 updates, Phase 6.5 PAGEREF re-uploads, Phase 7.5 fix
 re-deploys, and the entire edit flow.
 
@@ -1313,8 +1320,9 @@ Log the marker, the check result (`code`, `lines`, `deployedCopy`) and that `Cho
   --page-id '<page-id>' --file '<working-dir>/<file>.tsx' --output-file '<working-dir>/<file>.refresh.tsx'`. It writes nothing
   to the environment; it adds one comment line so the SDK compiles the page again. Show the user the one-line `diff`, get
   approval, then run the shared-page check from Edit Phase 6 (`edit-flow.md`) and upload the proposed file as an
-  ordinary update (above) only as that check allows. Never refresh pages in bulk: nothing proves which
-  compiler built a page. `COMPILER_REFRESH_MARKER_UNPROVEN` means the source already has the line — make a reviewed source change
+  ordinary update (above) only as that check allows: copy it over `<file>.tsx` and pass that file as `--code-file` —
+  the base marker sits beside `<file>.tsx`, so `<file>.refresh.tsx` itself is refused (`no-base`). Never refresh pages in
+  bulk: nothing proves which compiler built a page. `COMPILER_REFRESH_MARKER_UNPROVEN` means the source already has the line — make a reviewed source change
   instead; `COMPILER_REFRESH_BASE_MISMATCH` means download the page and review again.
 
 #### A new app: the first page, then the app, then the rest
@@ -1393,11 +1401,15 @@ target solution so they travel cross-environment. (The pages already joined the 
 `## Environment` `Solution` in Phase 6; this packages them, with the app and the connection
 references, into the solution `## Solution Packaging` names, which may be another one.)
 
-1. Ensure the solution exists — create it only if it doesn't already exist:
+1. Ensure the solution exists. The solution the pages joined in Phase 6 exists: skip this step for it.
+   For any other, create it:
    `node "${PLUGIN_ROOT}/scripts/provision-solution.js" '<envUrl>' '<solutionUniqueName>' '<Friendly Name>' [--publisher '<uniqueName>']`
    It prints `{ "ok": true, "solutionId": …, "uniqueName": …, "publisherPrefix": … }`;
    `uniqueName` must start with a letter and contain only letters, digits, and
    underscores. Without `--publisher` it resolves the environment's default publisher.
+   The script does not look for the solution first: when it already exists, the create exits 1 with
+   an HTTP 400 that says the name `is already being used`. Nothing was changed — go on to step 2.
+   Any other failure is a stop.
 2. Add the app + GenPage(s) + connection references (pass the page-id(s) returned
    by Phase 6 as `--page-ids` — the GenPage is added explicitly, it does NOT travel
    with the app on its own):

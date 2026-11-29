@@ -358,4 +358,4 @@ function availabilityFor(check, t, read) {
   });
 }
 
-module.exports = { createBuildHost, composeBuildHost, COMMAND_CONSTRUCTION, ROOT_CODES };
+module.exports = { createBuildHost, composeBuildHost, COMMAND_CONSTRUCTION };

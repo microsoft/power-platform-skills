@@ -56,4 +56,4 @@ function createNodeOwner({ clock, misuseNow, mints = true }) {
   });
 }
 
-module.exports = { createNodeOwner, judgeOwner: judge };
+module.exports = { createNodeOwner };

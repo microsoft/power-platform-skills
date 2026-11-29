@@ -447,9 +447,9 @@ works through.
   the dashboard again and publishes it only if it still owes one. A publish the build could not send
   in that run (for example its own record of the dashboard could not be read or kept) is reported as
   "not sent", and the message says whether running the build again publishes it or it should be
-  published in Maker. If a dashboard the
-  build created cannot be added to the solution, the build removes it only when it still reads
-  exactly as created; otherwise it leaves it and says why. A save made in Maker in the instant
+  published in Maker. The build never deletes a dashboard: one it created that cannot be added to the
+  solution stays as it is, with its record in the build's workspace, and the next build reads the
+  solution and adds it when it is not there. A save made in Maker in the instant
   between the build's read and its publish is published with it: do not edit a new dashboard while its
   build runs.
 - **`dashboardId` (optional — what a download writes).** A downloaded spec carries each dashboard's

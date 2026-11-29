@@ -36,7 +36,7 @@ test('a field the schema does not declare is named by undeclared and is not emit
   const ports = { legacy: { planBuild: () => answer }, files: {} };
   const request = { op: 'app.plan', input: { spec: { solution: { uniqueName: 'ContosoTasks' } }, env: ENV, workspaceDir: 'w', options: { livePlan: false } } };
   for (const profile of ['local', 'hosting']) {
-    const safe = await createEngine(ports, { profile, capabilities: ['files'] }).run(request);
+    const safe = await createEngine(ports, { profile, capabilities: ['files', 'legacy'] }).run(request);
     assert.equal(safe.ok, true, JSON.stringify(safe.error));
     assert.ok(!JSON.stringify(safe).includes('zqdiag'), `${profile}: an undeclared field reached the safe envelope`);
     assert.deepEqual(Object.keys(safe.result.payload).sort(), ['dryRun', 'ok', 'planItems']);
@@ -86,7 +86,7 @@ test('a long diagnostic list is counted from its own length, and only the entrie
     const request = { op: 'app.plan', input: { spec: { solution: { uniqueName: 'ContosoTasks' } }, env: ENV, workspaceDir: 'w', options: { livePlan: false } } };
     for (const profile of ['local', 'hosting']) {
       reads.clear();
-      const envelope = await createEngine(ports, { profile, capabilities: ['files'] }).run(request);
+      const envelope = await createEngine(ports, { profile, capabilities: ['files', 'legacy'] }).run(request);
       assert.equal(envelope.ok, true, JSON.stringify(envelope.error));
       const found = envelope.result.payload.errors;
       assert.equal(found.count, total);

@@ -436,4 +436,4 @@ async function downloadThroughEngine({ io, ...read }) {
   io.emitResult(...answered);
 }
 
-module.exports = { capturePrior, readForDownload, engineRoutePrior, signInCheck, downloadThroughEngine, LEGACY_ONLY_SEAMS, warningPrinter, publicationError };
+module.exports = { capturePrior, readForDownload, engineRoutePrior, signInCheck, downloadThroughEngine, LEGACY_ONLY_SEAMS };

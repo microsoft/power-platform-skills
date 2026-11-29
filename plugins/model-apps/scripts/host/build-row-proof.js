@@ -121,4 +121,4 @@ function createRowProof({ ready, read } = {}) {
   return Object.freeze({ rowSeen, readRow, operation });
 }
 
-module.exports = { createRowProof, ROW_PROOF_CODES };
+module.exports = { createRowProof };
