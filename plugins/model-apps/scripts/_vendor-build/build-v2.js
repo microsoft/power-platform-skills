@@ -30,7 +30,8 @@ const CORE_FILE = 'cds-maker-sdk.v2.core.cjs';
 const NODE_FILE = 'cds-maker-sdk.v2.node.cjs';
 // The repository's model-apps evaluation tree, beside the plugin rather than in it: a test input, not something an install needs.
 const CODES_TABLE = path.resolve(__dirname, '..', '..', '..', '..', 'evals', 'model-apps', 'sdk', 'cds-maker-sdk.v2.codes.json');
-const { enumerateSdkCodes, pinnedProjection, pinDifferences } = require('./sdk-codes.js');
+const DTS_NAME = path.basename(require('./build-dts.js').DTS_FILE);
+const { enumerateSdkCodes, pinnedProjection, pinDifferences, codeTableDifferences } = require('./sdk-codes.js');
 const { hostedRedirectFilter } = require('./sdk-package.js');
 
 // Every spelling of a Node built-in an import may use: `fs`, `node:fs`, `fs/promises`.
@@ -177,7 +178,7 @@ function reportWarnings(label, warnings) {
 // rollup and rollup-plugin-dts do not export their package.json, so read it from the install directly.
 const pkgVersion = (name) => JSON.parse(fs.readFileSync(path.join(__dirname, 'node_modules', name, 'package.json'), 'utf8')).version;
 
-async function buildV2({ esbuild, sdkRoot, depsDir, fromSrc, stubPlugin, workspaceSourcePlugin, nostub, sdkPackage, adapterPrivateCopies = [] }) {
+async function buildV2({ esbuild, sdkRoot, depsDir, fromSrc, stubPlugin, workspaceSourcePlugin, nostub, sdkPackage, adapterPrivateCopies = [], outDir = VENDOR }) {
   const pkgDir = sdkPackage.dir;
   const srcDir = path.join(pkgDir, fromSrc ? 'src' : 'lib');
   const ext = fromSrc ? '.ts' : '.js';
@@ -199,7 +200,7 @@ async function buildV2({ esbuild, sdkRoot, depsDir, fromSrc, stubPlugin, workspa
     platform: 'browser',
     conditions: ['browser'],
     target: 'es2021',
-    outfile: path.join(VENDOR, CORE_FILE),
+    outfile: path.join(outDir, CORE_FILE),
     loader: { '.css': 'empty', '.scss': 'empty', '.svg': 'empty', '.png': 'empty', '.gif': 'empty' },
     // Redirect first, so the SDK's own shell-telemetry shim wins over the generic stub for that one package.
     plugins: [refuseNodeBuiltins(), hostedRedirects(pkgDir, fromSrc, sdkPackage.scope), lodashWithoutNodeUtil(), ...(nostub ? [] : [stubPlugin]), ...wsPlugins],
@@ -211,7 +212,7 @@ async function buildV2({ esbuild, sdkRoot, depsDir, fromSrc, stubPlugin, workspa
     stdin: { contents: "export * from './node/index';\n", resolveDir: srcDir, sourcefile: 'vendor-node-entry.js', loader: fromSrc ? 'ts' : 'js' },
     platform: 'node',
     target: 'node18',
-    outfile: path.join(VENDOR, NODE_FILE),
+    outfile: path.join(outDir, NODE_FILE),
     // `loadNodeTypeScript` imports the compiler lazily; the plugin supplies its own, so it stays a runtime require.
     external: ['typescript'],
     plugins: [shareWithCore(srcDir, ext), ...wsPlugins],
@@ -220,7 +221,7 @@ async function buildV2({ esbuild, sdkRoot, depsDir, fromSrc, stubPlugin, workspa
 
   reportWarnings('core', core.warnings);
   reportWarnings('node adapters', node.warnings);
-  const coreLoads = moduleLoads(require('typescript'), fs.readFileSync(path.join(VENDOR, CORE_FILE), 'utf8'));
+  const coreLoads = moduleLoads(require('typescript'), fs.readFileSync(path.join(outDir, CORE_FILE), 'utf8'));
   if (coreLoads.length) {
     throw new Error(`the hosted core must load nothing, but it has: ${coreLoads.map((l) => `${l.kind} '${l.specifier}'`).join(', ')}`);
   }
@@ -231,40 +232,105 @@ async function buildV2({ esbuild, sdkRoot, depsDir, fromSrc, stubPlugin, workspa
   if (duplicated.length) {
     throw new Error(`the Node adapters would carry a second copy of core module(s): ${duplicated.join(', ')} — serve them from the core (SHARED_WITH_CORE), or, for a stateless module with no exported identity, name it with --adapter-private-copy`);
   }
-  return { coreFile: path.join(VENDOR, CORE_FILE), nodeFile: path.join(VENDOR, NODE_FILE), coreMeta: core.metafile, nodeMeta: node.metafile };
+  return { coreFile: path.join(outDir, CORE_FILE), nodeFile: path.join(outDir, NODE_FILE), coreMeta: core.metafile, nodeMeta: node.metafile };
 }
 
 // Hash the LF-normalised bytes, as build.js does for v1, so the recorded value is the same on every platform.
 function fileRecord(file) {
-  const normalised = Buffer.from(fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n'), 'utf8');
+  return textRecord(fs.readFileSync(file, 'utf8'));
+}
+
+function textRecord(text) {
+  const normalised = Buffer.from(text.replace(/\r\n/g, '\n'), 'utf8');
   return { sha256: require('node:crypto').createHash('sha256').update(normalised).digest('hex'), bytes: normalised.length };
 }
 
+// The record of a file without its leading `/*! … */` banner (COPYRIGHT above), so a check can tell a rebuild that differs only in the
+// banner — whose wording this repository changes without a rebuild — from one whose code differs. A plain `/* … */` is not a banner.
+function bodyRecord(text) {
+  return textRecord(text.replace(/\r\n/g, '\n').replace(/^\/\*![\s\S]*?\*\/\n?/, ''));
+}
+
+/**
+ * Every way a rebuild differs from what is committed, one line each: the commit, each file (and whether it is the same past its banner),
+ * then each code-table difference (sdk-codes.js codeTableDifferences). Empty when the rebuild reproduces the committed files.
+ * @param {{ provenance: { commit: string, files: object }, bodies: object, codes: object, onDisk?: object }} recorded the committed
+ *   PROVENANCE.v2.json, the bodyRecord of each committed file, the committed code table, and (optional) the fileRecord of each committed
+ *   file, held to its PROVENANCE record: a vendored file edited without a rebuild is a difference even when the rebuild matches the record
+ * @param {{ provenance: object, bodies: object, codes: object }} built the same three for the rebuild
+ */
+function checkDifferences(recorded, built) {
+  const out = [];
+  if (recorded.provenance.commit !== built.provenance.commit) out.push(`commit: recorded ${recorded.provenance.commit}, built ${built.provenance.commit}`);
+  const a = recorded.provenance.files || {};
+  const b = built.provenance.files || {};
+  const show = (r) => (r ? `${r.sha256} (${r.bytes} bytes)` : 'nothing');
+  if (recorded.onDisk) {
+    for (const name of Object.keys(a).sort()) {
+      const disk = recorded.onDisk[name];
+      if (!disk || disk.sha256 !== a[name].sha256 || disk.bytes !== a[name].bytes) {
+        out.push(`${name}: the committed file is ${show(disk)}, PROVENANCE.v2.json records ${show(a[name])}`);
+      }
+    }
+  }
+  for (const name of [...new Set([...Object.keys(a), ...Object.keys(b)])].sort()) {
+    if (a[name] && b[name] && a[name].sha256 === b[name].sha256 && a[name].bytes === b[name].bytes) continue;
+    const ra = recorded.bodies[name];
+    const rb = built.bodies[name];
+    const past = ra && rb && ra.sha256 === rb.sha256 ? 'the same without the leading banner comment' : 'it differs past the leading banner comment too';
+    out.push(`${name}: recorded ${show(a[name])}, built ${show(b[name])}; ${past}`);
+  }
+  return [...out, ...codeTableDifferences(recorded.codes, built.codes).map((d) => `codes: ${d}`)];
+}
+
+const bodiesOf = (dir, names) => Object.fromEntries(names.filter((n) => fs.existsSync(path.join(dir, n)))
+  .map((n) => [n, bodyRecord(fs.readFileSync(path.join(dir, n), 'utf8'))]));
+
+/**
+ * Builds the three files, their PROVENANCE.v2.json and the code table. By default into vendor/ and CODES_TABLE; with `outDir`, all of
+ * them into that folder instead (`codesFile` beside them), and nothing in the repository changes. With `check`, the result is then
+ * compared with the committed files (checkDifferences) and returned as `differences`.
+ */
 async function run(options) {
-  const { prov, allowUnreproducible, provenancePath } = options;
+  const { prov, allowUnreproducible, provenancePath, outDir = VENDOR, codesFile = CODES_TABLE, check = false } = options;
   // Read before anything is written: a commit whose table and catalog disagree refuses with the vendored files untouched.
   const codeList = enumerateCodes(options.codesTable, options.codesCatalog);
-  const built = await buildV2(options);
-  const dtsFile = await require('./build-dts.js').buildDts({ sdkRoot: options.sdkRoot, depsDir: options.depsDir, sdkName: options.sdkPackage.name });
+  fs.mkdirSync(outDir, { recursive: true });
+  const built = await buildV2({ ...options, outDir });
+  const dtsFile = await require('./build-dts.js').buildDts({
+    sdkRoot: options.sdkRoot, depsDir: options.depsDir, sdkName: options.sdkPackage.name, outFile: path.join(outDir, DTS_NAME),
+  });
   const files = {
     [CORE_FILE]: fileRecord(built.coreFile),
     [NODE_FILE]: fileRecord(built.nodeFile),
     [path.basename(dtsFile)]: fileRecord(dtsFile),
   };
-  fs.writeFileSync(provenancePath, `${JSON.stringify({
+  const provenance = {
     ...prov,
     allowUnreproducible: allowUnreproducible || undefined,
     typescriptVersion: pkgVersion('typescript'),
     rollupVersion: pkgVersion('rollup'),
     rollupPluginDtsVersion: pkgVersion('rollup-plugin-dts'),
     files,
-  }, null, 2)}\n`);
-  fs.mkdirSync(path.dirname(CODES_TABLE), { recursive: true });
-  fs.writeFileSync(CODES_TABLE, codeListText(prov.commit, codeList));
+  };
+  fs.writeFileSync(provenancePath, `${JSON.stringify(provenance, null, 2)}\n`);
+  fs.mkdirSync(path.dirname(codesFile), { recursive: true });
+  fs.writeFileSync(codesFile, codeListText(prov.commit, codeList));
   for (const [name, rec] of Object.entries(files)) console.log(`${name.padEnd(28)} ${String(rec.bytes).padStart(9)} bytes  ${rec.sha256}`);
   console.log(`  sdk commit : ${prov.commit || '(not a git checkout)'}`);
   console.log(`  provenance -> ${provenancePath}`);
   reportPinDifferences(codeList);
+  if (!check) return { differences: null };
+  const names = Object.keys(files);
+  const differences = checkDifferences({
+    provenance: JSON.parse(fs.readFileSync(path.join(VENDOR, 'PROVENANCE.v2.json'), 'utf8')),
+    bodies: bodiesOf(VENDOR, names),
+    codes: JSON.parse(fs.readFileSync(CODES_TABLE, 'utf8')),
+    onDisk: Object.fromEntries(names.filter((n) => fs.existsSync(path.join(VENDOR, n))).map((n) => [n, fileRecord(path.join(VENDOR, n))])),
+  }, { provenance, bodies: bodiesOf(outDir, names), codes: { sdkCommit: prov.commit, codes: codeList } });
+  console.log(`check against the committed files: ${differences.length ? `${differences.length} difference(s)` : 'identical'}`);
+  for (const d of differences) console.log(`  ${d}`);
+  return { differences };
 }
 
 // The SDK's error-code table, read from the SOURCE of the commit being vendored (sdk-codes.js), so the engine's pinned copy and the
@@ -295,4 +361,4 @@ function reportPinDifferences(codes) {
   for (const d of diffs) console.log(`    ${d}`);
 }
 
-module.exports = { run, buildV2, moduleLoads, isBuiltin, CORE_FILE, NODE_FILE, CODES_TABLE, codeListText };
+module.exports = { run, buildV2, moduleLoads, isBuiltin, checkDifferences, bodyRecord, CORE_FILE, NODE_FILE, CODES_TABLE, codeListText };

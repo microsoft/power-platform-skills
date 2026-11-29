@@ -29,7 +29,6 @@
   ],
   "constants": [
     "scripts/host/ambient-build-host.js",
-    "scripts/host/ambient-ports.js",
     "scripts/host/engine-build-deps.js",
     "scripts/lib/changed-only-flow.js",
     "scripts/lib/command-state-read.js",

@@ -8,27 +8,47 @@
 //   2. rollup-plugin-dts bundles them into ONE file, inlining every monorepo package so no specifier leaves the file;
 //   3. dts-hygiene.js strips every comment (the SDK's doc comments cite documents outside this repository) and refuses
 //      the output if any comment, external specifier, triple-slash directive or source map survives.
-// The emit directory (.dts-out, gitignored) is removed afterwards; nothing is written outside this folder and vendor/.
+// The emit goes to a scratch folder under the system temp folder, removed afterwards, so two builds never share it; the only
+// file written elsewhere is vendor/'s d.ts (or the outFile a caller names instead: build.js --out and --check).
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { stripComments, dtsProblems, exportedNames } = require('./dts-hygiene.js');
 const { rushFolders } = require('./sdk-package.js');
 const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
 
-const OUT_DIR = path.join(__dirname, '.dts-out');
 const DTS_FILE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.d.ts');
 // The SDK entries whose exports the vendored files carry: the root entry, its ./dataverse and ./node subpaths, and the
 // hosted bundle entry the core file is built from.
 const ENTRIES = ['index', 'dataverse/index', 'node/index', 'hosted/bundleEntry'];
 
 
-function emitDeclarations(ts, sdkRoot, depsDir, folders, sdkName) {
+// TS18003 "No inputs were found in config file": the tsconfig's own include/files are not used (the build names its entries).
+const NO_INPUTS = 18003;
+
+/**
+ * The SDK package's tsconfig, parsed with the chain it extends. A tsconfig that does not parse whole is refused: an `extends` that
+ * cannot be resolved (TS5083, TS6053: a checkout whose packages are not installed) leaves every inherited option out — among them
+ * strictNullChecks, which changes the emitted types (`x?: T` loses its `| undefined`) without any other sign.
+ * @param host the compiler's ts.sys by default; the plugin's vendored compiler has none, so its test passes one
+ * @throws {Error} naming the file and each diagnostic
+ */
+function readSdkTsconfig(ts, file, host = ts.sys) {
+  const fail = (diagnostics) => new Error(`REFUSING the SDK's tsconfig ${file}: ${diagnostics
+    .map((d) => `TS${d.code} ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`).join('; ')} — install the checkout's packages, or build with --commit, which writes the chain it extends`);
+  const parsed = ts.getParsedCommandLineOfConfigFile(file, {}, {
+    ...host, onUnRecoverableConfigFileDiagnostic: (d) => { throw fail([d]); },
+  });
+  const errors = parsed.errors.filter((d) => d.code !== NO_INPUTS);
+  if (errors.length) throw fail(errors);
+  return parsed;
+}
+
+function emitDeclarations(ts, sdkRoot, depsDir, folders, sdkName, OUT_DIR) {
   const sdkDir = path.join(sdkRoot, folders.get(sdkName));
   // The package's own tsconfig (and the base it extends) supplies lib, jsx, strictness and interop flags; the
   // overrides below only turn it into a single declaration-only emit over the whole monorepo, without maps.
-  const parsed = ts.getParsedCommandLineOfConfigFile(path.join(sdkDir, 'tsconfig.json'), {}, {
-    ...ts.sys, onUnRecoverableConfigFileDiagnostic: (d) => { throw new Error(ts.flattenDiagnosticMessageText(d.messageText, '\n')); },
-  });
+  const parsed = readSdkTsconfig(ts, path.join(sdkDir, 'tsconfig.json'));
   // Each monorepo package resolves to its source: `<pkg>` to src/index, `<pkg>/lib/x` and `<pkg>/x` to src/x.
   const paths = {};
   for (const [name, folder] of folders) {
@@ -54,7 +74,7 @@ function emitDeclarations(ts, sdkRoot, depsDir, folders, sdkName) {
   return { diagnostics: diagnostics.length, outFolder: (pkgName) => path.join(OUT_DIR, folders.get(pkgName), 'src') };
 }
 
-async function bundleDeclarations(sdkRoot, folders, outFolder, sdkName) {
+async function bundleDeclarations(sdkRoot, folders, outFolder, sdkName, OUT_DIR) {
   const { rollup } = require('rollup');
   const dts = require('rollup-plugin-dts').default;
   const sdkOut = outFolder(sdkName);
@@ -91,27 +111,27 @@ async function bundleDeclarations(sdkRoot, folders, outFolder, sdkName) {
   return { code: output[0].code, conflicts: [...new Set(conflicts)], warnings };
 }
 
-async function buildDts({ sdkRoot, depsDir, sdkName }) {
+async function buildDts({ sdkRoot, depsDir, sdkName, outFile = DTS_FILE }) {
   const ts = require('typescript');
   const folders = rushFolders(sdkRoot);
   // The name is the key into the monorepo's project list; one the list does not have would otherwise fail as a path error.
   if (!folders.has(sdkName)) throw new Error(`the SDK checkout's rush.json has no project named as its SDK package is (${sdkName})`);
-  fs.rmSync(OUT_DIR, { recursive: true, force: true });
+  const OUT_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'maker-sdk-dts-'));
   try {
-    const emitted = emitDeclarations(ts, sdkRoot, depsDir, folders, sdkName);
-    const bundled = await bundleDeclarations(sdkRoot, folders, emitted.outFolder, sdkName);
+    const emitted = emitDeclarations(ts, sdkRoot, depsDir, folders, sdkName, OUT_DIR);
+    const bundled = await bundleDeclarations(sdkRoot, folders, emitted.outFolder, sdkName, OUT_DIR);
     for (const w of bundled.warnings) console.warn(`  d.ts warning ${w}`);
     // The hygiene check uses the compiler vendored with the plugin, the same one its test uses.
     const vts = loadVendoredTypeScript();
     const text = stripComments(vts, bundled.code);
     const problems = dtsProblems(vts, text);
     if (problems.length) throw new Error(`REFUSING the declarations: ${problems.length} hygiene problem(s):\n  ${problems.slice(0, 20).join('\n  ')}`);
-    fs.writeFileSync(DTS_FILE, text);
+    fs.writeFileSync(outFile, text);
     console.log(`d.ts: tsc ${ts.version} (${emitted.diagnostics} diagnostic(s), not fatal), ${bundled.conflicts.length} name(s) taken from ./dataverse, ${exportedNames(vts, text).length} exported names`);
-    return DTS_FILE;
+    return outFile;
   } finally {
     fs.rmSync(OUT_DIR, { recursive: true, force: true });
   }
 }
 
-module.exports = { buildDts, DTS_FILE };
+module.exports = { buildDts, readSdkTsconfig, DTS_FILE };
