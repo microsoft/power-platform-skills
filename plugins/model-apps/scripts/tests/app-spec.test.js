@@ -1544,3 +1544,15 @@ test('a web resource whose name is not text is a finding, never a throw, under e
   none.webResources = [{ type: 'js', content: '// x' }];
   assert.ok(validateAppSpec(none).errors.includes('a webResource is missing a name'));
 });
+
+// The two other findings a web resource entry can earn on its own: a type the platform has no web resource kind for, and an
+// entry that names nothing to upload.
+test('a web resource of an unknown type, or with no content to upload, is a finding that names it', () => {
+  const s = JSON.parse(JSON.stringify(sample));
+  s.webResources = [{ name: 'new_a.xyz', type: 'xyz', content: 'x' }, { name: 'new_b.js', type: 'js' }, { name: 'new_c.js', type: 'js', content: '// c' }];
+  const { errors } = validateAppSpec(s);
+  assert.ok(errors.some((e) => /^webResource new_a\.xyz: type must be one of \S+\|/.test(e)), JSON.stringify(errors));
+  assert.ok(errors.includes('webResource new_b.js: needs content, contentBase64, or contentPath'), JSON.stringify(errors));
+  assert.ok(!errors.some((e) => /new_c\.js/.test(e)), 'a complete entry earns neither');
+  assert.ok(!errors.some((e) => /new_a\.xyz: needs content|new_b\.js: type must/.test(e)), 'each entry earns only its own');
+});
