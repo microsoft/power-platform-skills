@@ -70,13 +70,22 @@ const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function rushFolders(sdkRoot) {
   const file = path.join(sdkRoot, 'rush.json');
   try {
-    const text = fs.readFileSync(file, 'utf8')
-      .replace(/\/\*[\s\S]*?\*\//g, '')
-      .replace(/^\s*\/\/.*$/gm, '');
-    return new Map(JSON.parse(text).projects.map((p) => [p.packageName, p.projectFolder.replace(/\\/g, '/')]));
+    return parseRushProjects(fs.readFileSync(file, 'utf8'));
   } catch (error) {
     throw new Error(`cannot read the SDK checkout's project list from ${file}: ${error.message}`);
   }
+}
+
+/** The same project list from the text of a rush.json, wherever it was read (a checkout, or `git show <commit>:rush.json`). */
+function parseRushProjects(text) {
+  const json = stripJsonComments(text);
+  return new Map(JSON.parse(json).projects.map((p) => [p.packageName, p.projectFolder.replace(/\\/g, '/')]));
+}
+
+// rush.json and tsconfig files are JSON with comments. Only whole-line `//` comments and `/* … */` blocks are removed — the forms these
+// files use — so a `//` inside a string (a URL) is kept.
+function stripJsonComments(text) {
+  return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 }
 
 /**
@@ -117,4 +126,6 @@ function hostedRedirectFilter(scope) {
   return new RegExp(`^${escapeRe(scope)}/${escapeRe(HOSTED_REDIRECT)}(/.*)?$`);
 }
 
-module.exports = { SDK_FOLDER, SCOPED_STUBS, THIRD_PARTY_STUBS, readSdkPackage, stubFilter, hostedRedirectFilter, rushFolders, checkStubRules };
+module.exports = {
+  SDK_FOLDER, SCOPED_STUBS, THIRD_PARTY_STUBS, readSdkPackage, stubFilter, hostedRedirectFilter, rushFolders, parseRushProjects, stripJsonComments, checkStubRules,
+};
