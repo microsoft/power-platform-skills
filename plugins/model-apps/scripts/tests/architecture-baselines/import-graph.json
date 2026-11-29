@@ -511,8 +511,6 @@
       "scripts/lib/deployed-baseline.js": 2,
       "scripts/lib/detect-browser.js": 3,
       "scripts/lib/download-theme-reads.js": 7,
-      "scripts/lib/engine-node-core.js": 1,
-      "scripts/lib/engine-node-host.js": 8,
       "scripts/lib/engine-node-tokens.js": 5,
       "scripts/lib/entity-provision.js": 4,
       "scripts/lib/exit-cleanup.js": 0,

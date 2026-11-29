@@ -10,7 +10,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { checkEngineLayers, checkEngineGraph, checkHostNodeImports } = require('./helpers/architecture');
+const { checkEngineLayers, checkEngineGraph, checkHostNodeImports, measures } = require('./helpers/architecture');
 
 function tree(files) {
   const root = makeTempDir('engine-layers-');
@@ -366,10 +366,12 @@ test('planted: the old scripts/lib path of a moved host module may re-export it,
   ]);
 });
 
-test('the Node host keeps its old scripts/lib paths, and each is the very module under scripts/host/', () => {
-  for (const name of ['engine-node-core.js', 'engine-node-host.js']) {
-    assert.equal(require(`../lib/${name}`), require(`../host/${name}`), name);
-  }
+// The modules that compose the Node host were made under scripts/host/ and never shipped under scripts/lib/, so no caller, inside the
+// plugin or outside it, can hold an old path to them: an alias there would serve nobody and read as a compatibility promise. (The
+// rule still lets a host module that DOES move leave one, recorded and ratcheted like the engine's: the planted test above.)
+test('the Node host has no scripts/lib path: no leaf alias re-exports a module under scripts/host/', () => {
+  const toHost = Object.keys(measures['leaf-aliases']().groups.aliases).filter((key) => key.split(' -> ')[1].startsWith('scripts/host/'));
+  assert.deepEqual(toHost, []);
 });
 
 // A require cycle inside the ring must not hide a route: each search is its own, so a module met on the way to another is not

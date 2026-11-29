@@ -314,9 +314,9 @@ contract does not take the parser's answer and refuses the URL on every host (`e
 that decodes is valid IDNA the engine does not decide (it would need the parser's Unicode tables): such an input is a
 licensed disagreement marked `verdict: 'host'` and left out of the verdict corpus, so for local runs the verdict is
 Node's, as before; a host with another parser must reproduce the facts corpus, or the engine must bring its own parser,
-before any operation that judges URLs is routed to it. Both modules lived
-under `scripts/lib/` before, and each old path is a leaf alias of the module it moved to (recorded like the engine's
-aliases above). A pure alias of a composition module is part of the ring, so a caller outside it that requires the
+before any operation that judges URLs is routed to it. Neither module has a
+path under `scripts/lib/`: both were made here, so there is no older path to keep working. A composition module that does move
+here from `scripts/lib/` may leave a leaf alias at its old path (recorded like the engine's aliases above). Such an alias is part of the ring, so a caller outside it that requires the
 old path is reported there, and an alias that gains code of its own is reported at its own require.
 `scripts/tests/host-node-conformance.test.js` holds the adapters to the engine's port conformance cases.
 Two more adapters there are not used by any caller yet: `storage` (the SDK's workspace storage in temporary folders that
