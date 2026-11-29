@@ -1,7 +1,7 @@
 'use strict';
 // The names and the file observations the Node sources adapter (./sources.js) compares: how a folder entry's raw name becomes a
 // logical path segment, which names fold together, which segments a Windows volume answers for another entry, and when two
-// lstat/fstat answers are the same file, and the same version of it, and which problem a failed call is. Its callers are ./sources.js and ./source-checks.js (./records-names.js takes WIN_DEVICE).
+// lstat/fstat answers are the same file, and the same version of it, and which problem a failed call is. NOT WIRED: ./sources.js is its only caller (./records-names.js takes WIN_DEVICE).
 const isWin = process.platform === 'win32';
 // Names a Windows volume answers for another entry, or for no file at all: a stream of a file ('a.json:x'), a reserved character,
 // a trailing dot or space (stripped), a device. See https://learn.microsoft.com/windows/win32/fileio/naming-a-file
