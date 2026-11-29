@@ -250,11 +250,26 @@ const MANAGED_ONLY = [
   `${V90}/workflows(${W1})/Microsoft.Dynamics.CRM.RetrieveProcessWithWfomJson`,
   `${V90}/savedqueries(${W1})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name`,
   `${V90}/savedqueryvisualizations(${W1})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name`,
+  `${V90}/customapis(${W1})?$select=customapiid,uniquename`,
+  `${V90}/customapirequestparameters?$select=customapirequestparameterid&$filter=_customapiid_value%20eq%20${W1}`,
+  `${V90}/customapiresponseproperties(${W1})?$select=customapiresponsepropertyid`,
+  `${V90}/RetrieveProvisionedLanguages()`,
+  `${V90}/businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value%20eq%20null&$top=1`,
+  `${V90}/roles?$select=roleid,name,description,ismanaged&$top=5`,
+  `${V90}/roleprivilegescollection?$select=privilegeid,privilegedepthmask`,
+  `${V90}/appmodules(${W1})/appmoduleroles_association?$select=roleid`,
+  `${V90}/EntityDefinitions?$select=LogicalName,Privileges`,
 ];
 
 test('a managed restore\'s reads are refused by a plain app.read policy, local or hosting, and by a managed policy only for what it does not list', () => {
   const { MANAGED_READ_ADDITIONS } = require('../transport/read-policy.js');
-  assert.deepEqual([...MANAGED_READ_ADDITIONS.entitySets], ['connectionreferences', 'environmentvariabledefinitions', 'environmentvariablevalues']);
+  assert.deepEqual([...MANAGED_READ_ADDITIONS.entitySets], [
+    'businessunits', 'connectionreferences', 'customapirequestparameters', 'customapiresponseproperties', 'customapis',
+    'environmentvariabledefinitions', 'environmentvariablevalues', 'roleprivilegescollection', 'roles',
+  ]);
+  assert.deepEqual(Object.keys(MANAGED_READ_ADDITIONS.unboundFunctions), ['RetrieveProvisionedLanguages']);
+  assert.deepEqual(JSON.parse(JSON.stringify(MANAGED_READ_ADDITIONS.rowNavigations)), { appmodules: ['appmoduleroles_association'] });
+  assert.deepEqual({ ...MANAGED_READ_ADDITIONS.metadata }, { entityDefinitions: true });
   assert.deepEqual(Object.keys(MANAGED_READ_ADDITIONS.boundFunctions).sort(), ['Microsoft.Dynamics.CRM.RetrieveProcessWithWfomJson', 'Microsoft.Dynamics.CRM.RetrieveUnpublished']);
   const managed = createReadPolicy({ origin: ORIGIN, operation: 'app.read', makeError: refusal, profile: 'local', managed: true });
   for (const profile of ['local', 'hosting']) {
@@ -270,12 +285,18 @@ test('a managed restore\'s reads are refused by a plain app.read policy, local o
   }
   // What a plain download reads, a managed one still reads.
   for (const [url, headers] of WIRE) assert.doesNotThrow(() => managed.admitSend(null, send(url, { headers: { ...SIGNED, ...headers } })), url);
-  // Not listed, so refused: a store family no managed case reads yet (custom APIs, duplicate-detection rules, a persona's role), a
-  // listed function bound to a set it is not listed for, or called in the other form, and a write still.
+  // Not listed, so refused: a store family no managed case reads (duplicate-detection rules, a privilege's name), a navigation of a
+  // listed set or of another row, a listed set's navigation unkeyed, the table collection with anything after it, a listed function
+  // bound to a set it is not listed for, called in the other form or with parameters, and a write still.
   const unlisted = [
-    `${V90}/customapis?$select=uniquename`,
+    `${V90}/customapis(${W1})/CustomAPIRequestParameters`,
+    `${V90}/RetrieveProvisionedLanguages(Language='1033')`,
+    `${V90}/privileges?$select=privilegeid,name`,
+    `${V90}/appmodules/appmoduleroles_association`,
+    `${V90}/systemforms(${W1})/appmoduleroles_association`,
+    `${V90}/appmodules(${W1})/appmodulecomponents`,
+    `${V90}/EntityDefinitions/Attributes`,
     `${V90}/duplicaterules?$select=name`,
-    `${V90}/roles(${W1})?$select=name`,
     `${V90}/roles(${W1})/roleprivileges_association?$select=name`,
     `${V90}/workflows(${W1})/Microsoft.Dynamics.CRM.RetrieveProcessWithWfomJson()`,
     `${V90}/workflows/Microsoft.Dynamics.CRM.RetrieveProcessWithWfomJson`,

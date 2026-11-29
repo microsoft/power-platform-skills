@@ -19,7 +19,7 @@ const NONE = { restored: [], stale: [] };
 test('every managed case is recorded, names the store as <store>, and its store is copied into the work folder', () => {
   const managed = Object.keys(CASES).filter((name) => name.startsWith('managed-'));
   assert.deepEqual(managed.sort(), [
-    'managed-bpf', 'managed-configuration', 'managed-dashboard', 'managed-flag-alone', 'managed-form', 'managed-fragments', 'managed-rule',
+    'managed-bpf', 'managed-configuration', 'managed-custom-api', 'managed-dashboard', 'managed-flag-alone', 'managed-form', 'managed-fragments', 'managed-persona', 'managed-rule',
     'managed-stale-form', 'managed-stale-view', 'managed-store-changed', 'managed-unusable', 'managed-views-charts',
   ]);
   for (const name of managed.filter((n) => n !== 'managed-flag-alone')) {
@@ -46,6 +46,14 @@ test('a proved declaration of each family is restored, and only its own family',
   }
   // Today a restored rule is still counted among what the download does not round-trip.
   assert.match(text(golden('managed-rule').stderr), /NOTE: this download does not reconstruct[^\n]*businessRules/);
+  // A flow whose securityRoles name a persona is restored with that persona, proved from the role the build made for it.
+  const roled = answer('managed-persona');
+  assert.equal(golden('managed-persona').exit, 0);
+  assert.deepEqual(roled.managedBpfs, { restored: ['contoso_item/Item flow'], stale: [], personas: [{ name: 'Dispatcher', flows: ['contoso_item/Item flow'] }] });
+  assert.match(text(golden('managed-persona').stderr), /NOTE: persona 'Dispatcher' was written from its role as it is now/);
+  const roledSpec = JSON.parse(golden('managed-persona').files['out/app-spec.json'].text);
+  assert.deepEqual(roledSpec.personas.map((p) => p.persona), ['Dispatcher']);
+  assert.deepEqual(roledSpec.businessProcessFlows.map((f) => f.securityRoles), [{ personas: ['Dispatcher'] }]);
 });
 
 test('protected configuration is restored without its values, defaults or connection, and says so', () => {
@@ -60,6 +68,12 @@ test('protected configuration is restored without its values, defaults or connec
   assert.match(stderr, /NOTE: managed connection reference contoso_sp was restored without connection:/);
   const spec = golden('managed-configuration').files['out/app-spec.json'].text;
   for (const secret of ['https://value.contoso.example', 'https://default.contoso.example', 'contoso-connection-1']) assert.ok(!spec.includes(secret), secret);
+  // A Custom API is restored whole, its request parameter and response property included.
+  const api = answer('managed-custom-api');
+  assert.equal(golden('managed-custom-api').exit, 0);
+  assert.deepEqual(api.managedCustomApis, { restored: ['contoso_ping'], omitted: [] });
+  const apiSpec = JSON.parse(golden('managed-custom-api').files['out/app-spec.json'].text);
+  assert.deepEqual(apiSpec.customApis.map((a) => [a.uniqueName, a.requestParameters.map((p) => p.uniqueName), a.responseProperties.map((p) => p.uniqueName)]), [['contoso_Ping', ['In'], ['Out']]]);
 });
 
 test('a declaration edited after its proof is left out with a warning, and the rest is still restored', () => {
@@ -103,12 +117,18 @@ test('a store that changes while read, or is not a store, fails the download bef
 test('the managed read targets are exactly the ones the managed goldens read beyond a plain download', () => {
   const { readShapeRefusal, MANAGED_READ_ADDITIONS } = require('../../engine/transport/read-policy.js');
   const origin = 'https://contoso.crm.dynamics.com';
-  const added = new Map([...MANAGED_READ_ADDITIONS.entitySets, ...Object.keys(MANAGED_READ_ADDITIONS.boundFunctions)].map((target) => [target, []]));
-  // The target a request names: the bound function it calls, else the entity set it reads.
+  const added = new Map([
+    ...MANAGED_READ_ADDITIONS.entitySets, ...Object.keys(MANAGED_READ_ADDITIONS.boundFunctions), ...Object.keys(MANAGED_READ_ADDITIONS.unboundFunctions),
+    ...Object.entries(MANAGED_READ_ADDITIONS.rowNavigations).flatMap(([set, navigations]) => navigations.map((n) => `${set}/${n}`)),
+    ...(MANAGED_READ_ADDITIONS.metadata.entityDefinitions ? ['EntityDefinitions'] : []),
+  ].map((target) => [target, []]));
+  // The target a request names: the bound function it calls, else the navigation of a row it reads (`<set>/<navigation>`), else the
+  // entity set (or EntityDefinitions) it reads.
   const target = (url) => {
     const path = new URL(url).pathname.replace(/^\/api\/data\/v9\.\d\//, '');
     const call = /\/(Microsoft\.Dynamics\.CRM\.\w+)(?:\(\))?$/.exec(path);
-    return call ? call[1] : /^\w+/.exec(path)[0];
+    const navigation = /^(\w+)\([^)]*\)\/(\w+)$/.exec(path);
+    return call ? call[1] : navigation ? `${navigation[1]}/${navigation[2]}` : /^\w+/.exec(path)[0];
   };
   for (const name of Object.keys(CASES).filter((n) => n.startsWith('managed-'))) {
     for (const line of golden(name).requests) {

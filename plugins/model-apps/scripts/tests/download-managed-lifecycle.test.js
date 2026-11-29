@@ -66,9 +66,9 @@ async function builtLifecycle(spec, orgOptions = {}, buildOptions = {}) {
       await main({
         argv: ['--env', org.origin, '--app', appUniqueName(spec), '--out', out, ...(managed ? ['--include-managed', '--managed-manifest', store] : [])],
         stderr: { write: (t) => { said.push(String(t)); return true; } }, exit: () => {}, emitResult: (ok, payload) => { emitted = { ok, payload }; },
-        // The plain download reads through the engine, over the fake's socket as the command line's run does; the managed one keeps its
-        // own read, through the harness's client.
-        preflightAuth: async () => ({ ok: true }), ...(managed ? { httpClient: harness.client } : { transport: harness.commandLineTransport() }),
+        // Both downloads read through the engine, over the fake's socket as the command line's run does: the managed restore reads
+        // through the run's own read session.
+        preflightAuth: async () => ({ ok: true }), transport: harness.commandLineTransport(),
         ...(connections ? { connections: async () => connections.map((c) => ({ ...c })) } : {}),
       });
     } finally {

@@ -131,21 +131,41 @@ const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 // widened only when it is made for a managed LOCAL app.read (createReadPolicy `managed`). Each one is a target a managed download
 // golden requests (scripts/tests/download-oracle-managed.test.js holds the list to them both ways):
 //   connectionreferences, environmentvariabledefinitions, environmentvariablevalues   managed-configuration
+//   customapis, customapirequestparameters, customapiresponseproperties              managed-custom-api
+//   RetrieveProvisionedLanguages() (unbound, no parameters; the Custom API label proof) managed-custom-api
+//     https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/retrieveprovisionedlanguages
 //   RetrieveUnpublished bound to a view or a chart row   managed-views-charts, managed-stale-view, managed-store-changed
 //   RetrieveProcessWithWfomJson bound to a workflow row  managed-rule
-// A store family no golden reads yet (custom APIs, duplicate-detection rules, a persona's role privileges) is NOT listed: a managed
-// run that reaches one is refused, never admitted unseen. RetrieveProcessWithWfomJson is sent with no parentheses
+//   businessunits, roles, roleprivilegescollection       managed-persona (a flow's securityRoles persona, proved from its role)
+//   appmodules(<id>)/appmoduleroles_association          managed-persona (whether the app is associated with the role)
+//   EntityDefinitions, no key (every table's privileges)  managed-persona
+// A duplicate-detection rule is never restored, so its restore reads none. A persona refused for a privilege no table carries
+// reads that privilege's name (`privileges`) for its refusal; no golden reaches it, so it is NOT listed, and such a run is refused
+// whole rather than read unseen. RetrieveProcessWithWfomJson is sent with no parentheses
 // (`workflows(<id>)/Microsoft.Dynamics.CRM.RetrieveProcessWithWfomJson`), so it is listed `bare`, and admitted only in that form.
 const MANAGED_READ_ADDITIONS = Object.freeze({
-  entitySets: Object.freeze(['connectionreferences', 'environmentvariabledefinitions', 'environmentvariablevalues']),
+  entitySets: Object.freeze([
+    'businessunits', 'connectionreferences', 'customapirequestparameters', 'customapiresponseproperties', 'customapis',
+    'environmentvariabledefinitions', 'environmentvariablevalues', 'roleprivilegescollection', 'roles',
+  ]),
+  // <set>(<id>)/<navigation>: a collection-valued navigation of one row, any read query options. app.read reads none.
+  rowNavigations: freezeAll({ appmodules: ['appmoduleroles_association'] }),
+  // EntityDefinitions with no key and nothing after it: every table's definition, as the query options select.
+  metadata: Object.freeze({ entityDefinitions: true }),
   boundFunctions: Object.freeze({
     'Microsoft.Dynamics.CRM.RetrieveUnpublished': freezeAll({ binding: 'row', sets: ['savedqueries', 'savedqueryvisualizations'] }),
     'Microsoft.Dynamics.CRM.RetrieveProcessWithWfomJson': freezeAll({ binding: 'row', sets: ['workflows'], bare: true }),
+  }),
+  unboundFunctions: Object.freeze({
+    RetrieveProvisionedLanguages: Object.freeze({ parameters: Object.freeze([]), required: 0 }),
   }),
 });
 const MANAGED_READ_TARGETS = Object.freeze({
   ...APP_READ_TARGETS,
   entitySets: Object.freeze([...APP_READ_TARGETS.entitySets, ...MANAGED_READ_ADDITIONS.entitySets].sort()),
+  rowNavigations: MANAGED_READ_ADDITIONS.rowNavigations,
+  metadata: Object.freeze({ ...APP_READ_TARGETS.metadata, ...MANAGED_READ_ADDITIONS.metadata }),
+  unboundFunctions: Object.freeze({ ...APP_READ_TARGETS.unboundFunctions, ...MANAGED_READ_ADDITIONS.unboundFunctions }),
   boundFunctions: Object.freeze({
     ...APP_READ_TARGETS.boundFunctions,
     ...Object.fromEntries(Object.entries(MANAGED_READ_ADDITIONS.boundFunctions).map(([name, added]) => [name, own(APP_READ_TARGETS.boundFunctions, name)
@@ -199,6 +219,7 @@ const SESSION_SETTINGS = Object.freeze({
 function metadataRefusal(first, rest, path, { metadata }) {
   const refusal = `'${path}' is not a metadata read this operation sends`;
   if (first === 'GlobalOptionSetDefinitions') return metadata.globalOptionSets && rest.length === 0 ? null : refusal;
+  if (first === 'EntityDefinitions') return metadata.entityDefinitions === true && rest.length === 0 ? null : refusal;
   const byName = first.startsWith('EntityDefinitions(') && BY_LOGICAL_NAME.test(first.slice('EntityDefinitions'.length));
   if (!byName && !ENTITY_BY_ID.test(first)) return refusal;
   if (rest.length === 0) return null;
@@ -244,6 +265,7 @@ function pathRefusal(path, targets) {
     if (rest.length === 0) return null;
     if (rest.length === 1) {
       const call = FUNCTION_SEGMENT.exec(rest[0]);
+      if (!call && keyed && own(targets, 'rowNavigations') && own(targets.rowNavigations, set) && targets.rowNavigations[set].includes(rest[0])) return null;
       // A function listed `bare` is admitted only as sent with no parentheses, every other only with empty ones (MANAGED_READ_ADDITIONS).
       const name = call ? (call[2] === '' ? call[1] : null) : rest[0];
       const listed = name !== null && own(targets.boundFunctions, name) ? targets.boundFunctions[name] : null;

@@ -69,12 +69,11 @@ const THEMED_READ_SURFACE = Object.freeze({
 });
 // The teardown preview's surface (TEARDOWN_PLAN_SURFACE) is defined with its reads, in teardown-read-shapes.js.
 // What the explicit managed download's restore (scripts/lib/declared-*-io.js) uses besides app.read's own: `getArtifact`, the
-// workspace copy of a declaration it has just fetched, which it proves against the store. Handed only to a session made for a
-// managed LOCAL app.read (gates/session-root.js `managed`); the reads it sends are held to read-policy.js's managed targets. A
-// persona's role proof (`getEntityPrivileges`, lib/persona-restore.js) is not on it: no managed case reads one, so a store that
-// names one is refused rather than read unseen.
+// workspace copy of a declaration it has just fetched, which it proves against the store, and `getEntityPrivileges`, a table's
+// privileges, which a persona's role proof reads (lib/persona-restore.js; the managed-persona golden). Handed only to a session made
+// for a managed LOCAL app.read (gates/session-root.js `managed`); the reads they send are held to read-policy.js's managed targets.
 const MANAGED_READ_SURFACE = Object.freeze({
-  members: Object.freeze([...READ_MODEL_APP_SURFACE.members, 'getArtifact']),
+  members: Object.freeze([...READ_MODEL_APP_SURFACE.members, 'getArtifact', 'getEntityPrivileges']),
   dataverse: READ_MODEL_APP_SURFACE.dataverse,
 });
 const APPROVED_SURFACES = Object.freeze([READ_MODEL_APP_SURFACE, THEMED_READ_SURFACE, TEARDOWN_PLAN_SURFACE, MANAGED_READ_SURFACE]);
@@ -99,6 +98,7 @@ const ARGUMENT_SHAPES = Object.freeze({
   resolveArtifact: Object.freeze([TEXT, OPTIONS]),
   getAppTheme: Object.freeze([TEXT]),
   getArtifact: Object.freeze([TEXT, TEXT]),
+  getEntityPrivileges: Object.freeze([TEXT]),
   apiUrl: Object.freeze([TEXT]),
   get: Object.freeze([TEXT, OPTIONS]),
   getAbsolute: Object.freeze([TEXT, OPTIONS]),

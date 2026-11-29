@@ -58,6 +58,7 @@ function fakeSdkFactory(order, behaviour = {}) {
       getSolution: tracked(async () => ({})),
       // The workspace copy a managed restore proves (read-only-session.js MANAGED_READ_SURFACE); sends nothing.
       getArtifact: tracked(async (kind, id) => ({ kind, id })),
+      getEntityPrivileges: tracked(async (table) => ({ table, privileges: [] })),
       createRecord: (set, body) => client.post(`${instanceUrl}/api/data/v9.2/${set}`, body),
       dataverse: {
         get: (path) => client.get(`${instanceUrl}${path}`),
