@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const crypto = require('node:crypto');
 const { decodeUtf8Fatal, encodeUtf8 } = require('../../engine/pages/utf8.js');
-const { sha256Hex } = require('../../engine/pages/sha256.js');
+const { sha256Hex } = require('../../engine/support/sha256.js');
 const { typescriptFromScript } = require('../../engine/pages/typescript-script.js');
 const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
 

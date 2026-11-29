@@ -1,0 +1,135 @@
+'use strict';
+// One route: what still stands between the plugin and one construction per operation — the old (ambient) build route's names, the
+// places that build their own SDK or HTTP client, the two-argument build body, the hosts' importers and the recordings replayed on the
+// old route — measured from the code and the committed recordings, against architecture-baselines/one-route.json.
+//
+// WHY NOT A RATCHET IN architecture.js: the ratchets lower their own baselines (`--lower`). This list is the work left to remove the old
+// route, so a number that falls is edited out of the JSON by the change that removed it, by hand, where a reviewer sees what went. Every
+// group may only shrink: a new key or a higher number fails; a lower number or a key gone fails too, until the JSON says so.
+//
+// It also holds the read / write table of the transport-only entry scripts: the ones that send on the Node socket (they require
+// host/node-transport.js) and are not one of the four engine operations. They have no old module to delete; a script that writes is
+// listed with the line that writes (its `site`), and the list of writers may only shrink. A script listed as a reader is held to that by
+// transport-entry-socket.test.js, which runs its recorded cases under the dispatch spy.
+const fs = require('node:fs');
+const path = require('node:path');
+const arch = require('./architecture.js');
+
+const BASELINE = path.join(__dirname, '..', 'architecture-baselines', 'one-route.json');
+
+// Production sources: the entry scripts, scripts/host and scripts/lib (architecture.js SKIP_DIRS leaves out tests and the vendored
+// bundles, which are not authored here), the engine without its tests, and the hooks.
+function productSources(root) {
+  return [
+    ...arch.listSources(path.join(root, 'scripts')),
+    ...arch.listSources(path.join(root, 'engine'), arch.ENGINE_SKIP_DIRS),
+    ...arch.listSources(path.join(root, 'hooks')),
+  ].map((abs) => ({ abs, rel: path.relative(root, abs).split(path.sep).join('/') }));
+}
+
+// The old route's names. A module name is matched inside a string (a require spec, a path in a message); the rest as identifiers.
+const OLD_MODULES = ['ambient-build-host', 'ambient-ports'];
+const OLD_NAMES = new Set(['makeAmbientBuild', 'ambientBuildHost', 'ambientPorts', 'selectBuildHost', 'runOlder', 'olderPlan', 'legacyRead', 'LEGACY_ONLY_SEAMS']);
+const CONSTRUCTORS = new Set(['createMakerSdk', 'createAzHttpClient']);
+const BODY_CALLS = new Set(['buildModelApp', 'teardownModelApp']);
+// The two-argument build body is defined in these two; any other reference is a caller that hands it an SDK.
+const BODY_HOMES = new Set(['scripts/lib/sdk-build.js', 'scripts/lib/sdk-build-entry.js']);
+const HOSTS = ['scripts/host/engine-build-host.js', 'scripts/host/ambient-build-host.js'];
+const ENGINE_ENTRIES = new Set(['scripts/build-model-app.js', 'scripts/download-model-app.js', 'scripts/teardown-model-app.js', 'scripts/verify-model-app.js']);
+const NODE_TRANSPORT = /^\.\/host\/node-transport(?:\.js)?$/;
+const WRITE_ROOT = 'engine/gates/write-root.js';
+
+const isPunct = (tok, value) => !!tok && tok.type === 'punct' && tok.value === value;
+const isText = (tok) => !!tok && (tok.type === 'string' || tok.type === 'template' || tok.type === 'template-head');
+const bump = (group, key) => { group[key] = (group[key] || 0) + 1; };
+
+// A call `name(`, not its definition `function name(` (a method shorthand `name(…) {` at a class or object is not written in these files).
+const isCall = (tokens, k) => isPunct(tokens[k + 1], '(') && !(tokens[k - 1] && tokens[k - 1].type === 'name' && tokens[k - 1].value === 'function');
+
+function scanTokens(rel, tokens, groups) {
+  tokens.forEach((t, k) => {
+    if (isText(t)) for (const name of OLD_MODULES) if (String(t.value).includes(name)) bump(groups.oldRouteNames, `${rel} ${name}`);
+    if (t.type !== 'name' && !isText(t)) return;
+    // `route: 'ambient'` (and `'route': 'ambient'`): the old route named to a selector.
+    if (t.value === 'route' && isPunct(tokens[k + 1], ':') && isText(tokens[k + 2]) && tokens[k + 2].value === 'ambient') bump(groups.oldRouteNames, `${rel} route: 'ambient'`);
+    if (t.type !== 'name') return;
+    if (OLD_NAMES.has(t.value)) bump(groups.oldRouteNames, `${rel} ${t.value}`);
+    if (CONSTRUCTORS.has(t.value) && isCall(tokens, k)) bump(groups.construction, `${rel} ${t.value}`);
+    if (t.value === 'runSdkBuild' && !BODY_HOMES.has(rel)) bump(groups.bodyEntry, `${rel} runSdkBuild`);
+    if (BODY_CALLS.has(t.value) && isCall(tokens, k)) bump(groups.bodyEntry, `${rel} ${t.value}(`);
+  });
+}
+
+// Each committed route-oracle recording replayed on the old route, by operation: a recording of the build command line that names no
+// route of its own (record-route-oracle.js buildRouteOf) is replayed with the ambient preload.
+function ambientRecordings() {
+  const { buildRouteOf } = require('../record-route-oracle.js');
+  const root = require('./recordings-dir.js').recordingsDir('route-oracle');
+  const out = {};
+  for (const operation of fs.readdirSync(root).filter((name) => fs.statSync(path.join(root, name)).isDirectory()).sort()) {
+    for (const file of fs.readdirSync(path.join(root, operation)).filter((name) => name.endsWith('.jsonl'))) {
+      const text = fs.readFileSync(path.join(root, operation, file), 'utf8');
+      const header = JSON.parse(text.slice(0, text.indexOf('\n')));
+      if (header.source.entry === 'scripts/build-model-app.js' && buildRouteOf(header) === undefined) bump(out, operation);
+    }
+  }
+  return out;
+}
+
+/** Everything one-route.json holds, measured from the plugin at `root`. */
+function measureOneRoute(root = arch.PLUGIN_ROOT) {
+  const groups = { oldRouteNames: {}, construction: {}, bodyEntry: {}, hostImporters: {} };
+  const transportOnly = {};
+  for (const { abs, rel } of productSources(root)) {
+    const src = fs.readFileSync(abs, 'utf8');
+    scanTokens(rel, arch.tokenize(src), groups);
+    if (/^scripts\/[^/]+\.js$/.test(rel) && !ENGINE_ENTRIES.has(rel) && arch.scanSource(src).requires.some((r) => NODE_TRANSPORT.test(r.spec))) transportOnly[rel] = true;
+  }
+  const graph = arch.buildGraph(root);
+  for (const node of graph.values()) for (const host of HOSTS) if (node.edges.has(host)) groups.hostImporters[`${host} <- ${node.key}`] = 1;
+  // Whether each transport-only script reaches the engine's write gate at all (a writer that does is on its way to being gated).
+  for (const rel of Object.keys(transportOnly)) transportOnly[rel] = { reachesWriteRoot: arch.closureOf(graph, rel).has(WRITE_ROOT) };
+  return { groups: { ...groups, ambientRecordings: ambientRecordings() }, transportOnly };
+}
+
+function readOneRoute(file = BASELINE) {
+  return JSON.parse(fs.readFileSync(file, 'utf8'));
+}
+
+/**
+ * Compares a measurement with the baseline: { worse, stale }. `worse`: a new key or a higher number, a transport-only script the table
+ * does not list, a reader that now writes, or a cited write site the script no longer holds. `stale`: what got better and must be taken
+ * out of the JSON by hand.
+ */
+function compareOneRoute(measured, baseline, root = arch.PLUGIN_ROOT) {
+  const worse = [];
+  const stale = [];
+  for (const [group, values] of Object.entries(measured.groups)) {
+    const base = baseline.groups[group] || {};
+    for (const [key, value] of Object.entries(values)) {
+      if (!(key in base)) worse.push(`${group} › ${key}: ${value} (new)`);
+      else if (value > base[key]) worse.push(`${group} › ${key}: ${base[key]} -> ${value}`);
+      else if (value < base[key]) stale.push(`${group} › ${key}: ${base[key]} -> ${value}`);
+    }
+    for (const key of Object.keys(base)) if (!(key in values)) stale.push(`${group} › ${key}: gone (was ${base[key]})`);
+  }
+  for (const group of Object.keys(baseline.groups)) if (!(group in measured.groups)) worse.push(`${group}: no longer measured`);
+  const table = baseline.transportOnly || {};
+  for (const [rel, fact] of Object.entries(measured.transportOnly)) {
+    const row = table[rel];
+    if (!row) { worse.push(`transportOnly › ${rel}: a transport-only entry script the table does not list (add it as R or W, with its evidence)`); continue; }
+    if (row.reachesWriteRoot !== fact.reachesWriteRoot) (fact.reachesWriteRoot ? stale : worse).push(`transportOnly › ${rel}: reachesWriteRoot ${row.reachesWriteRoot} -> ${fact.reachesWriteRoot}`);
+    if (row.mode === 'W') {
+      const src = fs.readFileSync(path.join(root, rel), 'utf8');
+      if (!row.site || !src.includes(row.site)) worse.push(`transportOnly › ${rel}: its write site is not in the script any more: ${row.site}`);
+    } else if (row.mode !== 'R') worse.push(`transportOnly › ${rel}: mode is R or W, not ${row.mode}`);
+  }
+  for (const rel of Object.keys(table)) if (!(rel in measured.transportOnly)) stale.push(`transportOnly › ${rel}: no longer a transport-only entry script`);
+  return { worse, stale };
+}
+
+const readers = (baseline = readOneRoute()) => Object.keys(baseline.transportOnly).filter((rel) => baseline.transportOnly[rel].mode === 'R');
+
+module.exports = { BASELINE, measureOneRoute, readOneRoute, compareOneRoute, readers, ENGINE_ENTRIES, HOSTS };
+
+if (require.main === module) process.stdout.write(`${JSON.stringify(measureOneRoute(), null, 2)}\n`);

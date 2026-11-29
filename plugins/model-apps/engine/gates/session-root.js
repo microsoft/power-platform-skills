@@ -4,7 +4,7 @@
 // An operation declares the session families it needs; the root admits the declaration, opens each family, hands the operation
 // what it may use, and closes everything once the operation is done, failed or cancelled, or once opening failed halfway.
 //
-//   admit     before ANY I/O (PORTS §8): the declaration is snapshot once into frozen own data (an accessor, an inherited or symbol
+//   admit     before ANY I/O: the declaration is snapshot once into frozen own data (an accessor, an inherited or symbol
 //             key, an unknown key or a non-plain object is refused, and nothing is read twice), and judged from the admission
 //             table (engine/ports/requirements.js): the operation is a known one, its facts are its admission facts, its profile is
 //             the host's, every capability it needs is offered (SESSION_CAPABILITY_UNAVAILABLE), each family's storage purpose is

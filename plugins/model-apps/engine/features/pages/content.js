@@ -74,7 +74,7 @@ function bindingOf(value, label) {
 // caller that keeps this hash with a publish it saw take effect (the build does, in its workspace: lib/page-publish-records.js) hands it back as `publishedFingerprint`, and an update
 // that finds the page already holding this content publishes it only if that hash is not the content's. The prefix is the definition's version: a later definition makes every earlier
 // hash unequal, and an unequal hash costs one publish, nothing worse. `hash`: the SHA-256 (text → lower-case hex) to name it with — a host's own where it has no Node
-// crypto (engine/pages/sha256.js); the engine's (engine/support/sha256.js) otherwise, the same function.
+// crypto (engine/support/sha256.js, loaded in that host's realm); the engine's otherwise, the same function.
 function contentFingerprint(fields, hash = defaultSha256) {
   const content = {};
   for (const key of ['source', 'name', 'dataSources', 'model', 'connectorBindings', 'actionBindings']) if (fields[key] !== undefined) content[key] = fields[key];

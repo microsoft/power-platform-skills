@@ -670,11 +670,6 @@ const ENGINE_GRAPH_RULES = Object.freeze({
   // never on a folder that a port answer could then reach.
   ports: { tier: 0, requiresInTier: ['support'], why: 'the port definitions and their shape checkers, which require one another and the support helpers' },
   // Side folders. What each requires today is what it may require.
-  journal: {
-    requires: ['journal', 'contract', 'ports', 'support'],
-    requiredBy: ['operations'],
-    why: 'the run journal over the journal port: it requires the contract, the port and support, and only an operation writes a run through it',
-  },
   pages: {
     requires: ['pages', 'support'],
     requiredBy: ['features', ...ENGINE_FAMILIES, 'operations'],

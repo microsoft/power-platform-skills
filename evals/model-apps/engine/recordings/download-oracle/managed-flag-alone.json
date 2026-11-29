@@ -1,0 +1,20 @@
+{
+  "case": "managed-flag-alone",
+  "argv": [
+    "download-model-app.js",
+    "--env",
+    "https://contoso.crm.dynamics.com",
+    "--app",
+    "<app>",
+    "--out",
+    "out",
+    "--include-managed"
+  ],
+  "exit": 1,
+  "stdout": "",
+  "stderr": "✗ --include-managed and --managed-manifest <file> are given together: --include-managed names what to restore, --managed-manifest the binding store it is restored from\nUsage: node download-model-app.js --env <url> --app <appId|uniqueName|displayName> --out <dir> [--allow-lossy-download] [--reset-page-keys] [--language-code <lcid>] [--include-capabilities] [--include-managed --managed-manifest <managed binding store file>]\n",
+  "files": {},
+  "headerSets": {},
+  "requests": [],
+  "sockets": []
+}

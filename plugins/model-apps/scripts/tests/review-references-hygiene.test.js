@@ -87,7 +87,8 @@ const FINDING_NUMBER = /\b[Ff]indings?\s+#?\d{1,2}[a-z]?\b/;
 
 // scope 'any': every line. scope 'prose': comments and Markdown prose only (a Markdown code fence is data). scope 'note': what a person wrote for a
 // reader and nothing a program reads — prose, the title literal of a test, the message of an assertion or of a skip (found by its position among the
-// call's arguments) — never the data on the same line. scope 'title': the title literal of a test alone. A comment, a title and a message are found in
+// call's arguments) — never the data on the same line. scope 'code-note': the same, in a file read token by token only — a comment, a test title or a message
+// in JavaScript, TypeScript or JSON — and never Markdown prose, where a review is as often a subject of the product. scope 'title': the title literal of a test alone. A comment, a title and a message are found in
 // JavaScript, TypeScript and JSON by `readSource`, so the text of a string or a template is never one. A pattern with `inFile` applies only in a file
 // in which the pattern it names flags something: a rule about the numbered titles under a heading needs the heading.
 const PATTERNS = [
@@ -261,6 +262,18 @@ const PATTERNS = [
     bad: ['// a reviewer pointed out the gap', '// the reviewer caught a prefix-only match'],
   },
   {
+    name: 'review-possessive',
+    scope: 'code-note',
+    why: 'cases credited to a review or a reviewer: "the review\'s counterexamples", "the reviewer\'s probe", "the streams of the security review". Describe the cases themselves; who raised them is not something this repository holds. Only what a person wrote about the code is read: a review or a reviewer in a spec, a prompt or a guide is a subject of the product. "found by adversarial review" is not flagged, nor is a review that is a product file ("the review\'s heading").',
+    re: /\b[Tt]he\s+(?:\w+\s+)?review(?:er)?\\?'s\s+(?:(?:one|two|three|own|pinned|Retry-After)\s+)?(?:inputs?|keys?|cases?|(?:counter)?examples?|probes?|answers?|findings?|points?|objections?|one|two|three)\b|\b(?:of|from|by|in)\s+the\s+(?:security|design|code)\s+review\b/,
+    bad: [
+      "// The review's counterexamples: each passes the POSIX-only check",
+      "test('the review\\'s pinned answers: a foreign array', () => {});",
+      "// The refusals are the reviewer's probes: the transport is asked once more",
+      '//   - the adversarial streams of the security review, one by one.',
+    ],
+  },
+  {
     name: 'review-round',
     scope: 'any',
     why: 'a count of review rounds: "Round-2 hardening", "review round", "rounds of adversarial review", "second review round". The word "round-trip" is not flagged.',
@@ -410,6 +423,14 @@ const PATTERNS = [
 
 // Text that must stay unflagged; each entry is [file name, text]. Most are real lines of this plugin.
 const LEGITIMATE = [
+  // A review, or a reviewer, as a subject of the product or of a guide — in data and in Markdown prose — and the two wordings the rule about credited cases leaves alone.
+  ['a.json', '{ "description": "Tracks the reviewer\'s findings for each inspection" }'],
+  ['a.md', "- Show the reviewer's cases in a grid"],
+  ['a.json', '{ "prompt": "Summarize the outcome of the design review of each project" }'],
+  ['a.md', 'Does the diff keep the checks in the code review guide?'],
+  ['a.md', 'Requested by the security review board'],
+  ['a.js', '// two platform facts, both found by adversarial review and measured against the service'],
+  ['a.js', "// the id is replaced wherever it appears: the plan's folder, its files, the review's heading"],
   ['a.js', '// found in review: the lookup returned the wrong row'],
   ['a.js', '// an adversarial review caught the prefix-only match'],
   ['a.js', '// design §13.1 and Rule 15 apply; see Step 5'],
@@ -759,7 +780,7 @@ function noteOf(prose, title, messages) {
 }
 
 function matches(p, row) {
-  const subject = p.scope === 'any' ? row.line : p.scope === 'note' ? row.note : p.scope === 'title' ? row.title : row.prose;
+  const subject = p.scope === 'any' ? row.line : p.scope === 'note' ? row.note : p.scope === 'code-note' ? row.codeNote : p.scope === 'title' ? row.title : row.prose;
   if (subject === null) return false;
   return p.re.test(p.strip ? subject.replace(p.strip, ' ') : subject);
 }
@@ -774,7 +795,8 @@ function scanText(file, text) {
     if (markdown && /^\s*(?:```|~~~)/.test(line)) inFence = !inFence;
     const prose = source ? (source.prose.get(index) ?? null) : proseOf(file, line, inFence);
     const title = markdown ? null : source ? (source.titles.get(index) ?? null) : titleOf(line);
-    return { line, index, prose, note: noteOf(prose, title, source ? source.messages.get(index) : null), title };
+    const note = noteOf(prose, title, source ? source.messages.get(index) : null);
+    return { line, index, prose, note, codeNote: source ? note : null, title };
   });
   const hits = [];
   const flagged = new Set();

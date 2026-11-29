@@ -141,7 +141,7 @@ test('a key segment the folder would reinterpret, and text that is not a string,
 
 test('a key is read once into an owned snapshot: nothing the caller hangs on the array is consulted afterwards', async () => {
   const memory = createMemoryStorage(ROOMY);
-  // The review's two: an own 'join' that is not a function, and one that names another key.
+  // Two cases: an own 'join' that is not a function, and one that names another key.
   await memory.writeTextAtomic(Object.assign(['x'], { join: 4 }), 'x');
   assert.equal(await memory.readText(['x']), 'x');
   await memory.writeTextAtomic(Object.assign(['y'], { join: () => 'wrong' }), 'y');
@@ -165,7 +165,7 @@ test('a key is read once into an owned snapshot: nothing the caller hangs on the
 
 test('a key whose read throws a hostile value is SUPPORT_BAD_KEY, and the thrown value is never looked at', async () => {
   const memory = createMemoryStorage(ROOMY);
-  // The review's key: index 0's getter throws a value whose own 'name' getter throws, so a catch that reads it escapes uncoded.
+  // The key: index 0's getter throws a value whose own 'name' getter throws, so a catch that reads it escapes uncoded.
   const looked = [];
   const hostile = () => ({ get name() { looked.push('name'); throw new Error('secondary'); }, get code() { looked.push('code'); return 'SUPPORT_BAD_KEY'; } });
   const key = () => Object.defineProperty(['x'], 0, { get() { throw hostile(); } });

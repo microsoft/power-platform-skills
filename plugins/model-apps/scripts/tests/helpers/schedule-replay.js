@@ -303,7 +303,7 @@ function createReplay({ root, scratch = () => false, schedule = null, choose = n
   }
 
   // ---- durable records ------------------------------------------------------------------------------------------------------------
-  // The workspace's records and locks are written through node:fs's synchronous calls (apply-snapshot-store.js, journal-node-files.js,
+  // The workspace's records and locks are written through node:fs's synchronous calls (apply-snapshot-store.js,
   // record-lease.js, page-ownership-records.js and the rest), and the SDK's workspace storage writes through `fs.promises`, which the
   // determinism controls carry out through the same synchronous calls. Both run on the main thread, so a spy on those calls sees every
   // record operation in program order with every request handed to the transport: the order printed is the exact order of the calls,

@@ -238,7 +238,6 @@ const HEADER_NAMED_KEYS = Object.freeze({
   'scripts/lib/telemetry/lib/emit-dispatcher.js': ['Content-Length'], // the telemetry collector's own request
   'engine/contract/form-timeline.js': ['host'], // the rest: keys of objects that are not request headers
   'engine/features/commands/reconcile.js': ['expect'],
-  'engine/journal/run-record.js': ['host', 'host'],
   'scripts/host/node/url.js': ['host'],
   'scripts/lib/contract-host.js': ['host'],
   'scripts/lib/form-layout-reconcile.js': ['host', 'host', 'host', 'host'],
@@ -336,7 +335,9 @@ const FINISHES = new Set([
 ]);
 const expectedExit = (def) => (FINISHES.has(`${path.basename(def.script, '.js')} ${def.id}`) ? 0 : HALT_EXIT);
 
-function runRecordedCase(m, def, index) {
+// `anyStatus`: the reader check below runs every case of a script, not only those this sweep runs and FINISHES pins, so it reads what
+// a case sent however it ended; a hang still fails it.
+function runRecordedCase(m, def, index, { anyStatus = false } = {}) {
   const run = path.join(m.dir, `case-${index}`);
   const ctx = {
     run, tmp: path.join(run, 'tmp'), out: path.join(run, 'out'), repo: path.join(ROOT, '..', '..'), plugin: ROOT, scripts: SCRIPTS,
@@ -369,7 +370,7 @@ function runRecordedCase(m, def, index) {
         reject(new Error(`${def.script} ${def.id}: ${hung ? `still running after ${m.hangGuardMs} ms, ended by the hang guard` : 'ended by a signal'} (exit ${code}, signal ${signal})`));
         return;
       }
-      if (code !== expectedExit(def)) {
+      if (!anyStatus && code !== expectedExit(def)) {
         reject(new Error(`${def.script} ${def.id}: exit ${code}, not the ${expectedExit(def)} this case is listed to end with`));
         return;
       }
@@ -411,6 +412,37 @@ test('every recorded entry script sends its Dataverse requests on the adapter: i
     process.stdout.write(`# sweep reached ${reached.size} of ${entries.size}: ${[...reached].sort().join(', ')}; not: ${[...entries].filter((n) => !reached.has(n)).sort().join(', ')}\n`);
     for (const name of ['build-model-app', 'verify-model-app', 'download-model-app', 'teardown-model-app']) assert.ok(reached.has(name), `${name} got as far as sending`);
     assert.ok(reached.size >= SWEEP_FLOOR, `only ${reached.size} entry scripts got as far as sending`);
+  } finally {
+    await m.close();
+  }
+});
+
+// The read / write table of the transport-only entry scripts (architecture-baselines/one-route.json) says which of them only read.
+// The source scan behind it cannot see a write made through a generic request helper, so a reader is also run here, every one of its
+// recorded cases, under the same spy: none of them may address anything but a GET to the Dataverse environment. A case halts where
+// the spy's 200 answer is not what it needs, so this proves the reads made before then, not every path; READS_SEEN keeps the count
+// of readers that got as far as sending from falling unnoticed. 9 of the 13 did when this was written; connector.js and
+// list-connections.js read another host, plan-app-promotion.js halts before it sends, and write-app-spec-doc.js only renders a file.
+const READS_SEEN = 9;
+test('a transport-only script the read / write table lists as a reader sends nothing but GETs to the environment in its recorded cases', { timeout: 600000 }, async () => {
+  const { transportOnly } = require('./helpers/one-route.js').readOneRoute();
+  const readers = new Set(Object.keys(transportOnly).filter((rel) => transportOnly[rel].mode === 'R').map((rel) => path.basename(rel, '.js')));
+  const m = await spiedMachine();
+  const writes = [];
+  const sent = new Set();
+  try {
+    const work = recordedCases().filter((def) => readers.has(path.basename(def.script, '.js'))).map((def, i) => async () => {
+      const name = path.basename(def.script, '.js');
+      const run = await runRecordedCase(m, def, `reader-${i}`, { anyStatus: true });
+      for (const s of run.sent.filter((x) => x.host === 'contoso.crm.dynamics.com')) {
+        sent.add(name);
+        if (s.method !== 'GET') writes.push(`${name} ${def.id}: ${s.method} ${s.path}`);
+      }
+    });
+    await Promise.all(Array.from({ length: 4 }, async () => { while (work.length) await work.shift()(); }));
+    process.stdout.write(`# readers that sent: ${[...sent].sort().join(', ')}; not: ${[...readers].filter((n) => !sent.has(n)).sort().join(', ')}\n`);
+    assert.deepEqual(writes, []);
+    assert.ok(sent.size >= READS_SEEN, `only ${sent.size} readers got as far as sending`);
   } finally {
     await m.close();
   }

@@ -1,0 +1,187 @@
+{
+  "description": "What stands between the plugin and one route: old-route names, own SDK / HTTP client constructions, the two-argument build body and its callers, importers of the two build hosts, recordings replayed on the old route, and the read / write table of the transport-only entry scripts. Every group may only shrink; a number that falls is taken out by hand by the change that lowered it (helpers/one-route.js).",
+  "groups": {
+    "oldRouteNames": {
+      "scripts/build-model-app.js makeAmbientBuild": 2,
+      "scripts/build-model-app.js ambientBuildHost": 3,
+      "scripts/build-model-app.js ambient-build-host": 1,
+      "scripts/build-model-app.js selectBuildHost": 2,
+      "scripts/build-model-app.js route: 'ambient'": 1,
+      "scripts/create-connection-reference.js ambientPorts": 2,
+      "scripts/create-connection-reference.js ambient-ports": 1,
+      "scripts/download-model-app.js legacyRead": 1,
+      "scripts/host/ambient-build-host.js makeAmbientBuild": 3,
+      "scripts/host/ambient-build-host.js route: 'ambient'": 1,
+      "scripts/host/ambient-build-host.js ambientBuildHost": 2,
+      "scripts/host/ambient-ports.js ambientPorts": 2,
+      "scripts/host/ambient-ports.js route: 'ambient'": 1,
+      "scripts/host/app-read-download.js LEGACY_ONLY_SEAMS": 3,
+      "scripts/host/build-host-select.js selectBuildHost": 2,
+      "scripts/host/build-root-bases.js ambient-build-host": 1,
+      "scripts/teardown-model-app.js runOlder": 2,
+      "scripts/teardown-model-app.js olderPlan": 1,
+      "scripts/verify-model-app.js ambientPorts": 2,
+      "scripts/verify-model-app.js ambient-ports": 1,
+      "engine/bindings.js legacyRead": 2
+    },
+    "construction": {
+      "scripts/ai-preflight.js createAzHttpClient": 1,
+      "scripts/ai-preflight.js createMakerSdk": 1,
+      "scripts/configuration-recovery.js createMakerSdk": 1,
+      "scripts/configuration-recovery.js createAzHttpClient": 1,
+      "scripts/data-fix.js createAzHttpClient": 1,
+      "scripts/download-model-app.js createMakerSdk": 1,
+      "scripts/host/ambient-build-host.js createAzHttpClient": 2,
+      "scripts/host/ambient-build-host.js createMakerSdk": 2,
+      "scripts/host/ambient-ports.js createAzHttpClient": 1,
+      "scripts/host/build-root-bases.js createMakerSdk": 2,
+      "scripts/host/engine-build-parts.js createMakerSdk": 1,
+      "scripts/lib/dashboard-recovery-workspace.js createMakerSdk": 1,
+      "scripts/lib/genpage-sdk.js createMakerSdk": 1,
+      "scripts/lib/ordinary-view-proof.js createMakerSdk": 1,
+      "scripts/lib/push-preview.js createMakerSdk": 1,
+      "scripts/lib/sdk-first.js createMakerSdk": 1,
+      "scripts/lib/sdk-first.js createAzHttpClient": 1,
+      "scripts/lib/throwaway-sdk.js createMakerSdk": 1,
+      "scripts/lib/workflow-reclaim-workspace.js createMakerSdk": 1,
+      "scripts/lib/workspace-binding.js createMakerSdk": 2,
+      "scripts/list-command-states.js createAzHttpClient": 1,
+      "scripts/plan-app-promotion.js createAzHttpClient": 2,
+      "scripts/provision-entities.js createAzHttpClient": 1,
+      "scripts/provision-entities.js createMakerSdk": 2,
+      "scripts/provision-solution.js createAzHttpClient": 1,
+      "scripts/provision-solution.js createMakerSdk": 1,
+      "scripts/solution-settings.js createAzHttpClient": 2,
+      "scripts/solutions.js createAzHttpClient": 1,
+      "scripts/teardown-model-app.js createAzHttpClient": 1,
+      "scripts/teardown-model-app.js createMakerSdk": 2,
+      "scripts/verify-model-app.js createAzHttpClient": 1,
+      "scripts/verify-model-app.js createMakerSdk": 1
+    },
+    "bodyEntry": {
+      "scripts/build-model-app.js runSdkBuild": 3,
+      "scripts/build-model-app.js buildModelApp(": 1,
+      "scripts/lib/changed-only-flow.js buildModelApp(": 3,
+      "scripts/teardown-model-app.js teardownModelApp(": 1
+    },
+    "hostImporters": {
+      "scripts/host/engine-build-host.js <- scripts/build-model-app.js": 1,
+      "scripts/host/ambient-build-host.js <- scripts/build-model-app.js": 1,
+      "scripts/host/ambient-build-host.js <- scripts/host/build-root-bases.js": 1
+    },
+    "ambientRecordings": {
+      "build": 76,
+      "data": 7,
+      "verify": 2
+    }
+  },
+  "transportOnly": {
+    "scripts/add-page-to-solution.js": {
+      "mode": "W",
+      "site": "dataverseRequest(envUrl, 'POST', 'AddSolutionComponent'",
+      "reachesWriteRoot": false
+    },
+    "scripts/ai-preflight.js": {
+      "mode": "R",
+      "reachesWriteRoot": false
+    },
+    "scripts/apps.js": {
+      "mode": "W",
+      "site": "sdk.createArtifact('app'",
+      "reachesWriteRoot": false
+    },
+    "scripts/configuration-recovery.js": {
+      "mode": "W",
+      "site": "method: 'POST', entitySet: KT[m.kind].entitySet",
+      "reachesWriteRoot": false
+    },
+    "scripts/connector.js": {
+      "mode": "R",
+      "reachesWriteRoot": false
+    },
+    "scripts/create-connection-reference.js": {
+      "mode": "W",
+      "site": "await applyConfiguration(plan, ctx)",
+      "reachesWriteRoot": false
+    },
+    "scripts/data-fix.js": {
+      "mode": "W",
+      "site": "runner.applyApprovedPlan(common)",
+      "reachesWriteRoot": false
+    },
+    "scripts/dataverse-request.js": {
+      "mode": "W",
+      "site": "dataverseRequest(envUrl, method, apiPath, body",
+      "reachesWriteRoot": false
+    },
+    "scripts/genpage-base.js": {
+      "mode": "R",
+      "reachesWriteRoot": false
+    },
+    "scripts/genpage-shared-check.js": {
+      "mode": "R",
+      "reachesWriteRoot": false
+    },
+    "scripts/genpage-upload.js": {
+      "mode": "W",
+      "site": "await genpage.create({",
+      "reachesWriteRoot": false
+    },
+    "scripts/genpage.js": {
+      "mode": "W",
+      "site": "await genpage.delete(pageId, { allowDestructive })",
+      "reachesWriteRoot": false
+    },
+    "scripts/get-lookup-metadata.js": {
+      "mode": "R",
+      "reachesWriteRoot": false
+    },
+    "scripts/list-command-states.js": {
+      "mode": "R",
+      "reachesWriteRoot": false
+    },
+    "scripts/list-connections.js": {
+      "mode": "R",
+      "reachesWriteRoot": false
+    },
+    "scripts/list-custom-apis.js": {
+      "mode": "R",
+      "reachesWriteRoot": false
+    },
+    "scripts/list-languages.js": {
+      "mode": "R",
+      "reachesWriteRoot": false
+    },
+    "scripts/list-tables.js": {
+      "mode": "R",
+      "reachesWriteRoot": false
+    },
+    "scripts/plan-app-promotion.js": {
+      "mode": "R",
+      "reachesWriteRoot": false
+    },
+    "scripts/provision-entities.js": {
+      "mode": "W",
+      "site": "await provisionSolution({ sdk, provision, runner, solution: spec.solution })",
+      "reachesWriteRoot": false
+    },
+    "scripts/provision-solution.js": {
+      "mode": "W",
+      "site": "await sdk.createSolution({",
+      "reachesWriteRoot": false
+    },
+    "scripts/solution-settings.js": {
+      "mode": "W",
+      "site": "sdk.importSolution({",
+      "reachesWriteRoot": false
+    },
+    "scripts/solutions.js": {
+      "mode": "R",
+      "reachesWriteRoot": false
+    },
+    "scripts/write-app-spec-doc.js": {
+      "mode": "R",
+      "reachesWriteRoot": false
+    }
+  }
+}

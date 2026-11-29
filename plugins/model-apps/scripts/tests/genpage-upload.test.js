@@ -1092,7 +1092,8 @@ test('--add-to-sitemap asks for the environment\'s base language once, before th
     assert.deepStrictEqual(only(genpage, 'placeInApp'), [APP, { pages: [{ pageId: NEW_ID, title: 'N' }], dataSources: 'account', languageCode: language }]);
     const order = genpage.calls.map((c) => c.method);
     assert.strictEqual(order.filter((method) => method === 'baseLanguage').length, 1, 'asked once');
-    assert.ok(order.indexOf('create') < order.indexOf('baseLanguage') && order.indexOf('baseLanguage') < order.indexOf('placeInApp'), `the page is written, then the language read, then the placement: ${order.join(', ')}`);
+    // The language is read before the page is written: a create that places its page first reads the app's titles in it (lib/page-name-taken.js), and the placement is told that same answer.
+    assert.ok(order.indexOf('baseLanguage') < order.indexOf('create') && order.indexOf('create') < order.indexOf('placeInApp'), `the language is read, then the page written, then the placement: ${order.join(', ')}`);
   }
 });
 
@@ -1108,20 +1109,23 @@ test('an upload that places no page — it only pins the views of its tables —
   assert.deepStrictEqual(appless.of('baseLanguage'), []);
 });
 
-test('a language that cannot be read leaves the placement unfinished — nothing is guessed in its place, and the only thing said of the navigation is that this run changed nothing in it', async () => {
+// A create that places its page reads the base language BEFORE it writes anything: the titles the page's name is checked against are read in it (lib/page-name-taken.js).
+// So a language that cannot be read stops the create with nothing made — it no longer leaves a page that is written and not placed. (A run that COMPLETES a
+// placement is not asked about its name, reads the language at the placement, and reports as below.)
+test('a language that cannot be read stops a create that places its page before anything is written — nothing is guessed in its place, and no page is left unplaced', async () => {
   const file = codeFile();
   const unreadable = Object.assign(new Error(`HTTP 503 from ${ENV}/api/data/v9.0/organizations?$select=languagecode: the service is busy`), { code: 'CONNECTION_ERROR' });
   const genpage = environment({ languageError: unreadable });
   const r = await run(createArgs(file, [...NAMED, '--add-to-sitemap']), genpage);
-  assert.strictEqual(r.ok, false, 'an unplaced page is not a successful deployment');
-  assert.strictEqual(r.payload.pageId, NEW_ID, 'the id is reported, so the page can be completed');
+  assert.strictEqual(r.ok, false);
+  assert.strictEqual(r.payload.code, 'page-names-unreadable');
+  assert.strictEqual(r.payload.outcome, 'nothing');
+  assert.ok(!('pageId' in r.payload), 'no page id: no page was made');
   assert.strictEqual(r.payload.appId, APP);
-  assert.match(r.payload.error, new RegExp(`^page ${NEW_ID} was created and published, but its placement in app ${APP}'s navigation is unfinished: the environment's base language, which the entry's title is written in, could not be read \\(HTTP 503 from .*languagecode: the service is busy\\); no other language is assumed in its place\\. This run changed nothing in the app's navigation\\. `));
-  assert.match(r.payload.error, new RegExp(`To finish it, run the same command again with --page-id ${NEW_ID} added and nothing else changed, once the language can be read: .*Or run node scripts/genpage\\.js add-to-app --env \\S+ --app-id ${APP} --page-id ${NEW_ID}, which places the page, or finishes a placement that was saved, whichever is left\\.$`));
-  assert.doesNotMatch(r.payload.error, /NOT added|in Maker|did not look at/, 'it says nothing of the navigation that it did not learn');
-  assert.ok(!('saved' in r.payload), 'and claims no placement that was saved: on a first attempt there is no entry to have been');
+  assert.match(r.payload.error, new RegExp(`^nothing was written: the environment's base language, which the titles of the pages in app ${APP}'s navigation are read in to check the new page's name against them, could not be read \\(HTTP 503 from .*languagecode: the service is busy\\)\\. Run the same command again once it can be read\\.$`));
+  assert.strictEqual(genpage.of('create').length, 0, 'the page was not written');
   assert.strictEqual(genpage.of('placeInApp').length, 0, 'the app was not edited with a guess');
-  assert.strictEqual(readMarker(file).unfinished, 'place');
+  assert.strictEqual(readMarker(file), null, 'and there is no marker: nothing is unfinished');
   assert.strictEqual(genpage.disposed, 1);
 });
 
@@ -1170,13 +1174,17 @@ test('the run that COMPLETES a placement and cannot read the language says only 
   assert.strictEqual(readMarker(file).unfinished, undefined, 'finished');
 });
 
-test('a create whose language cannot be read AND whose base marker could not be written has only the verb to finish by — the report does not offer a marker that is not there', async () => {
+// The run that completes a page INTO an app reads the language at the placement. When it cannot, and the marker of this run could not be written either, the verb is the only way to finish.
+test('a completion whose language cannot be read AND whose base marker could not be written has only the verb to finish by — the report does not offer a marker that is not there', async () => {
   const file = codeFile();
-  const unreadable = Object.assign(new Error(`HTTP 503 from ${ENV}/api/data/v9.0/organizations?$select=languagecode: the service is busy`), { code: 'CONNECTION_ERROR' });
-  const genpage = environment({ languageError: unreadable });
-  const r = await run(createArgs(file, [...NAMED, '--add-to-sitemap']), genpage, { base: { ...realBase, writeMarker() { throw new Error('disk full'); } } });
+  const genpage = environment({ pages: [], onCreate: () => ({ publish: { kind: 'failed', detail: 'timed out' } }) });
+  const first = await run(['--env', ENV, '--code-file', file, ...NAMED], genpage);
+  assert.strictEqual(first.ok, false);
+  assert.strictEqual(readMarker(file).unfinished, 'publish');
+  genpage.baseLanguage = async () => { throw Object.assign(new Error(`HTTP 503 from ${ENV}/api/data/v9.0/organizations?$select=languagecode: the service is busy`), { code: 'CONNECTION_ERROR' }); };
+  const r = await run(['--env', ENV, '--app-id', APP, '--code-file', file, ...NAMED, '--add-to-sitemap', ...adviceFor(first)], genpage, { base: { ...realBase, writeMarker() { throw new Error('disk full'); } } });
   assert.strictEqual(r.ok, false);
-  assert.match(r.payload.error, new RegExp(`^page ${NEW_ID} was created and published, but its placement in app ${APP}'s navigation is unfinished: the environment's base language, which the entry's title is written in, could not be read \\(.*\\); no other language is assumed in its place\\. This run changed nothing in the app's navigation\\. Once the language can be read, node scripts/genpage\\.js add-to-app --env \\S+ --app-id ${APP} --page-id ${NEW_ID} places the page, or finishes a placement that was saved, whichever is left\\.$`));
+  assert.match(r.payload.error, new RegExp(`^page ${NEW_ID} was saved and published, but its placement in app ${APP}'s navigation is unfinished: the environment's base language, which the entry's title is written in, could not be read \\(.*\\); no other language is assumed in its place\\. This run changed nothing in the app's navigation\\. Once the language can be read, node scripts/genpage\\.js add-to-app --env \\S+ --app-id ${APP} --page-id ${NEW_ID} places the page, or finishes a placement that was saved, whichever is left\\.$`));
   assert.doesNotMatch(r.payload.error, /same command again|NOT added/);
 });
 
@@ -1196,20 +1204,20 @@ test('completing a publish that failed INTO an app, where the language cannot be
   assert.strictEqual(readMarker(file).unfinished, 'place', 'the placement is what is left now');
 });
 
-test('the run that completes a placement asks for the language and tells the placement too — the first run did not get as far as placing the page, and neither did it read the language', async () => {
+test('the run that completes a placement asks for the language and tells the placement too — the first run did not get as far as placing the page, and read the language only to check the page\'s name', async () => {
   const file = codeFile();
   let publishFails = true;
   const genpage = environment({ pages: [], language: 1031, onCreate: () => (publishFails ? { publish: { kind: 'failed', detail: 'the publish timed out' } } : {}) });
   const args = createArgs(file, [...NAMED, '--add-to-sitemap']);
   const first = await run(args, genpage);
   assert.strictEqual(first.ok, false);
-  assert.strictEqual(genpage.of('baseLanguage').length, 0, 'a page that is not published is not placed, so no language is asked for');
+  assert.strictEqual(genpage.of('baseLanguage').length, 1, 'read once, before the write, for the check of the page\'s name; a page that is not published is not placed, so it is not asked for again');
   publishFails = false;
   const second = await run([...args, ...adviceFor(first)], genpage);
   assert.strictEqual(second.ok, true, JSON.stringify(second.payload));
   assert.strictEqual(second.payload.addedToSitemap, true);
   assert.deepStrictEqual(genpage.of('placeInApp').map((c) => [c.args[1].languageCode, c.args[1].finish]), [[1031, true]]);
-  assert.strictEqual(genpage.of('baseLanguage').length, 1);
+  assert.strictEqual(genpage.of('baseLanguage').length, 2, 'and once by the completion, for its placement');
 });
 
 // A completion that is not a placement — the create asked for none and only its publish failed — has no app to publish: it pins views and never asks for a finish.

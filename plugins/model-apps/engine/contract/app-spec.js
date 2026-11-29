@@ -3128,7 +3128,7 @@ function validateAppSpec(spec, opts = {}, facts = {}) {
   const svgWebResourceNames = new Set();      // SVG only — valid for a table's vector icon
   const rasterWebResourceNames = new Set();   // png/jpg/gif/ico — valid for a table's raster icon
   for (const wr of spec.webResources || []) {
-    if (!wr || !wr.name) { errors.push('a webResource is missing a name'); continue; }
+    if (!wr || typeof wr.name !== 'string' || !wr.name) { errors.push(wr && wr.name ? 'a webResource name must be text' : 'a webResource is missing a name'); continue; }
     validateDescription(wr.description, `webResource '${wr.name}'`, errors);
     if (wr.reconcile !== undefined && wr.reconcile !== 'declared') errors.push(`webResource ${wr.name}: reconcile must be "declared" when it is given`);
     if (wr.reconcile === 'declared' && wr.external === true) errors.push(`webResource ${wr.name}: an external web resource is shared and never written by a build, so it cannot also be declared for reconciliation`);

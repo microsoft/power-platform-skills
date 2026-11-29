@@ -45,6 +45,13 @@ function classify(url, environment, method) {
 // request, by design. A recording removed, emptied, unreadable or left behind without its scenario is a miss, so a shrunk or
 // stray corpus cannot pass as a clean one, and a change that registers a scenario needs no edit here.
 const MAY_BE_EMPTY = new Set(['teardownPlan']);
+// The route and download recordings that send nothing by design, by path under the recordings folder, each with why. A listed
+// recording that sends is a miss too, so the list cannot outlive the reason.
+const SENDS_NOTHING = new Map([
+  ['route-oracle/plan/plan-offline.jsonl', 'a --no-live-plan dry run plans from the spec alone and never reaches the environment'],
+  ['download-oracle/managed-flag-alone.json', '--include-managed without --managed-manifest is a usage error, refused before sign-in'],
+]);
+const sendsNothing = (file) => SENDS_NOTHING.has(path.relative(path.dirname(recordingsDir('route-oracle')), path.resolve(file)).split(path.sep).join('/'));
 function registered() {
   const entries = [];
   for (const operation of fs.readdirSync(ROUTE_SCENARIOS, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort()) {
@@ -77,7 +84,7 @@ function routeRequests(files = routeFiles()) {
     const transport = events.find((e) => e.ev === 'transport');
     const environment = transport ? transport.environment : PLACEHOLDER_ENV;
     const sends = events.filter((e) => e.ev === 'send');
-    if (sends.length === 0) out.push({ file, method: null, url: null, environment, empty: true });
+    if (sends.length === 0 && !sendsNothing(file)) out.push({ file, method: null, url: null, environment, empty: true });
     for (const e of sends) out.push({ file, method: e.method, url: e.url, environment });
   }
   return out;
@@ -98,7 +105,7 @@ function documentRequests(files, approvedOf, mayBeEmpty) {
       doc = null;
     }
     const approved = approvedOf(file);
-    if (!doc || approved !== !Array.isArray(doc.requests) || (!approved && !mayBeEmpty && doc.requests.length === 0)) {
+    if (!doc || approved !== !Array.isArray(doc.requests) || (!approved && !mayBeEmpty && !sendsNothing(file) && doc.requests.length === 0)) {
       out.push({ file, method: null, url: null, environment: PLACEHOLDER_ENV, empty: true });
       continue;
     }
@@ -150,6 +157,7 @@ function scanCorpus({ route = routeFiles(), download = downloadFiles(), teardown
   const routeReqs = routeRequests(known.route);
   const downloadReqs = documentRequests(known.download, approvedOf, MAY_BE_EMPTY.has('download'));
   const teardownPlanReqs = documentRequests(known.teardownPlan, approvedOf, MAY_BE_EMPTY.has('teardownPlan'));
+  for (const r of [...routeReqs, ...downloadReqs]) if (!r.empty && sendsNothing(r.file)) misses.push(`${r.file}: listed as sending nothing, and sends ${r.method} ${r.url}`);
   for (const r of [...routeReqs, ...downloadReqs, ...teardownPlanReqs]) {
     const c = r.empty ? null : classify(r.url, r.environment, r.method);
     if (r.empty || !['dataverse', 'compat'].includes(c)) misses.push(`${r.file}: ${r.empty ? 'no requests, unreadable, or requests on an approved file' : `${c} ${r.method} ${r.url}`}`);
