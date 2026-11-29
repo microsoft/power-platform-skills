@@ -77,8 +77,8 @@ test('planted: the validator starts reading an App Spec section the ledger does 
 
   const problems = ledgerLib.check(ledger, { ...facts, specKeys: ledgerLib.config.specKeys(readContract) });
   assert.strictEqual(problems.length, 1, problems.join('\n'));
-  assert.match(problems[0], /^the App Spec section "frobnicate" \(read by the validator or listed in engine\/features\/spec-features\.js\) has no row in docs\/architecture\/capability-ledger\.json specFeatures: run `node scripts\/tests\/helpers\/capability-ledger\.js --write`/);
-  assert.match(problems[0], /also add it to engine\/features\/spec-features\.js and classify it in every engine\/profiles\/\*\.json$/);
+  assert.match(problems[0], /^the App Spec section "frobnicate" \(read by the validator or listed in engine\/contract\/spec-features\.js\) has no row in docs\/architecture\/capability-ledger\.json specFeatures: run `node scripts\/tests\/helpers\/capability-ledger\.js --write`/);
+  assert.match(problems[0], /also add it to engine\/contract\/spec-features\.js and classify it in every engine\/profiles\/\*\.json$/);
 });
 
 test('a script that is gone fails until its row is marked retired with the reason', async () => {

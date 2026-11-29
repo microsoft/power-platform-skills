@@ -20,7 +20,7 @@ const { createEngine, CAPABILITIES, CODES, PROFILES } = require('../../engine/in
 const { assertProfileComplete } = require('../../engine/policy.js');
 const { REQUEST_OPERATIONS, OPERATION_VARIANTS, RULES } = require('../../engine/contract/request-policy.js');
 const { OPERATIONS } = require('../../engine/operations/registry.js');
-const { SPEC_FEATURES, TOP_LEVEL_KEYS, featuresUsedBy } = require('../../engine/features/spec-features.js');
+const { SPEC_FEATURES, TOP_LEVEL_KEYS, featuresUsedBy } = require('../../engine/contract/spec-features.js');
 const { renderCatalog } = require('../../engine/render-catalog.js');
 const { rolloutFlags } = require('../host/engine-node-host.js');
 const { createNodeUrl } = require('../host/node/url.js');
@@ -43,9 +43,9 @@ const { validatorTopLevelKeys } = require('./helpers/capability-ledger.config.js
 test('every App Spec top-level key the validator knows is an engine feature, and no engine feature is unknown to it', () => {
   const known = validatorTopLevelKeys();
   const missing = known.filter((k) => !TOP_LEVEL_KEYS.includes(k));
-  assert.deepStrictEqual(missing, [], `add these keys to engine/features/spec-features.js TOP_LEVEL, then classify them in every profile: ${missing.join(', ')}`);
+  assert.deepStrictEqual(missing, [], `add these keys to engine/contract/spec-features.js TOP_LEVEL, then classify them in every profile: ${missing.join(', ')}`);
   const stale = TOP_LEVEL_KEYS.filter((k) => !known.includes(k));
-  assert.deepStrictEqual(stale, [], `engine/features/spec-features.js lists keys the validator does not read: ${stale.join(', ')}`);
+  assert.deepStrictEqual(stale, [], `engine/contract/spec-features.js lists keys the validator does not read: ${stale.join(', ')}`);
 });
 
 test('planted: a section only a file the validator delegates to reads is found, however deep the delegation', () => {

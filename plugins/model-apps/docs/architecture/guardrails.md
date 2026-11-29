@@ -1139,7 +1139,7 @@ test: it lists every capability that exists today and, for each, what serves it 
 | Section | What exists today, read from |
 |---|---|
 | `documented` | the `###` sections of [app-builder-capabilities.md](../app-builder-capabilities.md), with the evidence mark each ends in |
-| `specFeatures` | the App Spec keys the validator and linter read (their source), and `engine/features/spec-features.js` |
+| `specFeatures` | the App Spec keys the validator and linter read (their source), and `engine/contract/spec-features.js` |
 | `featureFlags` | `KNOWN_FLAGS` in `scripts/lib/feature-flags.js` |
 | `scripts` | every `scripts/*.js`, with the flags it accepts: probed from the script itself (`helpers/flag-probe-preload.js` replaces `validateFlags` and records the list the script hands it); for a script that parses its own argv, `sourceFlags`, checked against its source |
 | `hooks` | every hook `hooks/hooks.json` runs (no engine profile classifies a hook, so their `profile` is empty) |
