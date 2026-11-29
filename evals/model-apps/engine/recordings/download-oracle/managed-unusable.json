@@ -1,0 +1,122 @@
+{
+  "case": "managed-unusable",
+  "argv": [
+    "download-model-app.js",
+    "--env",
+    "https://contoso.crm.dynamics.com",
+    "--app",
+    "<app>",
+    "--out",
+    "out",
+    "--include-managed",
+    "--managed-manifest",
+    "<store>"
+  ],
+  "exit": 1,
+  "stdout": "{\"ok\":false,\"code\":\"managed-manifest-unusable\",\"error\":\"the managed binding store <work>/store/managed-bindings.6b668d27e0943df0ba4fb9c26709d37e429b97f0293ce5b3a96a030ac429838c.json could not be read: the managed binding store: has schema version undefined, not 1 or 2. Nothing was written.\"}\n",
+  "stderr": "the managed binding store <work>/store/managed-bindings.6b668d27e0943df0ba4fb9c26709d37e429b97f0293ce5b3a96a030ac429838c.json could not be read: the managed binding store: has schema version undefined, not 1 or 2. Nothing was written.\n",
+  "files": {
+    "out/": {
+      "folder": true
+    },
+    "store/": {
+      "folder": true
+    },
+    "store/managed-bindings.6b668d27e0943df0ba4fb9c26709d37e429b97f0293ce5b3a96a030ac429838c.json": {
+      "text": "{}\n"
+    }
+  },
+  "headerSets": {
+    "h1": [
+      "Authorization: Bearer <token>",
+      "Accept: application/json",
+      "OData-MaxVersion: 4.0",
+      "OData-Version: 4.0",
+      "Host: 127.0.0.1:<port>",
+      "Connection: keep-alive"
+    ],
+    "h2": [
+      "Authorization: Bearer <token>",
+      "Accept: application/json",
+      "OData-MaxVersion: 4.0",
+      "OData-Version: 4.0",
+      "Consistency: Strong",
+      "Host: 127.0.0.1:<port>",
+      "Connection: keep-alive"
+    ]
+  },
+  "requests": [
+    "GET https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.2/organizations?$select=languagecode&$top=1 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid&$filter=uniquename%20eq%20%27contoso_managed%27&$top=1 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=uniquename&$filter=appmoduleid%20eq%2000000000-0000-4000-8000-0000000008eb&$top=1 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodules(00000000-0000-4000-8000-0000000008eb)?$select=appmoduleid [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2000000000-0000-4000-8000-0000000008eb&$top=1 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2000000000-0000-4000-8000-0000000008eb [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%2000000000-0000-4000-8000-0000000008ec%20and%20componenttype%20eq%2062 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps(00000000-0000-4000-8000-0000000008ed)?$select=sitemapid [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapname%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%2000000000-0000-4000-8000-0000000008ed&$top=1 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2000000000-0000-4000-8000-0000000008eb [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%2000000000-0000-4000-8000-0000000008ec%20and%20componenttype%20eq%2062 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid%20eq%2000000000-0000-4000-8000-0000000008eb [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%2000000000-0000-4000-8000-0000000008ec%20and%20componenttype%20eq%201 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(00000000-0000-4000-8000-000000000879)?$select=LogicalName,IsCustomEntity [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%2000000000-0000-4000-8000-0000000008ec%20and%20componenttype%20eq%2026 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid%2Creturnedtypecode&$filter=savedqueryid%20eq%20debedaf1-e014-5d17-870a-2789600de6c6%20or%20savedqueryid%20eq%2000000000-0000-4000-8000-0000000008c7%20or%20savedqueryid%20eq%2000000000-0000-4000-8000-0000000008c8 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%2000000000-0000-4000-8000-0000000008ec%20and%20componenttype%20eq%2059 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='savedqueryvisualization')?$select=EntitySetName [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/savedqueryvisualizations?$select=savedqueryvisualizationid%2Cprimaryentitytypecode&$filter=savedqueryvisualizationid%20eq%203b9170ef-567a-5ba8-b33c-2d951a87181a [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%2000000000-0000-4000-8000-0000000008ec%20and%20componenttype%20eq%2060 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='systemform')?$select=EntitySetName [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/systemforms?$select=formid%2Cobjecttypecode&$filter=formid%20eq%2000000000-0000-4000-8000-0000000008d2 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%2000000000-0000-4000-8000-0000000008ec%20and%20componenttype%20eq%2062&$top=1 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapxml,componentstate&$filter=sitemapid%20eq%2000000000-0000-4000-8000-0000000008ed [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')?$select=LogicalName%2CSchemaName%2CDisplayName%2CDescription%2CEntitySetName%2CIsCustomEntity%2CPrimaryNameAttribute%2CPrimaryIdAttribute%2CPrimaryImageAttribute&$expand=Attributes(%24select%3DLogicalName%2CDisplayName%2CDescription%2CAttributeType%2CAttributeTypeName%2CIsCustomAttribute%2CIsValidForUpdate%2CIsValidForRead%2CAttributeOf%2CIsSecured) [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions) [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions) [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions) [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions) [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName%2CTargets [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/OneToManyRelationships?$select=SchemaName%2CReferencingEntity%2CReferencingAttribute [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DTrueOption%2CFalseOption) [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/ManyToOneRelationships?$select=SchemaName%2CReferencedEntity%2CReferencedAttribute [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/ManyToManyRelationships?$select=SchemaName%2CEntity1LogicalName%2CEntity2LogicalName [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')?$select=LogicalName,Description,DisplayName,DisplayCollectionName,IconVectorName&$expand=Keys($select=SchemaName,DisplayName,KeyAttributes,IsManaged) [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/Attributes?$select=LogicalName,Description,DisplayName,IsLogical,AttributeOf,AttributeTypeName [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/Attributes/Microsoft.Dynamics.CRM.MoneyAttributeMetadata?$select=LogicalName,IsBaseCurrency,MinValue,MaxValue,Precision,PrecisionSource [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Name,DisplayName,IsGlobal,Options) [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Name,DisplayName,IsGlobal,Options) [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName,MaxLength,FormatName,AutoNumberFormat [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/Attributes/Microsoft.Dynamics.CRM.MemoAttributeMetadata?$select=LogicalName,MaxLength [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solutioncomponent')?$select=EntitySetName [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/solutioncomponents?$select=_solutionid_value&$filter=objectid%20eq%2000000000-0000-4000-8000-0000000008eb [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid%2Cuniquename%2Cfriendlyname%2Cismanaged%2Cdescription&$filter=solutionid%20eq%2000000000-0000-4000-8000-000000000878 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid%2Cuniquename%2Cfriendlyname%2Cversion%2Cismanaged&$expand=publisherid(%24select%3Dpublisherid%2Cuniquename%2Ccustomizationprefix%2Ccustomizationoptionvalueprefix)&$filter=uniquename%20eq%20%27ContosoManaged%27 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingEntity,ReferencingAttribute,IsCustomRelationship [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/ManyToManyRelationships?$select=SchemaName,Entity1LogicalName,Entity2LogicalName,IsCustomRelationship [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='settingdefinition')?$select=EntitySetName [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/settingdefinitions?$select=settingdefinitionid%2Cuniquename&$filter=uniquename%20eq%20%27NewLookAlwaysOn%27%20or%20uniquename%20eq%20%27HeaderAndNavigationRefresh%27&$top=10 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appsetting')?$select=EntitySetName [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appsettings?$select=value%2C_settingdefinitionid_value&$filter=_parentappmoduleid_value%20eq%2000000000-0000-4000-8000-0000000008eb%20and%20(_settingdefinitionid_value%20eq%2000000000-0000-4000-8000-000000000874%20or%20_settingdefinitionid_value%20eq%2000000000-0000-4000-8000-000000000875)&$top=10 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid%2Cname%2Creturnedtypecode%2Cdescription&$filter=savedqueryid%20eq%20debedaf1-e014-5d17-870a-2789600de6c6%20or%20savedqueryid%20eq%2000000000-0000-4000-8000-0000000008c7%20or%20savedqueryid%20eq%2000000000-0000-4000-8000-0000000008c8 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/savedqueryvisualizations?$select=savedqueryvisualizationid%2Cname%2Cprimaryentitytypecode%2Cdescription&$filter=savedqueryvisualizationid%20eq%203b9170ef-567a-5ba8-b33c-2d951a87181a [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/systemforms?$select=formid%2Cname%2Cobjecttypecode%2Cdescription%2Cformxml&$filter=formid%20eq%2000000000-0000-4000-8000-0000000008d2 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20%27ContosoManaged%27&$top=1 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/solutioncomponents?$select=objectid%2Ccomponenttype&$filter=_solutionid_value%20eq%2000000000-0000-4000-8000-000000000878%20and%20componenttype%20eq%2029 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value%20eq%2000000000-0000-4000-8000-000000000878%20and%20componenttype%20eq%209 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appaction')?$select=EntitySetName [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appactions?$select=appactionid%2Cname%2Cbuttonlabeltext%2Ccontextvalue%2Ctype%2Cstatecode%2C_appmoduleid_value&$filter=ismanaged%20eq%20false%20and%20(contextvalue%20eq%20%27contoso_item%27) [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value%20eq%2000000000-0000-4000-8000-000000000878%20and%20componenttype%20eq%2070 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/systemforms?$select=formid,name,type,objecttypecode&$filter=formid%20eq%2000000000-0000-4000-8000-0000000008d2 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/systemforms?$select=formid,name,formactivationstate&$filter=objecttypecode%20eq%20%27contoso_item%27%20and%20type%20eq%202 [h1]"
+  ],
+  "sockets": [
+    "69 × adapter GET contoso.crm.dynamics.com"
+  ]
+}

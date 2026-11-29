@@ -233,16 +233,44 @@ function withPage(org, { guessed }) {
 }
 
 // Built environments, by app: each case downloads from a fresh one (the fake counts its page links, so one download changes the next).
+// `request` is what the loopback server answers with: the organisation's own, or — for an app that declares business rules or process
+// flows (`workflows`) — the workflow table served beside it (workflow-wire.js), as the route oracle serves it, because the lifecycle
+// organisation does not model a declared rule's or flow's WFOM rows. `store` is the build's managed binding store, when it wrote one.
 async function builtEnvironment(root, app) {
   const org = createLifecycleOrg(app.orgOptions || {});
   assert.equal(org.origin, ORG);
-  const harness = createLifecycleHarness(org, path.join(root, 'build'));
+  // Loaded only for an app that asks for it, so a case that does not is run exactly as it was recorded.
+  const wire = app.workflows ? require('./workflow-wire.js').createWorkflowWire() : null;
+  const request = wire ? (req) => (WORKFLOWS.test(dataPath(req.url)) ? wire.request(req) : org.request(req)) : org.request;
+  const harness = createLifecycleHarness(org, path.join(root, 'build'), wire ? { observer: { transport: () => request } } : {});
   const spec = app.spec ? app.spec() : kitchenSinkSpec();
-  const built = await harness.build(spec);
+  const built = await withSeededRandom(app.seededRandom, () => harness.build(spec, app.buildOptions ? app.buildOptions(spec) : {}));
   assert.ok(built.result && built.result.ok, `the app is built: ${JSON.stringify(built.result && (built.result.steps || built.result))}`);
   const appRow = [...org.rowsOf('appmodules').values()].find((row) => row.data.uniquename === appUniqueName(spec));
-  return { org, appUnique: appUniqueName(spec), appDisplay: spec.app.name, appId: appRow && appRow.id };
+  const stores = fs.readdirSync(harness.workspaceDir).filter((name) => name.startsWith(STORE_PREFIX));
+  const store = stores.length === 1 ? path.join(harness.workspaceDir, stores[0]) : null;
+  return { org, request, store, appUnique: appUniqueName(spec), appDisplay: spec.app.name, appId: appRow && appRow.id };
 }
+// The bundled maker SDK mints a form's header and footer ids from Math.random (its classic form model's NewGuid), not from the
+// seeded GUID stream, so a build that writes a form would store other ids, and so other proof hashes, each run. An app that builds a
+// form (seededRandom) runs its build on a fixed sequence instead (mulberry32), put back as soon as the build ends.
+async function withSeededRandom(seeded, run) {
+  if (!seeded) return run();
+  const random = Math.random;
+  let state = 0x2f6b1d3a;
+  Math.random = () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  try { return await run(); } finally { Math.random = random; }
+}
+// The workflow table's paths (route-oracle-org.js routes the same ones), matched on the path after `/api/data/v9.x`.
+const WORKFLOWS = /^\/workflows(?:\(|\?|$)/i;
+const dataPath = (url) => { const at = url.indexOf('/api/data/'); return at < 0 ? url : decodeURIComponent(url.slice(url.indexOf('/', at + '/api/data/'.length))); };
+// The binding store's file name prefix (lib/managed-bindings.js PREFIX): `managed-bindings.<hash>.json` in the build's workspace.
+const STORE_PREFIX = 'managed-bindings.';
 
 // `kitchen` declares an extra table (app.tables), so its download carries app membership; `bare` is the same app without it, so its
 // download carries none unless a theme is captured; `forms` is `bare` with one of its Main forms taken out of the app after the build,
@@ -397,9 +425,135 @@ for (const fault of ['missing', 'denied', 'invalid-json', 'no-minified']) {
 add('provenance-missing', { preloads: [PROVENANCE_FAULT], env: { PROVENANCE_FAULT: 'missing' } });
 add('provenance-missing-lexer-alone', { preloads: [PROVENANCE_FAULT], env: { PROVENANCE_FAULT: 'missing', MODEL_APPS_LEXER_ALONE: '1' } });
 
+// ---- the managed download -----------------------------------------------------------------------------------------------------------
+
+// `--include-managed --managed-manifest <store>`: each family a stable build settles in its binding store, restored by the command
+// line's own process from the store the build wrote. `<store>` in a case's arguments is that store, copied into the work folder
+// before the run (so the record names it `<work>/store/…`, keeps its bytes, and the build's folder is never read), or, for
+// `store: 'unusable'`, a file in its place that is not a store. Recorded from the command line before its managed read moved onto the engine's app.read.
+const MANAGED_TABLE = {
+  schemaName: 'contoso_item', displayName: 'Item', pluralName: 'Items', primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' },
+  columns: [
+    { schemaName: 'contoso_kind', displayName: 'Kind', type: 'Choice', options: ['A', 'B'] },
+    { schemaName: 'contoso_notes', displayName: 'Notes', type: 'Memo' },
+  ],
+};
+function managedSpec(extra = {}) {
+  return {
+    schemaVersion: 2, minimumPluginVersion: '2.25.0', createIdentity: 'stable-v1',
+    solution: { uniqueName: 'ContosoManaged', displayName: 'Contoso Managed', publisherPrefix: 'contoso' },
+    app: { name: 'Managed', uniqueName: 'contoso_managed' },
+    entities: [MANAGED_TABLE],
+    appShell: { areas: [{ label: 'Work', groups: [{ label: 'Records', subAreas: [{ entity: 'contoso_item', title: 'Items' }] }] }] },
+    ...extra,
+  };
+}
+const DECLARED_VIEW = { entity: 'contoso_item', name: 'Items', reconcile: 'declared', activeOnly: false, columns: ['contoso_name', 'contoso_kind'] };
+const DECLARED_CHART = { entity: 'contoso_item', name: 'By Kind', chartType: 'Pie', groupBy: 'contoso_kind', reconcile: 'declared' };
+const DECLARED_FORM = { entity: 'contoso_item', name: 'Item', layout: 'explicit', reconcile: 'declared', tabs: [{ label: 'General', sections: [{ label: 'Details', fields: ['contoso_name', 'contoso_kind'] }] }] };
+// A form whose load handler is a script the spec declares: once that script is managed, the download cannot bring it, so the form is
+// proved and left out only for it, and goes to the fragments file.
+const HANDLER = 'contoso_/scripts/item.js';
+const HANDLED_FORM = { ...DECLARED_FORM, events: [{ event: 'onload', library: HANDLER, function: 'Item.onLoad' }] };
+const HANDLER_RESOURCE = { name: HANDLER, type: 'js', content: 'var Item = { onLoad: function () {} };\n' };
+const DECLARED_DASHBOARD = { name: 'Status board', reconcile: 'declared', tiles: [{ key: 'status', type: 'iframe', url: 'https://contoso.example/status', name: 'Status' }] };
+const DECLARED_RULE = {
+  entity: 'contoso_item', name: 'Hide notes for B', reconcile: 'declared',
+  conditions: [{ key: 'b', field: 'contoso_kind', operator: 'Equals', value: '100000001', dataType: 'Picklist' }],
+  actions: [{ key: 'hide-notes', type: 'SetVisibility', field: 'contoso_notes', visible: false }],
+};
+const DECLARED_BPF = { name: 'Item flow', entity: 'contoso_item', status: 'Active', reconcile: 'declared', stages: [{ key: 'triage', name: 'Triage', steps: [{ key: 'notes', name: 'Notes', field: 'contoso_notes' }] }] };
+// Protected configuration: values and the connection come from the build's settings, never from the spec, and none is written back.
+const SP = '/providers/Microsoft.PowerApps/apis/shared_sharepointonline';
+const configuredSpec = () => managedSpec({
+  configurationIdentity: 'stable-v1',
+  environmentVariables: [
+    { schemaName: 'contoso_ApiBase', type: 'string', name: 'API base', defaultValue: 'https://default.contoso.example' },
+    { schemaName: 'contoso_Shape', type: 'json', defaultValue: '{"k":"v"}', valueSchema: '{"type":"object"}' },
+  ],
+  connectionReferences: [{ logicalName: 'contoso_sp', connectorId: SP, name: 'SharePoint' }],
+});
+const CONFIGURATION_SETTINGS = {
+  EnvironmentVariables: [{ SchemaName: 'contoso_ApiBase', Value: 'https://value.contoso.example' }],
+  ConnectionReferences: [{ LogicalName: 'contoso_sp', ConnectionId: 'contoso-connection-1', ConnectorId: SP }],
+};
+function configurationBuild(spec) {
+  const { readDeploymentBindings } = require('../../lib/configuration-artifacts.js');
+  const configurationBindings = readDeploymentBindings(CONFIGURATION_SETTINGS, spec);
+  assert.deepEqual(configurationBindings.errors, [], 'the settings bind the spec');
+  return { configurationBindings, connections: [{ connectionId: 'contoso-connection-1', connectorId: SP, displayName: 'SharePoint' }] };
+}
+// The one row of `set` whose `column` is `value`, as the organisation holds it (after the build).
+function onlyRow(org, set, column, value) {
+  const rows = [...org.rowsOf(set).values()].filter((row) => String(row.data[column]).toLowerCase() === String(value).toLowerCase());
+  assert.equal(rows.length, 1, `one ${set} row with ${column} ${value}`);
+  return rows[0];
+}
+// A declared rule or flow is sent only through the workflow effect gate the command line makes for it (lifecycle-harness.js workflowGate).
+const WORKFLOW_GATE = () => ({ workflowGate: true });
+Object.assign(APPS, {
+  'managed-views': { spec: () => managedSpec({ views: [DECLARED_VIEW], charts: [DECLARED_CHART] }), prepare: () => {} },
+  'managed-form': { spec: () => managedSpec({ forms: [DECLARED_FORM] }), seededRandom: true, prepare: () => {} },
+  'managed-handled-form': { spec: () => managedSpec({ webResources: [HANDLER_RESOURCE], forms: [HANDLED_FORM] }), seededRandom: true, prepare: () => {} },
+  'managed-dashboard': { spec: () => managedSpec({ dashboards: [DECLARED_DASHBOARD] }), prepare: () => {} },
+  'managed-rule': { spec: () => managedSpec({ businessRules: [DECLARED_RULE] }), workflows: true, buildOptions: WORKFLOW_GATE, prepare: () => {} },
+  'managed-bpf': { spec: () => managedSpec({ businessProcessFlows: [DECLARED_BPF] }), workflows: true, buildOptions: WORKFLOW_GATE, prepare: () => {} },
+  'managed-configuration': { spec: configuredSpec, orgOptions: { configuration: true }, buildOptions: configurationBuild, prepare: () => {} },
+});
+const MANAGED = ['--include-managed', '--managed-manifest', '<store>'];
+// The fragments file's name carries the time and random digits (lib/managed-fragments.js): this pins both in the command line's process.
+const FRAGMENTS_NAME = path.join(__dirname, 'fragments-name-preload.js');
+add('managed-views-charts', { app: 'managed-views', managed: {}, extra: MANAGED });
+add('managed-form', { app: 'managed-form', managed: {}, extra: MANAGED });
+add('managed-dashboard', { app: 'managed-dashboard', managed: {}, extra: MANAGED });
+add('managed-rule', { app: 'managed-rule', managed: {}, extra: MANAGED });
+add('managed-bpf', { app: 'managed-bpf', managed: {}, extra: MANAGED });
+add('managed-configuration', { app: 'managed-configuration', managed: {}, extra: MANAGED });
+// Stale and omitted: a maker's edit after the build, so a fresh read no longer shows what the last proof saw.
+add('managed-stale-view', { app: 'managed-views', managed: {}, extra: MANAGED, environment: (org) => {
+  const view = onlyRow(org, 'savedqueries', 'name', 'Items');
+  view.data.layoutxml = String(view.data.layoutxml).replace(/<\/row>/, '<cell name="createdon" width="100" /></row>');
+} });
+add('managed-stale-form', { app: 'managed-form', managed: {}, extra: MANAGED, environment: (org) => {
+  const form = onlyRow(org, 'systemforms', 'name', 'Item');
+  // A published edit (so on both layers, as the restore reads the published one): the Kind control now shows Notes.
+  for (const layer of [form.data, form.published]) {
+    const edited = String(layer.formxml).split('datafieldname="contoso_kind"').join('datafieldname="contoso_notes"');
+    assert.notEqual(edited, layer.formxml, 'the form holds the Kind control');
+    layer.formxml = edited;
+  }
+} });
+// The fragments file: the handler's script made managed after the build (a managed solution took it over).
+add('managed-fragments', { app: 'managed-handled-form', managed: {}, extra: MANAGED, preloads: [FRAGMENTS_NAME], environment: (org) => {
+  onlyRow(org, 'webresourceset', 'name', HANDLER).data.ismanaged = true;
+} });
+// The store rewritten while the download reads (a build in another terminal settling it again): one byte added at its first view read.
+add('managed-store-changed', { app: 'managed-views', managed: {}, extra: MANAGED, answers: ({ store }) => {
+  let touched = false;
+  return async (req, ask) => {
+    if (!touched && req.url.includes('/savedqueries(')) { touched = true; fs.appendFileSync(store, ' '); }
+    return ask();
+  };
+} });
+add('managed-unusable', { app: 'managed-views', managed: { store: 'unusable' }, extra: MANAGED });
+add('managed-flag-alone', { app: 'managed-views', extra: ['--include-managed'] });
+
+// The store a managed case names, in a folder of its own in the work folder: the build's (`store: 'copy'`, the default) under its own
+// name, since the download refuses a store that is not this app's on this environment and the name is part of that; or a file in its
+// place that is JSON but not a store (`'unusable'`).
+function placeStore(dir, built, { store = 'copy' }) {
+  assert.ok(built, 'the build wrote a binding store');
+  fs.mkdirSync(dir, { recursive: true });
+  const at = path.join(dir, path.basename(built));
+  if (store === 'copy') fs.copyFileSync(built, at);
+  else if (store === 'unusable') fs.writeFileSync(at, '{}\n');
+  else throw new Error(`download-oracle: unknown store form ${store}`);
+  return at;
+}
+
 // `scripts`: the scripts folder of the command line to run (a plugin's, exported from another commit to record from it); this one's by
 // default. A case that is not recorded may also name its app by its display name (`byDisplayName`) or its id (`byId`), have the fake `az` print another
-// token (`token`), and reach the fake `az` from its answers (`answers({ az, bin })`): to sign another account in, or to take the Azure
+// token (`token`), and reach the fake `az` from its answers (`answers({ az, bin, store })`, `store` a managed case's store file): to sign another account in, or to take the Azure
 // CLI away, while the download runs; and run with more `--require`d files (`preloads`) and environment variables (`env`), as a recorded
 // case may too (the version cases: this plugin's manifests as an install may hold them).
 async function runCase(def, { root, scripts = SCRIPTS, preloads: extra = [], env: more = {} }) {
@@ -407,15 +561,16 @@ async function runCase(def, { root, scripts = SCRIPTS, preloads: extra = [], env
   // A case's own preloads come first; a case that changes this plugin's manifests changes those of the command line it runs.
   const preloads = [...(def.preloads || []), ...extra];
   const work = fs.mkdtempSync(path.join(root, `${def.name}-`));
-  const { org, appUnique, appDisplay, appId } = await builtEnvironment(`${work}-env`, APPS[def.app]);
+  const { org, request, store: built, appUnique, appDisplay, appId } = await builtEnvironment(`${work}-env`, APPS[def.app]);
   APPS[def.app].prepare(org);
   if (def.environment) def.environment(org);
   const placed = placeEarlierSpec(work, def.earlier);
   if (placed.skipped) return { skipped: placed.skipped };
+  const store = def.managed ? placeStore(path.join(work, 'store'), built, def.managed) : null;
   const bin = `${work}-bin`;
   fs.mkdirSync(bin, { recursive: true });
   const az = installFakePac(bin, { name: 'az', responses: [{ match: ['account', 'get-access-token', '--resource', ORG],   stdout: `${def.token || TOKEN}\n` }] });
-    const server = await serve(org, def.answers ? def.answers({ az, bin }) : undefined);
+    const server = await serve({ request }, def.answers ? def.answers({ az, bin, store }) : undefined);
   const log = `${work}-spy.json`;
   try {
     const env = envWithOnlyOnPath(process.env, bin, {
@@ -425,7 +580,7 @@ async function runCase(def, { root, scripts = SCRIPTS, preloads: extra = [], env
     // The command line is not a test: a test runner's context, inherited, would make Node treat it as one of the runner's own.
     delete env.NODE_TEST_CONTEXT;
     const ran = await new Promise((resolve) => {
-      execFile(process.execPath, ['--require', SPY, '--require', ONE_SOCKET, ...preloads.flatMap((file) => ['--require', file]), path.join(scripts, path.basename(DOWNLOAD)), ...ARGV(def.byId ? appId : def.byDisplayName ? appDisplay : appUnique, def.extra)], { cwd: work, timeout: 180000, env, maxBuffer: 64 * 1024 * 1024, encoding: 'buffer' }, (error, stdout, stderr) => {
+      execFile(process.execPath, ['--require', SPY, '--require', ONE_SOCKET, ...preloads.flatMap((file) => ['--require', file]), path.join(scripts, path.basename(DOWNLOAD)), ...ARGV(def.byId ? appId : def.byDisplayName ? appDisplay : appUnique, def.extra.map((arg) => (arg === '<store>' ? store : arg)))], { cwd: work, timeout: 180000, env, maxBuffer: 64 * 1024 * 1024, encoding: 'buffer' }, (error, stdout, stderr) => {
         resolve({ exit: error ? (typeof error.code === 'number' ? error.code : String(error.code || error.signal)) : 0, stdout, stderr });
       });
     });
