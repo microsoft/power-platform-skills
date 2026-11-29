@@ -99,7 +99,7 @@ async function resolveLanguageCode({ provision, spec, languageCode, warn, provis
   //
   // A read that FAILED (`unread`, the cause) is told apart from a row with no language: the environment was not reached (DNS, a refused or
   // timed-out connection, TLS) or answered with something other than its organization row (HTTP 401, 5xx). Its remedy is --env, the
-  // sign-in or the network; a --language-code would only carry the build on to its next request to the same environment. A 403 (orbidden)
+  // sign-in or the network; a --language-code would only carry the build on to its next request to the same environment. A 403 (forbidden)
   // is told apart again: the sign-in reached the environment but may not read the organization table, and a --language-code gets past that
   // one read, so its stop names both remedies.
   //
