@@ -2,6 +2,7 @@
 // Render the operation catalogue — what a profile allows, with these capabilities and rollout flags — as markdown. It shows how
 // skill text and tool definitions could be generated from the registry instead of written by hand: the same `describe()` answer
 // a host gets is turned into prose, so the two cannot drift. Deterministic: the same inputs give the same bytes.
+// Staged: no command, hook or skill runs it yet; only scripts/tests/engine-profiles.test.js does.
 
 const { createEngine, CAPABILITIES } = require('./index.js');
 

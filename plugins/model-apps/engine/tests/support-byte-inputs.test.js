@@ -12,15 +12,11 @@ const bytes = require('../support/bytes.js');
 const utf8 = require('../support/utf8.js');
 const pagesUtf8 = require('../pages/utf8.js');
 const { sha256Hex } = require('../support/sha256.js');
-const { sha1Bytes, sha1Hex } = require('../support/sha1.js');
 const { encodeBase64, encodeBase64Url, decodeBase64 } = require('../support/base64.js');
 const { encodeHex, decodeHex } = require('../support/hex.js');
-const { uuidV5, bytesToGuid, guidToBytes } = require('../support/uuid5.js');
 const { clonePlain } = require('../support/clone.js');
 // Loaded in the tests that use it, so the rest of the file still reports on a tree without it.
 const blocks = () => require('../support/hash-blocks.js');
-
-const NS = '6ba7b810-9dad-11d1-80b4-00c04fd430c8';
 
 // [name, helper, what Node answers for the same bytes as a Buffer]. The helper's answer is turned into something deepEqual compares.
 // While the typed-array intrinsics are replaced (below), spreading an array would call the replaced iterator, so the helper's own answer
@@ -44,12 +40,9 @@ const HELPERS = [
   ['decodeUtf8Fatal', (b) => utf8.decodeUtf8Fatal(b), fatal({ fatal: true })],
   ['pages decodeUtf8Fatal', (b) => pagesUtf8.decodeUtf8Fatal(b), fatal({ fatal: true })],
   ['sha256Hex', (b) => sha256Hex(b), (buf) => crypto.createHash('sha256').update(buf).digest('hex')],
-  ['sha1Hex', (b) => sha1Hex(b), (buf) => crypto.createHash('sha1').update(buf).digest('hex')],
-  ['sha1Bytes', (b) => asArray(sha1Bytes(b)), (buf) => asArray(crypto.createHash('sha1').update(buf).digest())],
   ['encodeBase64', (b) => encodeBase64(b), (buf) => buf.toString('base64')],
   ['encodeBase64Url', (b) => encodeBase64Url(b), (buf) => buf.toString('base64url')],
   ['encodeHex', (b) => encodeHex(b), (buf) => buf.toString('hex')],
-  ['uuidV5', (b) => uuidV5(NS, b), (buf) => require('../../scripts/lib/creates-identity.js').uuidV5(NS, buf)],
   ['clonePlain', (b) => asArray(clonePlain(b)), (buf) => asArray(structuredClone(new Uint8Array(buf)))],
   ['clonePlain nested', (b) => asArray(clonePlain({ b }).b), (buf) => asArray(buf)],
 ];
@@ -89,8 +82,6 @@ test('every byte-taking helper answers for the bytes an array really holds, what
       assert.deepEqual(helper(input, plain), want, `${name} of ${shape}`);
       assert.deepEqual(helper(plain, plain), want, `${name} of the plain copy of ${shape}`);
     }
-    if (real.length === 16) assert.equal(bytesToGuid(input), bytesToGuid(plain), `bytesToGuid of ${shape}`);
-    else assert.throws(() => bytesToGuid(input), { code: 'SUPPORT_NOT_BYTES' }, `bytesToGuid of ${shape}`);
   }
 });
 
@@ -100,7 +91,6 @@ test('pinned answers: a foreign [1, 2, 3] and an own length of 1', () => {
   assert.notEqual(sha256Hex(foreign), sha256Hex('1,2,3'), 'bytes are never hashed as their printed form');
   const ownLength = Object.defineProperty(new Uint8Array([65, 66, 67]), 'length', { value: 1 });
   assert.equal(utf8.decodeUtf8(ownLength, utf8.UTF8_MODES.REPLACE), 'ABC');
-  assert.equal(sha1Hex(ownLength), '3c01bdbb26f358bab27f267924aa2c9a03fcfdb8');
   assert.deepEqual([...clonePlain(ownLength)], [65, 66, 67]);
 });
 
@@ -144,7 +134,6 @@ test('a detached or out-of-bounds view is SUPPORT_DETACHED_BYTES in every byte-t
     for (const [name, helper] of HELPERS) {
       assert.throws(() => helper(input, new Uint8Array(0)), { code: 'SUPPORT_DETACHED_BYTES' }, `${name} of ${shape}`);
     }
-    assert.throws(() => bytesToGuid(input), { code: 'SUPPORT_DETACHED_BYTES' }, `bytesToGuid of ${shape}`);
     assert.throws(() => bytes.bytesEqual(new Uint8Array(0), input), { code: 'SUPPORT_DETACHED_BYTES' });
     assert.equal(bytes.isBytes(input), true, 'it is still a Uint8Array; it just holds nothing that can be read');
   }
@@ -212,8 +201,6 @@ test('a typed-array prototype replaced after load changes nothing a helper reads
     ['sha256Hex of text', () => sha256Hex('aé€'), (out) => out, () => crypto.createHash('sha256').update('aé€').digest('hex')],
     ['decodeHex', () => decodeHex('41424g'), (out) => [...out], () => [...Buffer.from('41424g', 'hex')]],
     ['decodeBase64', () => decodeBase64('QUJD RA=='), (out) => [...out], () => [...Buffer.from('QUJD RA==', 'base64')]],
-    ['guidToBytes', () => guidToBytes(NS), (out) => [...out], () => [...Buffer.from(NS.replace(/-/g, ''), 'hex')]],
-    ['uuidV5 of text', () => uuidV5(NS, 'name'), (out) => out, () => require('../../scripts/lib/creates-identity.js').uuidV5(NS, 'name')],
   ];
   const want = [];
   for (const [shape, input] of inputs) for (const [name, , node] of HELPERS) want.push([`${name} of ${shape}`, node(realBuffer(input))]);

@@ -1,7 +1,7 @@
 'use strict';
 // The one detector of the App Spec features a request uses. The engine's admission (engine/create-with-profile.js, through
 // engine/policy.js gate()) and the pure request policy (request-policy.js decideRequest) both call `detectFeatures`, so the two can
-// never answer the same spec differently. engine/features/spec-features.js re-exports this module under its historical path.
+// never answer the same spec differently.
 //
 // Every App Spec feature a mode profile must classify: each top-level key the validators know (app-spec.js, spec-lint.js, every
 // engine/contract file they delegate to, and the collections in spec-shape.js), plus the managed facets of eight collections, which are switched separately because they need

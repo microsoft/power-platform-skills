@@ -252,7 +252,7 @@ the folder is absent or empty. Inside it:
 
 Which folder may require which is not this check's: it has one owner, the folder graph below. The fixture
 tests in the same file break each rule once and check that it is reported; their folder requires (a feature
-reaching up to `operations`, `support` reaching sideways, `ports` requiring `journal`) are checked
+reaching up to `operations`, `support` reaching sideways, `ports` requiring `pages`) are checked
 through the folder graph, and the file rule is shown to report none of them.
 
 ## The engine folder graph
@@ -271,12 +271,11 @@ live in `ENGINE_GRAPH_RULES` in the helper, each with the reason it exists.
   lowest folders is `lateral`. So `ports` (each port's contract and the checkers that judge what a host
   hands the engine) requires only its own modules and `support`: a port checker that reached a contract or
   a codec module would judge a host by what the engine means rather than by the port.
-- **Side folders** state what they may require and who may require them: `journal` requires `contract`,
-  `ports` and `support`, and only `operations` requires it; `pages` requires `support`, and features,
-  families and operations may require it; `compat` and `profiles` require nothing, and only the engine
+- **Side folders** state what they may require and who may require them: `pages` requires `support`, and
+  features, families and operations may require it; `compat` and `profiles` require nothing, and only the engine
   root requires them. Anything else is `forbidden`, as is a production module that requires `engine/tests`.
-- **Root files** are the facade: `index.js` may require everything; `render-catalog.js` requires only
-  `index.js`; `policy.js` and `redaction.js` only `errors.js`; `services.js` (the engine services and their refusal)
+- **Root files** are the facade: `index.js` may require everything; `render-catalog.js` (staged: only a test runs
+  it yet) requires only `index.js`; `policy.js` and `redaction.js` only `errors.js`; `services.js` (the engine services and their refusal)
   `errors.js`, `contract` and `ports`; `bindings.js` (what an admitted operation is handed) `policy.js` and `services.js`;
   `errors.js`, `input-shape.js` and `tokens.js` nothing. No folder requires a root file (that is `upward`).
 - **Reach.** A module that gets, through a chain, to a folder its own folder could not get to through
@@ -339,8 +338,8 @@ baseline under none, as a download writes it. It does not give compare-and-swap 
 folder and the name map, case, long-path and read-only cases. `scripts/tests/host-node-records-parity.test.js` compares each
 write with today's module in two folders, step by step, the locks held and the folder after. It also runs the two modules
 on one folder at once, in this process and from another, and kills a write after each of its steps.
-`scripts/tests/host-node-records-families.test.js` does the same for the journals (`scripts/host/node/records-journal.js`
-gives the journal's cells over the records port) and the record kinds written whole under their own lease;
+`scripts/tests/host-node-records-families.test.js` does the same, without the kills or a second process, for the record
+kinds written whole under their own lease;
 `scripts/tests/host-node-records-teardown.test.js` for a teardown's release when another teardown is live or the
 teardown failed (its id dropped, the snapshot tombstoned again, its generation rotated);
 `scripts/tests/host-node-records-quarantine.test.js` for the configuration quarantine (`scripts/host/node/records-install.js`
@@ -1153,7 +1152,7 @@ test: it lists every capability that exists today and, for each, what serves it 
 | Section | What exists today, read from |
 |---|---|
 | `documented` | the `###` sections of [app-builder-capabilities.md](../app-builder-capabilities.md), with the evidence mark each ends in |
-| `specFeatures` | the App Spec keys the validator and linter read (their source), and `engine/features/spec-features.js` |
+| `specFeatures` | the App Spec keys the validator and linter read (their source), and `engine/contract/spec-features.js` |
 | `featureFlags` | `KNOWN_FLAGS` in `scripts/lib/feature-flags.js` |
 | `scripts` | every `scripts/*.js`, with the flags it accepts: probed from the script itself (`helpers/flag-probe-preload.js` replaces `validateFlags` and records the list the script hands it); for a script that parses its own argv, `sourceFlags`, checked against its source |
 | `hooks` | every hook `hooks/hooks.json` runs (no engine profile classifies a hook, so their `profile` is empty) |
