@@ -1976,8 +1976,7 @@ async function main() {
       tally: createStepTally(),
     };
   }
-  // A dry run is admitted by the engine's `app.plan`, whose implementation is still runBuildCommand (passed in as its port). Either way
-  // runBuildCommand picks the build host (host/build-host-select.js): an apply runs on the engine's; a dry run or a --preview-push on the ambient one.
+  // A dry run is admitted by the engine's `app.plan`, whose implementation is still runBuildCommand (its port). Either way runBuildCommand picks the build host (host/build-host-select.js): an apply runs on the engine's; a dry run or a --preview-push on the plan host.
   const outcome = opts.apply
     ? await withAppBuildLease({ workspaceDir, appUniqueName: appUniqueName(spec), warn: (m) => process.stderr.write(`⚠ ${m}\n`) },
       (buildLease) => runBuildCommand({ ...command, opts: { ...opts, buildLease }, stepTally: completionRun.tally }))
@@ -2062,14 +2061,15 @@ async function reportCompletion(run, result, emit = emitSkillCompleted) {
 async function runBuildCommand(input) {
   const { env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts, stepTally } = input;
   // Chosen here, once for the whole invocation (host/build-host-select.js); the engine host's module is read only when it is the one asked for.
-  const host = selectBuildHost(input, { ambient: ambientBuildHost, engine: () => require('./host/engine-build-host.js').engineBuildHost });
-  // The engine entry pair, made once for this invocation (lib/sdk-build-entry.js): its sealer goes to the host, its runner stays here.
+  const host = selectBuildHost(input, { ambient: ambientBuildHost, engine: () => require('./host/engine-build-host.js').engineBuildHost, plan: () => require('./host/build-plan-host.js').planBuildHost });
+  // The engine entry pair, made once for this invocation (lib/sdk-build-entry.js): its sealer goes to the host, its runner stays here — or, for a plan or a preview, goes to the plan
+  // host (host/build-plan-host.js), which reads through one session of the engine's transport with no root, gates or bootstrap reads and hands the runner back as its `runBuild`.
   const engineEntry = host === ambientBuildHost ? null : createEngineEntry();
   // The socket every Dataverse request of this run goes out on (host/node-transport.js): the SDK's clients, the page backend's, and the reads made through lib/dataverse-auth.js
   // dataverseRequest. On the engine route only the reads made before the root use it (host/build-host-select.js onceEach says which, and why they are allowed).
   const transport = nodeTransport(env);
   const dataverseRead = (u, method, apiPath, body, options) => dataverseRequest(u, method, apiPath, body, { ...options, ...transport });
-  const boot = engineEntry ? engineBootstrap(dataverseRequest, () => readProvisionedLanguages(env, dataverseRead)) : null;
+  const boot = engineEntry && opts.apply ? engineBootstrap(dataverseRequest, () => readProvisionedLanguages(env, dataverseRead)) : null;
   // #455: the App, Form and Dashboard adapters bake the authoring LCID in at CONSTRUCTION, so it
   // has to be resolved before the SDK exists — which is why this reads over the transport hatch
   // rather than through `provision.queryRecords`. Resolving here also means the provisioned-language
@@ -2151,8 +2151,8 @@ async function runBuildCommand(input) {
   // The run's budget for waiting out a throttled service (engine/transport/throttle-budget.js), made before anything that sends so that every layer draws from the one: the HTTP client the SDK is made over, the page backend (through the engine's
   // `throttle`) and the build's own retry loop (`deps.throttle`). A wait of more than a few seconds is announced on stderr — stdout carries the JSON result.
   const throttle = makeThrottleBudget({ warn: (m) => process.stderr.write(`⚠ ${m}\n`) });
-  const engineIn = engineEntry ? engineInput({ env, spec, workspaceDir, authoringLanguageCode, throttle, opts, seal: engineEntry.seal, gates: gatePredicates({ spec, env, workspaceDir, opts }), bootstrap: boot.bootstrap }) : null;
-  const built = engineIn ? await host.make(engineIn) : await makeAmbientBuild({
+  const engineIn = boot ? engineInput({ env, spec, workspaceDir, authoringLanguageCode, throttle, opts, seal: engineEntry.seal, gates: gatePredicates({ spec, env, workspaceDir, opts }), bootstrap: boot.bootstrap }) : null;
+  const built = engineIn ? await host.make(engineIn) : engineEntry ? await host.make({ route: 'plan', env, spec, workspaceDir, authoringLanguageCode, throttle, previewPush: opts.previewPush === true, seal: engineEntry.seal, run: engineEntry.run }) : await makeAmbientBuild({
     route: 'ambient', env, spec, workspaceDir, authoringLanguageCode, throttle, persistent: opts.apply, apply: opts.apply,
     previewPush: opts.previewPush === true && !opts.apply, captured: ambientCaptured({ transport, spec, env, workspaceDir, opts }),
   });
@@ -2199,7 +2199,7 @@ async function runBuildCommand(input) {
     const deps = {
       log: (m) => process.stderr.write(m + '\n'),
       warn: (m) => process.stderr.write(`⚠ ${m}\n`),
-      sdk, provisionSdk, journal, throttle, stepTally, publicationBarrier, sendObserver, latchBindingGroups: built.latchBindingGroups,
+      sdk, provisionSdk, journal, throttle, stepTally, publicationBarrier, sendObserver, latchBindingGroups: built.latchBindingGroups, runBuild: built.runBuild,
     ...(commandStateClient ? { commandStateClient } : {}),
       ...(workflowEffectGate ? { workflowEffectGate } : {}),
       ...(managedCreateGate ? { managedCreateGate } : {}),
