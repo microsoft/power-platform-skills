@@ -105,6 +105,11 @@ function brokenFacts(facts, text) {
   return broken;
 }
 
+// The build route a run of the build command line is given (route-oracle-recorder.js buildRoutePreloads). A recording whose header
+// says `source.selection: 'product'` was recorded with nothing injected — the product chose its own host — and is replayed the same
+// way, so it keeps holding whatever route the product picks; every other recording runs the ambient host by name, as it always has.
+const buildRouteOf = (header) => (header.source && header.source.selection === 'product' ? null : undefined);
+
 // Settlement, for every scenario: once the run has printed its result, nothing more is written under the run folder (the
 // maker's app folder and its records). A write after it — an exit handler, a timer that outlived the result — is a write the
 // maker reads as already done when it may not be.
@@ -128,7 +133,7 @@ async function record(operation, name, opts, work) {
     operation,
     scenario: name,
     summary: scenario.summary,
-    source: { sha: opts.sha, entry: scenario.entry || mod.entry, level: scenario.level || 'command-line', ...(scenario.note ? { note: scenario.note } : {}) },
+    source: { sha: opts.sha, entry: scenario.entry || mod.entry, level: scenario.level || 'command-line', ...(scenario.note ? { note: scenario.note } : {}), ...(mod.selection === 'product' ? { selection: 'product' } : {}) },
     scope: recorder.SCOPE,
     replaySeed: REPLAY_SEED,
     inputs: {
@@ -145,7 +150,7 @@ async function record(operation, name, opts, work) {
     },
     facts: scenario.facts || [],
   };
-  const run = await recorder.runEntry({ header, mode: 'record', workDir: path.join(work, 'run'), scenarioModule: modulePath, preloads: opts.preload, deny: opts.deny });
+  const run = await recorder.runEntry({ header, mode: 'record', workDir: path.join(work, 'run'), scenarioModule: modulePath, preloads: opts.preload, deny: opts.deny, buildRoute: buildRouteOf(header) });
   const text = recorder.oracleLines(header, run);
   const problems = [];
   if (run.events.some((e) => e.ev === 'unexpected')) problems.push(`requests no rule answered: ${run.events.filter((e) => e.ev === 'unexpected').map((e) => e.op).join('; ')}`);
@@ -175,7 +180,7 @@ async function check(operation, file, opts, work) {
       return { name, ok: false, lines: ['reach witness differs from the scenario; record it again'] };
     }
   }
-  const run = await recorder.runEntry({ header, mode: 'replay', workDir: path.join(work, 'run'), preloads: opts.preload, deny: opts.deny });
+  const run = await recorder.runEntry({ header, mode: 'replay', workDir: path.join(work, 'run'), preloads: opts.preload, deny: opts.deny, buildRoute: buildRouteOf(header) });
   const actual = recorder.oracleLines(header, run);
   const diff = recorder.diffLines(expected, actual);
   const broken = [...brokenFacts(header.facts, actual), ...unsettled(actual)];
@@ -237,4 +242,4 @@ if (require.main === module) {
   main().then((code) => { process.exitCode = code; }, (error) => { process.stderr.write(`${error && error.stack ? error.stack : error}\n`); process.exitCode = 2; });
 }
 
-module.exports = { parseArgs, brokenFacts, unsettled, readFixture, MAX_BYTES, SCENARIOS };
+module.exports = { parseArgs, brokenFacts, unsettled, readFixture, buildRouteOf, MAX_BYTES, SCENARIOS };
