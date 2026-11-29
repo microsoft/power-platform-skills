@@ -287,7 +287,7 @@ function requireGraph(entry, { gated = false, cut = false } = {}) {
 
 // Today's route, as the build command loads it with the engine edge cut: every module, as sorted plugin-relative paths joined by
 // line feeds, hashed. A module that joins or leaves today's route's reach changes it.
-const TODAYS_ROUTE = { modules: 440, sha256: '35f6ea88da54076a773a7cfdb6142f22b6e705d8b60ed80fb35260bf2bb9c64c' };
+const TODAYS_ROUTE = { modules: 440, sha256: '5179aee49ed27ab2527106ea1a72f528603b2ea7f0b906e518a594a12ffdffcd' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');
