@@ -143,10 +143,138 @@ test('route: an added or removed read is a difference unless a class lists it, f
   dropped.splice(dropped.indexOf(sendsOf(dropped).find((s) => s.method === 'GET')), 1);
   assert.deepEqual(kinds(routeCompare(base, dropped)), ['read:removed'], 'removed read');
 
-  // A read whose headers change is the read removed and another added (a read no class lists, so neither half is excused).
+  // A read whose headers change is one read changed, whether or not a class lists its target.
   const header = clone(base);
   sendsOf(header).find((s) => s.method === 'GET' && /\/EntityDefinitions\(LogicalName='solution'\)/.test(s.url)).headers.push(['Prefer', 'string', 'odata.include-annotations="*"']);
-  assert.deepEqual(kinds(routeCompare(base, header)).sort(), ['read:added', 'read:removed']);
+  assert.deepEqual(kinds(routeCompare(base, header)), ['read:changed']);
+  const listedHeader = clone(base);
+  sendsOf(listedHeader).find((s) => s.method === 'GET' && /\/WhoAmI$/.test(s.url)).headers.push(['Prefer', 'string', 'odata.include-annotations="*"']);
+  assert.deepEqual(kinds(routeCompare(base, listedHeader)), ['read:changed'], 'a listed read whose headers change');
+});
+
+test('route: an end status changed and a fixture id replaced in one write are differences', { skip }, () => {
+  const base = routeLines();
+  const end = clone(base);
+  end.find((l) => l.ev === 'end').status = 1;
+  assert.deepEqual(kinds(routeCompare(base, end)), ['exit:changed'], 'end status');
+
+  // A fixture id (not minted, not set up) is kept verbatim: one write naming another fixture row is a difference.
+  const FIXTURE = /(?!dec0de00-|5eed0000-)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+  const fixture = clone(base);
+  const write = writesOf(fixture).find((w) => FIXTURE.test(w.url) || (w.body && FIXTURE.test(w.body.text || '')));
+  assert.ok(write, 'a write names a fixture row');
+  if (FIXTURE.test(write.url)) write.url = write.url.replace(FIXTURE, '0badf00d-0000-4000-8000-000000000001');
+  else write.body.text = write.body.text.replace(FIXTURE, '0badf00d-0000-4000-8000-000000000001');
+  assert.deepEqual(kinds(routeCompare(base, fixture)), ['write:changed'], 'fixture id in one write');
+});
+
+test('read classes are narrow: wrong scenario, wrong table, wrong query or a header or status change is not excused', { skip }, () => {
+  const base = routeLines();
+  const add = (url, scenario = `build/${ROUTE_SCENARIO}`) => {
+    const tip = clone(base);
+    tip.push(routeRead(`${ORG}/${url}`));
+    return kinds(routeCompare(base, tip, scenario));
+  };
+  // A class may excuse a read only in the operations that run the path it names.
+  assert.deepEqual(add('systemforms(dec0de00-0000-4000-8000-0000000000ff)?$select=name'), [], 'post-publish-proof in a build');
+  assert.deepEqual(add('systemforms(dec0de00-0000-4000-8000-0000000000ff)?$select=name', 'verify/x'), ['read:added'], 'post-publish-proof in a verify');
+  assert.deepEqual(add('solutioncomponents?$select=_solutionid_value&$filter=objectid eq dec0de00-0000-4000-8000-0000000000ff', 'data/x'), ['read:added'], 'solution-membership in data');
+  // Anchored targets: a sub-resource, another table or a trailing query is not the class's read.
+  assert.deepEqual(add("EntityDefinitions(LogicalName='contoso_task')/Attributes(LogicalName='contoso_name')?$select=LogicalName,IsBPFEntity"), ['read:added'], 'process-flow-table on an attribute');
+  assert.deepEqual(add("RetrieveLocLabels(EntityMoniker=@p1,AttributeName=@p2,IncludeUnpublished=@p3)?@p1={'@odata.id':'contoso_tasks(dec0de00-0000-4000-8000-0000000000ff)'}&@p2='contoso_name'&@p3=false"), ['read:added'], 'custom-api-labels on another table');
+  assert.deepEqual(add("RetrieveLocLabels(EntityMoniker=@p1,AttributeName=@p2,IncludeUnpublished=@p3)?@p1={'@odata.id':'customapis(dec0de00-0000-4000-8000-0000000000ff)'}&@p2='displayname'&@p3=false"), [], 'custom-api-labels on a custom API');
+  assert.deepEqual(add('roles(dec0de00-0000-4000-8000-0000000000ff)?$select=_modifiedby_value&$expand=roleprivileges_association'), ['read:added'], 'role-last-modified-by with an expand');
+  assert.deepEqual(add('roles(dec0de00-0000-4000-8000-0000000000ff)?$select=roleid,_modifiedby_value'), [], 'role-last-modified-by');
+
+  // process-flow-state widens a business process flow read only (category 4), not a business rule read (category 2).
+  const ruleUrl = `${ORG}/workflows?$select=workflowid&$filter=category%20eq%202%20and%20type%20eq%201%20and%20name%20eq%20'Hide%20notes'%20and%20primaryentity%20eq%20'contoso_project'`;
+  const withRule = clone(base);
+  withRule.push(routeRead(ruleUrl));
+  const widenedRule = clone(base);
+  widenedRule.push(routeRead(ruleUrl.replace('$select=workflowid', '$select=workflowid%2Cstatecode%2Cuniquename')));
+  assert.deepEqual(kinds(routeCompare(withRule, widenedRule)).sort(), ['read:added', 'read:removed'], 'business rule read widened');
+
+  // attribute-type-read: a download's or theme replay's read only; its header or answer changing is not excused by `either`.
+  const record = JSON.parse(fs.readFileSync(path.join(compare.defaultDir('download'), 'bare.json'), 'utf8'));
+  const at = record.requests.findIndex((r) => /AttributeMetadata\?\$select=/.test(r));
+  const changed = clone(record);
+  changed.headerSets.h99 = [...record.headerSets[/\[(h\d+)\]/.exec(record.requests[at])[1]], 'Prefer: return=minimal'];
+  changed.requests[at] = changed.requests[at].replace(/\[h\d+\]/, '[h99]');
+  assert.deepEqual(kinds(compare.compareScenario(compare.projectRecord(record), compare.projectRecord(changed), { where: 'download/bare', scenario: 'bare' })), ['read:changed'], 'attribute-type-read header');
+  const dir = compare.defaultDir('replay');
+  const trail = text(dir, 'theme-logo.trail.txt');
+  const status = trail.replace(/(\n {2}1x GET \S+AttributeMetadata\S* -> )200\n/, '$1500\n');
+  assert.notEqual(status, trail);
+  assert.deepEqual(kinds(compare.compareScenario(compare.projectTrail(trail), compare.projectTrail(status), { where: 'replay/theme-logo.trail', scenario: 'theme-logo.trail' })), ['read:changed'], 'attribute-type-read answer');
+  const trace = text(dir, 'build.in-order.trace.txt');
+  const schedule = text(dir, 'build.in-order.schedule.txt');
+  const extra = trace.replace(/\n(s\d+ (?:POST|PATCH) )/, "\ns998 GET /EntityDefinitions(LogicalName='contoso_task')/Attributes/Microsoft.Dynamics.CRM.MemoAttributeMetadata?$select=LogicalName #-\n$1");
+  assert.deepEqual(kinds(compare.compareScenario(compare.projectTrace(trace, schedule), compare.projectTrace(extra, schedule), { where: 'replay/build.in-order', scenario: 'build.in-order' })), ['read:added'], 'attribute-type-read in a build replay');
+});
+
+test('the output names every read a to-confirm class excused, and the replay limits', { skip }, () => {
+  const base = routeLines();
+  const bpf = sendsOf(base).find((s) => /\/workflows\?\$select=workflowid&\$filter=category%20eq%204/.test(s.url));
+  const tip = clone(base);
+  sendsOf(tip).find((s) => s.url === bpf.url).url = bpf.url.replace('$select=workflowid', '$select=workflowid%2Cstatecode%2Cuniquename');
+  tip.push(routeRead(`${ORG}/WhoAmI`));
+  const result = routeCompare(base, tip);
+  assert.deepEqual(result.listed.map((l) => `${l.class}:${l.status}`).sort(), ['caller-identity:seen', `process-flow-state:${TO_CONFIRM}`]);
+  const out = compare.formatResult({ set: 'route', scenarios: 1, differences: [], listed: result.listed, maskedOnly: 0 });
+  assert.match(out, /route: 1 scenarios, no difference, 2 listed reads, 1 to confirm at the switch/);
+  assert.match(out, /\[TO CONFIRM\] build\/bpf-new: process-flow-state widened/);
+  assert.doesNotMatch(out, /\[TO CONFIRM\][^\n]*caller-identity/);
+  assert.match(out, /classes to confirm at the switch: [^\n]*process-flow-state/);
+  const replay = compare.formatResult({ set: 'replay', scenarios: 1, differences: [], listed: [], maskedOnly: 3 });
+  assert.match(replay, /3 replay writes matched only by their schedule's id-masked digest/);
+  assert.match(replay, /raw GUIDs in replay traces are relabelled/);
+});
+
+test('deliverable outputs: a download\'s spec and stdout, a plan\'s stdout and effects, a capture\'s theme are compared', { skip }, () => {
+  const record = JSON.parse(fs.readFileSync(path.join(compare.defaultDir('download'), 'bare.json'), 'utf8'));
+  const cmp = (base, tip, where = 'download/bare') => kinds(compare.compareScenario(compare.projectRecord(base), compare.projectRecord(tip), { where, scenario: where }));
+  const spec = clone(record);
+  spec.files['out/app-spec.json'].text = spec.files['out/app-spec.json'].text.replace('Kitchen Sink', 'Kitchen Sank');
+  assert.deepEqual(cmp(record, spec), ['output:changed'], 'app-spec.json');
+  const page = clone(record);
+  delete page.files[Object.keys(page.files).find((f) => f.endsWith('/page.tsx'))];
+  assert.deepEqual(cmp(record, page), ['output:removed'], 'a page file');
+  const stdout = clone(record);
+  stdout.stdout = stdout.stdout.replace('"ok":true', '"ok":false');
+  assert.deepEqual(cmp(record, stdout), ['output:changed'], 'stdout');
+  const workspace = clone(record);
+  workspace.files['out/.maker-workspace/extra.json'] = { text: '{}' };
+  assert.deepEqual(cmp(record, workspace), [], 'a workspace file is not compared');
+
+  const write = clone(record);
+  write.requests.push(`PATCH ${ORG}/appmodules(00000000-0000-4000-8000-000000000b43) [h1] body "{\\"name\\":\\"x\\"}"`);
+  assert.deepEqual(cmp(record, write), ['write:added'], 'a download write');
+  const write2 = clone(write);
+  write2.requests[write2.requests.length - 1] = write2.requests[write2.requests.length - 1].replace('\\"x\\"', '\\"y\\"');
+  assert.deepEqual(cmp(write, write2), ['write:changed'], 'a download write body');
+
+  const plan = JSON.parse(fs.readFileSync(path.join(compare.defaultDir('teardown-plan'), 'pages.json'), 'utf8'));
+  const emptied = clone(plan);
+  emptied.stdout = emptied.stdout.replace(/"plan":\[[^\]]*\]/, '"plan":[]');
+  assert.notEqual(emptied.stdout, plan.stdout);
+  assert.deepEqual(cmp(plan, emptied, 'teardown-plan/pages'), ['output:changed'], 'the plan');
+  const dryWrite = clone(plan);
+  dryWrite.effects.push('writeFile <work>/app/.maker-workspace/manifest.json');
+  assert.deepEqual(cmp(plan, dryWrite, 'teardown-plan/pages'), ['output:added'], 'a dry run that writes the workspace');
+  const tmp = clone(plan);
+  tmp.effects.push('writeFile <work>/tmp/power-platform-skills-model-apps/x.tmp', 'unlink <mkdtemp1>/y');
+  assert.deepEqual(cmp(plan, tmp, 'teardown-plan/pages'), [], 'temporary files are not compared');
+  const planWrite = clone(plan);
+  planWrite.requests.push(`DELETE ${ORG}/appmodules(00000000-0000-4000-8000-000000000b43) [h1]`);
+  assert.deepEqual(cmp(plan, planWrite, 'teardown-plan/pages'), ['write:added'], 'a dry run that deletes');
+
+  const dir = compare.defaultDir('replay');
+  const capture = text(dir, 'theme-logo.capture.txt');
+  const said = JSON.parse(capture);
+  const capCmp = (next) => kinds(compare.compareScenario(compare.projectCapture(capture), compare.projectCapture(JSON.stringify(next)), { where: 'replay/theme-logo.capture', scenario: 'theme-logo.capture' }));
+  assert.deepEqual(capCmp(said), [], 'a capture with itself');
+  assert.deepEqual(capCmp({ ...said, theme: null }), ['output:changed'], 'capture theme');
+  assert.deepEqual(capCmp({ ...said, specSha256: '0'.repeat(64) }), ['output:changed'], 'capture spec digest');
 });
 
 test('route: a read whose $select gains exactly a class\'s columns is listed; other columns are not', { skip }, () => {
@@ -222,6 +350,12 @@ test('replay: a write reordered or changed, an unlisted read or a changed end is
     .replace(/^(s\d+ (?:POST|PATCH|PUT|DELETE) .*?#)([0-9a-f]{12})/, (m, head, d) => (/<new/.test(m) ? `${head}${d.split('').reverse().join('')}` : m)));
   assert.notEqual(moved.join('\n'), trace);
   assert.deepEqual(cmp(moved.join('\n')).differences, []);
+  assert.ok(cmp(moved.join('\n')).maskedOnly > 0, 'the writes matched only by the masked digest are counted');
+  assert.equal(cmp(trace).maskedOnly, 0);
+  // A listed read naming an id no write names does not count as the numbering moving: a write's own digest still decides.
+  const probe = [...digest];
+  probe.splice(writeIdx[0], 0, 's997 GET /systemforms(0badf00d-0000-4000-8000-000000000001)?$select=formid #-');
+  assert.deepEqual(kinds(cmp(probe.join('\n'))), ['write:changed'], 'an added read does not open the masked fallback');
   // ... but a write whose masked body changed too is still a difference.
   const scheduleLines = schedule.split('\n');
   const firstWrite = scheduleLines.findIndex((l) => / (POST|PATCH|PUT|DELETE) /.test(l));
