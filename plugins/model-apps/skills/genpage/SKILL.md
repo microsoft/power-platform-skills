@@ -1163,6 +1163,11 @@ if it was given): that publishes the page and places it, without the check of th
 update makes — for that page only — and a page that already holds the content is published, not written again.
 Never create the page a second time.
 
+**A name the app already has.** A create with `--add-to-sitemap` is refused, nothing written, with
+`"code": "page-name-taken"` when the app's navigation already has a page with that title; `existingPageId` is
+that page. Do what the message says: to change that page, switch to the edit flow for it; for a second page,
+ask the user for another name and rewrite `page-name.txt`.
+
 Applies in Phase 6 updates, Phase 6.5 PAGEREF re-uploads, Phase 7.5 fix
 re-deploys, and the entire edit flow.
 

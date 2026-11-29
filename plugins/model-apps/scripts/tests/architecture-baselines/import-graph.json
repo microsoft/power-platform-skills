@@ -562,6 +562,7 @@
       "scripts/lib/page-bindings.js": 0,
       "scripts/lib/page-file-targets.js": 1,
       "scripts/lib/page-manifest.js": 0,
+      "scripts/lib/page-name-taken.js": 0,
       "scripts/lib/page-ownership-records.js": 2,
       "scripts/lib/page-plan.js": 1,
       "scripts/lib/page-publish-records.js": 2,

@@ -2,31 +2,28 @@
 'use strict';
 // genpage-upload: deploy ONE generative page through the SDK, from a code file and the files that carry its text.
 //
-// WHY THIS SCRIPT EXISTS (#589). A prompt is arbitrary user text: it carries quotes, newlines,
-// `%VAR%`, `&`, `|` and non-ASCII, and it used to reach the deploy as part of a command line the
-// /genpage skill composed in Markdown — observed live to fail with
+// WHY THIS SCRIPT EXISTS (#589). A prompt is arbitrary user text: it carries quotes, newlines, `%VAR%`, `&`, `|` and non-ASCII, and it used to reach the deploy
+// as part of a command line the /genpage skill composed in Markdown — observed live to fail with
 //
 //   Error: Not a valid command.
 //   Parse failed on: Inspection
 //   Was it quote wrapped? No, be sure to wrap values that contain spaces.
 //
-// …for a prompt containing an ASCII-quoted multiword page name. The workaround people reach for is
-// to EDIT the approved prompt (swap in typographic quotes), which silently breaks prompt
-// provenance — the page is then built from text the user never approved.
+// …for a prompt containing an ASCII-quoted multiword page name. The workaround people reach for is to EDIT the approved prompt (swap in typographic quotes),
+// which silently breaks prompt provenance — the page is then built from text the user never approved.
 //
-// So this script is the one entry point both skills use, and the prompt never becomes part of a
-// command line: it is read from a FILE and handed to the page backend (lib/genpage-sdk.js) as a value.
-// The page is written through the SDK, so there is no longer a `pac` process whose arguments could
-// mangle anything; the file inputs stay, because the agent that runs this writes text to files.
+// So this script is the one entry point both skills use, and the prompt never becomes part of a command line: it is read from a FILE and handed to the page
+// backend (lib/genpage-sdk.js) as a value. The page is written through the SDK, so there is no longer a `pac` process whose arguments could mangle anything;
+// the file inputs stay, because the agent that runs this writes text to files.
 //
 // Usage:
-//   node scripts/genpage-upload.js --env <orgUrl> --code-file <path>
-//        --prompt-file <path> --agent-message-file <path>
+//   node scripts/genpage-upload.js --env <orgUrl> --code-file <path> --prompt-file <path> --agent-message-file <path>
 //        [--app-id <guid>] [--page-id <guid>] [--name <text>] [--data-sources <csv>]
 //
-//   `--app-id` is optional for a CREATE: a page needs no app, and one created without it is placed
-//   later (by the app that is built around it, or by a later `--add-to-sitemap` upload of another).
-//   An UPDATE (`--page-id`) needs it: the page must be proven to be in that app's navigation.
+//   `--app-id` is optional for a CREATE: a page needs no app, and one created without it is placed later (by the app that is built around it, or by a later
+//   `--add-to-sitemap` upload of another). An UPDATE (`--page-id`) needs it: the page must be proven to be in that app's navigation. A create that PLACES its page
+//   (`--add-to-sitemap`) first reads the titles of the pages in the app's saved navigation, and one that already has the page's name refuses the create with nothing
+//   written (`code: "page-name-taken"`, `existingPageId`): run without `--page-id` a second time, it made a second page under the same title (lib/page-name-taken.js).
 //
 //   With `--app-id` the upload takes the app's pages lease (lib/standalone-page-lease.js) for the whole write and placement, in the app folder's
 //   .maker-workspace — `--app-dir <folder>`, default the current folder, as a build of the spec in that folder uses — so a build of the app, or another
@@ -47,9 +44,8 @@
 //   nothing in the app's navigation (and, when it completes a placement an earlier run began, did not look at what that run saved there) —
 //   and the page is completed by the same command with `--page-id` added.
 //
-//   `--prompt` / `--agent-message` are accepted for short, shell-safe text, but `--prompt-file` is
-//   the documented path precisely because it cannot be mangled by a shell. `--compiled-code-file` is
-//   refused (see main): the page is compiled from the checked `--code-file` itself.
+//   `--prompt` / `--agent-message` are accepted for short, shell-safe text, but `--prompt-file` is the documented path precisely because it cannot be mangled by
+//   a shell. `--compiled-code-file` is refused (see main): the page is compiled from the checked `--code-file` itself.
 //
 //   `--solution <unique name>` is the solution the page joins (AB#6443257). A page made through the SDK joins none on its own, and nothing
 //   else brings it into one — the add of an app brings its sitemap, never the pages its navigation opens — so a run that was given a
@@ -88,6 +84,7 @@ const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
 const { griffelStyleProblems, griffelProblemsNotIn, describeGriffelRefusal, describeGriffelWarning } = require('../engine/features/pages/griffel-styles.js');
 const { commandArgOrPlaceholder } = require('./lib/cli-failure.js');
 const genpageBase = require('./lib/genpage-base.js');
+const { pageNameRefusal } = require('./lib/page-name-taken.js');
 const { writeFileSafe } = require('./lib/safe-fs.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { emitSkillCompleted } = require('./lib/telemetry/skill-completed.js');
@@ -776,6 +773,9 @@ async function deploy(context) {
       }
     }
   }
+  // A create that places its page stops on a title the app's navigation already has (lib/page-name-taken.js): run a second time without --page-id, it made a second page and a second entry under that title.
+  const nameRefusal = !updating && !resumesCreate && addToSitemap && flags['app-id'] ? await pageNameRefusal({ genpage, base, appId: flags['app-id'], title: pageName.value || 'Generative page', codeFile: flags['code-file'], turnId }) : null;
+  if (nameRefusal) return done(false, nameRefusal);
 
   // Under a turn, everything this upload will do beyond the page — the app, the solution, overwriting a changed deployed page, and the placement with the title, tables
   // and language it writes — is frozen HERE, after every gate and before the write, and bound with the page (lib/page-turn-intent.js turnContextOf): a retry that would
