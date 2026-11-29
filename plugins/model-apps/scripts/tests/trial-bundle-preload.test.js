@@ -89,6 +89,44 @@ test('a process a test starts in the lane is in the lane too', () => {
   assert.deepEqual(seen, { child: 'trial core' });
 });
 
+// Several test helpers start their processes with an environment built from scratch, or with NODE_OPTIONS removed (the route
+// oracle's runner, the op-closure driver, the teardown-plan oracle). A swapped-in bundle reaches those processes; the lane must too,
+// or the files that use them pass in the lane on today's bundle while they fail on the newer one.
+test('a process a test starts with an environment of its own, without NODE_OPTIONS or the trial variable, is in the lane too', () => {
+  const trial = trialFolder();
+  const child = `console.log(require(${JSON.stringify(CORE)}).lane)`;
+  const seen = json(inLane(script([
+    "const cp = require('node:child_process');",
+    "const own = { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot || '' };",
+    "const without = { ...process.env }; delete without.NODE_OPTIONS;",
+    `const a = cp.execFileSync(process.execPath, ['-e', ${JSON.stringify(child)}], { encoding: 'utf8', env: own });`,
+    `const b = cp.spawnSync(process.execPath, ['-e', ${JSON.stringify(child)}], { encoding: 'utf8', env: without }).stdout;`,
+    // util.promisify(execFile) answers { stdout, stderr }, as it does without the lane.
+    `require('node:util').promisify(cp.execFile)(process.execPath, ['-e', ${JSON.stringify(child)}], { encoding: 'utf8', env: own }).then(({ stdout: c }) =>`,
+    "console.log(JSON.stringify({ own: a.trim(), without: b.trim(), promised: c.trim(), untouched: !('NODE_OPTIONS' in own) && !('NODE_OPTIONS' in without) })));",
+  ]), trial));
+  assert.deepEqual(seen, { own: 'trial core', without: 'trial core', promised: 'trial core', untouched: true });
+});
+
+// A test that copies the plugin (the route oracle's kit runs a copy) loads the copy's vendored files. A copy that is today's
+// bundle byte for byte is the bundle a swap would have replaced, so it is served from the trial folder; a file a test changed
+// on purpose (a planted bundle) is not today's, and keeps its own bytes.
+test('in a copy of the plugin, a vendored file that is today\'s bundle is served from the trial folder, and a changed one is not', () => {
+  const trial = trialFolder();
+  const vendor = path.join(makeTempDir('trial-lane-copy-'), 'plugins', 'model-apps', 'scripts', 'vendor');
+  fs.mkdirSync(vendor, { recursive: true });
+  fs.copyFileSync(CORE, path.join(vendor, 'cds-maker-sdk.v2.core.cjs'));
+  fs.writeFileSync(path.join(vendor, 'cds-maker-sdk.v2.node.cjs'), "module.exports = { lane: 'planted adapters' };\n");
+  const seen = json(inLane(script([
+    "const fs = require('node:fs');",
+    `const core = require(${JSON.stringify(path.join(vendor, 'cds-maker-sdk.v2.core.cjs'))});`,
+    `const node = require(${JSON.stringify(path.join(vendor, 'cds-maker-sdk.v2.node.cjs'))});`,
+    `const text = fs.readFileSync(${JSON.stringify(path.join(vendor, 'cds-maker-sdk.v2.core.cjs'))}, 'utf8');`,
+    "console.log(JSON.stringify({ core: core.lane, node: node.lane, text: text.includes('trial core') }));",
+  ]), trial));
+  assert.deepEqual(seen, { core: 'trial core', node: 'planted adapters', text: true });
+});
+
 test('the lane\'s documented command runs a test file on the trial bundle', () => {
   const trial = trialFolder();
   const dir = makeTempDir('trial-lane-test-');
