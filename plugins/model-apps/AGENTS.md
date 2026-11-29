@@ -6039,7 +6039,7 @@ sha256 — check it.
 The build writes no package name of the SDK's repository into this one. It reads the SDK package's name, and so
 the scope of the sibling packages it stubs or redirects, from the checkout's own `package.json`
 (`scripts/_vendor-build/sdk-package.js`; `scripts/tests/vendor-build-sdk-names.test.js` holds the build's files
-to that), and the checkout is given with `--sdk` or the `MAKER_SDK_ROOT` variable. The banner at the top of a
+to that), and the checkout is given with `--sdk` or the `MAKER_SDK_ROOT` variable. One stubbed package is matched by a rule over its name rather than by the name; the build refuses a checkout whose project list (`rush.json`) has more than one match, so the rule never stubs a second package unseen. The banner at the top of a
 bundle says "the Maker SDK" for the same reason. A bundle vendored before the banner changed still carries the
 older first lines, so a rebuild at its recorded commit differs from it in the banner alone until it is re-vendored.
 

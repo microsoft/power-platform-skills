@@ -14,15 +14,19 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const BUILD_DIR = path.resolve(__dirname, '..', '_vendor-build');
-const { SDK_FOLDER, SCOPED_STUBS, THIRD_PARTY_STUBS, readSdkPackage, stubFilter, hostedRedirectFilter } = require('../_vendor-build/sdk-package.js');
+const { SDK_FOLDER, SCOPED_STUBS, THIRD_PARTY_STUBS, readSdkPackage, stubFilter, hostedRedirectFilter, rushFolders, checkStubRules } = require('../_vendor-build/sdk-package.js');
 
 // A folder laid out like an SDK checkout: the package's package.json and, when asked, the two built entries build.js looks for.
-function checkout(packageJson, { entries = false } = {}) {
+function checkout(packageJson, { entries = false, projects } = {}) {
   const root = makeTempDir('vendor-build-names-');
   const pkg = path.join(root, ...SDK_FOLDER.split('/'));
   fs.mkdirSync(path.join(pkg, 'lib', 'node'), { recursive: true });
   if (packageJson !== undefined) fs.writeFileSync(path.join(pkg, 'package.json'), typeof packageJson === 'string' ? packageJson : JSON.stringify(packageJson));
   if (entries) for (const entry of ['index.js', 'node/index.js']) fs.writeFileSync(path.join(pkg, 'lib', ...entry.split('/')), 'module.exports = {};\n');
+  // The monorepo's project list, written as the SDK's is: JSON with comments.
+  if (projects) {
+    fs.writeFileSync(path.join(root, 'rush.json'), `/* the projects */\n{\n  // one row each\n  "projects": ${JSON.stringify(projects.map((packageName) => ({ packageName, projectFolder: `packages/${packageName.split('/')[1]}` })))}\n}\n`);
+  }
   return root;
 }
 
@@ -95,6 +99,24 @@ test('the hosted redirect matches the one redirected package of the scope and it
   assert.ok(!filter.test('x@contoso/shell-telemetry'));
 });
 
+// One stub is matched by a rule over the name, not by the name. A rule can match more than was meant, and a package it catches is
+// stubbed without a word, so the build counts the checkout's own projects the rule matches and refuses when there is more than one:
+// for the checkout it bundles, the rule is then exactly one name.
+test('a stub rule that matches more than one project of the checkout is refused; one or none is taken, and another scope does not count', () => {
+  const one = ['@contoso/maker-sdk', '@contoso/shell-telemetry', '@contoso/any-telemetry-api', '@fabrikam/other-telemetry-api', '@contoso/two-words-telemetry-api'];
+  assert.doesNotThrow(() => checkStubRules('@contoso', one));
+  assert.doesNotThrow(() => checkStubRules('@contoso', ['@contoso/maker-sdk']));
+  assert.throws(() => checkStubRules('@contoso', [...one, '@contoso/more-telemetry-api']),
+    (error) => error instanceof Error && error.message.includes('@contoso/any-telemetry-api') && error.message.includes('@contoso/more-telemetry-api') && !error.message.includes('@fabrikam'));
+});
+
+test('the project list is read from the checkout\'s rush.json, comments and all, and a checkout without one is refused by name', () => {
+  const root = checkout({ name: '@contoso/maker-sdk' }, { projects: ['@contoso/maker-sdk', '@contoso/any-telemetry-api'] });
+  assert.deepEqual([...rushFolders(root)], [['@contoso/maker-sdk', 'packages/maker-sdk'], ['@contoso/any-telemetry-api', 'packages/any-telemetry-api']]);
+  const bare = checkout({ name: '@contoso/maker-sdk' });
+  assert.throws(() => rushFolders(bare), (error) => error instanceof Error && error.message.includes(path.join(bare, 'rush.json')));
+});
+
 // A scoped name in the build's sources is one the build installs or stubs from outside the SDK's scope, or the placeholder a comment
 // uses for the shape. The SDK's own scope never appears: it is read from the checkout. A new entry here is a deliberate one.
 const SCOPED_NAMES_ALLOWED = new Set(['@types/node', '@xmldom/xmldom', '@tanstack/react-query', '@tanstack/query-core', '@skype/ecsclient', '@scope/name']);
@@ -144,6 +166,17 @@ test('build.js refuses a checkout whose package has no scoped name before it bun
   assert.equal(run.status, 2, run.stderr);
   assert.ok(run.stderr.includes(path.join(root, ...SDK_FOLDER.split('/'), 'package.json')), run.stderr);
   assert.match(run.stderr, /scoped/);
+});
+
+test('build.js refuses, before it bundles anything, a checkout where a stub rule matches two projects, and one with no project list', () => {
+  const two = checkout({ name: '@contoso/maker-sdk' }, { entries: true, projects: ['@contoso/maker-sdk', '@contoso/any-telemetry-api', '@contoso/more-telemetry-api'] });
+  const run = runBuild(['--sdk', two], {});
+  assert.equal(run.status, 2, run.stderr);
+  assert.match(run.stderr, /REFUSING: .*@contoso\/any-telemetry-api.*@contoso\/more-telemetry-api/);
+  const none = checkout({ name: '@contoso/maker-sdk' }, { entries: true });
+  const bare = runBuild(['--sdk', none], {});
+  assert.equal(bare.status, 2, bare.stderr);
+  assert.ok(bare.stderr.includes(path.join(none, 'rush.json')), bare.stderr);
 });
 
 test('the banners the build writes into a bundle say what the file is, with no package name', () => {

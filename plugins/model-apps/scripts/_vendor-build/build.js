@@ -21,7 +21,7 @@
 const path = require('node:path');
 const fs = require('node:fs');
 const { makeWritesBlocking } = require('../lib/output-redaction.js');
-const { readSdkPackage, stubFilter } = require('./sdk-package.js');
+const { readSdkPackage, stubFilter, rushFolders, checkStubRules } = require('./sdk-package.js');
 
 const argSdk = (() => {
   const i = process.argv.indexOf('--sdk');
@@ -90,6 +90,8 @@ if (!fs.existsSync(SDK_NODE_ENTRY)) {
 let sdkPackage;
 try {
   sdkPackage = readSdkPackage(argSdk);
+  // One stub is a rule over a name, not a name: refuse a checkout where it would catch more than the one package it stands for.
+  checkStubRules(sdkPackage.scope, rushFolders(argSdk).keys());
 } catch (error) {
   makeWritesBlocking(process.stdout, process.stderr);
   console.error(`REFUSING: ${error.message}.`);

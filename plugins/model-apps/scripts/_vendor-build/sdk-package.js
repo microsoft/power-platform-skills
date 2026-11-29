@@ -47,7 +47,7 @@ const SCOPED_STUBS = [
   'shell-storage',
 ];
 // A telemetry API package of the scope, whatever its one-word prefix, is stubbed for the same reason. A pattern over the unscoped
-// name (not escaped: it is written here, never read from input).
+// name (not escaped: it is written here, never read from input). It was written for ONE package; checkStubRules holds a checkout to that.
 const SCOPED_STUB_PATTERNS = ['[a-z0-9]+-telemetry-api'];
 // The same kind of infrastructure from outside the SDK's scope: data fetching, experimentation, React, routing and localization.
 const THIRD_PARTY_STUBS = [
@@ -60,6 +60,43 @@ const THIRD_PARTY_STUBS = [
 const HOSTED_REDIRECT = 'shell-telemetry';
 
 const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * The monorepo's project list, package name -> folder, from the checkout's rush.json, which is JSON with comments:
+ *   { "projects": [ { "packageName": "@scope/name", "projectFolder": "packages/name" } ] }
+ * @param {string} sdkRoot the checkout's root folder
+ * @returns {Map<string, string>} folders with forward slashes
+ */
+function rushFolders(sdkRoot) {
+  const file = path.join(sdkRoot, 'rush.json');
+  try {
+    const text = fs.readFileSync(file, 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/^\s*\/\/.*$/gm, '');
+    return new Map(JSON.parse(text).projects.map((p) => [p.packageName, p.projectFolder.replace(/\\/g, '/')]));
+  } catch (error) {
+    throw new Error(`cannot read the SDK checkout's project list from ${file}: ${error.message}`);
+  }
+}
+
+/**
+ * Refuses a checkout in which a stub RULE matches more than one project. A rule stands where a single package's name would be
+ * written, and a package it catches is replaced by a no-op without a word; a second match would be a real package silently left
+ * out of the bundle. With at most one match among the checkout's own projects, the rule is exactly one name for that checkout.
+ * LIMIT: only the monorepo's projects are counted; a package of the scope installed from a registry is not in that list.
+ * @param {string} scope the SDK package's scope, with its '@'
+ * @param {Iterable<string>} projectNames the checkout's project names (rushFolders(...).keys())
+ */
+function checkStubRules(scope, projectNames) {
+  const names = [...projectNames];
+  for (const pattern of SCOPED_STUB_PATTERNS) {
+    const rule = new RegExp(`^${escapeRe(scope)}/${pattern}$`);
+    const matched = names.filter((name) => rule.test(name));
+    if (matched.length > 1) {
+      throw new Error(`the stub rule ${scope}/${pattern} was written for one package and matches ${matched.length} projects of the checkout (${matched.join(', ')}); each would be stubbed, so list the ones to stub by name in sdk-package.js instead`);
+    }
+  }
+}
 
 /**
  * Matches an import of a stubbed package or of a path under one, and nothing else: `<name>` or `<name>/…`, never `<name>-more`.
@@ -80,4 +117,4 @@ function hostedRedirectFilter(scope) {
   return new RegExp(`^${escapeRe(scope)}/${escapeRe(HOSTED_REDIRECT)}(/.*)?$`);
 }
 
-module.exports = { SDK_FOLDER, SCOPED_STUBS, THIRD_PARTY_STUBS, readSdkPackage, stubFilter, hostedRedirectFilter };
+module.exports = { SDK_FOLDER, SCOPED_STUBS, THIRD_PARTY_STUBS, readSdkPackage, stubFilter, hostedRedirectFilter, rushFolders, checkStubRules };

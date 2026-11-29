@@ -12,6 +12,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { stripComments, dtsProblems, exportedNames } = require('./dts-hygiene.js');
+const { rushFolders } = require('./sdk-package.js');
 const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
 
 const OUT_DIR = path.join(__dirname, '.dts-out');
@@ -20,13 +21,6 @@ const DTS_FILE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.d.ts'
 // hosted bundle entry the core file is built from.
 const ENTRIES = ['index', 'dataverse/index', 'node/index', 'hosted/bundleEntry'];
 
-// rush.json is JSON with comments: { "projects": [ { "packageName": "@scope/name", "projectFolder": "packages/name" } ] }
-function rushFolders(sdkRoot) {
-  const text = fs.readFileSync(path.join(sdkRoot, 'rush.json'), 'utf8')
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/^\s*\/\/.*$/gm, '');
-  return new Map(JSON.parse(text).projects.map((p) => [p.packageName, p.projectFolder.replace(/\\/g, '/')]));
-}
 
 function emitDeclarations(ts, sdkRoot, depsDir, folders, sdkName) {
   const sdkDir = path.join(sdkRoot, folders.get(sdkName));
