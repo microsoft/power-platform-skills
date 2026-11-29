@@ -996,6 +996,15 @@ Because a caller sends through the facets, `engine/tests/gate-dispatch.test.js` 
 there would be a test named `known gap: …`, asserting a wrong result, its comment stating the right one. The
 list is empty (its ceiling 0, never raised): an opening found later is closed, not listed.
 
+One difference from the ambient route is declared, for a build's apply and a teardown's alike: a `PublishXml` that
+names a held table beside an unheld one is refused unsent (`gate-scope-refused`), where the ambient route sends it
+without the held table. The session prepares its call before the barrier screens it, and a prepared call is not
+trimmed (`engine/gates/final-leave.js`; `engine/tests/decided-dispatch.test.js`). It is a backstop, not a path: a
+build asks the barrier per table before it records a publish and again before it sends one, and its managed
+publisher publishes one table per request (`scripts/tests/managed-publish-once.test.js`, "under a hold the build
+composes no publish naming the held table beside another"); a teardown's reset publishes ask per table first
+(`scripts/tests/teardown-apply-routes.test.js`).
+
 Closed, each by the tests named (and only as far as they drive it):
 
 - what a screen answers is read once, closed, into the run's decision (pass, withhold, trim), and every local
