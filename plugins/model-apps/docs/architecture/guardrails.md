@@ -319,15 +319,15 @@ path under `scripts/lib/`: both were made here, so there is no older path to kee
 here from `scripts/lib/` may leave a leaf alias at its old path (recorded like the engine's aliases above). Such an alias is part of the ring, so a caller outside it that requires the
 old path is reported there, and an alias that gains code of its own is reported at its own require.
 `scripts/tests/host-node-conformance.test.js` holds the adapters to the engine's port conformance cases.
-Two more adapters there are not used by any caller yet: `storage` (the SDK's workspace storage in temporary folders that
+Two more adapters there each serve the command line in one place, and no build: `storage` (made by `scripts/host/node-command-run.js` for the download's read and the teardown preview; the SDK's workspace storage in temporary folders that
 are made strictly and recorded, a session ended through the SDK's own drain, and a text budget that is never below
-what is on the disk; `scripts/tests/host-node-storage.test.js`) and `sources` (an immutable capture of an app's source folder, read with
+what is on the disk; `scripts/tests/host-node-storage.test.js`) and `sources` (the download reads the earlier `app-spec.json` of its output folder through it; an immutable capture of an app's source folder, read with
 each entry's identity checked from the granted folder down; `scripts/tests/host-node-sources.test.js` runs the
 sources conformance cases on a real folder and the cases they cannot reach: links, junctions, hard links, short and
 wrongly cased names, entries swapped between their listing and their read, and a process swapping a folder in a loop).
 Its header states what it does not show: confinement beneath the granted folder on any platform (Linux opens through
 each folder's descriptor, elsewhere each open is checked from the root down), so its hosting profile is refused everywhere.
-A third, `records`, is not used by any caller yet either: the records of one workspace folder in today's files, through
+A third, `records`, is used for reads only (a teardown reads the page-ownership receipts through `records-reader.js`); no caller takes a lease or writes through it: the records of one workspace folder in today's files, through
 today's lock and write helpers (`scripts/host/node/records.js`; its logical names are spelled as file names without aliases
 by `scripts/host/node/records-names.js`). Its folder is anchored by (device, inode), compared before and after every call; it holds
 no handle on the folder, so a folder deleted and made again under a reused inode is not detected (stated in the headers of
