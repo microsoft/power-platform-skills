@@ -13,7 +13,7 @@ First preview release: ships the `/pcf:pcf` skill, matrix-pinned templates and r
 
 ### Changed
 
-- Bundled SDK and HTTP client updated to model-apps 2.21.0 (SDK commit 0eef55f8c2d0). PCF still reads through them and publishes through PAC; removal of the SDK's unused PCF registration has no effect.
+- Bundled SDK and HTTP client updated to the ones model-apps ships: the v2 SDK core (SDK commit ae528bb4e056). PCF still reads through them and publishes through PAC; removal of the SDK's unused PCF registration has no effect.
 - The bundled HTTP client sends a create to the `savedqueries` or `systemforms` collection at most once when its answer is lost or is a lock or gateway status (it is re-sent only when the service provably did not run it); every other request keeps its retries, and PCF's form reads and edits by id are unchanged.
 - The PCF guide explains why calls after an early-return guard or in an `else` branch are reported, and shows the positive guard block to use instead.
 - An optional call with type arguments that is handed a context member, such as `factory?.<T>(context.device).captureImage()`, is now reported as a Pages call even when the factory returns its own object; call it without `?.` or keep the result in a local first.
