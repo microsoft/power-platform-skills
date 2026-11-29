@@ -860,12 +860,20 @@ function validatePackageLockProvenance(projectRoot, packageName, metadata) {
 function resolveInstalledVersion(projectRoot, packageName, versionSpec) {
   const installed = path.join(projectRoot, 'node_modules', ...packageName.split('/'), 'package.json');
   if (fs.existsSync(installed)) {
-    const installedMetadata = JSON.parse(fs.readFileSync(installed, 'utf8'));
+    const installedMetadata = parseJsonWithDiagnostic(
+      fs.readFileSync(installed, 'utf8'),
+      'Installed package.json must contain valid JSON.',
+      'installed package.json'
+    );
     if (installedMetadata.version) return installedMetadata.version;
   }
   const lockPath = path.join(projectRoot, 'package-lock.json');
   if (fs.existsSync(lockPath)) {
-    const lock = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+    const lock = parseJsonWithDiagnostic(
+      fs.readFileSync(lockPath, 'utf8'),
+      'package-lock.json must contain valid JSON.',
+      'package-lock.json'
+    );
     const lockedVersion = lock.packages?.[`node_modules/${packageName}`]?.version ||
       lock.dependencies?.[packageName]?.version;
     if (lockedVersion) return lockedVersion;
@@ -957,7 +965,7 @@ function parseTelemetryErrorContext(argv) {
 async function runCli() {
   const args = parseArgs(process.argv.slice(2));
   if (!args.projectRoot || !args.package || !args.mode) {
-    throw new Error(
+    const usage =
       'Usage: validate-i18n-package.js --projectRoot <path> --package <name> ' +
       '[--framework <detected-candidate>] [--version <range>] ' +
       '--mode <runtime|static> [--modeEvidenceUrl <official-https-url>] ' +
@@ -966,11 +974,17 @@ async function runCli() {
       '[--confirmLicenseReview] ' +
       '[--telemetryLocales <canonical-tags>] ' +
       '[--telemetryOperation <operation>] ' +
-      '[--telemetryPackageSelection <selection>]'
-    );
+      '[--telemetryPackageSelection <selection>]';
+    const error = new Error(usage);
+    error.cliDiagnostic = usage;
+    throw error;
   }
   const projectRoot = path.resolve(args.projectRoot);
-  const packageJson = JSON.parse(fs.readFileSync(path.join(projectRoot, 'package.json'), 'utf8'));
+  const packageJson = parseJsonWithDiagnostic(
+    fs.readFileSync(path.join(projectRoot, 'package.json'), 'utf8'),
+    'Project package.json must contain valid JSON.',
+    'project package.json'
+  );
   const detection = detectFramework(projectRoot);
   const framework = selectFramework(detection, args.framework);
   if (!framework) {

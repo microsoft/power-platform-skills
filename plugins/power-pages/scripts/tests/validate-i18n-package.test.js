@@ -1021,6 +1021,51 @@ test('preserves validation causes while reporting only safe diagnostics', (t) =>
   );
 });
 
+test('CLI reports safe locations for malformed project and dependency JSON', async (t) => {
+  for (const [file, context] of [
+    ['package.json', 'project package.json'],
+    ['package-lock.json', 'package-lock.json'],
+    ['node_modules/react/package.json', 'installed package.json'],
+  ]) {
+    await t.test(file, (t) => {
+      const projectRoot = createTempProject(t);
+      writeProjectFile(projectRoot, 'package.json', JSON.stringify({
+        dependencies: { react: '^19.0.0', 'react-dom': '^19.0.0' },
+      }));
+      writeProjectFile(projectRoot, file, '{"secret":"sentinel-private",}');
+      const result = spawnSync(process.execPath, [
+        VALIDATOR, '--projectRoot', projectRoot, '--package', 'react-i18next',
+        '--mode', 'runtime',
+      ], {
+        encoding: 'utf8',
+        env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_POWER_PAGES_OPTOUT: '1' },
+        timeout: 30_000,
+      });
+
+      assert.equal(result.status, 1);
+      assert.ok(result.stderr.includes(`${context} contains invalid JSON`), result.stderr);
+      assert.match(result.stderr, /line 1, column \d+|position \d+/);
+      assert.doesNotMatch(result.stderr, /sentinel-private/);
+      if (file !== 'package.json') {
+        assert.throws(
+          () => resolveInstalledVersion(projectRoot, 'react', '^19.0.0'),
+          (error) => error.cause instanceof SyntaxError && !error.cliDiagnostic.includes('sentinel-private')
+        );
+      }
+    });
+  }
+});
+
+test('CLI shows usage when required arguments are missing', () => {
+  const result = spawnSync(process.execPath, [VALIDATOR], {
+    encoding: 'utf8',
+    env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_POWER_PAGES_OPTOUT: '1' },
+    timeout: 30_000,
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Usage: validate-i18n-package\.js/);
+});
+
 test('accepts only evidence-backed framework selections when detection is ambiguous', () => {
   const detection = {
     framework: null,
