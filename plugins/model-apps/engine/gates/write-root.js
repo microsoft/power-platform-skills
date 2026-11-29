@@ -34,7 +34,7 @@
 //            the outcome's; the clean-up failures (a spawned failure among them, and a failure the run kept that no later proof
 //            superseded, read once drained) are attached to it, never replace it, and are the failure only when there was none.
 //            A failure with no reason (a rejection with nothing) is still one.
-// The root is driven by its tests through this composition; no producer is wired to it yet.
+// Its producers are an apply's hosts: scripts/host/build-root.js (a build) and scripts/host/teardown-apply.js (a teardown).
 
 const { createWriteTransport, createTeardownWriteTransport, createBuildWriteTransport } = require('../transport/run-transport.js');
 const { createGateRun } = require('./gate-run.js');

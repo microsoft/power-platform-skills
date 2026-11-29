@@ -982,15 +982,29 @@ expected record on the new route is derived from goldens alone (the twin's reque
 and pinned by digest in `<case>.approved.json`. Controls: today's record does not match it, and the ordinary earlier spec
 keeps both values. The theme's two differences are already the command line's, so its goldens carry them.
 
-## The explicit dispatch facets are not active yet
+## The explicit dispatch facets
 
 The dashboard create receipt and the publish permit have an explicit form
-(`engine/gates/dispatch-facets.js`, on the gate run of `engine/gates/gate-run.js`). It lands beside the
-ambient route (`scripts/lib/publication-barrier.js` and the attempt send observer). No production caller
-sends through it, and it is **not to be activated** — no caller switched to it — while
-`engine/tests/gate-dispatch.test.js` lists a known gap. Each gap there would be a test named `known gap: …`,
-asserting today's wrong result, its comment stating the result expected after activation. The list is empty
-now (its ceiling 0); switching a caller to the explicit facets is a separate, later change.
+(`engine/gates/dispatch-facets.js`, on the gate run of `engine/gates/gate-run.js`). An apply sends through it:
+`build-model-app.js --apply` (the write root `scripts/host/build-root.js` makes from the parts of
+`scripts/host/build-write-parts.js`, which carry the dispatch kit) and `teardown-model-app.js --apply`
+(`scripts/host/teardown-apply.js`) both write through `engine/gates/write-root.js`, whose gate run engages the
+facets. The ambient route (`scripts/lib/publication-barrier.js` and the attempt send observer) stays beside it
+for what does not apply: a plan, a preview, and the scripts that make no write root.
+
+Because a caller sends through the facets, `engine/tests/gate-dispatch.test.js` must list no known gap. A gap
+there would be a test named `known gap: …`, asserting a wrong result, its comment stating the right one. The
+list is empty (its ceiling 0, never raised): an opening found later is closed, not listed.
+
+One difference from the ambient route is declared, for a build's apply and a teardown's alike: a `PublishXml` that
+names a held table beside an unheld one is refused unsent (`gate-scope-refused`), where the ambient route sends it
+without the held table. The session prepares its call before the barrier screens it, and a prepared call is not
+trimmed (`engine/gates/final-leave.js`; `engine/tests/decided-dispatch.test.js`). It is a backstop, not a path: a
+build asks the barrier per table before it records a publish and again before it sends one, and its managed
+publisher publishes one table per request (`scripts/tests/managed-publish-once.test.js`, "under a hold the build
+composes no publish naming the held table beside another"; `scripts/tests/publish-scope-real-bundle.test.js`, "a held
+table is left out of the tables published before the app"); a teardown's reset publishes ask per table first
+(`scripts/tests/teardown-apply-routes.test.js`).
 
 Closed, each by the tests named (and only as far as they drive it):
 

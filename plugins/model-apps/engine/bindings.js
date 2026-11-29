@@ -3,7 +3,7 @@
 // run() receives (operationContext) — exactly the views its descriptor declares and nothing else. Split from create-with-profile.js,
 // which decides WHEN these are made (after admission, before dispatch); this file decides WHAT they hold.
 
-const { requiredCapabilities, capabilityUnavailable } = require('./policy.js');
+const { requiredCapabilities, capabilityUnavailable, LEGACY } = require('./policy.js');
 const { declared: declaresServices } = require('./services.js');
 
 // The views an operation may declare in `uses`, beyond the input, `copy` and the declared ports, services and tokens.
@@ -45,21 +45,33 @@ const pinLegacy = (legacy, members) => {
 // That is the operation's own failure, as it was when the operation read the port itself, so its exception is kept (`thrown`) and
 // settled through the usual failure path at the point the operation would have started — never reported as CAPABILITY_UNAVAILABLE.
 // Only an absent or mistyped value is unavailable. A capability refusal still wins: it is checked for every capability first.
-function pinPorts(ports, op, input) {
+//
+// The legacy port an operation delegates to is judged after the capabilities, from the one read already made of it: a host that
+// bound none (absent, null, not an object or a function) is refused as lacking the delegates — nothing of the operation has run —
+// rather than failing inside it on `undefined.planBuild`. `checkMembers` (every profile but the command line's) also reads each
+// listed member once, here, refuses one that is not a function, and hands the run those very functions. The command line keeps the
+// lazy members of pinLegacy: its host always binds them, and when a run reads which member decides which failure it answers.
+function pinPorts(ports, op, input, checkMembers = false) {
   let thrown = null;
+  // Every throw is counted, and only the first is kept: a read is judged by whether IT threw (the count moved), so a later
+  // throwing read is not taken for an absent binding because an earlier throw is already the run's failure.
+  let throws = 0;
   const read = (target, name) => {
     try {
       return target[name];
     } catch (cause) {
+      throws += 1;
       if (!thrown) thrown = { cause };
       return undefined;
     }
   };
-  const pinned = op.legacy ? { legacy: pinLegacy(read(ports, 'legacy'), op.legacy) } : {};
+  const legacy = op.legacy ? read(ports, LEGACY) : undefined;
+  const legacyRead = throws === 0;
+  const pinned = op.legacy ? { legacy: pinLegacy(legacy, op.legacy) } : {};
   for (const capability of requiredCapabilities(op, input)) {
-    const before = thrown;
+    const before = throws;
     const bound = read(ports, capability);
-    if (thrown !== before) continue;
+    if (throws !== before) continue;
     if (bound === null || (typeof bound !== 'object' && typeof bound !== 'function')) {
       return { refusal: capabilityUnavailable(op, capability, 'which this host declared but did not bind') };
     }
@@ -70,13 +82,28 @@ function pinPorts(ports, op, input) {
     }
     const port = {};
     for (const method of methods) {
-      const failedBefore = thrown;
+      const failedBefore = throws;
       const fn = read(bound, method);
-      if (thrown !== failedBefore) continue;
+      if (throws !== failedBefore) continue;
       if (typeof fn !== 'function') return { refusal: capabilityUnavailable(op, capability, `which this host bound without a ${method} method`) };
       port[method] = (...args) => Reflect.apply(fn, bound, args);
     }
     pinned[capability] = Object.freeze(port);
+  }
+  if (op.legacy && legacyRead) {
+    const unbound = (why) => ({ refusal: capabilityUnavailable(op, LEGACY, why) });
+    if (legacy === null || (typeof legacy !== 'object' && typeof legacy !== 'function')) return unbound('which this host did not bind');
+    if (checkMembers) {
+      const members = {};
+      for (const member of op.legacy) {
+        const failedBefore = throws;
+        const fn = read(legacy, member);
+        if (throws !== failedBefore) continue;
+        if (typeof fn !== 'function') return unbound(`which this host bound without a ${member} function`);
+        members[member] = (...args) => Reflect.apply(fn, legacy, args);
+      }
+      pinned.legacy = Object.freeze(members);
+    }
   }
   return { ports: Object.freeze(pinned), thrown };
 }

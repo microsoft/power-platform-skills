@@ -223,7 +223,7 @@ function recordingPorts() {
 
 async function admit(profile, request, perCall = {}) {
   const { ports, touched } = recordingPorts();
-  const envelope = await createEngine(ports, { services: SERVICES, profile, capabilities: [...CAPABILITIES] }).run(request, perCall);
+  const envelope = await createEngine(ports, { services: SERVICES, profile, capabilities: [...CAPABILITIES, 'legacy'] }).run(request, perCall);
   return { envelope, touched };
 }
 const plan = (s) => ({ op: 'app.plan', input: { spec: s, env: 'https://contoso.crm.dynamics.com', workspaceDir: 'w', options: {} } });
@@ -488,7 +488,7 @@ test('the pure decision derives the features from the spec itself, as run() does
     assert.deepEqual(pure.refusals.map((r) => [r.code, r.details.feature]), [['NOT_ENABLED_IN_PROFILE', 'views.declared']], JSON.stringify(extra));
   }
   const ports = { legacy: { planBuild: async () => assert.fail('a refused plan was dispatched') } };
-  const envelope = await createEngine(ports, { services: SERVICES, profile: 'hosting', capabilities: [...CAPABILITIES] }).run(plan(s));
+  const envelope = await createEngine(ports, { services: SERVICES, profile: 'hosting', capabilities: [...CAPABILITIES, 'legacy'] }).run(plan(s));
   assert.equal(envelope.error.code, 'NOT_ENABLED_IN_PROFILE');
   assert.equal(envelope.error.details.feature, 'views.declared');
 });
@@ -506,7 +506,7 @@ test('the warnings and notices run() returns are the ones the pure decision give
       const pure = decide(profile, 'app.plan', s, perCall);
       // Every declared capability bound to an inert port: the engine checks a declared one is bound before it dispatches.
       const ports = { legacy: { planBuild: async () => ({ ok: true, payload: { phases: [] } }) }, ...Object.fromEntries(CAPABILITIES.map((c) => [c, {}])) };
-      const engine = createEngine(ports, { services: SERVICES, profile, capabilities: [...CAPABILITIES] });
+      const engine = createEngine(ports, { services: SERVICES, profile, capabilities: [...CAPABILITIES, 'legacy'] });
       const envelope = await engine.run(plan(s), perCall);
       if (!pure.allowed) {
         assert.equal(envelope.ok, false, `${profile} ${label}`);

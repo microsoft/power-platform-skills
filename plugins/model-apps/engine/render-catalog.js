@@ -40,10 +40,10 @@ function renderDescription(description) {
 
 /**
  * @param {string} profile the name of a registered profile (engine/profiles/index.js)
- * @param {{ capabilities?: string[], rollout?: Record<string, boolean> }} [options] default: every capability, no rollout flag on
+ * @param {{ capabilities?: string[], rollout?: Record<string, boolean> }} [options] default: every capability and the legacy delegates, no rollout flag on
  */
 function renderCatalog(profile, options = {}) {
-  const capabilities = options.capabilities || CAPABILITIES;
+  const capabilities = options.capabilities || [...CAPABILITIES, 'legacy'];
   // describe() reads the capability names, never the ports, so a host that has them is described with no ports at all. It reads
   // only WHICH engine services were given, never calls one, so a host that has every service is described with stand-ins: a
   // parser that is never run and a version that is never compared.
