@@ -554,4 +554,4 @@ async function withStorageSession(port, request, options, run) {
 }
 
 // `budgeted` is exported for its own tests: the accounting under calls that overlap, which the port's cases cannot reach.
-module.exports = { createNodeStorage, withStorageSession, budgeted, TEMPORARY_PREFIX, DEFAULT_MAX_TEMPORARY, DEFAULT_MAX_TEMPORARY_BYTES };
+module.exports = { createNodeStorage, withStorageSession, budgeted, TEMPORARY_PREFIX };

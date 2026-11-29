@@ -138,4 +138,4 @@ function mayAlias(raw, prefix) {
   return stems.some((s) => folded.startsWith(s.toUpperCase()));
 }
 
-module.exports = { MAX_PHYSICAL, physicalOf, logicalOf, isStaged, mayAlias, recordEntry, receiptEntry, entryClassifier };
+module.exports = { MAX_PHYSICAL, physicalOf, logicalOf, isStaged, mayAlias, receiptEntry, entryClassifier };
