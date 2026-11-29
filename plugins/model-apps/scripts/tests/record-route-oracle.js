@@ -133,7 +133,7 @@ async function record(operation, name, opts, work) {
     operation,
     scenario: name,
     summary: scenario.summary,
-    source: { sha: opts.sha, entry: scenario.entry || mod.entry, level: scenario.level || 'command-line', ...(scenario.note ? { note: scenario.note } : {}), ...(mod.selection === 'product' ? { selection: 'product' } : {}) },
+    source: { sha: opts.sha, entry: scenario.entry || mod.entry, level: scenario.level || 'command-line', ...(scenario.note ? { note: scenario.note } : {}), ...(mod.selection === 'product' ? { selection: 'product' } : {}), ...(mod.route === 'product' ? { route: 'product' } : {}) },
     scope: recorder.SCOPE,
     replaySeed: REPLAY_SEED,
     inputs: {

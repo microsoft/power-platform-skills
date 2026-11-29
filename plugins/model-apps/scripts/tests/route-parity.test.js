@@ -2656,3 +2656,28 @@ test('the live parity runner fails, starting nothing, when its recordings are mi
   assert.deepEqual(calls, [[path.join('scripts', 'tests', 'route-parity.live.js')]]);
   assert.match(said, /PASS {2}route parity, live/);
 });
+
+test('settled-header-name-case: a settled value re-recorded below the bridge differs from the above-socket one in header-name case only', () => {
+  const { settledHeaderNameCase, RERECORD_CLASSES } = require('./helpers/route-parity.js');
+  assert.equal(RERECORD_CLASSES['settled-header-name-case'], settledHeaderNameCase);
+  const value = (headers, body = { value: [] }, status = 200) => JSON.stringify({ status, headers, body });
+  const before = value({ 'Content-Type': 'application/json; odata.metadata=minimal', 'OData-Version': '4.0', ETag: 'W/"7"' });
+  // The positive witness: the names lower-cased as Node's parser gives them, and nothing else moved. A value with no headers or
+  // already lower-case is its own witness.
+  assert.equal(settledHeaderNameCase(before, value({ 'content-type': 'application/json; odata.metadata=minimal', 'odata-version': '4.0', etag: 'W/"7"' })), true);
+  assert.equal(settledHeaderNameCase(value({}), value({})), true);
+  // Near misses: a value, a name beyond its case, the order, a header gained or lost, two names one fold, the body or status.
+  const misses = {
+    'a header value': value({ 'content-type': 'application/json; odata.metadata=minimal', 'odata-version': '4.01', etag: 'W/"7"' }),
+    'a value whose case moved': value({ 'content-type': 'Application/json; odata.metadata=minimal', 'odata-version': '4.0', etag: 'W/"7"' }),
+    'a name beyond its case': value({ 'content_type': 'application/json; odata.metadata=minimal', 'odata-version': '4.0', etag: 'W/"7"' }),
+    'the order': value({ 'odata-version': '4.0', 'content-type': 'application/json; odata.metadata=minimal', etag: 'W/"7"' }),
+    'a header lost': value({ 'content-type': 'application/json; odata.metadata=minimal', 'odata-version': '4.0' }),
+    'a header gained': value({ 'content-type': 'application/json; odata.metadata=minimal', 'odata-version': '4.0', etag: 'W/"7"', 'content-length': '12' }),
+    'the body': value({ 'content-type': 'application/json; odata.metadata=minimal', 'odata-version': '4.0', etag: 'W/"7"' }, { value: [1] }),
+    'the status': value({ 'content-type': 'application/json; odata.metadata=minimal', 'odata-version': '4.0', etag: 'W/"7"' }, { value: [] }, 204),
+    'not a value': 'undefined',
+  };
+  for (const [what, after] of Object.entries(misses)) assert.equal(settledHeaderNameCase(before, after), false, what);
+  assert.equal(settledHeaderNameCase(value({ ETag: 'W/"7"', etag: 'W/"7"' }), value({ etag: 'W/"7"' })), false, 'two names one fold');
+});

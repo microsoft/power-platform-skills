@@ -1253,9 +1253,14 @@ function installChild(configFile) {
     return { request: (req) => port(req, given) };
   };
   // The engine route's own sends (scripts/host/node/http.js dispatch) are Node requests below every port above. Only in a child
-  // its parent started with the parity preload (runEntry `nodeBridge`) are those to the fixture's exact origin answered, by the
+  // its parent started with the parity preload, or for a product-route recording (runEntry `nodeBridge`), are those to the fixture's exact origin answered, by the
   // same port; any other target, `get`, and every direct net/TLS connect stay refused, as do all of them in every other child.
   if (config.nodeBridge) {
+    // A recording of the product route (runEntry `productRoute`) has no preload to bring the logical clock, and needs it: this
+    // child freezes Date.now (fixRun), and the engine's node clock re-arms until now() passes a backoff's end, so a retry's wait
+    // would never elapse. Only the HTTP client's backoffs are made logical; no file is written (no workDir), so the run's own
+    // marks are all it records.
+    if (config.productRoute) require('./route-parity-clock.js').installRouteClock({ Module, pluginDir: config.pluginDir, logical: true, epoch: FIXED.time });
     const { createNodeRequest } = require('./route-parity-node-request.js');
     require('node:https').request = createNodeRequest({
       origin: config.environment,
@@ -1700,6 +1705,10 @@ async function runEntry({ header, mode, workDir, scenarioModule, preloads = [], 
   const fold = (p) => (process.platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p));
   const parity = path.join(path.dirname(recorder), 'engine-route-preload.js');
   if (preloads.some((p) => fold(p) === fold(parity))) Object.assign(config, { nodeBridge: true, environment: header.inputs.environment });
+  // A recording made on the product route (header `source.route: 'product'`, from its scenario module's `route`) is the product's
+  // own sends, below every port, at Node's request: it gets the same bridge and the engine's logical clock, with no preload, so
+  // nothing but the run itself writes into its stream. Recorded and replayed alike, since both read the header.
+  if (header.source.route === 'product') Object.assign(config, { nodeBridge: true, productRoute: true, environment: header.inputs.environment });
   // The sidecar lives beside the events file, outside the run folder, home and temp the oracle lists.
   if (evidence) config.evidence = path.join(path.dirname(dirs.events), 'evidence.jsonl');
   // The jitter draws another run made, for the parity preload to draw again at their source (helpers/route-parity-clock.js).

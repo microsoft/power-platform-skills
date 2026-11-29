@@ -211,7 +211,9 @@ const TASK_RESET = '<importexportxml><entities><entity>contoso_task</entity></en
 const API = 'https://contoso.crm.dynamics.com/api/data/v9.0';
 const TABLE_DELETE = (table) => `DELETE https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='${table}')`;
 const RELATIONSHIP_DELETE = (id) => `DELETE https://contoso.crm.dynamics.com/api/data/v9.0/RelationshipDefinitions(${id})`;
-const SOLUTION_LOOKUP = "GET https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid%2Cuniquename&$filter=uniquename%20eq%20'ContosoOracle'&$top=1";
+// The op as the product route sends it: Node is handed the WHATWG-parsed href, which percent-encodes the `$filter` value's
+// apostrophes (the same bytes the older route put on the wire, as teardown-scenarios-both-routes.test.js's below-socket transcript showed).
+const SOLUTION_LOOKUP = "GET https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid%2Cuniquename&$filter=uniquename%20eq%20%27ContosoOracle%27&$top=1";
 const SOLUTION_LOOKUP_LINE = "GET /solutions?$select=solutionid,uniquename&$filter=uniquename eq 'ContosoOracle'&$top=1";
 
 // Each scenario: what it starts from (`setup`), how the environment answers (`answer`), the command line, an optional cancel
@@ -356,7 +358,9 @@ const scenarios = {
     answer: environment((line, req) => (line === 'GET /WhoAmI' ? { ...json(200, { UserId: ID(80 + req.call) }), ...(req.call === 1 ? { delayMs: 200 } : {}) } : null)),
     facts: [
       { kind: 'end', status: 0 },
-      { kind: 'sends', op: PUBLISH, count: 3, bodyIncludes: [MILESTONE_RESET] },
+      // 2, not 3: on the product route the first probe (publish-held-and-free), which the gate would trim to the free table, is
+      // refused as `gate-scope-refused` instead of sent trimmed — the disposition teardown-scenarios-both-routes.test.js declares.
+      { kind: 'sends', op: PUBLISH, count: 2, bodyIncludes: [MILESTONE_RESET] },
       { kind: 'sends', op: 'POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishAllXml', count: 0 },
     ],
   },
@@ -381,7 +385,7 @@ for (const scenario of Object.values(scenarios)) {
   scenario.cwd = '<run>/app';
 }
 
-// The command line on its older apply route, through the tests' own entry for it (helpers/teardown-older-entry.js: what the entry's
-// main() ran before --apply moved to the engine route, kept runnable until it is deleted). These recordings are controls of that
-// retained entry, not of the shipped --apply; the shipped route is compared with it in teardown-scenarios-both-routes.test.js.
-module.exports = { operation: 'teardown', entry: 'scripts/tests/helpers/teardown-older-entry.js', scenarios };
+// The command line's --apply on the product (engine) route, through the tests' entry for it (helpers/teardown-engine-entry.js:
+// teardown-model-app.js runOnEngine over a socket the entry hands it). `route: 'product'` has the recorder answer the engine's own
+// Node requests and run its backoffs on a logical clock (route-oracle-recorder.js runEntry), with no preload.
+module.exports = { operation: 'teardown', entry: 'scripts/tests/helpers/teardown-engine-entry.js', route: 'product', scenarios };

@@ -332,6 +332,35 @@ const KNOWN_FIELDS = Object.freeze({
 //   parity-armed    the engine observer's `armed` note (helpers/route-oracle-recorder.js, the interrupt hook of one scenario)
 const OMITTED = Object.freeze(['header', 'adapter-policy', 'bridge-node', 'cancel-port', 'source-frame', 'offer-ref', 'gate-screen', 'handle-protocol', 'local-answer', 'wrapper-close', 'parity-armed']);
 
+// The classes a recording re-recorded on the product route may differ from its above-socket original by, beyond the rules above. Each
+// is a check on one pair of texts, not an omission: the projection above stays as it is, and a re-record names the class per difference.
+//   settled-header-name-case  a settled value's response-header NAMES in another case, nothing else. The above-socket fake handed the
+//                   scenario's own spelling (`OData-Version`) back to the product; a product-route recording answers from below the
+//                   request bridge, where Node's HTTP parser gives every header name lower-cased (helpers/route-parity-node-request.js,
+//                   as https.request does: https://nodejs.org/api/http.html#messageheaders). HTTP header names are case-insensitive
+//                   (RFC 9110 §5.1), and the product reads each response header it uses by its folded name.
+//                   Same status, same body, same names once folded, in the same order, with the same values — byte for byte.
+function settledHeaderNameCase(beforeText, afterText) {
+  let before;
+  let after;
+  try {
+    before = JSON.parse(beforeText);
+    after = JSON.parse(afterText);
+  } catch {
+    return false;
+  }
+  const headersOf = (value) => (value && typeof value === 'object' && value.headers && typeof value.headers === 'object' ? value.headers : null);
+  const [b, a] = [headersOf(before), headersOf(after)];
+  if (!b || !a) return false;
+  const fold = (headers) => Object.entries(headers).map(([name, v]) => [name.toLowerCase(), v]);
+  const [fb, fa] = [fold(b), fold(a)];
+  // Two names one fold would merge on Node's side: that is a header lost, not a spelling.
+  if (new Set(fb.map(([n]) => n)).size !== fb.length || new Set(fa.map(([n]) => n)).size !== fa.length) return false;
+  if (JSON.stringify(fb) !== JSON.stringify(fa)) return false;
+  return JSON.stringify({ ...before, headers: Object.fromEntries(fb) }) === JSON.stringify({ ...after, headers: Object.fromEntries(fa) });
+}
+const RERECORD_CLASSES = Object.freeze({ 'settled-header-name-case': settledHeaderNameCase });
+
 function readEvents(text) {
   const lines = String(text).split('\n').slice(1).filter(Boolean).map((l) => JSON.parse(l));
   for (const l of lines) {
@@ -1930,4 +1959,4 @@ function lockCyclesHeld(scenario, runs, entries) {
   return null;
 }
 
-module.exports = { lockCyclesHeld, exactShortfalls, PAIRED_PROBES, pairProbe, projectTarget, sameTarget, factsOnEngine, WITNESS, WITNESS_PATH, SLEEPS_PATH, witnessOf, witnessProblems, portEvidenceProblems, withoutWitness, withoutSleeps, KNOWN_FIELDS, OMITTED, CHANNELS, readEvents, projectRun, aliasNonces, aliasMinted, diffLists, inversionsOf, compareRoutes, checkedEntries, classifyRoutes, deadEntries, epochHolds, storeLedger, fieldChanges };
+module.exports = { lockCyclesHeld, exactShortfalls, PAIRED_PROBES, pairProbe, projectTarget, sameTarget, factsOnEngine, WITNESS, WITNESS_PATH, SLEEPS_PATH, witnessOf, witnessProblems, portEvidenceProblems, withoutWitness, withoutSleeps, KNOWN_FIELDS, OMITTED, RERECORD_CLASSES, settledHeaderNameCase, CHANNELS, readEvents, projectRun, aliasNonces, aliasMinted, diffLists, inversionsOf, compareRoutes, checkedEntries, classifyRoutes, deadEntries, epochHolds, storeLedger, fieldChanges };
