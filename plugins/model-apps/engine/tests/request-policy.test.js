@@ -327,7 +327,7 @@ test('through run() under local, no rule refuses, and the kinds a host supplies 
   assert.deepEqual(touched, []);
 });
 
-// The review's inputs: sections of the wrong shape. Under hosting the policy holds them to the shape before it traverses them, so
+// Sections of the wrong shape. Under hosting the policy holds them to the shape before it traverses them, so
 // the answer is INVALID_INPUT with structured findings and no port touched — never a TypeError out of admission. Under local no rule
 // is on, so the policy does not traverse the spec at all and the request reaches its implementation, which answers as it always did.
 const MALFORMED_CASES = [

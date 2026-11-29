@@ -122,7 +122,7 @@ test('plain-ness is the value\'s internal brand, not its prototype: an exotic ob
     const foreign = vm.runInContext(`Object.setPrototypeOf((${make.toString()})(), null)`, realm);
     assert.throws(() => clonePlain(foreign), { code: 'SUPPORT_NOT_PLAIN_DATA' }, `a foreign ${what} with a null prototype`);
   }
-  // The review's two: a Date and a Map whose prototype was set to null after construction answered an empty null-prototype object.
+  // A Date and a Map whose prototype was set to null after construction used to answer an empty null-prototype object.
   assert.throws(() => clonePlain(Object.setPrototypeOf(new Date(0), null)), { code: 'SUPPORT_NOT_PLAIN_DATA' });
   assert.throws(() => clonePlain(Object.setPrototypeOf(new Map([[1, 2]]), null)), { code: 'SUPPORT_NOT_PLAIN_DATA' });
   // A Uint8Array is bytes by brand too, whatever its prototype says.

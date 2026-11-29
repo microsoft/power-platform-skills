@@ -5,7 +5,7 @@
 //     in the safe answer too (`details.faultCode`), having changed nothing;
 //   - a refusal that comes after the cancel is the cancel's own consequence (the session was revoked by it), not a fault: a cancelled
 //     run with no earlier fault stays cancelled, as it was.
-// The refusals are the reviewer's probes: the vendored SDK core with `withTransport` tapped, so on the read's first request its
+// The refusals are planted probes: the vendored SDK core with `withTransport` tapped, so on the read's first request its
 // transport is also asked — once, its rejection swallowed as an SDK or feature code could — for a continuation no page issued.
 const test = require('node:test');
 const assert = require('node:assert/strict');

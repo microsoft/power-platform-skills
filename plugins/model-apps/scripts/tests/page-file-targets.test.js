@@ -288,7 +288,7 @@ test('every table under a Pages heading counts on its own, and rows that are not
   const quoted = ['```', '## Pages', '| Page | File |', '|---|---|', '| A | approved.tsx |', '```'];
   const plan = (requirements, pages) => ['# Genpage Plan', '## User Requirements', 'Build one page.', ...requirements,
     '## Pages', ...pages, '## Entity Creation Required', 'None.'].join('\n');
-  // The review's case: the real table after a Purpose table, and a quoted example — two File tables, refused.
+  // The case: the real table after a Purpose table, and a quoted example — two File tables, refused.
   assert.deepEqual(pagesTables(plan(quoted, [...purpose, '', ...files])).tables, [['approved.tsx'], ['../outside.tsx']]);
   assert.equal(pageFilesFromPlan(plan(quoted, [...purpose, '', ...files])), null);
   // Alone, a Purpose table beside the File table still leaves rows no File column claims — rows a reader could take

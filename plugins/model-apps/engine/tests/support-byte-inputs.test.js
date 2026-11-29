@@ -94,7 +94,7 @@ test('every byte-taking helper answers for the bytes an array really holds, what
   }
 });
 
-test('the review\'s pinned answers: a foreign [1, 2, 3] and an own length of 1', () => {
+test('pinned answers: a foreign [1, 2, 3] and an own length of 1', () => {
   const foreign = vm.runInNewContext('new Uint8Array([1, 2, 3])');
   assert.equal(sha256Hex(foreign), '039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81');
   assert.notEqual(sha256Hex(foreign), sha256Hex('1,2,3'), 'bytes are never hashed as their printed form');

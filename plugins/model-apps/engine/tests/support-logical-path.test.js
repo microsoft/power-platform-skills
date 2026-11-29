@@ -90,7 +90,7 @@ test('confinement refuses a name that differs only by case from another in the s
 });
 
 test('the POSIX check admits names a disk cannot keep; the portable check refuses them as today\'s page-file policy does', () => {
-  // The review's counterexamples: each passes the POSIX-only check, and pageFileProblems refuses it.
+  // Counterexamples: each passes the POSIX-only check, and pageFileProblems refuses it.
   const cases = {
     'C:/a.tsx': 'absolute', 'C:a.tsx': 'absolute', 'x./a.tsx': 'unportable', 'x /a.tsx': 'unportable', 'NUL.tsx': 'unportable',
     'COM\u00b9.tsx': 'unportable', 'x/a:b.tsx': 'unportable', 'lpt3.d.tsx': 'unportable', 'a\u0001.tsx': 'unportable', 'a\u0000.tsx': 'unportable',

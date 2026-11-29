@@ -992,11 +992,11 @@ function makeGenpageSdk(env, deps = {}) {
     // leaves the title as it was), so a listed name is never evidence of what the page is called.
     // `includeUnpublished` reads the app's SAVED navigation (what the designer holds, the latest the maker made); without it the
     // PUBLISHED one (appmodule -> sitemap, as the build and verify read it). An app that was never published has no published
-    // navigation, and says so rather than answering as if it were empty.
+    // navigation, and says so rather than answering as if it were empty. `languageCode` is the language the titles are read in: the SDK gives an entry its title in ONE language (its own default, 1033, when told nothing) and none for an entry titled only in another, so a caller that compares titles names the base language.
     async enumeratePages(appId, options = {}) {
       if (!GUID_RE.test(String(appId || ''))) return { ok: false, pages: [], error: `'${appId}' is not an app id` };
       try {
-        const sdk = await getSdk();
+        const sdk = await getSdk(options && options.languageCode);
         let pages;
         if (options && options.includeUnpublished === true) {
           pages = genPagesOfSiteMap((await sdk.fetchArtifact('app', appId, { overwrite: true })).siteMap);
