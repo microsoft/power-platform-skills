@@ -27,7 +27,8 @@ function witnessOf(workDir) {
  * a standalone verify does not). The engine route is the product's own selection, so a selection that was handed a host (a test's
  * pin of today's route that leaked into an engine run) is caught, not trusted. `apply` is true for an
  * apply (whose sends must go through the root's port), false for a control (a plan, a preview, a standalone verify: no root port is
- * made at all, and nothing selects the engine route), or null to hold only that the selection and the ports agree. A missing witness is
+ * made, nothing selects the engine route, and a plan or a preview reads through the plan host's one port, constructing nothing of
+ * today's route), or null to hold only that the selection and the ports agree. A missing witness is
  * a problem, never a pass: a run that left none proved nothing. A port made with no attempt through it is a root that loaded and sent
  * nothing, not an apply on the root. The witness's `edges` (who loaded the engine host, its parts and the build root) must show each
  * loaded once through its own edge; a run that made a root port loaded all three, and a run not selected onto the engine loaded none.
@@ -45,13 +46,21 @@ function witnessProblems(witness, { apply, selects }) {
   if (apply === true && route !== 'engine') problems.push(`the apply was selected onto ${JSON.stringify(route)}, not the engine route`);
   if (apply === true && !attempts) problems.push(witness.ports.length ? 'the root\'s port was made but nothing was sent through it' : 'no root port was made: the apply ran off the root');
   if (apply === false && route === 'engine') problems.push('a control was selected onto the engine route');
-  if (apply === false && witness.ports.length) problems.push(`a control made ${witness.ports.length} root port(s), with ${attempts} attempt(s)`);
-  if (apply === null && witness.ports.length && route !== 'engine') problems.push(`a run selected onto ${JSON.stringify(route)} made ${witness.ports.length} root port(s)`);
+  if (apply === false && witness.ports.length && route !== 'plan') problems.push(`a control made ${witness.ports.length} root port(s), with ${attempts} attempt(s)`);
+  if (apply === null && witness.ports.length && route !== 'engine' && route !== 'plan') problems.push(`a run selected onto ${JSON.stringify(route)} made ${witness.ports.length} root port(s)`);
+  // A plan or a preview on the plan host (host/build-plan-host.js): its one session's port carries every read, and today's ambient
+  // build and az client are never made (helpers/engine-route-preload.js counts both as they are called).
+  if (route === 'plan') {
+    if (witness.ports.length !== 1) problems.push(`the plan host made ${witness.ports.length} port(s), not its one session's`);
+    const made = witness.ambient;
+    if (!made || typeof made !== 'object') problems.push('the witness counted no construction of today\'s client');
+    else if (made.clients || made.builds) problems.push(`a run on the plan host made today's client ${made.clients} time(s) and today's build ${made.builds} time(s)`);
+  }
   if (!Array.isArray(witness.edges)) return [...problems, 'the witness recorded no loads of the engine host, its parts or the root'];
   problems.push(...edgeProblems(witness.edges));
   const loaded = new Set(witness.edges.map((e) => e.target));
   if (route !== 'engine' && loaded.size) problems.push(`a run selected onto ${JSON.stringify(route)} loaded ${[...loaded].join(', ')}`);
-  if (witness.ports.length && !(loaded.has('parts') && loaded.has('root'))) problems.push('a root port was made without the engine host\'s make loading the parts and the root');
+  if (witness.ports.length && route !== 'plan' && !(loaded.has('parts') && loaded.has('root'))) problems.push('a root port was made without the engine host\'s make loading the parts and the root');
   return problems;
 }
 

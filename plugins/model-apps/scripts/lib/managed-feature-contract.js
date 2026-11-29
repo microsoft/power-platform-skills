@@ -1412,7 +1412,7 @@ async function publishManagedScope({ store, barrier, scope, groups, client, read
       }
       gate.blockScope(scope, `${label} (its publish may have been sent and is not confirmed)`);
       note('unconfirmed');
-      throw codedError(PUBLICATION_UNCONFIRMED, `the publish of ${label} failed and may still complete; ${publicationRemedy(scope, token)}`, { cause: failure, ...journaled() });
+      throw codedError(PUBLICATION_UNCONFIRMED, `the publish of ${label} failed${require('./retry-policy.js').lockRefusalText(failure)} and may still complete; ${publicationRemedy(scope, token)}`, { cause: failure, ...journaled() });
     }
     // A success answer is not proof the content is live: read it back. A read that fails or still differs leaves the
     // debt unconfirmed and the scope blocked, and it is never sent again. Debt must show its desired hash; a carried

@@ -218,6 +218,8 @@ test('language resolution ignores an invalid override and still honors a valid s
 // A read that FAILED is no language the organization lacks: the environment was not reached, or did not answer with its organization row. The
 // stop says that, names the environment and the cause, and sends the maker to --env, the sign-in and the network — not to --language-code,
 // which would only carry the build to its next request to the same environment.
+const refusedLanguage = (env) => (err) => err.code === 'LANGUAGE_UNRESOLVED' && err.transient === false
+  && err.message === `could not read the organization's base language from ${env}: read of organization refused (HTTP 403), so nothing was written. Grant the sign-in read on organization, or pass --language-code (or --languageCode) <lcid>.`;
 const unreadableLanguage = (env, cause) => (err) => err.code === 'LANGUAGE_UNRESOLVED' && err.transient === false
   && err.message === `could not read the organization's base language from ${env} (${cause}); the environment could not be reached or did not answer with its organization row, so nothing was written. Check --env, the sign-in and the network, then run again.`;
 
@@ -237,10 +239,13 @@ test('an apply that cannot read the base language says the environment was not r
     [async () => { throw new Error(notFound); }, notFound],
     [async () => { throw new Error('Request failed: connect ECONNREFUSED'); }, 'Request failed: connect ECONNREFUSED'],
     [async () => ({ status: 401, data: null }), 'HTTP 401'],
-    [async () => ({ status: 403, data: { value: [{ languagecode: 1031 }] } }), 'HTTP 403'],
     [async () => ({ status: 503, data: 'Service Unavailable' }), 'HTTP 503'],
     [async () => ({ status: 200, data: '<html>sign in</html>' }), 'HTTP 200 without the organization rows'],
   ]) await assert.rejects(over(answer), unreadableLanguage(env, cause), cause);
+  // A 403 is an answer, not an environment that was not reached: the sign-in may not read the organization table, and a --language-code
+  // gets past that one read. The stop says so, whether the refusal comes back as a status or as the SDK's error.
+  await assert.rejects(over(async () => ({ status: 403, data: { value: [{ languagecode: 1031 }] } })), refusedLanguage(env));
+  await assert.rejects(resolveLanguageCode({ provision: { queryRecords: async () => { throw Object.assign(new Error('Principal user is missing prvReadOrganization privilege'), { statusCode: 403 }); } }, spec: {}, environment: env }), refusedLanguage(env));
   // The organization's row WAS read and names no usable language: that is still a missing language, and still says how to name one.
   for (const value of [[], [{ languagecode: null }], [{ languagecode: 0 }], [{ languagecode: 'de-DE' }]]) {
     await assert.rejects(over(async () => ({ status: 200, data: { value } })), unresolvedLanguage(/base language \(organization\.languagecode was missing or not a valid LCID\)/), JSON.stringify(value));
@@ -1682,6 +1687,34 @@ test('collision gate: --allow-destructive lets a non-interactive run proceed to 
   assert.ok(calls.some((c) => c[0] === 'createSolution'), 'proceeded past the gate into the build');
 });
 
+// The apply above refuses an existing app when the run is unattended. A dry run of that same run said "Re-run with --apply to execute",
+// and an unattended caller must not add --allow-destructive on its own, so an additive edit could never apply and nothing said so before
+// the apply. The dry run now predicts that refusal and names the remedy; an interactive dry run, one given the flag, and one for a new
+// app keep the summary they always had. It writes nothing either way.
+test('collision gate: a non-interactive dry run of an existing app says the apply will refuse, and names the remedy', async () => {
+  const dryRun = async (app, opts, given = {}) => {
+    const { sdk, calls } = mockSdk();
+    sdk.queryRecords = async (set) => (set === 'organization' ? [{ languagecode: 1033 }] : set === 'appmodule' ? (app ? [{ appmoduleid: 'app-x' }] : []) : set === 'solution' ? [] : [{ publisherid: 'pub-1' }]);
+    sdk.findArtifact = async (kind) => (kind === 'app' && app ? { id: 'app-x' } : null);
+    const logs = [];
+    const r = await buildModelApp(desk, { apply: false, env: 'https://x', livePlan: true, ...opts }, { sdk, provisionSdk: sdk, log: (m) => logs.push(m), ...given });
+    assert.strictEqual(r.dryRun, true);
+    assert.deepStrictEqual(calls, [], 'a dry run writes nothing');
+    const summary = logs.filter((l) => /▢ dry run —/.test(l));
+    assert.strictEqual(summary.length, 1, logs.join('\n'));
+    return summary[0];
+  };
+  const unattended = await dryRun(true, { nonInteractive: true });
+  assert.match(unattended, / An unattended apply \(--non-interactive\) will refuse: app 'new_supportdesk' already exists, and updating it needs --allow-destructive\. Pass that flag only when the maker has approved updating this app, or run the apply interactively\.$/, unattended);
+  assert.doesNotMatch(unattended, /Re-run with --apply to execute/);
+  for (const [app, opts] of [[true, {}], [true, { nonInteractive: true, allowDestructive: true }], [false, { nonInteractive: true }], [false, { nonInteractive: true, phases: require('../lib/stages.js').STAGES.data }]]) {
+    assert.match(await dryRun(app, opts), /\. Re-run with --apply to execute\.$/, JSON.stringify({ app, opts }));
+  }
+  // A --stage data run plans no app step, but its apply runs the same gate: the unattended dry run reads whether the app exists.
+  assert.match(await dryRun(true, { nonInteractive: true, phases: require('../lib/stages.js').STAGES.data }), / An unattended apply \(--non-interactive\) will refuse: app 'new_supportdesk' already exists/);
+  // A --changed-only apply that re-uploads page content only skips the gate, and only that apply can tell: the dry run says so, and does not over-predict.
+  assert.match(await dryRun(true, { nonInteractive: true }, { changedOnlyPlan: true }), / An unattended apply \(--non-interactive\) will refuse unless --changed-only finds that only page content changed \(that fast apply does not run this check\): app 'new_supportdesk' already exists, and updating it needs --allow-destructive\./);
+});
 test('destructive gate: build halts on a form-field removal without --allow-destructive', async () => {
   const { sdk, calls } = mockSdk();
   const def = Object.assign(formOf(['new_name']), { __explicitLayout: true, __primaryField: 'new_name' });
