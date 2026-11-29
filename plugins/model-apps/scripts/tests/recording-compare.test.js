@@ -247,6 +247,7 @@ test('deliverable outputs: a download\'s spec and stdout, a plan\'s stdout and e
   assert.deepEqual(cmp(record, workspace), [], 'a workspace file is not compared');
 
   const write = clone(record);
+  // The app's own row, which the reads name too: numbered in the order sent, the added write renumbers nothing before it.
   write.requests.push(`PATCH ${ORG}/appmodules(00000000-0000-4000-8000-000000000b43) [h1] body "{\\"name\\":\\"x\\"}"`);
   assert.deepEqual(cmp(record, write), ['write:added'], 'a download write');
   const write2 = clone(write);
@@ -312,7 +313,9 @@ test('download and teardown-plan: seeded ids shifted are no difference; an unlis
 
   const header = clone(record);
   header.headerSets.h1 = [...header.headerSets.h1, 'Prefer: return=minimal'];
-  assert.ok(kinds(cmp(record, header)).includes('read:added'));
+  // Every read sent with that header list changes: each is one read changed, never excused by a class.
+  const headerKinds = kinds(cmp(record, header));
+  assert.ok(headerKinds.length > 0 && headerKinds.every((k) => k === 'read:changed'), headerKinds.join(', '));
 
   const exit = { ...clone(record), exit: 1 };
   assert.deepEqual(kinds(cmp(record, exit)), ['exit:changed']);
@@ -354,7 +357,8 @@ test('replay: a write reordered or changed, an unlisted read or a changed end is
   assert.equal(cmp(trace).maskedOnly, 0);
   // A listed read naming an id no write names does not count as the numbering moving: a write's own digest still decides.
   const probe = [...digest];
-  probe.splice(writeIdx[0], 0, 's997 GET /systemforms(0badf00d-0000-4000-8000-000000000001)?$select=formid #-');
+  // After the last send: an id no write names, numbered after every other, so it alone cannot move the writes' numbering.
+  probe.splice(probe.map((l) => /^s\d+ /.test(l)).lastIndexOf(true) + 1, 0, 's997 GET /systemforms(0badf00d-0000-4000-8000-000000000001)?$select=formid #-');
   assert.deepEqual(kinds(cmp(probe.join('\n'))), ['write:changed'], 'an added read does not open the masked fallback');
   // ... but a write whose masked body changed too is still a difference.
   const scheduleLines = schedule.split('\n');

@@ -12,7 +12,7 @@
 //            `widened-select`: an existing read whose $select gains `columns` — a removed read paired with an added one that is the
 //            same request with those columns added to its $select, and nothing else different;
 //   where    the recordings it may appear in, as prefixes of `<set>/<scenario>` (`route/build` is every build recording of the route
-//            set; `replay` is every schedule replay);
+//            set; `replay/theme` is every theme replay — a prefix ends at a `/`, `.` or `-`);
 //   status   `seen`: the target's spelling is a read of today's recordings in its `where` (recording-compare.test.js checks it, so the
 //            spelling is grounded, not guessed); `to confirm at the switch`: the spelling could not be confirmed from any recording
 //            stored today, so the first comparison against the newer bundle must show the exact read before the class is trusted;
@@ -21,7 +21,11 @@
 // narrow a class (or move it to `seen`) when the newer bundle's recordings show the exact read.
 
 const ANYWHERE = Object.freeze(['route', 'download', 'replay', 'teardown-plan']);
-const BUILD_ROUTES = Object.freeze(['route', 'replay']);
+// The recordings that push to the environment: a route build, and the build, edit and rebuild replays. A class for a read the newer
+// bundle adds on that path excuses it nowhere else (not in a data, verify, download, theme or teardown recording).
+const PUSHES = Object.freeze(['route/build', 'replay/build', 'replay/edit', 'replay/rebuild']);
+// The recordings that delete what a push made: route and replay teardowns.
+const TEARDOWNS = Object.freeze(['route/teardown', 'replay/teardown']);
 const SEEN = 'seen';
 const TO_CONFIRM = 'to confirm at the switch';
 
@@ -41,8 +45,8 @@ const READ_CLASSES = Object.freeze([
     change: 'added',
     // Row, content, row: one row read by id with a plain $select, of the kinds a publish proves. Wider than any one read on purpose
     // until the newer bundle's recordings show which kinds and columns it reads.
-    target: /^GET \/(webresourceset|systemforms|savedqueries|savedqueryvisualizations|sitemaps|appmodules|appactions)\(<id>\)\?\$select=[^&]+$/,
-    where: BUILD_ROUTES,
+    target: /^GET \/(webresourceset|systemforms|savedqueries|savedqueryvisualizations|sitemaps|appmodules|appactions)\(<id>\)\?\$select=[A-Za-z_,]+$/,
+    where: PUSHES,
     status: TO_CONFIRM,
     why: 'after a publish the newer bundle reads the row, its content and the row again before the next push or delete',
   },
@@ -51,7 +55,7 @@ const READ_CLASSES = Object.freeze([
     kind: 'read',
     change: 'added',
     target: /^GET \/RetrieveProvisionedLanguages\(\)$/,
-    where: BUILD_ROUTES,
+    where: Object.freeze(['route', 'replay']),
     status: SEEN,
     why: 'the newer bundle spells the function as a call, with its parentheses',
   },
@@ -60,7 +64,7 @@ const READ_CLASSES = Object.freeze([
     kind: 'read',
     change: 'removed',
     target: /^GET \/RetrieveProvisionedLanguages$/,
-    where: BUILD_ROUTES,
+    where: Object.freeze(['route', 'replay']),
     status: SEEN,
     why: 'the older spelling, without parentheses, that the call replaces',
   },
@@ -68,8 +72,11 @@ const READ_CLASSES = Object.freeze([
     name: 'custom-api-labels',
     kind: 'read',
     change: 'added',
-    target: /^GET \/RetrieveLocLabels\(/,
-    where: BUILD_ROUTES,
+    // The function's documented spelling, for a custom API's display name or description only (not a table's or a column's label):
+    //   GET /RetrieveLocLabels(EntityMoniker=@p1,AttributeName=@p2,IncludeUnpublished=@p3)?@p1={'@odata.id':'customapis(<id>)'}&@p2='displayname'&@p3=true
+    // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/retrieveloclabels
+    target: /^GET \/RetrieveLocLabels\(EntityMoniker=@\w+,AttributeName=@\w+,IncludeUnpublished=@\w+\)\?(?=[^]*["']@odata\.id["']:\s*["']customapis\(<id>\)["'])(?=[^]*=["'](?:displayname|description)["'])[^/]*$/,
+    where: PUSHES,
     status: TO_CONFIRM,
     why: 'the newer bundle reads a custom API\'s localized labels',
   },
@@ -95,8 +102,9 @@ const READ_CLASSES = Object.freeze([
     name: 'role-last-modified-by',
     kind: 'read',
     change: 'added',
-    target: /^GET \/roles(\(<id>\))?\?\$select=[^&]*_modifiedby_value/,
-    where: BUILD_ROUTES,
+    // One role read by id, selecting plain columns only (no expand, no filter).
+    target: /^GET \/roles\(<id>\)\?\$select=[A-Za-z_,]*_modifiedby_value[A-Za-z_,]*$/,
+    where: Object.freeze([...PUSHES, ...TEARDOWNS]),
     status: TO_CONFIRM,
     why: 'the newer bundle reads who last changed a role before it changes or deletes it',
   },
@@ -104,8 +112,9 @@ const READ_CLASSES = Object.freeze([
     name: 'process-flow-state',
     kind: 'widened-select',
     columns: Object.freeze(['statecode', 'uniquename']),
-    target: /^GET \/workflows\?\$select=/,
-    where: BUILD_ROUTES,
+    // Today's business process flow lookup only (category 4, by name and table), not a business rule's (category 2) or a flow by id.
+    target: /^GET \/workflows\?\$select=[^&]+&\$filter=category eq 4 and type eq 1 and businessprocesstype eq 0 and name eq '[^']*' and primaryentity eq '[^']*'$/,
+    where: PUSHES,
     status: TO_CONFIRM,
     why: 'the newer bundle\'s business process flow reconcile reads the flow\'s state and unique name',
   },
@@ -113,8 +122,9 @@ const READ_CLASSES = Object.freeze([
     name: 'process-flow-table',
     kind: 'widened-select',
     columns: Object.freeze(['IsBPFEntity']),
-    target: /^GET \/EntityDefinitions(\(.*\))?\?\$select=/,
-    where: BUILD_ROUTES,
+    // A table's own definition (one table by key, or the list), never a sub-resource such as its attributes.
+    target: /^GET \/EntityDefinitions(\([^)/]*\))?\?\$select=[^&]+(&\$filter=[^&]*)?$/,
+    where: PUSHES,
     status: TO_CONFIRM,
     why: 'the newer bundle\'s business process flow reconcile asks whether a table is a flow\'s own table',
   },
@@ -124,7 +134,7 @@ const READ_CLASSES = Object.freeze([
     change: 'added',
     // Today's spelling of a membership read (which solutions hold a component); whether the newer bundle's added reads use it is open.
     target: /^GET \/solutioncomponents\?\$select=_solutionid_value&\$filter=objectid eq <id>$/,
-    where: BUILD_ROUTES,
+    where: PUSHES,
     status: TO_CONFIRM,
     why: 'the newer bundle reads solution membership before it pushes an environment variable, a custom API or field security',
   },
@@ -133,7 +143,8 @@ const READ_CLASSES = Object.freeze([
     kind: 'read',
     change: 'either',
     target: /^GET \/EntityDefinitions\(LogicalName='[^']+'\)\/Attributes\/Microsoft\.Dynamics\.CRM\.[A-Za-z]+AttributeMetadata\?\$select=/,
-    where: Object.freeze(['download', 'replay']),
+    // Downloads only: the download set, and the download and theme replays (a theme replay downloads).
+    where: Object.freeze(['download', 'replay/download', 'replay/theme']),
     status: SEEN,
     why: 'a download reads each table\'s attributes per attribute type; the newer bundle sends a different set of those reads',
   },

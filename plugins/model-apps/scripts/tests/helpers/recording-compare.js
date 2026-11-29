@@ -8,11 +8,15 @@
 //   reads   every GET, as a multiset (a read moved among other reads is not a difference): method, URL, headers. Each read added or
 //           removed must match a class of recording-read-classes.js for that change and that place, or it is a difference.
 //   exit    how the run ended: the exit code (route, download, teardown plan), the run's end (replay trace), its outcome (capture).
+//   output  what the run delivers: a download's or plan's stdout (the spec summary; the dry-run `plan` itself) and every file it leaves
+//           outside the workspace (`out/app-spec.json`, `out/pages/**`); a plan's file effects outside temporary storage (a dry run
+//           that writes the workspace is a difference); every field of a theme replay's capture (`theme`, `themeLines`, `specSha256`, …).
 //   pin     an approved difference's facts (download and teardown-plan `<case>.approved.json`), except its digest: that digests a record
 //           derived from goldens that are compared themselves, so it changes whenever they do and says nothing more.
-// What is NOT compared: what the environment answered (the fakes answer), stdout and stderr text, which socket a request left on, the
-// transport's policy, and every workspace file event — a newer bundle's storage writes more files and names its temporary files with
-// minted ids (route `mark`, `dir` and `file` events; a download's or plan's `files` and `effects`; a replay trace's `file` lines).
+// What is NOT compared: what the environment answered (the fakes answer), a route run's stdout and stderr, stderr anywhere, which
+// socket a request left on, the transport's policy, and every workspace file event — a newer bundle's storage writes more files and
+// names its temporary files with minted ids (route `mark`, `dir` and `file` events; `.maker-workspace/` files and temporary-storage
+// effects of a download or plan; a replay trace's `file` lines).
 //
 // Minted ids are relabelled by first appearance, so the same run with more ids minted before it (by those file names) compares equal:
 //   route         `dec0de00-0000-4000-8000-<counter>` (minted by the run) and `5eed0000-0000-4000-8000-<counter>` (by its set-up)
@@ -21,18 +25,20 @@
 //   replay trace  <newN> (minted in the run, numbered by when) becomes <new:N>, and every raw GUID <id:N>: a raw GUID there was minted
 //                 by an earlier phase from the same seeded stream, so it moves when that phase mints more; schedules and trails already
 //                 mask every GUID as <id>.
-// Labels are given in the order of the WRITES first, then the reads, then the end: an added read that names a row before the write
-// that first names it does not renumber the writes. A relabelled id that appears once is compared by where it appears, not by value —
+// Labels are given in the order of the WRITES first, then the reads, the end and the outputs: an added read that names a row before
+// the write that first names it does not renumber the writes. A download or plan, which writes nothing, numbers its ids in the order
+// it sent its requests instead, so a write it should not send does not renumber every read after it. A relabelled id that appears once is compared by where it appears, not by value —
 // which is right for a minted value, and means a write that names a fresh id where today's named another fresh id is not a difference.
-// A replay trace digests each write body with minted ids by their numbers, so when the numbering moved, the digest from the replay's
-// schedule (every id masked) stands in for it; a write that changes only which row its body names is then not seen in a replay — the
-// route recordings, which keep the body text, show it.
+// A replay trace digests each write body with minted ids by their numbers, so when the WRITES' numbering moved (a read naming another
+// id does not count), the digest from the replay's schedule (every id masked) stands in for it; a write that changes only which row
+// its body names is then not seen in a replay — the route recordings, which keep the body text, show it. The output says how many
+// writes matched that way, so the limit is visible when it is in play.
 const fs = require('node:fs');
 const path = require('node:path');
 const { recordingsDir } = require('./recordings-dir.js');
 const { fixtureNames, linesOf } = require('./route-oracle-kit.js');
 const { ID_PREFIX } = require('./route-oracle-recorder.js');
-const { READ_CLASSES } = require('./recording-read-classes.js');
+const { READ_CLASSES, TO_CONFIRM } = require('./recording-read-classes.js');
 
 const SETS = Object.freeze(['route', 'download', 'replay', 'teardown-plan']);
 const GOLDEN_TEARDOWN_PLAN = path.join(__dirname, '..', 'golden', 'teardown-plan-oracle');
@@ -67,14 +73,21 @@ function relabeller(patterns) {
 }
 
 // ---- projections ----------------------------------------------------------------------------------------------------------------------
-// A projection: { writes: [{ target, line, body, alt }], reads: [{ method, target, headers }], exit: [text], pin: text|null, ids }.
+// A projection: { writes: [{ target, line, body, alt }], reads: [{ method, target, headers }], exit: [text], outputs: [{ name, text }],
+// pin: text|null, ids }. `ids` is the relabelling of the writes alone: it moves only when the writes' own ids were numbered otherwise.
 
 const isRead = (method) => String(method).toUpperCase() === 'GET';
 
-function relabelled(rl, writes, reads, exit) {
+// `sent`: the requests in the order they were sent, when the ids are numbered in that order rather than the writes' first.
+function relabelled(patterns, writes, reads, exit, outputs = [], sent = []) {
+  const rl = relabeller(patterns);
+  for (const text of sent) rl.apply(text);
   const w = writes.map((x) => ({ target: rl.apply(x.target), line: rl.apply(x.line), body: rl.apply(x.body), alt: x.alt == null ? null : x.alt }));
+  const ids = rl.signature();
   const r = reads.map((x) => ({ method: x.method, target: rl.apply(x.target), headers: rl.apply(x.headers) }));
-  return { writes: w, reads: r, exit: exit.map((e) => rl.apply(e)), pin: null, ids: rl.signature() };
+  const e = exit.map((x) => rl.apply(x));
+  const o = outputs.map((x) => ({ name: rl.apply(x.name), text: rl.apply(x.text) }));
+  return { writes: w, reads: r, exit: e, outputs: o, pin: null, ids };
 }
 
 // A route recording's lines (route-oracle-kit.js linesOf). A send, as the recorder writes it:
@@ -93,7 +106,7 @@ function projectRoute(lines) {
   const reads = sends.filter((s) => isRead(s.method)).map((s) => ({ method: 'GET', target: s.url, headers: headerText(s.headers) }));
   const exit = lines.filter((l) => l && (l.ev === 'exit' || l.ev === 'end'))
     .map((l) => (l.ev === 'exit' ? `exit ${l.code}` : `end ${l.status}${l.cancelled ? ' cancelled' : ''}`));
-  return relabelled(relabeller(ROUTE_IDS), writes, reads, exit);
+  return relabelled(ROUTE_IDS, writes, reads, exit);
 }
 
 // A download or teardown-plan golden (download-oracle.js, teardown-plan-oracle.js): `requests` one line each,
@@ -109,13 +122,37 @@ function projectRecord(record) {
   });
   const writes = parsed.filter((r) => !isRead(r.method)).map((r) => ({ target: `${r.method} ${r.url}`, line: `${r.method} ${r.url}${r.headers}`, body: r.body }));
   const reads = parsed.filter((r) => isRead(r.method)).map((r) => ({ method: 'GET', target: r.url, headers: r.headers }));
-  return relabelled(relabeller(SEEDED_IDS), writes, reads, [`exit ${record.exit}`]);
+  return relabelled(SEEDED_IDS, writes, reads, [`exit ${record.exit}`], recordOutputs(record), parsed.map((r) => `${r.url}${r.headers}${r.body}`));
+}
+
+// What a download or plan delivers. `files` maps each path left in the work folder to its entry ({folder}, {text}, {link}, {text, names}):
+//   "out/app-spec.json": { "text": "{\"schemaVersion\":2,…}" }      compared
+//   "out/.maker-workspace/last-applied.json": { "text": "…" }       not: the workspace (see the top of this file)
+// `effects` (a plan's file system calls, in order) name temporary storage as `<work>/tmp/…` or `<mkdtempN>/…`, and a call's result as
+//   "  = <mkdtemp1>"
+// — both not compared; any other effect (a write to the app folder or its workspace in a dry run) is, one entry per repeat, unordered:
+// the order the storage layer touches files in is its own.
+const WORKSPACE = /(^|\/)\.maker-workspace(\/|$)/;
+const TEMPORARY_EFFECT = /<work>\/tmp(\/|\b)|<mkdtemp\d+>|^\s+= /;
+function recordOutputs(record) {
+  const outputs = [];
+  if (record.stdout !== undefined) outputs.push({ name: 'stdout', text: String(record.stdout) });
+  for (const [name, entry] of Object.entries(record.files || {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+    if (!WORKSPACE.test(name)) outputs.push({ name: `file ${name}`, text: JSON.stringify(entry) });
+  }
+  const repeats = new Map();
+  for (const effect of record.effects || []) {
+    if (TEMPORARY_EFFECT.test(effect)) continue;
+    repeats.set(effect, (repeats.get(effect) || 0) + 1);
+    outputs.push({ name: `effect ${effect} #${repeats.get(effect)}`, text: '' });
+  }
+  return outputs;
 }
 
 // An approved difference's pin: its facts, without the digest of the record it derives (see the top of this file).
 function projectPin(pin) {
   const { recordSha256, ...facts } = pin;
-  return { writes: [], reads: [], exit: [], pin: JSON.stringify(facts), ids: '' };
+  return { writes: [], reads: [], exit: [], outputs: [], pin: JSON.stringify(facts), ids: '' };
 }
 
 // A schedule replay's merged trace (replay-trace.js) with its schedule (schedule-replay.js). The trace lines read here:
@@ -170,7 +207,7 @@ function projectTrace(traceText, scheduleText) {
   if (unpaired && sends.length === lines) throw new Error(`send s${unpaired.n} of the trace has no line in its schedule`);
   const writes = sends.filter((s) => !isRead(s.method)).map((s) => ({ target: `${s.method} ${s.target}`, line: `${s.method} ${s.target}${s.notes}`, body: s.digest, alt: s.alt == null ? null : s.alt }));
   const reads = sends.filter((s) => isRead(s.method)).map((s) => ({ method: 'GET', target: s.target, headers: s.notes }));
-  return relabelled(relabeller(TRACE_IDS), writes, reads, exit);
+  return relabelled(TRACE_IDS, writes, reads, exit);
 }
 
 // A lifecycle trail (lifecycle-trail-format.js trailOf): the requests between two publishes, counted, ids already masked as <id>:
@@ -197,13 +234,16 @@ function projectTrail(text) {
     if (isRead(m[2])) for (let i = 0; i < Number(m[1]); i += 1) reads.push({ method: 'GET', target: m[3], headers: ` -> ${m[4]} in ${span}` });
     else writes.push({ target: `${span} | ${m[2]} ${m[3]}`, line: `${span} | ${m[1]}x ${m[2]} ${m[3]} -> ${m[4]}`, body: '' });
   }
-  return relabelled(relabeller([]), writes, reads, []);
+  return relabelled([], writes, reads, []);
 }
 
-// A theme download's capture: the result the replayed download answered — `ok` and `code` are how it ended.
+// A theme download's capture: the result the replayed download answered, one JSON object —
+//   { "ok": true, "code": null, "theme": {…}, "minimumPluginVersion": "…", "themeWebResources": […], "themeLines": […], "specSha256": "…" }
+// `ok` and `code` are how it ended; every other field is what it delivered, compared as it is.
 function projectCapture(text) {
   const said = JSON.parse(text);
-  return { writes: [], reads: [], exit: [`ok ${JSON.stringify(said.ok)}`, `code ${JSON.stringify(said.code)}`], pin: null, ids: '' };
+  const outputs = Object.keys(said).filter((k) => k !== 'ok' && k !== 'code').sort().map((k) => ({ name: `capture ${k}`, text: JSON.stringify(said[k]) }));
+  return { writes: [], reads: [], exit: [`ok ${JSON.stringify(said.ok)}`, `code ${JSON.stringify(said.code)}`], outputs, pin: null, ids: '' };
 }
 
 // ---- loading a set --------------------------------------------------------------------------------------------------------------------
@@ -256,7 +296,9 @@ const maskAll = (text) => text.replace(/<(?:[a-z]+:\d+|id|new\d+)>/g, '<id>').re
 // A read as the classes match it: `GET /path?query`, the query decoded, every id `<id>`.
 const matchText = (read) => `${read.method} ${maskAll(decode(stripRoot(read.target)))}`;
 const readKey = (read) => `${read.method} ${read.target}${read.headers}`;
-const inPlace = (cls, where) => cls.where.some((w) => where === w || where.startsWith(`${w}/`) || where.startsWith(`${w}.`));
+// A class's `where` entry is a prefix of `<set>/<scenario>` ending at a `/`, `.` or `-`: `replay/theme` is every theme replay
+// (`replay/theme.in-order`, `replay/theme-logo.trail`, …), `route/build` every route build recording.
+const inPlace = (cls, where) => cls.where.some((w) => where === w || ['/', '.', '-'].some((sep) => where.startsWith(`${w}${sep}`)));
 
 // The read with `columns` taken out of its $select, decoded; null when it does not select every one of them or selects nothing else.
 function narrowed(read, columns) {
@@ -296,20 +338,29 @@ function classifyReads(base, tip, { scenario, where, classes }) {
   const differences = [];
   const listed = [];
   let { added, removed } = multisetDiff(base, tip);
+  // The same read sent with other headers (or, in a trail, answered otherwise or in another span) is one read CHANGED: a class names a
+  // read's target, not its headers, so no class may excuse it — not even one that lets the read come and go (`either`).
+  for (const a of [...added]) {
+    const at = removed.findIndex((r) => r.method === a.method && r.target === a.target);
+    if (at < 0) continue;
+    differences.push({ scenario, kind: 'read', change: 'changed', line: `${a.method} ${a.target}${a.headers}`, was: `${removed[at].method} ${removed[at].target}${removed[at].headers}` });
+    removed = removed.filter((_, i) => i !== at);
+    added = added.filter((x) => x !== a);
+  }
   for (const cls of classes.filter((c) => c.kind === 'widened-select' && inPlace(c, where))) {
     const keep = [];
     for (const a of added) {
       const narrow = cls.target.test(matchText(a)) ? narrowed(a, cls.columns) : null;
       const at = narrow === null ? -1 : removed.findIndex((r) => r.method === a.method && r.headers === a.headers && decode(r.target) === narrow);
       if (at < 0) { keep.push(a); continue; }
-      listed.push({ scenario, class: cls.name, change: 'widened', read: matchText(a), was: matchText(removed[at]) });
+      listed.push({ scenario, class: cls.name, status: cls.status, change: 'widened', read: matchText(a), was: matchText(removed[at]) });
       removed = removed.filter((_, i) => i !== at);
     }
     added = keep;
   }
   const place = (read, change) => {
     const cls = classes.find((c) => c.kind === 'read' && (c.change === 'either' || c.change === change) && inPlace(c, where) && c.target.test(matchText(read)));
-    if (cls) listed.push({ scenario, class: cls.name, change, read: matchText(read) });
+    if (cls) listed.push({ scenario, class: cls.name, status: cls.status, change, read: matchText(read) });
     else differences.push({ scenario, kind: 'read', change, line: `${read.method} ${read.target}${read.headers}` });
   };
   removed.forEach((r) => place(r, 'removed'));
@@ -349,27 +400,49 @@ function diffWrites(base, tip, same) {
   };
   let i = 0;
   let j = 0;
+  // Matched writes whose own digests differ: equal only through the schedule's masked digest (see the top of this file).
+  let maskedOnly = 0;
   while (i < n || j < m) {
-    if (i < n && j < m && same(base[i], tip[j])) { flush(); i += 1; j += 1; } else if (j >= m || (i < n && table[i + 1][j] >= table[i][j + 1])) { block.removed.push({ at: i, write: base[i] }); i += 1; } else { block.added.push({ at: j, write: tip[j] }); j += 1; }
+    if (i < n && j < m && same(base[i], tip[j])) {
+      flush();
+      if (base[i].body !== tip[j].body) maskedOnly += 1;
+      i += 1;
+      j += 1;
+    } else if (j >= m || (i < n && table[i + 1][j] >= table[i][j + 1])) { block.removed.push({ at: i, write: base[i] }); i += 1; } else { block.added.push({ at: j, write: tip[j] }); j += 1; }
   }
   flush();
-  return out;
+  return { diffs: out, maskedOnly };
 }
 
 // ---- comparing ------------------------------------------------------------------------------------------------------------------------
+
+// Outputs by name: one gone, one new, or one whose text differs.
+function diffOutputs(base = [], tip = []) {
+  const before = new Map(base.map((o) => [o.name, o.text]));
+  const after = new Map(tip.map((o) => [o.name, o.text]));
+  const out = [];
+  for (const [name, text] of before) {
+    if (!after.has(name)) out.push({ change: 'removed', line: name });
+    else if (after.get(name) !== text) out.push({ change: 'changed', line: `${name}: ${after.get(name)}`, was: `${name}: ${text}` });
+  }
+  for (const name of after.keys()) if (!before.has(name)) out.push({ change: 'added', line: name });
+  return out;
+}
 
 // `where` is `<set>/<scenario>`, the place the read classes are scoped by.
 function compareScenario(base, tip, { scenario, where, classes = READ_CLASSES }) {
   const differences = [];
   if ((base.pin ?? null) !== (tip.pin ?? null)) differences.push({ scenario, kind: 'pin', change: 'changed', line: `${base.pin} -> ${tip.pin}` });
-  // The schedule's masked digest stands in for a trace's body digest only when the minted numbering moved (see the top of this file).
+  // The schedule's masked digest stands in for a trace's body digest only when the writes' minted numbering moved.
   const numberingMoved = base.ids !== tip.ids;
   const same = (a, b) => a.line === b.line && (a.body === b.body || (numberingMoved && a.alt != null && a.alt === b.alt));
-  for (const d of diffWrites(base.writes, tip.writes, same)) differences.push({ scenario, kind: 'write', ...d });
+  const writes = diffWrites(base.writes, tip.writes, same);
+  for (const d of writes.diffs) differences.push({ scenario, kind: 'write', ...d });
   const reads = classifyReads(base.reads, tip.reads, { scenario, where, classes });
   differences.push(...reads.differences);
   if (JSON.stringify(base.exit) !== JSON.stringify(tip.exit)) differences.push({ scenario, kind: 'exit', change: 'changed', line: `${base.exit.join(' / ')} -> ${tip.exit.join(' / ')}` });
-  return { differences, listed: reads.listed };
+  for (const d of diffOutputs(base.outputs, tip.outputs)) differences.push({ scenario, kind: 'output', ...d });
+  return { differences, listed: reads.listed, maskedOnly: writes.maskedOnly };
 }
 
 function compareSets(set, { base = defaultDir(set), tip, classes = READ_CLASSES } = {}) {
@@ -379,25 +452,37 @@ function compareSets(set, { base = defaultDir(set), tip, classes = READ_CLASSES 
   const names = [...new Set([...before.keys(), ...after.keys()])].sort();
   const differences = [];
   const listed = [];
+  let maskedOnly = 0;
   for (const scenario of names) {
     if (!after.has(scenario)) { differences.push({ scenario, kind: 'scenario', change: 'removed', line: 'not recorded' }); continue; }
     if (!before.has(scenario)) { differences.push({ scenario, kind: 'scenario', change: 'added', line: 'recorded only in the new set' }); continue; }
     const result = compareScenario(before.get(scenario), after.get(scenario), { scenario, where: `${set}/${scenario}`, classes });
     differences.push(...result.differences);
     listed.push(...result.listed);
+    maskedOnly += result.maskedOnly;
   }
-  return { set, scenarios: names.length, differences, listed };
+  return { set, scenarios: names.length, differences, listed, maskedOnly, classes };
 }
 
+// The summary, each difference, each listed read — a read excused by a class not yet confirmed from a recording tagged [TO CONFIRM],
+// since such a class is wider than the read it was written for — then the classes still to confirm for this set and, for replays,
+// the two limits of the replay comparison, so neither is forgotten at the switch.
 function formatResult(result) {
-  const out = [`${result.set}: ${result.scenarios} scenarios, ${result.differences.length ? `${result.differences.length} differences` : 'no difference'}, ${result.listed.length} listed reads`];
+  const unconfirmed = result.listed.filter((l) => l.status === TO_CONFIRM);
+  const out = [`${result.set}: ${result.scenarios} scenarios, ${result.differences.length ? `${result.differences.length} differences` : 'no difference'}, ${result.listed.length} listed reads${unconfirmed.length ? `, ${unconfirmed.length} to confirm at the switch` : ''}`];
   for (const d of result.differences) {
     const at = Number.isInteger(d.at) ? ` at ${d.at}` : '';
     const body = d.bodyDiffers ? ' (body differs)' : '';
     out.push(`  ${d.scenario}: ${d.kind} ${d.change}${at}: ${String(d.line).slice(0, 300)}${body}`);
     if (d.change === 'changed' && d.was && d.was !== d.line) out.push(`      was: ${String(d.was).slice(0, 300)}`);
   }
-  for (const l of result.listed) out.push(`  listed ${l.scenario}: ${l.class} ${l.change}: ${l.read}${l.was ? ` (was ${l.was})` : ''}`);
+  for (const l of result.listed) out.push(`  listed ${l.status === TO_CONFIRM ? '[TO CONFIRM] ' : ''}${l.scenario}: ${l.class} ${l.change}: ${l.read}${l.was ? ` (was ${l.was})` : ''}`);
+  const pending = (result.classes || READ_CLASSES).filter((c) => c.status === TO_CONFIRM && c.where.some((w) => w === result.set || w.startsWith(`${result.set}/`)));
+  if (pending.length) out.push(`  classes to confirm at the switch: ${pending.map((c) => c.name).join(', ')} — narrow each to the read the newer bundle sends, then mark it seen`);
+  if (result.set === 'replay') {
+    out.push(`  limit: ${result.maskedOnly || 0} replay writes matched only by their schedule's id-masked digest (which row a body names is not compared there; the route set compares it)`);
+    out.push('  limit: raw GUIDs in replay traces are relabelled, so a fixture id swapped for one seen nowhere else is not caught here (the route set keeps fixture ids)');
+  }
   return `${out.join('\n')}\n`;
 }
 
