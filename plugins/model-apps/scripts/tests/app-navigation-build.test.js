@@ -282,6 +282,10 @@ test('buildModelApp prints the plan line with its reason, and the summary counts
     assert.ok(logs.some((l) => /\? unknown app module "Support Desk" \+ sitemap — the build would stop before writing anything: the navigation has no entry \(appShell\.areas is empty\)/.test(l)), logs.join('\n'));
     assert.ok(logs.some((l) => /▢ dry run — .*\b1 would stop the build\b.*\(\d+ steps\)\. Fix the steps marked \? above, then re-run with --apply to execute\./.test(l)), logs.join('\n'));
     assert.ok(!logs.some((l) => /Re-run with --apply to execute/.test(l)), 'a dry run that would stop the build does not say to run it');
+    // Unattended, an app that exists is refused by the collision gate as well: a step that would stop the build does not hide that.
+    const unattended = [];
+    await buildModelApp(specFor(undeclared[0]), { apply: false, env: 'https://contoso.example', appDir, livePlan: true, nonInteractive: true }, { sdk: environment({ app: 'present' }).sdk, log: (m) => unattended.push(m) });
+    assert.ok(unattended.some((l) => /\b1 would stop the build\b.*Fix the steps marked \? above, then re-run with --apply to execute\. An unattended apply \(--non-interactive\) will refuse: app '\w+' already exists/.test(l)), unattended.join('\n'));
 
     const fine = [];
     await buildModelApp(specFor(shapeNamed('a table entry')), { apply: false, env: 'https://contoso.example', appDir, livePlan: true }, { sdk: environment({ app: 'absent' }).sdk, log: (m) => fine.push(m) });

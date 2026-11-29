@@ -547,10 +547,33 @@ function publishLockRefusalOf(failure) {
   return null;
 }
 
+// The customization lock's refusal along a failure's chain, as a clause a stop appends — ' (the customization lock was held: …)', or '' when there is none: an SDK ConnectionError answered 429 whose body's code is a lock's
+// (CUSTOMIZATION_LOCK_CODES). The operation that holds the lock is read from the service's words when they name one, e.g.
+//   { "error": { "code": "0x80071151", "message": "Cannot start the requested operation [Publish] because there is another [EntityCustomization] running at this moment. …" } }
+// Only what a stop SAYS reads it (managed-feature-contract.js, a managed publish left unconfirmed; sdk-build.js, the app's publish). It decides no re-send and no wait: a publish the lock refused is not
+// proven to have changed nothing (engine/transport/http-client.js, publishOnce), so it stays as unconfirmed as any other failed publish.
+// The answer is the SDK's ConnectionError, or the error lib/managed-scope-publisher.js throws for a refused publish of its own, which carries only words and is
+// given the answer's status and code by withPublishAnswer (not enumerable: it prints, serializes, compares and is judged by judgeFailure exactly as before).
+const PUBLISH_ANSWER = Symbol('the status and code of a refused publish the plugin sent itself');
+function withPublishAnswer(error, facts) {
+  if (isObject(error) && isObject(facts)) Object.defineProperty(error, PUBLISH_ANSWER, { value: Object.freeze({ status: facts.status, code: typeof facts.dataverseCode === 'string' ? facts.dataverseCode.toLowerCase() : null }), enumerable: false });
+  return error;
+}
+function lockRefusalText(failure) {
+  const lockOf = (link) => {
+    const told = Object.prototype.hasOwnProperty.call(link, PUBLISH_ANSWER) ? link[PUBLISH_ANSWER] : { status: isConnectionError(link) ? link.statusCode : 0, code: serviceCodeOf(link) };
+    return told.status === 429 && CUSTOMIZATION_LOCK_CODES.has(told.code) ? told.code : null;
+  };
+  const e = causeChain(failure).find(lockOf);
+  if (!e) return '';
+  const held = /because there is (?:another|a previous) \[([A-Za-z]+)\] running/.exec(answerOf(e));
+  return ` (the customization lock was held: HTTP 429 ${lockOf(e)}${held ? `, another [${held[1]}] was running` : ''})`;
+}
+
 module.exports = {
   RETRY, TRANSIENT_STATUSES, TRANSIENT_SERVICE_CODES, TRANSPORT_CODES, isTransientStatus, refusal, neverRetry, serviceFailure, withCause, judgeFailure, retryPolicyFor, retryFrom, throttleAskOf, markFreshTable, isFreshTableReadLag, freshTableLagAnswer, causeChain,
   // A publish the customization lock refused: the codes, and the reader the build's wait is chosen by (#848).
-  CUSTOMIZATION_LOCK_CODES, publishLockRefusalOf,
+  CUSTOMIZATION_LOCK_CODES, publishLockRefusalOf, lockRefusalText, withPublishAnswer,
   // The code of the build's stop before a default view whose copy names no table, and the error it stops with (the SDK's enrichDefaultViews, answered by sdk-build.js defaultViewStop).
   DEFAULT_VIEW_NO_TABLE_CODE, unsentDefaultView,
   // Also the reader of an answer's code for lib/entity-provision.js, which recognises an "already exists" refusal by it (isAlreadyExists).
