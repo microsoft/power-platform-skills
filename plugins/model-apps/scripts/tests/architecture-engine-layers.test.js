@@ -366,12 +366,15 @@ test('planted: the old scripts/lib path of a moved host module may re-export it,
   ]);
 });
 
-// The modules that compose the Node host were made under scripts/host/ and never shipped under scripts/lib/, so no caller, inside the
-// plugin or outside it, can hold an old path to them: an alias there would serve nobody and read as a compatibility promise. (The
-// rule still lets a host module that DOES move leave one, recorded and ratcheted like the engine's: the planted test above.)
-test('the Node host has no scripts/lib path: no leaf alias re-exports a module under scripts/host/', () => {
+// The leaf aliases into scripts/host/, each left by a module that really moved there from scripts/lib/ ('<old path> -> <new path>',
+// as the leaf-aliases baseline spells it). None today: the modules that compose the Node host were made under scripts/host/ and never
+// shipped under scripts/lib/, so no caller, inside the plugin or outside it, can hold an old path to them, and an alias would serve
+// nobody and read as a compatibility promise. A module that does move may leave one (the planted test above; guardrails.md): the move
+// adds its row here, so an alias into the host is always a recorded move and never a path that was simply written.
+const HOST_ALIASES_LEFT_BY_A_MOVE = [];
+test('the leaf aliases into scripts/host/ are the listed ones, each left by a real move: none today', () => {
   const toHost = Object.keys(measures['leaf-aliases']().groups.aliases).filter((key) => key.split(' -> ')[1].startsWith('scripts/host/'));
-  assert.deepEqual(toHost, []);
+  assert.deepEqual(toHost.sort(), [...HOST_ALIASES_LEFT_BY_A_MOVE].sort());
 });
 
 // A require cycle inside the ring must not hide a route: each search is its own, so a module met on the way to another is not
