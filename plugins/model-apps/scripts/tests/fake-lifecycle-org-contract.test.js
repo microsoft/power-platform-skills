@@ -592,6 +592,101 @@ test('form layers: the plain read\'s token moves only when a publish takes a pen
   assert.equal((await patch(formXml('General', 'Stale'), { 'If-Match': P1 })).status, 412, 'and the earlier plain token is refused');
 });
 
+// A DELETE that carries `If-Match` is conditional, as a PATCH is: a token the row no longer holds is refused 412 and nothing is
+// deleted; a current token or `*` deletes. A form of a table holds two tokens once its layers split; which one a DELETE is checked
+// against was not measured, so either is taken as current — only a token neither layer holds is stale.
+// See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/perform-conditional-operations-using-web-api#apply-optimistic-concurrency
+test('a DELETE\'s If-Match: a stale token is refused 412 and deletes nothing; a current token (of either layer of a form) or * deletes', async () => {
+  const STALE = [412, '0x80060882', "The version of the existing record doesn't match the RowVersion property provided."];
+  const f = await formOrg();
+  await f.form();
+  await f.ok('PATCH', `/systemforms(${FORM_ID})`, { formxml: formXml('General', 'Section B') });
+  const split = await f.layers();
+  assert.notEqual(split.listed.token, split.saved.token, 'the layers have split');
+  const refused = await send(f.org, 'DELETE', `/systemforms(${FORM_ID})`, undefined, { 'If-Match': 'W/"1"' });
+  assert.deepEqual([refused.status, refused.body.error.code, refused.body.error.message, refused.unexpected], [...STALE, []]);
+  assert.deepEqual(await f.layers(), split, 'a refused DELETE leaves the form as it was');
+  for (const token of [split.listed.token, split.saved.token]) {
+    const other = await formOrg();
+    await other.form();
+    await other.ok('PATCH', `/systemforms(${FORM_ID})`, { formxml: formXml('General', 'Section B') });
+    assert.equal((await send(other.org, 'DELETE', `/systemforms(${FORM_ID})`, undefined, { 'If-Match': token })).status, 204, token);
+    assert.equal((await send(other.org, 'GET', `/systemforms(${FORM_ID})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid`)).status, 404);
+  }
+
+  const org = await empty();
+  const role = `/roles(${BASIC_USER})`;
+  const before = answered(await send(org, 'GET', `${role}?$select=roleid,name`))['@odata.etag'];
+  assert.equal((await send(org, 'PATCH', role, { name: 'Basic User (renamed)' })).status, 204);
+  const after = answered(await send(org, 'GET', `${role}?$select=roleid,name`))['@odata.etag'];
+  const stale = await send(org, 'DELETE', role, undefined, { 'If-Match': before });
+  assert.deepEqual([stale.status, stale.body.error.code, stale.body.error.message], STALE, 'the token read before the edit is stale');
+  assert.equal(answered(await send(org, 'GET', `${role}?$select=roleid,name`)).name, 'Basic User (renamed)', 'and nothing was deleted');
+  assert.equal((await send(org, 'DELETE', role, undefined, { 'If-Match': after })).status, 204);
+  assert.equal((await send(org, 'GET', `${role}?$select=roleid`)).status, 404);
+  const star = await empty();
+  assert.equal((await send(star, 'DELETE', role, undefined, { 'If-Match': '*' })).status, 204, '* matches any row');
+  assert.equal((await send(star, 'DELETE', role, undefined, { 'If-Match': '*' })).status, 404, 'and none once it is gone');
+});
+
+// A command bar is deleted in one change set, each part carrying the token of its row (`If-Match: W/"<n>"`). One stale part refuses the
+// whole change set: the answer names only that part, 412, and every row is still there.
+// See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/execute-batch-operations-using-web-api#change-sets
+test('a change set of guarded DELETEs: one stale part answers 412 alone and rolls every delete back; current tokens delete them all', async () => {
+  const org = await empty();
+  const ids = ['33333333-0000-4000-8000-000000000051', '33333333-0000-4000-8000-000000000052'];
+  const tokens = {};
+  for (const [i, appactionid] of ids.entries()) {
+    const created = await send(org, 'POST', '/appactions', { appactionid, name: `Command ${i}`, uniquename: `contoso_command${i}`, context: 0, contextvalue: 'account', location: 0, type: 0 });
+    assert.equal(created.status, 204, JSON.stringify(created.body));
+    tokens[appactionid] = answered(await send(org, 'GET', `/appactions(${appactionid})?$select=appactionid`))['@odata.etag'];
+  }
+  const changeSet = (tokenOf) => [
+    '--batch_u2', 'Content-Type: multipart/mixed;boundary=changeset_u2', '',
+    ...ids.flatMap((id, i) => ['--changeset_u2', 'Content-Type: application/http', 'Content-Transfer-Encoding: binary', `Content-ID: ${i + 1}`, '',
+      `DELETE ${org.API}/appactions(${id}) HTTP/1.1`, `If-Match: ${tokenOf(id)}`, '', '']),
+    '--changeset_u2--', '--batch_u2--', '',
+  ].join('\r\n');
+  const post = async (text) => {
+    const res = await org.request({ url: `${org.API}/$batch`, method: 'POST', headers: { 'Content-Type': 'multipart/mixed;boundary=batch_u2' }, body: text });
+    assert.deepEqual(org.unexpected, []);
+    return [...String(res.body).matchAll(/Content-ID: (\d+)\r\n\r\nHTTP\/1\.1 (\d{3})/g)].map((m) => [m[1], Number(m[2])]);
+  };
+  assert.deepEqual(await post(changeSet((id) => (id === ids[1] ? 'W/"1"' : tokens[id]))), [['2', 412]], 'the stale part alone, refused');
+  for (const id of ids) assert.equal((await send(org, 'GET', `/appactions(${id})?$select=appactionid`)).status, 200, `${id} rolled back`);
+  assert.deepEqual(await post(changeSet((id) => tokens[id])), [['1', 204], ['2', 204]], 'one status per part, Content-ID echoed');
+  for (const id of ids) assert.equal((await send(org, 'GET', `/appactions(${id})?$select=appactionid`)).status, 404, `${id} deleted`);
+});
+
+// A page's delete is guarded the same way: the token of its draft, or of its published copy (a draft edit after a publish splits
+// them), deletes it; a token it no longer holds is refused 412 and the page is still there. A fresh token answering 204 is the live
+// answer; the stale refusal is the platform's documented rule, not measured on this table.
+test('a page DELETE\'s If-Match: a stale token is refused 412 and deletes nothing; the draft\'s or the published copy\'s token deletes', async () => {
+  const PAGE = '33333333-0000-4000-8000-000000000061';
+  const draft = { 'MSCRM.IncludeUnpublished': 'true' };
+  const tokenOf = async (org, headers) => answered(await send(org, 'GET', `/uxagentprojects(${PAGE})?$select=uxagentprojectid,name`, undefined, headers))['@odata.etag'];
+  const made = async () => {
+    const org = await empty();
+    assert.equal((await send(org, 'POST', '/uxagentprojects', { uxagentprojectid: PAGE, name: 'Overview' })).status, 204);
+    const first = await tokenOf(org, draft);
+    assert.equal((await send(org, 'POST', '/PublishXml', { ParameterXml: `<importexportxml><uxagentprojects><uxagentproject>${PAGE}</uxagentproject></uxagentprojects></importexportxml>` })).status, 204);
+    const published = await tokenOf(org);
+    assert.equal((await send(org, 'PATCH', `/uxagentprojects(${PAGE})`, { name: 'Overview (edited)' }, { 'If-Match': '*' })).status, 204);
+    const edited = await tokenOf(org, draft);
+    assert.notEqual(edited, published, 'the draft edit split the tokens');
+    return { org, first, published, edited };
+  };
+  const { org, first } = await made();
+  const stale = await send(org, 'DELETE', `/uxagentprojects(${PAGE})`, undefined, { 'If-Match': first });
+  assert.equal(stale.status, 412, JSON.stringify(stale.body));
+  assert.equal(answered(await send(org, 'GET', `/uxagentprojects(${PAGE})?$select=uxagentprojectid,name`, undefined, draft)).name, 'Overview (edited)', 'nothing was deleted');
+  for (const which of ['published', 'edited']) {
+    const page = await made();
+    assert.equal((await send(page.org, 'DELETE', `/uxagentprojects(${PAGE})`, undefined, { 'If-Match': page[which] })).status, 204, which);
+    assert.equal((await send(page.org, 'GET', `/uxagentprojects(${PAGE})?$select=uxagentprojectid`, undefined, draft)).status, 404);
+  }
+});
+
 test('form layers, older model (formCreateUnpublished): a create publishes nothing and an app publish leaves a held form alone', async () => {
   const f = await formOrg({ formCreateUnpublished: true });
   await f.form();

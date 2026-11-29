@@ -7,6 +7,7 @@
 //   - a page is a DRAFT until published, and a draft is invisible (404) without `MSCRM.IncludeUnpublished`; a PUBLISHED page
 //     is served without the header as `PublishXml` last snapshotted it;
 //   - an update needs `If-Match: *`: none answers 412 (duplicate detection), a real etag 400 — fresh or stale;
+//   - a page's DELETE with `If-Match` takes its current token (draft or published copy); a stale one answers 412 (modelled, see there);
 //   - every successful write ROTATES the row's etag, and a content upload rotates its file row's; so does a publish, for the
 //     project and every row, synchronously and with no byte changed;
 //   - deleting a project cascades to its files but NOT to its conversation messages;
@@ -504,6 +505,14 @@ class FakeGenPageServer {
       const project = state.projects.get(projectRow[1].toLowerCase());
       if (!project) return json(404, { error: { message: 'Does Not Exist' } });
       if (method === 'DELETE') {
+        // A guarded delete sends the token it fetched: the draft's, or the published copy's once a draft edit has split them (a fresh
+        // one answered 204 live). A token the page no longer holds is refused 412 and nothing is deleted — the platform's documented
+        // rule for a conditional DELETE, not measured on this table. No header, or `*`, deletes as before.
+        // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/perform-conditional-operations-using-web-api#apply-optimistic-concurrency
+        const published = (this.publishedPages.get(project.id) || {}).project;
+        if (ifMatch !== undefined && ifMatch !== '*' && ![project.etag, published && published.etag].some((etag) => etag !== undefined && ifMatch === `W/"${etag}"`)) {
+          return json(412, { error: { code: '0x80060882', message: "The version of the existing record doesn't match the RowVersion property provided." } });
+        }
         state.projects.delete(project.id);
         this.publishedPages.delete(project.id);
         for (const file of [...state.files.values()]) if (file.projectId === project.id) state.files.delete(file.id);

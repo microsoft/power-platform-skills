@@ -891,11 +891,20 @@ function createLifecycleOrg(options = {}) {
     return noContent({ 'odata-entityid': `${API}/${set}(${row.id})`, etag: etagOf(row.version) });
   }
 
-  function deleteRow(set, id) {
+  function deleteRow(set, id, headers) {
     const info = infoOfSet(set);
     if (!info) throw new Unmodelled(`no table has the entity set ${set}`);
     const row = rowsOf(set).get(bare(id));
     if (!row) return failure(404, '0x80040217', `${info.logical} With Id = ${id} Does Not Exist`);
+    // A DELETE with `If-Match` is conditional, as a PATCH is (a guarded delete sends the token it fetched, alone or as a part of a
+    // change set): a token the row no longer holds is refused 412 and nothing is deleted. A layered row holds a saved and a published
+    // token once its layers split; which one a DELETE is checked against was not measured, so either is current here — a stale token
+    // is one neither layer holds. A DELETE without the header deletes as before.
+    // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/perform-conditional-operations-using-web-api#apply-optimistic-concurrency
+    const ifMatch = ifMatchOf(headers);
+    if (ifMatch && ifMatch[1] !== '*' && ![row.version, row.publishedVersion].some((v) => v !== undefined && ifMatch[1] === etagOf(v))) {
+      return failure(412, '0x80060882', "The version of the existing record doesn't match the RowVersion property provided.");
+    }
     rowsOf(set).delete(row.id);
     removeComponents([row.id]);
     for (const c of [...rowsOf('appmodulecomponents').values()]) if (bare(c.data.objectid) === row.id) rowsOf('appmodulecomponents').delete(c.id);
@@ -1325,7 +1334,7 @@ function createLifecycleOrg(options = {}) {
         return json(200, withExpands(shaped, data, expands), { etag: shaped['@odata.etag'] });
       }
       if (method === 'PATCH') { checkRead(set, query, 'write', p); return updateRow(set, key, body, headers, query); }
-      if (method === 'DELETE') { noQuery(query, p); return deleteRow(set, key); }
+      if (method === 'DELETE') { noQuery(query, p); return deleteRow(set, key, headers); }
     }
     if (key && rest) {
       const schema = schemaOf(set);
