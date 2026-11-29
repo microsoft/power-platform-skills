@@ -2,7 +2,7 @@
 // The pure App Spec contract half of engine/contract/declared-reconcile.js, which re-exports these names.
 
 // canonicalJson and normalizeGuid have one implementation, in canonical.js, because engine code outside the contract
-// (the write gates, the journal) hashes and compares with them too and must agree with the contract byte for byte.
+// (the write gates) hashes and compares with them too and must agree with the contract byte for byte.
 const { canonicalJson, normalizeGuid } = require('./canonical.js');
 
 // An adopt: or overwrite: approval (`--authorize`, build-model-app.js authorizationKeys) is stored under its artifact's
