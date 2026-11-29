@@ -1166,7 +1166,9 @@ Never create the page a second time.
 **A name the app already has.** A create with `--add-to-sitemap` is refused, nothing written, with
 `"code": "page-name-taken"` when the app's navigation already has a page with that title; `existingPageId` is
 that page. Do what the message says: to change that page, switch to the edit flow for it; for a second page,
-ask the user for another name and rewrite `page-name.txt`.
+ask the user for another name and rewrite `page-name.txt`. `"code": "page-names-unreadable"` means that check
+could not read the app's navigation or the environment's base language: nothing was written. Run the same command
+again; never drop `--add-to-sitemap` to get past it.
 
 Applies in Phase 6 updates, Phase 6.5 PAGEREF re-uploads, Phase 7.5 fix
 re-deploys, and the entire edit flow.

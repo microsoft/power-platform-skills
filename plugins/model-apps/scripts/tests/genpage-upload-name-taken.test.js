@@ -29,10 +29,16 @@ const upload = (argv, deps) => uploadMain(argv, { appDir: LEASE_DIR, emit, ...de
 
 // An app whose navigation names one page, titled "Existing" (helpers/fake-genpage-server.js appTransport), behind the real bundle. `trace` is every
 // request the backend sent, in order, as `METHOD /route` with each id replaced by `#` and the query dropped: a `$batch` is one entry, as it is one request.
-function environment(appOptions) {
+// `language` is the environment's base language, and its only one: the navigation's titles are then in it (1031: a German-only environment), as a placement writes them.
+function environment(appOptions, language = 1033) {
   const server = new FakeGenPageServer();
   server.seedPage(APP_EXISTING_PAGE_ID, { name: 'Existing' });
   const app = appTransport(server, appOptions);
+  if (language !== 1033) {
+    server.languages = { base: language, provisioned: [language], available: [language] };
+    app.state.xml = app.state.xml.replace(/1033/g, String(language));
+    app.state.publishedXml = app.state.xml;
+  }
   const trace = [];
   const env = { server, app, trace, unavailable: null };
   const http = {};
@@ -58,6 +64,10 @@ function codeFile() {
 }
 const createArgs = (file, name, extra = []) => ['--env', INSTANCE, '--app-id', APP_ID, '--code-file', file, ...(name === undefined ? [] : ['--name', name]), '--prompt', 'p', '--agent-message', 'm', '--add-to-sitemap', ...extra];
 
+// The writes of a create that places its page, as they were before the check existed (recorded then): the page's change set, its publish, the
+// navigation and the app's publish. The check may add reads before them, and nothing else.
+const CREATE_AND_PLACE_WRITES = ['POST /$batch', 'POST /PublishXml', 'PATCH /sitemaps(#)', 'POST /PublishXml'];
+
 for (const name of ['Existing', 'EXISTING', '  existing ']) {
   test(`REAL BUNDLE: a create placed in an app whose navigation already has a page titled like ${JSON.stringify(name)} is refused, and not one write is sent`, async () => {
     const env = environment();
@@ -78,6 +88,53 @@ for (const name of ['Existing', 'EXISTING', '  existing ']) {
   });
 }
 
+// The titles are read in the environment's BASE language, which is the one a placement writes them in. Read in the SDK's default (1033), every entry of a
+// German-only environment has no title at all, and no name is ever taken.
+test('REAL BUNDLE: in an environment whose only language is German, a name the navigation has in German is refused, and not one write is sent', async () => {
+  const env = environment(undefined, 1031);
+  assert.match(env.app.state.xml, /LCID="1031" Title="Existing"/, 'the entry is titled in 1031 and in no other language');
+  const file = codeFile();
+  const before = env.held();
+  const out = await upload(createArgs(file, 'Existing'), { makeGenpageSdk: env.makeBackend });
+  assert.strictEqual(out.ok, false, JSON.stringify(out));
+  assert.strictEqual(out.code, 'page-name-taken');
+  assert.strictEqual(out.existingPageId, APP_EXISTING_PAGE_ID);
+  assert.deepStrictEqual(env.writes(), []);
+  assert.deepStrictEqual(env.held(), before);
+  assert.strictEqual(readMarker(file), null);
+});
+
+test('REAL BUNDLE: the same create run twice in a German-only environment makes one page — the second run is refused for the title the first wrote', async () => {
+  const env = environment(undefined, 1031);
+  const first = await upload(createArgs(codeFile(), 'Lager'), { makeGenpageSdk: env.makeBackend });
+  assert.strictEqual(first.ok, true, JSON.stringify(first));
+  assert.match(env.app.state.publishedXml, /LCID="1031" Title="Lager"/, 'the first run titled its entry in the base language');
+  assert.deepStrictEqual(env.writes(), CREATE_AND_PLACE_WRITES, 'with the writes a placed create always sent');
+  const before = env.held();
+  env.trace.length = 0;
+  const second = await upload(createArgs(codeFile(), 'Lager'), { makeGenpageSdk: env.makeBackend });
+  assert.strictEqual(second.code, 'page-name-taken', JSON.stringify(second));
+  assert.strictEqual(second.existingPageId, first.pageId);
+  assert.deepStrictEqual(env.writes(), []);
+  assert.deepStrictEqual(env.held(), before, 'still one page of this upload');
+});
+
+test('REAL BUNDLE: a base language that cannot be read stops the create before anything is written — the titles cannot be read in it', async () => {
+  const env = environment(undefined, 1031);
+  const file = codeFile();
+  const before = env.held();
+  env.unavailable = /^GET \/organizations\b/;
+  const out = await upload(createArgs(file, 'Lager'), { makeGenpageSdk: env.makeBackend });
+  assert.strictEqual(out.ok, false, JSON.stringify(out));
+  assert.strictEqual(out.code, 'page-names-unreadable');
+  assert.strictEqual(out.outcome, 'nothing');
+  assert.match(out.error, /nothing was written: the environment's base language, which the titles of the pages in app 22222222-2222-4222-8222-222222222222's navigation are read in to check the new page's name against them, could not be read \(/);
+  assert.match(out.error, /Run the same command again once it can be read\.$/);
+  assert.deepStrictEqual(env.writes(), []);
+  assert.deepStrictEqual(env.held(), before);
+  assert.strictEqual(readMarker(file), null);
+});
+
 test('REAL BUNDLE: a page created with no name is titled "Generative page", so a create that gives none is refused in an app that already has that entry', async () => {
   const env = environment();
   env.app.state.xml = env.app.state.xml.replace('Title="Existing"', 'Title="Generative page"');
@@ -89,10 +146,6 @@ test('REAL BUNDLE: a page created with no name is titled "Generative page", so a
   assert.deepStrictEqual(env.writes(), []);
   assert.deepStrictEqual(env.held(), before);
 });
-
-// The writes of a create that places its page, as they were before the check existed (recorded then): the page's change set, its publish, the
-// navigation and the app's publish. The check may add reads before them, and nothing else.
-const CREATE_AND_PLACE_WRITES = ['POST /$batch', 'POST /PublishXml', 'PATCH /sitemaps(#)', 'POST /PublishXml'];
 
 test('REAL BUNDLE: a create whose title the app does not have goes through with the writes it always sent — the check is one read of the saved navigation, before the first write', async () => {
   const env = environment();
@@ -213,11 +266,19 @@ test('the refused create asks the backend for the saved navigation once, and for
   const genpage = standIn();
   const out = await upload(['--env', ENV, '--app-id', APP, '--code-file', codeFile(), '--name', 'Overview', '--prompt', 'p', '--agent-message', 'm', '--add-to-sitemap'], { makeGenpageSdk: () => genpage });
   assert.strictEqual(out.code, 'page-name-taken', JSON.stringify(out));
-  assert.deepStrictEqual(genpage.of('enumeratePages').map((call) => call.args), [[APP, { includeUnpublished: true }]], 'the SAVED navigation: what the designer holds, an unpublished entry included');
+  assert.deepStrictEqual(genpage.of('enumeratePages').map((call) => call.args), [[APP, { includeUnpublished: true, languageCode: 1033 }]], 'the SAVED navigation — what the designer holds, an unpublished entry included — in the base language the stand-in answers');
   for (const method of ['create', 'update', 'placeInApp', 'addToSolution']) assert.strictEqual(genpage.of(method).length, 0, `${method} was not called`);
+});
+
+test('a name refusal is reported as an input that was refused, not as a deploy that failed: nothing was sent', async () => {
+  const reports = [];
+  const out = await upload(['--env', ENV, '--app-id', APP, '--code-file', codeFile(), '--name', 'Overview', '--prompt', 'p', '--agent-message', 'm', '--add-to-sitemap'], { makeGenpageSdk: () => standIn(), reportCompletion: (report) => { reports.push(report); } });
+  assert.strictEqual(out.code, 'page-name-taken', JSON.stringify(out));
+  assert.deepStrictEqual(reports.map((r) => [r.outcome, r.errorClass]), [['failure', 'invalid-input']]);
 });
 
 test('genpage SKILL.md: the deploy phase says what a create refused for its name answers, and the two ways on', () => {
   const skill = fs.readFileSync(path.join(__dirname, '..', '..', 'skills', 'genpage', 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
   assert.match(skill, /\*\*A name the app already has\.\*\* A create with `--add-to-sitemap` is refused, nothing written, with `"code": "page-name-taken"` when the app's navigation already has a page with that title; `existingPageId` is that page\. Do what the message says: to change that page, switch to the edit flow for it; for a second page, ask the user for another name and rewrite `page-name\.txt`\./);
+  assert.match(skill, /`"code": "page-names-unreadable"` means that check could not read the app's navigation or the environment's base language: nothing was written\. Run the same command again; never drop `--add-to-sitemap` to get past it\./);
 });

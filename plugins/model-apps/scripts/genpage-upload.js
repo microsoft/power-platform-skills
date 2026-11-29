@@ -22,7 +22,7 @@
 //
 //   `--app-id` is optional for a CREATE: a page needs no app, and one created without it is placed later (by the app that is built around it, or by a later
 //   `--add-to-sitemap` upload of another). An UPDATE (`--page-id`) needs it: the page must be proven to be in that app's navigation. A create that PLACES its page
-//   (`--add-to-sitemap`) first reads the titles of the pages in the app's saved navigation, and one that already has the page's name refuses the create with nothing
+//   (`--add-to-sitemap`) first reads the titles of the pages in the app's saved navigation, in the base language, and one that already has the page's name refuses it, nothing
 //   written (`code: "page-name-taken"`, `existingPageId`): run without `--page-id` a second time, it made a second page under the same title (lib/page-name-taken.js).
 //
 //   With `--app-id` the upload takes the app's pages lease (lib/standalone-page-lease.js) for the whole write and placement, in the app folder's
@@ -39,10 +39,10 @@
 //
 //   `--add-to-sitemap` writes the page's entry in the app's navigation with a title in the environment's BASE language (read with the
 //   backend's `baseLanguage()`, as `genpage.js add-to-app` does; also when this completes a placement an earlier run began): a title in a
-//   language the environment has not provisioned does not show. A language that cannot be read fails the placement before the app is
-//   touched, and the report says only what is known — the page is written and published, its placement is unfinished, this run changed
-//   nothing in the app's navigation (and, when it completes a placement an earlier run began, did not look at what that run saved there) —
-//   and the page is completed by the same command with `--page-id` added.
+//   language the environment has not provisioned does not show. A create reads it before it writes (the name check above reads the titles in it), so a language
+//   that cannot be read stops the create with nothing made (`page-names-unreadable`). A run that completes a placement reads it at the placement: unreadable, it fails
+//   the placement before the app is touched, and the report says only what is known — the page is written and published, its placement is unfinished, this run changed
+//   nothing in the app's navigation, and it did not look at what the earlier run saved there — and the page is completed by the same command with `--page-id` added.
 //
 //   `--prompt` / `--agent-message` are accepted for short, shell-safe text, but `--prompt-file` is the documented path precisely because it cannot be mangled by
 //   a shell. `--compiled-code-file` is refused (see main): the page is compiled from the checked `--code-file` itself.
@@ -84,7 +84,7 @@ const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
 const { griffelStyleProblems, griffelProblemsNotIn, describeGriffelRefusal, describeGriffelWarning } = require('../engine/features/pages/griffel-styles.js');
 const { commandArgOrPlaceholder } = require('./lib/cli-failure.js');
 const genpageBase = require('./lib/genpage-base.js');
-const { pageNameRefusal } = require('./lib/page-name-taken.js');
+const { checkPageName } = require('./lib/page-name-taken.js');
 const { writeFileSafe } = require('./lib/safe-fs.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { emitSkillCompleted } = require('./lib/telemetry/skill-completed.js');
@@ -591,7 +591,7 @@ async function main(argv = process.argv.slice(2), deps = {}) {
 
 // What an upload's result says, in the closed vocabulary of lib/telemetry/skill-completed.js — never a message, a name or an id.
 //   ok           → success; page created | updated | unchanged, placedInApp, addedToSolution
-//   code griffel-shorthand → invalid-input (the page was refused before anything was written)
+//   code griffel-shorthand, page-name-taken → invalid-input (the page was refused before anything was written)
 //   any other failed result → deploy-failed;   a throw → unexpected
 function uploadCompletion({ ok, payload, error } = {}) {
   const eventInfo = { operation: 'page-upload' };
@@ -604,7 +604,7 @@ function uploadCompletion({ ok, payload, error } = {}) {
     return { outcome: 'success', eventInfo };
   }
   if (typeof p.addedToSolution === 'boolean') eventInfo.addedToSolution = p.addedToSolution;
-  return { outcome: 'failure', errorClass: p.code === 'griffel-shorthand' ? 'invalid-input' : 'deploy-failed', eventInfo };
+  return { outcome: 'failure', errorClass: p.code === 'griffel-shorthand' || p.code === 'page-name-taken' ? 'invalid-input' : 'deploy-failed', eventInfo };
 }
 
 async function reportUpload(report, flags, startedAt, result) {
@@ -773,9 +773,9 @@ async function deploy(context) {
       }
     }
   }
-  // A create that places its page stops on a title the app's navigation already has (lib/page-name-taken.js): run a second time without --page-id, it made a second page and a second entry under that title.
-  const nameRefusal = !updating && !resumesCreate && addToSitemap && flags['app-id'] ? await pageNameRefusal({ genpage, base, appId: flags['app-id'], title: pageName.value || 'Generative page', codeFile: flags['code-file'], turnId }) : null;
-  if (nameRefusal) return done(false, nameRefusal);
+  // A create that places its page stops on a title the app's navigation already has (lib/page-name-taken.js): run a second time without --page-id, it made a second page and a second entry under that title. It reads the titles in the environment's base language, and the placement below titles its entry in that same answer (`named.languageCode`) instead of asking again.
+  const named = !updating && !resumesCreate && addToSitemap && flags['app-id'] ? await checkPageName({ genpage, base, appId: flags['app-id'], title: pageName.value || 'Generative page', codeFile: flags['code-file'], turnId }) : {};
+  if (named.refusal) return done(false, named.refusal);
 
   // Under a turn, everything this upload will do beyond the page — the app, the solution, overwriting a changed deployed page, and the placement with the title, tables
   // and language it writes — is frozen HERE, after every gate and before the write, and bound with the page (lib/page-turn-intent.js turnContextOf): a retry that would
@@ -793,7 +793,7 @@ async function deploy(context) {
     }
     if (placing) {
       try {
-        envelopeLanguage = await genpage.baseLanguage();
+        envelopeLanguage = named.languageCode ?? await genpage.baseLanguage();
       } catch (e) {
         return done(false, { ok: false, outcome: 'nothing', turnId, error: `nothing was written: the environment's base language, which the page's entry in app ${flags['app-id']}'s navigation is titled in, could not be read (${(e && e.message) || e}). Run the same command again, with the same --turn-id, once it can be read.` });
       }
@@ -906,7 +906,7 @@ async function deploy(context) {
       let languageCode;
       if (addToSitemap) {
         try {
-          languageCode = turnContext ? envelopeLanguage : await genpage.baseLanguage();
+          languageCode = turnContext ? envelopeLanguage : (named.languageCode ?? await genpage.baseLanguage());
         } catch (e) {
           // The READ failed, not the placement: the app was never read or touched, so the only thing known of its navigation is that this run changed nothing in it, and that is all this says. "NOT added … add
           // the page in Maker" would be false for a page an earlier run already put in the app's saved navigation (its publish is what failed) or even in the published one, and it would send the user to add
