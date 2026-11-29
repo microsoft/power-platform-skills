@@ -1399,11 +1399,15 @@ target solution so they travel cross-environment. (The pages already joined the 
 `## Environment` `Solution` in Phase 6; this packages them, with the app and the connection
 references, into the solution `## Solution Packaging` names, which may be another one.)
 
-1. Ensure the solution exists — create it only if it doesn't already exist:
+1. Ensure the solution exists. The solution the pages joined in Phase 6 exists: skip this step for it.
+   For any other, create it:
    `node "${PLUGIN_ROOT}/scripts/provision-solution.js" '<envUrl>' '<solutionUniqueName>' '<Friendly Name>' [--publisher '<uniqueName>']`
    It prints `{ "ok": true, "solutionId": …, "uniqueName": …, "publisherPrefix": … }`;
    `uniqueName` must start with a letter and contain only letters, digits, and
    underscores. Without `--publisher` it resolves the environment's default publisher.
+   The script does not look for the solution first: when it already exists, the create exits 1 with
+   an HTTP 400 that says the name `is already being used`. Nothing was changed — go on to step 2.
+   Any other failure is a stop.
 2. Add the app + GenPage(s) + connection references (pass the page-id(s) returned
    by Phase 6 as `--page-ids` — the GenPage is added explicitly, it does NOT travel
    with the app on its own):

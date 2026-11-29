@@ -400,3 +400,26 @@ test('an omitted --version defaults to 1.0.0.0 and description is generated', as
   assert.equal(seen.version, '1.0.0.0');
   assert.match(seen.description, /My Solution/);
 });
+
+// The /genpage skill's packaging step runs this script for a solution that may already exist. The script does not look for the solution first: the create is sent, and
+// the service's refusal of a unique name that is taken (an HTTP 400 whose message says the name "is already being used") is the answer. So the skill's step has to say
+// that this answer means "it exists, go on" — and must not tell the agent to create the solution "only if it doesn't already exist", which names a check that the
+// script does not make and the skill gave no command for.
+test('a solution that already exists: the script does not read it first, the create\'s refusal is the answer — and the genpage skill says to go on from it', async () => {
+  const refusal = "HTTP 400: The solution unique name 'ContosoPack' is already being used and cannot be used again.";
+  const sdk = mockSdk({
+    publishers: [{ publisherid: 'pub-1', uniquename: 'contoso', customizationprefix: 'cto' }],
+    createSolutionError: refusal,
+  });
+  const result = await runProvisionSolution({ envUrl: 'https://contoso.crm.dynamics.com', uniqueName: 'ContosoPack', friendlyName: 'Contoso Pack', publisherUniqueName: 'contoso' }, { sdk });
+  assert.deepEqual(result, { ok: false, error: refusal });
+  assert.deepEqual(sdk.calls.map((c) => (c.method === 'queryRecords' ? `query ${c.entity}` : c.method)), ['query publisher', 'createSolution'], 'only the publisher is read: the solution is not looked for');
+
+  const skill = require('node:fs').readFileSync(path.join(__dirname, '..', '..', 'skills', 'genpage', 'SKILL.md'), 'utf8');
+  const start = skill.indexOf('### Phase 6.7: Solution Packaging');
+  assert.ok(start > 0, 'the packaging phase is there');
+  const phase = skill.slice(start, skill.indexOf('\n### ', start + 1)).replace(/\s+/g, ' ');
+  assert.match(phase, /1\. Ensure the solution exists\. The solution the pages joined in Phase 6 exists: skip this step for it\. For any other, create it: `node "\$\{PLUGIN_ROOT\}\/scripts\/provision-solution\.js"/);
+  assert.match(phase, /The script does not look for the solution first: when it already exists, the create exits 1 with an HTTP 400 that says the name `is already being used`\. Nothing was changed — go on to step 2\. Any other failure is a stop\./);
+  assert.doesNotMatch(phase, /only if it doesn't already exist/, 'no check is named that the script does not make');
+});
