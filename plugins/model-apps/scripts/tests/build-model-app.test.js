@@ -218,6 +218,8 @@ test('language resolution ignores an invalid override and still honors a valid s
 // A read that FAILED is no language the organization lacks: the environment was not reached, or did not answer with its organization row. The
 // stop says that, names the environment and the cause, and sends the maker to --env, the sign-in and the network — not to --language-code,
 // which would only carry the build to its next request to the same environment.
+const refusedLanguage = (env) => (err) => err.code === 'LANGUAGE_UNRESOLVED' && err.transient === false
+  && err.message === `could not read the organization's base language from ${env}: read of organization refused (HTTP 403), so nothing was written. Grant the sign-in read on organization, or pass --language-code (or --languageCode) <lcid>.`;
 const unreadableLanguage = (env, cause) => (err) => err.code === 'LANGUAGE_UNRESOLVED' && err.transient === false
   && err.message === `could not read the organization's base language from ${env} (${cause}); the environment could not be reached or did not answer with its organization row, so nothing was written. Check --env, the sign-in and the network, then run again.`;
 
@@ -237,10 +239,13 @@ test('an apply that cannot read the base language says the environment was not r
     [async () => { throw new Error(notFound); }, notFound],
     [async () => { throw new Error('Request failed: connect ECONNREFUSED'); }, 'Request failed: connect ECONNREFUSED'],
     [async () => ({ status: 401, data: null }), 'HTTP 401'],
-    [async () => ({ status: 403, data: { value: [{ languagecode: 1031 }] } }), 'HTTP 403'],
     [async () => ({ status: 503, data: 'Service Unavailable' }), 'HTTP 503'],
     [async () => ({ status: 200, data: '<html>sign in</html>' }), 'HTTP 200 without the organization rows'],
   ]) await assert.rejects(over(answer), unreadableLanguage(env, cause), cause);
+  // A 403 is an answer, not an environment that was not reached: the sign-in may not read the organization table, and a --language-code
+  // gets past that one read. The stop says so, whether the refusal comes back as a status or as the SDK's error.
+  await assert.rejects(over(async () => ({ status: 403, data: { value: [{ languagecode: 1031 }] } })), refusedLanguage(env));
+  await assert.rejects(resolveLanguageCode({ provision: { queryRecords: async () => { throw Object.assign(new Error('Principal user is missing prvReadOrganization privilege'), { statusCode: 403 }); } }, spec: {}, environment: env }), refusedLanguage(env));
   // The organization's row WAS read and names no usable language: that is still a missing language, and still says how to name one.
   for (const value of [[], [{ languagecode: null }], [{ languagecode: 0 }], [{ languagecode: 'de-DE' }]]) {
     await assert.rejects(over(async () => ({ status: 200, data: { value } })), unresolvedLanguage(/base language \(organization\.languagecode was missing or not a valid LCID\)/), JSON.stringify(value));

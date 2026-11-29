@@ -98,14 +98,20 @@ async function resolveLanguageCode({ provision, spec, languageCode, warn, provis
   // so with `undetermined`, and is answered by it.
   //
   // A read that FAILED (`unread`, the cause) is told apart from a row with no language: the environment was not reached (DNS, a refused or
-  // timed-out connection, TLS) or answered with something other than its organization row (HTTP 401, 403, 5xx). Its remedy is --env, the
-  // sign-in or the network; a --language-code would only carry the build on to its next request to the same environment.
+  // timed-out connection, TLS) or answered with something other than its organization row (HTTP 401, 5xx). Its remedy is --env, the
+  // sign-in or the network; a --language-code would only carry the build on to its next request to the same environment. A 403 (orbidden)
+  // is told apart again: the sign-in reached the environment but may not read the organization table, and a --language-code gets past that
+  // one read, so its stop names both remedies.
   //
   // `refusedFirst()`: the build's halt for a workspace folder of another environment comes when its SDK opens the folder, and the SDK is
   // made with the language, so after this read. Asked here, on the refusal's path only, so that halt is still the stop a build reports
   // (lib/workspace-binding.js probeWorkspaceBindingError); an error it answers is thrown in place of the refusal.
-  const fallback = (reason, unread) => {
+  const fallback = (reason, unread, forbidden) => {
     if (typeof undetermined === 'function') return undetermined(reason);
+    if (forbidden) {
+      return refuse(`could not read the organization's base language from ${environment || 'the environment'}: read of organization refused (HTTP 403), `
+        + 'so nothing was written. Grant the sign-in read on organization, or pass --language-code (or --languageCode) <lcid>.');
+    }
     return refuse(unread === undefined
       ? `could not determine the organization's base language (${reason}); nothing was written. `
         + 'Pass --language-code (or --languageCode) <lcid>, or set "languageCode" in the App Spec.'
@@ -127,7 +133,9 @@ async function resolveLanguageCode({ provision, spec, languageCode, warn, provis
     rows = await provision.queryRecords('organization', { select: ['languagecode'], top: 1 });
   } catch (err) {
     const unread = (err && err.message) || String(err);
-    return fallback(`the organization read failed: ${unread}`, unread);
+    // The build's own read reports a status as its words (`HTTP 403`, engine/read/navigation-language.js); the SDK's read throws an error
+    // carrying `statusCode`.
+    return fallback(`the organization read failed: ${unread}`, unread, (err && (err.statusCode === 403 || err.status === 403)) || /^HTTP 403\b/.test(unread));
   }
   const orgLanguage = normalizeLanguageCode(rows && rows[0] && rows[0].languagecode);
   if (orgLanguage) return orgLanguage;
