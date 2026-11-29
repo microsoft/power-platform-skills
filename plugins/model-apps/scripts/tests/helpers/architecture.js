@@ -1792,7 +1792,7 @@ function lowerBaselines({ root = PLUGIN_ROOT, baselineDir = BASELINE_DIR } = {})
 // `createRequire` and the loader's internals (also as a computed member, or from getBuiltinModule('module')), a `.require` of any
 // module but the file's own, `eval` and the Function constructor over text that could load, and an `import()` of anything but a plain
 // literal. The route is chosen from the invocation alone: no production source names a build-route variable, selectBuildHost reads
-// nothing but its input and its two hosts, and isEngineApply is exactly its two-field test. Nor does the build command choose for it:
+// nothing but its input and its three hosts, and isEngineApply is exactly its two-field test. Nor does the build command choose for it:
 // runBuildCommand only destructures its input before the selection, the input main builds carries no host, and the ambient host is
 // named only at the command's three sites. No production source loads test code (only the suite runner, scripts/run-tests.js, loads
 // its guard into the test processes it starts). A reading cannot follow every computed path; helpers/engine-edges.js is the run-time
@@ -1828,7 +1828,7 @@ function spells(tokens, at, words) {
 }
 
 // The selection site, as build-model-app.js writes it inside runBuildCommand:
-//   const host = selectBuildHost(input, { ambient: ambientBuildHost, engine: () => require('./host/engine-build-host.js').engineBuildHost });
+//   const host = selectBuildHost(input, { ambient: ambientBuildHost, engine: () => require('./host/engine-build-host.js').engineBuildHost, plan: () => … });
 function atSelection(tokens, k, spec) {
   const callback = ['engine', ':', '(', ')', '=', '>', 'require', '(', { string: spec }, ')', '.', 'engineBuildHost'];
   const name = k - 6;
@@ -1878,10 +1878,10 @@ const ROUTE_VARIABLE_NAME = /BUILD_ROUTE/;
 const LOADER_INTERNALS = new Set(['_load', '_resolveFilename', '_compile', '_extensions', '_cache', 'mainModule']);
 const ROUTE_SELECTOR = 'scripts/host/build-host-select.js';
 const SUITE_RUNNER = 'scripts/run-tests.js';
-// selectBuildHost's whole vocabulary: its input, its two hosts, the eligibility test and the refusal. Anything else it names (process,
-// a global, a module, a clock) would be a second input to the route.
-const SELECTOR_NAMES = new Set(['function', 'selectBuildHost', 'input', 'ambient', 'engine', 'Object', 'prototype', 'hasOwnProperty', 'call', 'host',
-  'return', 'isEngineApply', 'opts', 'const', 'if', 'throw', 'refused']);
+// selectBuildHost's whole vocabulary: its input, its three hosts (ambient, engine, plan), the eligibility test, whether the run is an
+// apply at all, and the refusal. Anything else it names (process, a global, a module, a clock) would be a second input to the route.
+const SELECTOR_NAMES = new Set(['function', 'selectBuildHost', 'input', 'ambient', 'engine', 'plan', 'Object', 'prototype', 'hasOwnProperty', 'call', 'host',
+  'return', 'isEngineApply', 'opts', 'apply', 'true', 'const', 'if', 'throw', 'refused']);
 const ELIGIBILITY = ['function', 'isEngineApply', '(', 'opts', ')', '{', 'return', 'opts', '.', 'apply', '=', '=', '=', 'true', '&', '&', 'opts', '.', 'previewPush', '!', '=', '=', 'true', ';', '}'];
 const isText = (tok) => !!tok && (tok.type === 'string' || tok.type === 'template' || tok.type === 'template-head');
 // The ambient host's identity. Handed to the selector, it picks today's route for an apply, so outside its own module it is named only
@@ -2086,7 +2086,7 @@ function indirectRouteFailures(tokens, importer, abs, pluginRoot, counted) {
     const end = header < 0 ? -1 : closerOf(tokens, tokens.findIndex((tok, k) => k > header && isTok(tok, 'punct', '{') && tok.depth === 0));
     if (header < 0) failures.push(`${importer} has no top-level selectBuildHost`);
     for (const tok of header < 0 ? [] : tokens.slice(header, end + 1)) {
-      if (tok.type === 'name' && !SELECTOR_NAMES.has(tok.value)) at(tok, `selectBuildHost reads ${tok.value}: it chooses from its input and its two hosts alone`);
+      if (tok.type === 'name' && !SELECTOR_NAMES.has(tok.value)) at(tok, `selectBuildHost reads ${tok.value}: it chooses from its input and its three hosts alone`);
     }
     const eligibility = tokens.filter((tok, k) => spells(tokens, k, ['function', 'isEngineApply'])).length;
     const exact = tokens.some((tok, k) => tok.depth === 0 && spells(tokens, k, ELIGIBILITY));

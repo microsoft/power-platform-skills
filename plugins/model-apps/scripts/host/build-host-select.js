@@ -11,17 +11,23 @@ const { keepPrimary } = require('./keep-primary.js');
 const refused = (why = 'the build host it was given is neither the ambient nor the engine build host') => Object.assign(new Error(`the build was not run: ${why}.`), { code: 'build-host-refused' });
 
 // An omitted `host` is chosen from the invocation alone, and nothing else (no environment variable, no setting): an apply without a push
-// preview runs on the engine host, and a plan or a preview on the ambient host. A given host must be one of the two frozen hosts by
-// identity: a copy, a look-alike or a falsy value is refused before anything is read or sent. `engine` loads the engine host's identity
-// and is called only for an unnamed apply or when a host other than the ambient one is given. The engine host takes an apply only (its
-// input is always an apply without a push preview): a plan or a preview given it is refused here, before the auth check and before its
-// root could read anything. `input.host` is read once, so a getter cannot answer one host and hand over another.
-function selectBuildHost(input, { ambient, engine }) {
-  if (!Object.prototype.hasOwnProperty.call(input, 'host')) return isEngineApply(input.opts || {}) ? engine() : ambient;
+// preview runs on the engine host, and a plan or a preview (no --apply) on the plan host, which reads through one read-only session of the
+// engine's transport (host/build-plan-host.js). An apply asking for a push preview — which the command line refuses before it gets here —
+// stays on the ambient host. A given host must be the ambient or the engine host by identity: a copy, a look-alike or a falsy value is
+// refused before anything is read or sent. `engine` loads the engine host's identity and is called only for an unnamed apply or when a
+// host other than the ambient one is given; `plan` loads the plan host's and is called only for an unnamed plan or preview. The engine
+// host takes an apply only (its input is always an apply without a push preview): a plan or a preview given it is refused here, before the
+// auth check and before its root could read anything. `input.host` is read once, so a getter cannot answer one host and hand over another.
+function selectBuildHost(input, { ambient, engine, plan }) {
+  if (!Object.prototype.hasOwnProperty.call(input, 'host')) {
+    const opts = input.opts || {};
+    if (isEngineApply(opts)) return engine();
+    return opts.apply === true ? ambient : plan();
+  }
   const host = input.host;
   if (host === ambient) return ambient;
   if (host && host === engine()) {
-    if (!isEngineApply(input.opts || {})) throw refused('the engine build host runs an apply only; a plan or a preview runs on the ambient host');
+    if (!isEngineApply(input.opts || {})) throw refused('the engine build host runs an apply only; an unnamed plan or preview runs on the plan host');
     return host;
   }
   throw refused();

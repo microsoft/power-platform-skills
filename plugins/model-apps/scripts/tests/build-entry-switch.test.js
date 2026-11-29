@@ -1,6 +1,7 @@
 'use strict';
 // The build route a run takes is decided once, at the entrance of runBuildCommand (build-model-app.js, host/build-host-select.js), from
-// the invocation alone: an apply without a push preview takes the engine route, and a plan and a preview run on today's (ambient) route.
+// the invocation alone: an apply without a push preview takes the engine route, a plan and a preview (no --apply) the plan host
+// (host/build-plan-host.js), and an apply asking for a push preview stays on today's (ambient) route.
 // These tests drive the real entry over the build-command harness with the selection left to the product, as a maker's run has it. This
 // file never requires host/engine-build-host.js itself, so the module cache can tell whether anything else did.
 const { test } = require('node:test');
@@ -30,8 +31,11 @@ const OPERATIONS = [
 ];
 
 const eligible = (opts) => opts.apply === true && opts.previewPush !== true;
-// What a selection may look at beyond whether a host is named: whether the run is an apply without a push preview.
+// What a selection may look at beyond whether a host is named: whether the run is an apply without a push preview and, when it is not,
+// whether it is an apply at all (a plan or a preview goes to the plan host).
 const ELIGIBILITY = ['input get opts', 'opts get apply', 'opts get previewPush'];
+const selectionReads = (opts) => ['input own host', ...(opts.apply === true ? ELIGIBILITY : ELIGIBILITY.slice(0, 2)), ...(eligible(opts) ? [] : ['opts get apply'])];
+const PLAN_DOUBLE = 'plan-host-double';
 
 // Every look the command takes at its input and the input's options: the property read, a presence check and a key listing, in order.
 function traced(target, log, at) {
@@ -44,11 +48,18 @@ function traced(target, log, at) {
 }
 
 // One run of the real entry with no host given (or with `host`, when one is): what it read of its input, which doubles ran, how often the
-// engine host's module was asked for through the command's own require, and the outcome.
+// engine host's and the plan host's modules were asked for through the command's own require, what the plan host's double was asked to
+// make (it refuses with PLAN_DOUBLE, so nothing is sent), and the outcome.
 async function runAt(opts, { host } = {}) {
   const folder = folderFor(SPEC);
   let engineAsked = 0;
-  const run = command(folder, { apply: opts.apply, ambientRoute: false, modules: { './host/engine-build-host.js': new Proxy({}, { get: () => { engineAsked += 1; return undefined; } }) } });
+  let planAsked = 0;
+  const planMade = [];
+  const planBuildHost = Object.freeze({ make: async (made) => { planMade.push(made); throw Object.assign(new Error('the plan host double makes nothing'), { code: PLAN_DOUBLE }); } });
+  const run = command(folder, { apply: opts.apply, ambientRoute: false, modules: {
+    './host/engine-build-host.js': new Proxy({}, { get: () => { engineAsked += 1; return undefined; } }),
+    './host/build-plan-host.js': new Proxy({}, { get: (_t, key) => { planAsked += 1; return key === 'planBuildHost' ? planBuildHost : undefined; } }),
+  } });
   const reads = [];
   const input = traced({
     env: 'https://contoso.crm.dynamics.com', spec: JSON.parse(JSON.stringify(SPEC)), languageCode: undefined, changedOnly: false,
@@ -63,7 +74,7 @@ async function runAt(opts, { host } = {}) {
   } catch (error) {
     outcome = { threw: error && error.code };
   }
-  return { reads, calls: run.calls, engineAsked, outcome };
+  return { reads, calls: run.calls, engineAsked, planAsked, planMade, outcome };
 }
 
 test('loading the build command does not load the engine host', () => {
@@ -81,17 +92,19 @@ function withoutSelection(reads, selection) {
   return [...reads.slice(0, at), ...reads.slice(end)];
 }
 
-// A plan, a preview and an apply asking for a push preview are today's runs: unnamed, each runs exactly as it does naming the ambient host.
-test('a plan, a preview and an apply asking for a push preview run on today\'s route: the same calls and outcome as naming the ambient host, the engine host never asked for', async () => {
+// An apply asking for a push preview (which the command line refuses before it gets here) is today's run: unnamed, it runs exactly as it
+// does naming the ambient host.
+test('an apply asking for a push preview runs on today\'s route: the same calls and outcome as naming the ambient host, neither the engine nor the plan host asked for', async () => {
   const { ambientBuildHost } = require('../host/ambient-build-host.js');
-  for (const [what, opts] of OPERATIONS.filter(([, o]) => !eligible(o))) {
+  for (const [what, opts] of OPERATIONS.filter(([, o]) => o.apply === true && !eligible(o))) {
     const today = await runAt(opts, { host: ambientBuildHost });
     const seen = await runAt(opts);
     assert.strictEqual(seen.engineAsked, 0, `${what}: the engine host is not asked for`);
+    assert.strictEqual(seen.planAsked, 0, `${what}: the plan host is not asked for`);
     assert.ok(seen.calls.includes('sdk'), `${what}: today's route makes the SDK (${seen.calls.join(', ')})`);
     assert.deepStrictEqual(seen.calls, today.calls, `${what}: the same doubles run, in the same order`);
     assert.deepStrictEqual(seen.outcome, today.outcome, `${what}: the same outcome`);
-    assert.deepStrictEqual(withoutSelection(seen.reads, ELIGIBILITY), withoutSelection(today.reads, ['input get host']), `${what}: beyond the selection, the same reads of the input`);
+    assert.deepStrictEqual(withoutSelection(seen.reads, selectionReads(opts).slice(1)), withoutSelection(today.reads, ['input get host']), `${what}: beyond the selection, the same reads of the input`);
   }
   assert.strictEqual(require.cache[ENGINE_HOST_MODULE], undefined, 'host/engine-build-host.js was never loaded by any run');
 });
@@ -99,7 +112,21 @@ test('a plan, a preview and an apply asking for a push preview run on today\'s r
 test('an unnamed apply asks for the engine host once, and today\'s SDK is not made', async () => {
   const seen = await runAt({ apply: true });
   assert.strictEqual(seen.engineAsked, 1, 'the engine host is asked for, once');
+  assert.strictEqual(seen.planAsked, 0, 'the plan host is not asked for');
   assert.ok(!seen.calls.includes('sdk'), `the ambient route's SDK is never made (${seen.calls.join(', ')})`);
+});
+
+// A plan and a preview go to the plan host: it is asked for once and makes the run's SDKs itself, so today's ambient build is never made
+// (the double refuses, so the run ends there with its code).
+test('an unnamed plan or preview asks for the plan host once, never the engine host, and today\'s SDK is not made', async () => {
+  for (const [what, opts] of OPERATIONS.filter(([, o]) => o.apply !== true)) {
+    const seen = await runAt(opts);
+    assert.deepStrictEqual([seen.engineAsked, seen.planAsked, seen.planMade.length], [0, 1, 1], `${what}: the plan host is asked for and made once`);
+    assert.strictEqual(seen.planMade[0].previewPush, opts.previewPush === true, `${what}: the plan host is told whether to preview`);
+    assert.ok(!seen.calls.includes('sdk'), `${what}: the ambient route's SDK is never made (${seen.calls.join(', ')})`);
+    assert.deepStrictEqual(seen.outcome, { threw: PLAN_DOUBLE }, `${what}: the plan host's refusal is the run's`);
+  }
+  assert.strictEqual(require.cache[ENGINE_HOST_MODULE], undefined, 'host/engine-build-host.js was never loaded by any run');
 });
 
 // What the selection looks at: whether a host is named and, for an unnamed run, whether it is an apply without a push preview.
@@ -108,22 +135,23 @@ test('the selection looks only at whether a host is named and whether the run is
     const looked = [];
     const ambient = Object.freeze({});
     const engine = Object.freeze({});
-    const chosen = selectBuildHost(traced({ opts: traced({ ...opts }, looked, 'opts') }, looked, 'input'), { ambient, engine: () => engine });
-    assert.strictEqual(chosen, eligible(opts) ? engine : ambient, `${what}: the ${eligible(opts) ? 'engine' : 'ambient'} host`);
-    assert.deepStrictEqual(looked, ['input own host', ...ELIGIBILITY.slice(0, looked.length - 1)], `${what}: ${looked.join(', ')}`);
-    assert.ok(looked.length >= 3, `${what}: it read whether the run is an apply`);
+    const plan = Object.freeze({});
+    const chosen = selectBuildHost(traced({ opts: traced({ ...opts }, looked, 'opts') }, looked, 'input'), { ambient, engine: () => engine, plan: () => plan });
+    const expected = eligible(opts) ? 'engine' : opts.apply === true ? 'ambient' : 'plan';
+    assert.strictEqual(chosen, { engine, ambient, plan }[expected], `${what}: the ${expected} host`);
+    assert.deepStrictEqual(looked, selectionReads(opts), `${what}: ${looked.join(', ')}`);
   }
 });
 
-// A caller that names the ambient host keeps it, whatever the operation, and the engine host is never asked for.
-test('a run naming the ambient host stays on today\'s route and never asks for the engine host', async () => {
+// A caller that names the ambient host keeps it, whatever the operation, and neither the engine nor the plan host is asked for.
+test('a run naming the ambient host stays on today\'s route and never asks for the engine or the plan host', async () => {
   const { ambientBuildHost } = require('../host/ambient-build-host.js');
   for (const [what, opts] of OPERATIONS) {
     const named = await runAt(opts, { host: ambientBuildHost });
-    assert.strictEqual(named.engineAsked, 0, `${what} naming the ambient host: the engine host is never asked for`);
+    assert.deepStrictEqual([named.engineAsked, named.planAsked], [0, 0], `${what} naming the ambient host: neither the engine nor the plan host is asked for`);
     assert.ok(named.calls.includes('sdk'), `${what} naming the ambient host: today's route makes the SDK`);
     const looked = [];
-    const chosen = selectBuildHost(traced({ host: ambientBuildHost, opts: traced({ ...opts }, looked, 'opts') }, looked, 'input'), { ambient: ambientBuildHost, engine: () => { throw new Error('not asked'); } });
+    const chosen = selectBuildHost(traced({ host: ambientBuildHost, opts: traced({ ...opts }, looked, 'opts') }, looked, 'input'), { ambient: ambientBuildHost, engine: () => { throw new Error('not asked'); }, plan: () => { throw new Error('not asked'); } });
     assert.strictEqual(chosen, ambientBuildHost, `${what}: the selection keeps the named ambient host`);
     assert.deepStrictEqual(looked, ['input own host', 'input get host'], `${what}: only the named host is looked at`);
     const lookalike = await runAt(opts, { host: Object.freeze({}) });

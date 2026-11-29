@@ -124,6 +124,8 @@ test('a new declared flow is created Draft with every reserved id, proved by a r
     'GET EntityDefinitions(LogicalName=\'workflow\')?$select',
     'GET workflows?$select',
     'GET workflows?$select',
+    // The backing-table probe: no other flow holds new_<name>.
+    'GET workflows?$select',
     'GET organizations?$select',
     'POST workflows',
     'GET workflows?$select',
@@ -410,6 +412,23 @@ test('a flow of the same name the spec does not manage is never adopted without 
   assert.ifError(adopted.error);
   assert.deepEqual(writesSince(wire, from), [], 'adoption writes nothing');
   assert.deepEqual(committedOf(adopted.p).records.map((r) => r.origin), committedOf(adopted.p).records.map(() => 'adopted'));
+});
+test('a flow whose backing table another process flow holds is refused before its create, naming that flow and what to do', async () => {
+  // The platform names a flow's backing table from its name alone (engine/contract/app-spec.js bpfUniqueName), so another app's
+  // "Ticket flow" on contact holds new_ticketflow, and this flow's create would be answered HTTP 400 "BPF entity with this name
+  // already exists" — an answer that does not prove the create never started, so it would stop the flow for good.
+  const holder = '0b0b0b0b-0000-4000-8000-000000000001';
+  // A task flow (businessprocesstype 1) holds a backing table too, but it cannot be adopted as a process flow even on this table.
+  for (const [entity, adopt, kind] of [['contact', false, 0], ['account', true, 0], ['account', false, 1]]) {
+    const wire = createWorkflowWire();
+    wire.rows.set(holder, { kind: 'bpf', workflowid: holder, name: entity === 'account' ? 'Ticket-Flow' : 'Ticket flow', category: 4, type: 1, businessprocesstype: kind, primaryentity: entity, uniquename: 'new_ticketflow', statecode: 1, statuscode: 2, version: 1 });
+    const out = await settle(wire, makeTempDir('bpf-settle-'), FLOW, { approvals: approve() });
+    assert.equal(out.error && out.error.cause && out.error.cause.code, 'create-identity-conflict', String(out.error && out.error.message));
+    assert.match(out.error.cause.message, new RegExp(`^declared business process flow "Ticket flow" on account: its backing table new_ticketflow is held by the ${kind ? 'task' : 'process'} flow "Ticket[ -][Ff]low" on ${entity} \\(${holder}\\).*nothing is created. Give this flow a name that differs in more than case, spaces or punctuation`));
+    assert.equal(/adopt:bpf:/.test(out.error.cause.message), adopt, out.error.cause.message);
+    if (adopt) assert.match(out.error.cause.message, /approve adopt:bpf:account\/Ticket-Flow to manage that flow/);
+    assert.deepEqual(writesSince(wire, out.from), [], 'nothing is sent');
+  }
 });
 test('an unmanaged shape is refused before any request, and a managed flow changed outside the spec is drift, not overwritten', async () => {
   const { wire, dir, id } = await created();
