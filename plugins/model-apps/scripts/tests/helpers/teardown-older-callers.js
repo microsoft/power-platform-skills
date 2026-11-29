@@ -59,6 +59,7 @@ const OLDER_CALLERS = Object.freeze({
   'helpers/op-closure-driver.js': { kind: 'both', reason: 'drives app.teardown through lifecycle-harness.js and app.teardown.engine through the entry over an in-memory socket' },
   'helpers/op-closure-wide.js': { kind: 'both', reason: 'the wide closure scan names teardownModelApp among the entries it attributes' },
   'helpers/cli-cases-env-writes.js': { kind: 'shipped', reason: 'a golden case named teardownModelApp: it spawns the command line, the shipped route' },
+  'helpers/one-route.js': { kind: 'shipped', reason: 'counts the older route\'s names (runOlder, teardownModelApp) as words in the one-route list; it runs no teardown' },
   'cli-goldens-env-writes-apps.test.js': { kind: 'shipped', reason: 'runs the golden case named teardownModelApp: a spawned command line, the shipped route' },
 });
 
@@ -114,7 +115,7 @@ const IMPORTED = {
     'teardown-plan-native-differential.test.js', 'teardown-plan-pairs.test.js', 'teardown-plan-retry.test.js',
   ],
   'helpers/download-oracle.js': [
-    'build-root-containment-scan.test.js', 'download-oracle.test.js', 'download-plugin-version.test.js',
+    'build-root-containment-scan.test.js', 'download-oracle-managed.test.js', 'download-oracle.test.js', 'download-plugin-version.test.js',
     'record-download-oracle.js',
   ],
   'helpers/replay-lifecycle.js': [

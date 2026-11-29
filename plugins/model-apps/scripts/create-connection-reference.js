@@ -43,7 +43,7 @@ const { parseArgs, validateFlags, emitResult, ensureOk, requireDataverseOrigin }
 const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
 const { createAzHttpClient } = require('./lib/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
-const { ambientPorts } = require('./host/ambient-ports.js');
+const { standaloneClient } = require('./host/standalone-read.js');
 const {
   validateConfiguration, readDeploymentBindings, planConfiguration, applyConfiguration, configurationAuthorizationKeys, configurationContext,
 } = require('./lib/configuration-artifacts.js');
@@ -143,7 +143,7 @@ async function createConnectionReference({ env, logicalName, connectorId, connec
   const bindings = readDeploymentBindings(connectionId ? { ConnectionReferences: [{ LogicalName: logicalName, ConnectionId: connectionId }] } : undefined, spec);
   const seen = {};
   // Send-once for the configuration writes: the client's retry loop would re-send a create whose answer was lost.
-  const client = noting(httpClient || ambientPorts.standaloneClient({ createAzHttpClient, nodeTransport }, env, { sendOnce: configurationSendOnce }), seen);
+  const client = noting(httpClient || standaloneClient({ createAzHttpClient, nodeTransport }, env, { sendOnce: configurationSendOnce }), seen);
   return withThrowawaySdk({ env, httpClient: client, prefix: 'create-connection-reference-' }, async (make) => {
     const sdk = make(solution ? { solutionUniqueName: solution } : {});
     // The SDK writes an artifact to its workspace before pushing it, so the throwaway workspace is initialised first.
