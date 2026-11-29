@@ -1,9 +1,9 @@
 'use strict';
 // The `records` port for a Node host (engine/ports/records.js defines it): the records of ONE workspace folder on this machine, in today's files, through today's lock and write helpers.
 //
-// NOT WIRED. No production path uses it; its tests (scripts/tests/host-node-records*.test.js) are its only callers. It is meant to
-// take over the record keeping of lib/apply-snapshot-store.js, lib/record-lease.js and lib/app-operation-lease.js once each caller's
-// cut-over gates are met; until then those modules are what runs, and this adapter only reuses their helpers.
+// WIRED FOR READS ONLY. ./records-reader.js makes it with no unguarded grant and calls only `read` and `list`: the teardown preview (../app-teardown-plan.js) and
+// the teardown apply's page readers (../teardown-records.js) read the page-ownership receipts through it. No production path takes a lease or writes through it (its tests, scripts/tests/host-node-records*.test.js, do): it is meant to
+// take over the record keeping of lib/apply-snapshot-store.js, lib/record-lease.js and lib/app-operation-lease.js once each caller's cut-over gates are met; until then those modules are what runs, and this adapter only reuses their helpers.
 //
 //   const { port } = createNodeRecords({ root: '/abs/app/.maker-workspace', clock: createNodeClock() });
 //   await port.withLease('apply-snapshot.json', { family: 'snapshot' }, (lease) => port.replaceUnderLease(lease, name, bytes));

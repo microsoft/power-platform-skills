@@ -118,4 +118,4 @@ function analyzeScopes(ts, sf) {
   return { root, scopes, scopeOf, declares, isFree };
 }
 
-module.exports = { analyzeScopes, bindingNames, isFunctionLike, isReference };
+module.exports = { analyzeScopes, bindingNames, isFunctionLike };

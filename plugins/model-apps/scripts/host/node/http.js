@@ -594,4 +594,4 @@ function nodeHttpPort({ clock = createNodeClock(), allow, credentials, binding, 
   return Object.freeze(port);
 }
 
-module.exports = { createNodeHttp, createEvidencedNodeHttp, causeOfNodeError, failureWords, leftUnsettledByNode, answerHeaderView, nodeMergedHeaders, DEADLINE_POLL_MS, UNREACHABLE_DEADLINE_MS, MAX_ANSWER_HEADER_LINES };
+module.exports = { createNodeHttp, createEvidencedNodeHttp, causeOfNodeError, failureWords, leftUnsettledByNode, answerHeaderView, nodeMergedHeaders, UNREACHABLE_DEADLINE_MS, MAX_ANSWER_HEADER_LINES };

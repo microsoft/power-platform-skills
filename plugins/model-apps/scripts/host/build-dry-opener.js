@@ -163,4 +163,4 @@ function createDryOpener({ env, closed, task, store, capture } = {}) {
   return Object.freeze({ dryFor, pinFor });
 }
 
-module.exports = { createDryOpener, DRY_CODES };
+module.exports = { createDryOpener };

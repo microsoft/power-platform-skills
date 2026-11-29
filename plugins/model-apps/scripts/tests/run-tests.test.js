@@ -439,50 +439,18 @@ const BUNDLED_SHARED_SOURCES = new Set([
   'shared/skills/**',
   'plugins/power-pages/scripts/lib/telemetry/region/**',
 ]);
-// pcf ships copies of these model-apps files (scripts/validate-plugin-copies.js is the source of
-// truth). A PR that edits only pcf's copy must still run this plugin's copy-sync test.
-const PCF_COPY_SYNC_PATHS = new Set([
-  'scripts/validate-plugin-copies.js',
-  'plugins/pcf/scripts/lib/process-runner.js',
-  'plugins/pcf/scripts/lib/sdk-http-client.js',
-  'plugins/pcf/scripts/lib/output-redaction.js',
-  'plugins/pcf/scripts/lib/odata.js',
-  'plugins/pcf/scripts/lib/source-literals.js',
-  'plugins/pcf/scripts/lib/interaction-mode.js',
-  'plugins/pcf/scripts/lib/nearest-name.js',
-  'plugins/pcf/scripts/lib/utf8-stream.js',
-  'plugins/pcf/scripts/lib/cli-failure.js',
-  'plugins/pcf/scripts/lib/telemetry/skill-completed.js',
-  'plugins/pcf/scripts/lib/telemetry/ikey.json',
-  'plugins/pcf/scripts/lib/dataverse-auth.js',
-  'plugins/pcf/engine/support/token-scrub.js',
-  'plugins/pcf/engine/transport/stored-text-scrub.js',
-  'plugins/pcf/scripts/lib/contract-host.js',
-  'plugins/pcf/engine/transport/http-client.js',
-  'plugins/pcf/engine/context/request-scope.js',
-  'plugins/pcf/engine/context/mark-join.js',
-  'plugins/pcf/engine/transport/send-hooks.js',
-  'plugins/pcf/engine/ports/url.js',
-  'plugins/pcf/engine/ports/shape.js',
-  'plugins/pcf/engine/support/bytes.js',
-  'plugins/pcf/engine/support/utf8.js',
-  'plugins/pcf/engine/support/errors.js',
-  'plugins/pcf/engine/support/url-facts.js',
-  'plugins/pcf/scripts/lib/dataverse-origin.js',
-  'plugins/pcf/engine/contract/dataverse-origin.js',
-  'plugins/pcf/scripts/check-auth.js',
-  'plugins/pcf/scripts/resolve-interaction-mode.js',
-  'plugins/pcf/scripts/vendor/cds-maker-sdk.cjs',
-  'plugins/pcf/scripts/vendor/PROVENANCE.json',
-  'plugins/pcf/scripts/vendor/cds-maker-sdk.v2.core.cjs',
-  'plugins/pcf/scripts/vendor/PROVENANCE.v2.json',
-  'plugins/pcf/scripts/vendor/.gitattributes',
-  'plugins/pcf/skills/report-issue/report-issue-workflow.md',
-  'plugins/pcf/skills/report-issue/SKILL.md',
-]);
+// pcf ships copies of model-apps and shared files, and scripts/validate-plugin-copies.js is the one list of them. A PR that edits
+// only pcf's copy must still run this plugin's copy-sync test, so the filter names every copy on that list. The paths are read
+// from the list, never written again here: a second list was how six copies came to be checked but not watched.
+function pcfCopySyncPaths() {
+  const { COPY_SETS, copySetPaths } = require(path.resolve(__dirname, '..', '..', '..', '..', 'scripts', 'validate-plugin-copies.js'));
+  return new Set(['scripts/validate-plugin-copies.js', ...COPY_SETS.flatMap((set) => copySetPaths(set).copies)]);
+}
 
 test('the model-apps CI workflow triggers ONLY on model-apps paths and the shared sources it bundles', () => {
   const wf = fs.readFileSync(WORKFLOW, 'utf8');
+  const PCF_COPY_SYNC_PATHS = pcfCopySyncPaths();
+  assert.ok(PCF_COPY_SYNC_PATHS.size > 30 && [...PCF_COPY_SYNC_PATHS].slice(1).every((file) => file.startsWith('plugins/pcf/')), 'the copy list names pcf files');
   // The `paths:` block ends at the first non-list line (the blank line before `jobs:`).
   //   paths:
   //       - "plugins/model-apps/**"
