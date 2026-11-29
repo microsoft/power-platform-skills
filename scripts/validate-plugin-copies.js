@@ -52,8 +52,6 @@ const COPY_SETS = [
       ['scripts/lib/telemetry/skill-completed.js', 'scripts/lib/telemetry/skill-completed.js'],
       ['scripts/check-auth.js', 'scripts/check-auth.js'],
       ['scripts/resolve-interaction-mode.js', 'scripts/resolve-interaction-mode.js'],
-      ['scripts/vendor/cds-maker-sdk.cjs', 'scripts/vendor/cds-maker-sdk.cjs'],
-      ['scripts/vendor/PROVENANCE.json', 'scripts/vendor/PROVENANCE.json'],
       ['scripts/vendor/cds-maker-sdk.v2.core.cjs', 'scripts/vendor/cds-maker-sdk.v2.core.cjs'],
       ['scripts/vendor/PROVENANCE.v2.json', 'scripts/vendor/PROVENANCE.v2.json'],
       ['scripts/vendor/.gitattributes', 'scripts/vendor/.gitattributes'],

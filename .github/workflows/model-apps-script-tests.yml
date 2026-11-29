@@ -60,8 +60,6 @@ on:
             - "plugins/pcf/engine/contract/dataverse-origin.js"
             - "plugins/pcf/scripts/check-auth.js"
             - "plugins/pcf/scripts/resolve-interaction-mode.js"
-            - "plugins/pcf/scripts/vendor/cds-maker-sdk.cjs"
-            - "plugins/pcf/scripts/vendor/PROVENANCE.json"
             - "plugins/pcf/scripts/vendor/cds-maker-sdk.v2.core.cjs"
             - "plugins/pcf/scripts/vendor/PROVENANCE.v2.json"
             - "plugins/pcf/scripts/vendor/.gitattributes"

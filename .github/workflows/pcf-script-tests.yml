@@ -45,8 +45,6 @@ on:
             - "plugins/model-apps/scripts/lib/dataverse-auth.js"
             - "plugins/model-apps/scripts/check-auth.js"
             - "plugins/model-apps/scripts/resolve-interaction-mode.js"
-            - "plugins/model-apps/scripts/vendor/cds-maker-sdk.cjs"
-            - "plugins/model-apps/scripts/vendor/PROVENANCE.json"
             - "plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs"
             - "plugins/model-apps/scripts/vendor/PROVENANCE.v2.json"
             - "plugins/model-apps/scripts/vendor/.gitattributes"
