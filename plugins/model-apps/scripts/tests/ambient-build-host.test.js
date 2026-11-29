@@ -183,7 +183,8 @@ test('a maker-sdk loader whose SDK cannot be made stops the host with its own er
 
 // The standalone commands' ambient construction (host/ambient-ports.js) is built only from what the entry hands it: the module
 // requires nothing, so a client factory or transport stubbed at the entry (standalone-command-setup.test.js) is the one used.
-test('the standalone ambient port requires nothing, builds with the factory and transport it is handed, and each entry selects it', () => {
+// No entry selects it any more: both standalone commands make their client through host/standalone-read.js (standalone-read.test.js).
+test('the standalone ambient port requires nothing, builds with the factory and transport it is handed, and no entry selects it', () => {
   const PORTS = path.join(SCRIPTS, 'host', 'ambient-ports.js');
   const src = fs.readFileSync(PORTS, 'utf8');
   assert.deepEqual(scanSource(src).requires, []);
@@ -206,7 +207,6 @@ test('the standalone ambient port requires nothing, builds with the factory and 
   assert.equal(made[0].env, env);
   for (const entry of ['verify-model-app.js', 'create-connection-reference.js']) {
     const text = fs.readFileSync(path.join(SCRIPTS, entry), 'utf8');
-    assert.match(text, /ambientPorts\.standaloneClient\(\{ createAzHttpClient, nodeTransport \}, env, /, entry);
-    assert.doesNotMatch(text, /createAzHttpClient\(env, \{ \.\.\.nodeTransport/, entry + ' makes no client of its own beside the port');
+    assert.doesNotMatch(text, /ambientPorts|ambient-ports/, entry);
   }
 });
