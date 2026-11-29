@@ -252,7 +252,7 @@ the folder is absent or empty. Inside it:
 
 Which folder may require which is not this check's: it has one owner, the folder graph below. The fixture
 tests in the same file break each rule once and check that it is reported; their folder requires (a feature
-reaching up to `operations`, `support` reaching sideways, `ports` requiring `journal`) are checked
+reaching up to `operations`, `support` reaching sideways, `ports` requiring `pages`) are checked
 through the folder graph, and the file rule is shown to report none of them.
 
 ## The engine folder graph
@@ -271,12 +271,11 @@ live in `ENGINE_GRAPH_RULES` in the helper, each with the reason it exists.
   lowest folders is `lateral`. So `ports` (each port's contract and the checkers that judge what a host
   hands the engine) requires only its own modules and `support`: a port checker that reached a contract or
   a codec module would judge a host by what the engine means rather than by the port.
-- **Side folders** state what they may require and who may require them: `journal` requires `contract`,
-  `ports` and `support`, and only `operations` requires it; `pages` requires `support`, and features,
-  families and operations may require it; `compat` and `profiles` require nothing, and only the engine
+- **Side folders** state what they may require and who may require them: `pages` requires `support`, and
+  features, families and operations may require it; `compat` and `profiles` require nothing, and only the engine
   root requires them. Anything else is `forbidden`, as is a production module that requires `engine/tests`.
-- **Root files** are the facade: `index.js` may require everything; `render-catalog.js` requires only
-  `index.js`; `policy.js` and `redaction.js` only `errors.js`; `services.js` (the engine services and their refusal)
+- **Root files** are the facade: `index.js` may require everything; `render-catalog.js` (staged: only a test runs
+  it yet) requires only `index.js`; `policy.js` and `redaction.js` only `errors.js`; `services.js` (the engine services and their refusal)
   `errors.js`, `contract` and `ports`; `bindings.js` (what an admitted operation is handed) `policy.js` and `services.js`;
   `errors.js`, `input-shape.js` and `tokens.js` nothing. No folder requires a root file (that is `upward`).
 - **Reach.** A module that gets, through a chain, to a folder its own folder could not get to through
@@ -315,9 +314,8 @@ that decodes is valid IDNA the engine does not decide (it would need the parser'
 licensed disagreement marked `verdict: 'host'` and left out of the verdict corpus, so for local runs the verdict is
 Node's, as before; a host with another parser must reproduce the facts corpus, or the engine must bring its own parser,
 before any operation that judges URLs is routed to it. Both modules lived
-under `scripts/lib/` before, and each old path is a leaf alias of the module it moved to (recorded like the engine's
-aliases above). A pure alias of a composition module is part of the ring, so a caller outside it that requires the
-old path is reported there, and an alias that gains code of its own is reported at its own require.
+under `scripts/lib/` before; those old paths are gone. A pure alias of a composition module would be part of the ring,
+so a caller outside it that requires such a path is reported there, and an alias that gains code of its own is reported at its own require.
 `scripts/tests/host-node-conformance.test.js` holds the adapters to the engine's port conformance cases.
 Two more adapters there are not used by any caller yet: `storage` (the SDK's workspace storage in temporary folders that
 are made strictly and recorded, a session ended through the SDK's own drain, and a text budget that is never below
@@ -339,8 +337,8 @@ baseline under none, as a download writes it. It does not give compare-and-swap 
 folder and the name map, case, long-path and read-only cases. `scripts/tests/host-node-records-parity.test.js` compares each
 write with today's module in two folders, step by step, the locks held and the folder after. It also runs the two modules
 on one folder at once, in this process and from another, and kills a write after each of its steps.
-`scripts/tests/host-node-records-families.test.js` does the same for the journals (`scripts/host/node/records-journal.js`
-gives the journal's cells over the records port) and the record kinds written whole under their own lease;
+`scripts/tests/host-node-records-families.test.js` does the same, without the kills or a second process, for the record
+kinds written whole under their own lease;
 `scripts/tests/host-node-records-teardown.test.js` for a teardown's release when another teardown is live or the
 teardown failed (its id dropped, the snapshot tombstoned again, its generation rotated);
 `scripts/tests/host-node-records-quarantine.test.js` for the configuration quarantine (`scripts/host/node/records-install.js`
