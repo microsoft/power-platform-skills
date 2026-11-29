@@ -251,6 +251,10 @@
           "includeCapabilities": {
             "type": "boolean",
             "description": "also read the app's capabilities (its theme among them)"
+          },
+          "includeManaged": {
+            "type": "boolean",
+            "description": "also restore what the host's managed binding store proves (the explicit managed download; a local host only)"
           }
         }
       }

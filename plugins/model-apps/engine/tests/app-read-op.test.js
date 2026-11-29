@@ -56,11 +56,55 @@ test('a local host without the staging port is refused by name, and nothing is s
 
 test('an input the download has no flag for is refused as input, whatever the host offers', async () => {
   const host = hostFor();
-  for (const input of [{ app: 'contoso_app', includeManaged: true }, { app: 'contoso_app', outDir: 'x' }, {}]) {
+  for (const input of [{ app: 'contoso_app', includeManaged: 'yes' }, { app: 'contoso_app', outDir: 'x' }, {}]) {
     const answer = await engineOver(host).run({ op: 'app.read', input }, { invocation: invocationOf(host) });
     assert.equal(answer.error.code, CODES.INVALID_INPUT, JSON.stringify(input));
   }
   assert.deepEqual(host.events, []);
+});
+
+// The managed restore is the local host's (its binding store): asked of a host that hands none, the run reads nothing at all.
+test('a managed read a host offers no restore for is refused before anything is captured or sent', async () => {
+  const host = hostFor();
+  const answer = await engineOver(host).run({ op: 'app.read', input: { app: 'contoso_app', includeManaged: true } }, { invocation: invocationOf(host) });
+  assert.equal(answer.ok, false);
+  assert.equal(answer.error.code, CODES.OPERATION_FAILED);
+  assert.equal(answer.error.outcome, 'nothing');
+  assert.deepEqual(host.events, []);
+  host.assertDone();
+});
+
+test('the managed views are offered only to a local run that asks for the restore and is handed one', async () => {
+  const { admitNative, openNative } = require('../native-views.js');
+  const host = hostFor();
+  let restored = 0;
+  const port = { restore: async () => { restored += 1; return { restoredIds: { views: ['a'], charts: [] }, extra: 'dropped' }; } };
+  const open = (input, managed, profile = 'local') => {
+    const invocation = { ...invocationOf(host), ...(managed === undefined ? {} : { managed }) };
+    const admitted = admitNative(appRead, invocation, profile);
+    assert.ok(admitted.native, JSON.stringify(admitted));
+    return openNative({
+      op: appRead, native: admitted.native, input, scope: { note() {} },
+      parseUrl: contractParse(takeUrl(host.ports.url).port), warn: () => {},
+    }).ports;
+  };
+  const asked = open({ app: 'contoso_app', includeManaged: true }, port);
+  assert.equal(asked.managed.offered(), true);
+  const answered = await asked.managed.restore({});
+  assert.equal(Object.isFrozen(answered.restoredIds), true);
+  assert.deepEqual(JSON.parse(JSON.stringify(answered)), { restoredIds: { views: ['a'], charts: [] } });
+  assert.equal(restored, 1);
+  // A plain run, even one whose host hands a restore, is no managed run; nor is one asked of a host that hands none.
+  for (const plain of [open({ app: 'contoso_app' }, port), open({ app: 'contoso_app', includeManaged: true }, undefined)]) {
+    assert.equal(plain.managed.offered(), false);
+    await assert.rejects(plain.managed.restore({}), { code: 'MANAGED_RESTORE_UNAVAILABLE' });
+  }
+  assert.equal(restored, 1);
+  // A hosting host has no maker's store to restore from, and a restore is a port, not data.
+  assert.throws(() => open({ app: 'contoso_app', includeManaged: true }, port, 'hosting'), /only a local host hands the run a managed restore/);
+  assert.throws(() => open({ app: 'contoso_app', includeManaged: true }, { restore: 'x' }), /a managed restore is \{ restore\(args\) \}/);
+  const misshapen = open({ app: 'contoso_app', includeManaged: true }, { restore: async () => ({ restoredIds: { views: [1] } }) });
+  await assert.rejects(misshapen.managed.restore({}), /answers its restored views as ids/);
 });
 
 test('an app that is not there is a failure that changed nothing: the session closes, nothing is staged or published', async () => {
@@ -258,9 +302,9 @@ test('a native operation is handed only the views its descriptor declares, each 
     assert.equal(Object.getPrototypeOf(group), null);
     assert.equal(Object.isFrozen(group), true);
   }
-  assert.deepEqual(appRead.views, ['session.read', 'prior.capture', 'staging.open', 'compiler.offered', 'compiler.ensure', 'compiler.parser']);
+  assert.deepEqual(appRead.views, ['session.read', 'prior.capture', 'staging.open', 'compiler.offered', 'compiler.ensure', 'compiler.parser', 'managed.offered', 'managed.restore']);
   const all = open(appRead.views);
-  assert.deepEqual(Reflect.ownKeys(all), ['session', 'prior', 'staging', 'compiler']);
+  assert.deepEqual(Reflect.ownKeys(all), ['session', 'prior', 'staging', 'compiler', 'managed']);
   assert.deepEqual(Reflect.ownKeys(all.compiler), ['offered', 'ensure', 'parser']);
 });
 

@@ -153,11 +153,6 @@ function readPrepared(answer) {
 function createSessionRoot(parts) {
   const { transport, createSession, makeError, drainMs, profile, operation = 'app.read', boundApp = null, managed = false } = parts || {};
   if (typeof makeError !== 'function') throw new TypeError('createSessionRoot: makeError is required');
-  // A managed restore's reads (read-policy.js MANAGED_READ_ADDITIONS) are the explicit managed download's alone: a root asked for
-  // them by anything but a local app.read is the composition's defect, refused before a session is opened.
-  if (managed !== false && !(managed === true && operation === 'app.read' && profile === 'local')) {
-    throw new TypeError('createSessionRoot: only a local app.read reads for a managed restore');
-  }
   if (!transport || typeof transport.openSession !== 'function' || typeof transport.origin !== 'string' || typeof transport.claimGateIssuer !== 'function') {
     throw new TypeError('createSessionRoot: transport is a run transport (run-transport.js), with origin, openSession and claimGateIssuer');
   }
@@ -181,7 +176,7 @@ function createSessionRoot(parts) {
   const cancel = ports.cancel.port;
   const clock = ports.clock.port;
   const policy = createReadPolicy({ origin: transport.origin, makeError, operation, profile, managed });
-  const surface = managed ? MANAGED_READ_SURFACE : OPERATION_SURFACES[operation];
+  const surface = managed ? MANAGED_READ_SURFACE : OPERATION_SURFACES[operation]; // managed: a local app.read's only (the policy throws else)
   // Kept past `run`: a call after close still faults what is published. Sealed by the cancel (session-fault.js).
   const fault = createSessionFault({ sealed: () => cancel.isCancelled() === true });
 
