@@ -261,6 +261,18 @@ const PATTERNS = [
     bad: ['// a reviewer pointed out the gap', '// the reviewer caught a prefix-only match'],
   },
   {
+    name: 'review-possessive',
+    scope: 'any',
+    why: 'cases credited to a review or a reviewer: "the review\'s counterexamples", "the reviewer\'s probe", "the streams of the security review". Describe the cases themselves; who raised them is not something this repository holds. "found by adversarial review" is not flagged, nor is a review that is a product file ("the review\'s heading").',
+    re: /\b[Tt]he\s+(?:\w+\s+)?review(?:er)?\\?'s\s+(?:(?:one|two|three|own|pinned|Retry-After)\s+)?(?:inputs?|keys?|cases?|(?:counter)?examples?|probes?|answers?|findings?|points?|objections?|one|two|three)\b|\b(?:of|from|by|in)\s+the\s+(?:security|design|code)\s+review\b/,
+    bad: [
+      "// The review's counterexamples: each passes the POSIX-only check",
+      "test('the review\\'s pinned answers: a foreign array', () => {});",
+      "// The refusals are the reviewer's probes: the transport is asked once more",
+      '//   - the adversarial streams of the security review, one by one.',
+    ],
+  },
+  {
     name: 'review-round',
     scope: 'any',
     why: 'a count of review rounds: "Round-2 hardening", "review round", "rounds of adversarial review", "second review round". The word "round-trip" is not flagged.',

@@ -132,7 +132,7 @@ test('the tolerated forms are the instant Date.parse reads, and each answer name
   }
 });
 
-test('the review\'s Retry-After counterexamples: what Node waits for is a time, and what Node shifts is unreadable, not "no wait"', () => {
+test('Retry-After counterexamples: what Node waits for is a time, and what Node shifts is unreadable, not "no wait"', () => {
   const now = 1794960000000; // 2026-11-18T00:00:00Z
   const expected = {
     'Wed, 18 Nov 2026 00:01:00 UTC': ['imf-fixdate', ['utc-zone']],
@@ -182,7 +182,7 @@ test('a two-digit year is read by RFC 9110\'s rule against now: more than 50 yea
 });
 
 test('a date that resolves past the range a Date can hold is unreadable, and every time answered is one the formatter writes', () => {
-  // The review's input: at the very end of the range, the sliding window puts '99' in the year after it.
+  // The input: at the very end of the range, the sliding window puts '99' in the year after it.
   const MAX = 8640000000000000;
   assert.deepEqual(parseHttpDate('Sunday, 31-Dec-99 00:00:00 GMT', { now: MAX }), { kind: 'unreadable', reason: 'beyond-time-range' });
   assert.equal(new Date(MAX + 1240099200000).getTime(), NaN, 'Node cannot hold the instant either');
