@@ -2,6 +2,7 @@
 // Render the operation catalogue — what a profile allows, with these capabilities and rollout flags — as markdown. It shows how
 // skill text and tool definitions could be generated from the registry instead of written by hand: the same `describe()` answer
 // a host gets is turned into prose, so the two cannot drift. Deterministic: the same inputs give the same bytes.
+// Staged: no command, hook or skill runs it yet; only scripts/tests/engine-profiles.test.js does.
 
 const { createEngine, CAPABILITIES } = require('./index.js');
 
@@ -40,10 +41,10 @@ function renderDescription(description) {
 
 /**
  * @param {string} profile the name of a registered profile (engine/profiles/index.js)
- * @param {{ capabilities?: string[], rollout?: Record<string, boolean> }} [options] default: every capability, no rollout flag on
+ * @param {{ capabilities?: string[], rollout?: Record<string, boolean> }} [options] default: every capability and the legacy delegates, no rollout flag on
  */
 function renderCatalog(profile, options = {}) {
-  const capabilities = options.capabilities || CAPABILITIES;
+  const capabilities = options.capabilities || [...CAPABILITIES, 'legacy'];
   // describe() reads the capability names, never the ports, so a host that has them is described with no ports at all. It reads
   // only WHICH engine services were given, never calls one, so a host that has every service is described with stand-ins: a
   // parser that is never run and a version that is never compared.

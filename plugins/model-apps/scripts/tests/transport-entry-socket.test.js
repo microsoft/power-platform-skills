@@ -238,7 +238,6 @@ const HEADER_NAMED_KEYS = Object.freeze({
   'scripts/lib/telemetry/lib/emit-dispatcher.js': ['Content-Length'], // the telemetry collector's own request
   'engine/contract/form-timeline.js': ['host'], // the rest: keys of objects that are not request headers
   'engine/features/commands/reconcile.js': ['expect'],
-  'engine/journal/run-record.js': ['host', 'host'],
   'scripts/host/node/url.js': ['host'],
   'scripts/lib/contract-host.js': ['host'],
   'scripts/lib/form-layout-reconcile.js': ['host', 'host', 'host', 'host'],

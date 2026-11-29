@@ -138,7 +138,7 @@ test('a removal that fails is not a deletion: said on the step in the SDK\u2019s
   assert.deepStrictEqual(result.skipped.filter((s) => /^row summary new_memo/.test(s)), [`row summary new_memo (1 not removed: ${words} \u2014 skipped)`]);
 });
 
-// The review's case: the table is kept (`existing: true`) and every other artifact is absent, so nothing at all is deleted. The closing line counts the events the engine emitted, so a wholly failed
+// The case: the table is kept (`existing: true`) and every other artifact is absent, so nothing at all is deleted. The closing line counts the events the engine emitted, so a wholly failed
 // removal that was emitted as a step that deleted something put a deletion in the total that the step line and the JSON result both deny.
 const RETAINED = { ...SPEC, entities: [{ ...SPEC.entities[0], existing: true }] };
 const CLOSING_WHEN_NOTHING_WAS_DELETED = /\u2014 0 deleted, 5 not found, 0 failed, 2 kept \(7 steps\)$/;

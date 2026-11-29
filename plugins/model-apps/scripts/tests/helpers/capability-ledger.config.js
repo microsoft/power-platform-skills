@@ -40,7 +40,7 @@ function validatorTopLevelKeys(read) {
   return [...keys].sort();
 }
 
-const catalogueKeys = () => require('../../../engine/features/spec-features.js').SPEC_FEATURES.map((f) => f.key);
+const catalogueKeys = () => require('../../../engine/contract/spec-features.js').SPEC_FEATURES.map((f) => f.key);
 
 // Every App Spec section that exists today: the keys the validator reads, and the engine's catalogue (which adds the declared facets).
 function specKeys(readContract) {
@@ -68,11 +68,11 @@ module.exports = {
   operations: () => require('../../../engine/operations/registry.js').OPERATIONS,
   localProfile: () => require('../../../engine/profiles/local.json'),
   text: {
-    specKey: '(read by the validator or listed in engine/features/spec-features.js)',
-    specNotCatalogued: '; also add it to engine/features/spec-features.js and classify it in every engine/profiles/*.json',
+    specKey: '(read by the validator or listed in engine/contract/spec-features.js)',
+    specNotCatalogued: '; also add it to engine/contract/spec-features.js and classify it in every engine/profiles/*.json',
     featureFlag: '(scripts/lib/feature-flags.js)',
     operations: 'engine/operations/registry.js',
-    catalogue: 'the engine classifies (engine/operations/registry.js, engine/features/spec-features.js)',
+    catalogue: 'the engine classifies (engine/operations/registry.js, engine/contract/spec-features.js)',
     localProfile: 'engine/profiles/local.json',
   },
   validatorTopLevelKeys,
