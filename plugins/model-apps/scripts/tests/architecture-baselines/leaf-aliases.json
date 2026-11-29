@@ -12,8 +12,6 @@
   },
   "keep": {
     "scripts/lib/app-access.js": "only tests still require this path, since the design document and the lint report draw from the engine; delete it in the change that repoints them to engine/contract/app-access.js.",
-    "scripts/lib/engine-node-core.js": "no first-party module requires this path any more; it stays for callers outside the plugin that composed the Node host from scripts/lib before it moved to scripts/host/. Delete it with the next breaking release of the plugin.",
-    "scripts/lib/engine-node-host.js": "no first-party module requires this path any more; it stays for callers outside the plugin that composed the Node host from scripts/lib before it moved to scripts/host/. Delete it with the next breaking release of the plugin.",
     "scripts/lib/spec-lint.js": "only tests, the eval facts test and the capability-ledger test helper still require this path, since lint-app-spec.js runs the engine's lint report; delete it in the change that repoints them to engine/contract/spec-lint.js.",
     "scripts/lib/spec-shape.js": "only tests and the capability-ledger test helper still require this path; delete it in the change that repoints them to engine/contract/spec-shape.js."
   },
@@ -26,8 +24,6 @@
       "scripts/lib/compare-text.js -> engine/contract/compare-text.js": 1,
       "scripts/lib/custom-api-kinds.js -> engine/contract/custom-api-kinds.js": 1,
       "scripts/lib/declared-features.js -> engine/contract/declared-features.js": 1,
-      "scripts/lib/engine-node-core.js -> scripts/host/engine-node-core.js": 1,
-      "scripts/lib/engine-node-host.js -> scripts/host/engine-node-host.js": 1,
       "scripts/lib/form-container-match.js -> engine/contract/form-container-match.js": 1,
       "scripts/lib/form-occupancy.js -> engine/contract/form-occupancy.js": 1,
       "scripts/lib/form-order.js -> engine/contract/form-order.js": 1,
