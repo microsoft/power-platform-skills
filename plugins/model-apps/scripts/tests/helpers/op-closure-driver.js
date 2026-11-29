@@ -60,10 +60,9 @@ const { createMakerSdk, createNodeWorkspaceStorage } = require('../../lib/maker-
 const { makeGenpageSdk } = require('../../lib/genpage-sdk.js');
 const { buildModelApp, runBuildCommand } = require('../../build-model-app.js');
 const { verifySpec } = require('../../lib/verify-spec.js');
-const { readerFor, verifyDeployment, validateForVerify } = require('../../verify-model-app.js');
+const { readerFor, verifyDeployment } = require('../../verify-model-app.js');
 const { appUniqueName } = require('../../lib/sdk-build.js');
 const { PHASES } = require('../../lib/stages.js');
-const { migrateAppSpec } = require('../../lib/app-spec.js');
 const { createNodeEngine } = require('../../host/engine-node-core.js');
 const { ambientBuildHost } = require('../../host/ambient-build-host.js');
 
@@ -242,7 +241,7 @@ const commandOptions = (org, harness, apply) => ({
   await step('app.verify', 'engine app.verify (verifyDeployment)', async () => {
     const specPath = path.join(harness.appDir, 'app-spec.json');
     fs.writeFileSync(specPath, JSON.stringify(edited));
-    const engine = createNodeEngine({ env: process.env, legacy: { migrateAppSpec, validateForVerify }, environment: { verifyDeployment } });
+    const engine = createNodeEngine({ env: process.env, environment: { verifyDeployment } });
     const envelope = await hook.scope('app.verify', () => engine.run({ op: 'app.verify', input: { spec: edited, env: org.origin, specPath, workspaceDir: harness.workspaceDir } }));
     return envelope.ok ? { ok: envelope.result.report.ok, payload: envelope.result.report } : envelope;
   }, answered);

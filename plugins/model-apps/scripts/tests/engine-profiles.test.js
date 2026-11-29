@@ -290,8 +290,8 @@ test('each refusal — capability, profile, rollout — comes back typed, names 
 // authoring operations run in the engine, over the real spec), so the only way to fail here is a refusal by the engine itself.
 test('the local profile with every capability refuses nothing, for every operation over the whole corpus', async () => {
   const answered = [];
-  const stub = (name) => (...args) => { answered.push(name); return name === 'validateForVerify' ? { ok: true, errors: [], warnings: [] } : { stub: name, args: args.length }; };
-  const legacy = new Proxy({}, { get: (_, name) => (name === 'migrateAppSpec' ? (s) => s : stub(String(name))) });
+  const stub = (name) => (...args) => { answered.push(name); return { stub: name, args: args.length }; };
+  const legacy = new Proxy({}, { get: (_, name) => stub(String(name)) });
   const ports = {
     ...allCapabilities(), legacy,
     files: { appSourceFileErrors: (...args) => { stub('appSourceFileErrors')(...args); return []; } },
