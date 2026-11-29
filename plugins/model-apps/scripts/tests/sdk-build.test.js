@@ -6711,6 +6711,23 @@ test('ai-features phase: with --publish, an app publish that FAILS twice leaves 
   assert.deepStrictEqual(r.created.ai.appFeatures.pendingPublish, ['formFill']);
 });
 
+// The SDK's ConnectionError for an app publish the customization lock refused:
+//   HTTP 429 from https://x/api/data/v9.2/PublishXml: Cannot start the requested operation [PublishXml] because there is another [EntityCustomization] running at this moment.
+const lockedPublish = () => ({ kind: 'failed', error: new (require('../lib/maker-sdk.js').ConnectionError)('https://x/api/data/v9.2/PublishXml', 429, 'Cannot start the requested operation [PublishXml] because there is another [EntityCustomization] running at this moment.', { error: { code: '0x80071151', message: 'Cannot start the requested operation [PublishXml] because there is another [EntityCustomization] running at this moment.' } }) });
+test('publish phase: an app publish the customization lock refused leaves the build incomplete and names the lock; any other refusal, or a later publish that answers, does not', async () => {
+  // It is not sent again (a lock's 429 is not proven unsent), so the runtime keeps serving the old copy: the run must not read as done.
+  for (const [label, answers, incomplete] of [['locked', [lockedPublish], true], ['refused otherwise', [failedPublish], false], ['locked, then published by the ai-features pass', [lockedPublish, verifiedPublish], false]]) {
+    const { sdk, calls } = withAiResults([pendingResult(['formFill'])]);
+    withOverrideRow(sdk, [{ value: '2' }]);
+    withAppPublishes(sdk, calls, answers);
+    const halt = await runSdkBuild(aiProblemSpec(), { sdk, apply: true, publish: true, phases: ['app-shell', 'ai-features', 'publish'], warn: () => undefined }).then(() => null, (e) => e);
+    const locked = ((halt && halt.incomplete) || []).filter((e) => e.phase === 'publish' && /customization lock/.test(e.message));
+    assert.strictEqual(locked.length, incomplete ? 1 : 0, `${label}: ${halt && halt.message}`);
+    if (incomplete) assert.strictEqual(halt.code, 'APP_PUBLISH_LOCKED');
+    if (incomplete) assert.match(locked[0].message, /: its publish was refused \(the customization lock was held: HTTP 429 0x80071151, another \[EntityCustomization\] was running\); the change is saved .*re-run the build to publish it$/);
+  }
+});
+
 test('ai-features phase: with --publish, an UNVERIFIABLE app publish counts as published: the override is only proved, in either direction', async () => {
   // PublishXml answered 2xx; only the SDK's read-back was not possible. A second publish would add nothing, and the
   // proof — which reads the row where the runtime does — settles the verdict.

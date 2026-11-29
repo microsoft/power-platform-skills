@@ -172,7 +172,7 @@ const { isAppTextMap, appTextKind, localizedAppText } = require('../../engine/tr
 // service's words, never a message that quotes what the maker named. tests/halt-retry-policy.test.js enumerates the halts in this file and holds each to a table.
 const { securedBeforeSeed, planFieldSecurity, applyFieldSecurity, assignFieldSecurity } = require('./field-security.js');
 const { declaredTableFlags } = require('../../engine/features/tables/schema-feature-contract.js');
-const { RETRY, isTransientStatus, judgeFailure, retryPolicyFor, retryFrom, refusal, serviceFailure, withCause, markFreshTable, isFreshTableReadLag, freshTableLagAnswer, unsentDefaultView } = require('./retry-policy.js');
+const { RETRY, isTransientStatus, judgeFailure, retryPolicyFor, retryFrom, refusal, serviceFailure, withCause, lockRefusalText, markFreshTable, isFreshTableReadLag, freshTableLagAnswer, unsentDefaultView } = require('./retry-policy.js');
 const { createPublicationBarrier, describeWithheld, describeWithheldApp } = require('./publication-barrier.js');
 const { createFeatureSettlement, refusal: featureRefusal, isAuthorized, approvalKey } = require('../../engine/contract/declared-reconcile.js');
 const { createPassthroughCreates } = require('./creates-passthrough.js');
@@ -6855,7 +6855,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
       if (rewrite || owesPublish) {
         try {
           await provision.fetchArtifact('app', result.created.app);
-          reportPartialPush(await appPublication.publishApp(result.created.app), `app ${(spec.app && spec.app.name) || result.created.app}`, opts.warn);
+          const again = await appPublication.publishApp(result.created.app); reportPartialPush(again, `app ${(spec.app && spec.app.name) || result.created.app}`, opts.warn); if (again && again.publish && again.publish.kind !== 'failed') delete result.skipped.appPublishLocked;
           if (rewrite) {
             // Filed like the first write: after a publish that failed or could not be confirmed, the SDK proves
             // this write only in the unpublished layer and answers `applied` + `pendingPublish`.
@@ -6951,6 +6951,8 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
   // (no client to publish with) leaves the build incomplete, its debt kept in the store.
   if (managedTables && owed.barrier.routedWanted().length) await tablePublication.managed(owed.barrier.routedWanted(), { phase: 'publish', path: 'managed publication', observed: 'managed-end-of-build' });
   for (const logical of owed.barrier.routedWanted()) markIncomplete({ phase: 'publish', code: 'managed-publication-owed', message: (pubRecovery && pubRecovery.says(logical)) || `table ${logical}: its publish is owed to the managed binding store and was not sent in this run; the change is saved, re-run the build to publish it` });
+  // An app publish the customization lock refused (the publish phase) and nothing published since.
+  if (result.skipped.appPublishLocked) markIncomplete({ phase: 'publish', code: 'APP_PUBLISH_LOCKED', message: `app ${(spec.app && spec.app.name) || result.created.app}: its publish was refused${result.skipped.appPublishLocked}; the change is saved and the runtime still serves the previously published copy; re-run the build to publish it` });
   // An app row is { id, code }; a scope row (a table) is { kind, id, code, reasons }.
   for (const { kind = 'app', id, code } of [...flushed.withheld, ...flushed.failed]) if (!(kind === 'table' && code === 'publication-withheld')) markIncomplete({ phase: 'publish', code, message: `${kind} ${id}: its publication is owed (${code}); the change is saved, re-run once the cause is cleared` });
   // A theme applied this run is read back once, with the theme's own SDK, after the app publication that paid it was
@@ -11066,6 +11068,9 @@ async function publishPhase(callInputs, attemptState) {
       // icon as one this build kept (verify-spec.js keptByBuild). On `skipped`, verify's `environmentSkipped`; not enumerable, not printed.
       const appAnswer = publishedTargets.appResult;
       if (appAnswer && appAnswer.publish && appAnswer.publish.kind === 'failed') Object.defineProperty(result.skipped, 'appPublishRefused', { value: true, enumerable: false, configurable: true });
+      // One the customization lock refused also leaves the build incomplete (end of the build): it is not sent again, since a lock's 429 is not proven unsent
+      // (engine/transport/http-client.js), and the runtime serves the old copy. The ai-features pass may publish the app once more; an answer there clears it.
+      const locked = appAnswer && appAnswer.publish && appAnswer.publish.kind === 'failed' ? lockRefusalText(appAnswer.publish.error) : ''; if (locked) Object.defineProperty(result.skipped, 'appPublishLocked', { value: locked, enumerable: false, configurable: true });
       // publishTargets answers { appPublished, appResult, failed: [{ target, error }] }, `target` being the same array forTable
       // made, listed only when the table's publish (and its one retry) was refused. Every table the port deferred is in perEntity
       // (oweTablePublish put it in owed.tables), so a deferred table not in `failed` was published.
