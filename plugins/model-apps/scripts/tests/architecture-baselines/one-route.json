@@ -17,7 +17,8 @@
       "scripts/host/build-host-select.js selectBuildHost": 2,
       "scripts/host/build-root-bases.js ambient-build-host": 1,
       "scripts/teardown-model-app.js runOlder": 2,
-      "scripts/teardown-model-app.js olderPlan": 1
+      "scripts/teardown-model-app.js olderPlan": 1,
+      "engine/bindings.js legacyRead": 2
     },
     "construction": {
       "scripts/ai-preflight.js createAzHttpClient": 1,
