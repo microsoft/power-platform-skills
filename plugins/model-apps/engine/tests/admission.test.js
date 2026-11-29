@@ -784,3 +784,32 @@ test('legacy delegates a host declared but did not bind are a capability refusal
   const local = await createEngine({ legacy: {}, files: {}, environment: {} }, { ...declared, profile: 'local', diagnostics: 'full' }).run(plan(spec()));
   assert.equal(local.error.code, CODES.OPERATION_FAILED, JSON.stringify(local.error));
 });
+
+// A read that throws is a binding that is there and failed, whichever read it is: the first throw is the run's failure, and a
+// LATER throwing read must not be mistaken for a missing member or method because an earlier one was already kept.
+test('a second binding read that throws is still the operation\'s failure, never a missing capability: legacy members, a port then a member, a port then a port, a port then a method', async () => {
+  const boom = (what) => new Error(`${what} unavailable`);
+  const throwingMembers = new Proxy({}, { get: (_, key) => { throw boom(String(key)); } });
+  const verify = { op: 'app.verify', input: { spec: spec(), env: ENV, specPath: 'app-spec.json', workspaceDir: 'w' } };
+  const environment = { verifyDeployment: () => ({ report: { ok: true, checks: [] } }) };
+  const throwingPort = (target, key, error) => Object.defineProperty(target, key, { enumerable: true, get() { throw error; } });
+  const cases = [
+    // Both legacy members app.verify lists throw when read.
+    ['hosting: every legacy member throws', 'hosting', { legacy: throwingMembers, files: {}, environment }, verify, 'migrateAppSpec unavailable'],
+    // A capability's port throws, then the legacy member does.
+    ['hosting: the files port, then a legacy member', 'hosting', throwingPort({ legacy: throwingMembers }, 'files', boom('files')), plan(spec(), { options: { livePlan: false } }), 'files unavailable'],
+    // The legacy port throws, then a method the operation calls on a capability does (the command line's lazy members).
+    // The legacy port throws, then a capability's own port does.
+    ['local: the legacy port, then the files port', 'local', throwingPort(throwingPort({ environment }, 'files', boom('files')), 'legacy', boom('legacy')), verify, 'legacy unavailable'],
+    ['local: the legacy port, then a capability method', 'local', throwingPort({ files: {}, environment: throwingPort({}, 'verifyDeployment', boom('verifyDeployment')) }, 'legacy', boom('legacy')), verify, 'legacy unavailable'],
+  ];
+  for (const [label, profile, ports, request, first] of cases) {
+    for (const diagnostics of profile === 'local' ? ['full', 'safe'] : ['safe']) {
+      const envelope = await createEngine(ports, { profile, diagnostics, capabilities: [...CAPABILITIES, 'legacy'] }).run(request);
+      assert.equal(envelope.ok, false, label);
+      assert.equal(envelope.error.code, CODES.OPERATION_FAILED, `${label} ${diagnostics}: ${JSON.stringify(envelope.error)}`);
+      if (diagnostics === 'full') assert.equal(envelope.error.message, first, `${label}: the first throw is the one kept`);
+      else assert.ok(!JSON.stringify(envelope).includes('unavailable'), `${label}: nothing of the thrown text`);
+    }
+  }
+});

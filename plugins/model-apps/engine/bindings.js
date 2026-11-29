@@ -53,21 +53,25 @@ const pinLegacy = (legacy, members) => {
 // lazy members of pinLegacy: its host always binds them, and when a run reads which member decides which failure it answers.
 function pinPorts(ports, op, input, checkMembers = false) {
   let thrown = null;
+  // Every throw is counted, and only the first is kept: a read is judged by whether IT threw (the count moved), so a later
+  // throwing read is not taken for an absent binding because an earlier throw is already the run's failure.
+  let throws = 0;
   const read = (target, name) => {
     try {
       return target[name];
     } catch (cause) {
+      throws += 1;
       if (!thrown) thrown = { cause };
       return undefined;
     }
   };
   const legacy = op.legacy ? read(ports, LEGACY) : undefined;
-  const legacyRead = thrown === null;
+  const legacyRead = throws === 0;
   const pinned = op.legacy ? { legacy: pinLegacy(legacy, op.legacy) } : {};
   for (const capability of requiredCapabilities(op, input)) {
-    const before = thrown;
+    const before = throws;
     const bound = read(ports, capability);
-    if (thrown !== before) continue;
+    if (throws !== before) continue;
     if (bound === null || (typeof bound !== 'object' && typeof bound !== 'function')) {
       return { refusal: capabilityUnavailable(op, capability, 'which this host declared but did not bind') };
     }
@@ -78,9 +82,9 @@ function pinPorts(ports, op, input, checkMembers = false) {
     }
     const port = {};
     for (const method of methods) {
-      const failedBefore = thrown;
+      const failedBefore = throws;
       const fn = read(bound, method);
-      if (thrown !== failedBefore) continue;
+      if (throws !== failedBefore) continue;
       if (typeof fn !== 'function') return { refusal: capabilityUnavailable(op, capability, `which this host bound without a ${method} method`) };
       port[method] = (...args) => Reflect.apply(fn, bound, args);
     }
@@ -92,9 +96,9 @@ function pinPorts(ports, op, input, checkMembers = false) {
     if (checkMembers) {
       const members = {};
       for (const member of op.legacy) {
-        const failedBefore = thrown;
+        const failedBefore = throws;
         const fn = read(legacy, member);
-        if (thrown !== failedBefore) continue;
+        if (throws !== failedBefore) continue;
         if (typeof fn !== 'function') return unbound(`which this host bound without a ${member} function`);
         members[member] = (...args) => Reflect.apply(fn, legacy, args);
       }
