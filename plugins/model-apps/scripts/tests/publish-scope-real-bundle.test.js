@@ -1362,3 +1362,31 @@ test('the publish phase\u2019s managed table publish, with an app to publish, is
   assert.ok(/if \(coalesced\) managedOut = coalesced\.out \|\| await tablePublication\.managed\(coalesced\.tables, /.test(step), 'a withheld app\u2019s ask is sent once, by itself if the request did not send it');
   assert.equal(step.split('coalesced = {').length - 1, 1, 'and the ask is made once per run of the step: no ask crosses a step or an attempt');
 });
+
+// --- A held table among the tables published before the app -------------------------------------------------------------------
+//
+// The request that publishes several tables ahead of the app is the one place a build names many tables at once. A table whose
+// publish is withheld must not be in it: on the engine's write route a PublishXml naming a held table beside others is refused
+// whole, unsent, so the other tables would lose their publish too. The build asks the barrier for the list first. Here the
+// fake org is the SDK's own client, with no barrier between them, so each request is seen as the build composed it.
+
+test('a held table is left out of the tables published before the app, and of the publish phase\u2019s request: the other tables are still published together, nothing is cut when sent, and the build says what it did not publish', async () => {
+  const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+  // Lookup gets a chart: it is published before the app for that alone, and the app holds no form of it, so the app is written.
+  const spec = makeSpec({ charts: [...makeSpec().charts, { entity: 'contoso_lookup', name: 'Lookups By Name', chartType: 'Pie', groupBy: 'contoso_name', measure: 'count' }] });
+  const free = scenario();
+  const unheld = await free.build(spec);
+  assert.deepStrictEqual(free.org.publishLog(unheld.mark)[0], 'tables contoso_item, contoso_lookup, contoso_nav, contoso_stats', 'control: with nothing held the first request names all four');
+  const s = scenario();
+  const barrier = createPublicationBarrier();
+  barrier.hold('pending-lookup', [{ type: 'table', table: 'contoso_lookup' }], [], 'a change to contoso_lookup that is not yet proved');
+  const mark = s.org.calls.length;
+  const error = await s.build(spec, { extra: { publicationBarrier: barrier } }).then(() => null, (e) => e);
+  assert.deepStrictEqual(s.org.publishLog(mark), ['tables contoso_item, contoso_nav, contoso_stats', 'app', 'tables contoso_item, contoso_stats + app'], 'every request names the other tables and never the held one');
+  const [held, ...others] = barrier.withheld();
+  assert.deepStrictEqual([held.table, others.length], ['contoso_lookup', 0]);
+  assert.ok(held.skipped.includes('tables published before the app'), `left out where the build asked: ${JSON.stringify(held.skipped)}`);
+  assert.ok(!held.skipped.includes('publish request (checked when sent)'), `nothing was cut when sent: ${JSON.stringify(held.skipped)}`);
+  assert.strictEqual(error && error.code, 'publication-withheld', String(error && error.stack));
+  assert.match(error.message, /table contoso_lookup was not published/);
+});

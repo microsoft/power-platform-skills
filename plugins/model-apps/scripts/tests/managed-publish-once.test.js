@@ -657,4 +657,5 @@ test('under a hold the build composes no publish naming the held table beside an
   const { publishManagedScope } = require('../lib/managed-feature-contract.js');
   let started = 0;
   const asked = await publishManagedScope({ store, barrier, scope: { type: 'table', table: 'new_ticket' }, groups: [], carry: true, client: { get: async () => ({ status: 404, body: null }) }, publish: async () => { started += 1; } });
-  assert.deepEqual([asked, started], [{ sent: false, withheld: true, confirmed: [] }, 0]);});
+  assert.deepEqual([asked, started], [{ sent: false, withheld: true, confirmed: [] }, 0]);
+});

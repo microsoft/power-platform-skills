@@ -1002,7 +1002,8 @@ without the held table. The session prepares its call before the barrier screens
 trimmed (`engine/gates/final-leave.js`; `engine/tests/decided-dispatch.test.js`). It is a backstop, not a path: a
 build asks the barrier per table before it records a publish and again before it sends one, and its managed
 publisher publishes one table per request (`scripts/tests/managed-publish-once.test.js`, "under a hold the build
-composes no publish naming the held table beside another"); a teardown's reset publishes ask per table first
+composes no publish naming the held table beside another"; `scripts/tests/publish-scope-real-bundle.test.js`, "a held
+table is left out of the tables published before the app"); a teardown's reset publishes ask per table first
 (`scripts/tests/teardown-apply-routes.test.js`).
 
 Closed, each by the tests named (and only as far as they drive it):
