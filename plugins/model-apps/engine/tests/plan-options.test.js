@@ -23,7 +23,7 @@ function planOnly() {
 }
 const run = (profile, options) => {
   const { ports, handed } = planOnly();
-  const engine = createEngine(ports, { profile, capabilities: [...CAPABILITIES] });
+  const engine = createEngine(ports, { profile, capabilities: [...CAPABILITIES, 'legacy'] });
   return engine.run({ op: 'app.plan', input: { spec: spec(), env: ENV, workspaceDir: 'w', options } }).then((envelope) => ({ envelope, handed }));
 };
 

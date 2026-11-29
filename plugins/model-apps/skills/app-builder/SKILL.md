@@ -991,12 +991,9 @@ node "${PLUGIN_ROOT}/scripts/teardown-model-app.js" \
 - **`POWER_PLATFORM_SKILLS_NONINTERACTIVE=1`** (or `true`) — env-var equivalent of
   `--non-interactive`. Same semantics: suppresses prompts only, never authorizes destructive ops.
   Set this in CI job environments to avoid interactive-prompt hangs.
-- **Node build and data-stage applies run on the build engine**; dry runs and push previews run as before.
-  What you may notice: a dispatch marked by a run that lost its claim stays `unconfirmed` and a Draft stops with the
-  remedy; after a blocked or interrupted release the build's record can stay open, and a failed release stops the build
-  instead of reporting success; view and chart changes queue in order; a sign-in identity or language lookup that failed
-  is not retried within the run; a first lease that cannot open is final (no automatic retry); and recovery may add reads
-  and attempt records.
+- **A stop is final for that run.** The build does not retry a sign-in or a language lookup that failed, or a
+  start it could not make, and a build that fails while finishing stops instead of reporting success. Follow the
+  remedy the stop prints (a step left `unconfirmed` names its own), then run the build again.
 - In **autopilot / eval mode** (`--non-interactive` + `--allow-destructive`), `preview-app.js`
   is written to disk as the design artifact before plan execution; interactive consent gates are
   bypassed and the build is fail-closed against any destructive op not explicitly authorized.

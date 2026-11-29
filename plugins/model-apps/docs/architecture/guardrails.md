@@ -238,7 +238,7 @@ recorder to show what the driver does not reach. Both are for analysis and are n
 `architecture-engine-layers.test.js` checks files under `engine/` (not `engine/tests/`). It passes when
 the folder is absent or empty. Inside it:
 
-- No Node built-in, no package, and nothing outside `engine/` except `scripts/vendor/cds-maker-sdk.cjs`.
+- No Node built-in, no package, and nothing outside `engine/` except `scripts/vendor/cds-maker-sdk.v2.core.cjs`.
 - No `process`, `AsyncLocalStorage`, `Date.now()`, `performance.now()`, `Math.random()`, argument-less
   `new Date()`, or `require` with a computed argument.
 - No global that a bare V8 host lacks: `Buffer`, `new URL`, timers, `TextEncoder`/`TextDecoder`, `fetch`,
@@ -252,7 +252,7 @@ the folder is absent or empty. Inside it:
 
 Which folder may require which is not this check's: it has one owner, the folder graph below. The fixture
 tests in the same file break each rule once and check that it is reported; their folder requires (a feature
-reaching up to `operations`, `support` reaching sideways, `ports` requiring `journal`) are checked
+reaching up to `operations`, `support` reaching sideways, `ports` requiring `pages`) are checked
 through the folder graph, and the file rule is shown to report none of them.
 
 ## The engine folder graph
@@ -271,12 +271,11 @@ live in `ENGINE_GRAPH_RULES` in the helper, each with the reason it exists.
   lowest folders is `lateral`. So `ports` (each port's contract and the checkers that judge what a host
   hands the engine) requires only its own modules and `support`: a port checker that reached a contract or
   a codec module would judge a host by what the engine means rather than by the port.
-- **Side folders** state what they may require and who may require them: `journal` requires `contract`,
-  `ports` and `support`, and only `operations` requires it; `pages` requires `support`, and features,
-  families and operations may require it; `compat` and `profiles` require nothing, and only the engine
+- **Side folders** state what they may require and who may require them: `pages` requires `support`, and
+  features, families and operations may require it; `compat` and `profiles` require nothing, and only the engine
   root requires them. Anything else is `forbidden`, as is a production module that requires `engine/tests`.
-- **Root files** are the facade: `index.js` may require everything; `render-catalog.js` requires only
-  `index.js`; `policy.js` and `redaction.js` only `errors.js`; `services.js` (the engine services and their refusal)
+- **Root files** are the facade: `index.js` may require everything; `render-catalog.js` (staged: only a test runs
+  it yet) requires only `index.js`; `policy.js` and `redaction.js` only `errors.js`; `services.js` (the engine services and their refusal)
   `errors.js`, `contract` and `ports`; `bindings.js` (what an admitted operation is handed) `policy.js` and `services.js`;
   `errors.js`, `input-shape.js` and `tokens.js` nothing. No folder requires a root file (that is `upward`).
 - **Reach.** A module that gets, through a chain, to a folder its own folder could not get to through
@@ -314,20 +313,20 @@ contract does not take the parser's answer and refuses the URL on every host (`e
 that decodes is valid IDNA the engine does not decide (it would need the parser's Unicode tables): such an input is a
 licensed disagreement marked `verdict: 'host'` and left out of the verdict corpus, so for local runs the verdict is
 Node's, as before; a host with another parser must reproduce the facts corpus, or the engine must bring its own parser,
-before any operation that judges URLs is routed to it. Both modules lived
-under `scripts/lib/` before, and each old path is a leaf alias of the module it moved to (recorded like the engine's
-aliases above). A pure alias of a composition module is part of the ring, so a caller outside it that requires the
+before any operation that judges URLs is routed to it. Neither module has a
+path under `scripts/lib/`: both were made here, so there is no older path to keep working. A composition module that does move
+here from `scripts/lib/` may leave a leaf alias at its old path (recorded like the engine's aliases above). Such an alias is part of the ring, so a caller outside it that requires the
 old path is reported there, and an alias that gains code of its own is reported at its own require.
 `scripts/tests/host-node-conformance.test.js` holds the adapters to the engine's port conformance cases.
-Two more adapters there are not used by any caller yet: `storage` (the SDK's workspace storage in temporary folders that
+Two more adapters there each serve the command line in one place, and no build: `storage` (made by `scripts/host/node-command-run.js` for the download's read and the teardown preview; the SDK's workspace storage in temporary folders that
 are made strictly and recorded, a session ended through the SDK's own drain, and a text budget that is never below
-what is on the disk; `scripts/tests/host-node-storage.test.js`) and `sources` (an immutable capture of an app's source folder, read with
+what is on the disk; `scripts/tests/host-node-storage.test.js`) and `sources` (the download reads the earlier `app-spec.json` of its output folder through it; an immutable capture of an app's source folder, read with
 each entry's identity checked from the granted folder down; `scripts/tests/host-node-sources.test.js` runs the
 sources conformance cases on a real folder and the cases they cannot reach: links, junctions, hard links, short and
 wrongly cased names, entries swapped between their listing and their read, and a process swapping a folder in a loop).
 Its header states what it does not show: confinement beneath the granted folder on any platform (Linux opens through
 each folder's descriptor, elsewhere each open is checked from the root down), so its hosting profile is refused everywhere.
-A third, `records`, is not used by any caller yet either: the records of one workspace folder in today's files, through
+A third, `records`, is used for reads only (a teardown reads the page-ownership receipts through `records-reader.js`); no caller takes a lease or writes through it: the records of one workspace folder in today's files, through
 today's lock and write helpers (`scripts/host/node/records.js`; its logical names are spelled as file names without aliases
 by `scripts/host/node/records-names.js`). Its folder is anchored by (device, inode), compared before and after every call; it holds
 no handle on the folder, so a folder deleted and made again under a reused inode is not detected (stated in the headers of
@@ -339,8 +338,8 @@ baseline under none, as a download writes it. It does not give compare-and-swap 
 folder and the name map, case, long-path and read-only cases. `scripts/tests/host-node-records-parity.test.js` compares each
 write with today's module in two folders, step by step, the locks held and the folder after. It also runs the two modules
 on one folder at once, in this process and from another, and kills a write after each of its steps.
-`scripts/tests/host-node-records-families.test.js` does the same for the journals (`scripts/host/node/records-journal.js`
-gives the journal's cells over the records port) and the record kinds written whole under their own lease;
+`scripts/tests/host-node-records-families.test.js` does the same, without the kills or a second process, for the record
+kinds written whole under their own lease;
 `scripts/tests/host-node-records-teardown.test.js` for a teardown's release when another teardown is live or the
 teardown failed (its id dropped, the snapshot tombstoned again, its generation rotated);
 `scripts/tests/host-node-records-quarantine.test.js` for the configuration quarantine (`scripts/host/node/records-install.js`
@@ -982,15 +981,29 @@ expected record on the new route is derived from goldens alone (the twin's reque
 and pinned by digest in `<case>.approved.json`. Controls: today's record does not match it, and the ordinary earlier spec
 keeps both values. The theme's two differences are already the command line's, so its goldens carry them.
 
-## The explicit dispatch facets are not active yet
+## The explicit dispatch facets
 
 The dashboard create receipt and the publish permit have an explicit form
-(`engine/gates/dispatch-facets.js`, on the gate run of `engine/gates/gate-run.js`). It lands beside the
-ambient route (`scripts/lib/publication-barrier.js` and the attempt send observer). No production caller
-sends through it, and it is **not to be activated** — no caller switched to it — while
-`engine/tests/gate-dispatch.test.js` lists a known gap. Each gap there would be a test named `known gap: …`,
-asserting today's wrong result, its comment stating the result expected after activation. The list is empty
-now (its ceiling 0); switching a caller to the explicit facets is a separate, later change.
+(`engine/gates/dispatch-facets.js`, on the gate run of `engine/gates/gate-run.js`). An apply sends through it:
+`build-model-app.js --apply` (the write root `scripts/host/build-root.js` makes from the parts of
+`scripts/host/build-write-parts.js`, which carry the dispatch kit) and `teardown-model-app.js --apply`
+(`scripts/host/teardown-apply.js`) both write through `engine/gates/write-root.js`, whose gate run engages the
+facets. The ambient route (`scripts/lib/publication-barrier.js` and the attempt send observer) stays beside it
+for what does not apply: a plan, a preview, and the scripts that make no write root.
+
+Because a caller sends through the facets, `engine/tests/gate-dispatch.test.js` must list no known gap. A gap
+there would be a test named `known gap: …`, asserting a wrong result, its comment stating the right one. The
+list is empty (its ceiling 0, never raised): an opening found later is closed, not listed.
+
+One difference from the ambient route is declared, for a build's apply and a teardown's alike: a `PublishXml` that
+names a held table beside an unheld one is refused unsent (`gate-scope-refused`), where the ambient route sends it
+without the held table. The session prepares its call before the barrier screens it, and a prepared call is not
+trimmed (`engine/gates/final-leave.js`; `engine/tests/decided-dispatch.test.js`). It is a backstop, not a path: a
+build asks the barrier per table before it records a publish and again before it sends one, and its managed
+publisher publishes one table per request (`scripts/tests/managed-publish-once.test.js`, "under a hold the build
+composes no publish naming the held table beside another"; `scripts/tests/publish-scope-real-bundle.test.js`, "a held
+table is left out of the tables published before the app"); a teardown's reset publishes ask per table first
+(`scripts/tests/teardown-apply-routes.test.js`).
 
 Closed, each by the tests named (and only as far as they drive it):
 
@@ -1139,7 +1152,7 @@ test: it lists every capability that exists today and, for each, what serves it 
 | Section | What exists today, read from |
 |---|---|
 | `documented` | the `###` sections of [app-builder-capabilities.md](../app-builder-capabilities.md), with the evidence mark each ends in |
-| `specFeatures` | the App Spec keys the validator and linter read (their source), and `engine/features/spec-features.js` |
+| `specFeatures` | the App Spec keys the validator and linter read (their source), and `engine/contract/spec-features.js` |
 | `featureFlags` | `KNOWN_FLAGS` in `scripts/lib/feature-flags.js` |
 | `scripts` | every `scripts/*.js`, with the flags it accepts: probed from the script itself (`helpers/flag-probe-preload.js` replaces `validateFlags` and records the list the script hands it); for a script that parses its own argv, `sourceFlags`, checked against its source |
 | `hooks` | every hook `hooks/hooks.json` runs (no engine profile classifies a hook, so their `profile` is empty) |

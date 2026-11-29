@@ -2,9 +2,9 @@
 // The `sources` port for a Node host (engine/ports/sources.js defines it): the maker's files under ONE granted folder on this
 // machine, captured up front in the files form.
 //
-// NOT WIRED. No production path uses it — its tests (scripts/tests/host-node-sources*.test.js) are its only callers. It is meant
-// to take over from lib/app-source-path.js (resolveAppSource checks a path and the caller then re-opens it) once the gates in
-// "What is not shown" below are closed.
+// ONE PRODUCTION PATH USES IT: the download command line (../app-read-download.js) reads the earlier app-spec.json of its output folder through
+// it, once, before sign-in. A build does not: it still resolves its sources with lib/app-source-path.js (resolveAppSource checks a path and the
+// caller then re-opens it), which this adapter is meant to take over from once the gates in "What is not shown" below are closed.
 //
 //   const { port, description } = createNodeSources({ root: '/abs/app-folder', profile: 'local' });
 //   const snapshot = await port.snapshot({ spec: 'app.json', include: [], prefixes: [''] });

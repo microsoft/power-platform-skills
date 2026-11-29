@@ -196,7 +196,7 @@ test('every kind the build sends says what is known of its client id and duplica
   }
 });
 
-test('create-one takes resendWhenAbsent from the register, and an unknown or unverified kind holds', () => {
+test('the resend policy takes resendWhenAbsent from the register, and an unknown or unverified kind holds', () => {
   const { resendWhenAbsentFor } = require('../contract/resend-policy.js');
   for (const [kind, e] of Object.entries(REGISTER.clientIds)) assert.equal(resendWhenAbsentFor(kind), e.resendWhenAbsent === true && Boolean(e.liveVerified), kind);
   assert.equal(resendWhenAbsentFor('no-such-kind'), false);

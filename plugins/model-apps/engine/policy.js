@@ -156,10 +156,31 @@ function gate({ op, input, profile, rollout, capabilities, variants, perCall = {
       }),
     };
   }
-  for (const capability of requiredCapabilities(op, input)) {
+  // The legacy delegates come last, so a host that lacks a capability is told about that one first, as it always was.
+  for (const capability of [...requiredCapabilities(op, input), ...(op.legacy ? [LEGACY] : [])]) {
     if (!capabilities.includes(capability)) return { error: capabilityUnavailable(op, capability, 'which this host did not supply') };
   }
   return { notices: decision.notices };
+}
+
+// The name a host uses to say it binds the legacy delegates (`ports.legacy`: the functions in scripts/ that app.plan and app.verify
+// still hand their work to). It is declared beside the capabilities, as the same inert metadata, because only a host that has those
+// scripts can bind them: a sandboxed host has none, and must be neither offered an operation that needs them nor fail inside one.
+// The command line's profile always has them, so `local` needs no declaration (create-with-profile.js readOptions). It is not one of
+// CAPABILITIES — describe() does not list it — and it goes away with the last operation that lists legacy members.
+const LEGACY = 'legacy';
+
+/** What an operation needs whatever its input: its own capabilities and, while it lists legacy members, the delegates. */
+const alwaysNeeded = (op) => (op.legacy ? [...op.capabilities, LEGACY] : op.capabilities);
+
+/**
+ * What a host declared, from the names it gave: `capabilities`, those of the known list, in that list's order (what describe() shows),
+ * and `declared`, the same with the legacy delegates when the host has them. The command line's own scripts are the delegates, so
+ * `local` always has them and its list is not searched for the name; any other host has them only by saying so.
+ */
+function declare(profile, named, known) {
+  const capabilities = Object.freeze(known.filter((name) => named.includes(name)));
+  return { capabilities, declared: profile.name === 'local' || named.includes(LEGACY) ? Object.freeze([...capabilities, LEGACY]) : capabilities };
 }
 
 /** The capabilities an admitted input needs: the operation's own, and each input-dependent one whose condition holds. */
@@ -171,4 +192,4 @@ function capabilityUnavailable(op, capability, why) {
   return engineError(CODES.CAPABILITY_UNAVAILABLE, `operation '${op.id}' needs the '${capability}' capability, ${why}`, { details: { operation: op.id, capability } });
 }
 
-module.exports = { CELLS, RULE_CELLS, SECTIONS, assertProfileComplete, gate, requiredCapabilities, capabilityUnavailable };
+module.exports = { CELLS, RULE_CELLS, SECTIONS, assertProfileComplete, gate, requiredCapabilities, capabilityUnavailable, LEGACY, alwaysNeeded, declare };

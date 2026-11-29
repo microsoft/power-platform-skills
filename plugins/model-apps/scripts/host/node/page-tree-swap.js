@@ -407,5 +407,5 @@ function stagedReadbackRefused(dir) {
 }
 
 module.exports = {
-  writePageTree, assertPageTreeReplaceable, makePageStage, removePageStage, stagedReadbackRefused, generatedFolders, GUARDED_FS_METHODS, NOT_OWNED_LEFT,
+  writePageTree, assertPageTreeReplaceable, makePageStage, removePageStage, stagedReadbackRefused, generatedFolders, GUARDED_FS_METHODS,
 };

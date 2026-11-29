@@ -198,4 +198,4 @@ function createProtectedHookup({ run, managed, kit, input, make, notComposed }) 
   return Object.freeze({ bind, gate, hookup, claimValue, select });
 }
 
-module.exports = { createProtectedHookup, HOOKUP_MEMBERS };
+module.exports = { createProtectedHookup };

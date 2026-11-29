@@ -174,4 +174,4 @@ function refusedAtBinding(envelope) {
   return Boolean(error) && error.code === 'OPERATION_FAILED' && BINDING_REFUSAL.test(String(error.message));
 }
 
-module.exports = { planForTeardown, runPlan, answerOf, WHOLE_PLAN };
+module.exports = { planForTeardown, answerOf, WHOLE_PLAN };

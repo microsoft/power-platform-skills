@@ -1,6 +1,6 @@
 'use strict';
 // How the Node records adapter (./records.js) spells a LOGICAL record name as a file name in its one workspace folder, and back.
-// NOT WIRED: ./records.js is its only caller.
+// ./records.js is its only caller, so it runs where that adapter does: the teardown's reads of a workspace (./records-reader.js).
 //
 // Logical names keep their separators ('receipt/a/1'); the folder is flat, so '/' is spelled '~'. The mapping is a function of
 // the name alone, the same on every platform, and maps every name today's scripts write (apply-snapshot.json, the
@@ -138,4 +138,4 @@ function mayAlias(raw, prefix) {
   return stems.some((s) => folded.startsWith(s.toUpperCase()));
 }
 
-module.exports = { MAX_PHYSICAL, physicalOf, logicalOf, isStaged, mayAlias, recordEntry, receiptEntry, entryClassifier };
+module.exports = { MAX_PHYSICAL, physicalOf, logicalOf, isStaged, mayAlias, receiptEntry, entryClassifier };

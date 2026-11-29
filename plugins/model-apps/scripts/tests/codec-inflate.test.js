@@ -4,7 +4,8 @@
 //   - a differential fuzz of DEFLATE streams made by zlib at every level and strategy, then damaged (bits flipped, bytes
 //     replaced, cut short, followed by other bytes) or replaced by random bytes that begin a fixed or dynamic block — under an
 //     output limit at, under and over the stream's size; its generator is a seeded LCG, so every run is the same cases;
-//   - the adversarial streams of the security review, one by one.
+//   - streams made to defeat an inflater, one by one: a small one that inflates to a gigabyte, and Huffman code sets that
+//     are over-subscribed, incomplete, empty or a lone one-bit code.
 // The corpus of whole archives is tests/zip-read-codec.test.js.
 const test = require('node:test');
 const assert = require('node:assert/strict');

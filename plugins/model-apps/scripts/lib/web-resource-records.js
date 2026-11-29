@@ -81,7 +81,7 @@ function readUnconfirmedWebResources(workspaceDir, environment) {
 }
 
 // The entries of a record's text, as readUnconfirmedWebResources answers them; throws when the text is not a record of `fingerprint` this build
-// can read. Pure, so another store of the same bytes (lib/journal-node-files.js) reads them exactly as this file does.
+// can read. Pure, so another store of the same bytes (the records adapter, as helpers/records-kind-patterns.js drives it) reads them exactly as this file does.
 function parseUnconfirmedWebResources(fingerprint, text, file = 'the record') {
   const known = new Map();
   const record = JSON.parse(text);

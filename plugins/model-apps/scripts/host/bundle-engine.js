@@ -394,4 +394,4 @@ function main(argv) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { bundleEngine, scanModule, admit, BundleError, ENGINE_ROOT };
+module.exports = { bundleEngine, admit, BundleError, ENGINE_ROOT };

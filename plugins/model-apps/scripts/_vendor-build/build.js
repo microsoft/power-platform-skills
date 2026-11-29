@@ -1,6 +1,6 @@
-/* Dev-only bundler: @maker-studio/cds-maker-sdk -> self-contained CJS the plugin vendors.
+/* Dev-only bundler: the Maker SDK (the package an SDK checkout holds) -> self-contained CJS the plugin vendors.
  * Run: node plugins/model-apps/scripts/_vendor-build/build.js --sdk <path-to-sdk-repo>
- *      or set POWER_PLATFORM_UX_SDK_ROOT=<path-to-sdk-repo>
+ *      or set MAKER_SDK_ROOT=<path-to-sdk-repo>
  *      v2: add --v2 --codes-table <file> --codes-catalog <dir> (and, from source, --from-src --deps <dir>); see build-v2.js
  * Not shipped. Re-run only when the SDK source changes.
  *
@@ -21,15 +21,16 @@
 const path = require('node:path');
 const fs = require('node:fs');
 const { makeWritesBlocking } = require('../lib/output-redaction.js');
+const { readSdkPackage, stubFilter, rushFolders, checkStubRules } = require('./sdk-package.js');
 
 const argSdk = (() => {
   const i = process.argv.indexOf('--sdk');
   if (i > -1) return process.argv[i + 1];
-  return process.env.POWER_PLATFORM_UX_SDK_ROOT;
+  return process.env.MAKER_SDK_ROOT;
 })();
 if (!argSdk) {
   console.error('Usage: node plugins/model-apps/scripts/_vendor-build/build.js --sdk <path-to-sdk-repo>');
-  console.error('   or: set POWER_PLATFORM_UX_SDK_ROOT=<path-to-sdk-repo>');
+  console.error('   or: set MAKER_SDK_ROOT=<path-to-sdk-repo>');
   process.exit(2);
 }
 // `--v2` builds the SDK's v2 entries into SEPARATE artifacts beside the v1 one (a hosted core, Node adapters and one
@@ -60,7 +61,7 @@ const ENTRY_EXT = FROM_SRC ? '.ts' : '.js';
 const SDK_ENTRY = path.join(argSdk, `packages/cds-maker-sdk/${LIB_OR_SRC}/index${ENTRY_EXT}`);
 /**
  * The optional filesystem adapter, a SEPARATE entry point since the SDK made injected storage
- * mandatory (`@maker-studio/cds-maker-sdk/node`).
+ * mandatory (the package's `./node` entry).
  *
  * This vendored bundle is `platform: 'node'`, so pulling `fs` in is correct here — the plugin runs
  * in Node and needs a real workspace on disk. It is bundled ALONGSIDE the core rather than instead
@@ -70,7 +71,6 @@ const SDK_ENTRY = path.join(argSdk, `packages/cds-maker-sdk/${LIB_OR_SRC}/index$
 const SDK_NODE_ENTRY = path.join(argSdk, `packages/cds-maker-sdk/${LIB_OR_SRC}/node/index${ENTRY_EXT}`);
 const OUTFILE = path.resolve(__dirname, '../vendor/cds-maker-sdk.cjs');
 const PROVENANCE = path.resolve(__dirname, V2 ? '../vendor/PROVENANCE.v2.json' : '../vendor/PROVENANCE.json');
-const esbuild = require('esbuild');
 
 if (!fs.existsSync(SDK_ENTRY)) {
   makeWritesBlocking(process.stdout, process.stderr);
@@ -83,6 +83,21 @@ if (!fs.existsSync(SDK_NODE_ENTRY)) {
   console.error('The SDK requires an injected workspaceStorage; the plugin builds one from this.');
   process.exit(2);
 }
+// The SDK package's name, and so the scope of the sibling packages the bundle stubs, comes from the checkout (sdk-package.js): this
+// repository is public and does not write another repository's package names down. Read before anything is bundled, so a checkout
+// that does not say is refused here. esbuild is loaded only now, so a wrong path gets its own message above even where this
+// folder's packages were never installed.
+let sdkPackage;
+try {
+  sdkPackage = readSdkPackage(argSdk);
+  // One stub is a rule over a name, not a name: refuse a checkout where it would catch more than the one package it stands for.
+  checkStubRules(sdkPackage.scope, rushFolders(argSdk).keys());
+} catch (error) {
+  makeWritesBlocking(process.stdout, process.stderr);
+  console.error(`REFUSING: ${error.message}.`);
+  process.exit(2);
+}
+const esbuild = require('esbuild');
 
 /* Record WHICH upstream source produced the committed bundle.
  *
@@ -206,28 +221,15 @@ if (ALLOW_UNREPRODUCIBLE) {
   console.warn('WARNING: --allow-unreproducible — this bundle must NOT be committed.');
 }
 
-// Transitive deps that are pulled in by the cds-* designer packages (which the headless SDK DOES
+// Transitive deps that are pulled in by the SDK's designer packages (which the headless SDK DOES
 // use for form/app/command serialization) but that are themselves pure UI / routing / telemetry /
 // localization infra never executed on our headless serialize/push path. They read browser globals
-// at import, bloat the bundle by ~10x, and (via shell-icm-info / shell-telemetry) embed an internal
-// team→owner-email + VSTS-work-item ownership table that must not ship in a public repo. Stub them
-// to chainable no-ops (same mechanism the shell-auth stub always used). The cds-* designer packages,
-// powerapps-apis, power-platform-environment, graphql, lodash, axios, uuid, crypto-js and xmldom are
-// deliberately NOT stubbed — the headless path genuinely uses them.
-const STUB_PACKAGES = [
-  '@maker-studio/shell-authentication', '@maker-studio/authentication',
-  '@maker-studio/powerapps-ui-common', '@maker-studio/shell-telemetry',
-  '@maker-studio/shell-icm-info', '@maker-studio/shell-localization',
-  '@maker-studio/shell-embedding', '@maker-studio/shell-persistent-storage',
-  '@maker-studio/shell-storage', '@maker-studio/ppux-telemetry-api',
-  '@tanstack/react-query', '@tanstack/query-core', '@skype/ecsclient',
-  'react', 'react-dom', 'react-is', 'react-fast-compare', 'react-helmet',
-  'react-router', 'react-router-dom', 'react-side-effect', 'prop-types',
-  'i18next', 'react-i18next',
-];
-const STUB_RE = new RegExp(
-  '^(' + STUB_PACKAGES.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')(/|$)'
-);
+// at import, bloat the bundle by ~10x, and some embed ownership metadata that must not ship in a
+// public repo. Stub them to chainable no-ops (same mechanism the shell-auth stub always used). The
+// SDK's designer and API packages and the third-party libraries it calls (graphql, lodash, axios,
+// uuid, crypto-js, xmldom) are deliberately NOT stubbed — the headless path genuinely uses them.
+// Which packages: sdk-package.js, which joins the stubbed names to the scope the checkout's SDK package has.
+const STUB_RE = stubFilter(sdkPackage.scope);
 const stubPlugin = {
   name: 'stub-shell-auth',
   setup(build) {
@@ -296,7 +298,7 @@ if (V2) {
   require('./build-v2.js')
     .run({
       esbuild, sdkRoot: argSdk, depsDir: argDeps, fromSrc: FROM_SRC, stubPlugin, workspaceSourcePlugin,
-      nostub: !!process.env.NOSTUB, prov, allowUnreproducible: ALLOW_UNREPRODUCIBLE, provenancePath: PROVENANCE,
+      nostub: !!process.env.NOSTUB, prov, allowUnreproducible: ALLOW_UNREPRODUCIBLE, provenancePath: PROVENANCE, sdkPackage,
       codesTable: argCodesTable, codesCatalog: argCodesCatalog, adapterPrivateCopies: argAdapterPrivateCopies,
     })
     .catch((err) => {
@@ -331,7 +333,7 @@ if (V2) {
     // Left external, the import stays a lazy runtime require, and a caller of `loadNodeTypeScript`
     // gets "Cannot find module 'typescript'" instead of a second copy of the compiler inside the bundle.
     external: ['typescript'],
-    // The bundle is entirely Microsoft's cds-maker-sdk + its designer packages; esbuild's extracted
+    // The bundle is entirely Microsoft's Maker SDK + its designer packages; esbuild's extracted
     // legal comments were 100% redundant Microsoft copyright headers (no third-party notices — the
     // bundled OSS deps ship pre-stripped), so we drop the sidecar and carry a single copyright banner
     // (below) instead. NOTE: bundled third-party OSS (lodash/axios/uuid/crypto-js/graphql/xmldom) still
@@ -344,7 +346,7 @@ if (V2) {
       // The SDK's own xmldom DOM shim (installDomShim) handles DOMParser/XMLSerializer separately.
       js: `/*!
  * Copyright (C) Microsoft Corporation. All rights reserved.
- * Vendored, headless build of @maker-studio/cds-maker-sdk. Generated — do not edit by hand;
+ * Vendored, headless build of the Maker SDK. Generated — do not edit by hand;
  * rebuild via scripts/_vendor-build/build.js.
  */
 (function(){

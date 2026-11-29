@@ -4,7 +4,8 @@
 // a name that is not a string) answers OPERATION_FAILED carrying the original error; the command rethrows it, so Node prints
 // it as an uncaught exception and exits 1. That output is part of the command line's behaviour and was recorded from these
 // commands as they ran before the operations moved into the engine (golden/crash-stderr-of-commands.json): one case per distinct crash
-// found in the recorded App Spec corpus.
+// found in the recorded App Spec corpus. A case a fix stops crashing (the input now gets a finding) leaves the recording, and the
+// finding is tested where the rule is (corpus-460's `a webResource name must be text`: app-spec.test.js).
 //
 // Pinned byte for byte: the exit status, stdout, and stderr down to the error's own line — the throwing file and line, the
 // source line, the caret under the failing expression and the error's name and message. Not pinned: the `    at …` frames and

@@ -738,8 +738,8 @@ for (const [where, E] of [['node', loaded], ['bare vm', bare.exports]]) {
   });
 
   // ---- the openings of the explicit route, closed ----
-  // The explicit dispatch facets are unwired: no production caller sends through them (docs/architecture/guardrails.md,
-  // "The explicit dispatch facets are not active yet"). Each opening once pinned here as a "known gap:" test at its wrong
+  // The explicit dispatch facets carry an apply's sends, a build's and a teardown's (docs/architecture/guardrails.md,
+  // "The explicit dispatch facets"). Each opening once pinned here as a "known gap:" test at its wrong
   // result is closed, and its test asserts the right one; KNOWN_GAPS (below the loop) is empty and only shrinks.
 
   // A call's claim is minted at its first controlled ingress — the view's method, before the view reads its options — and
