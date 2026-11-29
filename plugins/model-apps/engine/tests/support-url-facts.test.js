@@ -97,7 +97,7 @@ test('the shape checker refuses what no parse may answer', () => {
 });
 
 test('for a special scheme with a host, the facts must agree: origin, href, path, query, fragment and credentials', () => {
-  // The review's counterexample: Node's facts for one URL with origin and pathname taken from another.
+  // The counterexample: Node's facts for one URL with origin and pathname taken from another.
   const actual = nodeUrlFacts('https://outside.example.com/actual?q=1');
   assert.equal(actual.origin, 'https://outside.example.com');
   assert.throws(() => checkUrlFacts({ ...actual, origin: 'https://example.com', pathname: '/approved' }), { code: 'SUPPORT_BAD_URL_FACTS' });
@@ -142,7 +142,7 @@ test('for a special scheme with a host, the facts must agree: origin, href, path
 
 test('no fact of a special URL absorbs its neighbour\'s delimiter, and the facts are in the canonical form a parser leaves', () => {
   const refused = (facts, label) => assert.throws(() => checkUrlFacts(facts), { code: 'SUPPORT_BAD_URL_FACTS' }, label);
-  // The review's two examples: the credentials moved into the host, and the query moved into the path. Every fact still agrees
+  // Two examples: the credentials moved into the host, and the query moved into the path. Every fact still agrees
   // with href by concatenation; only the delimiter boundaries tell them from Node's answer.
   const userinfo = nodeUrlFacts('https://contoso.example@fabrikam.example/a');
   assert.equal(userinfo.hostname, 'fabrikam.example');

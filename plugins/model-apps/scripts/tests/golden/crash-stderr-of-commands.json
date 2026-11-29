@@ -61,21 +61,6 @@
       "stdout": "",
       "stderr": "<PLUGIN>/engine/features/app/preview.js:45\n  for (const a of areas) {\n                  ^\n\nTypeError: areas is not iterable\n\n"
     },
-    "preview-form/corpus-460": {
-      "exit": 1,
-      "stdout": "",
-      "stderr": "<PLUGIN>/engine/contract/app-spec.js:3135\n    webResourceNames.add(wr.name.toLowerCase());\n                                 ^\n\nTypeError: wr.name.toLowerCase is not a function\n\n"
-    },
-    "lint/corpus-460": {
-      "exit": 1,
-      "stdout": "",
-      "stderr": "<PLUGIN>/engine/contract/app-spec.js:3135\n    webResourceNames.add(wr.name.toLowerCase());\n                                 ^\n\nTypeError: wr.name.toLowerCase is not a function\n\n"
-    },
-    "lint-json/corpus-460": {
-      "exit": 1,
-      "stdout": "",
-      "stderr": "<PLUGIN>/engine/contract/app-spec.js:3135\n    webResourceNames.add(wr.name.toLowerCase());\n                                 ^\n\nTypeError: wr.name.toLowerCase is not a function\n\n"
-    },
     "preview-app/corpus-911": {
       "exit": 1,
       "stdout": "",

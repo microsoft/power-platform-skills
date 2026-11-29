@@ -24,7 +24,7 @@ const hosts = createHosts();
 const knownCrashes = readKnownCrashes();
 
 // known-crashes.json only shrinks; this is the most it may hold. Lower it with the list, never raise it.
-const KNOWN_CRASH_CEILING = 106;
+const KNOWN_CRASH_CEILING = 100;
 
 test('hosting in the strict realm and in Node answer byte for byte alike, and local and hosting agree, on a subset', async () => {
   const files = collectFixtures({ tier: 'smoke' });

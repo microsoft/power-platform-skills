@@ -6,7 +6,7 @@
 //     refusal latched while publish waits leaves the commit unmade, nothing visible, and the run fails with the fault's code;
 //   - at the run's final settlement, after the operation returned (engine/create-with-profile.js): a refusal latched after the commit
 //     was acknowledged fails the run with the fault's code and the publication's facts — never a success, never "changed nothing".
-// The refusal is the reviewer's probe: the operation keeps the real facade it was handed and calls it after its session closed
+// The refusal is a planted probe: the operation keeps the real facade it was handed and calls it after its session closed
 // (SESSION_CLOSED, refused before anything is sent), catching the rejection.
 const test = require('node:test');
 const assert = require('node:assert/strict');

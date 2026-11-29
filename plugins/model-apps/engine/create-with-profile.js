@@ -27,7 +27,7 @@
 //
 // `ports` is a plain object. `ports.legacy` holds the implementation functions the operations delegate to while their logic still
 // lives in scripts/ — a migration seam, not a capability, read only for an operation that lists the members it calls (`op.legacy`).
-// Every other key is an optional capability (CAPABILITIES). Which of them a
+// Every other key is an optional capability (CAPABILITIES). Which of them — and, outside `local`, whether it binds `legacy` — a
 // host supplies it says as inert metadata, the `capabilities` option (a list of their names), so neither construction nor admission
 // reads a property of the ports: the first port read of a run happens once the run is admitted — the bindings the operation
 // declared (bindings.js), and, only for a run that does credential work (an operation whose tokens go to a port this input needs),
@@ -65,7 +65,7 @@
 
 const { CODES, engineError } = require('./errors.js');
 const { inputIssues } = require('./input-shape.js');
-const { assertProfileComplete, gate, capabilityUnavailable } = require('./policy.js');
+const { assertProfileComplete, gate, capabilityUnavailable, LEGACY, alwaysNeeded, declare } = require('./policy.js');
 const { OPERATIONS, findOperation } = require('./operations/registry.js');
 const { SPEC_FEATURES } = require('./contract/spec-features.js');
 const { REQUEST_OPERATIONS, OPERATION_VARIANTS, AUTHORING_ONLY, RULES, decideOperation, decideVariants } = require('./contract/request-policy.js');
@@ -177,10 +177,10 @@ function readOptions(options, profile) {
   }
   // The capabilities the host supplies, as names: inert metadata beside the ports, so presence is never looked up on the ports.
   const named = options.capabilities === undefined ? [] : options.capabilities;
-  if (!Array.isArray(named) || !named.every((name) => typeof name === 'string' && CAPABILITIES.includes(name))) {
+  if (!Array.isArray(named) || !named.every((name) => typeof name === 'string' && (CAPABILITIES.includes(name) || name === LEGACY))) {
     throw new TypeError(`createEngine: capabilities must be a list of capability names (known: ${CAPABILITIES.join(', ')})`);
   }
-  return { diagnostics, sdk: sdk || null, capabilities: Object.freeze(CAPABILITIES.filter((name) => named.includes(name))), services: readServices(options.services) };
+  return { diagnostics, sdk: sdk || null, ...declare(profile, named, CAPABILITIES), services: readServices(options.services) };
 }
 
 // What a run is told about its warnings and failures once it settles, under each diagnostics level.
@@ -197,10 +197,10 @@ function createEngineWithProfile(ports, profile, options) {
   assertProfileComplete(profile, KNOWN);
   // Copied once: a host that mutates its flags object afterwards does not change this engine's answers half-way through.
   const rollout = Object.freeze({ ...((options && options.rollout) || {}) });
-  const { diagnostics, sdk, capabilities, services } = readOptions(options || {}, profile);
+  const { diagnostics, sdk, capabilities, declared, services } = readOptions(options || {}, profile);
   const full = diagnostics === 'full';
   // The projector names a missing capability or service from the closed list, which the host's own list by definition lacks.
-  const projector = createSafeProjector({ profile, capabilities: [...new Set([...CAPABILITIES, ...NATIVE_CAPABILITY_NAMES])], services: SERVICES, operations: OPERATIONS });
+  const projector = createSafeProjector({ profile, capabilities: [...new Set([...CAPABILITIES, LEGACY, ...NATIVE_CAPABILITY_NAMES])], services: SERVICES, operations: OPERATIONS });
 
   // One token cache per engine instance, made on the first admitted run when the host supplies a token source (`ports.tokens.now` is
   // the host's clock). Deferred so that construction, describe() and every refusal read no port. The source, the cache and the mark
@@ -235,7 +235,7 @@ function createEngineWithProfile(ports, profile, options) {
       profile: { name: profile.name, summary: profile.summary },
       capabilities: [...capabilities],
       operations: OPERATIONS
-        .filter((op) => profile.operations[op.id] === 'on' && op.capabilities.every((c) => capabilities.includes(c)) && describeServices(op, services.available))
+        .filter((op) => profile.operations[op.id] === 'on' && alwaysNeeded(op).every((c) => declared.includes(c)) && describeServices(op, services.available))
         .map((op) => ({
           id: op.id,
           summary: op.summary,
@@ -355,7 +355,7 @@ function createEngineWithProfile(ports, profile, options) {
       }
       perCall[name] = held.value;
     }
-    const decision = gate({ op, input, profile, rollout, capabilities, variants, perCall });
+    const decision = gate({ op, input, profile, rollout, capabilities: declared, variants, perCall });
     if (decision.error) return { refusal: refuse(op, decision.error) };
     const missing = serviceRefusal(op, input, services.available);
     if (missing) return { refusal: refuse(op, missing) };
@@ -375,7 +375,7 @@ function createEngineWithProfile(ports, profile, options) {
   // Step 7 and the settlement. `evidence.published()` is what the run's staging publication is known to have done (native-views.js),
   // null until a native run opened one and while nothing was published; dispatch points it at the run's views once they are open.
   async function dispatch({ op, input, hooks, notices, native }, evidence) {
-    const bindings = pinPorts(ports, op, input);
+    const bindings = pinPorts(ports, op, input, profile.name !== 'local');
     if (bindings.refusal) return refuse(op, bindings.refusal);
     // Admitted in full (shape, profile and variants, services, declared capabilities, the bound methods' shapes): the warning
     // listener is read once, now.

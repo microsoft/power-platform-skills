@@ -1525,3 +1525,34 @@ test('validateAppSpec: a secret environment variable with a defaultValue is a de
   const plain = { ...spec, environmentVariables: [{ schemaName: 'contoso_ApiKey', type: 'secret' }] };
   assert.deepStrictEqual(validateAppSpec(plain, { profile: 'deploy' }).errors, [], 'a secret without a value is fine');
 });
+
+// A web resource name is folded to lower case to match icon references, so one that is not text used to throw out of the
+// validator (`wr.name.toLowerCase is not a function`) where every other wrong shape is a finding.
+test('a web resource whose name is not text is a finding, never a throw, under every profile', () => {
+  for (const name of [460, true, ['new_a.js'], { value: 'new_a.js' }]) {
+    for (const profile of ['structural', 'design', 'plan', 'deploy']) {
+      const s = JSON.parse(JSON.stringify(sample));
+      s.webResources = [{ name, type: 'js', content: '// x' }, { name: 'new_ok.js', type: 'js', content: '// y' }];
+      let r;
+      assert.doesNotThrow(() => { r = validateAppSpec(s, { profile }); }, `${JSON.stringify(name)} under ${profile}`);
+      assert.ok(r.errors.includes('a webResource name must be text'), `${JSON.stringify(name)} under ${profile}: ${JSON.stringify(r.errors)}`);
+      assert.ok(!r.errors.some((e) => /new_ok\.js/.test(e)), 'the entry beside it is still judged on its own');
+    }
+  }
+  // A missing name keeps its own finding.
+  const none = JSON.parse(JSON.stringify(sample));
+  none.webResources = [{ type: 'js', content: '// x' }];
+  assert.ok(validateAppSpec(none).errors.includes('a webResource is missing a name'));
+});
+
+// The two other findings a web resource entry can earn on its own: a type the platform has no web resource kind for, and an
+// entry that names nothing to upload.
+test('a web resource of an unknown type, or with no content to upload, is a finding that names it', () => {
+  const s = JSON.parse(JSON.stringify(sample));
+  s.webResources = [{ name: 'new_a.xyz', type: 'xyz', content: 'x' }, { name: 'new_b.js', type: 'js' }, { name: 'new_c.js', type: 'js', content: '// c' }];
+  const { errors } = validateAppSpec(s);
+  assert.ok(errors.some((e) => /^webResource new_a\.xyz: type must be one of \S+\|/.test(e)), JSON.stringify(errors));
+  assert.ok(errors.includes('webResource new_b.js: needs content, contentBase64, or contentPath'), JSON.stringify(errors));
+  assert.ok(!errors.some((e) => /new_c\.js/.test(e)), 'a complete entry earns neither');
+  assert.ok(!errors.some((e) => /new_a\.xyz: needs content|new_b\.js: type must/.test(e)), 'each entry earns only its own');
+});

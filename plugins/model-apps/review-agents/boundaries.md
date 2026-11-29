@@ -30,8 +30,10 @@ The diff touches `scripts/**/*.js` outside `scripts/tests/`, `hooks/**/*.js`, or
    cycle from a reader, not from the graph. Show the cycle it closes.
 5. **Duplication.** Does the change write a helper that already exists in `scripts/lib/` (path safety,
    flag validation, retry policy, output redaction, atomic writes)? Cite the existing one.
-6. **Vendored SDK boundary.** Does a new module require `scripts/vendor/cds-maker-sdk.cjs` directly
-   instead of through `scripts/lib/maker-sdk.js`?
+6. **Vendored SDK boundary.** Does a new module require the vendored bundle
+   (`scripts/vendor/cds-maker-sdk.v2.core.cjs` or its Node adapters) directly, instead of through
+   `scripts/lib/sdk-bundle.js`? A script makes its SDK through `scripts/lib/maker-sdk.js`;
+   `scripts/tests/maker-sdk.test.js` lists the modules that may load the bundle.
 7. **Engine rules** (when `engine/` changes). Can the module run with no Node globals? Does a test load it
    through `scripts/tests/helpers/bare-context.js`?
 8. **Baselines.** If a number in `scripts/tests/architecture-baselines/` went **up**, does the PR say

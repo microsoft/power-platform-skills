@@ -73,28 +73,30 @@ test('REAL BUNDLE: genpage.js add-to-app titles the entry in the same language �
   assert.deepStrictEqual(titlesOf(app.state.publishedXml, OTHER), [['1031', 'Uebersicht']]);
 });
 
-test('REAL BUNDLE: a placement the upload could not make because the environment\'s languages could not be read is completed by running it again — and the completion titles the entry in German too', async () => {
+// A create that places its page reads the base language before it writes anything — the titles its name is checked against are read in it (lib/page-name-taken.js) —
+// so languages that cannot be read stop it with nothing made, and the same command, run again once they can be read, makes the page and titles its entry in German.
+test('REAL BUNDLE: a create the upload could not place because the environment\'s languages could not be read writes nothing, and running it again creates the page and titles the entry in German', async () => {
   const { server, app, makeBackend } = germanEnvironment();
   const file = codeFile();
-  // The page is written and published; the placement then needs the language, and the read of it fails.
   server.failOn = (method, requestPath) => (/^\/organizations\?\$select=languagecode/.test(requestPath) ? 503 : undefined);
+  const pagesBefore = server.state.projects.size;
   const first = await upload(uploadArgs(file), { makeGenpageSdk: makeBackend, emit });
   assert.strictEqual(first.ok, false, JSON.stringify(first));
-  assert.match(first.error, /was created and published, but its placement in app .*'s navigation is unfinished: the environment's base language, which the entry's title is written in, could not be read \(HTTP 503 from .*languagecode.*\); no other language is assumed in its place\. This run changed nothing in the app's navigation\. /);
-  assert.match(first.error, /To finish it, run the same command again with --page-id \S+ added and nothing else changed.*node scripts\/genpage\.js add-to-app .*--page-id /, 'the way on is named');
-  assert.doesNotMatch(first.error, /NOT added|did not look at|saved navigation/, 'nothing is said about the navigation that this run did not learn');
-  assert.ok(!('saved' in first), 'and it is not reported as a placement that was saved: on a first attempt there is no entry to have been');
-  assert.ok(first.pageId, 'the id is reported, so the page can be completed');
-  assert.deepStrictEqual(server.published, [first.pageId], 'the page is published');
-  assert.ok(!app.state.xml.toLowerCase().includes(first.pageId), 'and the navigation was not written with a title in another language');
-  assert.strictEqual(readMarker(file).unfinished, 'place');
+  assert.strictEqual(first.code, 'page-names-unreadable');
+  assert.match(first.error, /^nothing was written: the environment's base language, which the titles of the pages in app .*'s navigation are read in to check the new page's name against them, could not be read \(HTTP 503 from .*languagecode.*\)\. Run the same command again once it can be read\.$/);
+  assert.ok(!('pageId' in first), 'no page was made, so none is named');
+  assert.strictEqual(server.state.projects.size, pagesBefore, 'no page');
+  assert.deepStrictEqual(server.published, [], 'nothing published');
+  assert.deepStrictEqual(app.state.writes, [], 'and the navigation was not written');
+  assert.strictEqual(readMarker(file), null, 'nothing is unfinished');
 
-  // The advice, as given: the same command with --page-id added.
+  // The advice, as given: the same command again.
   server.failOn = undefined;
-  const second = await upload([...uploadArgs(file), '--page-id', first.pageId], { makeGenpageSdk: makeBackend, emit });
+  const second = await upload(uploadArgs(file), { makeGenpageSdk: makeBackend, emit });
   assert.strictEqual(second.ok, true, JSON.stringify(second));
   assert.strictEqual(second.addedToSitemap, true);
-  assert.deepStrictEqual(titlesOf(app.state.publishedXml, first.pageId), [['1031', 'Uebersicht']], 'the completion titled the entry in the base language');
+  assert.deepStrictEqual(titlesOf(app.state.publishedXml, second.pageId), [['1031', 'Uebersicht']], 'the entry is titled in the base language');
+  assert.strictEqual(server.state.projects.size, pagesBefore + 1, 'one page');
   assert.strictEqual(readMarker(file).unfinished, undefined, 'finished');
 });
 

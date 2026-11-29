@@ -14,8 +14,6 @@ const SUPPORT_CODES = Object.freeze({
   NOT_TEXT: 'SUPPORT_NOT_TEXT',
   // A named mode or option the helper does not know.
   BAD_OPTION: 'SUPPORT_BAD_OPTION',
-  // A GUID that is not 8-4-4-4-12 hexadecimal digits.
-  NOT_GUID: 'SUPPORT_NOT_GUID',
   // logical-path: a name the POSIX or the portable confinement check refuses (details.reason says which rule).
   BAD_LOGICAL_PATH: 'SUPPORT_BAD_LOGICAL_PATH',
   // clone: a value that is not plain data (a function, a symbol, undefined, a class instance, an accessor, a hole …).

@@ -2,7 +2,7 @@
 // The folder graph of plugins/model-apps/engine/: every engine module sits in a tier, and requires go down only —
 //   operations -> families (build, verify, read, teardown, data) -> features -> state | gates -> transport -> context
 //   -> contract | codec | support | ports
-// The folders outside that list (profiles, compat, pages, journal) and each file at the engine root have a written rule
+// The folders outside that list (profiles, compat, pages) and each file at the engine root have a written rule
 // of their own. The check rejects an upward require, a module that reaches what its folder may not require through any
 // chain of requires, a cycle between engine modules, a require between two families, between state and gates or
 // between two folders of the lowest tier (other than contract, codec or ports requiring support, the leaf) unless that
@@ -31,7 +31,7 @@ const found = (root, options) => arch.checkEngineGraph(root, options).map((v) =>
 const CLEAN = {
   'engine/index.js': "require('./operations/run'); require('./profiles'); require('./errors'); require('./compat/sdk');",
   'engine/errors.js': '',
-  'engine/operations/run.js': "require('../build/b'); require('../journal/j');",
+  'engine/operations/run.js': "require('../build/b'); require('../pages/q');",
   'engine/build/b.js': "require('../features/forms/f'); require('../pages/p');",
   'engine/features/forms/f.js': "require('../../state/s'); require('../../gates/g');",
   'engine/state/s.js': "require('../transport/t');",
@@ -43,8 +43,8 @@ const CLEAN = {
   'engine/codec/z.js': '',
   'engine/support/u.js': '',
   'engine/ports/p.js': '',
-  'engine/journal/j.js': "require('../contract/k'); require('../ports/p'); require('../support/u');",
   'engine/pages/p.js': "require('../support/u');",
+  'engine/pages/q.js': "require('../support/u');",
   'engine/profiles/index.js': "require('./local.json');",
   'engine/profiles/local.json': '{}',
   'engine/compat/sdk.js': '',
@@ -88,8 +88,8 @@ test('planted: a module that reaches upward through a chain of requires is rejec
   const violations = arch.checkEngineGraph(root);
   assert.deepEqual(violations.map((v) => `${v.group} ${v.key}`), [
     'reaches engine/context/c.js -> engine/transport/t.js',
-    'reaches engine/journal/j.js -> engine/transport/t.js',
     'reaches engine/pages/p.js -> engine/transport/t.js',
+    'reaches engine/pages/q.js -> engine/transport/t.js',
     'upward engine/support/u.js -> engine/transport/t.js',
   ]);
   assert.match(violations[0].message, /engine\/context\/c\.js -> engine\/support\/u\.js -> engine\/transport\/t\.js/);
@@ -142,7 +142,7 @@ test('planted: a require between two families, between state and gates, or betwe
 
 test('in the lowest tier, contract, codec and ports may require support, and support requires only support', () => {
   // support is the true leaf: the hashes, encodings and text helpers the other lowest folders build on. A require into
-  // it from contract, codec or ports passes, and so does every reach through one (context and journal reach support).
+  // it from contract, codec or ports passes, and so does every reach through one (context and pages reach support).
   const root = tree({
     ...CLEAN,
     'engine/contract/k2.js': "require('../support/u');",
@@ -185,18 +185,19 @@ test('planted: a folder or a root file with no rule fails, and so does a require
 test('the side folders and root files hold to their written rules', () => {
   const root = tree({
     ...CLEAN,
-    'engine/features/forms/f3.js': "require('../../profiles'); require('../../journal/j'); require('../../compat/sdk');",
-    'engine/journal/j.js': "require('../transport/t');",
+    'engine/features/forms/f3.js': "require('../../profiles'); require('../../compat/sdk');",
+    'engine/state/s3.js': "require('../pages/q');",
+    'engine/pages/p3.js': "require('../transport/t');",
     'engine/profiles/index.js': "require('../support/u');",
     'engine/policy.js': "require('./errors'); require('./index');",
   });
   assert.deepEqual(found(root), [
     'forbidden engine/features/forms/f3.js -> engine/compat/sdk.js',
-    'forbidden engine/features/forms/f3.js -> engine/journal/j.js',
     'forbidden engine/features/forms/f3.js -> engine/profiles/index.js',
-    'forbidden engine/journal/j.js -> engine/transport/t.js',
+    'forbidden engine/pages/p3.js -> engine/transport/t.js',
     'forbidden engine/policy.js -> engine/index.js',
     'forbidden engine/profiles/index.js -> engine/support/u.js',
+    'forbidden engine/state/s3.js -> engine/pages/q.js',
   ]);
 });
 
