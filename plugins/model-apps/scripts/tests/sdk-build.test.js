@@ -6711,6 +6711,68 @@ test('ai-features phase: with --publish, an app publish that FAILS twice leaves 
   assert.deepStrictEqual(r.created.ai.appFeatures.pendingPublish, ['formFill']);
 });
 
+// The SDK's ConnectionError for an app publish the customization lock refused:
+//   HTTP 429 from https://x/api/data/v9.2/PublishXml: Cannot start the requested operation [PublishXml] because there is another [EntityCustomization] running at this moment.
+const lockedPublish = () => ({ kind: 'failed', error: new (require('../lib/maker-sdk.js').ConnectionError)('https://x/api/data/v9.2/PublishXml', 429, 'Cannot start the requested operation [PublishXml] because there is another [EntityCustomization] running at this moment.', { error: { code: '0x80071151', message: 'Cannot start the requested operation [PublishXml] because there is another [EntityCustomization] running at this moment.' } }) });
+test('publish phase: an app publish the customization lock refused leaves the build incomplete and names the lock; any other refusal, or a later publish that answers, does not', async () => {
+  // It is not sent again (a lock's 429 is not proven unsent), so the runtime keeps serving the old copy: the run must not read as done.
+  for (const [label, answers, incomplete] of [['locked', [lockedPublish], true], ['refused otherwise', [failedPublish], false], ['locked, then published by the ai-features pass', [lockedPublish, verifiedPublish], false]]) {
+    const { sdk, calls } = withAiResults([pendingResult(['formFill'])]);
+    withOverrideRow(sdk, [{ value: '2' }]);
+    withAppPublishes(sdk, calls, answers);
+    const halt = await runSdkBuild(aiProblemSpec(), { sdk, apply: true, publish: true, phases: ['app-shell', 'ai-features', 'publish'], warn: () => undefined }).then(() => null, (e) => e);
+    const locked = ((halt && halt.incomplete) || []).filter((e) => e.phase === 'publish' && /customization lock/.test(e.message));
+    assert.strictEqual(locked.length, incomplete ? 1 : 0, `${label}: ${halt && halt.message}`);
+    if (incomplete) assert.strictEqual(halt.code, 'APP_PUBLISH_LOCKED');
+    if (incomplete) assert.match(locked[0].message, /: its publish was refused \(the customization lock was held: HTTP 429 0x80071151, another \[EntityCustomization\] was running\); the change is saved .*re-run the build to publish it$/);
+  }
+});
+
+// Every publish of the app is read the same way, whichever step sent it: the lock's refusal is kept, and only an answer that shows the service took a publish
+// (submitted, verified, unverifiable) clears it. Any other answer proves nothing, so it clears nothing.
+const lockedIncomplete = async (spec, opts) => {
+  const halt = await runSdkBuild(spec, { warn: () => undefined, ...opts }).then(() => null, (e) => e);
+  return ((halt && halt.incomplete) || []).filter((e) => e.code === 'APP_PUBLISH_LOCKED' && /: its publish was refused \(the customization lock was held: HTTP 429 0x80071151/.test(e.message));
+};
+test('app publish: the lock refusal is kept from the app-shell, pages and ai-features publishes too, and is cleared only by a publish the service took', async () => {
+  for (const [label, answers, count] of [['app-shell', [lockedPublish], 1], ['app-shell, then taken', [lockedPublish, verifiedPublish], 0]]) {
+    const { sdk, calls } = mockSdk({ artifactsExist: true });
+    withAppPublishes(sdk, calls, answers);
+    const phases = label === 'app-shell' ? appShellPhases : [...appShellPhases, 'publish'];
+    assert.strictEqual((await lockedIncomplete(makeSpec(), { sdk, apply: true, publish: phases.includes('publish'), phases })).length, count, label);
+  }
+  for (const [label, answers, count] of [['ai-features alone', [lockedPublish], 1], ['refused otherwise, then locked by the ai-features pass', [failedPublish, lockedPublish], 1], ['locked, then answered with no publish kind', [lockedPublish, () => ({ kind: 'notRequested' })], 1]]) {
+    const { sdk, calls } = withAiResults([pendingResult(['formFill'])]);
+    withOverrideRow(sdk, [{ value: '2' }]);
+    withAppPublishes(sdk, calls, answers);
+    const phases = label === 'ai-features alone' ? ['app-shell', 'ai-features'] : ['app-shell', 'ai-features', 'publish'];
+    assert.strictEqual((await lockedIncomplete(aiProblemSpec(), { sdk, apply: true, publish: phases.includes('publish'), phases })).length, count, label);
+  }
+  const spec = makeSpec();
+  spec.pages = [{ name: 'Overview', codeFile: 'o.tsx', prompt: 'kpis', dataSources: ['new_customer'] }];
+  spec.appShell.areas[0].groups[0].subAreas.push({ page: 'Overview', title: 'Overview' });
+  const appDir = stagePages(spec.pages);
+  try {
+    const { sdk, calls } = mockSdk();
+    withAppPublishes(sdk, calls, [lockedPublish]);
+    const genpageCli = { enumerateEnv: async () => ({ ok: true, ids: [], pages: [] }), upload: async () => ({ pageId: 'gp-1' }) };
+    assert.strictEqual((await lockedIncomplete(spec, { sdk, apply: true, env: 'https://x', appDir, genpageCli, phases: ['solution', 'data-model', 'app-shell', 'pages'] })).length, 1, 'pages');
+  } finally { fs.rmSync(appDir, { recursive: true, force: true }); }
+});
+
+// A table publish the lock refused says so like the app's: in the publish phase it leaves the build incomplete (not a warning and exit 0), and
+// before the app is written its halt names the lock.
+test('table publish: a refusal by the customization lock names the lock, and in the publish phase leaves the build incomplete', async () => {
+  const { sdk, calls } = mockSdk();
+  sdk.publishArtifact = async (type, id) => { calls.push({ name: 'publishArtifact', args: [type, id] }); return { type, id, shipped: type === 'app', publish: type === 'app' ? verifiedPublish() : lockedPublish() }; };
+  const halt = await runSdkBuild(makeSpec(), { sdk, apply: true, publish: true, warn: () => undefined }).then(() => null, (e) => e);
+  const locked = ((halt && halt.incomplete) || []).filter((e) => e.code === 'TABLE_PUBLISH_LOCKED');
+  assert.ok(locked.length > 0, halt ? halt.message : 'the build ended as done');
+  for (const e of locked) assert.match(e.message, /^table \S+: its publish was refused \(the customization lock was held: HTTP 429 0x80071151, another \[EntityCustomization\] was running\); the change is saved .*re-run the build to publish it$/);
+  const before = require('../lib/sdk-build.js').reconciledPublishHalt([{ target: ['form', 'form-1', 'form Customer'], error: lockedPublish().error }]);
+  assert.match(before.message, /^publish form Customer FAILED before the app was written: .* \(the customization lock was held: HTTP 429 0x80071151, another \[EntityCustomization\] was running\) — the build stopped there/);
+});
+
 test('ai-features phase: with --publish, an UNVERIFIABLE app publish counts as published: the override is only proved, in either direction', async () => {
   // PublishXml answered 2xx; only the SDK's read-back was not possible. A second publish would add nothing, and the
   // proof — which reads the row where the runtime does — settles the verdict.

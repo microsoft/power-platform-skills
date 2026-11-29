@@ -39,8 +39,9 @@ test('a declared rule is found, created through the process API, read back and a
 });
 
 test('a declared process flow is created Draft by a plain POST, read back and activated once against the version it read', { skip }, () => {
+  // The third find asks whether another flow already holds the new flow's backing table.
   assert.deepEqual(workflowTraffic('bpf-new'), [
-    find, find, 'POST /workflows - 201',
+    find, find, find, 'POST /workflows - 201',
     find, `GET /workflows(${FLOW})? - 200`, find, `GET /workflows(${FLOW})? - 200`, `PATCH /workflows(${FLOW}) if-match 204`,
     find, find, `GET /workflows(${FLOW})? - 200`,
   ]);
