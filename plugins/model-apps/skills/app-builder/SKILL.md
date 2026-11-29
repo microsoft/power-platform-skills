@@ -742,7 +742,7 @@ writes it again when it no longer holds what the spec asks for. Every other publ
 does not compare the compiled page the service publishes), tables, forms, views, site maps, the app — keeps the
 ordinary short waits. When the build stops it says how often the publish was refused and how long it waited: run the
 same command again once that operation has finished. An app publish the lock refuses is not sent again (a refused publish is not proven
-to have changed nothing): the run finishes incomplete (`APP_PUBLISH_LOCKED`) and names the lock; the change is saved and
+to have changed nothing): the run finishes incomplete (`APP_PUBLISH_LOCKED`; a table's in the final publish, `TABLE_PUBLISH_LOCKED`) and names the lock; the change is saved and
 the old copy stays live until a re-run publishes it. If the build still **halts** (`BuildHalt`) on an
 unrecoverable error, surface it and ask the user how to proceed via `AskUserQuestion` (adjust the
 spec / cancel), then re-run. Everything is scoped to a dedicated unmanaged solution; **`--publish`

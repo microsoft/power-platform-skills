@@ -2818,7 +2818,7 @@ function createTablePublication({ observer = null, checked = !!observer, provisi
 // that decide a retry are the same.
 function reconciledPublishHalt(failed, { checked = false } = {}) {
   const names = failed.map(({ target }) => targetLabel(target)).join('; ');
-  const detail = failed.map(({ error }) => (checked ? serviceAnswerText(publishFailureFacts(error)) : (error && error.message) || 'refused')).join('; ');
+  const detail = failed.map(({ error }) => (checked ? serviceAnswerText(publishFailureFacts(error)) : (error && error.message) || 'refused') + lockRefusalText(error)).join('; ');
   const errors = failed.map(({ error }) => error);
   const final = errors.some((error) => retryPolicyFor(error) === RETRY.NEVER);
   const status = errors.map((error) => error && (error.statusCode || error.status)).find(isTransientStatus);
@@ -11071,11 +11071,11 @@ async function publishPhase(callInputs, attemptState) {
       // One the customization lock refused also leaves the build incomplete (end of the build): it is not sent again, since a lock's 429 is not proven unsent
       // (engine/transport/http-client.js), and the runtime serves the old copy. Every app publish is read so (app-shell, pages, ai-features); only one the service took clears it.
       noteAppPublishLock(result.skipped, appAnswer);
-      // publishTargets answers { appPublished, appResult, failed: [{ target, error }] }, `target` being the same array forTable
-      // made, listed only when the table's publish (and its one retry) was refused. Every table the port deferred is in perEntity
-      // (oweTablePublish put it in owed.tables), so a deferred table not in `failed` was published.
-      const refusedTables = new Map(publishedTargets.failed.map(({ target, error }) => [tableOfTarget.get(target), error]));
-      for (const logical of appPublication.deferred('table')) {
+      // publishTargets answers { appPublished, appResult, failed: [{ target, error }] }, `target` being the same array forTable made, listed only when the table's publish (and its one retry) was
+      // refused. Every table the port deferred is in perEntity (oweTablePublish put it in owed.tables), so a deferred one not in `failed` was published; any other one the lock refused is incomplete, as the app is.
+      const refusedTables = new Map(publishedTargets.failed.map(({ target, error }) => [tableOfTarget.get(target), error])); const deferredTables = appPublication.deferred('table');
+      for (const [logical, error] of refusedTables) if (logical && !deferredTables.includes(logical) && lockRefusalText(error)) markIncomplete({ phase: 'publish', code: 'TABLE_PUBLISH_LOCKED', message: `table ${logical}: its publish was refused${lockRefusalText(error)}; the change is saved and the runtime still serves the previously published copy; re-run the build to publish it` });
+      for (const logical of deferredTables) {
         // A table whose publish is withheld (owed.barrier) was left out of perEntity: it was not published.
         const withheld = owed.barrier.blocks(logical) || managedOut.withheld.includes(logical) ? { code: 'publication-withheld', message: `the publish of table ${logical} is withheld in this run` } : null;
         appPublication.noteScopePublished('table', logical, withheld ? { error: withheld } : refusedTables.has(logical) ? { error: refusedTables.get(logical) } : {});

@@ -6760,6 +6760,19 @@ test('app publish: the lock refusal is kept from the app-shell, pages and ai-fea
   } finally { fs.rmSync(appDir, { recursive: true, force: true }); }
 });
 
+// A table publish the lock refused says so like the app's: in the publish phase it leaves the build incomplete (not a warning and exit 0), and
+// before the app is written its halt names the lock.
+test('table publish: a refusal by the customization lock names the lock, and in the publish phase leaves the build incomplete', async () => {
+  const { sdk, calls } = mockSdk();
+  sdk.publishArtifact = async (type, id) => { calls.push({ name: 'publishArtifact', args: [type, id] }); return { type, id, shipped: type === 'app', publish: type === 'app' ? verifiedPublish() : lockedPublish() }; };
+  const halt = await runSdkBuild(makeSpec(), { sdk, apply: true, publish: true, warn: () => undefined }).then(() => null, (e) => e);
+  const locked = ((halt && halt.incomplete) || []).filter((e) => e.code === 'TABLE_PUBLISH_LOCKED');
+  assert.ok(locked.length > 0, halt ? halt.message : 'the build ended as done');
+  for (const e of locked) assert.match(e.message, /^table \S+: its publish was refused \(the customization lock was held: HTTP 429 0x80071151, another \[EntityCustomization\] was running\); the change is saved .*re-run the build to publish it$/);
+  const before = require('../lib/sdk-build.js').reconciledPublishHalt([{ target: ['form', 'form-1', 'form Customer'], error: lockedPublish().error }]);
+  assert.match(before.message, /^publish form Customer FAILED before the app was written: .* \(the customization lock was held: HTTP 429 0x80071151, another \[EntityCustomization\] was running\) — the build stopped there/);
+});
+
 test('ai-features phase: with --publish, an UNVERIFIABLE app publish counts as published: the override is only proved, in either direction', async () => {
   // PublishXml answered 2xx; only the SDK's read-back was not possible. A second publish would add nothing, and the
   // proof — which reads the row where the runtime does — settles the verdict.
