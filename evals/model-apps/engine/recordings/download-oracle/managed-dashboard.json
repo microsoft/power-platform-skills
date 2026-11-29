@@ -1,0 +1,129 @@
+{
+  "case": "managed-dashboard",
+  "argv": [
+    "download-model-app.js",
+    "--env",
+    "https://contoso.crm.dynamics.com",
+    "--app",
+    "<app>",
+    "--out",
+    "out",
+    "--include-managed",
+    "--managed-manifest",
+    "<store>"
+  ],
+  "exit": 0,
+  "stdout": "{\"ok\":true,\"spec\":\"<work>/out/app-spec.json\",\"pages\":0,\"entities\":1,\"webResources\":0,\"droppedSubareas\":0,\"notRoundTripped\":{\"classes\":[{\"kind\":\"forms\",\"count\":1,\"label\":\"form\"},{\"kind\":\"views\",\"count\":2,\"label\":\"view\"}],\"total\":3,\"entities\":[{\"entity\":\"contoso_item\",\"forms\":[\"Information\"],\"views\":[\"Active Items\",\"Inactive Items\"],\"charts\":[],\"commands\":[],\"businessRules\":[]}]},\"managedForms\":{\"restored\":[],\"stale\":[]},\"managedDashboards\":{\"restored\":[\"status board\"],\"stale\":[]},\"managedRules\":{\"restored\":[],\"stale\":[]},\"managedBpfs\":{\"restored\":[],\"stale\":[]}}\n",
+  "stderr": "NOTE: this download does not reconstruct forms[], views[] — 1 form, 2 views on 1 table(s) are absent from the rebuildable spec.\n  They are NOT lost: every one is listed under `descriptionInventory` in app-spec.json, and they remain on the deployed app.\n  Rebuilding into THIS environment leaves them untouched. Rebuilding into a DIFFERENT environment will NOT recreate them —\n  re-declare the ones you need in forms[], views[], or copy them with a solution export.\n    contoso_item — forms: Information; views: Active Items, Inactive Items\nWARNING: set minimumPluginVersion to '2.21.0' or newer when using reconcile: \"declared\", a view's viewId or linkEntities, a chart title, command keys or rowId, or quickFind — older plugins ignore or reject these fields\n",
+  "files": {
+    "out/": {
+      "folder": true
+    },
+    "out/.maker-workspace/": {
+      "folder": true
+    },
+    "out/.maker-workspace/last-applied.json": {
+      "text": "{\"solution\":{\"uniqueName\":\"ContosoManaged\",\"publisherPrefix\":\"contoso\",\"displayName\":\"Contoso Managed\"},\"app\":{\"name\":\"Managed\",\"description\":\"\",\"uniqueName\":\"contoso_managed\",\"headerNavigationRefresh\":true},\"entities\":[{\"schemaName\":\"contoso_item\",\"displayName\":\"Item\",\"primaryAttribute\":{\"schemaName\":\"contoso_name\",\"displayName\":\"Name\",\"maxLength\":100},\"columns\":[{\"schemaName\":\"contoso_kind\",\"displayName\":\"Kind\",\"type\":\"Choice\",\"options\":[\"A\",\"B\"]},{\"schemaName\":\"contoso_notes\",\"displayName\":\"Notes\",\"type\":\"Memo\"}],\"existing\":true}],\"relationships\":[],\"webResources\":[],\"views\":[],\"charts\":[],\"forms\":[],\"commands\":[],\"dashboards\":[{\"reconcile\":\"declared\",\"name\":\"Status board\",\"tiles\":[{\"key\":\"status\",\"type\":\"iframe\",\"name\":\"Status\",\"url\":\"https://contoso.example/status\",\"componentId\":\"9fc97c6e-ce2a-52f7-a467-fb196009f88e\"}],\"dashboardId\":\"7802f7a5-9ea6-5169-8b6f-9a58b090f0e7\"}],\"pages\":[],\"appShell\":{\"areas\":[{\"label\":\"Work\",\"groups\":[{\"label\":\"Records\",\"subAreas\":[{\"title\":\"Items\",\"entity\":\"contoso_item\"}]}]}]},\"descriptionInventory\":{\"views\":[{\"id\":\"00000000-0000-4000-8000-0000000008c7\",\"name\":\"Active Items\",\"entity\":\"contoso_item\"},{\"id\":\"00000000-0000-4000-8000-0000000008c8\",\"name\":\"Inactive Items\",\"entity\":\"contoso_item\"}],\"forms\":[{\"id\":\"00000000-0000-4000-8000-0000000008d2\",\"name\":\"Information\",\"entity\":\"contoso_item\",\"description\":\"A form for this entity.\"}]},\"schemaVersion\":2,\"__environment\":\"https://contoso.crm.dynamics.com\",\"__appUniqueName\":\"contoso_managed\",\"__deployedIds\":{\"dashboards\":{\"Status board\":\"7802f7a5-9ea6-5169-8b6f-9a58b090f0e7\"},\"pages\":{}}}"
+    },
+    "out/app-spec.json": {
+      "text": "{\n  \"solution\": {\n    \"uniqueName\": \"ContosoManaged\",\n    \"publisherPrefix\": \"contoso\",\n    \"displayName\": \"Contoso Managed\"\n  },\n  \"app\": {\n    \"name\": \"Managed\",\n    \"description\": \"\",\n    \"uniqueName\": \"contoso_managed\",\n    \"headerNavigationRefresh\": true\n  },\n  \"entities\": [\n    {\n      \"schemaName\": \"contoso_item\",\n      \"displayName\": \"Item\",\n      \"primaryAttribute\": {\n        \"schemaName\": \"contoso_name\",\n        \"displayName\": \"Name\",\n        \"maxLength\": 100\n      },\n      \"columns\": [\n        {\n          \"schemaName\": \"contoso_kind\",\n          \"displayName\": \"Kind\",\n          \"type\": \"Choice\",\n          \"options\": [\n            \"A\",\n            \"B\"\n          ]\n        },\n        {\n          \"schemaName\": \"contoso_notes\",\n          \"displayName\": \"Notes\",\n          \"type\": \"Memo\"\n        }\n      ],\n      \"existing\": true\n    }\n  ],\n  \"relationships\": [],\n  \"webResources\": [],\n  \"views\": [],\n  \"charts\": [],\n  \"forms\": [],\n  \"commands\": [],\n  \"dashboards\": [\n    {\n      \"reconcile\": \"declared\",\n      \"name\": \"Status board\",\n      \"tiles\": [\n        {\n          \"key\": \"status\",\n          \"type\": \"iframe\",\n          \"name\": \"Status\",\n          \"url\": \"https://contoso.example/status\",\n          \"componentId\": \"9fc97c6e-ce2a-52f7-a467-fb196009f88e\"\n        }\n      ],\n      \"dashboardId\": \"7802f7a5-9ea6-5169-8b6f-9a58b090f0e7\"\n    }\n  ],\n  \"pages\": [],\n  \"appShell\": {\n    \"areas\": [\n      {\n        \"label\": \"Work\",\n        \"groups\": [\n          {\n            \"label\": \"Records\",\n            \"subAreas\": [\n              {\n                \"title\": \"Items\",\n                \"entity\": \"contoso_item\"\n              }\n            ]\n          }\n        ]\n      }\n    ]\n  },\n  \"descriptionInventory\": {\n    \"views\": [\n      {\n        \"id\": \"00000000-0000-4000-8000-0000000008c7\",\n        \"name\": \"Active Items\",\n        \"entity\": \"contoso_item\"\n      },\n      {\n        \"id\": \"00000000-0000-4000-8000-0000000008c8\",\n        \"name\": \"Inactive Items\",\n        \"entity\": \"contoso_item\"\n      }\n    ],\n    \"forms\": [\n      {\n        \"id\": \"00000000-0000-4000-8000-0000000008d2\",\n        \"name\": \"Information\",\n        \"entity\": \"contoso_item\",\n        \"description\": \"A form for this entity.\"\n      }\n    ]\n  }\n}"
+    },
+    "store/": {
+      "folder": true
+    },
+    "store/managed-bindings.6b668d27e0943df0ba4fb9c26709d37e429b97f0293ce5b3a96a030ac429838c.json": {
+      "text": "{\n  \"schemaVersion\": 1,\n  \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n  \"appUniqueName\": \"contoso_managed\",\n  \"solutionUniqueName\": \"ContosoManaged\",\n  \"revision\": 6,\n  \"groups\": [\n    {\n      \"family\": \"dashboard\",\n      \"key\": \"status board\",\n      \"generation\": \"00000000-0000-4000-8000-0000000008eb\",\n      \"previousGeneration\": null,\n      \"root\": {\n        \"kind\": \"dashboard\",\n        \"key\": \"status board\",\n        \"id\": \"7802f7a5-9ea6-5169-8b6f-9a58b090f0e7\"\n      },\n      \"proofSchema\": \"dashboard-v1\",\n      \"records\": [\n        {\n          \"formatVersion\": 1,\n          \"appUniqueName\": \"contoso_managed\",\n          \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n          \"kind\": \"dashboard-tile\",\n          \"key\": \"status board/status\",\n          \"id\": \"9fc97c6e-ce2a-52f7-a467-fb196009f88e\",\n          \"intentSha256\": \"483600247177db69aa89a7b4b9aeba3c58430f56da5cc141841b8c97e2af5e1e\",\n          \"partsSha256\": {\n            \"colspan\": \"6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b\",\n            \"name\": \"7eeef5d986492416cd588a4fe5069857e7dccf9adc3780e491a38674bfd7ea19\",\n            \"parameters/Url\": \"0e16f0a62007241073e9bf0b309b354f5b9f98c40f6189ec5eb54016868bbc8f\",\n            \"rowspan\": \"6b51d431df5d7f141cbececcf79edf3dd861c3b4069f0b11661a3eefacbba918\"\n          },\n          \"origin\": \"created\",\n          \"parentKey\": \"status board\"\n        },\n        {\n          \"formatVersion\": 1,\n          \"appUniqueName\": \"contoso_managed\",\n          \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n          \"kind\": \"dashboard\",\n          \"key\": \"status board\",\n          \"id\": \"7802f7a5-9ea6-5169-8b6f-9a58b090f0e7\",\n          \"intentSha256\": \"c654130ad25d9355c881fa2648592294b9d5c6c2948d927ac795203a90db3dde\",\n          \"partsSha256\": {\n            \"description\": \"12ae32cb1ec02d01eda3581b127c1fee3b0dc53572ed6baf239721a03d82e126\"\n          },\n          \"origin\": \"created\"\n        }\n      ],\n      \"proof\": {\n        \"savedSha256\": \"ba550e5473b51745440031ffc6adb9049b18c26dd2d354a4e17c0f698500708b\",\n        \"semanticSha256\": \"f900ab3dede55cddb0b21cf01464733b284da673dd315a211b02669555ceb861\",\n        \"preservationSha256\": \"325af28ef38f9aa2834bbc35483876acf08d29c269d272d730389060ebaf686e\",\n        \"expectedChildrenSha256\": \"e7cc4fddca8041063257836fd5ed08a8d4344ee8d7f20c881151b865e514f40e\"\n      },\n      \"consumerState\": {\n        \"tiles\": {\n          \"status board/status\": {\n            \"id\": \"9fc97c6e-ce2a-52f7-a467-fb196009f88e\",\n            \"type\": \"iframe\",\n            \"cell\": \"afcf08b1-fbb8-5625-a7dd-1a7bef817c4c\",\n            \"section\": \"bbee087e-8b2d-55ec-9ccf-8d8cd661f3da\",\n            \"tab\": \"830fbfba-616d-5882-b943-cbf0c43348a8\"\n          }\n        },\n        \"seedIds\": [\n          \"830fbfba-616d-5882-b943-cbf0c43348a8\",\n          \"bbee087e-8b2d-55ec-9ccf-8d8cd661f3da\"\n        ]\n      },\n      \"originalDeclaration\": {\n        \"reconcile\": \"declared\",\n        \"name\": \"Status board\",\n        \"tiles\": [\n          {\n            \"key\": \"status\",\n            \"type\": \"iframe\",\n            \"name\": \"Status\",\n            \"url\": \"https://contoso.example/status\"\n          }\n        ]\n      },\n      \"publication\": {\n        \"scope\": {\n          \"type\": \"dashboard\",\n          \"id\": \"7802f7a5-9ea6-5169-8b6f-9a58b090f0e7\"\n        },\n        \"state\": \"confirmed\",\n        \"desiredSha256\": \"ba550e5473b51745440031ffc6adb9049b18c26dd2d354a4e17c0f698500708b\",\n        \"dispatchToken\": \"00000000-0000-4000-8000-0000000008ec\"\n      }\n    }\n  ],\n  \"attempts\": [],\n  \"workflowEffects\": []\n}\n"
+    }
+  },
+  "headerSets": {
+    "h1": [
+      "Authorization: Bearer <token>",
+      "Accept: application/json",
+      "OData-MaxVersion: 4.0",
+      "OData-Version: 4.0",
+      "Host: 127.0.0.1:<port>",
+      "Connection: keep-alive"
+    ],
+    "h2": [
+      "Authorization: Bearer <token>",
+      "Accept: application/json",
+      "OData-MaxVersion: 4.0",
+      "OData-Version: 4.0",
+      "Consistency: Strong",
+      "Host: 127.0.0.1:<port>",
+      "Connection: keep-alive"
+    ]
+  },
+  "requests": [
+    "GET https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.2/organizations?$select=languagecode&$top=1 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid&$filter=uniquename%20eq%20%27contoso_managed%27&$top=1 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=uniquename&$filter=appmoduleid%20eq%2000000000-0000-4000-8000-0000000008f0&$top=1 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodules(00000000-0000-4000-8000-0000000008f0)?$select=appmoduleid [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2000000000-0000-4000-8000-0000000008f0&$top=1 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2000000000-0000-4000-8000-0000000008f0 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%2000000000-0000-4000-8000-0000000008f1%20and%20componenttype%20eq%2062 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps(00000000-0000-4000-8000-0000000008f2)?$select=sitemapid [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapname%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%2000000000-0000-4000-8000-0000000008f2&$top=1 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2000000000-0000-4000-8000-0000000008f0 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%2000000000-0000-4000-8000-0000000008f1%20and%20componenttype%20eq%2062 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid%20eq%2000000000-0000-4000-8000-0000000008f0 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%2000000000-0000-4000-8000-0000000008f1%20and%20componenttype%20eq%201 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(00000000-0000-4000-8000-000000000879)?$select=LogicalName,IsCustomEntity [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%2000000000-0000-4000-8000-0000000008f1%20and%20componenttype%20eq%2026 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid%2Creturnedtypecode&$filter=savedqueryid%20eq%2000000000-0000-4000-8000-0000000008c7%20or%20savedqueryid%20eq%2000000000-0000-4000-8000-0000000008c8 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%2000000000-0000-4000-8000-0000000008f1%20and%20componenttype%20eq%2059 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%2000000000-0000-4000-8000-0000000008f1%20and%20componenttype%20eq%2060 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='systemform')?$select=EntitySetName [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/systemforms?$select=formid%2Cobjecttypecode&$filter=formid%20eq%2000000000-0000-4000-8000-0000000008d2 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%2000000000-0000-4000-8000-0000000008f1%20and%20componenttype%20eq%2062&$top=1 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapxml,componentstate&$filter=sitemapid%20eq%2000000000-0000-4000-8000-0000000008f2 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')?$select=LogicalName%2CSchemaName%2CDisplayName%2CDescription%2CEntitySetName%2CIsCustomEntity%2CPrimaryNameAttribute%2CPrimaryIdAttribute%2CPrimaryImageAttribute&$expand=Attributes(%24select%3DLogicalName%2CDisplayName%2CDescription%2CAttributeType%2CAttributeTypeName%2CIsCustomAttribute%2CIsValidForUpdate%2CIsValidForRead%2CAttributeOf%2CIsSecured) [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions) [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions) [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions) [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions) [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName%2CTargets [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/OneToManyRelationships?$select=SchemaName%2CReferencingEntity%2CReferencingAttribute [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DTrueOption%2CFalseOption) [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/ManyToOneRelationships?$select=SchemaName%2CReferencedEntity%2CReferencedAttribute [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/ManyToManyRelationships?$select=SchemaName%2CEntity1LogicalName%2CEntity2LogicalName [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')?$select=LogicalName,Description,DisplayName,DisplayCollectionName,IconVectorName&$expand=Keys($select=SchemaName,DisplayName,KeyAttributes,IsManaged) [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/Attributes?$select=LogicalName,Description,DisplayName,IsLogical,AttributeOf,AttributeTypeName [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/Attributes/Microsoft.Dynamics.CRM.MoneyAttributeMetadata?$select=LogicalName,IsBaseCurrency,MinValue,MaxValue,Precision,PrecisionSource [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Name,DisplayName,IsGlobal,Options) [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Name,DisplayName,IsGlobal,Options) [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName,MaxLength,FormatName,AutoNumberFormat [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/Attributes/Microsoft.Dynamics.CRM.MemoAttributeMetadata?$select=LogicalName,MaxLength [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solutioncomponent')?$select=EntitySetName [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/solutioncomponents?$select=_solutionid_value&$filter=objectid%20eq%2000000000-0000-4000-8000-0000000008f0 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid%2Cuniquename%2Cfriendlyname%2Cismanaged%2Cdescription&$filter=solutionid%20eq%2000000000-0000-4000-8000-000000000878 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid%2Cuniquename%2Cfriendlyname%2Cversion%2Cismanaged&$expand=publisherid(%24select%3Dpublisherid%2Cuniquename%2Ccustomizationprefix%2Ccustomizationoptionvalueprefix)&$filter=uniquename%20eq%20%27ContosoManaged%27 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingEntity,ReferencingAttribute,IsCustomRelationship [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_item')/ManyToManyRelationships?$select=SchemaName,Entity1LogicalName,Entity2LogicalName,IsCustomRelationship [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='settingdefinition')?$select=EntitySetName [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/settingdefinitions?$select=settingdefinitionid%2Cuniquename&$filter=uniquename%20eq%20%27NewLookAlwaysOn%27%20or%20uniquename%20eq%20%27HeaderAndNavigationRefresh%27&$top=10 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appsetting')?$select=EntitySetName [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appsettings?$select=value%2C_settingdefinitionid_value&$filter=_parentappmoduleid_value%20eq%2000000000-0000-4000-8000-0000000008f0%20and%20(_settingdefinitionid_value%20eq%2000000000-0000-4000-8000-000000000874%20or%20_settingdefinitionid_value%20eq%2000000000-0000-4000-8000-000000000875)&$top=10 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid%2Cname%2Creturnedtypecode%2Cdescription&$filter=savedqueryid%20eq%2000000000-0000-4000-8000-0000000008c7%20or%20savedqueryid%20eq%2000000000-0000-4000-8000-0000000008c8 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/systemforms?$select=formid%2Cname%2Cobjecttypecode%2Cdescription%2Cformxml&$filter=formid%20eq%2000000000-0000-4000-8000-0000000008d2 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20%27ContosoManaged%27&$top=1 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/solutioncomponents?$select=objectid%2Ccomponenttype&$filter=_solutionid_value%20eq%2000000000-0000-4000-8000-000000000878%20and%20componenttype%20eq%2029 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value%20eq%2000000000-0000-4000-8000-000000000878%20and%20componenttype%20eq%209 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appaction')?$select=EntitySetName [h2]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appactions?$select=appactionid%2Cname%2Cbuttonlabeltext%2Ccontextvalue%2Ctype%2Cstatecode%2C_appmoduleid_value&$filter=ismanaged%20eq%20false%20and%20(contextvalue%20eq%20%27contoso_item%27) [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value%20eq%2000000000-0000-4000-8000-000000000878%20and%20componenttype%20eq%2070 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/systemforms?$select=formid,name,type,objecttypecode&$filter=formid%20eq%2000000000-0000-4000-8000-0000000008d2 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/systemforms?$select=formid,name,formactivationstate&$filter=objecttypecode%20eq%20%27contoso_item%27%20and%20type%20eq%202 [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/systemforms(7802f7a5-9ea6-5169-8b6f-9a58b090f0e7)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid%2Cname%2Cdescription%2Cformxml%2Ctype%2Cobjecttypecode%2Cistabletenabled%2Ciscustomizable%2Ccomponentstate%2Cversionnumber [h1]"
+  ],
+  "sockets": [
+    "67 × adapter GET contoso.crm.dynamics.com"
+  ]
+}
