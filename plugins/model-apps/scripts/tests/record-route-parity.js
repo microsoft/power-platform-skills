@@ -9,7 +9,7 @@
 // no class applied.
 // Nothing is written beside the committed recordings: each run lives in its own work folder, which is removed after it.
 //
-//   node scripts/tests/record-route-parity.js [--operation build|data|verify]… [--only <scenario>]… [--times <n>] [--named-ambient] [--work-dir <dir>]
+//   node scripts/tests/record-route-parity.js [--operation build|data|verify|plan]… [--only <scenario>]… [--times <n>] [--named-ambient] [--work-dir <dir>]
 const fs = require('node:fs');
 const path = require('node:path');
 const recorder = require('./helpers/route-oracle-recorder.js');
@@ -20,7 +20,7 @@ const { factsOnEngine, withoutSleeps, withoutWitness, witnessOf, witnessProblems
 const PRELOAD = path.join(__dirname, 'helpers', 'engine-route-preload.js');
 const AMBIENT = path.join(__dirname, 'helpers', 'ambient-parity-preload.js');
 const RECORDINGS = recordingsDir('route-oracle');
-const OPERATIONS = ['build', 'data', 'verify'];
+const OPERATIONS = ['build', 'data', 'verify', 'plan'];
 
 const scenarioModule = (operation) => path.join(SCENARIOS, operation, 'scenarios.js');
 const scenarioNames = (operation) => Object.keys(require(scenarioModule(operation)).scenarios);
@@ -254,7 +254,7 @@ function rerunOver(seeded, { today, engine }, work) {
 
 // The matrix a whole run covers, one row per committed scenario: a scenario module that lost or gained one is a different base,
 // not a smaller or larger run.
-const MATRIX = Object.freeze({ build: 76, data: 7, verify: 7 });
+const MATRIX = Object.freeze({ build: 76, data: 7, verify: 7, plan: 18 });
 const RUN_PASSES = new Set(['identical', 'allowed']);
 
 // One engine run of a scenario held to the committed recording and classified: the comparison is at the port entry (the like
@@ -340,8 +340,10 @@ async function runParity({ operations = OPERATIONS, only = [], times = 2, namedA
   }));
   const ordered = jobs.map((j) => rows.get(`${j.operation}/${j.scenario}`));
   if (ordered.some((r) => !r)) throw new Error('route parity: a scenario has no row');
-  // Dead entries are told only over the whole matrix: a slice leaves most entries nothing to absorb, and the named-ambient check applies no class.
-  const dead = namedAmbient || only.length || ordered.some((r) => !RUN_PASSES.has(r.class) && r.class !== 'difference') ? [] : deadEntries(entries, results);
+  // Dead entries are told only over the whole matrix: a slice (some scenarios, or some operations) leaves most entries nothing to absorb,
+  // and the named-ambient check applies no class.
+  const sliced = only.length || OPERATIONS.some((op) => !operations.includes(op));
+  const dead = namedAmbient || sliced || ordered.some((r) => !RUN_PASSES.has(r.class) && r.class !== 'difference') ? [] : deadEntries(entries, results);
   return { rows: ordered, dead, stopped: ordered.filter((r) => !RUN_PASSES.has(r.class)) };
 }
 
