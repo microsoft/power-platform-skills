@@ -1318,8 +1318,9 @@ Log the marker, the check result (`code`, `lines`, `deployedCopy`) and that `Cho
   --page-id '<page-id>' --file '<working-dir>/<file>.tsx' --output-file '<working-dir>/<file>.refresh.tsx'`. It writes nothing
   to the environment; it adds one comment line so the SDK compiles the page again. Show the user the one-line `diff`, get
   approval, then run the shared-page check from Edit Phase 6 (`edit-flow.md`) and upload the proposed file as an
-  ordinary update (above) only as that check allows. Never refresh pages in bulk: nothing proves which
-  compiler built a page. `COMPILER_REFRESH_MARKER_UNPROVEN` means the source already has the line — make a reviewed source change
+  ordinary update (above) only as that check allows: copy it over `<file>.tsx` and pass that file as `--code-file` —
+  the base marker sits beside `<file>.tsx`, so `<file>.refresh.tsx` itself is refused (`no-base`). Never refresh pages in
+  bulk: nothing proves which compiler built a page. `COMPILER_REFRESH_MARKER_UNPROVEN` means the source already has the line — make a reviewed source change
   instead; `COMPILER_REFRESH_BASE_MISMATCH` means download the page and review again.
 
 #### A new app: the first page, then the app, then the rest
