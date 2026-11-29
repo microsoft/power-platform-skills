@@ -72,6 +72,9 @@ Module._load = function witnessedLoad(request, parent, isMain) {
     counted.add(c.file);
     const real = exported[c.name];
     exported[c.name] = function countedConstruction(...args) { ambient[c.count] += 1; return real.apply(this, args); };
+    // The ambient host's frozen `{ make }` holds the real constructor, captured before this ran; the entry calls through it, so it is
+    // replaced by one over the counted constructor (the same object everywhere: no module has destructured it yet).
+    if (c.count === 'builds' && exported.ambientBuildHost) exported.ambientBuildHost = Object.freeze({ ...exported.ambientBuildHost, make: exported[c.name] });
   }
   if (selectorWrapped || typeof exported.selectBuildHost !== 'function' || fold(resolved) !== fold(SELECTOR)) return exported;
   selectorWrapped = true;
