@@ -33,10 +33,15 @@ const drifted = () => {
   s.forms[0].tabs[0].sections[0].fields = ['contoso_name', 'contoso_owner'];
   return { ...s, app: { ...s.app, description: 'Projects and owners' } };
 };
-// One edit each, for the preview of one artifact type.
-const formEdited = () => { const s = specs.appSpec(); s.forms[0].tabs[0].sections[0].fields = ['contoso_name', 'contoso_due']; return s; };
-const viewEdited = () => { const s = specs.appSpec(); s.views[0].columns = ['contoso_name', 'contoso_due']; return s; };
-const appEdited = () => { const s = specs.appSpec(); return { ...s, app: { ...s.app, description: 'Projects, edited' } }; };
+// What a preview can show (lib/sdk-build.js previewTargetOf): the build's own edit of a view it reuses — the spec's columns the
+// live view lacks and an explicit description (viewReconcileEdits only adds columns, so a column taken out of the spec changes
+// nothing) — and a chart it would create. A form or the app is reconciled only while the build runs, so it is listed as
+// `noTypedTarget`; preview-nothing shows that over the unchanged app.
+// The app built with two of the view's three columns; the spec then has all three and a description of its own.
+const viewNarrow = () => { const s = specs.appSpec(); s.views[0].columns = ['contoso_name', 'contoso_status']; return s; };
+const viewWidened = () => { const s = specs.appSpec(); s.views[0] = { ...s.views[0], description: 'Open projects and when they are due' }; return s; };
+// The built app, with a chart on its table added to the spec.
+const charted = () => ({ ...specs.appSpec(), charts: [{ entity: 'contoso_project', name: 'Projects by Status', chartType: 'Pie', groupBy: 'contoso_status', measure: 'count' }] });
 
 // Declared (managed whole) components together: a business rule, a main form and a dashboard on the rule's table.
 const declared = () => ({ ...specs.ruleSpec(), createIdentity: 'stable-v1', forms: specs.declaredFormSpec().forms, dashboards: specs.declaredDashboardSpec().dashboards });
@@ -97,14 +102,15 @@ const scenarios = {
     argv: [...PLAN, '--changed-only'],
     setup: org.setupSpec(specs.appSpec(), { prior: { argv: [...specs.PUBLISH, '--changed-only'] } }),
   }),
-  'preview-form': preview('a --preview-push dry run over the built app, the main form\'s fields edited', {
-    setup: org.setupSpec(formEdited(), { prior: { ...BUILT, spec: specs.appSpec() } }),
+  'preview-view-edit': preview('a --preview-push dry run over the built app, the spec\'s view given a column the live view lacks and a description', {
+    setup: org.setupSpec(viewWidened(), { prior: { ...BUILT, spec: viewNarrow() } }),
   }),
-  'preview-view': preview('a --preview-push dry run over the built app, the view\'s columns edited', {
-    setup: org.setupSpec(viewEdited(), { prior: { ...BUILT, spec: specs.appSpec() } }),
+  'preview-chart-create': preview('a --preview-push dry run over the built app, a chart on its table added to the spec', {
+    setup: org.setupSpec(charted(), { prior: { ...BUILT, spec: specs.appSpec() } }),
   }),
-  'preview-app': preview('a --preview-push dry run over the built app, the app\'s description edited', {
-    setup: org.setupSpec(appEdited(), { prior: { ...BUILT, spec: specs.appSpec() } }),
+  'plan-offline': plan('a dry run with --no-live-plan over the built app: the plan from the spec and the workspace alone, nothing sent', {
+    argv: [...PLAN, '--no-live-plan'],
+    setup: org.setupSpec(specs.appSpec(), { prior: BUILT }),
   }),
   'preview-nothing': preview('a --preview-push dry run over the built app, the spec unchanged: nothing to push', {
     setup: org.setupSpec(specs.appSpec(), { prior: BUILT }),
@@ -123,12 +129,12 @@ const scenarios = {
   'plan-unreachable': plan('a dry run whose environment cannot be reached: every try of every read fails before an answer', {
     setup: org.setupSpec(specs.appSpec()),
     answer: org.answerWith({ inject: UNREACHABLE }),
-    facts: [],
+    facts: [{ kind: 'end', status: 0 }],
   }),
   'plan-expired': plan('a dry run whose first read is answered 401 (an expired token)', {
     setup: org.setupSpec(specs.appSpec()),
     answer: org.answerWith({ inject: EXPIRED }),
-    facts: [],
+    facts: [{ kind: 'end', status: 0 }],
   }),
   'plan-throttled': plan('a dry run whose first read is answered 429 with Retry-After: the read waited for and sent again', {
     setup: org.setupSpec(specs.appSpec()),
