@@ -192,7 +192,7 @@ test('engine/support/ is a lowest layer: it requires only its own modules, and a
     'engine/contract/c.js': '',
     'engine/codec/z.js': '',
     'engine/pages/p.js': "require('../support/sha');",
-    'engine/journal/j.js': "require('../support/sha');",
+    'engine/ports/q.js': "require('../support/sha');",
   });
   assert.deepEqual(graphOf(root), ['forbidden engine/support/up.js:1', 'lateral engine/support/up.js:1', 'lateral engine/support/up.js:1']);
   assert.deepEqual(rulesOf(root), []);
@@ -224,14 +224,14 @@ test('engine/ports/ is a leaf: it requires only its own modules and engine/suppo
   const root = tree({
     'engine/ports/http.js': "require('./shape'); require('../support/bytes');",
     'engine/ports/shape.js': '',
-    'engine/ports/up.js': "require('../contract/c'); require('../codec/z'); require('../journal/j'); require('..');",
+    'engine/ports/up.js': "require('../contract/c'); require('../codec/z'); require('../pages/p'); require('..');",
     'engine/support/bytes.js': '',
     'engine/contract/c.js': '',
     'engine/codec/z.js': '',
-    'engine/journal/j.js': "require('../ports/shape');",
+    'engine/pages/p.js': "require('../support/bytes');",
     'engine/index.js': '',
   });
-  // ports -> journal is outside its rule, ports -> contract and ports -> codec are lateral, and the engine root is above it.
+  // ports -> pages is outside its rule, ports -> contract and ports -> codec are lateral, and the engine root is above it.
   assert.deepEqual(graphOf(root), ['forbidden engine/ports/up.js:1', 'lateral engine/ports/up.js:1', 'lateral engine/ports/up.js:1', 'upward engine/ports/up.js:1']);
   assert.deepEqual(rulesOf(root), []);
 });
