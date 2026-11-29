@@ -879,15 +879,15 @@ async function settleDeclaredBpf(input, runFeature = null) {
     const backing = bpfUniqueName(flow.name);
     let holders;
     try {
-      holders = await sdk.queryRecords('workflow', { select: ['workflowid', 'name', 'primaryentity'], filter: bpfBackingFilter(backing), paginate: true });
+      holders = await sdk.queryRecords('workflow', { select: ['workflowid', 'name', 'primaryentity', 'businessprocesstype'], filter: bpfBackingFilter(backing), paginate: true });
     } catch (err) {
-      throw coded('create-identity-unverified', ` : whether another process flow holds its backing table ${backing} could not be read, so it is not created`, { cause: err });
+      throw coded('create-identity-unverified', `${label}: whether another process flow holds its backing table ${backing} could not be read, so it is not created`, { cause: err });
     }
-    if (!Array.isArray(holders)) throw coded('create-identity-unverified', ` : the read of its backing table ${backing} answered no list`);
+    if (!Array.isArray(holders)) throw coded('create-identity-unverified', `${label}: the read of its backing table ${backing} answered no list`);
     if (!holders.length) return;
-    const { workflowid, name, primaryentity } = holders[0]; // adoption finds a flow by name on this table, so only a holder here can be adopted
-    const adopt = lc(primaryentity) === table ? `, or name it "${name}" and approve adopt:bpf:${table}/${name} to manage that flow` : '';
-    throw coded('create-identity-conflict', ` : its backing table ${backing} is held by the process flow "${name}" on ${primaryentity} (${normalizeGuid(workflowid)}), ` +
+    const { workflowid, name, primaryentity, businessprocesstype } = holders[0]; // adoption finds a process flow (never a task flow, type 1) by name on this table
+    const kind = Number(businessprocesstype) === 1 ? 'task' : 'process', adopt = kind === 'process' && lc(primaryentity) === table ? `, or name it "${name}" and approve adopt:bpf:${table}/${name} to manage that flow` : '';
+    throw coded('create-identity-conflict', `${label}: its backing table ${backing} is held by the ${kind} flow "${name}" on ${primaryentity} (${normalizeGuid(workflowid)}), ` +
       `and a flow's backing table is named from its name alone; nothing is created. Give this flow a name that differs in more than case, spaces or punctuation${adopt}, or delete that flow first if it is no longer wanted`);
   }
 
