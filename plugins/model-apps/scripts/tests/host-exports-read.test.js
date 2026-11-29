@@ -15,6 +15,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+// The plugin's own lexer: blanks comments, strings, templates and regular expressions and keeps every offset, so text inside one
+// is never read as an export.
+const { blankLiterals } = require('../../engine/features/pages/source-literals.js');
 
 const PLUGIN_ROOT = path.resolve(__dirname, '..', '..');
 const REPO_ROOT = path.resolve(PLUGIN_ROOT, '..', '..');
@@ -37,9 +40,16 @@ function sourcesUnder(dir, out = []) {
 //     publicName: other.localName,
 //   };
 // Only the top level is split (a comma inside a nested bracket belongs to a value), and a key is what stands before its ':'.
-// Returns null for any other form — a spread, `exports.x =`, or no such object — so a module that stops ending this way is reported
-// rather than read as exporting nothing.
-function exportedNames(source) {
+// Returns null for any other form — a spread, no such object, or an export made beside it (OTHER_EXPORTS, or a second whole
+// assignment) — so a module that stops exporting this way is reported rather than read as exporting less than it does.
+const OTHER_EXPORTS = [
+  /\bmodule\s*\.\s*exports\s*(?:\.\s*[A-Za-z_$][\w$]*|\[[^\]]*\])\s*=(?!=)/, // module.exports.x = …   module.exports['x'] = …
+  /(?<![.\w$])exports\s*(?:\.\s*[A-Za-z_$][\w$]*|\[[^\]]*\])\s*=(?!=)/, // exports.x = …
+  /\bObject\s*\.\s*(?:assign|defineProperty|defineProperties)\s*\(\s*(?:module\s*\.\s*)?exports\b/, // Object.assign(module.exports, …)
+];
+function exportedNames(text) {
+  const source = blankLiterals(text);
+  if (OTHER_EXPORTS.some((form) => form.test(source)) || (source.match(/\bmodule\s*\.\s*exports\s*=(?!=)/g) || []).length !== 1) return null;
   const at = source.lastIndexOf('\nmodule.exports = {');
   if (at < 0) return null;
   const open = source.indexOf('{', at);
@@ -66,6 +76,14 @@ test('the reader of a module\'s exports takes shorthand, renamed and nested entr
   assert.equal(exportedNames("x();\nmodule.exports = { ...other, a };\n"), null);
   assert.equal(exportedNames("x();\nmodule.exports = make();\n"), null);
   assert.equal(exportedNames("x();\nexports.a = 1;\n"), null);
+  // An export made beside the closing object would not be among its keys, so the module is reported, not read short.
+  for (const beside of ['module.exports.b = 1;', "module.exports['b'] = 1;", 'exports.b = 1;', 'Object.assign(module.exports, { b });', "Object.defineProperty(module.exports, 'b', { value: 1 });"]) {
+    assert.equal(exportedNames(`const a = 1;\nmodule.exports = { a };\n${beside}\n`), null, beside);
+    assert.equal(exportedNames(`const a = 1;\n${beside}\nmodule.exports = { a };\n`), null, `${beside} before the object`);
+  }
+  assert.equal(exportedNames("module.exports = first;\nmodule.exports = { a };\n"), null, 'a second whole assignment');
+  // Text in a comment or a string is not an export, and a comparison is not an assignment.
+  assert.deepEqual(exportedNames("// module.exports.b = 1;\nconst s = 'module.exports.c = 1; exports.d = 2';\nif (module.exports.e === 1) s();\nmodule.exports = { a };\n"), ['a']);
 });
 
 test('every name a scripts/host module exports is read by another file of the plugin, of pcf or of the evaluation code', () => {
