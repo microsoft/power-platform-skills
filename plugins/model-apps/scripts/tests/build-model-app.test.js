@@ -1707,9 +1707,13 @@ test('collision gate: a non-interactive dry run of an existing app says the appl
   const unattended = await dryRun(true, { nonInteractive: true });
   assert.match(unattended, / An unattended apply \(--non-interactive\) will refuse: app 'new_supportdesk' already exists, and updating it needs --allow-destructive\. Pass that flag only when the maker has approved updating this app, or run the apply interactively\.$/, unattended);
   assert.doesNotMatch(unattended, /Re-run with --apply to execute/);
-  for (const [app, opts] of [[true, {}], [true, { nonInteractive: true, allowDestructive: true }], [false, { nonInteractive: true }]]) {
+  for (const [app, opts] of [[true, {}], [true, { nonInteractive: true, allowDestructive: true }], [false, { nonInteractive: true }], [false, { nonInteractive: true, phases: require('../lib/stages.js').STAGES.data }]]) {
     assert.match(await dryRun(app, opts), /\. Re-run with --apply to execute\.$/, JSON.stringify({ app, opts }));
   }
+  // A --stage data run plans no app step, but its apply runs the same gate: the unattended dry run reads whether the app exists.
+  assert.match(await dryRun(true, { nonInteractive: true, phases: require('../lib/stages.js').STAGES.data }), / An unattended apply \(--non-interactive\) will refuse: app 'new_supportdesk' already exists/);
+  // A --changed-only apply that re-uploads page content only skips the gate, and only that apply can tell: the dry run says so, and does not over-predict.
+  assert.match(await dryRun(true, { nonInteractive: true, changedOnlyPlan: true }), / An unattended apply \(--non-interactive\) will refuse unless --changed-only finds that only page content changed \(that fast apply does not run this check\): app 'new_supportdesk' already exists, and updating it needs --allow-destructive\./);
 });
 test('destructive gate: build halts on a form-field removal without --allow-destructive', async () => {
   const { sdk, calls } = mockSdk();

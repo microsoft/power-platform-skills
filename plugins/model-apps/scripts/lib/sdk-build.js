@@ -3199,7 +3199,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
         emit({ phase: 'plan', status: 'warn', label: `live plan unavailable (${(err && err.message) || err}) — showing the spec-derived plan only`, n: 0, total: plan.length });
       }
     }
-    if (has('app-shell')) checkNavigationInPlan(plan, spec, { phases, changedOnly: opts.changedOnly, warn: opts.warn });
+    const appSeen = { reuse: true, create: false }[(plan.find((p) => p.key && p.key.kind === 'app') || {}).state]; if (has('app-shell')) checkNavigationInPlan(plan, spec, { phases, changedOnly: opts.changedOnly, warn: opts.warn }); // read before the check can mark the app line
     // A spec that embeds pages on forms, run with the forms phase but not the pages phase, is refused by the apply before anything is written
     // (requirePagesPhaseForEmbeds). The dry run says so on a line of its own after the forms, marked as checkNavigationInPlan marks a refused app.
     checkEmbedsPhaseInPlan(plan, spec, phases);
@@ -3248,7 +3248,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
         preview = { ok: false, allEvaluated: false, error: findingOf(err, 'PREVIEW_FAILED') };
       }
     }
-    const commandStatePlan = await planCommandStatesForDryRun(spec, opts, provision, has);
+    const commandStatePlan = await planCommandStatesForDryRun(spec, opts, provision, has), appExists = await appExistsForDryRun(appSeen, { spec, provision, ask: opts.probeAppExistence === true && canProbe && !has('app-shell') });
     return {
       ok: true,
       dryRun: true,
@@ -3257,7 +3257,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
       planItems: plan.map((p) => ({ phase: p.phase, label: p.label, ...(p.state ? { state: p.state } : {}), ...(p.stateWhy ? { stateWhy: p.stateWhy } : {}), ...(p.wouldHalt ? { wouldHalt: true } : {}),
         ...(p.op ? { op: p.op, destructive: p.destructive, description: p.description, publication: p.publication } : {}) })),
       ...(preview ? { pushPreview: preview } : {}),
-      ...(commandStatePlan ? { commandStatePlan } : {}),
+      ...(commandStatePlan ? { commandStatePlan } : {}), ...(appExists !== undefined ? { appExists } : {}),
     };
   }
 
@@ -11089,6 +11089,11 @@ async function publishPhase(callInputs, attemptState) {
     owed.paid = true;
     owed.tables.clear();
   }
+}
+// Whether a dry run's app exists: its app line says so; a run without the app step (--stage data) reads it only when the collision gate will ask (unattended).
+async function appExistsForDryRun(seen, { spec, provision, ask }) {
+  if (seen !== undefined || !ask) return seen;
+  try { return !!(await provision.findArtifact('app', { uniqueName: appUniqueName(spec) })); } catch { return undefined; }
 }
 
 module.exports = { ...require('./sdk-build-entry.js').entriesOver(runSdkBuild), BUILD_STEPS, driveBuildSteps, createCallInputs, createAttemptState, openBuildBindingGroups, protectedConfigurationInPlay, publishTargets, createTablePublication, partialEnrichment, settleOwedPublishes, collectOwedPublishes, settleOwedLengths, normalizeFormId, planFor, annotateLivePlan, previewTargetOf, previewItemsForPlan, resolvePhases, PHASES, BuildHalt, SDK_COLUMN_TYPE, viewDef, defaultViewColumns, subgridLabel, enrichesDefaultViews, dashboardsInSolution, findDashboardsByName, findPinnedDashboard, artifactIdentityQuery, resolveExistingFormId, FORM_TYPE_CODE, chartDef, dashboardTileOpts, dashboardComponent, compileFormIntent, formFieldLogicals, appDef, appUniqueName, applyAppAiDescription, haltOnUnpublishedAppHeader, pushAppHeader, commandsByEntity, commandDef, businessRuleDef, businessRuleFilter, bpfDef, bpfFilter, webResourceOpts, webResourceContentState, WEB_RESOURCE_KINDS, FORM_EVENTS, acquireAppPagesLease, personaRoleSpecFor, resolveRoleBusinessUnit, roleBuClause, roleGrantLabel, resolveRoleGrantTarget, existingAppSitemapIsWritten, pagesFirstRule, applyAppHeader, applyAppHeaderText, warnAppIconNotApplied, inspectBpfStages, applyBpfStages, refuseUnpushedAppCopy, assertAuthorizedSitemapRewrite, reconciledPublishHalt, COMMAND_DEFAULT_PARAMETERS };

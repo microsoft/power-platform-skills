@@ -909,7 +909,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
         apply: opts.apply,
         sampleData: opts.sampleData,
         publish: opts.publish,
-        livePlan: opts.livePlan,
+        livePlan: opts.livePlan, ...(!opts.apply && opts.nonInteractive === true && opts.allowDestructive !== true ? { probeAppExistence: true } : {}), // the collision gate's question, for a dry run
         phases: opts.phases,
         appDir: opts.appDir, // resolves web-resource `contentPath` relative to the app folder
         env: opts.env, // for the pages phase (its page backend is made for this environment)
@@ -1077,8 +1077,8 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
     if (unprobed) parts.push(`${unprobed} not probed`);
     if (removing) parts.push(removing);
     // A dry run does not invite an apply that would stop: a step marked to stop the build (the spec-only summary counts those too: with no live probe the navigation check can still refuse a spec), or the collision gate above, which refuses an unattended apply of an app that exists without --allow-destructive — a flag an unattended caller must not add on its own, so the remedy is named here, before the apply.
-    const refusing = !wouldHalt && opts.nonInteractive === true && opts.allowDestructive !== true && r.planItems.some((p) => p.phase === 'app-shell' && p.state === 'reuse');
-    const closing = wouldHalt ? 'Fix the steps marked ? above, then re-run with --apply to execute.' : refusing ? `An unattended apply (--non-interactive) will refuse: app '${appUniqueName(spec)}' already exists, and updating it needs --allow-destructive. Pass that flag only when the maker has approved updating this app, or run the apply interactively.` : 'Re-run with --apply to execute.';
+    const refusal = opts.nonInteractive === true && opts.allowDestructive !== true && r.appExists === true ? `An unattended apply (--non-interactive) will refuse${opts.changedOnlyPlan ? ' unless --changed-only finds that only page content changed (that fast apply does not run this check)' : ''}: app '${appUniqueName(spec)}' already exists, and updating it needs --allow-destructive. Pass that flag only when the maker has approved updating this app, or run the apply interactively.` : '';
+    const closing = wouldHalt ? `Fix the steps marked ? above, then re-run with --apply to execute.${refusal ? ` ${refusal}` : ''}` : refusal || 'Re-run with --apply to execute.';
     log(r.livePlan
       ? `\n▢ dry run — ${parts.join(', ')} (${r.planItems.length} steps). ${closing}`
       : `\n▢ dry run — ${r.planItems.length} steps, spec-only (no live probe; --no-live-plan)${wouldHalt ? `, ${wouldHalt} would stop the build` : ''}${removing ? `, ${removing}` : ''}. ${closing}`);
@@ -1954,7 +1954,7 @@ async function main() {
     env,
     workspaceDir,
     // --preview-push: only when given, so the options of a run without it are what they were.
-    ...(flags['preview-push'] === true ? { previewPush: true } : {}),
+    ...(flags['preview-push'] === true ? { previewPush: true } : {}), ...(changedOnly && flags.apply !== true ? { changedOnlyPlan: true } : {}), // a --changed-only dry run's apply may be the pages-only fast one
   };
   // An APPLY runs under the app's build lease from here to its result (lib/app-operation-lease.js): taken after the arguments, the spec and the
   // paths have been checked, and BEFORE the auth check, the language read, the SDK's workspace, the journal, the baseline and the snapshot — so a
