@@ -252,32 +252,77 @@ function pinDifferences(projection, pinned) {
   return out;
 }
 
-module.exports = { enumerateSdkCodes, pinnedProjection, pinDifferences, EnumerationError };
+/**
+ * Every difference between two code-table files ({ sdkCommit, codes }, build-v2.js codeListText), one line per difference, sorted by
+ * code after the commit: what `--check` here and build.js --check print.
+ */
+function codeTableDifferences(recorded, built) {
+  const out = [];
+  if (recorded.sdkCommit !== built.sdkCommit) out.push(`sdkCommit: recorded ${recorded.sdkCommit}, built ${built.sdkCommit}`);
+  const a = recorded.codes || {};
+  const b = built.codes || {};
+  for (const code of [...new Set([...Object.keys(a), ...Object.keys(b)])].sort()) {
+    if (!b[code]) out.push(`${code}: recorded, not built`);
+    else if (!a[code]) out.push(`${code}: built, not recorded`);
+    else if (!sameRow(a[code], b[code])) out.push(`${code}: the row differs`);
+  }
+  return out;
+}
 
-// Command line: `node sdk-codes.js --table <generated table .ts> --catalog <catalog folder> [--pin <engine/sdk-safe-codes.json>]`
-// prints the catalog findings and, with --pin, every difference from that pinned table; it exits 1 when there is either.
+module.exports = { enumerateSdkCodes, pinnedProjection, pinDifferences, codeTableDifferences, EnumerationError };
+
+// Command line:
+//   node sdk-codes.js --table <generated table .ts> --catalog <catalog folder> [--pin <engine/sdk-safe-codes.json>]
+//     prints the catalog findings and, with --pin, every difference from that pinned table; it exits 1 when there is either.
+//   node sdk-codes.js --check --sdk <checkout> --commit <commit> --table <path in it> --catalog <path in it> [--codes <file>]
+//     enumerates the two sources AS THEY ARE AT THE COMMIT (sdk-at-commit.js; the checkout is only read) and compares the result
+//     with a code-table file, by default the one the vendor build writes (build-v2.js CODES_TABLE); exits 1 on any difference.
 if (require.main === module) {
   const arg = (flag) => {
     const i = process.argv.indexOf(flag);
     return i > -1 ? process.argv[i + 1] : undefined;
   };
+  const check = process.argv.includes('--check');
   const tableFile = arg('--table');
   const catalogDir = arg('--catalog');
-  if (!tableFile || !catalogDir) {
+  if (!tableFile || !catalogDir || (check && (!arg('--sdk') || !arg('--commit')))) {
     require('../lib/output-redaction.js').makeWritesBlocking(process.stderr);
     console.error('Usage: node sdk-codes.js --table <the SDK\'s generated safe-error table .ts> --catalog <its error catalog folder> [--pin <pinned-table.json>]');
+    console.error('   or: node sdk-codes.js --check --sdk <checkout> --commit <commit> --table <path in the checkout> --catalog <path in the checkout> [--codes <code-table.json>]');
     process.exit(2);
   }
   // The build's own compiler when it is installed (npm install in this folder), else the one the plugin vendors.
   let ts;
   try { ts = require('typescript'); } catch { ts = require('../lib/typescript-compiler.js').loadVendoredTypeScript(); }
-  const { codes, findings } = enumerateSdkCodes({ tableFile, catalogDir, ts });
-  const thrown = Object.values(codes).filter((r) => r.thrown).length;
-  console.log(`${Object.keys(codes).length} codes (${thrown} thrown, ${Object.keys(codes).length - thrown} reported only)`);
-  for (const f of findings) console.log(`catalog: ${f.code}: ${f.finding}`);
-  const pin = arg('--pin');
-  const diffs = pin ? pinDifferences(pinnedProjection(codes), JSON.parse(fs.readFileSync(pin, 'utf8'))) : [];
-  for (const d of diffs) console.log(`pin: ${d}`);
-  if (pin && !diffs.length) console.log('pin: identical');
-  process.exitCode = findings.length || diffs.length ? 1 : 0;
+  if (check) {
+    const root = path.resolve(arg('--sdk'));
+    // Paths in the checkout, as git names them: relative, with '/'. An absolute path inside the checkout is accepted too.
+    const inRepo = (p) => (path.isAbsolute(p) ? path.relative(root, p) : p).split(path.sep).join('/');
+    const scratch = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'sdk-codes-at-'));
+    try {
+      const { commit } = require('./sdk-at-commit.js').materialise({
+        root, rev: arg('--commit'), dest: scratch, paths: [inRepo(tableFile), inRepo(catalogDir)],
+      });
+      const { codes, findings } = enumerateSdkCodes({ tableFile: path.join(scratch, inRepo(tableFile)), catalogDir: path.join(scratch, inRepo(catalogDir)), ts });
+      const codesFile = arg('--codes') || require('./build-v2.js').CODES_TABLE;
+      const diffs = codeTableDifferences(JSON.parse(fs.readFileSync(codesFile, 'utf8')), { sdkCommit: commit, codes });
+      console.log(`${Object.keys(codes).length} codes at ${commit}, compared with ${codesFile}`);
+      for (const f of findings) console.log(`catalog: ${f.code}: ${f.finding}`);
+      for (const d of diffs) console.log(`codes: ${d}`);
+      if (!diffs.length) console.log('codes: identical');
+      process.exitCode = findings.length || diffs.length ? 1 : 0;
+    } finally {
+      fs.rmSync(scratch, { recursive: true, force: true });
+    }
+  } else {
+    const { codes, findings } = enumerateSdkCodes({ tableFile, catalogDir, ts });
+    const thrown = Object.values(codes).filter((r) => r.thrown).length;
+    console.log(`${Object.keys(codes).length} codes (${thrown} thrown, ${Object.keys(codes).length - thrown} reported only)`);
+    for (const f of findings) console.log(`catalog: ${f.code}: ${f.finding}`);
+    const pin = arg('--pin');
+    const diffs = pin ? pinDifferences(pinnedProjection(codes), JSON.parse(fs.readFileSync(pin, 'utf8'))) : [];
+    for (const d of diffs) console.log(`pin: ${d}`);
+    if (pin && !diffs.length) console.log('pin: identical');
+    process.exitCode = findings.length || diffs.length ? 1 : 0;
+  }
 }

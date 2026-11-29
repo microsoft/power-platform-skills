@@ -8,7 +8,8 @@
 //   2. rollup-plugin-dts bundles them into ONE file, inlining every monorepo package so no specifier leaves the file;
 //   3. dts-hygiene.js strips every comment (the SDK's doc comments cite documents outside this repository) and refuses
 //      the output if any comment, external specifier, triple-slash directive or source map survives.
-// The emit directory (.dts-out, gitignored) is removed afterwards; nothing is written outside this folder and vendor/.
+// The emit directory (.dts-out, gitignored) is removed afterwards; nothing is written outside this folder and vendor/ (or the
+// outFile a caller names instead: build.js --out and --check).
 const fs = require('node:fs');
 const path = require('node:path');
 const { stripComments, dtsProblems, exportedNames } = require('./dts-hygiene.js');
@@ -91,7 +92,7 @@ async function bundleDeclarations(sdkRoot, folders, outFolder, sdkName) {
   return { code: output[0].code, conflicts: [...new Set(conflicts)], warnings };
 }
 
-async function buildDts({ sdkRoot, depsDir, sdkName }) {
+async function buildDts({ sdkRoot, depsDir, sdkName, outFile = DTS_FILE }) {
   const ts = require('typescript');
   const folders = rushFolders(sdkRoot);
   // The name is the key into the monorepo's project list; one the list does not have would otherwise fail as a path error.
@@ -106,9 +107,9 @@ async function buildDts({ sdkRoot, depsDir, sdkName }) {
     const text = stripComments(vts, bundled.code);
     const problems = dtsProblems(vts, text);
     if (problems.length) throw new Error(`REFUSING the declarations: ${problems.length} hygiene problem(s):\n  ${problems.slice(0, 20).join('\n  ')}`);
-    fs.writeFileSync(DTS_FILE, text);
+    fs.writeFileSync(outFile, text);
     console.log(`d.ts: tsc ${ts.version} (${emitted.diagnostics} diagnostic(s), not fatal), ${bundled.conflicts.length} name(s) taken from ./dataverse, ${exportedNames(vts, text).length} exported names`);
-    return DTS_FILE;
+    return outFile;
   } finally {
     fs.rmSync(OUT_DIR, { recursive: true, force: true });
   }

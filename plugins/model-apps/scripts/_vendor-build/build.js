@@ -2,6 +2,7 @@
  * Run: node plugins/model-apps/scripts/_vendor-build/build.js --sdk <path-to-sdk-repo>
  *      or set MAKER_SDK_ROOT=<path-to-sdk-repo>
  *      v2: add --v2 --codes-table <file> --codes-catalog <dir> (and, from source, --from-src --deps <dir>); see build-v2.js
+ *      a given commit, or a check that the committed v2 files come from one: add --commit <sha>, --out <dir>, --check (below)
  * Not shipped. Re-run only when the SDK source changes.
  *
  * After rebuilding, run the vendored-SDK contract tests against the new bundle:
@@ -56,9 +57,64 @@ const argValues = (flag) => process.argv.flatMap((a, i) => (a === flag && i + 1 
 const argCodesTable = argValues('--codes-table')[0] || null;
 const argCodesCatalog = argValues('--codes-catalog')[0] || null;
 const argAdapterPrivateCopies = argValues('--adapter-private-copy');
+// Rebuilding a GIVEN commit, and checking a rebuild against what is committed (v2 only):
+//   --commit <commit>  build the commit's own sources, taken out of git into a scratch folder (sdk-at-commit.js), whatever the
+//                      checkout is on; the checkout is only read. Needs --from-src: a commit holds sources, not a built lib/.
+//   --out <dir>        write the three files, PROVENANCE.v2.json and the code table there instead of vendor/ and the evals tree
+//   --check            build into a scratch folder (or --out) and compare with the committed files (build-v2.js checkDifferences):
+//                      exit 0 when they are reproduced, 1 when anything differs; nothing in the repository is written
+const CHECK = process.argv.includes('--check');
+const argOut = argValues('--out')[0] || null;
+const argCommit = argValues('--commit')[0] || null;
+if ((CHECK || argOut) && !V2) {
+  makeWritesBlocking(process.stdout, process.stderr);
+  console.error('REFUSING: --check and --out build the v2 files; add --v2.');
+  process.exit(2);
+}
+if (argCommit && !FROM_SRC) {
+  makeWritesBlocking(process.stdout, process.stderr);
+  console.error('REFUSING: --commit builds from the commit\'s sources; add --from-src.');
+  process.exit(2);
+}
+// Scratch folders (the materialised commit, a check's output) are removed when the process ends, however it ends.
+const scratchDirs = [];
+const scratch = (prefix) => {
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), prefix));
+  scratchDirs.push(dir);
+  return dir;
+};
+process.on('exit', () => { for (const dir of scratchDirs) fs.rmSync(dir, { recursive: true, force: true }); });
+let atCommit = null;
+if (argCommit) {
+  try {
+    atCommit = require('./sdk-at-commit.js').materialiseSdk({ root: argSdk, rev: argCommit, dest: scratch('maker-sdk-at-') });
+  } catch (error) {
+    makeWritesBlocking(process.stdout, process.stderr);
+    console.error(`REFUSING: ${error.message}.`);
+    process.exit(2);
+  }
+  console.log(`sdk commit ${atCommit.commit}: ${atCommit.projects.size} workspace project(s) taken out of git`);
+}
+// The folder the build reads: the checkout, or the commit taken out of it.
+const sdkRoot = atCommit ? atCommit.dest : argSdk;
+// With --commit, --codes-table and --codes-catalog name paths IN THE CHECKOUT (relative to its root, or absolute inside it), and are
+// read from the commit taken out of it; the checkout's own copies may be of another commit.
+const atCommitPath = (p) => {
+  if (!p || !atCommit) return p;
+  const rel = path.isAbsolute(p) ? path.relative(path.resolve(argSdk), p) : p;
+  if (rel.startsWith('..') || path.isAbsolute(rel)) {
+    makeWritesBlocking(process.stdout, process.stderr);
+    console.error(`REFUSING: with --commit, ${p} must be a path in the checkout.`);
+    process.exit(2);
+  }
+  return path.join(sdkRoot, rel);
+};
+const codesTable = atCommitPath(argCodesTable);
+const codesCatalog = atCommitPath(argCodesCatalog);
+const OUT_DIR = argOut ? path.resolve(argOut) : CHECK ? scratch('maker-sdk-check-') : null;
 const LIB_OR_SRC = FROM_SRC ? 'src' : 'lib';
 const ENTRY_EXT = FROM_SRC ? '.ts' : '.js';
-const SDK_ENTRY = path.join(argSdk, `packages/cds-maker-sdk/${LIB_OR_SRC}/index${ENTRY_EXT}`);
+const SDK_ENTRY = path.join(sdkRoot, `packages/cds-maker-sdk/${LIB_OR_SRC}/index${ENTRY_EXT}`);
 /**
  * The optional filesystem adapter, a SEPARATE entry point since the SDK made injected storage
  * mandatory (the package's `./node` entry).
@@ -68,9 +124,9 @@ const SDK_ENTRY = path.join(argSdk, `packages/cds-maker-sdk/${LIB_OR_SRC}/index$
  * of it, so a single `require('./vendor/cds-maker-sdk.cjs')` still yields everything the plugin
  * uses: `createMakerSdk` plus `createNodeWorkspaceStorage`.
  */
-const SDK_NODE_ENTRY = path.join(argSdk, `packages/cds-maker-sdk/${LIB_OR_SRC}/node/index${ENTRY_EXT}`);
+const SDK_NODE_ENTRY = path.join(sdkRoot, `packages/cds-maker-sdk/${LIB_OR_SRC}/node/index${ENTRY_EXT}`);
 const OUTFILE = path.resolve(__dirname, '../vendor/cds-maker-sdk.cjs');
-const PROVENANCE = path.resolve(__dirname, V2 ? '../vendor/PROVENANCE.v2.json' : '../vendor/PROVENANCE.json');
+const PROVENANCE = OUT_DIR ? path.join(OUT_DIR, 'PROVENANCE.v2.json') : path.resolve(__dirname, V2 ? '../vendor/PROVENANCE.v2.json' : '../vendor/PROVENANCE.json');
 
 if (!fs.existsSync(SDK_ENTRY)) {
   makeWritesBlocking(process.stdout, process.stderr);
@@ -89,9 +145,9 @@ if (!fs.existsSync(SDK_NODE_ENTRY)) {
 // folder's packages were never installed.
 let sdkPackage;
 try {
-  sdkPackage = readSdkPackage(argSdk);
+  sdkPackage = readSdkPackage(sdkRoot);
   // One stub is a rule over a name, not a name: refuse a checkout where it would catch more than the one package it stands for.
-  checkStubRules(sdkPackage.scope, rushFolders(argSdk).keys());
+  checkStubRules(sdkPackage.scope, rushFolders(sdkRoot).keys());
 } catch (error) {
   makeWritesBlocking(process.stdout, process.stderr);
   console.error(`REFUSING: ${error.message}.`);
@@ -188,7 +244,8 @@ function thirdPartyVersions(dir) {
   }
 }
 
-const prov = sdkProvenance(argSdk);
+// A commit taken out of git is that commit exactly: it has no working tree to be dirty, and is not a checkout git could ask.
+const prov = atCommit ? { ...sdkProvenance(sdkRoot), commit: atCommit.commit, dirtySdkPackage: 0 } : sdkProvenance(sdkRoot);
 if (prov.libIsStale) {
   makeWritesBlocking(process.stdout, process.stderr);
   console.error(`REFUSING: ${SDK_ENTRY} is OLDER than the newest .ts under packages/cds-maker-sdk/src`);
@@ -297,9 +354,13 @@ function workspaceSourcePlugin(root) {
 if (V2) {
   require('./build-v2.js')
     .run({
-      esbuild, sdkRoot: argSdk, depsDir: argDeps, fromSrc: FROM_SRC, stubPlugin, workspaceSourcePlugin,
+      esbuild, sdkRoot, depsDir: argDeps, fromSrc: FROM_SRC, stubPlugin, workspaceSourcePlugin,
       nostub: !!process.env.NOSTUB, prov, allowUnreproducible: ALLOW_UNREPRODUCIBLE, provenancePath: PROVENANCE, sdkPackage,
-      codesTable: argCodesTable, codesCatalog: argCodesCatalog, adapterPrivateCopies: argAdapterPrivateCopies,
+      codesTable, codesCatalog, adapterPrivateCopies: argAdapterPrivateCopies,
+      outDir: OUT_DIR || undefined, codesFile: OUT_DIR ? path.join(OUT_DIR, path.basename(require('./build-v2.js').CODES_TABLE)) : undefined, check: CHECK,
+    })
+    .then(({ differences }) => {
+      if (differences) process.exitCode = differences.length ? 1 : 0;
     })
     .catch((err) => {
       console.error('BUNDLE FAILED:', err && err.message ? err.message : err);
@@ -339,7 +400,7 @@ if (V2) {
     // (below) instead. NOTE: bundled third-party OSS (lodash/axios/uuid/crypto-js/graphql/xmldom) still
     // warrants a THIRD-PARTY-NOTICES file for a public release — an OSS-review follow-up, not captured here.
     legalComments: 'none',
-    plugins: [...(process.env.NOSTUB ? [] : [stubPlugin]), ...(FROM_SRC ? [workspaceSourcePlugin(argSdk)] : [])],
+    plugins: [...(process.env.NOSTUB ? [] : [stubPlugin]), ...(FROM_SRC ? [workspaceSourcePlugin(sdkRoot)] : [])],
     banner: {
       // Copyright banner (kept verbatim through minify) + a headless browser-global shim for the
       // transitive shell-* deps that touch `window` at import (e.g. shell-telemetry's ErrorHandler).
