@@ -53,7 +53,8 @@ const { CODES, rootCreateAcknowledged } = require('./managed-bindings.js');
 const { createWorkflowDriver, createCopyGuard, answeredRefusal, coded, completionBytesFor, completionWithin, HASH_BOUND, NAME_BOUND, ACTIVE, DRAFT, workflowLifecycleRunner, activationDraftAt } = require('./workflow-drive.js');
 const { privateDraft } = require('./workflow-reclaim-workspace.js');
 const { markFreshTable, isFreshTableReadLag } = require('./retry-policy.js');
-const { bpfDef, bpfFilter } = require('./bpf-def.js');
+const { bpfDef, bpfFilter, bpfBackingFilter } = require('./bpf-def.js');
+const { bpfUniqueName } = require('../../engine/contract/app-spec.js');
 
 const FAMILY = 'bpf';
 const ROOT_KIND = 'bpf';
@@ -865,7 +866,29 @@ async function settleDeclaredBpf(input, runFeature = null) {
       if (live.missing) throw coded('create-identity-unverified', `${label}: the flow ${ids[0]} could not be read back`);
       return adoption(ids[0], live);
     }
+    await refuseHeldBacking();
     return { mode: 'create', id };
+  }
+
+  // The platform names a flow's backing table from its name alone (bpfUniqueName: "new_" and the name lower-cased, only letters and digits kept),
+  // whatever its table, so another process flow deriving the same name — another app's, or one on another table — holds it, and the create is
+  // answered HTTP 400 "BPF entity with this name already exists", which does not prove it never started: the flow could neither be sent again nor
+  // dropped. That flow is read first and the create is not sent (a task flow has a backing table too, so any category 4 definition counts):
+  //   GET workflows?$select=workflowid,name,primaryentity&$filter=<a definition: category 4, type 1> and uniquename eq 'new_ticketflow'
+  async function refuseHeldBacking() {
+    const backing = bpfUniqueName(flow.name);
+    let holders;
+    try {
+      holders = await sdk.queryRecords('workflow', { select: ['workflowid', 'name', 'primaryentity'], filter: bpfBackingFilter(backing), paginate: true });
+    } catch (err) {
+      throw coded('create-identity-unverified', ` : whether another process flow holds its backing table ${backing} could not be read, so it is not created`, { cause: err });
+    }
+    if (!Array.isArray(holders)) throw coded('create-identity-unverified', ` : the read of its backing table ${backing} answered no list`);
+    if (!holders.length) return;
+    const { workflowid, name, primaryentity } = holders[0]; // adoption finds a flow by name on this table, so only a holder here can be adopted
+    const adopt = lc(primaryentity) === table ? `, or name it "${name}" and approve adopt:bpf:${table}/${name} to manage that flow` : '';
+    throw coded('create-identity-conflict', ` : its backing table ${backing} is held by the process flow "${name}" on ${primaryentity} (${normalizeGuid(workflowid)}), ` +
+      `and a flow's backing table is named from its name alone; nothing is created. Give this flow a name that differs in more than case, spaces or punctuation${adopt}, or delete that flow first if it is no longer wanted`);
   }
 
   function adoption(id, live) {

@@ -51,8 +51,15 @@ function bpfDef(flow) {
 // full story, which cost real time there). `businessprocesstype eq 0` excludes TASK FLOWS, which are
 // also category 4; without it a task flow with the same name would be adopted as this flow.
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/workflow
+const BPF_DEFINITION = 'category eq 4 and type eq 1';
 function bpfFilter(name, entityLogical) {
-  return `category eq 4 and type eq 1 and businessprocesstype eq 0 and name eq '${odataLit(name)}' and primaryentity eq '${odataLit(String(entityLogical).toLowerCase())}'`;
+  return `${BPF_DEFINITION} and businessprocesstype eq 0 and name eq '${odataLit(name)}' and primaryentity eq '${odataLit(String(entityLogical).toLowerCase())}'`;
 }
 
-module.exports = { bpfDef, bpfFilter };
+// The flow definitions — process flows and task flows alike, on any table — whose backing table is `uniqueName`: the one name a
+// new flow may not share (lib/bpf-settlement.js refuseHeldBacking; engine/contract/app-spec.js bpfUniqueName).
+function bpfBackingFilter(uniqueName) {
+  return `${BPF_DEFINITION} and uniquename eq '${odataLit(uniqueName)}'`;
+}
+
+module.exports = { bpfDef, bpfFilter, bpfBackingFilter };
