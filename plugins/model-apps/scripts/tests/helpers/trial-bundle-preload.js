@@ -128,7 +128,9 @@ function install() {
     const named = (name) => Object.keys(out).find((k) => k.toUpperCase() === name) || name;
     const options = named('NODE_OPTIONS');
     if (!(out[options] || '').includes(option)) out[options] = `${out[options] || ''} ${option}`.trim();
-    if (!out[named(TRIAL_ENV)]) out[named(TRIAL_ENV)] = dir;
+    // Added only when the environment does not name it: one that sets it, even to nothing, keeps its own (the lane's own test
+    // starts processes without a usable trial folder on purpose, to see the lane refuse).
+    if (!(named(TRIAL_ENV) in out)) out[TRIAL_ENV] = dir;
     return out;
   };
   Object.assign(process.env, withLane({ NODE_OPTIONS: process.env.NODE_OPTIONS, [TRIAL_ENV]: dir }));

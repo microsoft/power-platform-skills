@@ -36,10 +36,11 @@ function trialFolder({ core = true, node = true } = {}) {
 }
 
 // A process started with the preload, as the lane's command starts one. The runner marks the processes it starts for test files
-// (NODE_TEST_CONTEXT), and a nested `node --test` that finds the mark runs nothing, so the mark is not passed on.
+// (NODE_TEST_CONTEXT), and a nested `node --test` that finds the mark runs nothing, so the mark is not passed on. The trial
+// variable is always named (empty for "not set"): run in the lane, this file's own processes would otherwise be handed the lane's.
 function inLane(args, trial, extraEnv = {}) {
   const { NODE_TEST_CONTEXT, NODE_OPTIONS, [TRIAL_ENV]: inherited, ...env } = process.env;
-  if (trial !== undefined) env[TRIAL_ENV] = trial;
+  env[TRIAL_ENV] = trial === undefined ? '' : trial;
   return spawnSync(process.execPath, ['--require', PRELOAD, ...args], { encoding: 'utf8', timeout: 120000, env: { ...env, ...extraEnv }, cwd: PLUGIN });
 }
 
