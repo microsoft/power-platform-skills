@@ -6728,6 +6728,38 @@ test('publish phase: an app publish the customization lock refused leaves the bu
   }
 });
 
+// Every publish of the app is read the same way, whichever step sent it: the lock's refusal is kept, and only an answer that shows the service took a publish
+// (submitted, verified, unverifiable) clears it. Any other answer proves nothing, so it clears nothing.
+const lockedIncomplete = async (spec, opts) => {
+  const halt = await runSdkBuild(spec, { warn: () => undefined, ...opts }).then(() => null, (e) => e);
+  return ((halt && halt.incomplete) || []).filter((e) => e.code === 'APP_PUBLISH_LOCKED' && /: its publish was refused \(the customization lock was held: HTTP 429 0x80071151/.test(e.message));
+};
+test('app publish: the lock refusal is kept from the app-shell, pages and ai-features publishes too, and is cleared only by a publish the service took', async () => {
+  for (const [label, answers, count] of [['app-shell', [lockedPublish], 1], ['app-shell, then taken', [lockedPublish, verifiedPublish], 0]]) {
+    const { sdk, calls } = mockSdk({ artifactsExist: true });
+    withAppPublishes(sdk, calls, answers);
+    const phases = label === 'app-shell' ? appShellPhases : [...appShellPhases, 'publish'];
+    assert.strictEqual((await lockedIncomplete(makeSpec(), { sdk, apply: true, publish: phases.includes('publish'), phases })).length, count, label);
+  }
+  for (const [label, answers, count] of [['ai-features alone', [lockedPublish], 1], ['refused otherwise, then locked by the ai-features pass', [failedPublish, lockedPublish], 1], ['locked, then answered with no publish kind', [lockedPublish, () => ({ kind: 'notRequested' })], 1]]) {
+    const { sdk, calls } = withAiResults([pendingResult(['formFill'])]);
+    withOverrideRow(sdk, [{ value: '2' }]);
+    withAppPublishes(sdk, calls, answers);
+    const phases = label === 'ai-features alone' ? ['app-shell', 'ai-features'] : ['app-shell', 'ai-features', 'publish'];
+    assert.strictEqual((await lockedIncomplete(aiProblemSpec(), { sdk, apply: true, publish: phases.includes('publish'), phases })).length, count, label);
+  }
+  const spec = makeSpec();
+  spec.pages = [{ name: 'Overview', codeFile: 'o.tsx', prompt: 'kpis', dataSources: ['new_customer'] }];
+  spec.appShell.areas[0].groups[0].subAreas.push({ page: 'Overview', title: 'Overview' });
+  const appDir = stagePages(spec.pages);
+  try {
+    const { sdk, calls } = mockSdk();
+    withAppPublishes(sdk, calls, [lockedPublish]);
+    const genpageCli = { enumerateEnv: async () => ({ ok: true, ids: [], pages: [] }), upload: async () => ({ pageId: 'gp-1' }) };
+    assert.strictEqual((await lockedIncomplete(spec, { sdk, apply: true, env: 'https://x', appDir, genpageCli, phases: ['solution', 'data-model', 'app-shell', 'pages'] })).length, 1, 'pages');
+  } finally { fs.rmSync(appDir, { recursive: true, force: true }); }
+});
+
 test('ai-features phase: with --publish, an UNVERIFIABLE app publish counts as published: the override is only proved, in either direction', async () => {
   // PublishXml answered 2xx; only the SDK's read-back was not possible. A second publish would add nothing, and the
   // proof — which reads the row where the runtime does — settles the verdict.

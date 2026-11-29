@@ -569,11 +569,23 @@ function lockRefusalText(failure) {
   const held = /because there is (?:another|a previous) \[([A-Za-z]+)\] running/.exec(answerOf(e));
   return ` (the customization lock was held: HTTP 429 ${lockOf(e)}${held ? `, another [${held[1]}] was running` : ''})`;
 }
+// An app publish's answer (the SDK's PublishResult, { publish: { kind, error? } }) or the error its publish threw, kept on the build's `skipped` (sdk-build.js) as
+// `appPublishLocked`, the lock's clause (not enumerable: never printed or compared): set when the customization lock refused it, cleared only by an answer that
+// shows the service took a publish (submitted, verified, unverifiable). Any other answer proves nothing either way and leaves it as it was. Answers what it was
+// given, so a caller reads the answer in place.
+const PUBLISH_TAKEN = new Set(['submitted', 'verified', 'unverifiable']);
+function noteAppPublishLock(skipped, answer) {
+  const publish = isObject(answer) && isObject(answer.publish) ? answer.publish : null;
+  const locked = publish ? (publish.kind === 'failed' ? lockRefusalText(publish.error) : '') : lockRefusalText(answer);
+  if (locked) Object.defineProperty(skipped, 'appPublishLocked', { value: locked, enumerable: false, configurable: true });
+  else if (publish && PUBLISH_TAKEN.has(publish.kind)) delete skipped.appPublishLocked;
+  return answer;
+}
 
 module.exports = {
   RETRY, TRANSIENT_STATUSES, TRANSIENT_SERVICE_CODES, TRANSPORT_CODES, isTransientStatus, refusal, neverRetry, serviceFailure, withCause, judgeFailure, retryPolicyFor, retryFrom, throttleAskOf, markFreshTable, isFreshTableReadLag, freshTableLagAnswer, causeChain,
   // A publish the customization lock refused: the codes, and the reader the build's wait is chosen by (#848).
-  CUSTOMIZATION_LOCK_CODES, publishLockRefusalOf, lockRefusalText, withPublishAnswer,
+  CUSTOMIZATION_LOCK_CODES, publishLockRefusalOf, lockRefusalText, withPublishAnswer, noteAppPublishLock,
   // The code of the build's stop before a default view whose copy names no table, and the error it stops with (the SDK's enrichDefaultViews, answered by sdk-build.js defaultViewStop).
   DEFAULT_VIEW_NO_TABLE_CODE, unsentDefaultView,
   // Also the reader of an answer's code for lib/entity-provision.js, which recognises an "already exists" refusal by it (isAlreadyExists).
