@@ -616,8 +616,18 @@ async function runCase(def, { root, scripts = SCRIPTS, preloads: extra = [], env
   const az = installFakePac(bin, { name: 'az', responses: [{ match: ['account', 'get-access-token', '--resource', ORG],   stdout: `${def.token || TOKEN}\n` }] });
     const server = await serve({ request }, def.answers ? def.answers({ az, bin, store }) : undefined);
   const log = `${work}-spy.json`;
+  // The command line gets a temp folder of the case's own. A download sweeps the plugin's folder in its temp folder for the workspaces of runs
+  // that are gone and names each one on stderr (lib/temp-workspace.js): in a temp folder shared with other processes — test files run side by
+  // side, and one may kill a child or have its removal refused by Windows — a case swept and named another process's leftovers, and its stderr
+  // depended on what else was running.
+  const temp = `${work}-tmp`;
+  // os.tmpdir() reads TEMP, then TMP, on Windows and TMPDIR elsewhere (https://nodejs.org/api/os.html#ostmpdir). Windows names are not case
+  // sensitive and Node forwards only one of two spellings, so every inherited spelling is dropped before the case's own is set.
+  const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !['TEMP', 'TMP', 'TMPDIR'].includes(key.toUpperCase())));
   try {
-    const env = envWithOnlyOnPath(process.env, bin, {
+    fs.mkdirSync(temp);
+    const env = envWithOnlyOnPath(inherited, bin, {
+      TEMP: temp, TMP: temp, TMPDIR: temp,
       FAKE_PAC_CONFIG: az.configPath, SOCKET_SPY_PORT: String(server.port), SOCKET_SPY_CA: server.ca, SOCKET_SPY_LOG: log,
       POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1', MANIFEST_ROOT: path.resolve(scripts, '..'), ...(def.env || {}), ...more,
     });
