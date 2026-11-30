@@ -25,6 +25,7 @@ const { loadCli } = require('./helpers/cli-harness.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { pushFailed, requireSuccessfulPush, reportPartialPush } = require('../lib/entity-provision.js');
 const { RETRY, retryPolicyFor } = require('../lib/retry-policy.js');
+const { unansweredCreateHalt } = require('../lib/push-outcome.js');
 
 const scriptsDir = path.join(__dirname, '..');
 const BUNDLE = path.join(scriptsDir, 'lib', 'sdk-bundle.js');
@@ -130,13 +131,17 @@ test('the build asks for the recovery on the SDK that creates forms, and on no o
 
 // --- a lost answer: one create, a typed stop, the id kept -------------------------------------------------------------
 
-const FORM_LOST = (id) => `The form create returned no usable answer. The form may exist at ${id}; no second create was sent. Keep the draft. Check that ID before rerunning. If it is your form, set \`forms[].formId\` to this ID and run the build again.`;
+// The build's own advice for a form whose create may stand (lib/push-outcome.js unansweredCreateHalt), whichever SDK worded the stop:
+// the id it sent, that nothing was sent again, and the spec field that binds to that row — once.
+const PIN_ADVICE = 'If it is your form, set `forms[].formId` to this ID and run the build again.';
+const advisesPin = (message, id) => message.includes(`The form may exist at ${id}; no second create was sent.`) && message.split(PIN_ADVICE).length === 2;
 const reads = (org) => org.requests.filter((r) => /RetrieveUnpublished/.test(r.path)).length;
 async function stopsLost(sdk, org, id, what) {
   await assert.rejects(sdk.pushArtifact('form', id), (err) => {
-    assert.strictEqual(err.code, 'ARTIFACT_CREATE_OUTCOME_UNKNOWN', what);
-    assert.strictEqual(err.message, FORM_LOST(id), what);
-    assert.strictEqual(retryPolicyFor(err), RETRY.NEVER, `${what}: the build never runs it again by itself`);
+    const stop = unansweredCreateHalt(err, { type: 'form', id, name: mainForm.name }) || err;
+    assert.strictEqual(stop.code, 'ARTIFACT_CREATE_OUTCOME_UNKNOWN', what);
+    assert.ok(advisesPin(stop.message, id), `${what}: ${stop.message}`);
+    assert.strictEqual(retryPolicyFor(stop), RETRY.NEVER, `${what}: the build never runs it again by itself`);
     return true;
   });
 }
