@@ -456,3 +456,20 @@ test('an inline author on the Node host does no credential work: the Azure CLI p
   }
   assert.deepStrictEqual(counted, { readFile: 0, exec: 0 });
 });
+
+test('the dispatcher\'s own `az` token read is a TREE call: a timeout ends the Azure CLI\'s whole process tree, as the command line\'s read does', () => {
+  // On Windows `az` is a batch shim run under cmd.exe: a plain timeout ends only that wrapper and leaves the CLI's Python process
+  // running past the batch's operation. lib/dataverse-auth.js readAzToken passes `{ tree: true }` for that reason.
+  const calls = [];
+  const source = createAzTokenSource({
+    env: { AZURE_CONFIG_DIR: path.join('fake', 'azure') },
+    now: () => T0,
+    readFile: () => JSON.stringify({ subscriptions: [{ isDefault: true, tenantId: 'tenant-1', user: { name: 'alice@contoso.com', type: 'user' } }] }),
+    exec: (cmd, args, options, runner) => { calls.push({ cmd, options, runner }); return `${jwt('tree', T0 + 3600e3)}\n`; },
+  });
+  assert.strictEqual(source.read({ resource: CONTOSO }).token, jwt('tree', T0 + 3600e3));
+  assert.strictEqual(calls.length, 1);
+  assert.strictEqual(calls[0].cmd, 'az');
+  assert.deepStrictEqual(calls[0].runner, { tree: true });
+  assert.ok(calls[0].options.timeout > 0, 'the read keeps its timeout');
+});

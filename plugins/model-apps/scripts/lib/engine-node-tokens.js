@@ -177,7 +177,9 @@ function createAzTokenSource(deps = {}) {
         if (good(held)) return { ...held, identity: COMMAND_PRINCIPAL };
       }
       try {
-        const out = exec('az', azTokenArgs(resource), { encoding: 'utf8', timeout: azTimeoutMs(), stdio: ['ignore', 'pipe', 'pipe'] });
+        // A TREE call (process-runner.js runSync `tree`), as readAzToken makes it (lib/dataverse-auth.js): on Windows `az` is a batch shim
+        // run under cmd.exe, and a plain timeout ends only that wrapper, leaving the CLI's Python process running past the operation.
+        const out = exec('az', azTokenArgs(resource), { encoding: 'utf8', timeout: azTimeoutMs(), stdio: ['ignore', 'pipe', 'pipe'] }, { tree: true });
         const token = String(out || '').trim() || null;
         if (!token) return { token: null, failure: 'failed' };
         // As readAzToken does: a token is known to the process's output guard from the moment it exists. That guard is process-wide
