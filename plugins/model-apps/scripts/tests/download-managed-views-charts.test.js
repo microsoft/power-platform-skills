@@ -1,5 +1,5 @@
 'use strict';
-// `legacyRead: true`: main runs the older read, the one --include-managed takes, which these tests hand doubles of its parts. The plain command line reads through the engine's app.read; its record is download-oracle.test.js.
+// `legacyRead: true`: main runs the older read, which no product path takes any more (--include-managed reads through app.read too), so these tests can hand doubles of its parts. The command line's own route is recorded by download-oracle.test.js and download-oracle-managed.test.js.
 // The explicit managed download (download-model-app.js main, --include-managed --managed-manifest <store>) over the build that made
 // the store: a stable view and chart (createIdentity "stable-v1") built into a fake Dataverse by the real build and the real SDK, then
 // downloaded through main with only its connections replaced. runDownload answers what the plain download of this app hydrates: no

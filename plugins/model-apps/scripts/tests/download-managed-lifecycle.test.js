@@ -52,6 +52,7 @@ async function builtLifecycle(spec, orgOptions = {}, buildOptions = {}) {
   assert.equal(built.value.result.ok, true, JSON.stringify(built.value.result.steps || built.value.result));
   const store = path.join(harness.workspaceDir, fs.readdirSync(harness.workspaceDir).find((f) => f.startsWith(PREFIX)));
   let n = 0;
+  let connectionsAsked = 0;
   // `connections`: the environment's connections the download may prove a page's reference bound against (main's `connections` seam,
   // rows as list-connections.js answers them). Read at call time, so a test can change them between downloads.
   async function download({ managed, connections }) {
@@ -66,10 +67,10 @@ async function builtLifecycle(spec, orgOptions = {}, buildOptions = {}) {
       await main({
         argv: ['--env', org.origin, '--app', appUniqueName(spec), '--out', out, ...(managed ? ['--include-managed', '--managed-manifest', store] : [])],
         stderr: { write: (t) => { said.push(String(t)); return true; } }, exit: () => {}, emitResult: (ok, payload) => { emitted = { ok, payload }; },
-        // The plain download reads through the engine, over the fake's socket as the command line's run does; the managed one keeps its
-        // own read, through the harness's client.
-        preflightAuth: async () => ({ ok: true }), ...(managed ? { httpClient: harness.client } : { transport: harness.commandLineTransport() }),
-        ...(connections ? { connections: async () => connections.map((c) => ({ ...c })) } : {}),
+        // Both downloads read through the engine, over the fake's socket as the command line's run does: the managed restore reads
+        // through the run's own read session.
+        preflightAuth: async () => ({ ok: true }), transport: harness.commandLineTransport(),
+        ...(connections ? { connections: async () => { connectionsAsked += 1; return connections.map((c) => ({ ...c })); } } : {}),
       });
     } finally {
       for (const x of streams) x.s.write = x.write;
@@ -84,7 +85,7 @@ async function builtLifecycle(spec, orgOptions = {}, buildOptions = {}) {
     assert.equal(step.value.result.ok, true, JSON.stringify(step.value.result.steps || step.value.result));
     return step;
   }
-  return { org, harness, store, built, download, rebuild };
+  return { org, harness, store, built, download, rebuild, connectionsAsked: () => connectionsAsked };
 }
 
 const familyWrites = (org, step) => org.requests.slice(step.mark, step.end)
@@ -437,6 +438,8 @@ test('a reference a page names is restored only when the connections prove it bo
 
   // The connection is there and is one of the reference's connector: restored, and its rebuild writes the page through the gate.
   const bound = await app.download({ managed: true, connections: usable });
+  // The given connections are the ones the restore asks for, once, on the engine's route.
+  assert.equal(app.connectionsAsked(), 1);
   assert.deepEqual(bound.payload.managedConnectionReferences.restored, ['contoso_sp']);
   assert.deepEqual(left(bound), []);
   assert.deepEqual(bound.spec.connectionReferences, [{ logicalName: 'contoso_sp', connectorId: SP, name: 'SharePoint', description: 'Lists' }]);

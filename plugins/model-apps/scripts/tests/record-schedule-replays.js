@@ -59,7 +59,8 @@ const inOrder = new Map();
 async function recordSet(set, family) {
   const pending = [];
   const problems = [];
-  // The older read, which the command line keeps for --include-managed: the recordings are of it. schedule-replay-command-line.test.js
+  // The older read, which no product path takes any more: the recordings are of it, and moving them to app.read would move bytes
+  // inside the staging folder, so they stay. schedule-replay-command-line.test.js
   // holds the command line's own route, app.read, to them (helpers/replay-set-tests.js names the one difference it is allowed).
   await runSet(set, {
     family,

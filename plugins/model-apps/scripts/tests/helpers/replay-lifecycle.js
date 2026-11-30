@@ -56,7 +56,7 @@ function replayRouting(extra = {}) {
 /**
  * Make the fake environment and the harness, under replay. Answers { org, harness, root, phase(step, options), dispose() }.
  * `createMakerSdk`: the harness's SDK factory (lifecycle-harness.js), for a witness that stands in for one SDK call.
- * `legacyRead`: every download runs the older read the command line keeps for --include-managed (the harness's option), not app.read.
+ * `legacyRead`: every download runs the older read, which no product path takes any more (the harness's option), not app.read.
  * `phase(step, { schedule, choose, answerFor, seed })` replays one lifecycle step and answers the replay's result with `text` (the
  * canonical trace), `trail` (the request trail, as the golden test writes it) and `step` (the phase).
  */
