@@ -13,6 +13,21 @@ test('every test file is stamped, or is an older file on the shrink-only unstamp
   assert.deepEqual(stamps.stampFindings(), []);
 });
 
+test('docs/architecture/test-map.md is the map the stamps give', () => {
+  const committed = fs.readFileSync(stamps.DOC, 'utf8').replace(/\r\n/g, '\n');
+  assert.equal(committed, stamps.renderMap(), 'the test map is stale: run `node scripts/tests/helpers/test-stamps.js --write` from plugins/model-apps and commit it');
+});
+
+test('the map lists transition tests apart, under the seam they retire with', () => {
+  const root = tree({ 'scripts/tests/pair.test.js': "'use strict'; // @test area=build layer=root kind=transition\n" });
+  const map = stamps.renderMap(root);
+  const [byArea, retire] = map.split('## Retire when the test seam is ported');
+  assert.match(byArea, /### build\n\n- root\n {2}- behaviour\n {4}- `scripts\/tests\/new\.test\.js`\n/);
+  assert.doesNotMatch(byArea, /pair\.test\.js/);
+  assert.match(retire, /### build\n\n- root\n {2}- `scripts\/tests\/pair\.test\.js`\n/);
+  assert.match(map, /2 stamped files; 1 older files carry no stamp yet\./);
+});
+
 // A tree with one stamped test, one older unstamped test on the list and whatever `extra` adds.
 function tree(extra = {}) {
   const root = makeTempDir('test-stamps-');
