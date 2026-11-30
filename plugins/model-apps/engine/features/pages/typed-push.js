@@ -55,11 +55,13 @@ function finalPushError(error, what, id, doing) {
  * is handed back as the client's own ConnectionError
  *   { code: 'CONNECTION_ERROR', statusCode: 429, url: '<org>/api/data/v9.0/$batch', cause: { error: { code: '0x80072322', … } } }
  * so the backend waits it out and sends it again exactly as it does on the vendored bundle (genpage-sdk.js pushThroughThrottle). Any
- * other 429 (the customization lock's 0x80071151, none at all) and every other answer stays final: it is sent once.
+ * other 429 (the customization lock's 0x80071151, none at all), one that asked for no wait (`asked`, the push's `Retry-After` in ms as
+ * watchThrottles heard it: the documented refusal always carries one, so without it nothing proves the change set did not start) and
+ * every other answer stays final: it is sent once.
  */
-function refusedToStart(thrown) {
+function refusedToStart(thrown, asked) {
   const facts = pushFacts.pushFactsOf(thrown);
-  if (!facts || facts.outcome !== 'unknown' || pushFacts.committedEffects(facts).length) return thrown;
+  if (!(asked > 0) || !facts || facts.outcome !== 'unknown' || pushFacts.committedEffects(facts).length) return thrown;
   const answer = pushFacts.answerBeneath(thrown);
   if (answer === thrown || answer.code !== 'CONNECTION_ERROR' || answer.statusCode !== 429 || !/\/\$batch$/.test(String(answer.url))) return thrown;
   return isServiceProtectionRefusal({ statusCode: 429, body: answer.cause }) ? answer : thrown;

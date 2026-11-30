@@ -19,8 +19,8 @@ test('a service protection 429 at the page $batch is handed back as the client\'
     const answer = connectionError(429, limit(code));
     const thrown = typedUnknown(answer);
     assert.equal(typedPushMark(thrown), 'final', 'the SDK called it unknown');
-    assert.equal(refusedToStart(thrown), answer, code);
-    assert.equal(typedPushMark(refusedToStart(thrown)), null, `${code}: the backend sorts it as the vendored bundle's throttle`);
+    assert.equal(refusedToStart(thrown, 9000), answer, code);
+    assert.equal(typedPushMark(refusedToStart(thrown, 9000)), null, `${code}: the backend sorts it as the vendored bundle's throttle`);
   }
 });
 
@@ -33,8 +33,15 @@ test('every other answer stays as it came, and so stays final: sent once', () =>
     ['a committed effect', typedUnknown(connectionError(429, limit('0x80072322')), { knownEffects: [{ phase: 'primary', operation: 'create', targetId: 'p1' }] })],
     ['a partial', typedUnknown(connectionError(429, limit('0x80072322')), { outcome: 'partial' })],
   ];
-  for (const [what, thrown] of cases) assert.equal(refusedToStart(thrown), thrown, what);
+  for (const [what, thrown] of cases) assert.equal(refusedToStart(thrown, 9000), thrown, what);
   // The vendored bundle: no facts, so the error is the backend's to read as it always was.
   const plain = connectionError(429, limit('0x80072322'));
-  assert.equal(refusedToStart(plain), plain);
+  assert.equal(refusedToStart(plain, 9000), plain);
+});
+
+// D2 keeps the re-send for a service protection 429 WITH a `Retry-After`: the documented answer always carries one, so a 429 that asks
+// for no wait is not the documented refusal and nothing proves it did not start. It stays final: sent once.
+test('a service protection 429 that asks for no wait stays final', () => {
+  const thrown = typedUnknown(connectionError(429, limit('0x80072322')));
+  for (const asked of [0, undefined, -1, Number.NaN]) assert.equal(refusedToStart(thrown, asked), thrown, String(asked));
 });

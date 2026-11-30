@@ -871,7 +871,7 @@ function makeGenpageSdk(env, deps = {}) {
     try {
       result = await sdk.pushArtifact('genPage', id);
     } catch (thrown) {
-      const started = refusedToStart(thrown); const error = nestingRefusalOf(started);
+      const started = refusedToStart(thrown, asked); const error = nestingRefusalOf(started);
       if (typedPushMark(started) === 'final') return { ...unsaved('unknown', error), final: true };
       return unsaved(writeOutcome(error), error);
     }
