@@ -80,7 +80,7 @@
       "status": "✅ verified live",
       "servedBy": ["op:app.plan", "script:build-model-app.js", "op:app.verify", "script:download-model-app.js", "script:verify-model-app.js"],
       "profile": ["operations.app.plan", "operations.app.verify"],
-      "tests": ["scripts/tests/download-model-app.test.js", "scripts/tests/verify-model-app.test.js", "scripts/tests/download-rebuild-teardown.test.js"]
+      "tests": ["scripts/tests/download-model-app.test.js", "scripts/tests/verify-model-app.test.js"]
     },
     "Teardown": {
       "status": "✅ verified live",
