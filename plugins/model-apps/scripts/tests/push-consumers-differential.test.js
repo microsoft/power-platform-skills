@@ -26,6 +26,7 @@ const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 const test = require('node:test');
 const fs = require('node:fs');
 const { mapLimit } = require('../../engine/support/map-limit.js');
+const { makeRunner } = require('../lib/entity-provision.js');
 const { pushFactsOf } = require('../../engine/support/push-facts.js');
 const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
 const { reconcileUnconfirmedPin } = require('../lib/app-pin-recovery.js');
@@ -496,18 +497,8 @@ async function lostViewPush(bundle) {
 }
 
 // After: the in-flight final outcome is registered with its scope before the attempt's error is chosen, so the attempt ends
-// never-retry with B named, and the form's table publish is withheld until the form is read back.
-gap('a final outcome does not stop the other in-flight workers, the outer retry, or a later publish of the same table', 'the limiter reports a first-in-time ETIMEDOUT (run again) over a view write whose answer was lost; a form create of unknown outcome leaves its table\u2019s publish owed', async (bundle) => {
-  const view = await lostViewPush(bundle);
-  let final;
-  const first = timedOut();
-  const thrown = await mapLimit([0, 1], 2, async (i) => {
-    if (i === 0) throw first;
-    try { return await view.push(); } catch (e) { final = e; throw e; }
-  }).then(() => null, (e) => e);
-  assert.deepEqual([final.code, retryPolicyFor(final)], ['PUSH_OUTCOME_UNKNOWN', RETRY.NEVER], 'the in-flight write is final');
-  assert.deepEqual([thrown, retryPolicyFor(thrown)], [first, RETRY.SERVICE], 'today: the attempt ends on the ETIMEDOUT, which runs it again (wrong)');
-  assert.equal(S.patchesOf(view.org, S.B), 1);
+// never-retry with B named (closed below), and the form's table publish is withheld until the form is read back.
+gap('a final outcome does not stop the other in-flight workers, the outer retry, or a later publish of the same table', 'a form create of unknown outcome leaves its table\u2019s publish owed', async (bundle) => {
   const made = await H.sdkOver(bundle, H.scriptedOrg([{ method: 'POST', path: /\/systemforms(\?|$)/, answer: H.LOST }]));
   const form = await made.sdk.createArtifact('form', { name: 'Project', entityLogicalName: 'account', formType: 'Main', status: 'Active' });
   const unknown = (await H.settled(made.sdk.pushArtifact('form', form.id))).error;
@@ -572,17 +563,6 @@ gap('the pass-through create paths and the checked bridge can still report creat
   assert.deepEqual([checked.outcome, checked.sdkResult.pushFacts.outcome], ['saved', 'unchanged'], 'today: nothing written reads as saved (wrong)');
 });
 
-// After: the repair's final error and its scope are what the repair answers, so the app is not published as saved.
-gap('a failed app-pin repair returns the earlier success', 'a repair push that throws a final unknown answers incomplete with the first push, saved and without facts, which the build\u2019s halt check accepts', async (bundle) => {
-  const view = await lostViewPush(bundle);
-  const unknown = await view.push().then(() => assert.fail('the push is unknown'), (e) => e);
-  const fake = PIN.double({ members: [] });
-  const result = await reconcileUnconfirmedPin({ provision: fake.provision, appId: APP, intent: PIN.intent(), pushed: PIN.lostPin(), push: async () => { throw unknown; } });
-  assert.equal(result.outcome, 'incomplete');
-  assert.deepEqual([result.pushed.saved, pushFactsOf(result.pushed)], [true, null], 'today: the earlier success, the final outcome\u2019s facts gone (wrong)');
-  assert.doesNotThrow(() => requireSuccessfulPush(result.pushed, 'app Enrich App', () => {}), 'today: accepted as saved (wrong)');
-});
-
 // After: the halt and the debt carry which effect was proved (with its id), which write is unknown, the recording state and the
 // original causes — from both a thrown push and a whole-batch receipt.
 gap('partial effects, ids and the remote-versus-local distinction are lost in the declared-reconcile catch and the manifest path', 'a bar update whose first button was created and whose second POST failed, the recording timing out, is only {unknown, code}; a manifest failure halts naming no view', async (bundle) => {
@@ -606,6 +586,44 @@ gap('partial effects, ids and the remote-versus-local distinction are lost in th
   assert.ok(!first.halt.message.includes(S.A) && !first.halt.message.includes(S.B), 'today: the halt names neither view (wrong)');
 });
 
+// A closed gap: its test runs only with the newer bundle loaded, as a known gap's does, and asserts what now happens.
+function closed(name, run) {
+  test(`newer SDK: ${name}`, { skip: H.skipWithoutTrial() }, () => run(H.trial()));
+}
+
+// The limiter's winner: a final outcome in flight outranks a first-in-time failure that would run the attempt again, through the
+// build's own runner too (each worker's failure wrapped in its step's halt), so the attempt ends never-retry naming that write.
+closed('a final outcome in flight is what the limiter reports, over a first-in-time failure that would run the attempt again', async (bundle) => {
+  for (const viaRunner of [false, true]) {
+    const view = await lostViewPush(bundle);
+    let final;
+    const first = timedOut();
+    const runner = makeRunner({ emit: () => {}, total: 2 });
+    const limit = viaRunner ? runner.mapLimit : mapLimit;
+    const step = (i, fn) => (viaRunner ? runner.run('views', `view ${i}`, fn) : fn());
+    const thrown = await limit([0, 1], 2, (i) => step(i, async () => {
+      if (i === 0) throw first;
+      try { return await view.push(); } catch (e) { final = e; throw e; }
+    })).then(() => null, (e) => e);
+    assert.deepEqual([final.code, retryPolicyFor(final)], ['PUSH_OUTCOME_UNKNOWN', RETRY.NEVER], 'the in-flight write is final');
+    assert.equal(retryPolicyFor(thrown), RETRY.NEVER, `runner ${viaRunner}: the attempt is never run again`);
+    assert.equal(viaRunner ? thrown.cause : thrown, final, `runner ${viaRunner}: the final outcome is the one reported`);
+    assert.equal(S.patchesOf(view.org, S.B), 1, 'the lost write was sent once');
+  }
+});
+
+// A failed app-pin repair: the repair push's final error is what the repair answers, so the app is never accepted as saved.
+closed('a failed app-pin repair answers the repair push\u2019s final error, never the earlier success', async (bundle) => {
+  const view = await lostViewPush(bundle);
+  const unknown = await view.push().then(() => assert.fail('the push is unknown'), (e) => e);
+  const fake = PIN.double({ members: [] });
+  const out = await reconcileUnconfirmedPin({ provision: fake.provision, appId: APP, intent: PIN.intent(), pushed: PIN.lostPin(), push: async () => { throw unknown; } })
+    .then((value) => ({ value }), (error) => ({ error }));
+  assert.equal(out.error, unknown, 'the repair rejects with the final error itself');
+  assert.equal(pushFactsOf(out.error).resend, 'never');
+  assert.equal(retryPolicyFor(out.error), RETRY.NEVER);
+});
+
 // The known gaps by name. Closing one flips its test, deletes its name here and lowers KNOWN_GAP_CEILING; a gap found later is
 // closed, not listed (the ceiling is never raised), so the newer bundle is vendored only once this list is empty.
 const KNOWN_GAPS = Object.freeze([
@@ -613,10 +631,9 @@ const KNOWN_GAPS = Object.freeze([
   'eager default-view enrichment and a restarted run can re-send',
   'a page run that restarts forgets the never-re-send verdict',
   'the pass-through create paths and the checked bridge can still report created for an adopted or unchanged row',
-  'a failed app-pin repair returns the earlier success',
   'partial effects, ids and the remote-versus-local distinction are lost in the declared-reconcile catch and the manifest path',
 ]);
-const KNOWN_GAP_CEILING = 6;
+const KNOWN_GAP_CEILING = 5;
 // A known gap's registration as this file writes it, at the start of a line: gap('<name>', … Built from parts so that this line
 // and the controls below are not registrations themselves.
 const GAP_HEAD = ['gap', "('"];
