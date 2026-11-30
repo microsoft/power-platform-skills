@@ -74,11 +74,17 @@ both('an acknowledged save is saved:true, sent once', async (bundle, which) => {
   else assert.deepEqual({ outcome: row.pushFacts.outcome, local: row.pushFacts.local, followUp: row.pushFacts.followUp }, { outcome: 'saved', local: { kind: 'recorded' }, followUp: { kind: 'complete' } });
 });
 
+// The edit made elsewhere is refused only for the version the SDK read: Dataverse answers 412 to a PATCH whose If-Match names the
+// ETag the GET returned, and applies one with no precondition, a wildcard or another tag — so the fake answers that by success,
+// and a push that dropped or widened its precondition fails here instead of being refused for it.
 both('a 412 on the write is a VERSION_CONFLICT row, never sent again', async (bundle, which) => {
-  const org = viewOrg({ answer: H.dataverseError(412, '0x80060882', 'The version of the existing record does not match.') });
+  const READ_ETAG = VIEWS[A]['@odata.etag'];
+  const conflict = H.dataverseError(412, '0x80060882', 'The version of the existing record does not match.');
+  const org = viewOrg({ answer: (sent) => (H.headerOf(sent, 'If-Match') === READ_ETAG ? conflict : NO_CONTENT) });
   const { sdk } = await H.sdkOver(bundle, org);
   await editViews(sdk, [A]);
   const row = resolved(await H.settled(sdk.pushArtifact('view', A)));
+  assert.deepEqual(org.requests.filter((r) => r.method === 'PATCH').map((r) => H.headerOf(r, 'If-Match')), [READ_ETAG], 'the write names the version it read');
   assert.deepEqual(legacy(row), { saved: false, shipped: false, publish: 'notRequested', code: 'VERSION_CONFLICT' });
   assert.equal(patchesOf(org, A), 1);
   assert.deepEqual(buildDecision(row), { halt: 'version-conflict', retry: RETRY.NEVER });
