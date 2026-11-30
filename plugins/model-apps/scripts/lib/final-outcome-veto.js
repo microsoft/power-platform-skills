@@ -64,13 +64,9 @@ const tableOf = (artifact) => (artifact && typeof artifact.entityLogicalName ===
 function tableBefore(sdk, member, args) {
   const [type, id] = args;
   if (member !== 'pushArtifact' || typeof type !== 'string' || typeof id !== 'string' || type === 'dashboard' || typeof sdk.getArtifact !== 'function') return null;
-  let read;
-  try {
-    read = Promise.resolve(sdk.getArtifact(type, id)).then(tableOf, () => null);
-  } catch {
-    read = Promise.resolve(null);
-  }
-  return { type, id, table: read };
+  // The async function turns a read that throws at once into a rejection, and the catch makes any failure null.
+  const table = (async () => tableOf(await sdk.getArtifact(type, id)))().catch(() => null);
+  return { type, id, table };
 }
 
 async function noteAll(sdk, barrier, finals, before) {
