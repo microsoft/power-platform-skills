@@ -137,16 +137,15 @@ const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 //   RetrieveUnpublished bound to a view or a chart row   managed-views-charts, managed-stale-view, managed-store-changed
 //   RetrieveProcessWithWfomJson bound to a workflow row  managed-rule
 //   businessunits, roles, roleprivilegescollection       managed-persona (a flow's securityRoles persona, proved from its role)
+//   privileges (a held privilege's name, for the reason a persona is left out)  managed-persona-refused
 //   appmodules(<id>)/appmoduleroles_association          managed-persona (whether the app is associated with the role)
 //   EntityDefinitions, no key (every table's privileges)  managed-persona
-// A duplicate-detection rule is never restored, so its restore reads none. A persona refused for a privilege no table carries
-// reads that privilege's name (`privileges`) for its refusal; no golden reaches it, so it is NOT listed, and such a run is refused
-// whole rather than read unseen. RetrieveProcessWithWfomJson is sent with no parentheses
+// A duplicate-detection rule is never restored, so its restore reads none. RetrieveProcessWithWfomJson is sent with no parentheses
 // (`workflows(<id>)/Microsoft.Dynamics.CRM.RetrieveProcessWithWfomJson`), so it is listed `bare`, and admitted only in that form.
 const MANAGED_READ_ADDITIONS = Object.freeze({
   entitySets: Object.freeze([
     'businessunits', 'connectionreferences', 'customapirequestparameters', 'customapiresponseproperties', 'customapis',
-    'environmentvariabledefinitions', 'environmentvariablevalues', 'roleprivilegescollection', 'roles',
+    'environmentvariabledefinitions', 'environmentvariablevalues', 'privileges', 'roleprivilegescollection', 'roles',
   ]),
   // <set>(<id>)/<navigation>: a collection-valued navigation of one row, any read query options. app.read reads none.
   rowNavigations: freezeAll({ appmodules: ['appmoduleroles_association'] }),

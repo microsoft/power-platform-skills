@@ -19,7 +19,7 @@ const NONE = { restored: [], stale: [] };
 test('every managed case is recorded, names the store as <store>, and its store is copied into the work folder', () => {
   const managed = Object.keys(CASES).filter((name) => name.startsWith('managed-'));
   assert.deepEqual(managed.sort(), [
-    'managed-bpf', 'managed-configuration', 'managed-custom-api', 'managed-dashboard', 'managed-flag-alone', 'managed-form', 'managed-fragments', 'managed-persona', 'managed-rule',
+    'managed-bpf', 'managed-configuration', 'managed-custom-api', 'managed-dashboard', 'managed-flag-alone', 'managed-form', 'managed-fragments', 'managed-persona', 'managed-persona-refused', 'managed-rule',
     'managed-stale-form', 'managed-stale-view', 'managed-store-changed', 'managed-unusable', 'managed-views-charts',
   ]);
   for (const name of managed.filter((n) => n !== 'managed-flag-alone')) {
@@ -86,6 +86,14 @@ test('a declaration edited after its proof is left out with a warning, and the r
   assert.deepEqual(form.managedForms.restored, []);
   assert.deepEqual(form.managedForms.stale.map((s) => s.key), ['contoso_item/main/item']);
   assert.match(text(golden('managed-stale-form').stderr), /WARNING: managed form contoso_item\/main\/item was not restored: the cell:contoso_kind this build bound/);
+  // A persona whose role holds a privilege no table carries leaves only its flow out, named by the privilege's name; the run
+  // still succeeds and writes the spec.
+  const persona = answer('managed-persona-refused');
+  assert.equal(golden('managed-persona-refused').exit, 0);
+  assert.equal(persona.ok, true);
+  assert.deepEqual(persona.managedBpfs.stale.map((s) => s.key), ['contoso_item/Item flow']);
+  assert.match(persona.managedBpfs.stale[0].reason, /holds 1 privilege\(s\) no table carries \(prvExportToExcel\)/);
+  assert.ok(golden('managed-persona-refused').files['out/app-spec.json'], 'the spec is written');
 });
 
 test('a form left out only for a managed handler script goes to the fragments file', () => {

@@ -507,12 +507,19 @@ test('a managed root is a local app.read\'s alone: it hands the restore\'s works
   const ok = await managed.run(local(), async ({ app }) => {
     assert.deepEqual(Object.keys(app).sort(), [...MANAGED_READ_SURFACE.members, 'dataverse'].sort());
     assert.deepEqual(await app.getArtifact('view', 'v1'), { kind: 'view', id: 'v1' });
+    assert.deepEqual(await app.getEntityPrivileges('contoso_item'), { table: 'contoso_item', privileges: [] });
     return app.dataverse.get(CONNECTION_READ);
   });
   assert.equal(ok.status, 'ok', ok.error && ok.error.message);
+  // Each is called only with the texts it takes: a call of another shape is refused and fails the run.
+  for (const [label, call] of [['getEntityPrivileges()', (app) => app.getEntityPrivileges()], ['getArtifact(view)', (app) => app.getArtifact('view')]]) {
+    const refused = await managed.run(local(), async ({ app }) => call(app));
+    assert.deepEqual([refused.status, refused.error.code], ['failed', 'SESSION_ARGUMENT_UNAPPROVED'], label);
+  }
   // The same read on a plain local root: no workspace read is handed, and the read is refused unsent.
   const plain = await rootOver(host, order, { profile: 'local', offers }).root.run(local(), async ({ app }) => {
     assert.equal(app.getArtifact, undefined);
+    assert.equal(app.getEntityPrivileges, undefined);
     return app.dataverse.get(CONNECTION_READ);
   });
   assert.deepEqual([plain.status, plain.error.code], ['failed', 'READ_ONLY_SESSION_WRITE_REFUSED']);

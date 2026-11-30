@@ -257,6 +257,7 @@ const MANAGED_ONLY = [
   `${V90}/businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value%20eq%20null&$top=1`,
   `${V90}/roles?$select=roleid,name,description,ismanaged&$top=5`,
   `${V90}/roleprivilegescollection?$select=privilegeid,privilegedepthmask`,
+  `${V90}/privileges?$select=privilegeid%2Cname&$filter=privilegeid%20eq%20${W1}`,
   `${V90}/appmodules(${W1})/appmoduleroles_association?$select=roleid`,
   `${V90}/EntityDefinitions?$select=LogicalName,Privileges`,
 ];
@@ -265,7 +266,7 @@ test('a managed restore\'s reads are refused by a plain app.read policy, local o
   const { MANAGED_READ_ADDITIONS } = require('../transport/read-policy.js');
   assert.deepEqual([...MANAGED_READ_ADDITIONS.entitySets], [
     'businessunits', 'connectionreferences', 'customapirequestparameters', 'customapiresponseproperties', 'customapis',
-    'environmentvariabledefinitions', 'environmentvariablevalues', 'roleprivilegescollection', 'roles',
+    'environmentvariabledefinitions', 'environmentvariablevalues', 'privileges', 'roleprivilegescollection', 'roles',
   ]);
   assert.deepEqual(Object.keys(MANAGED_READ_ADDITIONS.unboundFunctions), ['RetrieveProvisionedLanguages']);
   assert.deepEqual(JSON.parse(JSON.stringify(MANAGED_READ_ADDITIONS.rowNavigations)), { appmodules: ['appmoduleroles_association'] });
@@ -285,13 +286,12 @@ test('a managed restore\'s reads are refused by a plain app.read policy, local o
   }
   // What a plain download reads, a managed one still reads.
   for (const [url, headers] of WIRE) assert.doesNotThrow(() => managed.admitSend(null, send(url, { headers: { ...SIGNED, ...headers } })), url);
-  // Not listed, so refused: a store family no managed case reads (duplicate-detection rules, a privilege's name), a navigation of a
+  // Not listed, so refused: a store family no managed case reads (duplicate-detection rules), a navigation of a
   // listed set or of another row, a listed set's navigation unkeyed, the table collection with anything after it, a listed function
   // bound to a set it is not listed for, called in the other form or with parameters, and a write still.
   const unlisted = [
     `${V90}/customapis(${W1})/CustomAPIRequestParameters`,
     `${V90}/RetrieveProvisionedLanguages(Language='1033')`,
-    `${V90}/privileges?$select=privilegeid,name`,
     `${V90}/appmodules/appmoduleroles_association`,
     `${V90}/systemforms(${W1})/appmoduleroles_association`,
     `${V90}/appmodules(${W1})/appmodulecomponents`,

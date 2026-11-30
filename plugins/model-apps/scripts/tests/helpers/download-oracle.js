@@ -545,6 +545,14 @@ add('managed-bpf', { app: 'managed-bpf', managed: {}, extra: MANAGED });
 add('managed-configuration', { app: 'managed-configuration', managed: {}, extra: MANAGED });
 add('managed-custom-api', { app: 'managed-custom-api', managed: {}, extra: MANAGED });
 add('managed-persona', { app: 'managed-persona', managed: {}, extra: MANAGED });
+// A maker gave the persona's role a privilege no table carries (prvExportToExcel is one): the download names it, from the
+// `privileges` table, in why the persona is left out, and still writes the rest. Recorded from the command line's own managed read.
+const EXPORT_PRIVILEGE = '7a1c0e55-0000-4000-8000-00000000e0e1';
+add('managed-persona-refused', { app: 'managed-persona', managed: {}, extra: MANAGED, preloads: [FRAGMENTS_NAME], environment: (org) => {
+  const role = onlyRow(org, 'roles', 'name', 'Dispatcher');
+  org.seedRow('privileges', { privilegeid: EXPORT_PRIVILEGE, name: 'prvExportToExcel', accessright: 0, canbebasic: false, canbelocal: false, canbedeep: false, canbeglobal: true });
+  org.seedRow('roleprivilegescollection', { roleid: role.id, privilegeid: EXPORT_PRIVILEGE, privilegedepthmask: 8 });
+} });
 // Stale and omitted: a maker's edit after the build, so a fresh read no longer shows what the last proof saw.
 add('managed-stale-view', { app: 'managed-views', managed: {}, extra: MANAGED, environment: (org) => {
   const view = onlyRow(org, 'savedqueries', 'name', 'Items');

@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const {
   createCheckedTransport, readOnlyFacade, READ_MODEL_APP_SURFACE, READ_ONLY_SESSION_WRITE_REFUSED, SESSION_CLOSED,
   READ_ONLY_SURFACE_INCOMPLETE, SESSION_SURFACE_UNAPPROVED, SESSION_RESULT_UNAPPROVED, SESSION_READ_FAILED, ARGUMENT_SHAPES,
-  TEARDOWN_PLAN_SURFACE, SESSION_ARGUMENT_UNAPPROVED,
+  TEARDOWN_PLAN_SURFACE, SESSION_ARGUMENT_UNAPPROVED, MANAGED_READ_SURFACE,
 } = require('../transport/read-only-session.js');
 const { createReadPolicy } = require('../transport/read-policy.js');
 const { withRequestScope, scopeOf } = require('../context/request-scope.js');
@@ -643,4 +643,44 @@ test('each member is called only with the argument shapes it takes: a frozen own
   for (const call of refused) await assert.rejects(call(), { code: 'SESSION_ARGUMENT_UNAPPROVED' }, call.toString());
   assert.throws(() => facade.dataverse.apiUrl('/x', 'extra'), { code: 'SESSION_ARGUMENT_UNAPPROVED' });
   assert.equal(seen.length, 2, 'no refused call reached the SDK');
+});
+
+// A managed restore's session adds two members to app.read's: the workspace copy of a declaration it fetched (getArtifact) and a
+// table's privileges (getEntityPrivileges, a persona's role proof). Each takes only its texts and answers only plain data.
+test('a managed restore\'s surface adds getArtifact and getEntityPrivileges, called with their texts alone and answering plain data; app.read\'s has neither', async () => {
+  const PRIVILEGES = [{ privilegeId: ID, name: 'prvReadcontoso_item', privilegeType: 1 }];
+  const made = (answers) => {
+    const { sdk } = fakeSdk();
+    const seen = [];
+    sdk.getArtifact = async (...args) => { seen.push(['getArtifact', args]); return answers.getArtifact(...args); };
+    sdk.getEntityPrivileges = async (...args) => { seen.push(['getEntityPrivileges', args]); return answers.getEntityPrivileges(...args); };
+    return { sdk, seen };
+  };
+  const { sdk, seen } = made({ getArtifact: (kind, id) => ({ kind, id, text: '<x/>' }), getEntityPrivileges: () => PRIVILEGES });
+  const plain = readOnlyFacade(sdk, { makeError }).facade;
+  assert.equal(plain.getArtifact, undefined);
+  assert.equal(plain.getEntityPrivileges, undefined);
+  const { facade } = readOnlyFacade(sdk, { makeError, surface: MANAGED_READ_SURFACE });
+  assert.deepEqual(Object.keys(facade).sort(), [...READ_MODEL_APP_SURFACE.members, 'getArtifact', 'getEntityPrivileges', 'dataverse'].sort());
+  assert.deepEqual(await facade.getArtifact('view', ID), { kind: 'view', id: ID, text: '<x/>' });
+  const privileges = await facade.getEntityPrivileges('contoso_item');
+  assert.deepEqual(privileges, PRIVILEGES);
+  assert.notEqual(privileges, PRIVILEGES, 'an owned copy of the answer');
+  assert.deepEqual(seen, [['getArtifact', ['view', ID]], ['getEntityPrivileges', ['contoso_item']]]);
+  for (const call of [
+    () => facade.getArtifact('view'),
+    () => facade.getArtifact('view', ID, { overwrite: true }),
+    () => facade.getArtifact('view', 7),
+    () => facade.getEntityPrivileges(),
+    () => facade.getEntityPrivileges('contoso_item', 'extra'),
+    () => facade.getEntityPrivileges({ toString: () => 'contoso_item' }),
+  ]) await assert.rejects(call(), { code: SESSION_ARGUMENT_UNAPPROVED }, call.toString());
+  assert.equal(seen.length, 2, 'no refused call reached the SDK');
+  // An answer that is not plain data is refused, the SDK itself included.
+  for (const [label, answer] of [['a Date', () => new Date(0)], ['the SDK', null], ['an instance', () => new (class Row {})()]]) {
+    const double = made({ getArtifact: () => (answer ? answer() : double.sdk), getEntityPrivileges: () => [answer ? answer() : double.sdk] });
+    const managed = readOnlyFacade(double.sdk, { makeError, surface: MANAGED_READ_SURFACE }).facade;
+    await assert.rejects(managed.getArtifact('view', ID), { code: SESSION_RESULT_UNAPPROVED }, `getArtifact: ${label}`);
+    await assert.rejects(managed.getEntityPrivileges('contoso_item'), { code: SESSION_RESULT_UNAPPROVED }, `getEntityPrivileges: ${label}`);
+  }
 });

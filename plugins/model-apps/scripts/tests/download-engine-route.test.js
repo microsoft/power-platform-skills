@@ -1,7 +1,7 @@
 'use strict';
-// The download command line's route (download-model-app.js main): a plain download reads through the engine's app.read
-// (host/app-read-download.js), and only --include-managed keeps the older read, whose restore needs the SDK session and the spec
-// between the read and the publication. These hold what chooses the route and what the engine's route is handed: no failure of the
+// The download command line's route (download-model-app.js main): every download, --include-managed included, reads through the
+// engine's app.read (host/app-read-download.js); a managed one runs its restore inside the same read-only session, and only a test
+// that passes legacyRead: true takes the older read. These hold what chooses the route and what the engine's route is handed: no failure of the
 // engine's route falls back to the older one, a double of the older read's parts is refused rather than ignored, and a caller's
 // `{ request }` transport becomes the engine's http port (host/request-http.js) with makeRequest's failures read as the Node socket
 // reads them. The record of what the route prints, writes and sends is download-oracle.test.js.
