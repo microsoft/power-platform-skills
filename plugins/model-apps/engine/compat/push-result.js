@@ -103,7 +103,7 @@ function guardedDeletesOf(sdk) {
   }
 }
 // The same mark read for what it also says: the SDK answers typed push outcomes (it is set only when the push adapter is typed). A
-// caller that must inspect every write the SDK answers — the build's default-view enrichment (lib/default-view-enrich-step.js) —
+// caller that must inspect every write the SDK answers — the build's default-view enrichment (engine/features/views/default-view-enrich-step.js) —
 // reads this, so on today's bundle nothing it does changes.
 const typedOutcomesOf = guardedDeletesOf;
 

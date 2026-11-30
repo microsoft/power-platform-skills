@@ -1087,7 +1087,7 @@ page backend refuses a resumed create that carries it (`GENPAGE_CREATE_FINAL`) u
 record removed; a form or view create answered final holds its table on the invocation's publication barrier before
 the attempt's error is chosen, so neither the halt's settle nor a later attempt publishes that table; and the default
 views' enrichment is deferred and inspected on every route of an SDK that answers typed outcomes
-(`scripts/lib/default-view-enrich-step.js`) — a table held for a view that may hold an unrecorded write is not enriched
+(`engine/features/views/default-view-enrich-step.js`) — a table held for a view that may hold an unrecorded write is not enriched
 again by the invocation, and the teardown's own reset of such a view stops the run, not ok, before any relationship
 delete (cause `write-unrecorded`). That hold lasts for the invocation (its barrier): a new invocation is not held by
 it and enriches the table again.

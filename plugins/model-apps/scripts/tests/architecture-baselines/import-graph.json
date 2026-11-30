@@ -154,6 +154,7 @@
       "engine/features/tables/schema-metadata.js": 0,
       "engine/features/tables/status-reason-targets.js": 0,
       "engine/features/views/assignment.js": 0,
+      "engine/features/views/default-view-enrich-step.js": 0,
       "engine/features/views/default-view-enrichment.js": 0,
       "engine/features/views/filter-labels.js": 0,
       "engine/features/views/quick-find.js": 0,

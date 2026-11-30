@@ -17,34 +17,33 @@
 // reviewed; its save stays saved and the run incomplete. The table is then never enriched again by the invocation: a later attempt
 // sends nothing for it, because the write in doubt may stand and is never to be sent again. A record without the facts (today's
 // bundle) names none, and the table is owed and enriched exactly as before.
-const { unsettledEnrichmentOf } = require('../../engine/support/push-facts.js');
-const { typedOutcomesOf } = require('../../engine/compat/push-result.js');
-const { partialEnrichment } = require('../../engine/features/views/default-view-enrichment.js');
-const { requireSuccessfulPush } = require('./push-outcome.js');
+const { unsettledEnrichmentOf } = require('../../support/push-facts.js');
+const { partialEnrichment } = require('./default-view-enrichment.js');
 
-// The tables each invocation's barrier holds for an enrichment it cannot vouch for. Keyed by the barrier object, which lives
-// exactly as long as the invocation (lib/publication-barrier.js), so the hold is dropped with it.
-const HELD = new WeakMap();
+// The hold is the barrier's own block under this label, so it lives exactly as long as the invocation's barrier
+// (lib/publication-barrier.js) and is read back from it (withheld()): an engine module keeps no table of its own between callers.
+const holdLabel = (logical) => `the default-view enrichment of ${logical} (`;
 
 function holdUnsettled(barrier, logical, record) {
   const ids = unsettledEnrichmentOf(record);
   if (!ids.length) return;
-  barrier.block(logical, `the default-view enrichment of ${logical} (view ${ids.join(', ')} may hold a write the workspace did not record — fetch it with overwrite and review it)`);
-  if (!HELD.has(barrier)) HELD.set(barrier, new Set());
-  HELD.get(barrier).add(logical);
+  barrier.block(logical, `${holdLabel(logical)}view ${ids.join(', ')} may hold a write the workspace did not record — fetch it with overwrite and review it)`);
 }
 
+const heldUnsettled = (barrier, logical) => barrier.withheld().some((w) => (w.blockedBy || []).some((l) => l.startsWith(holdLabel(logical))));
+
 /**
- * Enrich `logical`'s default views. `run` carries the phase's context: { authorViewIds, barrier, defer, recordOwed(logical, record),
+ * Enrich `logical`'s default views. `run` carries the phase's context: { authorViewIds, barrier, defer, typed (the SDK answers typed
+ * outcomes: engine/compat/push-result.js typedOutcomesOf, which a feature module does not require), recordOwed(logical, record),
  * marked(err) (the build's stop for a default view), managed() (null unless the table is routed: its managed publication),
- * publishOne(type, id, label) (the build's table publication of one artifact) }. Answers the ids of the views it updated.
+ * publishOne(type, id, label) (the build's table publication of one artifact), requireSuccessfulPush (lib/push-outcome.js, the build's
+ * stop for a push refused by value — handed in, as an engine module takes nothing from scripts/lib) }. Answers the ids of the views it updated.
  */
 async function enrichTableDefaultViews(sdk, logical, cols, run) {
-  const { authorViewIds, barrier, defer, recordOwed, marked, managed, publishOne } = run;
-  const held = HELD.get(barrier);
-  if (held && held.has(logical)) return [];
+  const { authorViewIds, barrier, defer, typed, recordOwed, marked, managed, publishOne, requireSuccessfulPush } = run;
+  if (heldUnsettled(barrier, logical)) return [];
   const label = `default views of ${logical}`;
-  if (!defer && !typedOutcomesOf(sdk)) {
+  if (!defer && !typed) {
     // A table the barrier holds (a routed one among them) is saved without the SDK's publish; the managed publisher publishes a routed one.
     const enrichOpts = barrier.allow(logical, label) ? { excludeViewIds: authorViewIds } : { excludeViewIds: authorViewIds, publish: false };
     let updated;

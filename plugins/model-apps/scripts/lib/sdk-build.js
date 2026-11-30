@@ -157,7 +157,7 @@ const { createAppPublication, noteAppPublishLock } = require('./app-publication-
 const { appWriteTables, appPushTables, preAppTables, publishTablesXml, readSavedNotPublished, describeSavedNotPublished, readAppFormChartTables, describePreAppRefusal, describeUnreadAppComponents } = require('./table-publish.js');
 const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
 const { uniqueKeys } = require('../../engine/support/unique-keys.js');
-const { neverResend } = require('../../engine/support/push-facts.js'); const { enrichTableDefaultViews } = require('./default-view-enrich-step.js');
+const { neverResend } = require('../../engine/support/push-facts.js'); const { enrichTableDefaultViews } = require('../../engine/features/views/default-view-enrich-step.js'); const { typedOutcomesOf } = require('../../engine/compat/push-result.js');
 const { createSolutionMembership, ensureSolutionComponent } = require('../../engine/features/solution/membership.js');
 const { readPageComponentType, pageComponent } = require('../../engine/features/pages/solution.js');
 const { openUnconfirmedWebResources } = require('./web-resource-records.js');
@@ -7571,9 +7571,9 @@ async function defaultViewEnrichmentPhase(callInputs, attemptState) {
       // and replaces it on the next fetch — a resend of such a copy would be refused however long the build waited.
       const createdHere = createdTables.has(logical);
       const marked = (err) => { const stopped = defaultViewStop(err, logical); return createdHere ? markFreshTable(stopped, logical) : stopped; };
-      // The SDK call, how its answer is read and who publishes it: lib/default-view-enrich-step.js (typed SDK: always deferred and inspected).
+      // The SDK call, how its answer is read and who publishes it: engine/features/views/default-view-enrich-step.js (typed SDK: always deferred and inspected).
       await runner.run('views', `enrich default views for ${logical}`, () => enrichTableDefaultViews(provision, logical, cols, {
-        authorViewIds, barrier: owed.barrier, defer: deferDefaultViewPublish, recordOwed, marked, publishOne: (type, id, label) => tablePublication.one(type, id, logical, label, { observed: 'sdk-views-phase' }),
+        authorViewIds, barrier: owed.barrier, defer: deferDefaultViewPublish, recordOwed, marked, requireSuccessfulPush, typed: typedOutcomesOf(provision), publishOne: (type, id, label) => tablePublication.one(type, id, logical, label, { observed: 'sdk-views-phase' }),
         managed: isRouted(logical) ? () => tablePublication.managed([logical], { phase: 'views', path: `default views of ${logical}`, observed: 'managed-views-phase' }) : null,
       }));
     }
