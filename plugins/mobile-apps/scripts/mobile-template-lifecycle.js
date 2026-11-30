@@ -259,38 +259,48 @@ function restorePreviewDependencies(projectRoot, previewRoot, options = {}) {
     throw new Error('Preview node_modules must not be a symbolic link.');
   }
   const snapshots = new Map();
-  for (const name of ['package.json', 'package-lock.json', 'app.json', '.npmrc']) {
-    const sourcePath = path.join(source, name);
-    const previewPath = path.join(preview, name);
-    if (name === '.npmrc' && !fs.existsSync(sourcePath) && !fs.existsSync(previewPath)) continue;
-    for (const file of [sourcePath, previewPath]) {
-      if (!fs.lstatSync(file).isFile() || fs.lstatSync(file).isSymbolicLink()) {
-        throw new Error('Source and preview inputs must be regular files.');
-      }
+  const readInput = (root, name) => {
+    const file = path.join(root, name);
+    const stat = fs.lstatSync(file, { throwIfNoEntry: false });
+    if (!stat) return null;
+    if (!stat.isFile() || stat.isSymbolicLink()) {
+      throw new Error('Source and preview inputs must be regular files.');
     }
-    const original = fs.readFileSync(sourcePath);
-    if (!original.equals(fs.readFileSync(previewPath))) {
+    return fs.readFileSync(file);
+  };
+  for (const name of ['package.json', 'package-lock.json', 'app.json', '.npmrc']) {
+    const original = readInput(source, name);
+    const copied = readInput(preview, name);
+    if (original === null && ['package.json', 'app.json'].includes(name)) {
+      throw new Error(`Source ${name} is required for preview preparation.`);
+    }
+    if (original === null ? copied !== null : copied === null || !original.equals(copied)) {
       throw new Error(`Preview ${name} differs from the source; create and review a fresh snapshot.`);
     }
     snapshots.set(name, original);
   }
   const manifest = readJson(path.join(source, 'package.json'));
-  const lock = readJson(path.join(source, 'package-lock.json'));
   if (manifest.workspaces || fs.existsSync(path.join(source, 'npm-shrinkwrap.json'))
-    || (manifest.packageManager && !manifest.packageManager.startsWith('npm@'))
-    || ![2, 3].includes(lock.lockfileVersion) || !lock.packages?.['']) {
-    throw new Error('Preview dependency restore requires a standalone npm package-lock project.');
+    || (manifest.packageManager && !manifest.packageManager.startsWith('npm@'))) {
+    throw new Error('Preview dependency restore requires a standalone npm project.');
   }
+  const sourceHostVersion = readSourceRequirements(source).hostVersion;
   const execute = options.run || run;
   try {
     withNpmContext(source, preview, (env, cwd) => execute('npm', [
-      'ci', '--ignore-scripts', '--no-legacy-peer-deps', '--no-force', '--no-audit', '--no-fund',
+      'install', '--no-save', `${HOST}@${sourceHostVersion}`,
+      '--include=dev', '--ignore-scripts', '--strict-peer-deps', '--no-legacy-peer-deps', '--no-force', '--no-audit', '--no-fund',
       '--prefix', preview,
     ], cwd, { env }));
+    if (readSourceRequirements(preview).hostVersion !== sourceHostVersion) {
+      throw new Error('Preview dependency restore changed the source Host version; preserve the snapshot and investigate before continuing.');
+    }
   } finally {
     for (const [name, content] of snapshots) {
-      if (!content.equals(fs.readFileSync(path.join(source, name)))
-        || !content.equals(fs.readFileSync(path.join(preview, name)))) {
+      const original = readInput(source, name);
+      const installed = readInput(preview, name);
+      const unchanged = value => content === null ? value === null : value !== null && content.equals(value);
+      if (!unchanged(original) || (name !== 'package-lock.json' && !unchanged(installed))) {
         throw new Error(`Preview dependency restore changed ${name}; preserve the snapshot and investigate before continuing.`);
       }
     }

@@ -100,4 +100,56 @@ test('real npm acquires the published Host with its locked peer even when a newe
   assert.ok(!requested.includes(incompatibleTarball));
   assert.deepEqual(fs.readdirSync(source).sort(), ['.npmrc', 'package.json']);
   assert.equal(fs.existsSync(path.join(destination, '.npmrc')), false);
+
+  publish(host, '1.0.1');
+  publish(host, '1.0.2');
+  const newerHostTarball = new URL(releases.get(host).versions['1.0.2'].dist.tarball).pathname.slice(1);
+  const snapshots = {
+    'package.json': {
+      name: 'customer-app', private: true,
+      dependencies: { [host]: '^1.0.0', 'customer-lib': 'file:../customer-lib' },
+      scripts: { postinstall: 'node -e "process.exit(41)"' },
+    },
+    'app.json': { expo: { extra: { powerappsNative: {
+      schemaVersion: 1, templateVersion: 1, nativeRuntimeVersions: { android: 1, ios: 1 },
+    } } } },
+  };
+  writeJson(path.join(root, 'customer-lib/package.json'), { name: 'customer-lib', version: '1.0.0' });
+  for (const kind of ['missing-lock', 'stale-lock']) {
+    await t.test(`real preview restores the installed source Host without overshooting a repair: ${kind}`, async () => {
+      const original = path.join(root, `${kind}-source`);
+      const preview = path.join(root, `${kind}-preview`);
+      for (const directory of [original, preview]) {
+        for (const [file, data] of Object.entries(snapshots)) writeJson(path.join(directory, file), data);
+        fs.writeFileSync(path.join(directory, '.npmrc'), `registry=${registry}\n@microsoft:registry=${registry}\n`);
+        if (kind === 'stale-lock') {
+          writeJson(path.join(directory, 'package-lock.json'), { lockfileVersion: 3, packages: { '': {} } });
+        }
+      }
+      writeJson(path.join(original, 'node_modules', host, 'package.json'), { name: host, version });
+      fs.writeFileSync(path.join(original, 'node_modules/source-marker'), 'original dependency tree');
+      const inputFiles = ['package.json', 'app.json', '.npmrc', 'package-lock.json'];
+      const before = new Map(inputFiles.map(file => {
+        const absolute = path.join(original, file);
+        return [file, fs.existsSync(absolute) ? fs.readFileSync(absolute) : null];
+      }));
+      const { stdout } = await promisify(execFile)(process.execPath, [
+        path.resolve(__dirname, '../mobile-template-lifecycle.js'), 'restore-preview',
+        '--project-root', original, '--preview-root', preview,
+      ], { cwd: original, env, timeout: 90000 });
+      assert.equal(JSON.parse(stdout).installedDependencies, true);
+      assert.equal(JSON.parse(fs.readFileSync(path.join(preview, 'node_modules', host, 'package.json'))).version, version);
+      assert.equal(JSON.parse(fs.readFileSync(path.join(preview, 'node_modules/customer-lib/package.json'))).version, version);
+      assert.equal(JSON.parse(fs.readFileSync(path.join(original, 'node_modules', host, 'package.json'))).version, version);
+      assert.equal(fs.readFileSync(path.join(original, 'node_modules/source-marker'), 'utf8'), 'original dependency tree');
+      for (const directory of [original, preview]) {
+        for (const [file, content] of before) {
+          const absolute = path.join(directory, file);
+          if (content === null) assert.equal(fs.existsSync(absolute), false);
+          else assert.deepEqual(fs.readFileSync(absolute), content);
+        }
+      }
+      assert.ok(!requested.includes(newerHostTarball));
+    });
+  }
 });

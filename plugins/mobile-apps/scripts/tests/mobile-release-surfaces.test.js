@@ -456,7 +456,7 @@ test('upgrade rehearsals preserve source config context and require reviewed ove
     assert.match(source, /restore-preview/);
     assert.match(source, /EXPO_OFFLINE=1/);
     assert.match(source, /installed SDK|frozen\s+SDK/);
-    assert.match(source, /source dependencies from its\s+unchanged (?:source )?lock/);
+    assert.match(source, /source dependencies from its\s+copied manifest/);
     assert.match(source, /target-reference `NODE_PATH`/);
     assert.match(source, /source dependency context/);
     assert.match(source, /(?:Package override conflicts are blocking|override is a blocking preview)/);
@@ -472,7 +472,9 @@ test('upgrade skills reuse the verified external host CLI rather than duplicatin
   for (const source of [skill, lifecycle]) {
     assert.match(source, /mobile-template-lifecycle\.js acquire/);
     assert.match(source, /bin\["upgrade-template"\]/);
-    assert.match(source, /guarded lock regeneration/);
+    assert.match(source, /strict `npm install`/);
+    assert.match(source, /(?:complete manifest migration|complete configuration and manifest migration)/);
+    assert.doesNotMatch(source, /guarded lock regeneration|checks retained\s+direct dependency versions/);
     assert.match(source, /producer fix/);
     assert.match(source, /Player.build scripts|Player-build scripts/);
   }

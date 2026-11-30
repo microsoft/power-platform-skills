@@ -182,11 +182,16 @@ matching binary.
 Use the **verified reference installation's target host CLI** for rehearsal, not
 an older app's host or an invented target. Resolve its real `package.json`
 `bin["upgrade-template"]` path. Restore the preview's source dependencies from its
-unchanged source lock before reading inherited TypeScript configurations.
+copied manifest with strict, script-disabled `npm install --no-save` and the exact
+installed source Host before reading inherited TypeScript configurations.
+Verify the restored Host version so source ranges cannot overshoot the selected
+repair. Keep the copied manifest and lock unchanged, even when stale or absent;
+the source files and dependency tree remain untouched.
 For a standalone npm app, use `mobile-template-lifecycle.js restore-preview
 --project-root '<working_dir>' --preview-root '<preview_dir>'` with a snapshot
 outside the source app. It verifies disjoint canonical paths and unchanged inputs,
-preserves npm configuration, and binds `npm ci` to the preview's explicit prefix.
+preserves npm configuration, and binds `npm install` to the preview's explicit prefix.
+The final migrated install reconciles the customer lock; include that in the full diff.
 Never rely on a previous shell's `cd` or run bare installs during preview setup.
 Unsupported workspace/package-manager layouts require review, not a fallback install.
 When the selected template lock contains the exact target Host and its published
@@ -214,8 +219,9 @@ An incompatible retained direct-dependency override is a blocking preview, not
 permission to delete a customer pin or bypass npm `EOVERRIDE`. Review and approve
 the exact override resolution, then rerun the preview. Keep test-fixture-only
 pins distinguishable from genuine customer customizations.
-Published migrations use the host-owned strict npm installer and guarded lock
-regeneration. A broken published CLI requires a producer fix; do not locally
+Published migrations use the host-owned strict npm installer after the complete
+manifest migration. npm reconciles the customer's lock, not a template lock.
+A broken published CLI requires a producer fix; do not locally
 rewrite first-party packages or use Player-build scripts to repair an app.
 After the transaction, recheck the final target requirements and run changed-file
 validation against the reviewed aggregate diff.
@@ -321,12 +327,17 @@ and the separately approved real application. Diagnostic mode already supplies
 its immutable reference. Neither path preinstalls an incompatible target host
 into the old app, chooses `latest`, or re-scaffolds over customer files.
 
-The host owns dependency edits, guarded lock regeneration and validation.
-For changed standalone npm inputs it resolves in isolation, checks retained
-direct dependency versions, then installs with strict `npm ci`. It never copies
-the reference/template lock over the customer's lock; phase rollback retains
-the original. Workspace and shrinkwrap upgrades keep their package-manager
-boundary and strict in-place resolution, with conflicts requiring review.
+The host owns dependency edits, strict installation and validation.
+Its existing transaction snapshots original files and lock for rollback, applies
+the complete configuration and manifest migration while preserving extra packages
+and customizations, then runs one strict `npm install` at the package-manager root.
+npm naturally updates the customer's lock from that manifest. Do not prevalidate
+it against the template, seed retained direct versions, hand-edit it, generate a
+replacement in scratch or copy the reference/template lock over it.
+Workspace and shrinkwrap upgrades keep their package-manager boundary.
+Installation, Expo, TypeScript and bundle checks still apply; protected state
+advances only after successful validation. Phase rollback retains the original
+lock. A dry-run previews changes without taking a backup. Conflicts require review.
 Do not duplicate this installer in a skill or invoke migration-authoring,
 runtime-preparation, release-tagging or Player-build scripts on a customer app.
 An older published host without a safe install path requires a producer fix,

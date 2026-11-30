@@ -238,6 +238,57 @@ When an old app has no supported migration, retain the original app and report
 the missing route. Do not run the new-project CLI over it, replace its root
 configuration wholesale, or rewrite its protected compatibility IDs.
 
+### Manual upgrade from the terminal
+
+The skill and plugin helpers are optional. Run these Bash commands from the app
+directory in the same terminal:
+
+1. Review and commit the current app and lockfile. Keep a separate backup for
+   untracked or ignored settings.
+
+2. Get the latest Host version from public npm and save it for both upgrade
+   commands. Stop if the lookup fails:
+
+   ```bash
+   HOST_VERSION="$(npm view @microsoft/power-apps-native-host@latest version \
+     --registry=https://registry.npmjs.org/ \
+     --@microsoft:registry=https://registry.npmjs.org/)" &&
+   printf 'Target Host version: %s\n' "$HOST_VERSION"
+   ```
+
+   Both registry flags ensure this lookup uses public npm even if your app has a
+   different registry for `@microsoft` packages. Installation still uses your
+   existing registry/auth configuration.
+
+3. Preview the upgrade using that exact version:
+
+   ```bash
+   npx --yes --package "@microsoft/power-apps-native-host@$HOST_VERSION" upgrade-template --project . --dry-run
+   ```
+
+   If npm fails before the preview starts, use the optional verified acquisition
+   method below; do not bypass peer checks.
+
+4. Review the dry-run and resolve conflicts, then apply and validate:
+
+   ```bash
+   npx --yes --package "@microsoft/power-apps-native-host@$HOST_VERSION" upgrade-template --project . &&
+   npm run type-check &&
+   npm run bundle:android &&
+   npm run bundle:ios
+   ```
+
+The Host handles manifest/configuration changes, dependency installation and
+npm/Expo/Doctor checks; no separate `npm install` is needed. Rerun the dry-run and
+require no remaining changes, test your app with a matching Player or Wrap base,
+then review `git diff` and commit the upgrade. Bundles do not prove device
+compatibility.
+
+The Host rolls back failures in its own transaction. Failures in later
+TypeScript, bundle or app tests require restoring your saved app/lock and
+reconciling installed dependencies; see
+[the recovery guidance](shared/references/mobile-release-lifecycle.md).
+
 ## Existing native controls
 
 When a verified release includes `@microsoft/power-apps-native-controls`,

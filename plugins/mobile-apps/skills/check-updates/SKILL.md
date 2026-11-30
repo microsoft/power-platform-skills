@@ -143,8 +143,13 @@ Interpret the decision:
 1. Inspect the app's installed host documentation and supported CLI. Check for an active/interrupted upgrade journal **under `<working_dir>`**, never the process's unrelated cwd. Stop for documented recovery; do not delete a journal or reset template state.
 2. Show source/target template, host, Expo/RN, Android/iOS runtime requirements/fingerprints, the coupled dependency changes, and required downloads/install scripts. Report Player/base availability separately as verified or unknown; package metadata does not supply binary release evidence. Explain: "I'll test the upgrade and any needed compatibility fixes in a separate copy. Your app will stay unchanged until you approve the final changes." Ask **Test the upgrade in a copy of my app** or **Skip this app upgrade for now** (recommended). This only authorizes local rehearsal and the bounded app-code repairs above, not changes to the original app. Skipping excludes all coupled packages from Steps 3-4.
 3. Capture a private local snapshot of the current app (including dirty/untracked app-owned files, instructions, lockfiles, configuration, permissions and absent-file state). Exclude `.git`, `node_modules`, generated native build output, and logs from the rehearsal copy. Do not follow symlinks outside the project or upload the snapshot. Stop if the copy cannot preserve the app safely. No Git reset/checkout/stash.
-   Restore the preview's source dependencies from its unchanged lock using the
-   reviewed install policy before resolving inherited TypeScript configuration.
+   Restore the preview's source dependencies from its copied manifest using
+   strict, script-disabled `npm install --no-save` with the exact installed source
+   Host before resolving inherited TypeScript configuration. The helper verifies
+   the restored Host version; source ranges must not select a newer Host during
+   preparation. Keep the copied manifest and lock unchanged, even when the lock
+   is stale or absent. The final migrated install reconciles the customer lock.
+   Do not validate, hand-edit or replace it against the published template lock.
    For a standalone npm app, use the path-bound helper:
    `mobile-template-lifecycle.js restore-preview --project-root '<working_dir>' --preview-root '<preview_dir>'`.
    The preview must be outside the source app. Never run bare `npm ci` or
@@ -160,13 +165,16 @@ Interpret the decision:
    exact resolution, and rerun the preview. Never silently remove customer pins
    or treat npm `EOVERRIDE` as permission to force an install. Test-fixture-only
    pins must be labelled separately from genuine customer customizations.
-   Reuse the host's guarded lock regeneration and strict installation; never
+   Reuse the host's strict `npm install` after the complete manifest migration; never
    delete the app's lock or `node_modules`, copy the reference lock over it, or
-   implement another dependency-repair algorithm in the skill. If the selected
+   implement another dependency-repair algorithm in the skill. npm owns updating
+   the customer's lock from their updated manifest, including extra packages and
+   customizations. Do not seed old locked versions, independently verify the app
+   lock or generate a replacement lock in scratch. If the selected
    published host lacks a safe validated installation path, block and request a
    producer fix. Migration authoring, release tagging, runtime preparation and
    Player build scripts are maintainer tools, not customer upgrade steps.
-5. Apply the clean full-chain plan only to the disposable copy with `upgrade-template --project '<preview_dir>'`, including its validated install. The host composes all required configuration edges before installing only the selected release's final dependencies once; it must not install a broken historical host as an intermediate step. Do not use `--no-install` to simulate state advancement. Record every changed/deleted/created file and dependency, plus the actual before/after protected metadata. Require the selected final target without overshoot, then rerun the dry-run and require no remaining changes. No target migration is needed for host-only repair. If an older selected CLI cannot safely compose the required chain, block for a producer fix rather than implementing a skill-side installer.
+5. Apply the clean full-chain plan only to the disposable copy with `upgrade-template --project '<preview_dir>'`, including its validated install. The host snapshots the original files and lock, composes all required configuration edges and manifest changes, then runs one strict `npm install` at the app's package-manager root. npm reconciles the existing customer lock naturally; it is not expected to equal the template lock. Preserve extra packages and customizations, and do not install a broken historical host as an intermediate step. The dry-run is read-only, not a backup; the Host's existing transaction snapshot owns rollback. Advance protected state only after validation succeeds. Do not use `--no-install` to simulate state advancement. Record every changed/deleted/created file and dependency, plus the actual before/after protected metadata. Require the selected final target without overshoot, then rerun the dry-run and require no remaining changes. No target migration is needed for host-only repair. If an older selected CLI cannot safely compose the required chain, block for a producer fix rather than implementing a skill-side installer.
 6. Re-run `mobile-template-lifecycle.js plan --project-root '<preview_dir>' --host-version "<exact-host-version>"`
    and require `kind: "current"` to confirm the selected host/template/runtime
    state was reached. Do not run strict app admission or add a separate lockfile,

@@ -215,7 +215,9 @@ test('preview dependency restore always targets the preview prefix, even when np
     'package.json': { name: 'source-fixture', private: true, dependencies: {},
       scripts: { postinstall: 'node -e "process.exit(41)"' } },
     'package-lock.json': { lockfileVersion: 3, packages: { '': { dependencies: {} } } },
-    'app.json': { expo: { extra: { powerappsNative: { templateVersion: 1 } } } },
+    'app.json': { expo: { extra: { powerappsNative: {
+      schemaVersion: 1, templateVersion: 1, nativeRuntimeVersions: { android: 1, ios: 1 },
+    } } } },
   };
   for (const [file, value] of Object.entries(files)) {
     writeJson(path.join(source, file), value);
@@ -224,6 +226,7 @@ test('preview dependency restore always targets the preview prefix, even when np
   const config = '@microsoft:registry=https://packages.example.invalid/\n';
   fs.writeFileSync(path.join(source, '.npmrc'), config);
   fs.writeFileSync(path.join(preview, '.npmrc'), config);
+  installPackage(source, `node_modules/${HOST}`, '1.0.0');
   writeJson(path.join(source, 'node_modules/source-marker.json'), { preserve: true });
   let calls = 0;
   const result = restorePreviewDependencies(source, preview, {
@@ -231,13 +234,14 @@ test('preview dependency restore always targets the preview prefix, even when np
       calls++;
       assert.equal(command, 'npm');
       assert.equal(cwd, fs.realpathSync.native(source));
-      assert.deepEqual(args, ['ci', '--ignore-scripts', '--no-legacy-peer-deps', '--no-force',
+      assert.deepEqual(args, ['install', '--no-save', `${HOST}@1.0.0`,
+        '--include=dev', '--ignore-scripts', '--strict-peer-deps', '--no-legacy-peer-deps', '--no-force',
         '--no-audit', '--no-fund', '--prefix', fs.realpathSync.native(preview)]);
       assert.equal(invocation.env.npm_config_prefix, fs.realpathSync.native(preview));
       assert.equal(invocation.env.npm_config_global, 'false');
       assert.equal(invocation.env.npm_config_workspaces, 'false');
       assert.equal(fs.readFileSync(path.join(preview, '.npmrc'), 'utf8'), config);
-      writeJson(path.join(preview, 'node_modules/restored.json'), { restored: true });
+      installPackage(preview, `node_modules/${HOST}`, '1.0.0');
       return '';
     },
   });
@@ -249,17 +253,44 @@ test('preview dependency restore always targets the preview prefix, even when np
   for (const [file, value] of Object.entries(files)) {
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(source, file))), value);
   }
-  assert.equal(restorePreviewDependencies(source, preview).installedDependencies, true);
-  assert.equal(fs.existsSync(path.join(preview, 'node_modules/restored.json')), false,
-    'Real npm ci must clean the disposable preview dependency tree');
-  assert.equal(fs.existsSync(path.join(source, 'node_modules/source-marker.json')), true,
-    'Real npm ci must leave the source dependency tree untouched');
   assert.throws(() => restorePreviewDependencies(source, source), /separate, non-nested/);
   assert.throws(() => restorePreviewDependencies(root, preview), /separate, non-nested/);
   writeJson(path.join(preview, 'app.json'), { changed: true });
   assert.throws(() => restorePreviewDependencies(source, preview, {
     run() { assert.fail('Changed previews must fail before npm'); },
   }), /differs from the source/);
+});
+
+test('preview installation accepts an absent customer lock but rejects configuration mutation', t => {
+  const root = directory(t);
+  const source = path.join(root, 'source');
+  const preview = path.join(root, 'preview');
+  for (const [file, value] of Object.entries({
+    'package.json': { name: 'customer-app', private: true },
+    'app.json': { expo: { extra: { powerappsNative: {
+      schemaVersion: 1, templateVersion: 1, nativeRuntimeVersions: { android: 1, ios: 1 },
+    } } } },
+  })) {
+    writeJson(path.join(source, file), value);
+    writeJson(path.join(preview, file), value);
+  }
+  const missingSource = { run() { assert.fail('Missing source Host must fail before npm'); } };
+  assert.throws(() => restorePreviewDependencies(source, preview, missingSource), /regular installed host/);
+  installPackage(source, `node_modules/${HOST}`, '1.0.0');
+  restorePreviewDependencies(source, preview, { run() {
+    installPackage(preview, `node_modules/${HOST}`, '1.0.0');
+    return '';
+  } });
+  assert.equal(fs.existsSync(path.join(source, 'package-lock.json')), false);
+  assert.equal(fs.existsSync(path.join(preview, 'package-lock.json')), false);
+  assert.throws(() => restorePreviewDependencies(source, preview, { run() {
+    installPackage(preview, `node_modules/${HOST}`, '1.1.0');
+    return '';
+  } }), /changed the source Host version/);
+  assert.throws(() => restorePreviewDependencies(source, preview, { run() {
+    writeJson(path.join(preview, 'app.json'), { changed: true });
+    return '';
+  } }), /changed app.json/);
 });
 
 test('preview restoration rejects source aliases and linked dependency directories before npm runs', t => {
@@ -284,14 +315,20 @@ test('preview dependency failures leave source files and dependency tree untouch
   for (const [file, value] of Object.entries({
     'package.json': { name: 'source-fixture', private: true },
     'package-lock.json': { lockfileVersion: 3, packages: { '': {} } },
-    'app.json': { expo: {} },
+    'app.json': { expo: { extra: { powerappsNative: {
+      schemaVersion: 1, templateVersion: 1, nativeRuntimeVersions: { android: 1, ios: 1 },
+    } } } },
   })) {
     writeJson(path.join(source, file), value);
     writeJson(path.join(preview, file), value);
   }
+  installPackage(source, `node_modules/${HOST}`, '1.0.0');
   writeJson(path.join(source, 'node_modules/source-marker.json'), { preserve: true });
   assert.throws(() => restorePreviewDependencies(source, preview, {
-    run() { throw new Error('Synthetic preview registry failure'); },
+    run() {
+      writeJson(path.join(preview, 'package-lock.json'), { partiallyRegenerated: true });
+      throw new Error('Synthetic preview registry failure');
+    },
   }), /Synthetic preview registry failure/);
   assert.equal(fs.existsSync(path.join(source, 'node_modules/source-marker.json')), true);
   assert.equal(fs.existsSync(path.join(source, '.npmrc')), false);
