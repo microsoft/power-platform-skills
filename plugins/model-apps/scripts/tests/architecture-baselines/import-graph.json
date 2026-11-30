@@ -494,6 +494,7 @@
       "scripts/lib/form-subgrid-placement.js": 0,
       "scripts/lib/form-timeline.js": 0,
       "scripts/lib/genpage-base.js": 1,
+      "scripts/lib/genpage-compiler-identity.js": 0,
       "scripts/lib/genpage-plan-semantics.js": 0,
       "scripts/lib/genpage-sdk.js": 8,
       "scripts/lib/hash.js": 0,

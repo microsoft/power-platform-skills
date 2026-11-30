@@ -57,6 +57,30 @@ function teardownBarrier(managed) {
 }
 
 /**
+ * The read of the managed debt that decides, made under the app's build lease before the first publish the root could send
+ * (teardown-model-app.js runTeardownApp). The entry's first read (runEntry) only gates the transport from its first request: a build
+ * of this app could record a hold after it and let its lease go before the teardown took the lease. Once the lease is held no build
+ * of this workspace can add debt, so the store is discovered again into the barrier the transport is already bound to — the second
+ * read a standalone page write makes under its leases (lib/managed-standalone-fence.js). A store that cannot be read now widens
+ * that barrier to withhold every table and dashboard (the transport cannot be handed another), and the failure is named on the
+ * answer so the resets' publish is withheld with it (lib/sdk-teardown.js).
+ * @param {object} opts the teardown's options: `publicationBarrier` or `managedFenceError` as the entry read them, `env`, `workspaceDir`
+ * @param {Function} openFence the entry's own openStandaloneManagedFence
+ * @returns {object} `opts`, or a copy of it carrying the failure of this read
+ */
+function rereadManagedFence(opts, spec, openFence) {
+  const barrier = opts.publicationBarrier;
+  if (!barrier || opts.managedFenceError || !opts.workspaceDir) return opts;
+  try {
+    openFence({ environment: opts.env, workspaceDir: opts.workspaceDir, spec, barrier });
+    return opts;
+  } catch (error) {
+    barrier.withholdAll(WITHHOLD_ALL_LABEL);
+    return { ...opts, managedFenceError: error };
+  }
+}
+
+/**
  * @param {{ env: string, managed: object, host: { agents: { https: object }, lookup?: Function, cancel?: object } }} options
  * @returns {Readonly<{ own(fn: Function): Promise<object>, attempts(): ReadonlyArray<object> }>} the teardown root
  */
@@ -94,4 +118,4 @@ function openTeardownApply(options) {
   });
 }
 
-module.exports = { openTeardownApply, teardownBarrier, WITHHOLD_ALL_LABEL };
+module.exports = { openTeardownApply, teardownBarrier, rereadManagedFence };

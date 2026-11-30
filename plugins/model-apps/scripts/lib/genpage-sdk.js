@@ -60,7 +60,7 @@ const { typedPushMark, finalPushError, refusedToStart } = require('../../engine/
 const { resolveTypescriptProvider } = require('../../engine/features/pages/typescript-provider.js');
 const { assertPageDeletionSafe } = require('../../engine/features/forms/page-reference-guard.js');
 // A caller-held page turn id: the complete request it is bound to (lib/page-turn-intent.js) and the caller's store of those bindings (lib/page-turn-store.js).
-const { normalizeTurnId, normalizeTurnRequest, hashEffectiveInputs, makeTurnRecord, validateTurnRecord, turnDifference, incompleteRecord } = require('./page-turn-intent.js');
+const { normalizeTurnId, normalizeTurnRequest, hashEffectiveInputs, makeTurnRecord, validateTurnRecord, turnDifference } = require('./page-turn-intent.js');
 const { makeTurnBindingStore } = require('./page-turn-store.js');
 
 const { GUID_RE, enumerateGenPages, readServerPage, presentServerPage, readGenPage } = require('../../engine/read/genpage-view.js');
@@ -275,48 +275,10 @@ function continuationOf(fields) {
   continuations.add(token);
   return token;
 }
-// What compiles a page is part of what a turn binds: the same source compiled by another compiler is another write. The vendored one is the SDK the plugin runs on
-// (lib/sdk-bundle.js: the v2 core and its Node adapters, which load the compiler) and the TypeScript compiler, named by the hashes their committed provenance records
-// (scripts/vendor/PROVENANCE.v2.json, vendor/typescript/PROVENANCE.json), read once per process. Read, never written in here: a rebuilt bundle commits its own
-// provenance, so a turn bound before the rebuild is another request after it.
-const VENDOR_DIR = path.join(__dirname, '..', 'vendor');
-const readVendorJson = (file) => JSON.parse(fs.readFileSync(path.join(VENDOR_DIR, file), 'utf8'));
-const HEX64 = /^[0-9a-f]{64}$/;
-function typescriptIdentity() {
-  const ts = readVendorJson(path.join('typescript', 'PROVENANCE.json'));
-  if (typeof ts.version !== 'string' || !ts.minified || typeof ts.minified.sha256 !== 'string') throw new Error('the vendored provenance records no compiler hash');
-  return { typescriptVersion: ts.version, typescriptSha256: ts.minified.sha256 };
-}
-let bundledIdentity;
-function bundledCompilerIdentity() {
-  if (!bundledIdentity) {
-    const files = readVendorJson('PROVENANCE.v2.json').files || {};
-    const hashOf = (file) => (files[file] && HEX64.test(files[file].sha256) ? files[file].sha256 : null);
-    const sdkCoreSha256 = hashOf('cds-maker-sdk.v2.core.cjs');
-    const sdkNodeSha256 = hashOf('cds-maker-sdk.v2.node.cjs');
-    if (!sdkCoreSha256 || !sdkNodeSha256) throw new Error('the vendored provenance records no SDK core or adapter hash');
-    bundledIdentity = Object.freeze({ kind: 'bundled', sdkRuntime: 'v2', sdkCoreSha256, sdkNodeSha256, ...typescriptIdentity() });
-  }
-  return bundledIdentity;
-}
-// The identity a turn was bound to before the plugin ran on the v2 SDK: the retired v1 bundle's hash (scripts/vendor/PROVENANCE.json, kept as a reference artifact) with
-// the same TypeScript compiler. Only used to RECOGNISE such a record and refuse it with advice (turnRequestOf); null when it cannot be read, and the record is then
-// refused as any other request would be.
-let retiredIdentity;
-function retiredV1CompilerIdentity() {
-  if (retiredIdentity === undefined) {
-    try {
-      const sdk = readVendorJson('PROVENANCE.json');
-      retiredIdentity = HEX64.test(sdk.bundleSha256) ? Object.freeze({ kind: 'bundled', sdkBundleSha256: sdk.bundleSha256, ...typescriptIdentity() }) : null;
-    } catch {
-      retiredIdentity = null;
-    }
-  }
-  return retiredIdentity;
-}
-// A record bound by the plugin when the v1 SDK compiled its pages. It cannot be read as the same request now — the compiler is part of it — and an earlier attempt under it
-// may be an unfinished create, so the advice is the one every record that cannot establish the request gets: look before a new turn id.
-const retiredCompilerRecord = (turnId) => incompleteRecord(turnId, 'it was bound when the retired v1 SDK compiled pages, and that compiler no longer compiles them');
+// What compiles a page is part of what a turn binds: the vendored compiler's identity (the v2 SDK core and adapters, and TypeScript) is read from the committed
+// provenance at run time, and a record bound when the retired v1 SDK compiled pages is recognised and refused with advice (lib/genpage-compiler-identity.js).
+const { bundledCompilerIdentity, boundByRetiredSdk } = require('./genpage-compiler-identity.js').vendoredCompiler((file) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'vendor', file), 'utf8')));
+const { retiredCompilerRecord } = require('./genpage-compiler-identity.js');
 
 // This attempt changed nothing, but an earlier one under the same id may be a create whose page only the turn's record names: run without the id, or under a new one, the
 // request could make that page a second time. So the way on is the record (made reachable again) or the earlier attempt (resolved) — never dropping the id to get past this.
@@ -706,18 +668,6 @@ function makeGenpageSdk(env, deps = {}) {
       throw turnUnavailable(turnId, `turn ${turnId} cannot be bound here: the vendored compiler's provenance could not be read (${messageOf(error)})`, error);
     }
   }
-  // Whether `held` is this request as it was bound when the retired v1 SDK compiled pages (retiredV1CompilerIdentity). Only the vendored compiler had that identity: a
-  // backend lent its SDK or compiler names its own, so no record of it is one.
-  function compiledByRetiredSdk(held, operation, args) {
-    if (deps.sdk || deps.createSdk || deps.typescript) return false;
-    const retired = retiredV1CompilerIdentity();
-    if (!retired) return false;
-    try {
-      return normalizeTurnRequest({ operation, environment: env, args, compilerIdentity: retired }).requestSha256 === held.requestSha256;
-    } catch {
-      return false;
-    }
-  }
   // A store call: a failure the store reports as an incomplete record is the store's verdict and passes as it is; any other is "the record could not be reached".
   async function turnStoreCall(turnId, what, call) {
     try {
@@ -754,7 +704,7 @@ function makeGenpageSdk(env, deps = {}) {
       // The same operation, environment and page whose request differs only in the compiler: a record bound when the v1 SDK compiled pages. Refused with the advice to
       // look first, not as "another request" with the advice to retry it — it may be this very request, sent under a compiler this tool no longer has.
       if (held.requestSha256 !== request.requestSha256 && held.operation === request.operation && held.environmentFingerprint === request.environmentFingerprint
-        && (wanted === undefined || held.pageId === wanted) && compiledByRetiredSdk(held, operation, args)) throw retiredCompilerRecord(turnId);
+        && (wanted === undefined || held.pageId === wanted) && !(deps.sdk || deps.createSdk || deps.typescript) && boundByRetiredSdk(held, { operation, environment: env, args })) throw retiredCompilerRecord(turnId);
       const why = held.operation !== request.operation ? `it was bound to a page ${held.operation}, and this is a page ${request.operation}`
         : held.environmentFingerprint !== request.environmentFingerprint ? 'it was bound in another environment'
           : held.requestSha256 !== request.requestSha256 ? 'it was bound to other content, binding mode, messages, publication, receipt, compiler or effects'
