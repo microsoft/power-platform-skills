@@ -12,7 +12,6 @@
 // header's reach witness must also agree with the scenario. A recording runs the scenario module's environment, refuses a
 // run that made a request nothing answered, that breaks one of the scenario's own expected facts, or that is over 200 KB (or
 // over the `maxBytes` its scenario module declares: a whole build sends a hundred requests, each line whole).
-// The plan recordings are the one exception to a byte-for-byte replay: they are judged by the route comparison (BY_COMPARISON).
 //
 // Options:
 //   --only <name>         this scenario only (repeatable)
@@ -106,69 +105,18 @@ function brokenFacts(facts, text) {
   return broken;
 }
 
-// The build route a run of the build command line is given (route-oracle-recorder.js buildRoutePreloads). A recording whose header
-// says `source.selection: 'product'` was recorded with nothing injected — the product chose its own host — and is replayed the same
-// way, so it keeps holding whatever route the product picks. So is a recording made on the product route (`source.route: 'product'`,
-// the recorder's switch in runEntry): for the build command line that switch means the product's own route, never the ambient host's
-// preload, whatever the operation. A recording of another command line is given no build route at all (buildRoutePreloads refuses
-// one), so for it the answer stays undefined. Every other recording of the build command line runs the ambient host by name, as it
-// always has.
+// The build route a run of the build command line is given (route-oracle-recorder.js buildRoutePreloads). A recording made on the
+// product route (`source.route: 'product'`, the recorder's switch in runEntry) was recorded with nothing injected — the product chose
+// its own host — and is replayed the same way, so it keeps holding whatever route the product picks; for the build command line that
+// switch means the product's own route, never the ambient host's preload, whatever the operation. A recording of another command line
+// is given no build route at all (buildRoutePreloads refuses one), so for it the answer stays undefined. A recording of the build
+// command line without the switch runs the ambient host by name.
 const BUILD_ENTRY = 'scripts/build-model-app.js';
 const buildRouteOf = (header) => {
   const source = header.source;
   if (!source) return undefined;
-  if (source.selection === 'product') return null;
   return source.route === 'product' && source.entry === BUILD_ENTRY ? null : undefined;
 };
-
-// JUDGED BY COMPARISON: the one place a check does not replay a recording byte for byte. The plan recordings (the build's dry run
-// and --preview-push) were recorded on the product's own selection while that selection gave them today's SDK client; it now runs
-// them on the engine's read session (host/build-plan-host.js), whose sends this port cannot carry as that client's. Until the set is
-// re-recorded on the product route, each is judged as record-route-parity.js judges a scenario, from the recording alone: replayed
-// once on today's route (the ambient host by name, observed by helpers/ambient-parity-preload.js), which must still be the recording
-// line for line, and once on the engine route (helpers/engine-route-preload.js) given today's jitter draws; the two are compared at
-// the port entry (helpers/route-parity.js compareRoutes) — the requests in order, stdout, stderr and the exit — with only the
-// comparison's frozen envelope classes and no allow-list entry. The engine run's witness must show the plan host, its one port, and
-// today's client never made. Every such scenario is reported as judged by comparison, never skipped.
-const BY_COMPARISON = Object.freeze({
-  why: 'plan recordings of the product\'s selection, which now runs on the engine read session: each held to its recording by the route comparison until the set is re-recorded on the product route',
-  applies: (operation, header) => operation === 'plan' && Boolean(header.source) && header.source.selection === 'product',
-});
-
-async function byComparison(name, header, expected, opts, work) {
-  const parity = require('./helpers/route-parity.js');
-  const problems = [];
-  // One replay with the parity sidecar on, its evidence as record-route-parity.js recordScenario gathers it.
-  const replay = async (route, given, supply) => {
-    const preload = path.join(__dirname, 'helpers', route === 'engine' ? 'engine-route-preload.js' : 'ambient-parity-preload.js');
-    const run = await recorder.runEntry({ header: given, mode: 'replay', workDir: path.join(work, route), preloads: [preload, ...opts.preload], deny: opts.deny, evidence: true, supply, buildRoute: route === 'engine' ? null : 'ambient' });
-    const ordinals = [];
-    const preimages = [];
-    const text = recorder.oracleLines(given, run, { ordinals, markPreimages: preimages });
-    for (const ev of ['unexpected', 'network-refused']) {
-      const seen = run.events.filter((e) => e.ev === ev);
-      if (seen.length) problems.push(`${route}: ${ev === 'unexpected' ? 'requests no completion answered' : 'sockets asked for outside the port'}: ${seen.map((e) => e.op || e.what).join('; ')}`);
-    }
-    return { run, text, evidence: [...(run.evidence || []), { ev: 'mark-order', ordinals }, ...new Map(preimages.map((p) => [p.sha256, p])).values()] };
-  };
-  const today = await replay('today', header, null);
-  const body = (text) => text.slice(text.indexOf('\n'));
-  if (body(parity.withoutSleeps(today.text)) !== body(expected)) problems.push('today\'s route replayed is no longer the recording: record the set again');
-  // The engine names a `$filter` read by the href its URL parse hands Node (route-parity.js projectTarget), so each completion is
-  // keyed that way for the port to find; its answer is the committed bytes.
-  const engineHeader = { ...header, completions: header.completions.map((c) => ({ ...c, op: parity.projectTarget(c.op) })) };
-  const engine = await replay('engine', engineHeader, today.evidence.filter((e) => e.ev === 'draw'));
-  const witness = parity.witnessOf(engine.run.dirs.work);
-  const [selection] = (witness && witness.selections) || [];
-  if (!selection || selection.route !== 'plan') problems.push(`the run was selected onto ${JSON.stringify(selection ? selection.route : null)}, not the plan host`);
-  problems.push(...parity.witnessProblems(witness, { apply: false, selects: true }));
-  const compared = parity.compareRoutes(header.scenario, expected, parity.withoutWitness(engine.text), { todayEvidence: today.evidence, engineEvidence: engine.evidence, boundary: 'entry' });
-  const { left, over } = parity.classifyRoutes(header.scenario, compared, Object.freeze([]));
-  for (const [channel, hunks] of Object.entries(left)) problems.push(`${channel} differs: ${JSON.stringify(hunks).slice(0, 600)}`);
-  if (over.length) problems.push(`over its bound: ${over.join(', ')}`);
-  problems.push(...brokenFacts(parity.factsOnEngine(header.facts), engine.text), ...unsettled(engine.text));
-  return { name, ok: !problems.length, byComparison: true, lines: problems.length ? problems : ['identical by comparison on the engine route'] };
-}
 
 // Settlement, for every scenario: once the run has printed its result, nothing more is written under the run folder (the
 // maker's app folder and its records). A write after it — an exit handler, a timer that outlived the result — is a write the
@@ -182,6 +130,15 @@ function unsettled(text) {
     .map((l) => `a durable write under the run folder after the run printed its result: ${l.op} ${l.path}`);
 }
 
+// The header's source of a new recording. Only the product route is recorded: a scenario module that does not name it
+// (`route: 'product'`) is refused here, before anything runs, because a header without source.route makes buildRouteOf answer
+// undefined and the recorder would then run the build command line through the ambient host's preload — a route the product no
+// longer has. Replays still read buildRouteOf, so a committed recording is replayed exactly as its header says.
+function sourceOf(mod, scenario, sha) {
+  if (mod.route !== 'product') throw new Error(`the route oracle records only on the product route; the scenario module for ${mod.entry} must set route: 'product'`);
+  return { sha, entry: scenario.entry || mod.entry, level: scenario.level || 'command-line', ...(scenario.note ? { note: scenario.note } : {}), route: 'product' };
+}
+
 async function record(operation, name, opts, work) {
   const modulePath = path.join(SCENARIOS, operation, 'scenarios.js');
   const mod = require(modulePath);
@@ -193,7 +150,7 @@ async function record(operation, name, opts, work) {
     operation,
     scenario: name,
     summary: scenario.summary,
-    source: { sha: opts.sha, entry: scenario.entry || mod.entry, level: scenario.level || 'command-line', ...(scenario.note ? { note: scenario.note } : {}), ...(mod.selection === 'product' ? { selection: 'product' } : {}), ...(mod.route === 'product' ? { route: 'product' } : {}) },
+    source: sourceOf(mod, scenario, opts.sha),
     scope: recorder.SCOPE,
     replaySeed: REPLAY_SEED,
     inputs: {
@@ -240,7 +197,6 @@ async function check(operation, file, opts, work) {
       return { name, ok: false, lines: ['reach witness differs from the scenario; record it again'] };
     }
   }
-  if (BY_COMPARISON.applies(operation, header)) return byComparison(name, header, expected, opts, work);
   const run = await recorder.runEntry({ header, mode: 'replay', workDir: path.join(work, 'run'), preloads: opts.preload, deny: opts.deny, buildRoute: buildRouteOf(header) });
   const actual = recorder.oracleLines(header, run);
   const diff = recorder.diffLines(expected, actual);
@@ -296,8 +252,6 @@ async function main() {
   }
   const failed = results.filter((r) => !r.ok).length;
   process.stdout.write(`${opts.check ? 'route oracle check' : 'route oracle record'}: ${results.length - failed} ok, ${failed} failed\n`);
-  const compared = results.filter((r) => r.byComparison).length;
-  if (compared) process.stdout.write(`${compared} judged by comparison, not byte for byte: ${BY_COMPARISON.why}\n`);
   return failed ? 1 : 0;
 }
 
@@ -305,4 +259,4 @@ if (require.main === module) {
   main().then((code) => { process.exitCode = code; }, (error) => { process.stderr.write(`${error && error.stack ? error.stack : error}\n`); process.exitCode = 2; });
 }
 
-module.exports = { parseArgs, brokenFacts, unsettled, readFixture, buildRouteOf, BY_COMPARISON, MAX_BYTES, SCENARIOS };
+module.exports = { parseArgs, brokenFacts, unsettled, readFixture, buildRouteOf, sourceOf, MAX_BYTES, SCENARIOS };

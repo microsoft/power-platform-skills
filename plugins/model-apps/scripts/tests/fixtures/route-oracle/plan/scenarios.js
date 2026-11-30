@@ -5,8 +5,8 @@
 // and how it ends are pinned here as the product runs it today; the stream holds stdout, stderr and the exit, so each recording
 // is also the command line's golden for that case.
 //
-// Unlike the build, data and verify recordings, these are recorded and replayed with NOTHING injected into the command's host
-// selection (`selection: 'product'`; record-route-oracle.js buildRouteOf): the run takes whatever host the product chooses for a
+// Like every route-oracle recording, these are recorded and replayed on the product route with NOTHING injected into the command's
+// host selection (`route: 'product'`; record-route-oracle.js buildRouteOf): the run takes whatever host the product chooses for a
 // dry run, so a later change of that choice is held to the same bytes.
 //
 // A check replays from what a recording wrote into its fixture (inputs and completions), so this module runs only when a fixture
@@ -149,4 +149,4 @@ const maxBytes = 512 * 1024;
 // own, in send order, in recording and replay alike.
 const answerTurn = 'immediate';
 
-module.exports = { operation: 'plan', entry: ENTRY, selection: 'product', maxBytes, answerTurn, scenarios };
+module.exports = { operation: 'plan', entry: ENTRY, route: 'product', maxBytes, answerTurn, scenarios };

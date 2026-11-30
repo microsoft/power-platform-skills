@@ -48,8 +48,9 @@ test('a declared process flow is created Draft by a plain POST, read back and ac
 });
 
 test('a rule whose stored activation was never sent sends that activation once, and creates nothing', { skip }, () => {
+  // The rule is found and read twice before the activation: the second time is the reclaim's own proof, read under its lock.
   assert.deepEqual(workflowTraffic('workflow-rule-unsent-resumed'), [
-    find, ...ruleRead, `PATCH /workflows(${RULE}) if-match 204`, find, find, ...ruleRead,
+    find, ...ruleRead, find, ...ruleRead, `PATCH /workflows(${RULE}) if-match 204`, find, find, ...ruleRead,
   ]);
 });
 

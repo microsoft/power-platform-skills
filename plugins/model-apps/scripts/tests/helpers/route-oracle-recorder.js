@@ -1075,6 +1075,10 @@ function installChild(configFile) {
     // options object when `sharedOptions` is set: what the port must tell apart by identity alone. Every SDK the entry builds
     // with a client gets the hook and the first whose set-up RUNS offers them: the build makes two and sets up the first only
     // when its spec uses configuration (build-model-app.js), so a hook on the first SDK alone would never fire for the rest.
+    // A probe declared `to: 'service'` is the oracle's own observation of the organisation, not a request of the run: it is still
+    // an offer (same line, same ordinal, same place), but its call goes straight to the fake service's port, never through the
+    // entry's client. The product route's client sends only what holds a ticket of the run, so a probe offered through it is
+    // refused unsent (gate-scope-refused) and would observe nothing; one that tests that client or its gate is left without `to`.
     const probes = Array.isArray(config.probes) ? config.probes : [];
     if (probes.length && sdk && typeof sdk.initWorkspace === 'function') {
       const init = sdk.initWorkspace;
@@ -1086,6 +1090,10 @@ function installChild(configFile) {
           if (Array.isArray(p.together)) {
             const options = p.sharedOptions ? deepFreeze(JSON.parse(JSON.stringify(p.sharedOptions))) : undefined;
             await Promise.all(p.together.map((q) => Promise.resolve().then(() => wrapped[q.call](...q.args, ...(options ? [options] : []))).catch(() => { /* the settle line says how it ended */ })));
+            continue;
+          }
+          if (p.to === 'service') {
+            try { await offer(p.call, p.args, (given) => port({ method: METHOD_OF[p.call], url: given[0] })); } catch { /* the settle line says how it ended */ }
             continue;
           }
           try { await wrapped[p.call](...p.args); } catch { /* the settle line says how it ended */ }

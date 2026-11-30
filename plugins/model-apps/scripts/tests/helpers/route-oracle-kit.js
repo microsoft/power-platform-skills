@@ -153,6 +153,30 @@ const swapProductUrls = (a, b) => wrapProductRequest(`
   const b = ${JSON.stringify(b)};
   const url = String(target);
   return send(url.endsWith(a) ? url.slice(0, -a.length) + b : url.endsWith(b) ? url.slice(0, -b.length) + a : url, options);`);
+// A conditional write sent bare, on the product route: the If-Match header dropped from every send whose URL matches.
+const dropProductIfMatch = (urlPattern) => wrapProductRequest(`
+  if (!${urlPattern}.test(String(target))) return send(target, options);
+  const headers = { ...options.headers };
+  for (const name of Object.keys(headers)) if (name.toLowerCase() === 'if-match') delete headers[name];
+  return send(target, { ...options, headers });`);
+// A part's header dropped inside a $batch body, on the product route. The body is not in the options: the engine hands it over
+// through req.write(piece)… and req.end(chunk), so the pieces are held and joined at the end, the match removed, and the
+// request's Content-Length set to the new length (the socket's end holds the very headers object it was given, so setting it
+// before the end is what the engine would have counted). `pattern` is a regular expression's source, with its flags `g`.
+const dropProductBatchHeader = (pattern) => wrapProductRequest(`
+  if (!/\\/\\$batch$/.test(String(target))) return send(target, options);
+  const headers = { ...options.headers };
+  const req = send(target, { ...options, headers });
+  const end = req.end;
+  const pieces = [];
+  req.write = (piece) => { pieces.push(Buffer.from(piece)); return true; };
+  req.end = (piece) => {
+    if (piece !== undefined && piece !== null) pieces.push(Buffer.from(piece));
+    const body = Buffer.from(Buffer.concat(pieces).toString('utf8').replace(new RegExp(${JSON.stringify(pattern)}, 'g'), ''), 'utf8');
+    for (const name of Object.keys(headers)) if (name.toLowerCase() === 'content-length') headers[name] = String(body.length);
+    return end.call(req, body);
+  };
+  return req;`);
 // The OData-MaxVersion header of every send of the product route changes its casing.
 const LOWERCASE_PRODUCT_MAXVERSION = wrapProductRequest(`
   const headers = { ...options.headers };
@@ -246,5 +270,5 @@ function deniedAfterSwitch(dir = SCENARIOS) {
 
 module.exports = {
   PLUGIN, RUNNER, ORACLE, tempDir, runner, fixtureNames, linesOf, assertRecordingsWellFormed, copyPlugin,
-  lib, wrapTransport, swapUrls, dropIfMatch, LOWERCASE_MAXVERSION, wrapProductRequest, swapProductUrls, LOWERCASE_PRODUCT_MAXVERSION, DROP_FIRST_FSYNC, UNJOINED_WRITE, KEEP_RECEIPT, UNCOMMITTED_CHAIN, SLOW_DISK, SWITCH_MARKER, deniedAfterSwitch,
+  lib, wrapTransport, swapUrls, dropIfMatch, LOWERCASE_MAXVERSION, wrapProductRequest, swapProductUrls, dropProductIfMatch, dropProductBatchHeader, LOWERCASE_PRODUCT_MAXVERSION, DROP_FIRST_FSYNC, UNJOINED_WRITE, KEEP_RECEIPT, UNCOMMITTED_CHAIN, SLOW_DISK, SWITCH_MARKER, deniedAfterSwitch,
 };
