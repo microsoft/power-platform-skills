@@ -168,7 +168,7 @@ async function recordScenario({ operation, scenario, route, work, chainedOver = 
 // chooses no build route, nothing on the engine route (null: the product's own selection), the ambient host by name on today's route.
 const buildRouteOf = (header, route) => (header.source.entry !== 'scripts/build-model-app.js' ? undefined : route === 'engine' ? null : 'ambient');
 
-// The route a run's witness shows the build host was selected onto: 'engine', 'ambient', or 'none' (an entry that selects no build host).
+// The route a run's witness shows the build host was selected onto: 'engine', 'plan', 'ambient', or 'none' (an entry that selects no build host).
 const selectedOf = (witness) => {
   const [selection] = (witness && witness.selections) || [];
   return !selection ? 'none' : typeof selection.route === 'string' ? selection.route : JSON.stringify(selection.route);
@@ -178,6 +178,11 @@ const selectedOf = (witness) => {
 // host/build-host-select.js).
 const isApply = (header) => Boolean(header) && header.source.entry === 'scripts/build-model-app.js'
   && header.inputs.argv.includes('--apply') && !header.inputs.argv.includes('--preview-push');
+
+// The route the product's own selection must put a recording's run on, read from its committed header alone: an apply onto the engine host, a
+// dry run or a push preview of the build command onto the plan host (host/build-host-select.js: the plan host is a host of its own, with its
+// one read session, not the engine host), and anything else — another entry, or a run the recorder kills before its witness — onto none.
+const expectedRouteOf = (header) => (!header || header.source.entry !== 'scripts/build-model-app.js' || header.inputs.cancel ? 'none' : isApply(header) ? 'engine' : 'plan');
 
 // A written text the recording keeps only as its digest, once per digest (the same bytes written twice are one preimage).
 const uniquePreimages = (list) => [...new Map((list || []).map((p) => [p.sha256, p])).values()];
@@ -308,9 +313,11 @@ async function runParity({ operations = OPERATIONS, only = [], times = 2, namedA
       for (let k = 0; k < times; k += 1) {
         const engine = await record({ operation, scenario, route: 'engine', work: path.join(w, `engine-${k + 1}`), evidence: true, supply });
         if (engine.problems.length) return row('refused', { first: `engine run ${k + 1}: ${engine.problems[0]}` });
-        // The product's own selection takes the engine for an apply: one selected elsewhere is refused here, whatever its recording shows. A killed run left no witness to read (recordScenario).
+        // The product's own selection takes the engine for an apply and the plan host for a dry run or a push preview: one selected elsewhere is
+        // refused here, whatever its recording shows. A killed run left no witness to read (recordScenario).
         const onto = selectedOf(engine.witness);
         if (isApply(engine.header) && engine.witness && onto !== 'engine') return row('refused', { first: `engine run ${k + 1}: the apply was selected onto the ${onto} route, not the engine route` });
+        if (expectedRouteOf(engine.header) === 'plan' && engine.witness && onto !== 'plan') return row('refused', { first: `engine run ${k + 1}: the plan or preview was selected onto the ${onto} route, not the plan route` });
         runs.push({ ...classify(operation, scenario, today, engine, entries), selected: onto });
       }
       const moved = runs.findIndex((r) => JSON.stringify(r.channels) !== JSON.stringify(runs[0].channels));
@@ -395,4 +402,4 @@ if (require.main === module) {
   main(process.argv.slice(2)).then((code) => { process.exitCode = code; }, (e) => { process.stderr.write(`${(e && e.message) || e}\n`); process.exitCode = 2; });
 }
 
-module.exports = { runParity, removeWork, classifyRun, endReleaseOn, endReleaseHeld, certificationOn, certificationHeld, helperLaunchOn, helperLaunchHeld, keyedReplaces, stagedWritersHeld, MATRIX, PRELOAD, AMBIENT, RECORDINGS, OPERATIONS, committedHeader, recordScenario, sameAfterSource, leftBy, rerunOver, committed, scenarioNames, scenarioModule };
+module.exports = { runParity, expectedRouteOf, removeWork, classifyRun, endReleaseOn, endReleaseHeld, certificationOn, certificationHeld, helperLaunchOn, helperLaunchHeld, keyedReplaces, stagedWritersHeld, MATRIX, PRELOAD, AMBIENT, RECORDINGS, OPERATIONS, committedHeader, recordScenario, sameAfterSource, leftBy, rerunOver, committed, scenarioNames, scenarioModule };
