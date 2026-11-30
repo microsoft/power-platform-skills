@@ -640,7 +640,7 @@ test('a transient halt runs every phase again in the same process, re-reading wh
 // They do NOT pin the gate's own legacy refusal of a send over an unproved effect (workflow-effect-gate.js ~:281–284, a screen
 // with no declared context): the phase's fence is what a command meets first, and a real conflicting write to the organisation
 // between the runs changes nothing either run observes, because the rerun never reads the rule. That gate leg's before-image is
-// the paired in-process test in route-oracle-paired.test.js (NOT a command-line recording). gate-pairs.test.js (~:594–604)
+// the paired in-process test in route-oracle-paired.test.js (NOT a command-line recording). gate-pairs.test.js
 // covers a different variant: a legacy write whose row became uncertain during its own backoff, in the same run.
 test('an unproved workflow effect whose declaration is gone stops the build with nothing read or written for the rule', { skip }, () => {
   const RULE_ROW = '93353558-8c29-5b40-8d93-4ef9ed410c68';
