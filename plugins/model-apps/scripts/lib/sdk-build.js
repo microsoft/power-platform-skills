@@ -10686,10 +10686,10 @@ async function securityPhase(callInputs, attemptState) {
         } catch (err) {
           // Fail-closed on any SDK security error: a SEC-1 conflict (a hand-built or managed same-name
           // role the SDK refuses to adopt) or an apply-time metadata guard (an entity that does not
-          // support a requested access, or the shared-privilege same-scope rule). Halt with the SDK's
-          // message rather than leave a half-authored access model behind.
+          // support a requested access, or the shared-privilege same-scope rule). Halt with the SDK's message (a refusal of a role that is
+          // not this tooling's own, in plain words: role-refusal-words.js) rather than leave a half-authored access model behind.
           // The halt follows the SDK's failure (cause): a typed refusal is final, a failure of the service is run again. The persona's name in the message is the maker's, and decides nothing.
-          throw new BuildHalt(`security role "${roleName}" could not be authored: ${err && err.message ? err.message : err}`, { phase: 'security', code: 'security-role-failed', recoverable: false, cause: err, retry: retryPolicyFor(err) });
+          throw new BuildHalt(`security role "${roleName}" could not be authored: ${require('../../engine/features/security/role-refusal-words.js').roleRefusalWords(roleName, err) || (err && err.message ? err.message : err)}`, { phase: 'security', code: 'security-role-failed', recoverable: false, cause: err, retry: retryPolicyFor(err) });
         }
         result.created.roles[roleName] = rr;
         // Ensure the role is in the app's solution on EVERY run so an export/import carries it.
