@@ -705,7 +705,7 @@ test('the newer SDK\'s error classes and refusal words are classed as the stand-
 // An SDK whose remote deletes are guarded deletes a row only on the version its workspace holds (lib/sdk-teardown.js teardownHandlers):
 // each such handler fetches the row, then sends one delete. A stand-in SDK answers each call from its queue, in order.
 const GUARDED_KINDS = ['chart', 'commands', 'dashboard', 'form', 'genpage', 'role', 'view'];
-function heldSdk({ fetch = [], del = [], rows = [] } = {}) {
+function heldSdk({ fetch = [], del = [], rows = [], saved = [] } = {}) {
   const calls = [];
   const next = async (queue) => { const r = queue.shift(); if (r instanceof Error) throw r; return r; };
   const sdk = {
@@ -713,6 +713,8 @@ function heldSdk({ fetch = [], del = [], rows = [] } = {}) {
     deleteRemoteArtifact: async (kind, id) => { calls.push(['delete', kind, id]); return next(del); },
     deleteSecurityRole: async (id) => { calls.push(['delete', 'role', id]); return next(del); },
     queryRecords: async (table, query) => { calls.push(['read', table, query.filter]); return rows; },
+    // The exact-id read of a row's saved layer: each answer a { status, body } or an Error, in order.
+    dataverse: { get: async (url) => { calls.push(['read', url]); return next(saved); } },
   };
   return { sdk, calls, handlers: teardownHandlers(sdk, { guarded: true }) };
 }
@@ -764,10 +766,28 @@ test('a guarded delete is never re-fetched: a row changed after its fetch is pro
   const kept = await deleteStep(failed.sdk, failed.handlers.chart, [{ id: 'c-1' }]);
   assert.deepStrictEqual(kept.skipped, [{ id: 'c-1', reason: 'unresolved', cause: 'check-failed', detail: 'could not read chart c-1 to hold its current version, so no conditional delete was sent: There is no active transaction.' }]);
   assert.deepStrictEqual(verbs(failed.calls), ['fetch']);
-  // These kinds have no exact read of their own, so a fetch's "not found" does not prove the row gone: unresolved, and nothing sent.
-  const missing = heldSdk({ fetch: [notFound()] });
-  const gone = await deleteStep(missing.sdk, missing.handlers.form, [{ id: 'f-1' }]);
-  assert.deepStrictEqual(gone.skipped.map((s) => [s.reason, s.cause]), [['unresolved', 'absence-unproven']]);
+  // A fetch's "not found" is absence only when an exact read of the row's id in its SAVED layer finds nothing (as a page's and a role's
+  // are proven): confirmed, the row is counted gone; a read that still finds it, or that fails, leaves it unresolved. No delete is sent.
+  const ROW = '6f3c1b2a-0000-4000-8000-00000000a404';
+  const empty = { status: 200, headers: {}, body: { value: [] } };
+  for (const [kind, set, idField] of [['view', 'savedqueries', 'savedqueryid'], ['chart', 'savedqueryvisualizations', 'savedqueryvisualizationid'],
+    ['form', 'systemforms', 'formid'], ['dashboard', 'systemforms', 'formid']]) {
+    const missing = heldSdk({ fetch: [notFound()], saved: [empty] });
+    const gone = await deleteStep(missing.sdk, missing.handlers[kind], [{ id: ROW, entity: 'new_ticket' }]);
+    assert.deepStrictEqual([gone.deletedIds, gone.absentIds, gone.skipped], [[], [ROW], []], kind);
+    assert.deepStrictEqual(missing.calls, [['fetch', kind, ROW, { overwrite: true }],
+      ['read', `/${set}/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=${idField}&$filter=${idField} eq ${ROW}`]], kind);
+  }
+  for (const answer of [{ status: 200, headers: {}, body: { value: [{ formid: ROW }] } }, { status: 500, headers: {}, body: {} }, { status: 200, headers: {}, body: {} }, new Error('socket hang up')]) {
+    const still = heldSdk({ fetch: [notFound()], saved: [answer] });
+    const kept = await deleteStep(still.sdk, still.handlers.form, [{ id: ROW }]);
+    assert.deepStrictEqual(kept.skipped.map((s) => [s.reason, s.cause]), [['unresolved', 'absence-unproven']], JSON.stringify(answer));
+    assert.deepStrictEqual(verbs(still.calls), ['fetch', 'read']);
+  }
+  // An id that is no GUID is never put in a read: unresolved, and nothing sent.
+  const missing = heldSdk({ fetch: [notFound()], saved: [empty] });
+  const odd = await deleteStep(missing.sdk, missing.handlers.form, [{ id: 'f-1' }]);
+  assert.deepStrictEqual(odd.skipped.map((s) => [s.reason, s.cause]), [['unresolved', 'absence-unproven']]);
   assert.deepStrictEqual(verbs(missing.calls), ['fetch']);
 });
 
@@ -818,6 +838,7 @@ test('REAL BUNDLE: the teardown reads the bundle\'s own capability; a guarded bu
   } };
   const sdk = bundle.createMakerSdk({ workspaceStorage: bundle.createNodeWorkspaceStorage(workspace(t)), instanceUrl: ENV, httpClient });
   assert.strictEqual(guardedDeletesOf(sdk), answersTypedOutcomes(bundle));
+  assert.strictEqual(guardedDeletesOf(sdk), Boolean(process.env.MODEL_APPS_TRIAL_SDK_VENDOR), 'the lane runs the guarded bundle, the plain run today\'s');
   if (!guardedDeletesOf(sdk)) {
     assert.strictEqual(teardownHandlers(sdk), KIND_HANDLERS);
     return;
@@ -846,7 +867,48 @@ test('REAL BUNDLE: the teardown reads the bundle\'s own capability; a guarded bu
     assert.ok(sent.indexOf(deletes[0]) > 0 && sent.slice(0, sent.indexOf(deletes[0])).every((r) => r.method === 'GET'), `${kind}: read before its delete, nothing else sent`);
     assert.ok(!fake.rows(SETS[kind]).some((r) => Object.values(r.data).includes(ids[kind])), `${kind} is gone`);
   }
+  // The same rows met again (a re-run that finds them already deleted): the fetch answers 404, an exact read of the id in the saved layer
+  // confirms it, and the row is counted gone — no delete is sent.
+  for (const kind of ['view', 'chart', 'form', 'dashboard']) {
+    const mark = fake.mark();
+    const again = await deleteStep(sdk, handlers[kind], [{ id: ids[kind], entity: 'new_ticket' }]);
+    assert.deepStrictEqual([again.deletedIds, again.absentIds, again.skipped], [[], [ids[kind]], []], kind);
+    const sent = fake.since(mark);
+    assert.ok(sent.every((r) => r.method === 'GET') && sent.some((r) => /RetrieveUnpublishedMultiple/.test(r.path) && String(r.query.$filter).includes(ids[kind])), kind);
+  }
   const stale = await deleteStep(sdk, handlers.view, [{ id: STALE }]);
   assert.deepStrictEqual(stale.skipped.map((s) => [s.id, s.reason, s.cause]), [[STALE, 'protected', 'changed-since-read']]);
   assert.strictEqual(fake.rows('savedqueries').filter((r) => r.data.savedqueryid === STALE).length, 1, 'the edited view is kept');
+});
+
+// The platform refuses the delete of a table's last active Main form (HTTP 400, FallbackFormDeactivation 0x8004F661; the run's own
+// handling is sdk-teardown.test.js's "Main form" cases). On both bundles the bundle's own error reaches the run as the same refusal:
+// the platform's words, marked for the table's delete to settle — on the guarded one after one fetch and one conditional delete, and
+// with no row kept as a survivor (a re-run is refused the same way, so a stop there could never end).
+test('REAL BUNDLE: the refusal of a table\'s last active Main form reaches the run marked for its table\'s delete on either bundle, never a survivor', async (t) => {
+  const bundle = require('../lib/sdk-bundle.js');
+  const fake = createFakeDataverse({ entities: { new_ticket: { attributes: { new_name: 'String' } } } });
+  const FORM = '6f3c1b2a-0000-4000-8000-00000000f661';
+  const WORDS = 'This operation can’t be completed. You must have at least one active Main form.';
+  const deletes = [];
+  const httpClient = { ...fake.httpClient, delete: async (url, options) => {
+    if (!url.includes(FORM)) return fake.httpClient.delete(url, options);
+    deletes.push({ ifMatch: options && options.headers && (options.headers['If-Match'] || options.headers['if-match']), readsBefore: fake.requests.filter((r) => r.path.includes(FORM)).length });
+    return { status: 400, headers: {}, body: { error: { code: '0x8004F661', message: WORDS } } };
+  } };
+  const sdk = bundle.createMakerSdk({ workspaceStorage: bundle.createNodeWorkspaceStorage(workspace(t)), instanceUrl: ENV, httpClient });
+  assert.strictEqual(guardedDeletesOf(sdk), Boolean(process.env.MODEL_APPS_TRIAL_SDK_VENDOR), 'the lane runs the guarded bundle, the plain run today\'s');
+  await sdk.initWorkspace();
+  await fake.httpClient.post(`${ENV}/api/data/v9.2/systemforms`, { formid: FORM, name: 'Information', objecttypecode: 'new_ticket', type: 2, formxml: '<form><tabs/></form>' });
+  const guard = createRunGuard({ handlers: teardownHandlers(sdk) });
+  const err = await deleteStep(sdk, teardownHandlers(sdk).form, [{ id: FORM, entity: 'new_ticket' }], {}, { guard, kind: 'form', label: 'form "Information" (new_ticket)' })
+    .then(() => null, (e) => e);
+  assert.ok(err, 'the refusal is thrown on to the run');
+  assert.deepStrictEqual(err.lastMainFormRefusal, { id: FORM, entity: 'new_ticket' });
+  assert.match(err.message, new RegExp(`^HTTP 400 from .*/systemforms\\(${FORM}\\): .*You must have at least one active Main form`));
+  assert.strictEqual(err.keptRows, undefined, 'not classed');
+  assert.strictEqual(guard.stopped, false, 'no survivor stops the run');
+  assert.strictEqual(fake.rows('systemforms').filter((r) => r.data.formid === FORM).length, 1, 'the form is still there, for its table\'s delete');
+  assert.strictEqual(deletes.length, 1, 'one delete');
+  if (guardedDeletesOf(sdk)) assert.ok(deletes[0].readsBefore > 0 && deletes[0].ifMatch === 'W/"1"', 'fetched, then deleted on the version it fetched');
 });

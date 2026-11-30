@@ -159,6 +159,8 @@ const textOf = (err) => { try { return String((err && err.message) || err); } ca
 //   stop(entries)        called with the survivor's entry the moment one is met — before anything else the step does
 //   afterDelete(item, 'deleted'|'absent')  the evidence this verdict settles, awaited before the next item is sent, so a later
 //                        survivor in the step finds it already settled; its failure is the step's (the run stops: stepFailedError)
+//   passOn(err)          true for a refusal the RUN settles itself (a table's last active Main form, which the table's delete removes):
+//                        thrown on as it is, unclassed and no survivor, ending the step as today's step ends on it
 // A delete with no receipt is ABSENT once confirmAbsent proves the row gone, else unresolved. An error marked `failClosed` (a check
 // the delete depends on could not be made) is unresolved too. Neither the error nor the items are ever written to.
 // Returns { deletedIds, absentIds, skipped, skippedIds, handledIds, notAttemptedIds, answeredAbsentIds? }: `skipped` entries { id, reason, cause?, detail? },
@@ -206,6 +208,7 @@ async function attempt(item, hooks, read) {
   try {
     answer = await hooks.del(item);
   } catch (err) {
+    if (read(hooks.passOn, err) === true) throw err;
     let failClosed = false;
     try { failClosed = !!err && err.failClosed === true; } catch { failClosed = false; }
     if (failClosed) return { list: 'skipped', entry: { id: item.id, reason: 'unresolved', cause: 'check-failed', detail: textOf(err) } };

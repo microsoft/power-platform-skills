@@ -6,9 +6,10 @@ const { FOREIGN_BAR_REASON } = require('../../engine/features/commands/bar-scope
 const { FORM_GUID_RE } = require('../../engine/contract/app-spec.js');
 const { errMsg } = require('../../engine/support/err-msg.js');
 const { restoreStockMainForm } = require('../../engine/teardown/stock-main-form.js');
+const { collectionRows } = require('../../engine/features/app/app-components.js');
 
-/** @param {{ isNotFound: (err: unknown) => boolean }} helpers */
-function guardedHandlers({ isNotFound }) {
+/** @param {{ isNotFound: (err: unknown) => boolean, isLastMainFormRefusal: (err: unknown) => boolean }} helpers */
+function guardedHandlers({ isNotFound, isLastMainFormRefusal }) {
   // The deletes of an SDK whose remote deletes are GUARDED (engine/compat/push-result.js guardedDeletesOf): such an SDK deletes a
   // view, chart, form, dashboard, generative page or command bar only on the version its workspace HOLDS — an If-Match on that row's
   // token, a command bar's rows children-first in one change set conditioned on each row's — and refuses with ARTIFACT_DELETE_NO_ETAG,
@@ -17,8 +18,9 @@ function guardedHandlers({ isNotFound }) {
   // never repeated: a delete refused because the row changed after it (VERSION_CONFLICT, a 412) is a row someone edited, kept as
   // protected (engine/teardown/delete-outcomes.js), and a re-run reads it again. A fetch that fails is no version to condition the
   // delete on: nothing is sent, and the row is unresolved (`failClosed`) — except a "not found", passed on as it is, which the step
-  // reads as absence only when the handler's confirmAbsent proves it. The SDK's error is passed on or wrapped, never written to.
-  async function holdThenDelete(sdk, kind, id, what) {
+  // reads as absence only when the handler's confirmAbsent proves it (an exact read of the row, savedLayerAbsent below). The SDK's error is passed on or wrapped, never written to.
+  // `refused` may wrap the error of the DELETE alone (never the fetch's): the form's last-Main-form refusal below.
+  async function holdThenDelete(sdk, kind, id, what, refused = (err) => err) {
     try {
       await sdk.fetchArtifact(kind, id, { overwrite: true });
     } catch (err) {
@@ -28,24 +30,54 @@ function guardedHandlers({ isNotFound }) {
       e.cause = err;
       throw e;
     }
-    return sdk.deleteRemoteArtifact(kind, id);
+    try {
+      return await sdk.deleteRemoteArtifact(kind, id);
+    } catch (err) {
+      throw refused(err);
+    }
+  }
+
+  // The platform's refusal of the delete of a table's last active Main form (lib/sdk-teardown.js isLastMainFormRefusal: HTTP 400,
+  // code 0x8004F661) is no unknown answer: the row is certainly still there, and a re-run is refused the same way for ever. It is
+  // passed on as today's handler passes it on — the same words, marked `lastMainFormRefusal` — so the run settles it exactly as
+  // today's (runTeardownSteps: it waits for the table's own delete, which removes the form, and stands as the failure otherwise)
+  // instead of stopping at it. Wrapped, not written to; `cause` keeps the SDK's error, so its status and code still read through.
+  function lastMainFormRefused(err, item) {
+    if (!isLastMainFormRefusal(err)) return err;
+    const e = new Error(errMsg(err));
+    e.cause = err;
+    e.lastMainFormRefusal = { id: item.id, entity: item.entity };
+    return e;
   }
 
   // A guarded row delete that RESOLVES is the SDK's correlated 2xx for that exact row (any other answer throws), so it is a receipt.
   const resolvedDelete = () => 'deleted';
 
+  // A fetch that answers "not found" is absence only when this proves it, as a page's and a role's are: an exact read of the row's id
+  // in its SAVED layer (RetrieveUnpublishedMultiple, the layer every row has — a published read misses a row no publish has named),
+  //   GET /savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryid&$filter=savedqueryid eq <id>
+  // that answers a complete, empty list. A row in the answer, any refusal, a malformed page, or an id that is no GUID (never put in a
+  // filter) proves nothing: false, and the row stays unresolved. A read that throws is false too (delete-outcomes.js proves()).
+  const savedLayerAbsent = (set, idField) => async (sdk, item) => {
+    if (!FORM_GUID_RE.test(String(item.id)) || !sdk || !sdk.dataverse) return false;
+    const rows = await collectionRows(sdk.dataverse, `/${set}/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=${idField}&$filter=${idField} eq ${item.id}`, `the saved layer of ${set}(${item.id})`);
+    return Array.isArray(rows) && rows.length === 0;
+  };
+  const forms = savedLayerAbsent('systemforms', 'formid');
+
   return {
-    view: { del: (sdk, item) => holdThenDelete(sdk, 'view', item.id, `view ${item.id}`), receipt: resolvedDelete },
-    chart: { del: (sdk, item) => holdThenDelete(sdk, 'chart', item.id, `chart ${item.id}`), receipt: resolvedDelete },
-    dashboard: { del: (sdk, item) => holdThenDelete(sdk, 'dashboard', item.id, `dashboard ${item.id}`), receipt: resolvedDelete },
+    view: { del: (sdk, item) => holdThenDelete(sdk, 'view', item.id, `view ${item.id}`), receipt: resolvedDelete, confirmAbsent: savedLayerAbsent('savedqueries', 'savedqueryid') },
+    chart: { del: (sdk, item) => holdThenDelete(sdk, 'chart', item.id, `chart ${item.id}`), receipt: resolvedDelete, confirmAbsent: savedLayerAbsent('savedqueryvisualizations', 'savedqueryvisualizationid') },
+    dashboard: { del: (sdk, item) => holdThenDelete(sdk, 'dashboard', item.id, `dashboard ${item.id}`), receipt: resolvedDelete, confirmAbsent: forms },
     form: {
       // The stock main form is restored FIRST, so the version the fetch holds is the form as it is after that restore (which demotes it).
-      // A refusal is not tagged as the last main form's here: a guarded step reads it as the answer it is (unresolved), and stops.
+      // The last-Main-form refusal of its delete is passed on for the run to settle (lastMainFormRefused above).
       async del(sdk, item) {
         if (item.isMain) await restoreStockMainForm(sdk, item.entity, item.id);
-        return holdThenDelete(sdk, 'form', item.id, `form ${item.id}`);
+        return holdThenDelete(sdk, 'form', item.id, `form ${item.id}`, (err) => lastMainFormRefused(err, item));
       },
       receipt: resolvedDelete,
+      confirmAbsent: forms,
     },
     genpage: {
       // As the page's own delete above, held first: the page row with If-Match on the held token, then its conversation history, whose

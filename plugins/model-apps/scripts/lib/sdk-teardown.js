@@ -1090,7 +1090,7 @@ const KIND_HANDLERS = {
 // `guarded: true` and a delete that holds the row first; every other kind, and every kind on an SDK that is not guarded, is the handler
 // above. Which kinds are guarded is engine/teardown/run-guard.js GUARDED_KINDS (the engine's preview plans by the same list). A literal
 // table, so the effect scan (tests/helpers/teardown-effects.js) reads it as a guarded region, as KIND_HANDLERS.
-const GUARDED_HANDLERS = { ...guardedHandlers({ isNotFound }) };
+const GUARDED_HANDLERS = { ...guardedHandlers({ isNotFound, isLastMainFormRefusal }) };
 
 // The handler table of one run: KIND_HANDLERS itself unless the SDK's deletes are guarded, read once from the SDK before the run
 // begins (a symbol read, no request). `guarded` overrides that reading, so a test can drive the guarded table with a stand-in SDK.
@@ -1137,7 +1137,7 @@ async function deleteStep(sdk, handler, items, ctx, run = {}) {
       handled: guard.handled, keyOf: (id) => guard.keyOf(run.kind, id), del: send, receipt: handler.receipt, confirmAbsent, statusOf: httpStatus, notFoundOf: isNotFound, trustWords: handler.trustWords,
       ownReading: (err) => (handler.tolerateDependencyBlock && httpStatus(err) === 400 && /cannot be deleted because it is referenced by \d+ other component/i.test(errMsg(err)) ? 'referenced' : null),
       stop: (entries) => guard.stop(entries.map((s) => ({ step: run.label, id: s.id === undefined ? null : s.id, outcome: s.reason, cause: s.cause }))),
-      afterDelete: run.afterDelete,
+      afterDelete: run.afterDelete, passOn: (err) => !!(err && err.lastMainFormRefusal), // the run settles that refusal (settleDeferredForms)
     });
   }
   const deletedIds = [];
@@ -1595,8 +1595,8 @@ async function runTeardownSteps(spec, opts, deps, deferredResetPublishes, guard,
       emit({ phase: step.phase, status: 'ok', label: `${step.label} (${summary})`, n: myN, total });
     } catch (err) {
       // A guarded step's failure is a survivor too — the fate of the rows it had not settled is unknown (delete-outcomes.js stepFailedError) — and the guard records it
-      // before anything else; once the guard has stopped, the survivors are its own, whatever this error says.
-      if (!guard.stopped && guard.isGuarded(step.kind)) guard.raise(err && err.keptRows ? err : stepFailedError(step, err));
+      // before anything else; once the guard has stopped, the survivors are its own, whatever this error says. A table's last Main form refused is no survivor: it is settled below, as today.
+      if (!guard.stopped && guard.isGuarded(step.kind) && !(err && err.lastMainFormRefusal)) guard.raise(err && err.keptRows ? err : stepFailedError(step, err));
       const stopped = guard.stopped;
       const shown = stopped && !(err && err.keptRows) ? stepFailedError(step, err) : err;
       result.ok = false;
