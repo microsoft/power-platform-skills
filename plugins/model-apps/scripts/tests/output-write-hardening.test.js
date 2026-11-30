@@ -17,6 +17,7 @@ const { main: downloadMain, runDownload } = require('../download-model-app.js');
 const { readerFor } = require('../verify-model-app.js');
 const { buildModelApp } = require('../build-model-app.js');
 const { loadCli } = require('./helpers/cli-harness.js');
+const { withPlanHostMakerSdk } = require('./helpers/plan-host-maker-sdk.js');
 const { ambientBuildRequires } = require('./helpers/ambient-build-route.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 
@@ -636,7 +637,7 @@ const realAuth = require('../lib/dataverse-auth.js');
 // emitResult lives in a required module, so it sees the real process.exit. A stub that throws
 // keeps the test runner alive and still proves the CLI halted.
 function loadBuild(argv, factory) {
-  return loadCli(BUILD_CLI, {
+  const cli = loadCli(BUILD_CLI, {
     argv,
     env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
     requires: {
@@ -652,12 +653,13 @@ function loadBuild(argv, factory) {
           throw err;
         },
       },
-      './lib/maker-sdk.js': {
-        createMakerSdk: (...args) => factory(args[0]),
-        createNodeWorkspaceStorage: (dir) => ({ dir }),
-      },
     },
   });
+  // A dry run makes its SDKs on the plan host (host/build-root-bases.js), where `requires` do not reach: the factory is put there for
+  // each run of main() (helpers/plan-host-maker-sdk.js).
+  const main = cli.main;
+  cli.main = (...args) => withPlanHostMakerSdk({ createMakerSdk: (...a) => factory(a[0]), createNodeWorkspaceStorage: (dir) => ({ dir }) }, () => main(...args));
+  return cli;
 }
 
 function buildSpec(dir) {

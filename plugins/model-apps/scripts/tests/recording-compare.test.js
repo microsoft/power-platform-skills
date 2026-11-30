@@ -44,7 +44,8 @@ const routeRead = (url) => ({ ev: 'send', op: `GET ${url}`, call: 1, attempt: 1,
 const ORG = 'https://contoso.crm.dynamics.com/api/data/v9.0';
 
 test('today\'s recordings compared with themselves show no difference, in every set, and every send is projected', { skip }, () => {
-  const expected = { route: 102, download: 67, replay: 31, 'teardown-plan': 32 };
+  // route 120 and download 79 since the route-removal pins joined: 18 plan and preview pins, 12 download pins.
+  const expected = { route: 120, download: 79, replay: 31, 'teardown-plan': 32 };
   for (const set of compare.SETS) {
     const result = compare.compareSets(set, { base: compare.defaultDir(set), tip: compare.defaultDir(set) });
     assert.equal(result.scenarios, expected[set], `${set}: every stored scenario is compared`);
@@ -404,7 +405,7 @@ test('on disk, through the command line: an unchanged copy shows nothing; one re
   const run = () => spawnSync(process.execPath, [CLI, 'route', '--tip', tip], { encoding: 'utf8', env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1', POWER_PLATFORM_SKILLS_TELEMETRY_PCF_OPTOUT: '1' } });
   const same = run();
   assert.equal(same.status, 0, same.stdout + same.stderr);
-  assert.match(same.stdout, /route: 102 scenarios, no difference/);
+  assert.match(same.stdout, /route: 120 scenarios, no difference/);
 
   const file = path.join(tip, 'build', `${ROUTE_SCENARIO}.jsonl`);
   const lines = fs.readFileSync(file, 'utf8').split('\n');

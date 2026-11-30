@@ -113,8 +113,10 @@ async function todays() {
 
 // Measured on the code before the engine route's plain dashboards were made to publish. A warm process: the first build also loads
 // modules the build requires lazily, which make promises of their own. The SDK then remembered each EntitySetName it was told: the
-// solution table's second lookup is no longer sent (wire 6f633dc06616e860, 19 requests → 18) and turns fell from 647.
-const TODAY = Object.freeze({ reads: '63717bb5c550b40c', turns: 639, wire: 'b78bea3ecc0d30bc', modules: '91b7246c2b14c87d' });
+// solution table's second lookup is no longer sent (wire 6f633dc06616e860, 19 requests → 18) and turns fell from 647. Modules
+// 0b0c0d2da93d8584 (was 91b7246c2b14c87d) since the standalone verify moved to the neutral client: host/ambient-ports.js left the
+// loaded set and host/standalone-read.js joined it; reads, turns and requests are unchanged.
+const TODAY = Object.freeze({ reads: '63717bb5c550b40c', turns: 639, wire: 'b78bea3ecc0d30bc', modules: '0b0c0d2da93d8584' });
 
 test("today's route, a plain iframe dashboard: the same reads and writes of its inputs, turns, modules and requests", async () => {
   await todays();

@@ -253,7 +253,7 @@ test('a host that hands Node\'s global agent from a test is taken as an injected
   assert.equal(reads, 1);
 });
 
-test('the teardown command line and the build\'s write parts are the production files that reach the process socket, besides the module that makes it', () => {
+test('the teardown command line, the build\'s write parts and the plan host are the production files that reach the process socket, besides the module that makes it', () => {
   // Code lines only: a comment may name it (host/injected-socket.js does), a call or an import may not.
   const inCode = (text) => text.split('\n').some((line) => !/^\s*(\/\/|\/?\*)/.test(line) && /\bprocessSocket\b/.test(line));
   const found = [];
@@ -267,5 +267,6 @@ test('the teardown command line and the build\'s write parts are the production 
     }
   };
   walk(PLUGIN_ROOT);
-  assert.deepEqual(found, ['scripts/host/build-write-parts.js', 'scripts/host/node-transport.js', 'scripts/teardown-model-app.js']);
+  // host/build-plan-host.js: a plan's or a preview's one read session (build-model-app.js loads it on demand).
+  assert.deepEqual(found, ['scripts/host/build-plan-host.js', 'scripts/host/build-write-parts.js', 'scripts/host/node-transport.js', 'scripts/teardown-model-app.js']);
 });

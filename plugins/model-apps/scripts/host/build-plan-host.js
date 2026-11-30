@@ -123,4 +123,4 @@ async function makePlanBuild(input) {
 
 const planBuildHost = Object.freeze({ make: makePlanBuild });
 
-module.exports = { planBuildHost, admitPlanSend, PLAN_READ_ONLY };
+module.exports = { planBuildHost, PLAN_READ_ONLY };
