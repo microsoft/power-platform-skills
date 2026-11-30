@@ -66,7 +66,8 @@ function appLookups(request, { app, appId, languageCode }) {
     if (get && /\/appmodules$/i.test(decodeURIComponent(url.pathname))) {
       return json(200, { value: [{ appmoduleid: appId, uniquename: app }] });
     }
-    if (get && /\/EntityDefinitions\(LogicalName='appmodule'\)$/i.test(decodeURIComponent(url.pathname))) return json(200, { LogicalName: 'appmodule', EntitySetName: 'appmodules' });
+    // Only the set-name lookup: the persona proof reads the same definition with its privileges, which the wire answers.
+    if (get && /\/EntityDefinitions\(LogicalName='appmodule'\)$/i.test(decodeURIComponent(url.pathname)) && url.searchParams.get('$select') === 'EntitySetName' && !url.searchParams.has('$expand')) return json(200, { LogicalName: 'appmodule', EntitySetName: 'appmodules' });
     if (get && /\/organizations$/i.test(url.pathname)) return json(200, { value: [{ languagecode: languageCode }] });
     return request(req);
   };
