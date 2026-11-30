@@ -2137,6 +2137,17 @@ test('a bulk create (CreateMultiple) that may have been applied is sent once —
       await http.post(url, { Targets: [{ contoso_name: 'A' }] }).then(() => {}, () => {});
       assert.strictEqual(calls.length, 1, `${url} ${what}: one insert`);
     }
+    // A condition header changes nothing of that: the action still carries no id a replay could be told apart by, so a gateway
+    // timeout or a reset in front of it is never replayed, with an If-Match or an If-None-Match of any value.
+    for (const headers of [{ 'If-Match': '*' }, { 'If-None-Match': '*' }, { 'if-match': 'W/"1"' }]) {
+      assert.strictEqual(isBulkCreate('POST', new URL(url).pathname, Object.keys(headers)), true, `${url} ${JSON.stringify(headers)}`);
+      for (const [what, failure] of [['a gateway timeout', { statusCode: 504, headers: {}, body: '' }], ['a reset before any answer', { error: 'socket hang up', code: 'ECONNRESET' }]]) {
+        const { request, calls } = fakeTransport(() => (calls.length <= 1 ? failure : { statusCode: 200, headers: {}, body: '{"Ids":["x"]}' }));
+        const http = createAzHttpClient(ORG, { getToken: () => 'TOK', request, sleep: async () => {} });
+        await http.post(url, { Targets: [{ contoso_name: 'A' }] }, { headers }).then(() => {}, () => {});
+        assert.strictEqual(calls.length, 1, `${url} ${JSON.stringify(headers)} ${what}: one insert`);
+      }
+    }
     for (const [what, refusal] of [['a 401', { statusCode: 401, headers: {}, body: '' }], ['the service protection 429', PROTECTION], ['a deadlock victim', VICTIM]]) {
       const { request, calls } = fakeTransport(() => (calls.length <= 1 ? refusal : { statusCode: 200, headers: {}, body: '{"Ids":["x"]}' }));
       const http = createAzHttpClient(ORG, { getToken: () => 'TOK', request, sleep: async () => {} });
@@ -2144,9 +2155,9 @@ test('a bulk create (CreateMultiple) that may have been applied is sent once —
       assert.strictEqual(calls.length, 2, `${url} ${what}: the refused send and the one that was accepted`);
     }
   }
-  // Not a bulk create: another action, the action of a keyed row, a conditional POST, a create off the API root.
+  // Not a bulk create: another action, the action of a keyed row, a create off the API root, a PATCH.
   for (const [method, path, headers] of [['POST', '/api/data/v9.2/contoso_things/Microsoft.Dynamics.CRM.UpdateMultiple', []], ['POST', '/api/data/v9.2/contoso_things(00000000-0000-0000-0000-000000000001)/Microsoft.Dynamics.CRM.CreateMultiple', []],
-    ['POST', '/api/data/v9.2/contoso_things/Microsoft.Dynamics.CRM.CreateMultiple', ['If-Match']], ['POST', '/contoso/api/data/v9.2/contoso_things/CreateMultiple', []], ['PATCH', '/api/data/v9.2/contoso_things/CreateMultiple', []]]) {
+    ['POST', '/contoso/api/data/v9.2/contoso_things/CreateMultiple', []], ['PATCH', '/api/data/v9.2/contoso_things/CreateMultiple', []]]) {
     assert.strictEqual(isBulkCreate(method, path, headers), false, `${method} ${path} ${headers}`);
   }
 });

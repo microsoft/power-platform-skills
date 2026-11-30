@@ -107,8 +107,7 @@ function isRowCreate(method, pathname, headers) {
 }
 
 // A BULK CREATE: the bound action `CreateMultiple` on a table's collection, which inserts every row of its `Targets` in one request — the
-// SDK's createRecordsBulk, which the build's sample data is seeded through (seedRecordGraph). Read, like a row create, from the method, the
-// PATHNAME and the header names only:
+// SDK's createRecordsBulk, which the build's sample data is seeded through (seedRecordGraph). Read from the method and the PATHNAME only:
 //   POST /api/data/v9.0/contoso_projects/Microsoft.Dynamics.CRM.CreateMultiple     a bulk create (the SDK's spelling)
 //   POST /api/data/v9.2/contoso_projects/CreateMultiple                            matched too: the safe side, whatever the service routes
 // The rows carry no id the build reserved, so nothing tells a replay from a first insert: a 502/503/504 from a gateway, a timeout or a reset
@@ -116,12 +115,14 @@ function isRowCreate(method, pathname, headers) {
 // pinned SDK: a 504 then a 200 left two rows named A and handed back only the second id, as a clean seed. So it is sent once on such an answer
 // whatever the SDK says of its writes (writesOnce), and its failure goes back to the caller as it came. Unlike a row create it is never
 // marked as a lost create answer (CREATE_ANSWER_LOST): that convention is for a create that keeps an id it sent, and this one sends none.
+// Unlike a row create, a condition header (If-Match, If-None-Match) does not take it out of the rule: a condition on a collection action
+// names no row a replay could be told apart by, so `If-Match: *` in front of a committed insert makes the replay insert every row again too.
 // See https://learn.microsoft.com/power-apps/developer/data-platform/bulk-operations
 const BULK_CREATE_PATH = /^\/api\/data\/v\d+\.\d+\/[A-Za-z_][A-Za-z0-9_]*\/(?:Microsoft\.Dynamics\.CRM\.)?CreateMultiple\/?$/i;
 
-/** Whether `method` at `pathname`, with the request's `headers` (an object or the list of its names), is a bulk create (see above). */
-function isBulkCreate(method, pathname, headers) {
-  return method === 'POST' && typeof pathname === 'string' && BULK_CREATE_PATH.test(pathname) && !(Array.isArray(headers) ? headers : Object.keys(headers || {})).some((name) => CONDITIONAL_HEADER.test(name));
+/** Whether `method` at `pathname` is a bulk create (see above), whatever headers the request carries. */
+function isBulkCreate(method, pathname) {
+  return method === 'POST' && typeof pathname === 'string' && BULK_CREATE_PATH.test(pathname);
 }
 
 /**

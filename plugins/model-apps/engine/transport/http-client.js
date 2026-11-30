@@ -872,8 +872,9 @@ function createHttpClient(orgUrl, deps, options) {
     // idempotent rebuild then adopts whatever did land. A conditional write that got an ANSWER
     // (429, 5xx) keeps the status retry above; that trade-off is unchanged.
     const headerNames = isWrite ? Object.keys(admitted || (options && options.headers) || {}) : [], conditional = headerNames.some((h) => h.toLowerCase() === 'if-match'), rowCreate = method_ === 'POST' && isRowCreate(method_, target.pathname, headerNames);
-    // A bulk create (answer-evidence.js isBulkCreate: CreateMultiple) keeps the row create's send rule, whatever writeOnce says: a replay inserts every row again.
-    const bulkCreate = method_ === 'POST' && !rowCreate && isBulkCreate(method_, target.pathname, headerNames), createOnce = rowCreate || bulkCreate;
+    // A bulk create (answer-evidence.js isBulkCreate: CreateMultiple) keeps the row create's send rule, whatever writeOnce says and whatever
+    // condition header it carries: a replay inserts every row again.
+    const bulkCreate = method_ === 'POST' && !rowCreate && isBulkCreate(method_, target.pathname), createOnce = rowCreate || bulkCreate;
     // A create's transport Error, marked by what its answer proves (a lost row-create answer for the SDK, a send proved never dispatched for the build).
     const markCreate = (error, res) => (bulkCreate ? markBulkCreateFailure(error, res) : markRowCreateFailure(error, rowCreate && res));
 
