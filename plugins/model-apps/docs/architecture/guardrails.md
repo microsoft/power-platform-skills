@@ -17,6 +17,7 @@ node --test scripts/tests/architecture-docs.test.js         # current-structure.
 node --test scripts/tests/bare-context.test.js
 node --test scripts/tests/read-closure.test.js              # what app.read still runs outside engine/
 node --test scripts/tests/op-closure.test.js                # the same, for each other engine operation
+node --test scripts/tests/test-stamps.test.js               # every test file is stamped; test-map.md matches
 ```
 
 ## How a ratchet works
@@ -1177,6 +1178,9 @@ node scripts/tests/helpers/architecture-map.js --write
 ```
 
 and commit the result. `architecture-docs.test.js` fails when the doc drifts.
+
+[test-map.md](test-map.md) is generated the same way from the test stamps (AGENTS.md "Test stamps"), with
+`node scripts/tests/helpers/test-stamps.js --write`; `test-stamps.test.js` fails when it drifts.
 
 ## The capability ledger
 
