@@ -4137,7 +4137,8 @@ row id from `list-command-states.js`. It is not a reconcile of `commands[]`: the
   `managed-views-phase`, `managed-reconcile`, `managed-app-publication`, `managed-publish-phase`,
   `managed-end-of-build`, each with its partial result on a halt), the reconciled fallback (`sdk-before-app`), a
   reconcile's or the app publication's own table publish (`sdk-reconcile`, `sdk-app-publication`) and the publish
-  phase's SDK publication (`sdk-publish-phase`). The first publication seen after a table's latest row write is the
+  phase's SDK publication (`sdk-publish-phase`), and, on an SDK that answers typed outcomes without `--publish`, the
+  views phase's publish of the default views it inspected (`sdk-views-phase`, `lib/default-view-enrich-step.js`). The first publication seen after a table's latest row write is the
   one recorded. The SDK publication tells the observer of each table **as its answer proves it** (`publishTargets`'
   `onProven`), not once the call returns, so a later target that throws — the real SDK's `ARTIFACT_NOT_FOUND`
   preflight of an artifact its workspace does not hold, a retry, or the single-target pass after a batch that threw —

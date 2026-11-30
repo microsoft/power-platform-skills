@@ -102,6 +102,10 @@ function guardedDeletesOf(sdk) {
     return false;
   }
 }
+// The same mark read for what it also says: the SDK answers typed push outcomes (it is set only when the push adapter is typed). A
+// caller that must inspect every write the SDK answers — the build's default-view enrichment (lib/default-view-enrich-step.js) —
+// reads this, so on today's bundle nothing it does changes.
+const typedOutcomesOf = guardedDeletesOf;
 
 const identity = (value) => value;
 const INERT = Object.freeze({ typed: false, single: identity, item: identity, batch: identity, enrichment: identity, enrichmentError: identity, batchError: identity });
@@ -472,4 +476,4 @@ function createPushResultAdapter(v2, { typed = answersTypedOutcomes(v2) } = {}) 
   return { typed: true, single, item, batch, enrichment, enrichmentError, batchError };
 }
 
-module.exports = { createPushResultAdapter, answersTypedOutcomes, BY_VALUE_CODES, markGuardedDeletes, guardedDeletesOf };
+module.exports = { createPushResultAdapter, answersTypedOutcomes, BY_VALUE_CODES, markGuardedDeletes, guardedDeletesOf, typedOutcomesOf };

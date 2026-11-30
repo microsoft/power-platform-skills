@@ -157,7 +157,7 @@ const { createAppPublication, noteAppPublishLock } = require('./app-publication-
 const { appWriteTables, appPushTables, preAppTables, publishTablesXml, readSavedNotPublished, describeSavedNotPublished, readAppFormChartTables, describePreAppRefusal, describeUnreadAppComponents } = require('./table-publish.js');
 const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
 const { uniqueKeys } = require('../../engine/support/unique-keys.js');
-const { unsettledEnrichmentOf } = require('../../engine/support/push-facts.js');
+const { neverResend } = require('../../engine/support/push-facts.js'); const { enrichTableDefaultViews } = require('./default-view-enrich-step.js');
 const { createSolutionMembership, ensureSolutionComponent } = require('../../engine/features/solution/membership.js');
 const { readPageComponentType, pageComponent } = require('../../engine/features/pages/solution.js');
 const { openUnconfirmedWebResources } = require('./web-resource-records.js');
@@ -6542,7 +6542,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
       await createInPlace(id, meta && meta.specForm);
       await addSubgrids(id, def, null);
     } else id = (viewCreates.kept(def) || viewCreates.drafted(def, await provision.createArtifact(type, def))).id;
-    let pushed; try { pushed = await viewCreates.push(def, () => provision.pushArtifact(type, id, type === 'view' ? { recoverLostView: 'adoptExact' } : undefined), { type, id, name: def.name }); } catch (error) { throw viewCreates.lost(def, error, { type, id, name: def.name }); } pushed = requireSuccessfulPush(pushed, `${type} ${def.name}`, opts.warn, { ownCreate: true }); // awaited here, unwrapped, so a healthy push costs no promise turn and the build's writes keep their recorded order; a view this run's SDK just drafted may be adopted by one read of its id when the create's answer was lost — never re-sent; a form is not (it stops with its id); an answer that says nothing of whether the create ran (502/503/504, a timeout) stops it too, never run again under a new id, and a stopped view's id is kept for the maker's rerun
+    let pushed; try { pushed = await viewCreates.push(def, () => provision.pushArtifact(type, id, type === 'view' ? { recoverLostView: 'adoptExact' } : undefined), { type, id, name: def.name }); } catch (error) { if (def.entityLogicalName && neverResend(error)) owed.barrier.block(def.entityLogicalName, `${type} ${def.name} (${error.code}: its create may stand and is not sent again — read it back and review it before its table is published)`); throw viewCreates.lost(def, error, { type, id, name: def.name }); } pushed = requireSuccessfulPush(pushed, `${type} ${def.name}`, opts.warn, { ownCreate: true }); // awaited here, unwrapped, so a healthy push costs no promise turn and the build's writes keep their recorded order; a view this run's SDK just drafted may be adopted by one read of its id when the create's answer was lost — never re-sent; a form is not (it stops with its id); an answer that says nothing of whether the create ran (502/503/504, a timeout) stops it too, never run again under a new id, and a stopped view's id is kept for the maker's rerun
     noteSaved(def.entityLogicalName, `${type} ${def.name}`);
     await provision.addSolutionComponent({ componentId: pushed.id, componentType: COMPONENT_TYPE[type], solutionUniqueName: sol.uniqueName });
     return pushed.id;
@@ -7571,47 +7571,11 @@ async function defaultViewEnrichmentPhase(callInputs, attemptState) {
       // and replaces it on the next fetch — a resend of such a copy would be refused however long the build waited.
       const createdHere = createdTables.has(logical);
       const marked = (err) => { const stopped = defaultViewStop(err, logical); return createdHere ? markFreshTable(stopped, logical) : stopped; };
-      const viewSdk = provision;
-      // A view the record (or the receipt on its error) cannot vouch for — the newer SDK's "reconciliation required", or a write that may
-      // stand unconfirmed — withholds the WHOLE table's publish for the invocation (the barrier outlives this attempt, so a retry and the
-      // settle after a halt withhold it too) until the view is fetched again and reviewed; its save stays saved and the run incomplete.
-      // A record without the facts (the vendored bundle) names none, and the table is owed exactly as before.
-      const owe = (record) => {
-        const ids = unsettledEnrichmentOf(record);
-        if (ids.length) owed.barrier.block(logical, `the default-view enrichment of ${logical} (view ${ids.join(', ')} may hold a write the workspace did not record — fetch it with overwrite and review it)`);
-        recordOwed(logical, record);
-      };
-      await runner.run('views', `enrich default views for ${logical}`, async () => {
-        if (!deferDefaultViewPublish) {
-          const held = !owed.barrier.allow(logical, `default views of ${logical}`);
-          const enrichOpts = held ? { excludeViewIds: authorViewIds, publish: false } : { excludeViewIds: authorViewIds };
-          let updated;
-          try {
-            ({ updated } = await viewSdk.enrichDefaultViews(logical, cols, enrichOpts));
-          } catch (err) {
-            throw marked(err);
-          }
-          // A routed table is held above; the managed publisher publishes it in place of the SDK.
-          if (isRouted(logical)) await tablePublication.managed([logical], { phase: 'views', path: `default views of ${logical}`, observed: 'managed-views-phase' });
-          return updated;
-        }
-        try {
-          const record = await viewSdk.enrichDefaultViews(logical, cols, { excludeViewIds: authorViewIds, publish: false });
-          owe(record);
-          // A view whose push was REFUSED — the SDK answers a concurrent edit's 412 by value, not with a
-          // throw — saved nothing, so it fails the step as any other refused push does, rather than leave
-          // the table looking enriched. That is also what lets the CLI treat a completed publish phase as
-          // paying an earlier attempt's debt (`owedPaid`): every attempt that gets past this step has saved
-          // each table's default views again, so it owes, and publishes, the same tables. Without --publish
-          // the SDK publishes the enrichment itself and reports no per-view results, so a refusal there
-          // stays as silent as it always was.
-          for (const pushed of record.results || []) requireSuccessfulPush(pushed, `default view ${pushed && pushed.id} of ${logical}`);
-          return record.updated;
-        } catch (err) {
-          owe(partialEnrichment(err));
-          throw marked(err);
-        }
-      });
+      // The SDK call, how its answer is read and who publishes it: lib/default-view-enrich-step.js (typed SDK: always deferred and inspected).
+      await runner.run('views', `enrich default views for ${logical}`, () => enrichTableDefaultViews(provision, logical, cols, {
+        authorViewIds, barrier: owed.barrier, defer: deferDefaultViewPublish, recordOwed, marked, publishOne: (type, id, label) => tablePublication.one(type, id, logical, label, { observed: 'sdk-views-phase' }),
+        managed: isRouted(logical) ? () => tablePublication.managed([logical], { phase: 'views', path: `default views of ${logical}`, observed: 'managed-views-phase' }) : null,
+      }));
     }
   }
 }

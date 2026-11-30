@@ -1075,18 +1075,22 @@ while `scripts/tests/push-consumers-differential.test.js` lists a known gap. Eac
 `known gap: …`. It runs only with the newer bundle loaded (`MODEL_APPS_TRIAL_SDK_VENDOR`) and skips visibly without it.
 It asserts today's wrong result, and its comment states the result expected once the gap is closed:
 
-- a final outcome (unknown, or saved but not recorded) of a form create does not yet hold its table's publish;
-- eager default-view enrichment and a restarted run can re-send a write whose outcome is not known;
 - the pass-through create paths and the checked bridge can still report "created" for an adopted or unchanged row;
 - partial effects, created ids and the remote-versus-local distinction are lost in the declared-reconcile catch and
   in the manifest path.
 
 Closed so far, each by a test in the same file that runs on the newer bundle: the limiter reports a final outcome in
 flight over a first-in-time failure that would run the attempt again (`engine/support/map-limit.js`); a failed app-pin
-repair answers the repair push's final error; and a page create answered final keeps that verdict in its pending record
+repair answers the repair push's final error; a page create answered final keeps that verdict in its pending record
 (`final: true`, `scripts/lib/page-ownership-records.js` `recordPageVerdict`), so no later build sends it again — the
 page backend refuses a resumed create that carries it (`GENPAGE_CREATE_FINAL`) until the page is reviewed and the
-record removed.
+record removed; a form or view create answered final holds its table on the invocation's publication barrier before
+the attempt's error is chosen, so neither the halt's settle nor a later attempt publishes that table; and the default
+views' enrichment is deferred and inspected on every route of an SDK that answers typed outcomes
+(`scripts/lib/default-view-enrich-step.js`) — a table held for a view that may hold an unrecorded write is not enriched
+again by the invocation, and the teardown's own reset of such a view stops the run, not ok, before any relationship
+delete (cause `write-unrecorded`). That hold lasts for the invocation (its barrier): a new invocation is not held by
+it and enriches the table again.
 
 These are not one consumer's gaps. A final outcome has to veto the whole attempt: the limiter's other workers, the
 outer retry, publish, clean-up and a restart. That is built once at the run level, on the write composition root.

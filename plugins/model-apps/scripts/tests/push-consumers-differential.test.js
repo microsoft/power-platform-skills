@@ -28,6 +28,7 @@ const fs = require('node:fs');
 const { mapLimit } = require('../../engine/support/map-limit.js');
 const { makeRunner } = require('../lib/entity-provision.js');
 const { pushFactsOf } = require('../../engine/support/push-facts.js');
+const { markGuardedDeletes: markTypedOutcomes, typedOutcomesOf } = require('../../engine/compat/push-result.js');
 const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
 const { reconcileUnconfirmedPin } = require('../lib/app-pin-recovery.js');
 const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
@@ -368,6 +369,8 @@ async function buildAttempt(real, barrier, { publish = true, tweak } = {}) {
   const query = sdk.queryRecords;
   sdk.queryRecords = async (entity, ...rest) => (entity === 'systemform' ? [] : query(entity, ...rest));
   sdk.enrichDefaultViews = async (logical, cols, opts) => (logical === 'cnt_task' && real ? real.enrichDefaultViews('new_task', S.COLUMNS, opts) : pendingOf(logical));
+  // The mock stands for the SDK whose enrichment it hands on, so it answers typed outcomes exactly when that SDK does.
+  if (real) markTypedOutcomes(sdk, typedOutcomesOf(real));
   sdk.publishArtifact = async (type, id) => { calls.push(['publish', `${type} ${id}`]); return { type, id, shipped: true, publish: { kind: 'verified' } }; };
   sdk.publishArtifacts = async (targets) => {
     calls.push(...targets.map(({ type, id }) => ['publish', `${type} ${id}`]));
@@ -462,20 +465,26 @@ async function teardownOver(real) {
 for (const c of ENRICH_CASES) {
   const changed = c.trial !== undefined;
   S.both(changed
-    ? `teardown reset: deliberate change — ${c.name}: today the table's reset is published; newer it is not, and a warning names the view to fetch and review`
+    ? `teardown reset: deliberate change — ${c.name}: today the table's reset is published; newer the teardown stops there, not ok — nothing more is published or deleted, and a warning names the view to fetch and review`
     : `teardown reset: ${c.name} — the same on both bundles`, async (bundle, which) => {
     const want = which === 'trial' && changed ? c.trial : c.today;
     const { org, sdk } = await enrichOver(bundle, c);
     const out = await teardownOver(sdk);
     assert.deepEqual([S.patchesOf(org, S.A), S.patchesOf(org, S.B)], [1, 1], 'each view written once, never again');
-    assert.deepEqual(out.deletes, ['delete cnt_parent_cnt_child1', 'delete cnt_parent_cnt_child2'], 'the relationships are deleted as before');
     if (!want.held) {
+      assert.deepEqual(out.deletes, ['delete cnt_parent_cnt_child1', 'delete cnt_parent_cnt_child2'], 'the relationships are deleted as before');
       assert.deepEqual(out.published, ['view defview-cnt_child1', `view ${S.A}`]);
       assert.deepEqual(out.warnings.filter((w) => /default-view reset/.test(w)), []);
       return;
     }
-    assert.deepEqual(out.published, ['view defview-cnt_child1'], 'nothing of the held table is published');
-    assert.deepEqual(out.warnings.filter((w) => /default-view reset/.test(w)), [`default-view reset for cnt_child2 was not published: view ${want.held.join(', ')} may hold a write the workspace did not record — fetch it with overwrite and review it before its table is published; the next relationship delete may still report the lookup as still referenced`]);
+    assert.equal(out.result.ok, false);
+    assert.deepEqual(out.result.survivors.map((r) => [r.id, r.cause]), want.held.map((id) => [id, 'write-unrecorded']));
+    assert.deepEqual(out.deletes, [], 'no relationship is deleted');
+    assert.deepEqual(out.published, [], 'nothing is published after the stop');
+    assert.deepEqual(out.warnings.filter((w) => /default-view reset/.test(w)), [
+      'default-view reset for cnt_child1 is saved and was not published: the teardown stopped at a row it keeps, so nothing more was sent — the next relationship delete may still report the lookup as still referenced; build the app again to settle the managed change, then rerun the teardown',
+      `default-view reset for cnt_child2 was not published: view ${want.held.join(', ')} may hold a write the workspace did not record — fetch it with overwrite and review it before its table is published; the next relationship delete may still report the lookup as still referenced`,
+    ]);
   });
 }
 
@@ -498,9 +507,9 @@ async function lostViewPush(bundle) {
   return { org, sdk, push: () => sdk.pushArtifact('view', S.B) };
 }
 
-// After: the in-flight final outcome is registered with its scope before the attempt's error is chosen, so the attempt ends
-// never-retry with B named (closed below), and the form's table publish is withheld until the form is read back.
-gap('a final outcome does not stop the other in-flight workers, the outer retry, or a later publish of the same table', 'a form create of unknown outcome leaves its table\u2019s publish owed', async (bundle) => {
+// A form create the SDK answered final: its table is blocked on the invocation's barrier before the attempt's error is chosen, so
+// the halt owes no publish of that table, and the next attempt with the same barrier publishes nothing of it either.
+closed('a form create of unknown outcome holds its table\u2019s publish, in the halt and in the next attempt', async (bundle) => {
   const made = await H.sdkOver(bundle, H.scriptedOrg([{ method: 'POST', path: /\/systemforms(\?|$)/, answer: H.LOST }]));
   const form = await made.sdk.createArtifact('form', { name: 'Project', entityLogicalName: 'account', formType: 'Main', status: 'Active' });
   const unknown = (await H.settled(made.sdk.pushArtifact('form', form.id))).error;
@@ -511,27 +520,30 @@ gap('a final outcome does not stop the other in-flight workers, the outer retry,
   } });
   // The form create's own stop (lib/push-outcome.js unansweredCreateHalt reads the SDK's error beneath the adapter's), never sent again.
   assert.deepEqual([out.halt.code, out.halt.retry], ['ARTIFACT_CREATE_OUTCOME_UNKNOWN', RETRY.NEVER]);
-  assert.ok(out.halt.owedPublishes.some((t) => t[1] === 'defview-cnt_project'), 'today: the halt owes the publish of the unknown form\u2019s table (wrong)');
-  assert.deepEqual(barrier.withheld(), [], 'today: nothing holds that table (wrong)');
+  assert.deepEqual(out.halt.owedPublishes.map((t) => t[1]).filter((id) => /cnt_project/.test(id)), [], 'the halt owes no publish of the form\u2019s table');
+  assert.deepEqual(barrier.withheld().map((w) => w.table), ['cnt_project']);
+  assert.match(barrier.withheld()[0].blockedBy[0], /^form Project \(PUSH_OUTCOME_UNKNOWN: .*read it back/);
+  const retry = await buildAttempt(null, barrier);
+  assert.deepEqual(retry.published.filter((p) => /cnt_project|^app /.test(p)), [], 'nothing of the held table is published by the next attempt');
 });
 
-// After: the typed SDK's enrichment is the deferred, inspected form on every route, and a view that may hold an unrecorded
-// write is a persisted debt that stops a re-enrichment, a later run and the teardown until it is read back and reviewed.
-gap('eager default-view enrichment and a restarted run can re-send', 'a view write whose answer was lost is sent again by the next attempt with the same barrier, with and without --publish; a view saved and not recorded ends the teardown ok, its table\u2019s deletes sent', async (bundle) => {
+// The typed SDK's enrichment is the deferred, inspected form on every route (with --publish and without), and a table the
+// invocation holds for a view that may hold an unrecorded write is not enriched again: the write is sent once. The teardown's own
+// reset of such a view stops the run, not ok, before any relationship of its table is deleted.
+closed('a default view whose write may stand is not sent again, with and without --publish, and stops the teardown', async (bundle) => {
   for (const publish of [true, false]) {
     const { org, sdk } = await enrichOver(bundle, ENRICH_CASES[1]);
     const barrier = createPublicationBarrier();
     const first = await buildAttempt(sdk, barrier, { publish });
-    // With --publish the enrichment is deferred and inspected; without it the SDK's eager enrichment reports only the transport
-    // failure, which today runs the build again (wrong: the write is not to be sent again either way).
-    assert.deepEqual(first.halt && [first.halt.code, first.halt.retry], publish ? ['PUSH_OUTCOME_UNKNOWN', RETRY.NEVER] : ['CONNECTION_ERROR', RETRY.SERVICE]);
+    assert.deepEqual(first.halt && [first.halt.code, first.halt.retry], ['PUSH_OUTCOME_UNKNOWN', RETRY.NEVER], `publish ${publish}`);
+    assert.deepEqual(barrier.withheld().map((w) => w.table), ['cnt_task'], `publish ${publish}`);
     await buildAttempt(sdk, barrier, { publish });
-    assert.equal(S.patchesOf(org, S.B), 2, `publish ${publish}: today the lost write is sent again (wrong)`);
+    assert.equal(S.patchesOf(org, S.B), 1, `publish ${publish}: the lost write is sent once`);
   }
   const { sdk } = await enrichOver(bundle, ENRICH_CASES[0]);
   const out = await teardownOver(sdk);
-  assert.equal(out.result.ok, true, 'today: the teardown is clean (wrong)');
-  assert.deepEqual(out.deletes, ['delete cnt_parent_cnt_child1', 'delete cnt_parent_cnt_child2']);
+  assert.equal(out.result.ok, false, 'the teardown stops at the reset it cannot vouch for');
+  assert.deepEqual(out.deletes, [], 'no relationship is deleted');
 });
 
 // After: a create receipt and the authority it grants come from the completed push's facts, never from the create branch chosen.
@@ -635,12 +647,10 @@ closed('a page create halted final keeps its verdict in its pending record, and 
 // The known gaps by name. Closing one flips its test, deletes its name here and lowers KNOWN_GAP_CEILING; a gap found later is
 // closed, not listed (the ceiling is never raised), so the newer bundle is vendored only once this list is empty.
 const KNOWN_GAPS = Object.freeze([
-  'a final outcome does not stop the other in-flight workers, the outer retry, or a later publish of the same table',
-  'eager default-view enrichment and a restarted run can re-send',
   'the pass-through create paths and the checked bridge can still report created for an adopted or unchanged row',
   'partial effects, ids and the remote-versus-local distinction are lost in the declared-reconcile catch and the manifest path',
 ]);
-const KNOWN_GAP_CEILING = 4;
+const KNOWN_GAP_CEILING = 2;
 // A known gap's registration as this file writes it, at the start of a line: gap('<name>', … Built from parts so that this line
 // and the controls below are not registrations themselves.
 const GAP_HEAD = ['gap', "('"];

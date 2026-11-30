@@ -1240,7 +1240,7 @@ async function runTeardown(spec, opts = {}, deps = {}) {
     deferPublish: canBatchResetDefaultViewPublishes(deps.sdk),
     owedByTable: new Map(),
     warnings: [],
-    warn: deps.warn,
+    warn: deps.warn, stop: guard.stop,
     flushing: false,
     barrier: opts.publicationBarrier || null,
     managedFenceError: opts.managedFenceError || null,
