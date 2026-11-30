@@ -6,19 +6,22 @@
 // command bar's scope check and dry-run line (engine/features/commands/bar-scope.js).
 //
 // No handler is guarded on today's bundle, so the integration cases below mark a stand-in handler `guarded: true` and feed it the
-// errors the newer SDK throws (SDK commit ac96a6ebc8eb). With MODEL_APPS_TRIAL_SDK_VENDOR set to a folder holding that SDK's
+// errors the newer SDK throws (SDK commit ac96a6ebc8eb). The guarded handlers themselves (fetch, then one guarded delete) are driven
+// with a stand-in SDK, and — on the newer bundle, in the lane — against the fake service. With MODEL_APPS_TRIAL_SDK_VENDOR set to a folder holding that SDK's
 // cds-maker-sdk.v2.node.cjs and cds-maker-sdk.v2.core.cjs, the last cases classify its real error classes and refusal words too.
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { planTeardown, runTeardown, deleteStep, KIND_HANDLERS } = require('../lib/sdk-teardown.js');
+const { planTeardown, runTeardown, deleteStep, KIND_HANDLERS, teardownHandlers } = require('../lib/sdk-teardown.js');
+const { answersTypedOutcomes, guardedDeletesOf } = require('../../engine/compat/push-result.js');
+const { createFakeDataverse } = require('./helpers/fake-dataverse.js');
 const {
   classifyRefusedDelete, guardedDeleteStep, guardedListing, roleDeleteVerdict, guardedRoleListing, refusalParts, keptRowsError,
   resolveUnprovenError, stoppedLabel, survivorClearRefusal, CAUSES,
 } = require('../../engine/teardown/delete-outcomes.js');
-const { createRunGuard, planFor } = require('../../engine/teardown/run-guard.js');
+const { createRunGuard, planFor, guardedFlags } = require('../../engine/teardown/run-guard.js');
 const { concreteVersion } = require('../../engine/contract/row-version.js');
 const records = require('../lib/page-ownership-records.js');
 const { SDK_ROLE_MARKER } = require('../../engine/contract/app-spec.js');
@@ -487,7 +490,7 @@ test('a page proven absent settles its teardown receipt, never a create that was
   const P2 = '6f3c1b2a-0000-4000-8000-00000000d002';
   const app = planTeardown(widgetSpec(APP)).find((s) => s.kind === 'genpage').target.appUnique;
   // P1 is gone between the find and the delete: the delete answers "not found", or answers with no receipt; the read proves it gone.
-  for (const goneAnswer of [() => { throw notFound(); }, () => undefined]) {
+  for (const [goneAnswer, answered] of [[() => { throw notFound(); }, false], [() => undefined, true]]) {
     const dir = workspace(t);
     records.recordPagePending(dir, app, 'one', P1, 'One', ENV, 'a'.repeat(64));
     records.recordPagePending(dir, app, 'two', P2, 'Two', ENV, 'b'.repeat(64));
@@ -519,7 +522,8 @@ test('a page proven absent settles its teardown receipt, never a create that was
     assert.deepStrictEqual(result.deleted.genpage, [P2]);
     assert.deepStrictEqual(records.readPageOwnership(dir, app, ENV).teardown, [], 'both teardown receipts are settled');
     assert.deepStrictEqual([...records.readPendingCreations(dir, app, ENV).keys()], ['one'], 'the absent page\'s pending create is kept; the deleted one\'s is settled');
-    assert.strictEqual(line(/^generative pages/).label, 'generative pages proven for this app (1 deleted)');
+    // A delete that ANSWERED, with no receipt, and a read then proved the page gone, is said as such: it may be what removed the page.
+    assert.strictEqual(line(/^generative pages/).label, `generative pages proven for this app (1 deleted${answered ? ', 1 gone after its delete answered (a read proved it gone)' : ''})`);
   }
 });
 
@@ -694,4 +698,155 @@ test('the newer SDK\'s error classes and refusal words are classed as the stand-
   // Untrusted, the same words are no class of their own; nor are they, trusted, on an error the server answered.
   assert.strictEqual((await classifyRefusedDelete(new sdk.InvalidArgumentError(refusals[0]), {})).cause, 'ambiguous');
   assert.strictEqual((await classifyRefusedDelete(new sdk.ConnectionError('https://contoso.crm.dynamics.com/api/data/v9.2/roles(r-1)', 500, refusals[0]), { status: 500, ...WORDS })).cause, 'ambiguous');
+});
+
+// --- the guarded handlers: fetch, then one guarded delete -------------------------------------------------------------------------
+
+// An SDK whose remote deletes are guarded deletes a row only on the version its workspace holds (lib/sdk-teardown.js teardownHandlers):
+// each such handler fetches the row, then sends one delete. A stand-in SDK answers each call from its queue, in order.
+const GUARDED_KINDS = ['chart', 'commands', 'dashboard', 'form', 'genpage', 'role', 'view'];
+function heldSdk({ fetch = [], del = [], rows = [] } = {}) {
+  const calls = [];
+  const next = async (queue) => { const r = queue.shift(); if (r instanceof Error) throw r; return r; };
+  const sdk = {
+    fetchArtifact: async (kind, id, options) => { calls.push(['fetch', kind, id, options]); return next(fetch); },
+    deleteRemoteArtifact: async (kind, id) => { calls.push(['delete', kind, id]); return next(del); },
+    deleteSecurityRole: async (id) => { calls.push(['delete', 'role', id]); return next(del); },
+    queryRecords: async (table, query) => { calls.push(['read', table, query.filter]); return rows; },
+  };
+  return { sdk, calls, handlers: teardownHandlers(sdk, { guarded: true }) };
+}
+const verbs = (calls) => calls.map((c) => c[0]);
+
+test('a guarded SDK gets fetch-then-delete handlers for exactly seven kinds, each keeping its kind\'s finds; nothing else reads as guarded', () => {
+  const { handlers } = heldSdk();
+  assert.deepStrictEqual(Object.keys(handlers).filter((k) => handlers[k] && handlers[k].guarded === true).sort(), GUARDED_KINDS);
+  for (const kind of Object.keys(KIND_HANDLERS).filter((k) => !GUARDED_KINDS.includes(k))) assert.strictEqual(handlers[kind], KIND_HANDLERS[kind], kind);
+  for (const kind of GUARDED_KINDS.filter((k) => k !== 'commands')) assert.strictEqual(handlers[kind].resolve, KIND_HANDLERS[kind].resolve, kind);
+  // The capability is a symbol only the compat SDK sets: a plain flag, a hostile object or no SDK at all is today's table.
+  const hostile = new Proxy({}, { get() { throw new Error('unreadable'); } });
+  for (const sdk of [null, undefined, {}, { guarded: true }, hostile]) {
+    assert.strictEqual(guardedDeletesOf(sdk), false);
+    assert.strictEqual(teardownHandlers(sdk), KIND_HANDLERS);
+  }
+});
+
+test('the engine\'s preview, which has no handlers of its own, plans by the guarded kinds\' flags: the order a guarded dry run plans', () => {
+  const { handlers } = heldSdk();
+  assert.deepStrictEqual(Object.keys(guardedFlags(true)).sort(), GUARDED_KINDS);
+  for (const flag of [false, undefined, 'true', 1]) assert.deepStrictEqual(guardedFlags(flag), {}, String(flag));
+  // A spec with a page: its manifest is the evidence a guarded run keeps until the last step (run-guard.js planFor).
+  const spec = { ...widgetSpec(), app: { name: 'Widgets', uniqueName: 'new_widgets' }, pages: [{ key: 'overview', name: 'Overview' }] };
+  const labels = (table) => planFor(planTeardown(spec), createRunGuard({ handlers: table })).plan.map((p) => p.label);
+  const today = labels(KIND_HANDLERS);
+  const guarded = labels(guardedFlags(true));
+  assert.deepStrictEqual(guarded, labels(handlers), 'the preview\'s flags plan what the guarded handlers plan');
+  assert.match(guarded[guarded.length - 1], /\(page manifest\)$/);
+  assert.notDeepStrictEqual(guarded, today, 'today the manifest is not the last step');
+  assert.deepStrictEqual(labels(guardedFlags(false)), today);
+});
+
+test('a guarded view, chart, form or dashboard is fetched once from the server, then deleted once; that delete resolving is its receipt', async () => {
+  for (const kind of ['view', 'chart', 'form', 'dashboard']) {
+    const w = heldSdk({ fetch: [{}], del: [undefined] });
+    const out = await deleteStep(w.sdk, w.handlers[kind], [{ id: 'x-1', entity: 'new_ticket' }]);
+    assert.deepStrictEqual([out.deletedIds, out.skipped], [['x-1'], []], kind);
+    assert.deepStrictEqual(w.calls, [['fetch', kind, 'x-1', { overwrite: true }], ['delete', kind, 'x-1']], kind);
+  }
+});
+
+test('a guarded delete is never re-fetched: a row changed after its fetch is protected, and a fetch that fails or finds nothing sends no delete', async () => {
+  const changed = heldSdk({ fetch: [{}, {}], del: [conflict(), undefined] });
+  const out = await deleteStep(changed.sdk, changed.handlers.view, [{ id: 'v-1' }, { id: 'v-2' }]);
+  assert.deepStrictEqual(out.skipped, [{ id: 'v-1', reason: 'protected', cause: 'changed-since-read', detail: conflict().message }]);
+  assert.deepStrictEqual([out.notAttemptedIds, verbs(changed.calls)], [['v-2'], ['fetch', 'delete']]);
+  const failed = heldSdk({ fetch: [serverError()] });
+  const kept = await deleteStep(failed.sdk, failed.handlers.chart, [{ id: 'c-1' }]);
+  assert.deepStrictEqual(kept.skipped, [{ id: 'c-1', reason: 'unresolved', cause: 'check-failed', detail: 'could not read chart c-1 to hold its current version, so no conditional delete was sent: There is no active transaction.' }]);
+  assert.deepStrictEqual(verbs(failed.calls), ['fetch']);
+  // These kinds have no exact read of their own, so a fetch's "not found" does not prove the row gone: unresolved, and nothing sent.
+  const missing = heldSdk({ fetch: [notFound()] });
+  const gone = await deleteStep(missing.sdk, missing.handlers.form, [{ id: 'f-1' }]);
+  assert.deepStrictEqual(gone.skipped.map((s) => [s.reason, s.cause]), [['unresolved', 'absence-unproven']]);
+  assert.deepStrictEqual(verbs(missing.calls), ['fetch']);
+});
+
+test('a guarded command bar is fetched and deleted by its table, and only a receipt naming THAT table is a deletion', async () => {
+  const bar = { id: 'bar-1', entity: 'new_ticket', kind: 'bar' };
+  const ok = heldSdk({ fetch: [{}], del: [{ kind: 'commandRowsDeleted', table: 'New_Ticket', deletedRowIds: ['a', 'b'] }] });
+  assert.deepStrictEqual((await deleteStep(ok.sdk, ok.handlers.commands, [bar])).deletedIds, ['bar-1']);
+  assert.deepStrictEqual(ok.calls, [['fetch', 'command', 'new_ticket', { overwrite: true }], ['delete', 'command', 'new_ticket']]);
+  for (const answer of [{ kind: 'commandRowsDeleted', table: 'account', deletedRowIds: [] }, undefined, { ok: 1 }]) {
+    const other = heldSdk({ fetch: [{}], del: [answer] });
+    assert.deepStrictEqual((await deleteStep(other.sdk, other.handlers.commands, [bar])).skipped, [{ id: 'bar-1', reason: 'unresolved', cause: 'receipt-unproven' }]);
+  }
+  // The bar alone: its rows are deleted by the SDK in the bar's own change set, so no row of it is listed for a delete of its own.
+  const listed = [];
+  const resolved = await ok.handlers.commands.resolve({ resolveArtifact: async () => [{ id: 'bar-1' }], queryRecords: async (...a) => { listed.push(a); return []; } }, { ownsTable: true, entity: 'new_ticket' });
+  assert.deepStrictEqual([resolved, listed], [[bar], []]);
+});
+
+test('a guarded page is fetched and deleted as one; history the SDK could not remove is the page deleted, with a warning', async () => {
+  const w = heldSdk({ fetch: [{}], del: [sdkError('GENPAGE_HISTORY_NOT_DELETED', '2 conversation messages remain')] });
+  const warnings = [];
+  const out = await deleteStep(w.sdk, w.handlers.genpage, [{ id: 'p-1' }], { warnings });
+  assert.deepStrictEqual([out.deletedIds, w.calls], [['p-1'], [['fetch', 'genPage', 'p-1', { overwrite: true }], ['delete', 'genPage', 'p-1']]]);
+  assert.deepStrictEqual(warnings, ['page p-1 was deleted, but its conversation history was not fully removed: 2 conversation messages remain']);
+});
+
+test('a guarded role is not fetched: the SDK reads it itself, its refusals are read in its words, and an answered delete is proven by an exact read', async () => {
+  const gone = heldSdk({ del: [undefined], rows: [] });
+  const out = await deleteStep(gone.sdk, gone.handlers.role, [{ id: ROLE_ID }]);
+  assert.deepStrictEqual([out.deletedIds, out.absentIds, out.answeredAbsentIds], [[], [ROLE_ID], [ROLE_ID]]);
+  assert.deepStrictEqual(gone.calls, [['delete', 'role', ROLE_ID], ['read', 'role', `roleid eq ${ROLE_ID}`]]);
+  const still = heldSdk({ del: [undefined], rows: [{ roleid: ROLE_ID }] });
+  assert.deepStrictEqual((await deleteStep(still.sdk, still.handlers.role, [{ id: ROLE_ID }])).skipped, [{ id: ROLE_ID, reason: 'unresolved', cause: 'receipt-unproven' }]);
+  const foreign = heldSdk({ del: [sdkError('INVALID_ARGUMENT', ROLE.foreign)] });
+  assert.deepStrictEqual((await deleteStep(foreign.sdk, foreign.handlers.role, [{ id: ROLE_ID }])).skipped.map((s) => [s.reason, s.cause]), [['foreign', 'managed-or-foreign']]);
+});
+
+// The bundle the plugin loads (sdk-bundle.js): today's carries no guarded deletes and keeps today's table; the newer one (the lane,
+// MODEL_APPS_TRIAL_SDK_VENDOR) does, and its conditional deletes go to the fake service as the guarded handlers send them.
+test('REAL BUNDLE: the teardown reads the bundle\'s own capability; a guarded bundle fetches each view, chart, form and dashboard and deletes it on the version it fetched', async (t) => {
+  const bundle = require('../lib/sdk-bundle.js');
+  const fake = createFakeDataverse({ entities: { new_ticket: { attributes: { new_name: 'String' } } } });
+  // A row changed by someone else between the fetch and the delete: the service moves its version just before that DELETE lands.
+  const STALE = '6f3c1b2a-0000-4000-8000-00000000b002';
+  const httpClient = { ...fake.httpClient, delete: async (url, options) => {
+    if (url.includes(STALE)) await fake.httpClient.patch(url, { description: 'edited by a maker' }, {});
+    return fake.httpClient.delete(url, options);
+  } };
+  const sdk = bundle.createMakerSdk({ workspaceStorage: bundle.createNodeWorkspaceStorage(workspace(t)), instanceUrl: ENV, httpClient });
+  assert.strictEqual(guardedDeletesOf(sdk), answersTypedOutcomes(bundle));
+  if (!guardedDeletesOf(sdk)) {
+    assert.strictEqual(teardownHandlers(sdk), KIND_HANDLERS);
+    return;
+  }
+  await sdk.initWorkspace();
+  const ORG = `${ENV}/api/data/v9.2`;
+  const ids = { view: '6f3c1b2a-0000-4000-8000-00000000b001', chart: '6f3c1b2a-0000-4000-8000-00000000c001', form: '6f3c1b2a-0000-4000-8000-00000000f001', dashboard: '6f3c1b2a-0000-4000-8000-00000000d001' };
+  const view = (id) => ({ savedqueryid: id, name: 'Open tickets', returnedtypecode: 'new_ticket', querytype: 0, fetchxml: '<fetch><entity name="new_ticket"><attribute name="new_name"/></entity></fetch>',
+    layoutxml: '<grid name="resultset" object="1" jump="new_name" select="1" icon="1" preview="1"><row name="result" id="new_ticketid"><cell name="new_name" width="100"/></row></grid>' });
+  await fake.httpClient.post(`${ORG}/savedqueries`, view(ids.view));
+  await fake.httpClient.post(`${ORG}/savedqueries`, view(STALE));
+  await fake.httpClient.post(`${ORG}/savedqueryvisualizations`, { savedqueryvisualizationid: ids.chart, name: 'By name', primaryentitytypecode: 'new_ticket',
+    datadescription: '<datadefinition><fetchcollection><fetch><entity name="new_ticket"><attribute name="new_name" groupby="true" alias="g"/><attribute name="new_ticketid" aggregate="count" alias="c"/></entity></fetch></fetchcollection><categorycollection><category><measurecollection><measure alias="c"/></measurecollection></category></categorycollection></datadefinition>',
+    presentationdescription: '<Chart><Series><Series ChartType="Column"/></Series></Chart>' });
+  await fake.httpClient.post(`${ORG}/systemforms`, { formid: ids.form, name: 'Quick', objecttypecode: 'new_ticket', type: 7, formxml: '<form><tabs/></form>' });
+  await fake.httpClient.post(`${ORG}/systemforms`, { formid: ids.dashboard, name: 'Board', objecttypecode: 'none', type: 0, formxml: '<form><tabs/></form>' });
+  const handlers = teardownHandlers(sdk);
+  const SETS = { view: 'savedqueries', chart: 'savedqueryvisualizations', form: 'systemforms', dashboard: 'systemforms' };
+  for (const kind of ['view', 'chart', 'form', 'dashboard']) {
+    const mark = fake.mark();
+    const out = await deleteStep(sdk, handlers[kind], [{ id: ids[kind], entity: 'new_ticket' }]);
+    assert.deepStrictEqual([out.deletedIds, out.skipped], [[ids[kind]], []], kind);
+    const sent = fake.since(mark);
+    const deletes = sent.filter((r) => r.method === 'DELETE');
+    assert.deepStrictEqual(deletes.map((r) => [r.path, r.headers['If-Match']]), [[`/${SETS[kind]}(${ids[kind]})`, 'W/"1"']], kind);
+    assert.ok(sent.indexOf(deletes[0]) > 0 && sent.slice(0, sent.indexOf(deletes[0])).every((r) => r.method === 'GET'), `${kind}: read before its delete, nothing else sent`);
+    assert.ok(!fake.rows(SETS[kind]).some((r) => Object.values(r.data).includes(ids[kind])), `${kind} is gone`);
+  }
+  const stale = await deleteStep(sdk, handlers.view, [{ id: STALE }]);
+  assert.deepStrictEqual(stale.skipped.map((s) => [s.id, s.reason, s.cause]), [[STALE, 'protected', 'changed-since-read']]);
+  assert.strictEqual(fake.rows('savedqueries').filter((r) => r.data.savedqueryid === STALE).length, 1, 'the edited view is kept');
 });
