@@ -82,6 +82,10 @@ const CASES = [
     single: { throws: 'VALIDATION_ERROR', same: (r) => r.error }, item: { saved: false, code: 'VALIDATION_ERROR' } },
   { name: 'unknown · recorded, a 503 lost the write\u2019s answer — never saved, never run again', result: { ...base, outcome: 'unknown', error: serviceError(503), knownEffects: [], primary: 'unknown', local: RECORDED, publish: NOT_REQUESTED },
     single: { throws: 'PUSH_OUTCOME_UNKNOWN', final: true, cause: (r) => r.error }, item: { saved: false, code: 'PUSH_OUTCOME_UNKNOWN', final: true } },
+  // The compat facade's typed refusal of a write before it left (sdk-v1-over-v2.js gateRefusal): the SDK cannot tell it from a lost
+  // answer, so it answers `unknown`; the refusal, with the gate run's marker the configuration classifier reads, is what the caller holds.
+  { name: 'unknown · recorded, the host\u2019s transport refused the write before it left (GATE_SCOPE_REFUSED) — handed on as itself, never run again', result: { ...base, outcome: 'unknown', error: Object.defineProperty(coded('GATE_SCOPE_REFUSED', 'a POST was not sent: its scope is closed'), Symbol.for('power-platform-skills.gate-refusal'), { value: Object.freeze({ sentBefore: 0 }) }), knownEffects: [], primary: 'unknown', local: RECORDED, publish: NOT_REQUESTED },
+    single: { throws: 'GATE_SCOPE_REFUSED', final: true, same: (r) => r.error }, item: { saved: false, code: 'GATE_SCOPE_REFUSED', final: true } },
   { name: 'unknown · notRecorded, a 429 after a create committed', result: { ...base, outcome: 'unknown', error: serviceError(429), knownEffects: [EFFECT], primary: 'committed', local: local(new Error('disk')), publish: { kind: 'notAttempted', reason: 'pushFailed' } },
     single: { throws: 'PUSH_OUTCOME_UNKNOWN', final: true }, item: { saved: false, code: 'PUSH_OUTCOME_UNKNOWN', final: true } },
   { name: 'unknown · notAttempted, a lost answer before anything was recorded', result: { ...base, outcome: 'unknown', error: Object.assign(timedOut(), { statusCode: 0 }), knownEffects: [], primary: 'unknown', local: NOT_ATTEMPTED, publish: NOT_REQUESTED },

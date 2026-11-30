@@ -235,7 +235,16 @@ function createPushResultAdapter(v2, { typed = answersTypedOutcomes(v2) } = {}) 
   // The error a push whose write may or may not have been applied ends in. NEVER run again: a lost answer to a 503 is not a blip
   // to retry but a write that may already stand, so `transient:false` (the plugin's retry policy reads it first, through the
   // cause chain) wins over the status of the SDK's error beneath it.
+  //
+  // But for a write the host's transport refused before it left: the compat facade's GATE_SCOPE_REFUSED (sdk-v1-over-v2.js gateRefusal,
+  // a gate run's refusal of a call whose scope has closed). The typed SDK records every rejected dispatch as `uncertain`, since a
+  // transport has no way to tell it the request never left, so it answers `unknown`. That refusal is handed on as itself instead: it is
+  // as final (`transient:false`, never run again), and it keeps the gate run's marker, which the configuration classifier
+  // (lib/configuration-artifacts.js classifyFailure) reads to call it `nothing` ONLY when no mutation of its scope was handed off, and
+  // `unknown` otherwise (an unmarked one included) — so it claims nothing the SDK's `unknown` did not, and the maker reads the refusal
+  // rather than a lost answer.
   function outcomeUnknown(result) {
+    if (typeof v2.SdkError === 'function' && result.error instanceof v2.SdkError && codeOf(result.error) === 'GATE_SCOPE_REFUSED') return withFacts(result.error, result, { final: true });
     const error = sdkError('PUSH_OUTCOME_UNKNOWN', `push ${result.type} ${result.id}: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the ${result.type} and reconcile it before the next push.`);
     hidden(error, 'cause', result.error);
     hidden(error, 'transient', false);
