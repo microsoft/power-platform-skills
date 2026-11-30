@@ -64,7 +64,7 @@
 
 const { serviceCodeOf, answeredErrorOf } = require('./retry-policy.js');
 const { FOREIGN_BAR_REASON } = require('../../engine/features/commands/bar-scope.js');
-const { guardedDeleteStep, guardedListing, guardedRoleListing, settleRoleRows, roleInventoryProblem, roleUseOf, refusalParts, keptRowsError, resolveUnprovenError, stepFailedError, stoppedLabel } = require('../../engine/teardown/delete-outcomes.js');
+const { guardedDeleteStep, guardedListing, guardedRoleListing, settleRoleRows, ROLE_EVIDENCE_CONFLICT, roleInventoryProblem, roleUseOf, refusalParts, keptRowsError, resolveUnprovenError, stepFailedError, stoppedLabel } = require('../../engine/teardown/delete-outcomes.js');
 const runGuard = require('../../engine/teardown/run-guard.js');
 const { canBatchResetDefaultViewPublishes, recordDeferredResetPublish, settleDeferredResetPublishes, warnStoppedResetPublishes } = require('../../engine/teardown/reset-publishes.js');
 const { partialEnrichment } = require('../../engine/features/views/default-view-enrichment.js');
@@ -539,9 +539,9 @@ const KIND_HANDLERS = {
       // hand, versus silently stripping permissions from a DIFFERENT app that shares the persona.
       if (roleInventoryProblem(rows)) return []; // read before anything copies the array and drops the SDK's report
       // Every row read whole before any is selected, and each role settled once by its id (delete-outcomes.js settleRoleRows, the guarded
-      // route's rule too): a malformed row throws — the step stops, as the guarded one does — and a role the scan answered owned on one
-      // page and managed or unmarked on another is in neither list here: not deleted. Its association is then read once.
-      const { owned } = settleRoleRows(rows, SDK_ROLE_MARKER);
+      // route's rule too): a malformed row throws — the whole run stops, as the guarded one does — and a role the scan answered owned on
+      // one page and managed or unmarked on another is not deleted: it is reported kept, with why. Its association is then read once.
+      const { owned, conflicting } = settleRoleRows(rows, SDK_ROLE_MARKER);
       const kept = [];
       for (const id of owned) {
         // Starts FALSE: a role is deletable only once the check has actually PROVED no app still
@@ -559,7 +559,8 @@ const KIND_HANDLERS = {
         }
         if (provedUnused) kept.push({ id, name: target.name });
       }
-      return kept;
+      // A role whose answers disagree is kept and said so, with why (the runner's kept line), never read as a role not found.
+      return conflicting.length ? { items: kept, kept: conflicting.map((id) => ({ id, name: target.name, reason: ROLE_EVIDENCE_CONFLICT })) } : kept;
     },
     del: (sdk, item) => sdk.deleteSecurityRole(item.id),
     tolerateNotFound: true, // a role already deleted (e.g. by a prior teardown) is "gone"
@@ -1472,7 +1473,7 @@ async function runTeardownSteps(spec, opts, deps, deferredResetPublishes, guard,
         // in the MetadataCache". There is nothing to delete — treat it as an empty resolution. A resolver
         // marks an error `failClosed` when not being able to look is itself the failure (the dashboard
         // ownership read): its message may quote a "not found", but it must never read as nothing there. Nor a guarded step's failed find (resolveUnprovenError).
-        if (handler.guarded === true) throw guard.raise(resolveUnprovenError(step, resolveErr));
+        if (handler.guarded === true || (resolveErr && resolveErr.stopsTeardown === true)) throw guard.raise(resolveUnprovenError(step, resolveErr)); // a role inventory that cannot be read whole stops the run on either route (settleRoleRows)
         if (isNotFound(resolveErr) && !resolveErr.failClosed) { resolved = []; } else { throw resolveErr; }
       }
       if (handler.guarded === true && guardedListing(resolved) === null) throw guard.raise(resolveUnprovenError(step, resolved && typeof resolved === 'object' && resolved.readError ? new Error(String(resolved.readError)) : null)); // `{}`, null, `kept: [{}]`: no listing, never "nothing there"

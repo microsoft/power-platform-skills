@@ -15,11 +15,11 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { planTeardown, runTeardown, deleteStep, KIND_HANDLERS, teardownHandlers } = require('../lib/sdk-teardown.js');
-const { answersTypedOutcomes, guardedDeletesOf } = require('../../engine/compat/push-result.js');
+const { answersTypedOutcomes, guardedDeletesOf, markGuardedDeletes } = require('../../engine/compat/push-result.js');
 const { createFakeDataverse } = require('./helpers/fake-dataverse.js');
 const {
   classifyRefusedDelete, guardedDeleteStep, guardedListing, roleDeleteVerdict, guardedRoleListing, refusalParts, keptRowsError,
-  resolveUnprovenError, stoppedLabel, survivorClearRefusal, CAUSES,
+  resolveUnprovenError, stoppedLabel, survivorClearRefusal, CAUSES, ROLE_EVIDENCE_CONFLICT,
 } = require('../../engine/teardown/delete-outcomes.js');
 const { createRunGuard, planFor, guardedFlags } = require('../../engine/teardown/run-guard.js');
 const { concreteVersion } = require('../../engine/contract/row-version.js');
@@ -285,7 +285,8 @@ async function withRealSdk(sets, use) {
   const { withThrowawaySdk } = require('../lib/throwaway-sdk.js');
   const { createAzHttpClient } = require('../lib/sdk-http-client.js');
   const sent = [];
-  // Each entity set answers its pages in turn; a page is addressed by `$skiptoken=pN` in the next link the previous one named.
+  // Each entity set answers its pages in turn; a page is addressed by `$skiptoken=pN` in the next link the previous one named. A set
+  // given as a function answers (url, page) itself — a query whose answer depends on its filter.
   sets = { businessunits: [{ value: [{ businessunitid: '6f3c1b2a-0000-4000-8000-00000000b0b0', parentbusinessunitid: null }] }], ...sets };
   const request = async ({ url, method }) => {
     const u = decodeURIComponent(url);
@@ -294,7 +295,8 @@ async function withRealSdk(sets, use) {
     if (logical) return { statusCode: 200, headers: {}, body: JSON.stringify({ EntitySetName: `${logical[1]}s` }) };
     const set = /\/api\/data\/v9\.\d\/(\w+)/.exec(u)[1];
     const page = /\$skiptoken=p(\d)/.exec(u);
-    return { statusCode: 200, headers: {}, body: JSON.stringify(sets[set][page ? Number(page[1]) : 0]) };
+    const n = page ? Number(page[1]) : 0;
+    return { statusCode: 200, headers: {}, body: JSON.stringify(typeof sets[set] === 'function' ? sets[set](u, n) : sets[set][n]) };
   };
   const client = createAzHttpClient(ORIGIN, { getToken: () => 'x'.repeat(48), request, sleep: async () => {} });
   const answer = await withThrowawaySdk({ env: ORIGIN, httpClient: client, prefix: 'teardown-role-evidence-test-' }, async (make) => {
@@ -351,12 +353,13 @@ test('a role the paged inventory answers with conflicting evidence is kept on bo
   ]) {
     const guarded = await realRoleResolve({ roles, apps: [{ value: [] }] }, true);
     assert.match(String(guarded.answer.threw), /different evidence/, `guarded, ${what}: the step is unresolved`);
-    assert.deepStrictEqual((await realRoleResolve({ roles, apps: [{ value: [] }] }, false)).answer, [], `unguarded, ${what}: the role is not deleted`);
+    const kept = [{ id: roles[0].value[0].roleid, name: 'Clerk', reason: ROLE_EVIDENCE_CONFLICT }];
+    assert.deepStrictEqual((await realRoleResolve({ roles, apps: [{ value: [] }] }, false)).answer, { items: [], kept }, `unguarded, ${what}: the role is not deleted; it is kept, with why`);
   }
   // Two other roles beside the conflicting one: each still settles on its own evidence (the unguarded route).
   const third = '6f3c1b2a-0000-4000-8000-00000000c003';
   const mixed = twoPages([roleRow(), roleRow({ roleid: ROLE_2 })], [roleRow({ description: null }), roleRow({ roleid: third, ismanaged: true })]);
-  assert.deepStrictEqual((await realRoleResolve({ roles: mixed, apps: [{ value: [] }] }, false)).answer, [{ id: ROLE_2, name: 'Clerk' }]);
+  assert.deepStrictEqual((await realRoleResolve({ roles: mixed, apps: [{ value: [] }] }, false)).answer, { items: [{ id: ROLE_2, name: 'Clerk' }], kept: [{ id: ROLE_ID, name: 'Clerk', reason: ROLE_EVIDENCE_CONFLICT }] });
 });
 
 test('a role the paged inventory repeats is judged once, by one association read, on both routes', async () => {
@@ -376,6 +379,58 @@ test('a malformed row anywhere in the paged role inventory stops both routes the
       assert.ok(!sent.some((s) => /\/appmodules\?/.test(s)), `${what}, guarded ${guarded}: no role was judged before every row was read`);
     }
   }
+});
+
+// The same rule for the whole RUN, through the real planner and runner on the real bundle: persona A's inventory answers a valid role on
+// page 1 and a row that cannot be read (null) on page 2; persona B's is whole. A malformed inventory stops the teardown on both routes —
+// A's step is the survivor (unresolved), B's role is not attempted, nothing is deleted and the run is not ok — never only A's step
+// failing while the run goes on to delete B's. The deletes are recorded, not sent.
+const ROLE_B = '6f3c1b2a-0000-4000-8000-00000000c0b1';
+async function realRoleRun(t, aSecond, guarded) {
+  const spec = { personas: ['A', 'B'].map((persona) => ({ persona, jobs: [{ name: 'w', privileges: [] }] })) };
+  const pagesOf = {
+    A: [{ value: [roleRow({ name: 'A' })], '@odata.nextLink': `${nextLink('roles', 1)}&persona=A` }, { value: [aSecond] }],
+    B: [{ value: [roleRow({ roleid: ROLE_B, name: 'B' })] }],
+  };
+  const roles = (u, n) => pagesOf[/persona=(\w)|name eq '(\w)'/.exec(u).slice(1).find(Boolean)][n];
+  const deletes = [];
+  const events = [];
+  const { answer } = await withRealSdk({ roles, appmodules: [{ value: [] }] }, (sdk) => {
+    if (guarded) markGuardedDeletes(sdk, true);
+    const recording = new Proxy(sdk, { get(target, key) {
+      if (key === 'deleteSecurityRole') return async (id) => { deletes.push(id); };
+      const v = Reflect.get(target, key);
+      return typeof v === 'function' ? v.bind(target) : v;
+    } });
+    return runTeardown(spec, { apply: true, workspaceDir: workspace(t), env: ORIGIN }, { sdk: recording, emit: (e) => events.push(e) });
+  });
+  return { result: answer, deletes, line: (re) => events.filter((e) => e.status !== 'start' && re.test(e.label)).pop() };
+}
+const ROLE_A_STEP = 'security role "A"';
+
+test('a malformed role inventory stops the WHOLE teardown on both routes: no role of any persona is deleted after it', async (t) => {
+  // Control (today's route): with A's second page whole, every role goes.
+  const whole = await realRoleRun(t, roleRow({ roleid: ROLE_2, name: 'A' }), false);
+  assert.strictEqual(whole.result.ok, true, JSON.stringify(whole.result.errors));
+  assert.deepStrictEqual(whole.deletes, [ROLE_ID, ROLE_2, ROLE_B]);
+  for (const guarded of [false, true]) {
+    const { result, deletes, line } = await realRoleRun(t, null, guarded);
+    assert.deepStrictEqual(deletes, [], `guarded ${guarded}: nothing is deleted — not A's valid role, not B's`);
+    assert.strictEqual(result.ok, false, `guarded ${guarded}`);
+    assert.deepStrictEqual(result.survivors, [{ step: ROLE_A_STEP, id: null, outcome: 'unresolved', cause: 'resolve-unproven' }], `guarded ${guarded}`);
+    assert.match(result.errors[0].message, /could not be read whole/, `guarded ${guarded}`);
+    const b = line(/^security role "B"/);
+    assert.deepStrictEqual([b.status, b.skip, b.label], ['skip', 'not-attempted', stoppedLabel('security role "B"', ROLE_A_STEP)], `guarded ${guarded}`);
+  }
+});
+
+test('a role kept because its evidence conflicts is reported as kept, with why — never as "not found" — and the run goes on (today\'s route)', async (t) => {
+  const { result, deletes, line } = await realRoleRun(t, roleRow({ name: 'A', description: null }), false);
+  assert.deepStrictEqual(deletes, [ROLE_B], 'the conflicting role is not deleted; B\'s is');
+  const a = line(/^security role "A"/);
+  assert.deepStrictEqual([a.status, a.skip], ['skip', 'kept']);
+  assert.strictEqual(a.label, `${ROLE_A_STEP} (${ROLE_ID} "A" (kept — ${ROLE_EVIDENCE_CONFLICT}))`);
+  assert.ok(result.skipped.includes(`${ROLE_ID} "A" (kept — ${ROLE_EVIDENCE_CONFLICT})`), JSON.stringify(result.skipped));
 });
 
 // --- words ------------------------------------------------------------------------------------------------------------------------

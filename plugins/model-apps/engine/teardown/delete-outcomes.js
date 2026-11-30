@@ -311,6 +311,9 @@ function settleRoleRows(rows, marker) {
       || (typeof r.description !== 'string' && r.description !== null)) {
       const e = new Error('a role the query answered could not be read whole (its id, managed state or description is missing)');
       e.failClosed = true; // not a "not found": the step stops, it never reads as nothing there
+      // Nor only the step: the inventory is no evidence for any role, and the run's next persona's role may be the one this unreadable
+      // row stands for, so the runner (lib/sdk-teardown.js runTeardownSteps) stops the whole teardown on it — on the unguarded route too.
+      e.stopsTeardown = true;
       throw e;
     }
   }
@@ -330,6 +333,8 @@ function settleRoleRows(rows, marker) {
   }
   return { owned, foreign, conflicting };
 }
+// Why a role whose answers disagree is kept: the unguarded route's kept line (lib/sdk-teardown.js KIND_HANDLERS.role), the guarded one's error.
+const ROLE_EVIDENCE_CONFLICT = 'the role query answered it with different evidence on different reads (owned on one, not on another), so whether it is this tooling\'s is unknown';
 
 // A guarded role step's listing (lib/sdk-teardown.js KIND_HANDLERS.role.resolve), from the answer of its (name, business unit) query:
 // { items, kept }. The rows are settled by id first (settleRoleRows): a malformed row throws, and a role whose answers disagree makes the
@@ -342,7 +347,7 @@ async function guardedRoleListing({ rows, name, marker, appsUsing }) {
   const problem = roleInventoryProblem(rows);
   if (problem) throw new Error(problem);
   const { owned, foreign, conflicting } = settleRoleRows(rows, marker);
-  if (conflicting.length) throw new Error(`the role query answered role ${conflicting[0]} with different evidence on different reads (owned on one, not on another), so whether it is this tooling's is unknown`);
+  if (conflicting.length) throw new Error(`role ${conflicting[0]}: ${ROLE_EVIDENCE_CONFLICT}`);
   const items = [];
   const kept = foreign.map(({ id, cause }) => ({ id, name, reason: `not this tooling's: ${CAUSES[cause].words}` }));
   for (const id of owned) {
@@ -419,6 +424,6 @@ function survivorClearRefusal(survivors) {
 }
 
 module.exports = {
-  CAUSES, classifyRefusedDelete, guardedDeleteStep, guardedListing, roleDeleteVerdict, guardedRoleListing, settleRoleRows, roleInventoryProblem, roleUseOf, refusalParts, keptRowsError,
+  CAUSES, classifyRefusedDelete, guardedDeleteStep, guardedListing, roleDeleteVerdict, guardedRoleListing, settleRoleRows, ROLE_EVIDENCE_CONFLICT, roleInventoryProblem, roleUseOf, refusalParts, keptRowsError,
   resolveUnprovenError, stepFailedError, stoppedLabel, survivorClearRefusal, isSurvivor,
 };
