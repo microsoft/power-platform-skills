@@ -34,7 +34,7 @@
       "scripts/list-dataverse-operations.js": 117,
       "scripts/list-languages.js": 112,
       "scripts/list-tables.js": 210,
-      "scripts/modelapps.js": 185,
+      "scripts/modelapps.js": 141,
       "scripts/plan-app-promotion.js": 104,
       "scripts/preview-app.js": 41,
       "scripts/preview-form.js": 50,

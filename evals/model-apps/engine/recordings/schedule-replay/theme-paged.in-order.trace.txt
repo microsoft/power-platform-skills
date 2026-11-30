@@ -1,4 +1,4 @@
-# theme-paged: 152 sends, 152 releases, 9 record operations
+# theme-paged: 152 sends, 152 releases, 11 record operations
 s1 GET /organizations?$select=languagecode&$top=1 #-
   <- s1 200 #af2f5e90257f
 s2 GET /EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName #-
@@ -319,11 +319,13 @@ stderr NOTE: 1 relationship(s) could not be expressed in relationships[] and are
 stderr+   They remain on the deployed app, so rebuilding into THIS environment leaves them untouched. Rebuilding into a
 stderr+   DIFFERENT environment will NOT recreate them — re-declare or re-create the ones you need there.
 stderr+     - contoso_task: contoso_contoso_task_account + contoso_contoso_task_contact — lookup 'contoso_customer' is polymorphic (targets account, contact) and relationships[] declares exactly one referenced table per lookup
+file create download-theme-paged/.download-publish.lock #95c9ec84cf70
 file write download-theme-paged/.pages-replace.<pid>.9afe3cfa.tmp/new/8d47c5a6-b91c-45c5-9112-031a985051f2/page.tsx #a6f87a353dc9
 file write download-theme-paged/.pages-replace.<pid>.9afe3cfa.tmp/new/8d47c5a6-b91c-45c5-9112-031a985051f2/config.json #9019e70d50c4
 file write download-theme-paged/.pages-replace.<pid>.9afe3cfa.tmp/new/8d47c5a6-b91c-45c5-9112-031a985051f2/prompt.txt #b35bc7bfb24c
 file rename download-theme-paged/.pages-replace.<pid>.9afe3cfa.tmp/new -> download-theme-paged/pages
 file write download-theme-paged/app-spec.json #1d15d97c5082
 file write download-theme-paged/.maker-workspace/last-applied.json #cb9952ea5643
+file remove download-theme-paged/.download-publish.lock
 settled: returned
 end value #7b321992c899

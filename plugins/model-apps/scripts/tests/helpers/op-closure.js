@@ -303,7 +303,7 @@ function createRecorder(profile) {
       }
     }
   };
-  // A frozen port of plain functions in a deps bag (the download's theme reads port, lib/download-theme-reads.js) cannot be shadowed
+  // A frozen port of plain functions in a deps bag (a theme reads port, helpers/download-theme-reads.js) cannot be shadowed
   // in place, so the bag's copy holds a frozen copy of it whose functions are handed. Nothing keys on such a port's identity: the
   // operation only calls its members (engine/features/app/app-theme.js createAppThemeRun keeps it as `run.reads`).
   const frozenPort = (v) => plain(v) && !Object.isExtensible(v) && Object.getPrototypeOf(v) === Object.prototype

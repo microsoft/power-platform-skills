@@ -2165,7 +2165,7 @@ test('the row-create rule is read from the method and the path alone; the older 
   ];
   for (const [what, answer, want] of cases) assert.deepStrictEqual([mayResend(answer), mayResendSafeRead(answer), provedNotDispatched(answer)], want, what);
 });
-// A row create whose answer was LOST is thrown marked for the SDK (its HOSTING.md, "A create whose answer was lost"): an own,
+// A row create whose answer was LOST is thrown marked for the SDK (its trusted-host convention for a lost create): an own,
 // non-enumerable, non-writable, non-configurable data property under a registered symbol, value exactly `true`, so the SDK stops the
 // create with its sent id rather than as a bare connection failure. Only a possibly handed-off reset before headers or a 2xx cut off
 // after its status qualifies; anything that proves nothing left, ended by a local clock or cancellation, or already said how it ended

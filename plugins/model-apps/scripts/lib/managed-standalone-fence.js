@@ -17,7 +17,7 @@
 const fs = require('fs');
 const path = require('path');
 const { PREFIX, CODES, openManagedContext, isStoreEnvironment } = require('./managed-bindings.js');
-const { createPublicationBarrier, describeWithheldApp } = require('./publication-barrier.js');
+const { createPublicationBarrier, createWithholdAllBarrier, describeWithheldApp } = require('./publication-barrier.js');
 const { applyWorkspaceOf } = require('./app-operation-lease.js');
 const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
 
@@ -135,4 +135,35 @@ function openStandaloneAppWriteFence({ environment, appDir, workspaceDir, appId 
   };
 }
 
-module.exports = { openStandaloneManagedFence, assertStandaloneAppWrite, openStandaloneAppWriteFence, APP_WRITE_WITHHELD };
+// The reason a teardown withholds every table and dashboard: its app's store could not be read, so no table's saved layer can be
+// shown safe to put live. One string for both reads (the entry's, host/teardown-apply.js teardownBarrier; the leased one below).
+const UNREADABLE_STORE = 'the app\'s managed binding store could not be read';
+const createUnreadableStoreBarrier = () => createWithholdAllBarrier(UNREADABLE_STORE);
+
+// Here rather than in host/teardown-apply.js: the teardown's command-line route runs this read too, and requiring the host module
+// for it would load the engine route's socket and transport into that route (the app.teardown closure ratchet).
+/**
+ * The read of the managed debt that decides, made under the app's build lease before the first publish the root could send
+ * (teardown-model-app.js runTeardownApp). The entry's first read (runEntry) only gates the transport from its first request: a build
+ * of this app could record a hold after it and let its lease go before the teardown took the lease. Once the lease is held no build
+ * of this workspace can add debt, so the store is discovered again into the barrier the transport is already bound to — the second
+ * read a standalone page write makes under its leases (openStandaloneAppWriteFence). A store that cannot be read now widens
+ * that barrier to withhold every table and dashboard (the transport cannot be handed another), and the failure is named on the
+ * answer so the resets' publish is withheld with it (lib/sdk-teardown.js).
+ * @param {object} opts the teardown's options: `publicationBarrier` or `managedFenceError` as the entry read them, `env`, `workspaceDir`
+ * @param {Function} [openFence] the entry's own openStandaloneManagedFence (this module's by default), so the read is the entry's
+ * @returns {object} `opts`, or a copy of it carrying the failure of this read
+ */
+function rereadManagedFence(opts, spec, openFence = openStandaloneManagedFence) {
+  const barrier = opts.publicationBarrier;
+  if (!barrier || opts.managedFenceError || !opts.workspaceDir) return opts;
+  try {
+    openFence({ environment: opts.env, workspaceDir: opts.workspaceDir, spec, barrier });
+    return opts;
+  } catch (error) {
+    barrier.withholdAll(UNREADABLE_STORE);
+    return { ...opts, managedFenceError: error };
+  }
+}
+
+module.exports = { openStandaloneManagedFence, assertStandaloneAppWrite, openStandaloneAppWriteFence, rereadManagedFence, createUnreadableStoreBarrier, APP_WRITE_WITHHELD };

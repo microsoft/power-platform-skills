@@ -211,6 +211,107 @@ test('build.js refuses a check or an out folder without --v2, a commit without -
   assert.match(climbs.stderr, /with --commit, packages\/\.\.\/\.\.\/outside\.ts must be a path in the checkout/);
 });
 
+// A check compares the build with the committed files; one written over them first would compare the candidate with itself, so a
+// drifted bundle would read "identical". The committed folders are refused by identity, not by spelling: a path that climbs back
+// into them, or a link (a junction on Windows, which needs no privilege) that points at them, is the same folder.
+test('build.js --check refuses an --out folder that is the committed vendor folder or the code table\'s, under any alias', (t) => {
+  const sdk = makeTempDir('vendor-check-out-');
+  const vendor = path.join(__dirname, '..', 'vendor');
+  const codes = path.dirname(require('../_vendor-build/build-v2.js').CODES_TABLE);
+  const link = path.join(sdk, 'alias');
+  fs.symlinkSync(vendor, link, 'junction');
+  // Remove the link itself before the scratch folder goes, so no cleanup can ever reach through it into the committed folder.
+  t.after(() => fs.unlinkSync(link));
+  const before = fs.readdirSync(vendor).map((n) => [n, fs.statSync(path.join(vendor, n)).mtimeMs]);
+  for (const out of [vendor, path.join(vendor, '..', 'vendor'), link, codes]) {
+    const r = node([path.join(BUILD_DIR, 'build.js'), '--sdk', sdk, '--v2', '--check', '--out', out]);
+    assert.equal(r.status, 2, `${out}: ${r.stderr}`);
+    assert.match(r.stderr, /REFUSING: --out .* holds the committed files of .*; name a folder of its own/, out);
+  }
+  assert.deepEqual(fs.readdirSync(vendor).map((n) => [n, fs.statSync(path.join(vendor, n)).mtimeMs]), before, 'nothing committed was written');
+});
+
+// The PCF plugin carries byte copies of the core and its provenance (plugins/pcf/scripts/vendor): a build's destination as much as
+// the plugin's own vendor folder. It is refused by name before the SDK is even looked at, so no build can reach it, check or not.
+test('build.js refuses an --out folder that holds the PCF vendor copies, with or without --check, before reading the SDK', () => {
+  const sdk = makeTempDir('vendor-check-pcf-');
+  const pcfVendor = path.join(__dirname, '..', '..', '..', 'pcf', 'scripts', 'vendor');
+  const before = fs.readdirSync(pcfVendor).map((n) => [n, fs.statSync(path.join(pcfVendor, n)).mtimeMs]);
+  for (const extra of [['--check'], []]) {
+    const r = node([path.join(BUILD_DIR, 'build.js'), '--sdk', sdk, '--v2', ...extra, '--out', pcfVendor]);
+    assert.equal(r.status, 2, `${extra.join(' ')}: ${r.stderr}`);
+    assert.match(r.stderr, /REFUSING: --out .* holds the committed files of .*pcf.*; name a folder of its own/);
+    assert.doesNotMatch(r.stderr, /SDK entry not found/);
+  }
+  assert.deepEqual(fs.readdirSync(pcfVendor).map((n) => [n, fs.statSync(path.join(pcfVendor, n)).mtimeMs]), before, 'nothing committed was written');
+});
+
+// A folder that is not a reference may still hold a NAME that is one: a hard link, or a symlink, to a committed file. Writing the
+// build's file of that name in place would write the reference. These cases use stand-in reference folders under their own
+// temporary folder, so no committed file is ever linked to or written.
+test('the --out guard refuses a destination that is, or links to, a reference file, and a publish never writes through a link', (t) => {
+  const { outRefusal, publishOut } = require('../_vendor-build/out-folder.js');
+  const root = makeTempDir('vendor-out-guard-');
+  const ref = path.join(root, 'ref');
+  const other = path.join(root, 'other');
+  const built = path.join(root, 'built');
+  for (const dir of [ref, other, built]) fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(ref, 'PROVENANCE.v2.json'), 'committed\n');
+  fs.writeFileSync(path.join(built, 'PROVENANCE.v2.json'), 'rebuilt\n');
+  fs.writeFileSync(path.join(built, 'core.cjs'), 'core\n');
+  const refs = [ref];
+  const committed = () => fs.readFileSync(path.join(ref, 'PROVENANCE.v2.json'), 'utf8');
+
+  // The reference folder itself, and the same folder through a junction (no privilege needed on Windows).
+  assert.match(outRefusal(ref, refs), /holds the committed files of/);
+  const alias = path.join(root, 'alias');
+  fs.symlinkSync(ref, alias, 'junction');
+  t.after(() => fs.unlinkSync(alias));
+  assert.match(outRefusal(alias, refs), /holds the committed files of/);
+  assert.throws(() => publishOut(built, alias, refs), /holds the committed files of/);
+
+  // A hard link to the reference file, in an otherwise ordinary folder.
+  const hard = path.join(root, 'hard');
+  fs.mkdirSync(hard);
+  fs.linkSync(path.join(ref, 'PROVENANCE.v2.json'), path.join(hard, 'PROVENANCE.v2.json'));
+  assert.match(outRefusal(hard, refs), /PROVENANCE\.v2\.json .* is the committed file/);
+  assert.throws(() => publishOut(built, hard, refs), /is the committed file/);
+  assert.equal(committed(), 'committed\n');
+
+  // A symlink to it, where this host lets an unprivileged process make one (not every Windows host does).
+  const soft = path.join(root, 'soft');
+  fs.mkdirSync(soft);
+  let linked = true;
+  try { fs.symlinkSync(path.join(ref, 'PROVENANCE.v2.json'), path.join(soft, 'PROVENANCE.v2.json'), 'file'); } catch { linked = false; }
+  if (linked) {
+    assert.match(outRefusal(soft, refs), /PROVENANCE\.v2\.json .* is the committed file/);
+    assert.throws(() => publishOut(built, soft, refs), /is the committed file/);
+    assert.equal(committed(), 'committed\n');
+  }
+
+  // An ordinary folder, or one that does not exist yet, is accepted; a stale file there is replaced, not written in place.
+  assert.equal(outRefusal(path.join(root, 'new'), refs), null);
+  fs.writeFileSync(path.join(other, 'core.cjs'), 'stale\n');
+  publishOut(built, other, refs);
+  assert.equal(fs.readFileSync(path.join(other, 'core.cjs'), 'utf8'), 'core\n');
+  assert.equal(fs.readFileSync(path.join(other, 'PROVENANCE.v2.json'), 'utf8'), 'rebuilt\n');
+  publishOut(built, path.join(root, 'new'), refs);
+  assert.equal(fs.readFileSync(path.join(root, 'new', 'core.cjs'), 'utf8'), 'core\n');
+  assert.equal(committed(), 'committed\n');
+});
+
+// The guard's real reference folders: the plugin's vendor folder, the evals tree's code table folder and the PCF copies.
+test('the --out guard names the three folders that hold committed SDK artifacts', () => {
+  const { REFERENCE_DIRS } = require('../_vendor-build/out-folder.js');
+  const plugins = path.join(__dirname, '..', '..', '..');
+  const expected = [
+    path.join(plugins, 'model-apps', 'scripts', 'vendor'),
+    path.dirname(require('../_vendor-build/build-v2.js').CODES_TABLE),
+    path.join(plugins, 'pcf', 'scripts', 'vendor'),
+  ].map((d) => fs.realpathSync(d));
+  assert.deepEqual(REFERENCE_DIRS.map((d) => fs.realpathSync(d)).sort(), expected.sort());
+});
+
 test('sdk-codes --check refuses a table or catalog path outside the checkout before taking anything out of git', () => {
   const { root, first } = monorepo();
   for (const [flag, value] of [['--table', '../outside.ts'], ['--catalog', 'packages/../../outside'], ['--table', path.join(path.dirname(root), 'x.ts')]]) {
