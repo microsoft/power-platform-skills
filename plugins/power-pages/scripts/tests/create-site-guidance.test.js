@@ -54,6 +54,16 @@ test('non-SPA router links resolve from the entry and both SPA branches', () => 
   }
 });
 
+test('template customization can reach the content-language prompt without scaffolding', () => {
+  const customization = read('references/template-customization-workflow.md');
+  assert.match(customization, /missing or invalid[\s\S]*?\[content-language question and locale validation\]\(from-scratch-workflow\.md\)[\s\S]*?step 10[\s\S]*?only[\s\S]*?siteLanguage\.source/);
+  const fromScratch = read('references/from-scratch-workflow.md');
+  const step = fromScratch.split(/^10\./m)[1].split(/^11\./m)[0];
+  assert.match(step, /Which language should the site content use/);
+  assert.match(step, /SAFE_LOCALE_CANDIDATE/);
+  assert.match(step, /resolve-locale --locale "<SAFE_LOCALE_CANDIDATE>"/);
+});
+
 test('every instruction resource stays focused, host-neutral and syntactically complete', () => {
   for (const file of instructions) {
     const text = read(file);

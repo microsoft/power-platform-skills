@@ -32,9 +32,10 @@
          repair the actual application root document before asking for a
          content language.
        - When the document exists but its static language attributes are
-         missing or invalid, ask the **Content language** question below,
-         resolve the answer with `resolve-locale`, and include repairing
-         `siteLanguage.source` in the approved customization plan.
+         missing or invalid, use the [content-language question and locale validation](from-scratch-workflow.md)
+         in step 10 only, including its locale suggestion and safe resolver input.
+         Do not run the other from-scratch steps.
+         Include repairing `siteLanguage.source` in the approved customization plan.
 
        After `SITE_LANGUAGE`, `SITE_LOCALE`, and `SITE_DIRECTION` are all
        established, ask what the user wants changed in `PROJECT_ROOT`. Use the
