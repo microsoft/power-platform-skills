@@ -5,10 +5,9 @@
 // (lib/sdk-teardown.js runTeardownSteps), the row versions a conditional delete may carry (engine/contract/row-version.js), and the
 // command bar's scope check and dry-run line (engine/features/commands/bar-scope.js).
 //
-// No handler is guarded on today's bundle, so the integration cases below mark a stand-in handler `guarded: true` and feed it the
-// errors the newer SDK throws (SDK commit ac96a6ebc8eb). The guarded handlers themselves (fetch, then one guarded delete) are driven
-// with a stand-in SDK, and — on the newer bundle, in the lane — against the fake service. With MODEL_APPS_TRIAL_SDK_VENDOR set to a folder holding that SDK's
-// cds-maker-sdk.v2.node.cjs and cds-maker-sdk.v2.core.cjs, the last cases classify its real error classes and refusal words too.
+// The integration cases below mark a stand-in handler `guarded: true` and feed it the errors the SDK throws. The guarded handlers
+// themselves (fetch, then one guarded delete) are driven with a stand-in SDK, and over the vendored bundle against the fake service;
+// the last cases classify that bundle's real error classes and refusal words too.
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -669,15 +668,13 @@ test('the dry run says what today\'s apply deletes for a command bar — the onl
   assert.strictEqual(commandBarPreview('command bar for new_o', { entity: "new_o'x", ownsTable: true }).includes("contextvalue eq 'new_o''x'"), true, 'the filter it names is the one the apply sends, quoted');
 });
 
-// --- the newer SDK's own errors (opt-in) --------------------------------------------------------------------------------------------
+// --- the vendored SDK's own errors --------------------------------------------------------------------------------------------------
 
-const TRIAL = process.env.MODEL_APPS_TRIAL_SDK_VENDOR;
-const trialSkip = TRIAL ? false : 'set MODEL_APPS_TRIAL_SDK_VENDOR to a folder holding the newer SDK bundle to run';
-
-test('the newer SDK\'s error classes and refusal words are classed as the stand-ins above', { skip: trialSkip }, async () => {
-  require(path.join(TRIAL, 'cds-maker-sdk.v2.node.cjs'));
-  const sdk = require(path.join(TRIAL, 'cds-maker-sdk.v2.core.cjs'));
-  const source = fs.readFileSync(path.join(TRIAL, 'cds-maker-sdk.v2.core.cjs'), 'utf8');
+const VENDOR = path.join(__dirname, '..', 'vendor');
+test('the vendored SDK\'s error classes and refusal words are classed as the stand-ins above', async () => {
+  require(path.join(VENDOR, 'cds-maker-sdk.v2.node.cjs'));
+  const sdk = require(path.join(VENDOR, 'cds-maker-sdk.v2.core.cjs'));
+  const source = fs.readFileSync(path.join(VENDOR, 'cds-maker-sdk.v2.core.cjs'), 'utf8');
   const version = new sdk.VersionConflictError('securityRole', 'r-1', 'W/"7"', null, 'The role changed after its ownership was read; nothing was deleted.');
   assert.deepStrictEqual(await classifyRefusedDelete(version, { status: 0 }), { outcome: 'protected', cause: 'changed-since-read' });
   for (const [code, cause] of [['ARTIFACT_DELETE_NO_ETAG', 'version-unknown'], ['ARTIFACT_DELETE_UNVERIFIABLE', 'unverifiable'], ['COMMAND_TABLE_MISMATCH', 'table-mismatch'], ['COMMAND_ROW_NOT_IN_BAR', 'membership-changed']]) {
@@ -825,8 +822,8 @@ test('a guarded role is not fetched: the SDK reads it itself, its refusals are r
   assert.deepStrictEqual((await deleteStep(foreign.sdk, foreign.handlers.role, [{ id: ROLE_ID }])).skipped.map((s) => [s.reason, s.cause]), [['foreign', 'managed-or-foreign']]);
 });
 
-// The bundle the plugin loads (sdk-bundle.js): today's carries no guarded deletes and keeps today's table; the newer one (the lane,
-// MODEL_APPS_TRIAL_SDK_VENDOR) does, and its conditional deletes go to the fake service as the guarded handlers send them.
+// The bundle the plugin loads (sdk-bundle.js) carries guarded deletes, and its conditional deletes go to the fake service as the guarded
+// handlers send them.
 test('REAL BUNDLE: the teardown reads the bundle\'s own capability; a guarded bundle fetches each view, chart, form and dashboard and deletes it on the version it fetched', async (t) => {
   const bundle = require('../lib/sdk-bundle.js');
   const fake = createFakeDataverse({ entities: { new_ticket: { attributes: { new_name: 'String' } } } });
@@ -838,11 +835,7 @@ test('REAL BUNDLE: the teardown reads the bundle\'s own capability; a guarded bu
   } };
   const sdk = bundle.createMakerSdk({ workspaceStorage: bundle.createNodeWorkspaceStorage(workspace(t)), instanceUrl: ENV, httpClient });
   assert.strictEqual(guardedDeletesOf(sdk), answersTypedOutcomes(bundle));
-  assert.strictEqual(guardedDeletesOf(sdk), Boolean(process.env.MODEL_APPS_TRIAL_SDK_VENDOR), 'the lane runs the guarded bundle, the plain run today\'s');
-  if (!guardedDeletesOf(sdk)) {
-    assert.strictEqual(teardownHandlers(sdk), KIND_HANDLERS);
-    return;
-  }
+  assert.strictEqual(guardedDeletesOf(sdk), true, 'the vendored bundle\'s deletes are guarded');
   await sdk.initWorkspace();
   const ORG = `${ENV}/api/data/v9.2`;
   const ids = { view: '6f3c1b2a-0000-4000-8000-00000000b001', chart: '6f3c1b2a-0000-4000-8000-00000000c001', form: '6f3c1b2a-0000-4000-8000-00000000f001', dashboard: '6f3c1b2a-0000-4000-8000-00000000d001' };
@@ -882,10 +875,10 @@ test('REAL BUNDLE: the teardown reads the bundle\'s own capability; a guarded bu
 });
 
 // The platform refuses the delete of a table's last active Main form (HTTP 400, FallbackFormDeactivation 0x8004F661; the run's own
-// handling is sdk-teardown.test.js's "Main form" cases). On both bundles the bundle's own error reaches the run as the same refusal:
-// the platform's words, marked for the table's delete to settle — on the guarded one after one fetch and one conditional delete, and
+// handling is sdk-teardown.test.js's "Main form" cases). The bundle's own error reaches the run as that refusal: the platform's
+// words, marked for the table's delete to settle — after one fetch and one conditional delete, and
 // with no row kept as a survivor (a re-run is refused the same way, so a stop there could never end).
-test('REAL BUNDLE: the refusal of a table\'s last active Main form reaches the run marked for its table\'s delete on either bundle, never a survivor', async (t) => {
+test('REAL BUNDLE: the refusal of a table\'s last active Main form reaches the run marked for its table\'s delete, never a survivor', async (t) => {
   const bundle = require('../lib/sdk-bundle.js');
   const fake = createFakeDataverse({ entities: { new_ticket: { attributes: { new_name: 'String' } } } });
   const FORM = '6f3c1b2a-0000-4000-8000-00000000f661';
@@ -897,7 +890,7 @@ test('REAL BUNDLE: the refusal of a table\'s last active Main form reaches the r
     return { status: 400, headers: {}, body: { error: { code: '0x8004F661', message: WORDS } } };
   } };
   const sdk = bundle.createMakerSdk({ workspaceStorage: bundle.createNodeWorkspaceStorage(workspace(t)), instanceUrl: ENV, httpClient });
-  assert.strictEqual(guardedDeletesOf(sdk), Boolean(process.env.MODEL_APPS_TRIAL_SDK_VENDOR), 'the lane runs the guarded bundle, the plain run today\'s');
+  assert.strictEqual(guardedDeletesOf(sdk), true, 'the vendored bundle\'s deletes are guarded');
   await sdk.initWorkspace();
   await fake.httpClient.post(`${ENV}/api/data/v9.2/systemforms`, { formid: FORM, name: 'Information', objecttypecode: 'new_ticket', type: 2, formxml: '<form><tabs/></form>' });
   const guard = createRunGuard({ handlers: teardownHandlers(sdk) });
@@ -910,5 +903,5 @@ test('REAL BUNDLE: the refusal of a table\'s last active Main form reaches the r
   assert.strictEqual(guard.stopped, false, 'no survivor stops the run');
   assert.strictEqual(fake.rows('systemforms').filter((r) => r.data.formid === FORM).length, 1, 'the form is still there, for its table\'s delete');
   assert.strictEqual(deletes.length, 1, 'one delete');
-  if (guardedDeletesOf(sdk)) assert.ok(deletes[0].readsBefore > 0 && deletes[0].ifMatch === 'W/"1"', 'fetched, then deleted on the version it fetched');
+  assert.ok(deletes[0].readsBefore > 0 && deletes[0].ifMatch === 'W/"1"', 'fetched, then deleted on the version it fetched');
 });

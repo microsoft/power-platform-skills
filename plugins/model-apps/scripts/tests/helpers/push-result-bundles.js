@@ -1,16 +1,13 @@
 'use strict';
-// Both real SDK bundles behind the compat entry, over a scripted Dataverse and a workspace store with injectable faults — the
+// The real SDK bundle behind the compat entry, over a scripted Dataverse and a workspace store with injectable faults — the
 // harness of compat-push-result-differential.test.js.
 //
-// `today`  the vendored bundle (scripts/vendor/cds-maker-sdk.v2.*.cjs), as lib/sdk-bundle.js runs it.
-// `trial`  the bundle of a newer SDK, from the folder MODEL_APPS_TRIAL_SDK_VENDOR names (its cds-maker-sdk.v2.core.cjs and
-//          .v2.node.cjs). Never copied into the plugin: a test that needs it skips, and says why, where the variable is unset.
-// Each is loaded once per process; both install the same headless `window`, which each core only reads.
+// `today`  the vendored bundle (scripts/vendor/cds-maker-sdk.v2.*.cjs), as lib/sdk-bundle.js runs it, loaded once per process.
+// Until 2.30.0 a newer SDK's bundle ran beside it from a folder outside the repository; that bundle is the vendored one now.
 //
 // Requests go through the plugin's own HTTP client (lib/sdk-http-client.js createAzHttpClient), so a send count is what the
 // plugin's re-send rules make of an answer, not what a stub would. The scripted org answers each request by the first rule that
 // matches it; a rule may answer a sequence (one entry per send) and may run a side effect (`onSend`), such as arming a store fault.
-const fs = require('node:fs');
 const path = require('node:path');
 const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
 const { createCompatMakerSdkFactory } = require('../../../engine/compat/sdk-v1-over-v2.js');
@@ -18,7 +15,6 @@ const { makeTempDir } = require('./temp-dirs.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const TODAY_VENDOR = path.join(__dirname, '..', '..', 'vendor');
-const TRIAL_ENV = 'MODEL_APPS_TRIAL_SDK_VENDOR';
 
 const bundles = new Map();
 function bundleAt(dir) {
@@ -32,16 +28,6 @@ function bundleAt(dir) {
 }
 
 const today = () => bundleAt(TODAY_VENDOR);
-const trialDir = () => process.env[TRIAL_ENV] || null;
-function trial() {
-  const dir = trialDir();
-  if (!dir) return null;
-  for (const file of ['cds-maker-sdk.v2.core.cjs', 'cds-maker-sdk.v2.node.cjs']) {
-    if (!fs.existsSync(path.join(dir, file))) throw new Error(`${TRIAL_ENV} names ${dir}, which has no ${file}`);
-  }
-  return bundleAt(path.resolve(dir));
-}
-const skipWithoutTrial = () => (trialDir() ? false : `${TRIAL_ENV} is not set: the newer SDK's bundle is not loaded (point it at a folder holding cds-maker-sdk.v2.core.cjs and cds-maker-sdk.v2.node.cjs)`);
 
 const json = (statusCode, body, headers = {}) => ({ statusCode, headers: { 'content-type': 'application/json', ...headers }, body: body === undefined ? '' : JSON.stringify(body) });
 const dataverseError = (statusCode, code, message, headers = {}) => json(statusCode, { error: { code, message } }, headers);
@@ -118,4 +104,4 @@ async function settled(promise) {
   try { return { value: await promise }; } catch (error) { return { error }; }
 }
 
-module.exports = { ORIGIN, TRIAL_ENV, today, trial, skipWithoutTrial, scriptedOrg, sdkOver, settled, json, dataverseError, LOST };
+module.exports = { ORIGIN, today, scriptedOrg, sdkOver, settled, json, dataverseError, LOST };

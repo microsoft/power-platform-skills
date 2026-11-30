@@ -1069,14 +1069,12 @@ point shared by every facet holds these:
 - (e) ownership and targets are computed by gate code on the final bytes;
 - (f) a request is acknowledged only for what (b)–(e) checked.
 
-## The newer SDK bundle's typed outcomes: no known gap
+## The SDK bundle's typed outcomes: no known gap
 
-The newer SDK bundle answers a push with typed outcomes, and `engine/compat/push-result.js` reads them. Today's bundle
-answers none of them, so the adapter and its consumers change nothing today. Every consumer opening that
-`scripts/tests/push-consumers-differential.test.js` once pinned as a known gap is closed: its list of known gaps is empty
-and its ceiling is 0. A gap found later is closed in the change that finds it, never listed, so nothing stands between
-the newer bundle and vendoring on this account. Each closed gap's test runs only with the newer bundle loaded
-(`MODEL_APPS_TRIAL_SDK_VENDOR`), skips visibly without it, and asserts what now happens.
+The vendored SDK bundle (since 2.30.0) answers a push with typed outcomes, and `engine/compat/push-result.js` reads
+them. Every consumer opening that `scripts/tests/push-consumers-differential.test.js` once pinned as a known gap is
+closed: its list of known gaps is empty and its ceiling is 0. A gap found later is closed in the change that finds it,
+never listed. Each closed gap's test runs on the vendored bundle and asserts what now happens.
 
 What a push made comes only from its completed answer. A create path that hands the SDK's answer on
 (`scripts/lib/creates-passthrough.js`), the checked push (`engine/contract/declared-reconcile.js` `pushChecked`) and the
@@ -1087,7 +1085,7 @@ the ids written for certain, the write not known, the workspace's recording stat
 causes (`engine/support/push-facts.js` `writeReceiptOf`) — and an enrichment whose manifest the workspace did not record
 stops naming every view it cannot vouch for.
 
-Closed earlier, each by a test in the same file that runs on the newer bundle: the limiter reports a final outcome in
+Closed earlier, each by a test in the same file that runs on the vendored bundle: the limiter reports a final outcome in
 flight over a first-in-time failure that would run the attempt again (`engine/support/map-limit.js`); a failed app-pin
 repair answers the repair push's final error; a page create answered final keeps that verdict in its pending record
 (`final: true`, `scripts/lib/page-ownership-records.js` `recordPageVerdict`), so no later build sends it again — the

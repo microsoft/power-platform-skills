@@ -8,7 +8,7 @@ Every stamped test file of the model-apps plugin, by area, then layer, then kind
 engine route with the old build route, or still drive the old route through its test seam, and retire when that seam is
 ported.
 
-407 stamped files; 488 older files carry no stamp yet.
+406 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -20,7 +20,7 @@ ported.
 | features | 26 | 0 | 0 | 6 | 2 | 34 |
 | gates | 14 | 0 | 1 | 1 | 9 | 25 |
 | genpage | 4 | 0 | 0 | 0 | 0 | 4 |
-| hosts | 42 | 2 | 5 | 3 | 12 | 64 |
+| hosts | 41 | 2 | 5 | 3 | 12 | 63 |
 | support | 18 | 3 | 2 | 0 | 2 | 25 |
 | teardown | 16 | 3 | 4 | 2 | 4 | 29 |
 
@@ -401,7 +401,6 @@ ported.
     - `scripts/tests/sdk-transport-hook-gates.test.js`
     - `scripts/tests/standalone-read.test.js`
     - `scripts/tests/transport-retry-evidence.test.js`
-    - `scripts/tests/trial-bundle-preload.test.js`
   - guard
     - `scripts/tests/host-exports-read.test.js`
     - `scripts/tests/host-node-records-harness.test.js`

@@ -16,6 +16,7 @@ const path = require('node:path');
 
 require('../vendor/cds-maker-sdk.v2.node.cjs');
 const V2 = require('../vendor/cds-maker-sdk.v2.core.cjs');
+const { WorkspaceManifestNotRecordedError: _typedOnly, ...LEGACY } = V2;
 const { createPushResultAdapter, answersTypedOutcomes, BY_VALUE_CODES } = require('../../engine/compat/push-result.js');
 const { retryPolicyFor, RETRY } = require('../lib/retry-policy.js');
 const { pushFailed, requireSuccessfulPush } = require('../lib/push-outcome.js');
@@ -162,11 +163,9 @@ function declaredPairs(types) {
   return { pairs, kinds };
 }
 
-test('every outcome × recording pair the newer SDK declares has a row here, and no row is for a pair it does not declare', (t) => {
+test('every outcome × recording pair the vendored SDK declares has a row here, and no row is for a pair it does not declare', () => {
   const covered = new Set(CASES.map((c) => `${c.result.outcome}/${(c.result.local && c.result.local.kind) || 'none'}`));
-  const trial = process.env.MODEL_APPS_TRIAL_SDK_VENDOR;
-  if (!trial) return t.skip('MODEL_APPS_TRIAL_SDK_VENDOR is not set: the newer SDK\'s declared push results are not read');
-  const types = fs.readFileSync(path.join(trial, 'cds-maker-sdk.v2.d.ts'), 'utf8');
+  const types = fs.readFileSync(path.join(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.d.ts'), 'utf8');
   const { pairs, kinds } = declaredPairs(types);
   assert.deepEqual(kinds.sort(), ['notAttempted', 'notRecorded', 'recorded']);
   assert.deepEqual([...covered].sort(), [...pairs].sort(), 'the declared outcome × recording pairs are exactly the ones given a row');
@@ -175,21 +174,18 @@ test('every outcome × recording pair the newer SDK declares has a row here, and
     ['failed', 'notApplicable', 'notAttempted', 'notRequested', 'submitted', 'unknown', 'unverifiable', 'verified'], 'every publish state is one the adapter checks');
 });
 
-test('the typed mode is the newer SDK\u2019s: detected from the bundle\u2019s exports, and agreeing with its declarations', (t) => {
-  assert.equal(answersTypedOutcomes(V2), false, 'the vendored bundle answers the legacy shape');
-  const own = fs.readFileSync(path.join(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.d.ts'), 'utf8');
-  assert.doesNotMatch(own, /readonly outcome: 'saved'/, 'and declares no typed outcome');
-  const trial = process.env.MODEL_APPS_TRIAL_SDK_VENDOR;
-  if (!trial) return t.skip('MODEL_APPS_TRIAL_SDK_VENDOR is not set: the newer SDK is not loaded');
-  require(path.join(trial, 'cds-maker-sdk.v2.node.cjs'));
-  const newer = require(path.join(trial, 'cds-maker-sdk.v2.core.cjs'));
-  assert.equal(answersTypedOutcomes(newer), true);
-  assert.match(fs.readFileSync(path.join(trial, 'cds-maker-sdk.v2.d.ts'), 'utf8'), /readonly outcome: 'saved'/);
-  assert.equal(createPushResultAdapter(newer).typed, true);
+test('the typed mode is the vendored SDK\u2019s: detected from the bundle\u2019s exports, and agreeing with its declarations', () => {
+  assert.equal(answersTypedOutcomes(V2), true);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.d.ts'), 'utf8'), /readonly outcome: 'saved'/);
+  assert.equal(createPushResultAdapter(V2).typed, true);
+  assert.equal(answersTypedOutcomes(LEGACY), false, 'a bundle without the typed exports (2.28.0\u2019s) answers the legacy shape');
 });
 
-test('made over the vendored bundle the adapter is inert: everything is returned as the same object', () => {
-  const inert = createPushResultAdapter(V2);
+// The bundle vendored before 2.30.0 answered the legacy shape: the same exports without the typed-outcome error class, which is how
+// the adapter tells the two apart. No such bundle ships any more; the adapter keeps its inert path for one all the same, and that
+// path is pinned over this stand-in so it stays a pass-through rather than half a mapping.
+test('made over a bundle that answers no typed outcome the adapter is inert: everything is returned as the same object', () => {
+  const inert = createPushResultAdapter(LEGACY);
   assert.equal(inert.typed, false);
   const row = { type: 'view', id: ID, saved: true, shipped: false, publish: NOT_REQUESTED };
   const typed = CASES[0].result;
@@ -485,11 +481,12 @@ test('an enrichment stopped by a lost answer throws PUSH_OUTCOME_UNKNOWN (never 
 
 test('an enrichment stopped by a save the workspace did not record throws it final, with the saved id in its facts and the receipt mapped', () => {
   // As the newer SDK stops: two views saved, the second's workspace write timed out — receipt [recorded, notRecorded], the
-  // second's local error thrown. Before, its timed-out cause read as a service blip and the build ran the push again.
+  // second's local error thrown. Before the code was known to the retry policy its timed-out cause read as a service blip and the
+  // build ran the push again; the code itself is final now, and the adapter's error keeps it so.
   const first = { ...base, outcome: 'saved', local: RECORDED, followUp: COMPLETE, publish: NOT_REQUESTED };
   const notRecorded = savedNotRecorded();
   const second = { ...base, id: 'second', outcome: 'saved', local: local(notRecorded), followUp: COMPLETE, publish: NOT_REQUESTED };
-  assert.equal(retryPolicyFor(notRecorded), RETRY.SERVICE, 'the SDK\'s error alone would be run again');
+  assert.equal(retryPolicyFor(notRecorded), RETRY.NEVER, 'the SDK\'s error alone is final, by its code');
   const stop = V2.withPartialEnrichment(notRecorded, { updated: [ID, 'second'], results: [first, second], pendingPublish: [] });
   const thrown = A.enrichmentError(stop);
   assert.equal(thrown.code, 'PUSH_SAVED_NOT_RECORDED');
