@@ -35,6 +35,7 @@ const assert = require('node:assert/strict');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, diffContents } = require('./helpers/lifecycle-harness.js');
+const { onRoute } = require('./helpers/guarded-route.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
 const { KIND_HANDLERS } = require('../lib/sdk-teardown.js');
 const { RETRY, retryPolicyFor } = require('../lib/retry-policy.js');
@@ -138,12 +139,15 @@ const proofReads = (app) => [PUBLISHED_SITEMAP(app.sitemapId), SAVED_SITEMAP(app
 // What an ordinary teardown of this spec reads, by resource, in order: the page manifest's table and row; the app; the SDK's resolution of its sitemap (its
 // read of the app, its current layer, the link, the sitemap by id and in the saved layer, the layer and the link again, and the apps that name that
 // sitemap); then the generated web resources, each sent to the web resource table's set name the run read first (the run keeps each table's set
-// name), the solution table's set name, and the solution.
+// name), the solution table's set name, and the solution. On the guarded route (helpers/guarded-route.js) the page manifest is planned after the last
+// step, so its read comes after the solution's.
 const ORDINARY_READS = [
   'GET EntityDefinitions', 'GET webresourceset', 'GET appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple', 'GET appmodules',
   'GET appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple', 'GET appmodulecomponents', 'GET sitemaps', 'GET sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple',
   'GET appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple', 'GET appmodulecomponents', 'GET appmodulecomponents', 'GET appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple',
-  'GET webresourceset', 'GET webresourceset', 'GET EntityDefinitions', 'GET solutions',
+  ...(onRoute.guarded
+    ? ['GET webresourceset', 'GET EntityDefinitions', 'GET solutions', 'GET webresourceset']
+    : ['GET webresourceset', 'GET webresourceset', 'GET EntityDefinitions', 'GET solutions']),
 ];
 // What the teardown of an app with a dangling link reads: the ordinary reads up to the SDK's refusal (its saved-layer read of the sitemap answers no
 // row); the app's row version, read BEFORE the proof so that the delete is conditioned on the app as it was proven; the proof — the app's current

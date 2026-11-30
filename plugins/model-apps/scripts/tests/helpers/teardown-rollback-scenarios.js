@@ -54,6 +54,13 @@ function pageAnswer(req, state) {
       return opened([{ sitemapxml: `<SiteMap><Area Id="work"><Group Id="pages"><SubArea Id="overview" GenPageId="${PAGE}" /></Group></Area></SiteMap>` }]);
     }
     if (/^\/(?:systemforms(?:\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\))?|agentconversationmessages)\?/.test(req.path)) return opened([]);
+    // A bundle whose deletes are guarded fetches the page (its row and its files) before its one delete; today's never reads these.
+    if (req.path === `${PAGE_ROW}?$select=uxagentprojectid,name`) {
+      return state.gone.has(PAGE_ROW)
+        ? { status: 404, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040217', message: 'The record does not exist.' } }) }
+        : { status: 200, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ '@odata.etag': 'W/"1"', uxagentprojectid: PAGE, name: PAGE_NAME }) };
+    }
+    if (req.path.startsWith('/uxagentprojectfiles?$select=uxagentprojectfileid,filename,filetype&')) return opened([]);
   }
   if (req.method === 'DELETE' && req.path === PAGE_ROW) {
     state.gone.add(PAGE_ROW);
