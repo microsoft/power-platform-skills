@@ -134,4 +134,18 @@ function unsettledEnrichmentOf(record) {
   return ids;
 }
 
-module.exports = { pushFactsOf, neverResend, notRecorded, createdEvidence, wroteNothing, committedEffects, committedEffectWords, mayHaveWritten, reconciliationRequiredOf, unsettledEnrichmentOf };
+/**
+ * The transport answer beneath a push the adapter typed unknown, else `error` itself. A typed SDK's 429 at a create reaches its
+ * caller as the adapter's PUSH_OUTCOME_UNKNOWN, whose facts keep the client's own ConnectionError:
+ *   { code: 'PUSH_OUTCOME_UNKNOWN', pushFacts: { outcome: 'unknown', error: { code: 'CONNECTION_ERROR', statusCode: 429, url, cause } } }
+ * A reader that words that answer (answer-evidence.js rateLimitedCreate reads `statusCode` and `url`) needs the ConnectionError, as the
+ * vendored bundle threw it. An error that already carries its `url`, or has no unknown facts (the vendored bundle), is answered as it came.
+ */
+function answerBeneath(error) {
+  if (typeof own(error, 'url') === 'string') return error;
+  const facts = pushFactsOf(error);
+  const inner = facts && own(facts, 'outcome') === 'unknown' ? own(facts, 'error') : undefined;
+  return inner !== null && typeof inner === 'object' && inner !== error ? inner : error;
+}
+
+module.exports = { pushFactsOf, neverResend, notRecorded, createdEvidence, wroteNothing, committedEffects, committedEffectWords, mayHaveWritten, reconciliationRequiredOf, unsettledEnrichmentOf, answerBeneath };

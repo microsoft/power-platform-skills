@@ -13,7 +13,7 @@
 // noted, and by dashboard-recovery-workspace.js unknownWriteMessage, for any dashboard create whose outcome the SDK did not report.
 const crypto = require('node:crypto');
 const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
-const { rateLimitedCreate } = require('../../engine/transport/answer-evidence.js');
+const { rateLimitedCreate } = require('../../engine/transport/answer-evidence.js'); const { answerBeneath } = require('../../engine/support/push-facts.js');
 const { attemptProvenUnsent } = require('./managed-bindings.js');
 
 const KIND = 'dashboard';
@@ -67,7 +67,7 @@ async function reopenedDraft(s, id, { committed, pending, effects }) {
  * exist, and no retry is promised. The caller adds "Check that ID." and the adoption approval when the receipt allows it.
  */
 function rateLimitedWords(failure, key, id, pending, effects) {
-  const limited = rateLimitedCreate(failure, KIND, key, id);
+  const limited = rateLimitedCreate(answerBeneath(failure), KIND, key, id);
   if (!limited || !limited.refused || provenRefusedCreate(pending, effects, key, guid(id))) return limited;
   return { refused: false, words: `Dataverse rate-limited the create of dashboard '${key}' (HTTP 429), but this workspace does not prove that nothing the attempt sent was carried out, so the row at ${id} may exist. The build stopped rather than sending the create again. Keep the workspace.` };
 }

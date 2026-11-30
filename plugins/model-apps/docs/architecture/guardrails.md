@@ -1095,7 +1095,13 @@ it and enriches the table again.
 These are not one consumer's gaps. A final outcome has to veto the whole attempt: the limiter's other workers, the
 outer retry, publish, clean-up and a restart. That is built once at the run level, on the write composition root.
 The transport has one more requirement: a typed-bundle write is sent once, decided before its first dispatch. Today's
-transport re-sends some writes on a throttle or a 5xx, which is kept until the switch.
+transport re-sends some writes on a throttle or a 5xx, which is kept until the switch. Two readers already follow that
+rule on an SDK that answers typed outcomes. A create's HTTP 429, which that SDK types unknown, keeps the build's own
+words for it on every route (`engine/support/push-facts.js` `answerBeneath` hands `rateLimitedCreate` the client's
+answer). A page write the service protection limits declined to start (HTTP 429 with `0x80072322`, `0x80072321` or
+`0x80072326`) is the one write answer still waited out and sent again
+(`engine/features/pages/typed-push.js` `refusedToStart`); any other 429 at a page write, the customization lock's
+among them, stays final and is sent once.
 
 The list only shrinks. A test in the same file fails when a known-gap test and the list differ, or when the list is
 longer than its ceiling. Closing a gap flips its test's assertions, removes its name and lowers the ceiling.

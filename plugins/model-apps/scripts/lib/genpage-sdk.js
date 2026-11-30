@@ -56,7 +56,7 @@ const { mergeBindings } = require('./page-bindings.js');
 const { isRestrictedSolution } = require('../../engine/features/solution/system-solutions.js');
 const { readTargetSolution, readPageComponentType, pageComponent } = require('../../engine/features/pages/solution.js');
 const { asPageNestingRefusal, guardPageNesting } = require('../../engine/support/page-nesting.js');
-const { typedPushMark, finalPushError } = require('../../engine/features/pages/typed-push.js');
+const { typedPushMark, finalPushError, refusedToStart } = require('../../engine/features/pages/typed-push.js');
 const { resolveTypescriptProvider } = require('../../engine/features/pages/typescript-provider.js');
 const { assertPageDeletionSafe } = require('../../engine/features/forms/page-reference-guard.js');
 // A caller-held page turn id: the complete request it is bound to (lib/page-turn-intent.js) and the caller's store of those bindings (lib/page-turn-store.js).
@@ -871,8 +871,8 @@ function makeGenpageSdk(env, deps = {}) {
     try {
       result = await sdk.pushArtifact('genPage', id);
     } catch (thrown) {
-      const error = nestingRefusalOf(thrown);
-      if (typedPushMark(thrown) === 'final') return { ...unsaved('unknown', error), final: true };
+      const started = refusedToStart(thrown); const error = nestingRefusalOf(started);
+      if (typedPushMark(started) === 'final') return { ...unsaved('unknown', error), final: true };
       return unsaved(writeOutcome(error), error);
     }
     if (result && result.saved === true) return { saved: true, result };

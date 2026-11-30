@@ -65,6 +65,7 @@ const {
 } = require('../../contract/declared-reconcile.js');
 const { isDeclaredView, declaredViewKey, lc, refNameOf, compileViewIntent } = require('../../contract/view-reconcile.js');
 const { rateLimitedCreate } = require('../../transport/answer-evidence.js');
+const { answerBeneath } = require('../../support/push-facts.js');
 
 /** The ViewArtifact (without id) a NEW declared view is created from — viewDef plus joins. */
 function viewCreateArtifact(intent) {
@@ -364,7 +365,7 @@ async function applyViewCreate(plan, sdk, ctx, result) {
     // publication barrier keeps the table unpublished (publication-barrier.js). The transport never sends a create of a view a
     // second time once the first may have reached the service (answer-evidence.js isRowCreate), so the stop can say so.
     result.pendingPublish.push({ key: plan.key, scope: { type: 'view', id, table: plan.intent.entity } });
-    const limited = rateLimitedCreate(created.failure, 'view', plan.intent.name, id);
+    const limited = rateLimitedCreate(answerBeneath(created.failure), 'view', plan.intent.name, id);
     const said = limited ? limited.words + (limited.refused ? '' : ' Check the table\'s views')
       : 'The create did not return a usable answer. The row may exist; no second create was sent. Check the table\'s views';
     // A create the service protection limits refused is marked, so the stable runner asks the store if it was unsent (stable-view-refusal.js).
