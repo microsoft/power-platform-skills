@@ -10,7 +10,7 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 | Layer | Where | Modules | Lines |
 |---|---|---:|---:|
 | Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 48 | ~16,700 |
-| Library | `scripts/lib/**` | 217 | ~85,100 |
+| Library | `scripts/lib/**` | 217 | ~85,200 |
 | Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 304 | ~69,600 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
 | Vendored bundles (not authored here) | `scripts/vendor/` | 4 | n/a |
@@ -25,7 +25,7 @@ orchestration still lives in entry scripts rather than in the library.
 | App Spec contract: validate, lint, shape, input checks | 12 | ~680 |
 | Intent compile and pure layout rules | 17 | ~970 |
 | Build orchestration and data model | 22 | ~21,800 |
-| Declared and managed reconcile, stable creates | 42 | ~26,600 |
+| Declared and managed reconcile, stable creates | 42 | ~26,700 |
 | Verify, download, teardown and read-only operations | 8 | ~7,700 |
 | Transport: HTTP, retry, throttling, auth, compiler | 12 | ~2,600 |
 | Local state: workspace records, leases, file safety | 25 | ~7,200 |
@@ -50,12 +50,12 @@ can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeS
 - Modules that require the SDK directly: 2
   - `scripts/host/node-command-run.js`
   - `scripts/lib/sdk-bundle.js`
-- Modules whose require closure reaches the SDK: 56 of 626
+- Modules whose require closure reaches the SDK: 57 of 627
 
 ## Coupling at a glance
 
 - Require cycles: 3 strongly connected group(s), 10 modules, 14 requires inside them.
-- Modules whose require closure reaches no hard I/O built-in: 403 of 626.
+- Modules whose require closure reaches no hard I/O built-in: 403 of 627.
 
 [guardrails.md](guardrails.md) explains how these numbers are measured and kept from growing.
 

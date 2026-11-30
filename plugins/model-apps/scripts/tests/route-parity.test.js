@@ -94,6 +94,16 @@ test('the route witness is no proof unless the selection was handed no host, the
   assert.match(witnessProblems({ ...carried, edges: [...edges, edges[2]] }, { apply: true, selects }).join(), /build-root\.js was loaded 2 times/);
   assert.match(witnessProblems({ ...carried, edges: edges.slice(0, 1) }, { apply: true, selects }).join(), /without the engine host's make loading the parts and the root/);
   assert.match(witnessProblems({ selections: [picked('ambient')], ports: [], edges: edges.slice(0, 1) }, { apply: null, selects }).join(), /onto "ambient" loaded host/);
+  // A plan or a preview on the plan host: its one session's port, no engine host, parts or root, and none of today's client.
+  const planned = { selections: [picked('plan')], ports, edges: [], ambient: { clients: 0, builds: 0 } };
+  assert.deepEqual(witnessProblems(planned, { apply: false, selects }), []);
+  assert.deepEqual(witnessProblems(planned, { apply: null, selects }), []);
+  assert.match(witnessProblems(planned, { apply: true, selects }).join(), /selected onto "plan", not the engine route/);
+  assert.match(witnessProblems({ ...planned, ambient: { clients: 1, builds: 0 } }, { apply: false, selects }).join(), /made today's client 1 time\(s\) and today's build 0 time\(s\)/);
+  assert.match(witnessProblems({ ...planned, ambient: { clients: 0, builds: 1 } }, { apply: false, selects }).join(), /today's build 1 time\(s\)/);
+  assert.match(witnessProblems({ ...planned, ambient: undefined }, { apply: false, selects }).join(), /counted no construction of today's client/);
+  assert.match(witnessProblems({ ...planned, ports: [...ports, ...ports] }, { apply: false, selects }).join(), /the plan host made 2 port\(s\)/);
+  assert.match(witnessProblems({ ...planned, edges: edges.slice(0, 1) }, { apply: false, selects }).join(), /onto "plan" loaded host/);
 });
 
 test('the matrix removes a run\'s folder with retries, and a folder Windows still holds is reported, not thrown over the run\'s result', (t) => {
@@ -1539,7 +1549,7 @@ test('the clean-end rule moves only the run\'s own release across the terminal c
   const { endReleaseOn, endReleaseHeld, MATRIX: SIZES, scenarioNames: namesOf } = require('./record-route-parity.js');
   const MEMBERS = require('./fixtures/route-parity/end-release.js');
   assert.ok(Object.isFrozen(MEMBERS));
-  const all = ['build', 'data', 'verify'].flatMap((op) => namesOf(op));
+  const all = ['build', 'data', 'verify', 'plan'].flatMap((op) => namesOf(op));
   assert.equal(all.length, Object.values(SIZES).reduce((a, b) => a + b, 0));
   assert.deepEqual(Object.keys(MEMBERS).filter((n) => !all.includes(n)), [], 'a member that is no scenario');
   assert.ok(Object.values(MEMBERS).every((n) => n === 5 || n === 8), 'a frozen count other than the close alone or the close and the snapshot lock');
@@ -1916,7 +1926,7 @@ test('a status or SDK storage suffix is renamed only within its own replace of i
   assert.match(stagedWritersHeld('build', 'member', cmp(today, shifted.slice(0, -1)), frozen).why, /engine's keyed staging replaces are \{"status":2,"sdk":4\}/, 'a storage replace whose lifetime the engine did not finish');
   const STAGED_WRITERS = require('./fixtures/route-parity/staged-writers.js');
   assert.ok(Object.isFrozen(STAGED_WRITERS) && Object.values(STAGED_WRITERS).every(Object.isFrozen));
-  const all = ['build', 'data', 'verify'].flatMap((op) => namesOf(op).map((n) => `${op}/${n}`));
+  const all = ['build', 'data', 'verify', 'plan'].flatMap((op) => namesOf(op).map((n) => `${op}/${n}`));
   assert.equal(all.length, Object.values(SIZES).reduce((a, b) => a + b, 0));
   assert.deepEqual(Object.keys(STAGED_WRITERS).filter((k) => !all.includes(k)), [], 'a member that is no scenario');
   assert.ok(Object.values(STAGED_WRITERS).every((v) => Object.keys(v).join() === 'status,sdk' && Object.values(v).every((n) => Number.isInteger(n) && n >= 0) && v.status + v.sdk > 0), 'a member with no keyed replace');
@@ -2428,10 +2438,10 @@ test('both real adapters write one request line and host for each allowed alias 
     assert.ok(!clean(classed(scenario, 'wire', [wire('GET', recorded)], [wire('GET', sentAs(b.line))])), `${name}: the entry does not take it`);
   }
 });
-// THE PLAN AND PREVIEW CONTROLS, beside the 76 / 7 / 7 recordings and adding none: the representative scenario's own spec, seed and
-// answers, run through the real entry in fresh children once per route, varying only the parity preload. A plan (no `--apply`) and
-// a live `--preview-push` stay on today's host on the product's own selection: each succeeds with its own output, sends nothing but reads, makes
-// no root port, and after the sole witness line is taken out its ordered observations, files and exit are today's.
+// THE PLAN AND PREVIEW CONTROLS, beside the parity matrix's 18 plan recordings and adding none: the representative scenario's own spec,
+// seed and answers, run through the real entry in fresh children once per route, varying only the parity preload. A plan (no `--apply`)
+// and a live `--preview-push` go to the plan host on the product's own selection (host/build-plan-host.js): each succeeds with today's
+// output, sends nothing but reads, every one through the plan host's one port, and never constructs today's ambient build or az client.
 const PLAN_PREVIEW = { plan: [], preview: ['--preview-push'] };
 async function planPreviewPair(t, mode) {
   const { SCENARIOS } = require('./record-route-oracle.js');
@@ -2448,20 +2458,27 @@ async function planPreviewPair(t, mode) {
   return runs;
 }
 
-test('on the product\'s own selection a plan and a live preview through the real entry are today\'s, make no root port and change nothing', { skip, timeout: 300000 }, async (t) => {
+test('on the product\'s own selection a plan and a live preview through the real entry run on the plan host: today\'s output, every read through its one port, and none of today\'s client', { skip, timeout: 300000 }, async (t) => {
   const outputs = {};
+  const eventsOf = (text) => text.split('\n').filter(Boolean).slice(1).map((l) => JSON.parse(l));
+  const sendsOf = (events) => events.filter((e) => e.ev === 'send').map((e) => { const u = new URL(e.url); return `${e.method} ${u.pathname}${u.search}`; });
   for (const mode of Object.keys(PLAN_PREVIEW)) {
     const { today, engine } = await planPreviewPair(t, mode);
     assert.deepEqual(witnessProblems(engine.witness, { apply: false, selects: true }), [], `${mode}: the witness of a control`);
-    assert.deepEqual(engine.witness.selections.map((x) => [x.named, x.route]), [[false, 'ambient']], `${mode}: selected onto today's host, handed none`);
-    assert.deepEqual(engine.witness.ports, [], `${mode}: no root port`);
-    assert.deepEqual(recorder.diffLines(today.text, withoutWitness(engine.text)), [], `${mode}: the two routes`);
-    const events = today.text.split('\n').filter(Boolean).slice(1).map((l) => JSON.parse(l));
-    assert.deepEqual(events.filter((e) => e.ev === 'end'), [{ ev: 'end', status: 0 }], `${mode}: success`);
-    const sends = events.filter((e) => e.ev === 'send');
+    assert.deepEqual(engine.witness.selections.map((x) => [x.named, x.route]), [[false, 'plan']], `${mode}: selected onto the plan host, handed none`);
+    assert.deepEqual(engine.witness.ambient, { clients: 0, builds: 0 }, `${mode}: today's ambient build and az client are never made`);
+    const [todayEvents, engineEvents] = [eventsOf(today.text), eventsOf(withoutWitness(engine.text))];
+    // The same reads, in the same order, and on the plan route every one went through the plan host's port.
+    assert.deepEqual(sendsOf(engineEvents), sendsOf(todayEvents), `${mode}: the reads`);
+    assert.deepEqual(engine.witness.ports.map((p) => p.requests), [sendsOf(todayEvents)], `${mode}: every read through the one port`);
+    for (const ev of ['stdout', 'stderr', 'end']) {
+      assert.deepEqual(engineEvents.filter((e) => e.ev === ev), todayEvents.filter((e) => e.ev === ev), `${mode}: ${ev}`);
+    }
+    assert.deepEqual(todayEvents.filter((e) => e.ev === 'end'), [{ ev: 'end', status: 0 }], `${mode}: success`);
+    const sends = todayEvents.filter((e) => e.ev === 'send');
     assert.ok(sends.length > 0 && sends.every((e) => e.method === 'GET'), `${mode}: live reads only`);
-    assert.equal(events.filter((e) => e.ev === 'unexpected').length, 0, `${mode}: every read answered`);
-    const out = JSON.parse(events.filter((e) => e.ev === 'stdout').map((e) => e.text).join(''));
+    assert.equal(engineEvents.filter((e) => e.ev === 'unexpected').length, 0, `${mode}: every read answered`);
+    const out = JSON.parse(todayEvents.filter((e) => e.ev === 'stdout').map((e) => e.text).join(''));
     assert.deepEqual([out.ok, out.dryRun, out.livePlan], [true, true, true], mode);
     outputs[mode] = out;
   }
@@ -2489,7 +2506,7 @@ test('the parity runner gives every scenario a row, stops on a refused or unstea
     return base;
   };
   const run = await runParity({ work, record, classify, names: matrix, concurrency: 3 });
-  assert.equal(run.rows.length, 90);
+  assert.equal(run.rows.length, Object.values(MATRIX).reduce((n, k) => n + k, 0));
   const by = Object.fromEntries(run.rows.map((r) => [r.scenario, r]));
   assert.deepEqual([by['build-1'].class, by['build-2'].class, by['build-2'].entries, by['build-3'].class], ['identical', 'allowed', ['content-length'], 'difference']);
   assert.match(by['build-3'].first, /^wire: /);
@@ -2522,6 +2539,8 @@ test('the parity runner gives every scenario a row, stops on a refused or unstea
   assert.deepEqual([whole.rows.filter((x) => x.class !== 'identical'), whole.dead], [[], []], 'no class is applied, so none is dead');
   const wholeDefault = await runParity({ work, record: async () => ok, classify, names: matrix, times: 1, concurrency: 8 });
   assert.ok(wholeDefault.dead.length && !wholeDefault.dead.includes('content-length'), 'the default run still tells each entry that absorbed nothing');
+  const oneOperation = await runParity({ work, record: async () => ok, classify, names: matrix, operations: ['plan'], times: 1, concurrency: 8 });
+  assert.deepEqual([oneOperation.rows.length, oneOperation.dead], [MATRIX.plan, []], 'a run of some operations is a slice: no entry is dead for it');
   const { recordScenario } = require('./record-route-parity.js');
   await assert.rejects(recordScenario({ operation: 'build', scenario: 'cold-representative', route: 'ambient', work }), /a route is 'engine' or 'today'/);
   assert.ok(!fs.readdirSync(work).length, 'each scenario\'s work folder is removed after it');
