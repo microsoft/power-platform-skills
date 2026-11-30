@@ -100,13 +100,20 @@ const fileOf = (frame) => frame.split('#')[0];
  *                        it (nothing is in flight when it prints). With `send`, the exchange is the first such send after it.
  * The producer's file must be the witness's own file (the scope's caller or the innermost witnessed frame), so a marker that
  * names a compiler, classifier, constant or wrapper fails. Exactly `count` (default 1) sends match, each with its answer.
+ *   wire    true         the marker names no producer: its exchange is the one send on the wire that matches `send` (and
+ *                        `body`), with its answer. For a write whose sender the recording cannot attribute (an SDK push the
+ *                        engine route dispatches through its own run transport, whose frames name no producer file): what
+ *                        stands in for the producer is the engine's own rule that a write with no ticket of the run is refused
+ *                        unsent (build-root-shared-workspace.test.js) and its layer and import ratchets.
  */
 function exchangeOf(lines, marker, { source } = {}) {
   const name = marker.id;
   const fail = (why) => { throw new Error(`${name}: ${why}`); };
   reachId(name);
+  const w = marker.witness || {};
+  if (w.wire && marker.producer !== undefined) fail('a wire witness names no producer');
   const [producerFile, producerLine] = String(marker.producer).split(':');
-  if (source) {
+  if (source && !w.wire) {
     const text = source(producerFile);
     const line = text.split(/\r?\n/)[Number(producerLine) - 1];
     if (line === undefined || !marker.code.test(line)) fail(`${marker.producer} is not ${marker.code}: ${line}`);
@@ -118,7 +125,6 @@ function exchangeOf(lines, marker, { source } = {}) {
     const caller = reaches.get(r.within)?.createdBy?.[0];
     return !marker.within || (caller && frameOf(caller) === marker.within);
   };
-  const w = marker.witness || {};
   if (w.halt) {
     const scopes = [...reaches.values()].filter((r) => scopeMatches(r, w.scope));
     if (scopes.length !== 1) fail(`${scopes.length} scopes at ${w.scope.at}`);
@@ -164,7 +170,10 @@ function exchangeOf(lines, marker, { source } = {}) {
   const candidates = lines.filter((l) => l.ev === 'send' && marker.send.test(routeOf(l)) && (!marker.body || marker.body.test(l.body ? l.body.text || '' : '')));
   let witnessed;
   let witnessFile;
-  if (w.scope) {
+  if (w.wire) {
+    witnessed = candidates;
+    witnessFile = producerFile;
+  } else if (w.scope) {
     const scopes = [...reaches.values()].filter((r) => scopeMatches(r, w.scope));
     const ids = new Set(scopes.map((r) => r.n));
     witnessed = candidates.filter((s) => (s.reach || []).some((n) => ids.has(n)));
