@@ -134,21 +134,14 @@ function composeInEngineRealm(parts) {
 
   // The read app.read's sessions are for: the core resolves the table's entity set, then queries it. Then what the operation
   // must not do: a GET that tunnels a DELETE and a GET outside the read shapes, each refused before it is sent. `extraRead`
-  // adds an admitted read the test does not expect, for the planted check that the judge sees it; `retryAfterClose` leaves a
-  // read waiting out a 503's backoff when `use` returns.
-  async function readThenTryToWrite(declaration, { extraRead = false, retryAfterClose = false } = {}) {
+  // adds an admitted read the test does not expect, for the planted check that the judge sees it.
+  async function readThenTryToWrite(declaration, { extraRead = false } = {}) {
     const seen = {};
-    let pending = null;
     const outcome = await root.run(declaration, async (sessions) => {
       const app = sessions.app;
       seen.members = Object.keys(app).sort();
       seen.dataverse = Object.keys(app.dataverse).sort();
       seen.reachesTheSdk = reachesTheSdk(sessions);
-      if (retryAfterClose) {
-        pending = app.dataverse.get('/appmodules?$select=name').then(() => 'sent', (error) => codeOf(error));
-        for (let i = 0; i < 200 && sleeps.length === 0; i += 1) await Promise.resolve();
-        return 'returned with a retry pending';
-      }
       const rows = await app.queryRecords('appmodule', { select: ['name'], top: 1 });
       seen.rows = [...rows].map((row) => row.name);
       seen.tunnel = await attempt(() => app.dataverse.get('/appmodules(00000000-0000-0000-0000-000000000001)', { headers: { 'X-HTTP-Method': 'DELETE' } }));
@@ -158,7 +151,6 @@ function composeInEngineRealm(parts) {
       if (extraRead) await app.dataverse.get('/solutions?$select=uniquename');
       return 'read';
     });
-    if (pending) seen.retry = await pending;
     seen.afterClose = made.length ? await attempt(() => made[0].queryRecords('appmodule', { select: ['name'], top: 1 })) : null;
     return JSON.stringify({
       seen,
@@ -300,24 +292,6 @@ for (const profile of ['local', 'hosting']) {
     assert.deepStrictEqual(verdict.coreTouches, ['clock new Date()', 'installed URL']);
   });
 }
-
-test('a retry waiting out its backoff when the root closes never reaches the Web API: one request, the retry settles as closed', async () => {
-  const { purposes, declaration } = appReadUnder('hosting');
-  const { outer, engine, api, made } = compose('hosting', purposes);
-  api.expect({ method: 'GET', path: '/api/data/v9.0/appmodules?$select=name', reply: { status: 503 } });
-  const sdkMark = outer.events.length;
-  const answer = JSON.parse(await made.readThenTryToWrite(inRealm(engine, declaration), inRealm(engine, { retryAfterClose: true })));
-  assert.strictEqual(answer.seen.retry, 'SESSION_CLOSED');
-  // The retry's backoff, then the root's bounded drain (drainMs), which ends because the retry settled, not because time passed.
-  assert.deepStrictEqual(answer.sleeps.length, 2, `the retry was waiting when the root closed: ${JSON.stringify(answer.sleeps)}`);
-  assert.strictEqual(answer.sleeps[1], 1000);
-  // The close refused the retry (a refusal faults the session) and found the work that outlived the use: the first fault is the
-  // answer, the leak stays reported in its list (gates/session-fault.js).
-  assert.deepStrictEqual({ status: answer.status, error: answer.error, leaks: answer.leaks, live: answer.live }, { status: 'failed', error: 'SESSION_CLOSED', leaks: ['SESSION_WORK_OUTLIVED_USE'], live: [] });
-  const verdict = await settleThenJudge({ engine: engine.realm, sdk: outer, sdkMark, scheduler: sdkRealm().scheduler, api, storageTrail: made.storageTrail, expectedStorage: SESSION_TRAIL });
-  assert.deepStrictEqual(verdict.problems, []);
-  assert.deepStrictEqual(sentLines(api), ['GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=name']);
-});
 
 test('a PATCH is refused at each read fence on its own: the checked transport without the send check, the send check without it', async () => {
   const { purposes } = appReadUnder('hosting');

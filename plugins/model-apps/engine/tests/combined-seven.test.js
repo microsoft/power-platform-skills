@@ -29,7 +29,7 @@
 //   - an attempt window's dispatch note (store.noteAttemptDispatch): write-root.test.js (a request held in the mark, the end
 //     draining it; a policy, a hold or a cancel while it waits) and gate-dispatch.test.js;
 //   - a window store's lease around the port call (holdEpoch): write-root.test.js (a publication hold, a cancel inside it);
-//   - the receipt's dispatch note (noteDashboardCreateDispatch): write-root.test.js (a rejected note) and gate-dispatch.test.js;
+//   - the receipt's dispatch note (noteDashboardCreateDispatch): gate-dispatch.test.js (a rejected note);
 //   - a workflow effect's dispatching mark (the effect store's): gate-run.test.js, below the root;
 //   - a managed completion effect's seal (markRowEffectDispatch) and a held seal rechecked at the hand-off:
 //     gate-managed-create.test.js, below the root;

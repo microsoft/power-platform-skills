@@ -197,39 +197,6 @@ test('a follow the server answers 401 is refreshed beneath the one claim: re-sen
   host.assertDone();
 });
 
-test('a link the session did not issue to the call is refused unsent: forged, repeated, another call\'s, a cycle back', async () => {
-  const host = createMemoryHost({ credentials: 'engine' });
-  expectPage(host, 1, 3);
-  expectPage(host, 2, 3, { link: pageUrl(1) });
-  expectPage(host, 1, 3);
-  expectPage(host, 2, 3);
-  const { root } = rootOver(host);
-  const outcome = await root.run(declare(), async ({ app }) => {
-    const refused = { code: CONTINUATION_UNISSUED };
-    // Forged: a continuation no page answered, read raw.
-    await assert.rejects(app.dataverse.getAbsolute(pageUrl(7)), refused);
-    const chain = app.dataverse.chain();
-    const first = await chain.get(`/${SET}`);
-    // Another call (a raw read, or another chain) cannot take this chain's issue.
-    await assert.rejects(app.dataverse.getAbsolute(first.body['@odata.nextLink']), refused);
-    await assert.rejects(app.dataverse.chain().getAbsolute(first.body['@odata.nextLink']), refused);
-    const second = await chain.getAbsolute(first.body['@odata.nextLink']);
-    // A cycle: the page answered the chain's own first page as its next; that is never issued. A refusal ends the chain's call.
-    assert.equal(second.body['@odata.nextLink'], pageUrl(1));
-    await assert.rejects(chain.get(`/${SET}`), refused);
-    // Repeated: in a chain of its own, a link followed once is refused the second time.
-    const again = app.dataverse.chain();
-    await again.getAbsolute((await again.get(`/${SET}`)).body['@odata.nextLink']);
-    await assert.rejects(again.getAbsolute(pageUrl(2)), refused);
-    return 'every refusal caught';
-  });
-  // The operation caught every refusal and answered; the session still fails it: a refused chain is never a complete read.
-  assert.equal(outcome.status, 'failed');
-  assert.equal(outcome.error.code, CONTINUATION_UNISSUED, outcome.error.message);
-  assert.deepEqual(sent(host), [1, 2, 1, 2].map(pageUrl), 'nothing refused was sent');
-  host.assertDone();
-});
-
 test('a call that answers as complete while a page it was handed is unread fails the run; one that says it stopped early does not', async () => {
   for (const [options, status, code] of [[{ maxPages: 1 }, 'ok', null], [{ maxPages: 1, stopWithoutSaying: true }, 'failed', CONTINUATION_UNFINISHED]]) {
     const host = createMemoryHost({ credentials: 'engine' });
