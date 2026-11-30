@@ -67,5 +67,6 @@ can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeS
 | `.maker-workspace/last-applied.json` | the spec last applied or downloaded, stamped with its environment and app | `scripts/lib/deployed-baseline.js` |
 | `.maker-workspace/apply-snapshot.json` | the identity-bound snapshot a `--changed-only` apply is gated on, written under `apply-snapshot.lock` | `scripts/lib/apply-snapshot-store.js` |
 | `<dir>/build-status.json` | a best-effort snapshot of the running build, overwritten each step | `scripts/lib/build-journal.js` |
+| `<workspace>/default-view-holds.json` | per environment, the default views that may hold a write the workspace did not record (newer SDK bundle only); their table is neither enriched nor published, and a teardown stops, until the maker fetches each view with overwrite, reviews it, and removes its entry by hand | `scripts/lib/default-view-holds.js` |
 | lease files in the workspace folder | keep two builds of one app from writing at the same time | `scripts/lib/app-operation-lease.js` |
 | `~/.power-platform-skills/` | per-user telemetry choice, region cache and local diagnostic mirror | `scripts/lib/telemetry/region/region-cache.js` |
