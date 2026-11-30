@@ -19,7 +19,7 @@ const OPERATIONS = ['build', 'data', 'verify'];
 const skip = recordingsSkip('route-oracle');
 
 // The build's identity and language reads and its configuration create bridge go to the port without the SDK client, so a
-// send of these has no offer, whichever operation's recording runs the build; verify sends everything through the client.
+// send of these has no offer, whichever operation's recording runs the build. (The build's own URLs are as Node sent them, a space as %20.)
 const OFFERLESS = {
   'scripts/build-model-app.js': [/^GET \S+\/v9\.2\/WhoAmI$/, /^GET \S+\/organizations\?\$select=languagecode&\$top=1$/, /^POST \S+\/environmentvariabledefinitions$/, /^POST \S+\/connectionreferences$/,
     // The declared dashboard's language read.
@@ -33,9 +33,11 @@ const OFFERLESS = {
     /^POST \S+\/(customapis|customapirequestparameters|customapiresponseproperties)$/,
     // The command-state step reads the app, its tables and the command row, and writes the row, on the port as well.
     /^GET \S+\/appmodules\?\$select=appmoduleid,uniquename&/, /^GET \S+\/appmodules\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\)\?/,
-    /^GET \S+\/appmodulecomponents\?\$select=objectid,componenttype&\$filter=_appmoduleidunique_value eq [0-9a-f-]{36} and componenttype eq 1$/,
+    /^GET \S+\/appmodulecomponents\?\$select=objectid,componenttype&\$filter=_appmoduleidunique_value(%20| )eq(%20| )[0-9a-f-]{36}(%20| )and(%20| )componenttype(%20| )eq(%20| )1$/,
     /^GET \S+\/EntityDefinitions\(LogicalName='[a-z_]+'\)\?\$select=(MetadataId,EntitySetName|IsOptimisticConcurrencyEnabled)$/,
-    /^(GET|PATCH) \S+\/appactions\([0-9a-f-]{36}\)(\?|$)/],
+    /^(GET|PATCH) \S+\/appactions\([0-9a-f-]{36}\)(\?|$)/,
+    // Verify's translation export (its caption check) is read on the port too.
+    /^POST \S+\/solutions\/Microsoft\.Dynamics\.CRM\.ExportTranslation$/],
 };
 
 const linesOf = (op, name) => kit.linesOf(path.join(ORACLE, op), name);
