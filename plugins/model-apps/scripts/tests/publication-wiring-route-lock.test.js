@@ -1,10 +1,9 @@
 'use strict';
-// Today's (ambient) route, held where the engine route wires its managed table publication and its configuration runtime: the build makes
-// its managed table publisher (lib/sdk-build.js, createManagedTablePublisher) and its configuration runtime (lib/configuration-build.js,
-// createConfigurationRuntime) with exactly the argument list, the option reads and the microtask turns it always has, so the engine
-// route's wiring adds nothing on this route.
+// The build's managed table publisher (lib/sdk-build.js, createManagedTablePublisher, lib/managed-scope-publisher.js): a flush with no
+// table routed settles in a few microtasks, with no read of the run's barrier or store. (The pins of the old route's factory calls
+// went with its recordings: the route recordings are now the product route's.)
 //
-// Driven over committed route recordings (a replay through the real ambient entry, checked against its recording), with a preload that
+// Driven over committed route recordings (a replay through the build entry, checked against its recording), with a preload that
 // wraps the two factories and the build entry in place when each module first loads, records every property access on the build's
 // options, its spec and the factories' own arguments, and counts the microtasks run between consecutive events (a bounded ticker, so
 // an added `await` anywhere between two events shows). The publisher's `flush` is timed from its call to its settle, with the
@@ -92,53 +91,8 @@ function replay(t, scenario) {
   assert.match(printed, /route oracle check: 1 ok, 0 failed/, 'the replay is unchanged by the preload');
   return fs.readFileSync(out, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
 }
-const at = (rows, ev) => {
-  const i = rows.findIndex((r) => r.ev === ev);
-  assert.ok(i > 0, `the build made its ${ev}`);
-  assert.equal(rows.filter((r) => r.ev === ev).length, 1, `one ${ev}`);
-  return i;
-};
-const own = (rows, on) => rows.filter((r) => r.on === on).map(({ ev, k, v, t }) => [ev, k, v, t]);
-
-test('today\'s route makes its managed table publisher with its one argument, the one option read and no added turn, and uses it as before', { skip }, (t) => {
-  const rows = replay(t, 'form-declared-published');
-  const i = at(rows, 'publisher');
-  assert.deepEqual(rows.slice(i - 2, i + 1), [
-    { ev: 'load', file: 'scripts/lib/managed-scope-publisher.js', t: 0 },
-    { ev: 'get', on: 'opts', k: 'publicationSettle', v: 'undefined', t: 0 },
-    { ev: 'publisher', n: 1, keys: ['store', 'barrier', 'client', 'halt', 'settle'], t: 0 },
-  ], 'the factory call: loaded, the one option read, called, all in the same turn');
-  assert.deepEqual(rows.slice(i + 1, i + 7).map(({ ev, on, k, t: turns }) => [ev, on, k, turns]), [
-    ['get', 'publisherArgs', 'store', 0], ['get', 'publisherArgs', 'barrier', 0], ['get', 'publisherArgs', 'client', 0],
-    ['get', 'publisherArgs', 'halt', 0], ['get', 'publisherArgs', 'settle', 0], ['get', 'opts', 'warn', 0],
-  ], 'the factory reads its five members once, in order, and the build goes on in the same turn');
-  assert.deepEqual(own(rows, 'publisherArgs').length, 5, 'nothing else is read from its argument');
-  assert.ok(own(rows, 'publisherObj').some(([ev, k]) => ev === 'get' && k === 'flush'), 'the build flushes its publishes through it');
-  assert.ok(!rows.some((r) => r.on === 'opts' && /^(publication|workspaces)$/.test(r.k)), 'no engine wiring member is read on today\'s route');
-});
-
-test('today\'s route makes its configuration runtime with its one argument, no view and no scope, its five parts read in the same turn', { skip }, (t) => {
-  const rows = replay(t, 'configuration-create-401');
-  const i = at(rows, 'runtime');
-  assert.deepEqual(rows[i], { ev: 'runtime', n: 1, keys: ['spec', 'sdk', 'provision', 'opts', 'appUniqueName'], t: 0 }, 'one argument: no view, no scope');
-  assert.deepEqual(rows.slice(i + 1, i + 6).map(({ ev, on, k, t: turns }) => [ev, on, k, turns]), [
-    ['get', 'parts', 'spec', 0], ['get', 'parts', 'sdk', 0], ['get', 'parts', 'provision', 0], ['get', 'parts', 'opts', 0], ['get', 'parts', 'appUniqueName', 0],
-  ], 'its parts read once, in order, in the same turn');
-  assert.equal(own(rows, 'parts').length, 5, 'nothing else is read from its parts');
-  let j = i - 1;
-  while (j > 0 && rows[j].on !== 'opts') j -= 1;
-  assert.deepEqual(rows.slice(j, i).map(({ ev, on, k, t: turns }) => [ev, on, k, turns]), [
-    ['get', 'opts', 'warn', 0], ['get', 'spec', 'forms', 0], ['get', 'publisherObj', 'routeStored', 1], ['get', 'spec', 'environmentVariables', 0],
-    ['get', 'spec', 'environmentVariables', 0], ['get', 'spec', 'app', 0], ['get', 'spec', 'app', 0], ['get', 'spec', 'app', 0],
-  ], 'from the publisher\'s making to the runtime\'s: no option read, the same reads and turns');
-});
-
-
-// The publisher's `flush` has no added turn: each flush is timed from its call to its settle, and the first reads its body makes of
-// the run's barrier (its routed tables) and store (the owed groups) are counted in microtasks from that call (a turn added before
-// the table loop, or before a table's publish is handed to the coverage protocol, shows here; the settle alone cannot show the
-// first, as the chain's own promise resolution overlaps it). After the store's reads the publish waits on the wire (64: capped).
-// This build asks for its table twice, and each ask publishes; a flush with nothing routed is held by its own scenario below.
+// The publisher's `flush` is timed from its call to its settle (a turn added before the table loop shows here). A flush with
+// nothing routed reads neither the run's barrier nor its store.
 const flushesOf = (rows) => {
   const flushes = [];
   for (let i = rows.findIndex((r) => r.ev === 'flush'); i >= 0; i = rows.findIndex((r, j) => j > i && r.ev === 'flush')) {
@@ -148,11 +102,6 @@ const flushesOf = (rows) => {
   }
   return flushes;
 };
-test('today\'s route flushes through its managed table publisher with no added turn: its body\'s first reads and its settle in the same microtasks', { skip }, (t) => {
-  const publishing = [['flush', 0], ['inFlush', 'barrier', 'routedTables', 1], ...Array(5).fill(['inFlush', 'store', 'snapshot', 0]), ['flushed', 64]];
-  assert.deepEqual(flushesOf(replay(t, 'form-declared-published')), [publishing, publishing], 'two flushes that each publish the table, turn for turn');
-});
-
-test('today\'s route settles a flush with no table routed in the same few microtasks, with no read of the barrier or the store', { skip }, (t) => {
+test('the build settles a flush with no table routed in the same few microtasks, with no read of the barrier or the store', { skip }, (t) => {
   assert.deepEqual(flushesOf(replay(t, 'web-resource-new')), [[['flush', 0], ['flushed', 5]]], 'one flush with nothing routed, turn for turn');
 });

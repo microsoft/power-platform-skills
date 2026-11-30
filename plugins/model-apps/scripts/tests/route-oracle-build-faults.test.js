@@ -37,26 +37,28 @@ const FAULTS = {
     diff: /^\s+\+\s+\d+ \{"ev":"mark","op":"promises\.(writeFile|rename)"/m,
   },
   'a header that changed its casing': {
-    code: kit.LOWERCASE_MAXVERSION,
+    code: kit.LOWERCASE_PRODUCT_MAXVERSION,
+    // Verify's reads go out on the SDK's own Node transport (host/node-transport.js), not through the engine's Node requests.
+    verify: kit.LOWERCASE_MAXVERSION,
     diff: /^\s+\+\s+\d+ .*\["odata-maxversion","string","4\.0"\]/m,
   },
   'two default-view requests that traded places': {
-    code: kit.swapUrls(...VIEWS),
+    code: kit.swapProductUrls(...VIEWS),
     diff: new RegExp(`^\\s+\\+\\s+\\d+ \\{"ev":"send","op":"GET [^"]*${esc(VIEWS[1])}","call":1,"attempt":1,"offer":`, 'm'),
   },
   // The command-state PATCH on appactions is conditional on the etag it read; sent bare it would overwrite a row changed since.
   'a command-state write sent without its If-Match': {
-    code: kit.dropIfMatch(String(/\/appactions\(/)),
+    code: kit.dropProductIfMatch(String(/\/appactions\(/)),
     diff: /^\s+-\s+\d+ .*\["If-Match","string","W\/\\"\d+\\""\]/m,
   },
   // The duplicate rule is created before its condition, which names it; the condition sent first lands on the rule's URL.
   // The app theme's setting row is rewritten conditional on the version read; sent bare it would overwrite another writer's.
   'a theme write sent without its If-Match': {
-    code: kit.dropIfMatch(String(/\/appsettings\(/)),
+    code: kit.dropProductIfMatch(String(/\/appsettings\(/)),
     diff: /^\s+-\s+\d+ .*\["If-Match","string","W\/\\"\d+\\""\]/m,
   },
   'a duplicate rule and its condition that traded places': {
-    code: kit.swapUrls(RULE, RULE_CONDITION),
+    code: kit.swapProductUrls(RULE, RULE_CONDITION),
     diff: new RegExp(`^\\s+\\+\\s+\\d+ \\{"ev":"send","op":"POST [^"]*${esc(RULE_CONDITION)}","call":1,"attempt":1,`, 'm'),
   },
   // The receipt of an unconfirmed web-resource write is cleared only after the rewrite's published read-back; kept, the next
@@ -68,40 +70,37 @@ const FAULTS = {
   // The receipt rewrite reads the recorded row before it writes and reads its content back after the publish; traded, the
   // read-back would come first and the write would go out unverified.
   'the receipt row read and its read-back that traded places': {
-    code: kit.swapUrls(...RECEIPT_READS),
+    code: kit.swapProductUrls(...RECEIPT_READS),
     // The send line is long, so the diff shows it from a window (`…`) before its op: the first read's offer now carries the read-back's URL.
     // Offer 8: the SDK remembers the web resource table's set name, so one lookup fewer is offered before it (9 when it was asked again).
     diff: new RegExp(`^\\s+\\+\\s+\\d+ .*"op":"GET [^"]*${esc(RECEIPT_READS[1])}","call":1,"attempt":1,"offer":8,`, 'm'),
   },
   // The declared form's layout is rewritten conditional on the version read; sent bare it would overwrite a maker's edit.
   'a form layout write sent without its If-Match': {
-    code: kit.dropIfMatch(String(/\/systemforms\(/)),
+    code: kit.dropProductIfMatch(String(/\/systemforms\(/)),
     diff: /^\s+-\s+\d+ .*\["If-Match","string","W\/\\"\d+\\""\]/m,
   },
   // The variable's value names its definition; the value sent first lands on the definition's URL.
   'a variable definition and its value that traded places': {
-    code: kit.swapUrls(...VARIABLE),
+    code: kit.swapProductUrls(...VARIABLE),
     diff: new RegExp(`^\\s+\\+\\s+\\d+ .*"op":"POST [^"]*${esc(VARIABLE[1])}","call":1,"attempt":1,`, 'm'),
   },
   // The bound API's root edit inside the change set is conditional on the version the set holds; the part sent bare would
   // overwrite an edit made since. The header is the part's own, inside the $batch body, so the outer request is unchanged.
   'a change-set root edit sent without its If-Match': {
-    code: kit.wrapTransport(`
-    const body = typeof req.body === 'string' ? req.body : Buffer.isBuffer(req.body) ? req.body.toString('utf8') : null;
-    if (body !== null && /\\/\\$batch$/.test(String(req.url))) return inner.request({ ...req, body: body.replace(/If-Match: [^\\r\\n]*\\r\\n/g, '') });
-    return inner.request(req);`),
-    diff: /^\s+-\s+\d+ .*If-Match: W\/\\"\d+\\"/m,
+    code: kit.dropProductBatchHeader('If-Match: [^\\r\\n]*\\r\\n'),
+    // The recorder names what the set lost: its root edit's If-Match.
+    diff: /^\s+expected a send of POST [^\n]*\/\$batch whose body includes If-Match: W\//m,
   },
   // A page update's parts overwrite the page's files and row unconditionally (If-Match: *, which fails only on a row that is gone);
   // sent with no If-Match at all, a part would create a row the page never had. The header is the part's own, inside the $batch body.
   'a page update part sent without its If-Match': {
-    code: kit.wrapTransport(`
-    const body = typeof req.body === 'string' ? req.body : Buffer.isBuffer(req.body) ? req.body.toString('utf8') : null;
-    if (body !== null && /\\/\\$batch$/.test(String(req.url))) return inner.request({ ...req, body: body.replace(/If-Match: \\*\\r\\n/g, '') });
-    return inner.request(req);`),
-    diff: /^\s+-\s+\d+ .*If-Match: \*/m,
+    code: kit.dropProductBatchHeader('If-Match: \\*\\r\\n'),
+    // The diff's window opens at the first change, the request's length: 39 bytes fewer, the three parts' `If-Match: *\r\n`.
+    diff: [/^\s+-\s+\d+ .*\["Content-Length","string","3161"\]/m, /^\s+\+\s+\d+ .*\["Content-Length","string","3122"\]/m],
   },
   'two entity-set reads that traded places': {
+    // Verify's reads (the only recordings this fault is planted in) go out on the SDK's own Node transport.
     code: kit.swapUrls(...SET_NAMES),
     diff: new RegExp(`^\\s+\\+\\s+\\d+ \\{"ev":"send","op":"GET [^"]*${esc(SET_NAMES[1])}","call":1,"attempt":1,"offer":1,`, 'm'),
   },
@@ -162,11 +161,11 @@ for (const [op, scenario, faults] of CASES) {
     test(`--check fails ${op}/${scenario} on ${fault}`, { skip }, (t) => {
       const work = tempDir(t, 'fault');
       const preload = path.join(work, 'fault.js');
-      fs.writeFileSync(preload, FAULTS[fault].code);
+      fs.writeFileSync(preload, (op === 'verify' && FAULTS[fault].verify) || FAULTS[fault].code);
       const { status, out } = runner(['--check', '--operation', op, '--only', scenario, '--preload', preload], { work });
       assert.equal(status, 1, out);
       assert.match(out, new RegExp(`^FAIL ${op}/${scenario}$`, 'm'));
-      assert.match(out, FAULTS[fault].diff);
+      for (const diff of [].concat(FAULTS[fault].diff)) assert.match(out, diff);
       assert.match(out, /route oracle check: 0 ok, 1 failed/);
     });
   }

@@ -110,4 +110,6 @@ const maxBytes = 512 * 1024;
 // own, in send order, in recording and replay alike.
 const answerTurn = 'immediate';
 
-module.exports = { operation: 'data', entry: ENTRY, maxBytes, answerTurn, scenarios };
+// Recorded on the product route (`route: 'product'`): the build command line runs on the host the product selects for it, with no host
+// named and no preload; the recorder answers its own Node requests and runs its backoffs on a logical clock (route-oracle-recorder.js runEntry).
+module.exports = { operation: 'data', entry: ENTRY, route: 'product', maxBytes, answerTurn, scenarios };

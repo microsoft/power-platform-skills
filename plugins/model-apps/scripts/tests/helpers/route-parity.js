@@ -1745,6 +1745,55 @@ const MATCHERS = {
       return inMarks ? { ...o, data: { ...o.data, text: next, ...(Number.isInteger(o.data.bytes) ? { bytes: o.data.bytes + Buffer.byteLength(next) - Buffer.byteLength(text) } : {}) } } : { ...o, text: next };
     },
   },
+  // The whole build's own retry delay, where it is printed and written (build-model-app.js: the stderr line, the build log's retry
+  // step, the status file's last label), e.g.
+  //   ⟳ transient error in views — retrying (attempt 1/3) after 3714ms…
+  //   {"event":"step","phase":"views","status":"retry","label":"transient error (attempt 1/3) — retrying in 3714ms",…}
+  // Its delay is backoffMs: min(cap, base · 2^(attempt−1)) plus a draw below `jitter` ms from the seeded Math.random. Each route draws
+  // that sequence in another order before it (today's HTTP backoff jitter draws from Math.random, the engine's from crypto bytes), so
+  // the same retry lands on another value of the same range. The engine's value is put in today's form only where both lie in that
+  // range for the same attempt, today's run has one value for that attempt, and the printed or written text otherwise is today's; a
+  // lock's wait (another label, another range) and a throttled ask (a wait the service set) are not this. A text whose digest or byte
+  // count is kept beside it has both taken again from the rewritten text (a digest only if it was that text's own).
+  'retry-delay-draw': {
+    rewrite: (o, m, at) => {
+      if (!o || !at || !at.compared) return null;
+      const SHAPES = [/(transient error in [\w-]+ — retrying \(attempt (\d+)\/\d+\) after )(\d+)(ms…)/g, /(transient error \(attempt (\d+)\/\d+\) — retrying in )(\d+)(ms)/g];
+      const inRange = (attempt, ms) => { const low = Math.min(m.cap, m.base * 2 ** (attempt - 1)); return ms >= low && ms < low + m.jitter; };
+      const todays = new Map();
+      for (const c of CHANNELS) {
+        for (const s of at.compared.lists[c][0]) for (const re of SHAPES) for (const x of s.matchAll(re)) {
+          const values = todays.get(Number(x[2])) || new Set();
+          todays.set(Number(x[2]), values.add(Number(x[3])));
+        }
+      }
+      let changed = false;
+      let refused = false;
+      const swap = (text) => SHAPES.reduce((t, re) => t.replace(re, (all, lead, attempt, ms, tail) => {
+        const values = todays.get(Number(attempt));
+        const today = values && values.size === 1 ? [...values][0] : null;
+        if (today === null || !inRange(Number(attempt), Number(ms)) || !inRange(Number(attempt), today)) { refused = true; return all; }
+        if (today !== Number(ms)) changed = true;
+        return `${lead}${today}${tail}`;
+      }), text);
+      const sha = (t) => crypto.createHash('sha256').update(t).digest('hex');
+      const walk = (v) => {
+        if (typeof v === 'string') return swap(v);
+        if (Array.isArray(v)) return v.map(walk);
+        if (!v || typeof v !== 'object') return v;
+        const out = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
+        if (typeof v.text === 'string' && out.text !== v.text) {
+          if (v.sha256 !== undefined && v.sha256 !== sha(v.text)) refused = true;
+          if (v.sha256 !== undefined) out.sha256 = sha(out.text);
+          // A durable file's count is of its raw bytes, before the recorder put its placeholders in the text: it moves by the text's own change.
+          if (Number.isInteger(v.bytes)) out.bytes = v.bytes + Buffer.byteLength(out.text) - Buffer.byteLength(v.text);
+        }
+        return out;
+      };
+      const r = walk(o);
+      return changed && !refused ? r : null;
+    },
+  },
 };
 
 /** The allow-list's entries checked for shape; anything outside it throws. */
@@ -1756,7 +1805,9 @@ function checkedEntries(entries) {
     ids.add(e.id);
     if (typeof e.reason !== 'string' || e.reason.trim().length < 20) throw new Error(`${e.id}: an allow-list entry needs its reason in plain words`);
     if (!ENTRY_KINDS.has(e.kind)) throw new Error(`${e.id}: no such kind ${JSON.stringify(e.kind)}`);
-    if (!CHANNELS.includes(e.channel)) throw new Error(`${e.id}: no such channel ${JSON.stringify(e.channel)}`);
+    // One channel, or a frozen list of them for a class whose one value is printed and written in several (its bound counts them all).
+    const channels = Array.isArray(e.channel) ? e.channel : [e.channel];
+    if (!channels.length || (Array.isArray(e.channel) && !Object.isFrozen(e.channel)) || !channels.every((c) => CHANNELS.includes(c))) throw new Error(`${e.id}: no such channel ${JSON.stringify(e.channel)}`);
     if (!e.match || !MATCHERS[e.match.is]) throw new Error(`${e.id}: no such match ${JSON.stringify(e.match && e.match.is)}`);
     const m = MATCHERS[e.match.is];
     if ((e.kind === 'engine-rewrite') !== Boolean(m.rewrite)) throw new Error(`${e.id}: the match ${e.match.is} is not a ${e.kind}`);
@@ -1791,7 +1842,7 @@ function classifyRoutes(scenario, compared, entries) {
     let engine = rawEngine.map(parse);
     let tText = [...rawToday];
     let eText = [...rawEngine];
-    const own = entries.filter((e) => e.channel === c);
+    const own = entries.filter((e) => (Array.isArray(e.channel) ? e.channel.includes(c) : e.channel === c));
     // Rewrites: each engine item at most once, by the first entry whose match recognises it; a unit (a capture directory) is
     // counted once however many of its items are rewritten.
     for (const e of own.filter((x) => x.kind === 'engine-rewrite')) {

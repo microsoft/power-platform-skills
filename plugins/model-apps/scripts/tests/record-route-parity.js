@@ -402,4 +402,4 @@ if (require.main === module) {
   main(process.argv.slice(2)).then((code) => { process.exitCode = code; }, (e) => { process.stderr.write(`${(e && e.message) || e}\n`); process.exitCode = 2; });
 }
 
-module.exports = { runParity, expectedRouteOf, removeWork, classifyRun, endReleaseOn, endReleaseHeld, certificationOn, certificationHeld, helperLaunchOn, helperLaunchHeld, keyedReplaces, stagedWritersHeld, MATRIX, PRELOAD, AMBIENT, RECORDINGS, OPERATIONS, committedHeader, recordScenario, sameAfterSource, leftBy, rerunOver, committed, scenarioNames, scenarioModule };
+module.exports = { runParity, removeWork, endReleaseOn, endReleaseHeld, certificationOn, certificationHeld, helperLaunchOn, helperLaunchHeld, keyedReplaces, stagedWritersHeld, MATRIX, PRELOAD, AMBIENT, RECORDINGS, OPERATIONS, committedHeader, recordScenario, committed, scenarioNames, scenarioModule };
