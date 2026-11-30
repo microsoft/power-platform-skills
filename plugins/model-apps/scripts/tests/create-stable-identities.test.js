@@ -28,8 +28,6 @@ const { verifySpec } = require('../lib/verify-spec.js');
 const { appComponentsFor, declaredAppPins } = require('../../engine/features/app/app-components.js');
 const { compileViewIntent } = require('../../engine/contract/view-reconcile.js');
 const { indexArtifacts } = require('../../engine/build/changed-only/snapshot-index.js');
-const { useOldRouteSeam } = require('./helpers/old-route-seam.js');
-useOldRouteSeam('on the engine host its first failure is: on the real entry, on the ambient route, a fresh workspace adopting a live stable chart commits it not-needed, and a ...');
 
 const dirs = [];
 test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });
