@@ -695,13 +695,15 @@ test('one table\'s change set, its columns on their own and its status reasons s
     haltOf(run);
     assert.strictEqual(run.wire.filter((r) => r.method === 'GET' && STATUS_READ.test(r.path)).length, 3, 'three reads of the status reasons: what the shared budget had left room for');
   }
-  // A throttle (429) the HTTP client waits out inside one resend: one resend of the check's, two requests on the wire.
+  // A throttle (429) the HTTP client waits out inside one resend: one resend of the check's, two requests on the wire. It is the service
+  // protection limits' refusal with its `Retry-After`: the SDK that answers typed push outcomes sends each write once, and that answer
+  // is the one the client may still wait out and send again (engine/transport/answer-evidence.js writesOnce).
   {
     const env = await lagEnv();
     let calls = 0;
     const createColumn = env.sdk.createColumn.bind(env.sdk);
     env.sdk.createColumn = (logical, options, ...rest) => { if (options && options.schemaName === 'contoso_title') calls += 1; return createColumn(logical, options, ...rest); };
-    env.fault('POST', columnPost('contoso_ticket', 'contoso_title'), (req, n) => (n === 1 ? refused('0x80040216') : (n === 2 ? odata(429, { code: '0x80072322', message: 'Number of requests exceeded the limit.' }) : undefined)));
+    env.fault('POST', columnPost('contoso_ticket', 'contoso_title'), (req, n) => (n === 1 ? refused('0x80040216') : (n === 2 ? { ...odata(429, { code: '0x80072322', message: 'Number of requests exceeded the limit.' }), headers: { 'content-type': 'application/json; odata.metadata=minimal', 'retry-after': '1' } } : undefined)));
     const run = await phase(env, lagSpec(), { inlineColumns: false });
     assert.ifError(run.error);
     assert.strictEqual(calls, 2, 'the refused create and one resend by the check');
