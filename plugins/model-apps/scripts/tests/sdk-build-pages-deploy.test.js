@@ -4816,12 +4816,16 @@ test('deploy: a page write the service throttles once (429) is waited out inside
   }
 });
 
+// The service protection limits' refusal carries a Retry-After, and on the typed bundle a 429 without one is not taken for it: it is a write in doubt, sent once
+// (D2). A throttle the backend waits out is therefore one that asks for a wait; asking for one second leaves the backend's own schedule (1, 2, 4, 8, 8 s) as the longer.
+const ASKS_ONE_SECOND = { status: 429, headers: { 'retry-after': '1' } };
+
 test('deploy: a throttle that outlasts the backend\'s waits writes nothing and is run again by the build — the page, a "SQL Timeouts" one, is there once, from the run that got through', async () => {
   const { appDir, spec } = onePageApp('SQL Timeouts');
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
   const server = new FakeGenPageServer();
   // The six sends of the first run are refused, and the first of the second run is taken.
-  server.failBatch = (n) => (n <= 6 ? 429 : undefined);
+  server.failBatch = (n) => (n <= 6 ? ASKS_ONE_SECOND : undefined);
   const slept = [];
   const genpage = throttleBackend(server, slept);
   try {
@@ -4845,7 +4849,7 @@ test('deploy: a throttle that never lifts ends the build with nothing written an
   const { appDir, spec } = onePageApp('Overview');
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
   const server = new FakeGenPageServer();
-  server.failBatch = () => 429;
+  server.failBatch = () => ASKS_ONE_SECOND;
   const genpage = throttleBackend(server, []);
   try {
     const out = await driveBuild(spec, appDir, { genpage, runOpts: pagesWorkspace(appDir) });
@@ -4907,7 +4911,7 @@ test('deploy: an edited page whose update the service throttles is waited out an
   // Another edit that the service throttles every time: the page is as it was, no turn is recorded, and the next healthy build writes it once.
   const again = edited.replace('Edited</div>', 'Edited again</div>');
   fs.writeFileSync(path.join(appDir, 'p.tsx'), again, 'utf8');
-  server.failBatch = () => 429;
+  server.failBatch = () => ASKS_ONE_SECOND;
   const stuck = throttleBackend(server, []);
   const writesBefore = server.batches.length;
   try {
@@ -5059,8 +5063,8 @@ test('deploy: the budget is the run\'s for an update as it is for a create — a
   }
 });
 
-test('deploy: a throttle that never says how long keeps the waits it always had — 1, 2, 4, 8 and 8 s a run, the build\'s 3 s, 6 s and 12 s between — inside the budget, with nothing for the build to stop on', async () => {
-  const run = throttledSetup('Overview', () => 429);
+test('deploy: a throttle that asks for a second keeps the waits it always had — 1, 2, 4, 8 and 8 s a run, the build\'s 3 s, 6 s and 12 s between — inside the budget, with nothing for the build to stop on', async () => {
+  const run = throttledSetup('Overview', () => ASKS_ONE_SECOND);
   try {
     const out = await run.drive();
     assert.ok(out.halt);
