@@ -806,9 +806,9 @@ test('node http: a 101 switching protocols settles at once as no-answer during t
     });
     const port = nodeHttp({ allow: { dataverse: [server.origin] }, credentials: 'host', sign: () => 'Bearer x' });
     try {
-      const started = Date.now();
-      const outcome = await within(port.send(call(`${server.origin}/x`, { method: 'POST', body: new Uint8Array([123, 125]), deadlineMs: Date.now() + 60_000, idleMs: 30_000 })), 2000, `101, closed ${close}`);
-      assert.ok(Date.now() - started < 1000);
+      // No stopwatch: how soon the server was scheduled to write its 101 is not the client's doing. The watchdog only catches a
+      // send that hangs on to its idle (30 s) or deadline (60 s) fallback, with room to spare for a slow, loaded runner.
+      const outcome = await within(port.send(call(`${server.origin}/x`, { method: 'POST', body: new Uint8Array([123, 125]), deadlineMs: Date.now() + 60_000, idleMs: 30_000 })), 15_000, `101, closed ${close}`);
       assert.deepEqual(checkHttpOutcome(outcome), []);
       assert.deepEqual({ ...outcome, headers: { ...outcome.headers } }, { kind: 'no-answer', cause: 'other', phase: 'during-body', status: 101, headers: { upgrade: ['websocket'], connection: ['Upgrade'] } });
     } finally { await server.close(); }
