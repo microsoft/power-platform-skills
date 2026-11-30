@@ -738,8 +738,9 @@ test('a theme write refused before its handoff stays unreachable — a unit addi
   assert.match(send, /workflowEffectGate \? workflowEffectGate\.screen\(/);
 });
 
-// The dashboard rerun tells a committed create from an unsent one. Its probe (a read the build never makes, through the
-// client the real entry built) finds the interrupted create's id in the saved layer — 200, because the predecessor's
+// The dashboard rerun tells a committed create from an unsent one. Its probe (the oracle's own read, which the build never
+// makes, sent straight to the fake service: the product route's client refuses a request with no ticket of the run) finds the
+// interrupted create's id in the saved layer — 200, because the predecessor's
 // cancelled create was committed by the organisation (route-oracle-org replayChain asserts that commit) — and only then the
 // build halts on the workspace copy (create-completion-required), quarantined, with nothing written or published. With the
 // predecessor NOT committed the same probe answers 404 (route-oracle-build-faults.test.js, the uncommitted-chain case), so the bytes would differ.
