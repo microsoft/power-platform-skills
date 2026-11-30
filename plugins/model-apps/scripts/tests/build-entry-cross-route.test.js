@@ -10,6 +10,8 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const { appFolder } = require('./helpers/build-command-harness.js');
 const entry = require('./helpers/engine-entry-route.js');
+const { useOldRouteSeam } = require('./helpers/old-route-seam.js');
+useOldRouteSeam('its today runs (todayRun) are the old host side of its comparisons with the engine route; they go with the seam');
 const { ENVIRONMENT, PUBLISH, RESUME_ARGV, todayRun, mainRun, bindingStore, workflowsOn, ruleSpec, PROJECT } = entry;
 const { plainDashboardSpec, dashboardJournal, CONNECTION, SHAREPOINT, INVENTORY, inventorySpec, platformOn, processesStarted } = entry;
 const { connectionRow } = require('./helpers/fake-power-platform.js');

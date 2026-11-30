@@ -28,6 +28,8 @@ const { verifySpec } = require('../lib/verify-spec.js');
 const { appComponentsFor, declaredAppPins } = require('../../engine/features/app/app-components.js');
 const { compileViewIntent } = require('../../engine/contract/view-reconcile.js');
 const { indexArtifacts } = require('../../engine/build/changed-only/snapshot-index.js');
+const { useOldRouteSeam } = require('./helpers/old-route-seam.js');
+useOldRouteSeam('its today runs (todayRun) are the old host side of its comparisons with the engine route; they go with the seam');
 
 const dirs = [];
 test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });
