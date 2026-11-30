@@ -1659,7 +1659,7 @@ the field builds exactly as before.
   membership was removed stops, and is never reported unchanged.
   If its rows changed since then, it is dropped while nothing was sent; otherwise the build stops until
   you restore them. Anything else keeps its stop.
-  An edit or create the SDK refuses before its first request (for example a Custom API label edit on an
+  An edit or create the SDK refuses before its first request (for example a Custom API label cleared to empty on an
   environment with more than one language, `CUSTOM_API_LABELS_UNSUPPORTED`) stops that build and leaves
   nothing unfinished: the next build is judged on what the App Spec then declares, the earlier
   declaration, another edit or the same one.
