@@ -1,5 +1,5 @@
 'use strict';
-// `legacyRead: true`: main runs the older read, the one --include-managed takes, which these tests hand doubles of its parts. The plain command line reads through the engine's app.read; its record is download-oracle.test.js.
+// `legacyRead: true`: main runs the older read, which no product path takes any more (--include-managed reads through app.read too), so these tests can hand doubles of its parts. The command line's own route is recorded by download-oracle.test.js and download-oracle-managed.test.js.
 // The explicit managed download (download-model-app.js main, --include-managed --managed-manifest <store>) of protected configuration
 // (configurationIdentity "stable-v1"): the items are built into the strict configuration org by the real build command and the real
 // SDK bundle (helpers/configuration-command.js), downloaded through main with only its connections replaced, rebuilt from the

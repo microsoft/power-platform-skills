@@ -8,6 +8,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
+const { withPlanHostMakerSdk } = require('./helpers/plan-host-maker-sdk.js');
 const { FakeGenPageServer, INSTANCE } = require('./helpers/fake-genpage-server.js');
 const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
 const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
@@ -102,25 +103,31 @@ test('a budget that is not one is no budget — the backend\'s write makes one o
 
 // ── The build ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 // build-model-app.js's main() makes the run's budget before anything else that sends, and hands that one object to the HTTP client its SDK is made over — both SDK instances share it, and verify's isolated reader — and to the
-// engine, whose pages phase gives it to the page backend and to every page write, and to the retry loop. Run here as the CLI runs, over stand-ins for the SDK, the client and the engine, so the wires are what is held.
+// engine, whose pages phase gives it to the page backend and to every page write, and to the retry loop. Run here as the CLI runs a plan: on the plan host (host/build-plan-host.js) the one client is the session of the
+// run's transport (engine/transport/run-transport.js), which is made with the budget, and the engine is the invocation's entry runner — stand-ins for the SDK and the runner, so the wires are what is held.
 test('build-model-app.js makes ONE budget and hands it to the HTTP client of its SDK and to the engine — the same object, with the warn seam on stderr', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'throttle-wiring-'));
+  const runTransport = require('../../engine/transport/run-transport.js');
+  const realTransport = runTransport.createRunTransport;
   try {
     fs.copyFileSync(path.join(scriptsDir, '..', 'samples', 'app-spec.support-desk.json'), path.join(dir, 'app-spec.json'));
     const authCli = loadCli(path.join(scriptsDir, 'lib', 'dataverse-auth.js'));
     const clients = [];
     const engines = [];
+    const sdkBuild = require('../lib/sdk-build.js');
     const cli = loadCli(path.join(scriptsDir, 'build-model-app.js'), {
       argv: ['--env', INSTANCE, '--spec', `@${path.join(dir, 'app-spec.json')}`, '--no-live-plan'],
       requires: {
         './lib/dataverse-auth.js': authCli.exports,
-        './lib/sdk-http-client.js': { createAzHttpClient: (env, deps) => { clients.push(deps); return {}; }, SQL_DEADLOCK_VICTIM: /Sql Number: 1205/ },
-        './lib/maker-sdk.js': { createNodeWorkspaceStorage: (d) => ({ dir: d }), createMakerSdk: () => ({ initWorkspace: async () => {} }) },
-        './lib/sdk-build.js': { ...require('../lib/sdk-build.js'), runSdkBuild: async (spec, options) => { engines.push(options); return { ok: true, dryRun: true, planItems: [] }; } },
+        './lib/sdk-build.js': { ...sdkBuild, createEngineEntry: () => ({ ...sdkBuild.createEngineEntry(), run: async (spec, options) => { engines.push(options); return { ok: true, dryRun: true, planItems: [] }; } }) },
       },
     });
-    await assert.rejects(cli.main(), (err) => err && err.exitCode === 0);
+    // The plan host takes createRunTransport as it loads; withPlanHostMakerSdk reloads it over this recorder (and the SDK stand-in).
+    runTransport.createRunTransport = (parts) => { const made = realTransport(parts); clients.push({ throttle: parts.throttle, made }); return made; };
+    await withPlanHostMakerSdk({ createNodeWorkspaceStorage: (d) => ({ dir: d }), createMakerSdk: () => ({ initWorkspace: async () => {} }) },
+      () => assert.rejects(cli.main(), (err) => err && err.exitCode === 0));
     assert.strictEqual(clients.length, 1, 'one client, which both SDK instances and the isolated reader share');
+    assert.strictEqual(clients[0].made.throttle, clients[0].throttle, 'the transport waits on the budget it was made with');
     assert.ok(clients[0] && isBudget(clients[0].throttle), 'and it is made with the run\'s budget');
     assert.strictEqual(engines.length, 1);
     assert.strictEqual(engines[0].throttle, clients[0].throttle, 'the engine\'s pages phase spends from the very same one');
@@ -129,6 +136,7 @@ test('build-model-app.js makes ONE budget and hands it to the HTTP client of its
     assert.deepStrictEqual(cli.stderr.filter((line) => /a long wait/.test(line)), ['⚠ a long wait\n']);
     assert.deepStrictEqual(cli.stdout.filter((line) => /a long wait/.test(line)), []);
   } finally {
+    runTransport.createRunTransport = realTransport;
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });

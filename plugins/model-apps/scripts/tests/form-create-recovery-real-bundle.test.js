@@ -22,6 +22,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
+const { withPlanHostMakerSdk } = require('./helpers/plan-host-maker-sdk.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { pushFailed, requireSuccessfulPush, reportPartialPush } = require('../lib/entity-provision.js');
 const { RETRY, retryPolicyFor } = require('../lib/retry-policy.js');
@@ -35,8 +36,9 @@ const SENTINEL = new Error('stop after construction');
 const tempDirs = [];
 test.after(() => { for (const d of tempDirs) fs.rmSync(d, { recursive: true, force: true }); });
 
-// The two option bags build-model-app.js's makeSdk hands `createMakerSdk` — [header-carrying `sdk`, `provisionSdk`] —
-// captured by running its main() against a bundle that records them and then stops.
+// The two option bags the build hands `createMakerSdk` — [header-carrying `sdk`, `provisionSdk`] — captured by running its main() and
+// stopping at the first workspace read. A dry run (and an apply, through its root) makes both in host/build-root-bases.js makeBuildBases,
+// where loadCli's `requires` do not reach: helpers/plan-host-maker-sdk.js puts the recording factory there for this run.
 async function buildOptions() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'recovery-app-'));
   tempDirs.push(dir);
@@ -45,20 +47,13 @@ async function buildOptions() {
   const captured = [];
   const cli = loadCli(path.join(scriptsDir, 'build-model-app.js'), {
     argv: ['--env', ENV, '--spec', `@${path.join(dir, 'app-spec.json')}`, '--no-live-plan'],
-    requires: {
-      './lib/dataverse-auth.js': authCli.exports,
-      './lib/sdk-http-client.js': { createAzHttpClient: () => ({}), SQL_DEADLOCK_VICTIM: /Sql Number: 1205/ },
-      './lib/maker-sdk.js': {
-        createNodeWorkspaceStorage: (d) => ({ dir: d }),
-        createMakerSdk: (options) => { captured.push(options); return { initWorkspace: async () => { throw SENTINEL; } }; },
-      },
-    },
+    requires: { './lib/dataverse-auth.js': authCli.exports },
   });
-  await assert.rejects(cli.main(), (err) => err === SENTINEL);
+  const factory = { createMakerSdk: (options) => { captured.push(options); return { initWorkspace: async () => { throw SENTINEL; } }; } };
+  await withPlanHostMakerSdk(factory, () => assert.rejects(cli.main(), (err) => err === SENTINEL));
   assert.strictEqual(captured.length, 2, 'the build constructs the header-carrying SDK and the workspace-owning one');
   return { sdk: captured[0], provision: captured[1] };
 }
-
 // A Dataverse that holds `systemforms` rows and loses the answer to the first create it receives — `lose` says how the transport
 // reports it (makeRequest's words): 'reset' (no status line ever arrives) or 'cut' (a 204 status, then the body cut off), and
 // `applied` whether that create made its row anyway. `answerForDuplicate` is what it says when a create names an id that exists:

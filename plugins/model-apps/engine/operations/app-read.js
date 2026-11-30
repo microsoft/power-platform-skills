@@ -13,7 +13,10 @@
 //      facade (read/model-app.js), its pages staged in the staging session as they are read;
 //   4. the session closed: only a session that closed clean (nothing leaked, retained or quarantined) has its read published;
 //   5. the lossy check, the late preservation of the authored languageCode and floors, validation as a reconstructed spec, the
-//      directEntry note — the command line's wording, through `warn`;
+//      directEntry note — the command line's wording, through `warn`. The explicit managed download (`includeManaged`, a local host
+//      that offers the managed restore) makes the lossy check and the preservation inside the session instead, then the restore
+//      (`ports.managed.restore`, the host's: what its binding store proves, read through this session), then the report the read
+//      deferred, less what was restored — the command line's managed order;
 //   6. the spec staged and the publication committed once (read/staging-publish.js). A failure after the commit was dispatched
 //      says what may have changed (failureOutcome): never "nothing" for a publication that may be visible.
 // Progress lines the command line printed beside its warnings (a display name resolved) go through `warn` too.
@@ -28,6 +31,8 @@ const { genpageReadView } = require('../read/genpage-view.js');
 const { readModelApp } = require('../read/model-app.js');
 const { stagingPageSink } = require('../read/page-tree.js');
 const { failureOutcome } = require('../read/staging-publish.js');
+const { notRoundTrippedReport, notRoundTrippedWarning } = require('../read/omissions-report.js');
+const { subtractRestored } = require('../contract/managed-restore-report.js');
 const { encodeUtf8 } = require('../support/utf8.js');
 
 const PUBLICATION_STATES = Object.freeze(['none', 'partial', 'published', 'unknown']);
@@ -39,8 +44,9 @@ module.exports = {
   summary: 'Read a deployed model-driven app back into an App Spec, and publish it with its page tree into the output folder.',
   mutates: false,
   native: true,
-  // The views its run uses (contract/native-views.js), and all it is handed: its reads, the earlier spec, the publication, the compiler.
-  views: ['session.read', 'prior.capture', 'staging.open', 'compiler.offered', 'compiler.ensure', 'compiler.parser'],
+  // The views its run uses (contract/native-views.js), and all it is handed: its reads, the earlier spec, the publication, the compiler,
+  // and the explicit managed download's restore (a local host's only).
+  views: ['session.read', 'prior.capture', 'staging.open', 'compiler.offered', 'compiler.ensure', 'compiler.parser', 'managed.offered', 'managed.restore'],
   capabilities: [],
   conditionalCapabilities: [],
   // The App Spec contract's URL rules need the host's parser, and validation the running plugin's version (services.js).
@@ -57,6 +63,7 @@ module.exports = {
       allowLossy: { type: 'boolean', description: 'publish a spec that drops sitemap subareas it could not round-trip' },
       resetPageKeys: { type: 'boolean', description: 'give a fresh key to each page the earlier spec keys ambiguously' },
       includeCapabilities: { type: 'boolean', description: 'also read the app\'s capabilities (its theme among them)' },
+      includeManaged: { type: 'boolean', description: 'also restore what the host\'s managed binding store proves (the explicit managed download; a local host only)' },
     },
   },
   async run({ input, ports, facts, warn, failure, CODES }) {
@@ -67,6 +74,10 @@ module.exports = {
       flag = normalizeLanguageCode(input.languageCode);
       if (flag === null) return failure(CODES.INVALID_INPUT, 'languageCode is not a language code (a whole LCID)', { details: { problems: ['languageCode is not a language code (a whole LCID)'] } });
     }
+    // The managed restore is the host's (a local command line's binding store, read through this run's own session): a host that
+    // offers none, or a run whose session was not made for it, restores nothing, so it reads nothing either.
+    const managed = input.includeManaged === true;
+    if (managed && ports.managed.offered() !== true) return nothing('the managed restore was asked for, and this host does not offer it, so nothing was read or written');
     const capture = await ports.prior.capture();
     const prior = priorSnapshotReaders(capture);
     const pinned = priorPinnedLanguageCode(capture);
@@ -137,7 +148,7 @@ module.exports = {
       try {
         read = await readModelApp(facade, {
           genpage: genpageReadView(facade), outDir: '.', appId, appUnique, allowLossy: input.allowLossy === true, resetPageKeys: input.resetPageKeys === true,
-          languageCode, includeCapabilities, captureTheme: includeCapabilities,
+          languageCode, includeCapabilities, captureTheme: includeCapabilities, ...(managed ? { deferReport: true } : {}),
         }, {
           prior, parser: () => ports.compiler.parser(), ensureParser: () => ports.compiler.ensure(), warn, progress: warn, services: { parseUrl },
           themeReads: themes.app, pageSink: stagingPageSink(staging, parseUrl), bindIdentity,
@@ -146,6 +157,19 @@ module.exports = {
         // bindIdentity runs before anything of the app is read or staged (read/model-app.js), so nothing is left to undo here.
         if (thrown && thrown.code === 'APP_NOT_SELECTED' && thrown.found) return notSelected(thrown.found);
         throw thrown;
+      }
+      if (managed && read.ok) {
+        // The command line's managed order: the lossy check and the preserved language first, then the restore, which proves each
+        // declaration the store names through this session's reads and puts it back into the spec (in place: the host's restore
+        // edits `read.spec`), then the report the read deferred, less what was restored. Step 5 then skips what is done here.
+        const lossy = lossyThenPreserved(read, { input, prior, warn, nothing });
+        if (lossy) return { refusal: lossy };
+        const { restoredIds } = await ports.managed.restore({ spec: read.spec, reader: facade, languageCode, appUniqueName: appUnique, publisher: read.publisher });
+        if (read.deferredReport) {
+          read.notRoundTripped = notRoundTrippedReport(subtractRestored(read.deferredReport.inventory, restoredIds), read.spec, read.deferredReport.membershipNotes);
+          if (read.notRoundTripped) warn(notRoundTrippedWarning(read.notRoundTripped));
+        }
+        return { read, prepared: true };
       }
       return { read };
     };
@@ -184,7 +208,7 @@ module.exports = {
       return nothing(result.error, { details: { read } });
     }
     try {
-      return await finish(result, { input, prior, staging, facts, warn, failure, CODES, nothing });
+      return await finish(result, { input, prior, staging, facts, warn, failure, CODES, nothing, prepared: outcome.value.prepared === true });
     } catch (thrown) {
       await staging.abort();
       const publication = staging.publication();
@@ -215,16 +239,16 @@ module.exports = {
   }),
 };
 
-// Steps 5 and 6 of the header, over a read that succeeded.
-async function finish(result, { input, prior, staging, facts, warn, failure, CODES, nothing }) {
-  const { spec, pages, entities, webResources, droppedSubareas, droppedSubareaDetails, dashboardReconstructionError, dashboardWarnings, solutionCandidates, navIdsLeft, pageBindings, fieldSecurityProfiles, notRoundTripped } = result;
+// The first part of step 5: the lossy check (a refusal, unless allowed), then the authored languageCode and capability floors kept
+// from the earlier spec's capture. A managed run makes it before its restore (`use`), as the command line did.
+function lossyThenPreserved(result, { input, prior, warn, nothing }) {
+  const { spec, droppedSubareas, droppedSubareaDetails, dashboardReconstructionError, dashboardWarnings } = result;
   if (droppedSubareas > 0 || dashboardReconstructionError) {
     const droppedList = (droppedSubareaDetails || []).map((d) => `${d.type}${d.id ? `:${d.id}` : ''}${d.title ? ` (${d.title})` : ''}`).join(', ');
     const dashboardMessage = dashboardReconstructionError ? ` Dashboard reconstruction failed: ${dashboardReconstructionError}.` : '';
     const causeMessage = (dashboardWarnings && dashboardWarnings.length) ? ` Cause: ${dashboardWarnings.join('; ')}.` : '';
     const message = `${droppedSubareas} sitemap subarea(s) could not be round-tripped${droppedList ? `: ${droppedList}` : ''}.${dashboardMessage}${causeMessage} A rebuild from this spec will DROP them from the app nav.`;
     if (input.allowLossy !== true) {
-      await staging.abort();
       // What the command line printed beside the message, in its order (`details`: a 'full' answer carries them).
       return nothing(message, { details: { droppedSubareas, droppedSubareaDetails, dashboardReconstructionError, ...(dashboardWarnings && dashboardWarnings.length ? { dashboardWarnings } : {}) } });
     }
@@ -237,6 +261,17 @@ async function finish(result, { input, prior, staging, facts, warn, failure, COD
     readFileSync: () => prior.text(),
     warn: (message) => warn(`WARNING: ${message}\n`),
   });
+  return null;
+}
+
+// Steps 5 and 6 of the header, over a read that succeeded; `prepared` when a managed run already made the first part of step 5.
+async function finish(result, { input, prior, staging, facts, warn, failure, CODES, nothing, prepared = false }) {
+  const { spec, pages, entities, webResources, droppedSubareas, solutionCandidates, navIdsLeft, pageBindings, fieldSecurityProfiles, notRoundTripped } = result;
+  const lossy = prepared ? null : lossyThenPreserved(result, { input, prior, warn, nothing });
+  if (lossy) {
+    await staging.abort();
+    return lossy;
+  }
   const validation = validateAppSpec(spec, { profile: 'plan', reconstructed: true }, facts);
   if (!validation.ok) {
     await staging.abort();
