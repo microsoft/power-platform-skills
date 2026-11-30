@@ -239,7 +239,7 @@ function createEngineWithProfile(ports, profile, options) {
         .map((op) => ({
           id: op.id,
           summary: op.summary,
-          mutates: op.mutates,
+          mutates: op.mutates, publishes: op.publishes === true,
           capabilities: [...op.capabilities],
           // Only the input-dependent capabilities this host has: an input that needs one it lacks is refused at run time.
           conditionalCapabilities: op.conditionalCapabilities

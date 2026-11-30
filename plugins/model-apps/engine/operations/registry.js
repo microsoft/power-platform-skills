@@ -3,7 +3,11 @@
 //   id                       — stable name ('area.verb'); hosts, profiles and generated tool definitions key on it;
 //   summary                  — one sentence, written for the person or agent choosing an operation;
 //   input                    — the JSON-schema-like shape of its input (input-shape.js checks it);
-//   mutates                  — whether it can change an environment or a file the caller owns;
+//   mutates                  — whether it can change an environment;
+//   publishes                — true when it writes files into a folder the caller owns (an App Spec, a page tree), replacing what
+//                              is there, through the publication the engine opens for it (native views 'staging.*'). Apart from
+//                              `mutates` so a host can tell "asks before it writes your files" from "changes the environment"; a
+//                              failed run's outcome is read from that publication's evidence, so it is not blind as a mutation is;
 //   capabilities             — the optional ports it always needs; conditionalCapabilities — those a given input adds
 //                              ({ capability, when, applies(input) }: `when` is the condition in words, for the catalogue);
 //   calls                    — the methods run() calls on a capability's port ({ capability: [method, …] }); a capability with
@@ -58,6 +62,9 @@ function checkDescriptor(op) {
   }
   if (op.legacy !== undefined && !(Array.isArray(op.legacy) && op.legacy.length && op.legacy.every((m) => typeof m === 'string'))) {
     throw new TypeError(`operation '${op.id}': legacy must list the legacy members it calls`);
+  }
+  if (op.publishes !== undefined && !(op.publishes === true && op.native === true && (op.views || []).includes('staging.open'))) {
+    throw new TypeError(`operation '${op.id}': publishes is true only for a native operation handed the staging views it publishes through`);
   }
   const views = viewsProblem(op);
   if (views) throw new TypeError(`operation '${op.id}': ${views}`);

@@ -21,7 +21,7 @@ function renderDescription(description) {
       ...op.capabilities.map((c) => `\`${c}\``),
       ...op.conditionalCapabilities.map((c) => `\`${c.capability}\` when ${c.when}`),
     ];
-    lines.push(`| \`${op.id}\` | ${cell(op.summary)} | ${op.mutates ? 'yes' : 'no'} | ${needs.length ? cell(needs.join('; ')) : '—'} |`);
+    lines.push(`| \`${op.id}\` | ${cell(op.summary)} | ${op.mutates ? 'yes' : op.publishes ? 'files in the output folder' : 'no'} | ${needs.length ? cell(needs.join('; ')) : '—'} |`);
   }
   // The names the profile decides that no host can call through the engine: shown apart, so an 'on' cell never reads as callable.
   if ((description.policyOnly || []).length) {

@@ -447,6 +447,18 @@ test('the catalogue rendered from the registry and a profile is deterministic, a
   assert.throws(() => renderCatalog(clone(PROFILES.local)), /registered profile/);
 });
 
+test('the catalogue tells an operation that writes into the caller\'s folder from one that changes nothing, apart from environment changes', () => {
+  const local = createEngine({ legacy: {} }, every({ profile: 'local' })).describe();
+  for (const op of local.operations) {
+    // app.read changes no environment, but publishes the App Spec and its page tree into the folder the caller chose, replacing what is there.
+    assert.equal(op.publishes, op.id === 'app.read', op.id);
+    assert.equal(op.mutates, false, op.id);
+  }
+  const row = renderCatalog('local').split('\n').find((l) => l.startsWith('| `app.read`'));
+  assert.match(row, /\| files in the output folder \|/, 'its catalogue row says what it changes');
+  assert.doesNotMatch(renderCatalog('local').split('\n').find((l) => l.startsWith('| `spec.render`')), /files in the output folder/);
+});
+
 test('the Node host is the command line: it refuses the hosting profile, and nothing outside the closed list', () => {
   const { createNodeEngine } = require('../host/engine-node-host.js');
   for (const profile of ['hosting', 'cowork', '']) {
