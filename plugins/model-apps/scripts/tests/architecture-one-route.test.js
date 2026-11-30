@@ -7,6 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { tokenize } = require('./helpers/architecture.js');
 const { measureOneRoute, readOneRoute, compareOneRoute, GONE, NO_OWN_CONSTRUCTION } = require('./helpers/one-route.js');
 
 test('the one-route list matches the code and the recordings: nothing new, and nothing gone that the list still names', () => {
@@ -33,6 +34,9 @@ function shapedPlugin() {
   write('scripts/host/ambient-build-host.js', 'module.exports = { ambientBuildHost: {} };\n');
   write('scripts/host/engine-build-host.js', 'module.exports = { engineBuildHost: {} };\n');
   write('scripts/tests/seam-user.test.js', "useOldRouteSeam('a reason'); // useOldRouteSeam in a comment is not a use\n");
+  // A way onto the seam that skips its opt-in: one of its exports taken directly, or its preload or host named as a path to run.
+  write('scripts/tests/direct-export.test.js', 'const seam = require(SEAM);\nseam.seamBuildHostOf({});\nseam.makeAmbientBuild();\n');
+  write('scripts/tests/path-only.test.js', "spawn(process.execPath, ['--require', path.join(__dirname, 'helpers', 'old-route-seam-preload.js')]);\n");
   write('scripts/tests/helpers/old-route-seam.js', 'function useOldRouteSeam() {}\nmodule.exports = { useOldRouteSeam };\n');
   write('scripts/lib/sdk-build.js', 'function runSdkBuild() {}\nmodule.exports = { runSdkBuild };\n');
   write('scripts/reader.js', "require('./host/node-transport.js');\n");
@@ -59,7 +63,7 @@ test('the scanner counts names in code (not in comments or strings), constructio
     'scripts/old.js deps.route': 1,
   });
   assert.deepEqual(groups.testSeam, { 'scripts/old.js testSeam': 1, 'scripts/old.js seamEdges': 1 });
-  assert.deepEqual(groups.seamUsers, { 'scripts/tests/seam-user.test.js': 1 });
+  assert.deepEqual(groups.seamUsers, { 'scripts/tests/seam-user.test.js': 1, 'scripts/tests/direct-export.test.js': 2, 'scripts/tests/path-only.test.js': 1 });
   assert.deepEqual(groups.construction, { 'scripts/old.js createMakerSdk': 1 });
   assert.deepEqual(groups.bodyEntry, { 'scripts/old.js runSdkBuild': 1, 'scripts/old.js buildModelApp(': 1 });
   assert.deepEqual(groups.hostImporters, { 'scripts/host/engine-build-host.js <- scripts/old.js': 1 });
@@ -129,11 +133,22 @@ test('the product has one build route: no old host, no selector, no route choice
   assert.equal(Object.hasOwn(select, 'selectBuildHost'), false, 'the host choice exports a selector between two routes again');
   assert.deepEqual(Object.keys(groups.testSeam).sort(), Object.keys(readOneRoute().groups.testSeam).sort());
   for (const key of Object.keys(groups.testSeam)) assert.match(key, /^scripts\/build-model-app\.js /, `${key}: the seam's injection point is in the build command alone`);
-  // Each file-wide opt-in onto the seam says why the file cannot run on the engine route yet.
+  // Each file-wide opt-in onto the seam says why the file cannot run on the engine route yet. Read from the code's tokens, so a call
+  // named in a comment, a string or a pattern (as this file's own checks name it) is not taken for one.
+  const isText = (t) => !!t && (t.type === 'string' || t.type === 'template');
+  let opted = 0;
   for (const rel of Object.keys(groups.seamUsers)) {
-    const text = fs.readFileSync(path.join(__dirname, '..', '..', rel), 'utf8');
-    const calls = [...text.matchAll(/\buseOldRouteSeam\(/g)].length;
-    const reasoned = [...text.matchAll(/\buseOldRouteSeam\(\s*(['`])((?:\\.|(?!\1)[^\\])*)\1\s*\)/g)].filter((m) => m[2].length >= 12).length;
+    const tokens = tokenize(fs.readFileSync(path.join(__dirname, '..', '..', rel), 'utf8'));
+    let calls = 0;
+    let reasoned = 0;
+    tokens.forEach((t, k) => {
+      if (t.type !== 'name' || t.value !== 'useOldRouteSeam' || tokens[k + 1]?.type !== 'punct' || tokens[k + 1].value !== '(') return;
+      calls += 1;
+      const why = tokens[k + 2];
+      if (isText(why) && String(why.value).length >= 12 && tokens[k + 3]?.type === 'punct' && tokens[k + 3].value === ')') reasoned += 1;
+    });
     assert.equal(reasoned, calls, `${rel}: a useOldRouteSeam call names no reason`);
+    opted += calls;
   }
+  assert.ok(opted > 0, 'no useOldRouteSeam call was read: the check above would pass on nothing');
 });
