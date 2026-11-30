@@ -1,12 +1,35 @@
 'use strict';
 // app.verify — read the environment and report which of the spec's artifacts are deployed as declared. Read-only.
 //
-// The spec is validated first with verify's own leniency (`validateForVerify`: rules an earlier release did not enforce are
-// warnings, so an app it built can still be verified). A spec that still fails is SPEC_INVALID; its warnings are reported first.
-// Warnings are streamed through `warn` as they are found — a CLI prints them as they happen, a hosted caller reads `warnings`.
+// The spec is migrated and validated here first, with verification's own leniency (VERIFY_LENIENCY: rules an earlier release did
+// not enforce are warnings, so an app it built can still be verified). A spec that still fails is SPEC_INVALID; its warnings are
+// reported first. Warnings are streamed through `warn` as they are found — a CLI prints them as they happen, a hosted caller reads
+// `warnings`.
 
 const { R } = require('../contract/result-schema.js');
 const { VERIFY_CHECK_KINDS, ENVIRONMENT_NAMED_CHECK_KINDS } = require('../contract/result-registries.js');
+const { migrateAppSpec, validateAppSpec } = require('../contract/app-spec.js');
+
+// The deploy profile, so a malformed spec is a structured refusal rather than a later throw when the reads dereference
+// spec.entities / schemaName; with every rule below made a warning, because verification creates and updates nothing and the spec
+// of an app an earlier release built must still reach its deployment. Every other entry point keeps each of them an error.
+// `relationshipCollisions`: a spec built before the collision gate; the endpoint check names the holder.
+// `columnValues`: the two column rules (an AutoNumber column needs a format; `required` is true, false or "recommended"). They keep a
+// BUILD from misreading a column's declaration, and verification only reads whether each column exists — so the spec of an app built
+// from a value they refuse (an AutoNumber column made as plain text, a `required: "true"` made not required) must still be verified.
+// The warning names the column and the fix for the next build. Not the structural profile: that would also skip the checks of pages
+// and forms that verification relies on.
+// `fieldOptionKeys`: a key a form's `fieldOptions` entry does not take. The build refuses one, because it would drop it and never apply
+// the option, but a release before that check accepted it and built the form without the option. Every other finding about the entry
+// stays an error.
+// `primaryAttributeKeys`: a key a table's `primaryAttribute` does not take; an earlier release accepted and ignored it.
+// `viewKeys`: a key a `views[]` entry or one of its filters does not take; the build refuses one, because it would build the view
+// without that part, but an earlier release accepted it.
+// `declaredKeyCollisions`: two declared views (or two declared charts) on one table with one name. A build refuses them, because one
+// --authorize adopt:/overwrite: approval would name both, but verification takes no approval and only reads what was deployed.
+const VERIFY_LENIENCY = Object.freeze({
+  profile: 'deploy', relationshipCollisions: 'warn', columnValues: 'warn', fieldOptionKeys: 'warn', primaryAttributeKeys: 'warn', viewKeys: 'warn', declaredKeyCollisions: 'warn',
+});
 
 module.exports = {
   id: 'app.verify',
@@ -17,9 +40,8 @@ module.exports = {
   conditionalCapabilities: [],
   // The methods run() calls on a capability's port; 'files' is presence only (the delegates read the app folder themselves).
   calls: { environment: ['verifyDeployment'] },
-  // The legacy members it still delegates to (verify-model-app.js holds the verify gate).
-  legacy: ['migrateAppSpec', 'validateForVerify'],
-  services: [],
+  // The App Spec contract's URL rules and the running plugin's version (a spec's `minimumPluginVersion`), for the validation above.
+  services: ['url', 'facts'],
   conditionalServices: [],
   // The views beyond its ports: the warning sink, and the failure helper (with CODES) for a spec it cannot verify.
   uses: ['warn', 'failure'],
@@ -39,9 +61,9 @@ module.exports = {
     },
   },
   // `input` is the engine's frozen snapshot: the implementation is handed copies it may change.
-  async run({ input, ports, warn, failure, CODES, tokens, copy }) {
-    const spec = ports.legacy.migrateAppSpec(copy(input.spec));
-    const validation = ports.legacy.validateForVerify(spec);
+  async run({ input, ports, warn, failure, CODES, tokens, copy, facts }) {
+    const spec = migrateAppSpec(copy(input.spec));
+    const validation = validateAppSpec(spec, VERIFY_LENIENCY, facts);
     for (const message of validation.warnings || []) warn(message);
     if (!validation.ok) {
       return failure(CODES.SPEC_INVALID, 'the App Spec is not valid for verification', { details: { errors: validation.errors } });

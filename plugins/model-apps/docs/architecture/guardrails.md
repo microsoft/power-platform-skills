@@ -883,13 +883,16 @@ without one). The delivered publication is rebuilt from the evidence, exactly `{
 `scripts/tests/app-read-publication.test.js`.
 
 The command line's download runs through it (`scripts/host/app-read-download.js` composes the Node host's ports for one
-invocation; `scripts/host/request-http.js` is the port over a caller's own transport). One pair of flags stays on the older
-read (`scripts/lib/maker-sdk.js`) alone: `--include-managed --managed-manifest`, which restores the declared components a
-build settled from that build's binding store; either flag alone is refused before sign-in. The native input has no such
-field and refuses one (`INVALID_INPUT`), and a native failure never falls back to the older read. On the engine route a
-test double that only the older read takes is refused by name (`LEGACY_ONLY_SEAMS`); a test that exercises the older read
-opts in with `legacyRead`. Pinned by `scripts/tests/download-engine-route.test.js`. The exception is removed when the
-binding store is a port the engine reads; until then it may only shrink.
+invocation; `scripts/host/request-http.js` is the port over a caller's own transport). `--include-managed
+--managed-manifest`, which restores the declared components a build settled from that build's binding store, runs there too:
+the restore is made inside the run's own read session, between the read and the one publication, and only a local `app.read`
+may ask for it (`engine/transport/read-policy.js` `MANAGED_READ_TARGETS` lists each read it adds, with the recording that needs
+it; a plain download sends and is refused exactly as before, and a hosting run gains nothing). Either flag alone is refused
+before sign-in. The managed recordings of `scripts/tests/download-oracle.test.js` were recorded on the older read and replay
+identical on this route (`scripts/tests/download-oracle-managed.test.js`). A native failure never falls back to the older
+read. On the engine route a test double that only the older read takes is refused by name (`LEGACY_ONLY_SEAMS`); a test that
+still exercises the older read, which no product path takes any more, opts in with `legacyRead`. Pinned by
+`scripts/tests/download-engine-route.test.js`. The seam goes with the older read; until then it may only shrink.
 
 Besides the differences named here and under the run's transport above, the switched download differs from the older read
 in three ways, each pinned:

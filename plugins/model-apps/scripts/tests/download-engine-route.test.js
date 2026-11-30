@@ -1,7 +1,7 @@
 'use strict';
-// The download command line's route (download-model-app.js main): a plain download reads through the engine's app.read
-// (host/app-read-download.js), and only --include-managed keeps the older read, whose restore needs the SDK session and the spec
-// between the read and the publication. These hold what chooses the route and what the engine's route is handed: no failure of the
+// The download command line's route (download-model-app.js main): every download, --include-managed included, reads through the
+// engine's app.read (host/app-read-download.js); a managed one runs its restore inside the same read-only session, and only a test
+// that passes legacyRead: true takes the older read. These hold what chooses the route and what the engine's route is handed: no failure of the
 // engine's route falls back to the older one, a double of the older read's parts is refused rather than ignored, and a caller's
 // `{ request }` transport becomes the engine's http port (host/request-http.js) with makeRequest's failures read as the Node socket
 // reads them. The record of what the route prints, writes and sends is download-oracle.test.js.
@@ -87,15 +87,34 @@ test('every part the route refuses has its own test above', () => {
   assert.deepEqual([...LEGACY_ONLY_SEAMS].sort(), [...OLDER_READ_PARTS].sort());
 });
 
-test('--include-managed --include-capabilities takes the older read: its doubles are used, with the theme capture asked for', async () => {
-  const out = tmp('dl-engine-route-out-');
+test('--include-managed takes the engine\'s route too: a double of the older read is refused there, and only `connections` is taken', async () => {
   const store = path.join(tmp('dl-engine-route-store-'), 'bindings.json');
-  const asked = [];
-  await assert.rejects(run(['--env', 'https://contoso.crm.dynamics.com', '--app', 'contoso_app', '--out', out, '--include-managed', '--managed-manifest', store, '--include-capabilities'], {
-    makeDownloadSdk: async (env, passed) => { asked.push(passed.themeReads); throw new Error('stop here'); },
-  }), /stop here/);
-  assert.deepEqual(asked, [true]);
+  const managed = ['--include-managed', '--managed-manifest', store];
+  const out = tmp('dl-engine-route-out-');
+  let made = 0;
+  await assert.rejects(
+    run(['--env', 'https://contoso.crm.dynamics.com', '--app', 'contoso_app', '--out', out, ...managed, '--include-capabilities'], { makeDownloadSdk: async () => { made += 1; return {}; } }),
+    /^Error: download main: makeDownloadSdk is a double of the older read's parts, which this run does not take; pass legacyRead: true, or a transport$/,
+  );
+  assert.equal(made, 0);
   assert.deepEqual(fs.readdirSync(out), []);
+  // The environment's connections are the managed restore's own read (the configuration proof), so the managed run takes their
+  // double, where a plain run refuses it (above): a store that cannot be read stops the restore before it asks for them.
+  const { org, harness, spec } = await builtApp();
+  const target = tmp('dl-engine-route-out-');
+  let asked = 0;
+  const mark = org.requests.length;
+  const { results } = await run(['--env', org.origin, '--app', appUniqueName(spec), '--out', target, ...managed], {
+    transport: harness.commandLineTransport(),
+    connections: async () => { asked += 1; return []; },
+  });
+  assert.equal(results.length, 1);
+  assert.equal(results[0].ok, false);
+  assert.match(results[0].payload.error, /Nothing was written\.$/);
+  assert.equal(asked, 0);
+  assert.equal(org.requests.slice(mark)[0].path, '/organizations?$select=languagecode&$top=1', 'the engine\'s first read');
+  assert.ok(org.requests.slice(mark).every((r) => r.method === 'GET'), 'the managed run only reads');
+  assert.deepEqual(fs.readdirSync(target), []);
 });
 
 test('--include-managed or --managed-manifest alone is refused before sign-in, on either route', async () => {

@@ -15,6 +15,7 @@ const { workspaceBindingError } = require('../lib/workspace-binding.js');
 const { usesConfiguration } = require('../lib/configuration-artifacts.js');
 const { callEntryOf } = require('../../engine/context/scope-lineage.js');
 const { assertWorkspaceDir } = require('./ambient-build-host.js');
+const workspaceUpgrade = require('./node/workspace-upgrade.js');
 
 /**
  * @param {object} input the build's EngineInput (env, spec, workspaceDir, persistent, authoringLanguageCode)
@@ -31,12 +32,14 @@ async function makeBuildBases(input, client) {
   const spec = input.spec || {};
   try {
     const sdk = holdSdk(createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(tempDir), ...over, solutionUniqueName: spec.solution && spec.solution.uniqueName }));
-    const provisionSdk = holdSdk(createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(provisionDir), ...over, createRecovery: 'adoptExact' }));
+    // The app folder's store announces, or refuses, the SDK's one-way upgrade of an older folder (node/workspace-upgrade.js).
+    const provisionStore = input.persistent ? workspaceUpgrade.announcingStorage(createNodeWorkspaceStorage(provisionDir), { workspaceDir: provisionDir, spec }) : createNodeWorkspaceStorage(provisionDir);
+    const provisionSdk = holdSdk(createMakerSdk({ workspaceStorage: provisionStore, ...over, createRecovery: 'adoptExact' }));
     if (!input.persistent) fs.mkdirSync(provisionDir);
     try {
       await provisionSdk.initWorkspace();
     } catch (err) {
-      throw workspaceBindingError(err, { env: input.env, workspaceDir: input.workspaceDir }) || err;
+      throw workspaceBindingError(err, { env: input.env, workspaceDir: input.workspaceDir }) || workspaceUpgrade.workspaceUpgradeError(err, { workspaceDir: input.workspaceDir }) || err;
     }
     if (usesConfiguration(spec)) await sdk.initWorkspace();
     return Object.freeze({ sdk, provisionSdk, release: cleanup });

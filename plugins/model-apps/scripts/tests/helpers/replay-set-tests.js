@@ -28,7 +28,7 @@ const { recordingsSkip } = require('./recordings-dir.js');
 const RECORD = 'node scripts/tests/record-schedule-replays.js';
 const norm = (text) => String(text).replace(/\r\n/g, '\n');
 
-// The recordings are of the older read, which the command line keeps for --include-managed (record-schedule-replays.js runs it):
+// The recordings are of the older read, which no product path takes any more (record-schedule-replays.js runs it):
 // route 'older' replays that read. Route 'command line' replays the command line's own download, app.read through the Node host,
 // against the same recordings. It differs from them in one way only, inside the hidden staging folder the download makes in the
 // output folder and removes before it ends: app.read's staging port (host/node/staging.js) writes each page file straight into

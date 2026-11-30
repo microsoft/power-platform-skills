@@ -216,7 +216,7 @@ async function driveCommandLine(census, dir) {
     await census.operation(name, () => downloadMain({
       argv: ['--env', org.origin, '--app', 'contoso_review', '--out', path.join(dir, name.replace(/\W+/g, '-')), '--include-managed', '--managed-manifest', store],
       stderr: { write: () => true }, exit: () => {}, emitResult: (good, payload) => { emitted = { ok: good, payload }; },
-      preflightAuth: async () => ({ ok: true }), httpClient: harness.client, ...extra,
+      preflightAuth: async () => ({ ok: true }), transport: harness.commandLineTransport(), ...extra,
     }));
     return emitted;
   };

@@ -363,18 +363,13 @@ function holdsCopyFileOf(workspaceDir, id) {
 
 // An SDK over the durable workspace that can only compare a copy with its snapshot (diffArtifact reads the two files of an initialised
 // workspace). Its storage refuses every write and delete and its client refuses every request, so nothing it is asked can fetch over,
-// rewrite or discard a draft, or reach the environment.
+// rewrite or discard a draft, or reach the environment. A folder an earlier version of the plugin wrote is upgraded by the SDK the first
+// time it is read; that upgrade stays in memory (host/node/workspace-upgrade.js overlayStorage), so the copy is compared, never refused
+// for it, and the folder is left as it was.
 function readOnlySdkOver(storage, origin) {
   const { createMakerSdk } = require('./lib/maker-sdk.js');
   const refused = (what) => async () => { throw new Error(`configuration recovery compares workspace copies only: ${what} refused`); };
-  const writes = new Set(['writeTextAtomic', 'deleteFile', 'deleteByPrefix', 'ensureContainer']);
-  const readOnly = new Proxy(storage, {
-    get(target, key) {
-      if (writes.has(key)) return refused(`workspace ${String(key)}`);
-      const value = Reflect.get(target, key, target);
-      return typeof value === 'function' ? value.bind(target) : value;
-    },
-  });
+  const readOnly = require('./host/node/workspace-upgrade.js').overlayStorage(storage, { refuse: (member) => refused(`workspace ${member}`)() });
   return createMakerSdk({ workspaceStorage: readOnly, instanceUrl: origin, httpClient: { request: refused('a service request'), send: refused('a service request') } });
 }
 

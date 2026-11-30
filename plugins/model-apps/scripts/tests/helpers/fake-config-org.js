@@ -498,10 +498,10 @@ function createConfigOrg(options = {}) {
     if (pathPart === '/CompoundUpdateDuplicateDetectionRule' && method === 'POST') return compoundUpdateRule(body);
     if (pathPart === '/AddSolutionComponent' && method === 'POST') return addSolutionComponent(body);
     // The languages provisioned in the org; a Custom API label edit is written only when exactly one is (else it is refused).
-    if (pathPart === '/RetrieveProvisionedLanguages()' && method === 'GET') return json(200, { RetrieveProvisionedLanguages: options.languages || [1033] });
+    if (/^\/RetrieveProvisionedLanguages(\(\))?$/.test(pathPart) && method === 'GET') return json(200, { RetrieveProvisionedLanguages: options.languages || [1033] });
     // The organization's base language, which a build resolves before it writes any label (it refuses when none is reported).
     if (pathPart === '/organizations' && method === 'GET') return json(200, { value: [{ languagecode: (options.languages || [1033])[0] }] });
-    if (pathPart === '/WhoAmI()' && method === 'GET') return json(200, { UserId: '00000000-0000-0000-0000-0000000000aa', BusinessUnitId: randomUUID(), OrganizationId: randomUUID() });
+    if (/^\/WhoAmI(\(\))?$/.test(pathPart) && method === 'GET') return json(200, { UserId: '00000000-0000-0000-0000-0000000000aa', BusinessUnitId: randomUUID(), OrganizationId: randomUUID() });
     m = /^\/([a-z]+)(?:\(([^)]+)\))?$/.exec(pathPart);
     if (!m || !SETS[m[1]]) throw new Unmodelled('the path');
     const [, set, key] = m;

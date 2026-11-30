@@ -12,7 +12,8 @@
 //     maxResponseBytes  the most one Dataverse answer may hold;
 //     app               the host's selection, `{ uniqueName, appId? }`: the app it opened the run for (read/app-selection.js);
 //     reading           a LOCAL host only: how its older socket was read (transport/run-transport.js takeReading), so the run's
-//                       client reads, waits and resends as the command line's did.
+//                       client reads, waits and resends as the command line's did;
+//     managed           a LOCAL host only: the explicit managed download's restore, `{ restore(args) }` (managedPortOf).
 // Each member is read once, as an own data property. A missing or misshapen invocation is no ports: the run is refused by the
 // first need nothing offers.
 //
@@ -39,7 +40,9 @@
 //             reader takes for "no parser" (PAGE_PARSER_UNAVAILABLE);
 //   records   `list(prefix)` and `read(name)`: the page-ownership records a build kept (contract/page-ownership-names.js), READ-ONLY,
 //             over whatever records port the host offers (a read-only one, or a full store of which only read and list are ever
-//             called) — see recordsView below.
+//             called) — see recordsView below;
+//   managed   `offered()` whether this run's session was made for a managed restore (the input asks for one and the local host
+//             handed one: gates/session-root.js `managed`), and `restore(args)` the host's restore, called inside that session.
 // WHAT EACH OPERATION IS HANDED is its own row of NATIVE_RUNS, looked up by the operation's id (an operation with no row is the
 // engine's defect, refused before anything is read): its input fact for admission, its scratch storage (the host's, or a private
 // in-memory one the host never sees — no disk, no temp folder), the views it may be offered, its session declaration's family, and
@@ -79,7 +82,7 @@ const RUN_VIEWS = Object.freeze(['cancel', 'url']);
 const SELECTION = 'selection';
 // Every capability a native refusal may name: the requirements' capabilities, the run views and the selection.
 const NATIVE_CAPABILITY_NAMES = Object.freeze([...CAPABILITY_NAMES, ...RUN_VIEWS, SELECTION]);
-const INVOCATION_KEYS = Object.freeze(['ports', 'target', 'deadlineMs', 'maxResponseBytes', 'app', 'reading', 'recordLimits', 'recordFolder']);
+const INVOCATION_KEYS = Object.freeze(['ports', 'target', 'deadlineMs', 'maxResponseBytes', 'app', 'reading', 'recordLimits', 'recordFolder', 'managed']);
 // How long the session root waits, per wait, for work to drain once a run is closed or cancelled.
 const DRAIN_MS = 30000;
 
@@ -111,6 +114,29 @@ function recordFolderOf(given, profile) {
   }
   return given;
 }
+// The explicit managed download's restore, which a LOCAL host may hand (`invocation.managed`, { restore(args) }): it proves what the
+// host's binding store names through the run's own read session and puts it back into the spec. A hosted runtime has no store of
+// the maker's to restore from, so one handed by a hosting host is refused, as is anything that is not such a port.
+function managedPortOf(given, profile) {
+  if (given === undefined) return null;
+  if (profile !== 'local') throw new TypeError('openNative: only a local host hands the run a managed restore');
+  const restore = own(given, 'restore');
+  if (typeof restore !== 'function') throw new TypeError('openNative: a managed restore is { restore(args) }');
+  return Object.freeze({ restore: (args) => Reflect.apply(restore, given, [args]) });
+}
+// What a managed restore answers the engine: the ids it put back into the spec, by inventory class (contract/managed-restore-report.js
+// subtractRestored), copied as strings so nothing of the host's is kept.
+function restoredIdsOf(answer) {
+  const ids = own(answer, 'restoredIds');
+  const out = Object.create(null);
+  for (const kind of ['views', 'charts']) {
+    const list = own(ids, kind);
+    if (list === undefined) continue;
+    if (!Array.isArray(list) || !list.every((id) => typeof id === 'string')) throw new TypeError(`a managed restore answers its restored ${kind} as ids`);
+    out[kind] = Object.freeze([...list]);
+  }
+  return Object.freeze({ restoredIds: Object.freeze(out) });
+}
 // Each native operation's row (see the header). `input` is the admission fact (requirements.js): app.read reads the earlier spec
 // from the output folder; the teardown preview is handed its spec inline. `scratch` 'host' takes the host's storage port; 'memory'
 // a private in-memory one, made per run. `theme` says whether the session's family reads the theme, from the input. `session: 'once'`
@@ -120,7 +146,7 @@ function recordFolderOf(given, profile) {
 const NATIVE_RUNS = deepFreeze(Object.assign(Object.create(null), {
   'app.read': {
     input: 'folder', scratch: 'host', records: false,
-    views: ['session.read', 'prior.capture', 'staging.open', 'compiler.offered', 'compiler.ensure', 'compiler.parser'],
+    views: ['session.read', 'prior.capture', 'staging.open', 'compiler.offered', 'compiler.ensure', 'compiler.parser', 'managed.offered', 'managed.restore'],
     theme: (input) => input.includeCapabilities === true,
   },
   'app.teardown.plan': {
@@ -211,6 +237,10 @@ function openNative({ op, native, input, scope, parseUrl, warn }) {
   if (invocation.reading !== undefined && facts.profile !== 'local') throw new TypeError('openNative: only a local host hands the run the reading of its socket');
   const recordLimits = recordLimitsOf(invocation.recordLimits, facts.profile);
   const recordFolder = recordFolderOf(invocation.recordFolder, facts.profile);
+  const managedPort = managedPortOf(invocation.managed, facts.profile);
+  // The run's session is made for a managed restore (read-policy.js MANAGED_READ_ADDITIONS) only when the input asks for one and the
+  // local host hands one: a plain run, or one whose host offers no restore, reads exactly what it always has.
+  const managedSession = op.id === 'app.read' && managedPort !== null && input !== null && typeof input === 'object' && input.includeManaged === true;
   const decorator = createSessionDecorator({
     makeError,
     // A read compiles nothing: the SDK's compiler hook is never the page parser, which `compiler` below loads for the reader.
@@ -251,7 +281,7 @@ function openNative({ op, native, input, scope, parseUrl, warn }) {
   });
   const root = createSessionRoot({
     storage: views.storage, transport, createSession: factory, cancel: views.cancel, clock: views.clock, makeError, drainMs: DRAIN_MS,
-    profile: facts.profile, offers: composed.offers, operation: op.id,
+    profile: facts.profile, offers: composed.offers, operation: op.id, managed: managedSession,
     // Read only by a surface that measures a lookup of the bound app (the teardown preview's resolveArtifact), never by app.read's.
     boundApp: selection.uniqueName,
   });
@@ -323,6 +353,15 @@ function openNative({ op, native, input, scope, parseUrl, warn }) {
     'compiler.offered': compiler.offered,
     'compiler.ensure': compiler.ensure,
     'compiler.parser': compiler.parser,
+    // The managed restore, offered only to a run whose session was made for it; called by the operation inside its read session.
+    'managed.offered': () => managedSession,
+    'managed.restore': async (args) => {
+      if (!managedSession) throw makeError('MANAGED_RESTORE_UNAVAILABLE', 'This run was not opened for a managed restore.');
+      stopIfCancelled();
+      const answer = await managedPort.restore(args);
+      stopIfCancelled();
+      return restoredIdsOf(answer);
+    },
     ...(records ? { 'records.list': records.list, 'records.read': records.read } : {}),
   };
   const offeredViews = row.views.filter((view) => view in offered);

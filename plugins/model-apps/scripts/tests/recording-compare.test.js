@@ -44,8 +44,9 @@ const routeRead = (url) => ({ ev: 'send', op: `GET ${url}`, call: 1, attempt: 1,
 const ORG = 'https://contoso.crm.dynamics.com/api/data/v9.0';
 
 test('today\'s recordings compared with themselves show no difference, in every set, and every send is projected', { skip }, () => {
-  // route 120 and download 79 since the route-removal pins joined: 18 plan and preview pins, 12 download pins.
-  const expected = { route: 120, download: 79, replay: 31, 'teardown-plan': 32 };
+  // route 120 and download 82 since the route-removal pins joined: 18 plan and preview pins, 12 download pins, and
+  // the three managed-download goldens the engine read was proved against.
+  const expected = { route: 120, download: 82, replay: 31, 'teardown-plan': 32 };
   for (const set of compare.SETS) {
     const result = compare.compareSets(set, { base: compare.defaultDir(set), tip: compare.defaultDir(set) });
     assert.equal(result.scenarios, expected[set], `${set}: every stored scenario is compared`);

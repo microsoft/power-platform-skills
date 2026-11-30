@@ -274,8 +274,8 @@ async function cli(route, history, allowLossy) {
       emitResult: (ok, payload) => { emitted = { ok, payload }; },
       preflightAuth: async () => ({ ok: true }),
       transport,
-      // Both routes of the older read's theme capture: the one --include-managed --include-capabilities still takes. The engine's
-      // read of the same histories is compared with it below (engineCli).
+      // Both routes of the older read's theme capture, which no product path takes any more (--include-managed reads through
+      // app.read too); the recordings are of it. The engine's read of the same histories is compared with it below (engineCli).
       legacyRead: route !== 'engine',
       ...(route === 'ambient' ? { makeDownloadSdk: ambientDownloadSdk } : {}),
     });

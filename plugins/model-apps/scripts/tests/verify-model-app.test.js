@@ -293,7 +293,9 @@ test('readerFor.appRoleIds fails closed when the association rows cannot be read
   assert.match(res.reason, /403/);
 });
 
-function loadVerifyCli({ parseResult, validateResult = { ok: true }, verifyResult = { ok: true, checks: [], missing: [] }, sdkThrows = null, invokeAsMain = false, specObject = null, realGates = false, sdkFactory = null, disposeOutcome }) {
+// The CLI as a sandboxed script. The spec is judged by the engine's own app.verify (engine/operations/app-verify.js), never by a stand-in:
+// a test that needs a refusal or a warning hands a spec that really has one (`specObject`); the default is a valid spec with nothing to warn of.
+function loadVerifyCli({ parseResult, verifyResult = { ok: true, checks: [], missing: [] }, sdkThrows = null, invokeAsMain = false, specObject = null, realGates = false, sdkFactory = null, disposeOutcome }) {
   const scriptPath = path.join(__dirname, '..', 'verify-model-app.js');
   const source = `${fs.readFileSync(scriptPath, 'utf8')}\nmodule.exports.__mainForTest = main;\n`;
   const events = [];
@@ -341,7 +343,7 @@ function loadVerifyCli({ parseResult, validateResult = { ok: true }, verifyResul
         validateFlags: validateFlagsFromParsed(() => parseResult.flags),
         readJsonArg: (arg) => {
           events.push({ type: 'readJsonArg', arg });
-          return specObject || { app: { name: 'Support Desk' }, solution: { publisherPrefix: 'new' } };
+          return specObject || appSpec();
         },
         emitResult: (ok, payload, options) => events.push({ type: 'emitResult', ok, payload, options }),
         // Pure, so the real one — the CLI uses it to identify the environment's baseline.
@@ -365,15 +367,6 @@ function loadVerifyCli({ parseResult, validateResult = { ok: true }, verifyResul
     }
     if (id === '../engine/contract/app-unique-name.js') {
       return { appUniqueName: () => 'new_supportdesk' };
-    }
-    if (!realGates && id === './lib/app-spec.js') {
-      return {
-        validateAppSpec: () => validateResult,
-        migrateAppSpec: (spec) => {
-          events.push({ type: 'migrateAppSpec', spec });
-          return { ...spec, migrated: true };
-        },
-      };
     }
     if (id === './lib/odata.js') {
       return { odataLit: (value) => String(value).replace(/'/g, "''") };
@@ -466,13 +459,13 @@ test('verify CLI rejects a bare --workspace before provisioning an SDK', async (
 test('verify CLI emits structured validation failures without touching Dataverse', async () => {
   const harness = loadVerifyCli({
     parseResult: { positional: [], flags: { env: 'https://org.example', spec: '@D:\\Projects\\power-platform-skills-sdk\\plugins\\model-apps\\samples\\bad.json' } },
-    validateResult: { ok: false, errors: ['entities must be a non-empty array'] },
+    specObject: appSpec({ columns: [column({ schemaName: 'new_bad', type: 'Nope' })] }),
   });
 
   await harness.main();
   const emitted = harness.events.find((e) => e.type === 'emitResult');
   assert.strictEqual(emitted.ok, false);
-  assert.deepStrictEqual(emitted.payload.errors, ['entities must be a non-empty array']);
+  assert.deepStrictEqual(emitted.payload.errors, ["entity new_ticket: column new_bad has unknown type 'Nope'"]);
   assert.ok(!harness.events.some((e) => e.type === 'createMakerSdk'), 'invalid specs halt before SDK construction');
 });
 
@@ -1034,6 +1027,9 @@ test('verify CLI still verifies the deployment of a view that carries a key it d
 const printedWarnings = (stderr) => stderr.split('\n').filter((line) => line.startsWith('WARNING: ')).map((line) => line.slice('WARNING: '.length));
 const resultOf = (emitted) => JSON.parse(JSON.stringify(emitted.payload));
 const AUTONUMBER_WARNING = 'entity new_ticket: column new_ref is an AutoNumber column but its autoNumberFormat is missing — give it a format such as "C-{SEQNUM:5}", or use type "Text" for a plain text column';
+// A spec verification judges with two warnings (verification's leniency, engine/operations/app-verify.js), for a test of what the CLI does with them.
+const REQUIRED_TRUE_WARNING = 'entity new_ticket: column new_other required must be true, false or "recommended" (got "true") — write true for a required column; omit the key to leave an existing column\'s level as it is';
+const twoWarningSpec = () => appSpec({ columns: [column({ type: 'AutoNumber' }), column({ schemaName: 'new_other', type: 'Text', required: 'true' })] });
 
 test('verify CLI puts the warning it prints for an older spec into the result JSON, and moves no other field', async () => {
   for (const [label, parts, finding] of OLDER_SPECS) {
@@ -1082,25 +1078,26 @@ test('a failing verdict carries the warnings beside the fields it always had', a
   const missing = { kind: 'view', name: 'new_ticket.Open Tickets', present: false };
   const harness = loadVerifyCli({
     parseResult: { positional: [], flags: SPEC_FLAGS },
-    validateResult: { ok: true, warnings: ['first warning', 'second warning'] },
+    specObject: twoWarningSpec(),
     verifyResult: { ok: false, checks: [{ kind: 'entity', name: 'new_ticket', present: true }, missing], missing: [missing] },
   });
   await harness.main();
   const emitted = harness.events.find((e) => e.type === 'emitResult');
   assert.strictEqual(emitted.ok, false);
   assert.deepStrictEqual(resultOf(emitted), {
-    ok: false, present: 1, total: 2, missing: ['view:new_ticket.Open Tickets'], errors: ['view:new_ticket.Open Tickets'], warnings: ['first warning', 'second warning'],
+    ok: false, present: 1, total: 2, missing: ['view:new_ticket.Open Tickets'], errors: ['view:new_ticket.Open Tickets'], warnings: [AUTONUMBER_WARNING, REQUIRED_TRUE_WARNING],
   });
-  assert.ok(harness.stderr.join('').includes('WARNING: first warning\nWARNING: second warning\n'), 'stderr keeps its lines');
+  assert.ok(harness.stderr.join('').includes(`WARNING: ${AUTONUMBER_WARNING}\nWARNING: ${REQUIRED_TRUE_WARNING}\n`), 'stderr keeps its lines');
 });
 
 test('verify CLI reports `warnings` and `unverified` independently — each only when it has something to say', async () => {
   const unverified = ["form-labels:new_ticket.Ticket Main (the label of tab 'tab_overview' was not compared)"];
-  const warnings = ['column new_ref needs a format'];
+  const warnings = [AUTONUMBER_WARNING];
+  // `specWarnings` names the spec: one with the AutoNumber warning, or a valid one with none.
   const run = async (specWarnings, notDecided) => {
     const harness = loadVerifyCli({
       parseResult: { positional: [], flags: SPEC_FLAGS },
-      validateResult: { ok: true, warnings: specWarnings },
+      specObject: specWarnings && specWarnings.length ? appSpec({ columns: [column({ type: 'AutoNumber' })] }) : appSpec(),
       verifyResult: { ok: true, checks: [{ kind: 'entity', name: 'new_ticket', present: true }], missing: [], ...(notDecided ? { unverified: notDecided } : {}) },
     });
     await harness.main();
@@ -1110,7 +1107,7 @@ test('verify CLI reports `warnings` and `unverified` independently — each only
   assert.deepStrictEqual(await run(warnings, unverified), { ...base, unverified, warnings });
   assert.deepStrictEqual(await run(warnings, null), { ...base, warnings });
   assert.deepStrictEqual(await run([], unverified), { ...base, unverified });
-  assert.deepStrictEqual(await run(undefined, null), base, 'a validation that reports no list of warnings at all is no warning');
+  assert.deepStrictEqual(await run([], null), base, 'a spec with nothing to warn of and nothing undecided is the result it always was');
 });
 
 test('verify CLI puts the page workspace warning into the result JSON, after the spec\'s own', async () => {
@@ -1154,7 +1151,7 @@ test('verify CLI refuses an invalid spec that has nothing to warn of with the re
 test('verify CLI that stops on an unexpected error still prints its warnings on stderr, and prints no JSON — as before', async () => {
   const harness = loadVerifyCli({
     parseResult: { positional: [], flags: SPEC_FLAGS },
-    validateResult: { ok: true, warnings: ['a spec warning'] },
+    specObject: appSpec({ columns: [column({ type: 'AutoNumber' })] }),
     sdkThrows: new Error('SDK unavailable'),
     invokeAsMain: true,
   });
@@ -1163,7 +1160,7 @@ test('verify CLI that stops on an unexpected error still prints its warnings on 
   assert.strictEqual(emitted.ok, false);
   assert.match(emitted.payload.message, /SDK unavailable/);
   assert.ok(!('warnings' in emitted.payload), 'the failure is the error itself: there is no JSON result to add the field to');
-  assert.ok(harness.stderr.join('').includes('WARNING: a spec warning\n'), 'the line a person reads is still printed');
+  assert.ok(harness.stderr.join('').includes(`WARNING: ${AUTONUMBER_WARNING}\n`), 'the line a person reads is still printed');
 });
 
 // --- the script as a process: what a caller that reads only stdout gets, what a person reads on stderr, and the exit status ---------------------------------------
@@ -1171,17 +1168,23 @@ test('verify CLI that stops on an unexpected error still prints its warnings on 
 // OEM text); stderr as text. The spec is a file the run makes and removes. A refused spec needs no environment; `fake` (FAKE_VERIFY, helpers/fake-verify-preload.js) lets a
 // verification complete without one — the real script, validation, throwaway workspace and printer over a fake verification.
 const FAKE_VERIFY_PRELOAD = path.join(__dirname, 'helpers', 'fake-verify-preload.js');
-function runVerifyProcess(spec, fake) {
+// `manifestVersion`: this plugin's manifests read with that `version` (helpers/manifest-version-preload.js), as on a hand-edited install.
+const MANIFEST_VERSION_PRELOAD = path.join(__dirname, 'helpers', 'manifest-version-preload.js');
+function runVerifyProcess(spec, fake, { manifestVersion } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-process-'));
   try {
     const specPath = path.join(dir, 'app-spec.json');
     fs.writeFileSync(specPath, JSON.stringify(spec));
     const run = spawnSync(process.execPath, [
       ...(fake ? ['--require', FAKE_VERIFY_PRELOAD] : []),
+      ...(manifestVersion !== undefined ? ['--require', MANIFEST_VERSION_PRELOAD] : []),
       path.join(__dirname, '..', 'verify-model-app.js'), '--env', 'https://contoso.crm.dynamics.com', '--spec', `@${specPath}`,
     ], {
       timeout: 60000,
-      env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1', ...(fake ? { FAKE_VERIFY: JSON.stringify(fake) } : {}) },
+      env: {
+        ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1', ...(fake ? { FAKE_VERIFY: JSON.stringify(fake) } : {}),
+        ...(manifestVersion !== undefined ? { MANIFEST_VERSION: JSON.stringify(manifestVersion) } : {}),
+      },
     });
     if (run.error) throw run.error;
     return { status: run.status, stdout: run.stdout, stderr: run.stderr.toString('utf8') };
@@ -1199,6 +1202,24 @@ test('verify-model-app as a process prints the warnings in the JSON of a refused
     warnings: [AUTONUMBER_WARNING],
   });
   assert.deepStrictEqual(printedWarnings(run.stderr), [AUTONUMBER_WARNING]);
+});
+
+// A manifest whose version is readable but no version ('not-a-version'). The engine takes no such version (createEngine refuses it), so
+// while verify handed the engine the version as it stood, every verification stopped at the engine's construction — even of a spec that
+// declares no minimum and never reads the version. The command now hands it lib/app-spec.js enginePluginVersion ('0' here) and puts a
+// floor refusal back in the manifest's own words (ownVersionWords), as the download does: a spec without a floor is verified, and one
+// with a floor is refused naming 'not-a-version'.
+test('verify-model-app with a manifest version that is not a version verifies a spec without a floor and refuses a floor in its words', () => {
+  const ok = { ok: true, checks: [], missing: [], unverified: [] };
+  const verified = runVerifyProcess(appSpec(), { result: ok, left: [] }, { manifestVersion: 'not-a-version' });
+  assert.strictEqual(verified.status, 0, verified.stderr + verified.stdout.toString('utf8'));
+  assert.strictEqual(JSON.parse(verified.stdout.toString('utf8')).ok, true);
+  const floored = runVerifyProcess({ ...appSpec(), minimumPluginVersion: '2.13.0' }, { result: ok, left: [] }, { manifestVersion: 'not-a-version' });
+  assert.strictEqual(floored.status, 1, floored.stderr);
+  const refused = JSON.parse(floored.stdout.toString('utf8'));
+  assert.strictEqual(refused.ok, false);
+  assert.ok(refused.errors.some((e) => /^this spec requires model-apps 2\.13\.0 or newer, but the running plugin is not-a-version\. /.test(e)), JSON.stringify(refused));
+  assert.doesNotMatch(`${floored.stdout}${floored.stderr}${verified.stderr}`, /createEngine|'facts' engine service/);
 });
 
 // --- the JSON result is pure ASCII ------------------------------------------------------------------------------------------------------------------------------------
@@ -1228,8 +1249,9 @@ test('verify CLI asks emitResult for pure ASCII on every JSON result it prints �
   const failed = await run({ verifyResult: { ok: false, checks: [{ kind: 'entity', name: 'new_ticket', present: true }, missing], missing: [missing] } });
   assert.strictEqual(failed.ok, false);
   assert.ok(failed.options && failed.options.ascii === true, 'a failed verdict');
-  const refused = await run({ validateResult: { ok: false, errors: ['entities must be a non-empty array'] } });
+  const refused = await run({ specObject: appSpec({ columns: [column({ schemaName: 'new_bad', type: 'Nope' })] }) });
   assert.strictEqual(refused.ok, false);
+  assert.ok(Array.isArray(refused.payload.errors), 'the refusal of the spec, not some other failure');
   assert.ok(refused.options && refused.options.ascii === true, 'a refused spec');
 });
 
@@ -2289,13 +2311,19 @@ test('readerFor + verifySpec names the 1:N that holds an N:N schema name', async
 const { componentTargetsFor } = require('../verify-model-app.js');
 const commandBarOrg = require('./helpers/command-bar-org.js');
 
+// The spec is one verification accepts (the engine judges it): its commands name a declared table and a declared library. That a command's table is
+// matched whatever its case is componentTargetsFor's own test, below.
 const inspectSpec = {
+  schemaVersion: 2,
   app: { name: 'Support Desk' },
-  solution: { publisherPrefix: 'new' },
+  solution: { uniqueName: 'S', publisherPrefix: 'contoso' },
+  entities: [{ schemaName: 'contoso_ticket', displayName: 'Ticket', primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' }, columns: [] }],
+  forms: [],
+  webResources: [{ name: 'contoso_lib.js', type: 'js', content: 'x' }],
   commands: [
-    { entity: 'Contoso_Ticket', label: 'Approve', location: 'HomeTab', library: 'new_lib', function: 'approve' },
-    { entity: 'contoso_ticket', label: 'Print', location: 'HomeTab', library: 'new_lib', function: 'print' },
-    { entity: 'contoso_ticket', label: 'More', type: 'FlyoutAnchor', location: 'HomeTab', children: [{ label: 'Export', library: 'new_lib', function: 'exp' }] },
+    { entity: 'contoso_ticket', label: 'Approve', location: 'HomeTab', library: 'contoso_lib.js', function: 'approve' },
+    { entity: 'contoso_ticket', label: 'Print', location: 'HomeTab', library: 'contoso_lib.js', function: 'print' },
+    { entity: 'contoso_ticket', label: 'More', type: 'FlyoutAnchor', location: 'HomeTab', children: [{ label: 'Export', library: 'contoso_lib.js', function: 'exp' }] },
   ],
 };
 

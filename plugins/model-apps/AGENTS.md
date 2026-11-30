@@ -1795,15 +1795,18 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   The build and verify keep the ambient guard (`lib/app-theme-reads.js`, AsyncLocalStorage), and no caller may be added
   to it (`tests/ambient-theme-scope-users.test.js`, shrink-only). `tests/download-theme-route.test.js` runs the capture
   on both routes over the recorded theme downloads' answers and requires the same result and sends.
-  **The command line runs the read as the engine's `app.read`.** An unmanaged download (`main`, with no
+  **The command line runs the read as the engine's `app.read`.** Every download (`main`, with or without
   `--include-managed`) runs `app.read` through the Node host (`scripts/host/app-read-download.js`: the output folder
   as its `sources` and `staging`, the Azure CLI token and the download's socket as its `http`, or a caller's own
   `{ request, getToken }` through `scripts/host/request-http.js`), and words what the run says back as the
   command line did. The run is handed the reading of that socket (`NODE_SOCKET_READING`, or `requestReading` over a
   caller's transport), so it waits, sends a reset or timed-out read again and words a failure as the older route did
-  (`tests/download-retry-parity.test.js`). `--include-managed --managed-manifest` keeps the route above (`makeDownloadSdk`, `runDownload`);
-  either flag alone is refused before sign-in, and an engine refusal never falls back to it. A test that exercises the
-  older route passes `legacyRead: true`; on the engine route an older-route double is refused by name
+  (`tests/download-retry-parity.test.js`). `--include-managed --managed-manifest` runs its restore inside the same
+  read-only session, widened for a managed local `app.read` only by the targets `engine/transport/read-policy.js`
+  `MANAGED_READ_ADDITIONS` lists, each with the managed download golden that needs it; the environment's connections are
+  still read outside it, as a build reads them (`list-connections.js`). Either flag alone is refused before sign-in, and
+  an engine refusal never falls back to the older route (`makeDownloadSdk`, `runDownload`), which no product path takes:
+  only a test that exercises it passes `legacyRead: true`; on the engine route an older-route double is refused by name
   (`LEGACY_ONLY_SEAMS`). The approved differences are listed in `docs/architecture/guardrails.md`.
   **On Windows with a libuv before 1.47 (Node 20), a listed name holding U+FFFD fails the prefix that lists it**
   (`scripts/host/node/source-checks.js`, `LOSSY_NAMES`), so such a name in the output folder refuses the earlier spec's
