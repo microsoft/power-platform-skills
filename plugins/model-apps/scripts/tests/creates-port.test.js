@@ -295,8 +295,9 @@ function requireGraph(entry, { gated = false, cut = false } = {}) {
 // wrapper passes every call through unchanged. 446 since the old build host left the product (it is test code now,
 // tests/helpers/old-route-host.js): host/ambient-build-host.js and the two modules only it loaded, lib/configuration-create-bridge.js
 // and lib/deferred-workflow-gate.js, left the reach. 447 with engine/features/views/default-view-enrich-step.js, where the default views' enrichment
-// step moved out of lib/sdk-build.js — no stable-identity module.
-const TODAYS_ROUTE = { modules: 447, sha256: '5f41b721b2fa1cb48b4e07982de5fe00fd29c78d36dc3fb3e549265406000d8d' };
+// step moved out of lib/sdk-build.js — no stable-identity module. 448 with lib/genpage-compiler-identity.js, which binds a page turn to
+// the SDK core that compiles it (lib/genpage-sdk.js) — no stable-identity module.
+const TODAYS_ROUTE = { modules: 448, sha256: 'b3e0096084ce047936a233125c08209b23b254ff14ac63fa0ff39a10042f64a7' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');
