@@ -5974,7 +5974,10 @@ NODE20_BIN=/path/to/node20/bin node scripts/run-tests.js --with-sdk /path/to/sdk
 
 **The vendored SDK lives in a separate repo.** The Dataverse mechanics are in
 that repo's `packages/cds-maker-sdk` package. This plugin
-ships a **self-contained bundle** at `scripts/vendor/cds-maker-sdk.cjs` (NOT the SDK source). The SDK
+ships **self-contained bundles** in `scripts/vendor/` (NOT the SDK source). The runtime the plugin loads is the v2
+core (`cds-maker-sdk.v2.core.cjs`, through `scripts/lib/sdk-bundle.js`), with its Node adapters
+(`cds-maker-sdk.v2.node.cjs`), declarations (`cds-maker-sdk.v2.d.ts`) and `PROVENANCE.v2.json`. The older
+`cds-maker-sdk.cjs` (with `PROVENANCE.json`) is a test/reference artifact that no production module loads. The SDK
 owns deterministic wire formats (create/query/delete, AI settings/row-summaries, `seedRecordGraph`,
 `enrichDefaultViews`, artifact resolve/cascade); the plugin owns judgment (spec validation, candidate
 selection, prompt authoring). To change SDK behavior:
@@ -5985,15 +5988,28 @@ npm run build          # tsc
 npm test               # Jest (Node 20)
 npm run lint           # (Node 20)
 
-# 2. Rebuild the vendored bundle here (reads the SDK's lib/, so build the SDK first) — from repo root:
-node plugins/model-apps/scripts/_vendor-build/build.js --sdk /path/to/sdk-repo
-# → rewrites scripts/vendor/cds-maker-sdk.cjs (~540 KB). COMMIT the rebuilt bundle.
+# 2. Rebuild the v2 bundles here — from repo root. --codes-table / --codes-catalog name the SDK's safe-error
+#    table (.ts) and its error catalog folder (build.js header); add --from-src --deps <dir> to build from sources,
+#    and --commit <sha> to build a given commit.
+node plugins/model-apps/scripts/_vendor-build/build.js --sdk /path/to/sdk-repo --v2 \
+  --codes-table <table.ts> --codes-catalog <catalog-dir>
+# → rewrites the three v2 files, PROVENANCE.v2.json and evals/model-apps/sdk/cds-maker-sdk.v2.codes.json.
+
+# 3. Verify: rebuild the same inputs into a scratch folder and compare with what is committed (exit 0 = reproduced).
+node plugins/model-apps/scripts/_vendor-build/build.js --sdk /path/to/sdk-repo --v2 \
+  --codes-table <table.ts> --codes-catalog <catalog-dir> --check
+
+# 4. Copy the core and its provenance into pcf (byte copies), then confirm every copy matches:
+cp plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs plugins/model-apps/scripts/vendor/PROVENANCE.v2.json \
+  plugins/pcf/scripts/vendor/
+node scripts/validate-plugin-copies.js
+# COMMIT the rebuilt files, the code table and the pcf copies together.
 ```
 
 Only the SDK `src/` is committed in the SDK repo (`lib/` is gitignored). A type-only/whitespace SDK
 edit produces a byte-identical `lib/*.js`, so the bundle only needs rebuilding when SDK **runtime**
-changes. **Never patch the bundle** to work around an SDK defect: the next re-vendor silently
-reverts it and the hash in `PROVENANCE.json` stops matching. Fix it upstream and re-vendor.
+changes. **Never patch a bundle** to work around an SDK defect: the next re-vendor silently
+reverts it and the hash in `PROVENANCE.v2.json` stops matching. Fix it upstream and re-vendor.
 
 **The TypeScript compiler the SDK compiles generative pages with is vendored too** —
 `scripts/vendor/typescript/` (`typescript.min.js.br`, its `LICENSE.txt` and `ThirdPartyNoticeText.txt`, and
