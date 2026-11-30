@@ -64,7 +64,7 @@
 
 const { serviceCodeOf, answeredErrorOf } = require('./retry-policy.js');
 const { FOREIGN_BAR_REASON } = require('../../engine/features/commands/bar-scope.js');
-const { guardedDeleteStep, guardedListing, guardedRoleListing, refusalParts, keptRowsError, resolveUnprovenError, stepFailedError, stoppedLabel } = require('../../engine/teardown/delete-outcomes.js');
+const { guardedDeleteStep, guardedListing, guardedRoleListing, roleInventoryProblem, roleUseOf, refusalParts, keptRowsError, resolveUnprovenError, stepFailedError, stoppedLabel } = require('../../engine/teardown/delete-outcomes.js');
 const runGuard = require('../../engine/teardown/run-guard.js');
 const { canBatchResetDefaultViewPublishes, recordDeferredResetPublish, settleDeferredResetPublishes, warnStoppedResetPublishes } = require('../../engine/teardown/reset-publishes.js');
 const { partialEnrichment } = require('../../engine/features/views/default-view-enrichment.js');
@@ -513,11 +513,12 @@ const KIND_HANDLERS = {
         const bu = await resolveRoleBusinessUnit((e, o) => sdk.queryRecords(e, o), target.businessUnitId, target._buCache || (target._buCache = {}));
         if (!bu) { if (this.guarded === true) throw new Error('the business unit of the role could not be resolved'); return []; }
         // Roles table (logical `role`, set `roles`). name is an exact-match literal — never a wildcard —
-        // so this can only ever resolve the persona's own role(s) in its BU.
+        // so this can only ever resolve the persona's own role(s) in its BU. Read to the end (paginate, no top): what decides a delete
+        // is every matching role, and a scan the SDK says is cut short deletes nothing (roleInventoryProblem, below).
         rows = await sdk.queryRecords('role', {
           select: ['roleid', 'name', 'description', 'ismanaged'],
           filter: `name eq '${odataStr(target.name)}'${roleBuClause(bu)}`,
-          top: 50,
+          paginate: true,
         });
       } catch (e) { if (this.guarded === true) throw e; // a guarded handler's step is unresolved (see the runner's resolve)
         // A query failure (e.g. an old bundle without role support) means we cannot prove ownership,
@@ -536,7 +537,8 @@ const KIND_HANDLERS = {
       // was inconsistent with this same function, where a failure to resolve the business unit already
       // returns [] and deletes nothing. Costs are asymmetric: retaining a role an operator can delete by
       // hand, versus silently stripping permissions from a DIFFERENT app that shares the persona.
-      const owned = (rows || []).filter((r) => r.ismanaged !== true && (r.description || '') === SDK_ROLE_MARKER && r.roleid);
+      if (roleInventoryProblem(rows)) return []; // read before the filter below copies the array and drops the SDK's report
+      const owned = [...new Map(rows.filter((r) => r && r.ismanaged !== true && (r.description || '') === SDK_ROLE_MARKER && r.roleid).map((r) => [String(r.roleid).toLowerCase(), r])).values()];
       const kept = [];
       for (const r of owned) {
         const id = String(r.roleid);
@@ -547,8 +549,8 @@ const KIND_HANDLERS = {
           try {
             // OData `any()` over the appmodule<->role N:N (live-verified). id is a Dataverse GUID (Edm.Guid,
             // unquoted) validated above, so interpolation is injection-safe.
-            const apps = await sdk.queryRecords('appmodule', { select: ['appmoduleid'], filter: `appmoduleroles_association/any(x:x/roleid eq ${id})`, top: 1 });
-            provedUnused = Array.isArray(apps) && apps.length === 0;
+            // Zero associations prove the role unused only on a complete answer (delete-outcomes.js roleUseOf, the guarded route's rule too).
+            provedUnused = roleUseOf(await sdk.queryRecords('appmodule', { select: ['appmoduleid'], filter: `appmoduleroles_association/any(x:x/roleid eq ${id})`, top: 1 })) === 'unused';
           } catch {
             // Unreadable association (403, transient 5xx, an old bundle): treat exactly like "still in
             // use". We did not learn that it is unused, so we have not earned the right to delete it.
