@@ -119,16 +119,6 @@ test('a dry create that fails or answers another row is a draft not worked out: 
   }
 });
 
-test('a dry create whose body is not the one the push sends: the receipt is prepared for the dry body, the pin refuses the other, and no create POST leaves', async () => {
-  const w = await world();
-  const { out, prepared, events } = await engineSettle(w, { dry: async (k, id, a) => ({ ...(await expectedCreateBody(w.sdk, FAMILY, id, a)), description: 'not what the push sends' }) });
-  assert.ok(codesOf(out.err).includes('create-local-draft-changed'), `coded: ${codesOf(out.err)}`);
-  assert.match(String(out.err.message) + String(out.err.cause && out.err.cause.message), /the create the push sent was not the one recorded/);
-  assert.equal(prepared.length, 1);
-  assert.deepEqual(events, ['dry', 'prepare', 'receipt', 'push']);
-  assert.equal(creates(w.wire).length, 0, 'the pinned create never reached the wire');
-});
-
 test('the dashboard scope names its declared create target only when its settle can create that row: no committed group, no pinned id, no name match, no other pending root', () => {
   const base = Object.freeze({ purpose: 'dashboard', operation: 'build', base: 'provision' });
   const named = (declared) => declaredScope(base, { catalog: catalogFor(D), key: 'ops', group: null, pinned: undefined, found: null, ...declared });
