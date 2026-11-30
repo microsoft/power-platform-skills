@@ -11,7 +11,7 @@ Capabilities supplied by this host: `files`, `environment`, `external`, `browser
 | `spec.render` | Render an App Spec for review: the whole-app preview, form wireframes, or the design document. | no | `environment` when view is doc and envUrl is given |
 | `app.plan` | Plan a build of an App Spec (dry run): list what would be created or changed, without changing anything. | no | `files`; `environment` when the plan is live (options.livePlan is not false) |
 | `app.verify` | Verify a deployed app against its App Spec: report what is present, missing or could not be checked. | no | `environment`; `files` |
-| `app.read` | Read a deployed model-driven app back into an App Spec, and publish it with its page tree into the output folder. | no | the host's ports, given with each call |
+| `app.read` | Read a deployed model-driven app back into an App Spec, and publish it with its page tree into the output folder. | files in the output folder | the host's ports, given with each call |
 | `app.teardown.plan` | Preview a teardown: list what removing an App Spec's app would delete, reading the environment and changing nothing. | no | the host's ports, given with each call |
 
 Decided by this profile but not callable through the engine (a host runs them through a writer of its own; a call is refused `OPERATION_NOT_CALLABLE`):
