@@ -821,7 +821,9 @@ test('gate pairs, configuration: a metadata read shared in flight by two scopes,
 });
 
 test('gate pairs, real SDK, configuration: interleaved operations, a family, the dataverse client and a read — parity', async () => {
-  assertParity(await G.pair(sdkConfiguration, { sdk: 'real' }), { outcomes: [['status 503', 'status 503', 'ok'], 'ok'] });
+  // The shared create outside any scope meets the world's first-send 503 too: the newer SDK sends a write a 5xx answered once
+  // (it re-sends only a service-protection 429 that asks to wait), so it settles as that status on both routes.
+  assertParity(await G.pair(sdkConfiguration, { sdk: 'real' }), { outcomes: [['status 503', 'status 503', 'ok'], 'status 503'] });
 });
 for (const marks of ['plain', 'promise']) {
   test(`gate pairs, real SDK, workflow effect, ${marks} marks: the one write, a second, another row, then the row from outside — parity`, async () => {
