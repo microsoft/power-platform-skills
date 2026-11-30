@@ -5896,6 +5896,9 @@ node scripts/run-tests.js
 # One part of it, as each CI job runs it (here the second of four; the four together run every file once):
 node scripts/run-tests.js --shard=2/4
 
+# Only the stamped test files of one area / layer / kind while you work (see "Test stamps"); NOT the merge gate:
+node scripts/run-tests.js --area teardown
+
 # Plugin suite + the vendored SDK's Jest suite (Node 20):
 NODE20_BIN=/path/to/node20/bin node scripts/run-tests.js --with-sdk /path/to/sdk-repo
 ```
@@ -7454,7 +7457,7 @@ touching `ikey.json`.
 
 Line 1 of every test file names what it covers: `'use strict'; // @test area=<area> layer=<layer> kind=<kind>`.
 `scripts/tests/test-stamps.test.js` fails on a new file without one, or with a label outside these lists
-(`scripts/tests/helpers/test-stamps.js` holds them); older files sit on the shrink-only
+(`scripts/lib/test-stamp.js` holds them and the one parser, which the runner's selection below reads too); older files sit on the shrink-only
 `scripts/tests/architecture-baselines/unstamped-tests.json` until they are stamped. That list may name only files on
 the frozen `unstamped-tests-origin.json` (its digest is pinned in the helper), so swapping a stamped older file for a
 new unstamped one fails even though the count stays the same. The stamps are mapped in
@@ -7472,6 +7475,23 @@ new unstamped one fails even though the count stays the same. The stamps are map
   committed record; re-record only on purpose), `guard` (a static or structural rule over the code), `pin` (today's
   internal order, turns or reads moved; loosen it when it blocks a refactor), `transition` (compares the engine
   route with the old build route, or drives the old route through its test seam; retire it when that seam is ported).
+
+**Running one area, layer or kind.** While you work on one area, run its stamped tests rather than the whole suite (about
+20,000 tests, 20–30 minutes on a developer machine):
+
+```bash
+node scripts/run-tests.js --area teardown                        # the stamped teardown files
+node scripts/run-tests.js --area build,gates --layer root         # a comma list is any of its labels; options combine (all must match)
+node scripts/run-tests.js --kind pin --shard=1/2                  # --shard deals out the selection, not the whole suite
+node scripts/run-tests.js --area teardown --list                  # print the files it would run (stdout), run nothing
+```
+
+The run (`scripts/lib/test-select.js`) prints how many stamped files it selected and how many unstamped files it did not
+consider: an unstamped (or wrongly stamped) file is never selected, so an area's selection misses its older tests. It refuses
+an unknown label (listing the valid ones), a selection that matches nothing, and `--with-sdk`, each with exit code 2, and
+otherwise exits non-zero on any failure exactly as the full run does. **A selected run is never the merge gate:** a change
+reaches past its own area, so run the whole suite — `node scripts/run-tests.js` with no `--area`, `--layer` or `--kind`,
+unchanged by any of this — before a merge; the selected run says so before its tests and again under its summary.
 
 ## Eval Suite
 
