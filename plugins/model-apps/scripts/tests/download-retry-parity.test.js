@@ -1,20 +1,19 @@
 'use strict';
-// The download command line's resilience on its engine route (host/app-read-download.js) held to its older read (`legacyRead`), over
-// the same caller transport (the lifecycle harness's fake environment) with one read made to fail as a socket or a service fails:
-// a reset once and then an answer, a reset on every attempt, a throttle whose Retry-After is seconds or an HTTP date, an
-// unavailable service once, a timeout once and on every attempt. Both routes must send that read as often, wait as often, and end the
-// same — the same exit, the same result and lines, the same files — so a read that still fails after its retries surfaces exactly as it
-// did, and never as a success with less data.
+// The download command line's resilience (host/app-read-download.js) held to the older read it replaced, over a caller transport (the
+// lifecycle harness's fake environment) with one read made to fail as a socket or a service fails: a reset once and then an answer, a
+// reset on every attempt, a throttle whose Retry-After is seconds or an HTTP date, an unavailable service once, a timeout once and on
+// every attempt. It must send that read as often, wait as often, and end the same — the same exit, the same result and lines, the same
+// files — so a read that still fails after its retries surfaces exactly as it did, and never as a success with less data.
 //
-// What this does and does not prove. The older arm is the older read as this checkout keeps it (legacyRead, the --include-managed
-// route), not a previous release: a change to that shared code moves both arms alike. It compares how many times the read was sent and
-// how many waits there were; the length of each wait is compared only on the Retry-After rows, where the server names it (to the
-// millisecond). The back-off of the other rows is counted, not timed.
+// What this does and does not prove. The older read is golden/older-read/download-retry-parity.json, recorded on it over this same
+// fake before it was removed; the ids in its lines and files are named by order of appearance (byIdOrder), as the fake's are made
+// afresh each run. It compares how many times the read was sent and how many waits there were; the length of each wait is compared
+// only on the Retry-After rows, where the server names it (to the millisecond). The back-off of the other rows is counted, not timed.
 // The loopback differential of the transport itself is run-transport-node-parity.test.js; this is the command line around it.
 //
 // One difference is declared, and approved for this test seam only: a request the caller's transport THROWS (the lifecycle harness
 // can; the command line's own transport, makeRequest over a Node socket, answers every failure and never throws) whose message
-// carries a reset's words ('read ECONNRESET') but no code is sent again on the engine route, which reads the words as a transient
+// carries a reset's words ('read ECONNRESET') but no code is sent again by the command line, which reads the words as a transient
 // failure (host/request-http.js keeps them), where the older read sent it once. The seam serves only the download's read: the module
 // that does this translation is reachable only from the download's engine route, which runs nothing but the read-only app.read, whose
 // session refuses every request that is not a GET before it reaches a transport — so a write is never sent again by it. The last
@@ -28,14 +27,16 @@ const path = require('node:path');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, kitchenSinkSpec, appUniqueName } = require('./helpers/lifecycle-harness.js');
 const { main } = require('../download-model-app.js');
+const { byIdOrder } = require('./helpers/app-read-replay.js');
+const OLDER = require('./golden/older-read/download-retry-parity.json');
 
 const roots = [];
 test.after(() => { for (const d of roots) fs.rmSync(d, { recursive: true, force: true }); });
 const tmp = (prefix) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), prefix)); roots.push(d); return d; };
 
-// The read made to fail: the app's site map, which both routes read once, by the same request — and whose loss the older read
-// survives (the SDK reads the unpublished site map as well), so the download still succeeds, alike on both routes — or the
-// environment's language, the first read of either route, without which neither downloads anything.
+// The read made to fail: the app's site map, which the command line reads once, by the request the older read made — and whose loss
+// the older read survived (the SDK reads the unpublished site map as well), so the download still succeeds, as it did — or the
+// environment's language, the first read, without which nothing is downloaded.
 const SITEMAP = /\/api\/data\/v9\.\d\/sitemaps[?(]/;
 const LANGUAGE = /\/api\/data\/v9\.\d\/organizations\?/;
 const reset = { error: 'read ECONNRESET', code: 'ECONNRESET' };
@@ -71,21 +72,21 @@ async function builtApp() {
   return built;
 }
 
-// Every file under `dir`, by its path relative to it, as the SHA-256 of its bytes.
+// Every file under `dir`, by its path relative to it, as its bytes.
 function tree(dir) {
   const out = {};
   const walk = (at) => {
     for (const entry of fs.readdirSync(at, { withFileTypes: true })) {
       const full = path.join(at, entry.name);
       if (entry.isDirectory()) walk(full);
-      else out[path.relative(dir, full).split(path.sep).join('/')] = crypto.createHash('sha256').update(fs.readFileSync(full)).digest('hex');
+      else out[path.relative(dir, full).split(path.sep).join('/')] = fs.readFileSync(full);
     }
   };
   walk(dir);
   return out;
 }
 
-async function download(legacy, scenario) {
+async function download(scenario) {
   const { harness, spec } = await builtApp();
   const out = tmp('dl-retry-parity-out-');
   const base = harness.commandLineTransport();
@@ -118,7 +119,6 @@ async function download(legacy, scenario) {
       emitResult: (ok, payload) => results.push({ ok, payload }),
       preflightAuth: async () => ({ ok: true }),
       transport,
-      ...(legacy ? { legacyRead: true } : {}),
     });
   } catch (error) {
     results.push({ thrown: String(error && error.message) });
@@ -126,43 +126,60 @@ async function download(legacy, scenario) {
     process.stderr.write = write;
   }
   const mask = (text) => String(text).split(out).join('<out>').split(JSON.stringify(out).slice(1, -1)).join('<out>');
+  // The exit, result, lines and files with their ids named by order of appearance, the files as the SHA-256 of those bytes: the form
+  // the older read's outcome was recorded in.
+  const named = byIdOrder({
+    '<exits>': JSON.stringify(exits), '<results>': mask(JSON.stringify(results)), '<said>': mask(lines.join('')),
+    ...Object.fromEntries(Object.entries(tree(out)).map(([name, bytes]) => [`file:${name}`, bytes])),
+  });
   return {
-    exits, results: JSON.parse(mask(JSON.stringify(results))), said: mask(lines.join('')), files: tree(out), targetSends, sleeps,
+    exits: JSON.parse(named['<exits>']),
+    results: JSON.parse(named['<results>']),
+    said: named['<said>'],
+    files: Object.fromEntries(Object.entries(named).filter(([k]) => k.startsWith('file:')).map(([k, v]) => [k.slice(5), crypto.createHash('sha256').update(v).digest('hex')])),
+    targetSends,
+    sleeps,
   };
 }
+// The older read's run of one scenario, as recorded; the header says which route recorded it.
+const older = (name) => {
+  assert.equal(OLDER.source.route, 'older');
+  assert.ok(OLDER.cases[name], name);
+  return OLDER.cases[name];
+};
 
 for (const [name, scenario] of Object.entries(SCENARIOS)) {
-  test(`${name}: the engine route sends, waits and ends as the older read did`, async () => {
-    const older = await download(true, scenario);
-    const engine = await download(false, scenario);
-    assert.ok(older.targetSends >= 1, 'the read was made');
-    assert.equal(engine.targetSends, older.targetSends, 'the read was sent as often');
-    assert.equal(engine.sleeps.length, older.sleeps.length, 'it waited as often');
-    if (/Retry-After/.test(name)) assert.deepEqual(engine.sleeps, older.sleeps, 'the Retry-After waits, to the millisecond');
-    assert.deepEqual(engine.exits, older.exits, 'the exit');
-    assert.deepEqual(engine.results, older.results, 'the result');
-    assert.equal(engine.said, older.said, 'the lines');
-    assert.deepEqual(engine.files, older.files, 'the files');
-    if (scenario.always) assert.equal(older.targetSends, 6, 'the older read sent it five times more before it gave up');
+  test(`${name}: the command line sends, waits and ends as the older read did`, async () => {
+    const was = older(name);
+    const engine = await download(scenario);
+    assert.ok(was.targetSends >= 1, 'the read was made');
+    assert.equal(engine.targetSends, was.targetSends, 'the read was sent as often');
+    assert.equal(engine.sleeps.length, was.waits, 'it waited as often');
+    if (/Retry-After/.test(name)) assert.deepEqual(engine.sleeps, was.sleeps, 'the Retry-After waits, to the millisecond');
+    assert.deepEqual(engine.exits, was.exits, 'the exit');
+    assert.deepEqual(engine.results, was.results, 'the result');
+    assert.equal(engine.said, was.said, 'the lines');
+    assert.deepEqual(engine.files, was.files, 'the files');
+    if (scenario.always) assert.equal(was.targetSends, 6, 'the older read sent it five times more before it gave up');
     if (scenario.fatal) {
-      assert.notEqual(older.results[0] && older.results[0].ok, true, 'a read the download cannot do without is not a success');
-      assert.deepEqual(older.files, {}, 'and nothing was written');
+      assert.notEqual(engine.results[0] && engine.results[0].ok, true, 'a read the download cannot do without is not a success');
+      assert.deepEqual(engine.files, {}, 'and nothing was written');
     } else {
-      assert.equal(older.results[0] && older.results[0].ok, true, older.said);
+      assert.equal(engine.results[0] && engine.results[0].ok, true, engine.said);
     }
   });
 }
 
-test('a reset\'s words thrown with no code: the engine route sends the read again where the older read sent it once (the declared difference of this test seam)', async () => {
+test('a reset\'s words thrown with no code: the command line sends the read again where the older read sent it once (the declared difference of this test seam)', async () => {
   const scenario = { throws: {}, thrownWords: 'read ECONNRESET' };
-  const older = await download(true, scenario);
-  const engine = await download(false, scenario);
-  assert.deepEqual({ sends: older.targetSends, waits: older.sleeps.length }, { sends: 1, waits: 0 }, 'the older read: sent once, never again');
-  assert.deepEqual({ sends: engine.targetSends, waits: engine.sleeps.length }, { sends: 6, waits: 5 }, 'the engine route: the words read as a reset');
-  assert.deepEqual(engine.exits, older.exits, 'the exit');
-  assert.deepEqual(engine.results, older.results, 'the result');
-  assert.equal(engine.said, older.said, 'the lines');
-  assert.deepEqual(engine.files, older.files, 'the files');
+  const was = older('a reset\'s words thrown with no code');
+  const engine = await download(scenario);
+  assert.deepEqual({ sends: was.targetSends, waits: was.waits }, { sends: 1, waits: 0 }, 'the older read: sent once, never again');
+  assert.deepEqual({ sends: engine.targetSends, waits: engine.sleeps.length }, { sends: 6, waits: 5 }, 'the command line: the words read as a reset');
+  assert.deepEqual(engine.exits, was.exits, 'the exit');
+  assert.deepEqual(engine.results, was.results, 'the result');
+  assert.equal(engine.said, was.said, 'the lines');
+  assert.deepEqual(engine.files, was.files, 'the files');
 });
 
 // The guard on that seam: the module that reads a thrown request's words is required by no production code but the download's engine

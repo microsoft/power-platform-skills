@@ -1,11 +1,10 @@
 'use strict';
-// `legacyRead: true`: main runs the older read, which no product path takes any more (--include-managed reads through app.read too), so these tests can hand doubles of its parts. The command line's own route is recorded by download-oracle.test.js and download-oracle-managed.test.js.
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { runDownload, main } = require('../download-model-app.js');
+const { runDownload } = require('../download-model-app.js');
 const { migrateAppSpec, validateAppSpec } = require('../lib/app-spec.js');
 const { runSdkBuild, appUniqueName } = require('../lib/sdk-build.js');
 const { planTeardown } = require('../lib/sdk-teardown.js');
@@ -448,9 +447,9 @@ test('downloaded ownership survives rebuild and teardown planning', async () => 
 // The source environment is an app made in Maker, so it carries no page manifest, with two pages whose names make one slug. The lower id is "Work_Order"; by
 // name "Work Order" comes first (a space sorts before an underscore), so the order the pages are written in is not the id order. `earlierKeyOfId` is how
 // the earlier download — an earlier release's — keyed them: in id order (a file system that lists folders by name) or in the other order (one that does not).
-// The other environment holds its pages under ids of its own. `beforeRedownload({ sourceDir, first, rekeyed, portable, attempt, runCli, treeOf })` is
+// The other environment holds its pages under ids of its own. `beforeRedownload({ sourceDir, first, rekeyed, portable, attempt, treeOf })` is
 // called once the copy is deployed and before the app is downloaded again, to leave the working folder as a test needs it; `attempt(options)` is one
-// `runDownload` and `runCli(...flags)` one run of the command line's `main`. Answers what the last download said on stderr.
+// `runDownload`. Answers what the last download said on stderr. The command line's own answer to such a folder is download-page-keys.test.js's (`--reset-page-keys is a switch of the download`).
 async function redeployAfterRedownload(earlierKeyOfId, { fromEmptyFolder = false, beforeRedownload = null } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'download-keys-redeploy-'));
   const previousPath = process.env.PATH;
@@ -534,21 +533,6 @@ async function redeployAfterRedownload(earlierKeyOfId, { fromEmptyFolder = false
     const attempt = (options = {}) => saying(async () => ({
       result: await runDownload({ sdk: await readerOf(), genpage: source.genpage, outDir: sourceDir, appId: APP_ID, appUnique: APP_UNIQUE, ...options }),
     }));
-    // The same through the command line's own entry point, with only its side effects replaced.
-    const runCli = (...flags) => saying(async () => {
-      const emitted = [];
-      const sdk = await readerOf();
-      await main({
-        argv: ['--env', ENV, '--app', APP_UNIQUE, '--out', sourceDir, ...flags],
-        legacyRead: true,
-        preflightAuth: async () => ({ ok: true }),
-        makeDownloadSdk: async () => ({ sdk, cleanup() {} }),
-        makeGenpageSdk: () => source.genpage,
-        emitResult: (ok, payload) => emitted.push({ ok, payload }),
-        exit: (code) => assert.fail(`unexpected exit ${code}`),
-      });
-      return { emitted };
-    });
     let lastStderr = '';
     const download = async () => {
       const { result, stderr } = await attempt();
@@ -584,7 +568,7 @@ async function redeployAfterRedownload(earlierKeyOfId, { fromEmptyFolder = false
 
     // The unchanged app is downloaded again, into the same folder (as a test may have left it) or (the earlier spec being gone) into an empty one.
     if (fromEmptyFolder) fs.rmSync(path.join(sourceDir, 'app-spec.json'));
-    if (beforeRedownload) await beforeRedownload({ sourceDir, first, rekeyed, portable, attempt, runCli, treeOf });
+    if (beforeRedownload) await beforeRedownload({ sourceDir, first, rekeyed, portable, attempt, treeOf });
     const again = await download();
     const rebuilt = await deploy(portable(again));
     // What matters first: the other environment's pages. Each id holds its own name and content, as it did before the second download.
@@ -636,7 +620,7 @@ test('a spec of another app that names no app.uniqueName cannot give the pages o
 // the file, so the download stops instead of guessing; once the file is corrected it keeps the earlier keys.
 test('an earlier spec that gives one key to two pages is refused without touching the folder, and once it is corrected a re-download still cannot swap the pages of a deployed copy', async () => {
   await redeployAfterRedownload({ [OVERVIEW_ID]: 'work-order-2', [DETAIL_ID]: 'work-order' }, {
-    beforeRedownload: async ({ sourceDir, first, attempt, runCli, treeOf }) => {
+    beforeRedownload: async ({ sourceDir, first, attempt, treeOf }) => {
       const specPath = path.join(sourceDir, 'app-spec.json');
       const erroneous = clone(first);
       erroneous.pages.push({ ...clone(erroneous.pages.find((p) => p.pageId === OVERVIEW_ID)), key: 'work-order' });
@@ -647,9 +631,8 @@ test('an earlier spec that gives one key to two pages is refused without touchin
       assert.strictEqual(refused.result.ok, false, 'the download does not guess which page owns `work-order`');
       assert.strictEqual(refused.result.code, 'page-keys-ambiguous');
       assert.ok(refused.result.error.includes('--reset-page-keys'), refused.result.error);
-      // The command line gives the same answer, in the JSON a caller reads, and the folder is as it was.
-      const cli = await runCli();
-      assert.deepStrictEqual(cli.emitted.map((e) => [e.ok, e.payload.code, e.payload.pages.map((p) => p.name)]), [[false, 'page-keys-ambiguous', ['Work Order', 'Work_Order']]]);
+      // The command line prints the same answer in the JSON a caller reads (download-page-keys.test.js); the folder is as it was.
+      assert.deepStrictEqual(refused.result.pages.map((p) => p.name), ['Work Order', 'Work_Order']);
       assert.deepStrictEqual(treeOf(sourceDir), untouched, 'a refused download changes nothing in the working folder');
 
       // The explicit way on: fresh keys for the two pages, by page id, and the download says so. (That is the one way left to exchange what they hold.)

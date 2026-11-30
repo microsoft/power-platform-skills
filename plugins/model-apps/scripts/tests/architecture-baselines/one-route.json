@@ -7,7 +7,6 @@
       "scripts/build-model-app.js ambient-build-host": 1,
       "scripts/build-model-app.js selectBuildHost": 2,
       "scripts/build-model-app.js route: 'ambient'": 1,
-      "scripts/download-model-app.js legacyRead": 1,
       "scripts/host/ambient-build-host.js makeAmbientBuild": 3,
       "scripts/host/ambient-build-host.js route: 'ambient'": 1,
       "scripts/host/ambient-build-host.js ambientBuildHost": 2,

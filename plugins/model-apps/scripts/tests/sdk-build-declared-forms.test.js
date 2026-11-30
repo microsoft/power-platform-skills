@@ -1,5 +1,4 @@
 'use strict';
-// `legacyRead: true`: main runs the older read, which no product path takes any more (--include-managed reads through app.read too), so these tests can hand doubles of its parts. The command line's own route is recorded by download-oracle.test.js and download-oracle-managed.test.js.
 // Declared form layouts (forms[].reconcile: "declared") wired into the build: the spec gate, the forms phase's dispatch to the
 // managed form helper (lib/form-layout-reconcile.js reconcileDeclaredForm), the halt it is given, the per-table publish the
 // managed publisher owes, and the CLI's typed `publication-risk:<scopeKey>/<dispatch>` acceptance after a publish whose answer was lost.
@@ -8,6 +7,8 @@
 // The build path is behind lib/declared-features.js; each test that needs it switches it on and back.
 
 const test = require('node:test');
+// First: the managed download's seam must be in place before anything loads the engine's operations (helpers/managed-download.js).
+const { managedDownload } = require('./helpers/managed-download.js');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -21,7 +22,6 @@ const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
 const { buildModelApp, authorizationKeys, haltDisplay, reportMainFailure } = require('../build-model-app.js');
 const { readerFor, isolatedReaderFor } = require('../verify-model-app.js');
-const { main: downloadMain } = require('../download-model-app.js');
 const { verifySpec } = require('../lib/verify-spec.js');
 const { readVerifyManifest } = require('../lib/declared-form-io.js');
 const { storeFileName } = require('../lib/managed-bindings.js');
@@ -819,34 +819,19 @@ test('verify still holds a plain Main form beside a declared one to the default 
   });
 });
 
-// download-model-app.js main with its side effects replaced: the download's SDK is a real one over the fake org (it answers the app's
-// unique name itself), and runDownload answers the spec a download of this app would hydrate (forms[] empty, as every download) and the
-// publisher it read (`publisher`: this app's own, verified, unless a test says otherwise).
+// The command line's download (download-model-app.js main) over the fake org (helpers/managed-download.js): the app's read answers the
+// spec a download of this app would hydrate (forms[] empty, as every download) and the publisher it read (`publisher`: this app's
+// own, verified, unless a test says otherwise). `validateAppSpec` in `extra` stands in for the downloaded spec's validation.
 async function download(org, out, argv, extra = {}, publisher = { prefix: 'contoso', resolved: true }) {
-  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(newDir()), instanceUrl: org.origin, httpClient: org.httpClient });
-  await sdk.initWorkspace();
-  const dl = Object.create(sdk);
-  dl.queryRecords = async (table, o) => (table === 'appmodule' ? [{ uniquename: APP }] : sdk.queryRecords(table, o));
   const downloaded = makeSpec({ declared: false });
   downloaded.forms = [];
-  const emitted = [];
-  const said = [];
-  let exited = null;
   const mark = org.calls.length;
-  await downloadMain({
-    argv: ['--env', org.origin, '--app', '00000000-0000-0000-0000-00000000a221', '--out', out, ...argv],
-    stderr: { write: (text) => { said.push(String(text)); return true; } },
-    exit: (code) => { exited = code; },
-    emitResult: (ok, payload) => emitted.push({ ok, payload }),
-    legacyRead: true,
-    preflightAuth: async () => ({ ok: true }),
-    makeDownloadSdk: async () => ({ sdk: dl, cleanup() {} }),
-    makeGenpageSdk: () => ({}),
-    runDownload: async () => ({ ok: true, spec: downloaded, pages: [], entities: ['contoso_item'], webResources: [], droppedSubareas: 0, droppedSubareaDetails: [], publisher }),
-    ...extra,
+  const { emitted, said, exited } = await managedDownload({
+    httpClient: org.httpClient, origin: org.origin, app: APP, appId: '00000000-0000-0000-0000-00000000a221', out, argv, ...extra,
+    read: () => ({ spec: downloaded, entities: ['contoso_item'], publisher }),
   });
   const specFile = path.join(out, 'app-spec.json');
-  return { emitted, said: said.join(''), exited, calls: org.calls.slice(mark), written: fs.existsSync(specFile) ? JSON.parse(fs.readFileSync(specFile, 'utf8')) : null };
+  return { emitted, said, exited, calls: org.calls.slice(mark), written: fs.existsSync(specFile) ? JSON.parse(fs.readFileSync(specFile, 'utf8')) : null };
 }
 const storeFileOf = (org, dir) => path.join(dir, storeFileName(environmentFingerprint(org.origin), APP, SOLUTION));
 
@@ -956,7 +941,7 @@ test('the explicit managed download refuses a handler library it cannot prove is
     const refusing = await download(org, newDir(), flags, {
       validateAppSpec: (s, o) => ((s.forms || []).length ? { ok: false, errors: ['forms: not in this download'], warnings: [] } : validateAppSpec(s, o)),
     });
-    assert.equal(refusing.emitted[0].ok, true);
+    assert.equal(refusing.emitted[0].ok, true, JSON.stringify(refusing.emitted) + refusing.said);
     assert.match(refusing.emitted[0].payload.managedForms.stale[0].reason, /does not validate in the downloaded spec/);
     assert.equal('managedFragments' in refusing.emitted[0].payload, false);
     assert.equal(refusing.written.webResources, undefined, 'a library is committed only with its form');
@@ -1035,7 +1020,7 @@ test('the explicit managed download restores a proved declared form from the nam
     const refusing = await download(org, newDir(), flags, {
       validateAppSpec: (s, o) => ((s.forms || []).length ? { ok: false, errors: ['forms: not in this download'], warnings: [] } : validateAppSpec(s, o)),
     });
-    assert.equal(refusing.emitted[0].ok, true);
+    assert.equal(refusing.emitted[0].ok, true, JSON.stringify(refusing.emitted) + refusing.said);
     assert.match(refusing.emitted[0].payload.managedForms.stale[0].reason, /does not validate in the downloaded spec \(forms: not in this download\)/);
     assert.deepEqual(refusing.written.forms, []);
   });

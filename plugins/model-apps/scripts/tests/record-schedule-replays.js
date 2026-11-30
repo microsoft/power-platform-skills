@@ -59,12 +59,9 @@ const inOrder = new Map();
 async function recordSet(set, family) {
   const pending = [];
   const problems = [];
-  // The older read, which no product path takes any more: the recordings are of it, and moving them to app.read would move bytes
-  // inside the staging folder, so they stay. schedule-replay-command-line.test.js
-  // holds the command line's own route, app.read, to them (helpers/replay-set-tests.js names the one difference it is allowed).
+  // Every download is the command line's own, app.read: the recordings are of the route a maker runs.
   await runSet(set, {
     family,
-    legacyRead: true,
     onPhase: (phase, result, recorded) => {
       if (result.unexpected.length) problems.push(`${phase}: the fake saw ${result.unexpected.length} request(s) it does not model, first ${JSON.stringify(result.unexpected[0]).slice(0, 200)}`);
       if (!recorded) return;

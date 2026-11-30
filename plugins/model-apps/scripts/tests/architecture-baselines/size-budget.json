@@ -16,7 +16,6 @@
       "scripts/apps.js": 748,
       "scripts/build-model-app.js": 2276,
       "scripts/configuration-recovery.js": 620,
-      "scripts/download-model-app.js": 696,
       "scripts/genpage-upload.js": 1043,
       "scripts/genpage.js": 629,
       "scripts/host/node/records.js": 619,

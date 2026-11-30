@@ -16,7 +16,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { ORG, recordDownload, hostAnswering, runInNode, byIdOrder } = require('./helpers/app-read-replay.js');
+const { ORG, recordDownload, hostAnswering, runInNode } = require('./helpers/app-read-replay.js');
 const { createAzTokenSource } = require('../lib/engine-node-tokens.js');
 const { createNodeStaging } = require('../host/node/staging.js');
 
@@ -99,10 +99,4 @@ test('a bearer echoed in the app description and a page reply is masked in the s
   for (const [where, text] of Object.entries(safe)) {
     for (const token of [NATIVE_TOKEN, ...NATIVE_TOKEN.split('.').filter((part) => part.length >= 24)]) assert.ok(!text.includes(token), `the token reached the ${where}`);
   }
-
-  // The command line's own route now runs app.read through the same host: under the same echoes it leaves the older read's bytes.
-  // It runs against a fresh environment, whose ids are new: each id is named by the order it first appears in, in both downloads.
-  const switched = await recordDownload({ root: makeTempDir('app-read-masking-switched-'), guessedPage: false, rewrite: echoBearer, download: { legacyRead: false } });
-  assert.equal(switched.sent.filter((x) => x.replyBody.toString('utf8').includes(cliBearer)).length, 2);
-  assert.deepEqual(byIdOrder(switched.files), byIdOrder(cli));
 });

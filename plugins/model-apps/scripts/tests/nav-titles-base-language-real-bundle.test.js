@@ -1,5 +1,4 @@
 'use strict';
-// `legacyRead: true`: main runs the older read, which no product path takes any more (--include-managed reads through app.read too), so these tests can hand doubles of its parts. The command line's own route is recorded by download-oracle.test.js and download-oracle-managed.test.js.
 // REAL-BUNDLE tests for an environment whose base language is not 1033: its navigation titles in a download, and in the rebuild of what the download wrote.
 //
 // Reported on a Spanish-only environment (base language 3082, no other language provisioned): a download wrote an empty `label` / `title` for every area, group and
@@ -7,19 +6,18 @@
 // title is the `<Title LCID="…">` whose LCID is that language, and "" when it has none. The download built its SDK with no language, which is 1033 — a language the
 // environment does not hold — so every title read as "", and the build, which does pass the environment's language, then took that "" for the author's wish to have no title.
 //
-// These drive the real bundle over a fake Dataverse (helpers/app-sitemap-org.js), the real `makeDownloadSdk`, `hydrateSpec`, `appDef` and `adoptLiveSitemap`, and read the
-// sitemap XML the SDK actually writes.
+// These drive the download as the command line runs it (`main`, reading through the engine's session) and the real bundle's rebuild (`appDef`, `adoptLiveSitemap`)
+// over a fake Dataverse (helpers/app-sitemap-org.js), and read the spec the download writes and the sitemap XML the SDK actually writes.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { makeDownloadSdk, main } = require('../download-model-app.js');
-const { hydrateSpec } = require('./helpers/node-read.js');
+const { main } = require('../download-model-app.js');
 const { appDef } = require('../lib/sdk-build.js');
 const { adoptLiveSitemap, describeSitemapNotes, chromeByTargetKey } = require('../../engine/features/app/sitemap-merge.js');
-const { createSitemapOrg, createSdk, sitemapXml, titles, json, ENV, APP_ID, APP_UNIQUE, DASH } = require('./helpers/app-sitemap-org.js');
+const { createSitemapOrg, createSdk, sitemapXml, titles, ENV, APP_ID, APP_UNIQUE, DASH } = require('./helpers/app-sitemap-org.js');
 
 const DASHBOARD_NAME = 'Case overview';
 const CREATED = { dashboards: { [DASHBOARD_NAME]: DASH } };
@@ -45,23 +43,24 @@ function heldTitles(xml) {
   };
 }
 
-// What a download reads of the app: the SDK as `makeDownloadSdk` makes it, then the App Spec's navigation `hydrateSpec` writes from it.
-async function download(org, deps = {}) {
-  const made = await makeDownloadSdk(ENV, { httpClient: org.httpClient, ...deps });
-  try {
-    const app = await made.sdk.fetchArtifact('app', APP_ID);
-    const spec = await hydrateSpec({
-      app: async () => ({ ...app, uniquename: APP_UNIQUE }),
-      pages: async () => [],
-      entities: async () => [],
-      webResources: async () => [],
-      solution: async () => ({ uniqueName: 'ContosoCases', publisherPrefix: 'contoso' }),
-      dashboards: async () => [{ id: DASH, name: DASHBOARD_NAME, tiles: [] }],
-    });
-    return { app, spec, shell: spec.appShell, languageUnresolved: made.languageUnresolved };
-  } finally {
-    made.cleanup();
-  }
+// A download of the app as the command line runs it, over `org`: `disk` is a spec already in the output folder (an object, written as JSON; a string, as it is), `argv` more flags.
+// Returns the spec it wrote, its navigation, and what it said; a download that wrote no spec is a failure of the test, with what it said.
+async function download(org, { disk, argv = [] } = {}) {
+  const outDir = tmp('nav-download-');
+  if (disk !== undefined) fs.writeFileSync(path.join(outDir, 'app-spec.json'), typeof disk === 'string' ? disk : JSON.stringify(disk));
+  const results = [];
+  const said = [];
+  await main({
+    argv: ['--env', ENV, '--app', APP_UNIQUE, '--out', outDir, ...argv],
+    stderr: { write: (text) => { said.push(String(text)); } },
+    exit: (code) => { said.push(`exit ${code}`); },
+    emitResult: (ok, payload) => results.push({ ok, payload }),
+    preflightAuth: async () => ({ ok: true }),
+    transport: { request: org.request, getToken: () => 'token', sleep: async () => {} },
+  });
+  assert.ok(results.length === 1 && results[0].ok, `the download wrote its spec: ${JSON.stringify(results)}\n${said.join('')}`);
+  const spec = JSON.parse(fs.readFileSync(path.join(outDir, 'app-spec.json'), 'utf8'));
+  return { spec, shell: spec.appShell, said: said.join('') };
 }
 const labels = (shell) => {
   const group = shell.areas[0].groups[0];
@@ -77,18 +76,18 @@ const BOTH = { area: { 1033: 'Work', 3082: 'Trabajo' }, group: { 1033: 'Cases', 
 
 test('REAL BUNDLE: a download of a Spanish-only environment writes the navigation titles it holds', async () => {
   const org = createSitemapOrg({ xml: sitemapXml(SPANISH), baseLanguage: 3082 });
-  const { shell, languageUnresolved } = await download(org);
+  const { shell } = await download(org);
   assert.deepStrictEqual(labels(shell), { area: 'Trabajo', group: 'Casos', entries: ['', 'Panel de casos'] });
   // The shape is the App Spec's own and carries no language: the table entry has no title of its own (the app shows the table's name), the dashboard entry names its dashboard.
   assert.deepStrictEqual(shell, { areas: [{ label: 'Trabajo', groups: [{ label: 'Casos', subAreas: [{ title: '', entity: 'contoso_case' }, { title: 'Panel de casos', dashboard: DASHBOARD_NAME }] }] }] });
-  assert.strictEqual(languageUnresolved, undefined, 'the language was read');
+  assert.strictEqual(asksForLanguage(org).length, 1, 'the language was read');
 });
 
 test('REAL BUNDLE: an English environment downloads exactly the titles it always did', async () => {
   const org = createSitemapOrg({ xml: sitemapXml(ENGLISH), baseLanguage: 1033 });
-  const { shell, languageUnresolved } = await download(org);
+  const { shell } = await download(org);
   assert.deepStrictEqual(shell, { areas: [{ label: 'Work', groups: [{ label: 'Cases', subAreas: [{ title: '', entity: 'contoso_case' }, { title: 'Case dashboard', dashboard: DASHBOARD_NAME }] }] }] });
-  assert.strictEqual(languageUnresolved, undefined);
+  assert.strictEqual(asksForLanguage(org).length, 1);
 });
 
 test('REAL BUNDLE: a download asks the environment for its base language once', async () => {
@@ -107,72 +106,42 @@ test('REAL BUNDLE: a bilingual environment downloads the titles in its base lang
 
 test('REAL BUNDLE: a language an author pinned in the spec on disk is the one the titles are read in, and the environment is not asked', async () => {
   const org = createSitemapOrg({ xml: sitemapXml({ area: { 1033: 'Work', 1036: 'Travail' }, group: { 1033: 'Cases', 1036: 'Dossiers' }, dashboard: { 1033: 'Dashboard', 1036: 'Tableau' } }), baseLanguage: 1033 });
-  const { shell } = await download(org, { authoredLanguageCode: 1036 });
+  const { shell } = await download(org, { disk: { languageCode: 1036 } });
   assert.deepStrictEqual(labels(shell), { area: 'Travail', group: 'Dossiers', entries: ['', 'Tableau'] });
   assert.deepStrictEqual(asksForLanguage(org), [], 'a rebuild resolves the pinned language before the environment\u2019s, so the download does too');
 });
 
 // A base language that cannot be read is no language: download-navigation-language.test.js holds what the download does then (it stops and writes nothing).
 
-// --- what `main` hands it ---------------------------------------------------------------------------------------------------------------------------------------
+// --- the language `main` reads in ------------------------------------------------------------------------------------------------------------------------------
 
-function mainDeps(outDir, seen, extraArgv = []) {
-  const stderr = [];
-  const results = [];
-  return {
-    stderr,
-    results,
-    deps: {
-      argv: ['--env', ENV, '--app', APP_UNIQUE, '--out', outDir, ...extraArgv],
-      stderr: { write: (text) => { stderr.push(String(text)); } },
-      emitResult: (ok, payload) => results.push({ ok, payload }),
-      legacyRead: true,
-      preflightAuth: async () => ({ ok: true }),
-      makeGenpageSdk: () => ({}),
-      makeDownloadSdk: async (env, passed) => {
-        seen.push(passed);
-        return { sdk: { queryRecords: async (_set, opts = {}) => (/uniquename eq/.test(opts.filter || '') ? [{ appmoduleid: APP_ID }] : [{ uniquename: APP_UNIQUE }]) }, cleanup() {} };
-      },
-      runDownload: async () => ({
-        ok: true,
-        spec: { schemaVersion: 2, solution: { uniqueName: 'ContosoCases', publisherPrefix: 'contoso' }, app: { name: 'Case Management', uniqueName: APP_UNIQUE }, entities: [], pages: [], appShell: { areas: [] } },
-        pages: [], entities: [], webResources: [], droppedSubareas: 0, droppedSubareaDetails: [], dashboardWarnings: [],
-      }),
-      validateAppSpec: () => ({ ok: true, warnings: [] }),
-    },
-  };
-}
-
-test('main hands the download SDK the language pinned in the spec already on disk, and the language it was given', async () => {
-  const outDir = tmp('nav-main-');
-  fs.writeFileSync(path.join(outDir, 'app-spec.json'), JSON.stringify({ languageCode: 3082 }));
-  const seen = [];
-  const { deps } = mainDeps(outDir, seen);
-  await main(deps);
-  assert.strictEqual(seen.length, 1);
-  assert.strictEqual(seen[0].authoredLanguageCode, 3082);
-  assert.strictEqual(seen[0].languageCode, undefined, 'no flag, no language of the operator\u2019s');
-  const flagged = [];
-  await main(mainDeps(tmp('nav-main-'), flagged, ['--language-code', '1036']).deps);
-  assert.strictEqual(flagged[0].languageCode, 1036);
-  assert.strictEqual(flagged[0].authoredLanguageCode, undefined);
+test('main reads the titles in the language pinned in the spec already on disk, or in the language it was given, and then does not ask the environment', async () => {
+  const pinnedOrg = createSitemapOrg({ xml: sitemapXml(BOTH), baseLanguage: 1033 });
+  const pinned = await download(pinnedOrg, { disk: { languageCode: 3082 } });
+  assert.deepStrictEqual(labels(pinned.shell), { area: 'Trabajo', group: 'Casos', entries: ['', 'Panel de casos'] }, 'the pin, not the base language');
+  assert.deepStrictEqual(asksForLanguage(pinnedOrg), []);
+  assert.strictEqual(pinned.spec.languageCode, 3082, 'and the spec keeps the pin');
+  const FRENCH = { area: { 1033: 'Work', 1036: 'Travail' }, group: { 1033: 'Cases', 1036: 'Dossiers' }, dashboard: { 1033: 'Dashboard', 1036: 'Tableau' } };
+  const flaggedOrg = createSitemapOrg({ xml: sitemapXml(FRENCH), baseLanguage: 1033 });
+  const flagged = await download(flaggedOrg, { argv: ['--language-code', '1036'] });
+  assert.deepStrictEqual(labels(flagged.shell), { area: 'Travail', group: 'Dossiers', entries: ['', 'Tableau'] }, 'the language it was given');
+  assert.deepStrictEqual(asksForLanguage(flaggedOrg), []);
+  assert.strictEqual('languageCode' in flagged.spec, false, 'a flag is no pin');
 });
 
-test('main pins no language for a spec that has none, an unreadable one, or one whose language is not an LCID', async () => {
-  for (const [what, write] of [
-    ['no spec on disk', () => {}],
-    ['a spec that is not JSON', (dir) => fs.writeFileSync(path.join(dir, 'app-spec.json'), '{ nope')],
-    ['a spec with no language', (dir) => fs.writeFileSync(path.join(dir, 'app-spec.json'), JSON.stringify({ app: {} }))],
-    ['a language that is no LCID', (dir) => fs.writeFileSync(path.join(dir, 'app-spec.json'), JSON.stringify({ languageCode: 'es-ES' }))],
+test('main pins no language for a spec that has none, an unreadable one, or one whose language is not an LCID: the base language is read', async () => {
+  for (const [what, disk] of [
+    ['no spec on disk', undefined],
+    ['a spec that is not JSON', '{ nope'],
+    ['a spec with no language', { app: {} }],
+    ['a language that is no LCID', { languageCode: 'es-ES' }],
   ]) {
-    const outDir = tmp('nav-main-');
-    write(outDir);
-    const seen = [];
-    const { deps, stderr } = mainDeps(outDir, seen);
-    await main(deps);
-    assert.strictEqual(seen.length, 1, what);
-    assert.strictEqual(seen[0].authoredLanguageCode, undefined, what);
-    assert.ok(!stderr.some((line) => /base language/.test(line)), `${what}: nothing is said about a language nobody asked about`);
+    const org = createSitemapOrg({ xml: sitemapXml(BOTH), baseLanguage: 3082 });
+    const { shell, spec, said } = await download(org, { disk });
+    assert.strictEqual(asksForLanguage(org).length, 1, what);
+    assert.deepStrictEqual(labels(shell), { area: 'Trabajo', group: 'Casos', entries: ['', 'Panel de casos'] }, what);
+    assert.strictEqual('languageCode' in spec, false, what);
+    assert.ok(!/base language/.test(said), `${what}: nothing is said about a language nobody asked about`);
   }
 });
 
