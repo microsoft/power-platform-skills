@@ -34,9 +34,10 @@
 // resolution of it (a duplicate in a listing, a row two steps find) is a no-op that reuses the first verdict (`handledIds`, "already
 // handled"). Since a survivor ends the run, the only repeat there can be is of a row already settled.
 //
-// Only a guarded handler's deletes are read here. No handler is guarded yet, so every result today is deleteStep's own reading,
-// unchanged, and nothing in this module opens a store or touches the workspace; these classes are fed once a handler's deletes become
-// conditional.
+// Only a guarded handler's deletes are read here. A handler is guarded only on an SDK whose remote deletes are themselves guarded
+// (engine/compat/push-result.js guardedDeletesOf; lib/sdk-teardown.js teardownHandlers): there, views, charts, forms, dashboards,
+// generative pages, command bars and roles are. On today's bundle none is, so every result is deleteStep's own reading, unchanged.
+// Nothing in this module opens a store or touches the workspace.
 //
 // The SDK's signals this reads (SDK commit ac96a6ebc8eb): a conditional delete answered 412 throws its VersionConflictError
 // (`code: 'VERSION_CONFLICT'`, also thrown when a command bar row was added or changed since it was read); a delete with no
@@ -160,8 +161,10 @@ const textOf = (err) => { try { return String((err && err.message) || err); } ca
 //                        survivor in the step finds it already settled; its failure is the step's (the run stops: stepFailedError)
 // A delete with no receipt is ABSENT once confirmAbsent proves the row gone, else unresolved. An error marked `failClosed` (a check
 // the delete depends on could not be made) is unresolved too. Neither the error nor the items are ever written to.
-// Returns { deletedIds, absentIds, skipped, skippedIds, handledIds, notAttemptedIds }: `skipped` entries { id, reason, cause?, detail? },
-// `handledIds` the ids already handled earlier in the run, `notAttemptedIds` the items after a survivor, which the step never sent.
+// Returns { deletedIds, absentIds, skipped, skippedIds, handledIds, notAttemptedIds, answeredAbsentIds? }: `skipped` entries { id, reason, cause?, detail? },
+// `handledIds` the ids already handled earlier in the run, `notAttemptedIds` the items after a survivor, which the step never sent, and
+// `answeredAbsentIds` (only when there are any) the absent ids whose delete ANSWERED — sent and not refused, then proven gone — which
+// the step reports as gone after its delete, not as a row it found nothing of.
 async function guardedDeleteStep(items, hooks) {
   const out = { deletedIds: [], absentIds: [], skipped: [], skippedIds: [], handledIds: [], notAttemptedIds: [] };
   const handled = hooks.handled instanceof Map ? hooks.handled : new Map();
@@ -190,6 +193,7 @@ async function guardedDeleteStep(items, hooks) {
     }
     if (verdict.list === 'skipped') { out.skipped.push(verdict.entry); continue; }
     (verdict.list === 'deleted' ? out.deletedIds : out.absentIds).push(item.id);
+    if (verdict.answered) (out.answeredAbsentIds = out.answeredAbsentIds || []).push(item.id);
     if (typeof hooks.afterDelete === 'function') await hooks.afterDelete(item, verdict.list);
   }
   out.skippedIds = out.skipped.map((s) => s.id);
@@ -216,7 +220,7 @@ async function attempt(item, hooks, read) {
     return { list: 'skipped', entry: { id: item.id, reason: verdict.outcome, cause: verdict.cause, ...(verdict.outcome === 'foreign' ? {} : { detail: textOf(err) }) } };
   }
   if (read(hooks.receipt, answer, item) === 'deleted') return { list: 'deleted' };
-  if (await proves(confirmAbsent)) return { list: 'absent' };
+  if (await proves(confirmAbsent)) return { list: 'absent', answered: true };
   return { list: 'skipped', entry: { id: item.id, reason: 'unresolved', cause: 'receipt-unproven' } };
 }
 

@@ -14,7 +14,7 @@
 //
 // Engine rules: no Node API, no `process`, no clock, no random source and no module state. The v2 bundle and a `parseUrl` (a WHATWG URL parser, which a bare V8 host does not have as a global) are injected by
 // the caller, so this file can be loaded in any host the SDK itself runs in.
-const { createPushResultAdapter } = require('./push-result.js');
+const { createPushResultAdapter, markGuardedDeletes } = require('./push-result.js');
 
 // Where each v1 method the plugin calls lives in v2, as the SDK's migration map places it (every one keeps its name).
 const PLACEMENT = {
@@ -550,7 +550,7 @@ function createCompatMakerSdkFactory(v2, { parseUrl } = {}) {
               : async (...args) => live(...args);
         }
       }
-      Object.defineProperty(sdk, CONNECTION, { value: over });
+      Object.defineProperty(sdk, CONNECTION, { value: over }); markGuardedDeletes(sdk, pushResults.typed); // push-result.js guardedDeletesOf
       return sdk;
     };
     // `sdk.withTransport(wrap)`: the same SDK, every request of which goes through `wrap(transport)` — the session's (v2

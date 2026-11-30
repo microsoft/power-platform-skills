@@ -24,6 +24,7 @@ const { configurationTeardownNotes } = require('../contract/configuration-artifa
 const { fieldSecurityTeardownNotes } = require('../contract/field-security-notes.js');
 const { pageNamesOf, createPageReaders } = require('../teardown/page-readers.js');
 const { previewTeardown } = require('../teardown/preview.js');
+const { guardedFlags } = require('../teardown/run-guard.js');
 
 module.exports = {
   id: 'app.teardown.plan',
@@ -56,12 +57,16 @@ module.exports = {
     const nothing = (message) => failure(CODES.OPERATION_FAILED, message, { outcome: 'nothing' });
     const records = { list: (prefix) => ports.records.list(prefix), read: (name) => ports.records.read(name) };
     const pageNames = pageNamesOf(spec);
-    const use = async (sessions, themes, bindApp, origin) => {
+    // `sdkFacts.guardedDeletes`: whether the SDK this session reads with deletes guarded (native-views.js). The command line's dry run
+    // judges its plan by its guarded handlers (lib/sdk-teardown.js teardownHandlers); this preview, handed no handlers, by the same
+    // kinds' flags (run-guard.js guardedFlags), so both plan one order — on such an SDK the page manifest moves after the last step.
+    const use = async (sessions, themes, bindApp, origin, sdkFacts) => {
       if (!bindApp({ uniqueName })) return { refusal: nothing(`app '${uniqueName}' is not the app the host opened this preview for, so nothing was read`) };
       const lines = [];
       const preview = await previewTeardown(spec, {
         sdk: sessions.app,
         readers: createPageReaders(records, { origin, appUniqueName: uniqueName, pageNames }),
+        handlers: guardedFlags(Boolean(sdkFacts && sdkFacts.guardedDeletes === true)),
         emit: (line) => lines.push({ phase: line.phase, n: line.n, total: line.total, label: line.label }),
       });
       return { preview, lines };
