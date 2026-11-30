@@ -135,3 +135,63 @@ test('explicit flags override an --input file for app.plan and app.verify, with 
   assert.strictEqual(verify.workspaceDir, newWs);
   assert.strictEqual(verify.env, ENV_URL);
 });
+
+// A malformed `options` in an --input file is refused as the engine refuses it (INVALID_INPUT), before any merge: spread into the
+// flags' object, `[]` became `{}`, and an empty options object is a LIVE plan — so the build would have run for an input it never took.
+test('an --input file whose options is not an object is refused before the plan delegate is called, flags or not', async (t) => {
+  const { runLines } = require('../modelapps.js');
+  const { createNodeEngine } = require('../host/engine-node-host.js');
+  const dir = workdir(t);
+  let delegated = 0;
+  const engine = createNodeEngine({ env: {}, legacy: { planBuild: async () => { delegated += 1; return { ok: true, payload: {} }; } } });
+  const spec = JSON.parse(fs.readFileSync(SAMPLE, 'utf8'));
+  for (const [name, options] of [['array', []], ['null', null], ['string', 'live']]) {
+    const file = path.join(dir, `bad-${name}.json`);
+    fs.writeFileSync(file, JSON.stringify({ spec, env: ENV_URL, workspaceDir: path.join(dir, 'ws'), options }));
+    for (const extra of [[], ['--env', ENV_URL], ['--spec', path.join(dir, 'app-spec.json')], ['--no-live-plan']]) {
+      const [envelope] = await runLines([['app.plan', '--input', file, ...extra]], { engine });
+      assert.strictEqual(envelope.ok, false, `${name} ${extra.join(' ')}`);
+      assert.strictEqual(envelope.error.code, 'INVALID_INPUT');
+      assert.match(envelope.error.message, new RegExp(`'options' must be an object, got ${name}`));
+    }
+  }
+  assert.strictEqual(delegated, 0, 'the build was never asked to plan');
+});
+
+// --spec beside a file that gives env, workspaceDir and languageCode only at the top: each value is resolved ONCE (flag > file > the
+// spec's default) and that one answer fills both levels. Before, the build got the file's workspace AND the spec folder's, and no
+// opts.env / opts.languageCode — and the command-state planner reads opts.env for the environment's origin.
+test('with --spec, a value the --input file gives only at the top reaches the build once, at both levels', async (t) => {
+  const { runLines } = require('../modelapps.js');
+  const { createNodeEngine } = require('../host/engine-node-host.js');
+  const dir = workdir(t);
+  let seen;
+  const engine = createNodeEngine({ env: {}, legacy: { planBuild: async (args) => { seen = args; return { ok: true, payload: {} }; } } });
+  const fileWs = path.join(dir, 'file-ws');
+  const file = path.join(dir, 'top.json');
+  fs.writeFileSync(file, JSON.stringify({ env: ENV_URL, workspaceDir: fileWs, languageCode: 1036, options: { livePlan: false } }));
+  const [envelope] = await runLines([['app.plan', '--input', file, '--spec', path.join(dir, 'app-spec.json')]], { engine });
+  assert.strictEqual(envelope.ok, true, envelope.error && envelope.error.message);
+  assert.strictEqual(seen.env, ENV_URL);
+  assert.strictEqual(seen.opts.env, ENV_URL);
+  assert.strictEqual(seen.workspaceDir, fileWs);
+  assert.strictEqual(seen.opts.workspaceDir, fileWs);
+  assert.strictEqual(seen.languageCode, 1036);
+  assert.strictEqual(seen.opts.languageCode, 1036);
+  assert.strictEqual(seen.opts.livePlan, false);
+  assert.strictEqual(seen.opts.profile, 'plan', 'the spec still fills what neither the file nor a flag gives');
+
+  // A value the file gives only inside options fills the top level too; a flag still outvotes the file.
+  fs.writeFileSync(file, JSON.stringify({ options: { env: 'https://old.crm.dynamics.com', workspaceDir: fileWs, livePlan: false } }));
+  await runLines([['app.plan', '--input', file, '--spec', path.join(dir, 'app-spec.json'), '--env', ENV_URL]], { engine });
+  assert.strictEqual(seen.env, ENV_URL);
+  assert.strictEqual(seen.opts.env, ENV_URL);
+  assert.strictEqual(seen.workspaceDir, fileWs);
+  assert.strictEqual(seen.opts.workspaceDir, fileWs);
+
+  // Neither file nor flag names a workspace: the spec folder's default fills both levels.
+  fs.writeFileSync(file, JSON.stringify({ env: ENV_URL, options: { livePlan: false } }));
+  await runLines([['app.plan', '--input', file, '--spec', path.join(dir, 'app-spec.json')]], { engine });
+  assert.strictEqual(seen.workspaceDir, path.join(dir, '.maker-workspace'));
+  assert.strictEqual(seen.opts.workspaceDir, path.join(dir, '.maker-workspace'));
+});

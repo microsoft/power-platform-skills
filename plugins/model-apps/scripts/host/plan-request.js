@@ -59,8 +59,20 @@ function planOptions(argv, flags, spec, specPath, env, workspaceDir, UsageError)
   };
 }
 
+// What the engine says of a value that is not a plain object ("got array", "got null", "got string").
+const kindOf = (v) => (v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v);
+// The values both levels of a plan's input carry: the engine reads the top level's into planBuild's arguments and the options' into
+// `opts` (the command-state planner reads opts.env for the environment's origin), so the two must always be the one answer.
+const COMMON_KEYS = ['env', 'workspaceDir', 'languageCode'];
+
 /** `input` (the --input file's values, the --spec spec already in it) → the app.plan input, layered as the header says. */
 function planRequest(input, { argv, flags, specPath, workspaceDir, UsageError }) {
+  // A malformed options is refused here, before it is merged: spread into an object, `[]` would become `{}` — a LIVE plan — and the
+  // engine would never see what the file said. The message is the engine's own, as an unmerged input got it before.
+  if (Object.prototype.hasOwnProperty.call(input, 'options')) {
+    const given = input.options;
+    if (given === null || typeof given !== 'object' || Array.isArray(given)) throw new UsageError(`'options' must be an object, got ${kindOf(given)}`);
+  }
   const { options: fileOptions, ...file } = input;
   if (specPath) file.spec = require('../lib/app-spec.js').migrateAppSpec(file.spec);
   const languageFlag = readAliasedFlag(flags, 'language-code', 'languageCode');
@@ -70,13 +82,24 @@ function planRequest(input, { argv, flags, specPath, workspaceDir, UsageError })
   const planned = specPath || languageFlag !== undefined || authorizes || phased
     ? planOptions(argv, flags, file.spec, specPath, flags.env, workspaceDir, UsageError)
     : undefined;
-  const base = specPath ? { env: flags.env, workspaceDir, languageCode: planned.languageCode, options: planned.options } : {};
-  const request = { ...base, ...file };
-  const options = base.options || fileOptions ? { ...base.options, ...fileOptions } : {};
-  const both = (key, value) => { request[key] = value; options[key] = value; };
-  if (flags.env !== undefined) both('env', flags.env);
-  if (flags.workspace !== undefined) both('workspaceDir', workspaceDir);
-  if (languageFlag !== undefined) both('languageCode', planned.languageCode);
+  const request = specPath ? { options: planned.options, ...file } : { ...file };
+  const options = specPath || fileOptions ? { ...(specPath ? planned.options : {}), ...fileOptions } : {};
+  // Each common value is decided ONCE, in precedence order — the explicit flag, then the file (its top level, then its options), then
+  // the spec's default (only with --spec) — and that one answer is written at both levels. Resolving the levels separately let a
+  // file's top-level workspace stand beside the spec folder's in options, and left opts.env empty while the top level named one.
+  const fileValue = (key) => (file[key] !== undefined ? file[key] : fileOptions ? fileOptions[key] : undefined);
+  const flagValue = { env: flags.env, workspaceDir: flags.workspace !== undefined ? workspaceDir : undefined, languageCode: languageFlag !== undefined ? planned.languageCode : undefined };
+  const specDefault = specPath ? { env: flags.env, workspaceDir, languageCode: planned.languageCode } : {};
+  // A file that gives no options keeps none unless a flag sets one: an options object made from its top level alone would turn the
+  // engine's refusal of an input without options into a live plan.
+  const hasOptions = Boolean(specPath || fileOptions);
+  for (const key of COMMON_KEYS) {
+    const fromFlag = flagValue[key] !== undefined;
+    const value = fromFlag ? flagValue[key] : fileValue(key) !== undefined ? fileValue(key) : specDefault[key];
+    if (value === undefined) continue;
+    request[key] = value;
+    if (hasOptions || fromFlag) options[key] = value;
+  }
   if (flags['no-live-plan'] === true) options.livePlan = false;
   if (phased) options.phases = planned.options.phases;
   if (authorizes) {
@@ -84,7 +107,7 @@ function planRequest(input, { argv, flags, specPath, workspaceDir, UsageError })
     for (const key of AUTHORIZATION_KEYS) if (key in planned.options) options[key] = planned.options[key];
   }
   // A file without options and a command line that sets none: the input stays as the file gave it, with no empty `options` added.
-  if (base.options || fileOptions || Object.keys(options).length) request.options = options;
+  if (specPath || fileOptions || Object.keys(options).length) request.options = options;
   return request;
 }
 
