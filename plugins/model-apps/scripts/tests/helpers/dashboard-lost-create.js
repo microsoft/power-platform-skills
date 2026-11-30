@@ -33,7 +33,7 @@ const rootRead = (req) => (req.method === 'GET' ? (/\/systemforms\(([0-9a-f-]{36
 function answers(orgOf, { lose = false, deliver = true, row = null } = {}) {
   let cut = !lose;
   return async (req, text, route) => {
-    if (req.method === 'GET' && /\/RetrieveProvisionedLanguages$/.test(req.url)) return json(200, { RetrieveProvisionedLanguages: [1033] });
+    if (req.method === 'GET' && /\/RetrieveProvisionedLanguages(\(\))?$/.test(req.url)) return json(200, { RetrieveProvisionedLanguages: [1033] });
     const id = rootRead(req);
     if (id && row) { const own = row(id.toLowerCase(), req); if (own) return own; }
     if (cut || !isCreate(req)) return null;
