@@ -44,6 +44,22 @@ test('merges per-call headers (solution + If-Match) and keeps caller Content-Typ
   assert.strictEqual(calls[0].headers['If-Match'], 'W/"7"');
 });
 
+// HTTP header names are case-insensitive, and the socket keeps ONE value for a name a request carries in two casings (Node's keeps the
+// last): a PATCH handed `If-Match: W/"1"` and `if-match: *` reaches the service as an unconditional write. So a request that names
+// one header twice with two values is refused before anything is sent, instead of letting key order pick its precondition.
+test('a request that names one header twice, in two casings with two values, is refused unsent; one casing of each is sent as it came', async () => {
+  for (const headers of [{ 'If-Match': 'W/"1"', 'if-match': '*' }, { 'If-None-Match': '*', 'IF-NONE-MATCH': 'W/"2"' }, { 'MSCRM.SolutionUniqueName': 'A', 'mscrm.solutionuniquename': 'B' }]) {
+    const { request, calls } = fakeTransport({ statusCode: 204, headers: {}, body: '' });
+    const http = createAzHttpClient('https://org.crm.dynamics.com', { getToken: () => 'TOK', request });
+    await assert.rejects(http.patch('https://org.crm.dynamics.com/x', { a: 1 }, { headers }), /names the header .+ more than once/, JSON.stringify(headers));
+    assert.strictEqual(calls.length, 0, `${JSON.stringify(headers)}: nothing sent`);
+  }
+  const { request, calls } = fakeTransport({ statusCode: 204, headers: {}, body: '' });
+  const http = createAzHttpClient('https://org.crm.dynamics.com', { getToken: () => 'TOK', request });
+  await http.patch('https://org.crm.dynamics.com/x', { a: 1 }, { headers: { 'if-match': 'W/"1"', 'mscrm.solutionuniquename': 'A' } });
+  assert.deepStrictEqual(Object.keys(calls[0].headers).filter((k) => /^if-match$/i.test(k)).map((k) => calls[0].headers[k]), ['W/"1"']);
+});
+
 // A file's CONTENT (`…/filecontent/$value`) is bytes — a generative page's rows, an image — and the SDK takes it as bytes. Parsed as JSON, a page's
 // `config.json` came back as an object and the SDK refused every page read (GENPAGE_CONTENT_UNREADABLE, measured live); decoded as text, bytes that are not
 // UTF-8 would be corrupted. Any other read is parsed as before.

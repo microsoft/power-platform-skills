@@ -804,6 +804,25 @@ function createHttpClient(orgUrl, deps, options) {
    *   `bytes` returns the response body as the bytes it arrived as — never decoded — and sends a Uint8Array request body
    *   verbatim, with its Content-Length and the caller's Content-Type (a file's content, which is bytes, not JSON or text); `entered` the call's token (send-hooks.js `enter`) when its method asked for it before reading the URL.
    */
+  // A request is refused unsent when the caller names one header in two casings with two values (`If-Match: W/"1"` and `if-match: *`).
+  // HTTP header names are case-insensitive (RFC 9110 section 5.1, https://www.rfc-editor.org/rfc/rfc9110#section-5.1) and the socket keeps
+  // ONE value for them — Node's `setHeader` keeps the last — so that PATCH reaches the service as an unconditional write, while every
+  // check that reads the first spelling (the conditional test below, a workflow effect's precondition) saw the guarded one. Spellings
+  // that agree leave as they were given (the ambient route sends the caller's headers as given; an admission already folds them into
+  // one key). The headers the client sets itself are not judged: a caller's own `accept` or `content-type` replaces the default, as before.
+  // The built object is read, never the caller's again, so a caller's header getter runs no more often than it did.
+  const CLIENT_HEADERS = new Set(['authorization', 'accept', 'odata-maxversion', 'odata-version', 'content-type', 'content-length']);
+  function refuseDisagreeingSpellings(headers) {
+    const seen = new Map();
+    for (const name of Object.keys(headers)) {
+      const key = name.toLowerCase();
+      if (CLIENT_HEADERS.has(key)) continue;
+      const value = JSON.stringify(headers[name]);
+      if (seen.has(key) && seen.get(key) !== value) throw Object.assign(new Error(`a request was not sent: it names the header ${name} more than once, in different casings with different values, and only one of them would leave`), { code: 'header-repeated' });
+      seen.set(key, value);
+    }
+  }
+
   async function call(method, url, body, options, ctl = {}) {
     const entered = 'entered' in ctl ? ctl.entered : hooks.enter(options); const target = assertSameOrigin(url); // never attach the org's bearer token to a foreign origin
     const hasBody = body !== undefined && body !== null;
@@ -928,6 +947,7 @@ function createHttpClient(orgUrl, deps, options) {
         'OData-Version': '4.0',
         ...(admitted || (options && options.headers) || {}),
       };
+      refuseDisagreeingSpellings(headers);
       if (ctl.bytes) {
         // A file's content: the bytes as they are. `$value` answers the content, not JSON, so it is asked for as any type.
         if (!(admitted ? Object.keys(admitted).some((h) => h.toLowerCase() === 'accept') : options && options.headers && Object.keys(options.headers).some((h) => h.toLowerCase() === 'accept'))) headers.Accept = '*/*';
