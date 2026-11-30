@@ -58,9 +58,6 @@ const POLICY = {
   // A rerun that found the record of a view create an earlier run stopped, and cannot prove it may send that create again at its id (lib/ordinary-view-continuation.js):
   // a run again finds the same record, draft and row, and only the maker's check of that id changes them (lost-create-resend.test.js holds each refusal end to end).
   'view-continuation-refused': { kinds: ['never'] },
-  // A sample-row insert with no match key that an earlier build sent and never learned the outcome of (lib/sample-insert-outcome.js): a run again would insert the rows a
-  // second time, and only the maker's check of the table and removal of the workspace mark changes that. Held end to end beside the real SDK and retry loop.
-  'SAMPLE_DATA_OUTCOME_UNKNOWN': { kinds: ['never'], via: 'sample-insert-once-real-bundle.test.js' },
   'version-conflict': { kinds: ['never'] },
   'table-probe-inconclusive': { kinds: ['by-failure'] },
   // The table list the build falls back to, answered with a success that is no list of tables (engine/transport/collection-answers.js): a run again reads the same answer, and signing in

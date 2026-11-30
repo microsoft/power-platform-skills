@@ -16,8 +16,7 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { sha256 } = require('./hash.js');
 const { resolveAppSource } = require('./app-source-path.js');
-const { readPageOwnership, recordPageCreation, recordPagePending, recordPageVerdict, readPendingCreations, completePendingCreations, creationIds, environmentFingerprint, workspaceRoot } = require('./page-ownership-records.js');
-const { writeFileAtomic } = require('./apply-snapshot-store.js');
+const { readPageOwnership, recordPageCreation, recordPagePending, recordPageVerdict, readPendingCreations, completePendingCreations, creationIds } = require('./page-ownership-records.js');
 const { readPublishedPages, writePublishedPages, sameFileVersions } = require('./page-publish-records.js');
 const { leftOnDiskWarning } = require('../../engine/support/left-on-disk.js');
 const { authorizeFlag } = require('./cli-failure.js');
@@ -7352,34 +7351,17 @@ function publishStep(callInputs, attemptState) {
   return undefined;
 }
 
-// The file I/O of the sample-insert marks (lib/sample-insert-outcome.js keeps the rules): one file per mark at the workspace's root, beside
-// the page-ownership records, so the same workspace and the same reset clear both. A root that cannot be inspected is an error, never "no mark".
-function sampleInsertMarks(workspaceDir, environment) {
-  const find = (name) => {
-    const root = workspaceRoot(workspaceDir);
-    if (!root) return null;
-    const file = path.join(root, name);
-    try { fs.lstatSync(file); return file; } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
-  };
-  const write = (name, text) => { const file = path.join(workspaceRoot(workspaceDir, true), name); writeFileAtomic(file, text); return file; };
-  return { environmentFingerprint: environmentFingerprint(environment), find, write, remove: (file) => fs.rmSync(file, { force: true }) };
-}
-
 // The sample-data phase.
 async function sampleDataPhase(callInputs, attemptState) {
-  const { spec, sdk, sampleData, provision, has, apply, opts } = callInputs;
+  const { spec, sdk, sampleData, provision, has, opts } = callInputs;
   const { runner, result } = attemptState;
 
   // 3. Sample data (opt-in): topological, $parent -> @odata.bind on the lookup nav prop.
   {
     if (!has('data-model')) await refuseSeedIntoUnsecuredColumns({ runner, spec, provision });
-    // An apply's workspace and target, where a keyless sample insert is marked before it is sent (lib/sample-insert-outcome.js): a build that
-    // stops on, or crashes after, an insert it cannot prove did or did not run leaves the mark, and the next build there inserts no rows.
-    // A caller that names neither a workspace nor an app folder (a test double) has none, and keeps no mark rather than one in the working directory.
-    const marks = apply && opts.env && (opts.workspaceDir || opts.appDir) ? sampleInsertMarks(applyWorkspaceOf(opts), opts.env) : null;
     // The keyless inserts an earlier attempt of this invocation proved (build-model-app.js seededSamples): the whole-run retry does not send them again.
     const seeded = opts.seededSamples instanceof Map ? { done: opts.seededSamples, environment: opts.env || '' } : null;
-    const sd = await provisionSampleData({ sdk, provision, runner, spec, dataModel: attemptState.dataModel, marks, seeded });
+    const sd = await provisionSampleData({ sdk, provision, runner, spec, dataModel: attemptState.dataModel, seeded });
     Object.assign(result.created.records, sd.records);
   }
 }

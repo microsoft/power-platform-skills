@@ -1009,7 +1009,8 @@ function runSample(spec) {
   const warnings = [];
   process.stderr.write = (s) => { warnings.push(String(s)); return true; };
   const runner = makeRunner({ emit: () => {}, total: 1 });
-  const sdk = { seedRecordGraph: async () => ({ createdIds: { new_log: ['id1', 'id2'] } }) };
+  // Row ids as Dataverse answers them: a keyless insert is proved only by a valid id per row (lib/sample-insert-outcome.js).
+  const sdk = { seedRecordGraph: async () => ({ createdIds: { new_log: ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002'] } }) };
   const dataModel = { entities: { new_log: { logicalName: 'new_log', entitySetName: 'new_logs' } }, statusReasonValues: {} };
   return provisionSampleData({ sdk, provision: {}, runner, spec, dataModel })
     .then(() => warnings)
@@ -1146,7 +1147,7 @@ test('a sample-row insert answered by a gateway is sent once and stops the build
     assert.strictEqual(halt.code, 'SAMPLE_DATA_OUTCOME_UNKNOWN', `${what}`);
     assert.strictEqual(halt.retry, RETRY.NEVER, `${what}: the build's own retry does not send it again`);
     assert.match(halt.message, /2 sample row\(s\) for new_log/, `${what}: which rows`);
-    assert.match(halt.message, /may have been written/, `${what}: what may have happened`);
+    assert.match(halt.message, /may already be in the new_log table/, `${what}: what may have happened`);
     assert.match(halt.message, /'A', 'B'/, `${what}: the names to look for`);
     assert.match(halt.message, /new_name/, `${what}: how to check, by the key a re-run matches on`);
   }
@@ -1434,7 +1435,7 @@ test('requireSuccessfulPush distinguishes an already-exists collision from a ver
     (e) => {
       assert.strictEqual(e.name, 'BuildHalt');
       assert.strictEqual(e.code, 'already-exists');
-      assert.match(e.message, /To reset it, stop any other build or teardown using the \.maker-workspace directory \(or the --workspace one\), then delete everything in it except last-applied\.json, destructive-approval\.json, web-resource-unconfirmed\.\*\.json \(the durable ids needed to recover unconfirmed web-resource writes\), dashboard-creation\.\*\.json \(the ids of the dashboards an interrupted build created before they joined the solution\) and the page-ownership\.\*\.json records \(the receipts and pending records of the pages the app created: nothing else can find them\), and the ordinary-view-create\.\*\.json records together with the view draft each names \(views\/<id>\.json: a view create stopped with its outcome unknown, which the next build sends once at that same ID, or confirms by reads\), and the sample-insert-unresolved\.\*\.json marks \(a sample-row insert with no key whose outcome is unknown: delete one only once you have checked its table, as the build that stopped on it said\), and re-run the build to adopt the existing row\./, 'the halt must name the step that clears it, keeping the baseline, the approval record, the page and resource records and the kept view creates');
+      assert.match(e.message, /To reset it, stop any other build or teardown using the \.maker-workspace directory \(or the --workspace one\), then delete everything in it except last-applied\.json, destructive-approval\.json, web-resource-unconfirmed\.\*\.json \(the durable ids needed to recover unconfirmed web-resource writes\), dashboard-creation\.\*\.json \(the ids of the dashboards an interrupted build created before they joined the solution\) and the page-ownership\.\*\.json records \(the receipts and pending records of the pages the app created: nothing else can find them\), and the ordinary-view-create\.\*\.json records together with the view draft each names \(views\/<id>\.json: a view create stopped with its outcome unknown, which the next build sends once at that same ID, or confirms by reads\), and re-run the build to adopt the existing row\./, 'the halt must name the step that clears it, keeping the baseline, the approval record, the page and resource records and the kept view creates');
       assert.match(e.message, /halts here again/, 'and say why a plain re-run does not');
       assert.doesNotMatch(e.message, /re-download the app/);
       assert.doesNotMatch(e.message, /adopt it \(fetchArtifact\)/, 'a plain fetch adopts nothing here — it must not be prescribed');

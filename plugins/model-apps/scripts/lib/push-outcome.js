@@ -54,7 +54,7 @@ function sdkErrorOf(error, code, type) {
 
 // How an operator resets a workspace by hand, where the build cannot do it itself. Most of `.maker-workspace`
 // is state a re-run rebuilds — the SDK's copies are re-read from the environment, and without the
-// changed-only snapshot the next `--changed-only` run just does a full build — but seven kinds of file record
+// changed-only snapshot the next `--changed-only` run just does a full build — but six kinds of file record
 // things the environment cannot give back:
 //   - last-applied.json, what was last applied or downloaded: the baseline that keeps a nav change made in
 //     the designer from being reverted by a stale spec (AB#6726727);
@@ -75,12 +75,10 @@ function sdkErrorOf(error, code, type) {
 //   - ordinary-view-create.*.json, the id of an ordinary view create that stopped with its outcome unknown, and the SDK's draft at
 //     that id (views/<id>.json): the row may stand unpublished, where a lookup by name does not see it, so without both the next
 //     build creates a second view under a new id (lib/ordinary-view-continuation.js). --clear-workspace refuses while one is still owed.
-//   - sample-insert-unresolved.*.json, the mark of a bulk insert of sample rows that have no key, sent and never proved to have run or not
-//     (lib/sample-insert-outcome.js): without it the next build inserts the rows again, a second copy of any that were written.
 // And the changed-only snapshot can hold a RUNNING teardown's registration and a build's lease, which are
 // that run's guard against a concurrent one: deleting them under a live run removes it. Every remedy that
 // resets the workspace says exactly this.
-const RESET_WORKSPACE = 'stop any other build or teardown using the .maker-workspace directory (or the --workspace one), then delete everything in it except last-applied.json, destructive-approval.json, web-resource-unconfirmed.*.json (the durable ids needed to recover unconfirmed web-resource writes), dashboard-creation.*.json (the ids of the dashboards an interrupted build created before they joined the solution) and the page-ownership.*.json records (the receipts and pending records of the pages the app created: nothing else can find them), and the ordinary-view-create.*.json records together with the view draft each names (views/<id>.json: a view create stopped with its outcome unknown, which the next build sends once at that same ID, or confirms by reads), and the sample-insert-unresolved.*.json marks (a sample-row insert with no key whose outcome is unknown: delete one only once you have checked its table, as the build that stopped on it said)';
+const RESET_WORKSPACE = 'stop any other build or teardown using the .maker-workspace directory (or the --workspace one), then delete everything in it except last-applied.json, destructive-approval.json, web-resource-unconfirmed.*.json (the durable ids needed to recover unconfirmed web-resource writes), dashboard-creation.*.json (the ids of the dashboards an interrupted build created before they joined the solution) and the page-ownership.*.json records (the receipts and pending records of the pages the app created: nothing else can find them), and the ordinary-view-create.*.json records together with the view draft each names (views/<id>.json: a view create stopped with its outcome unknown, which the next build sends once at that same ID, or confirms by reads)';
 
 // Whether a push RESULT is a failure. The SDK reports some failures by value instead of throwing (see
 // requireSuccessfulPush below for which, and why both spellings of the commit flag are read). Shared so

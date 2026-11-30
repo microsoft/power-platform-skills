@@ -48,7 +48,7 @@ const { readOrgLanguageCode, readProvisionedLanguages } = require('./dataverse-a
 // The build's retry policy (see the header of retry-policy.js): every halt below says what a run again may do, decided where it is raised, and every failure this engine raises itself is made by
 // refusal() (deterministic) or serviceFailure() (the plugin's words around a failure of the service) — never a bare `new Error`, whose message the build's retry would read.
 const { RETRY, retryPolicyFor, refusal, serviceFailure, serviceCodeOf } = require('./retry-policy.js');
-const { sampleInsertStep, reuseSeededThisRun, refuseUnresolvedSampleInserts, isBulkInsertUrl } = require('./sample-insert-outcome.js'); // a sample insert is sent again only on proof the first did not run
+const { sampleInsertStep, reuseSeededThisRun, isBulkInsertUrl } = require('./sample-insert-outcome.js'); // a sample insert is sent again only on proof the first did not run
 // What the run's throttle budget says when it refuses a wait (the words of the build's own halt for it), for the step guard in makeRunner.
 const { waitDoesNotFit } = require('../../engine/transport/throttle-budget.js');
 const { BuildHalt } = require('./build-halt.js');
@@ -3383,10 +3383,9 @@ const countingWrites = (onWrite) => (transport) => {
   }
   return view;
 };
-async function provisionSampleData({ sdk, provision, runner, spec, dataModel, marks = null, seeded = null }) {
+async function provisionSampleData({ sdk, provision, runner, spec, dataModel, seeded = null }) {
   const result = { records: {} };
   const { entities, statusReasonValues } = dataModel;
-  refuseUnresolvedSampleInserts(marks, topoOrderEntities(spec).filter((e) => sampleRecordsFor(spec, e).length).map((e) => e.schemaName)); // a mark an earlier build left (`marks`, its workspace's) stops this one before any insert
 
   // entity-set resolver: fresh tables cached above; existing ones via fetchEntityMetadata.
   const entitySetFor = makeEntitySetResolver({ spec, entities, provision });
@@ -3408,7 +3407,7 @@ async function provisionSampleData({ sdk, provision, runner, spec, dataModel, ma
       }
       const group = buildSeedGroup({ spec, e, records, statusReasonValues });
       // Seeding is idempotent ONLY when a matchOn key is chosen (chooseMatchOn): without one the SDK inserts every row, so a re-run DUPLICATES the sample data, violating the
-      // build's "full rerun is safe" contract (an insert whose answer is lost is never re-sent: sampleInsertStep stops the build, and a keyless one leaves a mark the next build stops on). Warn — non-fatal, to stderr, as download-model-app
+      // build's "full rerun is safe" contract (an insert whose answer is lost is never re-sent: sampleInsertStep stops the build, and says a later build inserts keyless rows again). Warn — non-fatal, to stderr, as download-model-app
       // does — so the maker can add a single-column alternate key or unique <primary> values. Additive: the seed group, the create call and the halt path are unchanged.
       if (!group.matchOn && group.records.length > 0) {
         process.stderr.write(`WARNING: sample rows for ${e.schemaName} have no idempotency key (no single-column alternate key, and not every row has a non-empty ${e.primaryAttribute.schemaName}) — a re-run or a retried insert will DUPLICATE these ${group.records.length} row(s). Add a single-column alternate key or give every row a unique ${e.primaryAttribute.schemaName} value.\n`);
@@ -3423,7 +3422,7 @@ async function provisionSampleData({ sdk, provision, runner, spec, dataModel, ma
       });
 
       // One bulk insert of the rows at `indexes` (their primary names are the maker's words should its answer be lost); the view's count of inserts says whether a failure came after one left.
-      const { insert: seed } = sampleInsertStep(seeder, { table: e.schemaName, matchOn: group.matchOn, marks, warn: (m) => process.stderr.write(m), rowNames: records.map((r) => r && r[e.primaryAttribute.schemaName]), bulkSends: () => (seeder !== sdk ? bulkSends : null), seeded, ids: () => createdIds[e.schemaName.toLowerCase()] });
+      const { insert: seed } = sampleInsertStep(seeder, { table: e.schemaName, matchOn: group.matchOn, rowNames: records.map((r) => r && r[e.primaryAttribute.schemaName]), bulkSends: () => (seeder !== sdk ? bulkSends : null), seeded, ids: () => createdIds[e.schemaName.toLowerCase()] });
       if (waves.length === 1) {
         const { createdIds: made } = await seed(group, { entitySetFor, createdIds }, waves[0]);
         Object.assign(createdIds, made);
