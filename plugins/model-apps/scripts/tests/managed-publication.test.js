@@ -395,6 +395,29 @@ test('a publish that was sent fails closed when its settlement is not recorded: 
   assert.equal(d.wire.publishes('account').length, 1);
 });
 
+test('a table publish the customization lock refused names the lock in its stop; it is sent once, and a 503 keeps its words', async () => {
+  // Measured live: a PublishXml answered 429 0x80071151 "Cannot start … [Publish] because there is another [EntityCustomization] running" stopped as
+  // "failed and may still complete" with nothing to say it was the lock. It stays unconfirmed — a publish the lock refused has been measured to take
+  // effect later (engine/transport/http-client.js, publishOnce) — so it is not sent again; the stop only says what refused it.
+  const lock = { error: { code: '0x80071151', message: 'Cannot start the requested operation [Publish] because there is another [EntityCustomization] running at this moment. Use Solution History for more details.' } };
+  for (const [answer, says] of [
+    [{ statusCode: 429, body: lock }, /^the publish of managed form "account\/main" failed \(the customization lock was held: HTTP 429 0x80071151, another \[EntityCustomization\] was running\) and may still complete; /],
+    [{ statusCode: 503, body: { error: { code: '0x80040216', message: 'gateway' } } }, /^the publish of managed form "account\/main" failed and may still complete; /],
+  ]) {
+    const s = await setup();
+    committedForm(s, { id: MAIN, key: 'account/main', publishedXml: '<form v="1"/>', savedXml: '<form v="2"/>' });
+    s.wire.script((e) => /PublishXml/.test(e.path), answer);
+    // The build's own table publisher (lib/managed-scope-publisher.js), which is what sent the live publish.
+    const publisher = require('../lib/managed-scope-publisher.js').createManagedTablePublisher({ store: s.store, barrier: s.barrier, client: s.sdk.dataverse, halt });
+    s.barrier.route('account', 'test');
+    const halted = await publisher.flush(['account']).then(() => null, (e) => e);
+    const stop = require('../lib/retry-policy.js').causeChain(halted).filter((e) => e.code === 'managed-publication-unconfirmed').pop();
+    assert.ok(stop, String(halted && halted.message));
+    assert.match(stop.message, says);
+    assert.equal(s.wire.publishes('account').length, 1, 'sent once');
+  }
+});
+
 test('a pre-send read of the layers that fails or answers no proof withholds the table for the run: nothing is sent and no sibling publishes it', async () => {
   for (const form of [async () => { throw new Error('socket hang up'); }, async () => ({ savedSha256: H('9') })]) {
     const s = await setup();

@@ -572,7 +572,9 @@ for (const kind of ['rule', 'bpf']) {
     const wire = createWorkflowWire();
     const r = await todayBuild(as, { wire, dir: makeTempDir('wf-today-compile-'), sdkOf });
     assert.match(stopOf(r), /the declaration could not be compiled/);
-    assert.deepEqual(calls, ['diffArtifact', 'queryRecords', 'queryRecords', 'compile throws', 'diffArtifact'], 'checked, read, compiled, then inspected again');
+    // A new flow also reads whether another flow holds its backing table (new_<name>) before it is staged.
+    const reads = kind === 'bpf' ? ['queryRecords', 'queryRecords', 'queryRecords'] : ['queryRecords', 'queryRecords'];
+    assert.deepEqual(calls, ['diffArtifact', ...reads, 'compile throws', 'diffArtifact'], 'checked, read, compiled, then inspected again');
     assert.deepEqual(wire.log.filter((e) => e.method !== 'GET').map(lineOf), [], 'nothing is written');
   });
 }

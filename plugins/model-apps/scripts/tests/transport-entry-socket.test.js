@@ -410,7 +410,9 @@ test('every recorded entry script sends its Dataverse requests on the adapter: i
     await Promise.all(Array.from({ length: 6 }, async () => { while (work.length) await work.shift()(); }));
     assert.deepEqual(offending, []);
     process.stdout.write(`# sweep reached ${reached.size} of ${entries.size}: ${[...reached].sort().join(', ')}; not: ${[...entries].filter((n) => !reached.has(n)).sort().join(', ')}\n`);
-    for (const name of ['build-model-app', 'verify-model-app', 'download-model-app', 'teardown-model-app']) assert.ok(reached.has(name), `${name} got as far as sending`);
+    // The lifecycle trails' four drivers, and the connection reference, whose client is the standalone read session (host/standalone-read.js)
+    // verify's is: each must have reached the environment on the adapter.
+    for (const name of ['build-model-app', 'verify-model-app', 'download-model-app', 'teardown-model-app', 'create-connection-reference']) assert.ok(reached.has(name), `${name} got as far as sending`);
     assert.ok(reached.size >= SWEEP_FLOOR, `only ${reached.size} entry scripts got as far as sending`);
   } finally {
     await m.close();

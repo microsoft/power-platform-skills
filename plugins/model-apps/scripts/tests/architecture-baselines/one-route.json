@@ -7,8 +7,6 @@
       "scripts/build-model-app.js ambient-build-host": 1,
       "scripts/build-model-app.js selectBuildHost": 2,
       "scripts/build-model-app.js route: 'ambient'": 1,
-      "scripts/create-connection-reference.js ambientPorts": 2,
-      "scripts/create-connection-reference.js ambient-ports": 1,
       "scripts/download-model-app.js legacyRead": 1,
       "scripts/host/ambient-build-host.js makeAmbientBuild": 3,
       "scripts/host/ambient-build-host.js route: 'ambient'": 1,
@@ -18,8 +16,6 @@
       "scripts/host/app-read-download.js LEGACY_ONLY_SEAMS": 3,
       "scripts/host/build-host-select.js selectBuildHost": 2,
       "scripts/host/build-root-bases.js ambient-build-host": 1,
-      "scripts/verify-model-app.js ambientPorts": 2,
-      "scripts/verify-model-app.js ambient-ports": 1,
       "engine/bindings.js legacyRead": 2
     },
     "construction": {
@@ -34,6 +30,7 @@
       "scripts/host/ambient-ports.js createAzHttpClient": 1,
       "scripts/host/build-root-bases.js createMakerSdk": 2,
       "scripts/host/engine-build-parts.js createMakerSdk": 1,
+      "scripts/host/standalone-read.js createAzHttpClient": 1,
       "scripts/lib/dashboard-recovery-workspace.js createMakerSdk": 1,
       "scripts/lib/genpage-sdk.js createMakerSdk": 1,
       "scripts/lib/ordinary-view-proof.js createMakerSdk": 1,

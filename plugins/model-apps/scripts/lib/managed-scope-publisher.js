@@ -29,6 +29,7 @@
 const { publishManagedScope } = require('./managed-feature-contract.js');
 const { classifyPersisted } = require('./managed-bindings.js');
 const { publishTablesXml } = require('./table-publish.js');
+const { withPublishAnswer } = require('./retry-policy.js');
 
 const lc = (s) => String(s == null ? '' : s).toLowerCase();
 
@@ -111,8 +112,9 @@ function createManagedTablePublisher({ store, barrier, client, halt, settle } = 
               // Never `definiteNoStart`: an answer, or the lack of one, is not proof the publish never started.
               if (!wired) handed = true; // wired, only the permit's dispatch mark tells it (scoped), never this entry
               const words = typeof sayRefusal === 'function';
-              const r = words ? await publishTablesXml(client, [table], { facts: true }) : await publishTablesXml(client, [table]);
-              if (!r.ok) throw Object.assign(new Error((words ? sayRefusal(r) : r.reason) || `the publish of table ${table} was refused`), { code: 'publish-failed' });
+              // The answer's status and code ride on the error, unprinted, so the stop can say a customization lock refused it (lib/retry-policy.js lockRefusalText).
+              const r = await publishTablesXml(client, [table], { facts: true });
+              if (!r.ok) throw withPublishAnswer(Object.assign(new Error((words ? sayRefusal(r) : r.reason) || `the publish of table ${table} was refused`), { code: 'publish-failed' }), r.facts);
             }),
           }), () => { handed = true; });
         } catch (err) {
