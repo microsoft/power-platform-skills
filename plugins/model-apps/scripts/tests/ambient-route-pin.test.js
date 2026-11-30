@@ -146,3 +146,21 @@ test('a recording made on the product route is given no build preload, whatever 
     assert.deepStrictEqual(buildRoutePreloads(entry, buildRouteOf(header(entry, { route: 'product' }))), [], entry);
   }
 });
+
+test('a new recording is made only on the product route: a scenario module that does not name it is refused before anything runs', () => {
+  const { sourceOf, SCENARIOS } = require('./record-route-oracle.js');
+  // Without the refusal such a module's header would carry no source.route, buildRouteOf would answer undefined, and the recorder
+  // would run the build command line through the ambient host's preload — the route the product no longer has.
+  for (const mod of [{ entry: 'scripts/build-model-app.js' }, { entry: 'scripts/build-model-app.js', route: 'ambient' }, { entry: 'scripts/verify-model-app.js', route: '' }]) {
+    assert.throws(() => sourceOf(mod, {}, 'x'), /records only on the product route/, JSON.stringify(mod));
+  }
+  let scenarios = 0;
+  for (const operation of fs.readdirSync(SCENARIOS).filter((name) => fs.existsSync(path.join(SCENARIOS, name, 'scenarios.js')))) {
+    const mod = require(path.join(SCENARIOS, operation, 'scenarios.js'));
+    for (const scenario of Object.values(mod.scenarios)) {
+      assert.strictEqual(sourceOf(mod, scenario, 'x').route, 'product', operation);
+      scenarios += 1;
+    }
+  }
+  assert.ok(scenarios >= 120, `${scenarios} committed scenarios record on the product route`);
+});

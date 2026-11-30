@@ -882,7 +882,12 @@ test('the build recordings carry the gate boundary: screens before sends, pins, 
   // Every send of another method, at every attempt, is screened first by the publication barrier: a pin pass for that same
   // method and target (the gate line's `op` is the send's `op`) since its previous send, and a PublishXml also a publish pass.
   // A pass for another request gives no credit. The run has one publication authority: the page backend's change set and publish
-  // are screened like every other write.
+  // are screened like every other write. No pass is left over at the end: no publish pass in any recording, and no pin pass but
+  // one in managed-publish-throttled. There the PublishXml answered 429 is retried inside the engine: the retry's handoff screens
+  // the pin first (gates/gate-run.js), and only then the publish permit, already dispatched, short-circuits it with the engine's
+  // own 409 publication-withheld (gates/dispatch-facets.js) — no publish screen, no second send. That pin pass is the internal
+  // screen of a retry that never leaves, so it is the one pass no send consumes.
+  const LEFT_OVER = { 'managed-publish-throttled': ['POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml'] };
   let paired = 0;
   for (const name of kit.fixtureNames(path.join(ORACLE, 'build'))) {
     let pins = [];
@@ -897,6 +902,8 @@ test('the build recordings carry the gate boundary: screens before sends, pins, 
         paired += 1;
       }
     }
+    assert.deepEqual(publishes, [], `${name}: a publish pass no send consumed`);
+    assert.deepEqual(pins, LEFT_OVER[name] || [], `${name}: a pin pass no send consumed`);
   }
   assert.ok(paired >= 700, `${paired} writes paired with their own screen`);
 });

@@ -130,6 +130,15 @@ function unsettled(text) {
     .map((l) => `a durable write under the run folder after the run printed its result: ${l.op} ${l.path}`);
 }
 
+// The header's source of a new recording. Only the product route is recorded: a scenario module that does not name it
+// (`route: 'product'`) is refused here, before anything runs, because a header without source.route makes buildRouteOf answer
+// undefined and the recorder would then run the build command line through the ambient host's preload — a route the product no
+// longer has. Replays still read buildRouteOf, so a committed recording is replayed exactly as its header says.
+function sourceOf(mod, scenario, sha) {
+  if (mod.route !== 'product') throw new Error(`the route oracle records only on the product route; the scenario module for ${mod.entry} must set route: 'product'`);
+  return { sha, entry: scenario.entry || mod.entry, level: scenario.level || 'command-line', ...(scenario.note ? { note: scenario.note } : {}), route: 'product' };
+}
+
 async function record(operation, name, opts, work) {
   const modulePath = path.join(SCENARIOS, operation, 'scenarios.js');
   const mod = require(modulePath);
@@ -141,7 +150,7 @@ async function record(operation, name, opts, work) {
     operation,
     scenario: name,
     summary: scenario.summary,
-    source: { sha: opts.sha, entry: scenario.entry || mod.entry, level: scenario.level || 'command-line', ...(scenario.note ? { note: scenario.note } : {}), ...(mod.route === 'product' ? { route: 'product' } : {}) },
+    source: sourceOf(mod, scenario, opts.sha),
     scope: recorder.SCOPE,
     replaySeed: REPLAY_SEED,
     inputs: {
@@ -250,4 +259,4 @@ if (require.main === module) {
   main().then((code) => { process.exitCode = code; }, (error) => { process.stderr.write(`${error && error.stack ? error.stack : error}\n`); process.exitCode = 2; });
 }
 
-module.exports = { parseArgs, brokenFacts, unsettled, readFixture, buildRouteOf, MAX_BYTES, SCENARIOS };
+module.exports = { parseArgs, brokenFacts, unsettled, readFixture, buildRouteOf, sourceOf, MAX_BYTES, SCENARIOS };
