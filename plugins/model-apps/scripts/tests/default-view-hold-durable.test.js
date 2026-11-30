@@ -83,3 +83,15 @@ test('a later teardown over a held workspace stops, not ok, before it resets, pu
   const words = `default-view reset of cnt_child was not started: the teardown stopped before its first step because view ${VIEW} may hold a write the workspace did not record. It is held in ${path.join(workspaceDir, 'default-view-holds.json')}: fetch the view with overwrite and review it, then remove the cnt_child entry from that file and run the teardown again`;
   assert.deepEqual([warned, result.warnings], [[words], [words]]);
 });
+
+// The engine route's own tests build against a loopback server (`http://127.0.0.1:<port>`), which no workspace record can be keyed by
+// (page-ownership-records.js environmentFingerprint refuses any origin that is not HTTPS). A workspace with no hold file holds nothing
+// whatever the environment is, so it is answered without the key; once a hold is kept, the key is required as before.
+test('a workspace with no hold file holds nothing for any environment; once one is kept, only an HTTPS origin can read it', async (t) => {
+  const workspaceDir = workspace(t);
+  const loopback = 'http://127.0.0.1:1';
+  assert.deepEqual(readDefaultViewHolds(workspaceDir, loopback), {});
+  assert.deepEqual(readDefaultViewHolds(path.join(workspaceDir, 'absent'), loopback), {});
+  defaultViewHolds({ workspaceDir, environment: ENV, apply: true }).record('account', [VIEW]);
+  assert.throws(() => readDefaultViewHolds(workspaceDir, loopback), /HTTPS environment origin/);
+});
