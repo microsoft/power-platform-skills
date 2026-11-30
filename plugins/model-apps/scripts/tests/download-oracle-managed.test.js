@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=recorded kind=golden
 // What the managed download (`--include-managed --managed-manifest <store>`) answers today, as its goldens hold it. The goldens were
 // recorded from the command line before its managed read moves onto the engine's app.read, and download-oracle.test.js replays every
 // case against them byte for byte; this file names the facts in them that the move must keep, so a re-recorded golden that loses one

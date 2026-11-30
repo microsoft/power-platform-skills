@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The build root's theme port. A lease's theme maker is handed `openNamed(name)`, which answers the theme run of one of the root's
 // two original SDK bases by its name ('provision' or 'sdk'), never by an SDK: the root keeps one run per base for its whole life,
 // so a later lease, a retry or the inline verify finds what an earlier lease learned. What a base learns stays its own, and the key

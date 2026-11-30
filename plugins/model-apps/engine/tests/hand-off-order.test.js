@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=gates layer=unit kind=pin
 // The ORDER of a gated session's physical hand-off, as it runs: every attempt (the first, a retry after a 503, the re-send
 // after a 401) makes both forms of its port call — the one the gate expects and the one the transport prepares: their header
 // form (request-form.js `requestHeaders`, `requestTarget`) and, for a text body, its bytes (utf8.js `encodeUtf8`) — BEFORE the

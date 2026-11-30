@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // The simple Node adapters (scripts/host/node/) held to the engine's port contracts: the shared conformance cases
 // (engine/tests/port-conformance/) for http, clock, entropy and cancel, run against them, and the Node-specific behaviour those
 // cases cannot reach from outside — the mapping of Node's error codes to the closed cause list, what is not-sent and what is

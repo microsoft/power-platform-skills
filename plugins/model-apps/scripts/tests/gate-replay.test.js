@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=gates layer=root kind=behaviour
 // A schedule replay drives the explicit gates' marks (helpers/schedule-replay.js mark): a workflow effect's dispatch mark is
 // a completion the replay holds, so the order of the mark against another completion — the scope's close, here — is the
 // schedule's, and each order replays exactly. And the replay's offers above a gate: a request a wrapper holds on a pending

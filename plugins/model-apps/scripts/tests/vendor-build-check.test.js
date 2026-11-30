@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=root kind=guard
 // THE VENDOR BUILD'S CHECK MODES (scripts/_vendor-build): rebuilding a given SDK commit and comparing it with what is committed.
 //
 // `build.js --v2 --from-src --commit <sha> --check` and `sdk-codes.js --check --commit <sha>` must answer "do the committed files

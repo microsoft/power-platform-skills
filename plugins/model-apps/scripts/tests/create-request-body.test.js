@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // The create body worked out without sending it (lib/create-request-body.js), over the REAL vendored SDK and a fake org.
 //
 // Today's route (no fifth argument) makes a throwaway SDK over the build's own connection: its bodies, its reads and its

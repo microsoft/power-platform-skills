@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // What the configuration writes refuse today, pinned before they are routed through a build's own ports.
 //
 // A protected environment variable whose definition landed but whose value the service refused is completed later by one

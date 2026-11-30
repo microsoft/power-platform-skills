@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // THE PUSH RESULT ADAPTER, OUTCOME BY OUTCOME (engine/compat/push-result.js).
 //
 // A newer SDK answers a push with a typed `outcome` (saved, adopted, unchanged, refused, failed, partial, unknown, and for a batch

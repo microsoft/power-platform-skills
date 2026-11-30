@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=gates layer=unit kind=behaviour
 
 // The workflow driver on the engine route: while a claimed apply runs (`within`), every effect record, note and send of the
 // attempt goes through the keyed facet the lease's runner handed that apply, and none through the store or port the driver was

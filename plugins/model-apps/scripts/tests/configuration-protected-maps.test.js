@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // The deployment bindings a build root's hookup cell hands a lease's protected port reach the port's guards as real Maps.
 //
 // lib/configuration-protected.js reads a binding only through `instanceof Map` (clearsValue, childVerdict, valueOwed): anything

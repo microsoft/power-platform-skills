@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=root kind=behaviour
 // The workflow activation's late send (engine/gates/epoch-grants.js, engine/gates/build-dispatch.js `window`), through the
 // physical port: once the attempt is `state-pending`, the strict exact-epoch hold refuses every write fenced by its window,
 // except its own `state` effect, still dispatching, sent through the lease's workflow port as a PATCH of its own row with

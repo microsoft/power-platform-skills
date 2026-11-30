@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=gates layer=unit kind=transition
 // The explicit request scope (engine/context/*) against the characterization of the ambient scopes
 // (scripts/tests/request-scope-characterization.test.js): the same scenarios, the same expected trails, with authority
 // carried by a scoped client instead of AsyncLocalStorage — once loaded normally and once inside a bare V8 context.

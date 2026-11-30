@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=root kind=behaviour
 // The Node adapter's evidence of each physical attempt (host/node-transport.js `evidencedEngineHttp`, host/node/http.js
 // `evidence`), as a write root (engine/gates/write-root.js) is composed over it: `accepted` once the port's send returned without
 // throwing, and `delivery` as far as the adapter knows it — 'flushed' once Node handed the request's last byte to the OS,

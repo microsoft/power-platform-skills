@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=guard
 // The modules that read back what a build wrote — verify, teardown, the settlement of declared rules and flows, and the restore of a
 // downloaded persona — share readers and projections with the build (the dashboard, form and role lookups, the view projection, the
 // business-rule and BPF filters, the BPF and persona-role mappings, mapLimit). They take them from the modules those live in, never

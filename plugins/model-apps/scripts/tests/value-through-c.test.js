@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=root kind=behaviour
 // A value-only completion (configuration-protected.js completeValueOnce) through a handed configuration port
 // (`ctx.configurationPort`, the port a build root composes in engine/gates/build-ports.js): the value is claimed through the
 // port, judged again from a fresh read, and its one POST is sent by the port's value write, inside the port's own

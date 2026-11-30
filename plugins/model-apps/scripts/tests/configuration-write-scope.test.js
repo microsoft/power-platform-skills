@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // A build may hand configuration-artifacts.js its own write scope on the context (`ctx.write`). Every configuration
 // write then runs inside that scope, once per write, called bare; a context without one keeps the ambient
 // `withConfigurationWrite` (build-producer-calls.test.js pins that route's lookup, receiver and promise turns).

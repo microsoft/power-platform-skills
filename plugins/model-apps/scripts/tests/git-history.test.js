@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=root kind=guard
 // helpers/git-history.js: the upgrade and downgrade tests skip only where the history does not hold the past release; any other
 // failure of git fails them, instead of skipping them as if the history were absent.
 const { test } = require('node:test');

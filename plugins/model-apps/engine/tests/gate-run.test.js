@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=gates layer=unit kind=behaviour
 // The per-run object of the explicit write gates (engine/gates/gate-run.js) driving the engine's own HTTP client: the
 // scopes it opens, the admission and the handoff fence each of its connections injects, the one-send protocol with marks
 // that answer a value or a promise, and the run's pending work, windows and late evidence — loaded normally and inside a

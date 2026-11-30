@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=pin
 // A lock on today's configuration create, on the route a build with no scope of its own takes (an ambient build and the standalone
 // writers): for each of the four kinds, the port the context holds is asked once per new row with today's descriptor and a work
 // function of three parameters, and the row is pushed by the context's own SDK inside the send-once write scope, reached from the

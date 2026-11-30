@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=unit kind=guard
 // engine/sdk-safe-codes.json pins the maker SDK's own table of safe error messages: the codes its toSafeError projects as
 // themselves (the rest become SDK_UNKNOWN_ERROR), each with the fixed message the SDK gives it. Under `diagnostics: 'safe'` the
 // engine takes the message for an SDK error from this pinned copy, never from the object toSafeError returned — so a substitute

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The build root assembles each lease's ports from six family makers. Each maker is asked once per lease, while the lease is
 // minted, with an input of its own; what it answers is checked against its family's column before the next maker is asked, and the
 // six checked ports are sealed as one fresh frozen bag. A maker is handed nothing that leads to the bag, another family's port, the

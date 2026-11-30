@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=transition
 // A LOST CREATE ON AN SDK THAT ANSWERS TYPED OUTCOMES (lib/push-outcome.js).
 //
 // Such an SDK answers a create whose outcome is unknown by value, and the push-result adapter (engine/compat/push-result.js) throws

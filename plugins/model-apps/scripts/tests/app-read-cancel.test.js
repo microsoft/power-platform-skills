@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=root kind=behaviour
 // CANCELLATION OWNS EVERY EFFECT of the registered app.read, at the boundaries a whole read crosses after its requests: a page file
 // staged, a staged file read back, the page parser loaded. The read is the recorded download's (helpers/app-read-replay.js), run
 // on the composed path — the engine in Node, its session root, gate view, checked transport and sending client, over the memory

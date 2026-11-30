@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=root kind=behaviour
 // THE FIRST FAULT WINS, on the composed path (the recorded command-line download replayed through the registered app.read in Node;
 // helpers/app-read-replay.js). A read the engine refuses faults the invocation's read session (engine/gates/session-fault.js):
 //   - a cancel that comes AFTER the fault does not replace it: the session root answers the fault, and the run fails with its code,

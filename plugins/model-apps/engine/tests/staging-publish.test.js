@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // engine/read/staging-publish.js: the engine's side of a staging session — bounds counted before a write is handed over, the commit
 // dispatched once and judged against the steps due, and what it says kept across a cancellation. Each case is judged by what the
 // maker's folder shows (the memory host's published state), not only by the publication answered.

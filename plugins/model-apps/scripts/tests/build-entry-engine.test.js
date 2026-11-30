@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=entry kind=behaviour
 // What the engine route owes a maker's run when it is reached from the real entry (main(), runBuildCommand) on the engine route, with
 // the real body (lib/sdk-build.js) on the production root and its production parts over an in-memory socket
 // (helpers/engine-entry-route.js). Each test names the behaviour the route keeps at the entry, where the root's own tests pin it on

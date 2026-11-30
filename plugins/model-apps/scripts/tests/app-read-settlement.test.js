@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=root kind=behaviour
 // WHAT A PUBLICATION DID SURVIVES THE SETTLEMENT of app.read. Once the staging commit was dispatched, no answer the engine gives —
 // the operation's own failure, a throw it settles, a warning or result it refuses as not plain data, the fixed envelope it falls back
 // on — may say the run "changed nothing", and each carries the publication's facts (`error.publication`: its state, the confirmed

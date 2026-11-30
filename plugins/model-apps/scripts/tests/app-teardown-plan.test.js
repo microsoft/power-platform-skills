@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=unit kind=behaviour
 // The teardown plan's Node host shim (scripts/host/app-teardown-plan.js) on what the spawned pairs cannot reach: a host that throws
 // while it composes the run still answers a FAILED PREVIEW — never a rejected promise the command line would print bare, and never
 // the older plan in its place — and an --env that is no Dataverse origin is refused as the older client refused it.

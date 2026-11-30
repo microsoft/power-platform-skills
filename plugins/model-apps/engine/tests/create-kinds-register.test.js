@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=unit kind=guard
 // The register of create kinds (engine/contract/create-kinds.json) accounts for every create call in the engine sources.
 //
 // A ratchet: the scan counts calls of the form `<receiver>.<method>(` in scripts/ (tests and the vendored bundle

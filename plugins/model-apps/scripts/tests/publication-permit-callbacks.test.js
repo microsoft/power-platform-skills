@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // The publish permit's callbacks (lib/publication-barrier.js withSendPermit): a refusal is sticky before `onRefused` is
 // told, and the permit is spent before `onDispatch` runs, so a callback that throws — its journal or report write failed
 // — and a caller that swallows that failure and publishes again can neither be told twice nor publish a second time.

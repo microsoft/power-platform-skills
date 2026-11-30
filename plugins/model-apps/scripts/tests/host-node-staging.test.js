@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // The Node host's staging port (scripts/host/node/staging.js): the conformance cases every host passes, over a real folder, and
 // what only a folder on disk can do — a link put in place of a folder the host made, a write that fails part way.
 const test = require('node:test');

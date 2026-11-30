@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=unit kind=behaviour
 // Self-test of the strict fake Web API (helpers/strict-web-api.js): it answers only what a test declared, consumes
 // expectations per resource in order, records exact bytes, and fails loudly on unexpected or missing I/O.
 

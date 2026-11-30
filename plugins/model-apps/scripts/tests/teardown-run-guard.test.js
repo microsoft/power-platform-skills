@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=root kind=behaviour
 // The run guard of a teardown (engine/teardown/run-guard.js): the stop rule — a protected or unresolved row this teardown owns ends the
 // run at the step that met it — holds by construction, because everything effectful the runner does goes through the guard, and the
 // guard runs nothing once it has recorded a survivor. Each case below is a way the rule was once broken at a call site the runner

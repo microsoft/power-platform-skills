@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=guard
 // THE VENDORED SDK'S ERROR-CODE TABLE, written by the vendor build from the SDK's SOURCE at the vendored commit
 // (scripts/_vendor-build/sdk-codes.js) to evals/model-apps/sdk/ — beside the plugin, not in it: nothing the plugin runs reads it, so
 // it is not part of what a marketplace install copies. It is checked against what the plugin pins and what the bundle does:

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=entry kind=behaviour
 // The root admits a plain dashboard's ordinary publish only for the very port and selection its claim was issued for, at the
 // switched entry (main() on the engine route, the real body over the production root; helpers/engine-entry-route.js).
 //

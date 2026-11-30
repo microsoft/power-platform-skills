@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // The edit terminal's exact route: a protected exact edit (the selected protected port edits the kind itself) on the engine route. The configuration
 // writer (configuration-artifacts.js) hands the lease's edit terminal (engine/gates/edit-writer.js `edits.run`) the item's
 // `{kind, key, id}`, the id normalized, and never calls the port's own update itself: the terminal's exact route mints the

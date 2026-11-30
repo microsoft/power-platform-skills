@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=root kind=guard
 // THE VENDOR BUILD NAMES THE SDK FROM THE SDK'S OWN CHECKOUT (scripts/_vendor-build/sdk-package.js).
 //
 // The build bundles an SDK that lives in another repository, and this repository is public. So the build's own files do not write

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=unit kind=guard
 // Authentication (the one-send Node socket and the Azure CLI token) and the Dataverse HTTP client (retries, throttling,
 // send-once and token scrubbing over that socket) are two layers: the client may require authentication, never the other
 // way round, and the pure helpers both use — the token scrubbers and the origin / Web API URL checks — sit below both.

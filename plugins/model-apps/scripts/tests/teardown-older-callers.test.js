@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=root kind=guard
 // No test reaches the teardown's shared body silently. The command line's --apply runs on the engine route only; the body under it
 // stays exported for callers that hand their own SDK, and a test that drives it measures the body, not the route a maker runs. Each
 // test file that reaches it in process — naming it, or importing a helper that reaches it, under whatever name it is then called — is in

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=entry kind=behaviour
 // The compile: the vendored SDK bundle compiles every committed page in a bare V8 realm (helpers/bare-sdk.js lists what it needed there and
 // why), and what it writes for the page — the compiled module above all — is what the plugin's own Node path writes, byte for byte.
 //

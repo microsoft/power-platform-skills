@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=unit kind=behaviour
 // NO ATTEMPTED EFFECT THE TRAPS CAN SEE: the registered app.teardown.plan, run through the Node host's read-only records port,
 // attempts nothing but reads — on its success and on the failure paths run below (a malformed receipt, an overflow, an unauthorized
 // read, an invalid spec, no workspace, no records port, a read that fails late, a cancellation, a token read or a records store that

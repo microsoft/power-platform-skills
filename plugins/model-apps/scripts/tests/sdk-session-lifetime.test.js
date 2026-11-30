@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // The v2 SDK's authoring session claims its workspace storage OBJECT until it is disposed: a second session on the same object
 // is refused with SESSION_STORAGE_IN_USE (the SDK's migration guide, "Dispose the session"). v1 had no lifecycle, and the plugin's
 // callers make an SDK per operation and never dispose it. This holds why that stays safe on v2: the plugin's factory

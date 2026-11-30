@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The build root's SDK bases and attempt leases. The two bases (the solution one and the header-less provision one) are made once,
 // when the first lease is asked for (the engine command's root makes them as it is made, before any lease), over the root's one
 // Dataverse session, and released once, when the root ends. Each lease

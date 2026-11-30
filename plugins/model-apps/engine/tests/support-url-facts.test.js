@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=recorded kind=golden
 // engine/support/url-facts.js and its conformance corpus, engine/support/url-facts.corpus.json. The engine has no URL parser and is not
 // to have one: a host gives it a parse, and that parse must answer what Node's WHATWG URL answers today. These tests hold the corpus
 // to Node (through the wrapper in helpers/node-url-facts.js), hold every Node answer to the contract's shape checker, and check that

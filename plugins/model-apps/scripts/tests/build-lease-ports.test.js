@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // The ports of a build lease that no family's member list decides, each made per lease over what the root owns (the lease's
 // liveness, its SDKs) and handed out frozen, without any of that state as a member. Driven over a real build root on a loopback
 // Dataverse: the lease's liveness is the root's own (the state its sealer is handed), so a port kept past its lease is seen to refuse.

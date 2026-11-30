@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 
 // The row proof of a build lease (scripts/host/build-row-proof.js): what an edit's existence check (engine/gates/edit-writer.js)
 // rests on. Only a trusted exact read that decoded the row at this id proves it; a lineage's proof serves that lineage only; a newer

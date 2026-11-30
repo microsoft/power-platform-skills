@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=transition
 // A lock on today's protected exact edit (the protected port edits the kind itself), on the route a build with no scope of its own
 // takes: the requests it sends and their order, where its one push is made (the context's own SDK push, inside the send-once
 // write scope, reached through the protected port's update), and the checked result the build reads. The engine route's exact

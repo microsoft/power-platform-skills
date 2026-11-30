@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=cli layer=entry kind=golden
 // The command line, through the real dispatcher (scripts/modelapps.js) in a child process, answers each input in
 // helpers/cli-parity-cases.js exactly as the base commit's dispatcher did: same exit code, same stdout, same stderr. The recorded
 // answers come from running commit 680b4aaa (see the helper), so a change to admission that the command line would notice fails here.

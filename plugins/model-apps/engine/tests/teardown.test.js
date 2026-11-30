@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=unit kind=behaviour
 // engine/support/teardown.js: the one runner every clean-up step of the SDK sessions goes through. Whatever a step does — throw,
 // reject, answer anything but nothing (synchronously or as what a native promise fulfils with: a thenable, a Proxy, an object
 // with throwing accessors), fail in its own `after` — it becomes ONE named entry in the report, its `after` learns it is not known

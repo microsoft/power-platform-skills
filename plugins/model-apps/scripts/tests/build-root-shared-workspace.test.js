@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // PROBES for the build's write root, before any of it is built: does the composition the build will use keep ONE workspace across
 // the scopes a write is opened in? The build makes its SDK bases once (a solution SDK and a header-less provision SDK, each over its
 // own workspace folder, `build-model-app.js` makeSdk), edits an item in the attempt's view, and then pushes it from a configuration

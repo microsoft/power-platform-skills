@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The build's dispatch port (engine/gates/build-dispatch.js) over a real write root's run: the managed attempt's send window
 // with its owner-only end, a dashboard create's receipt, a publication's permit, a lease-owned reader — and the role rows the
 // build's connections are minted from.

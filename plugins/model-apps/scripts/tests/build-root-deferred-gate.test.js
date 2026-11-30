@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The build's one workflow effect gate (engine/gates/build-workflow-gate.js `createDeferredBuildGate`), driven through the real gate
 // run: its connections' `decisions`, their screen at the admission and their recheck at the handoff (engine/gates/gate-run.js,
 // final-leave.js), over the real HTTP client and the real store gate of the kit (engine/context/workflow-effect-gate.js).

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // The decisions of the one classifier and answer check a value-only completion hands its managed run.
 //
 // A protected environment variable whose definition landed but whose value the service refused is completed later by

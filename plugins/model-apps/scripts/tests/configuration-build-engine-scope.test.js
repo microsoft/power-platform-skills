@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // The configuration runtime's third argument: the write scope and edit terminal a build root's lease hands the engine body.
 // Given, the runtime's context carries them (`write`, `edits`), so an edit of an existing row pushes through the lease's own
 // terminal instead of the ambient scope (a default build refuses new child rows mixed with an edit, so the edit route that

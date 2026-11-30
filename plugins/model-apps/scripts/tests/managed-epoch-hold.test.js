@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // The managed binding store's hold of an attempt's exact send epoch through a synchronous hand-off (managed-bindings.js
 // `holdEpoch`, lib/managed-epoch-hold.js): the file reread under the record lease, the hand-off run once inside it, and
 // the lease let go as soon as the hand-off returns. A run's check of the epoch before its socket is only a pre-check when

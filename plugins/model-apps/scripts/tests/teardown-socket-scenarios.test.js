@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=entry kind=behaviour
 // The teardown scenarios the route oracle has not recorded (helpers/teardown-socket-scenarios.js), each run end to end on the
 // engine apply route — the command line's main() on --apply, in its own process over an in-memory socket answered by the
 // scenario (helpers/teardown-socket-run.js runOn, helpers/teardown-socket-child.js) — and held to the run it is expected to make.

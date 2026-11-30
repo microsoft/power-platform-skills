@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=root kind=guard
 // The capability ledger (docs/architecture/capability-ledger.json) against the code: every capability the local CLI has today has a
 // row that names what serves it, the profile entry that classifies it and a test that exercises it; a script, flag or section that
 // disappears fails until its row says it was retired and why; and the `local` profile keeps on everything the CLI does.

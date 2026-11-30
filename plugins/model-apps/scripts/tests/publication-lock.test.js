@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=root kind=behaviour
 // The order in which the managed settlement sends and records, on the run's ambient connection (the real publication
 // barrier, the real send observer, the real binding store and the plugin's real client over a fake Dataverse): the
 // attempt window of a managed change (lib/managed-feature-contract.js runManagedFeature), the scope permit of a managed

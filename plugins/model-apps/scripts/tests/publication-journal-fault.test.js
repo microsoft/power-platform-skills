@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=root kind=behaviour
 // A managed publication whose dispatch journal fails once, and a publisher that swallows that failure and publishes
 // again (helpers/publication-journal-fault-scenarios.js), on a real binding store reopened by a fresh run. The permit is
 // spent before its journal runs, so nothing more is sent under it; the journal's failure is then propagated as it is —

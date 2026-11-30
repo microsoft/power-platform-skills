@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=entry kind=guard
 
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');

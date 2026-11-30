@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // A declared dashboard's solution membership after its save. On the engine route the managed lifecycle hands the settle's
 // `ensureMembership(arg, membership)` a second argument, the scope's membership sender: the add then leaves through
 // `membership.addSolutionComponent`, with exactly the arguments the SDK's own call takes, one component per call (never a

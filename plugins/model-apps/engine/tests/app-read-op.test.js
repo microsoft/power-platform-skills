@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // engine/operations/app-read.js, the NATIVE app.read: admitted on the host's invocation ports (native-views.js) through the
 // engine's run order (create-with-profile.js), read through the session root over the real vendored SDK core and the run
 // transport, and published through the staging port's one commit. Each engine case runs over the strict in-memory host

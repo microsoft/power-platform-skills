@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 
 // The protected configuration port each build lease selects (scripts/host/build-create-drivers.js createConfigurationInput): made
 // once per ready lease, at its first use, through the hookup's private lease-port maker with that lease's own bindings — its value

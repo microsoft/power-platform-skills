@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // The production `writeRoot` part (scripts/host/build-write-parts.js): the parts of one invocation's build write root, made for
 // a socket a test injects in place of the network and composed by the root's own constructor (engine/gates/write-root.js
 // createBuildWriteRoot), so what is counted is what reached a loopback TLS server answering for https://contoso.crm.dynamics.com.

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=pin
 // Named witnesses of the schedule replay (helpers/schedule-replay.js): small builds over the strict lifecycle fake
 // (helpers/fake-lifecycle-org.js), through the whole production stack (buildModelApp, the real HTTP client, the vendored SDK), each
 // under a hand-written chooser or answer that forces one interleaving, and each asserting the merged trace it produces. Every

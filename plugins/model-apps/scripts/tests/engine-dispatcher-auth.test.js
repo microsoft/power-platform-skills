@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=entry kind=behaviour
 // What one dispatcher process saves over a process per step: the Azure CLI is started once per signed-in identity and environment for a
 // whole batch (engine/tokens.js through lib/engine-node-tokens.js), where five processes start it five times. Real child processes, a fake
 // `az` alone on PATH (helpers/fake-pac.js) that counts its starts, and the real HTTP client talking to a fake Dataverse

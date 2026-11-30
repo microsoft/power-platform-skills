@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=gates layer=unit kind=transition
 // The explicit theme read facet (`themeRead`, engine/gates/gate-run.js over engine/gates/theme-read.js) driving the
 // engine's own HTTP client, loaded normally and inside a bare V8 context (no AsyncLocalStorage, no URL): its scope is the
 // ticket a request was admitted with, never the SDK object it went through. The pairs against the ambient guard

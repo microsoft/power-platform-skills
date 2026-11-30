@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=unit kind=behaviour
 // engine/support/base64.js and hex.js against Buffer. Encoding is Buffer#toString('base64' | 'base64url' | 'hex'). Decoding comes
 // in two kinds:
 //   - lenient: exactly Buffer.from(text, 'base64' | 'base64url' | 'hex'), quirks included, because the callers that decode

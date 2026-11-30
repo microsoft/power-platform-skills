@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // The engine's mode profiles (engine/profiles/*.json) and the three switches createEngine enforces before an operation runs:
 // capability (which ports the host supplied), policy (the profile) and rollout (feature flags, as data).
 //

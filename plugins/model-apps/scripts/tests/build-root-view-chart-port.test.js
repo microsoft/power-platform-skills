@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The build root's view and chart creation port (host/build-create-port.js), the one caller of the lease's create pin, at the
 // assembled root over a counted socket: the real SDK makes the draft in the lease's provision workspace, the readers part's draft
 // check and dry create work out its body, the write root's one publication barrier pins it, and the real push sends it through the

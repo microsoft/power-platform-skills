@@ -96,7 +96,7 @@ const IMPORTED = {
     'helpers/teardown-plan-effects-child.js', 'result-schema-answers.test.js', 'result-schema-markers.test.js',
     'strict-app-read.test.js', 'strict-teardown-plan-shapes.test.js', 'strict-teardown-plan.test.js',
     'teardown-plan-bounds.test.js', 'teardown-plan-composed-evidence.test.js', 'teardown-plan-engine.test.js',
-    'teardown-plan-native-differential.test.js', 'teardown-plan-pairs.test.js', 'teardown-plan-retry.test.js',
+    'teardown-plan-native-differential.test.js', 'teardown-plan-retry.test.js',
   ],
   'helpers/download-oracle.js': [
     'build-root-containment-scan.test.js', 'download-oracle-managed.test.js', 'download-oracle.test.js', 'download-plugin-version.test.js',

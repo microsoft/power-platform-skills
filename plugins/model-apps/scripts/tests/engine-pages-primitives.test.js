@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // The pure primitives a host without Node hands a page through (engine/pages/): they must answer exactly what Node's own answers, or a page checked in one
 // host is hashed or read differently in the other.
 const test = require('node:test');

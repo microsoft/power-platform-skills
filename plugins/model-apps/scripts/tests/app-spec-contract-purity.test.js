@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // The App Spec contract (engine/contract/) is PURE: it validates, migrates and lints with the language alone, and keeps nothing
 // from one call to the next. A hosted runtime that is a bare JavaScript engine — no `require`, no `process`, no file, no `URL`
 // — must give exactly the answer Node gives. Three proofs:

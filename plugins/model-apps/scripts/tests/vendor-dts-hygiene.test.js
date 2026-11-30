@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=root kind=guard
 // Guards the vendored SDK type declarations (scripts/vendor/cds-maker-sdk.v2.d.ts). This repository is public, so the
 // file ships as one self-contained declaration file with no comments, no module specifiers and no source map; see
 // scripts/_vendor-build/dts-hygiene.js, which writes it and runs the same check before it does.

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=root kind=behaviour
 // A protected configuration item's managed sets under the managed port a build root hands the managed create context
 // (`ctx.managedPort`), and through the context's own `run` when none is handed. The owed publication of a duplicate
 // detection rule goes through the port (`set`): its own requests through the child the port hands the set (its

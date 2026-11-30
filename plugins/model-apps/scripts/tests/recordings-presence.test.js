@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=root kind=guard
 
 const test = require('node:test');
 const assert = require('node:assert/strict');

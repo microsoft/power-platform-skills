@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=transition
 // The decorations every SDK a script makes is given moved out of lib/maker-sdk.js into the engine (engine/transport/sdk-session.js),
 // which takes what only the host has — the error type, the compiler, the url port, the token redaction, the leftover lister, where a
 // warning goes — as arguments. This pins that nothing a script can see changed: the factory as it was (inlined below, verbatim but for

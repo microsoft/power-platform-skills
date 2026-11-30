@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=entry kind=behaviour
 // A declared dashboard whose create reached the organisation and whose answer was lost leaves its workspace copy: the build's own create
 // draft. The next build, without the maker's adoption approval, keeps that copy and says what to check and how to adopt; with it, the
 // build adopts the row only when the copy is still that draft, the store's create receipt names it, and the row reads present. Each

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=root kind=behaviour
 // The compiler refresh of a page, as the /genpage skill runs it: `genpage.js prepare-compiler-refresh` writes the proposed source to its --output-file, the
 // user approves the one-line change, and the page is updated through genpage-upload.js. The update compares the deployed page with the BASE MARKER beside the
 // file it is given, and that marker sits beside the page's own source file (`.page.tsx.genpage-base.json`), where the download or the earlier upload wrote it —

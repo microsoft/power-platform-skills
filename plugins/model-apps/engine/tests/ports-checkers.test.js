@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // engine/ports/*: the port checkers. A checker is how the engine judges a host before trusting it, so every one must be TOTAL —
 // any JavaScript value in, a frozen list of plain problems out, never a throw — and must read each property of what it is given
 // once, never call a method, and never let host text (a key, a value, an error message) into a problem. These tests hold every
