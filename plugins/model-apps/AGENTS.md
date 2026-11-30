@@ -25,8 +25,8 @@ fine, a skill-to-skill call is not, and neither may write a file the other treat
 (this is why `write-page-plan.js` emits `app-builder-page-plan.md`, not `genpage-plan.md`).
 
 Plus **`/report-issue`** to file bugs against this repo. Dataverse mutation flows through the
-shared, vendored SDK (`scripts/vendor/cds-maker-sdk.cjs`) — see `## Building & Testing` — except for
-the few surfaces it does not model, which use `dataverseRequest()` (see `## Dataverse Access From
+shared, vendored SDK — its v2 core (`scripts/vendor/cds-maker-sdk.v2.core.cjs`, loaded through
+`scripts/lib/sdk-bundle.js`) — see `## Building & Testing` — except for the few surfaces it does not model, which use `dataverseRequest()` (see `## Dataverse Access From
 Scripts`).
 
 **Requirements:**
@@ -2592,8 +2592,9 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   that the spec gives none. A read that fails or answers something that is no list of roles (a
   refusal, a 404 for a draft's roles, a row that names no role) is reported in the document and in
   `warnings` as "not checked", never as "no roles"; it never fails the command.
-- **`scripts/vendor/cds-maker-sdk.cjs`** — the SDK vendored as a self-contained headless bundle
-  (rebuild via `scripts/_vendor-build/`); **`scripts/lib/sdk-http-client.js`** injects an
+- **`scripts/vendor/cds-maker-sdk.v2.core.cjs`** — the SDK's v2 core, vendored as a self-contained headless bundle
+  and loaded through `scripts/lib/sdk-bundle.js`, with its Node adapters (`cds-maker-sdk.v2.node.cjs`; rebuild via
+  `scripts/_vendor-build/build.js --v2`); **`scripts/lib/sdk-http-client.js`** injects an
   `az`-token HttpClient. No browser, no relay — the SDK reuses the designer's own serializers.
 - The build log is **phase-grouped with per-step status** (`▶ phase` / `[n/total] ✓ created` /
   `⊘ skipped` / `✗ failed`) + a closing summary. A **dry run resolves each item against the live
@@ -5996,6 +5997,7 @@ node plugins/model-apps/scripts/_vendor-build/build.js --sdk /path/to/sdk-repo -
 # → rewrites the three v2 files, PROVENANCE.v2.json and evals/model-apps/sdk/cds-maker-sdk.v2.codes.json.
 
 # 3. Verify: rebuild the same inputs into a scratch folder and compare with what is committed (exit 0 = reproduced).
+#    --out <dir> also copies the build there afterwards; a folder holding committed SDK files is refused.
 node plugins/model-apps/scripts/_vendor-build/build.js --sdk /path/to/sdk-repo --v2 \
   --codes-table <table.ts> --codes-catalog <catalog-dir> --check
 
