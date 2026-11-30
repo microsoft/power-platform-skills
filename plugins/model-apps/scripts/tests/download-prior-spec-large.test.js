@@ -1,6 +1,6 @@
 'use strict';
-// An earlier app-spec.json larger than the sources port's own bound (64 MiB), on both download routes (download-model-app.js
-// main). The older read opened it whole with fs.readFileSync; the engine's route reads it through the Node sources port with the
+// An earlier app-spec.json larger than the sources port's own bound (64 MiB), on the download command line (download-model-app.js
+// main). The older read opened it whole with fs.readFileSync; the command line reads it through the Node sources port with the
 // bound a local run's earlier spec takes (prior-snapshot.js LOCAL_PRIOR_SPEC_MAX_BYTES), so the language it pins still guards the
 // download. Kept in a file of its own: it writes a file of some 65 MiB (spaces, which JSON reads as nothing), and removes it.
 const test = require('node:test');
@@ -54,7 +54,7 @@ test('the earlier spec is admitted one byte below the longest string this Node m
   }
 });
 
-test('a valid spec over 64 MiB pinning a language, with another --language-code: refused for the conflict on both routes, nothing sent', async () => {
+test('a valid spec over 64 MiB pinning a language, with another --language-code: refused for the conflict, nothing sent', async () => {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'dl-prior-large-'));
   try {
     const specPath = path.join(out, 'app-spec.json');
@@ -70,7 +70,8 @@ test('a valid spec over 64 MiB pinning a language, with another --language-code:
     }
     const size = fs.statSync(specPath).size;
     assert.ok(size > MAX_SOURCE_BYTES);
-    for (const route of ['older', 'engine']) {
+    {
+      const route = 'engine';
       const sent = [];
       const results = [];
       let preflights = 0;
@@ -81,7 +82,6 @@ test('a valid spec over 64 MiB pinning a language, with another --language-code:
         emitResult: (ok, payload) => results.push({ ok, payload }),
         preflightAuth: async () => { preflights += 1; return { ok: true }; },
         transport: { request: async (req) => { sent.push(req); return { error: 'not reachable in this test' }; }, getToken: () => 'token-0123456789' },
-        ...(route === 'older' ? { legacyRead: true } : {}),
       });
       assert.equal(results.length, 1, route);
       assert.equal(results[0].ok, false, route);

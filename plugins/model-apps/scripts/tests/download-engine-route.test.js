@@ -1,10 +1,11 @@
 'use strict';
 // The download command line's route (download-model-app.js main): every download, --include-managed included, reads through the
-// engine's app.read (host/app-read-download.js); a managed one runs its restore inside the same read-only session, and only a test
-// that passes legacyRead: true takes the older read. These hold what chooses the route and what the engine's route is handed: no failure of the
-// engine's route falls back to the older one, a double of the older read's parts is refused rather than ignored, and a caller's
+// engine's app.read (host/app-read-download.js); a managed one runs its restore inside the same read-only session. These hold what
+// the route is handed: no failure of it falls back to the older read, a double of the older read's parts is refused rather than
+// ignored, and a caller's
 // `{ request }` transport becomes the engine's http port (host/request-http.js) with makeRequest's failures read as the Node socket
-// reads them. The record of what the route prints, writes and sends is download-oracle.test.js.
+// reads them. The record of what the route prints, writes and sends is download-oracle.test.js. Where it differs from the older read
+// it replaced, the older read's outcome is golden/older-read/download-engine-route.json, recorded on that read before it was removed.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
@@ -20,6 +21,8 @@ const { readBaseline } = require('../lib/deployed-baseline.js');
 const { dataverseOrigin } = require('../lib/dataverse-auth.js');
 const { recordedContentSha } = require('../lib/content-hash.js');
 const { plant } = require('./helpers/inherited-send-names-preload.js');
+const { byIdOrder } = require('./helpers/app-read-replay.js');
+const OLDER = require('./golden/older-read/download-engine-route.json');
 
 const roots = [];
 test.after(() => { for (const d of roots) fs.rmSync(d, { recursive: true, force: true }); });
@@ -36,6 +39,13 @@ async function builtApp() {
   built = { org, harness, spec };
   return built;
 }
+
+// The older read's outcome for one case, as recorded; the header says which route recorded it.
+const older = (name) => {
+  assert.equal(OLDER.source.route, 'older');
+  assert.ok(OLDER.cases[name], name);
+  return OLDER.cases[name];
+};
 
 async function run(argv, extra = {}) {
   const said = [];
@@ -191,16 +201,16 @@ test('a plain download reads, sends and writes the same with a throwing inherite
 // The older read announced the display-name match as soon as its lookup found the app, before it sent anything else; the engine's
 // route finds the app in a first run that is then opened again for the found name, and the announcement keeps its place: right after
 // the lookup's answer, once, not after the second run's repeated reads.
-test('the display-name match is announced as soon as the lookup finds the app, before anything else is sent, on either route', async () => {
+test('the display-name match is announced as soon as the lookup finds the app, before anything else is sent, as the older read announced it', async () => {
   const { harness, spec } = await builtApp();
-  for (const route of ['older', 'engine']) {
+  {
+    const route = 'engine';
     const base = harness.commandLineTransport();
     const timeline = [];
     const transport = { ...base, request: (req) => { timeline.push(`send ${decodeURIComponent(new URL(req.url).pathname + new URL(req.url).search)}`); return base.request(req); } };
     const { results } = await run(['--env', built.org.origin, '--app', spec.app.name, '--out', tmp('dl-engine-route-announce-')], {
       transport,
       stderr: { write: (t) => { if (/resolved display name/.test(String(t))) timeline.push('announced'); return true; } },
-      ...(route === 'older' ? { legacyRead: true } : {}),
     });
     assert.equal(results[0].ok, true, `${route}: ${JSON.stringify(results[0].payload)}`);
     assert.equal(timeline.filter((t) => t === 'announced').length, 1, `${route}: announced once`);
@@ -242,12 +252,12 @@ test('a caller\'s transport is the engine\'s http port: a reply as lists and byt
   assert.deepEqual(requestHttp({ request: async () => ({}), getToken: () => null }).tokens.read({ resource: 'x' }), { token: null, failure: 'failed' });
 });
 
-// A difference presented for approval, pinned on both routes. The hidden staging folder that cannot be removed is named in a
-// warning on both. The older read removes it as soon as its read ends (runDownload), before main prints what it prints after the
-// read (a lossy download's dropped subareas, validation warnings), so its warning comes first. The engine's run gives those as
-// warnings of the run, before its commit, and the Node staging port removes the folder at that commit, so its warning comes last.
-// Every line is the same; only that one line moves.
-test('a staging folder that cannot be removed: the same lines on both routes, the warning naming it after the run\'s on the engine route', async (t) => {
+// A difference presented for approval, pinned against the older read's recorded lines. The hidden staging folder that cannot be
+// removed is named in a warning by both. The older read removed it as soon as its read ended (runDownload), before main printed what
+// it prints after the read (a lossy download's dropped subareas, validation warnings), so its warning came first. The engine's run
+// gives those as warnings of the run, before its commit, and the Node staging port removes the folder at that commit, so its warning
+// comes last. Every line is the same; only that one line moves.
+test('a staging folder that cannot be removed: the older read\'s lines, the warning naming it after the run\'s', async (t) => {
   const org = createLifecycleOrg();
   const harness = createLifecycleHarness(org, tmp('dl-engine-route-stage-'));
   const spec = kitchenSinkSpec();
@@ -257,14 +267,15 @@ test('a staging folder that cannot be removed: the same lines on both routes, th
     for (const layer of [row.data, row.published]) if (layer) layer.sitemapxml = layer.sitemapxml.replace(/DefaultDashboard="[^"]+"/, 'DefaultDashboard="00000000-0000-4000-8000-0000000000aa"');
   }
   const lines = {};
-  for (const route of ['older', 'engine']) {
-    const out = tmp(`dl-engine-route-stage-${route}-`);
+  {
+    const route = 'engine';
+    const out = tmp('dl-engine-route-stage-');
     const rm = fs.rmSync;
     t.mock.method(fs, 'rmSync', function (p) {
       if (/\.download-pages\.[^\\/]*$/.test(String(p))) throw Object.assign(new Error('EIO: i/o error'), { code: 'EIO' });
       return rm.apply(this, arguments);
     });
-    // The older read writes the staging folder's warning to process.stderr itself (runDownload); the maker reads both.
+    // Anything written to process.stderr itself is read too: the maker reads both.
     const said = [];
     const write = process.stderr.write;
     process.stderr.write = (text) => { said.push(String(text)); return true; };
@@ -276,7 +287,6 @@ test('a staging folder that cannot be removed: the same lines on both routes, th
         emitResult: () => {},
         preflightAuth: async () => ({ ok: true }),
         transport: harness.commandLineTransport(),
-        ...(route === 'older' ? { legacyRead: true } : {}),
       });
     } finally {
       process.stderr.write = write;
@@ -286,8 +296,10 @@ test('a staging folder that cannot be removed: the same lines on both routes, th
     // reached through a link or a short name: macOS's /var is /private/var, and a Windows runner's temp folder is C:\Users\RUNNER~1\...
     const real = fs.realpathSync.native(out);
     lines[route] = said.join('').split('\n').filter((l) => /^(WARNING|NOTE)/.test(l))
-      .map((l) => l.split(real).join('<out>').split(out).join('<out>').replace(/\.download-pages\.[^\\/ ]+\.tmp/, '.download-pages.<id>.tmp'));
+      .map((l) => l.split(real).join('<out>').split(out).join('<out>').replace(/\.download-pages\.[^\\/ ]+\.tmp/, '.download-pages.<id>.tmp')
+        .replace(`<out>${path.sep}.download-pages`, '<out>/.download-pages'));
   }
+  lines.older = older('a staging folder that cannot be removed').lines;
   const stage = (l) => l.startsWith('WARNING: the download\'s staging folder <out>');
   const dropped = (l) => l.startsWith('WARNING: 1 sitemap subarea(s) could not be round-tripped');
   assert.deepEqual([...lines.engine].sort(), [...lines.older].sort(), 'the same lines');
@@ -333,34 +345,33 @@ async function draftApp(prefix, { published = false, harnessOptions } = {}) {
 // takes the baseline as this app's (deployed-baseline.js readBaseline); the whole folder is compared, not only the spec.
 test('a draft app named by its id is read again for the unique name its saved layer gives, and its baseline is recorded under that name', async () => {
   const { org, harness, spec, appRow } = await draftApp('dl-engine-route-draft-');
-  const appId = appRow.id;
-  const seen = {};
-  for (const route of ['older', 'engine']) {
-    const out = tmp(`dl-engine-route-draft-${route}-`);
-    // The older read writes some of its lines to process.stderr itself (runDownload); the maker reads both.
-    const direct = [];
-    const write = process.stderr.write;
-    process.stderr.write = (text) => { direct.push(String(text)); return true; };
-    let ran;
-    try {
-      ran = await run(['--env', org.origin, '--app', appId, '--out', out], { transport: harness.commandLineTransport(), ...(route === 'older' ? { legacyRead: true } : {}) });
-    } finally {
-      process.stderr.write = write;
-    }
-    seen[route] = { ok: ran.results.map((r) => r.ok), said: (direct.join('') + ran.said).split(out).join('<out>'), tree: treeOf(out), out };
+  const out = tmp('dl-engine-route-draft-');
+  // Anything written to process.stderr itself is read too: the maker reads both.
+  const direct = [];
+  const write = process.stderr.write;
+  process.stderr.write = (text) => { direct.push(String(text)); return true; };
+  let ran;
+  try {
+    ran = await run(['--env', org.origin, '--app', appRow.id, '--out', out], { transport: harness.commandLineTransport() });
+  } finally {
+    process.stderr.write = write;
   }
-  assert.deepEqual(seen.older.ok, [true], seen.older.said);
-  assert.deepEqual(seen.engine.ok, [true], seen.engine.said);
-  assert.ok(seen.older.tree['app-spec.json'] && seen.older.tree['.maker-workspace/last-applied.json'], Object.keys(seen.older.tree).join('\n'));
-  assert.equal(JSON.parse(seen.older.tree['.maker-workspace/last-applied.json']).__appUniqueName, appUniqueName(spec));
-  assert.deepEqual(seen.engine.tree, seen.older.tree);
-  assert.equal(seen.engine.said, seen.older.said);
+  const tree = treeOf(out);
+  assert.deepEqual(ran.results.map((r) => r.ok), [true], ran.said);
+  assert.ok(tree['app-spec.json'] && tree['.maker-workspace/last-applied.json'], Object.keys(tree).join('\n'));
+  assert.equal(JSON.parse(tree['.maker-workspace/last-applied.json']).__appUniqueName, appUniqueName(spec));
+  // The older read's folder and lines, recorded with the fake's ids named by order of appearance (they are made afresh each run).
+  const named = byIdOrder({ '<said>': (direct.join('') + ran.said).split(out).join('<out>'), ...Object.fromEntries(Object.entries(tree).map(([name, text]) => [`file:${name}`, text])) });
+  const was = older('a draft app named by its id');
+  assert.deepEqual(was.ok, [true]);
+  assert.equal(was.lastAppliedName, appUniqueName(spec));
+  assert.equal(was.baselineUniqueName, appUniqueName(spec));
+  assert.deepEqual(Object.fromEntries(Object.entries(named).filter(([k]) => k.startsWith('file:')).map(([k, v]) => [k.slice(5), crypto.createHash('sha256').update(v).digest('hex')])), was.files);
+  assert.equal(named['<said>'], was.said);
   // Read back as the build reads it (build-model-app.js): for this app in this environment, the baseline is accepted.
-  for (const route of ['older', 'engine']) {
-    const accepted = readBaseline(path.join(seen[route].out, '.maker-workspace'), { environment: org.origin, appUniqueName: appUniqueName(spec) });
-    assert.ok(accepted, `${route}: the baseline is taken as this app's`);
-    assert.equal(accepted.app.uniqueName, appUniqueName(spec));
-  }
+  const accepted = readBaseline(path.join(out, '.maker-workspace'), { environment: org.origin, appUniqueName: appUniqueName(spec) });
+  assert.ok(accepted, 'the baseline is taken as this app\'s');
+  assert.equal(accepted.app.uniqueName, appUniqueName(spec));
 });
 
 // What trusting that baseline does in the next build. The download reads every app from its saved (current) layer, published or not
@@ -399,9 +410,9 @@ test('the next build trusts a draft app\'s downloaded baseline: a nav title rena
 });
 
 // A published app whose saved layer spells its unique name in another letter case (the build's baseline reader compares it without
-// case). The older read stamps the baseline with the published row's name, byte for byte as it always has; only an app with no
-// published name (a draft, above) is named by the saved layer.
-test('the older read stamps a published app\'s baseline with its published unique name when the saved layer cases it otherwise', async () => {
+// case). The older read stamped the baseline with the published row's name, byte for byte (recorded); the command line stamps it
+// with the saved layer's spelling, as it names the spec — a difference in case only, which the build's reader takes as this app's.
+test('a published app whose saved layer cases its unique name otherwise: its baseline is stamped with that spelling, which the build takes as this app\'s', async () => {
   const { org, harness, spec, appRow } = await draftApp('dl-engine-route-case-', { published: true });
   appRow.data.uniquename = appUniqueName(spec).toUpperCase();
   assert.notEqual(appRow.data.uniquename, appUniqueName(spec));
@@ -410,13 +421,17 @@ test('the older read stamps a published app\'s baseline with its published uniqu
   process.stderr.write = () => true;
   let ran;
   try {
-    ran = await run(['--env', org.origin, '--app', appRow.id, '--out', out], { transport: harness.commandLineTransport(), legacyRead: true });
+    ran = await run(['--env', org.origin, '--app', appRow.id, '--out', out], { transport: harness.commandLineTransport() });
   } finally {
     process.stderr.write = write;
   }
   assert.deepEqual(ran.results.map((r) => r.ok), [true], ran.said);
   assert.equal(JSON.parse(fs.readFileSync(path.join(out, 'app-spec.json'), 'utf8')).app.uniqueName, appRow.data.uniquename, 'the spec carries the saved layer\'s casing');
-  assert.equal(JSON.parse(fs.readFileSync(path.join(out, '.maker-workspace', 'last-applied.json'), 'utf8')).__appUniqueName, appUniqueName(spec));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(out, '.maker-workspace', 'last-applied.json'), 'utf8')).__appUniqueName, appRow.data.uniquename);
+  const accepted = readBaseline(path.join(out, '.maker-workspace'), { environment: org.origin, appUniqueName: appUniqueName(spec) });
+  assert.ok(accepted, 'the build takes the baseline as this app\'s');
+  assert.deepEqual(older('a published app whose saved layer cases its unique name otherwise'),
+    { ok: [true], specName: appRow.data.uniquename, lastAppliedName: appUniqueName(spec) }, 'the older read stamped the published name');
 });
 
 // A rebuild of a downloaded app whose PublishXml the service refuses for the app. The build warns and goes on (its result stays ok),

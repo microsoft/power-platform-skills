@@ -444,3 +444,84 @@ test('a languageCode the earlier spec pins otherwise is refused before the sessi
   assert.equal(ran, 0);
   host.assertDone();
 });
+
+// ---- the steps after the read, over a read result the test chooses ---------------------------------------------------------------
+// The cases a wire fake makes only at great cost: a subarea dropped with no per-dashboard reason, a spec that fails validation, pages
+// whose directEntry was defaulted, an empty list of nav ids left. The command line's wording of the same answers over a fake
+// environment is in scripts/tests/download-workspace-isolation.test.js.
+function sessionReturning(read) {
+  return {
+    async read(_use, { prepare }) {
+      await prepare(async () => ({ status: 200, headers: {}, body: { value: [{ languagecode: 1033 }] } }));
+      return { ok: true, status: 'ok', value: { read }, error: null, leaks: [], releaseFailures: [], retained: [], quarantined: [] };
+    },
+  };
+}
+const minimalSpec = () => ({ schemaVersion: 2, solution: { uniqueName: 'PagesSolution', publisherPrefix: 'test' }, app: { name: 'Pages App', uniqueName: 'pagesapp' }, entities: [], pages: [],
+  appShell: { areas: [{ label: 'A', groups: [{ label: 'G', subAreas: [{ title: 'Site', url: 'https://contoso.example' }] }] }] } });
+const readOf = (extra = {}) => ({ ok: true, spec: minimalSpec(), pages: [], entities: [], webResources: [], droppedSubareas: 0, droppedSubareaDetails: [], dashboardWarnings: [], ...extra });
+const NOTHING_PUBLISHED = { fragments: null, tree: {}, spec: null, baseline: null, unpublished: 0 };
+
+test('a subarea dropped with no per-dashboard reason: the refusal names what dropped and no cause it does not know; allowed, it is a warning and the spec is published', async () => {
+  const dropped = { droppedSubareas: 1, droppedSubareaDetails: [{ type: 'DashBoard', id: 'dash-1', title: 'Operations' }] };
+  const host = hostFor();
+  const { answer } = await runOp(host, sessionReturning(readOf(dropped)));
+  assert.equal(answer.failed.code, CODES.OPERATION_FAILED);
+  assert.equal(answer.failed.outcome, 'nothing');
+  assert.equal(answer.failed.message, '1 sitemap subarea(s) could not be round-tripped: DashBoard:dash-1 (Operations). A rebuild from this spec will DROP them from the app nav.');
+  assert.equal('dashboardWarnings' in answer.failed.details, false, 'no empty list of reasons');
+  assert.deepEqual(host.stagingState(), NOTHING_PUBLISHED);
+  host.assertDone();
+
+  const allowedHost = hostFor();
+  const allowed = await runOp(allowedHost, sessionReturning(readOf(dropped)), { allowLossy: true });
+  assert.equal(allowed.answer.spec, 'app-spec.json');
+  assert.equal(allowed.answer.droppedSubareas, 1);
+  assert.ok(allowed.warnings.some((w) => w.startsWith('WARNING: 1 sitemap subarea(s) could not be round-tripped: DashBoard:dash-1 (Operations).')), allowed.warnings.join(''));
+  allowedHost.assertDone();
+});
+
+test('a read whose spec fails validation publishes nothing, and the refusal carries the errors', async () => {
+  const spec = { ...minimalSpec(), appShell: { areas: [{ label: 'A', groups: [{ label: 'G', subAreas: [{ title: 'Bad', url: 'javascript:alert(1)' }] }] }] } };
+  const host = hostFor();
+  const { answer } = await runOp(host, sessionReturning(readOf({ spec })));
+  assert.equal(answer.failed.code, CODES.SPEC_INVALID);
+  assert.equal(answer.failed.message, 'downloaded App Spec failed validation');
+  assert.ok(answer.failed.details.errors.some((e) => /javascript:/.test(e)), JSON.stringify(answer.failed.details.errors));
+  assert.deepEqual(host.stagingState(), NOTHING_PUBLISHED);
+  host.assertDone();
+});
+
+test('pages whose directEntry was defaulted are warned about and named in the answer, beside what was not round-tripped and the solution candidates', async () => {
+  const spec = minimalSpec();
+  // Non-enumerable, as the read leaves it (scripts/tests/hydrate-spec.test.js): the spec written must not carry it.
+  Object.defineProperty(spec, 'directEntryDefaulted', { value: ['overview'], enumerable: false });
+  const host = hostFor();
+  const { answer, warnings } = await runOp(host, sessionReturning(readOf({
+    spec, entities: [{ schemaName: 'new_ticket' }], webResources: [{ name: 'new_icon' }],
+    notRoundTripped: { views: ['Active Tickets'] }, solutionCandidates: { recovered: true },
+  })));
+  assert.equal(answer.failed, undefined, JSON.stringify(answer));
+  assert.ok(warnings.some((w) => /^WARNING: 1 page\(s\) declare pageInput but predate directEntry — defaulted to \{ "behavior": "emptyState" \}: overview\./.test(w)), warnings.join(''));
+  assert.deepEqual(answer.directEntryDefaulted, ['overview']);
+  assert.deepEqual(answer.notRoundTripped, { views: ['Active Tickets'] });
+  assert.deepEqual(answer.solutionCandidates, { recovered: true });
+  assert.equal(answer.entities, 1);
+  assert.equal(answer.webResources, 1);
+  assert.equal('directEntryDefaulted' in JSON.parse(host.stagingState().spec), false);
+  host.assertDone();
+});
+
+// The answer names the page ids a read left in the page source only when it left some, like every other optional field: an empty list is
+// no finding, so it adds no field — a check on whether the list is THERE would report an empty one as a finding.
+test('the answer carries navIdsLeft only when ids are left: none, or an empty list, adds no field', async () => {
+  const left = [{ page: 'Overview', key: 'detail', id: 'a1b2c3d4-0000-4000-8000-000000000001', line: 3, column: 5, why: 'quote' }];
+  for (const [what, extra, expected] of [['no list', {}, null], ['an empty list', { navIdsLeft: [] }, null], ['one id', { navIdsLeft: left }, left]]) {
+    const host = hostFor();
+    const { answer } = await runOp(host, sessionReturning(readOf(extra)));
+    assert.equal(answer.spec, 'app-spec.json', what);
+    assert.equal('navIdsLeft' in answer, expected !== null, `${what}: the field is there only when ids are left`);
+    if (expected) assert.deepEqual(answer.navIdsLeft, expected, what);
+    host.assertDone();
+  }
+});
