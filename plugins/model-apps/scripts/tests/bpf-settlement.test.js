@@ -130,12 +130,16 @@ test('a new declared flow is created Draft with every reserved id, proved by a r
     'POST workflows',
     'GET workflows?$select',
     'GET workflows(<id>)?$select',
+    // The newer SDK's fetch of a flow also reads its backing table's privileges, from which it answers the roles granted it.
+    'GET EntityDefinitions(LogicalName=\'new_ticketflow\')?$select',
     'GET workflows?$select',
     'GET workflows(<id>)?$select',
+    'GET EntityDefinitions(LogicalName=\'new_ticketflow\')?$select',
     'PATCH workflows(<id>)',
     'GET workflows?$select',
     'GET workflows?$select',
     'GET workflows(<id>)?$select',
+    'GET EntityDefinitions(LogicalName=\'new_ticketflow\')?$select',
   ]);
   assert.deepEqual(writeLines(wire, out.from), ['POST workflows', 'PATCH workflows(<id>)']);
   const [create, activate] = writesSince(wire, out.from);
@@ -163,6 +167,7 @@ test('a new declared flow is created Draft with every reserved id, proved by a r
     'GET EntityDefinitions(LogicalName=\'workflow\')?$select',
     'GET workflows?$select',
     'GET workflows(<id>)?$select',
+    'GET EntityDefinitions(LogicalName=\'new_ticketflow\')?$select',
   ]);
   assert.deepEqual(writesSince(wire, next.from), []);
   assert.equal(next.result.uniqueName, out.result.uniqueName);
@@ -301,19 +306,24 @@ test('with the switch on, an additive edit of an Active flow goes Draft, writes 
     'GET EntityDefinitions(LogicalName=\'workflow\')?$select',
     'GET workflows?$select',
     'GET workflows(<id>)?$select',
+    // Each fetch of the flow by the newer SDK also reads its backing table's privileges (the roles granted it).
+    'GET EntityDefinitions(LogicalName=\'new_ticketflow\')?$select',
     'GET organizations?$select',
     'PATCH workflows(<id>)',
     'GET workflows?$select',
     'GET workflows?$select',
     'GET workflows(<id>)?$select',
+    'GET EntityDefinitions(LogicalName=\'new_ticketflow\')?$select',
     'GET workflows(<id>)?$select',
     'PATCH workflows(<id>)',
     'GET workflows?$select',
     'GET workflows(<id>)?$select',
+    'GET EntityDefinitions(LogicalName=\'new_ticketflow\')?$select',
     'PATCH workflows(<id>)',
     'GET workflows?$select',
     'GET workflows?$select',
     'GET workflows(<id>)?$select',
+    'GET EntityDefinitions(LogicalName=\'new_ticketflow\')?$select',
   ]);
   assert.deepEqual(writeLines(wire, out.from), ['PATCH workflows(<id>)', 'PATCH workflows(<id>)', 'PATCH workflows(<id>)']);
   assert.deepEqual(writes[0].body, { statecode: 0, statuscode: 1 });
@@ -600,16 +610,26 @@ test('a local copy with an edit no run sent stops every path before any request 
   await p.sdk.updateElement('bpf', id, '/stages/0/name', 'Edited by hand');
   const [file] = flowCopy(dir, id);
   const bytes = fs.readFileSync(file);
+  let advice = '';
   for (const [flow, extra] of [[FLOW, {}], [GROWN, { opts: SWITCH }], [{ ...FLOW, status: 'Draft' }, { opts: SWITCH }], [FLOW, {}], [FLOW, { freshTable: 'account' }]]) {
     const out = await settle(wire, dir, flow, extra);
     assert.equal(out.error && out.error.code, 'create-completion-required');
+    advice = String(out.error.cause && out.error.cause.message);
     assert.equal(causeCategory(out.error), 'workspace-copy-unsent-edits');
     // A table the build just created changes nothing here (#796): the stop is the local copy's, never the lag's.
     assert.equal(require('../lib/retry-policy.js').isFreshTableReadLag(out.error), false);
     assert.deepEqual(wire.log.slice(out.from), [], 'no request at all');
     assert.deepEqual(fs.readFileSync(file), bytes, 'the local copy is kept');
   }
-  for (const f of flowCopy(dir, id)) fs.rmSync(f, { force: true });
+  // The maker follows the stop's advice word for word: every file it names, and only those, is deleted from the sdk folder. The newer
+  // SDK keeps a third file per copy (<id>.baseline.json), so advice naming two of them left a copy the next run still stopped on.
+  const named = /the files named (.+?) under the workspace's sdk folder/.exec(advice);
+  assert.ok(named, advice);
+  const names = named[1].split(/, | and /).map((n) => n.replace('<id>', id));
+  assert.ok(names.includes(`${id}.baseline.json`), named[1]);
+  const sdkDir = path.join(dir, 'sdk');
+  for (const f of fs.readdirSync(sdkDir, { recursive: true })) if (names.includes(path.basename(f))) fs.rmSync(path.join(sdkDir, f), { force: true });
+  for (const f of flowCopy(dir, id)) assert.equal(fs.existsSync(f), false, f);
   const next = await settle(wire, dir, FLOW);
   assert.ifError(next.error);
   assert.equal(next.result.noop, true);
@@ -647,10 +667,13 @@ test('a state-only change is one conditional state write with no body, and is re
     'GET EntityDefinitions(LogicalName=\'workflow\')?$select',
     'GET workflows?$select',
     'GET workflows(<id>)?$select',
+    // Each fetch of the flow by the newer SDK also reads its backing table's privileges (the roles granted it).
+    'GET EntityDefinitions(LogicalName=\'new_ticketflow\')?$select',
     'PATCH workflows(<id>)',
     'GET workflows?$select',
     'GET workflows?$select',
     'GET workflows(<id>)?$select',
+    'GET EntityDefinitions(LogicalName=\'new_ticketflow\')?$select',
   ]);
   assert.deepEqual(writeLines(wire, out.from), ['PATCH workflows(<id>)']);
   const [write] = writesSince(wire, out.from);
