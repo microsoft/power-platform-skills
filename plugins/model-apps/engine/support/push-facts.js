@@ -68,13 +68,12 @@ function notRecorded(facts) {
 }
 
 /**
- * Whether these facts prove a write that created the row: a save, or a partial push whose primary write committed. An adopted
- * or unchanged answer wrote nothing (the row was already there), and an unknown one proves nothing.
+ * Whether these facts prove a write that created the row: a completed save, and nothing else. A partial push failed part-way even
+ * when its primary write committed (the row may stand without what was meant to follow), so it is unknown, never a create. An
+ * adopted or unchanged answer wrote nothing (the row was already there), and an unknown one proves nothing.
  */
 function createdEvidence(facts) {
-  if (!facts) return false;
-  const outcome = own(facts, 'outcome');
-  return outcome === 'saved' || (outcome === 'partial' && own(facts, 'primary') === 'committed');
+  return !!facts && own(facts, 'outcome') === 'saved';
 }
 
 /** Whether these facts say the push wrote nothing new: the row was adopted as it stood, or already held the change. */

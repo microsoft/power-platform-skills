@@ -369,6 +369,29 @@ test('a lost create resolved by adoption binds the named rows, writes nothing, a
   assert.strictEqual(srv.rows.get(id).buttonlabeltext, 'Approve now', 'the bound row is edited, not duplicated');
   assert.ok(!nonGet(srv).includes('post'));
 });
+
+// A newer SDK says when a push wrote nothing (its push facts: `unchanged`, the bar's id its table's logical name, never a GUID): the
+// controls a create sent were already there, so none is recorded as created. They are read back and bound as adopted, and the run
+// asks for another pass. Today's bundle answers no facts, so this is inert there.
+test('a create whose push facts say it wrote nothing binds the controls it finds as adopted, never as created', async () => {
+  const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
+  const srv = createCommandBarServer();
+  const sdk = await srv.newSdk();
+  let n = 0;
+  const creates = createPassthroughCreates({ newId: () => `e0e0e0e0-0000-4000-8000-${(n += 1).toString(16).padStart(12, '0')}` });
+  const typed = new Proxy(sdk, { get(t, p) {
+    if (p !== 'pushArtifact') return typeof t[p] === 'function' ? t[p].bind(t) : t[p];
+    return async (kind, id) => Object.defineProperty({ ...(await t.pushArtifact(kind, id)) }, 'pushFacts', { value: Object.freeze({ type: kind, id, outcome: 'unchanged' }) });
+  } });
+  const managed = fakeManaged();
+  const ctx = { managed, creates, appUniqueName: 'cr_app', environmentFingerprint: 'env-1' };
+  const plan = await planCommandReconcile({ entity: 'account', commands: baseCommands(), sdk: typed, webResources: WEB, defaultParameters: DEFAULTS }, ctx);
+  const result = await applyCommandReconcile(plan, { sdk: typed }, ctx);
+  assert.deepStrictEqual(result.unknown, []);
+  assert.deepStrictEqual(result.saved, [], 'nothing is reported as created');
+  assert.deepStrictEqual(result.managedBindings.map((b) => [b.key, b.origin]).sort(), [['account/approve', 'adopted'], ['account/more', 'adopted'], ['account/more/export', 'adopted']]);
+  assert.deepStrictEqual(result.refused.map((r) => r.code), ['creation-adopted-rerun']);
+});
 test('an explicit rowId that contradicts the stored binding is refused with zero writes; the same id in another form is not a conflict', async () => {
   const A = 'a4a4a4a4-0000-4000-8000-000000000001';
   const B = 'a4a4a4a4-0000-4000-8000-000000000002';

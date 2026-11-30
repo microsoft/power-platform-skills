@@ -50,19 +50,22 @@ const own = (value, key) => {
 };
 const factsBehind = (result) => pushFactsOf(result) || pushFactsOf(own(result, 'sdkResult')) || pushFactsOf(own(result, 'failure'));
 
-// What the create made, read from those facts only — never from the branch that chose to create: a save, or a partial whose primary
-// committed, is a create; an adopted or unchanged row wrote nothing, so it is the row found at the id the facts name (`matched`,
-// evidence 'native-match', which createThroughPort binds as adopted, never as created — so it gets no created row's origin or removal
-// authority); a refusal that wrote nothing is refused; anything else (unknown, a write the workspace did not record) is unknown.
-// Without facts, execute returning is 'created', as it always was.
+// What the create made, read from those facts only — never from the branch that chose to create: a completed save is a create; an
+// adopted or unchanged row wrote nothing, so it is the row found at the id the facts name (`matched`, evidence 'native-match', which
+// createThroughPort binds as adopted, never as created — so it gets no created row's origin or removal authority); a refusal that
+// wrote nothing is refused; anything else — a partial push even when its first write committed and was recorded, an unknown one, a
+// write the workspace did not record — is unknown. Every answer carries the id the facts name and never one minted here: a minted id
+// is only what was sent, not where a row is (a command bar's is its table's name). Without facts, execute returning is 'created' at
+// the minted id, as it always was.
 function answerOf(result, minted) {
   const facts = factsBehind(result);
   if (!facts) return { outcome: 'created', id: minted };
+  const at = typeof facts.id === 'string' && facts.id ? facts.id : undefined;
   const final = neverResend(result) || neverResend(own(result, 'sdkResult')) || neverResend(own(result, 'failure'));
-  if (createdEvidence(facts) && !final) return { outcome: 'created', id: minted };
-  if (wroteNothing(facts) && !final) return { outcome: 'matched', evidence: 'native-match', id: typeof facts.id === 'string' && facts.id ? facts.id : minted };
-  if (['refused', 'failed', 'notAttempted'].includes(facts.outcome) && !mayHaveWritten(result) && !mayHaveWritten(own(result, 'sdkResult'))) return { outcome: 'refused', id: minted };
-  return { outcome: 'unknown', id: minted };
+  if (createdEvidence(facts) && !final && at) return { outcome: 'created', id: at };
+  if (wroteNothing(facts) && !final && at) return { outcome: 'matched', evidence: 'native-match', id: at };
+  if (['refused', 'failed', 'notAttempted'].includes(facts.outcome) && !mayHaveWritten(result) && !mayHaveWritten(own(result, 'sdkResult'))) return { outcome: 'refused', id: at };
+  return { outcome: 'unknown', id: at };
 }
 
 // Whether `creates` protects `kind`. A wiring site asks through this, never through `creates.protects` directly: the port the build

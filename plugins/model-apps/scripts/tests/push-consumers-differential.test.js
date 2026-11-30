@@ -598,6 +598,31 @@ closed('the pass-through create paths and the checked push answer an adopted or 
   const bar = await sdk.createArtifact('command', { entityLogicalName: 'account', commandBars: [] });
   const checked = await pushChecked(sdk, 'command', bar.id);
   assert.deepEqual([checked.outcome, checked.sdkResult.pushFacts.outcome], ['unchanged', 'unchanged'], 'nothing written is unchanged');
+  // A command bar's id is its table's logical name, never a GUID: its unchanged push through the port is matched all the same.
+  const again = await H.sdkOver(bundle, H.scriptedOrg([]));
+  const bar2 = await again.sdk.createArtifact('command', { entityLogicalName: 'account', commandBars: [] });
+  const portBar = await createThroughPort({ creates: createPassthroughCreates() }, { kind: 'command', key: 'account' }, () => pushChecked(again.sdk, 'command', bar2.id));
+  assert.deepEqual([portBar.status, portBar.id], ['matched', bar2.id], 'the port: a command bar is matched at its table, never unknown');
+});
+
+// A partial push (a bar whose first new button was created and whose second was refused, the workspace recording what came back)
+// is never a create: the port answers it unknown, at the id the SDK answered (never one it minted), with what was proved.
+closed('a partial push whose first write committed and was recorded is unknown, never created, and no id is invented', async (bundle) => {
+  const refused = H.dataverseError(403, '0x80040220', 'Refused.');
+  let run;
+  await S.pushTwoButtons(bundle, refused, { metaTimesOut: false, push: async (sdk, id) => {
+    run = await createPassthroughCreates().run({ kind: 'command', key: 'account' }, () => pushChecked(sdk, 'command', id));
+    return { value: run };
+  } });
+  const facts = pushFactsOf(run.result.failure) || pushFactsOf(run.result.sdkResult);
+  assert.deepEqual([facts.outcome, facts.primary, facts.local && facts.local.kind], ['partial', 'committed', 'recorded'], 'what the SDK said');
+  assert.deepEqual([run.outcome, run.id], ['unknown', facts.id], 'the raw port: unknown, at the SDK\'s id');
+  let port;
+  await S.pushTwoButtons(bundle, refused, { metaTimesOut: false, push: async (sdk, id) => {
+    port = await createThroughPort({ creates: createPassthroughCreates() }, { kind: 'command', key: 'account' }, () => pushChecked(sdk, 'command', id));
+    return { value: port };
+  } });
+  assert.deepEqual([port.status, port.id, port.writeReceipt && port.writeReceipt.proved.map((e) => e.targetId)], ['unknown', facts.id, ['51111111-5555-5555-5555-555555555555']], 'createThroughPort: unknown, with what was proved');
 });
 
 // The checked push's unknown answer carries which effect was proved (with its id), which write is unknown, the recording state and

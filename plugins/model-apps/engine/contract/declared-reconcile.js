@@ -223,7 +223,8 @@ async function createThroughPort(ctx, request, execute) {
     // certificate makes a throw a refusal (nothing was sent). The error's code alone never does: the same code can come from a
     // step after the send (a receipt that could not be written), and that create may be on the service.
     if (err && err.preSend === true) return { status: 'refused', code: raw || 'creation-refused' };
-    return { status: 'unknown', code: codeOf(err) || 'WRITE_OUTCOME_UNKNOWN' };
+    const receipt = (pushed && pushed.writeReceipt) || writeReceiptOf(err);
+    return { status: 'unknown', code: codeOf(err) || 'WRITE_OUTCOME_UNKNOWN', ...(receipt ? { writeReceipt: receipt } : {}) };
   }
   const base = { id: out && out.id, childIds: (out && out.childIds) || {} };
   if (out && out.outcome === 'adopted') return { status: 'adopted', ...base, code: 'creation-adopted' };
@@ -231,8 +232,9 @@ async function createThroughPort(ctx, request, execute) {
   // The composite port's native match (creates-port.js interpretCompositePush, evidence 'native-match'): the row is at the reserved
   // id, but this push is not proof that this run made it (an earlier run whose answer was lost, or the SDK adopting an exact
   // existing row). The caller records it as adopted. Any other 'matched' answer stays unknown here, as it always was:
-  // managed-create.js validates the SDK's own exact-match envelope itself.
-  if (out && out.outcome === 'matched' && out.evidence === 'native-match' && normalizeGuid(out.id)) return { status: 'matched', ...base, code: '' };
+  // managed-create.js validates the SDK's own exact-match envelope itself. A command bar's id is its table's logical name, never a GUID.
+  const matchedAt = request && request.kind === 'command' ? /^[a-z][a-z0-9_]*$/i.test(String(out && out.id)) : !!normalizeGuid(out && out.id);
+  if (out && out.outcome === 'matched' && out.evidence === 'native-match' && matchedAt) return { status: 'matched', ...base, code: '' };
   if (out && out.outcome === 'refused') return { status: 'refused', ...base, code: (pushed && pushed.code) || 'PUSH_NOT_SAVED', rules: pushed && pushed.rules };
   // Still unknown whatever came back (the receipt and the hold stay), but the push's own failure is kept, unlisted, for the stop's words,
   // and what its facts proved and left open (pushChecked's `writeReceipt`), listed, when it has them.
