@@ -6,8 +6,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const L = require('./helpers/dashboard-lost-create.js');
-const { useOldRouteSeam } = require('./helpers/old-route-seam.js');
-useOldRouteSeam('on the engine host its first failure is: without the adoption approval, a declared dashboard whose create answer was lost stops on either route after either: ...');
 
 const draftText = (id) => `the workspace copy of dashboard "${L.KEY}" is this build's create draft for ${id}. The build could not confirm that create, so it may have been carried out; no second create was sent. Keep the workspace copy and check dashboard ${id}; if it is the dashboard you want, run the build again with --authorize "adopt:dashboard:${L.KEY}" to adopt it`;
 
