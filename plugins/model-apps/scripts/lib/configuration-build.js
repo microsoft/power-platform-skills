@@ -92,8 +92,8 @@ function createUnitsFor({ spec, sdk, provision, opts = {}, appUniqueName }, leas
   return Object.freeze({ available: true, writer, spec, dataverse, workspaceDir, context, kindTable: P.CONFIGURATION_CREATE_RECEIPT_KIND_TABLE });
 }
 
-// The default writer's bridge on a build root's lease, never the bridge an SDK carries (only an ambient build attaches one,
-// host/ambient-build-host.js, and its client sends outside the lease). Each compiled row is posted through the configuration-write
+// The default writer's bridge on a build root's lease, never a bridge an SDK carries (one attached to an SDK would send on that SDK's
+// client, outside the lease). Each compiled row is posted through the configuration-write
 // child the lease's write scope hands its function: the child view's raw client (`{ status, headers, body }` per request) sends with
 // the lease's lineage and sends a mutation once. Not the lease's SDK inside the scope: that SDK is bound to the lease's own view, not
 // the child, so its write is retried. The receipt's workspace and language come from opts (workspaceDir, preResolvedLanguageCode).

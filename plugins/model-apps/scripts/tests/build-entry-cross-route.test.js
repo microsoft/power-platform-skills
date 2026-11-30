@@ -10,6 +10,8 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const { appFolder } = require('./helpers/build-command-harness.js');
 const entry = require('./helpers/engine-entry-route.js');
+const { useOldRouteSeam } = require('./helpers/old-route-seam.js');
+useOldRouteSeam('on the engine host its first failure is: a business rule left with its activation refused 412, the row unchanged on one route is activated once on the other, ...');
 const { ENVIRONMENT, PUBLISH, RESUME_ARGV, todayRun, mainRun, bindingStore, workflowsOn, ruleSpec, PROJECT } = entry;
 const { plainDashboardSpec, dashboardJournal, CONNECTION, SHAREPOINT, INVENTORY, inventorySpec, platformOn, processesStarted } = entry;
 const { connectionRow } = require('./helpers/fake-power-platform.js');

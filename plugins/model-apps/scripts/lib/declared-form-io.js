@@ -138,7 +138,7 @@ async function readLiveForm(sdk, formId) {
  * Every other group — unread, stale, not valid here, or still pending or unusable in the store — is answered in `stale` with its
  * reason, never silently dropped. Answers { restored: [key], stale: [{ key, reason }], libraries?: [{ name, forms: [key] }] }
  * (`libraries` only when one was downloaded); a store file that cannot be used throws. `publisher` is the download's
- * { prefix, resolved } (runDownload); without it no library is downloaded.
+ * { prefix, resolved } (readModelApp); without it no library is downloaded.
  * `fragments`, when given, is an array a stale form is pushed onto (noteFormFragment) when its declaration is proved and left out
  * only for the handler libraries it names; the caller writes them to the fragments file (lib/managed-fragments.js).
  */
@@ -191,7 +191,7 @@ async function restoreManagedForms({ sdk, spec, file, environment, appUniqueName
       noteFormFragment(fragments, { key, reason, spec, form: h.form, validate });
       continue;
     }
-    // The form and its libraries are committed together. A new array, so the list runDownload counted is not grown under it.
+    // The form and its libraries are committed together. A new array, so the list the read counted is not grown under it.
     if (libs.length) spec.webResources = webResources;
     for (const lib of libs) libraries.push({ name: lib.name, forms: [key] });
     spec.forms.push(h.form);

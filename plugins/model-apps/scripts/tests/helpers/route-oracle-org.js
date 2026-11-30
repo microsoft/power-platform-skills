@@ -484,6 +484,7 @@ function setupSpec(spec, { prior = null, chain = null, envOptions = {}, files = 
         return send(env, one, p, cut).then((res) => { entry.got = outcomeOf(res); return res; });
       };
       const { runEntry } = require('./reach-cli.js');
+      const { oldRouteSeam } = require('./old-route-seam.js');
       const cwd = process.cwd();
       process.chdir(app);
       let result;
@@ -492,7 +493,9 @@ function setupSpec(spec, { prior = null, chain = null, envOptions = {}, files = 
           argv: prior.argv || ['--env', ENVIRONMENT, '--spec', '@app-spec.json', '--apply', '--non-interactive', '--publish'],
           request,
           auth: { preflightAuth: async () => ({ ok: true }) },
-          requires: priorStubs(),
+          // On the old route seam: the stubs above replace the build entry's own HTTP client and socket, which the engine host does not
+          // use (it reaches the fake through its own transport), so 46 of the 120 committed scenarios' set-up builds fail there.
+          requires: { ...priorStubs(), ...oldRouteSeam('the prior build replaces the entry\'s HTTP client, which the engine host does not use: 46 of 120 set-ups fail on it') },
         });
       } finally {
         process.chdir(cwd);

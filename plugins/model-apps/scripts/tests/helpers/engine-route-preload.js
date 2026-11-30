@@ -6,7 +6,7 @@
 // The route is the product's own selection, exactly as a maker's run has it: this preload never names a host or changes the
 // selection's input. Nothing else of the run is touched: no answer, socket, module or option is replaced.
 //
-// THE SELECTION. host/build-host-select.js selectBuildHost is wrapped as the module loads, before build-model-app.js destructures it:
+// THE SELECTION. host/build-host-select.js buildHostOf is wrapped as the module loads, before build-model-app.js destructures it:
 // the wrapper notes whether a host was named, then calls the real selection and
 // notes what it chose (or the code it threw), handing back its answer unchanged.
 //
@@ -19,18 +19,17 @@
 //   <work>/route-witness.json   { "selections": [{ "named": false, "route": "engine" }],
 //                                 "ports": [{ "attempts": 3, "requests": ["GET /api/data/v9.0/…", …] }],
 //                                 "edges": [{ "target": "host", "frames": [{ "fn": "engine", "file": "scripts/build-model-app.js" }, …] }, …],
-//                                 "ambient": { "clients": 0, "builds": 0 } }
+//                                 "seam": { "clients": 0, "builds": 0 } }
 // beside the recorder's own files, outside the run folder, so it is never one of the run's files. Its write is still a mark in the
-// stream (the recorder marks every write, on any path); helpers/route-parity.js takes exactly that one line out before comparing.
+// stream (the recorder marks every write, on any path), so a test that compares such a run's lines takes that one line out first.
 //
 // THE CLOCK. The HTTP client's backoff waits elapse on a logical clock, and what each asked to wait is written to
 // <work>/route-sleeps.json (helpers/route-parity-clock.js); installed first, before anything here loads the node clock. With the
-// evidence sidecar on, every jitter draw and wait (the whole build's too) is written there as well, and the draws a today's run
-// made (runEntry supply) are the ones this run draws, each at its own source.
+// evidence sidecar on, every jitter draw and wait (the whole build's too) is written there as well.
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { WITNESS } = require('./route-parity.js');
+const { WITNESS } = require('./route-witness.js');
 const edges = require('./engine-edges.js').recordEdges();
 
 const config = global.__modelAppsRouteOracleConfig;
@@ -41,18 +40,18 @@ require('./route-parity-clock.js').installRouteClock({ Module: require('node:mod
 const selections = [];
 const SELECTOR = path.join(__dirname, '..', '..', 'host', 'build-host-select.js');
 const PLAN_HOST = path.join(__dirname, '..', '..', 'host', 'build-plan-host.js');
-// TODAY'S CONSTRUCTION. A plan or a preview on the plan host makes no ambient build and no az client of today's: every read goes
-// through the plan host's engine session. Both constructors are counted as their modules load (before build-model-app.js
-// destructures them), each call handed to the real one with its arguments and its answer unchanged, so a run that constructs
-// today's client again is seen even if it sends nothing through it.
-const ambient = { clients: 0, builds: 0 };
+// THE OLD ROUTE'S CONSTRUCTION. An apply on the engine host, and a plan or a preview on the plan host, makes no build of the old route
+// seam's host (helpers/old-route-host.js) and no az client: every send goes through the engine's ports. Both constructors are counted
+// as their modules load (before anything destructures them), each call handed to the real one with its arguments and its answer
+// unchanged, so a run that constructs either is seen even if it sends nothing through it.
+const seam = { clients: 0, builds: 0 };
 const COUNTED = [
   { file: path.join(__dirname, '..', '..', 'lib', 'sdk-http-client.js'), name: 'createAzHttpClient', count: 'clients' },
-  { file: path.join(__dirname, '..', '..', 'host', 'ambient-build-host.js'), name: 'makeAmbientBuild', count: 'builds' },
+  { file: path.join(__dirname, 'old-route-host.js'), name: 'makeAmbientBuild', count: 'builds' },
 ];
 // The plan host's identity, read off the module cache only: the selection's own `plan` callback loads it, and this never calls it.
 const planHostOf = () => { const m = require.cache[PLAN_HOST]; return m && m.exports ? m.exports.planBuildHost : undefined; };
-const routeOf = (host, hosts) => (host === hosts.ambient ? 'ambient' : host !== undefined && host === planHostOf() ? 'plan' : 'engine');
+const routeOf = (host) => (host && host.testSeam === true ? 'seam' : host !== undefined && host === planHostOf() ? 'plan' : 'engine');
 // Windows paths compare without case (route-oracle-recorder.js runEntry folds them the same way).
 const fold = (p) => (process.platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p));
 const Module = require('node:module');
@@ -63,7 +62,7 @@ Module._load = function witnessedLoad(request, parent, isMain) {
   const exported = loadModule.apply(this, arguments);
   if (!exported || typeof exported !== 'object') return exported;
   const wanted = COUNTED.filter((c) => !counted.has(c.file) && typeof exported[c.name] === 'function');
-  if ((selectorWrapped || typeof exported.selectBuildHost !== 'function') && !wanted.length) return exported;
+  if ((selectorWrapped || typeof exported.buildHostOf !== 'function') && !wanted.length) return exported;
   let resolved = null;
   try { resolved = Module._resolveFilename(request, parent, isMain); } catch { /* the load above already answered */ }
   if (!resolved) return exported;
@@ -71,19 +70,19 @@ Module._load = function witnessedLoad(request, parent, isMain) {
     if (fold(resolved) !== fold(c.file)) continue;
     counted.add(c.file);
     const real = exported[c.name];
-    exported[c.name] = function countedConstruction(...args) { ambient[c.count] += 1; return real.apply(this, args); };
-    // The ambient host's frozen `{ make }` holds the real constructor, captured before this ran; the entry calls through it, so it is
+    exported[c.name] = function countedConstruction(...args) { seam[c.count] += 1; return real.apply(this, args); };
+    // The seam host's frozen `{ make }` holds the real constructor, captured before this ran; the entry calls through it, so it is
     // replaced by one over the counted constructor (the same object everywhere: no module has destructured it yet).
     if (c.count === 'builds' && exported.ambientBuildHost) exported.ambientBuildHost = Object.freeze({ ...exported.ambientBuildHost, make: exported[c.name] });
   }
-  if (selectorWrapped || typeof exported.selectBuildHost !== 'function' || fold(resolved) !== fold(SELECTOR)) return exported;
+  if (selectorWrapped || typeof exported.buildHostOf !== 'function' || fold(resolved) !== fold(SELECTOR)) return exported;
   selectorWrapped = true;
-  const select = exported.selectBuildHost;
-  exported.selectBuildHost = function witnessedSelect(input, hosts) {
+  const select = exported.buildHostOf;
+  exported.buildHostOf = function witnessedSelect(input, hosts) {
     const noted = { named: Object.prototype.hasOwnProperty.call(input, 'host') };
     try {
       const host = select.call(this, input, hosts);
-      selections.push({ ...noted, route: routeOf(host, hosts) });
+      selections.push({ ...noted, route: routeOf(host) });
       return host;
     } catch (error) {
       selections.push({ ...noted, route: { threw: (error && error.code) || null } });
@@ -111,7 +110,7 @@ transport.evidencedEngineHttp = function witnessedEngineHttp(...args) {
   return { ...result, evidence };
 };
 
-// THE PORT ENTRY (evidence sidecar on only). Today's recorder records a send where the SDK enters its port, synchronously; the
+// THE PORT ENTRY (evidence sidecar on only). The seam's recorder records a send where the SDK enters its port, synchronously; the
 // engine's recorded send is the bridge's, at the request's hand-over to its connected socket (route-parity-node-request.js), a
 // later turn. To compare the two at a like boundary, the engine port's own synchronous entry is observed too: the root's reader of
 // each attempt's logical send (`evidence.offers(take)`) is the first thing the port's send runs, once per physical attempt
@@ -166,5 +165,5 @@ process.on('exit', () => {
     return { attempts: attempts.length, requests: attempts.map((a) => a.request) };
   });
   snapshot('exit');
-  fs.writeFileSync(path.join(path.dirname(config.events), WITNESS), JSON.stringify({ selections, ports, edges, ambient }));
+  fs.writeFileSync(path.join(path.dirname(config.events), WITNESS), JSON.stringify({ selections, ports, edges, seam }));
 });

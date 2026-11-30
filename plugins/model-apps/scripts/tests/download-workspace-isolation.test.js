@@ -11,8 +11,8 @@ const path = require('node:path');
 
 const {
   main,
-  makeDownloadSdk,
 } = require('../download-model-app.js');
+const { makeDownloadSdk } = require('./helpers/handed-sdk-download.js');
 const { writeBaseline } = require('../lib/deployed-baseline.js');
 const { createSitemapOrg, sitemapXml, json, DASH, APP_UNIQUE: SITEMAP_APP } = require('./helpers/app-sitemap-org.js');
 

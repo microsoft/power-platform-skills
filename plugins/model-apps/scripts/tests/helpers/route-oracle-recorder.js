@@ -1556,22 +1556,22 @@ function runFolders(workDir) {
   return { ...dirs, events: at('events.jsonl'), config: at('child.json'), stdout: at('stdout.txt'), stderr: at('stderr.txt') };
 }
 
-// The test-only preloads that make the build command line's child run today's (ambient) route (helpers/ambient-route-preload.js: the
-// entry's selector is shown the ambient host by name). Every committed recording of the build command line is a recording of the
-// ambient route, so its child is given that preload unless the caller passes `null`: the product's own selection, nothing injected
-// (an apply without a push preview then takes the engine). An entry other than the build command line chooses no build route and is
-// given nothing; naming one for it is refused, so a route can never leak into what a verify, teardown or download recording records.
+// The test-only preload that puts the build command line's child on the old route seam (helpers/old-route-seam-preload.js), given only
+// when a caller asks for it ('seam') or a recording's header names no route of its own (record-route-oracle.js buildRouteOf: no committed
+// recording does; each was made on the product route and is replayed with nothing injected, `null`). An entry other than the build
+// command line chooses no build host and is given nothing; naming one for it is refused, so the seam can never leak into what a verify,
+// teardown or download recording records.
 const BUILD_ENTRY = 'scripts/build-model-app.js';
-const AMBIENT_PRELOAD = path.join(__dirname, 'ambient-route-preload.js');
+const { SEAM_PRELOAD } = require('./old-route-seam.js');
 function buildRoutePreloads(entry, buildRoute, pluginDir = PLUGIN_DIR) {
   if (entry !== BUILD_ENTRY) {
-    if (buildRoute !== undefined) throw new Error(`${entry} chooses no build route, so it is given none (asked for ${JSON.stringify(buildRoute)})`);
+    if (buildRoute !== undefined) throw new Error(`${entry} chooses no build host, so it is given none (asked for ${JSON.stringify(buildRoute)})`);
     return [];
   }
-  const route = buildRoute === undefined ? 'ambient' : buildRoute;
+  const route = buildRoute === undefined ? 'seam' : buildRoute;
   if (route === null) return [];
-  if (route !== 'ambient') throw new Error(`a build route is 'ambient' or null (the product's own selection), not ${JSON.stringify(route)}`);
-  return [pluginDir === PLUGIN_DIR ? AMBIENT_PRELOAD : path.join(pluginDir, path.relative(PLUGIN_DIR, AMBIENT_PRELOAD))];
+  if (route !== 'seam') throw new Error(`a build route is 'seam' (the old route seam) or null (the product's own selection), not ${JSON.stringify(route)}`);
+  return [pluginDir === PLUGIN_DIR ? SEAM_PRELOAD : path.join(pluginDir, path.relative(PLUGIN_DIR, SEAM_PRELOAD))];
 }
 
 // The child's environment: nothing of the caller's but what Windows needs to start a process, a PATH that holds only the fake
@@ -1665,8 +1665,8 @@ async function seedInputs({ scenarioModule, scenario, workDir, seed }) {
   const dirs = runFolders(workDir);
   const config = { mode: 'setup', events: dirs.events, runDir: dirs.run, pluginDir: PLUGIN_DIR, seed, scenarioModule, scenario, setupArgs: { runDir: dirs.run, environment: ENVIRONMENT } };
   fs.writeFileSync(dirs.config, JSON.stringify(config));
-  // A set-up's prior build (helpers/route-oracle-org.js) runs in this process through helpers/reach-cli.js, which names the ambient
-  // host for it: every recording starts from a state the ambient route left.
+  // A set-up's prior build (helpers/route-oracle-org.js) runs in this process through helpers/reach-cli.js on the old route seam: every
+  // recording starts from a state that construction left (route-oracle-org.js setupSpec says why it cannot move to the engine host yet).
   const env = childEnv(dirs, { configPath: '' }, { [CHILD_ENV]: dirs.config });
   const { status } = await spawnChild(['--require', RECORDER, '-e', SETUP_CODE], { cwd: dirs.run, env, dirs });
   if (status !== 0) throw new Error(`the set-up of ${scenario} failed (${status}): ${fs.readFileSync(dirs.stderr, 'utf8')}`);
@@ -1709,7 +1709,7 @@ async function runEntry({ header, mode, workDir, scenarioModule, preloads = [], 
   };
   const recorder = pluginDir === PLUGIN_DIR ? RECORDER : path.join(pluginDir, path.relative(PLUGIN_DIR, RECORDER));
   // The parity bridge (installChild) is for a run given the exact parity preload of this plugin copy, and for nothing else: not
-  // another preload (the ambient host's included). Without it the config is what it always was.
+  // another preload (the old route seam's included). Without it the config is what it always was.
   const fold = (p) => (process.platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p));
   const parity = path.join(path.dirname(recorder), 'engine-route-preload.js');
   if (preloads.some((p) => fold(p) === fold(parity))) Object.assign(config, { nodeBridge: true, environment: header.inputs.environment });
@@ -1869,7 +1869,7 @@ const asyncMark = (line) => line.ev === 'mark' && !/Sync$/.test(line.op) && line
 // completed stays after it — and otherwise takes the smallest line first. Every causal pair is kept, also one that a third
 // mark overlapping both would have put in one sorted block (a, then b issued after a completed, and c in flight across both:
 // c may move, b never moves before a). No mark moves past another event. The causal numbers each mark carries (installMarks
-// `order`) are dropped here; a caller that passes `ordinals` (the parity comparison only, record-route-parity.js) is handed
+// `order`) are dropped here; a caller that passes `ordinals` is handed
 // them, one [issued, seen] per async mark in the order listed, and the lines are the same either way.
 function canonicalOrder(lines, ordinals = null) {
   const out = [];
@@ -1995,6 +1995,6 @@ function diffLines(expected, actual, { limit = 60 } = {}) {
 
 module.exports = {
   SCHEMA, RECORDER_VERSION, ENVIRONMENT, CHILD_ENV, FAKE_TOKEN, ID_PREFIX, FIXED, FORBIDDEN_HEADERS, UNEXPECTED_ANSWER, STATUS_CONTROL_C_EXIT, RUN_LIMIT_MS, PLUGIN_DIR, SCOPE, GONE_PID,
-  sha256, bodyOf, headerList, policyOf, digestOf, digestValue, seedInputs, writeInputs, runEntry, buildRoutePreloads, AMBIENT_PRELOAD, oracleLines, diffLines, listTree, canonicalOrder, rootsOf,
+  sha256, bodyOf, headerList, policyOf, digestOf, digestValue, seedInputs, writeInputs, runEntry, buildRoutePreloads, SEAM_PRELOAD, oracleLines, diffLines, listTree, canonicalOrder, rootsOf,
   BOUNDARY_MODULES, installBoundary, STORE_NOTES, installStoreNotes, installSpawns,
 };

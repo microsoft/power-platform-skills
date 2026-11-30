@@ -54,7 +54,7 @@ const { makeThrottleBudget, waitDoesNotFit } = require('../engine/transport/thro
 const { workspaceBindingError, probeWorkspaceBindingNote, probeWorkspaceBindingError } = require('./lib/workspace-binding.js');
 const { parseArgs, validateFlags, readAliasedFlag, readJsonArg, emitResult, dataverseRequest, readProvisionedLanguages, readOrgLanguageCode, preflightAuth, dataverseOrigin } = require('./lib/dataverse-auth.js');
 const { openJournal } = require('./lib/build-journal.js');
-const { assertSafeOutputDir, assertPlainFileTarget, writeFileSafe } = require('./lib/safe-fs.js');
+const { assertSafeOutputDir, assertPlainFileTarget, writeFileSafe, assertWorkspaceDir } = require('./lib/safe-fs.js');
 const { diffPhases, summarizeDiff } = require('./lib/phase-diff.js');
 const { annotateContentHashes, appSourceFileErrors } = require('./lib/content-hash.js');
 const { baselinePath, confinedReader, writeBaseline, readBaseline } = require('./lib/deployed-baseline.js');
@@ -99,8 +99,10 @@ const { publicationRiskApproval } = require('./lib/managed-bindings.js');
 const { readVerifyManifest } = require('./lib/declared-form-io.js');
 const { emitSkillCompleted, createStepTally } = require('./lib/telemetry/skill-completed.js');
 const { createNodeEngine, rethrow } = require('./host/engine-node-core.js');
-const { makeAmbientBuild, ambientBuildHost, assertWorkspaceDir, buildSendOnce } = require('./host/ambient-build-host.js');
-const { selectBuildHost, engineInput, engineBootstrap, settleNet } = require('./host/build-host-select.js');
+const { buildHostOf, engineInput, engineBootstrap, settleNet } = require('./host/build-host-select.js');
+const { isTranslationExport } = require('./lib/translation-labels.js');
+const { configurationSendOnce } = require('./lib/configuration-transport.js');
+const buildSendOnce = (method, url, scope) => isTranslationExport(method, url) || configurationSendOnce(method, url, scope); // sent once, never retried
 
 // #807: every environment-variable and connection-reference pair (copy + last-synced snapshot) an earlier plugin version left in
 // `workspaceDir`, orphans included, must be absent or proven clean (lib/workspace-configuration-memory.js
@@ -113,24 +115,23 @@ async function assertLegacyConfigurationCopiesClean(workspaceDir) {
   for (const { folder, id } of legacyConfigurationArtifacts(storage)) await checkLegacyConfigurationPair(storage, folder, id, { refuse });
 }
 
-// What the ambient build host (host/ambient-build-host.js) is handed: what a test replaces at this entry, as this entry requires it, and when.
-// Workspace binding, temp workspace and the verifier load with this file, so a loader hands back what was loaded then; the maker SDK loads
-// only when the host reaches it, after sign-in and the language read, as before. Named loaders, never `require` itself, so the host loads nothing else.
-const ambientCaptured = ({ transport, spec, env, workspaceDir, opts }) => Object.freeze({
-  createHttpClient: createAzHttpClient, nodeTransport: transport, runner: runSdkBuild,
+// The product's one test-seam injection point: no product host says `testSeam: true` (host/build-host-select.js); only the earlier build construction,
+// kept as test code (tests/helpers/old-route-host.js), does, and is handed this entry's requires here. architecture-one-route.test.js keeps it from growing.
+const seamEdges = ({ transport, spec, env, workspaceDir, opts }) => Object.freeze({
+  sendOnce: buildSendOnce, createHttpClient: createAzHttpClient, nodeTransport: transport, runner: runSdkBuild,
   makerSdk: () => require('./lib/maker-sdk.js'), tempWorkspace: () => ({ makeTempWorkspace, sdkWorkspace }),
   workspaceBinding: () => ({ workspaceBindingError, probeWorkspaceBindingNote }), verifySpec: () => ({ isolatedReaderFor }),
   predicates: gatePredicates({ spec, env, workspaceDir, opts }),
 });
 
 // Whether this invocation's build needs the workflow effect gate (a rule or a business process flow is declared) and the managed-create
-// gate (protected configuration is in play on an apply). The ambient host reads them where it makes those gates; the engine host is told.
+// gate (protected configuration is in play on an apply). The engine host is told them (engineInput).
 const gatePredicates = ({ spec, env, workspaceDir, opts }) => Object.freeze({
   workflow: () => declaredFeatureOn('rules') || declaredFeatureOn('bpf'),
   managed: () => opts.apply && protectedConfigurationInPlay(spec, { apply: true, env, workspaceDir, appDir: opts.appDir }),
 });
 
-// The build's own `--verify` reader, from everything makeSdk returned (`made`, host/ambient-build-host.js): the same readers standalone verify gets (verify-model-app.js),
+// The build's own `--verify` reader, from everything a construction made (`made`): the same readers standalone verify gets (verify-model-app.js),
 // so a check that needs one of them is never silently weaker inline. It takes the whole makeSdk result, not a hand-picked list, because a
 // reader this call forgets fails every entry it checks: commandStates' rows are read with `commandStateClient`, and without it every declared
 // entry failed inline verify after the build had applied it.
@@ -675,7 +676,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
       return { ok: false, errors: [msg] };
     }
     try {
-      // On the engine route this is the only discovery, in an attempt lease: the command holds no provision SDK there (host/engine-build-deps.js).
+      // On an apply this is the only discovery, in an attempt lease: the command holds no provision SDK there (host/engine-build-deps.js).
       state = deps.discoverOpDiffState
         ? await deps.discoverOpDiffState(spec, deps.provisionSdk)
         : await discoverOpDiffState(spec, deps.provisionSdk);
@@ -811,15 +812,15 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
   // The connections a declared connection reference may be bound to, read as list-connections.js reads them. A function, called by the
   // configuration step only when a binding or a page's readiness needs proof (once per pass), so a spec without references never reads them.
   // Without an environment (a test double) there is no reader, and a bound reference stays unproven rather than assumed bound.
-  // On the engine route the run's root owns the connections reader and the publication barrier (Built): no default is made for it here.
-  const ambientRoute = deps.route !== 'engine';
-  const connections = deps.connections || (ambientRoute && opts.env ? async () => (await readConnections(opts.env)).value : undefined);
+  // A build over a run's root (an apply: engine-build-deps.js hands its end as `complete`) has the root's connections, barrier and end; one with no root makes its own.
+  const rooted = typeof deps.complete === 'function';
+  const connections = deps.connections || (!rooted && opts.env ? async () => (await readConnections(opts.env)).value : undefined);
   // What failed attempts still owe for the views and forms they saved and deferred (sdk-build.js: the default-view
   // enrichment 4b, the reconcile of existing views and forms), by target. Every attempt re-runs every phase, but a
   // later one can halt before the step an earlier one owed from, so each debt is kept until a publish phase pays it
   // (`owedPaid`), and the final halt settles the rest.
   const owedAcrossAttempts = new Map();
-  const publicationBarrier = deps.publicationBarrier || (ambientRoute ? createPublicationBarrier() : undefined);
+  const publicationBarrier = deps.publicationBarrier || (!rooted ? createPublicationBarrier() : undefined);
   // What failed attempts still owe for the primary name column of a table they created and did not finish setting the length of
   // (sdk-build.js: `owedLengths` on the halt, the records the data-model phase keeps). Handed to every attempt, which pays what it can
   // at the end of its own data-model phase; what a halt carries replaces it, being everything that is still owed. A halt that carries
@@ -887,7 +888,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
         publicationBarrier,
         ...(bindingGroups ? { bindingGroups } : {}),
         ...(deps.sendObserver ? { sendObserver: deps.sendObserver } : {}), ...(deps.publicationSettle ? { publicationSettle: deps.publicationSettle } : {}), // a test's read-back pacing (sdk-build.js)
-        // The client's workflow effect gate (lib/deferred-workflow-gate.js), which the engine binds to this store.
+        // The client's workflow effect gate the test seam's old host hands (lib/deferred-workflow-gate.js), bound to this store.
         ...(deps.workflowEffectGate ? { workflowEffectGate: deps.workflowEffectGate } : {}),
         // Protected configuration's managed-create gate (made only while protected configuration is in play), which the engine binds
         // to this store and builds the configuration hookup over, and the maker's adopt:<configuration kind>:... row approvals.
@@ -1034,11 +1035,11 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
       // this one read can no longer be trusted, so this run stops sending. What is left is said instead, and stays recoverable: the next build reconciles the same views and forms and publishes their tables again (publishReconciled,
       // which publishes a form or view it finds unchanged too); a name column length it cannot set, because a build never
       // rewrites the column of a table it finds (provisionDataModel), so the warning says the length to set. Every other
-      // halt settles as before. On the engine route it settles in a post lease of the run's own root (engine-build-deps.js settleHalt), and the root then ends before the journal closes (deps.complete).
+      // halt settles as before. Over a root it settles in a post lease of the run's own root (engine-build-deps.js settleHalt), and the root then ends before the journal closes (deps.complete).
       const writesStopped = !!(err && err.stopsServiceWrites === true) || !publicationBarrier;
       if (writesStopped) {
         halted = stoppedAfterEarlierAttempts(err, attempt, [...owedAcrossAttempts.values()], owedLengths, deps.warn);
-      } else if (!ambientRoute) {
+      } else if (rooted) {
         const settleOptions = hadPublishPhase ? { tables: specTables(spec) } : undefined, owed = [...owedAcrossAttempts.values()].filter((t) => publicationBarrier.allowTarget(t, 'settle after a halt'));
         await deps.settleHalt(err, halted, { owed, tables: settleOptions && settleOptions.tables, lengths: owedLengths, warn: deps.warn }, { publish: (provision) => settleOwedPublishes(provision, owed, deps.warn, commandStateObserver ? { ...settleOptions, checked: true } : settleOptions), withheld: () => { if (typeof deps.warn === 'function') for (const w of publicationBarrier.withheld()) deps.warn((causeChain(err).map((e) => e.withheldText).find(Boolean) || describeWithheld)(w)); }, lengths: (sdk, provision) => settleOwedLengths({ sdk, provision, spec, owed: owedLengths, warn: deps.warn, sleep }) });
       } else {
@@ -1046,15 +1047,15 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
         const settleOptions = hadPublishPhase ? { tables: specTables(spec) } : undefined;
         await settleOwedPublishes(deps.provisionSdk || deps.sdk, [...owedAcrossAttempts.values()].filter((t) => publicationBarrier.allowTarget(t, 'settle after a halt')), deps.warn, commandStateObserver ? { ...settleOptions, checked: true } : settleOptions);
       }
-      if ((ambientRoute || writesStopped) && typeof deps.warn === 'function' && publicationBarrier) for (const w of publicationBarrier.withheld()) deps.warn((causeChain(err).map((e) => e.withheldText).find(Boolean) || describeWithheld)(w)); // Both walks read only the in-memory halt error's own chain (.cause, statusCode, withheldText): no turn, request, write or output.
+      if ((!rooted || writesStopped) && typeof deps.warn === 'function' && publicationBarrier) for (const w of publicationBarrier.withheld()) deps.warn((causeChain(err).map((e) => e.withheldText).find(Boolean) || describeWithheld)(w)); // Both walks read only the in-memory halt error's own chain (.cause, statusCode, withheldText): no turn, request, write or output.
       // And set the name column length of a table whose debt no attempt got as far as paying (the last one halted before its data-model phase).
-      if (ambientRoute && !writesStopped) await settleOwedLengths({ sdk: deps.sdk, provision: deps.provisionSdk || deps.sdk, spec, owed: owedLengths, warn: deps.warn, sleep });
+      if (!rooted && !writesStopped) await settleOwedLengths({ sdk: deps.sdk, provision: deps.provisionSdk || deps.sdk, spec, owed: owedLengths, warn: deps.warn, sleep });
       // A managed publish no fresh read can settle: say what the maker may decide, for the next run (offerPublicationRisk). Nothing
       // is recorded here: an approval is accepted only as a run starts (acceptPublicationRiskAtStart). The halt stands.
       offerPublicationRisk(halted, { say: deps.warn || log });
       reportCommandStatesOfHalt(err, halted, deps.warn || log);
       if (journal) journal.close({ status: 'halt', phase: halted && halted.phase, code: halted && halted.code, recoverable: !!(halted && halted.recoverable), message: String((halted && halted.message) || halted), ...counts });
-      if (!ambientRoute) await deps.complete({ r: null, thrown: { error: halted } }); // the root ends; a failed end is recorded on the halt
+      if (rooted) await deps.complete({ r: null, thrown: { error: halted } }); // the root ends; a failed end is recorded on the halt
       throw halted;
     }
   }
@@ -1178,7 +1179,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
       }
     }
     if (journal) journal.close({ status: 'complete', ...counts, appId: r.created && r.created.app, ...(r.verify ? { verify: r.verify.ok ? 'pass' : 'fail' } : {}) });
-    if (!ambientRoute) r = await deps.complete({ r, thrown: null }, !r.verify || r.verify.ok ? deps.before : undefined); // the root ends; a failed end replaces r
+    if (rooted) r = await deps.complete({ r, thrown: null }, !r.verify || r.verify.ok ? deps.before : undefined); // the root ends; a failed end replaces r
   } else if (journal) {
     journal.close({ status: r && r.dryRun ? 'dry-run' : 'done', ...counts });
   }
@@ -2060,13 +2061,13 @@ async function reportCompletion(run, result, emit = emitSkillCompleted) {
 // build's result, `ok` only when the build and its verify succeeded.
 async function runBuildCommand(input) {
   const { env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts, stepTally } = input;
-  // Chosen here, once for the whole invocation (host/build-host-select.js); the engine host's module is read only when it is the one asked for.
-  const host = selectBuildHost(input, { ambient: ambientBuildHost, engine: () => require('./host/engine-build-host.js').engineBuildHost, plan: () => require('./host/build-plan-host.js').planBuildHost });
+  // Chosen here, once for the whole invocation (host/build-host-select.js); only the chosen host's module is read.
+  const host = buildHostOf(input, { engine: () => require('./host/engine-build-host.js').engineBuildHost, plan: () => require('./host/build-plan-host.js').planBuildHost });
   // The engine entry pair, made once for this invocation (lib/sdk-build-entry.js): its sealer goes to the host, its runner stays here — or, for a plan or a preview, goes to the plan
   // host (host/build-plan-host.js), which reads through one session of the engine's transport with no root, gates or bootstrap reads and hands the runner back as its `runBuild`.
-  const engineEntry = host === ambientBuildHost ? null : createEngineEntry();
+  const engineEntry = host.testSeam === true ? null : createEngineEntry();
   // The socket every Dataverse request of this run goes out on (host/node-transport.js): the SDK's clients, the page backend's, and the reads made through lib/dataverse-auth.js
-  // dataverseRequest. On the engine route only the reads made before the root use it (host/build-host-select.js onceEach says which, and why they are allowed).
+  // dataverseRequest. On an apply only the reads made before the root use it (host/build-host-select.js onceEach says which, and why they are allowed).
   const transport = nodeTransport(env);
   const dataverseRead = (u, method, apiPath, body, options) => dataverseRequest(u, method, apiPath, body, { ...options, ...transport });
   const boot = engineEntry && opts.apply ? engineBootstrap(dataverseRequest, () => readProvisionedLanguages(env, dataverseRead)) : null;
@@ -2152,11 +2153,10 @@ async function runBuildCommand(input) {
   // `throttle`) and the build's own retry loop (`deps.throttle`). A wait of more than a few seconds is announced on stderr — stdout carries the JSON result.
   const throttle = makeThrottleBudget({ warn: (m) => process.stderr.write(`⚠ ${m}\n`) });
   const engineIn = boot ? engineInput({ env, spec, workspaceDir, authoringLanguageCode, throttle, opts, seal: engineEntry.seal, gates: gatePredicates({ spec, env, workspaceDir, opts }), bootstrap: boot.bootstrap }) : null;
-  const built = engineIn ? await host.make(engineIn) : engineEntry ? await host.make({ route: 'plan', env, spec, workspaceDir, authoringLanguageCode, throttle, previewPush: opts.previewPush === true, seal: engineEntry.seal, run: engineEntry.run }) : await makeAmbientBuild({
-    route: 'ambient', env, spec, workspaceDir, authoringLanguageCode, throttle, persistent: opts.apply, apply: opts.apply,
-    previewPush: opts.previewPush === true && !opts.apply, captured: ambientCaptured({ transport, spec, env, workspaceDir, opts }),
-  });
-  // From here a host construction (on the engine route, a root) is made: whatever throws below, the journal's open included, reaches `net`,
+  const built = engineIn ? await host.make(engineIn) : engineEntry ? await host.make({ route: 'plan', env, spec, workspaceDir, authoringLanguageCode, throttle, previewPush: opts.previewPush === true, seal: engineEntry.seal, run: engineEntry.run }) : await host.make({
+    env, spec, workspaceDir, authoringLanguageCode, throttle, persistent: opts.apply, previewPush: opts.previewPush === true && !opts.apply,
+    captured: seamEdges({ transport, spec, env, workspaceDir, opts }) });
+  // From here a host construction (for an apply, a root) is made: whatever throws below, the journal's open included, reaches `net`,
   // which ends it once with the outcome; a failure to end it is recorded on the error that stopped the run, never in its place.
   const net = settleNet(built);
   const { made = ENGINE_MADE, publicationBarrier, sendObserver, workflowEffectGate, managedCreateGate } = built;
@@ -2279,7 +2279,7 @@ async function runBuildCommand(input) {
       r = await buildModelApp(spec, opts, deps);
       if (changedOnly && opts.apply && r && typeof r === 'object') r = { ...r, changedOnly: { decision: 'full', reason: PROTECTED_CONFIGURATION_FULL } };
     }
-    r = await net.ok(r); // a root that fails to end replaces a success; on the ambient route r comes back as it is
+    r = await net.ok(r); // a root that fails to end replaces a success; a plan's r comes back as it is
   } catch (error) {
     throw await net.thrown(error);
   } finally {

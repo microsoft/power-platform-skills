@@ -89,9 +89,10 @@ function assertNoPlantedPageLinks(pagesRoot, fsImpl = fs) {
 // moved or removed under the folder replaced (nor a folder that holds it removed or moved): the step that met it fails, a clean-up
 // leaves it and names it, and the previous pages are moved back only while `previous` itself still passes the check. The managed
 // download's staging folder found replaced at any check, its removal after the last read included, refuses the download: nothing read
-// from it is published (runDownload). tests/download-model-app.test.js holds the raw fs calls of writePageTree, the staged readback and
-// their helpers to that one fs. What a check cannot close is the moment between it and the one syscall it guards, read or write (a path
-// is named again by that syscall): no wait sits there, as a retry's wait comes before the next attempt's own check.
+// from it is published (the read's staged page sink, engine/operations/app-read.js). tests/download-model-app.test.js holds the raw
+// fs calls of writePageTree, the staged readback and their helpers to that one fs. What a check cannot close is the moment between it
+// and the one syscall it guards, read or write (a path is named again by that syscall): no wait sits there, as a retry's wait comes
+// before the next attempt's own check.
 //
 // Windows: a folder rename is refused (EPERM, EACCES, EBUSY) while a scanner or the search indexer holds a file in it. Step 5 and the
 // move back use renameWithRetry (lib/rename-retry.js), which repeats the same rename for a few seconds: the folder moved is one this run

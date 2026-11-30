@@ -8,6 +8,8 @@
 // (host/build-write-parts.js) take `createPublicationBarrier` when they are loaded, so the count is installed here, before anything
 // that loads them; each test file runs in its own process, so no other file sees it.
 const barrierModule = require('../lib/publication-barrier.js');
+const { useOldRouteSeam } = require('./helpers/old-route-seam.js');
+useOldRouteSeam('on the engine host its first failure is: on the engine route an undeclared dashboard builds through the real entry: one create, one publish, one solution add, ...');
 const barriersMade = [];
 const createBarrier = barrierModule.createPublicationBarrier;
 barrierModule.createPublicationBarrier = (...args) => {

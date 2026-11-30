@@ -14,7 +14,6 @@
     "scripts/lib/sdk-build.js"
   ],
   "constants": [
-    "scripts/host/ambient-build-host.js",
     "scripts/host/engine-build-deps.js",
     "scripts/lib/changed-only-flow.js",
     "scripts/lib/command-state-read.js",

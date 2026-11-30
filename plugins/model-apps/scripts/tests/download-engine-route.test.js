@@ -16,7 +16,7 @@ const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, kitchenSinkSpec, appUniqueName } = require('./helpers/lifecycle-harness.js');
 const { main } = require('../download-model-app.js');
 const { requestHttp } = require('../host/request-http.js');
-const { LEGACY_ONLY_SEAMS } = require('../host/app-read-download.js');
+const { REFUSED_DOUBLES } = require('../host/app-read-download.js');
 const { readBaseline } = require('../lib/deployed-baseline.js');
 const { dataverseOrigin } = require('../lib/dataverse-auth.js');
 const { recordedContentSha } = require('../lib/content-hash.js');
@@ -94,16 +94,14 @@ for (const part of OLDER_READ_PARTS) {
 }
 
 test('every part the route refuses has its own test above', () => {
-  assert.deepEqual([...LEGACY_ONLY_SEAMS].sort(), [...OLDER_READ_PARTS].sort());
+  assert.deepEqual([...REFUSED_DOUBLES].sort(), [...OLDER_READ_PARTS].sort());
 });
 
 // The older read and main's test seam to it (`deps.legacyRead`) are gone: the schedule-replay recordings, its last users, are of the
 // engine's route. Every name of the seam in the plugin, as an identifier or a string, is counted (helpers/architecture.js tokenize:
 // comments are not), and a file this list does not hold, or one that names it more often, fails: no product path and no test can
-// bring the older read back. engine/bindings.js's `legacyRead` is another thing of the same name (whether the operation's legacy port
-// was read without a throw); helpers/one-route.js names it among the older routes' words that may not come back.
+// bring the older read back. helpers/one-route.js names it among the removed words no product source may name again.
 const OLDER_READ_SEAM_NAMES = {
-  'engine/bindings.js': 2,
   'scripts/tests/helpers/one-route.js': 1,
 };
 function olderReadSeamNames(root) {

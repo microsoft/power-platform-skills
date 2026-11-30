@@ -27,7 +27,7 @@ const { readDashboards } = require('./dashboards.js');
 const { readRelationships, relationshipsSkippedWarning } = require('./relationships.js');
 
 // The download without its host: every remote read (the app, its sitemap, pages, tables, solution, icons, dashboards, relationships,
-// membership) and all the assembly, answering what downloadApp answers plus `warnings`, each WARNING or NOTE line in the order it arose.
+// membership) and all the assembly, answering the download's result plus `warnings`, each WARNING or NOTE line in the order it arose.
 // It writes no file, prints nothing and reads no process state; what it needs of the host it is handed, and calls when it needs it:
 //   prior     the readers of the earlier app-spec.json in <out> (specFileReaders over the file, priorSpecReaders over a text a caller holds):
 //             `pageKeys` once, after the app, its sitemap, theme, page manifest and page list are read and checked and before any page is read;
@@ -44,7 +44,7 @@ const { readRelationships, relationshipsSkippedWarning } = require('./relationsh
 //             stagingPageSink (page-tree.js) stages it in a host's staging session instead, which the host commits.
 //   warn      handed each warning as it arises; `progress` each diagnostic line that is not one.
 //   services  required: { parseUrl }, the App Spec contract's URL parser, which judges a URL subarea's link and a binding's dataset.
-// `outDir` only names <out> in warnings and refusals. `themeReads` ({ guarded, open }; the command line's is the one makeDownloadSdk answers, lib/download-theme-reads.js) is the port a captured theme is read through: none refuses it as unreadable.
+// `outDir` only names <out> in warnings and refusals. `themeReads` ({ guarded, open }; the command line's is its read session's, engine/operations/app-read.js) is the port a captured theme is read through: none refuses it as unreadable.
 //   ensureParser  optional: an async function a host whose parser loads lazily hands in beside `parser`. A page the parser was needed
 //             for and not yet there (PAGE_PARSER_UNAVAILABLE) calls it once: answered true, the page is reverse-resolved again (the loader is
 //             asked anew — an unavailable parser is never cached); answered false, it is the PAGE_PARSER_REQUIRED refusal.
@@ -356,7 +356,7 @@ async function assembleModelApp(sdk, { genpage, outDir = '.', appId, appUnique, 
   }
 
   // App identity comes from the app's REAL, immutable uniquename (`appUnique`, captured from Dataverse as
-  // `appmodule.uniquename`; guaranteed present here because runDownload bails at the sitemap gate above).
+  // `appmodule.uniquename`; guaranteed present here because the read bails at the sitemap gate above).
   // It is exactly what the build (appUniqueName → findArtifact) + teardown must match — NOT the mutable
   // display name (a rename would miss the existing app). Its leading segment is ALSO parsed as a
   // publisher-prefix FALLBACK, with a full `<prefix>_<name>` shape check (a bare token is not a valid app

@@ -1689,11 +1689,10 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   rows as "not found" with their manifest names only. **The dry run is the engine's `app.teardown.plan`**, run
   through the Node host (`scripts/host/app-teardown-plan.js`, over the download's pieces in
   `scripts/host/node-command-run.js`): read-only, with no SDK scratch folder, and a refusal or session fault is a
-  FAILED PREVIEW (`dryRun: true`, `ok: false`, exit 1), never the older plan. The older plan stays reachable only
-  through the test seam `main({ olderPlan: true })` (`scripts/tests/helpers/teardown-plan-older-cli.js`), which the spawned
-  old/new pairs (`scripts/tests/teardown-plan-command-pairs.test.js`, and `scripts/tests/teardown-plan-command-records.test.js`
-  where the page-ownership records differ) and the recorded cases run beside it; the declared
-  differences are listed in `docs/architecture/guardrails.md`. `--apply` keeps the command line's own code.
+  FAILED PREVIEW (`dryRun: true`, `ok: false`, exit 1); there is no other plan to fall back to. The spawned command-line
+  scenarios (`scripts/tests/teardown-plan-command-pairs.test.js`, and `scripts/tests/teardown-plan-command-records.test.js`
+  where the page-ownership records are read) and the recorded cases hold it; the differences from the plan it replaced
+  are listed in `docs/architecture/guardrails.md`. `--apply` keeps the command line's own code.
   Best-effort continue (a failed step is recorded, teardown proceeds). A not-found (already-gone)
   error is never a failure, the table delete's **not-found-on-success** is tolerated (`tolerateNotFound`),
   and system/managed artifacts that cannot be deleted are recorded as `skipped` rather than failing.
@@ -1751,7 +1750,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   (`UNSAFE_OUTPUT`) and marked: nothing more is read, written, moved or removed under it, no clean-up descends
   through it (a warning names it), and the previous pages are moved back only while `previous` still passes
   the check — otherwise the error names where they had been moved. A staging folder found replaced at any
-  check — its removal after the last read included — refuses the download (`runDownload`): nothing read from
+  check — its removal after the last read included — refuses the download: nothing read from
   it is published, and `pages/` is not written. A test holds `writePageTree`, the staged readback and their
   helpers to that fs (no raw read, write, mkdir, rename or removal). What a check cannot close is the interval
   between it and the one syscall it guards, a read or a write; no wait sits there, since a retry's wait comes
@@ -1760,16 +1759,17 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   file as a file), so a page folder replaced by a junction after its files were written is refused
   (`UNSAFE_OUTPUT`) and a page folder or file removed from `new` fails the download (`IO_ERROR`) rather than
   an incomplete tree being moved into `pages/`. **Every CLI download stages its page tree**:
-  `main` passes `runDownload` `stagePages`, so the tree is written to a `.download-pages.*` staging folder,
-  read back and rewritten there, and `stagedPages.check`/`publish` (the same swap) run only after the
+  `app.read`'s page sink (`stagingPageSink`, `engine/operations/app-read.js`) writes the tree to a `.download-pages.*`
+  staging folder, reads it back and rewrites it there, and the publish (the same swap) runs only after the
   lossy-download gate, the App Spec validation and, for `--include-managed`, the fragments file — a refusal
-  or a failed write before then leaves `pages/`, `app-spec.json` and the baseline as they were. A library
-  caller that omits `stagePages` still has `runDownload` write `pages/` itself.
+  or a failed write before then leaves `pages/`, `app-spec.json` and the baseline as they were. The tests that
+  hand the read an SDK of their own do the same through `scripts/tests/helpers/handed-sdk-download.js`
+  (`runDownload` with `stagePages`; without it, it writes `pages/` itself), a test seam no product module can reach.
   **The download is in two parts.** `readModelApp(sdk, options, { prior, parser, pageSink, warn, progress, services })`
   (`engine/read/model-app.js`, with the parts of the read beside it in `engine/read/`; the script imports it and
   re-exports the helpers its tests use) makes every remote read and all the assembly, writes no file, prints nothing,
-  and answers what `downloadApp`
-  answers plus `warnings` (each WARNING or NOTE line, in the order it arose); its engine bundle, run in the strict
+  and answers the download's result
+  plus `warnings` (each WARNING or NOTE line, in the order it arose); its engine bundle, run in the strict
   realm over the answers of the recorded downloads, answers what the command line's read answered
   (`scripts/tests/strict-read-model-app.test.js`). It reaches the file system or the
   process only through what it is handed: the prior-data readers (`prior`: `pageKeys`, called once after the
@@ -1779,7 +1779,9 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   guess at), and the page sink (`prepare`, `receive`, `source`, `replaceSource`, `settle`). `services` is required:
   `{ parseUrl }`, the App Spec contract's URL parser, which judges a URL subarea's link and a connector binding's
   dataset; a read handed none is a `TypeError` before anything is read (with no parser the contract would call
-  every URL unsafe and drop it). `downloadApp` is its host: it checks `<out>`, hands in `nodeReadServices()` (Node's
+  every URL unsafe and drop it). `app.read` (`engine/operations/app-read.js`, run by `scripts/host/app-read-download.js`) is
+  its host on the command line; the test seam `helpers/handed-sdk-download.js` `downloadApp` is the same over a handed SDK:
+  it checks `<out>`, hands in `nodeReadServices()` (Node's
   URL parser behind the engine's url port, composed in `scripts/host/download-read.js`), hands in
   `specFileReaders(<out>/app-spec.json)` (the same guarded reads, at the same
   points, as before the split) and `loadPageParser` (the vendored compiler's lazy, provenance-checked loader),
@@ -1788,8 +1790,8 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   `PAGE_PARSER_REQUIRED` refusal naming it; with no sink the tree is held in memory (`memoryPageSink`) and the
   result carries it as `pageFiles`. The read makes its own page readers per read over the `parser` it is handed
   (`createPageViews`); the lexer-alone switch is the host's, which `loadPageParser` honours. A theme-capturing download
-  (`--include-capabilities`) reads through the explicit theme read route, handed in as `themeReads`: `makeDownloadSdk` opens
-  the download's theme read session (`lib/download-theme-reads.js` over `engine/gates/theme-read-session.js`), sends every
+  (`--include-capabilities`) reads through the explicit theme read route, handed in as `themeReads`: the read session
+  (`app.read`; in the test seam, its `makeDownloadSdk`) opens the download's theme read session (`lib/download-theme-reads.js` over `engine/gates/theme-read-session.js`), sends every
   request of the download through its gate run, and answers the port the capture opens its `themeRead` scope with; a
   client handed in ready-made (`deps.httpClient`) gets no port, so its capture is refused (`APP_THEME_READ_INCOMPLETE`).
   The build and verify keep the ambient guard (`lib/app-theme-reads.js`, AsyncLocalStorage), and no caller may be added
@@ -1805,9 +1807,10 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   read-only session, widened for a managed local `app.read` only by the targets `engine/transport/read-policy.js`
   `MANAGED_READ_ADDITIONS` lists, each with the managed download golden that needs it; the environment's connections are
   still read outside it, as a build reads them (`list-connections.js`). Either flag alone is refused before sign-in, and
-  there is no older route to fall back to: main's `legacyRead` seam is gone (the schedule replays are recorded on `app.read`),
-  `tests/download-engine-route.test.js` fails on any file that names it again, and an older-read double
-  (`makeDownloadSdk`, `runDownload`, ...) is refused by name (`LEGACY_ONLY_SEAMS`). The managed-family tests run the real command line over their own wire with only the
+  there is no other route to fall back to: main's old read seam is gone (the schedule replays are recorded on `app.read`),
+  `tests/download-engine-route.test.js` and `tests/architecture-one-route.test.js` fail on any file that names it again, and
+  a double of an SDK or client the download does not take (`makeDownloadSdk`, `runDownload`, ...) is refused by name
+  (`REFUSED_DOUBLES`). The managed-family tests run the real command line over their own wire with only the
   read of the app itself replaced (`tests/helpers/managed-download.js`). The approved differences are listed in `docs/architecture/guardrails.md`.
   **On Windows with a libuv before 1.47 (Node 20), a listed name holding U+FFFD fails the prefix that lists it**
   (`scripts/host/node/source-checks.js`, `LOSSY_NAMES`), so such a name in the output folder refuses the earlier spec's
@@ -1833,7 +1836,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   previous pages and no recovery folder is made.
   **The managed download prints the not-round-tripped report after its restore** (`lib/managed-restore-report.js`; its
   host-free half, the reasons, `omission` and `subtractRestored`, is `engine/contract/managed-restore-report.js`):
-  with `--include-managed`, `main` also passes `deferReport`, so `runDownload` hands the report back as its parts
+  with `--include-managed`, `main` also passes `deferReport`, so the read hands the report back as its parts
   (`deferredReport`: the inventory and the membership notes) instead of printing it, and `main` recomputes it
   (`notRoundTrippedReport`) less the ids a family restored (`subtractRestored`, by normalized id, never by name)
   and prints it once. A plain download, and a library caller that does not ask, prints and answers the report
@@ -2756,7 +2759,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
     role count would be wrong: privileges also come through teams). The script is byte-identical in `plugins/pcf`.
   - **Download** overlaps each table's auxiliary reads (entity and attribute labels, the money
     base-currency flags, option sets) and the per-table relationship reads, bounded at 4
-    (`runDownload({ concurrency })`; `1` is the sequential oracle), and merges them in the original fixed
+    (`readModelApp`'s `concurrency`; `1` is the sequential oracle), and merges them in the original fixed
     order, so the written spec, pages and stderr are byte-identical. Tables themselves are still read one
     at a time (the SDK's `fetchEntityMetadata` already fans out), and dashboards are not overlapped.
   - **Teardown** saves the default-view resets with `publish: false` and publishes ONCE, in one
@@ -3283,7 +3286,7 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   per run) and added as `{ name, displayName?, type: 'js', contentBase64, external: true }` together with the
   form, all or none (`managedForms.libraries: [{ name, forms }]`, only when one was added, and a NOTE line).
   The gates: exactly one row on a complete answer (a lookup the server says continues is refused), `ismanaged === false` (absent is unknown), `webresourcetype === 3`, content,
-  and a name under the publisher prefix `runDownload` answers as `publisher: { prefix, resolved }` (internal,
+  and a name under the publisher prefix `readModelApp` answers as `publisher: { prefix, resolved }` (internal,
   not printed; `resolved` false refuses). `external` is what keeps a rebuild from writing or comparing the
   library's content (`sdk-build.js` web-resources reuse) and a teardown from deleting it. A refused library
   leaves the form in `managedForms.stale` ("handler library '<name>' was not downloaded: <why>"). A form left
@@ -3298,9 +3301,8 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   entry first and an inode check after the open refuses a link that raced in, before a byte is written) is kept
   and another name tried. Files from earlier downloads stay. With nothing due nothing is written or removed. A
   link, junction or file at `.maker-workspace`, or no name free after 8 tries, is `managed-fragments-unwritable`.
-  It is settled after the restore and the validation and before anything is published: `main` passes
-  `runDownload` `stagePages` (as it does for every download), which writes the page tree to a hidden staging
-  folder inside `<out>`, reads it back and answers `stagedPages` (`check`, `publish`); the tree, the spec and
+  It is settled after the restore and the validation and before anything is published: the read stages the page tree
+  (as it does for every download) in a hidden folder inside `<out>`, reads it back and publishes it later; the tree, the spec and
   the baseline are written only after the fragments file, so a failure there leaves every output as it was (and
   a tree or an `app-spec.json` that cannot be replaced is refused before the fragments file is written, with or
   without generative pages). The
@@ -4494,7 +4496,7 @@ engine/                        ← the engine: the modules that run without Node
   transport/read-only-session.js ← what a read session's SDK and operation are handed. `createCheckedTransport(client, { makeError, policy })` — the HttpClient the SDK is made over: a `get` is snapshot (its options copied once into frozen plain data; an accessor, a symbol key or a non-text header is refused unread) and passes only when the read policy's `admitCall` admits the snapshot, which is then what is sent; `post`/`patch`/`delete` are refused by name; every refusal is before the send (`READ_ONLY_SESSION_WRITE_REFUSED`, the method and the path without its query in `refusals()`); no other option exists (no write mode, no read-POST recogniser). And `readOnlyFacade(sdk, { makeError, surface })`: a frozen null-prototype object with exactly the approved surface bound when it is made (`READ_MODEL_APP_SURFACE`: `fetchArtifact`, `fetchArtifactList`, `fetchEntityMetadata`, `getSolution`, `queryRecords`, and `dataverse.get`/`getAbsolute`/`apiUrl` — what readModelApp uses, held to it by `scripts/tests/read-only-surface.test.js`); any other surface is refused (`SESSION_SURFACE_UNAPPROVED`), a listed member the SDK lacks too (`READ_ONLY_SURFACE_INCOMPLETE`); each answer is handed over only as an OWNED COPY of plain data (`support/clone.js`: objects, arrays, text, numbers, booleans, null, bytes as a fresh Uint8Array of the viewed bytes alone; a page's non-enumerable boolean `hasMore` is kept; a function, accessor, Date, class instance, Proxy whose trap throws or other object is refused: `SESSION_RESULT_UNAPPROVED`), and a failure as an error made by the facade with the failure's code, message and primitive fields only (`SESSION_READ_FAILED` when it has no code) — a synchronous throw, `apiUrl`'s included, the same — so nothing the SDK or its client closes over is reachable; nothing the SDK answers is assimilated as a promise (only a native promise is waited on, and the copy is made before the facade's own promise resolves), so no `then` the engine did not make is read or called. Both count the work under way (`busy`, `settled`) and refuse every call after `revoke()` (`SESSION_CLOSED`). Not used by any operation yet
   transport/read-policy.js     ← `createReadPolicy({ origin, operation, makeError })` → `{ origin, operation, entitySets, admitCall, admitSend }`: what a read session may send, as READ TARGETS judged on the request (method, path, query option names, header names, body), not on the verb, and the operation's own (`READ_TARGETS`; `readsThroughSession(op)`; an operation that lists none is refused by `gates/session-root.js` and `createReadPolicy` throws). For `app.read`: a GET with no body, to the pinned origin under `/api/data/v9.0` or `/api/data/v9.2` (`API_VERSIONS`), whose target is a listed entity set (bare, or a row by GUID key, the set's name compared in any case), a function listed by name and bound to listed sets (`RetrieveUnpublishedMultiple` on the collection, `RetrieveUnpublished` on a row), a listed row value (`uxagentprojectfiles(<id>)/filecontent/$value`), the metadata reads (option sets, one entity by id or logical name, a listed navigation, a listed attribute cast) or the listed unbound function `RetrieveSetting` with its named parameters. Query options are not pinned: any of `READ_QUERY_OPTIONS` (`$select`, `$filter`, `$orderby`, `$expand`, `$top`, `$skiptoken`), each at most once, with any value as the SDK frames it (encoded or with literal spaces) but no control character, other whitespace, `#` or `\`, and no space or `%` in the path; only the listed header names (`READ_HEADERS`, values not pinned), each once; `$batch` and any other `$` resource, any of the three method-override headers in any casing, a credential or impersonation header and a body are refused. `admitCall` judges the caller's request (no Authorization), `admitSend` the request as it leaves (exactly the engine's one). Both take the HTTP client's per-send scope admission signature `(scope, { method, url, headers, body })`. The list is DERIVED and checked both ways by `tests/read-policy-inventory.test.js` (over `tests/helpers/read-targets.js`: every path literal the engine's read modules and the vendored SDK's read members can send in the source forms the walk recognises, holes resolved from the source, computed names accounted for where they are computed; a recognised target that is not listed fails, and so does a listed one nothing requests; CI may miss a read in a form the walk does not recognise — an aliased receiver, an element access, a computed target with no path text — and at run time any unlisted target such a read sends is refused by the session's admission, which is the guarantee: it judges requests, not source syntax). Held to the recorded download exactly as it leaves the client (`scripts/tests/read-policy-download-wire.test.js`); targets and refusals in `tests/read-policy.test.js`; the reads only some apps send are replayed through `app.read` by `scripts/tests/app-read-secured-columns.test.js` and `scripts/tests/app-read-business-rules.test.js`
   transport/run-transport.js   ← `createRunTransport({ http, clock, entropy, url, cancel, getToken, dataverseOrigin, target, makeError, deadlineMs, maxResponseBytes, answerLimits?, throttle?, reading?, onDispatch?, warn? })` → `{ origin, throttle, openSession({ admitSend }), redact(text), tokenCount() }`: one run's Dataverse transport. The `http`, `url` and `cancel` ports are taken and checked when it is made and a client is made once as a probe, so a missing or malformed port is refused before any storage opens; a session subscribes to the run's cancel signal last, so a session that cannot be made leaves no subscription from the invocation's ports, pinned to one environment (`target`, refused unpinned: `SESSION_TARGET_UNPINNED`). Shared by the run: the deadline, the cancel signal, the throttle budget and the dispatch observers. Per session (`openSession`): its own `http-client.js` client (token, 401 refresh and ambiguous-send memory never shared), its own cancel signal (the run's, and `close()`), and ONE fence every attempt passes before the port — retries and the refreshed one included: closed (`SESSION_CLOSED`), the request snapshot, exactly the Authorization the engine just signed with (`SESSION_SIGNATURE_FOREIGN`), the session's `admitSend`, then the observers (one that throws stops the send: `SESSION_DISPATCH_UNOBSERVED`), then closed again (an observer may close the session or cancel the run), with no await between that check and the port. `close()` closes the fence at once and runs its teardown through `support/teardown.js`: cancel the session's signal (ending its backoff waits, so nothing leaves after it) — once, whether the run's cancel or `close()` does it first — then remove the run subscription; it answers a promise of nothing, never rejected. A step that fails goes, as it happens, to the `report` the session was opened with (`openSession({ admitSend, report })`, both required): `{ step, code, because }` — a host listener that threw on cancellation, `SESSION_CANCEL_LISTENER_FAILED`, or an unsubscribe that failed, `SESSION_UNSUBSCRIBE_FAILED`. An `http` port that signs for itself (`credentials: 'host'`) is refused by name (`SESSION_HOST_SIGNING_UNSUPPORTED`), one that does not serve Dataverse too (`SESSION_AUDIENCE_UNSERVED`). `reading` (own plain data; a local invocation's only — `native-views.js` refuses it on a hosted one) is the command line's account of its socket: failure words (so a reset or a timeout is sent again, each send through the hand-off check), answer limits and header reading, `parseDate`, `toHostBytes`, a `sleep` the session's close ends, and `throttleBudget: false` (no budget: each wait capped at 60 s, silently) (`tests/run-transport.test.js`, `tests/run-transport-reading.test.js`)
-  transport/sdk-session.js     ← `createSessionDecorator(host)` → `{ decorate(create) }`: every decoration an SDK this plugin makes is given, in order — the host's compiler behind `support/page-nesting.js`; the client through the theme read policy (only for `themeReads`), the table-list guard and the app-header guard; the storage through the stored-text scrub and, outermost, the sensitive-configuration memory, with one warning per workspace folder per decorator for leftover copies; the Power Apps service client for `connectivity`. The host (`scripts/lib/maker-sdk.js`) injects the error, compiler, url port, redaction, leftover lister and where a warning goes. The theme read policy and its scopes are the host's (`scripts/lib/app-theme-reads.js`, AsyncLocalStorage) on every production route. Its rules are `gates/theme-read.js`, which the gate run's explicit `themeRead` facet uses too (landed beside the ambient route, no caller switched yet), so a host without AsyncLocalStorage cannot capture a theme until the read moves to that facet
+  transport/sdk-session.js     ← `createSessionDecorator(host)` → `{ decorate(create) }`: every decoration an SDK this plugin makes is given, in order — the host's compiler behind `support/page-nesting.js`; the client through the theme read policy (only for `themeReads`), the table-list guard and the app-header guard; the storage through the stored-text scrub and, outermost, the sensitive-configuration memory, with one warning per workspace folder per decorator for leftover copies; the Power Apps service client for `connectivity`. The host (`scripts/lib/maker-sdk.js`) injects the error, compiler, url port, redaction, leftover lister and where a warning goes. The theme read policy and its scopes are the host's (`scripts/lib/app-theme-reads.js`, AsyncLocalStorage) for every SDK that asks for `themeReads`. Its rules are `gates/theme-read.js`, which the gate run's explicit `themeRead` facet uses too; the download captures its theme through that facet (`gates/theme-read-session.js`) and asks for no `themeReads`
   gates/session-root.js        ← `createSessionRoot({ storage, transport, createSession, cancel, clock, makeError, drainMs, profile, offers })` → `{ run(declaration, use) }` and `admitDeclaration`: the read SDK sessions of one operation. `declaration` is `{ operation, facts, families: [{ name, role, purpose, access?: 'read', surface?, theme?: true }] }`, snapshot into a frozen value (own data only; an accessor is refused unread) and admitted before anything opens: the operation's needs for `facts` under the root's profile (`ports/requirements.js`) must be offered, and each family's purpose needed and held by the storage port; a write family (`SESSION_WRITE_UNDECLARED`/`SESSION_WRITE_UNSUPPORTED`), a child view (`of`: `SESSION_CHILD_VIEW_UNSUPPORTED`), a `theme` other than `true` (`SESSION_DECLARATION_INVALID`), SDK options or another surface (`SESSION_SURFACE_UNAPPROVED`) are refused by name. Per family, in order: open the storage, guard it (`workspace-storage-guard.js`), open ONE gate run (`gate-run.js`) and a run-transport session gated by its one connection (`openSession({ admitSend, admitCall, gate })`: the client is made with the gate's decisions, and each attempt's final send runs the read policy (`read-policy.js` `admitSend`), the dispatch observers, then the gate's `handoffCheck`), check its client (`read-only-session.js`), make the SDK ONCE over the checked client unbound (`createSession`; a request it sends itself carries no ticket and is refused), see it through the run's root view (`withTransport`), initialise its workspace through that view; the operation gets only the read-only facades over it. A theme family also gets a theme reads port, `use(sessions, themes)` with `themes[name]` = `{ guarded(sdk), open(facade, { appId }, work) }`: each `open` runs `work(scope, themed)` in a `themeRead` child scope of the run, judged and counted at the send (a foreign SDK: `APP_THEME_READ_INCOMPLETE`), `themed` a `THEMED_READ_SURFACE` facade made for that scope and revoked when it settles. Per request, in order: the checked snapshot and `policy.admitCall` (with the continuation chain's claim), the client's admission (`admitCall`, then the gate's: the ticket spent), the workflow screen, then per attempt the session fence (closed, snapshot, signature, `admitSend`, observers, closed/cancelled), the gate's handoff (ticket, attempt, lineage, screened request, rechecks), closed/cancelled, the `http` port. Cancellation is seen between every step, after the last open and during the drain, and `use` is never called once cancelled. On every path: revoke and close everything, drain (bounded by `drainMs`), then in reverse, per family whose work drained, dispose its SDK and only after a disposal that succeeded release its storage. A family whose work had not drained is neither disposed nor released under it: reported (`SESSION_STORAGE_RETAINED`) and handed back in `retained` with a once-only, never-rejecting `release()` that awaits the drain, then the disposal, then the release (`{ released: true }` or `{ released: false, quarantined }`). A disposal that fails, a release that fails, an open answered with no release: the storage is QUARANTINED (`SESSION_STORAGE_QUARANTINED`, listed in `quarantined`) — never released, never handed back as releasable, never reused. Host failures (an open, a dispose or a release that throws or rejects, a malformed or unreadable open answer) are cleaned up and reported by name. Teardown is total by construction: every clean-up step (each revoke, transport close, the drain, retain, dispose, release, the drain's timer, the unsubscribe) is a step of the one runner (`support/teardown.js`), run once whatever another did; a step that throws, rejects, or answers anything but nothing is a leak (a session's own failed steps arrive by its `report` as `transport.<step>`) (and a release failure a `releaseFailures` entry) naming its `family` and `step` (its `code` read guarded, else the step's), never thrown; a drain clock that fails is reported (`SESSION_DRAIN_CLOCK_FAILED`); an SDK's `dispose` and `initWorkspace` are read once, and an SDK whose `dispose` cannot be read is not disposable (its storage is quarantined); a cancel signal that cannot be asked (`SESSION_CANCEL_UNREADABLE`) or whose subscription answers no unsubscribe (`SESSION_CANCEL_UNSUBSCRIBE_FAILED`) fails the run before anything opens. Answers a frozen `{ ok, status, value, error, leaks, releaseFailures, retained, quarantined }`, never throws for the operation. Not used by any operation yet (`tests/session-root.test.js`; strict realm, over the real core and HTTP client, under both profiles: `tests/strict-sessions.test.js`)
   gates/session-admission.js   ← `admitDeclaration(declaration, { profile, offers, storagePurposes })` and `SESSION_ROOT_CODES`: the session root's admission, apart — pure, no I/O, every value read once; what the root cannot hand is refused by name before anything opens. `session-root.js` re-exports both
   transport/sensitive-configuration.js ← `keepSensitiveConfigurationInMemory(storage, { prototype, refuse })`: the SDK's copies of environment variables and connection references stay in the session's memory, never in the storage; a copy an earlier version left is used never, left in place when the SDK's metadata proves it clean, and refused otherwise (`WORKSPACE_LEGACY_CONFIGURATION_COPY`); `legacyCopyWarning`. The fs listers stay in `scripts/lib/workspace-configuration-memory.js`
@@ -5925,16 +5927,25 @@ NODE20_BIN=/path/to/node20/bin node scripts/run-tests.js --with-sdk /path/to/sdk
   workflow itself, across ubuntu × windows × macos and Node 20 × 22.
   Keep `POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: "1"` on any new job that could run a
   telemetry-emitting hook or script.
-- **The build route's live parity recordings are not in that suite.** Node builds and data-stage applies run on the
-  build engine: `scripts/host/build-host-select.js` chooses from the invocation alone and reads no environment variable.
-  A test of today's route names the ambient host to that selector (`scripts/tests/helpers/ambient-build-route.js`; a
-  command-line child gets it through a test-only `--require` preload). `scripts/tests/route-parity.live.js`
-  records the whole route-oracle matrix on today's route (named so) and twice on the product's own selection, plus the backoff,
-  helper-launch probe and epoch-hold runs: a few hundred entry processes, about six minutes. Its name has no
-  `.test.js`, so `run-tests.js` does not pick it up; run it with `node scripts/tests/run-route-parity-live.js`
-  (the same private temp folder, leftover and stand-in-az checks as the suite). CI's `test-model-apps-route-parity`
-  job runs it on ubuntu and windows with Node 22, with both the model-apps and pcf telemetry opt-outs and a
-  timeout of its own. The comparator, the allow-list and their near misses stay in `route-parity.test.js`.
+- **The build has one route, held by its recordings.** An apply (a build or a data-stage apply) runs on the engine
+  host and a plan or a preview on the plan host: `scripts/host/build-host-select.js` `buildHostOf` chooses from the
+  invocation alone, reads no environment variable and offers no other host. Every route-oracle recording is made on
+  that choice and replayed by `node scripts/tests/record-route-oracle.js --check`; the pieces that replay rests on
+  (the recorder's Node peer, its logical clock and jitter supply) and the engine's compat clients and certification
+  read are held on their own in `scripts/tests/engine-route-parts.test.js`.
+- **The old build construction is a test seam, and the list of its users only shrinks.** The construction the build
+  used before the engine host (`scripts/tests/helpers/old-route-host.js`) is test code. A test whose fakes cannot
+  answer the engine host yet puts its builds on it with `useOldRouteSeam(reason)` or `oldRouteSeam(reason)`
+  (`scripts/tests/helpers/old-route-seam.js`), naming its first failure on the engine host as the reason; a
+  command-line child gets it through the test-only `--require` preload `old-route-seam-preload.js`, and the
+  recorder's set-up builds use that preload too. The product keeps one injection point for it, `seamEdges` in
+  `scripts/build-model-app.js`, reached only by a host that says `testSeam: true`, which no product host does.
+  `scripts/tests/architecture-one-route.test.js` fails if a product module names the old host, a selector or a route
+  choice again, if the injection point grows, or if a test file joins the seam's users
+  (`architecture-baselines/one-route.json`, groups `testSeam` and `seamUsers`). A user is any test file that opts in,
+  takes one of the seam's or the old host's exports directly, or names their files in a string (a preload or host path
+  to run, or a source read), so a test cannot reach the seam around the list. Move a file off the seam when it
+  passes on the engine host, and take it out of the list in the same change.
 - **A test that compares paths must accept the real name of a folder.** The product names an output folder
   by its real path (`fs.realpathSync.native`), which is not always the path the test gave it: `os.tmpdir()` is
   `/var/...` on macOS while its real path is `/private/var/...`, and on Windows CI it can be an 8.3 short name

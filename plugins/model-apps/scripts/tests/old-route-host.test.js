@@ -1,7 +1,7 @@
 'use strict';
-// The ambient build host (host/ambient-build-host.js) makes one build invocation's SDKs, clients and gates as the build command
-// always has, from what the command hands it (build-model-app.js ambientCaptured). Two things keep that move from changing what a
-// test or a maker sees:
+// The old route seam's host (helpers/old-route-host.js, test code) makes one build invocation's SDKs, clients and gates as the build
+// command made them before the engine host, from the edges the command hands a test seam (build-model-app.js seamEdges). The tests that
+// still run on it assert what those edges send, so two things keep it honest:
 //   - Containment: the four modules a test replaces at the command's entry (maker-sdk, temp-workspace, workspace-binding and the
 //     verifier) reach the host only through the command's named loaders. The host requires none of them itself, and every require it
 //     has names its module literally, so the host can load nothing else through the entry.
@@ -13,10 +13,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { tokenize, scanSource } = require('./helpers/architecture.js');
-const { makeAmbientBuild, ambientBuildHost } = require('../host/ambient-build-host.js');
+const { makeAmbientBuild, ambientBuildHost } = require('./helpers/old-route-host.js');
 
 const SCRIPTS = path.join(__dirname, '..');
-const HOST = path.join(SCRIPTS, 'host', 'ambient-build-host.js');
+const HOST = path.join(__dirname, 'helpers', 'old-route-host.js');
 const COMMAND = path.join(SCRIPTS, 'build-model-app.js');
 // The modules a test stubs at the build command's entry and that makeSdk loads: the host must reach each only through a loader.
 const ENTRY_LOADED = /(^|\/)(maker-sdk|temp-workspace|workspace-binding|verify-model-app|verify-spec)(\.js)?$/;
@@ -56,8 +56,8 @@ function containmentProblems(src) {
 // `captured.<name>()` calls in the host, and the loaders the command defines: `<name>: () => require('<literal>')`, loaded when the host
 // reaches it, or `<name>: () => ({ a, b })`, handing back names the command took from its own top-level `require('<literal>')` at start-up.
 const hostLoaderCalls = (src) => [...new Set([...src.matchAll(/\bcaptured\.(\w+)\(\)/g)].map((m) => m[1]))].sort();
-// The loaders the command hands the host: those in its ambientCaptured literal, not every `name: () => require(...)` elsewhere in the command.
-const capturedLiteral = (src) => src.slice(src.indexOf('const ambientCaptured = '), src.indexOf('\n});', src.indexOf('const ambientCaptured = ')));
+// The loaders the command hands the seam: those in its seamEdges literal, not every `name: () => require(...)` elsewhere in the command.
+const capturedLiteral = (src) => src.slice(src.indexOf('const seamEdges = '), src.indexOf('\n});', src.indexOf('const seamEdges = ')));
 const topLevelSpecs = (src) => {
   const specOf = {};
   for (const m of src.matchAll(/^const \{ ([^}]+) \} = require\('([^']+)'\);$/gm)) for (const name of m[1].split(',')) specOf[name.trim()] = m[2];
@@ -74,7 +74,7 @@ const commandLoaders = (src) => {
   return loaders;
 };
 
-test('the ambient build host requires none of the entry-loaded modules, and names every module it requires literally', () => {
+test('the seam host requires none of the entry-loaded modules, and names every module it requires literally', () => {
   const src = fs.readFileSync(HOST, 'utf8');
   assert.deepEqual(containmentProblems(src), []);
   assert.ok(scanSource(src).requires.length > 0, 'the scan reads the host\u2019s requires (control)');
@@ -116,7 +116,7 @@ test('every loader the host calls is one the command defines, each handing back 
   assert.deepEqual(called, Object.keys(defined).sort(), 'the host calls exactly the loaders the command hands it');
   for (const [name, spec] of Object.entries(defined)) assert.match(spec, ENTRY_LOADED, `${name} loads an entry-loaded module`);
   assert.deepEqual(Object.values(defined).map((s) => s.replace(/^.*\//, '')).sort(), ['maker-sdk.js', 'temp-workspace.js', 'verify-model-app.js', 'workspace-binding.js'], 'one loader per entry-loaded module');
-  assert.equal([...command.matchAll(/\bambientCaptured\(/g)].length, 1, 'made at one place: the build\u2019s selection point');
+  assert.equal([...command.matchAll(/\bseamEdges\(/g)].length, 1, 'made at one place: where the command makes its host\u2019s construction');
 });
 
 // A captured bag of doubles: each loader counts its calls; the maker-sdk double builds with `make` (or throws what it is given).
@@ -125,6 +125,7 @@ function capturedDoubles({ make } = {}) {
   const reader = { isolated: true };
   const runner = async () => ({ ok: true });
   const captured = Object.freeze({
+    sendOnce: () => false,
     createHttpClient: () => { calls.createHttpClient += 1; return { get: async () => { throw new Error('no request is sent'); } }; },
     nodeTransport: { request: async () => { throw new Error('no request is sent'); } },
     runner,
@@ -150,7 +151,7 @@ function capturedDoubles({ make } = {}) {
 }
 
 const input = (captured) => ({
-  route: 'ambient', env: 'https://contoso.crm.dynamics.com', spec: {}, workspaceDir: __dirname, authoringLanguageCode: undefined,
+  env: 'https://contoso.crm.dynamics.com', spec: {}, workspaceDir: __dirname, authoringLanguageCode: undefined,
   throttle: undefined, persistent: true, apply: false, previewPush: false, captured,
 });
 
@@ -158,7 +159,7 @@ test('the host builds with what its loaders return, each loaded once, and hands 
   const { captured, calls, reader, runner } = capturedDoubles();
   const built = await makeAmbientBuild(input(captured));
   assert.ok(Object.isFrozen(built));
-  assert.strictEqual(built.latchBindingGroups({ store: {} }), undefined, 'the ambient host latches nothing');
+  assert.strictEqual(built.latchBindingGroups({ store: {} }), undefined, 'the seam latches nothing');
   const r = { ok: true }; const primary = new Error('primary');
   assert.strictEqual(built.settleOuter({ r, thrown: null }), r, 'the outer net hands back the outcome as it is');
   assert.throws(() => built.settleOuter({ r: null, thrown: { error: primary } }), (e) => e === primary);
@@ -170,6 +171,7 @@ test('the host builds with what its loaders return, each loaded once, and hands 
   assert.deepEqual(calls, { makerSdk: 1, tempWorkspace: 1, workspaceBinding: 1, verifySpec: 1, createHttpClient: 1, cleanup: 0, workflow: 1, managed: 1, sdks: 2 });
   assert.equal(ambientBuildHost.make, makeAmbientBuild, 'the host\u2019s identity carries the same make');
   assert.ok(Object.isFrozen(ambientBuildHost));
+  assert.equal(ambientBuildHost.testSeam, true, 'it says it is a test seam, which is what makes the command hand it its edges');
 });
 
 test('a maker-sdk loader whose SDK cannot be made stops the host with its own error, and the throwaway workspace is cleaned once', async () => {
@@ -179,34 +181,4 @@ test('a maker-sdk loader whose SDK cannot be made stops the host with its own er
   assert.equal(calls.makerSdk, 1);
   assert.equal(calls.sdks, 1);
   assert.equal(calls.cleanup, 1);
-});
-
-// The standalone commands' ambient construction (host/ambient-ports.js) is built only from what the entry hands it: the module
-// requires nothing, so a client factory or transport stubbed at the entry (standalone-command-setup.test.js) is the one used.
-// No entry selects it any more: both standalone commands make their client through host/standalone-read.js (standalone-read.test.js).
-test('the standalone ambient port requires nothing, builds with the factory and transport it is handed, and no entry selects it', () => {
-  const PORTS = path.join(SCRIPTS, 'host', 'ambient-ports.js');
-  const src = fs.readFileSync(PORTS, 'utf8');
-  assert.deepEqual(scanSource(src).requires, []);
-  assert.deepEqual(containmentProblems(src), []);
-  assert.ok(!/\brequire\b/.test(src.replace(/\/\/.*$/gm, '')), 'no require of any kind outside comments');
-  const { ambientPorts } = require('../host/ambient-ports.js');
-  assert.equal(ambientPorts.route, 'ambient');
-  assert.ok(Object.isFrozen(ambientPorts));
-  const made = [];
-  const createAzHttpClient = (env, options) => { made.push({ env, options }); return { client: made.length }; };
-  const nodeTransport = (env) => ({ transport: env.name });
-  const sendOnce = () => true;
-  const getToken = async () => 'token';
-  const env = { name: 'env' };
-  assert.deepEqual(ambientPorts.standaloneClient({ createAzHttpClient, nodeTransport }, env, { sendOnce }), { client: 1 });
-  assert.deepEqual(ambientPorts.standaloneClient({ createAzHttpClient, nodeTransport }, env, { sendOnce, getToken }), { client: 2 });
-  assert.deepEqual(made[0].options, { transport: 'env', sendOnce });
-  assert.ok(!('getToken' in made[0].options), 'no token override unless one is given, as before');
-  assert.deepEqual(made[1].options, { transport: 'env', sendOnce, getToken });
-  assert.equal(made[0].env, env);
-  for (const entry of ['verify-model-app.js', 'create-connection-reference.js']) {
-    const text = fs.readFileSync(path.join(SCRIPTS, entry), 'utf8');
-    assert.doesNotMatch(text, /ambientPorts|ambient-ports/, entry);
-  }
 });

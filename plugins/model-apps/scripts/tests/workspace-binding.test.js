@@ -588,7 +588,7 @@ function loadBuild(argv, { requests = [], sdkTempDirs = [], client = null } = {}
     argv,
     env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
     requires: {
-      ...require('./helpers/ambient-build-route.js').ambientBuildRequires(),
+      ...require('./helpers/old-route-seam.js').oldRouteSeam('its doubles replace the entry\'s SDK and HTTP client factories, which the engine host does not use'),
       './lib/dataverse-auth.js': { ...authCli.exports, preflightAuth: async () => ({ ok: true }) },
       './lib/entity-provision.js': { resolveAuthoringLanguage: async () => 1033 },
       './lib/sdk-http-client.js': { createAzHttpClient: () => client || inertClient(requests), SQL_DEADLOCK_VICTIM: /Sql Number: 1205/ },
@@ -635,7 +635,7 @@ function loadUnreachableBuild(argv, { route, requests = [], languageReads = [] }
     argv,
     env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
     requires: {
-      ...(route === 'ambient' ? require('./helpers/ambient-build-route.js').ambientBuildRequires() : {}),
+      ...(route === 'ambient' ? require('./helpers/old-route-seam.js').oldRouteSeam('the unreachable organisation is pinned on the old host as well as on the engine host') : {}),
       './lib/dataverse-auth.js': {
         ...auth,
         preflightAuth: async () => ({ ok: false, inconclusive: true, error: `the identity check could not reach ${RUN_ENV}: ${UNREACHABLE}` }),

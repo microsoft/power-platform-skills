@@ -97,7 +97,7 @@ async function makePlanBuild(input) {
   let folderNote = null;
   try {
     // The preview did not open the app folder's workspace, so it cannot be refused by it — but an --apply would be, and the operator is
-    // better told now (ambient-build-host.js makeSdk said the same). The probe reads the folder read-only and answers null on any failure.
+    // better told now. The probe reads the folder read-only and answers null on any failure.
     folderNote = await probeWorkspaceBindingNote(createMakerSdk, createNodeWorkspaceStorage(workspaceDir), { env, workspaceDir, httpClient: client });
   } catch (err) {
     bases.release();

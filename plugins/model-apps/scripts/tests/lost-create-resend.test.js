@@ -11,6 +11,8 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const { appFolder } = require('./helpers/build-command-harness.js');
 const entry = require('./helpers/engine-entry-route.js');
+const { useOldRouteSeam } = require('./helpers/old-route-seam.js');
+useOldRouteSeam('on the engine host its first failure is: a create of a view or a dashboard whose answer was lost - a reset before any answer, or a gateway 502 - is sent once on ...');
 const { RESUME_ARGV, todayRun, mainRun, bindingStore, PROJECT } = entry;
 const org = require('./helpers/route-oracle-org.js');
 const { authorizeFlag } = require('../lib/cli-failure.js');

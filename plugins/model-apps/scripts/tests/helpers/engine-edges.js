@@ -1,13 +1,13 @@
 'use strict';
 // The build route's three lazy entry edges, as they are taken at run time: the engine build host (scripts/host/engine-build-host.js) is
-// loaded only by the `engine` callback the build command hands selectBuildHost, while the selector is calling it; the root's production
+// loaded only by the `engine` callback the build command hands buildHostOf, while the selector is calling it; the root's production
 // parts and the build root (scripts/host/engine-build-parts.js, scripts/host/build-root.js) only by the host's own `make`. Each is loaded
 // at most once, and the parts and the root never before the host.
 //
 // The static lock (architecture.js checkBuildRouteEdges) reads the sources; this is its run-time counterpart, for what a reading cannot
 // see — a load through an alias of `require`, `createRequire`, a dynamic `import()` or a computed path. `recordEdges` records the call
 // stack at the moment each target module is compiled (Module.prototype._compile, which every one of those ways of loading a CommonJS
-// file goes through), in a child that runs the build command line (helpers/engine-edge-witness-preload.js, and the route-parity
+// file goes through), in a child that runs the build command line (helpers/engine-edge-witness-preload.js, and the route
 // witness, helpers/engine-route-preload.js), and `edgeProblems` judges the records.
 const path = require('node:path');
 const Module = require('node:module');
@@ -57,7 +57,7 @@ function edgeProblems(records) {
     const at = by ? `${by.fn || '<anonymous>'} in ${by.file}` : 'outside the plugin';
     if (target === 'host') {
       if (!by || by.fn !== 'engine' || by.file !== 'scripts/build-model-app.js') problems.push(`${TARGETS.host} was loaded by ${at}, not the build command's engine callback`);
-      else if (!caller || caller.fn !== 'selectBuildHost' || caller.file !== 'scripts/host/build-host-select.js') problems.push(`${TARGETS.host} was loaded by the engine callback outside the selection (${caller ? `${caller.fn} in ${caller.file}` : 'no caller'})`);
+      else if (!caller || caller.fn !== 'buildHostOf' || caller.file !== 'scripts/host/build-host-select.js') problems.push(`${TARGETS.host} was loaded by the engine callback outside the selection (${caller ? `${caller.fn} in ${caller.file}` : 'no caller'})`);
     } else {
       if (!by || by.fn !== 'make' || by.file !== TARGETS.host) problems.push(`${TARGETS[target]} was loaded by ${at}, not the engine host's make`);
       if (!seen.has('host')) problems.push(`${TARGETS[target]} was loaded before the engine host`);
@@ -67,7 +67,7 @@ function edgeProblems(records) {
 }
 
 // Installs the compile hook in this process and answers the list it appends to, one { target, frames } per compile of a target, e.g.
-//   [{ "target": "host", "frames": [{ "fn": "engine", "file": "scripts/build-model-app.js" }, { "fn": "selectBuildHost", … }, …] }]
+//   [{ "target": "host", "frames": [{ "fn": "engine", "file": "scripts/build-model-app.js" }, { "fn": "buildHostOf", … }, …] }]
 // It is passive: each module is compiled exactly as Node would, and nothing the run sees changes.
 function recordEdges() {
   const fold = (p) => (process.platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p));

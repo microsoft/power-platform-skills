@@ -119,7 +119,6 @@ function engineBuildDeps(built, run, { opts, bootstrap = {}, discoverOpDiffState
     });
   };
   return Object.freeze({
-    route: 'engine',
     // The provisioned languages are the entry's bootstrap read (EngineInput.bootstrap, read once for the invocation, on first need), not a read of the
     // command's own; and the command hands no socket for a page backend (the lease's is the only one, above).
     provisionedLanguages: bootstrap.provisionedLanguages, transport: undefined,

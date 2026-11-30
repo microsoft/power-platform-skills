@@ -11,7 +11,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { loadCli } = require('./cli-harness.js');
-const { ambientBuildRequires } = require('./ambient-build-route.js');
+const { seamRequires } = require('./old-route-seam.js');
 
 const SCRIPTS = path.join(__dirname, '..', '..');
 
@@ -64,8 +64,8 @@ function runCommand(spec, { org, appDir, apply = true, argv = ['--stage', 'data'
       },
       './lib/genpage-sdk.js': { ...require('../../lib/genpage-sdk.js'), makeGenpageSdk: () => ({ dispose: async () => ({ left: [] }) }) },
       './lib/telemetry/skill-completed.js': { ...require('../../lib/telemetry/skill-completed.js'), emitSkillCompleted: async () => {} },
-      // The client and SDKs above are the ambient host's, so the command's selection is made on that route.
-      ...ambientBuildRequires(),
+      // The build runs on the host its invocation chooses, or on the old route seam when the test file opted into it.
+      ...seamRequires(),
     },
   });
   return (async () => {

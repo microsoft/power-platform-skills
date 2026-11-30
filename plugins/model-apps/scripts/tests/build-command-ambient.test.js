@@ -16,6 +16,8 @@ const http = require('../lib/sdk-http-client.js');
 const journal = require('../lib/build-journal.js');
 const language = require('../lib/entity-provision.js');
 const budget = require('../../engine/transport/throttle-budget.js');
+const { useOldRouteSeam } = require('./helpers/old-route-seam.js');
+useOldRouteSeam('on the engine host its first failure is: today the build captures its entry-local client, socket and runner and opens groups before the two-argument attempt');
 
 test('today the build captures its entry-local client, socket and runner and opens groups before the two-argument attempt', async (t) => {
   const trace = [];

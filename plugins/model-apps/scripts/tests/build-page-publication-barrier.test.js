@@ -11,6 +11,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const childProcess = require('node:child_process');
+const { useOldRouteSeam } = require('./helpers/old-route-seam.js');
+useOldRouteSeam('on the engine host its first failure is: the build sends its page change set and the page publish through the run\'s own publication barrier, the one its other ...');
 
 // helpers/reach-cli.js replaces the HTTP client constructor the entry imports, but the build's page backend is made deeper down
 // (lib/genpage-sdk.js takes `createAzHttpClient` from lib/sdk-http-client.js when it loads) and would ask the Azure CLI for a real

@@ -31,7 +31,7 @@ const { labelFromDataverse, metadataEntityPath, singleLanguageText, validatedDow
 // relationship this cannot express is DECLARED missing rather than silently absent, which was the
 // whole complaint in #567.
 //
-// `prefixUnknown`: the spec's publisher prefix is a placeholder (see runDownload), so every deployed name is
+// `prefixUnknown`: the spec's publisher prefix is a placeholder (see readModelApp), so every deployed name is
 // carried as it is. Omitting one because it equals the name the build would generate is only safe under the
 // REAL prefix: under the placeholder, a rebuild generates another name and creates the relationship twice.
 // A name that is not the one this prefix would generate is the name a same-environment rebuild

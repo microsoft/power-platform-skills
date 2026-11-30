@@ -242,7 +242,7 @@ async function recoverAppSolution(sdk, appId) {
 }
 
 // The publisher prefix a download may trust, from recoverAppSolution's answer and the app's real uniquename. Pure: the
-// warnings that name each case stay in runDownload, which explains the precedence. Shared by runDownload's solution
+// warnings that name each case stay in readModelApp, which explains the precedence. Shared by readModelApp's solution
 // block and the app theme's logo preflight, which must judge "this publisher's own logo" exactly as the export does.
 //   solutionPrefix   the recovered solution's owning publisher (authoritative)
 //   appDerivedPrefix the leading segment of a '<prefix>_<name>' uniquename (fallback only)

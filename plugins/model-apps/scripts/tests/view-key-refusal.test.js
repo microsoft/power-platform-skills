@@ -15,6 +15,8 @@ const { appUniqueName } = require('../lib/sdk-build.js');
 const { annotateContentHashes } = require('../lib/content-hash.js');
 const flow = require('../lib/changed-only-flow.js');
 const store = require('../lib/apply-snapshot-store.js');
+const { useOldRouteSeam } = require('./helpers/old-route-seam.js');
+useOldRouteSeam('on the engine host its first failure is: a --changed-only apply of the same spec written with `filters` is still a no-op, and with no baseline it is still the ...');
 
 const viewSpec = (key) => ({
   schemaVersion: 2,

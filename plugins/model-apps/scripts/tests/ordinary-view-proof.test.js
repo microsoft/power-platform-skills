@@ -17,6 +17,8 @@ const { appFolder } = require('./helpers/build-command-harness.js');
 const { PROJECT } = require('./helpers/engine-entry-route.js');
 const org = require('./helpers/route-oracle-org.js');
 const { inProcess } = require('./helpers/ordinary-view-processes.js');
+const { useOldRouteSeam } = require('./helpers/old-route-seam.js');
+useOldRouteSeam('on the engine host its first failure is: a proved view deleted after its rerun is created afresh by the next build, once, on either route');
 
 const NAME = 'Open Projects';
 const SPEC = () => org.spec({ entities: [PROJECT], views: [{ entity: 'contoso_project', name: NAME, columns: ['contoso_name', 'contoso_status'] }] });

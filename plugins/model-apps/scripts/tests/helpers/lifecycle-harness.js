@@ -192,7 +192,7 @@ function createLifecycleHarness(org, root, { createMakerSdk = createVendoredMake
     const publicationBarrier = gated ? createPublicationBarrier() : undefined;
     const managedCreateGate = apply && protectedConfigurationInPlay(spec, { apply: true, env: org.origin, workspaceDir: workspace, appDir: appFolder }) ? createDeferredManagedCreateGate() : null;
     // `workflowGate`: the workflow effect gate of declared business rules and process flows, as the command line makes it for a spec
-    // that declares one (host/ambient-build-host.js): a deferred gate the build binds to its binding store, sharing the client's one
+    // that declares one (helpers/old-route-host.js): a deferred gate the build binds to its binding store, sharing the client's one
     // gate slot with the managed-create gate. Off by default, so no other build changes; without it such a build refuses to send them.
     const workflowEffectGate = workflowGate ? createDeferredWorkflowGate() : null;
     const writeGates = managedCreateGate || workflowEffectGate ? { workflowEffectGate: composeWriteGates(workflowEffectGate, managedCreateGate) } : {};

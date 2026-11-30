@@ -66,6 +66,14 @@ test('a helper that re-exports the harness under its own name is caught, and so 
   assert.deepEqual(audit(reached, fakeLists.callers, fakeLists.importers), { ...clean, unlisted: ['helpers/kit.js', 'kit.test.js'] });
 });
 
+test('a relative require is resolved from the file that makes it: a product module with the base name of a helper is not that helper', () => {
+  const texts = fakeTree({
+    'helpers/host.js': "const { announce } = require('../../host/node/lifecycle-harness.js');\nconst file = '../../host/node/lifecycle-harness.js';\nmodule.exports = { announce, file };\n",
+    'host.test.js': "require('./helpers/host.js');\n",
+  });
+  assert.deepEqual(audit(reachers(texts, fakeLists.callers), fakeLists.callers, fakeLists.importers), clean);
+});
+
 test('a file that only names the body in a spawned case passes nothing on; a stale or misplaced entry is reported', () => {
   const callers = { ...fakeLists.callers, 'helpers/cases.js': { kind: 'shipped', reason: 'x' }, 'gone.test.js': { kind: 'older', reason: 'x' } };
   const texts = fakeTree({ 'helpers/cases.js': "module.exports = [{ name: 'teardownModelApp' }];\nconst teardownModelApp = 1;\n", 'cases.test.js': "require('./helpers/cases.js');\n" });

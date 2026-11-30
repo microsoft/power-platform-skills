@@ -66,7 +66,7 @@ function pinPorts(ports, op, input, checkMembers = false) {
     }
   };
   const legacy = op.legacy ? read(ports, LEGACY) : undefined;
-  const legacyRead = throws === 0;
+  const legacyPortRead = throws === 0;
   const pinned = op.legacy ? { legacy: pinLegacy(legacy, op.legacy) } : {};
   for (const capability of requiredCapabilities(op, input)) {
     const before = throws;
@@ -90,7 +90,7 @@ function pinPorts(ports, op, input, checkMembers = false) {
     }
     pinned[capability] = Object.freeze(port);
   }
-  if (op.legacy && legacyRead) {
+  if (op.legacy && legacyPortRead) {
     const unbound = (why) => ({ refusal: capabilityUnavailable(op, LEGACY, why) });
     if (legacy === null || (typeof legacy !== 'object' && typeof legacy !== 'function')) return unbound('which this host did not bind');
     if (checkMembers) {

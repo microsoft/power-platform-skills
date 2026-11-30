@@ -1778,7 +1778,7 @@ test('deploy: pages that omit prompt/agentMessage entirely still deploy', async 
 });
 
 test('lexical navigation variants survive deploy-download-rebuild', async () => {
-  const { runDownload } = require('../download-model-app.js');
+  const { runDownload } = require('./helpers/handed-sdk-download.js');
   const { appDir, spec } = makeTwoPageApp();
   const overviewId = 'aaaaaaaa-0000-4000-8000-000000000001';
   const detailId = 'bbbbbbbb-0000-4000-8000-000000000002';

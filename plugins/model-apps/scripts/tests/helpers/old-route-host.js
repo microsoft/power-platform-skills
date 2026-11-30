@@ -1,36 +1,24 @@
 'use strict';
-// The ambient build host: how the build command makes the SDKs, clients and gates of one invocation today, moved here
-// verbatim from build-model-app.js (makeSdk and the gates made before it). It is handed everything a test replaces at the
-// command's entry (`captured`, made by build-model-app.js ambientCaptured): the HTTP client factory, the socket, the runner and
-// four modules loaded only when this file reaches them, each through a named loader over the entry's own `require`. So a stub
-// a test installs at the entry is the one used here, and this file can load nothing else through the entry: it requires none
-// of those four modules itself, and every require below names its module literally (scripts/tests/ambient-build-host.test.js).
+// TEST CODE, not product code: the build command's earlier construction of one apply's SDKs, clients and gates, kept as a test seam.
+// The product has one build route (host/build-host-select.js buildHostOf: the engine host for an apply, the plan host for a plan or a
+// preview); nothing in scripts/ outside scripts/tests can reach this file (scripts/tests/architecture-one-route.test.js). It is kept
+// because a set of tests and the route-oracle recorder's set-up builds still drive the build command line with this construction under
+// it: they replace the entry's own requires (its HTTP client factory, socket, runner and loaders) and assert or record what those send,
+// which the engine host — with its own transport — does not reach. Each of those files says why it cannot move yet
+// (helpers/old-route-seam.js useOldRouteSeam), and the guard's shrink-only list (architecture-baselines/one-route.json, seamUsers)
+// fails if one is added. A test's preload installs it (helpers/old-route-seam.js) by replacing the entry's host choice; the entry hands
+// it its own edges (`captured`, build-model-app.js seamEdges) because it says it is a seam (`testSeam: true`). Every require below names
+// its module literally, and none of the four modules it reaches through `captured` is required here (scripts/tests/old-route-host.test.js).
 const fs = require('node:fs');
 const path = require('node:path');
-const { assertSafeOutputDir } = require('../lib/safe-fs.js');
-const { isTranslationExport } = require('../lib/translation-labels.js');
-const { configurationSendOnce } = require('../lib/configuration-transport.js');
-const { usesCommandStates } = require('../lib/command-state-contract.js');
-const { commandStateSendOnce } = require('../lib/command-state-transport.js');
-const { usesConfiguration } = require('../lib/configuration-artifacts.js');
+const { assertWorkspaceDir } = require('../../lib/safe-fs.js');
+const { usesCommandStates } = require('../../lib/command-state-contract.js');
+const { commandStateSendOnce } = require('../../lib/command-state-transport.js');
+const { usesConfiguration } = require('../../lib/configuration-artifacts.js');
 // Read through the module object when a build starts, not destructured here: this module is loaded once per process, and a test
 // that watches the factory replaces the module's export before it drives the command.
-const barriers = require('../lib/publication-barrier.js');
-const sendObservers = require('../lib/managed-feature-contract.js');
-
-const buildSendOnce = (method, url, scope) => isTranslationExport(method, url) || configurationSendOnce(method, url, scope);
-
-// The folder an app's workspace lives in, checked before anything is built on it. An APPLY makes the folder if it is
-// missing and re-checks it (mkdir on an existing junction succeeds, so the re-check is what refuses one). A DRY RUN
-// only ever reads from it, so a folder that is not there — or cannot be inspected — is just one with no workspace; a
-// link or a file in its place is refused either way, as everywhere the plugin takes a workspace.
-function assertWorkspaceDir(workspaceDir, { create }) {
-  try {
-    assertSafeOutputDir(workspaceDir, { create });
-  } catch (err) {
-    if (create || !(err && err.reason === 'uninspectable')) throw err;
-  }
-}
+const barriers = require('../../lib/publication-barrier.js');
+const sendObservers = require('../../lib/managed-feature-contract.js');
 
 // Construct the SDK against the vendored bundle + an az-token HttpClient. Two clients:
 //   sdk          — carries solutionUniqueName (metadata + record writes auto-join the
@@ -65,7 +53,7 @@ async function makeSdk(captured, env, spec, workspaceDir, languageCode, { persis
   // The publication barrier checks every publish request when it is dispatched (publicationBarrier.gateRequest). The send observer of managed
   // attempts (managed-feature-contract.js createAttemptSendObserver) sits INSIDE the gate, so a request the barrier answers itself is never counted
   // as sent; with no attempt's window open it passes every request untouched.
-  // A configuration write is sent once too, by the request's explicit scope or the ambient one (buildSendOnce; lib/configuration-transport.js says why).
+  // A configuration write is sent once too, by the request's explicit scope or the scope it runs under (the entry's buildSendOnce, handed as captured.sendOnce).
   // A declared business rule's or process flow's workflow write is screened by the gate of the store that holds its effect
   // (lib/deferred-workflow-gate.js): main() makes the gate only when one of those features is on, and the build binds it to its
   // store; with no gate the client is made exactly as before.
@@ -73,10 +61,10 @@ async function makeSdk(captured, env, spec, workspaceDir, languageCode, { persis
   // configuration is in play, shares that one slot with it through composeWriteGates: both screen every request, and one both claim is
   // refused unsent. It is installed on this one client, so the requests the SDK sends without the solution header (an environment
   // variable value's create, a duplicate rule's publication) are screened as well. Inert outside a protected create set.
-  const writeGate = managedCreateGate ? require('../lib/managed-create-transport.js').composeWriteGates(workflowEffectGate, managedCreateGate) : workflowEffectGate;
+  const writeGate = managedCreateGate ? require('../../lib/managed-create-transport.js').composeWriteGates(workflowEffectGate, managedCreateGate) : workflowEffectGate;
   // The Node socket (host/node-transport.js), behind the publication barrier and the send observer when the build has them.
   const gatedSocket = (socket) => (publicationBarrier ? publicationBarrier.gateRequest(sendObserver ? sendObserver.wrap(socket) : socket) : socket);
-  const httpClient = createAzHttpClient(env, { throttle, sendOnce: buildSendOnce, request: gatedSocket(transport.request), ...(writeGate ? { workflowEffectGate: writeGate } : {}) });
+  const httpClient = createAzHttpClient(env, { throttle, sendOnce: captured.sendOnce, request: gatedSocket(transport.request), ...(writeGate ? { workflowEffectGate: writeGate } : {}) });
   // commandStates (lib/command-state-run.js): a client of their own, made only for a spec that declares them, through which nothing but the
   // command-state transport sends (lib/command-state-transport.js: the appaction reads and one row PATCH). Its row PATCH is sent once, whatever
   // answers it (commandStateSendOnce): a conditional write sent again after an unseen answer would hide whether the first one landed. It is
@@ -119,7 +107,7 @@ async function makeSdk(captured, env, spec, workspaceDir, languageCode, { persis
     provisionSdk = holdSdk(createMakerSdk({
       // An apply's store announces, or refuses, the SDK's one-way upgrade of an older app folder (node/workspace-upgrade.js).
       workspaceStorage: persistent
-        ? require('./node/workspace-upgrade.js').announcingStorage(createNodeWorkspaceStorage(provisionDir), { workspaceDir: provisionDir, spec })
+        ? require('../../host/node/workspace-upgrade.js').announcingStorage(createNodeWorkspaceStorage(provisionDir), { workspaceDir: provisionDir, spec })
         : createNodeWorkspaceStorage(provisionDir),
       instanceUrl: env,
       httpClient,
@@ -148,7 +136,7 @@ async function makeSdk(captured, env, spec, workspaceDir, languageCode, { persis
       // reads or writes anything, and where it reads a manifest the JSON parser may reject. That is an
       // operator's problem to solve, not a crash: say which environments are involved and what the safe ways
       // forward are (lib/workspace-binding.js). Only an apply can meet it: a preview's workspace is brand new.
-      throw workspaceBindingError(err, { env, workspaceDir }) || require('./node/workspace-upgrade.js').workspaceUpgradeError(err, { workspaceDir }) || err;
+      throw workspaceBindingError(err, { env, workspaceDir }) || require('../../host/node/workspace-upgrade.js').workspaceUpgradeError(err, { workspaceDir }) || err;
     }
     // The configuration items (environment variables, connection references, Custom APIs, duplicate-detection rules) are written through
     // `sdk`, because their creates must join the solution, and the SDK writes each one as an artifact: it creates it in the workspace, pushes
@@ -165,7 +153,7 @@ async function makeSdk(captured, env, spec, workspaceDir, languageCode, { persis
     // workspace its receipt lives in and the header-less provision SDK its proof reads use, both handed over apart from this
     // temporary solution SDK. An apply only: a preview never writes a receipt.
     if (persistent && usesConfiguration(spec)) {
-      require('../lib/configuration-create-bridge.js').attachConfigurationCreateBridge(sdk, {
+      require('../../lib/configuration-create-bridge.js').attachConfigurationCreateBridge(sdk, {
         httpClient, apiUrl: (p) => sdk.dataverse.apiUrl(p), workspaceDir, reader: provisionSdk, environmentUrl: env, authoringLanguageCode: languageCode,
       });
     }
@@ -192,12 +180,12 @@ async function makeSdk(captured, env, spec, workspaceDir, languageCode, { persis
   // `--preview-push` hands the SDK's push preview a client to read with (lib/push-preview.js), and only then. It
   // is the same client wrapped read-only, so it can be given out without the bypass above: a write through it is
   // refused before it is sent. Undefined otherwise, so a run without the flag gets nothing it did not get before.
-  const previewHttpClient = previewPush ? require('../../engine/support/readonly-operations.js').readOnlyHttpClient(httpClient).client : undefined;
+  const previewHttpClient = previewPush ? require('../../../engine/support/readonly-operations.js').readOnlyHttpClient(httpClient).client : undefined;
   return { sdk, provisionSdk, cleanup, isolatedReader, folderNote, previewHttpClient, commandStateClient };
 }
 
-// One invocation's ambient construction (AmbientInput: route 'ambient', env, spec, workspaceDir, authoringLanguageCode, throttle,
-// persistent, apply, previewPush, captured), in today's order: barrier, send observer, the two gates the predicates ask for, then
+// One invocation's construction (env, spec, workspaceDir, authoringLanguageCode, throttle, persistent, apply, previewPush,
+// captured), in the order the build command made it before the engine host: barrier, send observer, the two gates the predicates ask for, then
 // the SDKs. `made` and the gates are handed back for the command to wire as it always has.
 async function makeAmbientBuild({ env, spec, workspaceDir, authoringLanguageCode, throttle, persistent, previewPush, captured }) {
   const { createPublicationBarrier } = barriers;
@@ -206,12 +194,12 @@ async function makeAmbientBuild({ env, spec, workspaceDir, authoringLanguageCode
   const sendObserver = createAttemptSendObserver();
   // The workflow effect gate of declared business rules and process flows, bound to the managed binding store once the build opens
   // it (lib/deferred-workflow-gate.js). Made only while one of those features is on, so with both off the client is unchanged.
-  const workflowEffectGate = captured.predicates.workflow() ? require('../lib/deferred-workflow-gate.js').createDeferredWorkflowGate() : null;
+  const workflowEffectGate = captured.predicates.workflow() ? require('../../lib/deferred-workflow-gate.js').createDeferredWorkflowGate() : null;
   // Protected configuration's deferred managed-create gate, made only for an apply where protected configuration is in play: the App
   // Spec sets configurationIdentity "stable-v1", or the workspace's binding store still holds configuration state after the opt-in was
   // removed (sdk-build.js protectedConfigurationInPlay, a local read that sends nothing). Otherwise none is made and no protected module
   // is loaded, so such a build sends, prints and loads exactly what it did before. The engine binds it to the binding store.
-  const managedCreateGate = captured.predicates.managed() ? require('../lib/managed-create-transport.js').createDeferredManagedCreateGate() : null;
+  const managedCreateGate = captured.predicates.managed() ? require('../../lib/managed-create-transport.js').createDeferredManagedCreateGate() : null;
   const made = await makeSdk(captured, env, spec, workspaceDir, authoringLanguageCode, { persistent, throttle, previewPush, publicationBarrier, sendObserver, ...(workflowEffectGate ? { workflowEffectGate } : {}), ...(managedCreateGate ? { managedCreateGate } : {}), transport: captured.nodeTransport });
   return Object.freeze({
     route: 'ambient', folderNote: made.folderNote, previewHttpClient: made.previewHttpClient, connections: undefined, publicationBarrier,
@@ -220,15 +208,14 @@ async function makeAmbientBuild({ env, spec, workspaceDir, authoringLanguageCode
   });
 }
 
-// The ambient host binds nothing to the build's binding store: its gates are bound by the engine body, as today.
+// The seam binds nothing to the build's binding store: its gates are bound by the build body.
 function latchNothing() {}
 // Nor does it have a root to end: settle resolves ok at once, and the outer net hands back the outcome as it is (a thrown primary rethrown).
 async function settledAtOnce() { return SETTLED_OK; }
 function outcomeAsItIs(outcome) { if (outcome.thrown) throw outcome.thrown.error; return outcome.r; }
 const SETTLED_OK = Object.freeze({ status: 'ok', error: null, cleanup: Object.freeze([]) });
 
-// The host's identity, what an entry selects by (frozen, so it cannot be redirected). The command calls makeAmbientBuild, the same
-// function, by its module export, so the per-operation closure measurement (tests/helpers/op-closure.js) sees this module run.
-const ambientBuildHost = Object.freeze({ make: makeAmbientBuild });
+// The seam's identity (frozen, so it cannot be redirected): `testSeam` is what makes the entry hand it its edges.
+const ambientBuildHost = Object.freeze({ make: makeAmbientBuild, testSeam: true });
 
-module.exports = { ambientBuildHost, makeAmbientBuild, assertWorkspaceDir, buildSendOnce };
+module.exports = { ambientBuildHost, makeAmbientBuild };

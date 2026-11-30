@@ -66,19 +66,15 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { assertSafeOutputDir, assertPlainFileTarget, writeFileSafe } = require('./lib/safe-fs.js');
-const {
-  writePageTree, assertPageTreeReplaceable, makePageStage, removePageStage, stagedReadbackRefused, generatedFolders,
-} = require('./host/node/page-tree-swap.js');
-const { parseArgs, validateFlags, emitResult, preflightAuth, requireDataverseOrigin, webApiUrl, readLanguageCodeFlag } = require('./lib/dataverse-auth.js');
-const { createAzHttpClient } = require('./lib/sdk-http-client.js');
+const { assertSafeOutputDir, assertPlainFileTarget } = require('./lib/safe-fs.js');
+const { generatedFolders } = require('./host/node/page-tree-swap.js');
+const { parseArgs, validateFlags, emitResult, preflightAuth, readLanguageCodeFlag } = require('./lib/dataverse-auth.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { nodeReadServices, loadPageParser } = require('./host/download-read.js');
 const { appComponentEntities } = require('./lib/app-components.js');
 const { compareText } = require('../engine/contract/compare-text.js');
-const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
-const { validatedDownloadConcurrency, labelFromDataverse, columnDisplayName } = require('../engine/read/download-basics.js');
+const { labelFromDataverse, columnDisplayName } = require('../engine/read/download-basics.js');
 const { readRelationships, relationshipsSkippedWarning } = require('../engine/read/relationships.js');
 const { readDashboards } = require('../engine/read/dashboards.js');
 const { collectSitemap, readAppShellSettings, readDescriptionInventory, fieldSecurityProfileOmissions, fieldSecurityProfilesNote, isRoleRestrictedFormXml } = require('../engine/read/app-inventory.js');
@@ -90,61 +86,8 @@ const { entityFromMetadata, readEntityWithDescriptions } = require('../engine/re
 const { notRoundTrippedSummary, roundTrippedAware, notRoundTrippedReport, notRoundTrippedWarning } = require('../engine/read/omissions-report.js');
 const { iconWebResources, droppedSubareaCount, recoverAppSolution } = require('../engine/read/app-assets.js');
 const { readModelApp } = require('../engine/read/model-app.js');
-const { readNavigationLanguage: readNavigationLanguageFrom } = require('../engine/read/navigation-language.js');
 const { resolveAppId } = require('../engine/read/app-identity.js');
 const { engineRoutePrior, signInCheck, downloadThroughEngine } = require('./host/app-read-download.js');
-
-// The language the download's SDK reads the app in (engine/read/navigation-language.js), its base-language read made through the download's own HTTP client, so one set of
-// credentials, retries and test seams serves the download. The client takes a FULL URL under the environment and refuses anything else (it attaches the access token), so the query is
-// put under the Web API root the way `dataverseRequest` puts it.
-function readNavigationLanguage(env, httpClient, options) {
-  return readNavigationLanguageFrom((query) => httpClient.get(webApiUrl(requireDataverseOrigin(env), query)), options);
-}
-
-// The SDK a download reads through, on a THROWAWAY workspace that is removed afterwards — never the
-// output folder's `.maker-workspace`, which is the workspace a later build in that folder uses. A
-// download must describe what is DEPLOYED, and reading through that workspace could not promise it: a
-// copy an interrupted build left holding unpushed edits made the SDK throw LOCAL_EDITS_WOULD_BE_LOST
-// once the server had moved (the download failed), and was returned as if it were the app when the
-// server had not (the download silently described edits that were never deployed). Nothing a download
-// fetches is of use to the next build either: its plain fetch replaces a clean copy with the server's.
-//
-// Construction happens INSIDE the guard: the constructor builds the filesystem adapter and can throw,
-// and the caller's `finally` is not reachable until this function returns (as in build-model-app.js).
-// `deps` is a test seam: the bundle's factories, the HTTP client, and the temp-directory calls.
-// `deps.languageCode` is the `--language-code` the operator gave and `deps.authoredLanguageCode` the language the spec on disk pins, if either is there (readNavigationLanguage). The result
-// says where the language came from (`languageCode`, `languageSource`) or that there is none (`languageUnresolved`, the reason): the SDK is made either way, in the SDK's own default when there
-// is none, and it is the caller's to refuse — whatever it reads with that default is a guess.
-async function makeDownloadSdk(env, deps = {}) {
-  const workspaceDir = makeTempWorkspace('model-app-download-', { mkdtempSync: deps.mkdtempSync });
-  const { holdSdk, cleanup } = sdkWorkspace(workspaceDir, { rmSync: deps.rmSync });
-  try {
-    const { createMakerSdk, createNodeWorkspaceStorage } = (deps.createMakerSdk && deps.createNodeWorkspaceStorage)
-      ? deps
-      : require('./lib/maker-sdk.js');
-    const transport = deps.transport || nodeTransport(env);
-    // --include-capabilities reads the app's theme (Preview) through the explicit theme read route (lib/download-theme-reads.js): every request of the download is sent through its run, and
-    // `themeReads` is the port the capture reads with. A client made elsewhere (`deps.httpClient`) cannot be put under its fence, so the capture is refused there (no port).
-    const theme = deps.themeReads && !deps.httpClient ? require('./lib/download-theme-reads.js').openDownloadThemeReads(transport, (more) => (deps.createHttpClient || createAzHttpClient)(env, { ...transport, ...more })) : null;
-    const httpClient = theme ? theme.client : deps.httpClient || (deps.createHttpClient || createAzHttpClient)(env, transport);
-    const language = await readNavigationLanguage(env, httpClient, { flag: deps.languageCode, authored: deps.authoredLanguageCode });
-    const made = holdSdk(createMakerSdk({
-      workspaceStorage: createNodeWorkspaceStorage(workspaceDir),
-      instanceUrl: env,
-      ...(theme ? { httpClient: theme.base, callEntryOf: theme.callEntryOf } : { httpClient }),
-      // The App, Form and Dashboard adapters bake the language in at construction, as the build gives its own SDK (build-model-app.js).
-      ...(language.languageCode ? { languageCode: language.languageCode } : {}),
-    }));
-    const { sdk, themeReads } = theme ? theme.adopt(made) : { sdk: made };
-    await sdk.initWorkspace();
-    return { sdk, themeReads, workspaceDir, cleanup,
-      ...(language.languageCode ? { languageCode: language.languageCode, languageSource: language.source } : { languageUnresolved: language.unresolved }),
-    };
-  } catch (err) {
-    cleanup();
-    throw err;
-  }
-}
 
 // The page keys an earlier download of this app left in the output folder: { keys, conflicts, problem, unidentified }, read from the app-spec.json this
 // download is about to replace (the working folder of an edit session holds it). A key is a page's identity in a rebuild — a copy of that spec deployed to
@@ -185,115 +128,6 @@ function specFileReaders(specPath) {
     exists: () => fs.existsSync(specPath),
     text: () => fs.readFileSync(specPath, 'utf8'),
   };
-}
-
-// Injectable download helper: all live-Dataverse work happens here so tests can inject mock deps.
-// `sdk`        — the MakerSDK (fetchArtifact, queryRecords, fetchEntityMetadata)
-// `genpage`    — the page backend (lib/genpage-sdk.js: enumerateEnv, read)
-// `outDir`     — output directory root
-// `appId`      — the app's GUID (used for download + solution lookup)
-// `appUnique`  — the app's unique name (for fetchSitemap + manifest lookup); may be undefined for
-//                apps not found by unique name, in which case the sitemap read fails gracefully.
-// `resetPageKeys` — the maker's decision to give the pages whose earlier keys cannot be told apart fresh keys instead of stopping (see the header of this file)
-// Returns { ok:true, spec, pages, entities, webResources, droppedSubareas, droppedSubareaDetails,
-// dashboardReconstructionError } or { ok:false, error } — and, when the earlier spec's page keys cannot be told apart, { ok:false, code:'page-keys-ambiguous',
-// error, pages, conflicts }, answered before anything is written.
-// Logical failures (no sitemap, enumeration down, missing download) return { ok:false } without
-// throwing. Unexpected I/O errors propagate as thrown exceptions (caught by main().catch).
-// `stagePages` (main, for every download it runs): the page tree is written to a staging folder inside <out> (makePageStage) and read
-// back from there exactly as a download writes it — the same files, the same reverse-resolved page.tsx — and the folder is removed.
-// The real pages/ folder is not touched: the result's `stagedPages` publishes it later (`check` makes writePageTree's checks without
-// writing, `publish` writes the tree with writePageTree). main publishes it only after everything that can still stop the download
-// has succeeded, so a refusal there leaves a maker's page edits as they were. Without the option (a library caller) the download
-// writes pages/ itself, as it always did.
-async function runDownload(options = {}) {
-  if (!options.stagePages) return downloadApp(options);
-  const stage = { dir: null, fs: null, refused: () => false, pages: null };
-  let result;
-  let left = null;
-  try {
-    result = await downloadApp({ ...options, stage });
-  } finally {
-    // Best-effort: the pages are in memory by now. A folder that stays is named, so the maker can delete it.
-    left = stage.dir ? removePageStage(stage, (line) => process.stderr.write(line)) : null;
-  }
-  if (!result.ok || !stage.pages) return result;
-  // The staging folder found replaced at any check, its removal included (after the last read): what was read from it cannot be told
-  // from what the link supplied, so none of it is published nor reported as the app's pages. Nothing has been written to pages/ yet.
-  if (left === 'UNSAFE_OUTPUT' || stage.refused()) throw stagedReadbackRefused(stage.dir);
-  const pagesRoot = path.join(path.resolve(options.outDir), 'pages');
-  const pages = stage.pages;
-  return { ...result, stagedPages: { check: () => assertPageTreeReplaceable(pagesRoot), publish: () => writePageTree(pagesRoot, pages) } };
-}
-
-// The download's host: it checks the folder the maker named, hands readModelApp the readers of the earlier app-spec.json there
-// (specFileReaders, which read it when readModelApp asks, at the points the download always read it) and the vendored compiler's
-// loader (loadPageParser), writes the page tree to pages/ or to the staging folder and reads it back (the page sink below), and prints
-// each warning readModelApp gives to stderr as it arises. Every remote read and all the assembly are readModelApp's; the result is the
-// one it answers, without `warnings`.
-async function downloadApp({ sdk, genpage, outDir, appId, appUnique, allowLossy = false, resetPageKeys = false, concurrency, languageCode, includeCapabilities = false, captureTheme = includeCapabilities, themeReads, stage = null, deferReport = false }) {
-  concurrency = validatedDownloadConcurrency(concurrency);
-  // The caller named this directory. A link at its final component would make every page and
-  // the spec land outside it. Ancestors are the caller's choice and are not inspected.
-  assertSafeOutputDir(outDir);
-  const pagesRoot = path.join(outDir, 'pages');
-  const services = nodeReadServices();
-  let tree = null;
-  function preparePages() {
-    // Refuse a link already at pages/ before removing it or creating children through it.
-    try {
-      fs.lstatSync(pagesRoot);
-      assertSafeOutputDir(pagesRoot);
-    } catch (e) {
-      if (e && e.code === 'UNSAFE_OUTPUT') throw e;
-      if (!(e && e.code === 'ENOENT')) throw e;
-    }
-  }
-  function receivePages(read, nameById) {
-    // Staged (see runDownload): the tree is written, read back and reverse-resolved under the staging folder, which stands in for
-    // <out> so each page's codeFile (relative to it) is the one a direct download gives.
-    if (stage) Object.assign(stage, makePageStage(outDir));
-    const treeRoot = stage ? path.join(stage.dir, 'pages') : pagesRoot;
-    const writeRoot = stage ? stage.dir : outDir;
-    // Every read and write under the staging folder goes through its guarded fs (generatedFolders): what is read back from it is what
-    // is published and stated in the spec. Unstaged (a library caller), the download reads and writes pages/ itself.
-    const pageTreeFs = stage ? stage.fs : fs;
-    writePageTree(treeRoot, read.pages, { fs: pageTreeFs });
-
-    const unreadableConfigs = [];
-    const unkeptModels = [];
-    const unkeptBindings = [];
-    const pages = parseDownloadedPages(treeRoot, writeRoot, nameById, unreadableConfigs, unkeptModels, unkeptBindings, pageTreeFs, services.parseUrl);
-    // A read error names the file it read; name the one the maker will find.
-    if (stage) for (const u of unreadableConfigs) u.reason = String(u.reason).split(stage.dir).join(path.resolve(outDir));
-    tree = { read, treeRoot, writeRoot, pageTreeFs };
-    return { pages, unreadableConfigs, unkeptModels, unkeptBindings };
-  }
-  function pageSource(codeFile) {
-    const { writeRoot, pageTreeFs } = tree;
-    const abs = path.join(writeRoot, codeFile);
-    assertPlainFileTarget(abs, { fs: pageTreeFs });     // FAIL on a planted link (no swallow, no write)
-    return pageTreeFs.readFileSync(abs, 'utf8');        // FAIL on a read error (no swallow)
-  }
-  function replacePageSource(codeFile, text) {
-    const { writeRoot, pageTreeFs } = tree;
-    writeFileSafe(path.join(writeRoot, codeFile), text, { encoding: 'utf8', fs: pageTreeFs }); // FAIL on a write error (no swallow)
-  }
-  function settlePages() {
-    const { read, treeRoot, pageTreeFs } = tree;
-    // The staged tree as it now is on disk, read back whole, for runDownload to publish: the bytes the tree's writer will write again.
-    if (stage) {
-      stage.pages = read.pages.map(({ pageId, files }) => ({
-        pageId,
-        files: Object.fromEntries(Object.keys(files).map((name) => [name, pageTreeFs.readFileSync(path.join(treeRoot, pageId, name), 'utf8')])),
-      }));
-    }
-  }
-  const print = (text) => process.stderr.write(text);
-  const { warnings, ...result } = await readModelApp(sdk,
-    { genpage, outDir, appId, appUnique, allowLossy, resetPageKeys, concurrency, languageCode, includeCapabilities, captureTheme, deferReport },
-    { prior: specFileReaders(path.join(outDir, 'app-spec.json')), parser: loadPageParser, warn: print, progress: print, services, themeReads, pageSink: { prepare: preparePages, receive: receivePages, source: pageSource, replaceSource: replacePageSource, settle: settlePages } });
-  return result;
 }
 
 async function main(deps = {}) {
@@ -408,4 +242,4 @@ if (require.main === module) {
   main().catch((err) => emitResult(false, err));
 }
 
-module.exports = { untypedColumnNames, untypedColumnWarnings, collectGlobalChoices, finalizeGlobalChoices, roundTrippedAware, isRoleRestrictedFormXml, notRoundTrippedSummary, notRoundTrippedReport, notRoundTrippedWarning, relationshipsSkippedWarning, labelFromDataverse, columnDisplayName, resolveAppId, collectSitemap, appComponentEntities, parseDownloadedPages, pageBindingsReport, pageBindingsNote, readPreviousPageKeys, specFileReaders, priorSpecReaders, assignPageKeys, missingDownloads, entityFromMetadata, readEntityWithDescriptions, readDescriptionInventory, fieldSecurityProfileOmissions, fieldSecurityProfilesNote, readAppShellSettings, iconWebResources, readDashboards, readRelationships, droppedSubareaCount, recoverAppSolution, runDownload, readModelApp, nodeReadServices, loadPageParser, memoryPageSink, writePageTree, generatedFolders, preserveAuthoredLanguageCode, makeDownloadSdk, compareText, main };
+module.exports = { untypedColumnNames, untypedColumnWarnings, collectGlobalChoices, finalizeGlobalChoices, roundTrippedAware, isRoleRestrictedFormXml, notRoundTrippedSummary, notRoundTrippedReport, notRoundTrippedWarning, relationshipsSkippedWarning, labelFromDataverse, columnDisplayName, resolveAppId, collectSitemap, appComponentEntities, parseDownloadedPages, pageBindingsReport, pageBindingsNote, readPreviousPageKeys, specFileReaders, priorSpecReaders, assignPageKeys, missingDownloads, entityFromMetadata, readEntityWithDescriptions, readDescriptionInventory, fieldSecurityProfileOmissions, fieldSecurityProfilesNote, readAppShellSettings, iconWebResources, readDashboards, readRelationships, droppedSubareaCount, recoverAppSolution, readModelApp, nodeReadServices, loadPageParser, memoryPageSink, generatedFolders, preserveAuthoredLanguageCode, compareText, main };
