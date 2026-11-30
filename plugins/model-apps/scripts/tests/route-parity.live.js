@@ -1,9 +1,10 @@
 'use strict';
-// The build route's parity on the product's own selection, recorded live: the whole matrix (every route-oracle scenario on today's route and twice on the
-// engine's), the backoff scenarios given today's jitter draws, the cold helper launch's paired probes and every allowed epoch hold. The
-// comparator, the allow-list and their near misses are unit-tested in route-parity.test.js; this file only records and holds the runs to them.
+// The build route on the product's own selection, recorded live: the cold helper launch's paired probes and every allowed epoch hold. The
+// route-oracle recordings are themselves the product route, which record-route-oracle.js --check replays byte for byte, so nothing here
+// compares a recording with another route's run. The comparator, the allow-list and their near misses are unit-tested in
+// route-parity.test.js; this file only records and holds the runs to them.
 //
-// WHY A FILE OF ITS OWN. These tests start a few hundred recorded entry processes and take about six minutes on a developer machine, most of
+// WHY A FILE OF ITS OWN. These tests start dozens of recorded entry processes and take minutes on a developer machine, most of
 // it CPU-bound, so in the plugin suite — every *.test.js at once, in six CI cells — they made the whole run slower and the job closer to its
 // limit. The name has no `.test.js`, so scripts/run-tests.js does not pick the file up; scripts/tests/run-route-parity-live.js runs it, with the
 // same private temp folder and leftover checks as the suite, and the workflow's route-parity job runs that.
@@ -17,7 +18,7 @@ const recorder = require('./helpers/route-oracle-recorder.js');
 const { ORACLE } = require('./helpers/route-oracle-kit.js');
 const { readFixture } = require('./record-route-oracle.js');
 const { recordingsSkip } = require('./helpers/recordings-dir.js');
-const { withoutWitness, withoutSleeps, compareRoutes, classifyRoutes } = require('./helpers/route-parity.js');
+const { withoutWitness, withoutSleeps, compareRoutes, classifyRoutes, epochHolds } = require('./helpers/route-parity.js');
 const { recordScenario } = require('./record-route-parity.js');
 const ALLOW = require('./fixtures/route-parity/allow-list.js');
 // A classified pair with nothing left over and nothing over a bound.
@@ -39,61 +40,6 @@ function liveDir(t, name) {
   t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
   return dir;
 }
-
-// The whole matrix on the default route: every scenario recorded once on today's route, which must still be the committed recording, and
-// twice on the engine route's, each run answered through the recorder's fake port alone (a socket the root's port opens, or a request
-// nothing answered, refuses the run). Each must be identical or differ only as a named allowance or frozen rule permits, the two engine
-// runs alike, and every allowance must absorb something.
-test('on the default route every build and data apply is today\'s recording, or differs only as a named allowance permits: the recorder answers sends through its fake port only, and refuses the sockets the root\'s port opens', { skip, timeout: 1200000 }, async (t) => {
-  const { runParity, committedHeader, MATRIX: SIZES } = require('./record-route-parity.js');
-  const { rows, dead, stopped } = await runParity({ times: 2, work: liveDir(t, 'parity-all') });
-  assert.equal(rows.length, Object.values(SIZES).reduce((a, b) => a + b, 0));
-  assert.deepEqual(stopped.map((r) => `${r.operation}/${r.scenario} ${r.class}: ${r.first}`), [], 'every scenario identical or allowed');
-  assert.deepEqual(dead, [], 'no allowance absorbs nothing');
-  // Every apply the recorder did not kill was selected onto the engine, and every dry run and push preview onto the plan host — a host of
-  // its own (host/build-plan-host.js), not the engine's (the runner refuses either elsewhere); a killed run leaves no witness and the
-  // standalone verify entry selects no build host. The expected count of each is read from the committed headers (expectedRouteOf).
-  const { expectedRouteOf } = require('./record-route-parity.js');
-  const count = (list) => list.reduce((n, k) => ({ ...n, [k]: (n[k] || 0) + 1 }), {});
-  const tally = count(rows.map((r) => r.selected));
-  assert.deepEqual(tally, count(rows.map((r) => expectedRouteOf(committedHeader(r.operation, r.scenario)))), 'which route each scenario was selected onto');
-  assert.ok(tally.plan > 0 && tally.engine > 0, 'the matrix holds plans and applies both');
-});
-
-// The scenarios whose HTTP client backs off. Today's route is run first, with the observer: its recording must stay as committed,
-// and its sidecar holds every jitter draw and wait it made. The engine route is then run twice, each given those draws at its own
-// jitter source (route-parity-clock.js `supply`): each must finish alike, its logical clock moved by exactly the HTTP waits it asked
-// for, and draw, wait and print exactly what today's route did — the same keys, milliseconds, outcomes and order, and the same
-// stderr (the whole build prints its delay). managed-create-retry and view-create-lost-adopted are not among them: a view create whose
-// answer is lost is never sent again, so neither run backs off (each draws and waits nothing on either route).
-const BACKOFF = ['configuration-reads-retried', 'managed-publish-throttled', 'publish-throttled', 'whole-build-retry'];
-const AMBIENT = path.join(__dirname, 'helpers', 'ambient-parity-preload.js');
-test('on the default route every backoff scenario, given today\'s jitter draws at its source, waits and prints exactly what today\'s route does', { skip, timeout: 600000 }, async (t) => {
-  const { sleepsOf } = require('./helpers/route-parity-clock.js');
-  const work = liveDir(t, 'parity-backoff');
-  const only = process.env.ROUTE_PARITY_BACKOFF ? process.env.ROUTE_PARITY_BACKOFF.split(',') : BACKOFF;
-  for (const scenario of BACKOFF.filter((s) => only.includes(s))) {
-    if (t.signal.aborted) return;
-    const at = (route, n) => path.join(work, `${scenario}-${route}-${n}`);
-    const today = await recordScenario({ operation: 'build', scenario, route: 'today', work: at('today', 1), extraPreloads: [AMBIENT], evidence: true });
-    assert.deepEqual(today.problems, [], `${scenario}: the observer changed today's recording`);
-    const supply = today.evidence.filter((e) => e.ev === 'draw');
-    assert.ok(supply.length > 0 && today.evidence.some((e) => e.ev === 'sleep'), `${scenario}: today's route drew and waited nothing`);
-    const runs = [];
-    for (const n of [1, 2]) {
-      const run = await recordScenario({ operation: 'build', scenario, route: 'engine', work: at('engine', n), evidence: true, supply });
-      runs.push({ ...run, trace: sleepsOf(run.run.dirs.work) });
-    }
-    const [one, two] = runs;
-    assert.equal(one.run.exit.status, two.run.exit.status, scenario);
-    assert.deepEqual(two.trace, one.trace, `${scenario}: the two engine runs asked for the same waits`);
-    const http = one.trace.sleeps.filter((s) => s.owner === 'http');
-    assert.equal(one.trace.elapsed, http.reduce((n, s) => n + s.ms, 0), `${scenario}: the logical clock moved by the HTTP waits`);
-    const compared = compareRoutes(scenario, withoutSleeps(today.text), withoutWitness(one.text), { todayEvidence: today.evidence, engineEvidence: one.evidence });
-    assert.deepEqual(compared.engine.waits, compared.today.waits, `${scenario}: the routes drew or waited otherwise`);
-    assert.deepEqual(compared.engine.output, compared.today.output, `${scenario}: the routes printed otherwise`);
-  }
-});
 
 // The cold helper launch's paired probes through the real entry, each on both routes from configuration-create-401's committed inputs: the Power Apps
 // helper answering no token (missing-token), the org lookup failing (org-lookup-failed: every attempt answered 500), both at once with a
@@ -629,23 +575,20 @@ test('the paired missing-token, failed-org-lookup and cancel probes differ by th
 });
 
 // Every epoch hold the allow-list names, recorded on the engine route: one lock cycle around its own attempt's synchronous port entry, let go
-// before that attempt is sent, as many as the entry's bound; and today's plain lock cycles, plus the reclaimed activation's checked read.
-test('on the default route every epoch hold encloses its own attempt\'s port entry, once per allowed hand-off, and today\'s plain lock cycles stay as they are', { skip, timeout: 900000 }, async (t) => {
-  const { epochHolds } = require('./helpers/route-parity.js');
-  const ALLOWED = require('./fixtures/route-parity/allow-list.js');
-  const entry = ALLOWED.find((e) => e.id === 'epoch-hold-lock-cycle');
-  // A reclaimed activation's checked read is the one plain cycle the engine adds, and only where that entry names it.
-  const checked = ALLOWED.find((e) => e.id === 'reclaim-checked-read');
+// before that attempt is sent, as many as the entry's bound. The committed recording is the same route recorded without the port
+// evidence, where each hold reads as a plain cycle: so the live run's holds and plain cycles together are the recording's cycles.
+test('on the default route every epoch hold encloses its own attempt\'s port entry, once per allowed hand-off, among the recording\'s own lock cycles', { skip, timeout: 900000 }, async (t) => {
+  const entry = ALLOW.find((e) => e.id === 'epoch-hold-lock-cycle');
   const work = liveDir(t, 'parity-epoch');
   for (const [scenario, bound] of Object.entries(entry.bound)) {
     if (t.signal.aborted) return;
     const operation = ['build', 'data', 'verify'].find((op) => fs.existsSync(path.join(ORACLE, op, `${scenario}.jsonl`)));
     const run = await recordScenario({ operation, scenario, route: 'engine', work: path.join(work, scenario), evidence: true });
     const engine = epochHolds(run.text, run.evidence, { lock: entry.match.lock });
-    const today = epochHolds(readFixture(path.join(ORACLE, operation, `${scenario}.jsonl`)), [], { lock: entry.match.lock });
-    assert.deepEqual([engine.problems, today.problems], [[], []], scenario);
+    const recorded = epochHolds(readFixture(path.join(ORACLE, operation, `${scenario}.jsonl`)), [], { lock: entry.match.lock });
+    assert.deepEqual([engine.problems, recorded.problems], [[], []], scenario);
     assert.equal(engine.holds.length, bound, `${scenario}: the holds`);
     assert.ok(engine.holds.every((h) => h.send !== null && h.release < h.send), `${scenario}: a hold whose attempt was not sent after its release`);
-    assert.deepEqual([engine.plain, today.holds.length], [today.plain + (checked.bound[scenario] || 0), 0], `${scenario}: the plain lock cycles`);
+    assert.equal(engine.plain + engine.holds.length, recorded.plain, `${scenario}: the recording's lock cycles`);
   }
 });

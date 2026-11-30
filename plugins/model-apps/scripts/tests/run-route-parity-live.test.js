@@ -1,5 +1,5 @@
 'use strict';
-// The live parity runner (run-route-parity-live.js) passes only when route-parity.live.js reported exactly its four tests and every
+// The live parity runner (run-route-parity-live.js) passes only when route-parity.live.js reported exactly its two tests and every
 // one of them ran. Here the runner is driven through the real suite launcher over a stand-in live file of its own making, so what is
 // counted is what node:test reported: a test skipped, a todo, one missing or one more each fail the run.
 const test = require('node:test');
@@ -25,28 +25,28 @@ function runOver(options) {
   return { status, said };
 }
 
-test('the live parity runner holds the live file at exactly four tests', () => {
-  assert.equal(LIVE_TESTS, 4);
+test('the live parity runner holds the live file at exactly two tests', () => {
+  assert.equal(LIVE_TESTS, 2);
   const source = fs.readFileSync(path.join(__dirname, 'route-parity.live.js'), 'utf8');
   assert.equal(source.match(/^test\(/gm).length, LIVE_TESTS, 'route-parity.live.js declares that many top-level tests');
 });
 
-test('the live parity runner passes when exactly four tests ran, none skipped and none todo', () => {
-  const { status, said } = runOver([{}, {}, {}, {}]);
-  assert.match(said, /PASS {2}exactly 4 live tests, every one run \(found 4: 4 run, 0 skipped, 0 todo\)/);
+test('the live parity runner passes when exactly two tests ran, none skipped and none todo', () => {
+  const { status, said } = runOver([{}, {}]);
+  assert.match(said, /PASS {2}exactly 2 live tests, every one run \(found 2: 2 run, 0 skipped, 0 todo\)/);
   assert.equal(status, 0, said);
 });
 
 for (const [what, options, found] of [
-  ['one of the four is skipped', [{}, { skip: 'recordings are not here' }, {}, {}], 'found 4: 3 run, 1 skipped, 0 todo'],
-  ['one of the four is a todo', [{}, {}, { todo: true }, {}], 'found 4: 3 run, 0 skipped, 1 todo'],
+  ['one of the two is skipped', [{}, { skip: 'recordings are not here' }], 'found 2: 1 run, 1 skipped, 0 todo'],
+  ['one of the two is a todo', [{}, { todo: true }], 'found 2: 1 run, 0 skipped, 1 todo'],
+  ['one is found', [{}], 'found 1: 1 run, 0 skipped, 0 todo'],
   ['three are found', [{}, {}, {}], 'found 3: 3 run, 0 skipped, 0 todo'],
-  ['five are found', [{}, {}, {}, {}, {}], 'found 5: 5 run, 0 skipped, 0 todo'],
 ]) {
   test(`the live parity runner fails when ${what}, though node:test passes the run`, () => {
     const { status, said } = runOver(options);
     assert.match(said, /PASS {2}route parity, live/, 'node:test passed the run');
-    assert.match(said, new RegExp(`FAIL {2}exactly 4 live tests, every one run \\(${found.replace(/[()]/g, '\\$&')}\\)`));
+    assert.match(said, new RegExp(`FAIL {2}exactly 2 live tests, every one run \\(${found.replace(/[()]/g, '\\$&')}\\)`));
     assert.equal(status, 1, said);
   });
 }

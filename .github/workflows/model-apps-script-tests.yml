@@ -329,9 +329,9 @@ jobs:
               working-directory: plugins/model-apps
               run: node scripts/run-tests.js --shard=${{ matrix.shard }}/4
 
-    # The build route's live parity recordings (scripts/tests/route-parity.live.js): every route-oracle scenario recorded on today's
-    # route and twice on the engine route, the backoff scenarios, the cold helper launch's probes and the epoch holds — a few hundred
-    # entry processes, about six minutes on a developer machine. In the plugin suite they ran in all six cells beside about 900 other
+    # The build route's live parity recordings (scripts/tests/route-parity.live.js): the cold helper launch's probes on both routes and
+    # the epoch holds on the engine route (the route-oracle recordings are the product route, replayed by the suite's --check) — dozens
+    # of entry processes, minutes on a developer machine. In the plugin suite they ran in all six cells beside about 900 other
     # files and pushed that job toward its limit, so they run here once a system. Ubuntu and Windows, because an interrupt ends a
     # process differently on each (a signal the program can handle there; TerminateProcess here), and the cancel probe holds both.
     test-model-apps-route-parity:
