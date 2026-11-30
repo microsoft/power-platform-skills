@@ -4,7 +4,7 @@
 // Such an SDK answers a create whose outcome is unknown by value, and the push-result adapter (engine/compat/push-result.js) throws
 // that as its own PUSH_OUTCOME_UNKNOWN, the SDK's error beneath it. The build's rules for a lost create read that error as they read
 // the vendored bundle's thrown one: a view stopped so is kept for a rerun at the same id, and a form's stop names the spec field that
-// binds to the row. An adoption at an id this build minted for an ordinary create is told as that create's own lost answer.
+// binds to the row. An adoption the build's own ordinary create met is told as that create's own lost answer; any other as it stands.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
@@ -13,7 +13,7 @@ const V2 = require('../vendor/cds-maker-sdk.v2.core.cjs');
 const { createPushResultAdapter } = require('../../engine/compat/push-result.js');
 const { ConnectionError } = require('../lib/maker-sdk.js');
 const { retryPolicyFor, RETRY } = require('../lib/retry-policy.js');
-const { unansweredCreateHalt, lostViewAnswer, viewRerunHalt, reportPartialPush, viewCreatesIn } = require('../lib/push-outcome.js');
+const { unansweredCreateHalt, lostViewAnswer, viewRerunHalt, requireSuccessfulPush, viewCreatesIn } = require('../lib/push-outcome.js');
 
 const A = createPushResultAdapter(V2, { typed: true });
 const ENV = 'https://contoso.crm.dynamics.com/api/data/v9.2';
@@ -85,17 +85,52 @@ test('a form create the SDK marked lost names the spec field once, whichever SDK
   assert.strictEqual(unansweredCreateHalt(lostCreate('view', id, 'Keep the draft.', VIEW), { type: 'view', id, name: 'Open Projects' }), null);
 });
 
-test('an adopted row is told as the ordinary create\'s lost answer only at an id this build pushed as one', () => {
-  const minted = '6a4c7a0e-3c55-4c1b-8b8e-1f0a7a2e0c04';
-  const declared = '6a4c7a0e-3c55-4c1b-8b8e-1f0a7a2e0c05';
+const adopted = (id) => A.single({ type: 'view', id, outcome: 'adopted', local: { kind: 'recorded' }, publish: { kind: 'notRequested' } });
+const said = (id, own) => {
+  const warns = [];
+  requireSuccessfulPush(adopted(id), `view ${id}`, (w) => warns.push(w), own);
+  return warns.join('\n');
+};
+
+test('an adopted row is told as the ordinary create\'s lost answer only where the build pushed its own create', () => {
+  const id = '6a4c7a0e-3c55-4c1b-8b8e-1f0a7a2e0c04';
+  assert.match(said(id, { ownCreate: true }), /answer was lost.*so it was adopted/);
+  assert.match(said(id), /adopted as it stands/);
+});
+
+test('two builds in one process: the second build\'s declared row is never told as an earlier attempt\'s create', () => {
+  const id = '6a4c7a0e-3c55-4c1b-8b8e-1f0a7a2e0c05';
+  // The first build pushes an ordinary view at `id` (in-process, no workspace record), as lib/sdk-build.js does.
   let sent = 0;
-  viewCreatesIn({}, () => null).push({}, () => { sent += 1; }, { type: 'view', id: minted.toUpperCase(), name: 'Open Projects' });
+  viewCreatesIn({}, () => assert.fail('no record is loaded')).push({}, () => { sent += 1; }, { type: 'view', id, name: 'Open Projects' });
   assert.strictEqual(sent, 1);
-  const said = (id) => {
-    const warns = [];
-    reportPartialPush(A.single({ type: 'view', id, outcome: 'adopted', local: { kind: 'recorded' }, publish: { kind: 'notRequested' } }), `view ${id}`, (w) => warns.push(w));
-    return warns.join('\n');
-  };
-  assert.match(said(minted), /answer was lost.*so it was adopted/);
-  assert.match(said(declared), /adopted as it stands/);
+  // The second build, in the same process, adopts a DECLARED view at that id: nothing of the first build's create speaks for it.
+  assert.match(said(id.toUpperCase()), /adopted as it stands/);
+  assert.doesNotMatch(said(id), /earlier attempt/);
+});
+
+test('a typed stop over the vendored bundle\'s own form words keeps the SDK\'s code and words, not the adapter\'s', () => {
+  const id = '6a4c7a0e-3c55-4c1b-8b8e-1f0a7a2e0c06';
+  const vendored = lostCreate('form', id, `Keep the draft. Check that ID before rerunning. ${FORM_REMEDY}`, FORM);
+  const stop = typedStop('form', id, vendored);
+  const halt = unansweredCreateHalt(stop, { type: 'form', id, name: 'Main' });
+  assert.ok(halt, 'the adapter\'s stop is never the build\'s for a form the SDK marked lost');
+  assert.deepStrictEqual([halt.code, halt.message, halt.cause, retryPolicyFor(halt)], ['ARTIFACT_CREATE_OUTCOME_UNKNOWN', vendored.message, stop, RETRY.NEVER]);
+});
+
+test('the SDK\'s error is read once, beneath the adapter\'s stop of the same artifact type: no cycle, no dashboard as a form', () => {
+  const id = '6a4c7a0e-3c55-4c1b-8b8e-1f0a7a2e0c07';
+  // Two wrappers whose facts name each other: read once, neither is a create rule's answer, and nothing overflows.
+  const wrap = () => Object.assign(new Error('a write was sent and its answer was lost or ambiguous'), { code: 'PUSH_OUTCOME_UNKNOWN' });
+  const first = wrap();
+  const second = wrap();
+  Object.defineProperty(first, 'pushFacts', { value: Object.freeze({ type: 'form', id, outcome: 'unknown', error: second }) });
+  Object.defineProperty(second, 'pushFacts', { value: Object.freeze({ type: 'form', id, outcome: 'unknown', error: first }) });
+  assert.strictEqual(unansweredCreateHalt(first, { type: 'form', id, name: 'Main' }), null);
+  assert.strictEqual(lostViewAnswer(first), null);
+  // A dashboard is created in the forms collection too (POST /systemforms?$select=formid): its lost create is never a form's.
+  const dashboard = typedStop('dashboard', id, lostCreate('dashboard', id, 'Keep the draft.', FORM));
+  assert.strictEqual(unansweredCreateHalt(dashboard, { type: 'form', id, name: 'Main' }), null);
+  // A view's typed stop is read for a view only.
+  assert.strictEqual(lostViewAnswer(typedStop('form', id, lostCreate('view', id, 'Keep the draft.', VIEW))), null);
 });

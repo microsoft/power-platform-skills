@@ -131,8 +131,17 @@ test('the build asks for the recovery on the SDK that creates forms, and on no o
 const PIN_ADVICE = 'If it is your form, set `forms[].formId` to this ID and run the build again.';
 const advisesPin = (message, id) => message.includes(`The form may exist at ${id}; no second create was sent.`) && message.split(PIN_ADVICE).length === 2;
 const reads = (org) => org.requests.filter((r) => /RetrieveUnpublished/.test(r.path)).length;
+// Today's bundle words the stop itself, advice included; a newer SDK (the trial lane, MODEL_APPS_TRIAL_SDK_VENDOR) words its own.
+const TODAY_FORM_LOST = (id) => `The form create returned no usable answer. The form may exist at ${id}; no second create was sent. Keep the draft. Check that ID before rerunning. ${PIN_ADVICE}`;
+const ON_TRIAL = !!process.env.MODEL_APPS_TRIAL_SDK_VENDOR;
 async function stopsLost(sdk, org, id, what) {
   await assert.rejects(sdk.pushArtifact('form', id), (err) => {
+    // The SDK's own classification, before the build's rule words it: a plain ConnectionError would be an SDK no longer typing the
+    // lost create, which unansweredCreateHalt's fallback would otherwise mask.
+    const sdkStop = err && err.code === 'PUSH_OUTCOME_UNKNOWN' ? err.cause : err;
+    assert.strictEqual(sdkStop.code, 'ARTIFACT_CREATE_OUTCOME_UNKNOWN', `${what}: the SDK typed the loss`);
+    assert.strictEqual(retryPolicyFor(err), RETRY.NEVER, `${what}: the SDK's stop is final`);
+    if (!ON_TRIAL) assert.strictEqual(err.message, TODAY_FORM_LOST(id), what);
     const stop = unansweredCreateHalt(err, { type: 'form', id, name: mainForm.name }) || err;
     assert.strictEqual(stop.code, 'ARTIFACT_CREATE_OUTCOME_UNKNOWN', what);
     assert.ok(advisesPin(stop.message, id), `${what}: ${stop.message}`);
@@ -208,7 +217,8 @@ test('the kept draft pushed again: a genuine 412 over the exact row is adopted, 
   assert.strictEqual(result.saved, false, 'nothing was written by this attempt — the SDK says so with saved:false');
   assert.strictEqual(pushFailed(result), false, 'an adoption is not a failure, whatever its saved flag says');
   const warnings = [];
-  assert.strictEqual(requireSuccessfulPush(result, 'form Account form', (m) => warnings.push(m)), result, 'the build goes on');
+  // The build's own create pushed again (lib/sdk-build.js pushes a minted or kept form with ownCreate), so it may say "earlier attempt".
+  assert.strictEqual(requireSuccessfulPush(result, 'form Account form', (m) => warnings.push(m), { ownCreate: true }), result, 'the build goes on');
   assert.strictEqual(warnings.length, 1, 'and says what happened');
   assert.match(warnings[0], /form Account form/);
   assert.match(warnings[0], /already created.*adopted|adopted.*already created/i);

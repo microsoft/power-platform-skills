@@ -226,6 +226,10 @@ both('a rule the failed write left deactivated is a BUSINESS_RULE_LEFT_DEACTIVAT
 const PIN_ADVICE = 'If it is your form, set `forms[].formId` to this ID and run the build again.';
 const advisesPin = (message, id) => message.includes(`The form may exist at ${id}; no second create was sent.`) && message.split(PIN_ADVICE).length === 2;
 const buildStop = (error, id) => unansweredCreateHalt(error, { type: 'form', id, name: 'Account form' }) || error;
+// What the SDK itself threw, before the build's rule words it: its own stop on today's bundle, beneath the adapter's PUSH_OUTCOME_UNKNOWN
+// on the newer one. A plain ConnectionError here is an SDK that no longer types the lost create — which the build's rule would mask.
+const sdkStopOf = (error) => (error && error.code === 'PUSH_OUTCOME_UNKNOWN' ? error.cause : error);
+const TODAY_FORM_LOST = (id) => `The form create returned no usable answer. The form may exist at ${id}; no second create was sent. Keep the draft. Check that ID before rerunning. ${PIN_ADVICE}`;
 // How the transport reports the lost answer: a reset before any of it (the older socket's words), or a 2xx status cut off.
 const LOST_CUTS = [['a reset before headers', H.LOST], ['a 204 cut after its status', Object.freeze({ error: 'aborted', code: 'ECONNRESET', incompleteResponse: true, statusCode: 204 })]];
 
@@ -239,6 +243,7 @@ both('a form create whose answer was lost stops with its id: one POST, no read, 
       const outcome = await H.settled(sdk.pushArtifact('form', form.id));
       assert.deepEqual(org.writes().map((w) => w.method), ['POST'], `${what}: one create, never sent again`);
       assert.equal(org.writes()[0].body.formid, form.id, `${what}: at the draft's id`);
+      assert.deepEqual({ code: sdkStopOf(outcome.error).code, retry: retryPolicyFor(outcome.error) }, { code: 'ARTIFACT_CREATE_OUTCOME_UNKNOWN', retry: RETRY.NEVER }, `${what}: the SDK typed the loss`);
       const stop = buildStop(outcome.error, form.id);
       assert.deepEqual({ code: stop.code, retry: retryPolicyFor(stop) }, { code: 'ARTIFACT_CREATE_OUTCOME_UNKNOWN', retry: RETRY.NEVER }, what);
       assert.ok(advisesPin(stop.message, form.id), `${what}: ${stop.message}`);
@@ -246,6 +251,7 @@ both('a form create whose answer was lost stops with its id: one POST, no read, 
       if (which === 'trial') continue;
       assert.deepEqual(thrown(outcome), { code: 'ARTIFACT_CREATE_OUTCOME_UNKNOWN', retry: RETRY.NEVER }, what);
       assert.equal(stop, outcome.error, `${what}: today's stop is kept as the SDK threw it`);
+      assert.equal(stop.message, TODAY_FORM_LOST(form.id), what);
       assert.equal(outcome.error.cause && outcome.error.cause.code, 'CONNECTION_ERROR', `${what}: the transport failure is its cause`);
       assert.equal((await sdk.getArtifact('form', form.id)).id, form.id, `${what}: the draft is kept`);
     }

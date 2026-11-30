@@ -185,7 +185,6 @@ function forBuild({ dir, env, app, solution, sdk, prove }) {
   // The push of an ordinary create: the kept create when a record is held, otherwise the SDK's own promise, unwrapped — a healthy
   // push then costs no promise turn, so the build's writes keep the order its recordings hold. A failure is answered by lost() below.
   function push(def, send, what) {
-    outcome.noteOrdinaryCreate(what);
     const at = what.type === 'view' ? states.get(def) : null;
     return at && at.kept ? sendKept(def, at, what) : send();
   }

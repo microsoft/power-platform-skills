@@ -234,9 +234,14 @@ test('neighbour: a reopen that reads the reserved row as absent creates it once,
 // the id it sent, that nothing was sent again, and the spec field that binds to that row — once on each line that tells the stop (the
 // command line says it at the form's step and again in its summary).
 const PIN_ADVICE = 'If it is your form, set `forms[].formId` to this ID and run the build again.';
+// Each telling line is the SDK's own stop (its first sentence), never the build's fallback for a plain ConnectionError ("The form create
+// for '<name>' lost its connection …"), which would mean the SDK stopped typing the lost create. Today's bundle's words are pinned whole.
+const SDK_LOST = 'The form create returned no usable answer.';
+const TODAY_FORM_LOST = (id) => `${SDK_LOST} The form may exist at ${id}; no second create was sent. Keep the draft. Check that ID before rerunning. ${PIN_ADVICE}`;
+const ON_TRIAL = !!process.env.MODEL_APPS_TRIAL_SDK_VENDOR;
 const advisesPin = (text, id) => {
   const told = text.split('\n').filter((line) => line.includes(`The form may exist at ${id}; no second create was sent.`));
-  return told.length > 0 && told.every((line) => line.split(PIN_ADVICE).length === 2);
+  return told.length > 0 && told.every((line) => line.includes(SDK_LOST) && line.split(PIN_ADVICE).length === 2) && (ON_TRIAL || told.every((line) => line.includes(TODAY_FORM_LOST(id))));
 };
 // The view's stop keeps the id it sent for the maker's rerun (see the rerun tests below).
 const VIEW_LOST = (id) => `The create of view 'Open Projects' returned no usable answer; a read of that ID did not prove it was the view sent. It may exist at ${id}; no second create was sent. Keep this workspace and the view definition unchanged, then run the build again. It will use the same ID, not create another view with a new ID.`;
