@@ -2,6 +2,10 @@
 // scripts/list-languages.js, end to end through its main(): flags, the origin check, the one SDK read, the planner's
 // output, and the throwaway workspace — with the SDK and the HTTP client stubbed (the real bundle is driven in
 // list-languages-real-bundle.test.js).
+// A temp folder of this file's own, before anything reads os.tmpdir(): the script's first workspace sweeps the plugin's temp folder for the
+// workspaces of runs that are gone and names each one on stderr, so in the suite's shared temp folder another file's killed child made a clean run's
+// stderr non-empty.
+require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');

@@ -7,12 +7,15 @@
 // The approved difference (a linked earlier app-spec.json is read through by nothing) has its own expected record per linked case,
 // derived from goldens alone; these tests pin that derivation and its controls, so the switch can show exactly that difference and no
 // other.
+// First: the planting test below puts a killed run's workspace where this process's workspaces go, which must not be where any other test file's are.
+require('./helpers/own-temp-folder.js');
 const oracle = require('./helpers/download-oracle.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 const { recordingsSkip } = require('./helpers/recordings-dir.js');
 
 const { CASES, APPROVED, runCase, approvedRecord, approvedPin, matchesApproved, goldenFile, approvedFile, recordText, NOT_PRESERVED_LINE } = oracle;
@@ -36,6 +39,35 @@ for (const name of Object.keys(CASES)) {
     assert.equal(recordText(ran.record), recordText(want));
   });
 }
+
+// A download sweeps the plugin's temp folder for the workspaces of runs that are gone and names each one on stderr (lib/temp-workspace.js).
+// Test files run side by side, and a child that another file killed (or whose own removal Windows refused) leaves its workspace behind: in a
+// temp folder shared with the cases, the next case to start swept it, named it, and no longer matched its golden. So each case's command
+// line is given a temp folder of its own, and a killed run's workspace where this process's workspaces go is not seen by it.
+test('a case neither sweeps nor names a workspace a killed run left in the temp folder the case was started from', { timeout: 240000, skip }, async () => {
+  const name = 'earlier-ordinary-language';
+  assert.equal(CASES[name].answers, undefined, `${name} has no answers of its own for the plant to replace`);
+  const childEnv = { ...process.env };
+  delete childEnv.NODE_TEST_CONTEXT;
+  let left = null;
+  // Planted from the answers hook, after this process has built the case's environment (its own build makes workspaces here, and sweeps once)
+  // and before the command line starts: a real run killed outright after making its workspace, whose owner record names a pid that is gone.
+  const plant = () => {
+    left = spawnSync(process.execPath, ['-e', [
+      `const ws = require(${JSON.stringify(require.resolve('../lib/temp-workspace.js'))}).makeTempWorkspace('model-app-download-');`,
+      "require('node:fs').writeSync(1, ws); process.kill(process.pid, 'SIGKILL');",
+    ].join('\n')], { env: childEnv, encoding: 'utf8' }).stdout.trim();
+    assert.ok(left && fs.existsSync(left), `the killed run left its workspace: ${left}`);
+    return undefined;
+  };
+  try {
+    const ran = await runCase({ ...CASES[name], answers: plant }, { root });
+    assert.equal(recordText(ran.record), recordText(golden(name)));
+    assert.ok(fs.existsSync(left), 'the killed run\'s workspace was not the case\'s to sweep');
+  } finally {
+    if (left) fs.rmSync(left, { recursive: true, force: true });
+  }
+});
 
 // The record is LOSSLESS for what can tell two command lines apart: each request's header pairs as sent (name casing, order,
 // repeats), its body as bytes, the authority it was addressed to; the child's streams and the files it left as bytes.
