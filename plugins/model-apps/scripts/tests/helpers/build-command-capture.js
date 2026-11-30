@@ -7,22 +7,11 @@ const { loadCli } = require('./cli-harness.js');
 const { makeTempDir } = require('./temp-dirs.js');
 const { TOKEN } = require('./reach-cli.js');
 const { seamRequires, seamInUse } = require('./old-route-seam.js');
-const { engineAnswer } = require('./engine-answer.js');
+const { engineAnswer, engineBody } = require('./engine-answer.js');
 const http = require('../../lib/sdk-http-client.js');
 const createClient = http.createAzHttpClient;
 
 const scripts = path.join(__dirname, '..', '..');
-const realSdkBuild = require('../../lib/sdk-build.js');
-const { entriesOver } = require('../../lib/sdk-build-entry.js');
-
-// A test's build body is a `runSdkBuild` in the command's './lib/sdk-build.js'. The old host called that export; the engine route calls
-// the body its entry closes over (createEngineEntry, lib/sdk-build-entry.js entriesOver), so on that route the same body is handed to
-// the entry the way build-halt-settlement.test.js's engine arm hands it — unless the test made its own entry.
-function engineBody(requires) {
-  const sdk = requires['./lib/sdk-build.js'];
-  if (!sdk || sdk.runSdkBuild === realSdkBuild.runSdkBuild || sdk.createEngineEntry !== realSdkBuild.createEngineEntry) return requires;
-  return { ...requires, './lib/sdk-build.js': { ...sdk, createEngineEntry: entriesOver(sdk.runSdkBuild).createEngineEntry } };
-}
 const wirePath = (req) => decodeURIComponent(new URL(req.url).pathname).replace(/^\/api\/data\/v9\.\d/, '');
 const json = (body, statusCode = 200) => ({ statusCode, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 

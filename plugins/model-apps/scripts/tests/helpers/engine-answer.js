@@ -18,7 +18,19 @@ const realAuth = require('../../lib/dataverse-auth.js');
 const { inMemoryHttps } = require('./in-memory-https.js');
 const { engineHostOver } = require('./engine-host-fixture.js');
 
+const realSdkBuild = require('../../lib/sdk-build.js');
+const { entriesOver } = require('../../lib/sdk-build-entry.js');
+
 const POWER_APPS = 'https://service.powerapps.com/';
+
+// A test's build body is a `runSdkBuild` in the command's './lib/sdk-build.js'. The old host called that export; the engine route calls
+// the body its entry closes over (createEngineEntry, lib/sdk-build-entry.js entriesOver), so on that route the same body is handed to
+// the entry the way build-halt-settlement.test.js's engine arm hands it — unless the test made its own entry.
+function engineBody(requires) {
+  const sdk = requires['./lib/sdk-build.js'];
+  if (!sdk || sdk.runSdkBuild === realSdkBuild.runSdkBuild || sdk.createEngineEntry !== realSdkBuild.createEngineEntry) return requires;
+  return { ...requires, './lib/sdk-build.js': { ...sdk, createEngineEntry: entriesOver(sdk.runSdkBuild).createEngineEntry } };
+}
 const tokenFor = (audience) => `token-for-${String(audience).replace(/[^a-z0-9.]+/gi, '-')}`;
 
 /**
@@ -95,4 +107,4 @@ function engineAnswer(answer, { trace } = {}) {
   };
 }
 
-module.exports = { engineAnswer, tokenFor, POWER_APPS };
+module.exports = { engineAnswer, engineBody, tokenFor, POWER_APPS };

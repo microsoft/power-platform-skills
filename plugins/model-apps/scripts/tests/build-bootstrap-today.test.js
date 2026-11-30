@@ -10,8 +10,6 @@ const assert = require('node:assert');
 const { appFolder, command, settle, ENV } = require('./helpers/build-command-harness.js');
 const { preflightAuth, readProvisionedLanguages } = require('../lib/dataverse-auth.js');
 const realEntityProvision = require('../lib/entity-provision.js');
-const { useOldRouteSeam } = require('./helpers/old-route-seam.js');
-useOldRouteSeam('on the engine host its first failure is: a WhoAmI that throws, or that answers any other failure status, does not halt: the build warns and goes on');
 
 const SPEC = {
   schemaVersion: 2,

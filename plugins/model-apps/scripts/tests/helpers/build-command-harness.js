@@ -10,6 +10,7 @@ const path = require('node:path');
 const { makeTempDir } = require('./temp-dirs.js');
 const { loadCli } = require('./cli-harness.js');
 const { seamRequires, seamInUse } = require('./old-route-seam.js');
+const { engineAnswer, engineBody } = require('./engine-answer.js');
 const { sha256 } = require('../../lib/hash.js');
 const realEntityProvision = require('../../lib/entity-provision.js');
 const realSdkBuild = require('../../lib/sdk-build.js');
@@ -17,6 +18,14 @@ const realBaseline = require('../../lib/deployed-baseline.js');
 
 const SCRIPTS = path.join(__dirname, '..', '..');
 const ENV = 'https://contoso.crm.dynamics.com';
+
+// The empty environment the engine route's sends are answered by, made on the first send. route-oracle-org.js makeOrg loads the fake
+// itself, after setting the id source its recordings depend on, and refuses once the fake was loaded first; a test file that loaded the fake
+// itself (helpers/fake-lifecycle-org.js) gets the same empty environment from it directly.
+function emptyOrg() {
+  if (require.cache[require.resolve('./fake-lifecycle-org.js')]) return require('./fake-lifecycle-org.js').createLifecycleOrg({ origin: ENV });
+  return require('./route-oracle-org.js').makeOrg();
+}
 
 // An app folder holding `spec`, and the workspace the command makes beside it. `lock` is the app's build lock, named here the way the lease names it
 // (its app unique name, lower-cased, hashed) rather than asked of the lease, so that a test using it runs on a build that has no lease at all.
@@ -52,10 +61,33 @@ function command(folder, { argv = [], apply = true, auth, language, makeSdk, ope
   const calls = [];
   const note = (what) => { calls.push(what); return held(); };
   const sdk = { initWorkspace: async () => {}, queryRecords: async () => [] };
+  // On the engine route the SDK is made by the engine host's bases part (host/build-root-bases.js), not by the command's './lib/maker-sdk.js':
+  // the host fixture names each preparation 'bases' as it starts, so the `sdk` double is called there and a throw from it is the bases' failure.
+  // The host's root parts send on their own socket (helpers/engine-answer.js), answered by an empty environment of the stateful fake
+  // (helpers/route-oracle-org.js makeOrg): the reads the root makes before the build body (the destructive-apply probe, the solution's
+  // discovery) find nothing, and the body is the test's `engine` double, so no write reaches it unless that double sends one.
+  const hostTrace = { push: (what) => { if (what === 'bases') { note('sdk'); if (makeSdk) makeSdk(held); } } };
+  // A test that loads its own engine host (helpers/engine-entry-route.js) answers that host's socket itself.
+  const seam = seamRequires(oldRouteSeam);
+  const onEngine = Object.keys(seam).length === 0 && !Object.hasOwn(modules, './host/engine-build-host.js');
+  let made = null;
+  const org = () => (made || (made = emptyOrg()));
+  const answered = onEngine ? engineAnswer((req) => org().request(req), { trace: hostTrace }) : null;
   const requires = {
     './lib/dataverse-auth.js': {
       ...authCli.exports,
-      preflightAuth: async () => { note('auth'); return auth ? auth(held) : { ok: true }; },
+      preflightAuth: async (env, opts = {}) => {
+        note('auth');
+        if (opts.request) await opts.request(env, 'GET', 'WhoAmI', null, { includeHeaders: true, ...opts.transport }).catch(() => {});
+        return auth ? auth(held) : { ok: true };
+      },
+      // The engine route's bootstrap sends the sign-in check's WhoAmI through this (host/build-host-select.js engineBootstrap): the same
+      // fake environment answers it. Every other read through it is refused, as the client below refuses it.
+      dataverseRequest: async (env, method, endpoint) => {
+        if (!onEngine || method !== 'GET' || endpoint !== 'WhoAmI') throw new Error('the build-command harness sends no request');
+        const res = await org().request({ url: `${env}/api/data/v9.2/WhoAmI`, method, headers: {} });
+        return { status: res.statusCode, data: JSON.parse(String(res.body)), headers: res.headers || {} };
+      },
       emitResult: (ok, payload) => { printed.ok = ok; printed.payload = payload; printed.heldThen = held(); printed.at = calls.length; authCli.exports.emitResult(ok, payload); },
     },
     './lib/entity-provision.js': { ...realEntityProvision, resolveAuthoringLanguage: async () => { note('language'); return language ? language(held) : 1033; } },
@@ -85,7 +117,8 @@ function command(folder, { argv = [], apply = true, auth, language, makeSdk, ope
     const realJournal = require('../../lib/build-journal.js');
     requires['./lib/build-journal.js'] = { ...realJournal, openJournal: (...a) => { note('journal'); openJournal(held); return realJournal.openJournal(...a); } };
   }
-  Object.assign(requires, seamRequires(oldRouteSeam));
+  Object.assign(requires, seam);
+  if (answered) Object.assign(requires, answered.host().modules, engineBody(requires));
   // Copied as descriptors, so a module given as a getter is read each time the command requires it (a test can see when that is).
   Object.defineProperties(requires, Object.getOwnPropertyDescriptors(modules));
   const cli = loadCli(path.join(SCRIPTS, 'build-model-app.js'), {
@@ -93,18 +126,21 @@ function command(folder, { argv = [], apply = true, auth, language, makeSdk, ope
     env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
     requires,
   });
-  return { cli, authCli, printed, calls, held };
+  return { cli, authCli, printed, calls, held, answered };
 }
 
 // What main() does with its outcome: a printed result ends the process (the harness's exit throws, with its code); an error it throws goes to
 // main().catch, which prints it the same way — the harness has no main().catch, so the error itself is the rejection, and `heldThen` says whether
 // the lock was still there when it came.
 async function settle(run) {
+  if (run.answered) run.answered.install();
   try {
     await run.cli.main();
     return { returned: true };
   } catch (e) {
     return e && e.exitCode !== undefined ? { exitCode: e.exitCode } : { thrown: e, heldThen: run.held() };
+  } finally {
+    if (run.answered) run.answered.restore();
   }
 }
 
