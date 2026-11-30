@@ -3,8 +3,7 @@
 // command (helpers/configuration-command.js) with the real maker-SDK bundle, over the maker's app folder on disk. The
 // process is the boundary under test: only the binding store and the files under the app folder carry over from one run
 // to the next, never anything a process held in memory.
-//   fork(configuration-command-child.js) with an IPC channel; the parent sends { start: { origin, spec, appDir, argv, seam } }.
-// seam is true when the parent test file runs its builds on the old route seam (helpers/old-route-seam.js): the child's build does too.
+//   fork(configuration-command-child.js) with an IPC channel; the parent sends { start: { origin, spec, appDir, argv } }.
 // The service is the strict in-memory org in the parent's process (it outlives every child): each request is sent to the
 // parent as { request: n, req } and answered as { reply: n, answer }. The outcome is sent back as { result } before the
 // channel closes: the pid, the exit code or the thrown error's code and message, the payload, stderr, and the throwaway SDK
@@ -12,7 +11,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { runCommand } = require('./configuration-command.js');
-const { useOldRouteSeam } = require('./old-route-seam.js');
 
 const pending = new Map();
 let serial = 0;
@@ -25,8 +23,7 @@ process.on('message', async (message) => {
     return;
   }
   if (!message.start) return;
-  const { origin, spec, appDir, argv, seam } = message.start;
-  if (seam === true) useOldRouteSeam('the parent test file runs its builds on the old route seam');
+  const { origin, spec, appDir, argv } = message.start;
   const org = {
     origin,
     requests: [],

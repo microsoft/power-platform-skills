@@ -11,7 +11,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { loadCli } = require('./cli-harness.js');
-const { seamRequires } = require('./old-route-seam.js');
+const { engineAnswer } = require('./engine-answer.js');
 
 const SCRIPTS = path.join(__dirname, '..', '..');
 
@@ -26,11 +26,55 @@ function runCommand(spec, { org, appDir, apply = true, argv = ['--stage', 'data'
   fs.writeFileSync(specPath, JSON.stringify(spec));
   const sdks = [];
   const authCli = loadCli(path.join(SCRIPTS, 'lib', 'dataverse-auth.js'));
+  // Each SDK the build makes is watched: its workspace folder (`onStorage`), and how often its workspace is prepared with how many
+  // requests that sent (`sdks`).
+  const makerSdk = {
+    ...realMakerSdk,
+    createNodeWorkspaceStorage: (dir) => {
+      if (onStorage) onStorage(dir);
+      return realMakerSdk.createNodeWorkspaceStorage(dir);
+    },
+    createMakerSdk: (o) => {
+      const sdk = realMakerSdk.createMakerSdk(o);
+      const seen = { scoped: !!o.solutionUniqueName, inits: 0, requestsAtInit: [] };
+      const init = sdk.initWorkspace.bind(sdk);
+      sdk.initWorkspace = async () => {
+        seen.inits += 1;
+        const before = org.requests.length;
+        await init();
+        seen.requestsAtInit.push(org.requests.length - before);
+      };
+      sdks.push(seen);
+      return sdk;
+    },
+  };
+  // On the engine route (the product's route for an apply) the root's parts send on a socket of their own, not through the client
+  // below: that socket is answered by the same org (helpers/engine-answer.js), and the SDKs are made by the engine host's bases part,
+  // which is loaded over the same watched maker-SDK module. The sign-in check is a double, so the WhoAmI it sends for the bootstrap's
+  // identity (host/build-host-select.js engineBootstrap) is answered here, never by the org: a run's requests are what the build sent.
+  // The engine's connections part reads the connections through its socket, starting with the SDK's organisation lookup
+  //   GET <origin>/api/data/v9.0/RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default'
+  // which the strict org does not model. That read is refused here, as `readConnections` below fails on the command's own read: the
+  // binding stays unproven, and the org sees no request it was never asked to model. A 403 from Dataverse is the SDK's failure, not
+  // a connectivity refusal (lib/sdk-first.js), so pac is never asked, and it is not retried as a 5xx would be.
+  const engine = engineAnswer((req) => (/\/RetrieveCurrentOrganization\(/.test(req.url)
+    ? { statusCode: 403, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040220', message: 'the connections are not read in this test' } }) }
+    : org.request(req)), { makerSdk });
+  const signIn = {
+    preflightAuth: async (env, opts = {}) => {
+      if (opts.request) await opts.request(env, 'GET', 'WhoAmI', null, { includeHeaders: true, ...opts.transport }).catch(() => {});
+      return { ok: true };
+    },
+    dataverseRequest: async (env, method, endpoint) => {
+      if (method !== 'GET' || endpoint !== 'WhoAmI') throw new Error(`${method} ${endpoint} is not the command's to send on the engine route`);
+      return { status: 200, data: { UserId: '00000000-0000-0000-0000-0000000000aa', BusinessUnitId: '00000000-0000-0000-0000-0000000000bb', OrganizationId: '00000000-0000-0000-0000-0000000000cc' }, headers: {} };
+    },
+  };
   const cli = loadCli(path.join(SCRIPTS, 'build-model-app.js'), {
     argv: ['--env', org.origin, '--spec', `@${specPath}`, ...(apply ? ['--apply'] : []), '--non-interactive', ...argv],
     env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
     requires: {
-      './lib/dataverse-auth.js': { ...authCli.exports, preflightAuth: async () => ({ ok: true }) },
+      './lib/dataverse-auth.js': { ...authCli.exports, ...signIn },
       // The changed-only flow's live identity (a WhoAmI and an app lookup the org does not model).
       './lib/changed-only-flow.js': { ...require('../../lib/changed-only-flow.js'), resolveLiveIdentity: async () => (typeof liveIdentity === 'function' ? liveIdentity() : liveIdentity || null) },
       './lib/entity-provision.js': { ...require('../../lib/entity-provision.js'), resolveAuthoringLanguage: async () => 1033 },
@@ -42,40 +86,24 @@ function runCommand(spec, { org, appDir, apply = true, argv = ['--stage', 'data'
         ...realHttp,
         createAzHttpClient: (env, o = {}) => realHttp.createAzHttpClient(env, { ...o, getToken: () => 'test-token-0123456789abcdef', request: (req) => org.request(req), sleep: async () => {} }),
       },
-      './lib/maker-sdk.js': {
-        ...realMakerSdk,
-        createNodeWorkspaceStorage: (dir) => {
-          if (onStorage) onStorage(dir);
-          return realMakerSdk.createNodeWorkspaceStorage(dir);
-        },
-        createMakerSdk: (o) => {
-          const sdk = realMakerSdk.createMakerSdk(o);
-          const seen = { scoped: !!o.solutionUniqueName, inits: 0, requestsAtInit: [] };
-          const init = sdk.initWorkspace.bind(sdk);
-          sdk.initWorkspace = async () => {
-            seen.inits += 1;
-            const before = org.requests.length;
-            await init();
-            seen.requestsAtInit.push(org.requests.length - before);
-          };
-          sdks.push(seen);
-          return sdk;
-        },
-      },
+      './lib/maker-sdk.js': makerSdk,
+
       './lib/genpage-sdk.js': { ...require('../../lib/genpage-sdk.js'), makeGenpageSdk: () => ({ dispose: async () => ({ left: [] }) }) },
       './lib/telemetry/skill-completed.js': { ...require('../../lib/telemetry/skill-completed.js'), emitSkillCompleted: async () => {} },
-      // The build runs on the host its invocation chooses, or on the old route seam when the test file opted into it.
-      ...seamRequires(),
+      ...engine.host().modules,
     },
   });
   return (async () => {
     let exitCode;
     let thrown;
+    engine.install();
     try {
       await cli.main();
     } catch (e) {
       if (e && e.exitCode !== undefined) exitCode = e.exitCode;
       else thrown = e;
+    } finally {
+      engine.restore();
     }
     let payload;
     try { payload = JSON.parse(authCli.stdoutText()); } catch { payload = undefined; }

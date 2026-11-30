@@ -35,9 +35,10 @@ const tokenFor = (audience) => `token-for-${String(audience).replace(/[^a-z0-9.]
 
 /**
  * @param {(req: { url: string, method: string, headers: object, body: string|undefined }, text: string|undefined) => (object|Promise<object>)} answer
- * @param {{ trace?: string[] }} [options] `trace`: handed to the engine host fixture, which notes `parts`, `root` and the bases in it
+ * @param {{ trace?: string[], makerSdk?: object }} [options] `trace`: handed to the engine host fixture, which notes `parts`, `root` and
+ *   the bases in it; `makerSdk`: the lib/maker-sdk.js module the host's bases part makes its SDKs with (engine-host-fixture.js)
  */
-function engineAnswer(answer, { trace } = {}) {
+function engineAnswer(answer, { trace, makerSdk } = {}) {
   const wire = [];
   const bridge = inMemoryHttps(async (req) => {
     const text = req.body === undefined ? undefined : req.body.toString('utf8');
@@ -99,7 +100,7 @@ function engineAnswer(answer, { trace } = {}) {
     socket, wire, tokens, ambientSockets, connections: bridge.connections,
     // A fresh engine host over the socket, and the command's module map entry for it: one per command a test loads.
     host: () => {
-      const fixture = engineHostOver(socket, trace ? { trace } : {});
+      const fixture = engineHostOver(socket, { ...(trace ? { trace } : {}), ...(makerSdk ? { makerSdk } : {}) });
       return { fixture, modules: { './host/engine-build-host.js': fixture.exports } };
     },
     install, restore,
