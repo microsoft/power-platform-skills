@@ -69,9 +69,7 @@
       "scripts/tests/helpers/route-oracle-recorder.js": 5,
       "scripts/tests/lost-create-resend.test.js": 3,
       "scripts/tests/old-route-host.test.js": 10,
-      "scripts/tests/old-route-seam.test.js": 20,
-      "scripts/tests/output-write-hardening.test.js": 3,
-      "scripts/tests/workspace-binding.test.js": 4
+      "scripts/tests/old-route-seam.test.js": 20
     }
   },
   "transportOnly": {
