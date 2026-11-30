@@ -594,7 +594,6 @@
       "scripts/lib/test-shard.js": 0,
       "scripts/lib/throwaway-sdk.js": 8,
       "scripts/lib/translation-labels.js": 1,
-      "scripts/lib/typed-create-answer.js": 0,
       "scripts/lib/typescript-compiler.js": 3,
       "scripts/lib/typescript-views.js": 3,
       "scripts/lib/utf8-stream.js": 0,

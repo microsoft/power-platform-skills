@@ -1,5 +1,5 @@
 'use strict';
-// A LOST CREATE ON AN SDK THAT ANSWERS TYPED OUTCOMES (lib/typed-create-answer.js, read by lib/push-outcome.js).
+// A LOST CREATE ON AN SDK THAT ANSWERS TYPED OUTCOMES (lib/push-outcome.js).
 //
 // Such an SDK answers a create whose outcome is unknown by value, and the push-result adapter (engine/compat/push-result.js) throws
 // that as its own PUSH_OUTCOME_UNKNOWN, the SDK's error beneath it. The build's rules for a lost create read that error as they read

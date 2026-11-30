@@ -7,7 +7,51 @@
 const { RETRY, retryPolicyFor, unansweredCreateOf } = require('./retry-policy.js');
 const { BuildHalt } = require('./build-halt.js');
 const pushFacts = require('../../engine/support/push-facts.js');
-const typed = require('./typed-create-answer.js');
+
+// How the readers of a lost or unanswered create (here and lib/ordinary-view-continuation.js) see an SDK that answers
+// typed outcomes. Inert on the vendored bundle: it never throws PUSH_OUTCOME_UNKNOWN, and an adoption carries no push facts there.
+//
+// 1. The SDK's own error beneath the adapter's. A typed bundle answers a create whose outcome is unknown by value
+//      { type: 'view', id: '<id>', outcome: 'unknown', error: <the SDK's error>, … }
+//    and the push-result adapter (engine/compat/push-result.js outcomeUnknown) throws that as its own
+//      PUSH_OUTCOME_UNKNOWN "push view <id>: a write was sent and its answer was lost or ambiguous, …"
+//    with the SDK's error as its non-enumerable `cause` and as its facts' `error`. That SDK error is exactly what the vendored bundle
+//    throws itself: ARTIFACT_CREATE_OUTCOME_UNKNOWN (its cause the create's status-0 ConnectionError, the loss the HTTP client marked)
+//    or the create's own ConnectionError (an HTTP 408/425/429/502/503/504 or a timeout, with the create's `url`). A reader that looked
+//    only at the top error found neither, so a stopped view kept no record and a rerun minted a second view.
+//
+// 2. Whose create an adoption ended. A typed bundle reports an adopted row as `outcome: 'adopted'`, which "proves nothing about who
+//    wrote the row" (the SDK's AdoptedPushResult): a declared id can meet another writer's row. The build knows better for an ORDINARY
+//    create only — the id this run's SDK just minted, or the one a stopped run kept for this rerun (lib/sdk-build.js pushes both
+//    through `viewCreates.push`). A row at such an id can only be that create's own, landed by an earlier attempt whose answer was lost.
+const ADAPTER_CODE = 'PUSH_OUTCOME_UNKNOWN';
+
+const isObject = (value) => value !== null && (typeof value === 'object' || typeof value === 'function');
+
+// `code` is the error's code as the caller already read it, so a caller on the vendored bundle reads nothing more than it did.
+// Read through own data properties only (lib/push-facts.js): a getter is never run.
+function sdkErrorOf(error, code) {
+  if (code !== ADAPTER_CODE) return null;
+  const facts = pushFacts.pushFactsOf(error);
+  if (!facts || facts.outcome !== 'unknown') return null;
+  let inner;
+  try {
+    const d = Object.getOwnPropertyDescriptor(facts, 'error');
+    inner = d && Object.prototype.hasOwnProperty.call(d, 'value') ? d.value : undefined;
+  } catch {
+    inner = undefined;
+  }
+  return isObject(inner) && inner !== error ? inner : null;
+}
+
+// The ids of this process's ordinary creates. A minted id is a fresh GUID, and a kept id is the stopped run's own, so one set
+// for the process cannot make another create's row look like this build's.
+const ownCreates = new Set();
+const keyOf = (id) => String(id).toLowerCase();
+function noteOrdinaryCreate(what) {
+  if (what && typeof what.id === 'string' && what.id) ownCreates.add(keyOf(what.id));
+}
+const isOrdinaryCreate = (id) => typeof id === 'string' && ownCreates.has(keyOf(id));
 
 // How an operator resets a workspace by hand, where the build cannot do it itself. Most of `.maker-workspace`
 // is state a re-run rebuilds — the SDK's copies are re-read from the environment, and without the
@@ -146,10 +190,10 @@ function reportPartialPush(result, what, warn) {
   // did not create this attempt would leave the operator unable to tell why the create was never logged.
   // An SDK that answers typed outcomes adopts a row whose origin it does not know, so with its facts the warning claims no
   // earlier creator: the row is existing, adopted, and not recorded as created by this build — unless the build itself minted or
-  // kept that id for an ordinary create (lib/typed-create-answer.js), where the row can only be that create's own.
+  // kept that id for an ordinary create, where the row can only be that create's own.
   if (result.adoptedExisting === true) {
     const facts = pushFacts.pushFactsOf(result);
-    warn(facts && facts.outcome === 'adopted' && !typed.isOrdinaryCreate(result.id)
+    warn(facts && facts.outcome === 'adopted' && !isOrdinaryCreate(result.id)
       ? `${label}: an existing row at that id was adopted as it stands — this build wrote nothing to it and does not record it as created by this build`
       : `${label} was already created by an earlier attempt whose answer was lost, and the row is exactly what this build would have written, so it was adopted — nothing was written again`);
   }
@@ -203,14 +247,14 @@ const limitedWords = (error, type, name, id, then) => { const limited = rateLimi
 // The build's own advice for a form whose create may stand: the way to bind to that row instead of creating another.
 const FORM_REMEDY = ' If it is your form, set `forms[].formId` to this ID and run the build again.';
 const haltOfUnknownCreate = (message, cause) => new BuildHalt(message, { phase: 'push', recoverable: true, cause, code: 'ARTIFACT_CREATE_OUTCOME_UNKNOWN', retry: RETRY.NEVER });
-// An SDK that answers typed outcomes hands its error over beneath the adapter's PUSH_OUTCOME_UNKNOWN (lib/typed-create-answer.js): the
+// An SDK that answers typed outcomes hands its error over beneath the adapter's PUSH_OUTCOME_UNKNOWN: the
 // rule reads that error, and the halt keeps the adapter's as its cause, so the push's facts (never sent again) stay on the chain.
 function unansweredCreateHalt(error, what, cause = error) {
   const { type, id, name } = what;
   if (!CREATE_ID_COLUMN[type] || !error) return null;
   if (typeof error.url !== 'string') {
     const code = error.code;
-    const answered = typed.sdkErrorOf(error, code);
+    const answered = sdkErrorOf(error, code);
     return answered ? unansweredCreateHalt(answered, what, error) : type === 'form' ? lostFormHalt(error, code, id, cause) : null;
   }
   if (!isPrimaryCreatePost(type, error.url)) return null;
@@ -241,14 +285,14 @@ function lostFormHalt(error, code, id, cause) {
 //   A read of that ID did not prove it is the view this create sent: <reason>. Keep the draft and compare that ID before trying again."
 // with the create's own status-0 ConnectionError as its cause. The cause is what is checked: the same code with a local cause is a row
 // proved and not recorded (pushCreate.ts persistAdoption), which a rerun must never send again. The reason is kept as the SDK said it.
-// A typed SDK's error under the adapter's PUSH_OUTCOME_UNKNOWN (lib/typed-create-answer.js) is read the same way; `answered` names it,
+// A typed SDK's error under the adapter's PUSH_OUTCOME_UNKNOWN is read the same way; `answered` names it,
 // so a 429's words are read from the create's own answer.
 const UNPROVED_REASON = /did not prove it is the view this create sent: (.*?)\. Keep the draft/s;
 function lostViewAnswer(error) {
   const plain = error && typeof error.url === 'string' && isPrimaryCreatePost('view', error.url) ? unansweredCreateOf(error) : null;
   if (plain) return { words: plain.status ? `returned HTTP ${plain.status}` : plain.timedOut ? 'timed out before an answer came back' : 'lost its connection before an answer came back' };
   const code = error && error.code;
-  const answered = typed.sdkErrorOf(error, code);
+  const answered = sdkErrorOf(error, code);
   if (answered) { const answer = lostViewAnswer(answered); return answer && { ...answer, answered }; }
   const cause = code === 'ARTIFACT_CREATE_OUTCOME_UNKNOWN' ? error.cause : null;
   if (!cause || cause.statusCode !== 0 || typeof cause.url !== 'string' || !isPrimaryCreatePost('view', cause.url)) return null;
@@ -279,8 +323,8 @@ const viewUnconfirmed = (name, id, reason, cause) => new BuildHalt(`The build co
 // origin and its workspace. A caller that passes neither (an in-process caller, as the older suites are) gets no record: the record
 // module is not loaded, nothing is read or written for it, the create is sent as it was, and a lost view create stops without promising
 // that a rerun keeps its id. lib/sdk-build.js asks this at its first ordinary view only, so a build with none never reaches it.
-const NO_RECORD = Object.freeze({ resolve: (def, lookup) => lookup(), kept: () => null, drafted: (def, made) => made, push: (def, send, what) => { typed.noteOrdinaryCreate(what); return send(); },
+const NO_RECORD = Object.freeze({ resolve: (def, lookup) => lookup(), kept: () => null, drafted: (def, made) => made, push: (def, send, what) => { noteOrdinaryCreate(what); return send(); },
   lost: (def, error, what) => (what.type === 'view' && lostViewAnswer(error) ? viewUnrecordedHalt(what.id, error) : unansweredCreateHalt(error, what) || error) });
 const httpsOrigin = (env) => { try { const u = new URL(env); return u.protocol === 'https:' && !u.username && !u.password; } catch { return false; } };
 const viewCreatesIn = (scope, load) => (scope.dir && httpsOrigin(scope.env) ? load(scope) : NO_RECORD);
-module.exports = { pushFailed, requireSuccessfulPush, reportPartialPush, unansweredCreateHalt, lostViewAnswer, viewRerunHalt, viewUnrecordedHalt, viewContinuationRefused, viewProofUnsaved, viewUnconfirmed, viewCreatesIn, RESET_WORKSPACE };
+module.exports = { pushFailed, requireSuccessfulPush, reportPartialPush, unansweredCreateHalt, lostViewAnswer, viewRerunHalt, viewUnrecordedHalt, viewContinuationRefused, viewProofUnsaved, viewUnconfirmed, viewCreatesIn, noteOrdinaryCreate, RESET_WORKSPACE };

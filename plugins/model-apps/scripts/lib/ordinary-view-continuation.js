@@ -28,7 +28,6 @@ const { writeFileAtomic } = require('./apply-snapshot-store.js');
 const { environmentFingerprint, workspaceRoot } = require('./page-ownership-records.js');
 const { withRecordLease } = require('./record-lease.js');
 const outcome = require('./push-outcome.js');
-const { noteOrdinaryCreate } = require('./typed-create-answer.js');
 
 const PREFIX = 'ordinary-view-create.';
 const RECORD_FILE = /^ordinary-view-create\.[0-9a-f]{64}\.json$/;
@@ -186,7 +185,7 @@ function forBuild({ dir, env, app, solution, sdk, prove }) {
   // The push of an ordinary create: the kept create when a record is held, otherwise the SDK's own promise, unwrapped — a healthy
   // push then costs no promise turn, so the build's writes keep the order its recordings hold. A failure is answered by lost() below.
   function push(def, send, what) {
-    noteOrdinaryCreate(what);
+    outcome.noteOrdinaryCreate(what);
     const at = what.type === 'view' ? states.get(def) : null;
     return at && at.kept ? sendKept(def, at, what) : send();
   }
