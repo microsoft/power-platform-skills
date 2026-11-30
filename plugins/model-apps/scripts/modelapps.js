@@ -27,7 +27,7 @@
 //
 // Exit status: 0 when every envelope is ok, 1 otherwise (and 2 for a command line this script cannot read). The status is set through
 // process.exitCode, never process.exit: an operation must not be able to end the batch it is part of, and the output is written whole.
-// The legacy implementations behind app.plan and app.verify still print their own progress lines on stderr, as their CLIs do.
+// The legacy implementation behind app.plan, and app.verify's environment port, print their own progress lines on stderr.
 
 const fs = require('node:fs');
 const path = require('node:path');

@@ -6,7 +6,7 @@
 // It now gets what an unknown key of the table itself gets (ENTITY_KEYS) and of a form's fieldOptions entry: an error, which names the
 // key, the key it most likely meant and the keys that are allowed, on every path that builds, plans, lints or provisions. Read-only paths
 // keep reading such a spec, as they do for a fieldOptions key — an earlier release accepted it and built the table without the option:
-// the structural profile (teardown, preview) and verification (`primaryAttributeKeys: 'warn'`, which only verify-model-app.js passes) take
+// the structural profile (teardown, preview) and verification (`primaryAttributeKeys: 'warn'`, which only app.verify, engine/operations/app-verify.js, passes) take
 // it as a warning in the same words.
 
 const { test } = require('node:test');
@@ -116,7 +116,7 @@ test('primaryAttributeKeys: "warn" (verification) moves it to the warnings, and 
 });
 
 test('no script but the verify CLI passes the primaryAttribute downgrade', () => {
-  assert.deepStrictEqual(scriptsMatching(/primaryAttributeKeys\s*:\s*['"]warn['"]/), ['verify-model-app.js']);
+  assert.deepStrictEqual(scriptsMatching(/primaryAttributeKeys\s*:\s*['"]warn['"]/), ['engine/operations/app-verify.js']);
 });
 
 // --- what must not move ---------------------------------------------------------------------------------------------------------------

@@ -106,6 +106,7 @@ function createWorkflowWire({ enforceIfMatch = true, renumberSteps = true } = {}
       }
       if (method === 'DELETE') {
         if (!r) return notFound();
+        if (conditionalFails(r, headers)) return stale();
         rows.delete(id);
         deleted.push(id);
         return json(204);

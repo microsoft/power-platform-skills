@@ -115,7 +115,7 @@ function answeredHere(req, options, env) {
   // reads), not modelled by the organisation: an environment with its base language only, `{ "RetrieveProvisionedLanguages": [1033] }`,
 // unless the scenario provisions more (`provisionedLanguages`, e.g. [1033, 3082] for a build that writes its labels in Spanish).
   // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/retrieveprovisionedlanguages
-  if (req.method === 'GET' && req.path === '/RetrieveProvisionedLanguages') {
+  if (req.method === 'GET' && /^\/RetrieveProvisionedLanguages(\(\))?$/.test(req.path)) {
     return jsonAnswer(200, { RetrieveProvisionedLanguages: options.provisionedLanguages || [1033] });
   }
   // The platform-tracked dependents of a web resource (the RetrieveDependentComponents function, which a reconciled web resource
@@ -561,4 +561,4 @@ const PAGE_WITNESS = Object.freeze({
   sdk: [...REACH_WITNESS.sdk, 'publishArtifact', 'fetchArtifact'],
 });
 
-module.exports = { ENVIRONMENT, ORG_ID_PREFIX, APPSETTING_TYPE, REACH_WITNESS, PAGE_WITNESS, answerWith, setupSpec, spec, jsonAnswer, odataError, lost, makeOrg };
+module.exports = { ENVIRONMENT, ORG_ID_PREFIX, APPSETTING_TYPE, REACH_WITNESS, PAGE_WITNESS, answerWith, answeredHere, setupSpec, spec, jsonAnswer, odataError, lost, makeOrg };

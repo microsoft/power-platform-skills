@@ -288,8 +288,10 @@ function requireGraph(entry, { gated = false, cut = false } = {}) {
 // Today's route, as the build command loads it with the engine edge cut: every module, as sorted plugin-relative paths joined by
 // line feeds, hashed. A module that joins or leaves today's route's reach changes it. 448 since a plan and a preview run on the plan
 // host (build-model-app.js loads host/build-plan-host.js on demand): its closure added host/build-plan-host.js, build-root-bases.js,
-// injected-socket.js, node-command-run.js, node/cancel.js, node/entropy.js, node/storage.js and lib/engine-node-tokens.js — no stable-identity module.
-const TODAYS_ROUTE = { modules: 448, sha256: 'cc67a7a5d76e1f1e3b96dbc959d713487da5b1953c1962a362cce5ede398e72b' };
+// injected-socket.js, node-command-run.js, node/cancel.js, node/entropy.js, node/storage.js and lib/engine-node-tokens.js — no stable-identity
+// module. 449 with host/node/workspace-upgrade.js: every apply wraps its app-folder store in it, and on a bundle that writes format 1 that
+// wrapper passes every call through unchanged.
+const TODAYS_ROUTE = { modules: 449, sha256: '74ca5b1d39214e6c4ac1d497edbae0bfff1021fbaad1970657b0109114056e50' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

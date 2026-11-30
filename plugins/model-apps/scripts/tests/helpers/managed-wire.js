@@ -38,7 +38,8 @@
 //                                      saved one once the layers have split, or a stale one, answers 412 0x80060882 and nothing
 //                                      changes; with `Prefer: return=representation` it answers 200 with that published token as
 //                                      its etag (live-verified). The older model (formCreateUnpublished) does not check it
-//   DELETE systemforms(<id>)           of any systemform it holds removes both layers, its tokens and the apps' links to it; any
+//   DELETE systemforms(<id>)           of any systemform it holds removes both layers, its tokens and the apps' links to it (an
+//                                      If-Match neither layer's token answers 412 and removes nothing); any
 //                                      other DELETE answers 204 and changes nothing
 //   GET systemforms?…, …/RetrieveUnpublishedMultiple()?…  by table, by id, by dashboard name, or every row (see each below);
 //                                      any other filter throws UnsupportedByDouble rather than answer an empty collection
@@ -213,9 +214,13 @@ function createManagedWire({ platform = {} } = {}) {
       return json(204, undefined, { etag: versions.get(id) });
     }
     // A delete of any systemform the wire holds — a dashboard or a form of a table, published, pending an edit or not — takes both
-    // layers, both tokens and the apps' links to it, as the fake org's delete does.
+    // layers, both tokens and the apps' links to it, as the fake org's delete does. Its If-Match is checked as the fake org checks
+    // it: the token of either layer, `*`, or none deletes; a token neither layer holds is refused 412 and nothing is deleted.
+    // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/perform-conditional-operations-using-web-api#apply-optimistic-concurrency
     if (m && method === 'DELETE' && saved.has(m[1].toLowerCase())) {
       const id = m[1].toLowerCase();
+      const ifMatch = (Object.entries(headers || {}).find(([k]) => k.toLowerCase() === 'if-match') || [])[1];
+      if (ifMatch && ifMatch !== '*' && ifMatch !== versions.get(id) && ifMatch !== publishedVersions.get(id)) return json(412, { error: { code: '0x80060882', message: "The version of the existing record doesn't match the RowVersion property provided." } });
       for (const map of [saved, published, versions, publishedVersions, rewriting, createdContent, windowReads]) map.delete(id);
       for (let i = appComponents.length - 1; i >= 0; i -= 1) if (appComponents[i].objectid === id) appComponents.splice(i, 1);
       return json(204);
