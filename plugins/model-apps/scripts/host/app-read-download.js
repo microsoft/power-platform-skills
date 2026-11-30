@@ -544,7 +544,7 @@ async function readForDownload({ env, appArg, outDir, prior, options, managedMan
 // would be ignored and the run would go out on the real socket instead of the test's, so it is refused by name, and a test says
 // which route it means rather than reaching a network by accident. `connections` is the one a managed run still takes: the
 // environment's connections are its restore's own read (managedRestore), and a plain run, which never reads them, refuses it.
-const LEGACY_ONLY_SEAMS = Object.freeze(['makeDownloadSdk', 'makeGenpageSdk', 'runDownload', 'validateAppSpec', 'httpClient', 'createHttpClient', 'createMakerSdk', 'createNodeWorkspaceStorage', 'mkdtempSync', 'rmSync', 'connections']);
+const REFUSED_DOUBLES = Object.freeze(['makeDownloadSdk', 'makeGenpageSdk', 'runDownload', 'validateAppSpec', 'httpClient', 'createHttpClient', 'createMakerSdk', 'createNodeWorkspaceStorage', 'mkdtempSync', 'rmSync', 'connections']);
 const MANAGED_SEAMS = Object.freeze(['connections']);
 
 /**
@@ -553,7 +553,7 @@ const MANAGED_SEAMS = Object.freeze(['connections']);
  * through). A spec that is there and cannot be read refuses the run here, through io, and answers null: nothing was sent.
  */
 async function engineRoutePrior(deps, outDir, io, { managed = false } = {}) {
-  const ignored = LEGACY_ONLY_SEAMS.filter((name) => deps[name] !== undefined && !(managed && MANAGED_SEAMS.includes(name)));
+  const ignored = REFUSED_DOUBLES.filter((name) => deps[name] !== undefined && !(managed && MANAGED_SEAMS.includes(name)));
   if (ignored.length) throw new Error(`download main: ${ignored.join(', ')} ${ignored.length === 1 ? 'is a double' : 'are doubles'} of the older read's parts, which this run does not take; hand the run a transport`);
   const prior = await capturePrior(outDir);
   if (!prior.refusal) return prior;
@@ -583,4 +583,4 @@ async function downloadThroughEngine({ io, ...read }) {
   io.emitResult(...answered);
 }
 
-module.exports = { capturePrior, readForDownload, engineRoutePrior, signInCheck, downloadThroughEngine, LEGACY_ONLY_SEAMS };
+module.exports = { capturePrior, readForDownload, engineRoutePrior, signInCheck, downloadThroughEngine, REFUSED_DOUBLES };

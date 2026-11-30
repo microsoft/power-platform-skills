@@ -18,7 +18,8 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { pagesApp, swapGenpage, treeBytes } = require('./helpers/page-swap.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 const { traceDownload, traceRunDownload, readersOver, sayOf, shownIn, SCENARIOS, NOT_JSON, keyedSpec, SWAP_A, SWAP_B } = require('./helpers/download-trace.js');
-const { runDownload, readModelApp, specFileReaders, priorSpecReaders, readPreviousPageKeys, loadPageParser, nodeReadServices } = require('../download-model-app.js');
+const { readModelApp, specFileReaders, priorSpecReaders, readPreviousPageKeys, loadPageParser, nodeReadServices } = require('../download-model-app.js');
+const { runDownload } = require('./helpers/handed-sdk-download.js');
 // What the command line hands a read (its `services`), as each call below hands it.
 const services = nodeReadServices();
 const { createMemoryHost } = require('../../engine/tests/helpers/memory-host.js');

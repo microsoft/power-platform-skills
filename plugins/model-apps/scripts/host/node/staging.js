@@ -156,7 +156,7 @@ function createNodeStaging({ outDir, environment, appUniqueName, warn, priorSpec
   }
   const bounds = Object.freeze({ maxEntries: limits.maxEntries, maxTotalBytes: limits.maxTotalBytes });
   stagingOverLimit(bounds, { entries: 0, bytes: 0 });
-  // As the download names them: pages/ under the resolved folder (runDownload), the spec and the workspace under the folder as given.
+  // As the download names them: pages/ under the resolved folder, the spec and the workspace under the folder as given.
   const pagesRoot = path.join(path.resolve(outDir), 'pages');
   const specPath = path.join(outDir, 'app-spec.json');
   let lastFailure = null;

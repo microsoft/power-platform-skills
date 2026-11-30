@@ -4,7 +4,7 @@
 // a maker has worked in.
 const fs = require('node:fs');
 const path = require('node:path');
-const { runDownload } = require('../../download-model-app.js');
+const { runDownload } = require('./handed-sdk-download.js');
 const { pagesApp } = require('./pages-app.js');
 const { fakeGenpage } = require('./fake-genpage.js');
 

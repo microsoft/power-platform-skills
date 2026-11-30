@@ -180,33 +180,3 @@ test('a maker-sdk loader whose SDK cannot be made stops the host with its own er
   assert.equal(calls.sdks, 1);
   assert.equal(calls.cleanup, 1);
 });
-
-// The standalone commands' ambient construction (host/ambient-ports.js) is built only from what the entry hands it: the module
-// requires nothing, so a client factory or transport stubbed at the entry (standalone-command-setup.test.js) is the one used.
-// No entry selects it any more: both standalone commands make their client through host/standalone-read.js (standalone-read.test.js).
-test('the standalone ambient port requires nothing, builds with the factory and transport it is handed, and no entry selects it', () => {
-  const PORTS = path.join(SCRIPTS, 'host', 'ambient-ports.js');
-  const src = fs.readFileSync(PORTS, 'utf8');
-  assert.deepEqual(scanSource(src).requires, []);
-  assert.deepEqual(containmentProblems(src), []);
-  assert.ok(!/\brequire\b/.test(src.replace(/\/\/.*$/gm, '')), 'no require of any kind outside comments');
-  const { ambientPorts } = require('../host/ambient-ports.js');
-  assert.equal(ambientPorts.route, 'ambient');
-  assert.ok(Object.isFrozen(ambientPorts));
-  const made = [];
-  const createAzHttpClient = (env, options) => { made.push({ env, options }); return { client: made.length }; };
-  const nodeTransport = (env) => ({ transport: env.name });
-  const sendOnce = () => true;
-  const getToken = async () => 'token';
-  const env = { name: 'env' };
-  assert.deepEqual(ambientPorts.standaloneClient({ createAzHttpClient, nodeTransport }, env, { sendOnce }), { client: 1 });
-  assert.deepEqual(ambientPorts.standaloneClient({ createAzHttpClient, nodeTransport }, env, { sendOnce, getToken }), { client: 2 });
-  assert.deepEqual(made[0].options, { transport: 'env', sendOnce });
-  assert.ok(!('getToken' in made[0].options), 'no token override unless one is given, as before');
-  assert.deepEqual(made[1].options, { transport: 'env', sendOnce, getToken });
-  assert.equal(made[0].env, env);
-  for (const entry of ['verify-model-app.js', 'create-connection-reference.js']) {
-    const text = fs.readFileSync(path.join(SCRIPTS, entry), 'utf8');
-    assert.doesNotMatch(text, /ambientPorts|ambient-ports/, entry);
-  }
-});

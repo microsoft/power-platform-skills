@@ -20,7 +20,8 @@ const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk
 const { ambientThemeReads, isThemeReadGuarded } = require('../lib/app-theme-reads.js');
 const { openDownloadThemeReads } = require('../lib/download-theme-reads.js');
 const { downloadAppTheme, createAppThemeRun } = require('../../engine/features/app/app-theme.js');
-const { makeDownloadSdk, main: downloadMain } = require('../download-model-app.js');
+const { main: downloadMain } = require('../download-model-app.js');
+const { makeDownloadSdk } = require('./helpers/handed-sdk-download.js');
 const OLDER = require('./golden/older-read/download-theme-route.json');
 
 const TOKEN = 'download-theme-route-token-0123456789';

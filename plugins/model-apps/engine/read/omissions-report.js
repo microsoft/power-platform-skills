@@ -107,7 +107,7 @@ function roundTrippedAware(inventory, globalChoiceDecls) {
 }
 
 // The not-round-tripped report of a download: its inventory less the global choices the spec declares (roundTrippedAware), with the
-// app-membership notes. One function for the two places that compute it — downloadApp, and main once the managed download has put
+// app-membership notes. One function for the two places that compute it — readModelApp, and main once the managed download has put
 // some of the inventory back into the spec (lib/managed-restore-report.js subtractRestored) — so the two can never disagree.
 //
 // Round-tripped means DECLARED in the emitted spec, so subtract `spec.globalChoices` — not the raw

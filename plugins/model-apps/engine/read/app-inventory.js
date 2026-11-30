@@ -230,7 +230,7 @@ async function readDescriptionInventory(sdk, appId, solutionScope, referencedGlo
 
   // The app's own solution(s), resolved ONCE: the business-rule and the global-choice reads are both
   // scoped to them. `solutionScope` is one uniquename, EVERY candidate when the app is in several
-  // (#587 item 9), or an Error when its membership could not be read (runDownload decides which).
+  // (#587 item 9), or an Error when its membership could not be read (readModelApp decides which).
   // Built-in containers (Default/Active/Basic) hold every unmanaged customization in the org, so they
   // scope nothing and are dropped. A FAILED lookup is kept apart as `solutionError`, because "the app
   // has no solution" and "we could not look" are different facts: each dependent class must report the

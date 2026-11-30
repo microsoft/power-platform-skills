@@ -223,7 +223,6 @@
       "scripts/lib/sdk-http-client.js <- scripts/configuration-recovery.js :: createAzHttpClient": 1,
       "scripts/lib/sdk-http-client.js <- scripts/create-connection-reference.js :: createAzHttpClient": 1,
       "scripts/lib/sdk-http-client.js <- scripts/data-fix.js :: createAzHttpClient": 1,
-      "scripts/lib/sdk-http-client.js <- scripts/download-model-app.js :: createAzHttpClient": 1,
       "scripts/lib/sdk-http-client.js <- scripts/lib/genpage-sdk.js :: RETRY_AFTER_CAP_MS": 1,
       "scripts/lib/sdk-http-client.js <- scripts/lib/genpage-sdk.js :: batchRetryAfterMs": 1,
       "scripts/lib/sdk-http-client.js <- scripts/lib/genpage-sdk.js :: completeBatchStatus": 1,

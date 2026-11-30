@@ -10,12 +10,8 @@
       "scripts/host/ambient-build-host.js makeAmbientBuild": 3,
       "scripts/host/ambient-build-host.js route: 'ambient'": 1,
       "scripts/host/ambient-build-host.js ambientBuildHost": 2,
-      "scripts/host/ambient-ports.js ambientPorts": 2,
-      "scripts/host/ambient-ports.js route: 'ambient'": 1,
-      "scripts/host/app-read-download.js LEGACY_ONLY_SEAMS": 3,
       "scripts/host/build-host-select.js selectBuildHost": 2,
-      "scripts/host/build-root-bases.js ambient-build-host": 1,
-      "engine/bindings.js legacyRead": 2
+      "scripts/host/build-root-bases.js ambient-build-host": 1
     },
     "construction": {
       "scripts/ai-preflight.js createAzHttpClient": 1,
@@ -23,10 +19,8 @@
       "scripts/configuration-recovery.js createMakerSdk": 1,
       "scripts/configuration-recovery.js createAzHttpClient": 1,
       "scripts/data-fix.js createAzHttpClient": 1,
-      "scripts/download-model-app.js createMakerSdk": 1,
       "scripts/host/ambient-build-host.js createAzHttpClient": 2,
       "scripts/host/ambient-build-host.js createMakerSdk": 2,
-      "scripts/host/ambient-ports.js createAzHttpClient": 1,
       "scripts/host/build-root-bases.js createMakerSdk": 2,
       "scripts/host/engine-build-parts.js createMakerSdk": 1,
       "scripts/host/standalone-read.js createAzHttpClient": 1,

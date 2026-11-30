@@ -174,7 +174,7 @@ function entityFromMetadata(meta, logical, { unexpressible, incomplete, schemaOm
     // across options OR languages in Dataverse, so `["Open", {1033:"Closed", 3082:"Open"}]` is legal
     // — but "Open" then names two options, which `validateAppSpec` treats as an ERROR whenever
     // either side is localized (the collision is invisible on the page, so it cannot be a warning).
-    // `runDownload` validates before writing and returns on failure, so emitting such a set aborted
+    // The download validates before writing and returns on failure, so emitting such a set aborted
     // the ENTIRE app's download, and `--allow-lossy-download` does not bypass that gate. Refusing to
     // type just this column falls back to the untyped warning that already exists for an unreadable
     // label, which is what the download did before types were carried at all — named with the clash
@@ -416,7 +416,7 @@ async function readEntityWithDescriptions(sdk, logical, { concurrency } = {}) {
     meta.labelReadFailed = entityLabels.failed;
     // WHICH read failed is recorded too, because the two carry different things — this one the table's own labels (and with them
     // its plural, which no other read carries), the one below the columns' labels with the flags and type names the column filters
-    // read — and a warning must say only what the read that failed carries (runDownload).
+    // read — and a warning must say only what the read that failed carries (readModelApp).
     meta.tableLabelReadFailed = entityLabels.failed;
   }
   if (attributeLabels.rows) {

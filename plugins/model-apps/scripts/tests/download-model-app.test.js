@@ -1107,7 +1107,8 @@ test('readDashboards withholds a dashboard whose name cannot be read, instead of
 });
 
 // ── assignPageKeys + missingDownloads + full round-trip ──────────────
-const { assignPageKeys, missingDownloads, runDownload, recoverAppSolution, appComponentEntities } = require('../download-model-app.js');
+const { assignPageKeys, missingDownloads, recoverAppSolution, appComponentEntities } = require('../download-model-app.js');
+const { runDownload } = require('./helpers/handed-sdk-download.js');
 const { reconcilePageIds, buildManifest } = require('../../engine/features/pages/manifest.js');
 const { hydrateSpec } = require('./helpers/node-read.js');
 const { validateAppSpec } = require('../lib/app-spec.js');
@@ -1650,7 +1651,8 @@ test('runDownload replaces the pages tree as a whole — a page deleted since th
 // folders were made, to check nothing is written or removed through them.
 
 const { spawnSync } = require('node:child_process');
-const { writePageTree, generatedFolders } = require('../download-model-app.js');
+const { generatedFolders } = require('../download-model-app.js');
+const { writePageTree } = require('../host/node/page-tree-swap.js');
 // The guarded-fs table is data: taken from the Node host that owns it, so the download script hands the read no module's data.
 const { GUARDED_FS_METHODS } = require('../host/node/page-tree-swap.js');
 const { freshRenameWaitTotal } = require('./helpers/short-rename-wait.js');
@@ -2886,10 +2888,13 @@ test('writePageTree, the staged readback and their helpers make no raw fs read, 
     assert.ok(GUARDED_FS_METHODS[name], `${name} is guarded`);
   }
   const source = read('download-model-app.js');
+  // runDownload and downloadApp are the test seam that hands readModelApp an SDK (helpers/handed-sdk-download.js); the page sink
+  // they hold is the one these tests drive, so it is held to the same rule.
+  const seamSource = read(path.join('tests', 'helpers', 'handed-sdk-download.js'));
   const swapSource = read(path.join('host', 'node', 'page-tree-swap.js'));
   const SWAP = ['writePageTree', 'warnStrandedPageTrees', 'ownedDir', 'generatedFolders', 'assertPageTreeReplaceable', 'assertNoPlantedPageLinks', 'makeHiddenDir', 'makePageStage'];
   for (const name of [...SWAP, 'runDownload', 'parseDownloadedPages']) {
-    const text = body(SWAP.includes(name) ? swapSource : source, name);
+    const text = body(SWAP.includes(name) ? swapSource : name === 'runDownload' ? seamSource : source, name);
     assert.deepStrictEqual(text.match(raw('fs|fsImpl')) || [], [], `${name}: a raw fs call`);
     // A read goes through the fs the function is given (the guarded one, for a folder the download made), never node's own.
     assert.deepStrictEqual(text.match(raw('fs', READING)) || [], [], `${name}: a raw fs read`);
@@ -2901,7 +2906,7 @@ test('writePageTree, the staged readback and their helpers make no raw fs read, 
   }
   // The managed download writes its staged tree, reads it back and rewrites its page files through the staging folder's guarded fs:
   // from the tree's write to the last read of it, no fs call is node's own, and each helper that takes an fs is given that one.
-  const download = body(source, 'downloadApp');
+  const download = body(seamSource, 'downloadApp');
   assert.match(download, /const pageTreeFs = stage \? stage\.fs : fs;\n {4}writePageTree\(treeRoot, read\.pages, \{ fs: pageTreeFs \}\);/);
   const from = download.indexOf('const pageTreeFs = stage');
   const to = download.indexOf('\n    }\n', download.indexOf('stage.pages = read.pages.map('));

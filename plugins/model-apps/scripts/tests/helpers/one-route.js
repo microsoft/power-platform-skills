@@ -29,7 +29,14 @@ function productSources(root) {
 
 // The old route's names. A module name is matched inside a string (a require spec, a path in a message); the rest as identifiers.
 const OLD_MODULES = ['ambient-build-host', 'ambient-ports'];
-const OLD_NAMES = new Set(['makeAmbientBuild', 'ambientBuildHost', 'ambientPorts', 'selectBuildHost', 'runOlder', 'olderPlan', 'legacyRead', 'LEGACY_ONLY_SEAMS']);
+const OLD_NAMES = new Set(['makeAmbientBuild', 'ambientBuildHost', 'ambientPorts', 'selectBuildHost', 'runOlder', 'olderPlan', 'legacyRead', 'LEGACY_ONLY_SEAMS', 'makeDownloadSdk', 'runDownload', 'downloadApp']);
+// What has been removed for good: a product source naming one of these again fails whatever the baseline says, so a seam that reached a
+// second construction (the old standalone client, the teardown's older entry, the download's own SDK and its handed-SDK read) cannot
+// come back by a baseline edit. The download's handed-SDK read lives on as a test seam under scripts/tests/helpers, where no product
+// module can reach it.
+const GONE = new Set(['ambient-ports', 'ambientPorts', 'runOlder', 'olderPlan', 'legacyRead', 'LEGACY_ONLY_SEAMS', 'makeDownloadSdk', 'runDownload', 'downloadApp']);
+// Entry scripts that make no SDK or HTTP client of their own any more: theirs comes from scripts/host, through the engine.
+const NO_OWN_CONSTRUCTION = new Set(['scripts/download-model-app.js']);
 const CONSTRUCTORS = new Set(['createMakerSdk', 'createAzHttpClient']);
 const BODY_CALLS = new Set(['buildModelApp', 'teardownModelApp']);
 // The two-argument build body is defined in these two; any other reference is a caller that hands it an SDK.
@@ -107,7 +114,12 @@ function compareOneRoute(measured, baseline, root = arch.PLUGIN_ROOT) {
   for (const [group, values] of Object.entries(measured.groups)) {
     const base = baseline.groups[group] || {};
     for (const [key, value] of Object.entries(values)) {
-      if (!(key in base)) worse.push(`${group} › ${key}: ${value} (new)`);
+      // A key is `<file> <name>`: the file has no space, the name may (`route: 'ambient'`).
+      const [file, name] = [key.slice(0, key.indexOf(' ')), key.slice(key.indexOf(' ') + 1)];
+      if (group === 'ambientRecordings') worse.push(`${group} › ${key}: ${value} (no recording is replayed on the old route any more)`);
+      else if (group === 'oldRouteNames' && GONE.has(name)) worse.push(`${group} › ${key}: ${value} (removed for good; no product source may name it again)`);
+      else if (group === 'construction' && NO_OWN_CONSTRUCTION.has(file)) worse.push(`${group} › ${key}: ${value} (this entry makes no SDK or client of its own)`);
+      else if (!(key in base)) worse.push(`${group} › ${key}: ${value} (new)`);
       else if (value > base[key]) worse.push(`${group} › ${key}: ${base[key]} -> ${value}`);
       else if (value < base[key]) stale.push(`${group} › ${key}: ${base[key]} -> ${value}`);
     }
@@ -130,6 +142,6 @@ function compareOneRoute(measured, baseline, root = arch.PLUGIN_ROOT) {
 
 const readers = (baseline = readOneRoute()) => Object.keys(baseline.transportOnly).filter((rel) => baseline.transportOnly[rel].mode === 'R');
 
-module.exports = { BASELINE, measureOneRoute, readOneRoute, compareOneRoute, readers, ENGINE_ENTRIES, HOSTS };
+module.exports = { BASELINE, measureOneRoute, readOneRoute, compareOneRoute, readers, ENGINE_ENTRIES, HOSTS, GONE, NO_OWN_CONSTRUCTION };
 
 if (require.main === module) process.stdout.write(`${JSON.stringify(measureOneRoute(), null, 2)}\n`);

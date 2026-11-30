@@ -12,7 +12,8 @@ const { execFileSync } = require('node:child_process');
 
 const { openJournal } = require('../lib/build-journal.js');
 const { assertPlainFileTarget } = require('../lib/safe-fs.js');
-const { main: downloadMain, runDownload } = require('../download-model-app.js');
+const { main: downloadMain } = require('../download-model-app.js');
+const { runDownload } = require('./helpers/handed-sdk-download.js');
 const { readerFor } = require('../verify-model-app.js');
 const { buildModelApp } = require('../build-model-app.js');
 const { loadCli } = require('./helpers/cli-harness.js');

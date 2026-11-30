@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { measureOneRoute, readOneRoute, compareOneRoute } = require('./helpers/one-route.js');
+const { measureOneRoute, readOneRoute, compareOneRoute, GONE, NO_OWN_CONSTRUCTION } = require('./helpers/one-route.js');
 
 test('the one-route list matches the code and the recordings: nothing new, and nothing gone that the list still names', () => {
   const { worse, stale } = compareOneRoute(measureOneRoute(), readOneRoute());
@@ -69,7 +69,7 @@ test('a planted regression fails the list: a new name, a higher count, an unlist
   const cases = [
     [(m) => { m.groups.construction['scripts/apps.js createMakerSdk'] = 1; }, /construction › scripts\/apps\.js createMakerSdk: 1 \(new\)/],
     [(m) => { m.groups.oldRouteNames[firstKey] += 1; }, /oldRouteNames › .*: \d+ -> \d+/],
-    [(m) => { m.groups.ambientRecordings.build = 1; }, /ambientRecordings › build: 1 \(new\)/],
+    [(m) => { m.groups.ambientRecordings.build = 1; }, /ambientRecordings › build: 1 \(no recording is replayed on the old route any more\)/],
     [(m) => { m.transportOnly['scripts/new-writer.js'] = { reachesWriteRoot: false }; }, /new-writer\.js: a transport-only entry script the table does not list/],
     [(m, b) => { b.transportOnly[reader].mode = 'X'; }, /mode is R or W, not X/],
     [(m, b) => { b.transportOnly[writer].site = 'no such line in the script'; }, /its write site is not in the script any more/],
@@ -81,4 +81,27 @@ test('a planted regression fails the list: a new name, a higher count, an unlist
   // Better is not silently kept: a lower count, or a script gone, must be taken out of the JSON.
   const { stale } = plant((m, b) => { b.groups.ambientRecordings.build = 1; delete m.transportOnly[reader]; });
   assert.ok(stale.some((s) => /ambientRecordings › build: gone \(was 1\)/.test(s)) && stale.some((s) => s.includes(`${reader}: no longer`)), stale.join(' | '));
+});
+
+test('what is removed for good stays removed even if the list is edited to allow it back', () => {
+  const plant = (change) => { const m = measureOneRoute(); const b = readOneRoute(); change(m, b); return compareOneRoute(m, b).worse; };
+  for (const name of GONE) {
+    const key = `scripts/lib/somewhere.js ${name}`;
+    const worse = plant((m, b) => { m.groups.oldRouteNames[key] = 1; b.groups.oldRouteNames[key] = 1; });
+    assert.ok(worse.some((w) => w.includes(key) && /removed for good/.test(w)), `${name}: ${worse.join(' | ')}`);
+  }
+  for (const rel of NO_OWN_CONSTRUCTION) {
+    const key = `${rel} createMakerSdk`;
+    const worse = plant((m, b) => { m.groups.construction[key] = 1; b.groups.construction[key] = 1; });
+    assert.ok(worse.some((w) => w.includes(key) && /no SDK or client of its own/.test(w)), worse.join(' | '));
+  }
+  const worse = plant((m, b) => { m.groups.ambientRecordings.build = 1; b.groups.ambientRecordings.build = 1; });
+  assert.ok(worse.some((w) => /ambientRecordings › build/.test(w)), worse.join(' | '));
+});
+
+test('the download entry makes no SDK of its own and exports no handed-SDK read: its read is the engine\'s, through scripts/host', () => {
+  const download = require('../download-model-app.js');
+  for (const name of ['runDownload', 'downloadApp', 'makeDownloadSdk']) assert.equal(Object.hasOwn(download, name), false, name);
+  const { groups } = measureOneRoute();
+  assert.deepEqual(Object.keys(groups.construction).filter((key) => NO_OWN_CONSTRUCTION.has(key.split(' ')[0])), []);
 });
