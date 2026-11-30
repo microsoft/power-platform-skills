@@ -1091,7 +1091,9 @@ test('REAL BUNDLE: an ambiguous 503 envelope carrying a lock-refused part never 
   const d = DEPLOYED();
   const want = flowOf([{ ...d.stages[0], name: 'Intake' }, d.stages[1], d.stages[2]]);
   const inspected = await inspectBpfStages(sdk, want, id);
-  await assert.rejects(applyBpfStages(sdk, want, id, inspected.plan), { code: 'CONNECTION_ERROR' });
+  // The 503 envelope leaves the write's outcome unknown, whatever its parts say: the typed push outcome names that, and the
+  // push is not sent again.
+  await assert.rejects(applyBpfStages(sdk, want, id, inspected.plan), { code: 'PUSH_OUTCOME_UNKNOWN' });
   assert.strictEqual(sends, 1);
   assert.deepStrictEqual(fake.log, []);
   assert.deepStrictEqual(xamlStages(row()), ['Triage', 'Resolve', 'Close']);
