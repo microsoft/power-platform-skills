@@ -2590,6 +2590,34 @@ test('strict: a plugin\'s folder that cannot be used, or a record that cannot be
   assert.deepStrictEqual(fs.readdirSync(workspaceParent(deps)), [], 'neither the folder nor the record beside it is left');
 });
 
+// Two commands at once: on POSIX nothing holds the plugin's folder while a strict make writes the record beside its workspace, so another process that ends with nothing in
+// the folder removes it (prune) in that moment. Stood in for here by removing the folder just before the first write into it: the make must start again, as for every other ENOENT.
+test('strict: the plugin\'s folder removed by another process just before the record beside the workspace is written is made again, and the workspace is made', (t) => {
+  const { root, deps } = tempRoot(t);
+  const parent = workspaceParent(deps);
+  // `times` removals at most: each just before a write of the record beside a workspace (writeWhole's staged copy, `<name>.removing.<pid>.<random>.tmp`). The retries are for Windows,
+  // where a scanner can hold the run's hold file (holdParent) in the folder for a moment.
+  const racing = (times) => {
+    const seam = { pruned: 0, fs: { ...fs, writeFileSync(file, ...rest) {
+      if (seam.pruned < times && path.basename(String(file)).includes(`${REMOVING_SUFFIX}.`)) { seam.pruned += 1; fs.rmSync(parent, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
+      return fs.writeFileSync(file, ...rest);
+    } } };
+    return seam;
+  };
+  const once = racing(1);
+  const dir = makeTempWorkspace('model-app-storage-', { ...deps, strict: true, fs: once.fs });
+  assert.strictEqual(once.pruned, 1, 'the folder was taken away once, mid-make');
+  assert.strictEqual(path.dirname(dir), parent);
+  assert.deepStrictEqual([entriesOf(dir), entriesOf(parent)], [[OWNER_FILE], [path.basename(dir)]]);
+  removeTempWorkspace(dir);
+  fs.rmdirSync(parent);
+  // Taken away at every try: the make gives up after its bounded attempts (MAKE_ATTEMPTS, 6) with the ENOENT, never loops, and makes nothing anywhere — not in the plain temp folder either.
+  const always = racing(Infinity);
+  assert.throws(() => makeTempWorkspace('model-app-storage-', { ...deps, strict: true, fs: always.fs }), (e) => e.code === 'ENOENT');
+  assert.strictEqual(always.pruned, 6, 'one removal for each attempt, and no more');
+  assert.deepStrictEqual(entriesOf(root), []);
+});
+
 // Make a strict workspace in a child process that is killed — SIGKILL, so nothing of its own runs — just after `step`.
 function killedAt(root, step) {
   const lib = path.join(__dirname, '..', 'lib', 'temp-workspace.js');

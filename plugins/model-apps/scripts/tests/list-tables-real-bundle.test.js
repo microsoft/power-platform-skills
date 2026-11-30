@@ -5,6 +5,10 @@
 //     -> { value: [ { LogicalName, SchemaName, EntitySetName, IsCustomEntity, DisplayName: { UserLocalizedLabel: { Label } | null } } ] }
 // A stub of findTables can only agree with the script about findTables; this is what tells the plugin that a re-vendored bundle matches another
 // field, reads another endpoint, or caches the list (so that a second term would silently read nothing).
+// A temp folder of this file's own, before anything reads os.tmpdir(): the script's first throwaway workspace sweeps the temp folder for the
+// workspaces of runs that are gone and names each one on stderr, so in the suite's shared temp folder another file's killed child made a clean run's
+// stderr non-empty.
+require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');

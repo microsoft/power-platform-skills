@@ -804,9 +804,8 @@ function allocateRecorded(start, stamp, deps) {
   for (let attempt = 0; attempt < NAME_ATTEMPTS; attempt += 1) {
     const dir = `${start}${sixCharacters()}`;
     const aside = `${dir}${REMOVING_SUFFIX}`;
-    // A name in use — a folder, or the file a removal left beside one — is not taken: another is drawn. Both names carry this process's pid, which no other
-    // live process on this machine has, so nothing else can make either between this look and the write below (a run with this pid before, now gone, is
-    // what the look is for: what it left is the sweep's).
+    // A name in use — a folder, or the file a removal left beside one — is not taken: another is drawn. Both names carry this process's pid, which no other live process on this machine has,
+    // so nothing else can make either between this look and the write below (a run with this pid before, now gone, is what the look is for: what it left is the sweep's).
     if (exists(aside, fsx) || exists(dir, fsx)) continue;
     // Every name this attempt makes, in the order made: each is put here BEFORE it is made (a step that fails part way may have made it), and dropped only where the failure says it was
     // never made (EEXIST: not this attempt's). The rollback and `partial` are this list, read against the disk — so whatever fails, and wherever, nothing made goes unnamed.
@@ -825,7 +824,8 @@ function allocateRecorded(start, stamp, deps) {
       try { removePartialWorkspace(made, deps); } catch (left) { partial = left.partial; }
       if (partial.length) throw Object.assign(new Error(`makeTempWorkspace: ${dir} could not be made and recorded, nor all of what was made for it removed`), { code: 'ENORECORD', cause: e, partial });
       if (step === 'folder' && e && e.code === 'EEXIST') continue;
-      if (step === 'folder') throw e;
+      // ENOENT writing the record beside it (write or rename): the plugin's folder is gone — on POSIX no hold keeps it, and another process ending with it empty removes it (prune). Nothing is left; makeTempWorkspace tries again.
+      if (step === 'folder' || (step === 'aside' && e && e.code === 'ENOENT')) throw e;
       throw Object.assign(new Error(`makeTempWorkspace: ${step === 'aside' ? 'the record beside' : 'the owner record of'} ${dir} could not be written; no workspace was made`), { code: 'ENORECORD', cause: e });
     }
   }

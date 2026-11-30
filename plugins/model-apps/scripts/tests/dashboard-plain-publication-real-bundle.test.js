@@ -22,7 +22,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { makeTempDir, withoutPath } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness } = require('./helpers/lifecycle-harness.js');
 const { leaveLocksOfKilledBuild } = require('./helpers/killed-build-locks.js');
@@ -314,7 +314,7 @@ test('a record written for another environment is set aside as unreadable: nothi
   const rerun = await env.build();
   assert.deepEqual([physicalCreates(env, rerun.seen).length, dashboardPublishes(env.org, rerun.mark).length, memberships(env.org, rerun.mark).length], [0, 0, 0]);
   assert.match(said(rerun), /could not be read .*--authorize relinquish:dashboard-record:[0-9a-f]{64}; that gives up every protection it holds/);
-  assert.doesNotMatch(said(rerun), /delete/i, 'never advises deleting the record');
+  assert.doesNotMatch(withoutPath(said(rerun), env.harness.workspaceDir), /delete/i, 'never advises deleting the record');
 });
 
 test('a stale copy of a retired record, replayed on the same environment: equal layers and solution membership retire it with no publish and no add', async () => {
