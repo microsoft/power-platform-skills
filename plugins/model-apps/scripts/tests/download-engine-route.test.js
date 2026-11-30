@@ -329,10 +329,11 @@ test('a staging folder that cannot be removed: the older read\'s lines, the warn
     // reached through a link or a short name: macOS's /var is /private/var, and a Windows runner's temp folder is C:\Users\RUNNER~1\...
     const real = fs.realpathSync.native(out);
     lines[route] = said.join('').split('\n').filter((l) => /^(WARNING|NOTE)/.test(l))
-      .map((l) => l.split(real).join('<out>').split(out).join('<out>').replace(/\.download-pages\.[^\\/ ]+\.tmp/, '.download-pages.<id>.tmp')
-        .replace(`<out>${path.sep}.download-pages`, '<out>/.download-pages'));
+      .map((l) => l.split(real).join('<out>').split(out).join('<out>').replace(/\.download-pages\.[^\\/ ]+\.tmp/, '.download-pages.<id>.tmp'));
   }
-  lines.older = older('a staging folder that cannot be removed').lines;
+  // The golden records the staging folder with '/' after <out>; the command line names it with this platform's separator (path.join),
+  // so the expectation takes this platform's and the printed line is compared as printed.
+  lines.older = older('a staging folder that cannot be removed').lines.map((l) => l.replace('<out>/.download-pages', `<out>${path.sep}.download-pages`));
   const stage = (l) => l.startsWith('WARNING: the download\'s staging folder <out>');
   const dropped = (l) => l.startsWith('WARNING: 1 sitemap subarea(s) could not be round-tripped');
   assert.deepEqual([...lines.engine].sort(), [...lines.older].sort(), 'the same lines');

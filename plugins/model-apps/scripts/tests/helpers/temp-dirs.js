@@ -34,4 +34,18 @@ function makeTempDir(prefix) {
   return dir;
 }
 
-module.exports = { makeTempDir };
+/**
+ * `text` with every mention of `dir` — as written, and as JSON writes it (a Windows path's backslashes doubled) — replaced by `<dir>`.
+ * A message that names a file by its full path carries the name of the OS temp folder, which is the machine's and not the code's: a check
+ * that the message never says a word (`delete`) failed whenever the temp folder's own path held it. Check the words with the path taken out.
+ * @param {string} text
+ * @param {string} dir
+ * @returns {string}
+ */
+function withoutPath(text, dir) {
+  // An empty `dir` would split between every character and leave a word check nothing to find: refused, so a check can never pass that way.
+  if (typeof dir !== 'string' || dir.length === 0) throw new TypeError('withoutPath: a non-empty dir is required');
+  return [dir, JSON.stringify(dir).slice(1, -1)].reduce((out, spelling) => out.split(spelling).join('<dir>'), text);
+}
+
+module.exports = { makeTempDir, withoutPath };

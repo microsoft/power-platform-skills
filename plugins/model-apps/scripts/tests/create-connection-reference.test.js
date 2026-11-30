@@ -1,4 +1,8 @@
 'use strict';
+// A temp folder of this file's own, before anything reads os.tmpdir(): the script's first throwaway workspace sweeps the temp folder for the
+// workspaces of runs that are gone and names each one on stderr, so in the suite's shared temp folder another file's killed child made a clean run's
+// stderr non-empty.
+require('./helpers/own-temp-folder.js');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
