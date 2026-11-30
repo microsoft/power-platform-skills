@@ -7455,7 +7455,9 @@ touching `ikey.json`.
 Line 1 of every test file names what it covers: `'use strict'; // @test area=<area> layer=<layer> kind=<kind>`.
 `scripts/tests/test-stamps.test.js` fails on a new file without one, or with a label outside these lists
 (`scripts/tests/helpers/test-stamps.js` holds them); older files sit on the shrink-only
-`scripts/tests/architecture-baselines/unstamped-tests.json` until they are stamped. The stamps are mapped in
+`scripts/tests/architecture-baselines/unstamped-tests.json` until they are stamped. That list may name only files on
+the frozen `unstamped-tests-origin.json` (its digest is pinned in the helper), so swapping a stamped older file for a
+new unstamped one fails even though the count stays the same. The stamps are mapped in
 [docs/architecture/test-map.md](docs/architecture/test-map.md), regenerated with
 `node scripts/tests/helpers/test-stamps.js --write`.
 

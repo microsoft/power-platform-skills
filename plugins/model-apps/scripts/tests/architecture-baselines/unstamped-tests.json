@@ -1,5 +1,5 @@
 {
-  "why": "Test files that predate the test stamps and carry none yet. The list only shrinks: a file leaves it when it is stamped (and UNSTAMPED_CEILING in scripts/tests/helpers/test-stamps.js is lowered with it); a new test file is stamped, never added here.",
+  "why": "Test files that predate the test stamps and carry none yet. The list only shrinks: a file leaves it when it is stamped (and UNSTAMPED_CEILING in scripts/tests/helpers/test-stamps.js is lowered with it); every name must also be on the frozen unstamped-tests-origin.json, so a new test file is stamped, never added here.",
   "files": [
     "scripts/tests/add-page-to-solution.test.js",
     "scripts/tests/agent-task-tracking.test.js",
