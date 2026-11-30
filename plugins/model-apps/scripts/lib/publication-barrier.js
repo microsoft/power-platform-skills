@@ -231,8 +231,9 @@ function bodyText(body) {
   return body == null ? '' : null;
 }
 
-// An ordinary barrier reads no argument, so nothing a caller hands it makes it withhold everything: only createWithholdAllBarrier
-// does (see the header, "withhold all"). `everything`: the label every table and dashboard is withheld under, or null.
+// An ordinary barrier reads no argument, so nothing a caller hands it at construction makes it withhold everything: only
+// createWithholdAllBarrier does, or a later `withholdAll(label)` on an ordinary one, which only ever widens what is withheld
+// (see the header, "withhold all"). `everything`: the label every table and dashboard is withheld under, or null.
 const createPublicationBarrier = () => barrierOver(null);
 function createWithholdAllBarrier(label) {
   if (typeof label !== 'string' || !label.trim()) throw new TypeError('createWithholdAllBarrier: the reason every publication is withheld is a non-empty string');
@@ -477,6 +478,20 @@ function barrierOver(everything) {
     routePaid(table) {
       const entry = routes.get(tableKey(table));
       if (entry) entry.wanted = false;
+    },
+    /**
+     * From now on withhold EVERY table and dashboard under `label`, as a createWithholdAllBarrier barrier does: for a caller whose
+     * transport is already bound to this barrier and whose second read of the managed debt failed (teardown-model-app.js, under the
+     * app's lease), so the barrier the root sends behind cannot be swapped and must widen instead. It only widens: nothing undoes it,
+     * and a barrier already withholding everything keeps its first label.
+     */
+    withholdAll(label) {
+      if (typeof label !== 'string' || !label.trim()) throw new TypeError('withholdAll: the reason every publication is withheld is a non-empty string');
+      changing(() => {
+        if (everything !== null) return;
+        everything = label;
+        changed();
+      });
     },
     /** Block one scope for the rest of the run, because `label` may have left it saved and unproved. */
     blockScope(scope, label) {

@@ -94,4 +94,4 @@ function openTeardownApply(options) {
   });
 }
 
-module.exports = { openTeardownApply, teardownBarrier };
+module.exports = { openTeardownApply, teardownBarrier, WITHHOLD_ALL_LABEL };

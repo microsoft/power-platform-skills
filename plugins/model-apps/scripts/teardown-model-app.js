@@ -135,6 +135,24 @@ async function runTeardownApp(spec, opts, deps, ending) {
   let teardownId = null;
   let heartbeat = null;
   let removeWorkspaceAfter = false;
+  // The managed debt the run's publishes are held to. The entry read it before the client existed, to gate the client's transport
+  // (runEntry); a build of this app could record a hold after that read and let its lease go before this teardown takes it, so
+  // the read that decides is made again under the lease (bindLeasedFence), into the barrier the transport is already bound to.
+  let managedFence = { publicationBarrier: opts.publicationBarrier || null, managedFenceError: opts.managedFenceError || null };
+  // Under the app's build lease, before the first publish the root could send: the store is discovered again into the bound barrier
+  // (managed-standalone-fence.js, the second read a standalone page write makes under its leases). Once the lease is held no build of
+  // this workspace can add debt. A store that cannot be read now withholds every table and dashboard — the barrier widens, since the
+  // transport cannot be handed another — and the resets' publish is withheld with the failure named (sdk-teardown.js).
+  const bindLeasedFence = () => {
+    const barrier = managedFence.publicationBarrier;
+    if (!barrier || managedFence.managedFenceError) return;
+    try {
+      openStandaloneManagedFence({ environment: opts.env, workspaceDir: opts.workspaceDir, spec, barrier });
+    } catch (error) {
+      barrier.withholdAll(require('./host/teardown-apply.js').WITHHOLD_ALL_LABEL);
+      managedFence = { publicationBarrier: barrier, managedFenceError: error };
+    }
+  };
   // The fenced part of an apply: the tombstone, the deletes and the release. Run under the app's build lease when there is a workspace
   // (below), and answers the teardown's result.
   const fencedTeardown = async () => {
@@ -157,7 +175,7 @@ async function runTeardownApp(spec, opts, deps, ending) {
     }
     let r;
     try {
-      const ran = runTeardown(spec, { apply: opts.apply, workspaceDir: opts.workspaceDir, env: opts.env, ...(opts.publicationBarrier ? { publicationBarrier: opts.publicationBarrier } : {}), ...(opts.managedFenceError ? { managedFenceError: opts.managedFenceError } : {}), ...(ending !== null ? { pageReaders: opts.pageReaders } : {}) }, { sdk: deps.sdk, emit, warn });
+      const ran = runTeardown(spec, { apply: opts.apply, workspaceDir: opts.workspaceDir, env: opts.env, ...(managedFence.publicationBarrier ? { publicationBarrier: managedFence.publicationBarrier } : {}), ...(managedFence.managedFenceError ? { managedFenceError: managedFence.managedFenceError } : {}), ...(ending !== null ? { pageReaders: opts.pageReaders } : {}) }, { sdk: deps.sdk, emit, warn });
       // The engine route's end (`ending`) is awaited HERE, before the release below reads whether the run was clean: a request still
       // in flight, or a send the end could not account for, keeps the tombstone and the workspace. A handed SDK awaits `ran`.
       r = await (ending === null ? ran : ending.fenced(ran, teardownId !== null));
@@ -202,6 +220,7 @@ async function runTeardownApp(spec, opts, deps, ending) {
       // acknowledgment is never permission here; teardown accepts none.
       const refused = configurationRefusal(opts.workspaceDir, log);
       if (refused) return refused;
+      bindLeasedFence();
       const result = await fencedTeardown();
       // The caller's work that must still exclude a build of this app runs here, before the lease is let go: main()'s --clear-workspace.
       // Run after the lease, a build could take the lock between the deletes and the clear, and the clear then moved and deleted the
@@ -273,6 +292,8 @@ async function runEntry(host) {
   if (!apply) return emitResult(...(await require('./host/app-teardown-plan.js').planForTeardown({ env, spec, workspaceDir, log: (m) => process.stderr.write(m + '\n'), cliEmit })));
   // The managed debt a build of this app left in its workspace, read before the client exists so the client's transport is gated by it
   // (lib/managed-standalone-fence.js); runTeardown withholds the resets' table publish it names. A store that cannot be read withholds every one.
+  // This read only gates the transport from its first request: teardownModelApp reads the store again into the same barrier under the app's
+  // build lease (bindLeasedFence), and that read is the one that decides.
   let managed;
   try {
     managed = { publicationBarrier: openStandaloneManagedFence({ environment: env, workspaceDir, spec }).barrier };
