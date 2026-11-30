@@ -1780,9 +1780,9 @@ function lowerBaselines({ root = PLUGIN_ROOT, baselineDir = BASELINE_DIR } = {})
 //
 // The engine build host (scripts/host/engine-build-host.js) and the two modules its `make` composes (the build root and its
 // production parts) are loaded from exactly three places: the build command's host selection names the engine host only in the
-// `engine` callback it hands selectBuildHost, and the host requires the parts and the root only inside `make`, once it has checked
+// `engine` callback it hands buildHostOf, and the host requires the parts and the root only inside `make`, once it has checked
 // its arity and read the environment. Loading the command or the host identity therefore loads none of the root's modules, and a
-// lock that walks today's route cuts the one selection edge (BUILD_ROUTE_SELECTION) and nothing else. Every production source
+// lock that walks the command without its apply cuts the one selection edge (BUILD_ROUTE_SELECTION) and nothing else. Every production source
 // (scripts, engine and hooks, .js/.cjs/.mjs, only tests and node_modules left out) is read with the tokenizer, before edges are
 // merged: an extra occurrence (even on the same line), another importer, a `module.require`, an equivalent spelling of the
 // specifier or a require hoisted out of its callback or method is reported.
@@ -1791,10 +1791,10 @@ function lowerBaselines({ root = PLUGIN_ROOT, baselineDir = BASELINE_DIR } = {})
 // outside its site, `require` kept as a value (an alias), `require.resolve` / `require.cache` / any other member but `main`,
 // `createRequire` and the loader's internals (also as a computed member, or from getBuiltinModule('module')), a `.require` of any
 // module but the file's own, `eval` and the Function constructor over text that could load, and an `import()` of anything but a plain
-// literal. The route is chosen from the invocation alone: no production source names a build-route variable, selectBuildHost reads
-// nothing but its input and its three hosts, and isEngineApply is exactly its two-field test. Nor does the build command choose for it:
-// runBuildCommand only destructures its input before the selection, the input main builds carries no host, and the ambient host is
-// named only at the command's three sites. No production source loads test code (only the suite runner, scripts/run-tests.js, loads
+// literal. The host is chosen from the invocation alone: no production source names a build-route variable, buildHostOf reads
+// nothing but its input and its two hosts, and isEngineApply is exactly its two-field test. Nor does the build command choose for it:
+// runBuildCommand only destructures its input before the selection, the input main builds carries no host, and no production source
+// names the old route's host (test code since the old route was removed: tests/helpers/old-route-host.js). No production source loads test code (only the suite runner, scripts/run-tests.js, loads
 // its guard into the test processes it starts). A reading cannot follow every computed path; helpers/engine-edges.js is the run-time
 // counterpart that witnesses each load of a target, however it was made.
 const BUILD_ROUTE_SCANNED = ['scripts', 'engine', 'hooks'];
@@ -1828,7 +1828,7 @@ function spells(tokens, at, words) {
 }
 
 // The selection site, as build-model-app.js writes it inside runBuildCommand:
-//   const host = selectBuildHost(input, { ambient: ambientBuildHost, engine: () => require('./host/engine-build-host.js').engineBuildHost, plan: () => … });
+//   const host = buildHostOf(input, { engine: () => require('./host/engine-build-host.js').engineBuildHost, plan: () => … });
 function atSelection(tokens, k, spec) {
   const callback = ['engine', ':', '(', ')', '=', '>', 'require', '(', { string: spec }, ')', '.', 'engineBuildHost'];
   const name = k - 6;
@@ -1837,7 +1837,7 @@ function atSelection(tokens, k, spec) {
   const object = openerOf(tokens, name);
   if (!(isTok(after, 'punct', ',') && after.depth === tokens[name].depth) && !(isTok(after, 'punct', '}') && after.depth === tokens[name].depth - 1)) return false;
   if (!isTok(tokens[object], 'punct', '{') || !(isTok(tokens[name - 1], 'punct', '{') || isTok(tokens[name - 1], 'punct', ','))) return false;
-  if (!spells(tokens, object - 4, ['selectBuildHost', '(', 'input', ',', '{']) || isTok(tokens[object - 5], 'punct', '.')) return false;
+  if (!spells(tokens, object - 4, ['buildHostOf', '(', 'input', ',', '{']) || isTok(tokens[object - 5], 'punct', '.')) return false;
   if (!isTok(tokens[closerOf(tokens, object) + 1], 'punct', ')')) return false;
   return within(tokens, k, ['async', 'function', 'runBuildCommand', '(', 'input', ')', '{']);
 }
@@ -1878,16 +1878,14 @@ const ROUTE_VARIABLE_NAME = /BUILD_ROUTE/;
 const LOADER_INTERNALS = new Set(['_load', '_resolveFilename', '_compile', '_extensions', '_cache', 'mainModule']);
 const ROUTE_SELECTOR = 'scripts/host/build-host-select.js';
 const SUITE_RUNNER = 'scripts/run-tests.js';
-// selectBuildHost's whole vocabulary: its input, its three hosts (ambient, engine, plan), the eligibility test, whether the run is an
-// apply at all, and the refusal. Anything else it names (process, a global, a module, a clock) would be a second input to the route.
-const SELECTOR_NAMES = new Set(['function', 'selectBuildHost', 'input', 'ambient', 'engine', 'plan', 'Object', 'prototype', 'hasOwnProperty', 'call', 'host',
+// buildHostOf's whole vocabulary: its input, its two hosts (engine, plan), the eligibility test, whether the run is an apply at all,
+// and the refusal. Anything else it names (process, a global, a module, a clock) would be a second input to the route.
+const SELECTOR_NAMES = new Set(['function', 'buildHostOf', 'input', 'engine', 'plan', 'Object', 'prototype', 'hasOwnProperty', 'call', 'host',
   'return', 'isEngineApply', 'opts', 'apply', 'true', 'const', 'if', 'throw', 'refused']);
 const ELIGIBILITY = ['function', 'isEngineApply', '(', 'opts', ')', '{', 'return', 'opts', '.', 'apply', '=', '=', '=', 'true', '&', '&', 'opts', '.', 'previewPush', '!', '=', '=', 'true', ';', '}'];
 const isText = (tok) => !!tok && (tok.type === 'string' || tok.type === 'template' || tok.type === 'template-head');
-// The ambient host's identity. Handed to the selector, it picks today's route for an apply, so outside its own module it is named only
-// at the build command's three sites: its import, the selection's `ambient` and the `host === ambientBuildHost` test after it.
-const AMBIENT_HOST = 'ambientBuildHost';
-const AMBIENT_HOST_MODULE = 'scripts/host/ambient-build-host.js';
+// The old route's host, removed from the product and kept as test code (tests/helpers/old-route-host.js): no production source names it.
+const OLD_HOST_NAMES = Object.freeze(['ambientBuildHost', 'makeAmbientBuild']);
 // The module loader under the names it goes by (`module`, its constructor `Module`, `require`) and the members that lead from one to
 // another (`module.constructor.prototype`, `module.parent`): a computed member of any of them (`Module['_lo' + 'ad']`) is a loader
 // internal spelled so that no name check sees it.
@@ -1902,7 +1900,7 @@ const FUNCTION_SITE = Object.freeze({ importer: 'engine/pages/typescript-script.
 // is fine, a body that loads or reaches the loader is not.
 const FUNCTION_BODY_LOADS = /require|import|module|process|eval|Function/;
 const RUN_BUILD_COMMAND = ['async', 'function', 'runBuildCommand', '(', 'input', ')', '{'];
-const SELECTION_CALL = ['const', 'host', '=', 'selectBuildHost', '(', 'input', ','];
+const SELECTION_CALL = ['const', 'host', '=', 'buildHostOf', '(', 'input', ','];
 const testsPath = (rel) => /(^|\/)tests\//.test(rel);
 
 // Whether the `require` at tokens[k] is a name some enclosing function declares (a parameter, e.g.
@@ -1920,22 +1918,6 @@ function declaredRequire(tokens, k) {
     }
   }
   return false;
-}
-
-// Whether the `ambientBuildHost` at tokens[k] of the build command is one of its three sites (see AMBIENT_HOST):
-//   const { makeAmbientBuild, ambientBuildHost, assertWorkspaceDir, buildSendOnce } = require('./host/ambient-build-host.js');
-//   const host = selectBuildHost(input, { ambient: ambientBuildHost, engine: () => … });
-//   const engineEntry = host === ambientBuildHost ? null : createEngineEntry();
-function ambientHostSite(tokens, k) {
-  const open = openerOf(tokens, k);
-  const close = closerOf(tokens, open);
-  const imported = open >= 0 && tokens[open].depth === 0 && isTok(tokens[open], 'punct', '{') && isTok(tokens[open - 1], 'name', 'const')
-    && (isTok(tokens[k - 1], 'punct', '{') || isTok(tokens[k - 1], 'punct', ',')) && (isTok(tokens[k + 1], 'punct', ',') || isTok(tokens[k + 1], 'punct', '}'))
-    && spells(tokens, close + 1, ['=', 'require', '(', { string: './host/ambient-build-host.js' }, ')', ';']);
-  const inRun = within(tokens, k, RUN_BUILD_COMMAND);
-  const selected = inRun && spells(tokens, k - 9, [...SELECTION_CALL.slice(1), '{', 'ambient', ':']) && isTok(tokens[k + 1], 'punct', ',');
-  const compared = inRun && spells(tokens, k - 7, ['const', 'engineEntry', '=', 'host', '=', '=', '=']) && isTok(tokens[k + 1], 'punct', '?');
-  return imported || selected || compared;
 }
 
 // What the build command could do to choose the route itself: anything in runBuildCommand before the selection but the destructure of
@@ -2036,10 +2018,8 @@ function indirectRouteFailures(tokens, importer, abs, pluginRoot, counted) {
       if (named) at(t, `names scripts/host/${named[2]}.js outside its one sanctioned site`);
     }
     if (isText(t) && importer !== SUITE_RUNNER && /(^|[\/\\])tests[\/\\]helpers([\/\\]|$)/.test(t.value)) at(t, `names test code (${t.value})`);
-    if ((t.type === 'name' || isText(t)) && t.value.includes(AMBIENT_HOST) && importer !== AMBIENT_HOST_MODULE
-      && !(importer === BUILD_ROUTE_SELECTION.importer && t.type === 'name' && t.value === AMBIENT_HOST && ambientHostSite(tokens, k))) {
-      at(t, `names ${AMBIENT_HOST} outside its three sites in the build command (an apply handed it runs today's route)`);
-    }
+    const oldHost = (t.type === 'name' || isText(t)) && OLD_HOST_NAMES.find((name) => t.value.includes(name));
+    if (oldHost) at(t, `names ${oldHost}: the old route's host is test code, never production`);
     if (t.type !== 'name') return;
     const afterDot = isTok(tokens[k - 1], 'punct', '.') || isTok(tokens[k - 1], 'punct', '?.');
     if (t.value === 'createRequire' || (afterDot && LOADER_INTERNALS.has(t.value))) at(t, `uses the module loader's ${t.value}`);
@@ -2082,11 +2062,11 @@ function indirectRouteFailures(tokens, importer, abs, pluginRoot, counted) {
   });
   if (importer === BUILD_ROUTE_SELECTION.importer) failures.push(...buildCommandInputFailures(tokens, importer));
   if (importer === ROUTE_SELECTOR) {
-    const header = tokens.findIndex((_, k) => spells(tokens, k, ['function', 'selectBuildHost', '(']) && tokens[k].depth === 0);
+    const header = tokens.findIndex((_, k) => spells(tokens, k, ['function', 'buildHostOf', '(']) && tokens[k].depth === 0);
     const end = header < 0 ? -1 : closerOf(tokens, tokens.findIndex((tok, k) => k > header && isTok(tok, 'punct', '{') && tok.depth === 0));
-    if (header < 0) failures.push(`${importer} has no top-level selectBuildHost`);
+    if (header < 0) failures.push(`${importer} has no top-level buildHostOf`);
     for (const tok of header < 0 ? [] : tokens.slice(header, end + 1)) {
-      if (tok.type === 'name' && !SELECTOR_NAMES.has(tok.value)) at(tok, `selectBuildHost reads ${tok.value}: it chooses from its input and its three hosts alone`);
+      if (tok.type === 'name' && !SELECTOR_NAMES.has(tok.value)) at(tok, `buildHostOf reads ${tok.value}: it chooses from its input and its two hosts alone`);
     }
     const eligibility = tokens.filter((tok, k) => spells(tokens, k, ['function', 'isEngineApply'])).length;
     const exact = tokens.some((tok, k) => tok.depth === 0 && spells(tokens, k, ELIGIBILITY));

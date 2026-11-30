@@ -19,7 +19,6 @@ const USE = /\bambientThemeReads\b|\bthemeReads: true\b|require\(['"][^'"]*app-t
 const SKIP = new Set(['scripts/lib/sdk-bundle.js']);
 
 const BASELINE = Object.freeze({
-  'scripts/host/ambient-build-host.js': 1, // the build's SDK on the ambient route, when the spec declares app.theme
   // The engine build root's one theme registry (build-lease-ports.js createLeaseThemes): it binds the theme runs once per root,
   // opened only by base name and only for the lease being worked, so a family never looks a run up ambiently. It loads the module
   // for that binding and the base names alone; the count is of lines, so this entry cannot narrow the use further than that.

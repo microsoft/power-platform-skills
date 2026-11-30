@@ -9,6 +9,8 @@ const { runEntry, TOKEN } = require('./helpers/reach-cli.js');
 const { ENVIRONMENT, answerWith, makeOrg, spec } = require('./helpers/route-oracle-org.js');
 const { markReach } = require('./helpers/build-reach.js');
 const dataverseAuth = require('../lib/dataverse-auth.js');
+const { useOldRouteSeam } = require('./helpers/old-route-seam.js');
+useOldRouteSeam('on the engine host its first failure is: build, data and inline verification share setup only within one invocation');
 
 test('build, data and inline verification share setup only within one invocation', async (t) => {
   const steps = [];

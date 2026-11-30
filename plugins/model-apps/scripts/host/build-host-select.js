@@ -1,38 +1,34 @@
 'use strict';
 
-// Which build host runs this invocation, and what the engine host is told. build-model-app.js runBuildCommand calls both once, at its
-// entrance: never at import and never inside the retry loop, so the route cannot change between attempts or behind a captured client.
+// Which build host runs this invocation (the engine host for an apply, the plan host for a plan or preview), and what the engine host is told. build-model-app.js runBuildCommand calls both once, at its
+// entrance: never at import and never inside the retry loop, so the host cannot change between attempts.
 const { normalizePageSource } = require('../lib/app-spec.js');
 const { PHASES } = require('../lib/stages.js');
 const { usesCommandStates } = require('../lib/command-state-contract.js');
 const { usesConfiguration } = require('../lib/configuration-artifacts.js');
 const { keepPrimary } = require('./keep-primary.js');
 
-const refused = (why = 'the build host it was given is neither the ambient nor the engine build host') => Object.assign(new Error(`the build was not run: ${why}.`), { code: 'build-host-refused' });
+const refused = (why) => Object.assign(new Error(`the build was not run: ${why}.`), { code: 'build-host-refused' });
 
-// An omitted `host` is chosen from the invocation alone, and nothing else (no environment variable, no setting): an apply without a push
-// preview runs on the engine host, and a plan or a preview (no --apply) on the plan host, which reads through one read-only session of the
-// engine's transport (host/build-plan-host.js). An apply asking for a push preview — which the command line refuses before it gets here —
-// stays on the ambient host. A given host must be the ambient or the engine host by identity: a copy, a look-alike or a falsy value is
-// refused before anything is read or sent. `engine` loads the engine host's identity and is called only for an unnamed apply or when a
-// host other than the ambient one is given; `plan` loads the plan host's and is called only for an unnamed plan or preview. The engine
-// host takes an apply only (its input is always an apply without a push preview): a plan or a preview given it is refused here, before the
-// auth check and before its root could read anything. `input.host` is read once, so a getter cannot answer one host and hand over another.
-function selectBuildHost(input, { ambient, engine, plan }) {
-  if (!Object.prototype.hasOwnProperty.call(input, 'host')) {
-    const opts = input.opts || {};
-    if (isEngineApply(opts)) return engine();
-    return opts.apply === true ? ambient : plan();
-  }
-  const host = input.host;
-  if (host === ambient) return ambient;
-  if (host && host === engine()) {
+// The host is chosen from the invocation alone, and nothing else (no environment variable, no setting): an apply without a push preview
+// runs on the engine host (host/engine-build-host.js), and a plan or a preview (no --apply) on the plan host, which reads through one
+// read-only session of the engine's transport (host/build-plan-host.js). There is no other build host and so no choice between routes: an
+// apply asking for a push preview — which the command line refuses before it gets here — is refused here too, before the sign-in check,
+// rather than run anywhere. `engine` and `plan` load their host lazily, so only the one chosen is required.
+// A caller that names a host (`input.host`, read once) may only name the engine host by identity, for an apply: anything else — a copy,
+// a look-alike, a host loaded over another socket — is refused, so no caller can hand the command a host of its own.
+function buildHostOf(input, { engine, plan }) {
+  if (Object.prototype.hasOwnProperty.call(input, 'host')) {
+    const host = input.host;
+    if (!host || host !== engine()) throw refused('the input names a build host that is not the engine build host');
     if (!isEngineApply(input.opts || {})) throw refused('the engine build host runs an apply only; an unnamed plan or preview runs on the plan host');
     return host;
   }
-  throw refused();
+  const opts = input.opts || {};
+  if (isEngineApply(opts)) return engine();
+  if (opts.apply !== true) return plan();
+  throw refused('an apply cannot also preview its push; run the preview without --apply first');
 }
-
 function isEngineApply(opts) {
   return opts.apply === true && opts.previewPush !== true;
 }
@@ -40,8 +36,8 @@ function isEngineApply(opts) {
 // EngineInput: the invocation's facts, the roles the engine's root reserves before it opens any view, the gates it makes, the entry pair's
 // sealer and the two bootstrap reads. A role is reserved for every spec that can need it, never fewer: the translation export for an
 // explicit verify or an apply that can verify implemented pages, and the connections for any spec with configuration rows (where
-// connection references live) or pages (whose readiness can need them). Nothing the ambient host is handed (its captured client,
-// transport, runner or loaders) is part of it.
+// connection references live) or pages (whose readiness can need them). Nothing the command holds (its client, transport, runner or
+// loaders) is part of it.
 function engineInput({ env, spec, workspaceDir, authoringLanguageCode, throttle, opts, seal, gates, bootstrap }) {
   const pagesVerifiable = opts.apply === true && (opts.phases || PHASES).includes('pages')
     && (spec.pages || []).some((p) => { const s = normalizePageSource(p); return s && s.kind === 'tsx' && s.codeFile; });
@@ -78,10 +74,10 @@ function onceEach(reads) {
 // `request`, and `whoAmI()` answers what that request answered, headers included (a claims challenge is worded from them), or rejects
 // with what it rejected with. So the identity is sent for once per build, and a check that could not reach the environment stays failed
 // rather than being retried behind the maker's back. A check that sent nothing leaves nothing to answer from: that is a refusal, never a
-// read of its own. The ambient route is not handed `request` at all, so its check is called exactly as before.
+// read of its own.
 // The provisioned languages are read on the first need of any reader (the authoring-language check, which runs before the root exists,
-// then the body's localized-label check and dashboard tile captions), once for the invocation, a failed read staying failed: never more
-// reads than today's route, which reads for each of those readers and for no one else.
+// then the body's localized-label check and dashboard tile captions), once for the invocation, a failed read staying failed: never a
+// read for a reader that does not ask.
 function engineBootstrap(request, provisionedLanguages) {
   let kept;
   return Object.freeze({
@@ -96,11 +92,11 @@ function engineBootstrap(request, provisionedLanguages) {
 // The command's net around everything after a host's construction is made: `ok(r)` ends it with the outcome, `thrown(error)` ends it with
 // the error and hands back that error to throw. It is ended once: a throw out of `ok` (the end itself failing) reaches `thrown`, which then
 // ends nothing more and hands it back as it is. When the work threw, a failure to end is recorded on the work's error (`settleFailure`),
-// never in its place; the ambient host's end rethrows the work's own error, which is the same error and so records nothing.
-// On the engine route the net is also the run's one completion path (`closing`, `complete`): the journal it hands the build keeps the entry
+// never in its place.
+// On the engine host the net is also the run's one completion path (`closing`, `complete`): the journal it hands the build keeps the entry
 // the build closes it with, and the root's end (Built.settle) runs once, from the build where its result must be known before consent is
-// used (`complete`, with the changed-only flow's Before) or else from here; only then does the journal close. The ambient route never asks
-// for either, so its journal closes where the build closes it and nothing here reads its outcome.
+// used (`complete`, with the changed-only flow's Before) or else from here; only then does the journal close. The plan host never asks
+// for either: a plan has no root to end and closes its journal where the build closes it.
 function settleNet(built) {
   let ended = false;
   let completion = null;
@@ -215,4 +211,4 @@ function endThenClose(built, journal) {
   return Object.freeze({ journal: held, complete });
 }
 
-module.exports = { selectBuildHost, engineInput, engineBootstrap, settleNet };
+module.exports = { buildHostOf, engineInput, engineBootstrap, settleNet };

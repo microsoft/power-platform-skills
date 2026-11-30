@@ -50,6 +50,22 @@ auth.getAuthTokenAsync = async () => TOKEN;
 let current = null;
 require('../../host/node-transport.js').nodeTransport = () => ({ request: (opts) => current.request(opts) });
 
+// The one apply this driver runs through the command (runBuildCommand, below) is on the old route seam (old-route-seam.js): on the
+// engine host its preflight sends through the engine's own transport, which this driver does not answer (its first failure there:
+// "preflight safety check could not run (discovery failed: Transport failure ...)"). The entry's import of the host choice is
+// replaced as it loads, and answers the seam's choice only while that one step runs; every other call gets the module's own.
+let onSeam = false;
+{
+  const Module = require('node:module');
+  const { oldRouteSeam } = require('./old-route-seam.js');
+  const load = Module._load;
+  Module._load = function opClosureSeamLoad(request, parent) {
+    const exported = load.apply(this, arguments);
+    if (request !== './host/build-host-select.js' || !parent || path.basename(parent.filename) !== 'build-model-app.js') return exported;
+    const seam = oldRouteSeam('the apply preflight sends through the engine transport, which this driver does not answer')[request];
+    return { ...exported, buildHostOf: (input, hosts) => (onSeam ? seam : exported).buildHostOf(input, hosts) };
+  };
+}
 const { makeTempDir } = require('./temp-dirs.js');
 const { inMemoryHttps } = require('./in-memory-https.js');
 const { createLifecycleOrg } = require('./fake-lifecycle-org.js');
@@ -64,7 +80,6 @@ const { readerFor, verifyDeployment } = require('../../verify-model-app.js');
 const { appUniqueName } = require('../../lib/sdk-build.js');
 const { PHASES } = require('../../lib/stages.js');
 const { createNodeEngine } = require('../../host/engine-node-core.js');
-const { ambientBuildHost } = require('../../host/ambient-build-host.js');
 
 const coverage = process.env.OP_CLOSURE_COVERAGE === '1' ? require('./op-closure-coverage.js').start(hook) : null;
 // An operation's entry run inside another's (a build's inline verification, its sample-data phase) is the inner operation's: its window
@@ -235,8 +250,10 @@ const commandOptions = (org, harness, apply) => ({
     const envelope = await hook.scope('app.plan', () => engine.run({ op: 'app.plan', input: { spec: edited, env: org.origin, workspaceDir: harness.workspaceDir, options: commandOptions(org, harness, false) } }));
     return envelope.ok ? envelope.result : envelope;
   }, answered);
-  // The legacy measurement runs the ambient closure: its client and SDK are the ambient host's, named as any caller names a host.
-  await step('app.build', 'runBuildCommand apply', () => runBuildCommand({ env: org.origin, spec: edited, workspaceDir: harness.workspaceDir, opts: commandOptions(org, harness, true), host: ambientBuildHost }), answered);
+  await step('app.build', 'runBuildCommand apply', async () => {
+    onSeam = true;
+    try { return await runBuildCommand({ env: org.origin, spec: edited, workspaceDir: harness.workspaceDir, opts: commandOptions(org, harness, true) }); } finally { onSeam = false; }
+  }, answered);
   await step('app.verify', 'lifecycle verify', () => harness.verify(edited), (r) => (r && r.ok ? null : JSON.stringify(r && r.checks && r.checks.filter((c) => !c.present)).slice(0, 2000)));
   await step('app.verify', 'engine app.verify (verifyDeployment)', async () => {
     const specPath = path.join(harness.appDir, 'app-spec.json');

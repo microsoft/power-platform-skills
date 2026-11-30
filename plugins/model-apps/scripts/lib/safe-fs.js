@@ -113,6 +113,12 @@ function assertSafeOutputDir(dir, { create = false, fs: fsImpl = fs } = {}) {
   return inspectOutputDir(resolved, { create, fs: fsImpl, created: false });
 }
 
+// An app's workspace folder, checked before a build uses it. An APPLY makes it and re-checks it (mkdir on an existing junction succeeds, so
+// the re-check refuses one). A DRY RUN only reads it, so one missing or uninspectable just has no workspace; a link or a file is refused.
+function assertWorkspaceDir(workspaceDir, { create }) {
+  try { assertSafeOutputDir(workspaceDir, { create }); } catch (err) { if (create || !(err && err.reason === 'uninspectable')) throw err; }
+}
+
 function inspectOutputDir(resolved, { create, fs: fsImpl, created }) {
   let st;
   try {
@@ -580,6 +586,7 @@ function sameFile(a, b, opts) {
 module.exports = {
   sameFile,
   assertSafeOutputDir,
+  assertWorkspaceDir,
   assertPlainFileTarget,
   assertFileReplaceable,
   writeFileSafe,

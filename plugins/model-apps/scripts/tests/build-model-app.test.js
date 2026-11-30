@@ -3075,9 +3075,9 @@ test('makeSdk\u2019s return shape and main\u2019s destructure stay in agreement'
   // a specific key list, so this keeps guarding the invariant as the shape legitimately changes — it
   // previously asserted the literal `{ sdk, provisionSdk, httpClient, cleanup }`, and `httpClient` was
   // removed when the raw-client escape hatch was retired in favour of `sdk.getEntityPrivileges`.
-  // makeSdk lives in the ambient build host (host/ambient-build-host.js), which hands its result back as `made`.
+  // makeSdk lives in the old build host, kept as the test seam (helpers/old-route-host.js), which hands its result back as `made`.
   const src = fs.readFileSync(path.join(__dirname, '..', 'build-model-app.js'), 'utf8');
-  const host = fs.readFileSync(path.join(__dirname, '..', 'host', 'ambient-build-host.js'), 'utf8');
+  const host = fs.readFileSync(path.join(__dirname, 'helpers', 'old-route-host.js'), 'utf8');
   const returned = /return \{ ([^}]*) \};/.exec(host.slice(host.indexOf('function makeSdk')));
   assert.ok(returned, 'expected makeSdk to return an object literal');
   // `await` is optional in the pattern: `makeSdk` became async when the SDK's workspace calls did,
@@ -3101,11 +3101,11 @@ test('makeSdk\u2019s return shape and main\u2019s destructure stay in agreement'
 // client, and the verify wiring uses that reader.
 test('the build verifies dashboards through makeSdk\u2019s isolated reader, sharing the build\u2019s client', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'build-model-app.js'), 'utf8');
-  const host = fs.readFileSync(path.join(__dirname, '..', 'host', 'ambient-build-host.js'), 'utf8');
+  const host = fs.readFileSync(path.join(__dirname, 'helpers', 'old-route-host.js'), 'utf8');
   const body = host.slice(host.indexOf('async function makeSdk'), host.indexOf('return { sdk, provisionSdk'));
-  assert.match(body, /const writeGate = managedCreateGate \? require\('\.\.\/lib\/managed-create-transport\.js'\)\.composeWriteGates\(workflowEffectGate, managedCreateGate\) : workflowEffectGate;/, 'the workflow effect gate alone unless protected configuration\u2019s managed create gate was made, and then both, composed into the one slot');
+  assert.match(body, /const writeGate = managedCreateGate \? require\('\.\.\/\.\.\/lib\/managed-create-transport\.js'\)\.composeWriteGates\(workflowEffectGate, managedCreateGate\) : workflowEffectGate;/, 'the workflow effect gate alone unless protected configuration\u2019s managed create gate was made, and then both, composed into the one slot');
   assert.match(body, /const gatedSocket = \(socket\) => \(publicationBarrier \? publicationBarrier\.gateRequest\(sendObserver \? sendObserver\.wrap\(socket\) : socket\) : socket\);/, 'the run\u2019s socket, behind the publication barrier\u2019s send gate with the managed attempts\u2019 send observer inside it when the build has them');
-  assert.match(body, /const httpClient = createAzHttpClient\(env, \{ throttle, sendOnce: buildSendOnce, request: gatedSocket\(transport\.request\), \.\.\.\(writeGate \? \{ workflowEffectGate: writeGate \} : \{\}\) \}\);/, 'one client, made with the run\u2019s throttle budget on the run\u2019s Node socket, that sends a translation export, and a configuration write, once and checks every publish at the publication barrier\u2019s send gate, with the managed attempts\u2019 send observer inside the gate, and screens a declared workflow write (and a protected configuration create) with the build\u2019s write gate only when it has one');
+  assert.match(body, /const httpClient = createAzHttpClient\(env, \{ throttle, sendOnce: captured\.sendOnce, request: gatedSocket\(transport\.request\), \.\.\.\(writeGate \? \{ workflowEffectGate: writeGate \} : \{\}\) \}\);/, 'one client, made with the run\u2019s throttle budget on the run\u2019s Node socket, that sends a translation export, and a configuration write, once and checks every publish at the publication barrier\u2019s send gate, with the managed attempts\u2019 send observer inside the gate, and screens a declared workflow write (and a protected configuration create) with the build\u2019s write gate only when it has one');
   assert.match(body, /isolatedReaderFor\(env, \{ httpClient \}\)/, 'the reader is made around the build\u2019s own client');
   const wiring = src.slice(src.indexOf('verify: async (s, verifyOpts) =>'));
   assert.match(wiring.split(/\r?\n/).find((l) => /verifySpec\(/.test(l)), /inlineVerifyReader\(made, /, 'verify takes the readers makeSdk returned');
@@ -3900,7 +3900,7 @@ test('#587 a plain --apply calls the snapshot guard before building', () => {
 test('main changed-only full-fast-noop cycle uses the real flow', async () => {
   const os = require('node:os');
   const { loadCli } = require('./helpers/cli-harness.js');
-  const { ambientBuildRequires } = require('./helpers/ambient-build-route.js');
+  const { oldRouteSeam } = require('./helpers/old-route-seam.js');
   const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
   const { withPageType, PAGE_TYPE } = require('./helpers/page-component-type.js');
   const snapshotStore = require('../lib/apply-snapshot-store.js');
@@ -4111,7 +4111,7 @@ test('main changed-only full-fast-noop cycle uses the real flow', async () => {
           createNodeWorkspaceStorage: (dir) => { if (dir !== workspaceDir) sdkTempDirs.push(dir); return { dir }; },
           createMakerSdk: (o) => { assert.strictEqual(o.instanceUrl, env); assert.strictEqual(o.languageCode, 1033); return sdk; },
         },
-        ...ambientBuildRequires(),
+        ...oldRouteSeam('its doubles replace the entry\'s SDK and HTTP client factories, which the engine host does not use'),
       },
     });
     await assert.rejects(cli.main(), (e) => e.exitCode === exitCode, cli.stderrText());

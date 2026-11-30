@@ -23,6 +23,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { installStoreProbe, touched, describeStores } = require('./helpers/reach-store-probe.js');
+const { useOldRouteSeam } = require('./helpers/old-route-seam.js');
+useOldRouteSeam('on the engine host its first failure is: data stage, cold, with protected configuration: the configuration scope and the managed-create gate are entered, and ...');
 
 const probe = installStoreProbe();
 const fs = require('node:fs');

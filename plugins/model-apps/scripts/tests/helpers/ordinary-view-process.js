@@ -33,6 +33,9 @@ async function build(job, orgOf, t) {
   // build of an app that already exists, which lists the environment's generative pages, would reach for `az` here. Its client is
   // given the command's own token and the organisation instead — patched before lib/sdk-build.js first loads, as it binds the factory.
   if (job.route !== 'engine') {
+    // A `today` job runs on the old route seam, as the in-process builds of the files that start these processes do
+    // (ordinary-view-proof.test.js, stable-view-refused-create.test.js): each process is a file of its own to the seam's opt-in.
+    require('./old-route-seam.js').useOldRouteSeam('a today job fails on the engine host as the tests that start it do, see those files');
     const genpage = require('../../lib/genpage-sdk.js');
     const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
     const { TOKEN } = require('./reach-cli.js');

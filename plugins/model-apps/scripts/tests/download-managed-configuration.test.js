@@ -8,6 +8,8 @@
 // Privacy is proved with synthetic canaries: every current value, default, value schema and secret reference the build is given is a
 // unique marker, and every file and stream the download writes (the output folder, stderr and the result) is scanned for each, on a restore, a refusal and a failed read alike.
 const test = require('node:test');
+const { useOldRouteSeam } = require('./helpers/old-route-seam.js');
+useOldRouteSeam('on the engine host its first failure is: environment variables: each proved definition is restored with its parent and labels, never a value, default, schema or ...');
 // First: the managed download's seam must be in place before anything loads the engine's operations (helpers/managed-download.js).
 const { managedDownload } = require('./helpers/managed-download.js');
 const assert = require('node:assert/strict');

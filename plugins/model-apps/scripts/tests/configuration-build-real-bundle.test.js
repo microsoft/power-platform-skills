@@ -31,6 +31,8 @@ const { buildModelApp, isTransientHalt, authorizationKeys } = require('../build-
 const { runSdkBuild } = require('../lib/sdk-build.js');
 const { STAGES } = require('../lib/stages.js');
 const { RETRY } = require('../lib/retry-policy.js');
+const { useOldRouteSeam, seamInUse } = require('./helpers/old-route-seam.js');
+useOldRouteSeam('on the engine host its first failure is: the build command creates a declared environment variable through the SDK it makes itself, and prepares that SDK’s ...');
 
 const SP = '/providers/Microsoft.PowerApps/apis/shared_sharepointonline';
 const SQL = '/providers/Microsoft.PowerApps/apis/shared_sql';
@@ -1067,7 +1069,7 @@ function processCommands() {
       assert.ok(result.workspaceDirs.every((dir) => path.resolve(dir).startsWith(path.resolve(root))), `command ${n} made its SDK workspace in the test's folder`);
       resolve(result);
     });
-    child.send({ start: { origin: org.origin, spec, appDir: path.join(root, 'app'), argv } });
+    child.send({ start: { origin: org.origin, spec, appDir: path.join(root, 'app'), argv, seam: seamInUse() } });
   });
   return { root, appDir: path.join(root, 'app'), pids, command };
 }

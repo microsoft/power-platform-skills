@@ -1,26 +1,13 @@
 {
-  "description": "What stands between the plugin and one route: old-route names, own SDK / HTTP client constructions, the two-argument build body and its callers, importers of the two build hosts, recordings replayed on the old route, and the read / write table of the transport-only entry scripts. Every group may only shrink; a number that falls is taken out by hand by the change that lowered it (helpers/one-route.js).",
+  "description": "What stands between the plugin and one route: old-route names (all gone; GONE keeps them so), own SDK / HTTP client constructions, the two-argument build body and its callers, importers of the build host, the test seam's one injection point in the product (testSeam) and the test files that use the seam (seamUsers), recordings replayed on the old route, and the read / write table of the transport-only entry scripts. Every group may only shrink; a number that falls is taken out by hand by the change that lowered it (helpers/one-route.js).",
   "groups": {
-    "oldRouteNames": {
-      "scripts/build-model-app.js makeAmbientBuild": 2,
-      "scripts/build-model-app.js ambientBuildHost": 3,
-      "scripts/build-model-app.js ambient-build-host": 1,
-      "scripts/build-model-app.js selectBuildHost": 2,
-      "scripts/build-model-app.js route: 'ambient'": 1,
-      "scripts/host/ambient-build-host.js makeAmbientBuild": 3,
-      "scripts/host/ambient-build-host.js route: 'ambient'": 1,
-      "scripts/host/ambient-build-host.js ambientBuildHost": 2,
-      "scripts/host/build-host-select.js selectBuildHost": 2,
-      "scripts/host/build-root-bases.js ambient-build-host": 1
-    },
+    "oldRouteNames": {},
     "construction": {
       "scripts/ai-preflight.js createAzHttpClient": 1,
       "scripts/ai-preflight.js createMakerSdk": 1,
       "scripts/configuration-recovery.js createMakerSdk": 1,
       "scripts/configuration-recovery.js createAzHttpClient": 1,
       "scripts/data-fix.js createAzHttpClient": 1,
-      "scripts/host/ambient-build-host.js createAzHttpClient": 2,
-      "scripts/host/ambient-build-host.js createMakerSdk": 2,
       "scripts/host/build-root-bases.js createMakerSdk": 2,
       "scripts/host/engine-build-parts.js createMakerSdk": 1,
       "scripts/host/standalone-read.js createAzHttpClient": 1,
@@ -51,11 +38,52 @@
       "scripts/lib/changed-only-flow.js buildModelApp(": 3
     },
     "hostImporters": {
-      "scripts/host/engine-build-host.js <- scripts/build-model-app.js": 1,
-      "scripts/host/ambient-build-host.js <- scripts/build-model-app.js": 1,
-      "scripts/host/ambient-build-host.js <- scripts/host/build-root-bases.js": 1
+      "scripts/host/engine-build-host.js <- scripts/build-model-app.js": 1
     },
-    "ambientRecordings": {}
+    "testSeam": {
+      "scripts/build-model-app.js seamEdges": 2,
+      "scripts/build-model-app.js testSeam": 1
+    },
+    "ambientRecordings": {},
+    "seamUsers": {
+      "scripts/tests/build-bootstrap-today.test.js": 2,
+      "scripts/tests/build-command-ambient.test.js": 2,
+      "scripts/tests/build-command-order.test.js": 2,
+      "scripts/tests/build-entry-cross-route.test.js": 2,
+      "scripts/tests/build-entry-engine.test.js": 2,
+      "scripts/tests/build-halt-settlement.test.js": 2,
+      "scripts/tests/build-host-selection.test.js": 2,
+      "scripts/tests/build-lease-cli.test.js": 2,
+      "scripts/tests/build-model-app.test.js": 2,
+      "scripts/tests/build-page-publication-barrier.test.js": 2,
+      "scripts/tests/build-setup.test.js": 2,
+      "scripts/tests/configuration-build-real-bundle.test.js": 2,
+      "scripts/tests/configuration-create-build-integration.test.js": 2,
+      "scripts/tests/configuration-create-entry-guards.test.js": 2,
+      "scripts/tests/create-rate-limit-answer.test.js": 2,
+      "scripts/tests/create-stable-identities.test.js": 2,
+      "scripts/tests/creates-port.test.js": 2,
+      "scripts/tests/dashboard-lost-create-recovery.test.js": 2,
+      "scripts/tests/dashboard-refused-create.test.js": 2,
+      "scripts/tests/data-stage-root.test.js": 2,
+      "scripts/tests/download-managed-configuration.test.js": 2,
+      "scripts/tests/helpers/build-command-harness.js": 2,
+      "scripts/tests/helpers/configuration-command-child.js": 2,
+      "scripts/tests/helpers/engine-entry-route.js": 1,
+      "scripts/tests/helpers/op-closure-driver.js": 2,
+      "scripts/tests/helpers/ordinary-view-process.js": 1,
+      "scripts/tests/helpers/route-oracle-org.js": 2,
+      "scripts/tests/helpers/route-oracle-recorder.js": 4,
+      "scripts/tests/lost-create-resend.test.js": 2,
+      "scripts/tests/old-route-seam.test.js": 10,
+      "scripts/tests/ordinary-view-proof.test.js": 2,
+      "scripts/tests/output-write-hardening.test.js": 2,
+      "scripts/tests/post-create-lag.test.js": 2,
+      "scripts/tests/stable-view-refused-create.test.js": 2,
+      "scripts/tests/view-key-refusal.test.js": 2,
+      "scripts/tests/workspace-binding.test.js": 2,
+      "scripts/tests/workspace-configuration-memory.test.js": 2
+    }
   },
   "transportOnly": {
     "scripts/add-page-to-solution.js": {

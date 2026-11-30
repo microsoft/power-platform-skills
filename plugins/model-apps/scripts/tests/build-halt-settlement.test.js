@@ -17,6 +17,8 @@ const realSdkBuild = require('../lib/sdk-build.js');
 const realEngineDeps = require('../host/engine-build-deps.js');
 const { entriesOver } = require('../lib/sdk-build-entry.js');
 const { makeRunner, provisionDataModel } = require('../lib/entity-provision.js');
+const { useOldRouteSeam } = require('./helpers/old-route-seam.js');
+useOldRouteSeam('on the engine host its first failure is: a final halt publishes the view an earlier attempt saved and no publish phase published');
 
 const TRANSIENT = 'CustomizationLockException: try again later';
 const TABLE = 'contoso_project';
@@ -50,7 +52,7 @@ async function read(orgOf, apiPath) {
 function settlingDeps(make) {
   return (...args) => {
     const deps = make(...args);
-    if (!deps || deps.route !== 'engine' || typeof deps.settleHalt !== 'function') throw new Error('these engine deps carry no settleHalt: a final halt would end on a TypeError in its place');
+    if (!deps || typeof deps.complete !== 'function' || typeof deps.settleHalt !== 'function') throw new Error('these engine deps carry no settleHalt: a final halt would end on a TypeError in its place');
     return deps;
   };
 }
@@ -202,7 +204,7 @@ test('a final halt leaves a held table\'s owed publish held and says so, and a h
 
 test('engine deps that carry no settleHalt are refused where a test makes them, never left to end a halt on a TypeError', () => {
   const refused = /carry no settleHalt/;
-  assert.throws(() => settlingDeps(() => ({ route: 'engine' }))(), refused);
+  assert.throws(() => settlingDeps(() => ({ complete: async () => {} }))(), refused);
   const { settleHalt, ...without } = realEngineDeps.engineBuildDeps({ withAttempt: () => assert.fail('no lease') }, async () => {}, { opts: { checkCollisions: false } });
   assert.strictEqual(typeof settleHalt, 'function', 'the command\'s own engine deps carry it');
   assert.throws(() => settlingDeps(() => without)(), refused, 'the same deps without it are refused');

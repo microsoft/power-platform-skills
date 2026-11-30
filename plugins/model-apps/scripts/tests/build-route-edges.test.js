@@ -1,6 +1,6 @@
 'use strict';
 // The build route's three lazy entry edges, held two ways. The engine build host (scripts/host/engine-build-host.js) is loaded only by
-// the `engine` callback the build command hands selectBuildHost, and the root's production parts and the build root only by the host's
+// the `engine` callback the build command hands buildHostOf, and the root's production parts and the build root only by the host's
 // own `make`; nothing reads an environment variable or any other knob to choose the route.
 //
 // STATICALLY (helpers/architecture.js checkBuildRouteEdges): each planted variant of a copy of the four real files must fail the lock,
@@ -22,7 +22,7 @@ const { PLUGIN, TARGETS, edgeProblems } = require('./helpers/engine-edges.js');
 const ENTRY = 'scripts/build-model-app.js';
 const SELECTOR = 'scripts/host/build-host-select.js';
 const COPIED = [ENTRY, SELECTOR, TARGETS.host, TARGETS.parts, TARGETS.root];
-const SEL = '  const host = selectBuildHost(input, {';
+const SEL = '  const host = buildHostOf(input, {';
 
 function scratch(t, prefix) {
   const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
@@ -40,7 +40,7 @@ function plugin(t, plant = {}) {
     fs.copyFileSync(path.join(PLUGIN, rel), path.join(root, rel));
   }
   fs.mkdirSync(path.join(root, 'scripts', 'tests', 'helpers'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'scripts', 'tests', 'helpers', 'ambient-build-route.js'), 'module.exports = {};\n');
+  fs.writeFileSync(path.join(root, 'scripts', 'tests', 'helpers', 'old-route-seam.js'), 'module.exports = {};\n');
   for (const [rel, change] of Object.entries(plant)) {
     const at = path.join(root, rel);
     fs.mkdirSync(path.dirname(at), { recursive: true });
@@ -86,12 +86,12 @@ const STATIC_PLANTS = [
   ['an eager require of the host', { [ENTRY]: (text) => once(text, '#!/usr/bin/env node', "#!/usr/bin/env node\nconst eager = require('./host/engine-build-host.js');") }, /scripts\/build-model-app\.js:\d+ requires scripts\/host\/engine-build-host\.js .* outside its one sanctioned site/],
   ['a read of a build-route variable', { 'scripts/plant.js': 'module.exports = () => process.env.POWER_PLATFORM_SKILLS_MODEL_APPS_BUILD_ROUTE;\n' }, /scripts\/plant\.js:1 .*build-route variable/],
   ['a build-route variable by its quoted name', { 'scripts/plant.js': "module.exports = () => process.env['POWER_PLATFORM_SKILLS_MODEL_APPS_BUILD_ROUTE'];\n" }, /scripts\/plant\.js:1 .*build-route variable/],
-  ['a knob read by the selector', { [SELECTOR]: (text) => once(text, "  if (!Object.prototype.hasOwnProperty.call(input, 'host'))", "  if (process.env.LEGACY) return ambient;\n  if (!Object.prototype.hasOwnProperty.call(input, 'host'))") }, /build-host-select\.js:\d+ selectBuildHost reads process/],
+  ['a knob read by the selector', { [SELECTOR]: (text) => once(text, "  if (Object.prototype.hasOwnProperty.call(input, 'host'))", "  if (process.env.LEGACY) return plan();\n  if (Object.prototype.hasOwnProperty.call(input, 'host'))") }, /build-host-select\.js:\d+ buildHostOf reads process/],
   ['a widened eligibility', { [SELECTOR]: (text) => once(text, 'opts.previewPush !== true;', 'opts.previewPush !== true && !opts.legacy;') }, /isEngineApply is not exactly/],
-  ['a production import of a test helper', { 'scripts/plant.js': "module.exports = () => require('./tests/helpers/ambient-build-route.js');\n" }, /scripts\/plant\.js:1 .*test code/],
-  ['a host handed to the selection by the build command itself', { [ENTRY]: (text) => once(text, SEL, `  if (process.env.LEGACY_BUILD) input = { ...input, host: ambientBuildHost };\n${SEL}`) }, /build-model-app\.js:\d+ runBuildCommand does more than read its input before the host is chosen/],
+  ['a production import of a test helper', { 'scripts/plant.js': "module.exports = () => require('./tests/helpers/old-route-seam.js');\n" }, /scripts\/plant\.js:1 .*test code/],
+  ['a host handed to the selection by the build command itself', { [ENTRY]: (text) => once(text, SEL, `  if (process.env.LEGACY_BUILD) input = { ...input, host: legacyHost };\n${SEL}`) }, /build-model-app\.js:\d+ runBuildCommand does more than read its input before the host is chosen/],
   ['an apply turned into a preview before the selection', { [ENTRY]: (text) => once(text, SEL, `  if (process.env.LEGACY_BUILD) opts.previewPush = true;\n${SEL}`) }, /build-model-app\.js:\d+ runBuildCommand does more than read its input before the host is chosen/],
-  ['a host in the input main builds', { [ENTRY]: (text) => once(text, 'runBuildCommand({ ...command, opts:', 'runBuildCommand({ ...command, ...(process.env.LEGACY_BUILD ? { host: ambientBuildHost } : {}), opts:') }, /build-model-app\.js:\d+ the build command's input carries a host/],
+  ['a host in the input main builds', { [ENTRY]: (text) => once(text, 'runBuildCommand({ ...command, opts:', 'runBuildCommand({ ...command, ...(process.env.LEGACY_BUILD ? { host: legacyHost } : {}), opts:') }, /build-model-app\.js:\d+ the build command's input carries a host/],
   ['a host in the command main builds', { [ENTRY]: (text) => once(text, 'const command = { env,', 'const command = { host: process.env.LEGACY_BUILD && undefined, env,') }, /build-model-app\.js:\d+ the build command's input carries a host/],
   ['a require member of the module constructor', { 'scripts/plant.js': `module.exports = () => module.constructor.prototype.require.call(module, ${HOST_PARTS});\n` }, /scripts\/plant\.js:1 .*uses a \.require member/],
   ['the require of the parent module', { 'scripts/plant.js': `module.exports = () => module.parent.require(${HOST_PARTS});\n` }, /scripts\/plant\.js:1 .*uses a \.require member/],
@@ -101,7 +101,8 @@ const STATIC_PLANTS = [
   ['a computed member of the module loader', { 'scripts/plant.js': `const Loader = require('node:module');\nmodule.exports = () => Loader['_lo' + 'ad'](${HOST_PARTS}, module);\n` }, /scripts\/plant\.js:2 .*computed member of the module loader/],
   ['a computed member of module.constructor', { 'scripts/plant.js': `module.exports = () => module.constructor['_lo' + 'ad'](${HOST_PARTS}, module);\n` }, /scripts\/plant\.js:1 .*computed member of the module loader/],
   ['a build-route variable name built from parts', { 'scripts/plant.js': "module.exports = () => process.env[['POWER_PLATFORM_SKILLS_MODEL_APPS', 'BUILD', 'ROUTE'].join('_')];\n" }, /scripts\/plant\.js:1 .*build-route variable/],
-  ['the ambient host named outside its sites', { 'scripts/plant.js': "module.exports = () => require('./host/ambient-build-host.js').ambientBuildHost;\n" }, /scripts\/plant\.js:1 names ambientBuildHost outside/],
+  ['the old route\'s host named in production', { 'scripts/plant.js': "module.exports = (seam) => seam.ambientBuildHost;\n" }, /scripts\/plant\.js:1 names ambientBuildHost: the old route's host is test code/],
+  ['the old route\'s host maker named in production', { [ENTRY]: (text) => once(text, SEL, `  const made = input.makeAmbientBuild;\n${SEL}`) }, /build-model-app\.js:\d+ names makeAmbientBuild: the old route's host is test code/],
 ];
 
 for (const [name, plant, expected] of STATIC_PLANTS) {

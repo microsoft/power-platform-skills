@@ -18,7 +18,7 @@ const { readerFor } = require('../verify-model-app.js');
 const { buildModelApp } = require('../build-model-app.js');
 const { loadCli } = require('./helpers/cli-harness.js');
 const { withPlanHostMakerSdk } = require('./helpers/plan-host-maker-sdk.js');
-const { ambientBuildRequires } = require('./helpers/ambient-build-route.js');
+const { oldRouteSeam } = require('./helpers/old-route-seam.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 const { createSitemapOrg, sitemapXml, APP_UNIQUE: SITEMAP_APP } = require('./helpers/app-sitemap-org.js');
 
@@ -948,7 +948,7 @@ test('a folder at build-log.jsonl is the journal\'s best-effort case, not a refu
         ...require('../lib/entity-provision.js'),
         resolveAuthoringLanguage: async () => 1033,
       },
-      ...ambientBuildRequires(),
+      ...oldRouteSeam('its doubles replace the entry\'s SDK and HTTP client factories, which the engine host does not use'),
     },
   });
   let halted = null;

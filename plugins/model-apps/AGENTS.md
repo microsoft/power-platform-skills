@@ -5927,13 +5927,23 @@ NODE20_BIN=/path/to/node20/bin node scripts/run-tests.js --with-sdk /path/to/sdk
   workflow itself, across ubuntu × windows × macos and Node 20 × 22.
   Keep `POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: "1"` on any new job that could run a
   telemetry-emitting hook or script.
-- **The build route is held by its recordings, not by a comparison.** Node builds and data-stage applies run on the
-  build engine: `scripts/host/build-host-select.js` chooses from the invocation alone and reads no environment variable.
-  A test that drives the ambient host names it to that selector (`scripts/tests/helpers/ambient-build-route.js`; a
-  command-line child gets it through a test-only `--require` preload). Every route-oracle recording is made on the
-  product's own selection and replayed by `node scripts/tests/record-route-oracle.js --check`; the pieces that replay
-  rests on (the recorder's Node peer, its logical clock and jitter supply) and the engine's compat clients and
-  certification read are held on their own in `scripts/tests/engine-route-parts.test.js`.
+- **The build has one route, held by its recordings.** An apply (a build or a data-stage apply) runs on the engine
+  host and a plan or a preview on the plan host: `scripts/host/build-host-select.js` `buildHostOf` chooses from the
+  invocation alone, reads no environment variable and offers no other host. Every route-oracle recording is made on
+  that choice and replayed by `node scripts/tests/record-route-oracle.js --check`; the pieces that replay rests on
+  (the recorder's Node peer, its logical clock and jitter supply) and the engine's compat clients and certification
+  read are held on their own in `scripts/tests/engine-route-parts.test.js`.
+- **The old build construction is a test seam, and the list of its users only shrinks.** The construction the build
+  used before the engine host (`scripts/tests/helpers/old-route-host.js`) is test code. A test whose fakes cannot
+  answer the engine host yet puts its builds on it with `useOldRouteSeam(reason)` or `oldRouteSeam(reason)`
+  (`scripts/tests/helpers/old-route-seam.js`), naming its first failure on the engine host as the reason; a
+  command-line child gets it through the test-only `--require` preload `old-route-seam-preload.js`, and the
+  recorder's set-up builds use that preload too. The product keeps one injection point for it, `seamEdges` in
+  `scripts/build-model-app.js`, reached only by a host that says `testSeam: true`, which no product host does.
+  `scripts/tests/architecture-one-route.test.js` fails if a product module names the old host, a selector or a route
+  choice again, if the injection point grows, or if a test file joins the seam's users
+  (`architecture-baselines/one-route.json`, groups `testSeam` and `seamUsers`). Move a file off the seam when it
+  passes on the engine host, and take it out of the list in the same change.
 - **A test that compares paths must accept the real name of a folder.** The product names an output folder
   by its real path (`fs.realpathSync.native`), which is not always the path the test gave it: `os.tmpdir()` is
   `/var/...` on macOS while its real path is `/private/var/...`, and on Windows CI it can be an 8.3 short name

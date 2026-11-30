@@ -2,7 +2,7 @@
 // `--require`d into a child that runs the build command line, to see which build host the product's own selection chose and whether the
 // process read any build-route environment variable. It is passive: it chooses nothing and hands every answer back unchanged.
 //
-// THE SELECTION. host/build-host-select.js selectBuildHost is wrapped as the module loads, before build-model-app.js destructures it; the
+// THE SELECTION. host/build-host-select.js buildHostOf is wrapped as the module loads, before build-model-app.js destructures it; the
 // wrapper notes whether a host was named and what the real selection chose (or the code it threw).
 //
 // THE READS. process.env is swapped for a view of itself that counts every look-up (get, `in`, descriptor) of a name containing
@@ -36,15 +36,15 @@ const load = Module._load;
 let wrapped = false;
 Module._load = function witnessedLoad(request, parent, isMain) {
   const exported = load.apply(this, arguments);
-  if (wrapped || !exported || typeof exported.selectBuildHost !== 'function') return exported;
+  if (wrapped || !exported || typeof exported.buildHostOf !== 'function') return exported;
   if (fold(Module._resolveFilename(request, parent, isMain)) !== fold(SELECTOR)) return exported;
   wrapped = true;
-  const select = exported.selectBuildHost;
-  exported.selectBuildHost = function witnessedSelect(input, hosts) {
+  const select = exported.buildHostOf;
+  exported.buildHostOf = function witnessedSelect(input, hosts) {
     const named = Object.prototype.hasOwnProperty.call(input, 'host');
     try {
       const host = select.call(this, input, hosts);
-      selections.push({ named, route: host === hosts.ambient ? 'ambient' : 'engine' });
+      selections.push({ named, route: host && host.testSeam === true ? 'seam' : 'engine' });
       return host;
     } catch (error) {
       selections.push({ named, route: { threw: (error && error.code) || null } });

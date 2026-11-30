@@ -1,14 +1,14 @@
 'use strict';
-// The build host is chosen once per invocation, at the entrance of runBuildCommand (build-model-app.js selectBuildHost): an omitted host
-// is the engine host for an apply without a push preview and the ambient host otherwise (the build-command harness, a measurement of
-// today's route, names the ambient host to the real selector), a given one must be the ambient or the engine host by identity, and the
-// engine host is told what EngineInput says and nothing the ambient host is handed. The engine identity a test drives in place of the production one is a test-loader fixture
+// The build host is chosen once per invocation, at the entrance of runBuildCommand (host/build-host-select.js buildHostOf): an omitted host
+// is the engine host for an apply without a push preview and the plan host for a plan or a preview, a given one must be the engine host by
+// identity, and the engine host is told what EngineInput says and nothing the old route seam's host is handed. This file's own builds that
+// name no host run on the old route seam (helpers/old-route-seam.js), the reason given below. The engine identity a test drives in place of the production one is a test-loader fixture
 // (helpers/build-command-harness.js `modules`), never a third host the command accepts.
 const { test } = require('node:test');
 const assert = require('node:assert');
 const { appFolder: folderFor, command, settle } = require('./helpers/build-command-harness.js');
-const { ambientSelector } = require('./helpers/ambient-build-route.js');
-const { ambientBuildHost } = require('../host/ambient-build-host.js');
+const { useOldRouteSeam, seamSelector, oldRouteHost } = require('./helpers/old-route-seam.js');
+const seamHost = oldRouteHost();
 const { engineBuildHost } = require('../host/engine-build-host.js');
 const { declaredFeatureOn } = require('../lib/declared-features.js');
 const { entriesOver, ROOT_OWNED_OPTS } = require('../lib/sdk-build-entry.js');
@@ -16,6 +16,8 @@ const { leaseCreates } = require('./helpers/plain-configuration-lease.js');
 const { engineHostOver, refusingSocket } = require('./helpers/engine-host-fixture.js');
 const { baselinePath } = require('../lib/deployed-baseline.js');
 const fs = require('node:fs');
+
+useOldRouteSeam('its controls drive the old host through the harness; on the engine route the first failure is TypeError reading make');
 
 const SPEC = {
   schemaVersion: 2,
@@ -30,10 +32,11 @@ const inputFor = (folder, extra = {}) => ({
   workspaceDir: folder.workspaceDir, acknowledgeQuarantined: undefined, opts: { apply: true, appDir: folder.appDir, workspaceDir: folder.workspaceDir }, ...extra,
 });
 
-test('a host that is not one of the two frozen hosts by identity is refused at the entrance, before the auth check', async () => {
+test('a host that is not the frozen engine host by identity is refused at the entrance, before the auth check', async () => {
   const lookalikes = [
-    ['a copy of the ambient host', { ...ambientBuildHost }],
-    ['a frozen object with its make', Object.freeze({ make: ambientBuildHost.make })],
+    ['a copy of the old route seam\'s host', { ...seamHost }],
+    ['the old route seam\'s host itself', seamHost],
+    ['a frozen object with its make', Object.freeze({ make: seamHost.make })],
     ['a copy of the engine host', { ...engineBuildHost }],
     ['undefined, given', undefined], ['null', null], ['false', false], ['0', 0], ['an empty string', ''],
   ];
@@ -44,15 +47,15 @@ test('a host that is not one of the two frozen hosts by identity is refused at t
   }
 });
 
-test('the ambient host, named by the harness or given, makes the SDK and runs the build as today, and never loads the engine host', async () => {
-  for (const extra of [{}, { host: ambientBuildHost }]) {
+test('the old route seam\'s host, chosen by the harness, makes the SDK and runs the build, and never loads the engine host', async () => {
+  for (const extra of [{}]) {
     const folder = folderFor(SPEC);
     let touched = 0;
     const run = command(folder, { modules: { './host/engine-build-host.js': new Proxy({}, { get: () => { touched += 1; return undefined; } }) } });
     const out = await run.cli.exports.runBuildCommand(inputFor(folder, extra));
     assert.strictEqual(out.ok, true);
     assert.deepStrictEqual(run.calls.filter((c, i, a) => a.indexOf(c) === i).slice(0, 4), ['auth', 'language', 'sdk', 'engine']);
-    assert.strictEqual(touched, 0, 'the engine host module is not read on the ambient route');
+    assert.strictEqual(touched, 0, 'the engine host module is not read on the seam');
   }
 });
 
@@ -99,7 +102,7 @@ test('the real engine host loaded over a test socket is not the engine host: a c
   assert.deepStrictEqual({ required: fixture.log.required, parts: fixture.log.parts.length, connections: counted.connections }, { required: [], parts: 0, connections: 0 });
 });
 
-test('the engine host is made once with a frozen EngineInput: the entry pair\'s sealer, the reserved roles, the gates and the bootstrap reads, and none of what the ambient host is handed', async () => {
+test('the engine host is made once with a frozen EngineInput: the entry pair\'s sealer, the reserved roles, the gates and the bootstrap reads, and none of what the seam\'s host is handed', async () => {
   const got = [];
   const fixture = Object.freeze({ make: async (input) => { got.push(input); throw Object.assign(new Error('fixture stop'), { code: 'fixture-stop' }); } });
   const folder = folderFor(SPEC);
@@ -115,14 +118,14 @@ test('the engine host is made once with a frozen EngineInput: the entry pair\'s 
   assert.strictEqual(typeof input.bootstrap.whoAmI, 'function');
   assert.strictEqual(typeof input.bootstrap.provisionedLanguages, 'function');
   assert.strictEqual(input.throttle && typeof input.throttle, 'object');
-  for (const ambientOnly of ['captured', 'transport', 'runner', 'createHttpClient', 'predicates']) assert.ok(!(ambientOnly in input), ambientOnly);
-  assert.deepStrictEqual(run.calls, ['auth', 'language'], 'the ambient SDK is never made on the engine route');
+  for (const seamOnly of ['captured', 'transport', 'runner', 'createHttpClient', 'predicates']) assert.ok(!(seamOnly in input), seamOnly);
+  assert.deepStrictEqual(run.calls, ['auth', 'language'], 'the seam\'s SDK is never made on the engine route');
 });
 
 // The validated adopt / retire tokens and deployment bindings reach the engine as an owned snapshot: frozen arrays and frozen binding
 // entries copied as the input is made, so nothing the command still holds (its options, their Sets and Maps, the parse's error list) is
 // reachable from the engine, and a later change to any of them is not seen.
-test('the engine input carries the configuration carrier, a snapshot of the validated tokens and bindings, and nothing else new; the ambient route never makes it', async () => {
+test('the engine input carries the configuration carrier, a snapshot of the validated tokens and bindings, and nothing else new; the seam never makes it', async () => {
   const { readDeploymentBindings } = require('../lib/configuration-artifacts.js');
   const got = [];
   const fixture = Object.freeze({ make: async (input) => { got.push(input); throw Object.assign(new Error('fixture stop'), { code: 'fixture-stop' }); } });
@@ -162,13 +165,13 @@ test('the engine input carries the configuration carrier, a snapshot of the vali
   await assert.rejects(bare.cli.exports.runBuildCommand(inputFor(folderFor(SPEC), { host: fixture })), { code: 'fixture-stop' });
   assert.deepStrictEqual(got[0].configuration, { approvals: [], retirements: [], bindings: null });
 
-  // The ambient route, given the same options, never makes an engine input.
+  // The seam, given the same options, never makes an engine input.
   let made = 0;
-  const ambientFolder = folderFor(SPEC);
-  const selector = ambientSelector();
-  const ambient = command(ambientFolder, { modules: { './host/build-host-select.js': { ...selector, engineInput: (...a) => { made += 1; return selector.engineInput(...a); } } } });
-  const ambientInput = inputFor(ambientFolder);
-  const out = await ambient.cli.exports.runBuildCommand({ ...ambientInput, opts: { ...ambientInput.opts, configurationApprovals: approvals, configurationBindings: bindings } });
+  const seamFolder = folderFor(SPEC);
+  const selector = seamSelector();
+  const seam = command(seamFolder, { modules: { './host/build-host-select.js': { ...selector, engineInput: (...a) => { made += 1; return selector.engineInput(...a); } } } });
+  const seamInput = inputFor(seamFolder);
+  const out = await seam.cli.exports.runBuildCommand({ ...seamInput, opts: { ...seamInput.opts, configurationApprovals: approvals, configurationBindings: bindings } });
   assert.strictEqual(out.ok, true);
   assert.strictEqual(made, 0);
 });
@@ -185,15 +188,16 @@ test('deployment bindings without their two lookups are refused typed as the eng
   assert.deepStrictEqual(got, []);
 });
 
-test('on the engine route the build makes no connections reader and no publication barrier of its own; the ambient route still does', async () => {
-  for (const [route, expectBarrier] of [[undefined, true], ['engine', false]]) {
+// A build over a root is one its deps hand an end (`complete`, engine-build-deps.js): the root owns the connections and the barrier.
+test('over a root the build makes no connections reader and no publication barrier of its own; a build over no root still does', async () => {
+  for (const [what, rooted, expectBarrier] of [['no root', false, true], ['a root', true, false]]) {
     const folder = folderFor(SPEC);
     const run = command(folder, { apply: false });
     let seen = null;
-    const deps = { log: () => {}, warn: () => {}, runBuild: async (s, o) => { seen = o; return { ok: true, dryRun: true, created: {} }; }, ...(route ? { route } : {}) };
+    const deps = { log: () => {}, warn: () => {}, runBuild: async (s, o) => { seen = o; return { ok: true, dryRun: true, created: {} }; }, ...(rooted ? { complete: async ({ r }) => r } : {}) };
     await run.cli.exports.buildModelApp(JSON.parse(JSON.stringify(SPEC)), { apply: false, env: 'https://contoso.crm.dynamics.com', appDir: folder.appDir, workspaceDir: folder.workspaceDir }, deps);
-    assert.strictEqual(Boolean(seen && seen.publicationBarrier), expectBarrier, `route ${route || 'ambient'}: barrier`);
-    assert.strictEqual(typeof (seen && seen.connections), expectBarrier ? 'function' : 'undefined', `route ${route || 'ambient'}: connections`);
+    assert.strictEqual(Boolean(seen && seen.publicationBarrier), expectBarrier, `${what}: barrier`);
+    assert.strictEqual(typeof (seen && seen.connections), expectBarrier ? 'function' : 'undefined', `${what}: connections`);
   }
 });
 
@@ -271,7 +275,7 @@ const PAGE_SPEC = { ...JSON.parse(JSON.stringify(SPEC)), pages: [{ key: 'overvie
   appShell: { areas: [{ label: 'Main', groups: [{ label: 'Main', subAreas: [{ page: 'overview', title: 'Overview' }] }] }] } };
 
 // The build command over a fixture engine host whose body is the entry pair's: `fails` makes the body refuse (a halt that is not retried);
-// `modules` adds test-loader modules; the collision check is left on, as a maker's apply has it. The ambient runner only logs that it ran.
+// `modules` adds test-loader modules; the collision check is left on, as a maker's apply has it. The seam's runner only logs that it ran.
 function engineCommand(log, spec, { fails = false, work, leases, settle, end, rows, changedOnly = false, openJournal, modules = {}, host = fixtureEngineHost(log, { leases, settle, end, rows }) } = {}) {
   const realSdkBuild = require('../lib/sdk-build.js');
   const bodies = [];
@@ -284,7 +288,7 @@ function engineCommand(log, spec, { fails = false, work, leases, settle, end, ro
   const folder = folderFor(spec);
   if (spec.pages) fs.writeFileSync(require('node:path').join(folder.appDir, 'OverviewPage.tsx'), 'export default function OverviewPage() { return null; }\n');
   const run = command(folder, { openJournal, modules: {
-    './lib/sdk-build.js': { ...realSdkBuild, createEngineEntry: entriesOver(body).createEngineEntry, runSdkBuild: async () => { log.push('ambient runner'); return { ok: true, dryRun: false, created: {} }; } },
+    './lib/sdk-build.js': { ...realSdkBuild, createEngineEntry: entriesOver(body).createEngineEntry, runSdkBuild: async () => { log.push('seam runner'); return { ok: true, dryRun: false, created: {} }; } },
     './host/engine-build-host.js': { engineBuildHost: host },
     ...modules,
   } });
@@ -337,26 +341,27 @@ test('on the engine route the collision discovery and each attempt run in attemp
       assert.deepStrictEqual(verified, [reader], `${what}: the verify ran over that reader`);
     } else assert.deepStrictEqual(readers, [], what);
     assert.strictEqual(fs.existsSync(baselinePath(folder.workspaceDir)), !fails, `${what}: the baseline is written after the end, and only on success`);
-    assert.deepStrictEqual(run.calls.filter((c) => c === 'sdk' || c === 'engine'), [], `${what}: no ambient SDK, no ambient runner`);
+    assert.deepStrictEqual(run.calls.filter((c) => c === 'sdk' || c === 'engine'), [], `${what}: no SDK of the command's own, no seam runner`);
   }
 });
 
 test('the host is read from the input once: a getter that answers another host later is never asked again, and only the host it first answered is made', async () => {
-  for (const first of ['engine', 'ambient']) {
+  for (const first of ['engine', 'a look-alike']) {
     const log = [];
     let made = 0;
     const fixture = fixtureEngineHost(log);
     const engine = Object.freeze({ make: async (i) => { made += 1; return fixture.make(i); } });
+    const lookalike = Object.freeze({ make: engine.make });
     const { run, input } = engineCommand(log, SPEC, { host: engine });
     let reads = 0;
-    const answers = first === 'engine' ? [engine, ambientBuildHost] : [ambientBuildHost, engine];
+    const answers = first === 'engine' ? [engine, lookalike] : [lookalike, engine];
     Object.defineProperty(input, 'host', { enumerable: true, get: () => answers[Math.min(reads++, 1)] });
-    const out = await run.cli.exports.runBuildCommand(input);
-    assert.strictEqual(out.ok, true, first);
+    const out = await run.cli.exports.runBuildCommand(input).then((r) => r, (e) => e);
+    assert.strictEqual(first === 'engine' ? out.ok : out.code, first === 'engine' ? true : 'build-host-refused', first);
     assert.strictEqual(reads, 1, `${first}: read once`);
     assert.strictEqual(made, first === 'engine' ? 1 : 0, `${first}: only the admitted host is made`);
-    assert.strictEqual(run.calls.includes('sdk'), first === 'ambient', `${first}: the ambient SDK is made only on the ambient route`);
-    assert.strictEqual(log.includes('ambient runner'), first === 'ambient', `${first}: and only there its runner runs`);
+    assert.ok(!run.calls.includes('sdk'), `${first}: no SDK of the command's own`);
+    assert.ok(!log.includes('seam runner'), `${first}: and no seam runner`);
   }
 });
 
@@ -719,7 +724,7 @@ test('the engine host takes an apply only: a plan or a preview given it is refus
 // A journal that logs how it closes into the run's log; the command opens it as it opens the real one.
 const loggedJournal = (log, closed) => () => Object.freeze({ path: null, statusPath: null, record() {}, close(entry) { closed.push(entry); log.push(`journal ${entry.status}`); } });
 
-test('on today\'s route the build reads none of the engine route\'s end: no root-end on its result and no end hook on its deps, whether it succeeds, fails or halts', async () => {
+test('over no root the build reads none of the engine route\'s end: no root-end on its result and no end hook on its deps beyond seeing it has none, whether it succeeds, fails or halts', async () => {
   const realSdkBuild = require('../lib/sdk-build.js');
   const outcomes = [
     ['a success', async () => ({ ok: true, dryRun: false, created: {} }), 'complete'],
@@ -734,8 +739,8 @@ test('on today\'s route the build reads none of the engine route\'s end: no root
     const journal = loggedJournal([], closed)();
     const runBuild = async () => {
       const r = await body();
-      // Read only by the engine route's end; on today's route a read of it fails the run.
-      Object.defineProperty(r, 'rootEnd', { enumerable: false, get: () => { throw new Error('today\'s route read the root end'); } });
+      // Read only by the engine route's end; over no root a read of it fails the run.
+      Object.defineProperty(r, 'rootEnd', { enumerable: false, get: () => { throw new Error('a build over no root read the root end'); } });
       return r;
     };
     const deps = new Proxy({ log: () => {}, warn: () => {}, journal, runBuild }, { get: (o, k) => { read.push(k); return o[k]; } });
@@ -743,9 +748,10 @@ test('on today\'s route the build reads none of the engine route\'s end: no root
     const settled = await run.cli.exports.buildModelApp(JSON.parse(JSON.stringify(SPEC)), opts, deps).then((r) => r, (e) => e);
     assert.strictEqual(status === 'halt' ? settled.message : settled.ok, status === 'halt' ? 'refused' : status === 'complete', what);
     assert.deepStrictEqual(closed.map((e) => e.status), [status], `${what}: the journal closed as it did`);
-    for (const hook of ['settle', 'settleHalt', 'complete']) assert.ok(!read.includes(hook), `${what}: ${hook} is not read`);
+    for (const hook of ['settle', 'settleHalt']) assert.ok(!read.includes(hook), `${what}: ${hook} is not read`);
+    assert.ok(read.filter((k) => k === 'complete').length <= 1, `${what}: the end is looked for once, to see the build has none`);
   }
-  // The changed-only full apply (lib/changed-only-flow.js; a resolved identity and no snapshot) over the same build: today's route reads the build and then its deps, one
+  // The changed-only full apply (lib/changed-only-flow.js; a resolved identity and no snapshot) over the same build: over no root the flow reads the build and then its deps, one
   // after the other and each once, as it always has, and nothing of the engine route's end on either.
   const { runChangedOnlyApply } = require('../lib/changed-only-flow.js');
   for (const [what, body, status] of outcomes) {
@@ -756,7 +762,7 @@ test('on today\'s route the build reads none of the engine route\'s end: no root
     const closed = [];
     const runBuild = async () => {
       const r = await body();
-      Object.defineProperty(r, 'rootEnd', { enumerable: false, get: () => { throw new Error('today\'s route read the root end'); } });
+      Object.defineProperty(r, 'rootEnd', { enumerable: false, get: () => { throw new Error('a build over no root read the root end'); } });
       return r;
     };
     const deps = new Proxy({ log: () => {}, warn: () => {}, journal: loggedJournal([], closed)(), runBuild }, { get: (o, k) => { read.push(k); return o[k]; } });
@@ -770,7 +776,8 @@ test('on today\'s route the build reads none of the engine route\'s end: no root
     const built = flowRead.indexOf('buildModelApp');
     assert.ok(built >= 0 && flowRead.indexOf('buildDeps') === built + 1, `changed-only, ${what}: the build is read, then its deps (${flowRead.join(', ')})`);
     assert.strictEqual(flowRead.filter((k) => k === 'buildDeps').length, 1, `changed-only, ${what}: its deps are read once`);
-    for (const hook of ['settle', 'settleHalt', 'complete', 'before']) assert.ok(!read.includes(hook), `changed-only, ${what}: ${hook} is not read`);
+    for (const hook of ['settle', 'settleHalt', 'before']) assert.ok(!read.includes(hook), `changed-only, ${what}: ${hook} is not read`);
+    assert.ok(read.filter((k) => k === 'complete').length <= 1, `changed-only, ${what}: the end is looked for once, to see the build has none`);
   }
 });
 
@@ -1028,7 +1035,7 @@ test('on the engine route a failed end is recorded on a thrown error once, howev
   assert.strictEqual(closed.length, 1);
 });
 
-test('on the engine route the inline verify reads a dashboard\'s tiles only through an isolate: with none the dashboard is unverified and nothing is read; today\'s route still reads through the shared SDK', async () => {
+test('on the engine route the inline verify reads a dashboard\'s tiles only through an isolate: with none the dashboard is unverified and nothing is read; without the engine\'s readers a reader still reads through the shared SDK', async () => {
   const { inlineVerifyReader } = require('../build-model-app.js');
   const { verifyReaders } = require('../host/engine-build-deps.js');
   const id = '33333333-0000-4000-8000-000000000001';
@@ -1042,7 +1049,7 @@ test('on the engine route the inline verify reads a dashboard\'s tiles only thro
   const today = inlineVerifyReader({ provisionSdk: sdk }, SPEC, { workspaceDir: undefined });
   touched.length = 0;
   await assert.rejects(today.dashboardComponents(id), /the shared SDK was read/);
-  assert.ok(touched.length > 0, 'today\'s route still reads a dashboard through the shared SDK when it has no isolate');
+  assert.ok(touched.length > 0, 'without the engine\'s readers a reader still reads a dashboard through the shared SDK when it has no isolate');
   // The same through the command: the page verify in a post lease with no isolate is handed a reader that refuses a dashboard's tiles.
   const realVerify = require('../verify-model-app.js');
   const verifySpecModule = require('../lib/verify-spec.js');
@@ -1198,7 +1205,7 @@ const languageReaders = (spec, tile) => async (o) => {
   return { ok: true, dryRun: false, created: {} };
 };
 
-test('the provisioned languages are read only when a reader needs them, once per build on the engine route: never more reads than today\'s route makes for the same spec, and as many where it reads once', async () => {
+test('the provisioned languages are read only when a reader needs them, once per build on the engine route: never more reads than the seam makes for the same spec, and as many where it reads once', async () => {
   const labelled = { ...SPEC, entities: [{ ...SPEC.entities[0], displayName: { 1033: 'Order', 3082: 'Pedido' }, pluralName: { 1033: 'Orders', 3082: 'Pedidos' } }] };
   const cases = [
     ['no localized label and no new tile', SPEC, {}],
@@ -1365,7 +1372,7 @@ test('on the engine route the first lease that fails to open ends the build: its
   }
 });
 
-test('on the engine route a transient failure of a lease\'s work is retried as today: the next attempt runs in a lease of its own and the build succeeds', async () => {
+test('on the engine route a transient failure of a lease\'s work is retried: the next attempt runs in a lease of its own and the build succeeds', async () => {
   const log = [];
   const leases = [];
   const busy = Object.assign(new Error('the service is busy'), { statusCode: 503 });

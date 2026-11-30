@@ -8,7 +8,7 @@
 //            adapter knows it (flushed, proved unsent, or unknown), are recorded (scripts/host/node-transport.js
 //            `evidencedEngineHttp`), each beside the logical send it is one of (`evidence.offers`, bound once to this root).
 //            An adapter that does not report, or does not take that binding, is refused for writes
-//            (WRITE_EVIDENCE_UNREPORTED); nothing falls back to the ambient route. The workflow effect store is required
+//            (WRITE_EVIDENCE_UNREPORTED); nothing falls back to a send outside the root. The workflow effect store is required
 //            (WRITE_STORE_REQUIRED): a write connection is never screened against no effect, as a read session is.
 //   sources  each credential audience has its own source, which names the audience it serves (`sources.dataverse`:
 //            `{ audience: 'dataverse', getToken(origin, options) }`; `sources.powerapps`: `{ audience: 'powerapps', get(url) }`,

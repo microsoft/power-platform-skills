@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./temp-dirs.js');
 const { loadCli } = require('./cli-harness.js');
-const { ambientBuildRequires } = require('./ambient-build-route.js');
+const { seamRequires, seamInUse } = require('./old-route-seam.js');
 const { sha256 } = require('../../lib/hash.js');
 const realEntityProvision = require('../../lib/entity-provision.js');
 const realSdkBuild = require('../../lib/sdk-build.js');
@@ -41,11 +41,11 @@ function appFolder(spec) {
 //   writeBaseline(held)     called as the baseline is written (the real one is written after it); it may throw;
 //   live                    the live identity a --changed-only apply reads for the app (else the real read, which asks the environment);
 //   modules                 further modules the command loads, by the id it requires them with (a test-loader fixture, never a production hook);
-//   ambientRoute            true (the default): the doubles above are the ambient host's, so the command hands its selection the ambient
-//                           host by name (helpers/ambient-build-route.js); false names none, and the selection is made from the invocation
-//                           alone, as a maker's run has it.
+//   oldRouteSeam            true: the build runs on the old route seam (helpers/old-route-seam.js), whose doubles the ones above are;
+//                           false: on the host the invocation chooses, as a maker's run has it. Defaults to whether this test file opted
+//                           into the seam (useOldRouteSeam).
 // `calls` lists, in order, which doubles ran.
-function command(folder, { argv = [], apply = true, auth, language, makeSdk, openJournal, engine, verify, writeBaseline, live, modules = {}, ambientRoute = true } = {}) {
+function command(folder, { argv = [], apply = true, auth, language, makeSdk, openJournal, engine, verify, writeBaseline, live, modules = {}, oldRouteSeam = seamInUse() } = {}) {
   const held = () => fs.existsSync(folder.lock);
   const authCli = loadCli(path.join(SCRIPTS, 'lib', 'dataverse-auth.js'));
   const printed = { at: null, ok: null, heldThen: null, payload: null };
@@ -85,7 +85,7 @@ function command(folder, { argv = [], apply = true, auth, language, makeSdk, ope
     const realJournal = require('../../lib/build-journal.js');
     requires['./lib/build-journal.js'] = { ...realJournal, openJournal: (...a) => { note('journal'); openJournal(held); return realJournal.openJournal(...a); } };
   }
-  if (ambientRoute) Object.assign(requires, ambientBuildRequires());
+  Object.assign(requires, seamRequires(oldRouteSeam));
   // Copied as descriptors, so a module given as a getter is read each time the command requires it (a test can see when that is).
   Object.defineProperties(requires, Object.getOwnPropertyDescriptors(modules));
   const cli = loadCli(path.join(SCRIPTS, 'build-model-app.js'), {

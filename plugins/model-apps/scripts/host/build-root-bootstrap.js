@@ -17,13 +17,13 @@ const ROLE_NAMES = Object.freeze(['commandState', 'translationExport', 'connecti
 const refused = (why) => Object.assign(new Error(`the build was not run on the engine route: ${why}`), { code: BOOTSTRAP_CODES.REFUSED });
 const isObject = (value) => value !== null && typeof value === 'object';
 
-// The engine route takes an apply only, never a plan or a preview (those stay on the ambient route), and the input must carry
+// The engine route takes an apply only, never a plan or a preview (those run on the plan host), and the input must carry
 // what the root uses without filling a default: the sealer, the bootstrap, the workflow mode and the role reservation.
 function admit(input) {
   if (!isObject(input)) throw refused('no input was given');
   if (input.route !== 'engine') throw refused('the input is not an engine input');
   if (input.apply !== true) throw refused('only an apply runs on the engine route');
-  if (input.previewPush !== false) throw refused('a preview runs on the ambient route');
+  if (input.previewPush !== false) throw refused('a preview runs on the plan host');
   if (typeof input.seal !== 'function') throw refused('the input has no sealer');
   const { bootstrap } = input;
   if (!isObject(bootstrap) || typeof bootstrap.whoAmI !== 'function' || typeof bootstrap.provisionedLanguages !== 'function') throw refused('the input has no bootstrap');

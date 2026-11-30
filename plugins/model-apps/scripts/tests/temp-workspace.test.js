@@ -569,7 +569,7 @@ test('no script of the plugin makes a workspace folder by hand: every one goes t
   assert.deepStrictEqual(scriptsMatching(/\btmpdir\s*\(/), ['../hooks/validate-write-safety.js', 'lib/temp-workspace.js', 'regenerate-verified-icons.js', 'run-tests.js', 'smoke-eval.js']);
   const makers = scriptsMatching(/\bmakeTempWorkspace\(/);
   // The download makes no workspace of its own: its read runs on app.read, whose pages go through the host's staging session.
-  for (const script of ['ai-preflight.js', 'host/ambient-build-host.js', 'provision-entities.js', 'provision-solution.js', 'solution-settings.js', 'teardown-model-app.js', 'verify-model-app.js',
+  for (const script of ['ai-preflight.js', 'provision-entities.js', 'provision-solution.js', 'solution-settings.js', 'teardown-model-app.js', 'verify-model-app.js',
     'lib/genpage-sdk.js', 'lib/sdk-first.js', 'lib/throwaway-sdk.js']) {
     assert.ok(makers.includes(script), `${script} makes its workspace through the maker`);
   }

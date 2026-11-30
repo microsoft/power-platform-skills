@@ -340,7 +340,6 @@
       "scripts/genpage-worker-output.js": 3,
       "scripts/genpage.js": 8,
       "scripts/get-lookup-metadata.js": 8,
-      "scripts/host/ambient-build-host.js": 7,
       "scripts/host/app-read-download.js": 8,
       "scripts/host/app-teardown-plan.js": 8,
       "scripts/host/build-create-drivers.js": 0,

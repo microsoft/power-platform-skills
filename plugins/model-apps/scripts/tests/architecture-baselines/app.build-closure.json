@@ -3,7 +3,6 @@
   "lower": "node scripts/tests/helpers/op-closure-baseline.js --lower",
   "executed": [
     "scripts/build-model-app.js",
-    "scripts/host/ambient-build-host.js",
     "scripts/host/build-host-select.js",
     "scripts/host/node/workspace-upgrade.js",
     "scripts/lib/app-operation-lease.js",
@@ -64,7 +63,6 @@
     "scripts/verify-model-app.js"
   ],
   "constants": [
-    "scripts/host/ambient-build-host.js",
     "scripts/host/engine-build-deps.js",
     "scripts/lib/changed-only-flow.js",
     "scripts/lib/command-state-read.js",

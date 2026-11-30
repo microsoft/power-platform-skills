@@ -7,7 +7,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { loadCli } = require('./cli-harness.js');
-const { ambientBuildRequires } = require('./ambient-build-route.js');
+const { seamRequires } = require('./old-route-seam.js');
 
 const SCRIPTS = path.join(__dirname, '..', '..');
 const realHttp = require(path.join(SCRIPTS, 'lib', 'sdk-http-client.js'));
@@ -39,8 +39,9 @@ async function runEntry(script, { argv, request, requires = {}, env = {}, auth: 
       './lib/dataverse-auth.js': { ...auth.exports, ...authOverrides },
       './host/node-transport.js': { nodeTransport: () => ({ request }), processSocket: unsuppliedSocket },
       './lib/sdk-http-client.js': { ...realHttp, createAzHttpClient: (environment, options = {}) => realHttp.createAzHttpClient(environment, { ...options, getToken: () => TOKEN, sleep: async () => {} }) },
-      // The socket and client above are the ambient host's edges, so the build command's selection is made on that route.
-      ...(script === 'build-model-app.js' ? ambientBuildRequires() : {}),
+      // The build runs on the host its invocation chooses, or on the old route seam when the test file opted into it (or the caller's
+      // `requires` put it there: helpers/old-route-seam.js oldRouteSeam).
+      ...(script === 'build-model-app.js' ? seamRequires() : {}),
       ...requires,
     },
   });

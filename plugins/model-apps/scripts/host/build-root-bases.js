@@ -1,7 +1,7 @@
 'use strict';
 
 // The Node host's SDK bases for the build root (build-root.js, its `bases` part): the two SDK instances a build works through,
-// made exactly as the command's ambient construction makes them (ambient-build-host.js makeSdk) — the solution one over a
+// made as the plugin has always made them — the solution one over a
 // throwaway workspace and with the solution's header, the header-less provision one over the app folder's workspace and
 // recovering a lost create's answer — but over the root's Dataverse session, each told how to read a run client's call entry.
 // They are made without the theme read policy: on this route theme reads go through the theme port, not the SDK's own guard.
@@ -14,7 +14,7 @@ const { makeTempWorkspace, sdkWorkspace } = require('../lib/temp-workspace.js');
 const { workspaceBindingError } = require('../lib/workspace-binding.js');
 const { usesConfiguration } = require('../lib/configuration-artifacts.js');
 const { callEntryOf } = require('../../engine/context/scope-lineage.js');
-const { assertWorkspaceDir } = require('./ambient-build-host.js');
+const { assertWorkspaceDir } = require('../lib/safe-fs.js');
 const workspaceUpgrade = require('./node/workspace-upgrade.js');
 
 /**

@@ -6,7 +6,7 @@ const path = require('node:path');
 const { loadCli } = require('./cli-harness.js');
 const { makeTempDir } = require('./temp-dirs.js');
 const { TOKEN } = require('./reach-cli.js');
-const { ambientBuildRequires } = require('./ambient-build-route.js');
+const { seamRequires } = require('./old-route-seam.js');
 const http = require('../../lib/sdk-http-client.js');
 const createClient = http.createAzHttpClient;
 
@@ -24,8 +24,8 @@ function watch(t, owner, member, before, after = () => {}) {
   });
 }
 
-// `script`'s command over the ambient host's captured client, socket and auth doubles; the build command's selection is made on the ambient
-// route (helpers/ambient-build-route.js), the route those doubles are the edges of.
+// `script`'s command over captured client, socket and auth doubles. The build command runs on the host its invocation chooses, or on the
+// old route seam when the test file opted into it (helpers/old-route-seam.js useOldRouteSeam).
 function command(script, { org, argv, trace, request: onRequest, requires = {}, authVerdict = () => ({ ok: true }) }) {
   const request = async (req) => {
     const endpoint = wirePath(req);
@@ -61,7 +61,7 @@ function command(script, { org, argv, trace, request: onRequest, requires = {}, 
           return { status: answer.statusCode, data: JSON.parse(answer.body) };
         },
       },
-      ...(script === 'build-model-app.js' ? ambientBuildRequires() : {}),
+      ...(script === 'build-model-app.js' ? seamRequires() : {}),
       ...requires,
     },
   });

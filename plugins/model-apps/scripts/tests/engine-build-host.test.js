@@ -52,7 +52,7 @@ async function makeTraced(host, input, trace, ...extra) {
 }
 
 test('the engine host looks only at the environment\'s own data slot, makes the production parts once over it, and hands the same input to one production root, whose admission reads first', async () => {
-  for (const [what, change, why] of [['a plan', { apply: false }, /only an apply runs on the engine route/], ['a preview', { previewPush: true }, /a preview runs on the ambient route/], ['another route', { route: 'ambient' }, /not an engine input/]]) {
+  for (const [what, change, why] of [['a plan', { apply: false }, /only an apply runs on the engine route/], ['a preview', { previewPush: true }, /a preview runs on the plan host/], ['another route', { route: 'plan' }, /not an engine input/]]) {
     const trace = [];
     const counts = { bootstrap: 0 };
     const { socket, counted } = refusingSocket();
@@ -139,7 +139,7 @@ test('the build command runs its real body on the production root over the socke
     const outcome = await result.then((r) => r, (error) => ({ thrown: error }));
     if (fails) assert.match(String(outcome.thrown && outcome.thrown.message), /refused here/, what);
     else assert.strictEqual(outcome.ok, true, `${what}: ${JSON.stringify(outcome).slice(0, 400)}`);
-    assert.ok(!run.calls.includes('sdk'), `${what}: the ambient SDK was never made (${run.calls})`);
+    assert.ok(!run.calls.includes('sdk'), `${what}: the command's own SDK was never made (${run.calls})`);
     assert.deepStrictEqual(route.signIn, ['auth', 'WhoAmI'], `${what}: the sign-in check's one WhoAmI, on the command's own request`);
     assert.strictEqual(route.ambientSockets.attempts, 0, `${what}: nothing was sent on Node's global agent`);
     assert.ok(route.wire.length > 0 && route.wire.every((w) => w.url.startsWith(`${ENVIRONMENT}/`) && !/WhoAmI/.test(w.url)), `${what}: every request went to the environment, none for the identity`);

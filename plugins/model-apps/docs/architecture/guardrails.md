@@ -991,15 +991,16 @@ The dashboard create receipt and the publish permit have an explicit form
 `build-model-app.js --apply` (the write root `scripts/host/build-root.js` makes from the parts of
 `scripts/host/build-write-parts.js`, which carry the dispatch kit) and `teardown-model-app.js --apply`
 (`scripts/host/teardown-apply.js`) both write through `engine/gates/write-root.js`, whose gate run engages the
-facets. The ambient route (`scripts/lib/publication-barrier.js` and the attempt send observer) stays beside it
-for what does not apply: a plan, a preview, and the scripts that make no write root.
+facets. The in-process barrier (`scripts/lib/publication-barrier.js` and the attempt send observer) stays beside it
+for what does not apply: a plan, a preview, and the scripts that make no write root. A build's apply has no other path:
+it runs on the engine host alone (`scripts/host/build-host-select.js`).
 
 Because a caller sends through the facets, `engine/tests/gate-dispatch.test.js` must list no known gap. A gap
 there would be a test named `known gap: …`, asserting a wrong result, its comment stating the right one. The
 list is empty (its ceiling 0, never raised): an opening found later is closed, not listed.
 
-One difference from the ambient route is declared, for a build's apply and a teardown's alike: a `PublishXml` that
-names a held table beside an unheld one is refused unsent (`gate-scope-refused`), where the ambient route sends it
+One difference from the in-process barrier is declared, for a build's apply and a teardown's alike: a `PublishXml` that
+names a held table beside an unheld one is refused unsent (`gate-scope-refused`), where the in-process barrier sends it
 without the held table. The session prepares its call before the barrier screens it, and a prepared call is not
 trimmed (`engine/gates/final-leave.js`; `engine/tests/decided-dispatch.test.js`). It is a backstop, not a path: a
 build asks the barrier per table before it records a publish and again before it sends one, and its managed

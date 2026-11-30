@@ -1,7 +1,7 @@
 'use strict';
 // One table publish per proved obligation, on the real build entry over the route oracle's loopback organisation
-// (helpers/route-oracle-org.js), on both build routes: the old apply (the ambient host, named by helpers/ambient-route-preload.js)
-// and the engine route (the product's own selection, which helpers/engine-route-preload.js only witnesses). Each run is answered live
+// (helpers/route-oracle-org.js), on the build's one route: the product's own selection, which helpers/engine-route-preload.js only
+// witnesses. Each run is answered live
 // from the committed build scenarios, never replayed, so what it sends is what this tree sends now.
 //
 // A table publish (PublishXml) ships everything saved on its table. Two places used to send the same managed table publish twice with
@@ -27,8 +27,8 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 
 const SCENARIOS = path.join(__dirname, 'fixtures', 'route-oracle', 'build', 'scenarios.js');
 const PRELOAD = path.join(__dirname, 'helpers', 'engine-route-preload.js');
-// Each route as the recorder runs it: `buildRoute` 'ambient' names the old apply's host, null leaves the selection to the product.
-const ROUTES = [['the old apply', { buildRoute: 'ambient', preloads: [] }], ['the engine route', { buildRoute: null, preloads: [PRELOAD] }]];
+// The route as the recorder runs it: `buildRoute` null leaves the selection to the product.
+const ROUTES = [['the engine route', { buildRoute: null, preloads: [PRELOAD] }]];
 const skip = recordingsSkip('route-oracle');
 const PROJECT_XML = '<importexportxml><entities><entity>contoso_project</entity></entities></importexportxml>';
 
@@ -619,7 +619,7 @@ test('with no client to post a table publish with, a table withheld for a pendin
 });
 
 // A hold on one table while other tables are owed a publish. The engine's write route refuses, unsent, a PublishXml that names a
-// held table beside an unheld one (the barrier's trim cannot reach a call already prepared), where the older route sent the rest.
+// held table beside an unheld one (the barrier's trim cannot reach a call already prepared).
 // That refusal is only a backstop because the build never composes such a request: each publish it owes is asked of the barrier
 // per table before it is recorded and again before it is sent, and the managed publisher publishes one table per request.
 test('under a hold the build composes no publish naming the held table beside another: the held table is left out by the build\u2019s own ask, each other table is still published, and nothing is cut when sent', async () => {

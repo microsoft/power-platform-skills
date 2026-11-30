@@ -147,6 +147,6 @@ test('the write parts load no teardown root, test kit or ambient build host', ()
   const run = spawnSync(process.execPath, ['-e', probe], { encoding: 'utf8' });
   assert.equal(run.status, 0, run.stderr);
   const loaded = JSON.parse(run.stdout).map((file) => path.relative(path.resolve(__dirname, '..', '..'), file).split(path.sep).join('/'));
-  const refused = loaded.filter((file) => /^(scripts|engine)\/tests\/|\/teardown-(apply|root)\.js$|ambient-build-host\.js$/.test(file));
+  const refused = loaded.filter((file) => /^(scripts|engine)\/tests\/|\/teardown-(apply|root)\.js$/.test(file));
   assert.deepEqual(refused, []);
 });

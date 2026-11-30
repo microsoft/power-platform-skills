@@ -22,6 +22,8 @@ const { makeRunner, provisionDataModel, provisionSolution, BuildHalt } = require
 const { serviceCodeOf, retryPolicyFor } = require('../lib/retry-policy.js');
 const { isTransientHalt, buildModelApp } = require('../build-model-app.js');
 const { appFolder, command, settle } = require('./helpers/build-command-harness.js');
+const { useOldRouteSeam } = require('./helpers/old-route-seam.js');
+useOldRouteSeam('on the engine host its first failure is: a refusal the check ran out on says the build may be run again only in the halt the command prints after its build ...');
 
 const SOLUTION = 'ContosoLag';
 // A token long enough for the client's scrubber, never sent anywhere: the transport is the fake.
