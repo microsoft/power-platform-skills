@@ -1631,19 +1631,23 @@ test('REAL BUNDLE + plugin HTTP client: the switched-off answer to a create the 
   assert.deepStrictEqual(r.phasesRun.filter((p) => p !== 'business-rules'), [], 'no later phase runs');
 });
 
-test('REAL BUNDLE + plugin HTTP client: a 503 sent again and then refused is NOT the gate — the build halts and nothing is called a limit', async () => {
+// The SDK that answers typed push outcomes reads a 503 to its write as an outcome it cannot know and never sends that write again
+// (engine/transport/answer-evidence.js writesOnce), so the refusal a second send would have met is never asked for. The 503 alone
+// must still not read as the gate's refusal: the first send may have run.
+test('REAL BUNDLE + plugin HTTP client: a 503 is NOT the gate — it is sent once, the build halts and nothing is called a limit', async () => {
   const r = await buildThroughAdapter((n) => (n === 1 ? GATEWAY_ANSWER : REFUSED_ANSWER));
   assert.ok(r.err, 'the build halts, as it did before the gate existed');
   assert.match(r.err.message, /business-rules failed/);
-  assert.strictEqual(r.memberPosts.length, 2, 'the client sent it twice: the first send may have run');
+  assert.strictEqual(r.memberPosts.length, 1, 'a write whose outcome is unknown is not sent again');
   assert.strictEqual(r.warnings.some((w) => /NOT created|platform limit/.test(w)), false, 'no claim that nothing was created');
   assert.strictEqual(r.events.some((e) => e.phase === 'business-rules' && e.status === 'skip'), false);
   assert.deepStrictEqual(r.phasesRun.filter((p) => p !== 'business-rules'), [], 'no later phase runs');
 });
 
-test('REAL BUNDLE + plugin HTTP client: a send that got no answer, sent again and then refused, is NOT the gate either', async () => {
+test('REAL BUNDLE + plugin HTTP client: a send that got no answer is NOT the gate either, and is not sent again', async () => {
   const r = await buildThroughAdapter((n) => (n === 1 ? { error: 'socket hang up', code: 'ECONNRESET' } : REFUSED_ANSWER));
   assert.ok(r.err);
+  assert.strictEqual(r.memberPosts.length, 1);
   assert.strictEqual(r.warnings.some((w) => /NOT created/.test(w)), false);
 });
 
