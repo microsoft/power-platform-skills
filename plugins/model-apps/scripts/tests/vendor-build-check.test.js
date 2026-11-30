@@ -211,6 +211,26 @@ test('build.js refuses a check or an out folder without --v2, a commit without -
   assert.match(climbs.stderr, /with --commit, packages\/\.\.\/\.\.\/outside\.ts must be a path in the checkout/);
 });
 
+// A check compares the build with the committed files; one written over them first would compare the candidate with itself, so a
+// drifted bundle would read "identical". The committed folders are refused by identity, not by spelling: a path that climbs back
+// into them, or a link (a junction on Windows, which needs no privilege) that points at them, is the same folder.
+test('build.js --check refuses an --out folder that is the committed vendor folder or the code table\'s, under any alias', (t) => {
+  const sdk = makeTempDir('vendor-check-out-');
+  const vendor = path.join(__dirname, '..', 'vendor');
+  const codes = path.dirname(require('../_vendor-build/build-v2.js').CODES_TABLE);
+  const link = path.join(sdk, 'alias');
+  fs.symlinkSync(vendor, link, 'junction');
+  // Remove the link itself before the scratch folder goes, so no cleanup can ever reach through it into the committed folder.
+  t.after(() => fs.unlinkSync(link));
+  const before = fs.readdirSync(vendor).map((n) => [n, fs.statSync(path.join(vendor, n)).mtimeMs]);
+  for (const out of [vendor, path.join(vendor, '..', 'vendor'), link, codes]) {
+    const r = node([path.join(BUILD_DIR, 'build.js'), '--sdk', sdk, '--v2', '--check', '--out', out]);
+    assert.equal(r.status, 2, `${out}: ${r.stderr}`);
+    assert.match(r.stderr, /REFUSING: --check compares with the committed files in .*; --out must name another folder/, out);
+  }
+  assert.deepEqual(fs.readdirSync(vendor).map((n) => [n, fs.statSync(path.join(vendor, n)).mtimeMs]), before, 'nothing committed was written');
+});
+
 test('sdk-codes --check refuses a table or catalog path outside the checkout before taking anything out of git', () => {
   const { root, first } = monorepo();
   for (const [flag, value] of [['--table', '../outside.ts'], ['--catalog', 'packages/../../outside'], ['--table', path.join(path.dirname(root), 'x.ts')]]) {

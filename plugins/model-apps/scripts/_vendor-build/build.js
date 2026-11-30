@@ -61,7 +61,7 @@ const argAdapterPrivateCopies = argValues('--adapter-private-copy');
 //   --commit <commit>  build the commit's own sources, taken out of git into a scratch folder (sdk-at-commit.js), whatever the
 //                      checkout is on; the checkout is only read. Needs --from-src: a commit holds sources, not a built lib/.
 //   --out <dir>        write the three files, PROVENANCE.v2.json and the code table there instead of vendor/ and the evals tree
-//   --check            build into a scratch folder (or --out) and compare with the committed files (build-v2.js checkDifferences):
+//   --check            build into a scratch folder (or --out, which may not be a committed folder) and compare with the committed files (build-v2.js checkDifferences):
 //                      exit 0 when they are reproduced, 1 when anything differs; nothing in the repository is written
 const CHECK = process.argv.includes('--check');
 const argOut = argValues('--out')[0] || null;
@@ -70,6 +70,21 @@ if ((CHECK || argOut) && !V2) {
   makeWritesBlocking(process.stdout, process.stderr);
   console.error('REFUSING: --check and --out build the v2 files; add --v2.');
   process.exit(2);
+}
+// A check writes its build into --out and then reads the committed files to compare (build-v2.js run): an --out that IS a committed
+// folder would be overwritten first, and a drifted bundle would then compare equal to itself. Folders are compared by identity (device
+// and inode, which Windows reports as its file index), so a `..` spelling, a different letter case or a symlink/junction to the
+// committed folder is refused as well. An --out that does not exist yet cannot be one of them.
+if (CHECK && argOut) {
+  const { CODES_TABLE } = require('./build-v2.js');
+  const identity = (dir) => { try { const s = fs.statSync(dir, { bigint: true }); return `${s.dev}:${s.ino}`; } catch { return null; } };
+  const out = identity(path.resolve(argOut));
+  const committed = [path.resolve(__dirname, '../vendor'), path.dirname(CODES_TABLE)].find((dir) => out !== null && identity(dir) === out);
+  if (committed) {
+    makeWritesBlocking(process.stdout, process.stderr);
+    console.error(`REFUSING: --check compares with the committed files in ${committed}; --out must name another folder (or leave it out for a scratch folder).`);
+    process.exit(2);
+  }
 }
 if (argCommit && !FROM_SRC) {
   makeWritesBlocking(process.stdout, process.stderr);
