@@ -27,7 +27,9 @@
 //   primitives       cross as themselves (strings, numbers, booleans, bigints, symbols, undefined, null).
 //   plain objects    a proxy; property reads, writes, `in`, deletion, own keys and descriptors act on the real object
 //                    and bring each answer across. Identity is stable (the same object gives the same proxy) and is
-//                    restored on the way back (`toOuter(toInner(x)) === x`).
+//                    restored on the way back (`toOuter(toInner(x)) === x`). Its prototype, when it is Node's or an
+//                    outer realm's Object.prototype, is answered as the engine realm's Object.prototype (so the engine's
+//                    plain-data checks hold); inherited members are still read on the real object.
 //   functions        a callable proxy. The receiver is kept: `o.f()` runs f with `this` the real `o`. Arguments and
 //                    results cross (an engine callback is an outward proxy, so the SDK may call it, re-entrantly, at any
 //                    time later); a function returned later is a proxy like any other. `new` works.
@@ -47,9 +49,10 @@
 //   Promise          a promise is a thenable proxy: `await` and `.then` work; `instanceof Promise` is false and the
 //                    engine realm's Promise statics do not recognize it as theirs.
 //   Error            `instanceof Error` is false for an SDK error (its prototype is the SDK realm's, behind a proxy).
-//   Array            `Array.isArray` is true, `instanceof Array` is false; `constructor` answers the engine realm's Array
+//   Array            `Array.isArray` is true, and so is `instanceof Array`: a plain array's prototype is answered as the
+//                    engine realm's Array.prototype, as a plain object's is. `constructor` answers the engine realm's Array
 //                    (the species the engine's own built-ins ask for) and is not reported as an own property. The array's
-//                    own methods are the SDK realm's, so `a.map(…)` returns an SDK array (a proxy).
+//                    methods are still read on the real array, so `a.map(…)` returns an SDK array (a proxy).
 //   other typed arrays, ArrayBuffer, DataView, Map, Set, Date, RegExp: plain proxies without their internal slots —
 //                    `ArrayBuffer.isView`, `Map.prototype.get.call`, … reject them. Pass bytes as a Uint8Array.
 //   freezing         an inward proxy cannot be frozen or made non-extensible (preventExtensions answers false), and it
@@ -66,6 +69,7 @@ const KIT = `(function () {
     target: (kind) => (kind === 'function' ? function () {} : kind === 'array' ? [] : {}),
     proxy: (target, handler) => new Proxy(target, handler),
     Array,
+    plainPrototypes: [Object.prototype, Array.prototype],
     bytes: (source) => new Uint8Array(source),
     error: ((E) => (message) => new E(message))(TypeError),
   };
@@ -91,6 +95,8 @@ const copyOf = (bytes) => Array.from(new Uint8Array(Reflect.apply(bufferOf, byte
 const isObject = (v) => (typeof v === 'object' && v !== null) || typeof v === 'function';
 const kindOf = (v) => (typeof v === 'function' ? 'function' : Array.isArray(v) ? 'array' : 'object');
 const NODE_KIT = vm.runInThisContext(KIT, { filename: KIT_FILE })();
+// A realm's two plain-data prototypes, read in that realm (its global need not still have `Object` or `Array`).
+const PLAIN_PROTOTYPES = '[Reflect.getPrototypeOf({}), Reflect.getPrototypeOf([])]';
 
 /**
  * @param {{ inner: object, outer?: object[] }} options  `inner`: the engine's realm (createStrictRealm, mode 'throw');
@@ -102,6 +108,14 @@ function createBridge({ inner, outer = [] }) {
   for (const realm of outer) realm.register(__filename, 'bridge');
   const innerKit = inner.evaluate(KIT, { filename: KIT_FILE, owner: 'bridge' })();
   const makers = new Set([...vm.runInThisContext(MAKERS), eval, ...outer.flatMap((realm) => [...vm.runInContext(MAKERS, realm.context)])]);
+  // Plain data keeps its brand across: an outer realm's Object.prototype / Array.prototype is answered, to the engine, as
+  // the engine realm's own. A host that marshals the SDK's answers hands the engine plain data of its own realm (the hosting
+  // contract's realm rule), and the engine's readers check for exactly that (engine/compat/push-result-reading.js ownData
+  // refuses an object whose prototype is not the engine's Object.prototype, or null) — so a membrane that answered the
+  // outer prototype would make every typed SDK answer "not plain data". The mapping is of the prototype only: reads still
+  // act on the real object, so an inherited member (`o.hasOwnProperty`, `a.map`) is still the outer realm's, crossed.
+  const plainPrototype = new Map([vm.runInThisContext(PLAIN_PROTOTYPES), ...outer.map((realm) => vm.runInContext(PLAIN_PROTOTYPES, realm.context))]
+    .flatMap(([object, array]) => [[object, innerKit.plainPrototypes[0]], [array, innerKit.plainPrototypes[1]]]));
 
   const inward = new WeakMap(); // outer value → its engine-realm proxy
   const outward = new WeakMap(); // engine value → its outer proxy
@@ -202,7 +216,10 @@ function createBridge({ inner, outer = [] }) {
         for (const f of ['writable', 'enumerable', 'configurable']) if (Object.hasOwn(d, f)) out[f] = d[f];
         return plain(() => Reflect.defineProperty(real, key, out)) && (d.configurable !== false || Reflect.defineProperty(t, key, d));
       },
-      getPrototypeOf() { return across(() => Reflect.getPrototypeOf(real)); },
+      getPrototypeOf() {
+        const proto = plain(() => Reflect.getPrototypeOf(real));
+        return guarded && plainPrototype.has(proto) ? plainPrototype.get(proto) : bring(proto, 'a value');
+      },
       setPrototypeOf(t, proto) { const p = send(proto, 'a prototype'); return plain(() => Reflect.setPrototypeOf(real, p)); },
       isExtensible(t) { return Reflect.isExtensible(t); },
       preventExtensions() { return false; },
