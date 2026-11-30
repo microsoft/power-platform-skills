@@ -60,6 +60,11 @@ test('an entry kept on the built-in socket is one PCF still ships byte for byte,
   }
 });
 
+// The Node socket's composers (host/node-transport.js): nodeTransport(env), handed to the clients an entry script makes, or
+// processSocket(), the process socket handed to the engine's root, which makes the run's one client over it (teardown-model-app.js
+// --apply, the engine route only).
+const COMPOSERS = new Set(['nodeTransport', 'processSocket']);
+
 test('every recorded entry script that makes a Dataverse client composes the Node socket itself', () => {
   const missing = [];
   for (const name of recordedEntries().all) {
@@ -70,12 +75,12 @@ test('every recorded entry script that makes a Dataverse client composes the Nod
     // composer (connector.js) — a dead import composes nothing. Whether what it makes reaches every client is the dispatch spy's to
     // show, below.
     const tokens = arch.tokenize(src);
-    const at = tokens.flatMap((t, i) => (t.type === 'name' && t.value === 'nodeTransport' ? [i] : []));
+    const at = tokens.flatMap((t, i) => (t.type === 'name' && COMPOSERS.has(t.value) ? [i] : []));
     const used = at.length > 1 || at.some((i) => tokens[i + 1] && tokens[i + 1].value === '(');
     const composes = used && arch.scanSource(src).requires.some((r) => /^\.\/host\/node-transport(\.js)?$/.test(r.spec));
     if (!composes) missing.push(`scripts/${name}.js`);
   }
-  assert.deepEqual(missing, [], 'require ./host/node-transport.js and hand nodeTransport(env) to the clients the script makes');
+  assert.deepEqual(missing, [], 'require ./host/node-transport.js and hand nodeTransport(env) to the clients the script makes (or processSocket() to the engine root)');
 });
 
 // ---- What an entry script actually sends on: real child processes, a dispatch spy (helpers/socket-spy-preload.js) --------------

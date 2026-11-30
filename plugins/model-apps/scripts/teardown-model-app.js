@@ -243,12 +243,13 @@ function runOnEngine(host) {
   return new Promise((resolve) => { resolve(require('./host/injected-socket.js').takeSocket(host)); }).then((taken) => runEntry(taken));
 }
 
-// The engine route's SDK, made over the run's client in a throwaway folder; `keep` is told the folder first, so the owner retires
-// it whatever happens next (lib/teardown-apply-end.js applyOnEngine).
+// The engine route's SDK in a throwaway folder: a failed construction (it builds the filesystem adapter) removes the folder quietly,
+// so its own error is the one emitted; a made one's folder goes to `keep`, retired by the owner (lib/teardown-apply-end.js applyOnEngine).
 function sdkOver(env, client, keep) {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('./lib/maker-sdk.js');
-  const sdkTempDir = makeTempWorkspace('teardown-');
-  return keep(sdkWorkspace(sdkTempDir)).holdSdk(createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(sdkTempDir), instanceUrl: env, httpClient: client }));
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('./lib/maker-sdk.js'), sdkTempDir = makeTempWorkspace('teardown-'), workspace = sdkWorkspace(sdkTempDir);
+  let sdk;
+  try { sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(sdkTempDir), instanceUrl: env, httpClient: client }); } catch (error) { workspace.cleanup({ quietly: true }); throw error; }
+  return keep(workspace).holdSdk(sdk);
 }
 
 // The --clear-workspace step (lib/teardown-apply-end.js), with the entry's own collaborators.
