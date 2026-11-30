@@ -14,6 +14,13 @@ Capabilities supplied by this host: `files`, `environment`, `external`, `browser
 | `app.read` | Read a deployed model-driven app back into an App Spec, and publish it with its page tree into the output folder. | no | the host's ports, given with each call |
 | `app.teardown.plan` | Preview a teardown: list what removing an App Spec's app would delete, reading the environment and changing nothing. | no | the host's ports, given with each call |
 
+Decided by this profile but not callable through the engine (a host runs them through a writer of its own; a call is refused `OPERATION_NOT_CALLABLE`):
+
+- `app.build` — on: policy only: the command line's build (scripts/build-model-app.js) runs it, not an engine operation; a call to the engine is refused OPERATION_NOT_CALLABLE
+- `app.teardown` — on: policy only: the command line's teardown (scripts/teardown-model-app.js --apply) runs it, not an engine operation; a call to the engine is refused OPERATION_NOT_CALLABLE
+- `data.plan` — on: policy only: the command line's build runs it (--stage data, as a dry run), not an engine operation; a call to the engine is refused OPERATION_NOT_CALLABLE
+- `data.add` — on: policy only: the command line's build runs it (--stage data), not an engine operation; a call to the engine is refused OPERATION_NOT_CALLABLE
+
 ## `spec.validate`
 
 Check an App Spec against the schema and deploy rules, without touching an environment.

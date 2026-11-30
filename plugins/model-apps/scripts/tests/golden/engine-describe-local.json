@@ -438,5 +438,27 @@
       "key": "commands.managed",
       "summary": "managed command bars (keyed commands)"
     }
+  ],
+  "policyOnly": [
+    {
+      "id": "app.build",
+      "cell": "on",
+      "reason": "policy only: the command line's build (scripts/build-model-app.js) runs it, not an engine operation; a call to the engine is refused OPERATION_NOT_CALLABLE"
+    },
+    {
+      "id": "app.teardown",
+      "cell": "on",
+      "reason": "policy only: the command line's teardown (scripts/teardown-model-app.js --apply) runs it, not an engine operation; a call to the engine is refused OPERATION_NOT_CALLABLE"
+    },
+    {
+      "id": "data.plan",
+      "cell": "on",
+      "reason": "policy only: the command line's build runs it (--stage data, as a dry run), not an engine operation; a call to the engine is refused OPERATION_NOT_CALLABLE"
+    },
+    {
+      "id": "data.add",
+      "cell": "on",
+      "reason": "policy only: the command line's build runs it (--stage data), not an engine operation; a call to the engine is refused OPERATION_NOT_CALLABLE"
+    }
   ]
 }
