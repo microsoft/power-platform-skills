@@ -270,6 +270,7 @@ test('the scan sees a raw send, read or write planted outside the guard, and a h
   assert.deepStrictEqual(plant("await sdk.dataverse.get('x');"), ['sdk.dataverse.get(…)']);
   assert.deepStrictEqual(plant('completePageDeletions(opts.workspaceDir, spec, [], opts.env);'), ['completePageDeletions']);
   assert.deepStrictEqual(plant("await guard.handler('view').del(sdk, {});"), ['.del(…)']);
+  assert.deepStrictEqual(plant('await GUARDED_HANDLERS.view.del(sdk, {});'), ['.del(…)']);
   assert.deepStrictEqual(plant('const later = settleDeferredResetPublishes;'), ['settleDeferredResetPublishes']);
   assert.deepStrictEqual(plant('await sneak(sdk);', '\nfunction sneak(sdk) { return sdk.deleteRecord(\'x\', \'y\'); }\n'), ['sdk.deleteRecord(…)']);
   // The same helper called only inside the guard is contained.

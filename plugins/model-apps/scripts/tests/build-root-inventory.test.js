@@ -189,7 +189,8 @@ test('today\'s entry: the caller\'s connections reader reaches the body as it wa
 
 test('today\'s route reads the inventory right after the reference\'s own read: the organisation, then the environment\'s platform row and connections, before the next write', { skip }, () => {
   const sends = todaysInventorySends();
-  assert.deepEqual(sends.map((s) => `${s.method} ${s.url}`), [...INVENTORY_READS, 'POST https://contoso.crm.dynamics.com/api/data/v9.0/environmentvariabledefinitions']);
+  // The recording is of the product route, so its URLs are as Node sent them: the organisation read's quotes escaped.
+  assert.deepEqual(sends.map((s) => `${s.method} ${s.url}`), [...INVENTORY_READS.map(asSent), 'POST https://contoso.crm.dynamics.com/api/data/v9.0/environmentvariabledefinitions']);
   assert.deepEqual(sends.slice(0, 3).map((s) => s.headers.map(([name]) => name)), [
     ['Authorization', 'Accept', 'OData-MaxVersion', 'OData-Version'], ['Authorization', 'Accept'], ['Authorization', 'Accept'],
   ]);

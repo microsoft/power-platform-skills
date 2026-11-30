@@ -23,6 +23,7 @@ const path = require('node:path');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
 const { runTeardown } = require('../lib/sdk-teardown.js');
+const { guardedDeletesOf } = require('../../engine/compat/push-result.js');
 const { manifestResourceName } = require('../../engine/features/pages/manifest.js');
 const { createFakeAppsOrg, json } = require('./helpers/fake-apps-org.js');
 const { assertGolden } = require('./helpers/golden.js');
@@ -109,7 +110,7 @@ async function world(t, { xml = navigation(entry(PAGE_A), entry(PAGE_B)), sitema
   const writes = () => org.requests.filter((r) => r.method !== 'GET').flatMap((r) => (r.operations || [r]).map((op) => `${op.method} ${op.path}`));
   // The records of the pages a teardown is about to delete, which it writes before it deletes the app: nothing else can find them again.
   const records = () => fs.readdirSync(workspaceDir).filter((name) => name.startsWith('page-ownership.teardown.'));
-  return { org, teardown, writes, records, retained };
+  return { org, sdk, teardown, writes, records, retained };
 }
 
 const pagesWritten = (writes) => writes.filter((w) => w.startsWith('DELETE /uxagentprojects(')).map((w) => w.slice('DELETE /uxagentprojects('.length, -1));
@@ -398,22 +399,26 @@ for (const [route, setup] of PROOF_ROUTES) {
 const requestLog = (org) => org.requests.map((r) => (r.operations ? `${r.method} ${r.path} [${r.operations.map((op) => `${op.method} ${op.path}`).join(', ')}]` : `${r.method} ${r.path}`));
 const REFUSED_SAVED_LAYER = (req) => (req.method === 'GET' && req.path.startsWith('/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple')
   ? json(503, { error: { message: 'Offline refusal' } }) : null);
+// A bundle whose deletes are guarded (compat `guardedDeletesOf`) fetches each page once before its one delete, so it has its own
+// sequence and golden; today's bundle keeps the sequence above, byte for byte.
 const PUBLISHED_SCENARIOS = [
-  ['its published navigation names both pages', { published: true }, { requests: 39, ok: true }],
-  ['its published navigation names one page and its saved navigation, which is read for the other, names both', { published: true, xml: navigation(entry(PAGE_A)), answer: savedLayer(navigation(entry(PAGE_A), entry(PAGE_B))) }, { requests: 43, ok: true }],
-  ['its published navigation names one page and its saved navigation cannot be read', { published: true, xml: navigation(entry(PAGE_A)), answer: REFUSED_SAVED_LAYER }, { requests: 18, ok: false }],
+  ['its published navigation names both pages', { published: true }, { requests: 39, guarded: 57, ok: true }],
+  ['its published navigation names one page and its saved navigation, which is read for the other, names both', { published: true, xml: navigation(entry(PAGE_A)), answer: savedLayer(navigation(entry(PAGE_A), entry(PAGE_B))) }, { requests: 43, guarded: 61, ok: true }],
+  ['its published navigation names one page and its saved navigation cannot be read', { published: true, xml: navigation(entry(PAGE_A)), answer: REFUSED_SAVED_LAYER }, { requests: 18, guarded: 18, ok: false }],
 ];
 
 test('REAL BUNDLE: published teardown pins the SDK identity proofs, unchanged navigation reads and every conditional write', async (t) => {
   const sections = [];
+  let guarded = null;
   for (const [what, options, expected] of PUBLISHED_SCENARIOS) {
     const w = await world(t, options);
+    guarded = guardedDeletesOf(w.sdk);
     const result = await w.teardown();
     assert.strictEqual(result.ok, expected.ok, `${what}: ${JSON.stringify(result.errors)}`);
     assert.deepStrictEqual(w.org.unexpected, [], `${what}: the fake org knew every request`);
     const log = requestLog(w.org);
-    assert.strictEqual(log.length, expected.requests, what);
+    assert.strictEqual(log.length, guarded ? expected.guarded : expected.requests, what);
     sections.push(`## ${what} (${log.length} requests)\n${log.join('\n')}`);
   }
-  assertGolden('teardown-published-requests.txt', `${sections.join('\n\n')}\n`);
+  assertGolden(guarded ? 'teardown-published-requests.guarded.txt' : 'teardown-published-requests.txt', `${sections.join('\n\n')}\n`);
 });

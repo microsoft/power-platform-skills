@@ -1,10 +1,9 @@
 'use strict';
 // The plan recordings of the route oracle (evals/.../route-oracle/plan, scenarios in fixtures/route-oracle/plan/scenarios.js):
-// the build command line's dry run and --preview-push, recorded on the product's own host selection. record-route-oracle.js
-// --check holds each to its recording by the route comparison on the engine route, as its BY_COMPARISON says and until the set is
-// re-recorded on the product route; this file pins what a dry run must never do whatever host runs it — send a write, change
-// the app folder, or leave a temporary folder behind — and that each is a recording of the product's selection, so a later
-// change of route is measured against them rather than re-recorded around.
+// the build command line's dry run and --preview-push, recorded on the product route (the recorder's switch, nothing injected).
+// record-route-oracle.js --check replays each byte for byte; this file pins what a dry run must never do whatever host runs it —
+// send a write, change the app folder, or leave a temporary folder behind — and that each is a recording of the product route, so
+// a later change of route is measured against them rather than re-recorded around.
 
 const test = require('node:test');
 const assert = require('node:assert');
@@ -36,12 +35,13 @@ test('every plan scenario has a recording, each one well-formed, within its size
 // What makes these pins: the dry run replayed through today's command line must print, send and leave what it did when recorded,
 // compared request by request, and stdout, stderr and the exit whole. Reading the recordings alone (the tests below) proves
 // nothing about the code.
-test('--check holds every plan recording identical by comparison on the engine route', { skip }, (t) => {
+test('--check replays every plan recording identical on the product route', { skip }, (t) => {
   const work = kit.tempDir(t, 'check-plan');
   const { status, out } = kit.runner(['--check', '--operation', 'plan'], { work });
   assert.strictEqual(status, 0, out);
-  for (const name of recorded()) assert.match(out, new RegExp(`ok {3}plan/${name}: identical by comparison on the engine route`));
-  assert.match(out, new RegExp(`route oracle check: ${recorded().length} ok, 0 failed\n${recorded().length} judged by comparison, not byte for byte: .*until the set is re-recorded on the product route`));
+  for (const name of recorded()) assert.match(out, new RegExp(`ok {3}plan/${name}: identical`));
+  assert.match(out, new RegExp(`route oracle check: ${recorded().length} ok, 0 failed`));
+  assert.doesNotMatch(out, /judged by comparison/);
 });
 
 test('--check passes for a plan recording in a copy of the plugin with no git and no scenario module', { skip }, (t) => {
@@ -50,11 +50,11 @@ test('--check passes for a plan recording in a copy of the plugin with no git an
   const deny = kit.deniedAfterSwitch().flatMap((m) => ['--deny', m]);
   const { status, out } = kit.runner(['--check', '--only', 'preview-view-edit', ...deny], { work: root, runnerPath });
   assert.strictEqual(status, 0, out);
-  assert.match(out, /ok {3}plan\/preview-view-edit: identical by comparison on the engine route/);
+  assert.match(out, /ok {3}plan\/preview-view-edit: identical/);
   assert.match(out, /route oracle check: 1 ok, 0 failed/);
 });
 
-// The comparison is no weaker than the replay it stands in for: a word added to the dry run's summary line is a difference.
+// A word added to the dry run's summary line is a difference.
 test('--check fails a plan recording when the dry run\'s summary line changes', { skip }, (t) => {
   const { root, copy, runnerPath } = kit.copyPlugin(t);
   const entry = path.join(copy, 'scripts', 'build-model-app.js');
@@ -64,14 +64,14 @@ test('--check fails a plan recording when the dry run\'s summary line changes', 
   fs.writeFileSync(entry, text.replace(line, '(${r.planItems.length} steps). PLANTED ${closing}`'));
   const { status, out } = kit.runner(['--check', '--only', 'plan-cold'], { work: root, runnerPath });
   assert.strictEqual(status, 1, out);
-  assert.match(out, /FAIL plan\/plan-cold\n[\s\S]* {5}output differs: .*PLANTED/);
+  assert.match(out, /FAIL plan\/plan-cold\n[\s\S]*\n {5}\+ +\d+ \{"ev":"stderr","text":"[^\n]*PLANTED/);
 });
 
-test('every plan scenario is recorded, on the build command line, with the product\'s own host selection', () => {
+test('every plan scenario is recorded, on the build command line, on the product route', () => {
   assert.deepStrictEqual(recorded(), Object.keys(scenarios).sort());
   for (const name of recorded()) {
     const { source } = read(name).header;
-    assert.deepStrictEqual([source.entry, source.selection], ['scripts/build-model-app.js', 'product'], name);
+    assert.deepStrictEqual([source.entry, source.route, source.selection], ['scripts/build-model-app.js', 'product', undefined], name);
   }
 });
 

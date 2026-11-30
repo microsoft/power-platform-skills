@@ -13,7 +13,7 @@ const { runWithResults, tallyOf } = require('./helpers/test-results.js');
 
 // route-parity.live.js holds exactly this many tests, and a green run here means every one of them ran: none skipped, none todo, none
 // missing and none added unseen. node:test passes a run whose tests skipped, so the count is read from the run's own results.
-const LIVE_TESTS = 4;
+const LIVE_TESTS = 2;
 
 // Every test in route-parity.live.js skips on the one condition below (the route oracle's recordings are not there, as in an installed
 // plugin), and node:test reports a run whose tests all skipped as a pass. This runner exists only to run those tests, so it fails on that

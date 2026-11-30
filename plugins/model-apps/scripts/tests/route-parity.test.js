@@ -437,85 +437,7 @@ test('through the recorded pin screen both screens of one issuance pass its crea
   assert.equal(screen.answerTo(issuance), null);
 });
 
-// An interrupt "after a create's acknowledge" (the recorder's cancel `after`) is delivered, on the engine route, once the store has
-// recorded the create's answer for the very send the cancel names: its token, epoch, dispatch token and body. The rerun then starts
-// over what the interrupted run left on that route, and must not create the dashboard again.
-const { recordScenario, leftBy } = require('./record-route-parity.js');
 const lines = (text) => text.split('\n').filter(Boolean).map((l) => JSON.parse(l));
-const dashboardCreates = (text) => lines(text).filter((e) => e.ev === 'send' && e.method === 'POST' && /\/systemforms\b/.test(e.url));
-const storeOf = (run) => {
-  const dir = path.join(run.dirs.run, 'app', '.maker-workspace');
-  const name = fs.readdirSync(dir).find((n) => /^managed-bindings\.[0-9a-f]{64}\.json$/.test(n));
-  return JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
-};
-
-// Both interrupted dashboard creates pair with today's at the same boundary: each first run is recorded with its evidence on
-// both routes (today's with the ambient observer, so its draft note is told by the store's own return) and classified with nothing
-// left; the cut is the same physical one (the same create send cancelled, or the same answered sends before an acknowledge); and
-// each route reopens over what the OTHER route's interrupted run left exactly as over its own: the same sends, the same exit.
-async function interruptedThenRerun(t, first, rerun) {
-  const { classifyRun, AMBIENT: OBSERVER } = require('./record-route-parity.js');
-  const work = tempDir(t, `parity-${first}`);
-  const today = await recordScenario({ operation: 'build', scenario: first, route: 'today', work: path.join(work, 'today'), extraPreloads: [OBSERVER], evidence: true });
-  const engine = await recordScenario({ operation: 'build', scenario: first, route: 'engine', work: path.join(work, 'engine'), evidence: true, supply: today.evidence.filter((e) => e.ev === 'draw') });
-  assert.deepEqual([engine.problems, today.problems], [[], []], 'today\'s first run is its committed recording');
-  const paired = classifyRun('build', first, today, engine, require('./fixtures/route-parity/allow-list.js'));
-  assert.deepEqual(paired.left, {}, `${first} pairs with today's at the same boundary`);
-  assert.equal(today.evidence.filter((e) => e.ev === 'draft-note').length, 1, 'today\'s draft is told by its store, once');
-  const cut = (run) => { const left = leftBy(run).sends; return { sends: left.length, cancelled: left.filter((s) => s.cancelled).map((s) => `${s.method} ${s.url}`), last: left[left.length - 1].got || 'cut' }; };
-  assert.deepEqual(cut(engine), cut(today), 'the same physical cut');
-  const again = await recordScenario({ operation: 'build', scenario: rerun, route: 'engine', work: path.join(work, 'rerun'), chainedOver: { today, engine } });
-  const overToday = await recordScenario({ operation: 'build', scenario: rerun, route: 'engine', work: path.join(work, 'rerun-over-today'), chainedOver: { today, engine: today } });
-  const overEngine = await recordScenario({ operation: 'build', scenario: rerun, route: 'today', work: path.join(work, 'today-over-engine'), chainedOver: { today, engine } });
-  assert.deepEqual([again.problems, overToday.problems], [[], []]);
-  // Today's reopen over the engine's leftovers is a new recording of today's route; only the rule a recording keeps is asked of it.
-  assert.deepEqual(overEngine.problems.filter((p) => !/record the scenario again|changed today's recording/.test(p)), []);
-  const reopened = (run) => ({ sends: leftBy(run).sends.map((s) => ({ ...s, headers: undefined })), exit: run.run.exit.status });
-  const committedRerun = lines(readFixture(path.join(ORACLE, 'build', `${rerun}.jsonl`)));
-  const todaySends = committedRerun.filter((e) => e.ev === 'send').map((e) => `${e.method} ${e.url}`);
-  assert.deepEqual(reopened(overToday), reopened(again), 'the engine reopens over today\'s leftovers as over its own');
-  assert.deepEqual(leftBy(overEngine).sends.map((s) => `${s.method} ${s.url}`), todaySends, 'today reopens over the engine\'s leftovers as over its own');
-  assert.equal(overEngine.run.exit.status, committedRerun.find((e) => e.ev === 'exit').code);
-  return { engine, again };
-}
-
-test('on the default route an interrupt after the dashboard create is acknowledged stops the engine there, and its rerun creates nothing', { skip }, async (t) => {
-  const { engine, again } = await interruptedThenRerun(t, 'dashboard-declared-acknowledged-interrupted', 'dashboard-declared-acknowledged-rerun');
-  const events = lines(engine.text);
-  const at = events.findIndex((e) => e.ev === 'cancel');
-  assert.deepEqual(events[at], { ev: 'cancel', signal: 'SIGINT', handled: false, after: 'acknowledge' });
-  assert.deepEqual(events[at + 1], { ev: 'end', cancelled: 'SIGINT' });
-  assert.equal(dashboardCreates(engine.text).length, 1);
-  const notes = events.filter((e) => e.ev === 'store-note' && ['armed', 'noteDashboardCreateAnswer'].includes(e.note));
-  assert.deepEqual(notes.map((e) => [e.note, e.matched]), [['armed', 1], ['noteDashboardCreateAnswer', undefined]]);
-  assert.equal(events[at - 1], notes[1], 'the cancel follows the acknowledge');
-  const [attempt] = storeOf(engine.run).attempts;
-  assert.equal(attempt.dashboardCreate.acknowledged, true);
-  assert.equal(notes[1].token, attempt.token);
-  assert.equal(dashboardCreates(again.text).length, 0, 'the rerun creates the dashboard again');
-  assert.equal(again.run.exit.status, 0);
-});
-
-test('on the default route an interrupt at the dashboard create cuts it before any answer is noted, and its rerun is told the create apart', { skip }, async (t) => {
-  const { engine, again } = await interruptedThenRerun(t, 'dashboard-declared-interrupted', 'dashboard-declared-unacknowledged-rerun');
-  const events = lines(engine.text);
-  const at = events.findIndex((e) => e.ev === 'cancel');
-  assert.equal(events[at - 1].ev, 'send', 'the cancel cuts the create itself');
-  assert.equal(events[at].after, undefined);
-  assert.equal(events.some((e) => e.ev === 'store-note' && e.note === 'noteDashboardCreateAnswer'), false);
-  assert.notEqual(storeOf(engine.run).attempts[0].dashboardCreate.acknowledged, true);
-  assert.deepEqual(leftBy(engine).sends.filter((s) => s.cancelled).length, 1);
-  // A create that may or may not have landed is not created again blind: the rerun stops on it, as today's does.
-  assert.equal(dashboardCreates(again.text).length, 0);
-  assert.equal(again.run.exit.status, 1);
-  assert.match(lines(again.text).filter((e) => e.ev === 'stderr').map((e) => e.text).join(''), /create-completion-required/);
-  // The oracle's saved-layer probe holds no ticket of the run: refused unsent on the engine route, sent and read today.
-  const committedRerun = readFixture(path.join(ORACLE, 'build', 'dashboard-declared-unacknowledged-rerun.jsonl'));
-  const paired = pairProbe('dashboard-declared-unacknowledged-rerun', committedRerun, again.text);
-  for (const text of [paired.today, paired.engine]) assert.equal(lines(text).some((e) => e.ev === 'probe' || /RetrieveUnpublished\(\)/.test(e.op || '')), false);
-  assert.equal(lines(again.text).filter((e) => e.ev === 'no-send').length, 1, 'only the probe is refused unsent');
-});
-
 const PROBE_OP = 'GET https://contoso.crm.dynamics.com/api/data/v9.0/systemforms(f0)/Microsoft.Dynamics.CRM.RetrieveUnpublished()';
 // The header carries a completion per answered send (the probe's only where today's run sent it), as a recording's does.
 const probeRun = (...middle) => [{ schema: 'synthetic', completions: [...(middle.some((l) => l.ev === 'send' && l.op === PROBE_OP) ? [{ op: PROBE_OP, call: 1, attempt: 1 }] : []), { op: 'GET b' }] }, { ev: 'send', op: 'GET a', call: 1 }, { ev: 'probe', name: 'interrupted-dashboard-saved-layer' },
@@ -1117,6 +1039,47 @@ const reclaimStores = (change = {}) => {
   ].map((d) => (change.engine && change.engine[d.revision] ? { ...d, ...change.engine[d.revision](d) } : d));
   return { today: today.flatMap(storeWrite), engine: engine.flatMap(storeWrite), todayDocs: today, engineDocs: engine };
 };
+
+// The build retry's printed and written delay: put in today's form only inside backoffMs's jitter range for the same attempt
+// (min(30 s, 3 s · 2^(attempt−1)) plus a draw below 1000 ms), in the one scenario that retries the whole build, at its four places.
+test('retry-delay-draw-shift: a build retry\'s delay is today\'s only inside its jitter range for the same attempt, in its one scenario, and every near miss stays a difference', () => {
+  const ID = 'retry-delay-draw-shift';
+  const { exactShortfalls } = require('./helpers/route-parity.js');
+  const sha = (text) => require('node:crypto').createHash('sha256').update(text).digest('hex');
+  const say = (ms, attempt = 1, why = 'transient error in views') => ({ ev: 'stderr', text: `\n⟳ ${why} — retrying (attempt ${attempt}/3) after ${ms}ms…\n` });
+  const step = (ms, attempt = 1, why = 'transient error', phase = 'views') => `{"ts":"2025-01-01T00:00:00.000Z","event":"step","phase":"${phase}","status":"retry","label":"${why} (attempt ${attempt}/3) — retrying in ${ms}ms"}\n`;
+  const append = (text, digest = sha(text)) => ({ op: 'appendFileSync', path: '<run>/app/.maker-workspace/build-log.jsonl', data: { text, bytes: Buffer.byteLength(text), sha256: digest } });
+  // A durable file's count is of its raw bytes, before its placeholders went in, so it is not the text's own.
+  const file = (text) => ({ ev: 'file', path: '<run>/app/.maker-workspace/build-log.jsonl', text, bytes: Buffer.byteLength(text) + 14 });
+  const at = (today, engine, { scenario = 'whole-build-retry', attempt = 1 } = {}) => classed(scenario, 'output', [say(today, attempt)], [say(engine, attempt)], {
+    also: { marks: [[append(step(today, attempt))], [append(step(engine, attempt))]], durable: [[file(step(today, attempt))], [file(step(engine, attempt))]] },
+  });
+  const ok = (r, n) => { assert.ok(clean(r), JSON.stringify(r.left).slice(0, 600)); assert.deepEqual(r.absorbed, { [ID]: n }); };
+  const miss = (r, what) => assert.ok(!clean(r), what);
+  ok(at(3568, 3714), 3);
+  ok(at(3000, 3999), 3);
+  ok(at(6100, 6999, { attempt: 2 }), 3);
+  ok(at(30000, 30999, { attempt: 5 }), 3);
+  assert.equal(exactShortfalls('whole-build-retry', at(3568, 3714).absorbed, ALLOW).why, `${ID} absorbed 3, not its frozen 4`, 'one place fewer than the frozen four');
+  // A delay outside the range for its attempt, on either side.
+  miss(at(3568, 4123), 'an engine delay past the jitter');
+  miss(at(3568, 2999), 'an engine delay below the backoff');
+  miss(at(4123, 3714), 'today\'s delay outside the range');
+  miss(at(6100, 3714, { attempt: 2 }), 'the first attempt\'s range for the second attempt');
+  // The same difference in a scenario the class does not name.
+  const elsewhere = at(3568, 3714, { scenario: 'publish-throttled' });
+  miss(elsewhere, 'another scenario');
+  assert.ok(elsewhere.over.includes(ID), 'another scenario is over the class\'s bound');
+  // Nothing else moves with it, and only this shape is the build's delay.
+  miss(classed('whole-build-retry', 'output', [say(3568)], [say(3714, 2)]), 'an attempt today did not make');
+  miss(classed('whole-build-retry', 'output', [say(3568), say(3601)], [say(3714)]), 'today with two delays for the attempt');
+  miss(classed('whole-build-retry', 'output', [say(3568)], [say(3714, 1, 'transient error in forms')]), 'another phase in the same line');
+  const LOCK = 'a publish was refused because another customization is running';
+  miss(classed('whole-build-retry', 'marks', [append(step(3568, 1, LOCK))], [append(step(3714, 1, LOCK))]), 'a lock\'s wait');
+  miss(classed('whole-build-retry', 'marks', [append(step(3568))], [append(step(3714, 1, 'transient error', 'forms'))]), 'another byte of the written step');
+  miss(classed('whole-build-retry', 'marks', [append(step(3568))], [append(step(3714), sha('another text'))]), 'a digest that is not its text\'s');
+  assert.equal(classed('whole-build-retry', 'output', [say(3568)], [say(3568)]).absorbed[ID], undefined, 'the same delay is not a rewrite');
+});
 
 test('the reclaim\'s extra proof, window counts, store writes and store file are allowed only as the ruled ledger has them', () => {
   const ok = (r, absorbed) => { assert.ok(clean(r), JSON.stringify(r.left).slice(0, 600)); assert.deepEqual(r.absorbed, absorbed); };
@@ -2562,102 +2525,6 @@ test('on the engine route an apply selected onto another route is refused; a kil
   const { rows } = await runParity({ work, record, classify, names: matrix, only: Object.keys(runs), times: 1 });
   assert.deepEqual(rows.map((r) => [r.scenario, r.class, r.selected || null]), [['build-1', 'identical', 'engine'], ['build-2', 'refused', null], ['build-3', 'identical', 'none'], ['verify-1', 'identical', 'none']]);
   assert.equal(rows[1].first, 'engine run 1: the apply was selected onto the ambient route, not the engine route');
-});
-
-// The fixed live slice the CI job runs: the representative build, one `--stage data` apply, one build with `--verify`, and a fault. Each
-// must record on both routes and be identical or allowed; the plan control is the one beside them (planPreviewPair above).
-const LIVE_SLICE = ['cold-representative', 'stage-cold', 'build-captions-inline', 'configuration-create-503'];
-test('on the product\'s own selection the fixed live slice records on both routes, the same twice on the engine\'s', { skip, timeout: 600000 }, async (t) => {
-  const { runParity } = require('./record-route-parity.js');
-  const { rows, stopped } = await runParity({ only: LIVE_SLICE, times: 2, work: tempDir(t, 'parity-slice') });
-  assert.equal(rows.length, LIVE_SLICE.length);
-  assert.deepEqual(rows.filter((r) => ['refused', 'nondeterministic'].includes(r.class)), [], 'every run records, the same twice');
-  assert.deepEqual(stopped.map((r) => `${r.operation}/${r.scenario} ${r.class}: ${r.first}`), [], 'each is identical or allowed');
-  assert.deepEqual(rows.map((r) => r.selected), LIVE_SLICE.map(() => 'engine'), 'each apply was selected onto the engine');
-});
-
-// The engine route mints each workflow-effect dispatch token as a version-4 UUID from one sixteen-byte draw
-// (engine/transport/run-transport.js newToken); the parity sidecar witnesses each such mint, so the comparator renames exactly those
-// values. On the refused activation the reservation then compares byte for byte: `used` 1875 on both routes, nothing allowed for it.
-test('the refused activation\'s dispatch tokens are each a witnessed mint, and its store compares exactly with 1875 bytes used', { timeout: 120000 }, async (t) => {
-  const { runParity, classifyRun } = require('./record-route-parity.js');
-  const work = tempDir(t, 'parity-mint');
-  const seen = [];
-  const { rows } = await runParity({ only: ['workflow-rule-activation-refused'], times: 1, work, classify: (...args) => { const r = classifyRun(...args); seen.push({ engine: args[3], r }); return r; } });
-  assert.equal(rows.length, 1);
-  assert.equal(seen.length, 1);
-  const [{ engine, r }] = seen;
-  const mints = engine.evidence.filter((e) => e.ev === 'mint');
-  assert.ok(mints.length >= 1, 'a dispatch was minted');
-  for (const m of mints) assert.match(m.value, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
-  const slots = engine.text.match(/dispatchToken\\*"\s*:\s*\\*"[^"\\]+/g) || [];
-  assert.ok(slots.length >= 1);
-  for (const slot of slots) assert.ok(mints.some((m) => slot.endsWith(m.value)), `a dispatch token no mint drew: ${slot}`);
-  assert.equal('durable' in r.left, false, 'the store compares exactly');
-  assert.ok(r.channels.durable.some((d) => /\\*"used\\*": 1875\b/.test(d)), 'the reservation ends at 1875 bytes used');
-});
-
-// A recorded engine run rebuilt from its lines in a new order (each given by its original index), each port entry moved to stand
-// before the first line it stood before that is still there.
-const rebuilt = (engine, order) => {
-  const lines = engine.text.split('\n').filter(Boolean);
-  const at = (old) => { const k = order.findIndex((o) => o >= old); return k === -1 ? order.length : k; };
-  return { ...engine, text: order.map((o) => lines[o]).join('\n') + '\n', evidence: engine.evidence.map((e) => (e.ev === 'port-entry' && Number.isInteger(e.at) ? { ...e, at: at(e.at) } : e)) };
-};
-
-// The classifier itself holds every scenario an allowed lock cycle names to its epoch holds: a recorded engine run with one hold
-// removed, with a hold's lock released only after its attempt was sent, or only after that send's answer, is a difference, not an
-// allowance, though each still has a lock cycle the entry's bound would absorb. The recorded run itself is allowed. The managed
-// run is a rebuild that sends a view create again after it was proved absent (four holds); the run whose view create loses its
-// answer no longer re-sends it and stops after one hold, so its recording is not the one held here.
-test('a recorded run with a hold removed, or a lock released after its send or its answer, is a difference', { skip, timeout: 300000 }, async (t) => {
-  const { runParity, classifyRun } = require('./record-route-parity.js');
-  const { epochHolds } = require('./helpers/route-parity.js');
-  const ALLOWED = require('./fixtures/route-parity/allow-list.js');
-  const { lock } = ALLOWED.find((e) => e.id === 'epoch-hold-lock-cycle').match;
-  const work = tempDir(t, 'parity-hold-corrupt');
-  const seen = [];
-  await runParity({ only: ['workflow-rule-new', 'managed-create-resumed'], times: 1, work, classify: (...args) => { const r = classifyRun(...args); seen.push({ args, r }); return r; } });
-  assert.equal(seen.length, 2);
-  const corruptions = {
-    'one hold removed': [/holds its lock around \d+ port entries, not the allowed/, (lines, h) => lines.map((_, i) => i).filter((i) => ![h.acquire - 1, h.acquire, h.release].includes(i))],
-    'released after its send': [/engine: the lock held from line \d+ to line \d+ spans 1 port entry and 1 other/, (lines, h) => { const o = lines.map((_, i) => i).filter((i) => i !== h.release); o.splice(o.indexOf(h.send) + 1, 0, h.release); return o; }],
-    'released after its answer': [/engine: the lock held from line \d+ to line \d+ spans 1 port entry and [2-9] other/, (lines, h) => {
-      const sent = JSON.parse(lines[h.send]);
-      const answer = lines.findIndex((l, i) => i > h.send && (() => { const x = JSON.parse(l); return x.ev === 'answer' && x.op === sent.op && x.call === sent.call && x.attempt === sent.attempt; })());
-      assert.ok(answer > h.send);
-      const o = lines.map((_, i) => i).filter((i) => i !== h.release); o.splice(o.indexOf(answer) + 1, 0, h.release); return o;
-    }],
-  };
-  for (const { args: [operation, scenario, today, engine, entries], r } of seen) {
-    assert.deepEqual(r.left, {}, `${scenario} as recorded is allowed`);
-    const lines = engine.text.split('\n').filter(Boolean);
-    const { holds } = epochHolds(engine.text, engine.evidence, { lock });
-    const h = holds[holds.length - 1];
-    assert.equal(JSON.parse(lines[h.acquire - 1]).op, 'mkdirSync');
-    for (const [name, [why, corrupt]] of Object.entries(corruptions)) {
-      const got = classifyRun(operation, scenario, today, rebuilt(engine, corrupt(lines, h)), entries);
-      assert.match((got.left.lockCycles || {}).why || '', why, `${scenario}, ${name}: ${JSON.stringify(got.left).slice(0, 300)}`);
-    }
-  }
-});
-
-// A count the allow-list froze is exact, not a ceiling: a recorded inventory run whose engine builds one compat client instead of its
-// two, or none, is a difference, though each client it does build is one the entry would absorb. The recorded run is allowed.
-test('a recorded run with a compat client fewer than the frozen count is a difference', { skip, timeout: 300000 }, async (t) => {
-  const { runParity, classifyRun } = require('./record-route-parity.js');
-  const work = tempDir(t, 'parity-exact');
-  const seen = [];
-  await runParity({ only: ['configuration-create-401'], times: 1, work, classify: (...args) => { const r = classifyRun(...args); seen.push({ args, r }); return r; } });
-  const [{ args: [operation, scenario, today, engine, entries], r }] = seen;
-  assert.deepEqual([r.left, r.absorbed['compat-origin-transport']], [{}, 2]);
-  const lines = engine.text.split('\n').filter(Boolean);
-  const compat = lines.map((l, i) => [JSON.parse(l), i]).filter(([x]) => x.ev === 'transport' && /^https:\/\/(api\.bap|unitedstates\.api\.powerapps)/.test(x.environment)).map(([, i]) => i);
-  assert.equal(compat.length, 2);
-  for (const drop of [[compat[1]], compat]) {
-    const got = classifyRun(operation, scenario, today, rebuilt(engine, lines.map((_, i) => i).filter((i) => !drop.includes(i))), entries);
-    assert.match((got.left.exact || {}).why || '', new RegExp(`compat-origin-transport absorbed ${2 - drop.length}, not its frozen 2`), JSON.stringify(got.left).slice(0, 300));
-  }
 });
 
 // The live runner exists only to run route-parity.live.js, whose tests all skip when the route oracle's recordings are missing, and

@@ -69,7 +69,7 @@ test('a planted regression fails the list: a new name, a higher count, an unlist
   const cases = [
     [(m) => { m.groups.construction['scripts/apps.js createMakerSdk'] = 1; }, /construction › scripts\/apps\.js createMakerSdk: 1 \(new\)/],
     [(m) => { m.groups.oldRouteNames[firstKey] += 1; }, /oldRouteNames › .*: \d+ -> \d+/],
-    [(m) => { m.groups.ambientRecordings.build += 1; }, /ambientRecordings › build: 76 -> 77/],
+    [(m) => { m.groups.ambientRecordings.build = 1; }, /ambientRecordings › build: 1 \(new\)/],
     [(m) => { m.transportOnly['scripts/new-writer.js'] = { reachesWriteRoot: false }; }, /new-writer\.js: a transport-only entry script the table does not list/],
     [(m, b) => { b.transportOnly[reader].mode = 'X'; }, /mode is R or W, not X/],
     [(m, b) => { b.transportOnly[writer].site = 'no such line in the script'; }, /its write site is not in the script any more/],
@@ -79,6 +79,6 @@ test('a planted regression fails the list: a new name, a higher count, an unlist
     assert.ok(worse.some((w) => why.test(w)), `${why}: ${worse.join(' | ')}`);
   }
   // Better is not silently kept: a lower count, or a script gone, must be taken out of the JSON.
-  const { stale } = plant((m) => { m.groups.ambientRecordings.build -= 1; delete m.transportOnly[reader]; });
-  assert.ok(stale.some((s) => /ambientRecordings › build: 76 -> 75/.test(s)) && stale.some((s) => s.includes(`${reader}: no longer`)), stale.join(' | '));
+  const { stale } = plant((m, b) => { b.groups.ambientRecordings.build = 1; delete m.transportOnly[reader]; });
+  assert.ok(stale.some((s) => /ambientRecordings › build: gone \(was 1\)/.test(s)) && stale.some((s) => s.includes(`${reader}: no longer`)), stale.join(' | '));
 });

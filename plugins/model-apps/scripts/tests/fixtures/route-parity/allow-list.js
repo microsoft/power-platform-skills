@@ -248,4 +248,13 @@ module.exports = Object.freeze([
     exact: true,
     bound: RECLAIMED,
   }),
+  Object.freeze({
+    id: 'retry-delay-draw-shift',
+    reason: 'The whole build retries once after a transient error, waiting its own backoff (3 s for the first attempt) plus a jitter draw from the seeded Math.random. Today\'s HTTP backoff takes Math.random draws before it and the engine\'s takes crypto bytes, so the same retry draws another value of the same range: given today\'s draws the engine prints today\'s delay. The delay is put in today\'s form only within that range for the same attempt, in the one scenario that retries the build, at its four places (the stderr line, the build log\'s retry step, the status file\'s label, the build log left on disk).',
+    channel: Object.freeze(['output', 'marks', 'durable']),
+    kind: 'engine-rewrite',
+    match: Object.freeze({ is: 'retry-delay-draw', base: 3000, cap: 30000, jitter: 1000 }),
+    exact: true,
+    bound: Object.freeze({ 'whole-build-retry': 4 }),
+  }),
 ]);
