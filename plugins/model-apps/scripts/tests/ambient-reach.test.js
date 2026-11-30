@@ -249,12 +249,12 @@ async function driveCommandLine(census, dir) {
     const base = ['--env', org.origin, '--spec', `@${specFile}`, '--workspace', harness.workspaceDir];
     ok('app.teardown.plan (command line)', await commandLine('teardown-model-app.js', org, base)('app.teardown.plan (command line)'));
     // The apply as the command line runs it, on the engine route: over an in-memory socket in place of the process socket, its token
-    // read from a fake Azure CLI, the older route's senders denied (helpers/teardown-engine-route.js).
-    const { overSocket, removeAz } = require('./helpers/teardown-engine-route.js');
-    const engine = overSocket('engine', org.request);
+    // read from a fake Azure CLI, the entry's own Node transport denied (helpers/teardown-engine-route.js).
+    const { engineRoute, removeAz } = require('./helpers/teardown-engine-route.js');
+    const engine = engineRoute(org.request);
     try {
       ok('app.teardown (command line)', await commandLine('teardown-model-app.js', org, [...base, '--apply', '--allow-destructive'], engine.requires)('app.teardown (command line)'));
-      if (engine.denied.length) throw new Error(`the apply reached the older route: ${engine.denied.join(', ')}`);
+      if (engine.denied.length) throw new Error(`the apply reached a sender it must not: ${engine.denied.join(', ')}`);
     } finally {
       engine.close();
       removeAz();

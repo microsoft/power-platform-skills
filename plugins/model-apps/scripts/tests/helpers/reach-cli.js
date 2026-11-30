@@ -86,7 +86,7 @@ const isExit = (error) => Boolean(error) && typeof error.exitCode === 'number';
 // The process socket (host/node-transport.js processSocket: Node's global agent, the real network) is never this helper's to hand
 // out. teardown-model-app.js main() takes one on every run and a preview ignores it, so a stand-in is made; an apply that reaches
 // for its agent is refused there — before host/teardown-apply.js reads a token, so the real Azure CLI is not started either. A case
-// that drives the teardown's apply passes its own socket (helpers/teardown-engine-route.js overSocket) in `requires`.
+// that drives the teardown's apply passes its own socket (helpers/teardown-engine-route.js engineRoute) in `requires`.
 function unsuppliedSocket() {
   return { get agents() { throw new Error('reach-cli: no process socket is supplied here; drive a teardown apply over helpers/teardown-engine-route.js'); } };
 }

@@ -247,7 +247,6 @@
       "scripts/lib/sdk-http-client.js <- scripts/solution-settings.js :: scrub": 1,
       "scripts/lib/sdk-http-client.js <- scripts/solution-settings.js :: scrubBearer": 1,
       "scripts/lib/sdk-http-client.js <- scripts/solutions.js :: createAzHttpClient": 1,
-      "scripts/lib/sdk-http-client.js <- scripts/teardown-model-app.js :: createAzHttpClient": 1,
       "scripts/lib/sdk-http-client.js <- scripts/verify-model-app.js :: createAzHttpClient": 1,
       "scripts/lib/surface-resolver.js <- scripts/lib/verify-spec.js :: resolveSurfaces": 1,
       "scripts/lib/typescript-views.js <- scripts/host/download-read.js :: loadVendoredParser": 1,

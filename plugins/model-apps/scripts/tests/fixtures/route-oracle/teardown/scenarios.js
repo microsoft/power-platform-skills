@@ -212,7 +212,7 @@ const API = 'https://contoso.crm.dynamics.com/api/data/v9.0';
 const TABLE_DELETE = (table) => `DELETE https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='${table}')`;
 const RELATIONSHIP_DELETE = (id) => `DELETE https://contoso.crm.dynamics.com/api/data/v9.0/RelationshipDefinitions(${id})`;
 // The op as the product route sends it: Node is handed the WHATWG-parsed href, which percent-encodes the `$filter` value's
-// apostrophes (the same bytes the older route put on the wire, as teardown-scenarios-both-routes.test.js's below-socket transcript showed).
+// apostrophes (the same bytes the retired older route put on the wire: the two routes' below-socket transcripts were compared before it was removed).
 const SOLUTION_LOOKUP = "GET https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid%2Cuniquename&$filter=uniquename%20eq%20%27ContosoOracle%27&$top=1";
 const SOLUTION_LOOKUP_LINE = "GET /solutions?$select=solutionid,uniquename&$filter=uniquename eq 'ContosoOracle'&$top=1";
 
@@ -359,7 +359,7 @@ const scenarios = {
     facts: [
       { kind: 'end', status: 0 },
       // 2, not 3: on the product route the first probe (publish-held-and-free), which the gate would trim to the free table, is
-      // refused as `gate-scope-refused` instead of sent trimmed — the disposition teardown-scenarios-both-routes.test.js declares.
+      // refused as `gate-scope-refused` instead of sent trimmed (engine/context/scope-lineage.js; docs/architecture/guardrails.md), where the retired older route sent it trimmed.
       { kind: 'sends', op: PUBLISH, count: 2, bodyIncludes: [MILESTONE_RESET] },
       { kind: 'sends', op: 'POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishAllXml', count: 0 },
     ],

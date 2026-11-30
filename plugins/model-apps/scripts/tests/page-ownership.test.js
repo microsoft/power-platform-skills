@@ -7,7 +7,6 @@ const path = require('node:path');
 const { reconcilePageIds } = require('../../engine/features/pages/manifest.js');
 const { runTeardown: realRunTeardown } = require('../lib/sdk-teardown.js');
 const { runSdkBuild } = require('../lib/sdk-build.js');
-const { loadCli } = require('./helpers/cli-harness.js');
 const { shortRenameWait } = require('./helpers/short-rename-wait.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 const { withPageType } = require('./helpers/page-component-type.js');
@@ -997,49 +996,6 @@ test('dry-run also lists absent manifest candidates without claiming their store
   assert.match(absent, /manifest/i);
   assert.doesNotMatch(absent, /would delete/i);
   assert.deepEqual(state.deletes, []);
-});
-
-test('teardown CLI dry-run lists live and absent page candidates without changing the app (the older plan, test seam)', async () => {
-  const { sdk, state } = sdkForPages({ rows: [{ uxagentprojectid: OWN, name: 'Overview' }] });
-  sdk.initWorkspace = async () => {};
-  const s = {
-    ...spec(),
-    entities: [{
-      schemaName: 'contoso_ticket', displayName: 'Ticket',
-      primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' },
-    }],
-    pages: [{ key: 'overview', name: 'Overview', source: { kind: 'tsx', codeFile: 'overview.tsx' } }],
-    appShell: { areas: [{ label: 'Main', groups: [{ label: 'Pages', subAreas: [{ page: 'overview' }] }] }] },
-  };
-  const emissions = [];
-  const cli = loadCli(path.resolve(__dirname, '..', 'teardown-model-app.js'), {
-    argv: ['--env', ENV, '--spec', '@contoso-app-spec.json'],
-    env: { POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
-    requires: {
-      './lib/dataverse-auth.js': {
-        ...require('../lib/dataverse-auth.js'),
-        readJsonArg: () => s,
-        emitResult: (ok, result) => { emissions.push({ ok, result }); },
-      },
-      './lib/sdk-http-client.js': { createAzHttpClient: () => ({}) },
-      './lib/maker-sdk.js': {
-        createMakerSdk: () => sdk,
-        createNodeWorkspaceStorage: () => ({}),
-      },
-    },
-  });
-  // The older plan, kept on the command line behind main's test seam (the engine's plan reads no SDK: the pages cases of
-  // teardown-plan-oracle.test.js pin what it lists, and teardown-plan-command-pairs.test.js holds the command line as it is to this
-  // same answer, a live and a gone manifest candidate): it still lists both candidates and changes nothing.
-  await cli.main({ olderPlan: true });
-  assert.equal(emissions.length, 1);
-  assert.equal(emissions[0].ok, true);
-  assert.match(cli.stderrText(), new RegExp(OWN));
-  assert.match(cli.stderrText(), new RegExp(OTHER));
-  assert.match(cli.stderrText(), /Overview/);
-  assert.deepEqual(state.deletes, []);
-  assert.deepEqual(state.resources, []);
-  assert.equal(state.app, true);
 });
 
 test('a present but unreadable manifest is preserved for a later teardown', async () => {

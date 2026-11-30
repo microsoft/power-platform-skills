@@ -377,9 +377,9 @@ function loadTeardownCli({
   leaseRefusal = null,
 }) {
   const scriptPath = path.join(__dirname, '..', 'teardown-model-app.js');
-  // The older apply route (runEntry with no engine host), as main() ran it before --apply moved to the engine: this file pins that
-  // route's wiring — its SDK workspace, lease and clear — and a preview, which ignores the host, the same either way.
-  const source = `${fs.readFileSync(scriptPath, 'utf8')}\nmodule.exports.__mainForTest = (deps = {}) => runEntry(deps, null);\n`;
+  // The entry as the command line runs it (main), with the teardown root stood in for below: this file pins the apply's wiring
+  // around the root — its SDK workspace, lease and clear — and a preview, which ignores the host.
+  const source = fs.readFileSync(scriptPath, 'utf8');
   const events = [];
   const stderr = [];
   const mod = { exports: {} };
@@ -450,6 +450,7 @@ function loadTeardownCli({
     }
     if (id === './lib/configuration-artifacts.js') return require('../lib/configuration-artifacts.js');
     if (id === './lib/teardown-apply-end.js') return require('../lib/teardown-apply-end.js');
+    if (id === './host/teardown-records.js') return require('../host/teardown-records.js');
     if (id === './lib/dashboard-create-journal.js') return require('../lib/dashboard-create-journal.js');
     if (id === './lib/ordinary-view-continuation.js') return require('../lib/ordinary-view-continuation.js');
     if (id === './lib/teardown-arguments.js') return require('../lib/teardown-arguments.js');
@@ -493,11 +494,26 @@ function loadTeardownCli({
         },
       };
     }
-    // The client above is a stand-in, so the socket it is handed never sends. The process socket is null — the older route's own
-    // mark (runOlder) — so the require.main guard's main() runs the route this file pins; the engine route's startup failure is
-    // teardown-apply-routes.test.js's.
+    // The process socket is a mark the stand-in root below ignores: nothing here reaches a socket. The engine route over a real
+    // socket is teardown-apply-routes.test.js's.
     if (id === './host/node-transport.js') {
-      return { nodeTransport: () => ({ request: async () => { throw new Error('the teardown CLI test sends nothing'); } }), processSocket: () => null };
+      return { processSocket: () => ({ agents: 'the process socket (not reached)' }) };
+    }
+    // The teardown root (host/teardown-apply.js, engine/gates/teardown-root.js) with no Dataverse role behind it: it runs the owner
+    // as the root does, hands it a stand-in client, and answers an end that is clean — so what is measured is the entry's wiring.
+    if (id === './host/teardown-apply.js') {
+      return {
+        openTeardownApply: (o) => ({
+          own: async (work) => {
+            const outcome = { status: 'ok', cleanup: [] };
+            try {
+              return { failed: false, value: await work({ client: { env: o.env }, settle: async () => outcome }), outcome };
+            } catch (error) {
+              return { failed: true, error, outcome };
+            }
+          },
+        }),
+      };
     }
     if (id === './lib/dataverse-auth.js') {
       return {
@@ -576,7 +592,7 @@ function loadTeardownCli({
     setInterval,
     clearInterval,
   }, { filename: scriptPath });
-  return { main: mod.exports.__mainForTest, events, stderr, sdkTemp, settle: () => new Promise((resolve) => setImmediate(resolve)) };
+  return { main: mod.exports.main, events, stderr, sdkTemp, settle: () => new Promise((resolve) => setImmediate(resolve)) };
 }
 
 test('teardown CLI rejects usage errors before creating the destructive SDK client', async () => {
@@ -891,25 +907,6 @@ test('teardown CLI plans through the engine route: no SDK, scratch folder, fence
     assert.ok(!harness.events.some((e) => e.type === type), `a plan makes no ${type}`);
   }
   assert.deepStrictEqual(harness.events.filter((e) => e.type === 'emitResult').map((e) => [e.ok, e.payload.dryRun]), [[true, true]]);
-});
-
-// Today's plan stays reachable through main's test seam only (the spawned old/new pairs run it beside the engine's): it keeps its own pin.
-test('teardown CLI dry-runs a positional spec with the default workspace and no destructive cleanup (the older plan, test seam)', async () => {
-  const specPath = path.resolve(path.sep, 'maker', 'apps', 'support-desk', 'app-spec.json');
-  const harness = loadTeardownCli({
-    parseResult: { positional: [specPath], flags: { env: 'https://org.example' } },
-    runResult: { ok: true, dryRun: true, plan: ['app module "Support Desk"'] },
-  });
-
-  await harness.main({ olderPlan: true });
-  assert.ok(!harness.events.some((e) => e.type === 'planForTeardown'));
-  const emitted = harness.events.find((e) => e.type === 'emitResult');
-
-  assert.ok(harness.events.some((e) => e.type === 'runTeardown' && e.opts.apply === false));
-  assert.ok(!harness.events.some((e) => e.type === 'tombstoneSnapshot'), 'dry-runs do not touch changed-only snapshots');
-  assert.ok(!harness.events.some((e) => e.type === 'existsSync'), 'dry-runs never clear the caller workspace');
-  assert.strictEqual(emitted.ok, true);
-  assert.strictEqual(emitted.payload.dryRun, true);
 });
 
 test('teardown CLI emits an engine failure only after cleaning the SDK temp workspace', async () => {

@@ -1,8 +1,7 @@
 'use strict';
-// The child process of teardown-scenarios-both-routes.test.js: ONE teardown command line, on ONE route, over an in-memory socket
-// answered by ONE route-oracle scenario. `node teardown-socket-child.js <config.json> -- <argv…>`, run from the scenario's
-// `<run>/app`. The config: { pluginDir, route: 'older'|'engine', scenarios: <module file>, name, transcript: <file>, seed,
-// cancelAt?, plant? }.
+// The child process of helpers/teardown-socket-run.js: ONE teardown command line, on the engine route, over an in-memory socket
+// answered by ONE scenario (helpers/teardown-rollback-scenarios.js). `node teardown-socket-child.js <config.json> -- <argv…>`, run
+// from the scenario's `<run>/app`. The config: { pluginDir, scenarios: <module file>, name, transcript: <file>, seed, cancelAt? }.
 //
 // Order matters, and is the point of this file:
 //   0. the run made repeatable, as the route oracle's recorder makes it (route-oracle-recorder.js fixRun): Math.random and
@@ -20,22 +19,18 @@
 //      real ClientRequest on a socket, read back by Node's own parser, and appended to the transcript SYNCHRONOUSLY as it is read
 //      (so a run the platform ends mid-request still has it): method, URL, the header lines as written — Node's own Host,
 //      Connection and Content-Length included — and the body;
-//   3. the route's senders, by CALL on the exports the entry destructures at load (so before the entry is required): the older
-//      route's Node transport is handed the agent through its `agents` override and the engine's opener is denied; the engine
+//   3. the route's sender, by CALL on the exports the entry destructures at load (so before the entry is required): the engine
 //      route is handed the agent as the command line hands it — Node's global agent, which this child makes the in-memory
-//      one (host/node-transport.js processSocket reads it at the call) — and the older route's two senders are denied. Above the
-//      socket, on both routes, the HTTP client the entry hands the SDK (lib/maker-sdk.js createMakerSdk's `httpClient`) is
-//      watched as the recorder watches it: each call (`offer`) and how it settled (`settle`), and a scenario's `probes` offered through it before
-//      the SDK's first call of its own;
-//   4. the entry, behind the production guard: the retained older route through its test entry (teardown-older-entry.js, runOlder:
-//      what main() ran before --apply moved to the engine), and main() — what the command line runs — on the engine's.
+//      one (host/node-transport.js processSocket reads it at the call) — and the SDK-client senders it must not reach
+//      (nodeTransport, createAzHttpClient) are denied. Above the socket, the HTTP client the entry hands the SDK
+//      (lib/maker-sdk.js createMakerSdk's `httpClient`) is watched as the recorder watches it: each call (`offer`) and how it
+//      settled (`settle`), and a scenario's `probes` offered through it before the SDK's first call of its own;
+//   4. the entry, behind the production guard: main(), what the command line runs.
 // The scenario's `answer(req, shared)` answers each request as the route-oracle recorder's port asks it (route-oracle-recorder.js),
 // with the request in that shape. Below the socket there is no logical call to number sends by, so `call` is the n-th send of
 // its op and `attempt` is 1. An answer is `{ status, headers, body, delayMs? }`, or `{ lost: true }` (the socket destroyed after
 // the request was read), or `{ raw }` (bytes written to the socket as they are, e.g. a 101), or null (a request no rule answers:
 // 501, and an `unexpected` line, which fails the case).
-// A planted fault (`plant`, the test's own proof that the comparison can fail) changes what this route DOES, never only what is
-// written down: see PLANTS.
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -54,7 +49,6 @@ if (!scenario) throw new Error(`teardown-socket-child: no scenario ${config.name
 // Before any of the plugin's modules loads: what a scenario must fix that a module reads once, at load.
 if (typeof scenario.preload === 'function') scenario.preload({ plugin });
 const shared = {};
-const plant = config.plant || {};
 
 // 0. The run made repeatable.
 const mulberry = (seed) => {
@@ -139,7 +133,6 @@ const nodeHttp = require('node:http');
 const nodeHttps = require('node:https');
 const { socketPair } = require('./in-memory-https.js');
 const counts = new Map();
-let sent = 0;
 let arrived = 0;
 
 // A scenario answer with `delayMs` (fixtures/route-oracle/teardown/scenarios.js: `delayed-response`, the reset publish answered
@@ -203,20 +196,13 @@ const server = nodeHttp.createServer((req, res) => {
     const rawHeaders = [];
     for (let i = 0; i < req.rawHeaders.length; i += 2) rawHeaders.push([req.rawHeaders[i], req.rawHeaders[i + 1]]);
     const headers = Object.fromEntries(rawHeaders.filter(([name]) => !FRAMING.has(name.toLowerCase())));
-    sent += 1;
     note({ ev: 'request', n, method, url, rawHeaders, ...(lossless === undefined ? {} : { body: lossless }) });
-    if (plant.extraRequestAfter === sent) extraRequest(url);
     const op = `${method} ${url}`;
     const call = (counts.get(op) || 0) + 1;
     counts.set(op, call);
     if (config.cancelAt && config.cancelAt.op === op && config.cancelAt.call === call) return cancel();
     const at = url.indexOf('/api/data/');
-    let rest = at < 0 ? url : url.slice(url.indexOf('/', at + '/api/data/'.length));
-    if (plant.swapAnswers) {
-      const [a, b] = plant.swapAnswers;
-      if (rest.includes(a)) rest = rest.split(a).join(b);
-      else if (rest.includes(b)) rest = rest.split(b).join(a);
-    }
+    const rest = at < 0 ? url : url.slice(url.indexOf('/', at + '/api/data/'.length));
     let json;
     try { json = parts.length ? JSON.parse(decoded) : undefined; } catch { json = undefined; }
     let answer = scenario.answer({ method, url, path: decodeURIComponent(rest), headers, text: parts.length ? decoded : '', json, call, attempt: 1, op }, shared);
@@ -229,7 +215,6 @@ const server = nodeHttp.createServer((req, res) => {
     if (answer.lost) { req.socket.destroy(); return undefined; }
     if (answer.raw !== undefined) { req.socket.write(answer.raw); return undefined; }
     const text = answer.body === undefined || answer.body === null ? '' : String(answer.body);
-    for (const name of Object.keys(answer.headers || {})) answerCasing.set(name.toLowerCase(), name);
     res.writeHead(answer.status, { ...(answer.headers || {}), 'Content-Length': Buffer.byteLength(text) });
     res.end(text);
     return undefined;
@@ -242,109 +227,23 @@ agent.createConnection = () => {
   server.emit('connection', served);
   return client;
 };
-const agents = { https: agent };
 
-// PLANTS — each a fault in what one route does, so the comparison has something real to catch:
-//   extraRequestAfter: n   a GET of the same address sent on the same agent once the n-th request is read (an extra request);
-//   dropHeader: name       that header removed from every request the route's client hands Node (a dropped header);
-//   headerOn: [k, name, value]  that header added to the k-th request (from 0) the route's client hands Node;
-//   exitBeforeEntry: true  the process ends with status 0 before the entry is called (a run that never ran);
-//   swapAnswers: [a, b]    a request whose address holds `a` answered as the one holding `b`, and the other way round;
-//   stdoutEdit: [from, to] the first `from` in what the run writes to stdout written as `to`, of the same length;
-//   exitAs: n              an exit with status 0 made status n;
-//   workspaceEdit: [from, to]  as the process exits, the first `from` in the workspace's files (.maker-workspace, in name order)
-//                          written as `to`, of the same length (a same-size byte edit);
-//   workspaceSwap: [a, b]  as the process exits, every `a` in those files written as `b` and every `b` as `a`, both of one length
-//                          (two ids the normalisation does not map, swapped).
-function extraRequest(url) {
-  nodeHttps.request(url, { method: 'GET', agent, headers: { Accept: 'application/json' } }).on('error', () => {}).end();
-}
-if (plant.dropHeader || plant.headerOn) {
-  let made = 0;
-  const request = nodeHttps.request;
-  nodeHttps.request = function planting(...args) {
-    const index = made;
-    made += 1;
-    const options = args.find((a) => a && typeof a === 'object' && !(a instanceof URL));
-    if (options && options.headers && plant.dropHeader) {
-      options.headers = Object.fromEntries(Object.entries(options.headers).filter(([name]) => name.toLowerCase() !== plant.dropHeader.toLowerCase()));
-    }
-    if (options && options.headers && plant.headerOn && plant.headerOn[0] === index) options.headers = { ...options.headers, [plant.headerOn[1]]: plant.headerOn[2] };
-    return request.apply(this, args);
-  };
-}
-if (plant.stdoutEdit) {
-  const write = process.stdout.write;
-  let done = false;
-  process.stdout.write = function editing(chunk, ...rest) {
-    const text = String(chunk);
-    if (!done && text.includes(plant.stdoutEdit[0])) { done = true; return write.call(this, text.replace(plant.stdoutEdit[0], plant.stdoutEdit[1]), ...rest); }
-    return write.call(this, chunk, ...rest);
-  };
-}
-if (Number.isInteger(plant.exitAs)) {
-  const exit = process.exit;
-  process.exit = function exiting(code) { return exit.call(this, code === 0 || code === undefined ? plant.exitAs : code); };
-}
-if (plant.workspaceEdit || plant.workspaceSwap) {
-  const [a, b] = plant.workspaceEdit || plant.workspaceSwap;
-  if (a.length !== b.length) throw new Error('teardown-socket-child: a workspace plant keeps the size: give two strings of one length');
-  const workspace = path.join(process.cwd(), '.maker-workspace');
-  process.on('exit', () => {
-    let edited = false;
-    for (const name of fs.existsSync(workspace) ? fs.readdirSync(workspace).sort() : []) {
-      const file = path.join(workspace, name);
-      if (!fs.statSync(file).isFile()) continue;
-      const text = fs.readFileSync(file, 'utf8');
-      let next = text;
-      if (plant.workspaceSwap) next = text.split(a).map((part) => part.split(b).join(a)).join(b);
-      else if (!edited && text.includes(a)) { next = text.replace(a, b); edited = true; }
-      if (next !== text) fs.writeFileSync(file, next);
-    }
-  });
-}
-
-// 3. The route's senders, by call, and the client above the socket.
+// 3. The route's sender, by call, and the client above the socket.
 const deny = (name) => () => {
   note({ ev: 'denied', name });
-  throw new Error(`the ${config.route} route called ${name}, which is the other route's`);
+  throw new Error(`the engine route called ${name}, which it must not reach`);
 };
-// Each route's own sender, when it is called, is written down (`route`): the run's witness that it went through ITS route.
+// The route's own sender, when it is called, is written down (`route`): the run's witness that it went through the engine route.
 const transport = require(plugin('scripts/host/node-transport.js'));
 const httpClient = require(plugin('scripts/lib/sdk-http-client.js'));
 const teardownApply = require(plugin('scripts/host/teardown-apply.js'));
-if (config.route === 'engine') {
-  transport.nodeTransport = deny('nodeTransport');
-  httpClient.createAzHttpClient = deny('createAzHttpClient');
-  const realOpen = teardownApply.openTeardownApply;
-  teardownApply.openTeardownApply = function opening(...args) {
-    note({ ev: 'route', name: 'openTeardownApply' });
-    return realOpen.apply(this, args);
-  };
-} else {
-  const realNodeTransport = transport.nodeTransport;
-  transport.nodeTransport = (env, overrides = {}) => {
-    note({ ev: 'route', name: 'nodeTransport' });
-    return realNodeTransport(env, { ...overrides, agents });
-  };
-  teardownApply.openTeardownApply = deny('openTeardownApply');
-}
-// A settled value as the recorder's in-memory port would have produced it, for the link to the committed recordings only. A
-// socket answer reaches the SDK as Node's IncomingMessage headers, e.g.
-//   { 'content-type': 'application/json; odata.metadata=minimal', 'odata-version': '4.0', 'content-length': '34', connection: 'close' }
-// where the port returned the scenario's own headers as written: { 'Content-Type': '…', 'OData-Version': '4.0' }. So the names
-// are given back their scenario casing and the two framing headers this server or Node added are dropped; nothing else moves.
-const answerCasing = new Map();
-function asRecorded(value) {
-  if (!value || typeof value !== 'object' || !value.headers || typeof value.headers !== 'object' || Array.isArray(value.headers)) return value;
-  const headers = {};
-  for (const [name, v] of Object.entries(value.headers)) {
-    const given = answerCasing.get(name.toLowerCase());
-    if (given === undefined && (name === 'content-length' || name === 'connection')) continue;
-    headers[given === undefined ? name : given] = v;
-  }
-  return { ...value, headers };
-}
+transport.nodeTransport = deny('nodeTransport');
+httpClient.createAzHttpClient = deny('createAzHttpClient');
+const realOpen = teardownApply.openTeardownApply;
+teardownApply.openTeardownApply = function opening(...args) {
+  note({ ev: 'route', name: 'openTeardownApply' });
+  return realOpen.apply(this, args);
+};
 const WITH_BODY = new Set(['post', 'patch', 'put', 'postRaw', 'patchRaw']);
 const CALLS = new Set(['get', 'post', 'patch', 'delete', 'put', 'postRaw', 'patchRaw']);
 // Which offer a request on the agent belongs to, as the recorder's port knows it (its `owners`): a ClientRequest calls the
@@ -392,7 +291,7 @@ async function offer(name, args, call) {
   };
   try {
     const value = await owners.run(entry, () => call(args));
-    settle({ value: recorder.digestValue(value), asRecorded: recorder.digestValue(asRecorded(value)) });
+    settle({ value: recorder.digestValue(value) });
     return value;
   } catch (error) {
     settle({ error: error && typeof error === 'object' ? { name: error.name, code: error.code, status: error.statusCode || error.status, message: String(error.message || '') } : { value: String(error) } });
@@ -437,11 +336,7 @@ if (typeof scenario.child === 'function') scenario.child({ plugin, note, shared,
 process.argv = [process.argv[0], plugin('scripts/teardown-model-app.js'), ...argv];
 const { emitResult } = require(plugin('scripts/lib/dataverse-auth.js'));
 const { main } = require(plugin('scripts/teardown-model-app.js'));
-const { enterOlder } = require(plugin('scripts/tests/helpers/teardown-older-entry.js'));
-if (plant.exitBeforeEntry) process.exit(0);
-// The witness that the run reached its route's entry; the route's own sender (`route`, above) is the witness it went through it.
-note({ ev: 'entered', route: config.route });
-if (config.route === 'engine') {
-  nodeHttps.globalAgent = agents.https;
-  main().catch((err) => emitResult(false, err));
-} else enterOlder();
+// The witness that the run reached its entry; the route's own sender (`route`, above) is the witness it went through it.
+note({ ev: 'entered', route: 'engine' });
+nodeHttps.globalAgent = agent;
+main().catch((err) => emitResult(false, err));

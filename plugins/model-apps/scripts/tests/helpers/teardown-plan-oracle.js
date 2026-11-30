@@ -209,7 +209,7 @@ async function builtEnvironment(root) {
 //                             either after `answers` (a reset is not an answer) — so the resolver reads what the run read;
 //   def.extra                 arguments after the recorded ones (the record's argv says them too);
 //   def.target                the --env value in place of the oracle's origin (the record's argv says it too);
-//   entry                     the script that is run in place of the command line (OLDER_PLAN: the older plan, the same arguments);
+//   entry                     the script that is run in place of the command line, with the same arguments;
 //   environ(env, { work })    the spawned process's environment, from the one made here;
 //   def.lock(workspace)       done just before the run (after the work folder's before-record), answering what undoes it, done
 //                             before the after-record is taken: a receipt this account may not read, which no record could read;
@@ -436,9 +436,9 @@ function recordDifferences(record, golden, { before, platform = process.platform
 }
 
 // ---- the command line's plan through the engine: the approved records ------------------------------------------------------------------
-// Since the switch, the command line's plan is the engine's app.teardown.plan (host/app-teardown-plan.js); the goldens stay the
-// command line's own plan, which `OLDER_PLAN` still runs (teardown-model-app.js `main({ olderPlan: true })`) and which must still
-// answer each golden exactly. The switched command line answers each case's APPROVED record: its golden with the approved
+// Since the switch, the command line's plan is the engine's app.teardown.plan (host/app-teardown-plan.js); the goldens stay what the
+// command line's own plan answered before it (that plan is retired, so they can no longer be written; a golden is now a fixed
+// input). The switched command line answers each case's APPROVED record: its golden with the approved
 // differences applied, DERIVED from the golden alone, by the rules below, and pinned by <case>.approved.json (the derivation's facts
 // and the digest of the record it derives — the record itself would be a copy of the golden), so a change to a golden, a rule or the
 // switched command line's answer is seen. The differences, and only these:
@@ -453,7 +453,6 @@ function recordDifferences(record, golden, { before, platform = process.platform
 //                overflow case's 258 receipts: the built one and 257 of other apps) is NOT one: the command line's listing has its
 //                own, far higher, bounds (host/node-command-run.js LOCAL_RECORD_LIMITS), so it plans as the older plan did; past
 //                those bounds is a declared pair of the command line's (teardown-plan-command-pairs.test.js).
-const OLDER_PLAN = path.join(__dirname, 'teardown-plan-older-cli.js');
 const PAGES_STEP = 'generative pages proven for this app';
 const WORKSPACE_PREFIX = '<work>/app/.maker-workspace/';
 const ALIAS = /^app\/\.maker-workspace\/(PAGE-OWNERSHIP\.created\.[0-9a-f]{64}\.json)$/;
@@ -510,5 +509,5 @@ function approvedPin(approved) {
 
 module.exports = {
   CASES, runCase, goldenFile, recordText, GOLDEN_DIR, ORG, TOKEN, TEARDOWN, FILE_FIELDS, neutralOf, fileEffectProblems, recordDifferences,
-  OLDER_PLAN, PAGES_STEP, APPROVED, approvedRecord, approvedFile, approvedPin,
+  PAGES_STEP, APPROVED, approvedRecord, approvedFile, approvedPin,
 };

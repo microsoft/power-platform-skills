@@ -47,7 +47,7 @@
       "scripts/smoke-eval.js": 273,
       "scripts/solution-settings.js": 1645,
       "scripts/solutions.js": 78,
-      "scripts/teardown-model-app.js": 357,
+      "scripts/teardown-model-app.js": 298,
       "scripts/verify-model-app.js": 967,
       "scripts/write-app-spec-doc.js": 120,
       "scripts/write-page-plan.js": 165
