@@ -202,8 +202,11 @@ test('build, data and inline verification share setup only within one invocation
     assert.equal(solution.args[0].httpClient, raw.result);
     assert.equal(provision.args[0].httpClient, raw.result);
     const storageOf = (sdk) => calls('storage').findLast((step) => steps.indexOf(step) < steps.indexOf(sdk));
-    assert.equal(solution.args[0].workspaceStorage, storageOf(solution).result);
-    assert.equal(provision.args[0].workspaceStorage, storageOf(provision).result);
+    // The app folder's store reaches the SDK as host/node/workspace-upgrade.js announcingStorage made it: a view over that very
+    // store (its prototype) that only checks the folder and says so before a format upgrade's first write.
+    const over = (store, storage) => store === storage || Object.getPrototypeOf(store) === storage;
+    assert.ok(over(solution.args[0].workspaceStorage, storageOf(solution).result), row.name);
+    assert.ok(over(provision.args[0].workspaceStorage, storageOf(provision).result), row.name);
     assert.notEqual(storageOf(solution).args[0], storageOf(provision).args[0]);
     assert.equal(calls('isolate factory')[0].args[1].httpClient, raw.result);
     assert.equal(calls('init')[0].receiver, provision.result);
