@@ -118,7 +118,10 @@ async function todays() {
 // loaded set and host/standalone-read.js joined it; reads, turns and requests are unchanged. Modules c69faeedb5c36203 since the build
 // has one route: host/ambient-build-host.js left the loaded set (it is the test seam tests/helpers/old-route-host.js now); the rest is unchanged. Modules
 // 4e6ac13256d4935d since the default views' enrichment moved to engine/features/views/default-view-enrich-step.js, which joined the loaded set; reads, turns and requests are unchanged.
-const TODAY = Object.freeze({ reads: '63717bb5c550b40c', turns: 639, wire: 'b78bea3ecc0d30bc', modules: '4e6ac13256d4935d' });
+// Reads a9076b0a34852fcf, turns 755 (from 639) and modules 089bdc7796dec696 on the newer SDK, whose pushes answer a typed outcome: the
+// build then vetoes a final push of unknown outcome and holds the default views a lost write left (lib/final-outcome-veto.js and
+// lib/default-view-holds.js join the loaded set and read opts.env and opts.workspaceDir); the requests are unchanged.
+const TODAY = Object.freeze({ reads: 'a9076b0a34852fcf', turns: 755, wire: 'b78bea3ecc0d30bc', modules: '089bdc7796dec696' });
 
 test("today's route, a plain iframe dashboard: the same reads and writes of its inputs, turns, modules and requests", async () => {
   await todays();
