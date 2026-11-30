@@ -62,11 +62,7 @@
       "scripts/host/ambient-build-host.js <- scripts/build-model-app.js": 1,
       "scripts/host/ambient-build-host.js <- scripts/host/build-root-bases.js": 1
     },
-    "ambientRecordings": {
-      "build": 76,
-      "data": 7,
-      "verify": 2
-    }
+    "ambientRecordings": {}
   },
   "transportOnly": {
     "scripts/add-page-to-solution.js": {

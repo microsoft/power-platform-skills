@@ -102,7 +102,7 @@ test('the child preload names the ambient host to the build entry\'s own selecto
   assert.deepStrictEqual(reads, [], 'the preload reads no environment');
 });
 
-test('the recorder hands each committed recording of the build command line the ambient preload and every other recording nothing', () => {
+test('the recorder hands no committed recording the ambient preload: each of the build command line runs the product\'s own route', () => {
   const { buildRoutePreloads, AMBIENT_PRELOAD: given, PLUGIN_DIR } = require('./helpers/route-oracle-recorder.js');
   const { buildRouteOf } = require('./record-route-oracle.js');
   assert.strictEqual(given, AMBIENT_PRELOAD);
@@ -113,7 +113,7 @@ test('the recorder hands each committed recording of the build command line the 
       const text = fs.readFileSync(path.join(root, operation, file), 'utf8');
       const header = JSON.parse(text.slice(0, text.indexOf('\n')));
       const { entry } = header.source;
-      // A recording of the product's own selection (the plan recordings) is replayed with nothing injected, as it was recorded.
+      // Every recording was made on the product route (source.route 'product') and is replayed with nothing injected, as it was recorded.
       const route = buildRouteOf(header);
       const runsBuild = entry === 'scripts/build-model-app.js';
       const build = runsBuild && route === undefined;
@@ -122,7 +122,7 @@ test('the recorder hands each committed recording of the build command line the 
       if (!runsBuild) assert.throws(() => buildRoutePreloads(entry, 'ambient'), /chooses no build route/, `${operation}/${file}: no route is named for it`);
     }
   }
-  assert.deepStrictEqual(count, { build: 85, product: 18, none: 17 }, '76 build, 7 data and 2 inline-verify recordings run the build command line on the ambient route; 18 plan recordings run it on the product\'s own selection; 17 others do not');
+  assert.deepStrictEqual(count, { build: 0, product: 103, none: 17 }, '76 build, 7 data, 2 inline-verify and 18 plan recordings run the build command line on the product\'s own route; 17 others do not');
   const BUILD = 'scripts/build-model-app.js';
   assert.deepStrictEqual(buildRoutePreloads(BUILD, null), [], 'null: the product\'s own selection, nothing injected');
   const copy = path.join(path.dirname(PLUGIN_DIR), 'a-copy');
@@ -138,7 +138,6 @@ test('a recording made on the product route is given no build preload, whatever 
   // The recorder's switch (header source.route 'product') on the build command line: the product's own route, nothing injected.
   assert.strictEqual(buildRouteOf(header(BUILD, { route: 'product' })), null);
   assert.deepStrictEqual(buildRoutePreloads(BUILD, buildRouteOf(header(BUILD, { route: 'product' }))), []);
-  assert.strictEqual(buildRouteOf(header(BUILD, { selection: 'product' })), null);
   assert.strictEqual(buildRouteOf(header(BUILD)), undefined, 'a build recording that names no route of its own keeps the ambient host');
   assert.deepStrictEqual(buildRoutePreloads(BUILD, buildRouteOf(header(BUILD))), [AMBIENT_PRELOAD]);
   // Another command line on the product route (the teardown recordings) is named no build route: buildRoutePreloads refuses one.

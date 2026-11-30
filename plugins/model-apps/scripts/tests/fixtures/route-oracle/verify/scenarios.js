@@ -93,4 +93,6 @@ const maxBytes = 768 * 1024;
 // (the recorder's "settled" turn), in recording and replay alike.
 const answerTurn = 'settled';
 
-module.exports = { operation: 'verify', entry: ENTRY, maxBytes, answerTurn, scenarios };
+// Recorded on the product route (`route: 'product'`): each command line runs on the route the product takes, with no host named and no
+// preload; the recorder answers its own Node requests and runs its backoffs on a logical clock (route-oracle-recorder.js runEntry).
+module.exports = { operation: 'verify', entry: ENTRY, route: 'product', maxBytes, answerTurn, scenarios };

@@ -403,7 +403,9 @@ const scenarios = {
       { op: /^GET \/connectionreferences\?/, attempt: 2, answer: CONFIGURATION_ANSWERS[503] },
       { op: /^GET \/connectionreferences\?/, attempt: 3, answer: CONFIGURATION_ANSWERS[500] },
     ] }),
-    facts: [{ kind: 'end', status: 0 }, { kind: 'retried', op: `GET ${org.ENVIRONMENT}/api/data/v9.0/connectionreferences?$select=connectionreferenceid%2Cconnectionreferencelogicalname&$filter=connectionreferencelogicalname%20eq%20'contoso_sp'&$top=2` }],
+    // The op as the product route sends it: Node is handed the WHATWG-parsed href, which percent-encodes the `$filter` value's
+    // apostrophes (the recording now spells the target as Node is handed it; the 'contoso_sp' value read is the same).
+    facts: [{ kind: 'end', status: 0 }, { kind: 'retried', op: `GET ${org.ENVIRONMENT}/api/data/v9.0/connectionreferences?$select=connectionreferenceid%2Cconnectionreferencelogicalname&$filter=connectionreferencelogicalname%20eq%20%27contoso_sp%27&$top=2` }],
   },
   'workflow-rule-unsent-resumed': {
     summary: 'a rebuild after a build whose conditional activation of a business rule was answered 412 with the rule unchanged (the write refused, never applied): the rebuild sends the stored activation against the same version',
@@ -865,7 +867,9 @@ const answerTurn = 'immediate';
 
 // `specs`: the apps the verify scenarios (../verify/scenarios.js) build and then verify, and the plan scenarios (../plan/scenarios.js)
 // plan and preview, so the operations record the same apps.
+// Recorded on the product route (`route: 'product'`): the build command line runs on the host the product selects for it, with no host
+// named and no preload; the recorder answers its own Node requests and runs its backoffs on a logical clock (route-oracle-recorder.js runEntry).
 module.exports = {
-  operation: 'build', entry: ENTRY, maxBytes, answerTurn, scenarios,
+  operation: 'build', entry: ENTRY, route: 'product', maxBytes, answerTurn, scenarios,
   specs: { appSpec, THEME, PUBLISH, REBUILD, APPLY, ruleSpec, declaredFormSpec, declaredDashboardSpec, noteFormSpec, managedSpec, protectedSpec, SETTINGS, CONFIGURATION, configSpec, pageSpec, PAGE_FILES, CHAINED_IDS, viewSpec },
 };
