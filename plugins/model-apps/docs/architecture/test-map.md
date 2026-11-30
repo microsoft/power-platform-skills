@@ -8,7 +8,7 @@ Every stamped test file of the model-apps plugin, by area, then layer, then kind
 engine route with the old build route, or still drive the old route through its test seam, and retire when that seam is
 ported.
 
-404 stamped files; 488 older files carry no stamp yet.
+403 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -16,7 +16,7 @@ ported.
 | build | 71 | 4 | 9 | 7 | 15 | 106 |
 | cli | 3 | 6 | 1 | 0 | 0 | 10 |
 | download | 18 | 6 | 0 | 0 | 3 | 27 |
-| engine-core | 33 | 9 | 3 | 4 | 9 | 58 |
+| engine-core | 33 | 9 | 3 | 4 | 8 | 57 |
 | features | 23 | 0 | 0 | 5 | 2 | 30 |
 | gates | 14 | 0 | 1 | 1 | 9 | 25 |
 | genpage | 3 | 0 | 0 | 0 | 0 | 3 |
@@ -532,7 +532,6 @@ test seam is ported; a behaviour they still hold moves into a root or unit test 
 
 - unit
   - `engine/tests/ownership-records.test.js`
-  - `scripts/tests/app-theme-reads-differential.test.js`
   - `scripts/tests/canonical-equal-parity.test.js`
   - `scripts/tests/codec-inflate.test.js`
   - `scripts/tests/hash-engine-parity.test.js`
