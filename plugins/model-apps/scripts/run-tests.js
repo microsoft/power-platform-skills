@@ -9,11 +9,13 @@
 //
 // Usage:
 //   node scripts/run-tests.js [--shard=2/4]         # plugin suite only (or the second of its four parts)
+//   node scripts/run-tests.js --area teardown [--layer root] [--kind behaviour,pin] [--list]   # stamped files only (lib/test-select.js); never the merge gate
 //   node scripts/run-tests.js --with-sdk <sdk-repo>
 //   NODE20_BIN=C:/path/to/node20/dir node scripts/run-tests.js --with-sdk <sdk-repo>
 
 const { runGuardedTestSuite, reportAzCalls } = require('./tests/helpers/az-guard.js');
 const { shardOption, filesOfShard } = require('./lib/test-shard.js');
+const { selectedRun, summarize } = require('./lib/test-select.js');
 const { spawnResultSync, withPathFirst } = require('./lib/process-runner.js');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -145,7 +147,7 @@ function withTempDir(env, dir) {
   return { ...rest, TEMP: dir, TMP: dir, TMPDIR: dir };
 }
 
-function main(argv) {
+function main(argv, { pluginRoot = path.join(__dirname, '..') } = {}) {
   const args = argv.slice(2);
   const { shard, error: shardError } = shardOption(args);
   if (shardError) { process.stderr.write(`${shardError}\n`); return 2; }
@@ -157,13 +159,16 @@ function main(argv) {
     process.stderr.write('Usage: node scripts/run-tests.js [--with-sdk <sdk-repo-path>]\n');
     return 2;
   }
-  const pluginRoot = path.join(__dirname, '..');
   const results = [];
 
   // 1) Plugin suite (current Node), with the engine's own tests (engine/tests): a test folder the runner does not walk never runs.
   const engineTests = path.join(pluginRoot, 'engine', 'tests');
-  const files = filesOfShard([...pluginTestFiles(path.join(__dirname, 'tests')), ...(fs.existsSync(engineTests) ? pluginTestFiles(engineTests, path.join('engine', 'tests')) : [])], shard);
-  process.stdout.write(`\n=== plugin node:test (${files.length} files${shard ? `, part ${shard.index} of ${shard.total}` : ''}) ===\n`);
+  const all = [...pluginTestFiles(path.join(pluginRoot, 'scripts', 'tests')), ...(fs.existsSync(engineTests) ? pluginTestFiles(engineTests, path.join('engine', 'tests')) : [])];
+  // Only the stamped files an --area, --layer or --kind asks for (lib/test-select.js); null without one, and the full run is as it was.
+  const selected = selectedRun(args, all, (file) => fs.readFileSync(path.join(pluginRoot, file), 'utf8'), shard);
+  if (selected && 'exit' in selected) { makeWritesBlocking(process.stdout, process.stderr); process.stdout.write(selected.stdout || ''); process.stderr.write(selected.stderr); return selected.exit; }
+  const files = selected ? selected.files : filesOfShard(all, shard);
+  process.stdout.write(`\n=== plugin node:test (${files.length} files${shard ? `, part ${shard.index} of ${shard.total}` : ''}) ===\n${selected ? selected.report : ''}`);
   const plugin = runPluginSuite(files, { cwd: pluginRoot });
   results.push({ name: 'plugin node:test', ok: plugin.status === 0 });
   // What follows is this process's own report, and `process.exit(main())` follows it at once: blocking writes put it in the
@@ -205,18 +210,9 @@ function main(argv) {
   // Summary.
   makeWritesBlocking(process.stdout, process.stderr);
   process.stdout.write('\n=== regression summary ===\n');
-  const { lines, exitCode } = summarize(results);
+  const { lines, exitCode } = summarize(results, selected && selected.note);
   for (const l of lines) process.stdout.write(`${l}\n`);
   return exitCode;
-}
-
-// Render summary lines + resolve the exit code from collected suite results. A suite marked
-// `skipped` is reported as SKIP and never fails the run — the SDK Jest suite is opt-in, so a missing
-// prerequisite (no Node-20 bin / SDK package) leaves the regression gate green rather than red.
-function summarize(results) {
-  const lines = results.map((r) => `  ${r.skipped ? 'SKIP' : r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.skipped ? ` (${r.skipped})` : ''}`);
-  const exitCode = results.every((r) => r.ok) ? 0 : 1;
-  return { lines, exitCode };
 }
 
 if (require.main === module) {

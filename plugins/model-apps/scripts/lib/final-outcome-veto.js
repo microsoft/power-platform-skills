@@ -41,27 +41,40 @@ function finalsOf(answer, thrown) {
 }
 
 // The publish scope a final write leaves unsafe: the facts' own scope when the SDK named one, a dashboard by its id, else the
-// table of the local artifact. Unknown (a failed read, an app) is null: the registry still vetoes the retry.
-async function scopeOf(sdk, facts) {
+// table of the local artifact — read after the push, else as it was read before it (`before`, see tableBefore). Unknown (both
+// reads failed, an app) is null: the registry still vetoes the retry.
+async function scopeOf(sdk, facts, before) {
   const named = facts.publishScope;
   if (named && named.type === 'table' && typeof named.table === 'string') return { type: 'table', table: named.table };
   if (named && named.type === 'dashboard' && typeof named.id === 'string') return { type: 'dashboard', id: named.id };
   if (facts.type === 'dashboard' && typeof facts.id === 'string') return { type: 'dashboard', id: facts.id };
+  let table = null;
   try {
-    const artifact = await sdk.getArtifact(facts.type, facts.id);
-    const table = artifact && artifact.entityLogicalName;
-    return typeof table === 'string' && table ? { type: 'table', table } : null;
-  } catch {
-    return null;
-  }
+    table = tableOf(await sdk.getArtifact(facts.type, facts.id));
+  } catch { /* the table read before the push still names it */ }
+  if (!table && before && before.type === facts.type && before.id === facts.id) table = await before.table;
+  return table ? { type: 'table', table } : null;
+}
+const tableOf = (artifact) => (artifact && typeof artifact.entityLogicalName === 'string' && artifact.entityLogicalName) || null;
+
+// A deferred create is pushed unpublished (publish.kind 'notRequested'), and the SDK names a publish scope only for a publish it
+// was asked for, so such a create's facts carry none; and a create can leave its local copy unreadable afterwards. So the table
+// of a single push is also read as the push is sent — beside it, not before it, so a push costs no extra promise turn — and kept
+// for a final answer only. A failed read is null, never a rejection the caller would see.
+function tableBefore(sdk, member, args) {
+  const [type, id] = args;
+  if (member !== 'pushArtifact' || typeof type !== 'string' || typeof id !== 'string' || type === 'dashboard' || typeof sdk.getArtifact !== 'function') return null;
+  // The async function turns a read that throws at once into a rejection, and the catch makes any failure null.
+  const table = (async () => tableOf(await sdk.getArtifact(type, id)))().catch(() => null);
+  return { type, id, table };
 }
 
-async function noteAll(sdk, barrier, finals) {
+async function noteAll(sdk, barrier, finals, before) {
   for (const value of finals) {
     const facts = pushFactsOf(value) || pushFactsOf(value && value.error) || {};
     const error = value instanceof Error ? value : value && value.error;
     const code = (error && typeof error.code === 'string' && error.code) || 'PUSH_OUTCOME_UNKNOWN';
-    const scope = await scopeOf(sdk, facts);
+    const scope = await scopeOf(sdk, facts, before);
     noteFinalOutcome(barrier, { type: facts.type, id: facts.id, code, scope });
     if (scope) barrier.blockScope(scope, `${facts.type} ${facts.id} (${code}: its outcome is final, so it is not sent again; read it back and review it before this is published)`);
   }
@@ -82,8 +95,9 @@ function vetoFinalPushes(sdk, barrier) {
   if (!Object.isExtensible(sdk)) throw new TypeError('final-outcome-veto: the provisioning SDK cannot be marked, so its final push outcomes would go unread');
   const state = { barrier };
   Object.defineProperty(sdk, VETO, { value: state });
-  const wrap = (live) => (...args) => {
+  const wrap = (member, live) => (...args) => {
     const root = state.barrier;
+    const before = tableBefore(sdk, member, args);
     let answer;
     try {
       answer = live.apply(sdk, args);
@@ -93,12 +107,12 @@ function vetoFinalPushes(sdk, barrier) {
     return Promise.resolve(answer).then(
       (value) => {
         const finals = finalsOf(value, false);
-        return finals.length ? noteAll(sdk, root, finals).then(() => value) : value;
+        return finals.length ? noteAll(sdk, root, finals, before).then(() => value) : value;
       },
       (error) => {
         const finals = finalsOf(error, true);
         if (!finals.length) throw error;
-        return noteAll(sdk, root, finals).then(() => { throw error; });
+        return noteAll(sdk, root, finals, before).then(() => { throw error; });
       },
     );
   };
@@ -107,7 +121,7 @@ function vetoFinalPushes(sdk, barrier) {
     const own = Object.getOwnPropertyDescriptor(sdk, member);
     const live = own && 'value' in own ? own.value : sdk[member];
     if (typeof live !== 'function') continue;
-    Object.defineProperty(sdk, member, { writable: true, enumerable: true, configurable: true, ...(own && 'value' in own ? own : {}), value: wrap(live) });
+    Object.defineProperty(sdk, member, { writable: true, enumerable: true, configurable: true, ...(own && 'value' in own ? own : {}), value: wrap(member, live) });
   }
   return sdk;
 }

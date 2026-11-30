@@ -1038,6 +1038,44 @@ test('a LEFT_DEACTIVATED that WRAPS the preview failure still halts — broad ma
     `this must not be recorded as a skip; got ${JSON.stringify(skip && skip.label)}`);
 });
 
+// The newer SDK types a write whose outcome it cannot read as final (its push facts say `resend: 'never'`): the rule may stand, even
+// when the error also names the unavailable member. That is no "this environment cannot host rules": the build stops on the final
+// error. Inert on today's bundle, whose errors carry no facts.
+// The same holds for a partial push whose first write committed and was recorded: its facts carry no `resend` mark, but the rule may
+// stand all the same.
+const MAY_STAND = [{ outcome: 'unknown', resend: 'never' }, { outcome: 'partial', primary: 'committed', local: { kind: 'recorded' } }];
+test('a typed error whose rule may stand (final, or partial and recorded) that also names the unavailable member halts: never reported as unsupported', async () => {
+  for (const facts of MAY_STAND) {
+    const { sdk } = require('./helpers/mock-sdk.js').makeSimpleMockSdk();
+    const { provision } = provisionThatCannotAuthorRules();
+    const mayStand = Object.assign(new Error("does not expose 'Microsoft.Dynamics.CRM.CreateProcessWithWfomJson'"), { code: 'BUSINESS_RULE_API_UNAVAILABLE' });
+    Object.defineProperty(mayStand, 'pushFacts', { value: Object.freeze({ type: 'businessRule', id: 'br-new', ...facts }) });
+    provision.pushArtifact = async () => { throw mayStand; };
+    const events = [];
+    const err = await runBuild(ruleOnlySpec(), {
+      sdk, provisionSdk: provision, apply: true, phases: ['business-rules'], warn: () => {}, emit: (e) => events.push(e),
+    }).then(() => null, (e) => e);
+    assert.ok(err, `${facts.outcome}: the build stops on the error`);
+    assert.strictEqual(events.find((e) => e.phase === 'business-rules' && e.status === 'skip'), undefined, `${facts.outcome}: no skip`);
+  }
+});
+
+// The confirmed switched-off answer (sdk-build.js isConfirmedBusinessRuleRefusal) is no gate either when the error's facts say the
+// rule may stand: the build halts rather than call rules unavailable here. Without the facts the same answer skips (the control).
+test('the confirmed switched-off answer on a typed error whose rule may stand halts; without facts it skips', async () => {
+  const run = async (refusal) => {
+    const { sdk } = require('./helpers/mock-sdk.js').makeSimpleMockSdk();
+    const { provision } = provisionPushing([refusal]);
+    return runBuild(ruleOnlySpec(), { sdk, provisionSdk: provision, apply: true, phases: ['business-rules'], warn: () => {} }).then((res) => res, (e) => ({ halted: e }));
+  };
+  const control = await run(memberRefusal());
+  assert.deepStrictEqual([control.ok, control.skipped && control.skipped.businessRules.length], [true, 1], 'control: the confirmed answer skips');
+  for (const facts of MAY_STAND) {
+    const out = await run(Object.defineProperty(memberRefusal(), 'pushFacts', { value: Object.freeze({ type: 'businessRule', id: 'br-new', ...facts }) }));
+    assert.ok(out.halted, `${facts.outcome}: the build halts`);
+  }
+});
+
 // --- the operator table, and why it must mirror the SDK exactly ---------------------------------
 
 test('REAL BUNDLE: every spec operator EXISTS in the SDK table, and none silently becomes Equals', () => {

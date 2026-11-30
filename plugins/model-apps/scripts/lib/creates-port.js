@@ -319,7 +319,8 @@ function checkedOfRaw(raw) {
  * ({ outcome: 'saved'|'matched'|'refused'|'unknown', code?, id?, sdkResult?, rules? }) or the SDK's raw push result; `attempt` is
  * { kind, key, id, childIds }, the ids the create was sent with.
  *   saved, with the attempt's id        -> created   (the root's receipt; the caller still proves its children)
- *   matched, or the SDK's exact adoption -> matched   (an observation that the row is at this id; never an adopted receipt)
+ *   matched, unchanged (the checked push of a row whose facts say it wrote nothing), or the SDK's exact adoption -> matched
+ *                                        (an observation that the row is at this id; never an adopted receipt)
  *   refused                              -> refused   (its code unchanged; nothing was saved)
  *   saved or matched with no usable id   -> unknown   create-identity-unverified
  *   saved or matched with another id     -> unknown   create-identity-conflict
@@ -335,7 +336,7 @@ function interpretCompositePush(checked, attempt) {
   const extra = c.sdkResult !== undefined ? { sdkResult: c.sdkResult } : {};
   // A saved answer whose push facts say `unchanged` wrote nothing: the row is at the id, but this push did not make it.
   const unchanged = c.outcome === 'saved' && (pushFacts.pushFactsOf(c.sdkResult) || {}).outcome === 'unchanged';
-  const nativeMatch = c.outcome === 'matched' || unchanged || (c.outcome === 'saved' && c.sdkResult && c.sdkResult.adoptedExisting === true && !c.sdkResult.error);
+  const nativeMatch = c.outcome === 'matched' || c.outcome === 'unchanged' || unchanged || (c.outcome === 'saved' && c.sdkResult && c.sdkResult.adoptedExisting === true && !c.sdkResult.error);
   if (c.outcome === 'saved' || nativeMatch) {
     const answered = lowerGuid(c.id !== undefined ? c.id : c.sdkResult && c.sdkResult.id);
     if (!GUID_RE.test(answered)) return { outcome: 'unknown', id, childIds, code: 'create-identity-unverified', ...extra };

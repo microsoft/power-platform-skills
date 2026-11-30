@@ -157,7 +157,7 @@ const { createAppPublication, noteAppPublishLock } = require('./app-publication-
 const { appWriteTables, appPushTables, preAppTables, publishTablesXml, readSavedNotPublished, describeSavedNotPublished, readAppFormChartTables, describePreAppRefusal, describeUnreadAppComponents } = require('./table-publish.js');
 const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
 const { uniqueKeys } = require('../../engine/support/unique-keys.js');
-const { neverResend } = require('../../engine/support/push-facts.js'); const { enrichTableDefaultViews } = require('../../engine/features/views/default-view-enrich-step.js'); const { typedOutcomesOf } = require('../../engine/compat/push-result.js');
+const { mayHaveWritten } = require('../../engine/support/push-facts.js'); const { enrichTableDefaultViews } = require('../../engine/features/views/default-view-enrich-step.js'); const { typedOutcomesOf } = require('../../engine/compat/push-result.js');
 const { createSolutionMembership, ensureSolutionComponent } = require('../../engine/features/solution/membership.js');
 const { readPageComponentType, pageComponent } = require('../../engine/features/pages/solution.js');
 const { openUnconfirmedWebResources } = require('./web-resource-records.js');
@@ -328,7 +328,7 @@ function isConfirmedBusinessRuleRefusal(err) {
   for (let e = err; e && typeof e === 'object' && chain.length < 6 && !chain.includes(e); e = e.cause) chain.push(e);
   for (const e of chain) {
     const status = e.statusCode != null ? e.statusCode : e.status;
-    if (e.outcome === 'unknown' || /outcome[-_ ]?unknown/i.test(String(e.code || '')) || e.code === 'BUSINESS_RULE_LEFT_DEACTIVATED') return false;
+    if (e.outcome === 'unknown' || /outcome[-_ ]?unknown/i.test(String(e.code || '')) || e.code === 'BUSINESS_RULE_LEFT_DEACTIVATED' || mayHaveWritten(e)) return false;
     if (Number.isInteger(status) && (status === 0 || status >= 500 || (status >= 200 && status < 300))) return false;
   }
   const answered = chain.find((e) => (e.statusCode != null ? e.statusCode : e.status) === 400 && isBusinessRuleMemberUrl(e.url));
@@ -6542,7 +6542,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
       await createInPlace(id, meta && meta.specForm);
       await addSubgrids(id, def, null);
     } else id = (viewCreates.kept(def) || viewCreates.drafted(def, await provision.createArtifact(type, def))).id;
-    let pushed; try { pushed = await viewCreates.push(def, () => provision.pushArtifact(type, id, type === 'view' ? { recoverLostView: 'adoptExact' } : undefined), { type, id, name: def.name }); } catch (error) { if (def.entityLogicalName && neverResend(error)) owed.barrier.block(def.entityLogicalName, `${type} ${def.name} (${error.code}: its create may stand and is not sent again — read it back and review it before its table is published)`); throw viewCreates.lost(def, error, { type, id, name: def.name }); } pushed = requireSuccessfulPush(pushed, `${type} ${def.name}`, opts.warn, { ownCreate: true }); // awaited here, unwrapped, so a healthy push costs no promise turn and the build's writes keep their recorded order; a view this run's SDK just drafted may be adopted by one read of its id when the create's answer was lost — never re-sent; a form is not (it stops with its id); an answer that says nothing of whether the create ran (502/503/504, a timeout) stops it too, never run again under a new id, and a stopped view's id is kept for the maker's rerun
+    let pushed; try { pushed = await viewCreates.push(def, () => provision.pushArtifact(type, id, type === 'view' ? { recoverLostView: 'adoptExact' } : undefined), { type, id, name: def.name }); } catch (error) { throw viewCreates.lost(def, error, { type, id, name: def.name }); } pushed = requireSuccessfulPush(pushed, `${type} ${def.name}`, opts.warn, { ownCreate: true }); // awaited here, unwrapped, so a healthy push costs no promise turn and the build's writes keep their recorded order; a view this run's SDK just drafted may be adopted by one read of its id when the create's answer was lost — never re-sent; a form is not (it stops with its id); an answer that says nothing of whether the create ran (502/503/504, a timeout) stops it too, never run again under a new id, and a stopped view's id is kept for the maker's rerun
     noteSaved(def.entityLogicalName, `${type} ${def.name}`);
     await provision.addSolutionComponent({ componentId: pushed.id, componentType: COMPONENT_TYPE[type], solutionUniqueName: sol.uniqueName });
     return pushed.id;
@@ -8131,8 +8131,8 @@ async function businessRulesPhase(callInputs, attemptState) {
       // AND the SDK could not put the rule back into the Activated state it found it in, so a live
       // rule is sitting Draft on the server — reporting that as "this environment cannot host rules"
       // tells the operator the opposite of what they need to act on. The SDK raises it as a distinct
-      // code for exactly this reason; honour the distinction here.
-      if (codes.includes('BUSINESS_RULE_LEFT_DEACTIVATED')) return false;
+      // code for exactly this reason; honour the distinction here. Nor a typed error whose rule may stand (mayHaveWritten).
+      if (codes.includes('BUSINESS_RULE_LEFT_DEACTIVATED') || mayHaveWritten(err)) return false;
       return codes.includes('BUSINESS_RULE_API_UNAVAILABLE') ? 'unsupported in this environment' : false;
     };
     // Whether a business-rule create that got the switched-off answer left no definition of this rule that the snapshot taken just
@@ -8683,7 +8683,7 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
             // go on, as for a flow that cannot be compared. Anything else may have half-applied a live
             // flow and halts the build.
             skipIf: (err) => {
-              if (!BPF_EDIT_NOT_WRITTEN.has(err && err.code)) return false;
+              if (!BPF_EDIT_NOT_WRITTEN.has(err && err.code) || mayHaveWritten(err)) return false; // a typed error whose edit may stand
               warnFlow(`${flowLabel}: its stage edits were NOT applied — ${String((err && err.message) || err).replace(/\s+/g, ' ').slice(0, 300)}. No stage or step edits were applied; the requested Active/Draft state is handled independently. Make the change in Maker (the SDK cannot make this edit to a flow with branches or other advanced constructs), or put the spec back in line with the flow.`);
               return 'NOT applied: the SDK cannot edit this flow — see the warning';
             },
@@ -10686,10 +10686,10 @@ async function securityPhase(callInputs, attemptState) {
         } catch (err) {
           // Fail-closed on any SDK security error: a SEC-1 conflict (a hand-built or managed same-name
           // role the SDK refuses to adopt) or an apply-time metadata guard (an entity that does not
-          // support a requested access, or the shared-privilege same-scope rule). Halt with the SDK's
-          // message rather than leave a half-authored access model behind.
+          // support a requested access, or the shared-privilege same-scope rule). Halt with the SDK's message (a refusal of a role that is
+          // not this tooling's own, in plain words: role-refusal-words.js) rather than leave a half-authored access model behind.
           // The halt follows the SDK's failure (cause): a typed refusal is final, a failure of the service is run again. The persona's name in the message is the maker's, and decides nothing.
-          throw new BuildHalt(`security role "${roleName}" could not be authored: ${err && err.message ? err.message : err}`, { phase: 'security', code: 'security-role-failed', recoverable: false, cause: err, retry: retryPolicyFor(err) });
+          throw new BuildHalt(`security role "${roleName}" could not be authored: ${require('../../engine/features/security/role-refusal-words.js').roleRefusalWords(roleName, err) || (err && err.message ? err.message : err)}`, { phase: 'security', code: 'security-role-failed', recoverable: false, cause: err, retry: retryPolicyFor(err) });
         }
         result.created.roles[roleName] = rr;
         // Ensure the role is in the app's solution on EVERY run so an export/import carries it.
