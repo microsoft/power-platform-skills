@@ -1,5 +1,5 @@
 'use strict';
-// `legacyRead: true`: main runs the older read, the one --include-managed takes, which these tests hand doubles of its parts. The plain command line reads through the engine's app.read; its record is download-oracle.test.js.
+// `legacyRead: true`: main runs the older read, which no product path takes any more (--include-managed reads through app.read too), so these tests can hand doubles of its parts. The command line's own route is recorded by download-oracle.test.js and download-oracle-managed.test.js.
 // Output writes into a folder the user named must not follow a link left at that name.
 // A symbolic link, a directory junction, or a hard link would make the write land on some
 // other file. These tests pin each sink: refuse, leave the other name unchanged, and keep

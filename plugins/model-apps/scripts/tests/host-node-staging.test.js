@@ -237,6 +237,66 @@ test('node staging: a pages/ that cannot be replaced is refused before anything 
   } finally { done(); }
 });
 
+// The managed download's two last checks (download-model-app.js's order): the binding store unchanged since the restore first read
+// it, then — after the page tree and the spec are known to be replaceable — the fragments file, and only then the tree and the spec.
+function managedHost(steps, { storeCheck, fragments } = {}) {
+  return nodeHost({
+    managed: {
+      storeCheck: storeCheck || (() => { steps.push('store'); }),
+      fragments: fragments || (() => { steps.push(`fragments:${fs.existsSync(path.join(steps.outDir, 'app-spec.json'))}`); }),
+    },
+  });
+}
+
+test('node staging: a managed publication checks the store, then writes the fragments file, before the tree and the spec', async () => {
+  const steps = [];
+  const { outDir, host, done } = managedHost(steps);
+  steps.outDir = outDir;
+  try {
+    const session = await host.port.open({ purpose: 'download' });
+    await session.write('pages/p1/page.tsx', bytesOf('page'));
+    await session.write('app-spec.json', bytesOf(specText('new')));
+    assert.deepEqual(await session.commit(), { kind: 'published', baseline: 'written' });
+    assert.deepEqual([...steps], ['store', 'fragments:false']);
+    assert.equal(visibleIn(outDir).spec, 'new');
+  } finally { done(); }
+});
+
+test('node staging: a managed store that changed, or a fragments file that cannot be written, refuses the publication with nothing written', async () => {
+  for (const [subject, hooks] of [
+    ['managed-store', { storeCheck: () => { throw Object.assign(new Error('the store changed'), { code: 'managed-store-changed' }); } }],
+    ['managed-fragments', { fragments: () => { throw Object.assign(new Error('no fragments'), { code: 'EACCES' }); } }],
+  ]) {
+    const steps = [];
+    const { outDir, host, done } = managedHost(steps, hooks);
+    steps.outDir = outDir;
+    try {
+      const session = await host.port.open({ purpose: 'download' });
+      await session.write('pages/p1/page.tsx', bytesOf('page'));
+      await session.write('app-spec.json', bytesOf(specText('new')));
+      assert.deepEqual(await session.commit(), { kind: 'refused' }, subject);
+      assert.deepEqual([host.failure().step, host.failure().subject], ['checks', subject]);
+      assert.deepEqual(visibleIn(outDir), { spec: null, tree: null, baseline: null }, subject);
+      assert.deepEqual(stagingFolders(outDir), [], subject);
+      assert.deepEqual([...steps], subject === 'managed-store' ? [] : ['store'], subject);
+    } finally { done(); }
+  }
+});
+
+test('node staging: a managed publication with no page tree still refuses a spec it cannot replace before its fragments file is written', async () => {
+  const steps = [];
+  const { outDir, host, done } = managedHost(steps);
+  steps.outDir = outDir;
+  try {
+    fs.mkdirSync(path.join(outDir, 'app-spec.json'));
+    const session = await host.port.open({ purpose: 'download' });
+    await session.write('app-spec.json', bytesOf(specText('new')));
+    assert.deepEqual(await session.commit(), { kind: 'refused' });
+    assert.deepEqual([host.failure().step, host.failure().subject], ['checks', 'spec']);
+    assert.deepEqual([...steps], ['store']);
+  } finally { done(); }
+});
+
 test('node staging: the options are checked when the host is made', () => {
   const ok = { outDir: 'x', environment: ENV, appUniqueName: 'a', warn: () => {} };
   for (const name of ['outDir', 'environment', 'appUniqueName']) {
@@ -244,5 +304,6 @@ test('node staging: the options are checked when the host is made', () => {
   }
   assert.throws(() => createNodeStaging({ ...ok, warn: undefined }), /warn/);
   assert.throws(() => createNodeStaging({ ...ok, limits: { maxEntries: -1, maxTotalBytes: 1 } }));
+  assert.throws(() => createNodeStaging({ ...ok, managed: { storeCheck: () => {} } }), /managed/);
   assert.equal(createNodeStaging(ok).failure(), null);
 });

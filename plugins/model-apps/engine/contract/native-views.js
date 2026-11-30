@@ -12,7 +12,9 @@
 //   compiler.parser   the loaded compiler;
 //   records.list      list the page-ownership records a build kept (contract/page-ownership-names.js), READ-ONLY and only while
 //                     its session.read runs: no other prefix, no lease, no write (native-views.js);
-//   records.read      read one of them by its exact record name, under the same terms.
+//   records.read      read one of them by its exact record name, under the same terms;
+//   managed.offered   whether the run's read session was made for the explicit managed download's restore (a local host's only);
+//   managed.restore   the host's restore, run inside that session over its reads.
 
 const NATIVE_VIEWS = Object.freeze([
   'session.read',
@@ -23,6 +25,8 @@ const NATIVE_VIEWS = Object.freeze([
   'compiler.parser',
   'records.list',
   'records.read',
+  'managed.offered',
+  'managed.restore',
 ]);
 
 /**

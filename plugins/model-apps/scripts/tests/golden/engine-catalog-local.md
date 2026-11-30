@@ -88,6 +88,7 @@ Every App Spec feature the spec uses must be allowed (see the feature list below
 | `allowLossy` | boolean | no | publish a spec that drops sitemap subareas it could not round-trip |
 | `resetPageKeys` | boolean | no | give a fresh key to each page the earlier spec keys ambiguously |
 | `includeCapabilities` | boolean | no | also read the app's capabilities (its theme among them) |
+| `includeManaged` | boolean | no | also restore what the host's managed binding store proves (the explicit managed download; a local host only) |
 
 ## `app.teardown.plan`
 
