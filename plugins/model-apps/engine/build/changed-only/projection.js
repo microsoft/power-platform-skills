@@ -1,11 +1,11 @@
 'use strict';
-// Projection/verifier framework for safe `--changed-only` (design deliverable #1).
+// Projection framework for `--changed-only` (design deliverable #1) — TEST-ONLY TODAY: these projections are NOT run by any build.
 //
-// PURE + I/O-free. Produces canonical, id-free, normalized PROJECTIONS of the artifacts on the
-// `--changed-only` fast path, so a spec-side projection and a deployed-side projection can be compared
-// EXACTLY (a mis-placed field add, a stale page, or an out-of-band sitemap edit all produce a different
-// projection hash). Static classification alone is NOT trusted — these projections are the post-apply
-// EXACT verifiers.
+// PURE + I/O-free. Produces canonical, id-free, normalized PROJECTIONS of a form and a sitemap, meant for comparing a
+// spec-side projection with a deployed-side one. No product module loads this file (pinned by projection.test.js): the
+// v1 fast path is pages-only, and what checks it after an apply is the build's mandatory page verify
+// (scripts/lib/changed-only-flow.js re-blesses the snapshot only when it passed). The form and sitemap fast shapes that
+// would need these are not wired. Before a build relies on them, fix the sitemap URL rule below (see subAreaRef).
 //
 // Three projections, one per convergent shape that has structure worth verifying:
 //   · formProjection  — placement-exact: tab/section/row/cell + binding + isRequired + subgrid, NO ids.
@@ -92,6 +92,9 @@ function sitemapProjection(siteMap) {
 
 // A subarea's {type, ref} — env-url + guid noise removed so a $webresource/env-qualified url compares by
 // its stable tail, and a genpage/dashboard id compares case/brace-insensitively.
+// Known limit, one reason this is not a build gate: a url loses EVERY host, not only the environment's, and its path is
+// lowercased although URL paths are case-sensitive — a subarea retargeted to another site, or to a path differing only in
+// case, would compare EQUAL.
 function subAreaRef(sa) {
   if (!sa || typeof sa !== 'object') return { type: 'unknown', ref: '' };
   if (sa.entity) return { type: 'entity', ref: normId(sa.entity) };
