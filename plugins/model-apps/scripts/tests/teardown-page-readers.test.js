@@ -592,7 +592,7 @@ test('only the engine apply passes pageReaders', () => {
   assert.deepEqual(runner.split(/\r?\n/).filter((line) => /\brunTeardown\b/.test(line)).map((line) => line.trim()), [
     'async function runTeardown(spec, opts = {}, deps = {}) {',
     "throw new Error('runTeardown requires deps.sdk when apply is true');",
-    'module.exports = { planTeardown, runTeardown, deleteStep, odataStr, KIND_HANDLERS };',
+    'module.exports = { planTeardown, runTeardown, deleteStep, odataStr, KIND_HANDLERS, teardownHandlers };',
   ], 'the runner never calls itself');
 });
 

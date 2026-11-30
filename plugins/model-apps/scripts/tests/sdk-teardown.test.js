@@ -3489,6 +3489,32 @@ test('a table with several Main forms is unchanged: every form is deleted explic
   assert.ok(events.filter((e) => e.status === 'ok').every((e) => !/removed with its table/.test(e.label)));
 });
 
+// On an SDK whose deletes are guarded (engine/compat/push-result.js) the form is fetched, then sent one conditional delete, and the
+// platform refuses that delete as it refuses today's: the refusal names a row that is certainly still there, not an answer whose
+// meaning is unknown, so the run neither stops nor tells the maker to re-run (a re-run is refused the same way, for ever). It is
+// settled by the table's delete exactly as today: the same result, the same lines, the same deletes — after one fetch.
+test('on a guarded SDK the refusal of a table\'s only Main form settles with its table as today\'s does: one run, the same lines, no stop', async () => {
+  const { markGuardedDeletes } = require(path.join(__dirname, '..', '..', 'engine', 'compat', 'push-result.js'));
+  const guardedWorld = (opts) => {
+    const sdk = mainFormWorld(opts);
+    sdk.fetchArtifact = async (type, id) => { sdk.calls.push({ method: 'fetchArtifact', type, id }); return {}; };
+    markGuardedDeletes(sdk, true);
+    return sdk;
+  };
+  for (const spec of [mainFormSpec(), mainFormSpec({ existing: true })]) {
+    const today = await runMainFormTeardown(mainFormWorld(), spec);
+    const sdk = guardedWorld();
+    const guarded = await runMainFormTeardown(sdk, spec);
+    assert.strictEqual(guarded.res.survivors, undefined, 'no row is kept as protected or unresolved: nothing stops the run');
+    assert.deepStrictEqual([guarded.res.ok, guarded.res.errors, guarded.res.deleted, guarded.res.skipped], [today.res.ok, today.res.errors, today.res.deleted, today.res.skipped]);
+    assert.deepStrictEqual(guarded.events, today.events);
+    assert.deepStrictEqual([guarded.lines, guarded.counts], [today.lines, today.counts]);
+    assert.ok(guarded.lines.filter((l) => l.includes('form "Information"')).every((l) => !l.includes('re-run')), guarded.lines.join('\n'));
+    const sent = sdk.calls.filter((c) => /^(delete|fetch)/.test(c.method)).map((c) => `${c.method} ${c.type || c.logical || ''}`.trim());
+    assert.deepStrictEqual(sent.slice(0, 2), ['fetchArtifact form', 'deleteRemoteArtifact form'], 'fetched once, then one conditional delete');
+  }
+});
+
 test('a refused last Main form of one table settles with its table while another form of the run fails for its own reason', async () => {
   const other = '0a0b0c0d-0000-4000-8000-000000000003';
   const sdk = mainFormWorld({ extraForms: { 'new_ticket:Quick': { formid: other, name: 'Quick' } } });

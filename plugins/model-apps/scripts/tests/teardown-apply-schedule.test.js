@@ -93,6 +93,8 @@ const MEASURED = {
     events: ["app module \"Contoso Pages\"","app module \"Contoso Pages\" (1 deleted)","generative pages proven for this app","generative pages proven for this app (2 deleted)","web resource contoso_pages_icon (generated app icon)","web resource contoso_pages_icon (generated app icon) (1 deleted)","web resource contoso_pages_pagemanifest (page manifest)","web resource contoso_pages_pagemanifest (page manifest) (1 deleted)","solution ContosoPages","solution ContosoPages (1 deleted)"],
     left: [],
   },
+  // Its turns are as measured. Its page line and result are a guarded delete's that answered no receipt and was then proven gone: said
+  // on the line as gone after its delete — neither deleted nor "not found".
   "every page proven absent": {
     marks: [
       'query:webresource@0 get:/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()@1 query:appmodule@4',
@@ -103,12 +105,12 @@ const MEASURED = {
       'emit:1:ok@37 emit:2:start@38 delete:genPage:11111111-1111-4111-8111-111111111111@38',
       'get:/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()@40',
       'delete:genPage:22222222-2222-4222-8222-222222222222@47',
-      'get:/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()@49 emit:2:skip@58 emit:3:start@59',
+      'get:/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()@49 emit:2:ok@58 emit:3:start@59',
       'resolve:webResource@59 delete:webresource:wr-icon@61 emit:3:ok@63 emit:4:start@64 resolve:solution@64 delete:solution@66',
       'emit:4:ok@68 emit:5:start@69 resolve:webResource@69 delete:webresource:wr-manifest@71 emit:5:ok@73 answer@76',
     ].join(' ').split(' '),
-    result: {"ok":true,"dryRun":false,"deleted":{"app":["33333333-3333-4333-8333-333333333333"],"webResource":["wr-icon","wr-manifest"],"solution":["sol-1"]},"skipped":["generative pages proven for this app"],"errors":[]},
-    events: ["app module \"Contoso Pages\"","app module \"Contoso Pages\" (1 deleted)","generative pages proven for this app","generative pages proven for this app (not found)","web resource contoso_pages_icon (generated app icon)","web resource contoso_pages_icon (generated app icon) (1 deleted)","solution ContosoPages","solution ContosoPages (1 deleted)","web resource contoso_pages_pagemanifest (page manifest)","web resource contoso_pages_pagemanifest (page manifest) (1 deleted)"],
+    result: {"ok":true,"dryRun":false,"deleted":{"app":["33333333-3333-4333-8333-333333333333"],"genpage":[],"webResource":["wr-icon","wr-manifest"],"solution":["sol-1"]},"skipped":[],"errors":[]},
+    events: ["app module \"Contoso Pages\"","app module \"Contoso Pages\" (1 deleted)","generative pages proven for this app","generative pages proven for this app (0 deleted, 2 gone after its delete answered (a read proved them gone))","web resource contoso_pages_icon (generated app icon)","web resource contoso_pages_icon (generated app icon) (1 deleted)","solution ContosoPages","solution ContosoPages (1 deleted)","web resource contoso_pages_pagemanifest (page manifest)","web resource contoso_pages_pagemanifest (page manifest) (1 deleted)"],
     left: ["page-ownership.pending.7e5533c7c80a6bd09256aff0105b30e310298b5026a4f692f549cf9bebb54d7a.json"],
   },
   "no page to delete": {

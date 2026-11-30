@@ -76,7 +76,7 @@ function cliEmit(log, opts = {}) {
       if (e.status === 'skip') counts[e.skip || 'not-found'] = (counts[e.skip || 'not-found'] || 0) + 1;
     }
     const glyph = e.status === 'ok' ? '✓' : e.status === 'skip' ? '⊘' : '✗';
-    const tail = e.status === 'error' && e.detail ? ` — ${e.detail}` : '';
+    const tail = (e.status === 'error' || e.status === 'skip') && e.detail ? ` — ${e.detail}` : ''; // a kept guarded step's detail says why
     log(`  [${e.n}/${e.total}] ${glyph} ${e.label}${tail}`);
   };
 }

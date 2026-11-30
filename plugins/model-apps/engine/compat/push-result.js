@@ -84,6 +84,25 @@ const {
 // The newer SDK, by the one export that only it has (see WHICH SDK above).
 const answersTypedOutcomes = (v2) => (isObject(v2) || typeof v2 === 'function') && typeof v2.WorkspaceManifestNotRecordedError === 'function';
 
+// The one capability a caller reads to know that a compat SDK's remote deletes are GUARDED: a bundle that answers typed outcomes
+// (answersTypedOutcomes) deletes a view, chart, form, dashboard, generative page or command bar only on the version its workspace
+// HOLDS (If-Match, or a refusal `ARTIFACT_DELETE_NO_ETAG` with nothing sent), so a teardown must fetch each row first and read each
+// answer as a conditional delete's (lib/sdk-teardown.js teardownHandlers). The compat facade (sdk-v1-over-v2.js) marks each SDK it
+// makes, and so each `withTransport` view of it, under a non-enumerable symbol, set ONLY when its push adapter is typed: on today's
+// bundle the SDK carries nothing new, so a caller's read answers undefined and today's route is unchanged. Anything that cannot
+// answer — not an SDK, or an object whose read throws — is not guarded.
+const GUARDED_DELETES = Symbol('compat guarded deletes');
+function markGuardedDeletes(sdk, typed) {
+  if (typed === true) Object.defineProperty(sdk, GUARDED_DELETES, { value: true });
+}
+function guardedDeletesOf(sdk) {
+  try {
+    return (typeof sdk === 'object' || typeof sdk === 'function') && sdk !== null && sdk[GUARDED_DELETES] === true;
+  } catch {
+    return false;
+  }
+}
+
 const identity = (value) => value;
 const INERT = Object.freeze({ typed: false, single: identity, item: identity, batch: identity, enrichment: identity, enrichmentError: identity, batchError: identity });
 
@@ -453,4 +472,4 @@ function createPushResultAdapter(v2, { typed = answersTypedOutcomes(v2) } = {}) 
   return { typed: true, single, item, batch, enrichment, enrichmentError, batchError };
 }
 
-module.exports = { createPushResultAdapter, answersTypedOutcomes, BY_VALUE_CODES };
+module.exports = { createPushResultAdapter, answersTypedOutcomes, BY_VALUE_CODES, markGuardedDeletes, guardedDeletesOf };

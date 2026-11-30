@@ -37,6 +37,7 @@ const nodeCommandRun = require('../host/node-command-run.js');
 const snapStore = require('../lib/apply-snapshot-store.js');
 const realTempWorkspace = require('../lib/temp-workspace.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { answersTypedOutcomes } = require('../../engine/compat/push-result.js');
 
 // This file's own temp folder (made and removed by the shared helper), so the SDK throwaway folders a run leaves (tempLeftovers) are
 // counted against this file's runs alone: other test files make folders of that name.
@@ -50,6 +51,15 @@ after(() => { for (const k of TEMP_KEYS) { if (ambientTemp[k] === undefined) del
 const APP = 'contoso_routes';
 const PAGE = 'Overview Page';
 const PAGES_STEP = 'generative pages proven for this app';
+// A bundle that answers typed outcomes (the newer one: engine/compat push-result.js answersTypedOutcomes) has its deletes guarded
+// (compat guardedDeletesOf), today's does not. On the guarded route a page step whose read refuses stops the run in the guard's words,
+// which carry the reader's own words in parentheses; the preview says the reader's words alone on both routes. The guard's words are
+// written out here, not built by engine/teardown/delete-outcomes.js (the code under test), so a change to them shows in this file.
+const GUARDED = answersTypedOutcomes(require('../lib/sdk-bundle.js'));
+const refusal = (words) => (GUARDED
+  ? `kept what this step would delete: the read that finds its rows failed (${words}), so whether any is still there is unknown; the teardown stops here — nothing after this step runs, and a re-run reads them again`
+  : words);
+const stoppedAtPages = (label) => `${label} (not attempted — the teardown stopped at ${PAGES_STEP}, which kept a row this teardown owns as protected or unresolved)`;
 const TABLES = [{ schemaName: 'contoso_item', displayName: 'Item', pluralName: 'Items', primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' }, columns: [] }];
 const base = (shell) => ({
   schemaVersion: 2,
@@ -303,7 +313,8 @@ describe('the teardown apply\'s page step over one socket', () => {
 // error in the result, one line for the failed step, one summary and one closing line. Not one destructive request is SENT (each is
 // a GET; the app's deletion is a POST $batch), whatever the result reports, and the service still holds the app, its page manifest
 // and its page. A refusal at a completion scan, after the deletes, is another end (below).
-function assertRefusedEnd(engine, message) {
+function assertRefusedEnd(engine, words) {
+  const message = refusal(words);
   const { seen, env } = engine;
   assert.equal(seen.exitCode, 1, seen.stdout);
   assert.deepEqual(seen.wire.filter((r) => r.method !== 'GET').map((r) => `${r.method} ${r.url}`), [], 'nothing but reads is sent');
@@ -374,7 +385,7 @@ describe('declared differences: where only the engine\'s checked readers refuse'
     assertRefusedEnd(first, words);
     const again = await teardownOn(STATES.ambiguous, { env });
     assert.equal(again.seen.exitCode, 1, again.seen.stdout);
-    assert.deepEqual(again.seen.result.errors, [{ step: PAGES_STEP, message: words }], 'the rerun refuses in the same words');
+    assert.deepEqual(again.seen.result.errors, [{ step: PAGES_STEP, message: refusal(words) }], 'the rerun refuses in the same words');
     assert.deepEqual(again.seen.wire.filter((r) => r.method !== 'GET'), [], 'and sends nothing but reads');
     const both = await previewOn(env);
     assert.equal(both.exitCode, 1, both.stderr);
@@ -546,7 +557,10 @@ describe('reads that fail while the page step resolves: the engine route ends re
     const teapot = () => { let batches = 0; return (req, ask) => (isSavedLayers(req) && ++batches === 2 ? { statusCode: 418, headers: { 'Content-Type': 'application/json' }, body: '{"error":{"code":"0x0","message":"I am a teapot"}}' } : ask()); };
     const engine = await teardownOn(state, { answer: teapot() });
     assert.equal(engine.seen.wire.filter(isSavedLayers).length, 2, 'the second batch is the one refused');
-    const [{ message }] = engine.seen.result.errors;
+    const [{ message: said }] = engine.seen.result.errors;
+    const [opening, closing] = refusal('\u0000').split('\u0000');
+    assert.ok(said.startsWith(opening) && said.endsWith(closing), said);
+    const message = said.slice(opening.length, said.length - closing.length);
     const second = spoken(engine.seen.wire.filter(isSavedLayers)[1].url);
     assert.ok(message.startsWith(`${CANDIDATES(51)} (the generative pages: HTTP 418 from ${second}: I am a teapot) ${NOT_DELETED} `), message);
     assert.equal(message.split('(stored name unreadable)').length - 1, 51, message);
@@ -556,6 +570,8 @@ describe('reads that fail while the page step resolves: the engine route ends re
 // A refusal at a completion scan is another end than a refusal while the page step resolves: the scan is made after the page is
 // deleted (and the app before it), so those deletes are sent, and what the scan would have let go is kept — the page manifest and
 // the solution — the run is unclean (the tombstone kept, the lease released) and exits 1. The second ownership read is refused here.
+// On the guarded route that failed step stops the run where it is: the steps after it (the table and the icon too: the page manifest
+// is moved last there) are not attempted.
 test('a reader refused at the completion scan: the app and the page are deleted, the manifest and the solution kept, exit 1', async () => {
   const real = require('../host/teardown-records.js');
   let reads = 0;
@@ -568,20 +584,27 @@ test('a reader refused at the completion scan: the app and the page are deleted,
   };
   const engine = await teardownOn(STATES.owned, { requires: { './host/teardown-records.js': wrapped } });
   const { seen, env } = engine;
+  const failed = 'the records went away';
+  const keptAfter = GUARDED
+    ? ['table contoso_item', `web resource ${APP}_icon (generated app icon)`, 'solution ContosoRoutes', `web resource ${APP}_pagemanifest (page manifest)`].map(stoppedAtPages)
+    : [`web resource ${APP}_pagemanifest (page manifest)`, 'solution ContosoRoutes'];
   assert.equal(reads, 2, 'the resolution\'s ownership read, then the scan\'s, refused');
   assert.equal(seen.exitCode, 1, seen.stdout);
-  assert.deepEqual(seen.result.errors, [{ step: PAGES_STEP, message: 'the records went away' }]);
+  assert.deepEqual(seen.result.errors, [{ step: PAGES_STEP, message: failed }]);
   assert.deepEqual(seen.result.deleted.app, ['<appmodules "Routes">']);
   assert.deepEqual(seen.result.deleted.genpage, [`<page "${PAGE}">`]);
   assert.equal(pageDeletes(seen), 1, 'the page delete is sent');
   assert.ok(seen.wire.some((r) => r.method === 'POST' && /\/\$batch$/.test(r.url)), 'the app delete is sent');
   assert.ok([...env.org.rowsOf('webresourceset').values()].some((row) => row.data.name === `${APP}_pagemanifest`), 'the page manifest is kept');
   assert.ok([...env.org.rowsOf('solutions').values()].some((row) => row.data.uniquename === 'ContosoRoutes'), 'the solution is kept');
-  assert.deepEqual(seen.result.skipped.map((s) => s.split(' (kept')[0]), [`web resource ${APP}_pagemanifest (page manifest)`, 'solution ContosoRoutes']);
+  assert.deepEqual(seen.result.skipped.map((s) => s.split(' (kept')[0]), keptAfter);
   assert.ok(seen.workspace.some((line) => line.startsWith(`${snapStore.SNAPSHOT_FILE}: added`)), 'the tombstone is kept');
   assert.deepEqual(Object.keys(engine.after).filter((n) => /lock|lease/i.test(n)), [], 'the build lease is released');
   assert.deepEqual(seen.leftovers, [], 'no throwaway folder is left');
   const count = (text, part) => text.split(part).length - 1;
-  assert.equal(count(seen.stderr, `✗ ${PAGES_STEP} — the records went away`), 1, seen.stderr);
+  const shownLine = GUARDED
+    ? `⊘ ${PAGES_STEP} (kept — unresolved: its step failed before every row of it was settled, so whether its rows are still there is unknown) — ${failed}`
+    : `✗ ${PAGES_STEP} — ${failed}`;
+  assert.equal(count(seen.stderr, shownLine), 1, seen.stderr);
   assert.equal(count(seen.stderr, '✗ teardown finished with errors'), 1, seen.stderr);
   assert.equal(count(seen.stderr, 'Operation completed with 1 error(s)'), 1, seen.stderr);});

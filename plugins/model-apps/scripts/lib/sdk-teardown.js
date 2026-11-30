@@ -85,6 +85,9 @@ const { planTeardown, HELD_BY } = require('../../engine/teardown/plan.js');
 const { errMsg } = require('../../engine/support/err-msg.js');
 const { readPageOwnership, readPendingCreations, recordPageTeardown, completePageDeletions, completePendingCreations } = require('./page-ownership-records.js');
 const { danglingSitemapOf, deleteAppWithoutSitemap } = require('./app-sitemap-dangling.js');
+const { guardedDeletesOf } = require('../../engine/compat/push-result.js');
+const { guardedHandlers } = require('./sdk-teardown-guarded.js');
+const { restoreStockMainForm } = require('../../engine/teardown/stock-main-form.js');
 
 // OData v4 string-literal escaping lives in ./odata.js. `odataStr` is kept as a backward-compatible
 // alias because it is part of this module's exported (and unit-tested) surface.
@@ -243,34 +246,6 @@ async function describeBlockingDependencies(sdk, schemaName) {
     return parts.length ? parts.join(', ') : null;
   } catch {
     return null;
-  }
-}
-
-// Before deleting a MAIN form the build promoted to the entity default (Gap 2), restore a stock
-// main form as the active default — Dataverse refuses to delete the default form and refuses to
-// leave a table with zero active main forms. Reactivates any deactivated stock forms and re-defaults
-// one of them, which demotes our form so it becomes deletable. Best-effort: a failure just means the
-// subsequent delete may report the platform's own error. Mirrors the build's promoteDefaultForm.
-async function restoreStockMainForm(sdk, entityLogical, formIdToDelete) {
-  if (typeof sdk.queryRecords !== 'function' || typeof sdk.updateRecord !== 'function') return;
-  let forms;
-  try {
-    forms = await sdk.queryRecords('systemform', {
-      select: ['formid', 'formactivationstate', 'isdefault'],
-      filter: `objecttypecode eq '${odataStr(entityLogical)}' and type eq 2`,
-      top: 50,
-    });
-  } catch {
-    return;
-  }
-  const others = (forms || []).filter((f) => String(f.formid) !== String(formIdToDelete));
-  for (const f of others) {
-    if (f.formactivationstate !== 1) {
-      try { await sdk.updateRecord('systemform', String(f.formid), { formactivationstate: 1 }); } catch { /* best-effort */ }
-    }
-  }
-  if (others[0]) {
-    try { await sdk.updateRecord('systemform', String(others[0].formid), { isdefault: true }); } catch { /* best-effort */ }
   }
 }
 
@@ -1111,6 +1086,21 @@ const KIND_HANDLERS = {
   },
 };
 
+// The handlers a run with a guarded SDK uses in place of the kinds above (lib/sdk-teardown-guarded.js): each kind's own handler with
+// `guarded: true` and a delete that holds the row first; every other kind, and every kind on an SDK that is not guarded, is the handler
+// above. Which kinds are guarded is engine/teardown/run-guard.js GUARDED_KINDS (the engine's preview plans by the same list). A literal
+// table, so the effect scan (tests/helpers/teardown-effects.js) reads it as a guarded region, as KIND_HANDLERS.
+const GUARDED_HANDLERS = { ...guardedHandlers({ isNotFound, isLastMainFormRefusal }) };
+
+// The handler table of one run: KIND_HANDLERS itself unless the SDK's deletes are guarded, read once from the SDK before the run
+// begins (a symbol read, no request). `guarded` overrides that reading, so a test can drive the guarded table with a stand-in SDK.
+function teardownHandlers(sdk, { guarded = guardedDeletesOf(sdk) } = {}) {
+  if (!guarded) return KIND_HANDLERS;
+  const table = { ...KIND_HANDLERS };
+  for (const kind of runGuard.GUARDED_KINDS) table[kind] = Object.assign(Object.create(KIND_HANDLERS[kind]), GUARDED_HANDLERS[kind], { guarded: true });
+  return table;
+}
+
 // Delete the resolved artifacts for one plan step via SDK methods. Returns `{ deletedIds,
 // skippedIds, skipped }` — artifacts that exist but were not removed, surfaced so a destructive run
 // is auditable rather than silently reporting "(0 deleted)". `skipped` carries a REASON per id
@@ -1147,7 +1137,7 @@ async function deleteStep(sdk, handler, items, ctx, run = {}) {
       handled: guard.handled, keyOf: (id) => guard.keyOf(run.kind, id), del: send, receipt: handler.receipt, confirmAbsent, statusOf: httpStatus, notFoundOf: isNotFound, trustWords: handler.trustWords,
       ownReading: (err) => (handler.tolerateDependencyBlock && httpStatus(err) === 400 && /cannot be deleted because it is referenced by \d+ other component/i.test(errMsg(err)) ? 'referenced' : null),
       stop: (entries) => guard.stop(entries.map((s) => ({ step: run.label, id: s.id === undefined ? null : s.id, outcome: s.reason, cause: s.cause }))),
-      afterDelete: run.afterDelete,
+      afterDelete: run.afterDelete, passOn: (err) => !!(err && err.lastMainFormRefusal), // the run settles that refusal (settleDeferredForms)
     });
   }
   const deletedIds = [];
@@ -1244,7 +1234,7 @@ async function deleteStep(sdk, handler, items, ctx, run = {}) {
 // evidence; the result carries the survivors (`survivors`, and `settled` for page evidence an earlier step settled) whatever ends the
 // run, a throw included. With no kind guarded, as today, the guard calls through and the plan is the planner's.
 async function runTeardown(spec, opts = {}, deps = {}) {
-  const guard = runGuard.createRunGuard({ handlers: KIND_HANDLERS });
+  const guard = runGuard.createRunGuard({ handlers: teardownHandlers(deps.sdk) });
   const checked = runGuard.planFor(planTeardown(spec), guard);
   const deferredResetPublishes = {
     deferPublish: canBatchResetDefaultViewPublishes(deps.sdk),
@@ -1355,8 +1345,10 @@ async function runTeardownSteps(spec, opts, deps, deferredResetPublishes, guard,
   for (const step of plan.filter((p) => p.kind === 'genpage')) {
     const prepared = pageResolutions.get(step);
     try {
-      // A guarded page step whose find failed or answered no complete listing (`{}`, null, a malformed row) stops the run here, before the app.
-      if (guard.isGuarded('genpage') && (!prepared || prepared.error || guardedListing(prepared.resolved) === null)) throw guard.raise(resolveUnprovenError(step, prepared && prepared.error));
+      // A guarded page step whose find failed or answered no complete listing (`{}`, null, a malformed row) stops the run here, before the app;
+      // a find that answered why it could not read the pages (`readError`: an unreadable sitemap) is said in those words.
+      const unread = prepared && prepared.resolved && typeof prepared.resolved === 'object' && prepared.resolved.readError ? new Error(String(prepared.resolved.readError)) : null;
+      if (guard.isGuarded('genpage') && (!prepared || prepared.error || guardedListing(prepared.resolved) === null)) throw guard.raise(resolveUnprovenError(step, (prepared && prepared.error) || unread));
       if (prepared && prepared.error) throw prepared.error;
       const resolved = prepared && prepared.resolved;
       if (resolved && resolved.readError) {
@@ -1546,7 +1538,7 @@ async function runTeardownSteps(spec, opts, deps, deferredResetPublishes, guard,
         completePageDeletions(opts.workspaceDir, step.target.appUnique, [item.id], opts.env);
         if (verdict === 'deleted') { completePendingCreations(opts.workspaceDir, step.target.appUnique, [item.id], opts.env); guard.settle(step.label, item.id); }
       }) : undefined;
-      const { deletedIds, absentIds, skipped, handledIds = [], notAttemptedIds = [] } = await deleteStep(sdk, handler, items, step.kind === 'resetDefaultViews' || pageStep || step.kind === 'app' ? deferredResetPublishes : undefined, { guard, kind: step.kind, label: step.label, afterDelete, acknowledged });
+      const { deletedIds, absentIds, skipped, handledIds = [], notAttemptedIds = [], answeredAbsentIds = [] } = await deleteStep(sdk, handler, items, step.kind === 'resetDefaultViews' || pageStep || step.kind === 'app' ? deferredResetPublishes : undefined, { guard, kind: step.kind, label: step.label, afterDelete, acknowledged });
       if (step.kind === 'table' && (deletedIds.length || absentIds.length)) tablesGone.add(String(step.target.logical).toLowerCase());
       const parts = stepParts(keptLabels, skipped, handledIds, notAttemptedIds);
       // The step met a survivor: the guard recorded it when it was met. What the step did delete is reported, and nothing more runs — no bookkeeping, no evidence.
@@ -1557,7 +1549,8 @@ async function runTeardownSteps(spec, opts, deps, deferredResetPublishes, guard,
       }
       if (pageStep && !guardedPages && absentIds.length) guard.effect('evidence', () => completePageDeletions(opts.workspaceDir, step.target.appUnique, absentIds, opts.env)); // a receipt settles on proven absence; a pending create (it may still land) and the check below do not
       // A removal that looked for its artifact itself and found none is a step that found nothing — the line and the counts a resolver that finds none gets — and not a deletion.
-      let foundNothing = !deletedIds.length && !skipped.length && absentIds.length;
+      // A guarded delete that answered and was then proven gone (a role: its delete answers no receipt) is not that: it is said as gone after its delete.
+      let foundNothing = !deletedIds.length && !skipped.length && !answeredAbsentIds.length && absentIds.length;
       if (foundNothing && pageStep) {
         let pending = pageTeardownRecords(guard, pageReaders, opts, step);
         if (pending && typeof pending.then === 'function') pending = await pending;
@@ -1595,12 +1588,15 @@ async function runTeardownSteps(spec, opts, deps, deferredResetPublishes, guard,
         emit({ phase: step.phase, status: 'skip', skip: 'kept', label: `${step.label} (kept — ${parts.join(', ')})`, n: myN, total });
         continue;
       }
-      const summary = [`${deletedIds.length} deleted`, ...parts].join(', ');
+      // Not counted as deleted, nor as skipped: a guarded delete that answered no receipt, after which a read proved the row gone — proof
+      // it is gone, not that this request removed it. Said on the step's line only.
+      const gone = answeredAbsentIds.length ? [`${answeredAbsentIds.length} gone after its delete answered (a read proved ${answeredAbsentIds.length > 1 ? 'them' : 'it'} gone)`] : [];
+      const summary = [`${deletedIds.length} deleted`, ...gone, ...parts].join(', ');
       emit({ phase: step.phase, status: 'ok', label: `${step.label} (${summary})`, n: myN, total });
     } catch (err) {
       // A guarded step's failure is a survivor too — the fate of the rows it had not settled is unknown (delete-outcomes.js stepFailedError) — and the guard records it
-      // before anything else; once the guard has stopped, the survivors are its own, whatever this error says.
-      if (!guard.stopped && guard.isGuarded(step.kind)) guard.raise(err && err.keptRows ? err : stepFailedError(step, err));
+      // before anything else; once the guard has stopped, the survivors are its own, whatever this error says. A table's last Main form refused is no survivor: it is settled below, as today.
+      if (!guard.stopped && guard.isGuarded(step.kind) && !(err && err.lastMainFormRefusal)) guard.raise(err && err.keptRows ? err : stepFailedError(step, err));
       const stopped = guard.stopped;
       const shown = stopped && !(err && err.keptRows) ? stepFailedError(step, err) : err;
       result.ok = false;
@@ -1612,7 +1608,8 @@ async function runTeardownSteps(spec, opts, deps, deferredResetPublishes, guard,
       if (step.kind === 'form' && err && err.lastMainFormRefusal && !stopped) {
         deferredForms.push({ step, n: myN, id: err.lastMainFormRefusal.id, entity: String(err.lastMainFormRefusal.entity).toLowerCase(), entry });
       } else if (shown && shown.keptRows) {
-        emit({ phase: step.phase, status: 'skip', skip: shown.keptRows, label: shown.label, n: myN, total });
+        // A failure the guard words for itself (stepFailedError) keeps the failure's own words beside its line: they are why the rows are unsettled.
+        emit({ phase: step.phase, status: 'skip', skip: shown.keptRows, label: shown.label, n: myN, total, ...(shown !== err ? { detail: message } : {}) });
       } else {
         emit({ phase: step.phase, status: 'error', label: step.label, n: myN, total, detail: message });
       }
@@ -1650,4 +1647,4 @@ async function runTeardownSteps(spec, opts, deps, deferredResetPublishes, guard,
   return result;
 }
 
-module.exports = { planTeardown, runTeardown, deleteStep, odataStr, KIND_HANDLERS };
+module.exports = { planTeardown, runTeardown, deleteStep, odataStr, KIND_HANDLERS, teardownHandlers };
