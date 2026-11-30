@@ -118,7 +118,9 @@ async function todays() {
 // loaded set and host/standalone-read.js joined it; reads, turns and requests are unchanged. Modules c69faeedb5c36203 since the build
 // has one route: host/ambient-build-host.js left the loaded set (it is the test seam tests/helpers/old-route-host.js now); the rest is unchanged. Modules
 // 4e6ac13256d4935d since the default views' enrichment moved to engine/features/views/default-view-enrich-step.js, which joined the loaded set; reads, turns and requests are unchanged.
-const TODAY = Object.freeze({ reads: '63717bb5c550b40c', turns: 639, wire: 'b78bea3ecc0d30bc', modules: '4e6ac13256d4935d' });
+// Modules e070e296f78909a8 since the sample rows' bulk insert is judged by lib/sample-insert-outcome.js (sent once, an unknown
+// outcome a stop), which joined the loaded set; reads, turns and requests are unchanged.
+const TODAY = Object.freeze({ reads: '63717bb5c550b40c', turns: 639, wire: 'b78bea3ecc0d30bc', modules: 'e070e296f78909a8' });
 
 test("today's route, a plain iframe dashboard: the same reads and writes of its inputs, turns, modules and requests", async () => {
   await todays();
