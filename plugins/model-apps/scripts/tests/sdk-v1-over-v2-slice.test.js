@@ -134,17 +134,19 @@ const v2Factory = () => withVendoredCompiler(createCompatMakerSdkFactory(V2, { s
 
 // Differences between the v1 oracle and the compat entry over v2 that are explained by an SDK change and do not change what
 // Dataverse stores. Each entry is a diff line pattern (`-` a request only v1 sends, `+` one only v2 sends) and the number of
-// times it must appear: five reads in all, and no write. Every entry must be seen exactly as often as `count`, so a difference
-// that disappears or multiplies fails too; the test below also asserts every write is identical, in order.
+// times it must appear: three reads in all, and one write that differs by its If-Match only. Every entry must be seen exactly as
+// often as `count`, so a difference that disappears or multiplies fails too; the test below also asserts every write is
+// identical, in order, once that one header is taken off.
 const KNOWN_DIFFERENCES = [
   {
-    // Four reads v2 no longer sends, around the publish of the view the slice edits (savedqueries #4). v1's publishArtifacts
+    // Two reads v2 no longer sends, before the publish of the view the slice edits (savedqueries #4). v1's publishArtifacts
     // bracketed the PublishXml with reads of that view — its id (`$select=savedqueryid`) and its unpublished body
     // (`RetrieveUnpublished`) — to take a before-image and then adopt the post-publish version as its concurrency token.
-    // v2 adopts no token at publish; it reads a clean copy again before the next edit instead. Reads only: nothing Dataverse
-    // stores changes.
+    // v2 adopts no token at publish (its publishArtifacts sends the PublishXml alone); its guarded view delete (plan row B1,
+    // below) reads a clean copy first instead — the same two reads, in the same order, so the line diff pairs them with v1's
+    // post-publish pair and only the two before the PublishXml are left over. Reads only: nothing Dataverse stores changes.
     pattern: /^- \[\d+\] GET \/savedqueries\(#4\)(\?\$select=savedqueryid|\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublished\(\)\?.*) -> 200$/,
-    count: 4,
+    count: 2,
   },
   {
     // One read v2 adds: deleteTable first checks that the table has no business rules left (`workflows` of category 2 whose
@@ -152,7 +154,20 @@ const KNOWN_DIFFERENCES = [
     pattern: /^\+ \[\d+\] GET \/workflows\?\$select=workflowid,name,type,statecode&\$filter=primaryentity eq 'mapoc_item' and category eq 2 and \(type eq 1 or type eq 2\) -> 200$/,
     count: 1,
   },
+  {
+    // The view's remote delete is guarded in v2 (plan row B1): it is sent with the version it has just fetched as `If-Match`,
+    // so a view someone else changed since that fetch is refused (412) rather than deleted. v1 sent it unconditionally. The
+    // same DELETE otherwise — same path, same solution header, no body — so the pair reads as one line out and one line in.
+    pattern: /^- \[\d+\] DELETE \/savedqueries\(#4\) \{"mscrm\.solutionuniquename":"MapocSlice"\} -> 204$/,
+    count: 1,
+  },
+  {
+    pattern: /^\+ \[\d+\] DELETE \/savedqueries\(#4\) \{"if-match":"W\/\\"\d+\\"","mscrm\.solutionuniquename":"MapocSlice"\} -> 204$/,
+    count: 1,
+  },
 ];
+// The If-Match a guarded view delete carries (see KNOWN_DIFFERENCES), taken off so the write can be compared with v1's.
+const unguarded = (line) => line.replace(/^(DELETE \/savedqueries\(#4\) \{)"if-match":"W\/\\"\d+\\"",/, '$1');
 
 test('the slice runs to completion on the v1 bundle (the oracle) and leaves nothing behind', async () => {
   const org = createLifecycleOrg();
@@ -178,9 +193,11 @@ test('the compat entry over the v2 bundle sends the v1 request trail for the sli
   const unexplained = diff.filter((line) => !KNOWN_DIFFERENCES.some((known) => known.pattern.test(line)));
   assert.deepEqual(unexplained, [], `the compat trail differs from the v1 oracle:\n${unexplained.join('\n')}`);
   assert.deepEqual(KNOWN_DIFFERENCES.map((known) => diff.filter((line) => known.pattern.test(line)).length), KNOWN_DIFFERENCES.map((known) => known.count));
-  // Every write (anything not a GET) is identical, in the same order, with the same headers and body.
+  // Every write (anything not a GET) is identical, in the same order, with the same headers and body — but for the If-Match
+  // of the guarded view delete, which is the one write that carries one.
   const writes = (trail) => trail.filter((line) => !line.startsWith('GET '));
-  assert.deepEqual(writes(compat), writes(oracle));
+  assert.deepEqual(writes(compat).filter((line) => line !== unguarded(line)).length, 1);
+  assert.deepEqual(writes(compat).map(unguarded), writes(oracle));
 });
 
 test('v2 refuses a label with no language before sending anything; the compat entry fills only the language the SDK was given', { skip }, async () => {
