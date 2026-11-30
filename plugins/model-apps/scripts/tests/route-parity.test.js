@@ -1118,6 +1118,47 @@ const reclaimStores = (change = {}) => {
   return { today: today.flatMap(storeWrite), engine: engine.flatMap(storeWrite), todayDocs: today, engineDocs: engine };
 };
 
+// The build retry's printed and written delay: put in today's form only inside backoffMs's jitter range for the same attempt
+// (min(30 s, 3 s · 2^(attempt−1)) plus a draw below 1000 ms), in the one scenario that retries the whole build, at its four places.
+test('retry-delay-draw-shift: a build retry\'s delay is today\'s only inside its jitter range for the same attempt, in its one scenario, and every near miss stays a difference', () => {
+  const ID = 'retry-delay-draw-shift';
+  const { exactShortfalls } = require('./helpers/route-parity.js');
+  const sha = (text) => require('node:crypto').createHash('sha256').update(text).digest('hex');
+  const say = (ms, attempt = 1, why = 'transient error in views') => ({ ev: 'stderr', text: `\n⟳ ${why} — retrying (attempt ${attempt}/3) after ${ms}ms…\n` });
+  const step = (ms, attempt = 1, why = 'transient error', phase = 'views') => `{"ts":"2025-01-01T00:00:00.000Z","event":"step","phase":"${phase}","status":"retry","label":"${why} (attempt ${attempt}/3) — retrying in ${ms}ms"}\n`;
+  const append = (text, digest = sha(text)) => ({ op: 'appendFileSync', path: '<run>/app/.maker-workspace/build-log.jsonl', data: { text, bytes: Buffer.byteLength(text), sha256: digest } });
+  // A durable file's count is of its raw bytes, before its placeholders went in, so it is not the text's own.
+  const file = (text) => ({ ev: 'file', path: '<run>/app/.maker-workspace/build-log.jsonl', text, bytes: Buffer.byteLength(text) + 14 });
+  const at = (today, engine, { scenario = 'whole-build-retry', attempt = 1 } = {}) => classed(scenario, 'output', [say(today, attempt)], [say(engine, attempt)], {
+    also: { marks: [[append(step(today, attempt))], [append(step(engine, attempt))]], durable: [[file(step(today, attempt))], [file(step(engine, attempt))]] },
+  });
+  const ok = (r, n) => { assert.ok(clean(r), JSON.stringify(r.left).slice(0, 600)); assert.deepEqual(r.absorbed, { [ID]: n }); };
+  const miss = (r, what) => assert.ok(!clean(r), what);
+  ok(at(3568, 3714), 3);
+  ok(at(3000, 3999), 3);
+  ok(at(6100, 6999, { attempt: 2 }), 3);
+  ok(at(30000, 30999, { attempt: 5 }), 3);
+  assert.equal(exactShortfalls('whole-build-retry', at(3568, 3714).absorbed, ALLOW).why, `${ID} absorbed 3, not its frozen 4`, 'one place fewer than the frozen four');
+  // A delay outside the range for its attempt, on either side.
+  miss(at(3568, 4123), 'an engine delay past the jitter');
+  miss(at(3568, 2999), 'an engine delay below the backoff');
+  miss(at(4123, 3714), 'today\'s delay outside the range');
+  miss(at(6100, 3714, { attempt: 2 }), 'the first attempt\'s range for the second attempt');
+  // The same difference in a scenario the class does not name.
+  const elsewhere = at(3568, 3714, { scenario: 'publish-throttled' });
+  miss(elsewhere, 'another scenario');
+  assert.ok(elsewhere.over.includes(ID), 'another scenario is over the class\'s bound');
+  // Nothing else moves with it, and only this shape is the build's delay.
+  miss(classed('whole-build-retry', 'output', [say(3568)], [say(3714, 2)]), 'an attempt today did not make');
+  miss(classed('whole-build-retry', 'output', [say(3568), say(3601)], [say(3714)]), 'today with two delays for the attempt');
+  miss(classed('whole-build-retry', 'output', [say(3568)], [say(3714, 1, 'transient error in forms')]), 'another phase in the same line');
+  const LOCK = 'a publish was refused because another customization is running';
+  miss(classed('whole-build-retry', 'marks', [append(step(3568, 1, LOCK))], [append(step(3714, 1, LOCK))]), 'a lock\'s wait');
+  miss(classed('whole-build-retry', 'marks', [append(step(3568))], [append(step(3714, 1, 'transient error', 'forms'))]), 'another byte of the written step');
+  miss(classed('whole-build-retry', 'marks', [append(step(3568))], [append(step(3714), sha('another text'))]), 'a digest that is not its text\'s');
+  assert.equal(classed('whole-build-retry', 'output', [say(3568)], [say(3568)]).absorbed[ID], undefined, 'the same delay is not a rewrite');
+});
+
 test('the reclaim\'s extra proof, window counts, store writes and store file are allowed only as the ruled ledger has them', () => {
   const ok = (r, absorbed) => { assert.ok(clean(r), JSON.stringify(r.left).slice(0, 600)); assert.deepEqual(r.absorbed, absorbed); };
   const miss = (r, what) => assert.ok(!clean(r), what);
