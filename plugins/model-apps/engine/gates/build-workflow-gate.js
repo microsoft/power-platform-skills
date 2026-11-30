@@ -4,8 +4,8 @@
 // scripts/host/build-root.js). It is the shape the production gate takes in engine/context/workflow-effect-gate.js, held here
 // as a double over the real gate run until that file may change.
 //
-// Why not the ambient host's gate (scripts/lib/deferred-workflow-gate.js): a gate run's connection takes only a gate that also
-// rechecks at the handoff and reads an effect
+// Why not the gate the test seam's old host hands (scripts/lib/deferred-workflow-gate.js): a gate run's connection takes only a
+// gate that also rechecks at the handoff and reads an effect
 // record (gate-run.js `decisions`), which that stand-in does not; and its unbound screen asks the AsyncLocalStorage context
 // (`currentWorkflowEffect`), which no engine-route request may consult. This gate reads only the request's explicit scope.
 
