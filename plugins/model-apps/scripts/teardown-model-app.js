@@ -23,7 +23,7 @@ const { runTeardown } = require('./lib/sdk-teardown.js');
 const { classifyOps } = require('./lib/op-diff.js');
 const { checkWorkspaceClearable } = require('./lib/workspace-paths.js');
 const { processSocket } = require('./host/node-transport.js');
-const { openStandaloneManagedFence } = require('./lib/managed-standalone-fence.js');
+const { openStandaloneManagedFence, rereadManagedFence } = require('./lib/managed-standalone-fence.js');
 const { parseArgs, validateFlags, readJsonArg, emitResult } = require('./lib/dataverse-auth.js');
 const snapStore = require('./lib/apply-snapshot-store.js');
 const { checkPageOwnershipClearable } = require('./lib/page-ownership-records.js');
@@ -201,7 +201,7 @@ async function runTeardownApp(spec, opts, deps, ending) {
       // acknowledgment is never permission here; teardown accepts none.
       const refused = configurationRefusal(opts.workspaceDir, log);
       if (refused) return refused;
-      opts = require('./host/teardown-apply.js').rereadManagedFence(opts, spec, openStandaloneManagedFence);
+      opts = rereadManagedFence(opts, spec, openStandaloneManagedFence);
       const result = await fencedTeardown();
       // The caller's work that must still exclude a build of this app runs here, before the lease is let go: main()'s --clear-workspace.
       // Run after the lease, a build could take the lock between the deletes and the clear, and the clear then moved and deleted the
@@ -272,7 +272,7 @@ async function runEntry(host) {
   // refusal is a failed preview, never a fallback).
   if (!apply) return emitResult(...(await require('./host/app-teardown-plan.js').planForTeardown({ env, spec, workspaceDir, log: (m) => process.stderr.write(m + '\n'), cliEmit })));
   // The managed debt a build of this app left in its workspace, read before the client exists so the client's transport is gated by it from
-  // its first request (lib/managed-standalone-fence.js); the read that decides is made under the build lease (host/teardown-apply.js rereadManagedFence).
+  // its first request (lib/managed-standalone-fence.js); the read that decides is made under the build lease (lib/managed-standalone-fence.js rereadManagedFence).
   let managed;
   try {
     managed = { publicationBarrier: openStandaloneManagedFence({ environment: env, workspaceDir, spec }).barrier };
