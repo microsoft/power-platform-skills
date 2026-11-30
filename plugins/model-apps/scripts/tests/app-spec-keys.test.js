@@ -982,9 +982,9 @@ test('#827: a view written with `where`, `conditions`, `orderBy` or `table` is r
   }
 });
 
-test('#827: no script but the verify CLI passes the view key downgrade', () => {
+test('#827: no script but the verify operation passes the view key downgrade', () => {
   const { scriptsMatching } = require('./helpers/production-scripts.js');
-  assert.deepStrictEqual(scriptsMatching(/viewKeys\s*:\s*['"]warn['"]/), ['verify-model-app.js']);
+  assert.deepStrictEqual(scriptsMatching(/viewKeys\s*:\s*['"]warn['"]/), ['engine/operations/app-verify.js']);
 });
 
 test('#799: every key the build reads on a view and its filters stays error- and warning-free', () => {

@@ -57,7 +57,7 @@ const { readLiveDashboard } = require('./lib/declared-dashboard-io.js');
 const { readLiveRule } = require('./lib/declared-rule-io.js');
 const { readLiveBpf } = require('./lib/declared-bpf-io.js');
 const { appUniqueName } = require('../engine/contract/app-unique-name.js');
-const { validateAppSpec, migrateAppSpec } = require('./lib/app-spec.js');
+const { enginePluginVersion, ownVersionWords } = require('./lib/app-spec.js');
 const { readRelationshipsOf, findRelationshipHolder } = require('./lib/relationship-metadata.js');
 const { odataLit } = require('./lib/odata.js');
 const { createNodeEngine, rethrow } = require('./host/engine-node-core.js');
@@ -772,33 +772,11 @@ async function inspectComponents(sdk, spec) {
 // parser, and nothing a code page can garble (asciiJson in lib/dataverse-auth.js). It is for the result only: stderr is for people and is written as it is.
 const RESULT_AS_ASCII = { ascii: true };
 
-// Validate the spec up front (consistent with teardown) so malformed input yields a structured
-// error instead of a later throw when dereferencing spec.entities / schemaName.
-// 'warn' is verify-only. A spec built before the collision gate must still be verifiable; the
-// endpoint check below names the holder. Every other entry point keeps the error.
-// `columnValues: 'warn'` is the same arrangement for the two column rules (an AutoNumber column needs a format; `required` is true, false or
-// "recommended"). They keep a BUILD from misreading a column's declaration, and verification creates and updates nothing — it only reads whether
-// each column exists — so the spec of an app an earlier release built from a value they refuse (an AutoNumber column made as plain text, a
-// `required: "true"` made not required) must still reach its deployment. The warning names the column and the fix for the next build. Not the
-// structural profile: that would also skip the checks of pages and forms that verification relies on.
-// `fieldOptionKeys: 'warn'` is the same arrangement for a key a form's `fieldOptions` entry does not take: the build refuses one, because it
-// would drop it and never apply the option, but a release before that check accepted it and built the form without the option — and
-// verification only reads that deployment. Every other finding about the entry stays an error.
-// `primaryAttributeKeys: 'warn'` is the same again for a key a table's `primaryAttribute` does not take: an earlier release accepted and
-// ignored it, and the table was built without it.
-// `viewKeys: 'warn'` is the same for a key a `views[]` entry or one of its filters does not take: the build refuses one, because it would
-// drop it and build the view without that part, but an earlier release accepted it — and verification only reads that deployment.
-// `declaredKeyCollisions: 'warn'` is the same for two declared views (or two declared charts) on one table with one name: a build refuses them,
-// because one --authorize adopt:/overwrite: approval would name both, but verification takes no approval and only reads what was deployed.
-function validateForVerify(spec) {
-  return validateAppSpec(spec, { profile: 'deploy', relationshipCollisions: 'warn', columnValues: 'warn', fieldOptionKeys: 'warn', primaryAttributeKeys: 'warn', viewKeys: 'warn', declaredKeyCollisions: 'warn' });
-}
-
 // The workspace refusals verifyDeployment throws, which main() reports itself (emitResult) and does not leave to main().catch — as when the check
 // was inline in main(). Identity only: a WeakSet holds nothing alive and carries nothing from one run to the next.
 const workspaceRefusals = new WeakSet();
 
-// The verification itself, for a spec validateForVerify accepted: the workspace check, the reads and the comparison, and the disposal of what
+// The verification itself, for a spec the engine's app.verify accepted: the workspace check, the reads and the comparison, and the disposal of what
 // the run opened. It prints nothing but its warnings (through `warn`) and returns what main() prints: `report` is verifySpec's, `components`
 // the --inspect-components answer (undefined without it). It is the environment port of the engine's `app.verify`
 // (host/engine-node-host.js); a refused workspace link is thrown, which main() reports exactly as it did when it was inline. `getToken` is the one-process
@@ -899,26 +877,28 @@ async function main() {
   const specPath = path.resolve(specArg.startsWith('@') ? specArg.slice(1) : specArg);
   const rawSpec = readJsonArg('@' + specPath);
   const workspaceDir = workspaceArg || path.join(path.dirname(specPath), '.maker-workspace');
-  // A verification is the engine's `app.verify`: it migrates the spec, validates it the way verification does (validateForVerify) and then
-  // reads the environment (verifyDeployment). A warning is printed for a person as it is found and kept for the result JSON in one step, so the
-  // two cannot differ: a caller that reads only the JSON must not lose what stderr says. The spec's are found before it is judged, so a spec
-  // that is refused reports the warnings it also has.
-  const validateThenBlock = (spec) => {
-    const v = validateForVerify(spec);
-    // A refused spec ends the run right after its warnings, so they are made blocking first (lib/output-redaction.js).
-    if (!v.ok) makeWritesBlocking(process.stdout, process.stderr);
-    return v;
+  // A verification is the engine's `app.verify`: it migrates the spec, validates it the way verification does (engine/operations/app-verify.js
+  // VERIFY_LENIENCY) and then reads the environment (verifyDeployment). A warning is printed for a person as it is found and kept for the result
+  // JSON in one step, so the two cannot differ: a caller that reads only the JSON must not lose what stderr says. The spec's are found before it is
+  // judged, so a spec that is refused reports the warnings it also has — and since it ends the run right after them, every warning is written
+  // blocking (lib/output-redaction.js): which run a warning belongs to is not known until the spec is judged, and the bytes are the same either way.
+  const onWarning = (message) => {
+    makeWritesBlocking(process.stdout, process.stderr);
+    process.stderr.write(`WARNING: ${message}\n`);
   };
   const input = {
     spec: rawSpec, env, specPath, workspaceDir,
     ...(languageCode !== undefined ? { languageCode } : {}),
     ...(flags['inspect-components'] === true ? { inspectComponents: true } : {}),
   };
-  const envelope = await createNodeEngine({ env: process.env, legacy: { migrateAppSpec, validateForVerify: validateThenBlock }, environment: { verifyDeployment } })
-    .run({ op: 'app.verify', input }, { onWarning: (message) => process.stderr.write(`WARNING: ${message}\n`) });
+  // The engine judges a spec's `minimumPluginVersion` against the version it is handed: this plugin's own as the engine compares it, '0' when
+  // the manifest cannot be read (lib/app-spec.js enginePluginVersion), and a refusal made with that stand-in is put back in this plugin's own
+  // words (ownVersionWords) — so the command answers a spec as it did when it judged the spec itself.
+  const envelope = await createNodeEngine({ env: process.env, environment: { verifyDeployment }, pluginVersion: enginePluginVersion() })
+    .run({ op: 'app.verify', input }, { onWarning });
   const warnings = envelope.warnings;
   if (!envelope.ok && envelope.error.code === 'SPEC_INVALID') {
-    emitResult(false, { ok: false, errors: envelope.error.details.errors, ...(warnings.length ? { warnings } : {}) }, RESULT_AS_ASCII);
+    emitResult(false, { ok: false, errors: ownVersionWords(envelope.error.details.errors), ...(warnings.length ? { warnings } : {}) }, RESULT_AS_ASCII);
     return;
   }
   if (!envelope.ok) {
@@ -964,4 +944,4 @@ if (require.main === module) {
   main().catch((err) => emitResult(false, err));
 }
 
-module.exports = { sitemapXmlFor, readerFor, validateForVerify, verifyDeployment, appIdFor, appRoleIdsFor, isolatedReaderFor, componentTargetsFor, inspectComponents };
+module.exports = { sitemapXmlFor, readerFor, verifyDeployment, appIdFor, appRoleIdsFor, isolatedReaderFor, componentTargetsFor, inspectComponents };

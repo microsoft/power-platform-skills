@@ -61,7 +61,8 @@ function comparablePluginVersion() {
 // declares a minimum is then refused exactly when validateAppSpec refuses it with the version as it stands (an unknown version meets no
 // minimum, and '0' meets none above 0.0.0: every floor the download writes is 2.13.0 or more), and its refusal is put back in that
 // version's own words by ownVersionWords. The engine takes no unknown version: without one it has no 'facts' service at all, and an
-// operation that validates a spec would refuse to run before reading anything.
+// operation that validates a spec would refuse to run before reading anything. The stand-in fails closed: '0' is below every real floor
+// (0.0.1 and up), so an unreadable manifest passes only a degenerate "0.0.0" floor, which no version can fail.
 const UNKNOWN_AS_COMPARED = '0';
 function enginePluginVersion() {
   return comparablePluginVersion() || UNKNOWN_AS_COMPARED;

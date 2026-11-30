@@ -11,15 +11,13 @@
 
 const core = require('./engine-node-core.js');
 
-// The dispatcher's legacy ports, each loaded on first use: the members app.plan and app.verify still delegate to (their op.legacy).
-// Required from the scripts themselves (not their libraries) where the CLI holds the logic, so the dispatcher and the CLI run the
-// same code. The authoring operations (spec.validate, spec.lint, spec.render) run in the engine and take none.
+// The dispatcher's legacy port, loaded on first use: the one member app.plan still delegates to (its op.legacy). Required from the
+// script itself (not its libraries) because the CLI holds the logic, so the dispatcher and the CLI run the same code. Every other
+// operation (app.verify, spec.validate, spec.lint, spec.render …) judges the spec in the engine and takes none.
 function defaultLegacy() {
   const lazy = (load) => (...args) => load()(...args);
   return {
-    migrateAppSpec: lazy(() => require('../lib/app-spec.js').migrateAppSpec),
     planBuild: lazy(() => require('../build-model-app.js').runBuildCommand),
-    validateForVerify: lazy(() => require('../verify-model-app.js').validateForVerify),
   };
 }
 
