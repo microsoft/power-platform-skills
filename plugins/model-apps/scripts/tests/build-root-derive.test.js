@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The build root's derive at run time. Each lease's SDKs come from the two bases through the owner's derive, which hands the
 // transport each base's `withTransport` wrap was given to the run's `bind` UNCHANGED: bind stamps the very object the SDK piece
 // sends through, so a copy or a wrapper between them would send outside what the run tracks. build-bind-reach.test.js pins the

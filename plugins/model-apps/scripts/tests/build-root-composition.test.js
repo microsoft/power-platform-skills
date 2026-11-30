@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The build root's composition: everything the root cannot make itself is handed to it as a part, and one validator, run when the
 // host is created and before anything is made, decides whether the parts compose. The production factory and the witness factory
 // go through that one validator; the only difference is that the witness may leave out the reader and connection parts.

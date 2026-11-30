@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=pin
 // The build's step table (sdk-build.js BUILD_STEPS), its driver (driveBuildSteps), and the two kinds of state a call of the build uses.
 // The table fixes the order of the steps and nothing else; each step decides for itself, when reached, whether it does anything
 // (build-step-decisions.test.js pins those decisions). One call of runSdkBuild is one attempt: the caller that retries a halted build

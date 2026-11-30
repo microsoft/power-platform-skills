@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=root kind=behaviour
 // A page a create places in an app becomes an entry of that app's navigation, titled with the page's name. Run a second time without --page-id — the
 // way an update is mistaken for a create — the same command made a second page and a second entry with the same title: two "Overview" entries, and
 // nothing said. So a create that places its page reads the titles the app's saved navigation already holds, before it writes anything, and stops on

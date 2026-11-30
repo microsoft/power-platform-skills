@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=transition
 // engine/transport/legacy-request.js: the `request(opts)` the HTTP client policy sends through, made over an `http` port. These
 // cases hold what it hands the port for a request and what it gives back for each outcome, on a port written here that records
 // each call and answers a scripted outcome. What it does on a real socket, against the older helper, is in

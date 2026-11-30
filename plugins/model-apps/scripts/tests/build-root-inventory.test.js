@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The connection inventory a build proves a connection reference's binding against (lib/configuration-artifacts.js
 // connectionInventory), read through `opts.connections`.
 //

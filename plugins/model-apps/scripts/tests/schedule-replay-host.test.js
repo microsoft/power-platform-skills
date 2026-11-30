@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=recorded kind=golden
 // SCHEDULE REPLAY, HOST: a lock's owner record names the machine that wrote it — its host name and platform, and on Linux its pid
 // namespace and the process's start (lib/process-owner.js ownerStamp) — and a trace digests every record it writes. The recordings once
 // digested the recording machine's values, so they replayed only on that machine: every hosted runner differed on each lock the

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=transition
 // engine/codec/inflate.js against Node's zlib: on every stream both must inflate to the same bytes and take up the same
 // number of input bytes, or both must refuse it with the same words (zlib's own message, or "too large" for both).
 //   - a differential fuzz of DEFLATE streams made by zlib at every level and strategy, then damaged (bits flipped, bytes

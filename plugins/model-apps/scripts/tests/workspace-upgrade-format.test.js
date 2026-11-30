@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=transition
 // The app folder's workspace in the format an earlier version of the plugin wrote (format 1), met by this version
 // (host/node/workspace-upgrade.js). The folder is always one an earlier SDK really wrote: the kitchen-sink app built by TODAY's vendored
 // bundle — which writes format 1 — through the lifecycle harness, copied for each test. What is pinned:

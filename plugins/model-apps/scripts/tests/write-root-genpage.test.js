@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=root kind=behaviour
 // PROBES of the write root as it is today (engine/gates/write-root.js) with the page backend (scripts/lib/genpage-sdk.js
 // `makeGenpageSdk`, on its default path: the real bundle, a throwaway workspace) given a root's client as its `httpClient`, over
 // the evidenced Node port and a loopback server that answers as the fake page service does (helpers/fake-genpage-server.js). They

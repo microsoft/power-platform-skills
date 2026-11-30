@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=root kind=guard
 
 const assert = require('node:assert/strict');
 const { test } = require('node:test');

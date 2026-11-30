@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=root kind=behaviour
 // A build's write root (engine/gates/write-root.js `createBuildWriteRoot`): the ordinary write root's parts without an effect
 // store, over a transport whose ONE deferred workflow effect gate (engine/gates/build-workflow-gate.js) screens every Dataverse
 // connection, and the latch its owner holds beside it. Driven over the evidenced Node port and a loopback server, so what is

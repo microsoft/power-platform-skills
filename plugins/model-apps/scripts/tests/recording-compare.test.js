@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=unit kind=behaviour
 // The recording comparison (helpers/recording-compare.js): the proof, when the vendored SDK bundle is replaced, that every stored
 // recording still sends the same writes and only listed reads. These tests hold it to that on today's recordings as they are stored:
 // each set compared with itself shows nothing, a newer bundle's harmless shifts (more minted ids, more workspace files) show nothing,

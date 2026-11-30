@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=root kind=transition
 // The download's theme capture on its two routes, over the fake environment the recorded theme downloads read
 // (helpers/replay-lifecycle.js, the theme family): the ambient guard (lib/app-theme-reads.js, which the build and verify still
 // use) and the explicit theme read session the command line now captures through (lib/download-theme-reads.js). For each recorded

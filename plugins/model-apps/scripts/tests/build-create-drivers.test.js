@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // The create drivers of the build root (scripts/host/build-create-drivers.js) under the terminal authority
 // (engine/gates/build-ports.js `createTerminalAuthority`): every create the authority runs is one operation, minted when it is
 // called (engine/gates/build-operations.js), with its own snapshot of the descriptor, its fixed parent and the one continuation

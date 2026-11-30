@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=entry kind=guard
 // The engine bundler (scripts/host/bundle-engine.js): one script a host with no module system evaluates to get the entry's
 // exports. These tests pin what the bundle IS — deterministic text, Node's CommonJS semantics for the cases the engine relies
 // on — and every load the bundler must refuse, with the file and line it names. What the bundle may READ is the strict check's

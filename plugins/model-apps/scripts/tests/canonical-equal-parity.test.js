@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=transition
 // engine/support/canonical-equal.js equalsCanonical against what it replaces, node:util isDeepStrictEqual, over the canonical values the
 // reviewed operation catalogue compares with (each descriptor and each four-key wire binding) and a corpus of odd inputs at every place
 // in them: a structural copy, a copy from another realm, an extra key (enumerable or not, string or symbol), a missing or altered value,

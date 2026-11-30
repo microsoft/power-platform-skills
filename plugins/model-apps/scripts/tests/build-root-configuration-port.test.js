@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The build root's production configuration maker (scripts/host/build-lease-makers.js) over the root's own configuration input: the
 // port it installs per lease is the input's five entrances under the configuration column's names, and nothing it can reach is a
 // store, a view, a task, the root, another family's port or a protected context.

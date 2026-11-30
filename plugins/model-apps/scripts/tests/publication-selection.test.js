@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // Which dispatch of the lease's publication a declared dashboard's settle and publish work under. The lease's publication
 // (scripts/host/build-lease-ports.js createLeasePublication) answers one producer half per selection, and a selection is
 // made by the dashboard workspace scope (lib/dashboard-recovery-workspace.js), never by its caller: one opaque selection per

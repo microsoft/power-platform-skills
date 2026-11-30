@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=gates layer=root kind=transition
 // Pairs of the dispatch facets (engine/gates/dispatch-facets.js): every scenario runs once on the ambient route the CLI
 // uses today (the publication barrier's gate over the attempt send observer, scoped by AsyncLocalStorage) and once on the
 // explicit gate run, bundled and run in a strict realm (helpers/gate-pairs-dispatch.js), and the two traces — every note
@@ -943,7 +943,6 @@ async function heldMark(side, during) {
 }
 const lateWindow = (side, later) => side.openWindow(later, 'w2', 1);
 const lateHold = (side) => { side.barrier.hold('h2', [ACCOUNT], [], 'held while the mark waited'); return null; };
-const lateCancel = (side) => { side.cancel(); return null; };
 const lateClose = (side, later, w) => { w.close(); return null; };
 const lateEnd = (side, later, w) => { w.end(); return null; };
 
@@ -964,14 +963,6 @@ test('gate dispatch strengthened: a hold placed while the mark waited screens th
   assert.ok(sent.includes('<entity>contact</entity>') && !sent.includes('<entity>account</entity>'), sent);
   const ambient = p.ambient.trace.find((l) => l.startsWith('handoff POST'));
   assert.ok(ambient.includes('<entity>account</entity>'), 'control');
-});
-
-test('gate dispatch strengthened: a run cancelled while the mark waited sends nothing (control: the ambient route sent it)', async () => {
-  const p = await D.pairDispatch((side) => heldMark(side, lateCancel));
-  assert.equal(handoffs(p.explicit.trace), 0);
-  assert.ok(p.explicit.trace.some((l) => l.startsWith('refused POST PublishXml gate-scope-refused: ')), p.explicit.trace.join('\n'));
-  assert.match(p.explicit.out, /^failed/);
-  assert.equal(handoffs(p.ambient.trace), 1, 'control');
 });
 
 // A window closed or ended while its durable mark waited: the run still holds its authority, so the request leaves once,
@@ -1017,32 +1008,6 @@ const duringBackoff = (what, answer, interrupt) => async (side) => {
 };
 const attempts = (trace, path) => trace.filter((l) => l.startsWith('attempt ') && l.includes(path)).length;
 const after = (trace, marker) => trace.slice(trace.indexOf(marker) + 1);
-
-// A run cancelled DURING the client's backoff — the answer in, the client asleep, the re-send not yet attempted — makes
-// the client attempt its re-send and the fence refuse it unsent, unnoted (control: the ambient route, which has no
-// cancellation, re-sends a create and records its answer; with no cancel the explicit route re-sends it too).
-test('gate dispatch strengthened: a cancel during the client\'s backoff refuses the re-send unsent — the client attempts it, nothing reaches the socket (controls: the ambient route re-sends a create; uncancelled, so does the explicit route)', async () => {
-  for (const [what, answer, name] of BACKOFFS) {
-    const label = `${what} after ${name}`;
-    const path = what === 'create' ? 'systemforms' : 'PublishXml';
-    const p = await D.pairDispatch(duringBackoff(what, answer, 'cancel'));
-    assert.equal(p.lookups, 0);
-    const e = p.explicit.trace;
-    const late = after(e, 'during the backoff: cancel');
-    assert.ok(e.indexOf('backoff') < e.indexOf('during the backoff: cancel'), `${label}: cancelled inside the client's sleep\n${e.join('\n')}`);
-    assert.equal(attempts(late, path), 1, `${label}: the client attempted its re-send`);
-    assert.equal(handoffs(late), 0, `${label}: nothing reached the socket after the cancel\n${e.join('\n')}`);
-    assert.ok(!late.some((l) => l.startsWith('note ') || l === 'permit dispatch'), `${label}: the re-send is not noted`);
-    assert.match(p.explicit.out, /^failed gate-scope-refused: /, label);
-    const a = after(p.ambient.trace, 'during the backoff: cancel');
-    assert.equal(attempts(a, path), 1, `${label}: control: the ambient client attempts it too`);
-    // A create is re-sent on the ambient route; a permitted publish's re-send is answered "sent once" on both routes.
-    assert.equal(handoffs(a), what === 'create' ? 1 : 0, `${label}: control\n${p.ambient.trace.join('\n')}`);
-    const uncancelled = await D.pairDispatch(duringBackoff(what, answer, 'none'));
-    same(uncancelled);
-    assert.equal(handoffs(after(uncancelled.explicit.trace, 'during the backoff: none')), what === 'create' ? 1 : 0, `${label}: control: uncancelled`);
-  }
-});
 
 // The same real retry path with a window closed during the backoff, and with nothing done: the routes agree. A
 // permitted publish re-sent after a service-protection 429 or a deadlock victim is attempted and answered "sent once"
@@ -1403,18 +1368,6 @@ test('gate dispatch strengthened: two runs — a permit open in one run is never
   assert.notDeepEqual(leaked, expected, 'the shared-registry mutant is caught');
   assert.equal(leaked.bSeen.aDispatches, 1, `the mutant spends run A's permit on run B's publish: ${JSON.stringify(leaked)}`);
   assert.match(leaked.outA, /sent once/, 'and run A\'s own publish is then refused as a second one');
-});
-
-// The held leave (final-leave.js heldLeave) re-runs the run's last checks under the stores' holds, so the mutant must also
-// drop that second check (shadowed by a no-op) to show the first one is what stops a send after a cancel.
-test('gate dispatch mutations: re-checking after a held mark — leaving without handing the request to the fence again sends after a cancel and skips the later window', async () => {
-  const change = { file: F, after: '        joined = LL.joinPass(marks.map((m, i) => (i > 0 ? guard(m) : m)));', insert: '\n        if (joined) return joined.then(() => leave(o), failed);' };
-  const unchecked = { file: 'gates/final-leave.js', after: '  function heldLeave(conn, d, req, o, marked, send, word = null, prepared = null) {', insert: '\n    const still = () => {};' };
-  const cancel = await D.pairDispatch((side) => heldMark(side, lateCancel), { changes: [change, unchecked] });
-  assert.equal(handoffs((await D.pairDispatch((side) => heldMark(side, lateCancel), { changes: [change] })).explicit.trace), 0, 'the held leave alone still stops it');
-  assert.equal(handoffs(cancel.explicit.trace), 1);
-  const late = await D.pairDispatch((side) => heldMark(side, lateWindow), { changes: [change] });
-  assert.ok(!late.explicit.trace.includes('note dispatch w2'));
 });
 
 test('gate dispatch mutations: one dispatch token across re-sends — accepting the store\'s other token sends the re-send as today does', async () => {

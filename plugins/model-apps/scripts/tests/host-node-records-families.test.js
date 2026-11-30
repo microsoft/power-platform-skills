@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=transition
 // The record families written whole under their own record lease — the dashboard creation and unconfirmed web-resource records
 // through today's own writers, and the lease protocol the managed-bindings and journal-named records share — through today's
 // modules and through the Node records adapter (scripts/host/node/records.js). The adapter is not wired; these tests hold it to

@@ -1,26 +1,20 @@
-'use strict';
-// The REGISTERED app.teardown.plan held to the command line's own plan, case by case.
+'use strict'; // @test area=teardown layer=unit kind=transition
+// The REGISTERED app.teardown.plan held to the command line's own plan on the workspace evidence that plan reads.
 //
-// Each case of the plan's differential oracle (helpers/teardown-plan-oracle.js, its goldens recorded from the command line before any
-// of the plan moved) is planned twice over the same environment and the same workspace:
-//   1. by the command line's dry run, in process (helpers/teardown-plan-replay.js recordPlan), which must still be the plan its golden
-//      recorded — the same requests in the same order, the same result on stdout, the same lines on stderr and the same exit;
-//   2. by the registered operation, `createEngine(...).run`, over the Node host's read-only records port on the same workspace and
-//      ONE GLOBAL ORDER of the command line's requests (app-read-replay.js hostAnswering): the n-th request it sends must be the n-th
-//      the command line sent, or it is refused unsent.
-// The two must answer the same plan, the same failed steps and the same lines, except for the approved differences tabled below,
-// each asserted as the exact pair it is.
+// A case is planned twice over the same environment and the same workspace: by the command line's dry run, in process
+// (helpers/teardown-plan-replay.js recordPlan), and by the registered operation, `createEngine(...).run`, over the Node host's
+// read-only records port on the same workspace and ONE GLOBAL ORDER of the command line's requests (app-read-replay.js
+// hostAnswering): the n-th request it sends must be the n-th the command line sent, or it is refused unsent. Every case of the plan's
+// oracle, whole, is teardown-plan-native-differential.test.js.
 //
-// Then the workspace evidence the command line's plan reads, through the operation: a workspace never made is never made (no
-// folder, no mkdir); a record retired between the listing and its read; a listing or a record the host is denied; and records the
-// RELEASED writer wrote in a process of its own (fixtures/teardown-plan-released, see its provenance.json), read by both.
+// Here: a workspace never made is never made (no folder, no mkdir); a record retired between the listing and its read; a listing or
+// a record the host is denied; name spellings; and records the RELEASED writer wrote in a process of its own
+// (fixtures/teardown-plan-released, see its provenance.json), read by both.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { CASES } = require('./helpers/teardown-plan-oracle.js');
-const { normalizer } = require('./helpers/download-oracle.js');
-const { recordPlan, planBuilds, runPlanInNode, wire } = require('./helpers/teardown-plan-replay.js');
+const { recordPlan, planBuilds, runPlanInNode } = require('./helpers/teardown-plan-replay.js');
 const { hostAnswering } = require('./helpers/app-read-replay.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { onRoute } = require('./helpers/guarded-route.js');
@@ -64,77 +58,6 @@ async function bothPlans(t, name, options = {}) {
   const answering = hostAnswering(recorded.sent);
   const { answer, warnings } = await runPlanInNode(answering, recorded, { diagnostics: 'full', ...(options.records ? { records: options.records(recorded) } : {}) });
   return { root, recorded, answering, answer, warnings };
-}
-
-// THE APPROVED DIFFERENCES, each the exact pair it is (the report lists them with their traces):
-//   record-name  a record the plan cannot read is named by its record name, not by the absolute path of the folder it is in;
-//   refused      incomplete ownership evidence the command line read past is a FAILED preview: a name spelt like a record in another
-//                case (which a file system may fold onto the record), and more page-ownership names than a hosted runtime's listing
-//                reads (these runs hand no record limits of their own; the command line hands its far higher ones, and plans the
-//                overflow case as before);
-//                the preview stops at the pages step, so it sends none of the reads the command line then sent;
-//   envelope     a spec the structural validation refuses is the engine's SPEC_INVALID, its errors the command line's.
-const APPROVED = Object.freeze({
-  'malformed-receipt': { kind: 'record-name' },
-  'misnamed-receipt': { kind: 'record-name' },
-  'alias-receipt': { kind: 'refused', why: /^The capitalisation of PAGE-OWNERSHIP\.created\.[0-9a-f]{64}\.json differs from the name a build writes; check its original filename in a backup of this workspace before renaming it\.$/ },
-  overflow: { kind: 'refused', why: /^The workspace folder has more than 256 names that look like page records; check that `--workspace` points to the workspace this app was built with\.$/ },
-  'invalid-spec': { kind: 'envelope' },
-});
-
-for (const name of Object.keys(CASES)) {
-  test(`${name}: the registered operation plans what the command line's recorded plan does`, async (t) => {
-    const ran = await bothPlans(t, name);
-    if (ran.skipped) { t.skip(ran.skipped); return; }
-    const { root, recorded, answering, answer } = ran;
-    const g = golden(name);
-
-    // The command line still plans exactly what its golden recorded.
-    const normalize = normalizer({ work: path.join(root, 'case'), port: 0 });
-    assert.deepEqual(recorded.sent.map((x) => `${x.method} ${wire(x.url)}`), g.requests.map((r) => r.replace(/ \[h\d+\]$/, '')), 'the command line sends what it sent');
-    assert.equal(`${normalize(JSON.stringify(recorded.result))}\n`, g.stdout, 'the command line answers what it answered');
-    assert.ok(g.stderr.includes(normalize(planLines(recorded.log).join('\n'))), 'the command line prints the lines it printed');
-    assert.equal(g.exit, recorded.result.ok ? 0 : 1);
-
-    assert.deepEqual(answering.offOrder, [], 'every request is the command line\'s, in its order');
-    const approved = APPROVED[name];
-    if (!approved || approved.kind === 'record-name') {
-      const strip = approved ? stripper(recorded.workspace) : (value) => value;
-      assert.equal(answering.sentCount(), recorded.sent.length, 'the operation sends every request the command line sent');
-      assert.equal(answer.ok, true, JSON.stringify(answer.error));
-      assert.deepEqual(withoutLines(answer.result), strip(recorded.result));
-      assert.deepEqual(render(answer.result.lines), strip(planLines(recorded.log)));
-      if (approved) {
-        assert.equal(recorded.result.ok, false);
-        assert.ok(recorded.result.errors.every((e) => e.message.startsWith(recorded.workspace)), 'the command line names the path');
-        assert.ok(answer.result.errors.every((e) => /^page-ownership\.created\.[0-9a-f]{64}\.json is not a readable/.test(e.message)), 'the operation names the record');
-        assert.ok(!JSON.stringify(answer).includes(path.join(root, 'case')), 'no path of the host\'s folder is in the answer');
-      }
-    } else if (approved.kind === 'refused') {
-      assert.equal(recorded.result.ok, true, 'the command line read past it');
-      assert.ok(recorded.sent.length > 0);
-      assert.equal(answering.sentCount(), 0, 'the preview stops at the pages step');
-      assert.equal(answer.ok, true);
-      const { result } = answer;
-      assert.equal(result.ok, false);
-      assert.equal(result.dryRun, true);
-      assert.equal(result.errors.length, 1);
-      assert.equal(result.errors[0].step, PAGES_STEP);
-      assert.match(result.errors[0].message, approved.why);
-      const at = recorded.result.plan.findIndex((label) => label.startsWith(PAGES_STEP));
-      assert.equal(result.plan[at], `${PAGES_STEP} (page discovery failed: ${result.errors[0].message})`);
-      assert.deepEqual(result.plan.filter((_, i) => i !== at), recorded.result.plan.filter((_, i) => i !== at), 'every other step is the command line\'s');
-      assert.deepEqual(result.lines.map((l) => l.label), result.plan);
-    } else {
-      assert.equal(recorded.result.ok, false);
-      assert.equal(recorded.sent.length, 0);
-      assert.equal(answering.sentCount(), 0);
-      assert.equal(answer.ok, false);
-      assert.equal(answer.error.code, 'SPEC_INVALID');
-      assert.equal(answer.error.outcome, 'nothing');
-      assert.deepEqual(answer.error.details.errors, recorded.result.errors);
-    }
-  });
 }
 
 test('under safe diagnostics a plan answers codes and counts, and a failed preview is refused with nothing named', async (t) => {

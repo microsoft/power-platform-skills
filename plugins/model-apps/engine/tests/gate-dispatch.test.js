@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=gates layer=unit kind=behaviour
 // The explicit dispatch facets (engine/gates/dispatch-facets.js) on the per-run object (engine/gates/gate-run.js) — the
 // dashboard create receipt, the publish permit, the attempt windows and the publication screen — loaded normally and
 // inside a bare V8 context (no AsyncLocalStorage, no URL). The pairs against the ambient route (the publication barrier's

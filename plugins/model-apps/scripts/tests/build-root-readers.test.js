@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The build root's reader and connection parts. A lease's isolated reader opener is asked of the composed `readers` part when the
 // lease is minted, over a GET-only client of that lease's own session and the environment, and sends nothing until it is opened;
 // what the lease carries is the root's own opener, never the maker's. A lease's page backend is made by the same part as a

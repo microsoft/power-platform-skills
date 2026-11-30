@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=unit kind=behaviour
 // helpers/remove-tree.js: a folder that refuses its removal for a moment on Windows is asked again as a whole, because Node 20 and 22's own
 // retry does not reach a folder inside it; anything else, and any refusal off Windows, is thrown at once.
 const test = require('node:test');

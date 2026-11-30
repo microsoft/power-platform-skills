@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // A create of a form or view answered HTTP 429 — on either route: the real command over an in-memory organisation with only the
 // transport and the token replaced (today's route, helpers/build-command-capture.js), or the real entry, main(), on the production
 // root over an in-memory socket (the engine route, helpers/engine-entry-route.js). A rate limit says the service did not want the

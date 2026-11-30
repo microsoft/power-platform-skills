@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=unit kind=behaviour
 // What the maker is told about their folder when a download on the engine route fails after it began publishing
 // (host/app-read-download.js readForDownload). The engine settles a failed run with what it may have changed — the answer's
 // `outcome` ('nothing' or 'unknown') and the staging publication's facts (engine/read/staging-publish.js) — and the command line

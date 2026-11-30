@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The root's Power Apps credential check is handed to the connections part for one read only (host/build-root.js availabilityFor):
 // it refuses, asking nothing, once that read has settled, and an answer that arrives after the read settled is refused too, so a
 // part that started the check and did not wait for it cannot act on the answer after its read is over (start pac, say). Here a

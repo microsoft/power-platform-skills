@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=root kind=guard
 // THE VENDORED v2 SDK AS ONE HOSTED CORE PLUS NODE ADAPTERS (scripts/_vendor-build/build-v2.js).
 //
 // One copy of the SDK is meant to serve every host: this CLI skill, PCF and a hosted service that builds from this public

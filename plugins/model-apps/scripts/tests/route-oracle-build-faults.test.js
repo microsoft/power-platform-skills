@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=entry kind=guard
 // The route oracle of build, data and verify fails on each planted fault of the kinds it exists to catch: a durable mark
 // missing, a write the run no longer waits for, a header that changed its casing or went missing, and two requests that traded
 // places. Each fault is a file `--require`d into the replay after the recorder, and each must fail its scenario with a diff

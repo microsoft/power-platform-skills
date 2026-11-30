@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // What a run hands back when its implementation throws. By default (`diagnostics: 'safe'`) the envelope's error is a projection
 // the engine owns: a registered code, the outcome, and either the maker SDK's own safe projection (when the host handed the SDK in)
 // or a generic message — never the thrown text, a URL, a token, a service's error body, a stack or the thrown value itself, on any

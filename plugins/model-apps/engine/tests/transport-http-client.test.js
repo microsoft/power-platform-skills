@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // The engine's HTTP client policy (engine/transport/http-client.js) loaded into a bare V8 context — no Buffer, URL, timers,
 // Date.now or Math.random — and driven only through what a host hands it. scripts/lib/sdk-http-client.js makes the same client
 // with Node's answers; its own tests (scripts/tests/sdk-http-client*.test.js) hold the behaviour, this file that nothing of

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=unit kind=guard
 // The file rule for plugins/model-apps/engine/: engine code runs on any JavaScript host, so it gets no
 // ambient authority (no Node built-ins, no `process`, no clock, no module state). Which folder may require
 // which has one owner, the folder graph check (ENGINE_GRAPH_RULES; its own tests are in
@@ -184,89 +184,11 @@ test('each violation of the file rule is reported with its file, line and rule, 
   ]);
 });
 
-test('engine/support/ is a lowest layer: it requires only its own modules, and a building block may require it', () => {
-  const root = tree({
-    'engine/support/sha.js': "require('./bytes');",
-    'engine/support/bytes.js': '',
-    'engine/support/up.js': "require('../contract/c'); require('../codec/z'); require('../pages/p');",
-    'engine/contract/c.js': '',
-    'engine/codec/z.js': '',
-    'engine/pages/p.js': "require('../support/sha');",
-    'engine/ports/q.js': "require('../support/sha');",
-  });
-  assert.deepEqual(graphOf(root), ['forbidden engine/support/up.js:1', 'lateral engine/support/up.js:1', 'lateral engine/support/up.js:1']);
-  assert.deepEqual(rulesOf(root), []);
-});
-
-test('the folders of the tiered layout pass the folder graph check going down, and fail it going up', () => {
-  const root = tree({
-    'engine/build/b.js': "require('../features/f'); require('../state/s'); require('../gates/g');",
-    'engine/verify/v.js': "require('../transport/t');",
-    'engine/read/r.js': "require('../context/c');",
-    'engine/teardown/d.js': "require('../support/u');",
-    'engine/data/x.js': "require('../contract/k');",
-    'engine/features/f.js': '',
-    'engine/state/s.js': "require('../transport/t');",
-    'engine/gates/g.js': "require('../transport/t');",
-    'engine/transport/t.js': "require('../context/c');",
-    'engine/context/c.js': '',
-    'engine/support/u.js': '',
-    'engine/contract/k.js': '',
-  });
-  assert.deepEqual(graphOf(root), []);
-  assert.deepEqual(rulesOf(root), []);
-  const up = tree({ 'engine/transport/t.js': "require('../operations/o');", 'engine/operations/o.js': '' });
-  assert.deepEqual(graphOf(up), ['upward engine/transport/t.js:1']);
-  assert.deepEqual(rulesOf(up), []);
-});
-
-test('engine/ports/ is a leaf: it requires only its own modules and engine/support/', () => {
-  const root = tree({
-    'engine/ports/http.js': "require('./shape'); require('../support/bytes');",
-    'engine/ports/shape.js': '',
-    'engine/ports/up.js': "require('../contract/c'); require('../codec/z'); require('../pages/p'); require('..');",
-    'engine/support/bytes.js': '',
-    'engine/contract/c.js': '',
-    'engine/codec/z.js': '',
-    'engine/pages/p.js': "require('../support/bytes');",
-    'engine/index.js': '',
-  });
-  // ports -> pages is outside its rule, ports -> contract and ports -> codec are lateral, and the engine root is above it.
-  assert.deepEqual(graphOf(root), ['forbidden engine/ports/up.js:1', 'lateral engine/ports/up.js:1', 'lateral engine/ports/up.js:1', 'upward engine/ports/up.js:1']);
-  assert.deepEqual(rulesOf(root), []);
-});
-
 test('the messages say what to do instead', () => {
   const root = tree({ 'engine/contract/a.js': "const os = require('os');\nlet x;" });
   const messages = checkEngineLayers(root).map((v) => v.message).join('\n');
   assert.match(messages, /port in its per-call context/);
   assert.match(messages, /use a const, or keep the state in the per-call context/);
-});
-
-test('contract, codec and ports may require support; support and the three stay apart otherwise, and only the folder graph says so', () => {
-  const root = tree({
-    'engine/support/sha.js': '',
-    'engine/contract/c.js': "require('../support/sha');",
-    'engine/codec/z.js': "require('../support/sha');",
-    'engine/ports/p.js': "require('../support/sha');",
-  });
-  assert.deepEqual(graphOf(root), []);
-  assert.deepEqual(rulesOf(root), []);
-  const apart = tree({
-    'engine/support/sha.js': '',
-    'engine/contract/c.js': "require('../codec/z');",
-    'engine/codec/z.js': "require('../ports/p');",
-    'engine/ports/p.js': "require('../contract/c');",
-  });
-  assert.deepEqual(graphOf(apart), [
-    'cycles engine/codec/z.js:1',
-    'cycles engine/contract/c.js:1',
-    'cycles engine/ports/p.js:1',
-    'lateral engine/codec/z.js:1',
-    'lateral engine/contract/c.js:1',
-    'lateral engine/ports/p.js:1',
-  ]);
-  assert.deepEqual(rulesOf(apart), []);
 });
 
 // The Node host adapters are the outermost ring: the code that composes a host may use them, nothing the engine or the

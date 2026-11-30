@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=entry kind=transition
 // What the build command does today, on the route it runs on, when the two reads it makes before anything else go wrong: the identity
 // check (a WhoAmI GET, lib/dataverse-auth.js preflightAuth) and the read of the organization's provisioned languages. These pins are
 // the words and the halts a second route must reproduce byte for byte — and, as much, the failures that must NOT halt a build.

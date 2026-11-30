@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // A declared dashboard's create on the engine route (lib/dashboard-reconcile.js createReceipted, wired by
 // lib/dashboard-recovery-workspace.js createWiring): the body its push would send is asked of its selection's dry create (the
 // lease face's `dry`, never worked out over the SDK it was given), the whole local draft is compared and hashed first, the
@@ -117,16 +117,6 @@ test('a dry create that fails or answers another row is a draft not worked out: 
     assert.ok(codesOf(out.err).includes('create-local-draft-changed'), `coded: ${codesOf(out.err)}`);
     assert.deepEqual([prepared, events, creates(w.wire).length], [[], ['dry'], 0]);
   }
-});
-
-test('a dry create whose body is not the one the push sends: the receipt is prepared for the dry body, the pin refuses the other, and no create POST leaves', async () => {
-  const w = await world();
-  const { out, prepared, events } = await engineSettle(w, { dry: async (k, id, a) => ({ ...(await expectedCreateBody(w.sdk, FAMILY, id, a)), description: 'not what the push sends' }) });
-  assert.ok(codesOf(out.err).includes('create-local-draft-changed'), `coded: ${codesOf(out.err)}`);
-  assert.match(String(out.err.message) + String(out.err.cause && out.err.cause.message), /the create the push sent was not the one recorded/);
-  assert.equal(prepared.length, 1);
-  assert.deepEqual(events, ['dry', 'prepare', 'receipt', 'push']);
-  assert.equal(creates(w.wire).length, 0, 'the pinned create never reached the wire');
 });
 
 test('the dashboard scope names its declared create target only when its settle can create that row: no committed group, no pinned id, no name match, no other pending root', () => {

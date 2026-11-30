@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=gates layer=root kind=behaviour
 // The dispatch facets on a session that prepares its own port call (run-transport.js `openSession({ gate })`, the gate's
 // decided route): the attempt windows, the publish permit and the dashboard create receipt run INSIDE the decision's one-use
 // leave, after the session's callbacks and the gate's rechecks — their screens, then their marks joined, then the whole

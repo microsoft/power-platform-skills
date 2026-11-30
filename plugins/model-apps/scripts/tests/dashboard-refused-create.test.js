@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=entry kind=behaviour
 // A declared dashboard create the service protection limits refused did not start. Dataverse answers such a refusal with a 429 that
 // carries one of three codes (https://learn.microsoft.com/power-apps/developer/data-platform/api-limits), e.g.
 //   429 { "error": { "code": "0x80072322", "message": "Number of requests exceeded the limit of 6000 over time window of 300 seconds." } }

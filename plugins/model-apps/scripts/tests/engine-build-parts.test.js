@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=pin
 // The entry's own parts of the build root (scripts/host/engine-build-parts.js), composed into a real root over a loopback
 // Dataverse: the readers are the host's page backend and verify's isolated reader, each over the client the root hands it and
 // sending nothing when it is made; the terminal part is the configuration family's own value POST, removal code and value entrance,

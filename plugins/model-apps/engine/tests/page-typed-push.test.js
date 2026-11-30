@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 // engine/features/pages/typed-push.js refusedToStart: which page-write answers an SDK with typed outcomes calls unknown are the
 // service protection limits declining to start the change set, and so are waited out and sent again (the one re-send the plan keeps
 // for a typed bundle); every other answer stays final and is sent once.

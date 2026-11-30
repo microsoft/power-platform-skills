@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=pin
 // A lock on today's three configuration writes the context's own SDK makes, on the route a build with no scope of its own takes:
 // the solution's version (setSolutionVersion), a found item's solution membership (addSolutionComponent, through
 // ensureSolutionComponent) and a create through a caller's port that hands no writer (the fallback pushArtifact). For each: the

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=entry kind=behaviour
 
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');

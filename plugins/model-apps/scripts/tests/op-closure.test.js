@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=root kind=guard
 // The per-operation closure ratchets: for each operation that still delegates to a Node script (app.plan, app.build, app.verify,
 // app.teardown.plan, app.teardown, app.teardown.engine, data.plan, data.add), the modules outside engine/ it runs may only shrink,
 // toward an operation that runs wholly in the engine, where there is no Node. How it is measured: tests/helpers/op-closure.js (the

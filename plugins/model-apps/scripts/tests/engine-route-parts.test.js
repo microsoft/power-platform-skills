@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=root kind=behaviour
 // Engine-route pieces held on their own, apart from any recording: the Node peer the route oracle's recorder answers a product-route
 // run's sends through (helpers/route-parity-node-request.js), the logical clock and jitter supply that run keeps
 // (helpers/route-parity-clock.js), the build write root's compat clients (one per origin, made at that origin's first GET), and the

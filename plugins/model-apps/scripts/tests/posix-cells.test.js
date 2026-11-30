@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=unit kind=behaviour
 // posix-cells.js lists the tests that skip on Windows and must run on Linux or macOS, and, on those cells, fails a run in which one
 // of them did not run. The list is checked against the sources here; the runner is driven through the real suite launcher over a
 // stand-in test file, with the platform it judges for given, so a skip it must refuse is seen on any machine.

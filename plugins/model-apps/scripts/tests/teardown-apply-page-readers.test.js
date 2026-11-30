@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=root kind=behaviour
 // The teardown apply's page step on the engine route, through the real entry (helpers/reach-cli.js runEntry) over the stateful fake
 // organisation and an in-memory socket (helpers/teardown-engine-route.js engineRoute), as teardown-apply-routes.test.js runs it: the
 // entry hands the runner the engine's checked readers (host/teardown-records.js teardownPageReaders, the preview's composition).

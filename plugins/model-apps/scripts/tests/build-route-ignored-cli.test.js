@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=entry kind=transition
 // An unnamed apply on the real command line, as a maker runs it: build-model-app.js in its own process. Node builds have one route, the
 // build engine, chosen by the selector (host/build-host-select.js) from the invocation alone. No environment variable chooses it: a
 // build-route variable left in a maker's shell, whatever it holds, is never read and changes nothing — the run selects the engine and ends

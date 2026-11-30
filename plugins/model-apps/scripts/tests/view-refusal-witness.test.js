@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=transition
 // The view refusal witness on its own, both readings: today's send observer's receipt scope with kind 'view'
 // (lib/managed-feature-contract.js withDashboardCreateReceipt) and the engine gate's (engine/gates/view-create-refusal.js). Only
 // a service protection 429 to the witnessed create itself — a direct POST to savedqueries naming the reserved id, with the pinned

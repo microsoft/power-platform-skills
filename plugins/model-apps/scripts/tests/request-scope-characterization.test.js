@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=transition
 // Characterization of the ambient (AsyncLocalStorage) request scopes as they behave today, through the real HTTP client
 // (lib/sdk-http-client.js). Uses only the modules' long-standing exports, so it passes on the code before the explicit
 // scope existed; engine/tests/request-scope-explicit.test.js runs the same scenarios with explicit scoped clients and

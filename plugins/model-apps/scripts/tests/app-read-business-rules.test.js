@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=recorded kind=golden
 // The download of an app whose solution holds a business rule, on the path the recorded download never takes: its inventory reads
 // the solution's process ids and then those processes (engine/read/app-inventory.js), so it can name the rule as not round-tripped.
 // The command line downloads it from the stateful fake environment and every request it sends is recorded (helpers/app-read-replay.js).

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // The ambient-store probe (helpers/reach-store-probe.js) in checkouts whose path a stack TEXT cannot be split on: a folder with
 // spaces, and one with parentheses, as Windows makes them ("New folder (2)", "C:\Users\First Last\..."). A copy of the probe is put
 // under such a folder next to a minimal scripts/lib store module, and must count that module's store exactly as it counts the

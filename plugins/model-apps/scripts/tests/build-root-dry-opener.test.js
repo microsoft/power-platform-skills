@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The build root's dry create (host/build-dry-opener.js) at the real root over a loopback Dataverse: the JSON body the push of a
 // view or chart would send, worked out over a throwaway workspace of the lease's own and never sent. A view's or chart's is reached
 // only through the lease's creation port (host/build-create-port.js), whose pin works it out after the draft check. Pinned here: who

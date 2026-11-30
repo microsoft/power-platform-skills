@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=recorded kind=transition
 // The run's Dataverse transport (engine/transport/run-transport.js), as app.read composes it today (engine/native-views.js: the
 // host's http port, no answer limits of its own, the invocation's maxResponseBytes, the run's default throttle budget), held against
 // the transport the command line's download sends through today (download-model-app.js makeDownloadSdk: lib/sdk-http-client.js

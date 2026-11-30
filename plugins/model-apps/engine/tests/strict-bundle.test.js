@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=unit kind=guard
 // Strict check (a): the engine bundle alone, with nothing but the ECMAScript language around it.
 //   - statically, the shipped bundle (engine/index.js) has no free identifier outside the allow-list, no clock, no randomness,
 //     no guarded host probe and no top-level `this`; every other engine file is held to the same rule, against a committed,

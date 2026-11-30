@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // A declared form's managed settle on the engine route (form-layout-reconcile.js reconcileDeclaredForm, called by the build's forms
 // phase). A form has no workspace scope of its own: it settles on the bound runner of the lease's PROVISION base workspace
 // (`bound.runners('provision')`, host/build-managed-lifecycle.js), so the attempt is observed (marked with a send window),

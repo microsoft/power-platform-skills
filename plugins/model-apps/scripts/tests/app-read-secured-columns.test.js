@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=recorded kind=behaviour
 // The registered app.read on a path the recorded download never takes: an app with secured columns, whose download reads which
 // field security profiles open them and then those profiles' names (engine/read/app-inventory.js readFieldSecurityProfiles). The
 // command line downloads it from the stateful fake environment and every request it sends is recorded (helpers/app-read-replay.js);

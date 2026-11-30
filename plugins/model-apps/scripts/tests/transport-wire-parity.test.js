@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=transition
 // The command line's Dataverse socket (host/node-transport.js: the Node http adapter under engine/transport/legacy-request.js)
 // held against the helper it replaces (lib/dataverse-auth.js makeRequest) on a real loopback socket: the same requests, the same
 // bytes on the wire, the same answers and the same words for a failure — except for the differences listed in WIRE_DIFFERENCES,

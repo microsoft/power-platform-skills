@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=pin
 // Locks of what the dashboard and form layout paths send today, on the run's ambient connection, and in what order: the
 // receipted create of a declared dashboard (lib/dashboard-reconcile.js createReceipted), its scope publish
 // (publishDeclaredDashboard), the publish of a plain dashboard this build created (lib/dashboard-plain-publication.js), and

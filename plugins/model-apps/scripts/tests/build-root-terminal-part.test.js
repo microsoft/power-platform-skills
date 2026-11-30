@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The build root's terminal authority: made once per root from the composition's terminal part, its value entrance bound once with
 // the part's two per-record factories before any lease is handed out. The authority is reachable neither from the build nor from a
 // lease, so these tests observe it at the one place it is made: `createTerminalAuthority` is wrapped on the gate module's exports

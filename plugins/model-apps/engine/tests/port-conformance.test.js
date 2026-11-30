@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=unit kind=behaviour
 // The port conformance suite (engine/tests/port-conformance/), run against the strict in-memory host
 // (helpers/memory-host.js), and that host's own strictness: what it refuses, what it logs, and what assertDone catches.
 // A real host runs the same conformance modules against its own adapters (the Node adapters do, in

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The build root's protected configuration hookup: the one managed create context of a build, made over the store the build
 // latched. Today's route makes its own hookup in sdk-build.js; the root's is made through the composition's terminal part, so the
 // first tests here lock what the root's must not change on today's route before anything of it exists.

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=transition
 // The inline verify's translation reads on the engine route, over a production-composed build root (the witness host) and its real
 // post lease: the captions are read only through the run's own translation export reader. A root that reserved none leaves them
 // unverified and exports nothing through the lease's provision SDK; and a verify that reads no translation asks for no credential,

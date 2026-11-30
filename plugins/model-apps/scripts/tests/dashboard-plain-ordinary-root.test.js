@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // A plain dashboard's owed publish on the engine route is the root's ordinary publish (lib/dashboard-plain-publication.js publish):
 // registered with the lease for its dashboard and a hold token of its own, under a claim only the journal mints and the root
 // spends once (host/build-root-leases.js), and sent under that selection's permit through the permit's scope. Its record reads

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=entry kind=behaviour
 // The teardown command line's PLAN MODE on the SPAWNED command line, where the page-ownership records are what the retired older plan
 // read otherwise: each scenario runs the command line as it is over its own fresh fake environment, as
 // teardown-plan-command-pairs.test.js does, with a workspace (or a listing of it) the older plan read one way and the records store

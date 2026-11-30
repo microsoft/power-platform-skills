@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The two terminal continuations of a build (engine/gates/build-ports.js `createTerminalAuthority`) over a real write root: a
 // configuration variable's claimed value row sent as one planned POST (C → M), and a protected configuration create's one push
 // from inside the managed set opened for it (M → C). What each test pins is that authority comes from the identities the

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // A declared dashboard's create end to end on the engine route: the family's own settle (lib/dashboard-reconcile.js, inside
 // lib/dashboard-recovery-workspace.js's scope) through the REAL lease publication, managed lifecycle and dispatch over a write
 // root on Node's HTTP, and the real binding store on disk (helpers/epoch-grant-lease.js). The scope names its declared row, so

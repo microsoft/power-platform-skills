@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=guard
 // How a test puts a build on the old route seam (helpers/old-route-seam.js) now that the product has one build route and reads no
 // setting: in this process through loadCli's `requires` (oldRouteSeam, or a file-wide useOldRouteSeam the command harnesses read) and in
 // a child through one test-only `--require` preload that targets the build entry's own import of its host choice

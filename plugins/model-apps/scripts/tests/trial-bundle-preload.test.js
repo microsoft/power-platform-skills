@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // THE TRIAL LANE: any test file can run on a newer SDK bundle without the plugin's code knowing (helpers/trial-bundle-preload.js).
 //
 //   MODEL_APPS_TRIAL_SDK_VENDOR=<folder outside the repository> node --require scripts/tests/helpers/trial-bundle-preload.js --test <files>

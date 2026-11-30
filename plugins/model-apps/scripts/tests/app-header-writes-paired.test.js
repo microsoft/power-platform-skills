@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=unit kind=behaviour
 // The app-header guard moved into the engine (engine/transport/app-header-writes.js), where there is no Buffer and no URL global:
 // it reads a body of bytes with the engine's UTF-8 decoder and an address with the host's `url` port. This pins that the two
 // readings answer exactly what the Node ones did — `Buffer#toString('utf8')` and `new URL(text, base).pathname` — over corpora

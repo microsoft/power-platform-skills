@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 
 const assert = require('node:assert/strict');
 const test = require('node:test');

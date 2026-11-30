@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=root kind=behaviour
 // The engine's tokens and redaction belong to the engine INSTANCE and to the run, not to the process (engine/tokens.js,
 // engine/redaction.js, lib/engine-node-tokens.js). These runs go through the Node host and the REAL legacy HTTP client
 // (lib/sdk-http-client.js createAzHttpClient) with a fake transport, so the Authorization header each environment receives is what

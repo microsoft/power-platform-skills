@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=gates layer=unit kind=behaviour
 // The explicit managed create set facet (`managedCreateSet`, engine/gates/managed-create-set.js) and the create run handle
 // (`createRun`, engine/gates/create-run.js) on the per-run object (engine/gates/gate-run.js), loaded normally and inside a
 // bare V8 context (no AsyncLocalStorage, no URL). The pairs against the ambient route (lib/managed-create-transport.js,

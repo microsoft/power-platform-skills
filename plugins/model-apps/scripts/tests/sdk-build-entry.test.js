@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 
 // The build's two entries (lib/sdk-build-entry.js): the ambient prologue every caller uses today, and the engine pair whose
 // `run` takes only operations its own `seal` saw for a lease that is still ready. Each refusal is decided before anything of the

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The attempt lease (engine/gates/build-ports.js `createAttemptLeases`) over a real write root: the state machine every port and
 // task of one build attempt reaches the root through. Each lease holds the run's attempt scope (gate-run.js `attempt`) beneath
 // the root's view: an inert facet minted in the run's current attempt, so a handle minted before the run moved to a new attempt

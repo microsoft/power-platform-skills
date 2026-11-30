@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=root kind=behaviour
 // Strict check (b): the bundled engine handed the REAL vendored SDK core, with the SDK given nothing but its documented
 // minimal host bootstrap (scripts/tests/helpers/sdk-host-bootstrap.js) — no Node adapters file, no Node loader, no `require`
 // beyond the bare-context wiring that refuses every request.

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=root kind=guard
 // The read-closure ratchet: the modules outside engine/ that readModelApp (app.read) runs may only shrink, toward an app.read that
 // runs wholly in the engine, where there is no Node. How it is measured: tests/helpers/read-closure.js (the hook),
 // read-closure-driver.js (the reads it drives), read-closure-baseline.js (the lists and the --lower command).

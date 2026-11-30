@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 
 // PAIRED IN-PROCESS TESTS — NOT command-line recordings. Each pins, against the real producer it names, a leg no command
 // reaches today. These complement the command-line evidence in route-oracle-build.test.js:

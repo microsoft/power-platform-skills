@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // The declared result schemas (engine/result-schema.js) as the safe boundary applies them: a schema that breaks its own rules fails
 // at load; a field no schema declares is not emitted and is named by `undeclared`; an engine value outside its registry is a broken
 // contract that answers the fixed failure envelope; and a diagnostic list is counted from its own length and cut before anything

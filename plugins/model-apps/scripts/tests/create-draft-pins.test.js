@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // A stable create's draft pins (lib/creates-stable-build.js `materialised`): one pin per draft of a create. A draft
 // materialised again with the same body keeps the pin it has, and one materialised again with another body is refused —
 // so no pin is ever replaced and left set, and a later push of the row after the create ended is never answered by a pin

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=gates layer=unit kind=behaviour
 
 // The workflow effect gate reads every `$batch` body the command line sends (engine/context/workflow-effect-gate.js,
 // parseBatchText), so its reading must stay linear in the body: a run of white space inside one line of a 32 KB body

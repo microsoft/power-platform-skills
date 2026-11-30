@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=guard
 // The plugins run on the v2 SDK (vendor/cds-maker-sdk.v2.core.cjs; model-apps also its Node adapters, cds-maker-sdk.v2.node.cjs): model-apps through the compatibility entry
 // (lib/sdk-bundle.js → engine/compat/sdk-v1-over-v2.js), pcf on the bundle's native families (pcf lib/pcf-dataverse.js).
 // The v1 bundle (vendor/cds-maker-sdk.cjs) is still committed — tests compare the two, and the workspace-upgrade tests read

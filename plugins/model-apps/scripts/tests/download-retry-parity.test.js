@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=recorded kind=golden
 // The download command line's resilience (host/app-read-download.js) held to the older read it replaced, over a caller transport (the
 // lifecycle harness's fake environment) with one read made to fail as a socket or a service fails: a reset once and then an answer, a
 // reset on every attempt, a throttle whose Retry-After is seconds or an HTTP date, an unavailable service once, a timeout once and on

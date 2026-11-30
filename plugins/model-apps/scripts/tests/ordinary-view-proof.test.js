@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The life of the address an ordinary view create keeps once its outcome was lost (lib/ordinary-view-continuation.js), across
 // separate maker commands: every run below — the stopped create, its rerun, a teardown, the next build — is a command in an OS
 // process of its own (helpers/ordinary-view-processes.js), over one organisation and one folder, on the engine route (the real entry,

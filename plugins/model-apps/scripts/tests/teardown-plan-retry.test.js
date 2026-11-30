@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=unit kind=transition
 // The teardown preview RETRIES ITS READS AS THE COMMAND LINE DOES. A read is idempotent, and today's route sends one again on a
 // transient failure: the production client's policy (engine/transport/http-client.js under scripts/lib/sdk-http-client.js
 // createAzHttpClient) re-sends a reset connection and a 429 or 5xx answer, six attempts in all, waiting between them on its backoff
@@ -104,7 +104,7 @@ function faultScript({ at, faults }, side) {
 }
 const withoutLines = ({ lines, ...rest }) => rest;
 // The command line's URL as its transport saw it, and the engine's as its http port did: the client encodes the query's quotes and
-// spaces on the way out (teardown-plan-engine.test.js `wire`), so the attempts are compared encoded.
+// spaces on the way out (helpers/teardown-plan-replay.js `wire`), so the attempts are compared encoded.
 const wire = (line) => line.replace(/\?(\S*)/, (q) => q.replace(/'/g, '%27'));
 
 for (const [title, scenario] of Object.entries(SCENARIOS)) {

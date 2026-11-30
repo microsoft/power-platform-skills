@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The edit terminal of the configuration port (engine/gates/edit-writer.js, composed by build-ports.js
 // `createTerminalAuthority`) over a real write root. An edit push is a push — a push of a row the server lacks creates it — so
 // the writer is fixed to one row nobody may push twice, and a row nothing proves exists is refused before anything is sent.

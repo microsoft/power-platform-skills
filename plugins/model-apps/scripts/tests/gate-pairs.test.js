@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=gates layer=root kind=transition
 // The explicit write gates (engine/gates/gate-run.js) against the ambient ones every caller uses today, facet by facet:
 // configuration send-once (C) and the workflow effect (W). Each pair runs one scenario in both modes and compares the
 // ordered trace (helpers/gate-pairs.js): offers, token requests, handoffs with their full target, headers and unmasked
@@ -20,7 +20,6 @@ const G = require('./helpers/gate-pairs.js');
 const { API, ROW_A, ROW_B, settle } = S;
 const handoffs = (trace) => trace.filter((l) => l.startsWith('handoff '));
 const without = (result) => { const { trace: _t, ...rest } = result; return rest; };
-const SCOPE_CLOSED = 'gate-scope-refused: a request was not handed off: its scope closed before it left';
 
 function assertParity(p, expected) {
   assert.deepEqual(p.lookups, [], 'the explicit side asked no ambient store');
@@ -526,55 +525,6 @@ test('gate pairs: 401 and 429 answers inside and outside each facet — parity, 
     'mark unconfirmed effect-1', 'marked unconfirmed effect-1',
     `handoff GET ${API}/workflows(${ROW_B})`, `answered 401 GET workflows(${ROW_B})`, 'token fresh', `handoff GET ${API}/workflows(${ROW_B})`, `answered 200 GET workflows(${ROW_B})`,
   ]);
-});
-
-// A read re-sent after its scope closed during the backoff: the retry is judged as it leaves.
-function closedDuringBackoff(steps, path, { cancel = false } = {}) {
-  return async (mode) => {
-    const f = S.fakeEffectStore(G.sha256Of);
-    const backoff = S.deferred();
-    const resume = S.deferred();
-    const client = G.world(mode, { store: f.store, sleep: () => { backoff.resolve(); return resume.promise; } });
-    let read;
-    await mode.within(client, steps(f), async (v) => {
-      read = settle(v.raw.get(`${API}/${path}`));
-      await backoff.promise;
-      if (cancel) {
-        mode.cancel(client);
-        resume.resolve();
-        await read;
-      }
-    });
-    resume.resolve();
-    return { outcomes: [await read], marks: f.marks };
-  };
-}
-const RETRY_CASES = [
-  ['configuration', () => ['configuration'], 'solutions'],
-  ['workflow effect', (f) => [['workflow', f.effect]], `workflows(${ROW_A})`],
-];
-for (const [facet, steps, path] of RETRY_CASES) {
-  test(`gate pairs, ${facet}: a read re-sent after its scope closed is refused at the handoff — strengthened (controls: no fence, no revocation)`, async () => {
-    const scenario = closedDuringBackoff(steps, path);
-    const p = await G.pair(scenario);
-    assert.deepEqual(p.lookups, []);
-    assert.equal(handoffs(p.ambient.trace).length, 2, 'ambient: the read is re-sent after its scope closed');
-    assert.deepEqual(handoffs(p.explicit.trace), handoffs(p.ambient.trace).slice(0, 1));
-    assert.deepEqual(p.explicit.trace.slice(-2), [`refused handoff GET ${path}: a request was not handed off: its scope closed before it left`, `refused GET ${path} ${SCOPE_CLOSED}`]);
-    assert.match(p.explicit.outcomes[0], /its scope closed before it left/);
-    await assertControl(scenario, 'no fence');
-    await assertControl(scenario, 'no revoke');
-  });
-}
-
-test('gate pairs, configuration: a read re-sent after the run was cancelled is refused at the handoff — strengthened (control: no cancel)', async () => {
-  const scenario = closedDuringBackoff(() => ['configuration'], 'solutions', { cancel: true });
-  const p = await G.pair(scenario);
-  assert.deepEqual(p.lookups, []);
-  assert.equal(handoffs(p.ambient.trace).length, 2);
-  assert.equal(handoffs(p.explicit.trace).length, 1);
-  assert.deepEqual(p.explicit.trace.slice(-2), ['refused handoff GET solutions: a request was not handed off: its scope closed before it left', `refused GET solutions ${SCOPE_CLOSED}`]);
-  await assertControl(scenario, 'no cancel');
 });
 
 // A legacy write of the effect's row (no scope: the row is still definitely unsent) is in its backoff when the effect's

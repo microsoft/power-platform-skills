@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // The publication of a dashboard the build creates on the plain path (a dashboard the spec does not declare under `reconcile: "declared"`),
 // lib/dashboard-plain-publication.js. On 9.2.26115.1 a dashboard's published captions were seen blank for a period after its create, at an
 // unchanged token (live-verified); the doubles' default models that window at its worst: blank until the dashboard's own publish or its next

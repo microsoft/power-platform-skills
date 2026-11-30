@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // The Node `storage` adapter (scripts/host/node/storage.js) held to the engine's storage contract: the shared conformance cases
 // (engine/tests/port-conformance/storage.js) run against it over real folders, and the behaviour those cases cannot reach from
 // outside — role × purpose under each profile, the bounds of a temporary open, a failed open that cleans up after itself, the

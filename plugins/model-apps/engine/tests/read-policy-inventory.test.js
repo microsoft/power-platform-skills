@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=unit kind=guard
 // The read policy's target list is the code's, not the recordings': every target this walk recognises in app.read's code is listed
 // in read-policy.js READ_TARGETS['app.read'], and every target listed there is one the walk finds requested. The code is read from
 // its SOURCE (helpers/read-targets.js): the engine modules app.read and the session root reach, and the SDK members the read facade

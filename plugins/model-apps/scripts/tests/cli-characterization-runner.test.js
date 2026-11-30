@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=unit kind=guard
 // The golden runner (helpers/cli-characterization.js) must FAIL a test promptly, never hang it. It records each CLI run when the child
 // closes; an exception there used to be thrown inside the child's 'close' listener — an uncaught exception, with the run's promise
 // never settled, so the golden test waited until its own 20-minute timeout. And a run that was stopped as hung was waited on until

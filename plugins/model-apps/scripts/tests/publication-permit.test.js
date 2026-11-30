@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=root kind=behaviour
 // A managed scope publish (lib/managed-feature-contract.js publishManagedScope) taken under the build's producer half of its
 // dispatch (engine/gates/build-dispatch.js createBuildDispatch `port.permit`, bound to a view of the run) in place of the
 // ambient barrier's withSendPermit. The permit's mark is the dispatch journal (store.markPublishDispatch): the publish

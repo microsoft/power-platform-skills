@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=unit kind=behaviour
 // engine/support/time.js against Date. isoUtcFromMs must be new Date(ms).toISOString() for every millisecond count a Date can hold,
 // including negative years and the far edges. parseHttpDate is meant to replace the Date.parse the command line hands engine/transport/http-client.js for its
 // Retry-After reading (no caller is switched yet): for every RFC 9110 HTTP-date that names a real instant, and every named tolerance, its

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=pin
 // Locks on today's configuration route, before the build root's configuration port reaches it: what the build reads of the
 // hookup it hands over (opts.protectedConfiguration) and of its options, in order, for a default App Spec, an opted-in one,
 // one whose only configuration is a binding store's debt, and one that declares no configuration item at all; and that the
