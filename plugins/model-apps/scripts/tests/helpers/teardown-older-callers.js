@@ -168,10 +168,15 @@ function markersOf(text) {
 //   require('./helpers/lifecycle-harness.js')      → lifecycle-harness
 //   'helpers', 'teardown-socket-child.js'          → teardown-socket-child
 //   'see helpers/lifecycle-harness.js for more'    → (none: words around it)
-function importedNames(code) {
+// Given the importing file (`from`, relative to scripts/tests), a relative path is resolved from it and dropped when it leaves
+// scripts/tests: a test helper that requires a product module sharing a helper's base name does not import that helper.
+//   from helpers/old-route-host.js, require('../../host/node/workspace-upgrade.js') → (none: scripts/host/node, not a helper)
+function importedNames(code, from) {
   const names = new Set();
-  for (const [, spec] of code.matchAll(/require(?:\.resolve)?\(\s*['"`]([^'"`\n]+)['"`]\s*\)/g)) names.add(path.posix.basename(spec.replace(/\\/g, '/'), '.js'));
-  for (const [, file] of code.matchAll(/['"`](?:[^'"`\s]*[\\/])?([^'"`\s\\/]+)\.js['"`]/g)) names.add(file);
+  const outside = (spec) => from !== undefined && spec.startsWith('.')
+    && path.posix.join(path.posix.dirname(from), spec.replace(/\\/g, '/')).startsWith('../');
+  for (const [, spec] of code.matchAll(/require(?:\.resolve)?\(\s*['"`]([^'"`\n]+)['"`]\s*\)/g)) if (!outside(spec)) names.add(path.posix.basename(spec.replace(/\\/g, '/'), '.js'));
+  for (const [, spec, file] of code.matchAll(/['"`]((?:[^'"`\s]*[\\/])?([^'"`\s\\/]+)\.js)['"`]/g)) if (!outside(spec)) names.add(file);
   return names;
 }
 
@@ -201,7 +206,7 @@ function reachers(texts, named = OLDER_CALLERS) {
   const passes = (file) => !file.endsWith('.test.js') && !(Object.hasOwn(named, file) && named[file].kind === 'shipped');
   const helpers = Object.keys(code).filter(passes);
   const importsOf = Object.fromEntries(Object.keys(code).map((file) => {
-    const names = importedNames(code[file]);
+    const names = importedNames(code[file], file);
     return [file, helpers.filter((helper) => helper !== file && names.has(path.posix.basename(helper, '.js')))];
   }));
   for (let grew = true; grew;) {

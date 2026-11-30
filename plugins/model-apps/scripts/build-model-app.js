@@ -888,7 +888,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
         publicationBarrier,
         ...(bindingGroups ? { bindingGroups } : {}),
         ...(deps.sendObserver ? { sendObserver: deps.sendObserver } : {}), ...(deps.publicationSettle ? { publicationSettle: deps.publicationSettle } : {}), // a test's read-back pacing (sdk-build.js)
-        // The client's workflow effect gate (lib/deferred-workflow-gate.js), which the engine binds to this store.
+        // The client's workflow effect gate the test seam's old host hands (lib/deferred-workflow-gate.js), bound to this store.
         ...(deps.workflowEffectGate ? { workflowEffectGate: deps.workflowEffectGate } : {}),
         // Protected configuration's managed-create gate (made only while protected configuration is in play), which the engine binds
         // to this store and builds the configuration hookup over, and the maker's adopt:<configuration kind>:... row approvals.

@@ -102,7 +102,7 @@ test('every part the route refuses has its own test above', () => {
 // comments are not), and a file this list does not hold, or one that names it more often, fails: no product path and no test can
 // bring the older read back. helpers/one-route.js names it among the removed words no product source may name again.
 const OLDER_READ_SEAM_NAMES = {
-  'scripts/tests/helpers/one-route.js': 2,
+  'scripts/tests/helpers/one-route.js': 1,
 };
 function olderReadSeamNames(root) {
   const { tokenize } = require('./helpers/architecture.js');
