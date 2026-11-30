@@ -110,6 +110,47 @@ function mayHaveWritten(value) {
   return false;
 }
 
+const codeText = (error) => {
+  const code = own(error, 'code');
+  return typeof code === 'string' && code ? code : null;
+};
+
+/**
+ * What a push that may have written proved and left open, for the answer and the stop that report it; null without facts (the
+ * vendored bundle) or for a push that settled (saved and recorded, adopted, unchanged, or refused with nothing written):
+ *   { proved:    the committed effects, each { phase?, operation?, targetId? } (the ids the server is known to hold),
+ *     unknown:   { type, id } — the artifact whose state on the server is not known,
+ *     recording: the workspace's record of it — 'notRecorded', or null when the workspace said nothing against it,
+ *     causes:    { remote: the code of the answer that failed (null: none), local: the code of the recording's failure (null: none) } }
+ * e.g. a bar whose first new button was created and whose second POST was refused (403), the recording timing out:
+ *   { proved: [{ phase: 'children', operation: 'create', targetId: '<button id>' }], unknown: { type: 'command', id: '<bar id>' },
+ *     recording: 'notRecorded', causes: { remote: 'CONNECTION_ERROR', local: 'ETIMEDOUT' } }
+ */
+function writeReceiptOf(value) {
+  const facts = pushFactsOf(value);
+  if (!facts || !mayHaveWritten(value)) return null;
+  const local = own(facts, 'local');
+  const words = (e) => Object.fromEntries(['phase', 'operation', 'targetId'].filter((k) => typeof e[k] === 'string' && e[k]).map((k) => [k, e[k]]));
+  return {
+    proved: committedEffects(facts).map(words),
+    unknown: { type: own(facts, 'type') || null, id: own(facts, 'id') || null },
+    recording: notRecorded(facts) ? 'notRecorded' : null,
+    causes: { remote: codeText(own(facts, 'error')), local: codeText(own(local, 'error')) },
+  };
+}
+
+/** A receipt (writeReceiptOf) in words, for a stop: "written for certain: <ids>; not known: <type> <id>; the server's answer: <code>; …". */
+function writeReceiptWords(receipt) {
+  if (!receipt) return '';
+  const ids = receipt.proved.map((e) => e.targetId).filter(Boolean);
+  return [
+    ids.length ? `written for certain: ${ids.join(', ')}` : 'nothing written for certain',
+    `not known: ${[receipt.unknown.type, receipt.unknown.id].filter(Boolean).join(' ')}`,
+    receipt.causes.remote ? `the server's answer: ${receipt.causes.remote}` : '',
+    receipt.recording === 'notRecorded' ? `the workspace did not record it${receipt.causes.local ? ` (${receipt.causes.local})` : ''}` : '',
+  ].filter(Boolean).join('; ');
+}
+
 /** The views a deferred default-view enrichment record says were saved and are not recorded by the workspace; [] when none. */
 function reconciliationRequiredOf(record) {
   const facts = own(record, 'pushFacts');
@@ -169,4 +210,4 @@ function noteFinalOutcome(root, { type, id, code, scope }) {
   list.push(Object.freeze({ type, id, code, scope: scope ? Object.freeze({ ...scope }) : null }));
 }
 
-module.exports = { pushFactsOf, neverResend, notRecorded, createdEvidence, wroteNothing, committedEffects, committedEffectWords, mayHaveWritten, reconciliationRequiredOf, unsettledEnrichmentOf, answerBeneath, finalOutcomesOf, noteFinalOutcome };
+module.exports = { pushFactsOf, neverResend, notRecorded, createdEvidence, wroteNothing, committedEffects, committedEffectWords, mayHaveWritten, writeReceiptOf, writeReceiptWords, reconciliationRequiredOf, unsettledEnrichmentOf, answerBeneath, finalOutcomesOf, noteFinalOutcome };

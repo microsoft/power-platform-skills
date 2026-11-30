@@ -17,7 +17,7 @@ const S = require('./helpers/push-result-scenarios.js');
 const { RETRY, retryPolicyFor } = require('../lib/retry-policy.js');
 const { requireSuccessfulPush, reportPartialPush } = require('../lib/push-outcome.js');
 const { interpretPushResult, interpretCompositePush } = require('../lib/creates-port.js');
-const { pushChecked } = require('../../engine/contract/declared-reconcile.js');
+const { pushChecked, createThroughPort } = require('../../engine/contract/declared-reconcile.js');
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
 const { runTeardown } = require('../lib/sdk-teardown.js');
@@ -29,7 +29,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { mapLimit } = require('../../engine/support/map-limit.js');
 const { makeRunner } = require('../lib/entity-provision.js');
-const { pushFactsOf } = require('../../engine/support/push-facts.js');
+const { pushFactsOf, writeReceiptWords } = require('../../engine/support/push-facts.js');
 const { markGuardedDeletes: markTypedOutcomes, typedOutcomesOf } = require('../../engine/compat/push-result.js');
 const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
 const { reconcileUnconfirmedPin } = require('../lib/app-pin-recovery.js');
@@ -515,16 +515,12 @@ for (const c of ENRICH_CASES) {
   });
 }
 
-// --- known gaps: what the consumers still do wrong on the newer SDK, pinned at TODAY's result -----------------------------------
-// The newer bundle is not to be vendored while this list holds a gap (docs/architecture/guardrails.md, "The newer SDK bundle is
-// not vendored yet"). Each is a run-level hole, not one consumer's: a final outcome (unknown, saved but not recorded) has to veto
-// the whole attempt — the limiter's other workers, the outer retry, publish, clean-up and a restart — and that is built on the
-// write composition root, not here. Each "known gap:" test runs only with the newer bundle loaded (and skips, saying so, without
-// it), drives the real bundle, and asserts what happens today; its comment says what must happen once the gap is closed. They are
-// ordinary tests, so closing a gap turns its test red: flip the assertions, delete its name from KNOWN_GAPS and lower the ceiling.
-function gap(name, what, run) {
-  test(`newer SDK: known gap: ${name} \u2014 ${what}`, { skip: H.skipWithoutTrial() }, () => run(H.trial()));
-}
+// --- closed gaps: what the consumers once did wrong on the newer SDK, each now asserting what happens -----------------------------
+// No known gap is left (docs/architecture/guardrails.md, "The newer SDK bundle's typed outcomes: no known gap"). Each was a run-level
+// hole, not one consumer's: a final outcome (unknown, saved but not recorded) has to veto the whole attempt — the limiter's other
+// workers, the outer retry, publish, clean-up and a restart — and that is built on the write composition root. Each closed gap's
+// test runs only with the newer bundle loaded (and skips, saying so, without it) and drives the real bundle. A gap found later is
+// closed in the change that finds it, never listed: KNOWN_GAPS (below) is empty and its ceiling is 0.
 const timedOut = () => Object.assign(new Error('read ETIMEDOUT'), { code: 'ETIMEDOUT' });
 // A real final outcome of the newer SDK: a single view push whose answer was lost (PUSH_OUTCOME_UNKNOWN, never to be sent again).
 async function lostViewPush(bundle) {
@@ -573,8 +569,11 @@ closed('a default view whose write may stand is not sent again, with and without
   assert.deepEqual(out.deletes, [], 'no relationship is deleted');
 });
 
-// After: a create receipt and the authority it grants come from the completed push's facts, never from the create branch chosen.
-gap('the pass-through create paths and the checked bridge can still report created for an adopted or unchanged row', 'the pass-through port answers created for an adopted form; the checked push answers saved for an unchanged bar (the build\u2019s bridge makes that created) and refused for the adoption', async (bundle) => {
+// A create receipt, and the origin and removal authority a created row's binding carries, come from the completed push's facts, never
+// from the create branch chosen: an adopted or unchanged row wrote nothing, so the pass-through port answers it matched (bound as
+// adopted, engine/contract/declared-reconcile.js createThroughPort), and the checked push answers it unchanged — never created,
+// saved or refused.
+closed('the pass-through create paths and the checked push answer an adopted or unchanged row as matched, never created', async (bundle) => {
   const adopt = async () => {
     const { sdk } = await H.sdkOver(bundle, S.adoptionOrg(), { createRecovery: 'adoptExact' });
     const form = await sdk.createArtifact('form', { name: 'Account form', entityLogicalName: 'account', formType: 'Main', status: 'Active' });
@@ -583,18 +582,23 @@ gap('the pass-through create paths and the checked bridge can still report creat
   };
   const a = await adopt();
   const out = await createPassthroughCreates().run({ kind: 'form', key: 'k' }, () => a.sdk.pushArtifact('form', a.id));
-  assert.deepEqual([out.result.pushFacts.outcome, out.outcome], ['adopted', 'created'], 'today: an adoption is a create (wrong)');
+  assert.deepEqual([out.result.pushFacts.outcome, out.outcome, out.evidence, out.id], ['adopted', 'matched', 'native-match', a.id], 'the raw push');
   const b = await adopt();
-  assert.deepEqual(await pushChecked(b.sdk, 'form', b.id), { outcome: 'refused', code: 'PUSH_NOT_SAVED' }, 'today: an adoption is a refusal (wrong)');
+  const checkedB = await pushChecked(b.sdk, 'form', b.id);
+  assert.deepEqual([checkedB.outcome, checkedB.code, checkedB.id], ['unchanged', '', b.id], 'the checked push of an adoption');
+  assert.deepEqual([interpretCompositePush(checkedB, { id: b.id }).outcome, interpretCompositePush(checkedB, { id: b.id }).evidence], ['matched', 'native-match'], 'the stable port reads it as a match');
+  const c = await adopt();
+  const port = await createThroughPort({ creates: createPassthroughCreates() }, { kind: 'form', key: 'k' }, () => pushChecked(c.sdk, 'form', c.id));
+  assert.deepEqual([port.status, port.id], ['matched', c.id], 'the port: matched, which a helper binds as adopted');
   const { sdk } = await H.sdkOver(bundle, H.scriptedOrg([]));
   const bar = await sdk.createArtifact('command', { entityLogicalName: 'account', commandBars: [] });
   const checked = await pushChecked(sdk, 'command', bar.id);
-  assert.deepEqual([checked.outcome, checked.sdkResult.pushFacts.outcome], ['saved', 'unchanged'], 'today: nothing written reads as saved (wrong)');
+  assert.deepEqual([checked.outcome, checked.sdkResult.pushFacts.outcome], ['unchanged', 'unchanged'], 'nothing written is unchanged');
 });
 
-// After: the halt and the debt carry which effect was proved (with its id), which write is unknown, the recording state and the
-// original causes — from both a thrown push and a whole-batch receipt.
-gap('partial effects, ids and the remote-versus-local distinction are lost in the declared-reconcile catch and the manifest path', 'a bar update whose first button was created and whose second POST failed, the recording timing out, is only {unknown, code}; a manifest failure halts naming no view', async (bundle) => {
+// The checked push's unknown answer carries which effect was proved (with its id), which write is unknown, the recording state and
+// both causes; a manifest failure halts naming every view it cannot vouch for.
+closed('a partial or unknown push answers what was proved, what is not known, the recording state and both causes, and a manifest failure halts naming its views', async (bundle) => {
   // A refused second POST is the SDK's 'partial' (its effects); one whose answer timed out is 'unknown' (its known effects).
   for (const [status, code, effects] of [[403, 'CONNECTION_ERROR', 'effects'], [408, 'PUSH_OUTCOME_UNKNOWN', 'knownEffects']]) {
     let thrown;
@@ -607,12 +611,17 @@ gap('partial effects, ids and the remote-versus-local distinction are lost in th
     } });
     const facts = pushFactsOf(thrown);
     assert.deepEqual([facts.primary, facts.local.kind, facts[effects].map((e) => e.targetId)], ['committed', 'notRecorded', ['51111111-5555-5555-5555-555555555555']], `${status}: what the SDK said`);
-    assert.deepEqual(checked, { outcome: 'unknown', code }, `${status}: today: no id, no effect, no cause, no recording state (wrong)`);
+    const r = checked.writeReceipt;
+    assert.deepEqual([checked.outcome, checked.code, r.proved.map((e) => e.targetId), r.unknown, r.recording], ['unknown', code, ['51111111-5555-5555-5555-555555555555'], { type: 'command', id: facts.id }, 'notRecorded'], `${status}: the receipt`);
+    assert.deepEqual(r.causes, { remote: facts.error.code, local: facts.local.error.code }, `${status}: both causes, each the SDK's own`);
+    assert.ok(r.causes.remote && r.causes.local, `${status}: a remote and a local cause`);
+    assert.match(writeReceiptWords(r), /^written for certain: 51111111-5555-5555-5555-555555555555; not known: command /, `${status}: in words`);
   }
   const { sdk } = await enrichOver(bundle, ENRICH_CASES[2]);
   const first = await buildAttempt(sdk, createPublicationBarrier());
   assert.equal(first.halt.code, 'WORKSPACE_MANIFEST_NOT_RECORDED');
-  assert.ok(!first.halt.message.includes(S.A) && !first.halt.message.includes(S.B), 'today: the halt names neither view (wrong)');
+  assert.equal(first.halt.retry, RETRY.NEVER);
+  assert.ok(first.halt.message.includes(S.A) && first.halt.message.includes(S.B), `the halt names both views: ${first.halt.message}`);
 });
 
 // A closed gap: its test runs only with the newer bundle loaded, as a known gap's does, and asserts what now happens.
@@ -671,25 +680,25 @@ closed('a page create halted final keeps its verdict in its pending record, and 
   assert.deepEqual([page.sends(), page.publishes()], [1, 0], 'one change set, no publish');
 });
 
-// The known gaps by name. Closing one flips its test, deletes its name here and lowers KNOWN_GAP_CEILING; a gap found later is
-// closed, not listed (the ceiling is never raised), so the newer bundle is vendored only once this list is empty.
-const KNOWN_GAPS = Object.freeze([
-  'the pass-through create paths and the checked bridge can still report created for an adopted or unchanged row',
-  'partial effects, ids and the remote-versus-local distinction are lost in the declared-reconcile catch and the manifest path',
-]);
-const KNOWN_GAP_CEILING = 2;
-// A known gap's registration as this file writes it, at the start of a line: gap('<name>', … Built from parts so that this line
-// and the controls below are not registrations themselves.
+// The known gaps by name: none. Every gap once pinned here is closed and its test asserts what now happens; a gap found later is
+// closed in the change that finds it, not listed (the ceiling is never raised).
+const KNOWN_GAPS = Object.freeze([]);
+const KNOWN_GAP_CEILING = 0;
+// A known gap's registration as this file would write it, at the start of a line: gap('<name>', … Built from parts so that this
+// line and the controls below are not registrations themselves.
 const GAP_HEAD = ['gap', "('"];
 const gapNames = (src) => [...new Set([...src.matchAll(new RegExp(`^${GAP_HEAD.join('').replace(/[()]/g, '\\$&')}([^']+)',`, 'gm'))].map((m) => m[1]))].sort();
 
-test('known gaps: exactly the listed ones are pinned, and the list only shrinks; negative control — an unlisted gap, or a listed one whose test is gone, is a mismatch', () => {
+test('known gaps: none is registered and the list stays empty; negative control — a gap registered without its name listed, or a listed gap whose test is gone, is a mismatch', () => {
   const src = fs.readFileSync(__filename, 'utf8').replace(/\r\n/g, '\n');
   const listed = [...KNOWN_GAPS].sort();
   assert.deepEqual(gapNames(src), listed, 'every known-gap test is listed, and every listed gap has its test');
-  assert.ok(KNOWN_GAPS.length <= KNOWN_GAP_CEILING, 'the ceiling only goes down: lower it when a gap closes, never raise it');
-  assert.notDeepEqual(gapNames(`${src}\n${GAP_HEAD.join('')}an opening nobody listed', 'x', () => {});\n`), listed, 'an unlisted gap');
-  const firstGap = `\n${GAP_HEAD.join('')}${KNOWN_GAPS[0]}',`;
-  assert.equal(src.split(firstGap).length, 2, 'the first gap\u2019s registration is found once');
-  assert.notDeepEqual(gapNames(src.replace(firstGap, '\nclosed(\'')), listed, 'a listed gap whose test is gone');
+  assert.ok(KNOWN_GAPS.length <= KNOWN_GAP_CEILING, 'the ceiling only goes down, and it is 0: a gap found later is closed, never listed');
+  // Negative controls on a planted gap: registered without its name in the list it is a mismatch; listed, it matches; and the same
+  // list with its registration gone is a mismatch again.
+  const planted = `${src}\n${GAP_HEAD.join('')}an opening nobody listed', 'x', () => {});\n`;
+  assert.notDeepEqual(gapNames(planted), listed, 'an unlisted gap');
+  const plantedList = [...listed, 'an opening nobody listed'].sort();
+  assert.deepEqual(gapNames(planted), plantedList, 'control: the planted gap, listed, matches');
+  assert.notDeepEqual(gapNames(src), plantedList, 'a listed gap whose test is gone');
 });

@@ -39,6 +39,18 @@ function holdUnsettled(barrier, logical, record, holds) {
 
 const heldUnsettled = (barrier, logical) => barrier.withheld().some((w) => (w.blockedBy || []).some((l) => l.startsWith(holdLabel(logical))));
 
+// A failed enrichment whose receipt leaves views in doubt stops naming them: the SDK's own stop (e.g. WORKSPACE_MANIFEST_NOT_RECORDED,
+// "enrichDefaultViews changed workspace files, but their manifest update could not be confirmed") names no view, and a maker cannot
+// tell which ones to review. The SDK's error is never changed (it may be frozen, or held elsewhere): it is the cause of a stop with
+// the same code, its words and the views', and `transient: false` (lib/retry-policy.js reads it), so the write in doubt is never
+// sent again. With no view in doubt (always, on a bundle without the facts) the error is answered as it was.
+function namingUnsettled(err, ids) {
+  if (!ids.length) return err;
+  const words = err && typeof err.message === 'string' ? err.message : String(err);
+  const stop = new Error(`${words} — view ${ids.join(', ')} may hold a write the workspace did not record: fetch it with overwrite and review it`);
+  return Object.assign(stop, { code: err && err.code, cause: err, transient: false });
+}
+
 /**
  * Enrich `logical`'s default views. `run` carries the phase's context: { authorViewIds, barrier, defer, typed (the SDK answers typed
  * outcomes: engine/compat/push-result.js typedOutcomesOf, which a feature module does not require), recordOwed(logical, record),
@@ -77,8 +89,9 @@ async function enrichTableDefaultViews(sdk, logical, cols, run) {
     // saved each table's default views again, so it owes, and publishes, the same tables.
     for (const pushed of record.results || []) requireSuccessfulPush(pushed, `default view ${pushed && pushed.id} of ${logical}`);
   } catch (err) {
-    owe(partialEnrichment(err));
-    throw marked(err);
+    const partial = partialEnrichment(err);
+    owe(partial);
+    throw marked(namingUnsettled(err, unsettledEnrichmentOf(partial)));
   }
   if (!defer) {
     // The publish the eager form would have made: a routed table by the managed publisher, any other one artifact per envelope

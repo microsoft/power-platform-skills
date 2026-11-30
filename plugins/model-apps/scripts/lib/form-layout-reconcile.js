@@ -1895,6 +1895,9 @@ async function reconcileDeclaredForm(input, ctx = {}, runFeature = runManagedFea
     }
     // The save answer acknowledges what this request made: the root only when it was the root's CREATE, and the children the plan reserved as new and sent in it.
     if (pushed.outcome === 'saved') return { sent: true, acknowledged: true, created: !!p.create, newChildren: p.newChildren || [] };
+    // A push whose facts say it wrote nothing (pushChecked 'unchanged': the SDK adopted an exact existing row, or the row already held
+    // it) settled the form, and made nothing: neither the root nor any child is this request's create, so none is recorded as created.
+    if (pushed.outcome === 'unchanged') return { sent: true, acknowledged: true, created: false, newChildren: [] };
     await resetOwnCopy(p, formId);
     if (pushed.outcome === 'refused') throw codeError('form-layout-rejected', `the form was not saved (${pushed.code || 'refused'})`);
     const limited = p.create ? rateLimitedCreate(answerBeneath(pushed.failure), 'form', def.name, formId) : null;

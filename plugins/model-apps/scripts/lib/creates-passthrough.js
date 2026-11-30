@@ -6,7 +6,9 @@
 // This implementation is a PLAIN PASS-THROUGH, and deliberately nothing more:
 //   - it mints the ids the caller asks for before the create is sent — one root id, and one per `childKeys` entry — so a create the
 //     SDK accepts a client-minted id for (a field security profile and its permissions, as one deep insert) carries them;
-//   - it calls `execute` exactly once, and answers `{ outcome: 'created', id, childIds, ids: { id, childIds }, result }`;
+//   - it calls `execute` exactly once, and answers `{ outcome, id, childIds, ids: { id, childIds }, result }`: 'created' — unless the
+//     SDK's push facts behind `result` say otherwise (answerOf below: an adopted or unchanged row is 'matched', a refusal 'refused',
+//     anything in doubt 'unknown'). The vendored bundle answers no facts, so there it is always 'created';
 //   - it keeps no journal, adopts nothing, and never sends a create again. An error from `execute` (including an answer that was
 //     lost, so the create's outcome is unknown) is rethrown as the same object, so the build's existing halt and retry policy treats
 //     it exactly as it treats any other create (retry-policy.js).
@@ -18,6 +20,7 @@
 // 'created' as unknown, so they need no change when it does.
 
 const { randomUUID } = require('node:crypto');
+const { pushFactsOf, neverResend, createdEvidence, wroteNothing, mayHaveWritten } = require('../../engine/support/push-facts.js');
 
 function createPassthroughCreates({ newId = randomUUID } = {}) {
   if (typeof newId !== 'function') throw new TypeError('creates port: newId must be a function');
@@ -33,9 +36,33 @@ function createPassthroughCreates({ newId = randomUUID } = {}) {
       const childIds = Object.fromEntries(childKeys.map((k) => [k, newId()]));
       // Exactly once, and never inside a catch: whatever execute throws reaches the caller unchanged.
       const result = await execute({ id, childIds });
-      return { outcome: 'created', id, childIds, ids: { id, childIds }, result };
+      return { ...answerOf(result, id), childIds, ids: { id, childIds }, result };
     },
   };
+}
+
+// The facts of the completed push behind `result` — the SDK's own row, or the checked push (declared-reconcile.js pushChecked) that
+// carries it as `sdkResult` or its failure — or null: the vendored bundle answers none, and nothing changes there.
+const own = (value, key) => {
+  if (value === null || typeof value !== 'object') return undefined;
+  const d = Object.getOwnPropertyDescriptor(value, key);
+  return d && Object.prototype.hasOwnProperty.call(d, 'value') ? d.value : undefined;
+};
+const factsBehind = (result) => pushFactsOf(result) || pushFactsOf(own(result, 'sdkResult')) || pushFactsOf(own(result, 'failure'));
+
+// What the create made, read from those facts only — never from the branch that chose to create: a save, or a partial whose primary
+// committed, is a create; an adopted or unchanged row wrote nothing, so it is the row found at the id the facts name (`matched`,
+// evidence 'native-match', which createThroughPort binds as adopted, never as created — so it gets no created row's origin or removal
+// authority); a refusal that wrote nothing is refused; anything else (unknown, a write the workspace did not record) is unknown.
+// Without facts, execute returning is 'created', as it always was.
+function answerOf(result, minted) {
+  const facts = factsBehind(result);
+  if (!facts) return { outcome: 'created', id: minted };
+  const final = neverResend(result) || neverResend(own(result, 'sdkResult')) || neverResend(own(result, 'failure'));
+  if (createdEvidence(facts) && !final) return { outcome: 'created', id: minted };
+  if (wroteNothing(facts) && !final) return { outcome: 'matched', evidence: 'native-match', id: typeof facts.id === 'string' && facts.id ? facts.id : minted };
+  if (['refused', 'failed', 'notAttempted'].includes(facts.outcome) && !mayHaveWritten(result) && !mayHaveWritten(own(result, 'sdkResult'))) return { outcome: 'refused', id: minted };
+  return { outcome: 'unknown', id: minted };
 }
 
 // Whether `creates` protects `kind`. A wiring site asks through this, never through `creates.protects` directly: the port the build

@@ -1067,19 +1067,25 @@ point shared by every facet holds these:
 - (e) ownership and targets are computed by gate code on the final bytes;
 - (f) a request is acknowledged only for what (b)–(e) checked.
 
-## The newer SDK bundle is not vendored yet
+## The newer SDK bundle's typed outcomes: no known gap
 
 The newer SDK bundle answers a push with typed outcomes, and `engine/compat/push-result.js` reads them. Today's bundle
-answers none of them, so the adapter and its consumers change nothing today. The newer bundle is **not to be vendored**
-while `scripts/tests/push-consumers-differential.test.js` lists a known gap. Each gap there is a test named
-`known gap: …`. It runs only with the newer bundle loaded (`MODEL_APPS_TRIAL_SDK_VENDOR`) and skips visibly without it.
-It asserts today's wrong result, and its comment states the result expected once the gap is closed:
+answers none of them, so the adapter and its consumers change nothing today. Every consumer opening that
+`scripts/tests/push-consumers-differential.test.js` once pinned as a known gap is closed: its list of known gaps is empty
+and its ceiling is 0. A gap found later is closed in the change that finds it, never listed, so nothing stands between
+the newer bundle and vendoring on this account. Each closed gap's test runs only with the newer bundle loaded
+(`MODEL_APPS_TRIAL_SDK_VENDOR`), skips visibly without it, and asserts what now happens.
 
-- the pass-through create paths and the checked bridge can still report "created" for an adopted or unchanged row;
-- partial effects, created ids and the remote-versus-local distinction are lost in the declared-reconcile catch and
-  in the manifest path.
+What a push made comes only from its completed answer. A create path that hands the SDK's answer on
+(`scripts/lib/creates-passthrough.js`), the checked push (`engine/contract/declared-reconcile.js` `pushChecked`) and the
+stable create port read an adopted or unchanged row as a match, never a create: the row is bound as adopted, so no
+created origin is recorded for it and a later teardown does not count it as the build's to remove. A form or dashboard
+whose push wrote nothing records no root and no child as created. A push that may have written carries its receipt —
+the ids written for certain, the write not known, the workspace's recording state, and the server's and the workspace's
+causes (`engine/support/push-facts.js` `writeReceiptOf`) — and an enrichment whose manifest the workspace did not record
+stops naming every view it cannot vouch for.
 
-Closed so far, each by a test in the same file that runs on the newer bundle: the limiter reports a final outcome in
+Closed earlier, each by a test in the same file that runs on the newer bundle: the limiter reports a final outcome in
 flight over a first-in-time failure that would run the attempt again (`engine/support/map-limit.js`); a failed app-pin
 repair answers the repair push's final error; a page create answered final keeps that verdict in its pending record
 (`final: true`, `scripts/lib/page-ownership-records.js` `recordPageVerdict`), so no later build sends it again — the
@@ -1120,8 +1126,8 @@ answer). A page write the service protection limits declined to start (HTTP 429 
 (`engine/features/pages/typed-push.js` `refusedToStart`); any other 429 at a page write, the customization lock's
 among them, stays final and is sent once.
 
-The list only shrinks. A test in the same file fails when a known-gap test and the list differ, or when the list is
-longer than its ceiling. Closing a gap flips its test's assertions, removes its name and lowers the ceiling.
+The list stays empty. A test in the same file fails when a known-gap test is registered, or when the list is longer than
+its ceiling of 0; its negative control plants an unlisted gap and shows it caught.
 
 ## Teardown stops at the first survivor
 

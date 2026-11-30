@@ -1385,7 +1385,11 @@ async function applyDashboard(s, r, { token = null, sendEpoch = null } = {}, eng
   }
   if (pushed.outcome === 'refused') throw stop('dashboard-rejected', `the edit of dashboard "${key}" was refused`, { rules: pushed.rules || [] });
   if (pushed.outcome === 'unknown') throw stop('dashboard-write-unknown', unknownWriteMessage(s, r, pushed.failure));
-  return { createdRoot: r.create, createdTiles: r.additions.map((e) => e.tileKey), ...(descriptor ? { descriptor: true } : {}) };
+  // What this push made comes from its completed answer, never from the branch chosen: a push the SDK's facts say wrote nothing
+  // (pushChecked 'unchanged', with the SDK's row: an exact existing dashboard adopted) made no row and no tile. pushIfChanged's own
+  // 'unchanged' (no row, nothing sent) keeps its reading.
+  const made = !(pushed.outcome === 'unchanged' && pushed.sdkResult);
+  return { createdRoot: r.create && made, createdTiles: made ? r.additions.map((e) => e.tileKey) : [], ...(descriptor ? { descriptor: true } : {}) };
 }
 
 // Whether this create can be receipted: an installed send observer that scopes a create receipt, a barrier that gates the

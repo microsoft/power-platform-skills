@@ -15,7 +15,7 @@
 
 const { sha256Hex: sha256 } = require('../support/sha256.js');
 const { hasUnsyncedEdits } = require('../support/unsynced-edits.js');
-const { mayHaveWritten } = require('../support/push-facts.js');
+const { mayHaveWritten, pushFactsOf, wroteNothing, writeReceiptOf } = require('../support/push-facts.js');
 const { canonicalJson, approvalKey, normalizeGuid } = require('./reconcile-common.js');
 
 /** The sha256 of a value's canonical JSON — the `intentSha256` of a managed binding. */
@@ -234,8 +234,10 @@ async function createThroughPort(ctx, request, execute) {
   // managed-create.js validates the SDK's own exact-match envelope itself.
   if (out && out.outcome === 'matched' && out.evidence === 'native-match' && normalizeGuid(out.id)) return { status: 'matched', ...base, code: '' };
   if (out && out.outcome === 'refused') return { status: 'refused', ...base, code: (pushed && pushed.code) || 'PUSH_NOT_SAVED', rules: pushed && pushed.rules };
-  // Still unknown whatever came back (the receipt and the hold stay), but the push's own failure is kept, unlisted, for the stop's words.
-  return Object.defineProperty({ status: 'unknown', ...base, code: (pushed && pushed.code) || 'WRITE_OUTCOME_UNKNOWN' }, 'failure', { value: pushed && pushed.failure });
+  // Still unknown whatever came back (the receipt and the hold stay), but the push's own failure is kept, unlisted, for the stop's words,
+  // and what its facts proved and left open (pushChecked's `writeReceipt`), listed, when it has them.
+  const writeReceipt = pushed && pushed.writeReceipt ? { writeReceipt: pushed.writeReceipt } : {};
+  return Object.defineProperty({ status: 'unknown', ...base, code: (pushed && pushed.code) || 'WRITE_OUTCOME_UNKNOWN', ...writeReceipt }, 'failure', { value: pushed && pushed.failure });
 }
 
 /**
@@ -298,7 +300,7 @@ function rulesOf(err) {
 }
 
 /**
- * Push one artifact and classify the answer. Returns { outcome: 'saved'|'refused'|'unknown', code }.
+ * Push one artifact and classify the answer. Returns { outcome: 'saved'|'unchanged'|'refused'|'unknown', code }.
  * A push the SDK answers without `saved: true` is refused (the SDK reports a refusal that way and
  * sends nothing for it); a throw is classified by {@link PRE_WRITE_CODES}.
  * A saved answer also carries the id the SDK answered and its raw result (PushResult: { type, id, saved,
@@ -309,18 +311,30 @@ function rulesOf(err) {
 async function pushChecked(sdk, type, id) {
   try {
     const pushed = await sdk.pushArtifact(type, id);
+    // An SDK with typed outcomes says when a push wrote nothing — the row adopted as it stood, or already holding the change — and
+    // that is no save (a create receipt would follow it) and no refusal: it is `unchanged`, at the id the SDK answered. A write the
+    // workspace did not record is never unchanged (mayHaveWritten). No facts (the vendored bundle): as it always was.
+    if (pushed && wroteNothing(pushFactsOf(pushed)) && !mayHaveWritten(pushed)) return { outcome: 'unchanged', code: '', id: pushed.id, sdkResult: pushed };
     if (pushed && pushed.saved === true) return { outcome: 'saved', code: '', id: pushed.id, sdkResult: pushed };
     // An SDK with typed outcomes answers a partial push (a rule saved and then left deactivated, a later row refused after the
     // first committed) by value too: its push facts say something was written, so it is unknown, never refused. No facts (the
     // vendored bundle) keeps the refusal it always was.
-    if (pushed && mayHaveWritten(pushed)) return { outcome: 'unknown', code: codeOf(pushed.error) || 'WRITE_OUTCOME_UNKNOWN', sdkResult: pushed };
+    if (pushed && mayHaveWritten(pushed)) return withReceipt({ outcome: 'unknown', code: codeOf(pushed.error) || 'WRITE_OUTCOME_UNKNOWN', sdkResult: pushed }, pushed);
     return { outcome: 'refused', code: 'PUSH_NOT_SAVED' };
   } catch (err) {
     const code = codeOf(err);
     if (PRE_WRITE_CODES.has(code)) return { outcome: 'refused', code, rules: rulesOf(err) };
     // The failure rides along unlisted (a copy or a comparison of the answer never sees it): a reader that words a 429 needs the transport's own answer.
-    return Object.defineProperty({ outcome: 'unknown', code: code || 'WRITE_OUTCOME_UNKNOWN' }, 'failure', { value: err });
+    return Object.defineProperty(withReceipt({ outcome: 'unknown', code: code || 'WRITE_OUTCOME_UNKNOWN' }, err), 'failure', { value: err });
   }
+}
+
+// An unknown answer keeps what the push's facts proved and left open (engine/support/push-facts.js writeReceiptOf: the committed
+// effects with their ids, the write whose state is not known, the workspace's recording state, the server's and the workspace's
+// causes), so the stop that reports it can name them. Without facts (the vendored bundle) the answer is exactly as it was.
+function withReceipt(answer, value) {
+  const receipt = writeReceiptOf(value);
+  return receipt ? { ...answer, writeReceipt: receipt } : answer;
 }
 
 /**
