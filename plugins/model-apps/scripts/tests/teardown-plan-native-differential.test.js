@@ -13,8 +13,13 @@
 //     issued last — one read for a run, and one more after each 401 (as the command line's client replaces its token, held in
 //     process: its own token source counted the same way);
 //   - the warnings, their order and when they come (before the first request).
-// The approved differences are the oracle differential's (teardown-plan-engine.test.js APPROVED), each held here as the exact pair
-// of committed streams and the streams the operation's answer prints.
+// The approved differences, each held here as the exact pair of committed streams and the streams the operation's answer prints:
+//   record-name  a record the plan cannot read is named by its record name, not by the absolute path of the folder it is in
+//                (malformed-receipt, misnamed-receipt);
+//   refused      incomplete ownership evidence the command line read past is a failed preview that stops at the pages step: a name
+//                spelt like a record in another case (alias-receipt), and more page-ownership names than a hosted runtime's
+//                listing reads (overflow);
+//   envelope     a spec the structural validation refuses is the engine's SPEC_INVALID, its errors the command line's (invalid-spec).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

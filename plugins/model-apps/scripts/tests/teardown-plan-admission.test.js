@@ -4,7 +4,7 @@
 // page compiler; a private in-memory scratch, so the host's storage port is never called; and a records view that lists only the
 // page-ownership prefix, reads only a record's exact name, and is live only while the run's read session runs. Every refusal of the
 // view faults the run (first-wins), so a caller that catches one still fails. `hosting` refuses the operation before anything is
-// looked at. The command line's recorded plans, through the registered operation, are teardown-plan-engine.test.js.
+// looked at. The command line's recorded plans, through the registered operation, are teardown-plan-native-differential.test.js.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createMemoryHost } = require('../../engine/tests/helpers/memory-host.js');

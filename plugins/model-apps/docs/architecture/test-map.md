@@ -8,7 +8,7 @@ Every stamped test file of the model-apps plugin, by area, then layer, then kind
 engine route with the old build route, or still drive the old route through its test seam, and retire when that seam is
 ported.
 
-405 stamped files; 488 older files carry no stamp yet.
+404 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -22,7 +22,7 @@ ported.
 | genpage | 3 | 0 | 0 | 0 | 0 | 3 |
 | hosts | 41 | 2 | 5 | 3 | 12 | 63 |
 | support | 17 | 3 | 2 | 0 | 2 | 24 |
-| teardown | 14 | 2 | 4 | 2 | 8 | 30 |
+| teardown | 14 | 2 | 4 | 2 | 7 | 29 |
 
 ## By area
 
@@ -597,4 +597,3 @@ test seam is ported; a behaviour they still hold moves into a root or unit test 
   - `scripts/tests/teardown-plan-command-pairs.test.js`
   - `scripts/tests/teardown-plan-command-records.test.js`
   - `scripts/tests/teardown-plan-native-differential.test.js`
-  - `scripts/tests/teardown-plan-pairs.test.js`

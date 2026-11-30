@@ -104,7 +104,7 @@ function faultScript({ at, faults }, side) {
 }
 const withoutLines = ({ lines, ...rest }) => rest;
 // The command line's URL as its transport saw it, and the engine's as its http port did: the client encodes the query's quotes and
-// spaces on the way out (teardown-plan-engine.test.js `wire`), so the attempts are compared encoded.
+// spaces on the way out (helpers/teardown-plan-replay.js `wire`), so the attempts are compared encoded.
 const wire = (line) => line.replace(/\?(\S*)/, (q) => q.replace(/'/g, '%27'));
 
 for (const [title, scenario] of Object.entries(SCENARIOS)) {
