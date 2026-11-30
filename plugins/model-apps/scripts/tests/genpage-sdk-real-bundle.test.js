@@ -1300,17 +1300,19 @@ test('REAL BUNDLE: a throttle that outlasts the sends carries the last ask and i
     assert.strictEqual(error.statusCode, 429);
     assert.doesNotMatch(error.message, /does not fit/, 'the sends ran out, not the budget');
   }, deps);
-  // A throttle that never said how long carries no ask — the build's own backoff is then all there is.
+  // A throttle that never said how long proves nothing on the typed bundle: the service protection refusal always carries a Retry-After, so without one
+  // the change set may have started. It is sent once and stops for a reconcile (D2), with no ask to carry.
   const bare = makeServer();
   bare.failBatch = () => 429;
   const plain = quickly();
   await withBackend(bare, async (genpage) => {
     const error = await genpage.create({ name: 'Overview', source: SOURCE, prompt: 'p', agentMessage: 'r' }).then(() => null, (e) => e);
+    finalStop('a bare 429')(error);
     assert.strictEqual(error.retryAfterMs, undefined);
     assert.strictEqual(error.retryNotBefore, undefined);
-    assert.strictEqual(error.statusCode, 429);
+    assert.strictEqual(bare.batches.length, 1);
   }, plain.deps);
-  assert.deepStrictEqual(plain.slept, [1000, 2000, 4000, 8000, 8000]);
+  assert.deepStrictEqual(plain.slept, []);
 });
 
 test('REAL BUNDLE: the budget is one for everything that uses it — what the first page spent is not there for the second, whose ask then does not fit', async () => {
@@ -1354,21 +1356,22 @@ test('REAL BUNDLE: a wait longer than five seconds is announced on the budget\'s
   }, deps);
 });
 
-// A 503's Retry-After is waited for before the page is read, so a request still on its way has had the time to land (that read decides whether the page is sent again). It is not a refusal and nothing stops for it, but it is a wait the
-// service asked for, so it is counted: what the budget has left is the most it takes, and the client's own cap of a minute is the most it ever took.
-test('REAL BUNDLE: the wait before the read that follows a 503 with a Retry-After counts against the budget — at most a minute, and at most what is left — and never stops the write', async () => {
-  for (const [what, asked, left, want] of [['a long ask is cut to a minute', 600, 300000, [60000]], ['and to what the budget has left', 600, 10000, [10000]], ['a short one is waited whole', 3, 300000, [3000]], ['nothing left, nothing waited', 30, 0, []]]) {
+// A 503 leaves a page write in doubt, so on the typed bundle it is sent once and not read for (D2): no send and no read follow it, so its Retry-After is
+// not waited for and takes nothing from the budget, whatever it asked and whatever is left.
+test('REAL BUNDLE: a 503 with a Retry-After takes nothing from the budget — no read and no send follow it, so nothing is waited for', async () => {
+  for (const [asked, left] of [[600, 300000], [3, 300000], [30, 0]]) {
+    const what = `asked ${asked} s with ${left} ms left`;
     const server = makeServer();
     server.failBatch = (n) => (n === 1 ? { status: 503, headers: { 'retry-after': String(asked) } } : undefined);
     const { slept, deps } = quickly();
     const budget = makeThrottleBudget();
     budget.spend(300000 - left);
     await withBackend(server, async (genpage) => {
-      const out = await genpage.create({ name: 'Overview', source: SOURCE, prompt: 'p', agentMessage: 'r', throttle: budget });
-      assert.deepStrictEqual(projectIds(server), [out.pageId], `${what}: the page was read for, found absent, and sent once more`);
-      assert.deepStrictEqual(slept, want, what);
-      assert.strictEqual(budget.spentMs(), 300000 - left + want.reduce((sum, ms) => sum + ms, 0), what);
+      await assert.rejects(genpage.create({ name: 'Overview', source: SOURCE, prompt: 'p', agentMessage: 'r', throttle: budget }), finalStop(what));
+      assert.strictEqual(server.batches.length, 1, what);
     }, deps);
+    assert.deepStrictEqual(slept, [], what);
+    assert.strictEqual(budget.spentMs(), 300000 - left, what);
   }
 });
 
@@ -1420,8 +1423,9 @@ test('REAL BUNDLE: a resumed create that was given no budget spends the one it m
     const server = makeServer();
     await earlierCreateLandedLate(server, id, { name: 'Overview', source: SOURCE, model: 'model-one' });
     const prior = server.batches.length;
-    // The resumed create's own send is answered by a gateway that asks to wait (the pause before the page is read, a minute at most); the update that follows is throttled.
-    server.failBatch = (n) => (n === prior + 1 ? { status: 503, headers: { 'retry-after': '100' } } : n === prior + 2 ? { status: 429, headers: { 'retry-after': String(askSeconds) } } : undefined);
+    // The resumed create's own send is refused by the service protection limits, asking 100 s: a create that was sent before is settled by a read (the pause before it, a minute at most)
+    // rather than sent again. (A 503 is no longer the answer for this: on the typed bundle it stops the create, sent once.) The update that follows is throttled.
+    server.failBatch = (n) => (n === prior + 1 ? { status: 429, headers: { 'retry-after': '100' } } : n === prior + 2 ? { status: 429, headers: { 'retry-after': String(askSeconds) } } : undefined);
     const { slept, deps } = quickly();
     const lines = [];
     await withBackend(server, async (genpage) => {
