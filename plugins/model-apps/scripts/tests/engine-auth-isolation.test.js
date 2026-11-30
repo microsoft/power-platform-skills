@@ -158,6 +158,41 @@ test('(c) a change of signed-in account is seen by the next operation, never hal
   ]);
 });
 
+test('(c) a batch\'s live plans sign with their own run\'s tokens: a sign-in change between two plans reaches the second one', async () => {
+  // The real wiring (defaultLegacy → build-model-app.js runBuildCommand); only the build behind it is replaced, by a stand-in that
+  // reads one token the way the plan host's client does. Before the plan carried the run's tokens it read the process memo instead,
+  // which is keyed by resource alone, so the second plan would have signed as the first plan's account.
+  const build = require('../build-model-app.js');
+  const real = build.runBuildCommand;
+  const seen = [];
+  build.runBuildCommand = async (input) => {
+    seen.push(typeof input.getToken === 'function' ? await input.getToken(CONTOSO) : 'no run token');
+    return { ok: true, payload: {} };
+  };
+  try {
+    const alice = jwt('alice', T0 + 3600e3);
+    const bob = jwt('bob', T0 + 3600e3);
+    const az = fakeAzure({ tokens: [alice, bob] });
+    const engine = engineFor(az, fakeDataverse());
+    const plan = { op: 'app.plan', input: { spec: SAMPLE, env: CONTOSO, workspaceDir: path.join('fake', 'workspace'), options: {} } };
+    const first = await engine.run(plan);
+    assert.strictEqual(first.ok, true, first.error && first.error.message);
+    az.user = 'bob';
+    const second = await engine.run(plan);
+    assert.strictEqual(second.ok, true, second.error && second.error.message);
+    assert.deepStrictEqual(seen, [alice, bob]);
+    assert.deepStrictEqual(az.spawns.map((s) => s.user), ['alice', 'bob']);
+
+    // An offline plan reads nothing from the environment, so it does no credential work and is handed no token source.
+    const offline = await engine.run({ op: 'app.plan', input: { ...plan.input, options: { livePlan: false } } });
+    assert.strictEqual(offline.ok, true, offline.error && offline.error.message);
+    assert.deepStrictEqual(seen.slice(2), ['no run token']);
+    assert.strictEqual(az.spawns.length, 2);
+  } finally {
+    build.runBuildCommand = real;
+  }
+});
+
 test('(c) the account changes mid-operation and the service then refuses the token: the fresh token is the new account\'s, so it is neither sent nor kept, and the operation stops', async () => {
   const alice = jwt('alice', T0 + 3600e3);
   const bob = jwt('bob', T0 + 3600e3);
