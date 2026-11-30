@@ -1,5 +1,4 @@
 'use strict';
-// `legacyRead: true`: main runs the older read, which no product path takes any more (--include-managed reads through app.read too), so these tests can hand doubles of its parts. The command line's own route is recorded by download-oracle.test.js and download-oracle-managed.test.js.
 // Also guards https://github.com/microsoft/power-platform-skills/issues/494 — download did not read
 // artifact descriptions back, so a downloaded spec silently lost every description on rebuild.
 const { test } = require('node:test');
@@ -2230,57 +2229,71 @@ test('a download that replaces pages/ writes the same tree as before and leaves 
 
 const { main: downloadMain } = require('../download-model-app.js');
 
-// The first page navigates to the second, so the download rewrites its page.tsx (the navigation id becomes a PAGEREF_ token).
-const NAVIGATING_A = `export default function A() {\n  Xrm.Navigation.navigateTo({ pageType: "generative", pageId: "${SWAP_B}", data: {} });\n  return null;\n}\n`;
-const navigatingGenpage = () => fakeGenpage({ pages: [{ pageId: SWAP_A, name: 'Alpha', source: NAVIGATING_A }, { pageId: SWAP_B, name: 'Beta' }] });
+// The app the CLI tests download: two generative pages, built on a fake environment (helpers/fake-lifecycle-org.js) and downloaded
+// through the command line's own route, the engine read. The first page navigates to the second, so the download rewrites its page.tsx
+// (the navigation id becomes a PAGEREF_ token). `lossy` puts a subarea in the app's navigation that a spec cannot state (a
+// javascript: URL), which a download without --allow-lossy-download refuses. Built once for each kind; a download only reads it.
+const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
+const { createLifecycleHarness, appUniqueName: swapAppName } = require('./helpers/lifecycle-harness.js');
+const swapApps = new Map();
+function swapApp({ lossy = false } = {}) {
+  const kind = lossy ? 'lossy' : 'plain';
+  if (!swapApps.has(kind)) swapApps.set(kind, (async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dl-cli-app-'));
+    test.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    const org = createLifecycleOrg();
+    const harness = createLifecycleHarness(org, root);
+    const page = (key, name) => {
+      fs.copyFileSync(path.join(root, 'app', 'KitchenPage.tsx'), path.join(root, 'app', `${name}.tsx`));
+      return { key, name, purpose: 'A page.', dataSources: ['contact'], source: { kind: 'tsx', codeFile: `${name}.tsx` } };
+    };
+    const spec = {
+      schemaVersion: 2, solution: { uniqueName: 'ContosoSwap', displayName: 'Contoso Swap', publisherPrefix: 'contoso' }, app: { name: 'Swap App', tables: ['contact'] }, entities: [],
+      pages: [page('alpha', 'Alpha'), page('beta', 'Beta')],
+      appShell: { areas: [{ label: 'Work', groups: [{ label: 'Pages', subAreas: [{ page: 'alpha', title: 'Alpha' }, { page: 'beta', title: 'Beta' }] }] }] },
+    };
+    const step = await harness.build(spec, { sampleData: false, verify: false });
+    assert.ok(step.result.ok, JSON.stringify(step.result.errors || step.result.steps || step.result));
+    const idOf = (name) => [...org.pageServer.state.projects.values()].find((p) => p.name === name).id;
+    const A = idOf('Alpha');
+    const B = idOf('Beta');
+    org.pageServer.otherWorkspaceDraft(A, 'src/pages/page.tsx', `export default function A() {\n  Xrm.Navigation.navigateTo({ pageType: "generative", pageId: "${B}", data: {} });\n  return null;\n}\n`);
+    org.pageServer.otherWorkspacePublishes(A);
+    if (lossy) {
+      for (const row of org.rowsOf('sitemaps').values()) {
+        row.data.sitemapxml = row.data.sitemapxml.replace('</Group>', '<SubArea Id="board" Url="javascript:void(0)"><Titles><Title LCID="1033" Title="Board" /></Titles></SubArea></Group>');
+        if (row.published) row.published.sitemapxml = row.data.sitemapxml;
+      }
+    }
+    return { A, B, argv: (out) => ['--env', org.origin, '--app', swapAppName(spec), '--out', out], transport: () => harness.commandLineTransport() };
+  })());
+  return swapApps.get(kind);
+}
 
-// download-model-app.js main over the two-page app, with only its connections replaced: the real runDownload runs, as main asks it to
-// (`asked` keeps what it was asked), and `wrap` may change the result it answers. Answers what main emitted or threw, what it and the
-// download printed, and every SDK and page backend call the download made.
-async function cliDownload(t, out, { argv = [], wrap, validateAppSpec, ask = (args) => args } = {}) {
-  const app = pagesApp([SWAP_A, SWAP_B]);
-  const genpage = navigatingGenpage();
-  const requests = [];
-  let recording = false;
-  const sdk = new Proxy(app.sdk, {
-    get(target, prop) {
-      const value = target[prop];
-      if (typeof value !== 'function') return value;
-      return (...args) => { if (recording) requests.push(`${String(prop)} ${JSON.stringify(args)}`); return value.apply(target, args); };
-    },
-  });
-  const asked = [];
+// download-model-app.js main over the two-page app, as the command line runs it. Answers what main emitted or threw, what it and the
+// download printed, and how many requests the read sent.
+async function cliDownload(t, out, { argv = [], lossy = false } = {}) {
+  const app = await swapApp({ lossy });
+  const transport = app.transport();
+  let sent = 0;
   const emitted = [];
   const said = [];
   const printed = stderrLines(t);
   let thrown = null;
   try {
     await downloadMain({
-      argv: ['--env', 'https://contoso.crm.dynamics.com', '--app', app.appUnique, '--out', out, ...argv],
+      argv: [...app.argv(out), ...argv],
       stderr: { write: (text) => { said.push(String(text)); return true; } },
       exit: () => {},
       emitResult: (ok, payload) => emitted.push({ ok, payload }),
-      legacyRead: true,
       preflightAuth: async () => ({ ok: true }),
-      makeDownloadSdk: async () => ({ sdk, cleanup() {} }),
-      makeGenpageSdk: () => genpage,
-      runDownload: async (args) => {
-        asked.push(args);
-        recording = true;
-        try {
-          const result = await runDownload(ask(args));
-          return wrap ? wrap(result) : result;
-        } finally {
-          recording = false;
-        }
-      },
-      ...(validateAppSpec ? { validateAppSpec } : {}),
+      transport: { ...transport, request: (req) => { sent += 1; return transport.request(req); } },
     });
   } catch (e) {
     thrown = e;
   }
   t.mock.restoreAll();
-  return { asked, emitted, said: said.join(''), printed: printed.join(''), thrown, requests, pageCalls: genpage.calls.map((c) => `${c.method} ${JSON.stringify(c.args)}`) };
+  return { emitted, said: said.join(''), printed: printed.join(''), thrown, sent };
 }
 
 const MAKER_SPEC = '{\n  "note": "the maker\'s app-spec.json"\n}\n';
@@ -2293,29 +2306,21 @@ function assertNothingPublished(out, before, label) {
 }
 
 const CLI_STOPS = [
-  ['a lossy download without --allow-lossy-download', {
-    wrap: (r) => (r.ok ? { ...r, droppedSubareas: 1, droppedSubareaDetails: [{ type: 'Dashboard', id: 'd1', title: 'Board' }] } : r),
-  }, (res) => {
+  ['a lossy download without --allow-lossy-download', { lossy: true }, (res) => {
     assert.strictEqual(res.emitted.length, 1);
     assert.strictEqual(res.emitted[0].ok, false);
     assert.match(res.emitted[0].payload.error, /1 sitemap subarea\(s\) could not be round-tripped/);
   }],
-  ['a downloaded App Spec that fails validation', {
-    validateAppSpec: () => ({ ok: false, errors: ['injected'], warnings: [] }),
-  }, (res) => {
-    assert.strictEqual(res.emitted.length, 1);
-    assert.strictEqual(res.emitted[0].ok, false);
-    assert.strictEqual(res.emitted[0].payload.error, 'downloaded App Spec failed validation');
-  }],
   ['a write of the navigation rewrite of a page.tsx that fails', {
-    fault: (t) => {
+    fault: (t, app) => {
       const realOpen = fs.openSync;
       const failed = [];
-      // writeFileSafe's temporary file for <pages>/<A>/page.tsx, the rewrite's own write: under the staging folder now, under <out>
-      // itself before. writePageTree writes into its swap folder's `new` instead, so it is not hit.
+      let writes = 0;
+      // writeFileSafe's temporary file for <staging>/pages/<A>/page.tsx: the page's first write, then the rewrite's own write, which is
+      // the second. writePageTree writes into its swap folder's `new` instead, so it is not hit.
       t.mock.method(fs, 'openSync', function (p, flags, ...rest) {
         const dir = path.dirname(String(p));
-        if (flags === 'wx' && path.basename(String(p)).startsWith('.page.tsx.') && path.basename(dir) === SWAP_A && path.basename(path.dirname(dir)) === 'pages') {
+        if (flags === 'wx' && path.basename(String(p)).startsWith('.page.tsx.') && path.basename(dir) === app.A && path.basename(path.dirname(dir)) === 'pages' && ++writes === 2) {
           failed.push(String(p));
           throw Object.assign(new Error(`ENOSPC: injected, open '${p}'`), { code: 'ENOSPC', syscall: 'open', path: String(p) });
         }
@@ -2330,16 +2335,19 @@ const CLI_STOPS = [
   }],
 ];
 
-for (const [stop, { wrap, validateAppSpec, fault }, assertStopped] of CLI_STOPS) {
+// A downloaded App Spec that fails validation stops before anything is opened to write, as a lossy one does: the engine's own test of it is
+// engine/tests/app-read-op.test.js ("a read whose spec fails validation publishes nothing"); a read of an environment gives no such spec.
+for (const [stop, { lossy, fault }, assertStopped] of CLI_STOPS) {
   test(`the CLI without --include-managed: ${stop} stops the download with the maker's pages/ and app-spec.json as they were, and nothing left (#814)`, async (t) => {
     const out = fs.mkdtempSync(path.join(os.tmpdir(), 'dl-cli-stop-'));
     try {
-      seedEditedPages(out);
+      const app = await swapApp({ lossy });
+      seedEditedPages(out, app.A);
       fs.writeFileSync(path.join(out, 'app-spec.json'), MAKER_SPEC);
       const before = treeBytes(path.join(out, 'pages'));
-      const failed = fault ? fault(t) : null;
-      const res = await cliDownload(t, out, { wrap, validateAppSpec });
-      assert.strictEqual(res.asked.length, 1);
+      const failed = fault ? fault(t, app) : null;
+      const res = await cliDownload(t, out, { lossy });
+      assert.ok(res.sent > 0, 'the app was read');
       assertStopped(res, failed);
       assertNothingPublished(out, before, stop);
     } finally {
@@ -2353,8 +2361,9 @@ for (const [stop, { wrap, validateAppSpec, fault }, assertStopped] of CLI_STOPS)
 for (const [missing, removed] of [['a page folder', []], ['the page.tsx of a page folder', ['page.tsx']]]) {
   test(`the CLI without --include-managed: ${missing} of the tree written for publication, removed before the swap, stops the download with every output as it was (#814)`, async (t) => {
     const out = fs.mkdtempSync(path.join(os.tmpdir(), 'dl-cli-missing-'));
+    const app = await swapApp();
     try {
-      seedEditedPages(out);
+      seedEditedPages(out, app.A);
       fs.writeFileSync(path.join(out, 'app-spec.json'), MAKER_SPEC);
       fs.mkdirSync(path.join(out, '.maker-workspace'));
       fs.writeFileSync(path.join(out, '.maker-workspace', 'last-applied.json'), 'the maker\'s baseline\r\n');
@@ -2364,8 +2373,8 @@ for (const [missing, removed] of [['a page folder', []], ['the page.tsx of a pag
       let gone = null;
       // The swap's own `new/<B>` (not the staging folder's): page A of the tree to publish is written in full by then.
       t.mock.method(fs, 'mkdirSync', function (p, ...args) {
-        if (!gone && !staged(p) && path.basename(String(p)) === SWAP_B && path.basename(path.dirname(String(p))) === 'new') {
-          gone = path.join(path.dirname(String(p)), SWAP_A, ...removed);
+        if (!gone && !staged(p) && path.basename(String(p)) === app.B && path.basename(path.dirname(String(p))) === 'new') {
+          gone = path.join(path.dirname(String(p)), app.A, ...removed);
           fs.rmSync(gone, { recursive: true });
         }
         return mkdir.call(this, p, ...args);
@@ -2374,7 +2383,7 @@ for (const [missing, removed] of [['a page folder', []], ['the page.tsx of a pag
       assert.ok(gone, 'page A of the tree to publish was removed before page B was written');
       assert.deepStrictEqual(res.emitted.filter((e) => e.ok), [], `no success: ${JSON.stringify(res.emitted)}`);
       assert.ok(res.thrown && res.thrown.code === 'IO_ERROR', String(res.thrown && res.thrown.stack));
-      assert.ok(res.thrown.message.includes(path.join(SWAP_A, ...removed)) && /no longer there \(ENOENT\)/.test(res.thrown.message), res.thrown.message);
+      assert.ok(res.thrown.message.includes(path.join(app.A, ...removed)) && /no longer there \(ENOENT\)/.test(res.thrown.message), res.thrown.message);
       assert.deepStrictEqual(treeBytes(out), before, 'pages/, the spec, the baseline and the fragments file are as they were');
       assert.deepStrictEqual(leftovers(out), [], 'no staging or swap folder is left');
     } finally {
@@ -2421,37 +2430,31 @@ test('writePageTree: a file of the new tree that cannot be inspected before the 
   }
 });
 
-test('the CLI without --include-managed: a successful download answers, asks, prints and writes exactly what it did when it wrote pages/ itself (#814)', async (t) => {
+// The command line has one way to write pages/ now: staged, then published. Over a maker's edited pages/ it publishes exactly what it
+// publishes into an empty folder. That this is what the older route wrote is held by download-oracle.test.js, whose recordings were
+// made on it.
+test('the CLI without --include-managed: a successful download over a maker\'s edited pages/ answers, prints and publishes exactly what it does into an empty folder (#814)', async (t) => {
+  const app = await swapApp();
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'dl-cli-same-'));
-  const seed = () => {
-    for (const name of fs.readdirSync(out)) fs.rmSync(path.join(out, name), { recursive: true, force: true });
-    seedEditedPages(out);
-  };
+  const fresh = fs.mkdtempSync(path.join(os.tmpdir(), 'dl-cli-fresh-'));
   try {
-    // As the CLI ran before: the same main, with runDownload asked to write pages/ itself.
-    seed();
-    const direct = await cliDownload(t, out, { ask: ({ stagePages, ...args }) => args });
-    const directTree = treeBytes(out);
-    seed();
+    seedEditedPages(out, app.A);
     const now = await cliDownload(t, out);
-    const nowTree = treeBytes(out);
-    assert.strictEqual(now.asked[0].stagePages, true, 'the CLI stages the page tree');
-    assert.strictEqual(direct.thrown, null, String(direct.thrown && direct.thrown.stack));
+    const first = await cliDownload(t, fresh);
+    const neutral = (res, dir) => JSON.parse(JSON.stringify({ emitted: res.emitted, said: res.said, printed: res.printed }).split(JSON.stringify(dir).slice(1, -1)).join('<out>'));
     assert.strictEqual(now.thrown, null, String(now.thrown && now.thrown.stack));
+    assert.strictEqual(first.thrown, null, String(first.thrown && first.thrown.stack));
     assert.strictEqual(now.emitted.length, 1);
     assert.strictEqual(now.emitted[0].ok, true, JSON.stringify(now.emitted));
-    assert.deepStrictEqual(now.emitted, direct.emitted, 'the same result');
-    assert.deepStrictEqual(now.requests, direct.requests, 'the same SDK requests');
-    assert.deepStrictEqual(now.pageCalls, direct.pageCalls, 'the same page backend calls');
-    assert.strictEqual(now.said, direct.said, 'the same lines from main');
-    assert.strictEqual(now.printed, direct.printed, 'the same lines from the download');
-    assert.deepStrictEqual(nowTree, directTree, 'the same spec, baseline and pages/, byte for byte');
-    assert.ok(fs.readFileSync(path.join(out, 'pages', SWAP_A, 'page.tsx'), 'utf8').includes('PAGEREF_'), 'the navigating page was rewritten');
-    assert.ok(fs.existsSync(path.join(out, 'app-spec.json')));
+    assert.deepStrictEqual(neutral(now, out), neutral(first, fresh), 'the same result and the same lines');
+    assert.deepStrictEqual(treeBytes(path.join(out, 'pages')), treeBytes(path.join(fresh, 'pages')), 'the same pages/, byte for byte');
+    assert.strictEqual(fs.readFileSync(path.join(out, 'app-spec.json'), 'utf8'), fs.readFileSync(path.join(fresh, 'app-spec.json'), 'utf8'), 'the same spec');
+    assert.ok(fs.readFileSync(path.join(out, 'pages', app.A, 'page.tsx'), 'utf8').includes('PAGEREF_'), 'the navigating page was rewritten');
     assert.deepStrictEqual(leftovers(out), []);
     assert.deepStrictEqual(fs.readdirSync(out).filter((n) => n.startsWith('.app-spec.json.')), [], 'no temporary file of the spec is left');
   } finally {
     fs.rmSync(out, { recursive: true, force: true });
+    fs.rmSync(fresh, { recursive: true, force: true });
   }
 });
 
@@ -2467,7 +2470,9 @@ const specTemp = (out) => {
 for (const [what, plant, refusal] of [
   ['a hard link', (file, elsewhere) => fs.linkSync(file, path.join(elsewhere, 'twin.json')), (e) => e.code === 'UNSAFE_OUTPUT' && e.reason === 'hard-link'],
   ['read-only', (file) => fs.chmodSync(file, 0o444), (e) => e.code === 'IO_ERROR' && e.reason === 'read-only'],
-  ['a folder', (file) => { fs.rmSync(file); fs.mkdirSync(file); fs.writeFileSync(path.join(file, 'kept.txt'), 'the maker\'s file'); }, (e) => e.code === 'UNSAFE_OUTPUT' && e.reason === 'not-file'],
+  // The earlier spec is read whole before the environment is (scripts/host/app-read-download.js capturePrior), so a folder at its name is
+  // refused there: before anything is sent, as a refusal the command line answers, not one it throws.
+  ['a folder', (file) => { fs.rmSync(file); fs.mkdirSync(file); fs.writeFileSync(path.join(file, 'kept.txt'), 'the maker\'s file'); }, null],
   ['a symbolic link', (file, elsewhere) => {
     const real = path.join(elsewhere, 'real-spec.json');
     fs.writeFileSync(real, MAKER_SPEC);
@@ -2481,7 +2486,7 @@ for (const [what, plant, refusal] of [
     const elsewhere = fs.mkdtempSync(path.join(os.tmpdir(), 'dl-cli-spec-elsewhere-'));
     const specFile = path.join(out, 'app-spec.json');
     try {
-      seedEditedPages(out);
+      seedEditedPages(out, (await swapApp()).A);
       fs.writeFileSync(specFile, MAKER_SPEC);
       try {
         plant(specFile, elsewhere, t, out);
@@ -2495,6 +2500,13 @@ for (const [what, plant, refusal] of [
       assert.deepStrictEqual(leftovers(out), [], 'no staging or swap folder is left');
       assert.deepStrictEqual(fs.readdirSync(out).filter((n) => n.startsWith('.app-spec.json.')), [], 'no temporary file is left');
       assert.deepStrictEqual(res.emitted.filter((e) => e.ok), [], 'no success emitted');
+      if (!refusal) {
+        assert.strictEqual(res.thrown, null, String(res.thrown && res.thrown.stack));
+        assert.strictEqual(res.sent, 0, 'nothing was sent');
+        assert.strictEqual(res.emitted[0].payload.code, 'prior-spec-unreadable');
+        assert.match(res.emitted[0].payload.error, /could not be read whole \(not-a-file\).*Nothing was asked of the environment and nothing was written/);
+        return;
+      }
       assert.ok(res.thrown && refusal(res.thrown), String(res.thrown && res.thrown.stack));
       assert.match(res.thrown.message, /^refusing to write .*app-spec\.json: /);
       assert.ok(res.thrown.message.endsWith(`. The download stopped before replacing anything: ${path.join(out, 'pages')} and ${specFile} are as they were`), res.thrown.message);
@@ -2520,7 +2532,7 @@ for (const lateFailure of [false, true]) {
     fs.mkdirSync(warmup);
     fs.rmSync(warmup, { recursive: true });
     try {
-      seedEditedPages(out);
+      seedEditedPages(out, (await swapApp()).A);
       fs.writeFileSync(specFile, MAKER_SPEC);
       const before = treeBytes(out);
       const opened = [];
@@ -2561,14 +2573,15 @@ for (const hadSpec of [true, false]) {
   test(`the CLI without --include-managed: a write of app-spec.json that fails after pages/ is published${hadSpec ? '' : ', where there was no app-spec.json'}, says the page tree was published and the spec is not confirmed to match it, and the same download run again makes them match`, async (t) => {
     const out = fs.mkdtempSync(path.join(os.tmpdir(), 'dl-cli-spec-late-'));
     const specFile = path.join(out, 'app-spec.json');
+    const app = await swapApp();
     try {
-      seedEditedPages(out);
+      seedEditedPages(out, app.A);
       if (hadSpec) fs.writeFileSync(specFile, MAKER_SPEC);
       const failed = failFs(t, 'renameSync', specTemp(out), 'EIO');
       const res = await cliDownload(t, out);
       assert.strictEqual(failed.length, 1, 'the spec\'s rename into place was refused');
-      assert.deepStrictEqual(fs.readdirSync(path.join(out, 'pages')).sort(), [SWAP_A, SWAP_B].sort(), 'pages/ holds this download\'s pages');
-      assert.ok(fs.readFileSync(path.join(out, 'pages', SWAP_A, 'page.tsx'), 'utf8').includes('PAGEREF_'));
+      assert.deepStrictEqual(fs.readdirSync(path.join(out, 'pages')).sort(), [app.A, app.B].sort(), 'pages/ holds this download\'s pages');
+      assert.ok(fs.readFileSync(path.join(out, 'pages', app.A, 'page.tsx'), 'utf8').includes('PAGEREF_'));
       if (hadSpec) assert.strictEqual(fs.readFileSync(specFile, 'utf8'), MAKER_SPEC, 'app-spec.json is the previous spec');
       else assert.ok(!fs.existsSync(specFile), 'there is still no app-spec.json');
       assert.deepStrictEqual(leftovers(out), [], 'no staging or swap folder is left');
@@ -2601,7 +2614,7 @@ for (const [what, arrange, check] of [
     return before;
   }, (out, before) => assert.deepStrictEqual(treeBytes(out), before, 'the spec and the pages are still the matching pair of the first download')],
   ['the rename of the spec took effect and then reported an error', async (t, out) => {
-    seedEditedPages(out);
+    seedEditedPages(out, (await swapApp()).A);
     fs.writeFileSync(path.join(out, 'app-spec.json'), MAKER_SPEC);
     const rename = fs.renameSync;
     t.mock.method(fs, 'renameSync', function (from, to) {
@@ -2611,7 +2624,7 @@ for (const [what, arrange, check] of [
     });
   }, (out) => assert.ok(JSON.parse(fs.readFileSync(path.join(out, 'app-spec.json'), 'utf8')).pages.length > 0, 'the new spec is on disk')],
   ['the swap folder that holds the previous pages could not be removed', async (t, out) => {
-    seedEditedPages(out);
+    seedEditedPages(out, (await swapApp()).A);
     fs.writeFileSync(path.join(out, 'app-spec.json'), MAKER_SPEC);
     const before = treeBytes(path.join(out, 'pages'));
     const rm = fs.rmSync;

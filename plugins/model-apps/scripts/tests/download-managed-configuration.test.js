@@ -1,15 +1,15 @@
 'use strict';
-// `legacyRead: true`: main runs the older read, which no product path takes any more (--include-managed reads through app.read too), so these tests can hand doubles of its parts. The command line's own route is recorded by download-oracle.test.js and download-oracle-managed.test.js.
 // The explicit managed download (download-model-app.js main, --include-managed --managed-manifest <store>) of protected configuration
 // (configurationIdentity "stable-v1"): the items are built into the strict configuration org by the real build command and the real
-// SDK bundle (helpers/configuration-command.js), downloaded through main with only its connections replaced, rebuilt from the
-// downloaded spec over the same app folder, and downloaded again. runDownload answers what the plain download of this app gives: a
-// spec with no configuration lists (a plain download never writes one).
+// SDK bundle (helpers/configuration-command.js), downloaded through main over the org's transport (helpers/managed-download.js),
+// rebuilt from the downloaded spec over the same app folder, and downloaded again. The app's read answers what the plain download of
+// this app gives: a spec with no configuration lists (a plain download never writes one).
 //
 // Privacy is proved with synthetic canaries: every current value, default, value schema and secret reference the build is given is a
-// unique marker, and every file and stream the download writes (the output folder, the download SDK's own workspace, stderr and the
-// result) is scanned for each, on a restore, a refusal and a failed read alike.
+// unique marker, and every file and stream the download writes (the output folder, stderr and the result) is scanned for each, on a restore, a refusal and a failed read alike.
 const test = require('node:test');
+// First: the managed download's seam must be in place before anything loads the engine's operations (helpers/managed-download.js).
+const { managedDownload } = require('./helpers/managed-download.js');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -18,7 +18,6 @@ const { runCommand } = require('./helpers/configuration-command.js');
 const { createConfigOrg } = require('./helpers/fake-config-org.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { main: downloadMain } = require('../download-model-app.js');
 
 const SOLUTION = 'ContosoSol';
 const APP = 'contoso_configprobe';
@@ -78,45 +77,22 @@ async function built({ lists = { environmentVariables: VARIABLES }, settings = S
   return { org, appDir, store };
 }
 
-// download-model-app.js main with its connections replaced: the real SDK over the org's transport, a workspace of its own, and
-// runDownload answering the plain download (PLAIN).
-async function downloadSdk(org, workspace = makeTempDir('dl-cfg-ws-')) {
-  const sdk = createMakerSdk({
-    workspaceStorage: createNodeWorkspaceStorage(workspace),
-    instanceUrl: org.origin,
-    httpClient: createAzHttpClient(org.origin, { getToken: () => 'test-token-0123456789abcdef', request: (r) => org.request(r), sleep: async () => {} }),
-  });
-  await sdk.initWorkspace();
-  return sdk;
-}
-
+// The command line's download over the org's transport (helpers/managed-download.js), the app's read answering the plain download
+// (PLAIN). The run's own read session has no workspace a test could scan afterwards: what it stages is in a workspace the run makes
+// and removes (host/node/storage.js), so the output folder is what is left to scan.
 async function download(org, store, { out = makeTempDir('dl-cfg-out-'), managed = true, connections } = {}) {
-  const workspace = makeTempDir('dl-cfg-ws-');
-  const sdk = await downloadSdk(org, workspace);
-  const dl = Object.create(sdk);
-  dl.queryRecords = async (table, o) => (table === 'appmodule' ? [{ uniquename: APP }] : sdk.queryRecords(table, o));
-  const said = [];
-  const emitted = [];
   const mark = org.requests.length;
-  await downloadMain({
-    argv: ['--env', org.origin, '--app', APP_ID, '--out', out, ...(managed ? ['--include-managed', '--managed-manifest', store] : [])],
-    stderr: { write: (text) => { said.push(String(text)); return true; } },
-    exit: () => {},
-    emitResult: (ok, payload) => emitted.push({ ok, payload }),
-    legacyRead: true,
-    preflightAuth: async () => ({ ok: true }),
-    makeDownloadSdk: async () => ({ sdk: dl, cleanup() {} }),
-    makeGenpageSdk: () => ({}),
-    runDownload: async () => ({ ok: true, spec: JSON.parse(JSON.stringify(PLAIN)), pages: [], entities: [], webResources: [], droppedSubareas: 0, droppedSubareaDetails: [], notRoundTripped: null }),
-    ...(connections ? { connections } : {}),
+  const { emitted, said } = await managedDownload({
+    request: (r) => org.request(r), origin: org.origin, app: APP, appId: APP_ID, out, connections,
+    argv: managed ? ['--include-managed', '--managed-manifest', store] : [],
+    read: () => ({ spec: JSON.parse(JSON.stringify(PLAIN)) }),
   });
   assert.equal(emitted.length, 1);
   const specFile = path.join(out, 'app-spec.json');
   return {
     ...emitted[0],
-    said: said.join(''),
+    said,
     out,
-    workspace,
     requests: org.requests.slice(mark),
     writes: org.writes(mark),
     specBytes: fs.existsSync(specFile) ? fs.readFileSync(specFile) : null,
@@ -129,7 +105,7 @@ function assertNoCanary(dl) {
   const texts = [
     ['stderr', dl.said],
     ['result', JSON.stringify(dl.payload)],
-    ...[dl.out, dl.workspace].flatMap((dir) => walk(dir).map((f) => [f, fs.readFileSync(f, 'latin1')])),
+    ...walk(dl.out).map((f) => [f, fs.readFileSync(f, 'latin1')]),
   ];
   for (const [where, text] of texts) {
     for (const canary of Object.values(CANARY)) assert.ok(!text.includes(canary), `${canary} written to ${where}`);
@@ -144,7 +120,17 @@ const editRow = (org, set, pick, patch) => {
   rows.set(id, { ...row, ...patch, versionnumber: row.versionnumber + 1000 });
   return id;
 };
-// The restore library itself, over a download SDK, for a downloaded spec main's own runDownload double cannot carry (pages).
+// The restore library itself, over a real SDK of its own, for a downloaded spec that names pages (a page has to be staged by the
+// read, which the app's read in download() does not model).
+async function downloadSdk(org) {
+  const sdk = createMakerSdk({
+    workspaceStorage: createNodeWorkspaceStorage(makeTempDir('dl-cfg-ws-')),
+    instanceUrl: org.origin,
+    httpClient: createAzHttpClient(org.origin, { getToken: () => 'test-token-0123456789abcdef', request: (r) => org.request(r), sleep: async () => {} }),
+  });
+  await sdk.initWorkspace();
+  return sdk;
+}
 // `connections` is the environment's connection inventory reader (main's `connections` seam); none by default.
 const restoreDirect = async (org, store, spec, connections) => require('../lib/declared-configuration-io.js').restoreManagedConfiguration({
   sdk: await downloadSdk(org), spec, file: store, environment: org.origin, appUniqueName: APP, solutionUniqueName: SOLUTION, validate: () => ({ ok: true }),

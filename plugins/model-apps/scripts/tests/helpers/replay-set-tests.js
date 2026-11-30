@@ -28,31 +28,11 @@ const { recordingsSkip } = require('./recordings-dir.js');
 const RECORD = 'node scripts/tests/record-schedule-replays.js';
 const norm = (text) => String(text).replace(/\r\n/g, '\n');
 
-// The recordings are of the older read, which no product path takes any more (record-schedule-replays.js runs it):
-// route 'older' replays that read. Route 'command line' replays the command line's own download, app.read through the Node host,
-// against the same recordings. It differs from them in one way only, inside the hidden staging folder the download makes in the
-// output folder and removes before it ends: app.read's staging port (host/node/staging.js) writes each page file straight into
-// <staging>/pages/, where the older read wrote the tree into a swap folder in it and renamed that to pages/, e.g.
-//   recorded   file write download/.download-pages.<pid>.0f2259de.tmp/.pages-replace.<pid>.75c91629.tmp/new/<page>/page.tsx #…
-//              file rename download/.download-pages.<pid>.0f2259de.tmp/.pages-replace.<pid>.75c91629.tmp/new -> download/.download-pages.<pid>.0f2259de.tmp/pages
-//   replayed   file write download/.download-pages.<pid>.16294e59.tmp/pages/<page>/page.tsx #…
-// and, the swap folder's name not being drawn, the seeded names of the hidden folders made after it differ (.<pid>.<8 hex>.tmp).
-// Every request, release, record, printed line and outcome, and every file left behind, is the same: the comparison takes exactly
-// that out of both traces (and the trace's count of record operations, which counts the rename), and pins the difference itself:
-// the replay renames nothing there, and each staging folder it writes pages into is one rename in the recording.
-const STAGED_SWAP = /\.download-pages\.<pid>\.[0-9a-f]{8}\.tmp\/\.pages-replace\.<pid>\.[0-9a-f]{8}\.tmp\/new\//g;
-const STAGED_RENAME = /^file rename \S*\.download-pages\.<pid>\.[0-9a-f]{8}\.tmp\/\.pages-replace\.<pid>\.[0-9a-f]{8}\.tmp\/new -> \S*\.download-pages\.<pid>\.[0-9a-f]{8}\.tmp\/pages$/;
-const stagedRenames = (text) => norm(text).split('\n').filter((line) => STAGED_RENAME.test(line)).length;
-const stagedTrees = (text) => new Set(norm(text).match(/\.download-pages\.<pid>\.[0-9a-f]{8}\.tmp\/pages\//g) || []).size;
-const withoutStagingInternals = (text) => norm(text).split('\n').filter((line) => !STAGED_RENAME.test(line))
-  .map((line) => line.replace(STAGED_SWAP, '.download-pages.<pid>.<staging>.tmp/pages/').replace(/\.<pid>\.[0-9a-f]{8}\.tmp/g, '.<pid>.<staging>.tmp'))
-  .join('\n').replace(/^(# [^\n]*), \d+ record operations/, '$1, <n> record operations');
-
-function replaySetTests(set, { family = 'lifecycle', route = 'older' } = {}) {
-  if (route !== 'older' && route !== 'command line') throw new Error(`replaySetTests: no route ${route}`);
+// The recordings are of the command line's own download, app.read (record-schedule-replays.js runs it, as every test here does).
+function replaySetTests(set, { family = 'lifecycle' } = {}) {
   const skip = recordingsSkip('schedule-replay');
   if (skip) {
-    test(`${family} ${set} replay (${route})`, { skip }, () => {});
+    test(`${family} ${set} replay`, { skip }, () => {});
     return;
   }
   const phases = family === 'theme' ? THEME_PHASES : PHASES;
@@ -63,7 +43,6 @@ function replaySetTests(set, { family = 'lifecycle', route = 'older' } = {}) {
     if (missing.length) throw new Error(`no stored ${set} recording for ${missing.join(', ')}; run ${RECORD} --set ${set}`);
     const results = {};
     await runSet(set, {
-      legacyRead: route === 'older',
       family,
       root: makeTempDir(`schedule-replay-${set}-`),
       schedules: Object.fromEntries(phases.map((phase) => [phase, parseSchedule(stored[phase].schedule)])),
@@ -72,16 +51,12 @@ function replaySetTests(set, { family = 'lifecycle', route = 'older' } = {}) {
     return results;
   })());
 
-  const label = (SETS[set].kind === 'eager-diagnostic' ? `${set} (eager, a diagnostic — not order-neutrality evidence)` : `${set} (held)`) + (route === 'older' ? '' : ', the command line through app.read,');
+  const label = (SETS[set].kind === 'eager-diagnostic' ? `${set} (eager, a diagnostic — not order-neutrality evidence)` : `${set} (held)`);
   for (const phase of phases) {
     const how = stored[phase].sequential ? 'the in-order schedule, held (a sequential phase)' : `its ${set} schedule`;
     test(`${label} ${phase}: replaying ${how} gives its recorded trace, and every invariant holds`, async () => {
       const result = (await replayed())[phase];
-      if (route === 'command line') {
-        assert.equal(stagedRenames(result.text), 0, `${set} ${phase}: app.read's staging renames no swap folder into the staging folder`);
-        assert.equal(stagedRenames(stored[phase].trace), stagedTrees(result.text), `${set} ${phase}: each tree app.read stages is one rename in the recording`);
-        assert.equal(withoutStagingInternals(result.text), withoutStagingInternals(stored[phase].trace), `${set} ${phase}: beyond the staging folder's internals, the trace differs from the older read's recording`);
-      } else if (!isRecordedTrace(stored[phase].trace, result.text)) {
+      if (!isRecordedTrace(stored[phase].trace, result.text)) {
         const verdict = classifyChange(stored[phase].trace, result.text);
         assert.fail([
           `${set} ${phase}: the trace differs from ${recordingFile(phase, stored[phase].set, 'trace')} (${verdict.kind}):`,

@@ -21,6 +21,7 @@ const { ambientThemeReads, isThemeReadGuarded } = require('../lib/app-theme-read
 const { openDownloadThemeReads } = require('../lib/download-theme-reads.js');
 const { downloadAppTheme, createAppThemeRun } = require('../../engine/features/app/app-theme.js');
 const { makeDownloadSdk, main: downloadMain } = require('../download-model-app.js');
+const OLDER = require('./golden/older-read/download-theme-route.json');
 
 const TOKEN = 'download-theme-route-token-0123456789';
 const READ_INCOMPLETE = 'APP_THEME_READ_INCOMPLETE';
@@ -187,23 +188,14 @@ test('the command line\'s download SDK: --include-capabilities gives the explici
   }
 });
 
-// ---- the command line on both routes, over the real SDK, strict and --allow-lossy-download ---------------------------------------------
-// The whole download (download-model-app.js main) on each route, for a history the recorded theme downloads do not hold: a request that
-// never answers (its promise rejects, as a dropped connection does) rather than one answered with an error status. On the ambient route
-// the SDK is made as the download made it before the switch — the vendored SDK over the strict theme read policy (`themeReads: true`) —
-// and its capture reads through the ambient port; on the explicit route the download makes it itself. For each history and mode both
-// routes must give the same exit, the same printed result, the same stderr, the same requests in the same order, and the same files.
-//   logo        the SDK's lookup of the theme's header logo answers a first page whose continuation is interrupted: the SDK reports
-//               the logo as a warning, and the capture's own strict lookup reads it again — the theme is captured
-//   definitions the second page of the theme's setting definitions is interrupted: the SDK's read fails, the capture is refused
-//   failedPage  that second page is answered 400 instead: the read is incomplete, the capture is refused
-//   success     the same logo theme, nothing interrupted
-//   logoReset   the SDK's own lookup of the header logo is reset on every send the client makes of it (its six): the SDK reports
-//               the logo as a warning (an optional read), and the capture's strict lookup, answered, recovers it — captured
-//   logoLost    every lookup of the logo is reset, the capture's strict one too: refused (strict) or left out (lossy), the same
-//               code on both routes
-//   definitionsReset  the theme's setting definitions read is reset on every send: the SDK's read fails (a required read),
-//               the capture is refused with that failure on both routes
+// ---- the command line, over the real SDK, strict and --allow-lossy-download ------------------------------------------------------------
+// The whole download (download-model-app.js main → the engine's app.read), for a history the recorded theme downloads do not hold: a
+// request that never answers (its promise rejects, as a dropped connection does) rather than one answered with an error status. For
+// each history and mode it gives the exit, the printed result, the stderr and the files the older read gave. The older read is pinned
+// by golden/older-read/download-theme-route.json, recorded on it before it was removed: its explicit theme route's outcome, and what
+// its ambient route (the vendored SDK over the strict theme read policy, the capture through the ambient port, as the download made
+// it before the switch) sent and gave beside it — the same requests and outcome for every history but the continuation to another
+// collection (below).
 const interrupted = () => Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' });
 // A reset as the command line's socket (makeRequest) reports one: an answer object naming Node's code, which the client sends again.
 const reset = () => ({ error: 'read ECONNRESET', code: 'ECONNRESET' });
@@ -242,11 +234,6 @@ function cliTransport(history) {
   };
   return { sent, transport: { request, getToken: () => TOKEN, sleep: async () => {} } };
 }
-// The SDK the download made before the switch: the vendored one over the theme read policy, with the ambient port.
-async function ambientDownloadSdk(env, deps) {
-  const made = await makeDownloadSdk(env, { ...deps, themeReads: false, createMakerSdk: (options) => createMakerSdk({ ...options, themeReads: true }), createNodeWorkspaceStorage });
-  return deps.themeReads ? { ...made, themeReads: ambientThemeReads } : made;
-}
 function filesOf(dir) {
   if (!fs.existsSync(dir)) return {};
   const out = {};
@@ -257,9 +244,9 @@ function filesOf(dir) {
   }
   return out;
 }
-async function cli(route, history, allowLossy) {
+async function cli(history, allowLossy) {
   const { sent, transport } = cliTransport(history);
-  const outDir = makeTempDir(`download-theme-cli-${route}-`);
+  const outDir = makeTempDir('download-theme-cli-');
   const stderr = [];
   let emitted = null;
   let exitCode = null;
@@ -274,10 +261,6 @@ async function cli(route, history, allowLossy) {
       emitResult: (ok, payload) => { emitted = { ok, payload }; },
       preflightAuth: async () => ({ ok: true }),
       transport,
-      // Both routes of the older read's theme capture, which no product path takes any more (--include-managed reads through
-      // app.read too); the recordings are of it. The engine's read of the same histories is compared with it below (engineCli).
-      legacyRead: route !== 'engine',
-      ...(route === 'ambient' ? { makeDownloadSdk: ambientDownloadSdk } : {}),
     });
   } catch (e) {
     if (e !== EXIT) throw e;
@@ -297,33 +280,45 @@ const HISTORIES = {
   logoLost: { setup: () => pointThemeAtLogo(lc.org), captured: false, code: 'CONNECTION_ERROR', logoLookups: 12 },
   definitionsReset: { setup: () => pointThemeAtLogo(lc.org), captured: false, code: 'CONNECTION_ERROR' },
 };
+// The older read's outcome for one history and mode, as recorded; the header says which route recorded it.
+const older = (key) => {
+  assert.equal(OLDER.source.route, 'older');
+  assert.ok(OLDER.cases[key], key);
+  return OLDER.cases[key];
+};
+const outcome = (run) => ({ exitCode: run.exitCode, emitted: run.emitted, stderr: run.stderr, files: run.files });
+
+// Its sends are its own (the engine's read plan). A reset read is sent again as the older client sent it: the run is handed the
+// reading of the command line's socket (host/app-read-download.js), whose words diagnose the reset (answer-evidence.js mayResend), so
+// logoReset is the older read's logoReset — the lookup sent six times, the sixth answered — and not its logoLost.
 for (const [history, { setup, captured, code, logoLookups }] of Object.entries(HISTORIES)) {
   for (const allowLossy of [false, true]) {
-    test(`the command line, ${history}${allowLossy ? ', --allow-lossy-download' : ', strict'}: the same exit, output, sends and files on both routes`, async () => {
+    test(`the command line, ${history}${allowLossy ? ', --allow-lossy-download' : ', strict'}: the older read's exit, output and files`, async () => {
       setup();
       try {
-        const ambient = await cli('ambient', history, allowLossy);
-        const explicit = await cli('explicit', history, allowLossy);
-        assert.deepEqual(explicit.sent, ambient.sent, 'the same requests, in the same order, with the same headers');
-        assert.deepEqual({ exitCode: explicit.exitCode, emitted: explicit.emitted, stderr: explicit.stderr, files: explicit.files },
-          { exitCode: ambient.exitCode, emitted: ambient.emitted, stderr: ambient.stderr, files: ambient.files });
-        if (history === 'logo') assert.ok(ambient.sent.some((r) => r.url.endsWith(LOGO_CONTINUATION)), 'the interrupted continuation was asked for');
+        const was = older(`${history}${allowLossy ? ', --allow-lossy-download' : ', strict'}`);
+        assert.equal(was.ambientSame, true, 'the older read sent the same requests and gave the same outcome on its two theme routes');
         // The SDK's lookup sent six times (the client's retries of a reset), then the capture's strict one: answered, it is
         // followed by the export of the logo (one more lookup); reset too, it is sent six times and the download stops.
-        if (logoLookups) assert.equal(ambient.sent.filter((r) => isLogoLookup(r.url)).length, logoLookups, 'the logo lookups');
-        if (history === 'definitionsReset') assert.equal(ambient.sent.filter((r) => isDefinitionsRead(r.url)).length, 6, 'the definitions read');
+        if (logoLookups) assert.equal(was.ambientLogoLookups, logoLookups, 'the older read\'s logo lookups');
+        if (history === 'definitionsReset') assert.equal(was.ambientDefinitionsReads, 6, 'the older read\'s definitions read');
+        const engine = await cli(history, allowLossy);
+        assert.ok(engine.sent.every((r) => r.method === 'GET'), 'a download only reads');
+        if (history === 'logo') assert.ok(engine.sent.some((r) => r.url.endsWith(LOGO_CONTINUATION)), 'the interrupted continuation was asked for');
+        if (history === 'logoReset') assert.equal(engine.sent.filter((r) => isLogoLookup(r.url)).length, logoLookups, 'the logo lookups');
+        assert.deepEqual(outcome(engine), was.explicit);
         // main reports the download's outcome through its result printer (which exits 1 on a failure), not through `exit`.
-        assert.equal(ambient.exitCode, null, ambient.stderr);
+        assert.equal(engine.exitCode, null, engine.stderr);
         if (captured) {
-          assert.match(ambient.emitted, /^\{"ok":true/, ambient.stderr);
-          assert.equal(ambient.spec.app.theme.logo.webResourceName, 'contoso_/images/logo.svg');
+          assert.match(engine.emitted, /^\{"ok":true/, engine.stderr);
+          assert.equal(engine.spec.app.theme.logo.webResourceName, 'contoso_/images/logo.svg');
         } else if (allowLossy) {
-          assert.match(ambient.emitted, /^\{"ok":true/, ambient.stderr);
-          assert.equal('theme' in ambient.spec.app, false, 'the theme is left out');
-          assert.match(ambient.stderr, /app\.theme was LEFT OUT/);
+          assert.match(engine.emitted, /^\{"ok":true/, engine.stderr);
+          assert.equal('theme' in engine.spec.app, false, 'the theme is left out');
+          assert.match(engine.stderr, /app\.theme was LEFT OUT/);
         } else {
-          assert.match(ambient.emitted, new RegExp(`^\\{"ok":false,"payload":\\{"ok":false,"code":"${code}"`));
-          assert.deepEqual(ambient.files, {}, 'a strict download that cannot capture the theme writes nothing');
+          assert.match(engine.emitted, new RegExp(`^\\{"ok":false,"payload":\\{"ok":false,"code":"${code}"`));
+          assert.deepEqual(engine.files, {}, 'a strict download that cannot capture the theme writes nothing');
         }
       } finally {
         lc.org.pageReads({});
@@ -333,57 +328,29 @@ for (const [history, { setup, captured, code, logoLookups }] of Object.entries(H
 }
 
 // One of the two approved activation differences (safety strengthenings; see theme-read-session.js), at the command line: the
-// theme definitions read answers a continuation link to ANOTHER collection. The ambient route fetches it and takes its rows;
-// the explicit route refuses the link before it is fetched, so the capture is refused: a strict download writes nothing, a
-// lossy one leaves the theme out. Real services do not send such links. The negative control — the same-path check
-// planted away gives the ambient route's sends back — is gate-pairs-theme.test.js ("a continuation link to another collection").
+// theme definitions read answers a continuation link to ANOTHER collection. The older read's ambient route fetched it and took its
+// rows (recorded); its explicit route, and the command line now, refuse the link before it is fetched, so the capture is refused: a
+// strict download writes nothing, a lossy one leaves the theme out. Real services do not send such links. The negative control — the
+// same-path check planted away gives the ambient route's sends back — is gate-pairs-theme.test.js ("a continuation link to another
+// collection").
 for (const allowLossy of [false, true]) {
-  test(`the command line, a continuation to another collection${allowLossy ? ', --allow-lossy-download' : ', strict'}: ambient fetches it; explicit refuses it unfetched`, async () => {
+  test(`the command line, a continuation to another collection${allowLossy ? ', --allow-lossy-download' : ', strict'}: refused unfetched, as the older read's explicit route; its ambient route fetched it`, async () => {
     pointThemeAtLogo(lc.org);
-    const ambient = await cli('ambient', 'cross', allowLossy);
-    const explicit = await cli('explicit', 'cross', allowLossy);
-    const fetched = (run) => run.sent.filter((r) => r.url.endsWith(CROSS_CONTINUATION)).length;
-    assert.ok(fetched(ambient) > 0, 'the ambient route fetched the other collection');
-    assert.equal(fetched(explicit), 0, 'the explicit route never sent it');
-    // Up to the link, the two routes send the same requests; there the explicit route stops reading the theme.
-    const at = ambient.sent.findIndex((r) => r.url.endsWith(CROSS_CONTINUATION));
-    assert.deepEqual(explicit.sent.slice(0, at), ambient.sent.slice(0, at));
-    // The ambient route takes the other collection's rows as the theme's definitions and captures the theme.
-    assert.match(ambient.emitted, /^\{"ok":true/, ambient.stderr);
-    assert.equal(ambient.spec.app.theme.basePaletteColor, '#0F6CBD');
+    const was = older(`cross${allowLossy ? ', --allow-lossy-download' : ', strict'}`);
+    assert.ok(was.ambientCross > 0, 'the older read\'s ambient route fetched the other collection');
+    assert.equal(was.ambientSame, false);
+    assert.equal(was.explicitCross, 0, 'its explicit route never sent it');
+    const engine = await cli('cross', allowLossy);
+    assert.equal(engine.sent.filter((r) => r.url.endsWith(CROSS_CONTINUATION)).length, 0, 'the other collection is never sent for');
+    assert.ok(engine.sent.every((r) => r.method === 'GET'), 'a download only reads');
+    assert.deepEqual(outcome(engine), was.explicit);
     if (allowLossy) {
-      assert.match(explicit.emitted, /^\{"ok":true/, explicit.stderr);
-      assert.equal('theme' in explicit.spec.app, false, 'the theme is left out');
-      assert.match(explicit.stderr, /app\.theme was LEFT OUT/);
+      assert.match(engine.emitted, /^\{"ok":true/, engine.stderr);
+      assert.equal('theme' in engine.spec.app, false, 'the theme is left out');
+      assert.match(engine.stderr, /app\.theme was LEFT OUT/);
     } else {
-      assert.match(explicit.emitted, /^\{"ok":false,"payload":\{"ok":false,"code":"APP_THEME_READ_INCOMPLETE"/);
-      assert.equal(explicit.sent.length, at, 'nothing is sent after the refused link');
-      assert.deepEqual(explicit.files, {}, 'a strict download that cannot capture the theme writes nothing');
+      assert.match(engine.emitted, /^\{"ok":false,"payload":\{"ok":false,"code":"APP_THEME_READ_INCOMPLETE"/);
+      assert.deepEqual(engine.files, {}, 'a strict download that cannot capture the theme writes nothing');
     }
   });
-}
-
-// The command line itself now reads through the engine's app.read (host/app-read-download.js): for every history above, and the
-// continuation to another collection, it exits, prints and writes what the older read's explicit route does. Its sends are its own
-// (the engine's read plan). A reset read is sent again as the older client sent it: the run is handed the reading of the command
-// line's socket (host/app-read-download.js), whose words diagnose the reset (answer-evidence.js mayResend), so logoReset is the
-// older read's logoReset — the lookup sent six times, the sixth answered — and not its logoLost.
-for (const history of [...Object.keys(HISTORIES), 'cross']) {
-  for (const allowLossy of [false, true]) {
-    test(`the command line through the engine, ${history}${allowLossy ? ', --allow-lossy-download' : ', strict'}: the older read's exit, output and files`, async () => {
-      if (history === 'cross') pointThemeAtLogo(lc.org); else HISTORIES[history].setup();
-      try {
-        const explicit = await cli('explicit', history, allowLossy);
-        const engine = await cli('engine', history, allowLossy);
-        assert.ok(engine.sent.every((r) => r.method === 'GET'), 'a download only reads');
-        // The SDK's lookup six times (the reset sent again five times, the sixth answered), the capture's strict one and the export.
-        if (history === 'logoReset') assert.equal(engine.sent.filter((r) => isLogoLookup(r.url)).length, HISTORIES.logoReset.logoLookups, 'the logo lookups');
-        assert.deepEqual({ exitCode: engine.exitCode, emitted: engine.emitted, stderr: engine.stderr, files: engine.files },
-          { exitCode: explicit.exitCode, emitted: explicit.emitted, stderr: explicit.stderr, files: explicit.files });
-        if (history === 'cross') assert.equal(engine.sent.filter((r) => r.url.endsWith(CROSS_CONTINUATION)).length, 0, 'the other collection is never sent for');
-      } finally {
-        lc.org.pageReads({});
-      }
-    });
-  }
 }

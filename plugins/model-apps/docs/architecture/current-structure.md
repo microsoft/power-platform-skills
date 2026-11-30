@@ -9,7 +9,7 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 
 | Layer | Where | Modules | Lines |
 |---|---|---:|---:|
-| Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 48 | ~16,600 |
+| Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 48 | ~16,400 |
 | Library | `scripts/lib/**` | 217 | ~85,300 |
 | Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 304 | ~69,600 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |

@@ -45,6 +45,8 @@ const SET_NAMES = {
   systemform: 'systemforms',
   solution: 'solutions',
   solutioncomponent: 'solutioncomponents',
+  // Irregular on the platform: `EntityDefinitions(LogicalName='webresource')?$select=EntitySetName` -> { "EntitySetName": "webresourceset" }.
+  webresource: 'webresourceset',
 };
 
 // How each row type names its table and its id, so the generic handlers below serve all three.

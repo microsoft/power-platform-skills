@@ -75,9 +75,8 @@ async function recordDownload({ root, spec = kitchenSinkSpec(), guessedPage = tr
   if (seed) seed(org);
   exchanges = [];
   const out = path.join(root, 'download');
-  // The older read's exchanges (the command line keeps it for --include-managed): app.read is replayed against what it sent.
-  // `download: { legacyRead: false }` records the command line's own route, app.read, instead.
-  const done = await harness.download(appUniqueName(spec), out, { legacyRead: true, ...download });
+  // The command line's own exchanges (it reads through app.read): the registered operation is replayed against what it sent.
+  const done = await harness.download(appUniqueName(spec), out, download);
   const sent = exchanges;
   exchanges = null;
   // `expectOk: false` is for a download the command line is expected to fail (a server failure it does not tolerate): recorded as is.

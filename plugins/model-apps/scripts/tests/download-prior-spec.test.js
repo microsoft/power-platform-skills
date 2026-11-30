@@ -4,7 +4,8 @@
 // capture. These hold that the capture reads what the older route read (a folder of any size: it opens the spec by name), that a
 // spec that is there but cannot be read refuses the download before anything is sent — never taken for no spec — and that the
 // warnings are worded from what the capture saw, never from a second read of the path. A spec over the sources port's own size
-// bound is download-prior-spec-large.test.js.
+// bound is download-prior-spec-large.test.js. Where the route differs from the older read it replaced, the older read's outcome is
+// pinned by golden/older-read/download-prior-spec.json, recorded on that read before it was removed.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -18,6 +19,7 @@ const { main } = require('../download-model-app.js');
 const { capturePrior } = require('../host/app-read-download.js');
 const { createNodeStaging } = require('../host/node/staging.js');
 const { createNodeSources } = require('../host/node/sources.js');
+const OLDER = require('./golden/older-read/download-prior-spec.json');
 
 const roots = [];
 test.after(() => { for (const d of roots) fs.rmSync(d, { recursive: true, force: true }); });
@@ -36,10 +38,10 @@ async function builtApp() {
 }
 
 /**
- * main on one route ('older': the script's own read; 'engine'), its lines to stderr — main's and those the older read writes to
- * process.stderr itself — its results, what it threw, and how many times it signed in. `duringAuth` runs inside the sign-in probe.
+ * main, its lines to stderr — main's and any written to process.stderr itself — its results, what it threw, and how many times it
+ * signed in. `duringAuth` runs inside the sign-in probe.
  */
-async function onRoute(route, argv, { transport, duringAuth = () => {} } = {}) {
+async function onRoute(argv, { transport, duringAuth = () => {} } = {}) {
   const said = [];
   const results = [];
   let preflights = 0;
@@ -54,7 +56,6 @@ async function onRoute(route, argv, { transport, duringAuth = () => {} } = {}) {
       emitResult: (ok, payload) => results.push({ ok, payload }),
       preflightAuth: async () => { preflights += 1; await duringAuth(); return { ok: true }; },
       ...(transport ? { transport } : {}),
-      ...(route === 'older' ? { legacyRead: true } : {}),
     });
   } catch (error) {
     thrown = error;
@@ -64,27 +65,32 @@ async function onRoute(route, argv, { transport, duringAuth = () => {} } = {}) {
   return { said: said.join(''), results, thrown, preflights };
 }
 
+// The older read's outcome for one case, as recorded; the header says which route recorded it.
+const older = (name) => {
+  assert.equal(OLDER.source.route, 'older');
+  assert.ok(OLDER.cases[name], name);
+  return OLDER.cases[name];
+};
+
 // A transport that only counts: a run that reaches it has sent something.
 const counting = () => {
   const sent = [];
   return { sent, transport: { request: async (req) => { sent.push(req); return { error: 'not reachable in this test' }; }, getToken: () => 'token-0123456789' } };
 };
 
-test('an output folder of more than 10,000 entries: the earlier spec is read by its name on both routes, and its language pin holds', async () => {
+test('an output folder of more than 10,000 entries: the earlier spec is read by its name, and its language pin holds', async () => {
   const out = tmp('dl-prior-many-');
   for (let i = 0; i <= 10000; i += 1) fs.writeFileSync(path.join(out, `n${i}.txt`), '');
   const prior = `${JSON.stringify({ languageCode: 1033 })}\n`;
   fs.writeFileSync(path.join(out, 'app-spec.json'), prior);
-  for (const route of ['older', 'engine']) {
-    const { sent, transport } = counting();
-    const ran = await onRoute(route, ['--env', 'https://contoso.crm.dynamics.com', '--app', 'contoso_app', '--out', out, '--language-code', '3082'], { transport });
-    assert.equal(ran.results.length, 1, `${route}: ${ran.said}`);
-    assert.equal(ran.results[0].ok, false, route);
-    assert.equal(ran.results[0].payload.code, 'navigation-language-conflict', `${route}: ${JSON.stringify(ran.results[0].payload)}`);
-    assert.equal(ran.preflights, 0, route);
-    assert.equal(sent.length, 0, route);
-    assert.equal(fs.readFileSync(path.join(out, 'app-spec.json'), 'utf8'), prior, route);
-  }
+  const { sent, transport } = counting();
+  const ran = await onRoute(['--env', 'https://contoso.crm.dynamics.com', '--app', 'contoso_app', '--out', out, '--language-code', '3082'], { transport });
+  assert.equal(ran.results.length, 1, ran.said);
+  assert.equal(ran.results[0].ok, false);
+  assert.equal(ran.results[0].payload.code, 'navigation-language-conflict', JSON.stringify(ran.results[0].payload));
+  assert.equal(ran.preflights, 0);
+  assert.equal(sent.length, 0);
+  assert.equal(fs.readFileSync(path.join(out, 'app-spec.json'), 'utf8'), prior);
 });
 
 // A folder where the spec should be is a spec that is there and cannot be read. The older read took it for no spec at all, signed in
@@ -92,17 +98,15 @@ test('an output folder of more than 10,000 entries: the earlier spec is read by 
 test('a folder named app-spec.json refuses the engine route before sign-in, naming the file; the older read went on to read the app', async () => {
   const { org, harness, spec } = await builtApp();
   const seen = {};
-  for (const route of ['older', 'engine']) {
-    const out = tmp(`dl-prior-folder-${route}-`);
+  {
+    const out = tmp('dl-prior-folder-');
     fs.mkdirSync(path.join(out, 'app-spec.json'));
     const mark = org.requests.length;
-    const ran = await onRoute(route, ['--env', org.origin, '--app', appUniqueName(spec), '--out', out], { transport: harness.commandLineTransport() });
-    seen[route] = { ...ran, sent: org.requests.length - mark, out };
-    assert.ok(fs.statSync(path.join(out, 'app-spec.json')).isDirectory(), route);
+    const ran = await onRoute(['--env', org.origin, '--app', appUniqueName(spec), '--out', out], { transport: harness.commandLineTransport() });
+    seen.engine = { ...ran, sent: org.requests.length - mark, out };
+    assert.ok(fs.statSync(path.join(out, 'app-spec.json')).isDirectory());
   }
-  assert.equal(seen.older.preflights, 1);
-  assert.equal(seen.older.thrown && seen.older.thrown.code, 'UNSAFE_OUTPUT', 'the older read\'s publication refused to replace the folder');
-  assert.ok(seen.older.sent > 0);
+  assert.deepEqual(older('a folder named app-spec.json'), { signedIn: 1, sentRequests: true, thrownCode: 'UNSAFE_OUTPUT', results: [] }, 'the older read\'s publication refused to replace the folder');
   assert.equal(seen.engine.preflights, 0);
   assert.equal(seen.engine.sent, 0);
   assert.equal(seen.engine.thrown, null);
@@ -131,8 +135,9 @@ test('an output folder that cannot be listed, its spec readable: the engine rout
   const { org, harness, spec } = await builtApp();
   const prior = `${JSON.stringify({ languageCode: 1033 })}\n`;
   const seen = {};
-  for (const route of ['older', 'engine']) {
-    const out = tmp(`dl-prior-unlisted-${route}-`);
+  {
+    const route = 'engine';
+    const out = tmp('dl-prior-unlisted-');
     fs.writeFileSync(path.join(out, 'app-spec.json'), prior);
     denyListing(out);
     try {
@@ -141,16 +146,13 @@ test('an output folder that cannot be listed, its spec readable: the engine rout
       if (listed) { t.skip('this account lists a folder whatever its permissions'); return; }
       assert.equal(fs.readFileSync(path.join(out, 'app-spec.json'), 'utf8'), prior, 'the spec itself stays readable by name');
       const mark = org.requests.length;
-      const ran = await onRoute(route, ['--env', org.origin, '--app', appUniqueName(spec), '--out', out], { transport: harness.commandLineTransport() });
+      const ran = await onRoute(['--env', org.origin, '--app', appUniqueName(spec), '--out', out], { transport: harness.commandLineTransport() });
       seen[route] = { ...ran, sent: org.requests.length - mark, out };
     } finally {
       allowListing(out);
     }
   }
-  assert.equal(seen.older.preflights, 1, 'the older read opened the spec by name and signed in');
-  assert.ok(seen.older.sent > 0);
-  assert.equal(seen.older.thrown, null);
-  assert.deepEqual(seen.older.results.map((r) => r.ok), [true], 'and downloaded the app');
+  assert.deepEqual(older('an output folder that cannot be listed'), { signedIn: 1, sentRequests: true, thrownCode: null, results: [true] }, 'the older read opened the spec by name, signed in and downloaded the app');
   assert.equal(seen.engine.preflights, 0);
   assert.equal(seen.engine.sent, 0);
   assert.equal(seen.engine.thrown, null);
@@ -177,7 +179,7 @@ test('a hard-linked spec swapped for a link after it was captured: the warning n
   fs.writeFileSync(original, JSON.stringify({ languageCode: 1033, pages: [] }));
   const specPath = path.join(out, 'app-spec.json');
   fs.linkSync(original, specPath);
-  const ran = await onRoute('engine', ['--env', org.origin, '--app', appUniqueName(spec), '--out', out], {
+  const ran = await onRoute(['--env', org.origin, '--app', appUniqueName(spec), '--out', out], {
     transport: harness.commandLineTransport(),
     duringAuth: () => { fs.rmSync(specPath); fs.symlinkSync(target, specPath, 'file'); },
   });
@@ -336,38 +338,35 @@ const changes = {
   'edited': {
     before: (spec) => `${JSON.stringify({ ...spec, minimumPluginVersion: '2.27.0' }, null, 2)}\n`,
     during: (file) => fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('2.27.0', '2.28.0')),
-    older: (file) => assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).minimumPluginVersion, '2.28.0', 'the older read kept the newer file\'s pin'),
+    older: (seen) => assert.equal(seen.publishedMinimumPluginVersion, '2.28.0', 'the older read kept the newer file\'s pin'),
   },
   'put there': {
     before: null,
     during: (file) => fs.writeFileSync(file, `${JSON.stringify({ minimumPluginVersion: '2.28.0' })}\n`),
-    older: (file) => assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).minimumPluginVersion, '2.28.0', 'the older read kept the newer file\'s pin'),
+    older: (seen) => assert.equal(seen.publishedMinimumPluginVersion, '2.28.0', 'the older read kept the newer file\'s pin'),
   },
   'removed': {
     before: () => `${JSON.stringify({ minimumPluginVersion: '2.27.0' })}\n`,
     during: (file) => fs.rmSync(file),
-    older: (file) => assert.notEqual(JSON.parse(fs.readFileSync(file, 'utf8')).minimumPluginVersion, '2.27.0', 'the older read published without the removed file\'s pin'),
+    older: (seen) => assert.notEqual(seen.publishedMinimumPluginVersion, '2.27.0', 'the older read published without the removed file\'s pin'),
   },
 };
 for (const [change, how] of Object.entries(changes)) {
   test(`an earlier spec ${change} while the download signs in: the older read published from the newer file; the engine route replaces nothing`, async () => {
     const { org, harness, spec } = await builtApp();
-    const seen = {};
-    for (const route of ['older', 'engine']) {
-      const out = tmp(`dl-prior-change-${route}-`);
-      const file = path.join(out, 'app-spec.json');
-      if (how.before) fs.writeFileSync(file, how.before(spec));
-      let during = null;
-      const ran = await onRoute(route, ['--env', org.origin, '--app', appUniqueName(spec), '--out', out], {
-        transport: harness.commandLineTransport(),
-        duringAuth: () => { how.during(file); during = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null; },
-      });
-      seen[route] = { ...ran, out, file, during };
-    }
-    assert.equal(seen.older.thrown, null);
-    assert.deepEqual(seen.older.results.map((r) => r.ok), [true], seen.older.said);
-    how.older(seen.older.file);
-    const { engine } = seen;
+    const out = tmp('dl-prior-change-');
+    const file = path.join(out, 'app-spec.json');
+    if (how.before) fs.writeFileSync(file, how.before(spec));
+    let during = null;
+    const ran = await onRoute(['--env', org.origin, '--app', appUniqueName(spec), '--out', out], {
+      transport: harness.commandLineTransport(),
+      duringAuth: () => { how.during(file); during = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null; },
+    });
+    const engine = { ...ran, out, file, during };
+    const was = older(`an earlier spec ${change} while the download signs in`);
+    assert.equal(was.thrownCode, null);
+    assert.deepEqual(was.results, [true]);
+    how.older(was);
     assert.equal(engine.thrown, null, engine.thrown && engine.thrown.stack);
     assert.equal(engine.results.length, 1, engine.said);
     assert.equal(engine.results[0].ok, false);
@@ -393,23 +392,28 @@ test('the engine route\'s shim reads nothing from the file system but its vendor
   assert.doesNotMatch(shared, /require\('[^']*safe-fs\.js'\)/);
 });
 
-// A spec that is there and readable but not JSON is no spec to preserve from, on both routes, and each says so as it did: the page
-// keys once, and the options once for each point that preserves them (the read, then the publication), as the older read printed.
-test('an earlier spec that is not JSON: the same warnings, in the same order, and the same spec written, on both routes', async () => {
+// A spec that is there and readable but not JSON is no spec to preserve from, and the command line says so as the older read did:
+// the page keys once, and the options once for each point that preserves them (the read, then the publication). The spec written
+// is the one written with no earlier spec at all, as the older read's was (both recorded in the golden).
+test('an earlier spec that is not JSON: the older read\'s warnings, in the same order, and the spec written with no earlier spec', async () => {
   const { harness, spec, org } = await builtApp();
   const seen = {};
-  for (const route of ['older', 'engine']) {
-    const out = tmp(`dl-prior-json-${route}-`);
-    fs.writeFileSync(path.join(out, 'app-spec.json'), '{not json');
-    const ran = await onRoute(route, ['--env', org.origin, '--app', appUniqueName(spec), '--out', out], { transport: harness.commandLineTransport() });
-    assert.equal(ran.thrown, null, route);
-    assert.deepEqual(ran.results.map((r) => r.ok), [true], `${route}: ${ran.said}`);
-    seen[route] = {
+  for (const earlier of ['not-json', 'none']) {
+    const out = tmp(`dl-prior-json-${earlier}-`);
+    if (earlier === 'not-json') fs.writeFileSync(path.join(out, 'app-spec.json'), '{not json');
+    const ran = await onRoute(['--env', org.origin, '--app', appUniqueName(spec), '--out', out], { transport: harness.commandLineTransport() });
+    assert.equal(ran.thrown, null, earlier);
+    assert.deepEqual(ran.results.map((r) => r.ok), [true], `${earlier}: ${ran.said}`);
+    seen[earlier] = {
       lines: ran.said.split('\n').filter((l) => /could not be read/.test(l)).map((l) => l.split(out).join('<out>')),
       spec: fs.readFileSync(path.join(out, 'app-spec.json'), 'utf8'),
     };
   }
-  assert.equal(seen.engine.lines.filter((l) => /options could not be read/.test(l)).length, 2, seen.engine.lines.join('\n'));
-  assert.deepEqual(seen.engine.lines, seen.older.lines);
-  assert.equal(seen.engine.spec, seen.older.spec);
+  const was = older('an earlier spec that is not JSON');
+  assert.deepEqual(was.results, [true]);
+  assert.equal(was.specAsWithNoEarlierSpec, true);
+  assert.equal(seen['not-json'].lines.filter((l) => /options could not be read/.test(l)).length, 2, seen['not-json'].lines.join('\n'));
+  assert.deepEqual(seen['not-json'].lines, was.warnings);
+  assert.deepEqual(seen.none.lines, []);
+  assert.equal(seen['not-json'].spec, seen.none.spec);
 });

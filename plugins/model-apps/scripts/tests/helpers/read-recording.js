@@ -10,7 +10,8 @@
 // The engine read can then be driven from those answers alone (DRIVER below): a fake of each host object answers a call only with
 // the answer recorded for that member and those arguments, and refuses any other call, so a read that asks for something the
 // recorded download did not is a named failure, not a fresh answer. The answers are all plain data (checked when they are encoded:
-// anything else is refused), so the same answers can be given in a strict realm, where only text crosses.
+// anything else is refused) or a host object answered at once — a read-only session's `dataverse.chain()` reader — recorded by name
+// with its own calls, so the same answers can be given in a strict realm, where only text crosses.
 //
 // WHY readModelApp's exports are wrapped, not its callers: the command line takes `readModelApp` out of the module when the script
 // loads (`const { readModelApp } = require('../engine/read/model-app.js')`), so the wrapper is put in place before anything loads the
@@ -82,6 +83,8 @@ const CODEC = String.raw`(function () {
 const codec = vm.runInThisContext(CODEC, { filename: 'read-recording-codec.js' })();
 
 const isPromise = (value) => value !== null && (typeof value === 'object' || typeof value === 'function') && typeof value.then === 'function';
+const isHostObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value) && !(value instanceof Map) && !(value instanceof Set) && !(value instanceof Uint8Array)
+  && Object.values(value).some((member) => typeof member === 'function');
 const keyOf = (entry) => (entry.call ? `${entry.call} ${JSON.stringify(entry.args)}` : `get ${entry.get}`);
 
 // One recording: `log` holds every call and every primitive member read, in the order they were made. A call is logged when it is
@@ -105,6 +108,14 @@ function makeRecorder() {
     }
     if (!isPromise(answer)) {
       entry.sync = true;
+      // A host object answered at once (a read-only session's `dataverse.chain()`, the reader of one collection) is no data: it is
+      // recorded as a host object of its own, named for the call that made it (`sdk.dataverse.chain()`), and its calls are recorded
+      // under that name, as the SDK's are under `sdk`.
+      if (isHostObject(answer)) {
+        const name = `${entry.call}()`;
+        entry.answer = { $: 'r', v: name };
+        return wrap(answer, name);
+      }
       entry.answer = codec.encode(answer, null, entry.call);
       return answer;
     }
@@ -254,9 +265,8 @@ async function replayDownloads(root) {
     out.push({ phase, record: mine[0], text: result.text, trace: storedFor(phase, 'in-order').trace });
   };
   const stored = (phase) => parseSchedule(storedFor(phase, 'in-order').schedule);
-  // The recorded downloads are the older read's (readModelApp), which the command line now runs only for --include-managed: the
-  // replay runs it there (`legacyRead`), so readModelApp is called and its calls are what is recorded.
-  const lc = await openLifecycle({ root: path.join(root, 'lifecycle'), legacyRead: true });
+  // The recorded downloads are the command line's own: app.read calls readModelApp, and its calls are what is recorded.
+  const lc = await openLifecycle({ root: path.join(root, 'lifecycle') });
   try {
     for (const phase of ['build', 'rebuild', 'edit']) await lc.phase(phase, { schedule: stored(phase), eager: true });
     reads.length = 0;
@@ -268,7 +278,6 @@ async function replayDownloads(root) {
   await runSet('in-order', {
     family: 'theme',
     root: path.join(root, 'theme'),
-    legacyRead: true,
     schedules: Object.fromEntries(THEME_PHASES.map((phase) => [phase, stored(phase)])),
     onPhase: (phase, result) => take(phase, result),
   });
@@ -323,6 +332,15 @@ const DRIVER = `(function (codec, readModelApp, services) {
       if (!roots[name]) roots[name] = {};
       names.set(roots[name], name);
       refs[name] = roots[name];
+    }
+    // A host object a call answered at once (recorded as a host object named for its call, '<call>()') is the object at that name under its root.
+    for (const entry of rec.log) {
+      const name = entry.answer && entry.answer.$ === 'r' ? entry.answer.v : null;
+      if (!name || Object.prototype.hasOwnProperty.call(refs, name)) continue;
+      let at = roots;
+      for (const part of name.split('.')) at = Object.prototype.hasOwnProperty.call(at, part) ? at[part] : (at[part] = {});
+      names.set(at, name);
+      refs[name] = at;
     }
     const options = codec.decode(rec.options, refs);
     if (rec.genpage) options.genpage = roots.genpage;
