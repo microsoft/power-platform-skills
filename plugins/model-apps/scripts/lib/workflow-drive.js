@@ -125,9 +125,11 @@ function answeredRefusal(err) {
 }
 
 // The remedy for a local copy that holds an edit no build sent. Only this row's own copy is named: the workspace's
-// general reset also removes the managed binding store, which this attempt still needs.
+// general reset also removes the managed binding store, which this attempt still needs. The newer SDK keeps the snapshot of what
+// the server last returned in a file of its own beside the meta file (.metadata/<type>/<id>.baseline.json, host/node/workspace-upgrade.js);
+// a copy deleted without it is still read as one that differs, so the remedy names all three.
 const COPY_REMEDY = 'Put any change you want to keep into the spec, then delete only this row\'s local copy (the files named '
-  + '<id>.json and <id>.meta.json under the workspace\'s sdk folder; never a managed-bindings.*.json file) and re-run';
+  + '<id>.json, <id>.meta.json and <id>.baseline.json under the workspace\'s sdk folder; never a managed-bindings.*.json file) and re-run';
 
 /**
  * The clean-continuation check of the local SDK copy (engine/support/unsynced-edits.js hasUnsyncedEdits: the SDK's own diff of
