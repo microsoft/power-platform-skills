@@ -21,6 +21,7 @@ const { ambientThemeReads, isThemeReadGuarded } = require('../lib/app-theme-read
 const { openDownloadThemeReads } = require('../lib/download-theme-reads.js');
 const { downloadAppTheme, createAppThemeRun } = require('../../engine/features/app/app-theme.js');
 const { makeDownloadSdk, main: downloadMain } = require('../download-model-app.js');
+const { olderCase } = require('./helpers/older-read-golden.js');
 const OLDER = require('./golden/older-read/download-theme-route.json');
 
 const TOKEN = 'download-theme-route-token-0123456789';
@@ -280,12 +281,9 @@ const HISTORIES = {
   logoLost: { setup: () => pointThemeAtLogo(lc.org), captured: false, code: 'CONNECTION_ERROR', logoLookups: 12 },
   definitionsReset: { setup: () => pointThemeAtLogo(lc.org), captured: false, code: 'CONNECTION_ERROR' },
 };
-// The older read's outcome for one history and mode, as recorded; the header says which route recorded it.
-const older = (key) => {
-  assert.equal(OLDER.source.route, 'older');
-  assert.ok(OLDER.cases[key], key);
-  return OLDER.cases[key];
-};
+// The older read's outcome for one history and mode, as recorded (the output folder's separator this platform's:
+// helpers/older-read-golden.js).
+const older = (key) => olderCase(OLDER, key);
 const outcome = (run) => ({ exitCode: run.exitCode, emitted: run.emitted, stderr: run.stderr, files: run.files });
 
 // Its sends are its own (the engine's read plan). A reset read is sent again as the older client sent it: the run is handed the
