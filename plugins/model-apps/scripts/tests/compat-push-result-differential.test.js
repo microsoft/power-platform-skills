@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=transition
 // THE PUSH RESULT ADAPTER, OVER BOTH REAL BUNDLES (engine/compat/push-result.js).
 //
 // The same scripted service answers and local faults are given to two real SDK bundles behind the compat entry: today's vendored

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=golden
 
 // Before a trimmed publish leaves, the barrier (lib/publication-barrier.js screenPublish) and the gate's trim
 // (engine/gates/publish-trim.js publishesSomething) ask whether anything is left in it once its empty elements are gone.

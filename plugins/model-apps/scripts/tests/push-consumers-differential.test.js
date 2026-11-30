@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=transition
 // A PUSH'S CONSUMERS, OVER BOTH REAL BUNDLES.
 //
 // compat-push-result-differential.test.js proves what the push-result adapter (engine/compat/push-result.js) answers for each

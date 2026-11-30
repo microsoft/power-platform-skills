@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=recorded kind=transition
 // THE REGISTERED app.read IN THE STRICT REALM, over the real SDK, the real gate and the real page parser, against the command line's
 // own requests. engine/operations/app-read.js is run as a host runs it — `createEngine(…).run({ op: 'app.read', … }, { invocation })`
 // from the engine's bundle, in a realm with only the allowed ECMAScript globals (engine/tests/helpers/strict-realm.js, mode 'throw') —

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=root kind=behaviour
 // The teardown apply (lib/sdk-teardown.js runTeardown) handed the engine's checked page-ownership readers (`opts.pageReaders`,
 // engine/teardown/page-readers.js over the host composition scripts/host/teardown-records.js), against the preview
 // (engine/teardown/preview.js) handed the same readers:

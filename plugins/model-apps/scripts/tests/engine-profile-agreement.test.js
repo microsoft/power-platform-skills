@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // `local` against `hosting` for the authoring operations (spec.validate under each strictness profile, spec.lint, spec.render
 // app/form/doc), in Node, on the shipped sample App Specs and a slice of the App Spec contract corpus. The strict-host tests
 // compare each profile with itself across hosts; this is the comparison across profiles, so a change that moves only the safe

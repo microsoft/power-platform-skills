@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 
 // The managed create context a real build root hands each lease's set drivers (scripts/host/build-root.js `protectedContext`) is
 // the hookup's own context, the very object the hookup cell verified when it was made — not a copy, a wrapper or one made per

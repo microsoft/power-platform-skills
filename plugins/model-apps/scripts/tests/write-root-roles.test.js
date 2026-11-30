@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=root kind=behaviour
 // PROBES of the write root's roles as they are today (engine/gates/roles.js, engine/gates/write-root.js `connect`), over the
 // evidenced Node port: for each role, what it sends and with which credential, a request it refuses (nothing sent, no attempt),
 // and what is left of it once the root ended; then the connectivity reads (the SDK's `listConnections`) composed over the root —

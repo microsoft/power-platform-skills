@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=recorded kind=golden
 // SCHEDULE REPLAY, SEEDED: the whole lifecycle replayed with every phase HELD — no answer is given until the controller releases it —
 // and its completions released in the order of a stored schedule that a seeded chooser once picked among the completions outstanding at
 // the same time (helpers/replay-lifecycle.js, set seed1). The same program, under an interleaving the in-order replay never produces:

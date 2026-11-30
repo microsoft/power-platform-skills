@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // PROBES of an SDK-first read (scripts/lib/sdk-first.js `sdkFirst`, the real function, its real connectivity plan) composed the
 // way the build root will compose it: the throwaway SDK's Dataverse client is a view of the root (the org read goes through the
 // gate, with the Dataverse credential, as a named send), and its Power Apps client is the lease's GET-only client over the root's

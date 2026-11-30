@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=root kind=behaviour
 // THE SESSION FAULT IS ASKED WHERE THE EFFECTS HAPPEN, on the composed path (the recorded command-line download replayed through
 // the registered app.read in Node; helpers/app-read-replay.js). A read the engine refuses faults the invocation's read session
 // (engine/gates/session-fault.js), and the fault is asked:

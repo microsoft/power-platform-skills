@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // The per-run redaction scope (engine/redaction.js) and what the engine hands back through it (engine/index.js settle).
 //
 // An operation answers plain JSON-serializable data, whether or not its run obtained a token: a value that is not (a Map, a typed

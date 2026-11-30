@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=unit kind=behaviour
 // The page-ownership evidence the registered app.teardown.plan COMPOSES, through dispatch (`createEngine(...).run`) over the Node
 // host's read-only records port (scripts/host/node/records-reader.js) on a real folder.
 //

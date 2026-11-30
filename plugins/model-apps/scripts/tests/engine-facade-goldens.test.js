@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=cli layer=recorded kind=golden
 // Pins what the CLIs routed through the engine facade print, byte for byte, over an offline corpus (helpers/cli-characterization.js).
 //
 // The goldens golden/facade-*.json were written by the CLIs BEFORE they became thin shims over engine.run, so this is the proof

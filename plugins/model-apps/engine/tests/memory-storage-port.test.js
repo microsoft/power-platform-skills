@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // engine/transport/memory-storage-port.js beyond the storage contract (port-conformance runs that): what a released session leaves
 // behind, and what an observer that throws leaves behind. A host's hooks are its own code; a bug in one must surface where it
 // happened, once, and leave the port as if the open (or call) had not been made — never a workspace no one can release.

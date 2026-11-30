@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=recorded kind=golden
 // The plan recordings of the route oracle (evals/.../route-oracle/plan, scenarios in fixtures/route-oracle/plan/scenarios.js):
 // the build command line's dry run and --preview-push, recorded on the product route (the recorder's switch, nothing injected).
 // record-route-oracle.js --check replays each byte for byte; this file pins what a dry run must never do whatever host runs it —

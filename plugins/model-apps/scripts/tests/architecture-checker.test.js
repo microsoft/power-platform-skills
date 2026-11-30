@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=unit kind=guard
 // Proves on small fixture trees that each architecture rule in helpers/architecture.js bites: the reader
 // tells a require from a string that looks like one, Tarjan finds a cycle, hard I/O propagates through
 // requires, a measurement above its baseline fails, one below it asks for --lower, and --lower never raises.

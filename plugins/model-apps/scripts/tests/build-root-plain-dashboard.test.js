@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // A plain dashboard (one the spec does not declare) through the real build entry on the engine route: the sealed root's own lease,
 // barrier, guard and ordinary publish (helpers/plain-dashboard-root.js), with nothing stood in for. The create leaves once under its
 // pin with the record `prepared`, the publish leaves once with the record `may-have-been-applied`, and only the published layer read

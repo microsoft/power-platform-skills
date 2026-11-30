@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=transition
 // The inline verify's app theme check after a build, on today's route: the comparison the engine route's verify is held to. The
 // app is built into the stateful fake organisation, its theme put in place as another maker's tools leave it (helpers/app-theme-seed.js)
 // with the theme's two records members of the app's solution, and the build's own `--verify` reader (build-model-app.js

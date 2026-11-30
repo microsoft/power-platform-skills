@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // A create of a declared view or dashboard whose answer is lost after it may have reached the organisation is not sent a second
 // time — on either route, the real command over an in-memory organisation with only the transport and the token replaced (today's
 // route, helpers/build-command-capture.js), or the real entry, main(), on the production root over an in-memory socket (the engine

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // The old-format workspace fixtures (fixtures/old-workspaces, helpers/old-workspaces.js): the folders today's route leaves behind,
 // kept so a later version can be shown to reopen them. They are static: nothing here rewrites them, and a change to one is a
 // change to the evidence, so each file's bytes are held by digest.

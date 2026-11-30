@@ -186,6 +186,30 @@ test('pages: a cycle, a foreign or other-API link, too many pages, a hidden rema
   assert.equal(client.log.length, MAX_PAGES);
 });
 
+test('pages: every continuation GET is sent with the options object the caller gave the first one', async () => {
+  const link = (n) => `${ROOT}/appsettings?$skiptoken=${n}`;
+  const options = Object.freeze({ headers: Object.freeze({ Prefer: 'odata.maxpagesize=1' }) });
+  const answers = routes([[PLAIN, ok([], { '@odata.nextLink': link(2) })], [link(2), ok([], { '@odata.nextLink': link(3) })], [link(3), ok([])]]);
+  const sent = [];
+  const guard = guardAppThemeReads({ async get(at, given) { sent.push([at, given]); return answers(at); } });
+  await withThemeReadScope(markThemeReadGuarded({}, guard), { appId: APP }, () => guard.get(PLAIN, options));
+  assert.deepEqual(sent.map(([at]) => at), [PLAIN, link(2), link(3)]);
+  assert.ok(sent.every(([, given]) => given === options), 'each page is asked with the caller\'s own options');
+});
+
+test('a caller\'s error factory is called on the guard: its receiver is the guard of the client it was given', async () => {
+  const client = transport(() => ({ status: 200, headers: {}, body: { rows: [] } }));
+  let receiver;
+  const makeError = function makeError(code, message) {
+    receiver = this;
+    return Object.assign(new Error(message), { code });
+  };
+  const guard = guardAppThemeReads(client, makeError);
+  const error = await withThemeReadScope(markThemeReadGuarded({}, guard), { appId: APP }, () => guard.get(PLAIN)).then(() => null, (e) => e);
+  assert.equal(error && error.code, READ_INCOMPLETE);
+  assert.ok(receiver && receiver.client === client && receiver.makeError === makeError, 'the factory reads its receiver as the guard');
+});
+
 test('the resolved setting answer must carry a text value and a data type', async () => {
   for (const body of [{}, { SettingDetail: { Value: 1, DataType: 1 } }, { SettingDetail: { Value: '""' } }]) {
     const { guard, inScope } = guarded(routes([[SETTING, { status: 200, headers: {}, body }]]));

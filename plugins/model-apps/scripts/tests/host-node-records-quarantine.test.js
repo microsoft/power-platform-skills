@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=transition
 // The configuration quarantine (quarantineUnreadableReceipt in lib/configuration-create-state.js) through today's function and
 // through the Node records adapter (scripts/host/node/records.js), the adapter's side made of the port's lease and writes
 // (helpers/records-quarantine-patterns.js). The adapter is not wired; these tests hold it to today's files before any caller is.

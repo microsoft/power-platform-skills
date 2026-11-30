@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=guard
 // The containment scan the main Dataverse role's Web API root rule is gated on (engine/gates/roles.js): over every committed
 // command-line recording — the route oracle's physical sends, and the download and teardown-plan oracles' requests — each request
 // is classified as

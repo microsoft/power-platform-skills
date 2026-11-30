@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=transition
 // The engine's page-ownership reader (engine/features/pages/ownership-records.js) against the command line's
 // (scripts/lib/page-ownership-records.js): the same identity for every record kind, and fail-closed on evidence it cannot fully see.
 // The view here is an in-memory one, answering exactly what the records view hands on; the Node adapter over a real folder is

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // helpers/bare-context.js loads CommonJS files into a V8 context with no Node globals. These tests prove the
 // harness is honest in both directions: a pure module runs (with its relative requires and JSON), and a
 // module that reaches for Node — a built-in, `process`, `Buffer` — fails instead of quietly working.

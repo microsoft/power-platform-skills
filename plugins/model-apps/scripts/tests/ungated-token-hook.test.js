@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=transition
 // A client made without an explicit admission (every client the command line makes) tells its host's `noteToken` each bearer
 // with ONE argument, as it always did, and reads nothing more of the object it was made with: a host that enforces the old
 // arity, or a strict Proxy that throws on a lookup it does not serve, keeps working. Three makers are held to that: the

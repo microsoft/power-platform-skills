@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=unit kind=behaviour
 // The download command line when this plugin's own version is unreadable, empty, not a version ('not-a-version'), digits with text
 // after them ('9oops'), or such digits too many for a number (HUGE_VERSIONS). Its old/new pairs are the download oracle's `version-*` cases (helpers/download-oracle.js): their goldens were
 // recorded with `record-download-oracle.js --scripts` from the last release before the download moved onto the engine (commit

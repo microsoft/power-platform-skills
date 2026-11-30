@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=root kind=behaviour
 // The exact-epoch hold with a grant (lib/managed-epoch-hold.js): an attempt that has left `sending` may still send its
 // workflow activation (`state-pending`) or its solution membership (`saved`), but only for the invocation whose keyed
 // writes are the file's whole history since its keyed claim. That continuity is witnessed in memory (never in the file) and

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=unit kind=pin
 // The teardown preview's schedule, pinned in microtask turns. The command line's preview reads its page-ownership records from the
 // disk synchronously, and the planner's code is moved into the engine piece by piece; a moved function that awaited an answer the
 // command line gives at once would add a promise turn and move every microtask that follows it. A ticker that queues itself once

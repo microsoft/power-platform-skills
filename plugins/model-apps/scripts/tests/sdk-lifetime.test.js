@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // Every SDK instance this plugin makes is ended (disposed) where its folder is removed (engine/transport/sdk-lifetime.js). The bundled SDK's authoring
 // session claims the workspace storage it is given, and its subscription to the connection's writes, until it is disposed; an instance that is
 // dropped without that keeps both for the life of the process. Driven with stand-in SDKs that record their disposal, and with the real bundle

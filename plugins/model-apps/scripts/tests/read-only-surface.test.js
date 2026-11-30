@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=gates layer=root kind=guard
 // The read-only facade (engine/transport/read-only-session.js READ_MODEL_APP_SURFACE) against what readModelApp (app.read) does with
 // the SDK it is handed, over the reads the read-closure driver stands on: every download-trace scenario through runDownload, a cold read
 // whose page makes the lexer guess, and a read that binds an action and captures the theme.

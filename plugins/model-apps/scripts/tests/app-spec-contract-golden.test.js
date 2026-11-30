@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=recorded kind=golden
 // The App Spec contract must not change a single finding: every case in the frozen corpus (helpers/app-spec-contract-corpus.js)
 // gives today exactly the text it gave when the corpus was written — `validateAppSpec` under every profile and downgrade,
 // `lintAppSpec`, and `migrateAppSpec` (its output and what it left of its input).

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=unit kind=behaviour
 // The row store's measured semantics, pinned against the in-test fake (helpers/fake-row-store.js). Every case below
 // states something that was observed on the live service; the fake exists so that a journal built on rows can be
 // tested offline against exactly those rules — uniqueness by alternate key, conditional writes by row version,

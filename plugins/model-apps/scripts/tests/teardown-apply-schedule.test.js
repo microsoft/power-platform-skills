@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=unit kind=pin
 // The teardown APPLY's schedule, pinned in microtask turns, with the command line's own page-ownership reader (no `pageReaders`):
 // it reads the records from the disk synchronously, and runTeardown waits for a reader's answer only when that answer is a promise,
 // so a run without `pageReaders` must not gain a promise turn anywhere. A ticker that queues itself once per turn counts the turns

@@ -7450,6 +7450,29 @@ right collector per region) and the sovereign/unknown-cloud routing. A test also
 placeholder key enabled. Run `node scripts/validate-telemetry-ikeys.js` from the repo root after
 touching `ikey.json`.
 
+### Test stamps
+
+Line 1 of every test file names what it covers: `'use strict'; // @test area=<area> layer=<layer> kind=<kind>`.
+`scripts/tests/test-stamps.test.js` fails on a new file without one, or with a label outside these lists
+(`scripts/tests/helpers/test-stamps.js` holds them); older files sit on the shrink-only
+`scripts/tests/architecture-baselines/unstamped-tests.json` until they are stamped. That list may name only files on
+the frozen `unstamped-tests-origin.json` (its digest is pinned in the helper), so swapping a stamped older file for a
+new unstamped one fails even though the count stays the same. The stamps are mapped in
+[docs/architecture/test-map.md](docs/architecture/test-map.md), regenerated with
+`node scripts/tests/helpers/test-stamps.js --write`.
+
+- **area** — the part of the plugin under test: `architecture` (ratchets and structure checks), `build` (the build
+  command, its root and drivers), `cli` (entry-script flags and output), `download`, `engine-core` (engine contracts,
+  operations, codecs), `features` (one declared feature: dashboards, workflows, configuration, themes…), `gates`
+  (the engine's gates and roots), `genpage` (generative pages), `hosts` (host adapters, sessions, transport),
+  `support` (engine support helpers and the test tooling itself), `teardown`.
+- **layer** — how it drives the code: `unit` (one module), `root` (a composed root or operation, in process),
+  `entry` (an entry script or a child process), `recorded` (against committed recordings or goldens).
+- **kind** — what a failure means: `behaviour` (what a caller sees changed), `golden` (output differs from a
+  committed record; re-record only on purpose), `guard` (a static or structural rule over the code), `pin` (today's
+  internal order, turns or reads moved; loosen it when it blocks a refactor), `transition` (compares the engine
+  route with the old build route, or drives the old route through its test seam; retire it when that seam is ported).
+
 ## Eval Suite
 
 The plugin has a 3-layer eval suite under `evals/model-apps/genpage/`. Two

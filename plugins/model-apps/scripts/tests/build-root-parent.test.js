@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 
 // The push of a build lease (scripts/host/build-create-drivers.js createConfigurationInput): the terminal authority hands it the
 // one row it pushes and the parent the push is under — a plain create's or edit's parent token of the lease (engine/gates/

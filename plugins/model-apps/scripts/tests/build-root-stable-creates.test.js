@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // A declared view's and chart's stable create (createIdentity: "stable-v1") built through the engine entry on the assembled root:
 // the build body (lib/sdk-build.js) is sealed by the root's own sealer, so what it is handed beside the operations is what the
 // root carries for that lease. Its creation port is the lease's (the managed port's `creates`, host/build-create-port.js), so each

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=unit kind=guard
 // EVERY REFUSAL SITE OF A READ SESSION REACHES THE SESSION'S FAULT SINK — derived from the source, so a refusal added later without
 // the sink fails here. A read session (gates/session-root.js) faults at the point of refusal (gates/session-fault.js), in any scope, a
 // theme read scope's too; a caller that catches the rejection cannot turn it into a success.

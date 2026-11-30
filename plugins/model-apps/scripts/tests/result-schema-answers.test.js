@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // Result completeness on the REAL answers. For every registered operation and each materially different branch of its producers, the
 // final raw answer the operation hands the engine — what op.run returned, before any projection — is held to the operation's declared
 // result schema (engine/contract/result-schema.js `undeclared`). Under safe diagnostics the projection emits only declared fields, so a

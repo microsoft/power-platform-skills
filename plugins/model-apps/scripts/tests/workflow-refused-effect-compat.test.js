@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=gates layer=unit kind=behaviour
 
 // A workflow effect sent after its scope closed is refused by the build's write root before the socket, and that refusal reaches
 // the settlement through the SDK's compatibility layer as the SDK's own typed refusal (GATE_SCOPE_REFUSED), carrying the run's

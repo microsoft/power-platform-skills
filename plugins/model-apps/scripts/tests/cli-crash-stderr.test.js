@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=cli layer=entry kind=golden
 // What the authoring commands print when the code under them crashes on a malformed App Spec. preview-app.js, preview-form.js and
 // lint-app-spec.js run the engine's spec.render / spec.lint, and a renderer or validator that throws (a list that is not a list,
 // a name that is not a string) answers OPERATION_FAILED carrying the original error; the command rethrows it, so Node prints

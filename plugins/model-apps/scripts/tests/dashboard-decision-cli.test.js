@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=cli layer=entry kind=behaviour
 // A dashboard decision key (`--authorize resume|keep|relinquish:dashboard-create:<id>/<generation>`, `relinquish:dashboard-record:<sha256>`),
 // through the real command line: the invocation records the one decision under the app's build lease and STOPS. It is routed before the auth
 // check, the language read, the SDK and completion telemetry, so neither an accepted nor a refused key makes a network request or starts a

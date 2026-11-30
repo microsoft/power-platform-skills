@@ -17,6 +17,7 @@ node --test scripts/tests/architecture-docs.test.js         # current-structure.
 node --test scripts/tests/bare-context.test.js
 node --test scripts/tests/read-closure.test.js              # what app.read still runs outside engine/
 node --test scripts/tests/op-closure.test.js                # the same, for each other engine operation
+node --test scripts/tests/test-stamps.test.js               # every test file is stamped; test-map.md matches
 ```
 
 ## How a ratchet works
@@ -775,10 +776,11 @@ weekday read — pinned on the spawned command line, each date with a clock froz
 pivot: 49 read as 2049 and 50 as 1950, each waiting its 20 s, with a 2050 clock showing 50 is still read as the past) in a time
 zone that is not UTC, so the exact wait is compared rather than the minute's cap, by
 `scripts/tests/teardown-plan-command-pairs.test.js`. `hosting` does not offer it yet (its profile cell is off), and it is refused
-there before any port is called. Pinned by `scripts/tests/teardown-plan-engine.test.js` (the command line's recorded plan, case by case,
-through the registered operation), `scripts/tests/teardown-plan-pairs.test.js` (old/new pairs where it answers otherwise than the
-command line on the same folder: bytes that are not UTF-8, the folder's enumeration order, a record rewritten between its listing
-and its read, and scratch on disk), `scripts/tests/teardown-plan-admission.test.js` (the views, the scratch and the
+there before any port is called. Pinned by `scripts/tests/teardown-plan-native-differential.test.js` (the command line's recorded
+plan, case by case, through the registered operation), `scripts/tests/teardown-plan-engine.test.js` (the workspace evidence the
+plan reads: a workspace never made, retired, denied and released records, name spellings),
+`scripts/tests/teardown-plan-command-records.test.js` (where it answers otherwise than the command line on the same folder: bytes
+that are not UTF-8, the folder's enumeration order, a record rewritten between its listing and its read), `scripts/tests/teardown-plan-admission.test.js` (the views, the scratch and the
 records view's lifetime), `scripts/tests/teardown-plan-bounds.test.js` (each side of each bound of the evidence) and
 `scripts/tests/teardown-plan-effects.test.js` (no write request, no staging or storage call, and no file-system mutation, TEMP
 included, attempted through the `node:fs` entries its preload wraps — on the plan and on the failure paths it runs — in a process
@@ -1182,6 +1184,9 @@ node scripts/tests/helpers/architecture-map.js --write
 ```
 
 and commit the result. `architecture-docs.test.js` fails when the doc drifts.
+
+[test-map.md](test-map.md) is generated the same way from the test stamps (AGENTS.md "Test stamps"), with
+`node scripts/tests/helpers/test-stamps.js --write`; `test-stamps.test.js` fails when it drifts.
 
 ## The capability ledger
 

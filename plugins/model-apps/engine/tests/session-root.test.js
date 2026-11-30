@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=root kind=behaviour
 // engine/gates/session-root.js: the SDK sessions of one read-only operation, admitted before any I/O, opened from the
 // invocation's ports and closed again on success, failure, cancellation and every host failure. Each case runs over the strict
 // in-memory host (helpers/memory-host.js) with the real run transport (run-transport.js) and the real HTTP client: a request the

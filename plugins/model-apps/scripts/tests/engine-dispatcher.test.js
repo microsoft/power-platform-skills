@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=cli layer=entry kind=behaviour
 // scripts/modelapps.js — one dispatcher for the engine's operations, run in-process. It answers what the per-operation CLIs
 // answer (the build's dry-run payload, the linter's report), and a batch runs several operations in ONE process: the seam a
 // sign-in cache would sit behind (each CLI process signs in again today). No environment is contacted: the plan is offline.

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 
 // A declared business rule and a declared business process flow built through the engine entry, its operations carrying the
 // lease's workflow port: each create and each conditional activation is sent through the child the port hands its effect, the store

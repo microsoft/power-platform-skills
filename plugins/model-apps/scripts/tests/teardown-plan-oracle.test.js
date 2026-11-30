@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=recorded kind=golden
 // The command line's teardown plan (its dry run), held to its differential oracle (helpers/teardown-plan-oracle.js): each case run as a
 // maker runs it — its own process, token, socket and workspace, against a fake environment on loopback TLS — must answer exactly its
 // approved record (the plan through the engine, derived from the case's golden): the exit code, both streams, and every request in

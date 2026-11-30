@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=unit kind=golden
 // The earlier app-spec.json in the output folder, on the download command line's engine route (download-model-app.js main →
 // host/app-read-download.js). The route reads it ONCE, before sign-in, through the Node sources port, and the run reads that one
 // capture. These hold that the capture reads what the older route read (a folder of any size: it opens the spec by name), that a

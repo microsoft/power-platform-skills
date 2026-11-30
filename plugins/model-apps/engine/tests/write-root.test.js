@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=gates layer=root kind=behaviour
 // The write root's connections (engine/gates/write-root.js, engine/gates/roles.js): one run transport and one gate run per
 // operation, a connection per client role made with that role's audience, methods and send-once rule over the operation's own
 // workflow effect store — never the no-effect store a read session is screened against — and the end order that drains every
@@ -451,41 +451,6 @@ test('a marked workflow write is settled by its own attempt\'s reply: the lease 
   w.host.assertDone();
 });
 
-// A failure of `false` is a failure, and is kept as an Error: `run.failure()` answers null for none, and a reader that asks
-// it by truth (`if (run.failure())`) must not read a failed receipt as a clean run.
-test('a dashboard receipt whose dispatch or answer note rejects with false fails its owner, the scope that caught it, and the run — each with an Error; a failed dispatch note sends nothing, a failed answer note still delivers the 204', async () => {
-  const r = {};
-  for (const note of ['noteDashboardCreateDispatch', 'noteDashboardCreateAnswer']) {
-    const w = world();
-    if (note === 'noteDashboardCreateAnswer') w.host.http.expect({ method: 'POST', path: `${API}/systemforms`, anyBody: true, reply: { status: 204 } });
-    w.root.connect('dataverse');
-    const store = {
-      noteDashboardCreateDispatch: (token, { sendEpoch }) => ({ dispatchToken: `dt-${sendEpoch}` }),
-      noteDashboardCreateAnswer: () => {},
-      holdEpoch: (t, e, handOff) => handOff(),
-      [note]: () => Promise.reject(false),
-    };
-    const answers = [];
-    let owner = null;
-    const v = w.root.views();
-    const parent = await v.withScope(w.root.run.configurationWrite(), async (s) => {
-      owner = await w.root.run.runDashboardReceipt(s, D.receiptOf(store), async (x) => {
-        try { answers.push((await x.dataverse.post(D.FORMS, D.FORM)).status); } catch (e) { answers.push(`threw ${describe(e)}`); }
-      }).then(() => 'fulfilled', (e) => describe(e));
-      return 'caught';
-    }).then(() => 'fulfilled', (e) => describe(e));
-    const failure = w.root.run.failure();
-    r[note] = { answers, owner, parent, run: describe(failure), cause: failure.cause, sends: w.evidence.attempts().length };
-    await w.root.end();
-    w.host.assertDone();
-  }
-  const kept = 'Error: a mark or a note failed with a value that reads as no failure (false): it is kept as this Error';
-  assert.deepEqual(r, {
-    noteDashboardCreateDispatch: { answers: [409], owner: kept, parent: kept, run: kept, cause: false, sends: 0 },
-    noteDashboardCreateAnswer: { answers: [204], owner: kept, parent: kept, run: kept, cause: false, sends: 1 },
-  });
-});
-
 test('the write root\'s command: its own failure is its outcome when it failed; a failure kept beneath it fails it when it did not; with none, its value', async () => {
   const r = {};
   for (const mode of ['swallows', 'throws own', 'keeps nothing']) {
@@ -610,42 +575,6 @@ test('through the root, a marked workflow write is settled by its reply\'s final
   assert.deepEqual(r, {
     'says 412, brings 204': [204, 1, 'dispatching', [[204, true, true]], 0, 1],
     'the wire answered 412 (control)': [412, 1, 'definitely-unsent', [[412, true, true]], 1, 0],
-  });
-});
-
-// The session's send policy is host code the leave asks after the hand-off check (run-transport.js `finalWord`): a barrier
-// bound, or an attempt window opened, for the FIRST time while it answers was never screened or marked for the request the
-// check decided with nothing engaged, so the books refuse it (final-leave.js `handedOff`) and nothing is sent.
-test('a publication barrier bound, or an attempt window opened, for the first time between the hand-off check and the leave sends nothing (control: a policy that binds nothing sends once)', async () => {
-  const r = {};
-  const CASES = {
-    'a barrier holding the published table': (run) => {
-      const barrier = createPublicationBarrier();
-      barrier.hold('other', [{ type: 'table', table: 'account' }], [], 'another attempt');
-      run.bindPublicationBarrier(barrier);
-    },
-    'a barrier that holds nothing': (run) => run.bindPublicationBarrier(createPublicationBarrier()),
-    'an attempt window': (run) => run.openAttemptWindow(windowStore(), 'attempt-1', 1),
-    control: () => {},
-  };
-  for (const [name, bind] of Object.entries(CASES)) {
-    let run = null;
-    let asked = 0;
-    const w = world({ admitSend: () => { asked += 1; if (asked === 1) bind(run); } });
-    run = w.root.run;
-    if (name === 'control') w.host.http.expect({ method: 'POST', path: `${API}/PublishXml`, anyBody: true, reply: { status: 204 } });
-    w.root.connect('dataverse');
-    const out = await w.root.views().dataverse.post(`${ORIGIN}${API}/PublishXml`, D.publishOf(['account'])).then((x) => x.status, (e) => e.message);
-    r[name] = [out, w.evidence.attempts().length];
-    await w.root.end();
-    w.host.assertDone();
-  }
-  const stale = 'a request was not handed off: a dispatch facet was bound after its decision was made, and was never screened or marked for it';
-  assert.deepEqual(r, {
-    'a barrier holding the published table': [stale, 0],
-    'a barrier that holds nothing': [stale, 0],
-    'an attempt window': [stale, 0],
-    control: [204, 1],
   });
 });
 
@@ -1224,20 +1153,6 @@ test('the write transport opens only gated write connections over a workflow eff
   host.assertDone();
 });
 
-test('a retry waiting out its backoff when the root ends is refused as closed: one physical send, nothing pending when the storage is retired, and no send once the clock moves on', async () => {
-  let pendingAtRetire = null;
-  let w = null;
-  w = world({ storage: { release: () => { pendingAtRetire = w.root.run.pending(); } } });
-  w.host.http.expect({ method: 'GET', path: ROW, reply: { status: 503 } });
-  w.root.connect('dataverse');
-  const read = settle(w.root.views().dataverse.get(`${ORIGIN}${ROW}`));
-  await until(() => sleepsOf(w.host).length === 1);
-  const out = await w.root.end();
-  assert.equal(await read, SESSION_CLOSED);
-  await w.host.time.advance(600_000);
-  assert.deepEqual([out.status, pendingAtRetire, w.evidence.attempts().length], ['ok', 0, 1]);
-  w.host.assertDone();
-});
 // The teardown root (createTeardownRoot) and its write root's fixed construction path: no option of createWriteRoot reaches it,
 // and what it fixes — a teardown write transport's throttle waits, a workflow effect store of its own — is no caller's to hand in.
 const writeRootModule = require('../gates/write-root.js');

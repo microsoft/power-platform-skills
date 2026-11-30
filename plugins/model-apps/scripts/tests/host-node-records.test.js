@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // The Node records adapter (scripts/host/node/records.js): the records conformance cases on a real folder, then what they cannot
 // reach — the name map's no-alias properties over generated names, the lock files and the snapshot holder rule against today's
 // modules, the volume's case rule, long paths, read-only files, lock files that cannot be created, a Windows delete-pending lock,

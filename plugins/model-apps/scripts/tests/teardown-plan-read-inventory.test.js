@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=unit kind=guard
 // The teardown preview's read targets are the CODE's, not a recording's. A recording holds the reads one environment happened to
 // answer; the policy (engine/transport/teardown-read-shapes.js TEARDOWN_PLAN_TARGETS) must admit every read the preview's code can
 // send in any environment, and nothing more. This test derives that list from the source and holds the policy's list to it, both

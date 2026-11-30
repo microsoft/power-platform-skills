@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // engine/ports/requirements.js: the two requirement tables. The expected needs are written out again here as plain reasoning
 // over the facts — never read from the module's own lists — and every operation is checked under every combination of facts.
 // The host offers used to probe `missing*` are spelled out here too, so a need the implementation forgot to list (a capability,

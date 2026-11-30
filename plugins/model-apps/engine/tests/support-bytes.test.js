@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=unit kind=behaviour
 // engine/support/bytes.js against Node's Buffer: concat, equals and an owned copy that shares no storage with its source.
 
 const test = require('node:test');

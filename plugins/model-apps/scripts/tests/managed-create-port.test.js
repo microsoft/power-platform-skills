@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=root kind=behaviour
 // A managed view or chart create (engine/features/views/reconcile.js and charts/reconcile.js, under the stable creates of
 // lib/creates-stable-build.js) sends through a managed create port when the build root hands one on the reconciler context
 // (`ctx.managedPort.creates`): the create's pin (`materialised`) and its push run on the child the port hands the create's work, and

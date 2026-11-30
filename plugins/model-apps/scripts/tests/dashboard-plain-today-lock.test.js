@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=pin
 // Today's route for a plain dashboard (one the spec does not declare under `reconcile: "declared"`): the command line's build entry over
 // the real vendored SDK, its own HTTP client and the publication barrier it always runs with, against the strict lifecycle fake. What it
 // reads and writes of its inputs, the promises it makes (its turns), the modules it loads, what it sends and in what order, and how its

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=guard
 // The port typedefs are types a consumer can use, not prose: a small TypeScript consumer imports them from the port modules and is
 // type-checked (no emit) with the compiler the plugin vendors. It narrows a `records` port on `writes` and calls each branch's own
 // write methods — and is refused the other branch's — and reads and writes a workspace through the SDK's WorkspaceStorage

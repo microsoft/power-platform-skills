@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=entry kind=behaviour
 // A declared view with a stable create identity whose create Dataverse's service protection limits refused did not start. Each such
 // refusal is a complete 429 carrying one of three codes (https://learn.microsoft.com/power-apps/developer/data-platform/api-limits):
 //   429 { "error": { "code": "0x80072322", "message": "Number of requests exceeded the limit of 6000 over time window of 300 seconds." } }

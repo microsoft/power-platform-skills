@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // A declared view's or chart's managed settle on the engine route (creates-stable-build.js settle and recoverUndeclared, called by
 // the build's views and charts phases). A view or chart has no workspace scope of its own: it settles on the bound runner of the
 // lease's PROVISION base workspace (`bound.runners('provision')`, host/build-managed-lifecycle.js), so the attempt is observed

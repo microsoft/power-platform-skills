@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=behaviour
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const facts = require('../support/push-facts.js');

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=unit kind=behaviour
 // record-ungated-sdk-trace.js as a check and as a recorder. With `--check` it compares the trace it records with the fixture and
 // writes nothing: a check that rewrote the committed fixture would hide the very difference it is run to find, and leave the
 // working tree changed. Without it, it writes the fixture as it always has. `--fixture <path>` aims either mode at a scratch copy,

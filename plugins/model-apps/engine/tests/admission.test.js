@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // Admission: what run() does with a request before an operation starts, and the one guarded boundary around everything it does.
 //
 //   - the request is copied ONCE, at the start, into an owned, frozen plain-data snapshot (support/clone.js); an accessor, a custom

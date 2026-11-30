@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=root kind=behaviour
 // The membership callback's late sends (engine/gates/epoch-grants.js, scripts/host/build-lease-ports.js `membership`), through
 // the physical port: after the attempt is `saved`, the strict exact-epoch hold refuses every write fenced by its window, except
 // an unbatched AddSolutionComponent POST sent through the membership child the owner hands the feature's ensureMembership,

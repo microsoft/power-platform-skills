@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The build's publication barrier as the root's write root binds it (engine/gates/write-root.js createBuildWriteRoot binds the
 // barrier it is handed to its run; gate-run.js hands the dispatch facets the create facets' pin binding; dispatch-facets.js
 // `bindPublicationBarrier` binds the pins first and the publish screen after). The root binds nothing of its own: one barrier,

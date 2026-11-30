@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=guard
 // A TRIPWIRE on what the Node host's modules export (scripts/host/**): every exported name is read by some other file.
 //
 // WHY. An export no file reads is a promise nobody holds the module to. It reads as part of the module's surface, it outlives the

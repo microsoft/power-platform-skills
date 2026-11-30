@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // How the engine build root ends: one shared end, awaited by the command's settle and by its outer net, with the bases released
 // exactly once whichever way the build left — success, a returned refusal, a thrown error, a failed end, a failed certification
 // read, or a cancel. A failed end never leaves a success standing.

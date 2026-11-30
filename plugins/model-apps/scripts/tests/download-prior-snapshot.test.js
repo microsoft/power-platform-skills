@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=unit kind=behaviour
 // The earlier app-spec.json read through the host's `sources` port (engine/read/prior-snapshot.js): one confined capture, the
 // prior-data readers over it, the pin it gives, and the approved difference for a linked spec — nothing is read through it,
 // nothing is preserved from it, and ONE structured fact says so, right after the page-keys warning. The negative control: an

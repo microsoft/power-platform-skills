@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=guard
 // The old route seam's host (helpers/old-route-host.js, test code) makes one build invocation's SDKs, clients and gates as the build
 // command made them before the engine host, from the edges the command hands a test seam (build-model-app.js seamEdges). The tests that
 // still run on it assert what those edges send, so two things keep it honest:

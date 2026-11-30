@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The production engine build host (host/engine-build-host.js): before its root admits anything it takes one look at its input, the own
 // data slot holding the environment, makes the six production parts once over that environment and hands the same input to the production
 // root (host/build-root.js createBuildHost), whose admission decides everything else. The host is loaded here through the test loader

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=root kind=guard
 // The skill and agent texts are what the model reads to run a build. An edit that splices two lines into one can cut a
 // sentence mid-span and lose the text between (a teardown paragraph once lost "`--allow-destructive` is required for
 // `teardown --apply`" that way) while every phrase-pinning test still passes. Such a cut almost always leaves an inline code span

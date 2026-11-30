@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=root kind=transition
 // One checked-set implementation (lib/managed-create-context.js runChecked): a managed create context's bookkeeping of a
 // set — the stopped check, the entries it hands the set, acceptResult, the root receipts, the partial-root candidates and
 // the facts it keeps — is written once, and the executor that opens the set is its argument. Today's `ctx.run` is that

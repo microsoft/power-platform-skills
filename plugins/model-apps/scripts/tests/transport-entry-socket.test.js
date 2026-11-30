@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=entry kind=guard
 // The command line's Dataverse requests go out on the Node http adapter (scripts/host/node-transport.js), which each entry
 // script hands to the clients it makes. This holds that for every entry script a recorded run exercises — the script-output
 // recordings (golden/cli-*.json) and the lifecycle trails (helpers/lifecycle-harness.js) — so such a run does not send

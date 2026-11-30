@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=unit kind=guard
 // The folder graph of plugins/model-apps/engine/: every engine module sits in a tier, and requires go down only —
 //   operations -> families (build, verify, read, teardown, data) -> features -> state | gates -> transport -> context
 //   -> contract | codec | support | ports

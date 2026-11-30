@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=unit kind=guard
 // The leaf-alias ratchet. A leaf alias is a scripts/lib module whose whole body re-exports an engine module
 //   'use strict';
 //   // Moved to engine/contract/odata.js. This path keeps working for existing callers.

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=recorded kind=golden
 // The route oracle of teardown: the committed recordings under evals/model-apps/engine/recordings/route-oracle/teardown say what the command line does
 // (helpers/route-oracle-recorder.js), and record-route-oracle.js --check replays and compares them. They are recordings of the shipped
 // --apply on the engine route (helpers/teardown-engine-entry.js; the scenario module says `route: 'product'`), whose Node requests

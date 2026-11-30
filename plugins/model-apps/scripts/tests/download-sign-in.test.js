@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=entry kind=behaviour
 // Signing in, on the download command line (download-model-app.js main → host/app-read-download.js). It words a token it could not
 // get as the older read it replaced did (a missing Azure CLI, a slow one; the words asserted below are the older read's), asks a
 // caller's transport for a fresh token after a 401 once, as the older client asked it, and runs the whole command as

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=recorded kind=transition
 // WIRE PARITY OF THE v1-SHAPED COMPAT ENTRY OVER THE v2 SDK (engine/compat/sdk-v1-over-v2.js).
 //
 // One vertical slice — a publisher and a solution, a table with two columns (one of them naming no label language), a declared view

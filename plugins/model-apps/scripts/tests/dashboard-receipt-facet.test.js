@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // A declared dashboard's apply on the engine route (scripts/host/build-managed-lifecycle.js), through the physical port: on its
 // fixed dashboard selection, a create of a new root is handed `{prepareDashboardReceipt}`. Called once with exactly its reserved
 // root and its draft's and body's hashes, it notes the draft and answers `runReceipt(work)`, which takes — once, while the apply

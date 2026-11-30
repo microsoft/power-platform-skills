@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // app.plan never applies. Its `options` has a closed shape — every option the command line's dry run passes, each with its type —
 // and `apply` is accepted only when absent or the Boolean false. Whatever the caller sent, the delegate is handed an engine-owned
 // `apply: false`; an unknown option or a wrong type is INVALID_INPUT before anything is delegated.
