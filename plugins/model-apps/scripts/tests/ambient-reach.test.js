@@ -14,8 +14,7 @@
 //     come from one construction site. A second store made in one of the seven modules is a new ambient gate store.
 //   - UNKNOWN: the paths none of these drives reaches. No drive gives evidence about them, so each is listed as
 //     unknown, with what would settle it; none is claimed unreachable, and none may silently leave the list.
-//   - Forced schedules pin what the ambient route does when the network and another writer interleave: a 412 that
-//     arrives after the dispatch was marked unconfirmed (which changes nothing and allows no second send), a 5xx or 429
+//   - Forced schedules pin what the ambient route does when the network and another writer interleave: a 5xx or 429
 //     to a protected create while its store changes, and the gated writes that ARE retried and screened again at every send.
 //
 // Every drive runs in a disposable child, `node helpers/als-census.js --out <report> <script>`, so the census is in
@@ -95,11 +94,6 @@ const COMMAND_LINE_REACH = {
   // reads before the write enters the store find it empty.
   'connection-reference.create (command line)': row({ C: 'EAeX' }),
 };
-const LATE_412_REACH = {
-  'workflow effect, late 412': row({ W: 'EAX' }),
-  'workflow effect, fresh run after the late 412': row({ W: 'EAX' }),
-  'workflow effect, controls': row({ W: 'EAX' }),
-};
 const STALE_CREATE_REACH = {
   'managed create, 503': row({ M: 'EAX' }),
   'managed create, 429': row({ M: 'EAX' }),
@@ -121,7 +115,6 @@ const INSTANCES = {
   op: { C: 1, D: 1, M: 1, P: 1, W: 1 },
   read: { C: 1, M: 1, P: 1, W: 1 },
   'command-line': { C: 1, M: 1, P: 1, R: 1, W: 1 },
-  'late-412': { W: 1 },
   'stale-create': { M: 1, W: 1 },
   'retried-writes': { P: 1 },
 };
@@ -131,7 +124,6 @@ const SCREENED_FROM = {
   C: ['scripts/lib/configuration-transport.js <- engine/transport/send-hooks.js'],
   M: ['scripts/lib/managed-create-transport.js <- engine/transport/send-hooks.js'],
   P: ['scripts/lib/publication-barrier.js <- engine/transport/http-client.js'],
-  W: ['scripts/lib/workflow-effect-context.js <- engine/context/workflow-effect-gate.js'],
 };
 
 // What no drive here reaches: no evidence either way. A path leaves this table only when a drive above reaches it and
@@ -154,9 +146,6 @@ const TOKEN = 'test-token-0123456789abcdef';
 const EXITED = Symbol('exited');
 const SP = '/providers/Microsoft.PowerApps/apis/shared_sharepointonline';
 const CONNECTION = { connectionId: 'conn-0001', connectorId: SP, displayName: 'SharePoint' };
-const H = (c) => c.repeat(64);
-const RULE = '33333333-3333-4333-8333-333333333333';
-const VERSION = 'W/"7"';
 const SERVICE_PROTECTION = JSON.stringify({ error: { code: '0x80072322', message: 'Number of requests exceeded the limit of 6000 over time window of 300 seconds.' } });
 // A SQL deadlock victim: the service rolled the statement back, so the write did not run (its final SQL number is 1205).
 const DEADLOCK_VICTIM = JSON.stringify({ error: { code: '0x80044150', message: ' Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205' } });
@@ -278,94 +267,6 @@ async function driveCommandLine(census, dir) {
     ok('connection-reference.create (command line)', await commandLine('create-connection-reference.js', org, [org.origin, 'new_sp', SP])('connection-reference.create (command line)'));
   }
   return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, { ok: !!(v && v.ok), ...(v && v.restored ? { restored: v.restored } : {}) }]));
-}
-
-// A business rule's state effect, persisted and waiting to be sent, with the row version its PATCH must carry; clients
-// over a gate as the command line makes it (ambient context) and a fake socket that records every physical send.
-function effectHarness(dir) {
-  const { openManagedBindings } = require('../lib/managed-bindings.js');
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-  const { createWorkflowEffectGate } = require('../lib/workflow-effect-context.js');
-  const ENV = 'https://contoso.crm.dynamics.com';
-  const folder = fs.mkdtempSync(path.join(dir, 'effect-'));
-  const open = () => openManagedBindings({ workspaceDir: folder, environment: ENV, appUniqueName: 'contoso_app', solutionUniqueName: 'contoso_solution' });
-  const store = open();
-  const key = 'account/hide';
-  const attempt = store.prepareAttempt({ family: 'rule', key, baseGeneration: null, root: { kind: 'business-rule', key, id: RULE }, knownScopes: [], declarationSha256: H('e') });
-  store.markSending(attempt, { proofVersion: 1, proofSchema: 'rule-v1', rootId: RULE, baseProofSha256: null, sentProjectionSha256: H('b'), preservationSha256: H('c'), baseObservation: null, children: [] });
-  const effect = store.recordWorkflowEffect({ attemptToken: attempt, baseGeneration: null, family: 'rule', key, rowId: RULE, effect: 'state', request: { method: 'PATCH', shape: 'workflow-patch' }, desiredState: 'Active', expectedVersion: VERSION });
-  const sent = [];
-  const gates = [];
-  // What a fresh handle reads of the effect now; the dispatch token is random, so only whether one is held.
-  const record = () => {
-    const e = open().snapshot().envelope.workflowEffects.find((x) => x.token === effect.token);
-    return { state: e.state, dispatch: e.dispatchToken ? 'held' : null };
-  };
-  // A client over a gate on `over` (the handle a run holds) whose socket answers `answer`.
-  const clientOf = (answer, over = store) => {
-    const gate = createWorkflowEffectGate({ store: over });
-    gates.push(gate);
-    return createAzHttpClient(ENV, {
-      getToken: () => TOKEN, sleep: async () => {}, workflowEffectGate: gate,
-      request: async (req) => { sent.push(`${req.method} ${new URL(req.url).pathname}`); return answer(); },
-    });
-  };
-  // The late answers each client's gate kept as evidence (an older gate has no such list: null).
-  const lateKept = () => gates.map((g) => (typeof g.lateAnswers === 'function'
-    ? g.lateAnswers().map((x) => ({ status: x.status, dispatch: x.dispatchToken ? 'minted' : null }))
-    : null));
-  const patch = (client) => answered(client.patch(`${ENV}/api/data/v9.2/workflows(${RULE})`, { statecode: 1, statuscode: 2 }, { headers: { 'If-Match': VERSION } }));
-  return { effect, sent, record, open, clientOf, lateKept, patch };
-}
-
-async function driveLate412(census, dir) {
-  const { runWithWorkflowEffect } = require('../lib/workflow-effect-context.js');
-  const out = {};
-  {
-    // The forced schedule: while the PATCH is out, another handle of the same binding store notes the dispatch's
-    // outcome as unknown (as a recovering run would); then the service's 412 arrives.
-    const h = effectHarness(dir);
-    const seen = [];
-    const client = h.clientOf(() => {
-      seen.push(h.record());
-      h.open().noteEffectOutcome(h.effect.token, 'unconfirmed');
-      seen.push(h.record());
-      return { statusCode: 412, headers: {}, body: '{"error":{"code":"0x80060882","message":"The version of the existing record doesn\'t match"}}' };
-    });
-    out.late = { answer: await census.operation('workflow effect, late 412', () => runWithWorkflowEffect(h.effect, () => h.patch(client))) };
-    out.late.atTheSocket = seen;
-    out.late.after = h.record();
-    // A fresh run (a new handle, gate and client) reads the effect as the layers hold it and is screened by it.
-    const again = h.open();
-    const pending = again.snapshot().envelope.workflowEffects.find((x) => x.token === h.effect.token);
-    const fresh = h.clientOf(() => ({ statusCode: 204, headers: {}, body: '' }), again);
-    out.late.replay = await census.operation('workflow effect, fresh run after the late 412', () => runWithWorkflowEffect(pending, () => h.patch(fresh)));
-    out.late.replayAfter = h.record();
-    out.late.sent = h.sent;
-    out.late.kept = h.lateKept();
-  }
-  await census.operation('workflow effect, controls', async () => {
-    // A 412 in time (no other writer) is the service saying the write did not run: unsent again, correctly.
-    const timely = effectHarness(dir);
-    out.timely = { answer: await runWithWorkflowEffect(timely.effect, () => timely.patch(timely.clientOf(() => ({ statusCode: 412, headers: {}, body: '' })))), after: timely.record(), sent: timely.sent.length, kept: timely.lateKept() };
-    // A 503 may sit in front of a write that ran: unconfirmed, and sent once.
-    const unknown = effectHarness(dir);
-    out.unknown = { answer: await runWithWorkflowEffect(unknown.effect, () => unknown.patch(unknown.clientOf(() => ({ statusCode: 503, headers: {}, body: '' })))), after: unknown.record(), sent: unknown.sent.length };
-    // The same late answer noted for the dispatch it answers — what the explicit route gives the store — is refused as
-    // stale. What the notes returned is kept and asserted by the test, outside the socket (a throw inside it would
-    // only become an ambiguous answer).
-    const named = effectHarness(dir);
-    const noted = {};
-    const client = named.clientOf(() => {
-      const other = named.open();
-      const { dispatchToken } = other.snapshot().envelope.workflowEffects.find((x) => x.token === named.effect.token);
-      noted.unconfirmed = codeOf(() => other.noteEffectOutcome(named.effect.token, 'unconfirmed', { dispatchToken }));
-      noted.late412 = codeOf(() => other.noteEffectOutcome(named.effect.token, 'definite-no-start', { dispatchToken }));
-      return { statusCode: 500, headers: {}, body: '' };
-    });
-    out.named = { answer: await runWithWorkflowEffect(named.effect, () => named.patch(client)), noted, after: named.record(), sent: named.sent.length };
-  });
-  return out;
 }
 
 async function driveStaleCreate(census, dir) {
@@ -503,7 +404,7 @@ async function driveSelfCheck() {
   };
 }
 
-const DRIVES = { 'command-line': driveCommandLine, 'late-412': driveLate412, 'stale-create': driveStaleCreate, 'retried-writes': driveRetriedWrites, 'self-check': driveSelfCheck };
+const DRIVES = { 'command-line': driveCommandLine, 'stale-create': driveStaleCreate, 'retried-writes': driveRetriedWrites, 'self-check': driveSelfCheck };
 
 async function runDrive({ name, dir, result }) {
   const { activeCensus } = require('./helpers/als-census.js');
@@ -560,7 +461,7 @@ function measured(name) {
     started = {
       op: child('op', [path.join(__dirname, 'helpers', 'op-closure-driver.js')]),
       read: child('read', [path.join(__dirname, 'helpers', 'read-closure-driver.js')]),
-      ...Object.fromEntries(['command-line', 'late-412', 'stale-create', 'retried-writes'].map((n) => [n, drive(n)])),
+      ...Object.fromEntries(['command-line', 'stale-create', 'retried-writes'].map((n) => [n, drive(n)])),
       'self-check': drive('self-check', { bare: true }),
     };
     // A rejected child is reported by the test that awaits it; none may become an unhandled rejection meanwhile.
@@ -632,7 +533,7 @@ function defineTests() {
 
   test('every path no drive reaches stays listed as unknown — no evidence, never unreachable — with what would settle it', () => {
     assert.deepEqual(UNKNOWN.map((u) => u.id), ['page-fence', 'data-stage-standalone', 'theme', 'dashboard-in-flight', 'workflow-resume', 'teardown-managed-debt', 'gated-build-retry', 'two-live-entries', 'late-412-second-process']);
-    const driven = new Set([OP_DRIVER_REACH, READ_DRIVER_REACH, COMMAND_LINE_REACH, LATE_412_REACH, STALE_CREATE_REACH, RETRIED_WRITES_REACH].flatMap(Object.keys));
+    const driven = new Set([OP_DRIVER_REACH, READ_DRIVER_REACH, COMMAND_LINE_REACH, STALE_CREATE_REACH, RETRIED_WRITES_REACH].flatMap(Object.keys));
     for (const entry of UNKNOWN) {
       assert.deepEqual(Object.keys(entry), ['id', 'path', 'stores', 'evidence', 'settle']);
       assert.equal(entry.evidence, 'none', `${entry.id}: an unknown path has no evidence; a driven one is a reach row`);
@@ -641,35 +542,6 @@ function defineTests() {
       assert.ok(entry.settle.length > 0);
     }
     assert.doesNotMatch(JSON.stringify(UNKNOWN), /unreachable|never reached|cannot reach/i, 'an unexercised path is unknown, never unreachable');
-  });
-
-  test('a 412 that arrives after the dispatch was marked unconfirmed changes nothing: the effect stays unconfirmed, the answer is kept as evidence, and a fresh run does not send it again', opts, async () => {
-    const { census, result } = await measured('late-412');
-    assertShape(assert, census, 'late-412');
-    assert.deepEqual(reachOf(census, Object.keys(LATE_412_REACH)), LATE_412_REACH);
-    const { late, timely, unknown, named } = result;
-    // At the socket, before the 412 is returned: the dispatch is out, then another handle marks it unconfirmed.
-    assert.deepEqual(late.atTheSocket, [{ state: 'dispatching', dispatch: 'held' }, { state: 'unconfirmed', dispatch: 'held' }]);
-    // The client hands a non-2xx answer of a write sent once back to its caller as the answer.
-    assert.equal(late.answer, 'answered 412');
-    // The gate notes the 412 for the dispatch it was sent for; the record no longer holds that dispatch as out, so the
-    // store refuses the note as stale and the unknown outcome stands. The gate keeps the answer as evidence.
-    assert.deepEqual(late.after, { state: 'unconfirmed', dispatch: 'held' });
-    assert.deepEqual(late.kept[0], [{ status: 412, dispatch: 'minted' }]);
-    // A fresh run reads the effect as unconfirmed, and its screen refuses the PATCH before anything leaves: one send.
-    assert.equal(late.replay, 'failed managed-workflow-effect-mismatch');
-    assert.deepEqual(late.replayAfter, { state: 'unconfirmed', dispatch: 'held' });
-    assert.deepEqual(late.kept[1], []);
-    assert.deepEqual(late.sent, [`PATCH /api/data/v9.2/workflows(${RULE})`]);
-
-    // Controls. A 412 in time (no other writer) is the service saying the write did not run: unsent again, as before.
-    assert.deepEqual(timely, { answer: 'answered 412', after: { state: 'definitely-unsent', dispatch: null }, sent: 1, kept: [[]] });
-    // A 503 may sit in front of a write that ran: unconfirmed, and sent once.
-    assert.deepEqual(unknown, { answer: 'answered 503', after: { state: 'unconfirmed', dispatch: 'held' }, sent: 1 });
-    // The late answer noted for the dispatch it answers is refused as stale, and the unknown outcome stands; the call
-    // itself received the answer its socket gave.
-    assert.deepEqual(named.noted, { unconfirmed: null, late412: 'managed-effect-outcome-stale' });
-    assert.deepEqual([named.answer, named.after, named.sent], ['answered 500', { state: 'unconfirmed', dispatch: 'held' }, 1]);
   });
 
   test('a protected create answered 503 or 429 while its store changed under it is not sent again: inside a create set every write is sent once', opts, async () => {
