@@ -48,7 +48,7 @@ const { readOrgLanguageCode, readProvisionedLanguages } = require('./dataverse-a
 // The build's retry policy (see the header of retry-policy.js): every halt below says what a run again may do, decided where it is raised, and every failure this engine raises itself is made by
 // refusal() (deterministic) or serviceFailure() (the plugin's words around a failure of the service) — never a bare `new Error`, whose message the build's retry would read.
 const { RETRY, retryPolicyFor, refusal, serviceFailure, serviceCodeOf } = require('./retry-policy.js');
-const { sampleInsertStep, refuseUnresolvedSampleInserts, isBulkInsertUrl } = require('./sample-insert-outcome.js'); // a sample insert is sent again only on proof the first did not run
+const { sampleInsertStep, reuseSeededThisRun, refuseUnresolvedSampleInserts, isBulkInsertUrl } = require('./sample-insert-outcome.js'); // a sample insert is sent again only on proof the first did not run
 // What the run's throttle budget says when it refuses a wait (the words of the build's own halt for it), for the step guard in makeRunner.
 const { waitDoesNotFit } = require('../../engine/transport/throttle-budget.js');
 const { BuildHalt } = require('./build-halt.js');
@@ -3383,7 +3383,7 @@ const countingWrites = (onWrite) => (transport) => {
   }
   return view;
 };
-async function provisionSampleData({ sdk, provision, runner, spec, dataModel, marks = null }) {
+async function provisionSampleData({ sdk, provision, runner, spec, dataModel, marks = null, seeded = null }) {
   const result = { records: {} };
   const { entities, statusReasonValues } = dataModel;
   refuseUnresolvedSampleInserts(marks, topoOrderEntities(spec).filter((e) => sampleRecordsFor(spec, e).length).map((e) => e.schemaName)); // a mark an earlier build left (`marks`, its workspace's) stops this one before any insert
@@ -3394,7 +3394,7 @@ async function provisionSampleData({ sdk, provision, runner, spec, dataModel, ma
   const createdIds = {}; // logical -> ids (accumulator across entities for parent-bind resolution)
   for (const e of topoOrderEntities(spec)) {
     const records = sampleRecordsFor(spec, e);
-    if (!records.length) continue;
+    if (!records.length || reuseSeededThisRun(seeded, { table: e.schemaName, label: `${records.length} record(s) -> ${e.schemaName}`, runner, createdIds, records: result.records })) continue; // a keyless insert an earlier attempt of this build proved is not sent again
     // The SDK reuses each row it finds by the group's key and creates only the rest, but returns both kinds of id alike. So the
     // step seeds through a view of the SDK that counts the writes it sends: one that sent none created nothing. An SDK without
     // views (a test double) is used as it is, and its step reports as it always has. The view shares the SDK's caches and connection
@@ -3423,7 +3423,7 @@ async function provisionSampleData({ sdk, provision, runner, spec, dataModel, ma
       });
 
       // One bulk insert of the rows at `indexes` (their primary names are the maker's words should its answer be lost); the view's count of inserts says whether a failure came after one left.
-      const { insert: seed } = sampleInsertStep(seeder, { table: e.schemaName, matchOn: group.matchOn, marks, warn: (m) => process.stderr.write(m), rowNames: records.map((r) => r && r[e.primaryAttribute.schemaName]), bulkSends: () => (seeder !== sdk ? bulkSends : null) });
+      const { insert: seed } = sampleInsertStep(seeder, { table: e.schemaName, matchOn: group.matchOn, marks, warn: (m) => process.stderr.write(m), rowNames: records.map((r) => r && r[e.primaryAttribute.schemaName]), bulkSends: () => (seeder !== sdk ? bulkSends : null), seeded, ids: () => createdIds[e.schemaName.toLowerCase()] });
       if (waves.length === 1) {
         const { createdIds: made } = await seed(group, { entitySetFor, createdIds }, waves[0]);
         Object.assign(createdIds, made);

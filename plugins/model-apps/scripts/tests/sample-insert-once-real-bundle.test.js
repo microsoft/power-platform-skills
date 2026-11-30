@@ -12,7 +12,8 @@
 //   1. every answer that does not prove the insert did not run — a SQL timeout, a 500, a gateway's 504, a reset after the send, and a
 //      200 without the ids of the rows — stops the build with the unknown-outcome code and words, after ONE insert on the wire;
 //   2. that stop leaves a mark in the workspace, and a later build there inserts nothing until the maker has checked and removed it;
-//   3. a failure that proves the insert never left still lets the build's retry run it, once, as before.
+//   3. a failure that proves the insert never left still lets the build's retry run it, once, as before;
+//   4. an insert that SUCCEEDED is not sent again when a later phase fails and the build's retry runs every phase again.
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -54,13 +55,15 @@ const ANSWERS = {
   'a 200 without the ids': { ran: true, answer: () => json(200, {}) },
 };
 
-// A fake environment whose first `failFirst` bulk inserts end as `cut` says; every other request is the fake's own. `wire` is every
-// insert that reached the transport.
-function environment({ cut, failFirst = 1, until } = {}) {
+// A fake environment whose first `failFirst` bulk inserts end as `cut` says; every other request is the fake's own. `inserts` is every
+// insert that reached the transport. `later`: a request after the first insert that fails, `{ pick(req), answer() }`, until the build's
+// own retry loop has started to wait for its next run of the phases.
+function environment({ cut, failFirst = 1, until, later } = {}) {
   const org = createLifecycleOrg();
   const inserts = [];
   const attempts = [];
   const request = async (req) => {
+    if (later && inserts.length && !attempts.length && later.pick(req)) return later.answer();
     if (!isInsert(req)) return org.request(req);
     inserts.push(req);
     const failing = cut && (until ? !until() : inserts.length <= failFirst);
@@ -137,6 +140,21 @@ test('a failure that proves the insert never left is still run again by the buil
   assert.ok(env.attempts.length >= 1, 'after the build ran its phases again');
   assert.strictEqual(env.notes(), 2, 'one copy of the rows');
   assert.deepStrictEqual(marks(env), [], 'no mark is left');
+});
+
+test('an insert that succeeded is not sent again when a later phase fails and the build runs every phase again', async () => {
+  // The views phase's first read, answered with the SQL timeout the build's retry rides out, again and again until the HTTP client gives up
+  // and the build's own loop runs the whole build again. Before, that run inserted the keyless rows a second time: a successful build, two
+  // copies. The insert was proved to have run (every id came back), so this run of the build remembers it and the next run of the phases skips it.
+  const viewsRead = { pick: (req) => req.method === 'GET' && /\/savedqueries$/.test(new URL(req.url).pathname), answer: () => json(500, { error: { code: '0x80044151', message: 'SQL timeout expired.' } }) };
+  const env = environment({ later: viewsRead });
+  const outcome = await env.harness.build(keylessSpec(), { verify: false });
+  assert.strictEqual(outcome.result.ok, true, JSON.stringify(outcome.result.errors));
+  assert.ok(env.attempts.length >= 1, 'the build ran its phases again');
+  assert.strictEqual(env.inserts.length, 1, 'one insert on the wire');
+  assert.strictEqual(env.notes(), 2, 'one copy of the rows');
+  assert.ok(outcome.log.some((line) => /contoso_note/.test(line) && /already inserted by an earlier run of this build/.test(line)), `the skip is said: ${outcome.log.join('\n')}`);
+  assert.deepStrictEqual(marks(env), [], 'and no mark is left');
 });
 
 test('a build whose sample rows are written in one answer sends exactly one insert and leaves no mark', async () => {

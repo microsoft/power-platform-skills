@@ -7377,7 +7377,9 @@ async function sampleDataPhase(callInputs, attemptState) {
     // stops on, or crashes after, an insert it cannot prove did or did not run leaves the mark, and the next build there inserts no rows.
     // A caller that names neither a workspace nor an app folder (a test double) has none, and keeps no mark rather than one in the working directory.
     const marks = apply && opts.env && (opts.workspaceDir || opts.appDir) ? sampleInsertMarks(applyWorkspaceOf(opts), opts.env) : null;
-    const sd = await provisionSampleData({ sdk, provision, runner, spec, dataModel: attemptState.dataModel, marks });
+    // The keyless inserts an earlier attempt of this invocation proved (build-model-app.js seededSamples): the whole-run retry does not send them again.
+    const seeded = opts.seededSamples instanceof Map ? { done: opts.seededSamples, environment: opts.env || '' } : null;
+    const sd = await provisionSampleData({ sdk, provision, runner, spec, dataModel: attemptState.dataModel, marks, seeded });
     Object.assign(result.created.records, sd.records);
   }
 }

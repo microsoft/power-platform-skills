@@ -122,11 +122,25 @@ function sampleInsertPartial(error, { table, names, mark }) {
     + `and they have no key a re-run can match them by, so the build stops here. Open the ${table} table in the environment and delete the ${names.length} sample row(s) of this step that were written.${keep}`, { code: SAMPLE_DATA_OUTCOME_UNKNOWN, cause: error });
 }
 
+// The keyless sample inserts this invocation of the build PROVED ran (every id came back), kept by the process that owns the build's
+// whole-run retry (build-model-app.js `seededSamples`, handed to every attempt as `{ done, environment }`): that retry runs every phase
+// again, and a keyless insert sent again writes a second copy. Keyed by environment and table; the value reads the ids the attempt that
+// inserted them made, which a later table's rows bind to. It lives as long as the invocation, so a fresh build is not changed by it.
+const seededKey = (seeded, table) => JSON.stringify([seeded.environment, String(table).toLowerCase()]);
+function reuseSeededThisRun(seeded, { table, label, runner, createdIds, records }) {
+  const ids = seeded && seeded.done.get(seededKey(seeded, table));
+  if (!ids) return false;
+  createdIds[String(table).toLowerCase()] = records[table] = ids();
+  runner.skip('sample-data', `${label} (already inserted by an earlier run of this build, which then stopped on a later step and ran again: not inserted again)`);
+  return true;
+}
+
 // One sample-data step's inserts of one table: `insert(seedGroup, options, indexes)` sends one bulk insert (the SDK's seedRecordGraph); a
 // self-referencing table sends one per wave, and the waves split its rows, so the step has ended once every row was inserted. `bulkSends()`
 // is how many inserts the seeder's counting view has seen leave (null when there is no view: the failure itself then says whether it is the
-// insert's). A keyless group (no `matchOn`) is marked through `marks` before its first insert.
-function sampleInsertStep(seeder, { table, matchOn, rowNames, marks = null, bulkSends = () => null, warn = () => {} }) {
+// insert's). A keyless group (no `matchOn`) is marked through `marks` before its first insert, and once every row is in, kept in `seeded`
+// with `ids` (a reader of the ids the step made) so a later run of the phases in this invocation does not insert it again.
+function sampleInsertStep(seeder, { table, matchOn, rowNames, marks = null, bulkSends = () => null, warn = () => {}, seeded = null, ids = null }) {
   let mark = null;
   let inserted = 0;
   async function insert(seedGroup, options, indexes) {
@@ -146,10 +160,14 @@ function sampleInsertStep(seeder, { table, matchOn, rowNames, marks = null, bulk
       throw err;
     }
     inserted += indexes.length;
-    if (inserted >= rowNames.length) { clearMark(marks, mark, table, warn); mark = null; }
+    if (inserted >= rowNames.length) {
+      clearMark(marks, mark, table, warn);
+      mark = null;
+      if (!matchOn && seeded && ids) seeded.done.set(seededKey(seeded, table), ids);
+    }
     return out;
   }
   return { insert };
 }
 
-module.exports = { sampleInsertStep, refuseUnresolvedSampleInserts, bulkInsertOutcomeUnknown, isBulkInsertUrl, SAMPLE_DATA_OUTCOME_UNKNOWN };
+module.exports = { sampleInsertStep, reuseSeededThisRun, refuseUnresolvedSampleInserts, bulkInsertOutcomeUnknown, isBulkInsertUrl, SAMPLE_DATA_OUTCOME_UNKNOWN };
