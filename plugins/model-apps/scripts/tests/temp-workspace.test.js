@@ -2590,6 +2590,23 @@ test('strict: a plugin\'s folder that cannot be used, or a record that cannot be
   assert.deepStrictEqual(fs.readdirSync(workspaceParent(deps)), [], 'neither the folder nor the record beside it is left');
 });
 
+// Two commands at once: on POSIX nothing holds the plugin's folder while a strict make writes the record beside its workspace, so another process that ends with nothing in
+// the folder removes it (prune) in that moment. Stood in for here by removing the folder just before the first write into it: the make must start again, as for every other ENOENT.
+test('strict: the plugin\'s folder removed by another process just before the record beside the workspace is written is made again, and the workspace is made', (t) => {
+  const { deps } = tempRoot(t);
+  const parent = workspaceParent(deps);
+  let pruned = 0;
+  const racing = { ...fs, writeFileSync(file, ...rest) {
+    if (pruned === 0 && String(file).includes(`${REMOVING_SUFFIX}.`)) { pruned += 1; fs.rmSync(parent, { recursive: true, force: true }); }
+    return fs.writeFileSync(file, ...rest);
+  } };
+  const dir = makeTempWorkspace('model-app-storage-', { ...deps, strict: true, fs: racing });
+  assert.strictEqual(pruned, 1, 'the folder was taken away once, mid-make');
+  assert.strictEqual(path.dirname(dir), parent);
+  assert.deepStrictEqual([entriesOf(dir), entriesOf(parent)], [[OWNER_FILE], [path.basename(dir)]]);
+  removeTempWorkspace(dir);
+});
+
 // Make a strict workspace in a child process that is killed — SIGKILL, so nothing of its own runs — just after `step`.
 function killedAt(root, step) {
   const lib = path.join(__dirname, '..', 'lib', 'temp-workspace.js');

@@ -825,7 +825,7 @@ function allocateRecorded(start, stamp, deps) {
       try { removePartialWorkspace(made, deps); } catch (left) { partial = left.partial; }
       if (partial.length) throw Object.assign(new Error(`makeTempWorkspace: ${dir} could not be made and recorded, nor all of what was made for it removed`), { code: 'ENORECORD', cause: e, partial });
       if (step === 'folder' && e && e.code === 'EEXIST') continue;
-      if (step === 'folder') throw e;
+      if (step === 'folder' || (step === 'aside' && e && e.code === 'ENOENT')) throw e; // ENOENT on the first write: another process that ended with nothing in the plugin's folder removed it (prune; on POSIX no hold keeps it) — nothing was made, and makeTempWorkspace starts again, as for that ENOENT at every other step
       throw Object.assign(new Error(`makeTempWorkspace: ${step === 'aside' ? 'the record beside' : 'the owner record of'} ${dir} could not be written; no workspace was made`), { code: 'ENORECORD', cause: e });
     }
   }
