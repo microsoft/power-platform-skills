@@ -2434,13 +2434,13 @@ test('planTeardown orders persona roles AFTER forms and before the data model', 
 
 test('role handler resolves ONLY SDK-authored (marker) unmanaged roles — never a foreign same-name role', async () => {
   const rows = [
-    { roleid: 'r1', name: 'Agent', description: SDK_ROLE_MARKER, ismanaged: false }, // ours → delete
-    { roleid: 'r2', name: 'Agent', description: 'hand-built by an admin', ismanaged: false }, // foreign → skip (SEC-1)
-    { roleid: 'r3', name: 'Agent', description: SDK_ROLE_MARKER, ismanaged: true }, // managed → skip
+    { roleid: '6f3c1b2a-0000-4000-8000-0000000000b1', name: 'Agent', description: SDK_ROLE_MARKER, ismanaged: false }, // ours → delete
+    { roleid: '6f3c1b2a-0000-4000-8000-0000000000b2', name: 'Agent', description: 'hand-built by an admin', ismanaged: false }, // foreign → skip (SEC-1)
+    { roleid: '6f3c1b2a-0000-4000-8000-0000000000b3', name: 'Agent', description: SDK_ROLE_MARKER, ismanaged: true }, // managed → skip
   ];
   const sdk = { queryRecords: async (entity) => (entity === 'businessunit' ? [{ businessunitid: '00000000-0000-0000-0000-000000000001' }] : entity === 'appmodule' ? [] : rows), deleteSecurityRole: async () => {} };
   const items = await KIND_HANDLERS.role.resolve(sdk, { name: 'Agent' });
-  assert.deepStrictEqual(items, [{ id: 'r1', name: 'Agent' }]);
+  assert.deepStrictEqual(items, [{ id: '6f3c1b2a-0000-4000-8000-0000000000b1', name: 'Agent' }]);
 });
 
 test('role handler SKIPS a role still associated with another app (never breaks a shared persona role)', async () => {
@@ -2485,12 +2485,13 @@ test('role handler scopes the role query to the resolved root business unit (pre
     queryRecords: async (entity, opts) => {
       queries.push({ entity, filter: opts.filter });
       if (entity === 'businessunit') return [{ businessunitid: BU }]; // root BU (no explicit persona BU)
-      return [{ roleid: 'r1', name: 'Agent', description: SDK_ROLE_MARKER, ismanaged: false }];
+      if (entity === 'appmodule') return []; // no app still uses it
+      return [{ roleid: '6f3c1b2a-0000-4000-8000-0000000000b1', name: 'Agent', description: SDK_ROLE_MARKER, ismanaged: false }];
     },
     deleteSecurityRole: async () => {},
   };
   const items = await KIND_HANDLERS.role.resolve(sdk, { name: 'Agent' });
-  assert.deepStrictEqual(items, [{ id: 'r1', name: 'Agent' }]);
+  assert.deepStrictEqual(items, [{ id: '6f3c1b2a-0000-4000-8000-0000000000b1', name: 'Agent' }]);
   const roleQ = queries.find((q) => q.entity === 'role');
   assert.ok(roleQ.filter.includes(`_businessunitid_value eq ${BU}`), `role query must be BU-scoped: ${roleQ.filter}`);
 });
@@ -2499,7 +2500,7 @@ test('role handler uses an explicit persona businessUnitId (no root-BU lookup ne
   const BU = '00000000-0000-0000-0000-0000000000ab';
   const queries = [];
   const sdk = {
-    queryRecords: async (entity, opts) => { queries.push({ entity, filter: opts.filter }); return entity === 'role' ? [{ roleid: 'r1', description: SDK_ROLE_MARKER, ismanaged: false }] : []; },
+    queryRecords: async (entity, opts) => { queries.push({ entity, filter: opts.filter }); return entity === 'role' ? [{ roleid: '6f3c1b2a-0000-4000-8000-0000000000b1', description: SDK_ROLE_MARKER, ismanaged: false }] : []; },
     deleteSecurityRole: async () => {},
   };
   await KIND_HANDLERS.role.resolve(sdk, { name: 'Agent', businessUnitId: BU });
@@ -3293,14 +3294,10 @@ test('#587 an app that is genuinely absent is still tolerated as already deleted
   assert.strictEqual(base.db.tables.size, 0, 'and its dependents are still torn down');
 });
 
-// The OTHER branch of the same resolver, pinned so it is not "fixed" later without being thought
-// through. A roleid that is not a GUID skips the association query entirely — deliberately:
-// FORM_GUID_RE is an injection guard on the OData filter, not an existence check. Every Dataverse
-// roleid is an Edm.Guid, so an id failing it never came from the platform and has no app
-// association to protect.
-// Making it fail closed was considered and rejected: no real row benefits, and role ownership would
-// start depending on id formatting.
-test('#587 a non-GUID role id still resolves — the GUID test is an injection guard, not a safety check', async () => {
+// A roleid that is not a GUID is a row the inventory did not answer whole: every Dataverse roleid is an Edm.Guid. Both teardown
+// routes read the role inventory by one rule (delete-outcomes.js settleRoleRows), and the guarded route never could act on such an
+// id, so this route stops on it too rather than deleting a role it could not have checked for an app association.
+test('#587 a non-GUID role id stops the role step, as a malformed inventory row does on the guarded route', async () => {
   const sdk = {
     deleteSecurityRole: async () => {},
     queryRecords: async (set) => {
@@ -3309,8 +3306,7 @@ test('#587 a non-GUID role id still resolves — the GUID test is an injection g
       return [];
     },
   };
-  assert.deepStrictEqual(await KIND_HANDLERS.role.resolve(sdk, { name: 'Dispatcher' }),
-    [{ id: 'r1', name: 'Dispatcher' }]);
+  await assert.rejects(KIND_HANDLERS.role.resolve(sdk, { name: 'Dispatcher' }), (error) => error.failClosed === true && /could not be read whole/.test(error.message));
 });
 
 // The only active Main form of a table the build created: the platform refuses the explicit form delete (HTTP 400, "You must have at least one active

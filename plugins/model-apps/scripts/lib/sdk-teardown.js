@@ -64,7 +64,7 @@
 
 const { serviceCodeOf, answeredErrorOf } = require('./retry-policy.js');
 const { FOREIGN_BAR_REASON } = require('../../engine/features/commands/bar-scope.js');
-const { guardedDeleteStep, guardedListing, guardedRoleListing, roleInventoryProblem, roleUseOf, refusalParts, keptRowsError, resolveUnprovenError, stepFailedError, stoppedLabel } = require('../../engine/teardown/delete-outcomes.js');
+const { guardedDeleteStep, guardedListing, guardedRoleListing, settleRoleRows, roleInventoryProblem, roleUseOf, refusalParts, keptRowsError, resolveUnprovenError, stepFailedError, stoppedLabel } = require('../../engine/teardown/delete-outcomes.js');
 const runGuard = require('../../engine/teardown/run-guard.js');
 const { canBatchResetDefaultViewPublishes, recordDeferredResetPublish, settleDeferredResetPublishes, warnStoppedResetPublishes } = require('../../engine/teardown/reset-publishes.js');
 const { partialEnrichment } = require('../../engine/features/views/default-view-enrichment.js');
@@ -73,7 +73,7 @@ const { resolveExistingFormId } = require('../../engine/features/forms/form-look
 const { resolveRoleBusinessUnit, roleBuClause } = require('../../engine/features/security/role-lookup.js');
 const { bpfFilter } = require('./bpf-def.js');
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
-const { SDK_ROLE_MARKER, FORM_GUID_RE } = require('../../engine/contract/app-spec.js');
+const { SDK_ROLE_MARKER } = require('../../engine/contract/app-spec.js');
 const { savedPageRows } = require('../../engine/features/app/app-components.js');
 const { isRestrictedSolution } = require('../../engine/features/solution/system-solutions.js');
 const { readSystemFormRootPresence } = require('../../engine/features/forms/systemform-published.js');
@@ -537,32 +537,25 @@ const KIND_HANDLERS = {
       // was inconsistent with this same function, where a failure to resolve the business unit already
       // returns [] and deletes nothing. Costs are asymmetric: retaining a role an operator can delete by
       // hand, versus silently stripping permissions from a DIFFERENT app that shares the persona.
-      if (roleInventoryProblem(rows)) return []; // read before the filter below copies the array and drops the SDK's report
-      const owned = [...new Map(rows.filter((r) => r && r.ismanaged !== true && (r.description || '') === SDK_ROLE_MARKER && r.roleid).map((r) => [String(r.roleid).toLowerCase(), r])).values()];
+      if (roleInventoryProblem(rows)) return []; // read before anything copies the array and drops the SDK's report
+      // Every row read whole before any is selected, and each role settled once by its id (delete-outcomes.js settleRoleRows, the guarded
+      // route's rule too): a malformed row throws — the step stops, as the guarded one does — and a role the scan answered owned on one
+      // page and managed or unmarked on another is in neither list here: not deleted. Its association is then read once.
+      const { owned } = settleRoleRows(rows, SDK_ROLE_MARKER);
       const kept = [];
-      for (const r of owned) {
-        const id = String(r.roleid);
+      for (const id of owned) {
         // Starts FALSE: a role is deletable only once the check has actually PROVED no app still
         // references it. Every path that cannot produce that proof leaves it false.
         let provedUnused = false;
-        if (FORM_GUID_RE.test(id)) {
-          try {
-            // OData `any()` over the appmodule<->role N:N (live-verified). id is a Dataverse GUID (Edm.Guid,
-            // unquoted) validated above, so interpolation is injection-safe.
-            // Zero associations prove the role unused only on a complete answer (delete-outcomes.js roleUseOf, the guarded route's rule too).
-            provedUnused = roleUseOf(await sdk.queryRecords('appmodule', { select: ['appmoduleid'], filter: `appmoduleroles_association/any(x:x/roleid eq ${id})`, top: 1 })) === 'unused';
-          } catch {
-            // Unreadable association (403, transient 5xx, an old bundle): treat exactly like "still in
-            // use". We did not learn that it is unused, so we have not earned the right to delete it.
-            provedUnused = false;
-          }
-        } else {
-          // FORM_GUID_RE is an INJECTION guard on the OData filter, not an existence check. Every
-          // Dataverse `roleid` is an Edm.Guid, so an id that fails it did not come from the platform;
-          // it has no app association to protect, and `deleteSecurityRole` would reject it anyway.
-          // Treating it as a FAILED check was considered and rejected: it adds no safety on any real
-          // row while making ownership resolution depend on id formatting.
-          provedUnused = true;
+        try {
+          // OData `any()` over the appmodule<->role N:N (live-verified). id is a Dataverse GUID (Edm.Guid,
+          // unquoted) that settleRoleRows validated, so interpolation is injection-safe.
+          // Zero associations prove the role unused only on a complete answer (delete-outcomes.js roleUseOf, the guarded route's rule too).
+          provedUnused = roleUseOf(await sdk.queryRecords('appmodule', { select: ['appmoduleid'], filter: `appmoduleroles_association/any(x:x/roleid eq ${id})`, top: 1 })) === 'unused';
+        } catch {
+          // Unreadable association (403, transient 5xx, an old bundle): treat exactly like "still in
+          // use". We did not learn that it is unused, so we have not earned the right to delete it.
+          provedUnused = false;
         }
         if (provedUnused) kept.push({ id, name: target.name });
       }

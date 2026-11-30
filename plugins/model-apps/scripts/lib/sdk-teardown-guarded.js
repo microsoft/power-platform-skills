@@ -7,6 +7,7 @@ const { FORM_GUID_RE } = require('../../engine/contract/app-spec.js');
 const { errMsg } = require('../../engine/support/err-msg.js');
 const { restoreStockMainForm } = require('../../engine/teardown/stock-main-form.js');
 const { collectionRows } = require('../../engine/features/app/app-components.js');
+const { hasMoreOf } = require('../../engine/support/query-completeness.js');
 
 /** @param {{ isNotFound: (err: unknown) => boolean, isLastMainFormRefusal: (err: unknown) => boolean }} helpers */
 function guardedHandlers({ isNotFound, isLastMainFormRefusal }) {
@@ -113,10 +114,13 @@ function guardedHandlers({ isNotFound, isLastMainFormRefusal }) {
       // role already gone — so an answer is no receipt, and the role is proven gone by an exact read of its id (`absent`).
       del: (sdk, item) => sdk.deleteSecurityRole(item.id),
       trustWords: true,
+      // The read goes on to the end (paginate): the platform can answer an empty first page that names a next one, and that page alone
+      // proves nothing. An answer the SDK still says is cut short (its non-enumerable `hasMore: true`, query-completeness.js) is no proof
+      // either — the role stays unresolved, never absent.
       async confirmAbsent(sdk, item) {
         if (!FORM_GUID_RE.test(String(item.id))) return false;
-        const rows = await sdk.queryRecords('role', { select: ['roleid'], filter: `roleid eq ${item.id}`, top: 1 });
-        return Array.isArray(rows) && rows.length === 0;
+        const rows = await sdk.queryRecords('role', { select: ['roleid'], filter: `roleid eq ${item.id}`, paginate: true });
+        return Array.isArray(rows) && rows.length === 0 && hasMoreOf(rows) !== true;
       },
     },
   };

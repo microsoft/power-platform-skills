@@ -247,7 +247,8 @@ test('a guarded role listing reads every row whole: a missing field, a non-GUID 
     await assert.rejects(list([roleRow(over)]), /could not be read whole/, JSON.stringify(over));
   }
   for (const apps of [async () => ({}), async () => null, async () => { throw forbidden(); }, async () => [{}], async () => [null], async () => [{ appmoduleid: 'x' }]]) await assert.rejects(list([roleRow()], apps), /could not be read|prvDeleteSavedQuery/);
-  const kept = await list([roleRow({ ismanaged: true }), roleRow({ description: null }), roleRow({ description: 'hand-made' }), roleRow()], async () => [{ appmoduleid: '6f3c1b2a-0000-4000-8000-00000000a991' }]);
+  const ids = ['a01', 'a02', 'a03', 'a04'].map((n) => `6f3c1b2a-0000-4000-8000-000000000${n}`);
+  const kept = await list([roleRow({ roleid: ids[0], ismanaged: true }), roleRow({ roleid: ids[1], description: null }), roleRow({ roleid: ids[2], description: 'hand-made' }), roleRow({ roleid: ids[3] })], async () => [{ appmoduleid: '6f3c1b2a-0000-4000-8000-00000000a991' }]);
   assert.deepStrictEqual(kept.items, []);
   assert.deepStrictEqual(kept.kept.map((k) => k.reason), [`not this tooling's: ${CAUSES.managed.words}`, `not this tooling's: ${CAUSES['no-marker'].words}`, `not this tooling's: ${CAUSES['no-marker'].words}`, `not this tooling's: ${CAUSES.shared.words}`]);
 });
@@ -279,12 +280,13 @@ test('a guarded role resolve fails closed: an unreadable business unit, role rea
 // answer, the role inventory is read to its end, and an inventory that is not complete deletes nothing.
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const ROLE_2 = '6f3c1b2a-0000-4000-8000-00000000c002';
-async function realRoleResolve({ roles, apps }, guarded) {
+// Runs `use(sdk)` on a real-bundle SDK whose fake service answers `sets` (see below); a throw is answered as { threw: message }.
+async function withRealSdk(sets, use) {
   const { withThrowawaySdk } = require('../lib/throwaway-sdk.js');
   const { createAzHttpClient } = require('../lib/sdk-http-client.js');
   const sent = [];
   // Each entity set answers its pages in turn; a page is addressed by `$skiptoken=pN` in the next link the previous one named.
-  const sets = { businessunits: [{ value: [{ businessunitid: '6f3c1b2a-0000-4000-8000-00000000b0b0', parentbusinessunitid: null }] }], roles, appmodules: apps };
+  sets = { businessunits: [{ value: [{ businessunitid: '6f3c1b2a-0000-4000-8000-00000000b0b0', parentbusinessunitid: null }] }], ...sets };
   const request = async ({ url, method }) => {
     const u = decodeURIComponent(url);
     sent.push(`${method} ${u}`);
@@ -295,11 +297,14 @@ async function realRoleResolve({ roles, apps }, guarded) {
     return { statusCode: 200, headers: {}, body: JSON.stringify(sets[set][page ? Number(page[1]) : 0]) };
   };
   const client = createAzHttpClient(ORIGIN, { getToken: () => 'x'.repeat(48), request, sleep: async () => {} });
-  const handler = guarded ? { ...KIND_HANDLERS.role, guarded: true } : KIND_HANDLERS.role;
   const answer = await withThrowawaySdk({ env: ORIGIN, httpClient: client, prefix: 'teardown-role-evidence-test-' }, async (make) => {
-    try { return await handler.resolve(make(), { name: 'Clerk' }); } catch (e) { return { threw: e.message }; }
+    try { return await use(make()); } catch (e) { return { threw: e.message }; }
   });
   return { answer, sent };
+}
+async function realRoleResolve({ roles, apps }, guarded) {
+  const handler = guarded ? { ...KIND_HANDLERS.role, guarded: true } : KIND_HANDLERS.role;
+  return withRealSdk({ roles, appmodules: apps }, (sdk) => handler.resolve(sdk, { name: 'Clerk' }));
 }
 const nextLink = (set, n) => `${ORIGIN}/api/data/v9.0/${set}?$skiptoken=p${n}`;
 
@@ -331,6 +336,46 @@ test('the role inventory is read to its end, with no hard top, on both routes; a
   };
   await assert.rejects({ ...KIND_HANDLERS.role, guarded: true }.resolve(sdk, { name: 'Clerk' }), /more roles/);
   assert.deepStrictEqual(await KIND_HANDLERS.role.resolve(sdk, { name: 'Clerk' }), []);
+});
+
+// Every row of the role inventory is read whole before any is selected, and a role is judged once, by its id, on both routes: the same
+// id answered marked on one page and unmarked on another, or not as a managed role on one and a managed one on another, is evidence that
+// disagrees with itself — kept, never also listed for deletion; its association is read once; a malformed row stops both routes alike.
+const twoPages = (first, second) => [{ value: first, '@odata.nextLink': nextLink('roles', 1) }, { value: second }];
+test('a role the paged inventory answers with conflicting evidence is kept on both routes, never also listed for deletion', async () => {
+  for (const [what, roles] of [
+    ['marked, then unmarked', twoPages([roleRow()], [roleRow({ description: null })])],
+    ['unmarked, then marked', twoPages([roleRow({ description: 'hand-made' })], [roleRow()])],
+    ['unmanaged, then managed', twoPages([roleRow()], [roleRow({ ismanaged: true })])],
+    ['marked, then unmarked under another casing of its id', twoPages([roleRow()], [roleRow({ roleid: ROLE_ID.toUpperCase(), description: null })])],
+  ]) {
+    const guarded = await realRoleResolve({ roles, apps: [{ value: [] }] }, true);
+    assert.match(String(guarded.answer.threw), /different evidence/, `guarded, ${what}: the step is unresolved`);
+    assert.deepStrictEqual((await realRoleResolve({ roles, apps: [{ value: [] }] }, false)).answer, [], `unguarded, ${what}: the role is not deleted`);
+  }
+  // Two other roles beside the conflicting one: each still settles on its own evidence (the unguarded route).
+  const third = '6f3c1b2a-0000-4000-8000-00000000c003';
+  const mixed = twoPages([roleRow(), roleRow({ roleid: ROLE_2 })], [roleRow({ description: null }), roleRow({ roleid: third, ismanaged: true })]);
+  assert.deepStrictEqual((await realRoleResolve({ roles: mixed, apps: [{ value: [] }] }, false)).answer, [{ id: ROLE_2, name: 'Clerk' }]);
+});
+
+test('a role the paged inventory repeats is judged once, by one association read, on both routes', async () => {
+  const roles = twoPages([roleRow()], [roleRow({ roleid: ROLE_ID.toUpperCase() })]);
+  for (const guarded of [true, false]) {
+    const { answer, sent } = await realRoleResolve({ roles, apps: [{ value: [] }] }, guarded);
+    assert.deepStrictEqual(guarded ? answer : { items: answer, kept: [] }, { items: [{ id: ROLE_ID, name: 'Clerk' }], kept: [] }, `guarded ${guarded}`);
+    assert.strictEqual(sent.filter((s) => /\/appmodules\?/.test(s)).length, 1, `guarded ${guarded}: one association read for the role`);
+  }
+});
+
+test('a malformed row anywhere in the paged role inventory stops both routes the same way, before any role is selected', async () => {
+  for (const [what, bad] of [['null', null], ['no id', { name: 'Clerk', description: SDK_ROLE_MARKER, ismanaged: false }], ['no managed state', { roleid: ROLE_2, name: 'Clerk', description: SDK_ROLE_MARKER }], ['an id that is no GUID', roleRow({ roleid: 'r-2' })]]) {
+    for (const guarded of [true, false]) {
+      const { answer, sent } = await realRoleResolve({ roles: twoPages([roleRow()], [bad]), apps: [{ value: [] }] }, guarded);
+      assert.match(String(answer.threw), /could not be read whole/, `${what}, guarded ${guarded}`);
+      assert.ok(!sent.some((s) => /\/appmodules\?/.test(s)), `${what}, guarded ${guarded}: no role was judged before every row was read`);
+    }
+  }
 });
 
 // --- words ------------------------------------------------------------------------------------------------------------------------
@@ -883,6 +928,19 @@ test('a guarded role is not fetched: the SDK reads it itself, its refusals are r
   assert.deepStrictEqual((await deleteStep(still.sdk, still.handlers.role, [{ id: ROLE_ID }])).skipped, [{ id: ROLE_ID, reason: 'unresolved', cause: 'receipt-unproven' }]);
   const foreign = heldSdk({ del: [sdkError('INVALID_ARGUMENT', ROLE.foreign)] });
   assert.deepStrictEqual((await deleteStep(foreign.sdk, foreign.handlers.role, [{ id: ROLE_ID }])).skipped.map((s) => [s.reason, s.cause]), [['foreign', 'managed-or-foreign']]);
+});
+
+// The exact-id read that proves an answered role delete is proof only when its answer is complete: an empty page that names a next page
+// (the SDK's non-enumerable `hasMore: true`) says nothing of the page it did not read, so the role is unresolved, not absent.
+test('an answered role delete is absent only on a complete, empty read of its id: an empty page that names a next page is unresolved', async () => {
+  const cut = heldSdk({ del: [undefined], rows: Object.defineProperty([], 'hasMore', { value: true, enumerable: false }) });
+  const out = await deleteStep(cut.sdk, cut.handlers.role, [{ id: ROLE_ID }]);
+  assert.deepStrictEqual([out.absentIds, out.skipped], [[], [{ id: ROLE_ID, reason: 'unresolved', cause: 'receipt-unproven' }]]);
+  // On the real bundle: the read of the id goes on to the page the first one names, and only an empty end proves the role gone.
+  const confirm = (sdk) => teardownHandlers(sdk, { guarded: true }).role.confirmAbsent(sdk, { id: ROLE_ID });
+  const emptyThenNext = (last) => ({ roles: [{ value: [], '@odata.nextLink': nextLink('roles', 1) }, { value: last }] });
+  assert.strictEqual((await withRealSdk(emptyThenNext([{ roleid: ROLE_ID }]), confirm)).answer, false, 'the role is on the next page');
+  assert.strictEqual((await withRealSdk(emptyThenNext([]), confirm)).answer, true, 'control: the read ends empty');
 });
 
 // The bundle the plugin loads (sdk-bundle.js): today's carries no guarded deletes and keeps today's table; the newer one (the lane,
