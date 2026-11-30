@@ -516,7 +516,8 @@ gap('a final outcome does not stop the other in-flight workers, the outer retry,
     const push = mock.pushArtifact;
     mock.pushArtifact = async (type, ...rest) => { if (type === 'form') throw unknown; return push.call(mock, type, ...rest); };
   } });
-  assert.deepEqual([out.halt.code, out.halt.retry], ['PUSH_OUTCOME_UNKNOWN', RETRY.NEVER]);
+  // The form create's own stop (lib/push-outcome.js unansweredCreateHalt reads the SDK's error beneath the adapter's), never sent again.
+  assert.deepEqual([out.halt.code, out.halt.retry], ['ARTIFACT_CREATE_OUTCOME_UNKNOWN', RETRY.NEVER]);
   assert.ok(out.halt.owedPublishes.some((t) => t[1] === 'defview-cnt_project'), 'today: the halt owes the publish of the unknown form\u2019s table (wrong)');
   assert.deepEqual(barrier.withheld(), [], 'today: nothing holds that table (wrong)');
 });
