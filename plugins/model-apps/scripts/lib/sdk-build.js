@@ -153,7 +153,7 @@ const { isRestrictedSolution } = require('../../engine/features/solution/system-
 const { tableRefs, pinAppTables, publishAppComponents, resolveMainForms, appComponentsFor, applyAppMainForms, explainAppPushWarnings, savedPageRows,
   declaredAppPins, pinDeclaredArtifacts, createdViewIds } = require('./app-components.js');
 const { pinIntentOf, pinWarningOf, reconcileUnconfirmedPin } = require('./app-pin-recovery.js');
-const { createAppPublication } = require('./app-publication-policy.js');
+const { createAppPublication, noteAppPublishLock } = require('./app-publication-policy.js');
 const { appWriteTables, appPushTables, preAppTables, publishTablesXml, readSavedNotPublished, describeSavedNotPublished, readAppFormChartTables, describePreAppRefusal, describeUnreadAppComponents } = require('./table-publish.js');
 const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
 const { uniqueKeys } = require('../../engine/support/unique-keys.js');
@@ -172,7 +172,7 @@ const { isAppTextMap, appTextKind, localizedAppText } = require('../../engine/tr
 // service's words, never a message that quotes what the maker named. tests/halt-retry-policy.test.js enumerates the halts in this file and holds each to a table.
 const { securedBeforeSeed, planFieldSecurity, applyFieldSecurity, assignFieldSecurity } = require('./field-security.js');
 const { declaredTableFlags } = require('../../engine/features/tables/schema-feature-contract.js');
-const { RETRY, isTransientStatus, judgeFailure, retryPolicyFor, retryFrom, refusal, serviceFailure, withCause, markFreshTable, isFreshTableReadLag, freshTableLagAnswer, unsentDefaultView } = require('./retry-policy.js');
+const { RETRY, isTransientStatus, judgeFailure, retryPolicyFor, retryFrom, refusal, serviceFailure, withCause, lockRefusalText, markFreshTable, isFreshTableReadLag, freshTableLagAnswer, unsentDefaultView } = require('./retry-policy.js');
 const { createPublicationBarrier, describeWithheld, describeWithheldApp } = require('./publication-barrier.js');
 const { createFeatureSettlement, refusal: featureRefusal, isAuthorized, approvalKey } = require('../../engine/contract/declared-reconcile.js');
 const { createPassthroughCreates } = require('./creates-passthrough.js');
@@ -2818,7 +2818,7 @@ function createTablePublication({ observer = null, checked = !!observer, provisi
 // that decide a retry are the same.
 function reconciledPublishHalt(failed, { checked = false } = {}) {
   const names = failed.map(({ target }) => targetLabel(target)).join('; ');
-  const detail = failed.map(({ error }) => (checked ? serviceAnswerText(publishFailureFacts(error)) : (error && error.message) || 'refused')).join('; ');
+  const detail = failed.map(({ error }) => (checked ? serviceAnswerText(publishFailureFacts(error)) : (error && error.message) || 'refused') + lockRefusalText(error)).join('; ');
   const errors = failed.map(({ error }) => error);
   const final = errors.some((error) => retryPolicyFor(error) === RETRY.NEVER);
   const status = errors.map((error) => error && (error.statusCode || error.status)).find(isTransientStatus);
@@ -3199,7 +3199,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
         emit({ phase: 'plan', status: 'warn', label: `live plan unavailable (${(err && err.message) || err}) — showing the spec-derived plan only`, n: 0, total: plan.length });
       }
     }
-    if (has('app-shell')) checkNavigationInPlan(plan, spec, { phases, changedOnly: opts.changedOnly, warn: opts.warn });
+    const appSeen = { reuse: true, create: false }[(plan.find((p) => p.key && p.key.kind === 'app') || {}).state]; if (has('app-shell')) checkNavigationInPlan(plan, spec, { phases, changedOnly: opts.changedOnly, warn: opts.warn }); // read before the check can mark the app line
     // A spec that embeds pages on forms, run with the forms phase but not the pages phase, is refused by the apply before anything is written
     // (requirePagesPhaseForEmbeds). The dry run says so on a line of its own after the forms, marked as checkNavigationInPlan marks a refused app.
     checkEmbedsPhaseInPlan(plan, spec, phases);
@@ -3248,8 +3248,8 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
         preview = { ok: false, allEvaluated: false, error: findingOf(err, 'PREVIEW_FAILED') };
       }
     }
-    const commandStatePlan = await planCommandStatesForDryRun(spec, opts, provision, has);
-    return {
+    const commandStatePlan = await planCommandStatesForDryRun(spec, opts, provision, has), appExists = await appExistsForDryRun(appSeen, { spec, provision, ask: opts.probeAppExistence === true && canProbe && !has('app-shell') });
+    return Object.defineProperty({ // appExists is for the closing line only, never printed with the result
       ok: true,
       dryRun: true,
       livePlan: canProbe,
@@ -3258,7 +3258,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
         ...(p.op ? { op: p.op, destructive: p.destructive, description: p.description, publication: p.publication } : {}) })),
       ...(preview ? { pushPreview: preview } : {}),
       ...(commandStatePlan ? { commandStatePlan } : {}),
-    };
+    }, 'appExists', { value: appExists, enumerable: false });
   }
 
   // commandStates: a partial apply, an apply without --publish, or one with keyed commands[] is refused here, before anything is read or written.
@@ -6855,7 +6855,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
       if (rewrite || owesPublish) {
         try {
           await provision.fetchArtifact('app', result.created.app);
-          reportPartialPush(await appPublication.publishApp(result.created.app), `app ${(spec.app && spec.app.name) || result.created.app}`, opts.warn);
+          const again = noteAppPublishLock(result.skipped, await appPublication.publishApp(result.created.app).catch((e) => { throw noteAppPublishLock(result.skipped, e); })); reportPartialPush(again, `app ${(spec.app && spec.app.name) || result.created.app}`, opts.warn);
           if (rewrite) {
             // Filed like the first write: after a publish that failed or could not be confirmed, the SDK proves
             // this write only in the unpublished layer and answers `applied` + `pendingPublish`.
@@ -6951,6 +6951,8 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
   // (no client to publish with) leaves the build incomplete, its debt kept in the store.
   if (managedTables && owed.barrier.routedWanted().length) await tablePublication.managed(owed.barrier.routedWanted(), { phase: 'publish', path: 'managed publication', observed: 'managed-end-of-build' });
   for (const logical of owed.barrier.routedWanted()) markIncomplete({ phase: 'publish', code: 'managed-publication-owed', message: (pubRecovery && pubRecovery.says(logical)) || `table ${logical}: its publish is owed to the managed binding store and was not sent in this run; the change is saved, re-run the build to publish it` });
+  // An app publish the customization lock refused (whichever step sent it) and no publish the service took since.
+  if (result.skipped.appPublishLocked) markIncomplete({ phase: 'publish', code: 'APP_PUBLISH_LOCKED', message: `app ${(spec.app && spec.app.name) || result.created.app}: its publish was refused${result.skipped.appPublishLocked}; the change is saved and the runtime still serves the previously published copy; re-run the build to publish it` });
   // An app row is { id, code }; a scope row (a table) is { kind, id, code, reasons }.
   for (const { kind = 'app', id, code } of [...flushed.withheld, ...flushed.failed]) if (!(kind === 'table' && code === 'publication-withheld')) markIncomplete({ phase: 'publish', code, message: `${kind} ${id}: its publication is owed (${code}); the change is saved, re-run once the cause is cleared` });
   // A theme applied this run is read back once, with the theme's own SDK, after the app publication that paid it was
@@ -9352,7 +9354,7 @@ async function appShellPhase(callInputs, attemptState) {
           // The header — its text (name, description) and its routing description — rides this one push, as the sitemap does.
           const header = await applyAppHeader(provision, spec, existingId, { warn: opts.warn });
           requireSuccessfulPush(await appWriters.push(existingId, def.name, header), `app ${def.name}`, opts.warn);
-          reportPartialPush(await appPublication.publishApp(existingId), `app ${def.name}`, opts.warn);
+          reportPartialPush(noteAppPublishLock(result.skipped, await appPublication.publishApp(existingId)), `app ${def.name}`, opts.warn);
         } else if (!has('pages') && typeof (spec.app && spec.app.aiDescription) === 'string' && spec.app.aiDescription.trim()) {
           // Reached only WITHOUT the pages phase (a programmatic partial run — the CLI refuses one on
           // --apply): a page-backed app's sitemap is not written on this run, so the routing description
@@ -9370,7 +9372,7 @@ async function appShellPhase(callInputs, attemptState) {
           if (header.changed) {
             // Nothing wrote the spec's navigation into the copy, so the push sends the copy's own (`resendsCopy`): the tables whose Main forms it adds are that navigation's.
             requireSuccessfulPush(await appWriters.push(existingId, def.name, header, { resendsCopy: true }), `app ${def.name} routing description`, opts.warn);
-            reportPartialPush(await appPublication.publishApp(existingId), `app ${def.name}`, opts.warn);
+            reportPartialPush(noteAppPublishLock(result.skipped, await appPublication.publishApp(existingId)), `app ${def.name}`, opts.warn);
           }
         }
         await ensureSitemapInSolution(provision, sol, def.uniqueName, solutionMembers);
@@ -10285,7 +10287,7 @@ async function pagesPhase(callInputs, attemptState) {
           const appName = (spec.app && spec.app.name) || result.created.app;
           requireSuccessfulPush(await appWriters.push(result.created.app, appName, header), 'app sitemap finalize', opts.warn);
           await ensureThemeApplied(result.created.app);
-          reportPartialPush(await appPublication.publishApp(result.created.app), `app ${appName}`, opts.warn);
+          reportPartialPush(noteAppPublishLock(result.skipped, await appPublication.publishApp(result.created.app)), `app ${appName}`, opts.warn);
           return result.created.app;
         });
       } else {
@@ -11066,11 +11068,14 @@ async function publishPhase(callInputs, attemptState) {
       // icon as one this build kept (verify-spec.js keptByBuild). On `skipped`, verify's `environmentSkipped`; not enumerable, not printed.
       const appAnswer = publishedTargets.appResult;
       if (appAnswer && appAnswer.publish && appAnswer.publish.kind === 'failed') Object.defineProperty(result.skipped, 'appPublishRefused', { value: true, enumerable: false, configurable: true });
-      // publishTargets answers { appPublished, appResult, failed: [{ target, error }] }, `target` being the same array forTable
-      // made, listed only when the table's publish (and its one retry) was refused. Every table the port deferred is in perEntity
-      // (oweTablePublish put it in owed.tables), so a deferred table not in `failed` was published.
-      const refusedTables = new Map(publishedTargets.failed.map(({ target, error }) => [tableOfTarget.get(target), error]));
-      for (const logical of appPublication.deferred('table')) {
+      // One the customization lock refused also leaves the build incomplete (end of the build): it is not sent again, since a lock's 429 is not proven unsent
+      // (engine/transport/http-client.js), and the runtime serves the old copy. Every app publish is read so (app-shell, pages, ai-features); only one the service took clears it.
+      noteAppPublishLock(result.skipped, appAnswer);
+      // publishTargets answers { appPublished, appResult, failed: [{ target, error }] }, `target` being the same array forTable made, listed only when the table's publish (and its one retry) was
+      // refused. Every table the port deferred is in perEntity (oweTablePublish put it in owed.tables), so a deferred one not in `failed` was published; any other one the lock refused is incomplete, as the app is.
+      const refusedTables = new Map(publishedTargets.failed.map(({ target, error }) => [tableOfTarget.get(target), error])); const deferredTables = appPublication.deferred('table');
+      for (const [logical, error] of refusedTables) if (logical && !deferredTables.includes(logical) && lockRefusalText(error)) markIncomplete({ phase: 'publish', code: 'TABLE_PUBLISH_LOCKED', message: `table ${logical}: its publish was refused${lockRefusalText(error)}; the change is saved and the runtime still serves the previously published copy; re-run the build to publish it` });
+      for (const logical of deferredTables) {
         // A table whose publish is withheld (owed.barrier) was left out of perEntity: it was not published.
         const withheld = owed.barrier.blocks(logical) || managedOut.withheld.includes(logical) ? { code: 'publication-withheld', message: `the publish of table ${logical} is withheld in this run` } : null;
         appPublication.noteScopePublished('table', logical, withheld ? { error: withheld } : refusedTables.has(logical) ? { error: refusedTables.get(logical) } : {});
@@ -11084,6 +11089,11 @@ async function publishPhase(callInputs, attemptState) {
     owed.paid = true;
     owed.tables.clear();
   }
+}
+// Whether a dry run's app exists: its app line says so; a run without the app step (--stage data) reads it only when the collision gate will ask (unattended).
+async function appExistsForDryRun(seen, { spec, provision, ask }) {
+  if (seen !== undefined || !ask) return seen;
+  try { return !!(await provision.findArtifact('app', { uniqueName: appUniqueName(spec) })); } catch { return undefined; }
 }
 
 module.exports = { ...require('./sdk-build-entry.js').entriesOver(runSdkBuild), BUILD_STEPS, driveBuildSteps, createCallInputs, createAttemptState, openBuildBindingGroups, protectedConfigurationInPlay, publishTargets, createTablePublication, partialEnrichment, settleOwedPublishes, collectOwedPublishes, settleOwedLengths, normalizeFormId, planFor, annotateLivePlan, previewTargetOf, previewItemsForPlan, resolvePhases, PHASES, BuildHalt, SDK_COLUMN_TYPE, viewDef, defaultViewColumns, subgridLabel, enrichesDefaultViews, dashboardsInSolution, findDashboardsByName, findPinnedDashboard, artifactIdentityQuery, resolveExistingFormId, FORM_TYPE_CODE, chartDef, dashboardTileOpts, dashboardComponent, compileFormIntent, formFieldLogicals, appDef, appUniqueName, applyAppAiDescription, haltOnUnpublishedAppHeader, pushAppHeader, commandsByEntity, commandDef, businessRuleDef, businessRuleFilter, bpfDef, bpfFilter, webResourceOpts, webResourceContentState, WEB_RESOURCE_KINDS, FORM_EVENTS, acquireAppPagesLease, personaRoleSpecFor, resolveRoleBusinessUnit, roleBuClause, roleGrantLabel, resolveRoleGrantTarget, existingAppSitemapIsWritten, pagesFirstRule, applyAppHeader, applyAppHeaderText, warnAppIconNotApplied, inspectBpfStages, applyBpfStages, refuseUnpushedAppCopy, assertAuthorizedSitemapRewrite, reconciledPublishHalt, COMMAND_DEFAULT_PARAMETERS };

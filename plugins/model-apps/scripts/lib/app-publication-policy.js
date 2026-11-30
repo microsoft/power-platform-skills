@@ -47,6 +47,7 @@
 // A kind with no scope is never silently dropped: it stays owed and `unsettled` reports it (PUBLICATION_SCOPE_UNBRIDGED).
 
 const { exactMembershipOutcome, publishedMainFormsProof } = require('../../engine/features/app/app-components.js');
+const { lockRefusalText } = require('./retry-policy.js');
 
 const WITHHELD = new Set(['APP_MAIN_FORM_PUBLISH_WITHHELD', 'APP_MAIN_FORM_PUBLISH_CONFLICT']);
 const PUBLISHED = new Set(['submitted', 'verified', 'unverifiable']);
@@ -258,4 +259,18 @@ function createAppPublication({ appWrite, client, scopes = {} } = {}) {
   return port;
 }
 
-module.exports = { createAppPublication };
+// An app publish's answer (the SDK's PublishResult, { publish: { kind, error? } }) or the error its publish threw, kept on the build's `skipped` (sdk-build.js) as
+// `appPublishLocked`, the lock's clause (lib/retry-policy.js lockRefusalText; not enumerable: never printed or compared). A publish the customization lock refused
+// sets it; only an answer that shows the service took a publish (PUBLISHED) clears it; any other answer proves nothing either way and leaves it. A lock's 429 is
+// not sent again (engine/transport/http-client.js: it is not proven unsent), so the build ends incomplete on it (APP_PUBLISH_LOCKED). Answers what it was given.
+function noteAppPublishLock(skipped, answer) {
+  const publish = answer && typeof answer === 'object' && answer.publish && typeof answer.publish === 'object' ? answer.publish : null;
+  if (publish && PUBLISHED.has(publish.kind)) delete skipped.appPublishLocked;
+  else if (publish ? publish.kind === 'failed' : answer instanceof Error) {
+    const locked = lockRefusalText(publish ? publish.error : answer);
+    if (locked) Object.defineProperty(skipped, 'appPublishLocked', { value: locked, enumerable: false, configurable: true });
+  }
+  return answer;
+}
+
+module.exports = { createAppPublication, noteAppPublishLock };
