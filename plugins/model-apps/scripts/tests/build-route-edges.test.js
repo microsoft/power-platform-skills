@@ -102,6 +102,12 @@ const STATIC_PLANTS = [
   ['a computed member of module.constructor', { 'scripts/plant.js': `module.exports = () => module.constructor['_lo' + 'ad'](${HOST_PARTS}, module);\n` }, /scripts\/plant\.js:1 .*computed member of the module loader/],
   ['a build-route variable name built from parts', { 'scripts/plant.js': "module.exports = () => process.env[['POWER_PLATFORM_SKILLS_MODEL_APPS', 'BUILD', 'ROUTE'].join('_')];\n" }, /scripts\/plant\.js:1 .*build-route variable/],
   ['the old route\'s host named in production', { 'scripts/plant.js': "module.exports = (seam) => seam.ambientBuildHost;\n" }, /scripts\/plant\.js:1 names ambientBuildHost: the old route's host is test code/],
+  // The chosen host is used only as `host.make(…)` and in the one `host.testSeam === true` check: a renamed or new hook on it, a
+  // second seam check, or the host handed on whole is a way to a second construction the one-route baseline would not name.
+  ['the seam hook renamed', { [ENTRY]: (text) => once(text, 'host.testSeam === true', 'host.seamHook === true') }, /build-model-app\.js:\d+ runBuildCommand uses its host other than/],
+  ['a new hook on the host', { [ENTRY]: (text) => once(text, '  const engineEntry = host.testSeam', '  const hooked = host.applyHook;\n  const engineEntry = host.testSeam') }, /build-model-app\.js:\d+ runBuildCommand uses its host other than/],
+  ['a second seam check', { [ENTRY]: (text) => once(text, '  const engineEntry = host.testSeam', '  const again = host.testSeam === true;\n  const engineEntry = host.testSeam') }, /build-model-app\.js:\d+ runBuildCommand checks host\.testSeam 2 times/],
+  ['the host handed on whole', { [ENTRY]: (text) => once(text, '  const engineEntry = host.testSeam', '  const handed = [host];\n  const engineEntry = host.testSeam') }, /build-model-app\.js:\d+ runBuildCommand uses its host other than/],
   ['the old route\'s host maker named in production', { [ENTRY]: (text) => once(text, SEL, `  const made = input.makeAmbientBuild;\n${SEL}`) }, /build-model-app\.js:\d+ names makeAmbientBuild: the old route's host is test code/],
 ];
 
