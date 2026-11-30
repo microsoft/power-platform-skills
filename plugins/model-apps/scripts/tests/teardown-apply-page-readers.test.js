@@ -38,7 +38,6 @@ const snapStore = require('../lib/apply-snapshot-store.js');
 const realTempWorkspace = require('../lib/temp-workspace.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { answersTypedOutcomes } = require('../../engine/compat/push-result.js');
-const { resolveUnprovenError, stepFailedError, stoppedLabel } = require('../../engine/teardown/delete-outcomes.js');
 
 // This file's own temp folder (made and removed by the shared helper), so the SDK throwaway folders a run leaves (tempLeftovers) are
 // counted against this file's runs alone: other test files make folders of that name.
@@ -54,9 +53,13 @@ const PAGE = 'Overview Page';
 const PAGES_STEP = 'generative pages proven for this app';
 // A bundle that answers typed outcomes (the newer one: engine/compat push-result.js answersTypedOutcomes) has its deletes guarded
 // (compat guardedDeletesOf), today's does not. On the guarded route a page step whose read refuses stops the run in the guard's words,
-// which carry the reader's own words in parentheses; the preview says the reader's words alone on both routes.
+// which carry the reader's own words in parentheses; the preview says the reader's words alone on both routes. The guard's words are
+// written out here, not built by engine/teardown/delete-outcomes.js (the code under test), so a change to them shows in this file.
 const GUARDED = answersTypedOutcomes(require('../lib/sdk-bundle.js'));
-const refusal = (words) => (GUARDED ? resolveUnprovenError({ label: PAGES_STEP }, new Error(words)).message : words);
+const refusal = (words) => (GUARDED
+  ? `kept what this step would delete: the read that finds its rows failed (${words}), so whether any is still there is unknown; the teardown stops here — nothing after this step runs, and a re-run reads them again`
+  : words);
+const stoppedAtPages = (label) => `${label} (not attempted — the teardown stopped at ${PAGES_STEP}, which kept a row this teardown owns as protected or unresolved)`;
 const TABLES = [{ schemaName: 'contoso_item', displayName: 'Item', pluralName: 'Items', primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' }, columns: [] }];
 const base = (shell) => ({
   schemaVersion: 2,
@@ -583,7 +586,7 @@ test('a reader refused at the completion scan: the app and the page are deleted,
   const { seen, env } = engine;
   const failed = 'the records went away';
   const keptAfter = GUARDED
-    ? ['table contoso_item', `web resource ${APP}_icon (generated app icon)`, 'solution ContosoRoutes', `web resource ${APP}_pagemanifest (page manifest)`].map((label) => stoppedLabel(label, PAGES_STEP))
+    ? ['table contoso_item', `web resource ${APP}_icon (generated app icon)`, 'solution ContosoRoutes', `web resource ${APP}_pagemanifest (page manifest)`].map(stoppedAtPages)
     : [`web resource ${APP}_pagemanifest (page manifest)`, 'solution ContosoRoutes'];
   assert.equal(reads, 2, 'the resolution\'s ownership read, then the scan\'s, refused');
   assert.equal(seen.exitCode, 1, seen.stdout);
@@ -599,7 +602,9 @@ test('a reader refused at the completion scan: the app and the page are deleted,
   assert.deepEqual(Object.keys(engine.after).filter((n) => /lock|lease/i.test(n)), [], 'the build lease is released');
   assert.deepEqual(seen.leftovers, [], 'no throwaway folder is left');
   const count = (text, part) => text.split(part).length - 1;
-  const shownLine = GUARDED ? `⊘ ${stepFailedError({ label: PAGES_STEP }, new Error(failed)).label} — ${failed}` : `✗ ${PAGES_STEP} — ${failed}`;
+  const shownLine = GUARDED
+    ? `⊘ ${PAGES_STEP} (kept — unresolved: its step failed before every row of it was settled, so whether its rows are still there is unknown) — ${failed}`
+    : `✗ ${PAGES_STEP} — ${failed}`;
   assert.equal(count(seen.stderr, shownLine), 1, seen.stderr);
   assert.equal(count(seen.stderr, '✗ teardown finished with errors'), 1, seen.stderr);
   assert.equal(count(seen.stderr, 'Operation completed with 1 error(s)'), 1, seen.stderr);});
