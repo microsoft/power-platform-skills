@@ -206,6 +206,8 @@ async function reconcileUnconfirmedPin({ provision, appId, intent, pushed, push 
     if (neverResend(error)) throw error;
     return incomplete(`the repair push failed: ${reasonOf(error)}`, missing);
   }
+  // A final answer by value (a partial the workspace did not record) is the repair's answer as a thrown one is, for the same reason.
+  if (second && second.saved === false && neverResend(second.error)) throw second.error;
   if (!second || second.saved === false) return incomplete(`the repair push was refused: ${reasonOf(second && second.error)}`, missing, second || pushed);
   if (pinWarningOf(second, appId)) return incomplete('the repair push\'s pin answer was lost too', missing, second);
   let still;

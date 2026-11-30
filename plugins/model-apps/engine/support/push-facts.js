@@ -148,4 +148,25 @@ function answerBeneath(error) {
   return inner !== null && typeof inner === 'object' && inner !== error ? inner : error;
 }
 
-module.exports = { pushFactsOf, neverResend, notRecorded, createdEvidence, wroteNothing, committedEffects, committedEffectWords, mayHaveWritten, reconciliationRequiredOf, unsettledEnrichmentOf, answerBeneath };
+// THE INVOCATION'S REGISTRY OF FINAL OUTCOMES. One list per write root — the invocation's publication barrier, which every attempt,
+// publish and clean-up of the invocation already shares — of the pushes whose outcome is final (neverResend), each
+// { type, id, code, scope } with `scope` the publish scope the writer blocked (or null). It is filled at the provisioning SDK's one choke
+// point (lib/final-outcome-veto.js) before the caller sees the answer, and read by the outer retry (build-model-app.js: any entry and
+// the attempt is never run again). Kept ON the root, under a registered non-enumerable symbol, so a new invocation (a new root) starts
+// empty and this module holds no state of its own. Today's bundle answers no final outcome, so nothing is ever written.
+const FINAL_OUTCOMES = Symbol.for('power-platform-skills.model-apps.final-outcomes');
+function finalOutcomesOf(root) {
+  const list = own(root, FINAL_OUTCOMES);
+  return Array.isArray(list) ? list.slice() : [];
+}
+function noteFinalOutcome(root, { type, id, code, scope }) {
+  if (root === null || typeof root !== 'object') return;
+  let list = own(root, FINAL_OUTCOMES);
+  if (!Array.isArray(list)) {
+    list = [];
+    Object.defineProperty(root, FINAL_OUTCOMES, { value: list });
+  }
+  list.push(Object.freeze({ type, id, code, scope: scope ? Object.freeze({ ...scope }) : null }));
+}
+
+module.exports = { pushFactsOf, neverResend, notRecorded, createdEvidence, wroteNothing, committedEffects, committedEffectWords, mayHaveWritten, reconciliationRequiredOf, unsettledEnrichmentOf, answerBeneath, finalOutcomesOf, noteFinalOutcome };

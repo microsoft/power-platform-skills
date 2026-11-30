@@ -3181,7 +3181,7 @@ async function assignFieldSecurityProfiles({ runner, spec, provision, ids }) {
 
 const protectedHookups = new WeakMap(); // the protected configuration hookup of each gate (one per invocation), kept across whole-build retries
 async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
-  const callInputs = createCallInputs(spec, opts, bound);
+  const callInputs = createCallInputs(spec, opts, bound, owed.barrier);
   const { sdk, apply, sampleData, publish, emit, provision, phases, has, concurrency } = callInputs;
   const plan = planFor(spec, { sampleData, publish, phases });
 
@@ -7020,14 +7020,14 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
  * @property {number} concurrency how many artifacts a phase sends at once
  */
 /** @returns {CallInputs} and `bound`, only when the engine root carries it (its sealer's private record): never on today's route */
-function createCallInputs(spec, opts, bound) {
+function createCallInputs(spec, opts, bound, barrier) {
   const { sdk, apply = false, sampleData = false, publish = false } = opts;
   const emit = opts.emit || (() => undefined);
   // Header-less client for solution lifecycle + artifact pushes (Dataverse rejects the
   // MSCRM.SolutionUniqueName header on createSolution and on savedquery/systemform/appmodule
   // creates); metadata + records keep the header-ful `sdk`. Reads (find*/fetch*) ignore the
-  // header, so either client works for discovery.
-  const provision = opts.provisionSdk || sdk;
+  // header, so either client works for discovery. A typed SDK's pushes are read at one choke point: a final outcome vetoes the run (final-outcome-veto.js).
+  const provision = ((given) => (typedOutcomesOf(given) ? require('./final-outcome-veto.js').vetoFinalPushes(given, barrier) : given))(opts.provisionSdk || sdk);
   const phases = opts.phases || PHASES;
   const has = (p) => phases.includes(p);
   const concurrency = opts.concurrency || 4;

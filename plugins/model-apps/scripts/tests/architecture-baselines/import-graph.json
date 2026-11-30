@@ -483,6 +483,7 @@
       "scripts/lib/exit-cleanup.js": 0,
       "scripts/lib/feature-flags.js": 1,
       "scripts/lib/field-security.js": 0,
+      "scripts/lib/final-outcome-veto.js": 0,
       "scripts/lib/form-caption-sharing.js": 0,
       "scripts/lib/form-container-match.js": 0,
       "scripts/lib/form-layout-reconcile.js": 6,
