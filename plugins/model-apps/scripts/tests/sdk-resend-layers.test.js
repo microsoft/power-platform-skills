@@ -21,7 +21,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { KIND_HANDLERS, deleteStep, runTeardown } = require('../lib/sdk-teardown.js');
+const { deleteStep, runTeardown, teardownHandlers } = require('../lib/sdk-teardown.js');
 const { appSitemapLinkRows } = require('./helpers/app-sitemap-link-rows.js');
 const { answersTypedOutcomes } = require('../../engine/compat/push-result.js');
 
@@ -434,41 +434,48 @@ test('a publish the plugin sends itself (publishTablesXml, publishAppComponents)
 
 // --- the SDK's kind check on a form or dashboard delete ----------------------------------------------
 
-// `deleteRemoteArtifact('form' | 'dashboard')` reads the row's type before it deletes, and refuses another kind:
-//   GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=type
+// The SDK deletes a form or dashboard only on the version its session fetched (an unfetched one is refused with
+// ARTIFACT_DELETE_NO_ETAG, nothing sent), so the teardown fetches each row first (lib/sdk-teardown-guarded.js holdThenDelete).
+// That fetch reads the row with its type, and the SDK refuses a row of another kind there, before any delete:
+//   GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=…,type,…
+// `typeOrg` answers every by-id read of the row with `type` and a version token, and counts the DELETEs.
 function typeOrg(type) {
   const requests = [];
-  async function request({ url, method }) {
+  const row = { formid: FORM_ID, type, name: 'Mobile', objecttypecode: 'account', formxml: '<form><tabs/></form>', formjson: null, description: null, '@odata.etag': 'W/"7"' };
+  async function request({ url, method, headers }) {
     const u = new URL(url);
     const where = decodeURIComponent(u.pathname + u.search);
-    requests.push({ method, path: where });
-    if (method === 'GET' && /\/systemforms\([^)]+\)\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublished\(\)/.test(where)) return json(200, { formid: FORM_ID, type });
+    requests.push({ method, path: where, headers: headers || {} });
+    if (method === 'GET' && where.includes(`/systemforms(${FORM_ID})`)) return json(200, row, { etag: 'W/"7"' });
     if (method === 'DELETE') return { statusCode: 204, headers: {}, body: '' };
     return json(200, { value: [] });
   }
   return { request, requests, deletes: () => requests.filter((r) => r.method === 'DELETE') };
 }
 
-test('a form delete reads the row\u2019s kind first — one extra GET — and then deletes it', async () => {
+test('a form delete is fetched first — the fetch reads the row\u2019s kind — and then deleted once, on the version it fetched', async () => {
   const org = typeOrg(2);
   const sdk = await sdkOver(org.request);
-  await sdk.deleteRemoteArtifact('form', FORM_ID);
-  assert.deepStrictEqual(org.requests.map((r) => r.method), ['GET', 'DELETE']);
-  assert.match(org.requests[0].path, /RetrieveUnpublished\(\)\?\$select=type/);
+  const out = await deleteStep(sdk, teardownHandlers(sdk).form, [{ id: FORM_ID, entity: 'account' }]);
+  assert.deepStrictEqual([out.deletedIds, out.skipped], [[FORM_ID], []]);
+  assert.deepStrictEqual(org.deletes().map((r) => r.headers['If-Match']), ['W/"7"'], 'one DELETE, conditioned on the fetched version');
+  const before = org.requests.slice(0, org.requests.indexOf(org.deletes()[0]));
+  assert.ok(before.length > 0 && before.every((r) => r.method === 'GET'), 'only reads before it');
+  assert.ok(before.some((r) => /RetrieveUnpublished\(\)\?\$select=[^&]*\btype\b/.test(r.path)), 'the row\u2019s kind is read before the delete');
 });
 
-test('teardown reports a refused kind as a failed step with the SDK\u2019s own words, and deletes nothing', async () => {
+test('teardown reports a refused kind with the SDK\u2019s own words, stops at that step, and deletes nothing', async () => {
   // The plugin resolves a form by (table, name, TYPE) and a pinned dashboard by type, so a wrong kind should
   // not reach the SDK; this is the second line, for an id that changed kind or was pinned wrongly. The step
-  // must fail loudly (not skip, not read as already gone) so the operator sees which id to correct.
+  // must not read it as already gone, and the operator must see which id to correct.
   const org = typeOrg(5);
   const sdk = await sdkOver(org.request);
-  const hybrid = {
+  // The real SDK (its guarded-delete mark inherited), with the run's own lookups answered without a request.
+  const hybrid = Object.assign(Object.create(sdk), {
     resolveArtifact: async () => [],
     queryRecords: async (set) => (set === 'systemform' ? [{ formid: FORM_ID }] : []),
-    deleteRemoteArtifact: (type, id) => sdk.deleteRemoteArtifact(type, id),
     deleteSolution: async () => {},
-  };
+  });
   const spec = {
     solution: { uniqueName: 'Contoso', publisherPrefix: 'co' },
     app: { name: 'Support Desk' },
@@ -481,26 +488,20 @@ test('teardown reports a refused kind as a failed step with the SDK\u2019s own w
   assert.strictEqual(result.ok, false);
   const failure = result.errors.find((e) => /^form /.test(e.step));
   assert.ok(failure, JSON.stringify(result.errors));
-  assert.match(failure.message, /Refusing to delete systemform '4{8}-4{4}-4{4}-4{4}-4{12}' as a form: it is a mobile express form \(type 5\)\. Nothing was changed\. Check the id\./);
-  assert.ok(events.some((e) => e.status === 'error' && /^form /.test(e.label) && /Refusing to delete systemform/.test(e.detail)), 'the step prints it, where the operator reads the run');
+  assert.match(failure.message, /unresolved: .*Refusing to fetch systemform '4{8}-4{4}-4{4}-4{4}-4{12}' as a form: it is a mobile express form \(type 5\)\. Nothing was read into the workspace\..*the teardown stops here/);
   assert.deepStrictEqual(org.deletes(), [], 'no DELETE was sent for the row');
   assert.ok(!(result.deleted.form || []).length);
 });
 
-test('a refused kind is a failure for dashboards too, and is never read as "already gone"', async () => {
+test('a refused kind is never read as "already gone" for dashboards either: no delete, the row kept unresolved in the SDK\u2019s words', async () => {
   const org = typeOrg(2); // a Main form's id, pinned as a dashboard
   const sdk = await sdkOver(org.request);
-  await assert.rejects(
-    () => deleteStep(sdk, KIND_HANDLERS.dashboard, [{ id: FORM_ID, name: 'Operations' }]),
-    (err) => {
-      assert.strictEqual(err.code, 'SYSTEMFORM_KIND_MISMATCH');
-      assert.match(err.message, /as a dashboard: it is a Main form \(type 2\)/);
-      return true;
-    }
-  );
+  const out = await deleteStep(sdk, teardownHandlers(sdk).dashboard, [{ id: FORM_ID, name: 'Operations' }]).then((v) => ({ value: v }), (error) => ({ error }));
+  assert.deepStrictEqual([out.value.absentIds, out.value.deletedIds], [[], []], 'not counted gone');
+  assert.deepStrictEqual(out.value.skipped.map((s) => [s.reason, s.cause]), [['unresolved', 'check-failed']]);
+  assert.match(out.value.skipped[0].detail, /Refusing to fetch systemform '4{8}-4{4}-4{4}-4{4}-4{12}' as a dashboard: it is a Main form \(type 2\)/);
   assert.deepStrictEqual(org.deletes(), []);
 });
-
 // --- a row-summary removal ---------------------------------------------------------------------------
 
 // The teardown's aiSummary step calls `removeRowSummary` for each table and treats a failure as best-effort. The
