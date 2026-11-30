@@ -117,16 +117,17 @@ test('a dry create whose body is not the one the push sends: the receipt is prep
   assert.deepEqual([out.receipt.dispatchToken, out.receipt.acknowledged], [null, false]);
 });
 
-test('a create the service rolls back as a deadlock victim and then accepts is retried inside its one receipt: one dispatch identity, acknowledged, and the add follows', async () => {
-  // A SQL deadlock victim (final SQL number 1205) was rolled back, so the create did not run and the client re-sends it.
-  // A 503 would not do: it may sit in front of a create that ran, and a create is never re-sent after one.
+test('a create the service answers as a deadlock victim is sent once inside its one receipt: the write is unknown, never acknowledged, and no add follows', async () => {
+  // A SQL deadlock victim (final SQL number 1205) answers a 500. The client re-sends only a service-protection 429 that asks for a wait,
+  // so the create is handed back after its one send and its outcome is unknown: the receipt keeps its one dispatch identity, never
+  // acknowledged, and the group stays in `sending` for the next run to settle by reading, never by sending another create.
   const deadlock = { status: 500, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80044150', message: ' Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205' } }) };
   const out = await engineCreate({ status: (entry, n) => (n === 1 ? deadlock : null) });
-  assert.equal(out.result.err, undefined, String(out.result.err && out.result.err.stack));
-  assert.deepEqual(out.events, ['dry', 'draft keyed', 'dispatch keyed', 'POST systemforms', 'dispatch keyed', 'POST systemforms', 'answer keyed', 'saved keyed', 'POST AddSolutionComponent', 'commitGroup']);
-  assert.equal(out.tokens.length, 2);
-  assert.equal(out.tokens[1], out.tokens[0], 'the retry keeps the dispatch identity');
-  assert.deepEqual([out.receipt.dispatchToken, out.receipt.acknowledged], [out.tokens[0], true]);
+  assert.ok(codesOf(out.result.err).includes('dashboard-write-unknown'), `coded: ${codesOf(out.result.err)}`);
+  assert.deepEqual(out.events, ['dry', 'draft keyed', 'dispatch keyed', 'POST systemforms']);
+  assert.deepEqual([out.creates.length, out.tokens.length, out.membership], [1, 1, null]);
+  assert.deepEqual([out.receipt.dispatchToken, out.receipt.acknowledged], [out.tokens[0], false]);
+  assert.equal(out.group.pending.phase, 'sending');
 });
 
 test('a create whose answer note fails surfaces that failure: never acknowledged, never saved, nothing joins the solution', async () => {
