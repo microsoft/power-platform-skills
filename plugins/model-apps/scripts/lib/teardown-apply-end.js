@@ -1,7 +1,7 @@
 'use strict';
 
-// How a teardown's apply ends, on either route (teardown-model-app.js): the --clear-workspace step both routes run under the
-// app's build lease, and — on the engine route only (`applyOnEngine`) — the one owner of the run from the client's construction
+// How a teardown's apply ends (teardown-model-app.js): the --clear-workspace step run under the app's build lease, and — on the
+// engine route, the command line's only one (`applyOnEngine`) — the one owner of the run from the client's construction
 // to the emitted result, and the end of the run (engine/gates/teardown-root.js `settle`) awaited under the lease.
 // Every collaborator that touches the disk, the process or the network is the entry's, handed in.
 
@@ -166,7 +166,7 @@ function failedWith(r, why) {
   return { ok: false, cleanupError: why };
 }
 
-// The --clear-workspace part of an apply, one for both routes: `underLease` is teardownModelApp's `deps.underLease`, and
+// The --clear-workspace part of an apply: `underLease` is teardownModelApp's `deps.underLease`, and
 // `report()` writes its outcome once the teardown has returned. What it checks and clears with, the writes it makes blocking and
 // the process it writes to are the entry's own (teardown-model-app.js), handed in: a test that stands in for one of the entry's
 // modules, or loads the entry with a process of its own, has this step use it too. The flag is read from the entry's parsed
@@ -242,7 +242,7 @@ function workspaceClear({ apply, flags, workspaceDir }, { snapStore, assertTeard
 
 // What a clean teardown says when its release kept the changed-only snapshot (teardown-model-app.js, the release), and the
 // `snapshotKept` it puts on the result, so main() leaves the workspace alone (--clear-workspace would delete the fence). The
-// older route keeps the words it always printed (`onEngine` false). On the engine route a snapshot kept because the tombstone
+// shared body run with a caller's own SDK (teardownModelApp, no engine end) keeps the words it always printed (`onEngine` false). On the engine route a snapshot kept because the tombstone
 // still lists another teardown says only what was seen: the release keeps an entry whose process id is in use and that was
 // seen within `staleMs` (lib/apply-snapshot-store.js liveTeardowns), and an entry records no more of its process than the id,
 // so a teardown that was killed reads as running while another process has its id. Nothing here promises that another run

@@ -469,10 +469,9 @@ const OPS_PROFILE = {
       hand: ([spec, opts, deps], h) => [spec, opts, h.bag(deps, 'deps')],
     },
     // The teardown's apply on the engine route — what the command line runs on --apply (main() hands runEntry the process socket) —
-    // measured beside the older route's body (teardownModelApp above), which stays until that route is deleted: the entry from the
-    // parsed command line to the emitted result. A preview is handed the socket too and ignores it (its plan is app.teardown.plan); a
-    // run with no socket is the older route's (runOlder), whose teardownModelApp is the run counted.
-    { file: path.join(SCRIPTS, 'teardown-model-app.js'), name: 'runEntry', op: ([, host]) => (host !== null && host !== undefined && process.argv.slice(2).includes('--apply') ? 'app.teardown.engine' : null) },
+    // measured beside the shared body (teardownModelApp above), which a caller handing its own SDK runs: the entry from the parsed
+    // command line to the emitted result. A preview is handed the socket too and ignores it (its plan is app.teardown.plan).
+    { file: path.join(SCRIPTS, 'teardown-model-app.js'), name: 'runEntry', op: ([host]) => (host !== null && host !== undefined && process.argv.slice(2).includes('--apply') ? 'app.teardown.engine' : null) },
   ],
 };
 

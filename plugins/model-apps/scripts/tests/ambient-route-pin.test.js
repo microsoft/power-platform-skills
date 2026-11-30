@@ -129,3 +129,21 @@ test('the recorder hands each committed recording of the build command line the 
   assert.deepStrictEqual(buildRoutePreloads(BUILD, 'ambient', copy), [path.join(copy, path.relative(PLUGIN_DIR, AMBIENT_PRELOAD))], 'a plugin copy runs its own preload');
   for (const value of ['engine', 'Ambient', '', 'none', true]) assert.throws(() => buildRoutePreloads(BUILD, value), /a build route is/, JSON.stringify(value));
 });
+
+test('a recording made on the product route is given no build preload, whatever its operation', () => {
+  const { buildRoutePreloads } = require('./helpers/route-oracle-recorder.js');
+  const { buildRouteOf } = require('./record-route-oracle.js');
+  const BUILD = 'scripts/build-model-app.js';
+  const header = (entry, source = {}) => ({ source: { sha: 'x', entry, level: 'command-line', ...source } });
+  // The recorder's switch (header source.route 'product') on the build command line: the product's own route, nothing injected.
+  assert.strictEqual(buildRouteOf(header(BUILD, { route: 'product' })), null);
+  assert.deepStrictEqual(buildRoutePreloads(BUILD, buildRouteOf(header(BUILD, { route: 'product' }))), []);
+  assert.strictEqual(buildRouteOf(header(BUILD, { selection: 'product' })), null);
+  assert.strictEqual(buildRouteOf(header(BUILD)), undefined, 'a build recording that names no route of its own keeps the ambient host');
+  assert.deepStrictEqual(buildRoutePreloads(BUILD, buildRouteOf(header(BUILD))), [AMBIENT_PRELOAD]);
+  // Another command line on the product route (the teardown recordings) is named no build route: buildRoutePreloads refuses one.
+  for (const entry of ['scripts/teardown-model-app.js', 'scripts/verify-model-app.js']) {
+    assert.strictEqual(buildRouteOf(header(entry, { route: 'product' })), undefined, entry);
+    assert.deepStrictEqual(buildRoutePreloads(entry, buildRouteOf(header(entry, { route: 'product' }))), [], entry);
+  }
+});

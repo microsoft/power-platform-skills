@@ -1,15 +1,16 @@
 'use strict';
 // The teardown command line with managed publication debt in its workspace, through the real entry (teardown-model-app.js main,
-// and its own failure handler) over the stateful fake organisation. The older route (runOlder) opens the standalone managed fence
-// (lib/managed-standalone-fence.js): over https it hands back a publication barrier (lib/publication-barrier.js) whose
-// gateRequest wraps the teardown client's transport (teardown-model-app.js makeSdk). Debt the store holds for a table — an attempt
-// not yet proved, or a publish sent and never confirmed (helpers/managed-debt.js) — withholds the publish of that table; a store
-// that cannot be read leaves no barrier at all, and every reset publish is withheld.
+// and its own failure handler) on the engine route over the stateful fake organisation, reached through an in-memory socket
+// (helpers/teardown-engine-route.js). The entry opens the standalone managed fence (lib/managed-standalone-fence.js), and the
+// publication barrier it hands back (lib/publication-barrier.js) is the one the engine's write root screens each publication with
+// (host/teardown-apply.js, engine/gates/write-root.js). Debt the store holds for a table — an attempt not yet proved, or a publish
+// sent and never confirmed (helpers/managed-debt.js) — withholds the publish of that table; a store that cannot be read binds a
+// barrier that withholds every table (lib/publication-barrier.js createWithholdAllBarrier), so every reset publish is withheld.
 //
 // What the barrier decides, and where, depends on the SDK:
 //   - With the bundled SDK the engine defers the default-view resets' publish and asks the barrier, table by table, before it
 //     builds the one publish it sends (lib/sdk-teardown.js settleDeferredResetPublishes, barrier.allow). The publish that reaches
-//     the transport already names only permitted tables, so the dispatch screen (gatedRequest) has nothing left to cut: those
+//     the transport already names only permitted tables, so the write root's screen has nothing left to cut: those
 //     cases prove LOOKUP WIRING — the barrier the entry opened over the store is the one the engine asks — and a dispatch screen
 //     that passed every publish through would not change one of them.
 //   - With an SDK that has no batched publish (no publishArtifacts/publishArtifact), the engine publishes each
@@ -20,9 +21,8 @@
 // Each case asserts every write that reached the fake in order — method, path with its query, headers, body, a $batch as its
 // parts — with each id named by the row it was seeded as (no first-seen renumbering), the exit code, stdout and stderr whole, the
 // store file, and the environment afterwards by content (the fake's contents() before the build equals its contents after the
-// teardown). An in-process probe of the ambient stores (helpers/reach-store-probe.js) shows the barrier was in the path: every
-// request the teardown sent asked the permit store once for a permit (gatedRequest). Teardown never opens a permit
-// (withSendPermit), so the permit store is read on every send and never entered; the other six stores are not touched at all.
+// teardown). An in-process probe of the ambient stores (helpers/reach-store-probe.js) shows the engine route touches none of them:
+// it screens publications in its write root, not by wrapping the transport in the permit store's gate.
 
 const { describe, test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
@@ -42,11 +42,6 @@ const bundledSdk = require('../lib/maker-sdk.js');
 
 after(() => probe.restore());
 after(() => removeAz());
-
-// Every case runs on both routes of the apply: the engine's (teardown-model-app.js main, the command line's) and the older one
-// (runOlder, kept until it is deleted; "today" below), each over the same fake organisation and with the same expected document,
-// log and wire.
-const ROUTES = ['older', 'engine'];
 
 const SOLUTION = 'ContosoReach';
 const APP = 'contoso_reach';
@@ -209,26 +204,25 @@ const sdkWithoutBatchedPublish = {
 };
 
 // Runs the teardown command line and measures it: what it printed, every request and write it sent, and the stores it touched.
-async function teardown(env, { sdk, route = 'older' } = {}) {
+async function teardown(env, { sdk } = {}) {
   const from = env.org.requests.length;
   let sent = 0;
   const request = (req) => { sent += 1; return env.org.request(req); };
   // The engine route reaches the fake through the Node adapter over an in-memory socket (helpers/teardown-engine-route.js), with
-  // the older route's two senders denied by call.
-  const engine = route === 'engine' ? engineRoute(request) : null;
+  // the entry's Node transport denied by call.
+  const engine = engineRoute(request);
   let measured;
   try {
     measured = await probe.measure(() => runEntry('teardown-model-app.js', {
       argv: ['--env', env.org.origin, '--spec', `@${env.specPath}`, '--apply', '--allow-destructive'],
       request,
-      requires: { ...(sdk ? { './lib/maker-sdk.js': sdk } : {}), ...(engine ? engine.requires : {}) },
-      // The older route through its own test entry (runOlder), whatever main() runs.
-      enter: engine ? engine.enter : (exported) => exported.runOlder(),
+      requires: { ...(sdk ? { './lib/maker-sdk.js': sdk } : {}), ...engine.requires },
+      enter: engine.enter,
     }));
   } finally {
-    if (engine) engine.close();
+    engine.close();
   }
-  if (engine) assert.deepEqual(engine.denied, [], 'the engine route called a sender of the older route');
+  assert.deepEqual(engine.denied, [], 'the engine route called the entry\'s Node transport');
   const { result, stores } = measured;
   const requests = env.org.requests.slice(from);
   const writes = requests.filter((req) => req.method !== 'GET');
@@ -237,7 +231,7 @@ async function teardown(env, { sdk, route = 'older' } = {}) {
     if (headers['Content-Type']) headers['Content-Type'] = headers['Content-Type'].replace(/boundary=batch_[0-9a-f-]+/i, 'boundary=<boundary>');
     return { method: req.method, path: req.path, headers, ...(req.operations ? { body: req.operations } : req.body !== undefined ? { body: req.body } : {}) };
   }));
-  return { ...result, route, stores, sent, requests, writes, wire };
+  return { ...result, stores, sent, requests, writes, wire };
 }
 
 // The command line completed: exit 0, the JSON document on stdout and nothing else, the progress log whole on stderr, nothing
@@ -251,20 +245,12 @@ function assertCompleted(env, run, warnings) {
   for (const req of run.writes) assert.ok(req.status >= 200 && req.status < 300, `${req.method} ${req.path} answered ${req.status}`);
 }
 
-// The barrier wrapped the transport: each request the teardown handed it asked the permit store once and found no permit, and
-// nothing else in the process's ambient stores was touched. `answered` counts requests the dispatch screen answered itself: they
-// asked for a permit and never reached the fake, so the store is asked that many times more than requests were sent.
 // The engine route screens each publication where the write root admits it (engine/gates/write-root.js, the barrier
 // host/teardown-apply.js passes in), not by wrapping the transport, and it keeps no ambient store: it must touch none of them. That
-// its screen was in the path is shown by the cases whose debt withholds or trims a publish, which pass on it unchanged.
-function assertGated(run, { answered = 0 } = {}) {
+// its screen was in the path is shown by the cases whose debt withholds or trims a publish.
+function assertGated(run) {
   assert.ok(run.sent > 0);
-  if (run.route === 'engine') {
-    assert.deepEqual(touched(run.stores), [], describeStores(run.stores));
-    return;
-  }
-  assert.deepEqual(run.stores.permits, { entered: 0, readValue: 0, readEmpty: run.sent + answered }, describeStores(run.stores));
-  assert.deepEqual(touched(run.stores), [`permits 0/0/${run.sent + answered}`]);
+  assert.deepEqual(touched(run.stores), [], describeStores(run.stores));
 }
 
 // Everything the build made is gone but its publisher, and nothing else moved: the environment holds, by content, exactly what it
@@ -283,14 +269,12 @@ function assertTornDown(env, run) {
   assert.deepEqual(now, env.pristine);
 }
 
-for (const ROUTE of ROUTES) {
-const on = ROUTE === 'engine' ? ' (engine route)' : '';
-describe(`teardown command line over managed publication debt${on}`, () => {
+describe('teardown command line over managed publication debt (engine route)', () => {
   let control;
   before(async () => {
     const env = await built();
     assert.equal(storeFile(env.harness), null, 'a build of SPEC leaves no managed binding store');
-    control = { env, run: await teardown(env, { route: ROUTE }) };
+    control = { env, run: await teardown(env) };
   });
 
   test('no debt (control): the reset publish names both children and passes the gate', () => {
@@ -307,7 +291,7 @@ describe(`teardown command line over managed publication debt${on}`, () => {
     env.debt('contoso_project', { id: '11111111-2222-4333-8444-000000000003' });
     const file = storeFile(env.harness);
     const held = fs.readFileSync(file);
-    const run = await teardown(env, { route: ROUTE });
+    const run = await teardown(env);
     assertCompleted(env, run, []);
     assert.deepEqual(run.wire, bundledWrites('contoso_task', 'contoso_note'));
     assertGated(run);
@@ -321,7 +305,7 @@ describe(`teardown command line over managed publication debt${on}`, () => {
     env.debt('contoso_task', { id: '11111111-2222-4333-8444-000000000001' });
     const file = storeFile(env.harness);
     const held = fs.readFileSync(file);
-    const run = await teardown(env, { route: ROUTE });
+    const run = await teardown(env);
     assertCompleted(env, run, [withheld('contoso_task', HELD)]);
     assert.deepEqual(run.wire, bundledWrites('contoso_note'));
     assertGated(run);
@@ -335,7 +319,7 @@ describe(`teardown command line over managed publication debt${on}`, () => {
     env.debt('contoso_note', { id: '11111111-2222-4333-8444-000000000002', uncertain: true });
     const file = storeFile(env.harness);
     const held = fs.readFileSync(file);
-    const run = await teardown(env, { route: ROUTE });
+    const run = await teardown(env);
     assertCompleted(env, run, [withheld('contoso_task', HELD), withheld('contoso_note', HELD)]);
     assert.deepEqual(run.wire, bundledWrites());
     assertGated(run);
@@ -343,15 +327,14 @@ describe(`teardown command line over managed publication debt${on}`, () => {
     assert.deepEqual(fs.readFileSync(file), held);
   });
 
-  test('an unreadable store: no barrier is opened, so nothing is gated, and every reset publish is withheld', async () => {
+  test('an unreadable store: every reset publish is withheld', async () => {
     const env = await built();
     env.debt('contoso_task', { id: '11111111-2222-4333-8444-000000000001' });
     const file = storeFile(env.harness);
     fs.writeFileSync(file, '{not json');
-    const run = await teardown(env, { route: ROUTE });
+    const run = await teardown(env);
     assertCompleted(env, run, [withheld('contoso_task', UNREADABLE), withheld('contoso_note', UNREADABLE)]);
     assert.deepEqual(run.wire, bundledWrites());
-    // The fence refused before any barrier existed, so the transport is the bare one: no request asked for a permit.
     assert.ok(run.sent > 0);
     assert.deepEqual(touched(run.stores), []);
     assertTornDown(env, run);
@@ -361,7 +344,7 @@ describe(`teardown command line over managed publication debt${on}`, () => {
   test('under debt, the conditional resets and the $batch pass the gate exactly as without it', async () => {
     const env = await built();
     env.debt('contoso_task', { id: '11111111-2222-4333-8444-000000000001' });
-    const run = await teardown(env, { route: ROUTE });
+    const run = await teardown(env);
     assertCompleted(env, run, [withheld('contoso_task', HELD)]);
     // Each conditional write — the batch's two If-Match deletes and the four If-Match resets — arrives whole (method, target,
     // headers, body) as it does with no debt, and is answered as it is: each reset 200 with the row it wrote ($select asks for
@@ -376,20 +359,19 @@ describe(`teardown command line over managed publication debt${on}`, () => {
   });
 });
 
-describe(`teardown command line with an SDK that has no batched publish: the dispatch screen decides${on}`, () => {
-  // DECLARED difference between the routes. A store that cannot be read leaves today's route with no barrier, so the publish each
-  // reset sends inline (lib/sdk-teardown.js resetDefaultViews.del without deferPublish) goes out with no gate at all. The engine
-  // route binds a barrier that withholds every table when the holds cannot be read (host/teardown-apply.js teardownBarrier,
+describe('teardown command line with an SDK that has no batched publish: the write root\'s screen decides (engine route)', () => {
+  // DECLARED: a store that cannot be read left the retired older route with no barrier, so the publish each reset sends inline
+  // (lib/sdk-teardown.js resetDefaultViews.del without deferPublish) went out with no gate at all. The engine route binds a barrier that withholds every table when the holds cannot be read (host/teardown-apply.js teardownBarrier,
   // lib/publication-barrier.js createWithholdAllBarrier): both publishes reach its screen, are answered there, and are not sent — and, as with
   // a held table's publish above, the SDK's reset treats the answer as done, so the document and log are those of no debt.
-  test('DECLARED: an unreadable store — today each child\'s inline publish is sent ungated; the engine route withholds both', async () => {
+  test('DECLARED: an unreadable store — the engine route withholds each child\'s inline publish', async () => {
     const env = await built();
     env.debt('contoso_task', { id: '11111111-2222-4333-8444-000000000001' });
     const file = storeFile(env.harness);
     fs.writeFileSync(file, '{not json');
-    const run = await teardown(env, { sdk: sdkWithoutBatchedPublish, route: ROUTE });
+    const run = await teardown(env, { sdk: sdkWithoutBatchedPublish });
     assertCompleted(env, run, []);
-    assert.deepEqual(run.wire, ROUTE === 'engine' ? perTableWrites() : perTableWrites('contoso_task', 'contoso_note'));
+    assert.deepEqual(run.wire, perTableWrites());
     assert.deepEqual(touched(run.stores), []);
     assertTornDown(env, run);
     assert.equal(fs.readFileSync(file, 'utf8'), '{not json');
@@ -397,7 +379,7 @@ describe(`teardown command line with an SDK that has no batched publish: the dis
 
   test('no debt (control): each child\'s publish is sent as its resets are saved', async () => {
     const env = await built();
-    const run = await teardown(env, { sdk: sdkWithoutBatchedPublish, route: ROUTE });
+    const run = await teardown(env, { sdk: sdkWithoutBatchedPublish });
     assertCompleted(env, run, []);
     assert.deepEqual(run.wire, perTableWrites('contoso_task', 'contoso_note'));
     assertGated(run);
@@ -409,16 +391,14 @@ describe(`teardown command line with an SDK that has no batched publish: the dis
     env.debt('contoso_task', { id: '11111111-2222-4333-8444-000000000001' });
     const file = storeFile(env.harness);
     const held = fs.readFileSync(file);
-    const run = await teardown(env, { sdk: sdkWithoutBatchedPublish, route: ROUTE });
-    // Today's behaviour, characterized: the screen answers the withheld publish itself (lib/publication-barrier.js
-    // withheldAnswer), the SDK's reset treats it as done, and the teardown reports nothing about it — no warning, the same
+    const run = await teardown(env, { sdk: sdkWithoutBatchedPublish });
+    // Characterized: the screen answers the withheld publish itself (lib/publication-barrier.js withheldAnswer), the SDK's reset
+    // treats it as done, and the teardown reports nothing about it — no warning, the same
     // document and log as with no debt. The withheld publish shows only as the PublishXml that never arrived.
     assertCompleted(env, run, []);
     assert.deepEqual(run.wire, perTableWrites('contoso_note'));
-    // The task publish did reach the screen: one request more asked for a permit than reached the fake.
-    assertGated(run, { answered: 1 });
+    assertGated(run);
     assertTornDown(env, run);
     assert.deepEqual(fs.readFileSync(file), held);
   });
 });
-}

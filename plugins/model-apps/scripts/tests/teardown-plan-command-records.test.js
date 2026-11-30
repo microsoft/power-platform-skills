@@ -1,8 +1,9 @@
 'use strict';
-// The teardown command line's PLAN MODE, old and new, on the SPAWNED command line, where the page-ownership records are what differs:
-// each pair runs the older plan (helpers/teardown-plan-older-cli.js) and the command line as it is over its own fresh fake environment,
-// as teardown-plan-command-pairs.test.js does, with a workspace (or a listing of it) the older plan read one way and the records store
-// reads another. Each is a DECLARED DIFFERENCE, pinned here with what each route does:
+// The teardown command line's PLAN MODE on the SPAWNED command line, where the page-ownership records are what the retired older plan
+// read otherwise: each scenario runs the command line as it is over its own fresh fake environment, as
+// teardown-plan-command-pairs.test.js does, with a workspace (or a listing of it) the older plan read one way and the records store
+// reads another. Each is a DECLARED DIFFERENCE, pinned here on the route (each pair was compared with the older plan until it was
+// retired; what that plan did is kept below as the reason for each):
 //   - a receipt that is not UTF-8 text: the older plan read it with each bad byte as U+FFFD and planned with the name it made of it;
 //     the new route refuses the receipt, saying it is not valid UTF-8 text;
 //   - a receipt rewritten between the listing and the plan's use of it: the older plan planned with the bytes it read last; the new
@@ -12,7 +13,7 @@
 //   - two creation receipts of this app naming one page under different keys, with different names to corroborate it by: the older
 //     plan followed the volume's order, saying in one order it would delete the page and in the other that it was kept; the new route
 //     refuses in either order, naming the page and both receipts (receipts whose keys give the same names, and every released record
-//     set, answer as the older plan did in either order: AGREEING below);
+//     set, answer alike in either order: AGREEING below);
 //   - two pending creations of one page under different keys with different names, with no teardown record: the older plan decided
 //     the page by the listing's order, kept in one and deleted in the other; the new route refuses in either order, naming the page
 //     and both pending creations;
@@ -26,7 +27,7 @@
 //     route refuses, saying how large one record, or the records together, may be and to compare them with a backup;
 //   - more page-ownership names than 65,536, or more names than 1,048,576, in the workspace folder (the command line's own record
 //     limits): the older plan read them all and planned; the new route refuses, naming the folder and the limit — and at each limit
-//     both routes plan the same;
+//     the route plans;
 //   - a receipt this account may not read: both fail the page discovery; the older plan said the file's full path and an internal
 //     code, the new route the file's name and that access was denied;
 //   - a receipt that is not valid JSON, or that begins with a byte order mark: both fail the page discovery; the older plan said the
@@ -38,7 +39,7 @@
 //     plan passed over it as another environment's and planned; the new route refuses it as malformed (the field must be a string);
 //   - a continuation link into another table of the same environment: the older plan followed it, read that table's rows as forms
 //     and planned; the new route refuses it before it is sent, and the preview fails.
-// The pairs run one after the other: runCase restarts the fakes' GUID stream, which both routes of a pair must see from the start.
+// The runs go one after the other: runCase restarts the fakes' GUID stream.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
@@ -68,7 +69,7 @@ function withGone(built, ws) {
 const receiptOf = (ws, test) => path.join(ws, fs.readdirSync(ws).find((name) => test(name, () => JSON.parse(fs.readFileSync(path.join(ws, name), 'utf8')))));
 const goneReceipt = (ws, label) => receiptOf(ws, (name, read) => name.startsWith('page-ownership.teardown.') && read().name === label);
 const createdReceipt = (ws) => receiptOf(ws, (name) => name.startsWith('page-ownership.created.'));
-// The page discovery's failure, as each route's plan line says it.
+// The page discovery's failure, as the plan line says it.
 const discoveryFailed = (record) => {
   const answer = JSON.parse(record.stdout);
   const line = answer.plan.find((label) => label.startsWith(`${oracle.PAGES_STEP} (page discovery failed: `));
@@ -145,8 +146,8 @@ const listing = (env) => ({ preloads: [STUB_LISTING], listing: env });
 const L = LOCAL_RECORD_LIMITS;
 
 // The built creation receipt, and a second, valid one naming the same page under another key with a name the page does not hold:
-// two records that disagree about which entry of the app the page is. The older plan took the key of whichever the volume listed
-// first, and with it decided whether the page's name corroborates the receipt — so the listing's order decided whether it was deleted.
+// two records that disagree about which entry of the app the page is. The retired older plan took the key of whichever the volume
+// listed first, and with it decided whether the page's name corroborates the receipt — so the listing's order decided whether it was deleted.
 const OTHER_KEY = 'another-entry';
 function withDisagreeing(built, ws) {
   BASE.workspace(built, ws);
@@ -155,7 +156,7 @@ function withDisagreeing(built, ws) {
   pages.recordPageCreation(ws, receipt.appUniqueName, OTHER_KEY, receipt.pageId, 'Not the page\'s name', oracle.ORG);
 }
 // The same, but the second receipt holds the page's own name (as one left from before the key was renamed would): either key gives
-// the same names, so the order cannot decide the page, and both routes plan alike in either order.
+// the same names, so the order cannot decide the page, and the route plans alike in either order.
 function withAgreeing(built, ws) {
   BASE.workspace(built, ws);
   const [built0] = fs.readdirSync(ws).filter((name) => name.startsWith('page-ownership.created.'));
@@ -202,18 +203,6 @@ function withAbsentNamedTwice(built, ws) {
   pages.recordPageTeardown(ws, app, [{ key: 'gone-entry', id: ABSENT, name: 'Gone label one' }], oracle.ORG);
   assert.equal(ABSENT_NAMES.size, 2);
 }
-// What the older plan said of that page, from the order it listed the two receipts in: deleted when the receipt whose name the page
-// holds came first, kept as not proven otherwise. Answers whether it was the corroborated receipt that came first.
-function disagreeingOutcome({ record }, volume, reversed) {
-  planned(record);
-  const listed = volume.filter(({ name }) => name.startsWith('page-ownership.created.'));
-  assert.equal(listed.length, 2, JSON.stringify(volume));
-  const corroborated = (reversed ? [...listed].reverse() : listed)[0].label !== 'Not the page\'s name';
-  const line = JSON.parse(record.stdout).plan.find((label) => label.startsWith(oracle.PAGES_STEP));
-  if (corroborated) assert.doesNotMatch(line, /not proven/, line);
-  else assert.match(line, /not proven to belong to this app/, line);
-  return corroborated;
-}
 function disagreeingRefused({ record }, volume) {
   assert.equal(record.exit, 1, record.stderr);
   const names = volume.filter(({ name }) => name.startsWith('page-ownership.created.')).map(({ name }) => name).sort();
@@ -223,7 +212,7 @@ function disagreeingRefused({ record }, volume) {
   assert.equal(record.requests.length, 0, 'nothing is sent once the evidence disagrees');
 }
 
-// What both routes do at each of the command line's limits: plan, the same.
+// What the route does at each of the command line's limits: plan.
 const AT_LIMITS = {
   [`${L.matches.toLocaleString('en-US')} page-ownership names in the workspace folder`]: listing({ STUB_LISTING_MATCHES: L.matches }),
   [`${L.scanned.toLocaleString('en-US')} names in the workspace folder`]: listing({ STUB_LISTING_SCANNED: L.scanned }),
@@ -238,10 +227,6 @@ const DECLARED = {
       bytes[bytes.indexOf('Gone A') + 4] = 0xff;
       fs.writeFileSync(file, bytes);
     },
-    older({ record }) {
-      planned(record);
-      assert.match(record.stdout, /55555555-0000-4000-8000-000000000001 \\"Gone\uFFFDA\\"/);
-    },
     newer({ record }) {
       assert.equal(record.exit, 1);
       assert.match(discoveryFailed(record), /: page-ownership\.teardown\.[0-9a-f]{64}\.json is not a readable page-ownership record \(not valid UTF-8 text\) - /);
@@ -251,11 +236,7 @@ const DECLARED = {
     workspace: withGone,
     preloads: [REWRITE],
     rewrites: true,
-    environ: (ws, route) => ({ REWRITE_RECEIPT: goneReceipt(ws, 'Gone A'), REWRITE_FROM: 'Gone A', REWRITE_TO: 'Gone Z', REWRITE_AT: route === 'older' ? '1' : '2' }),
-    older({ record }) {
-      planned(record);
-      assert.match(record.stdout, /55555555-0000-4000-8000-000000000001 \\"Gone Z\\"/, 'the older plan planned with the rewritten bytes');
-    },
+    environ: (ws) => ({ REWRITE_RECEIPT: goneReceipt(ws, 'Gone A'), REWRITE_FROM: 'Gone A', REWRITE_TO: 'Gone Z', REWRITE_AT: '2' }),
     newer({ record }) {
       assert.equal(record.exit, 1);
       assert.match(discoveryFailed(record), /page-ownership\.teardown\.[0-9a-f]{64}\.json changed while it was read, so the page-ownership records are not one observation - re-run the teardown\)$/);
@@ -264,14 +245,7 @@ const DECLARED = {
   'the receipts listed in the reverse of the volume\'s order': {
     workspace: withGone,
     ...listing({ STUB_LISTING_REVERSE: '1' }),
-    older({ record }, older, { volume }) {
-      planned(record);
-      // The volume's order of the two receipts, reversed: the order the older plan printed them in and looked them up in.
-      const expected = volume.filter(({ name }) => name.startsWith('page-ownership.teardown.')).reverse().map(({ label }) => GONE.findIndex(([, gone]) => gone === label));
-      assert.deepEqual(goneOrder(record), expected);
-      assert.deepEqual(lookupOrder(record), expected);
-    },
-    newer({ record }, older, { volume }) {
+    newer({ record, volume }) {
       planned(record);
       const byName = volume.filter(({ name }) => name.startsWith('page-ownership.teardown.')).sort((a, b) => (a.name < b.name ? -1 : 1)).map(({ label }) => GONE.findIndex(([, gone]) => gone === label));
       assert.deepEqual(goneOrder(record), byName, 'the receipts\' name order, whatever the volume\'s');
@@ -280,7 +254,6 @@ const DECLARED = {
   },
   'a receipt larger than 32 MiB': {
     workspace: (built, ws) => { BASE.workspace(built, ws); fs.appendFileSync(createdReceipt(ws), ' '.repeat(33 * MiB)); },
-    older({ record }) { planned(record); },
     newer({ record }) {
       assert.equal(record.exit, 1);
       assert.match(discoveryFailed(record), /\(page discovery failed: page-ownership\.created\.[0-9a-f]{64}\.json is larger than the 32 MiB allowed for one page record; compare it with a backup of this workspace before changing it\.\)$/);
@@ -291,7 +264,6 @@ const DECLARED = {
       withGone(built, ws);
       for (const name of fs.readdirSync(ws)) if (name.startsWith('page-ownership.')) fs.appendFileSync(path.join(ws, name), ' '.repeat(22 * MiB));
     },
-    older({ record }) { planned(record); },
     newer({ record }) {
       assert.equal(record.exit, 1);
       assert.match(discoveryFailed(record), /\(page discovery failed: The page record files in the workspace folder '\.maker-workspace' together exceed 64 MiB; compare the largest ones with a backup of this workspace before changing any file\.\)$/);
@@ -299,7 +271,6 @@ const DECLARED = {
   },
   [`more than ${L.matches.toLocaleString('en-US')} page-ownership names in the workspace folder`]: {
     ...listing({ STUB_LISTING_MATCHES: L.matches + 1 }),
-    older({ record }) { planned(record); },
     newer({ record }) {
       assert.equal(record.exit, 1);
       assert.match(discoveryFailed(record), /\(page discovery failed: The workspace folder '\.maker-workspace' has more than 65,536 names that look like page records; check that `--workspace` points to the workspace this app was built with\.\)$/);
@@ -307,7 +278,6 @@ const DECLARED = {
   },
   [`more than ${L.scanned.toLocaleString('en-US')} names in the workspace folder`]: {
     ...listing({ STUB_LISTING_SCANNED: L.scanned + 1 }),
-    older({ record }) { planned(record); },
     newer({ record }) {
       assert.equal(record.exit, 1);
       assert.match(discoveryFailed(record), /\(page discovery failed: The workspace folder '\.maker-workspace' has more than 1,048,576 files and folders to check; when the workspace is idle, move only files or folders you know are unrelated to the build workspace out of it\.\)$/);
@@ -315,10 +285,6 @@ const DECLARED = {
   },
   'a receipt this account may not read': {
     lock: (ws) => denyRead(createdReceipt(ws)),
-    older({ record }) {
-      assert.equal(record.exit, 1);
-      assert.match(discoveryFailed(record), /: <work>\/app\/\.maker-workspace\/page-ownership\.created\.[0-9a-f]{64}\.json is not a readable page-ownership record \([A-Z_]+\) - /);
-    },
     newer({ record }) {
       assert.equal(record.exit, 1);
       assert.match(discoveryFailed(record), /: page-ownership\.created\.[0-9a-f]{64}\.json is not a readable page-ownership record \(access was denied: check that this account may read the file\) - /);
@@ -326,10 +292,6 @@ const DECLARED = {
   },
   'a receipt that is not valid JSON': {
     workspace: goneAChanged(() => Buffer.from('{"bad":')),
-    older({ record }) {
-      assert.equal(record.exit, 1);
-      assert.match(discoveryFailed(record), /: <work>\/app\/\.maker-workspace\/page-ownership\.teardown\.[0-9a-f]{64}\.json is not a readable page-ownership record \(Unexpected end of JSON input\) - /);
-    },
     newer({ record }) {
       assert.equal(record.exit, 1);
       assert.match(discoveryFailed(record), /: page-ownership\.teardown\.[0-9a-f]{64}\.json is not a readable page-ownership record \(not valid JSON: Unexpected end of JSON input\) - /);
@@ -337,10 +299,6 @@ const DECLARED = {
   },
   'a receipt that begins with a byte order mark': {
     workspace: goneAChanged((bytes) => Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), bytes])),
-    older({ record }) {
-      assert.equal(record.exit, 1);
-      assert.match(discoveryFailed(record), /: <work>\/app\/\.maker-workspace\/page-ownership\.teardown\.[0-9a-f]{64}\.json is not a readable page-ownership record \(Unexpected token '\uFEFF', "\uFEFF\{"schemaV"\.\.\. is not valid JSON\) - /);
-    },
     newer({ record }) {
       assert.equal(record.exit, 1);
       assert.match(discoveryFailed(record), /: page-ownership\.teardown\.[0-9a-f]{64}\.json is not a readable page-ownership record \(not valid JSON: it begins with a byte order mark\) - /);
@@ -348,10 +306,6 @@ const DECLARED = {
   },
   'a workspace folder this account may not list': {
     lock: denyList,
-    older({ record }) {
-      assert.equal(record.exit, 1);
-      assert.match(discoveryFailed(record), /\(page discovery failed: E(?:PERM|ACCES): [^,]+, scandir '<work>\/app\/\.maker-workspace'\)$/);
-    },
     newer({ record }) {
       assert.equal(record.exit, 1);
       assert.match(discoveryFailed(record), /\(page discovery failed: the page-ownership records could not be listed \(access to the workspace folder '\.maker-workspace' was denied: check that this account may list and read it\)\)$/);
@@ -359,10 +313,6 @@ const DECLARED = {
   },
   'a receipt whose environment fingerprint is a list holding the fingerprint': {
     workspace: withArrayFingerprint,
-    older({ record }) {
-      planned(record);
-      assert.ok(!record.stdout.includes(ODD_PAGE) && !record.requests.some((line) => line.includes(ODD_PAGE)), 'the older plan passed over the receipt as another environment\'s');
-    },
     newer({ record }) {
       assert.equal(record.exit, 1);
       assert.match(discoveryFailed(record), /: page-ownership\.teardown\.[0-9a-f]{64}\.json is not a readable page-ownership record \(unsupported version or malformed contents\/identity\) - /);
@@ -377,10 +327,6 @@ const DECLARED = {
       }
       if (/[?&]\$skiptoken=/.test(sent.url)) return { statusCode: 200, headers: { 'content-type': 'application/json' }, body: { value: [] } };
       return ask();
-    },
-    older({ record }) {
-      planned(record);
-      assert.ok(record.requests.some((line) => line.startsWith(`GET ${API}/sitemaps?$select=sitemapxml&$skiptoken=`)), 'the older plan followed the link into another table');
     },
     newer({ record }) {
       assert.equal(record.exit, 1);
@@ -398,9 +344,9 @@ test.after(() => fs.rmSync(root, { recursive: true, force: true }));
 
 // A receipt's page name, or null for one a scenario left unparsable on purpose.
 const labelOf = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')).name; } catch { return null; } };
-// One route of a pair: its record, and the workspace's entries in the order the volume listed them after the scenario made them
+// One run: its record, and the workspace's entries in the order the volume listed them after the scenario made them
 // (each receipt's name with the label of the page it records, for a scenario that compares orders).
-async function runRoute(name, scenario, route) {
+async function runRoute(name, scenario) {
   const seen = {};
   const workspace = (built, ws) => {
     (scenario.workspace || BASE.workspace)(built, ws);
@@ -412,11 +358,11 @@ async function runRoute(name, scenario, route) {
   const environ = (env) => ({
     ...env,
     ...(scenario.listing ? { STUB_LISTING_DIR: seen.ws, ...Object.fromEntries(Object.entries(scenario.listing).map(([k, v]) => [k, String(v)])) } : {}),
-    ...(scenario.environ ? scenario.environ(seen.ws, route) : {}),
+    ...(scenario.environ ? scenario.environ(seen.ws) : {}),
   });
-  // The new route, where its plan succeeds, is held to the apply's own page resolver: never fewer pages to delete (runCase membership).
+  // Where its plan succeeds, it is held to the apply's own page resolver: never fewer pages to delete (runCase membership).
   const ran = await oracle.runCase({ ...BASE, ...scenario, workspace, name: name.replace(/[^a-z0-9]+/gi, '-').slice(0, 40) }, {
-    root, environ, preloads: scenario.preloads || [], ...(route === 'older' ? { entry: oracle.OLDER_PLAN } : { membership: true }),
+    root, environ, preloads: scenario.preloads || [], membership: true,
   });
   return { ...ran, volume: seen.volume || [] };
 }
@@ -425,23 +371,20 @@ function assertNoFileEffects(newer) {
 }
 
 for (const [name, scenario] of Object.entries(AT_LIMITS)) {
-  test(`${name}: the plan mode answers and sends as the older plan did`, async () => {
-    const older = await runRoute(name, scenario, 'older');
-    planned(older.record);
-    const newer = await runRoute(name, scenario, 'newer');
-    assert.deepEqual(oracle.neutralOf(newer.record), oracle.neutralOf(older.record));
+  test(`${name}: the plan mode plans, and deletes what the apply would`, async () => {
+    const newer = await runRoute(name, scenario);
+    planned(newer.record);
+    assert.ok(newer.membership, 'the plan is held to the apply\'s resolver');
     assertNoFileEffects(newer);
   });
 }
 
 for (const [name, declared] of Object.entries(DECLARED)) {
-  test(`DECLARED DIFFERENCE — ${name}: each route as declared`, async (t) => {
+  test(`DECLARED DIFFERENCE — ${name}: the route as declared`, async (t) => {
     if (declared.lock && !accountIsDenied()) return t.skip('this account reads past the denial (root, or a Windows administrator holding the backup privilege)');
-    const older = await runRoute(name, declared, 'older');
-    if (older.skipped) return t.skip(older.skipped);
-    declared.older(older, null, older);
-    const newer = await runRoute(name, declared, 'newer');
-    declared.newer(newer, older, newer);
+    const newer = await runRoute(name, declared);
+    if (newer.skipped) return t.skip(newer.skipped);
+    declared.newer(newer);
     // The rewrite is the harness's own write (helpers/rewrite-receipt-preload.js), the one effect such a run has.
     const rewritten = /^an attempted file effect: writeFile <work>\/app\/\.maker-workspace\/page-ownership\.teardown\.[0-9a-f]{64}\.json$|is not as the case left it$/;
     if (!declared.rewrites) return assertNoFileEffects(newer);
@@ -449,46 +392,34 @@ for (const [name, declared] of Object.entries(DECLARED)) {
   });
 }
 
-// Two valid creation receipts that disagree about which entry of the app one page is: the older plan's answer turned on the order the
-// volume listed them in — the page deleted in one order and kept as not proven in the other, both a successful plan — while the new
-// route's preview fails in both orders, naming the page and both records, rather than show "kept" for a page the apply may delete.
-test('DECLARED DIFFERENCE — two creation receipts naming one page under different keys: the older plan followed the listing order, the new route refuses in either', async () => {
-  const outcomes = [];
+// Two valid creation receipts that disagree about which entry of the app one page is: the retired older plan's answer turned on the
+// order the volume listed them in — the page deleted in one order and kept as not proven in the other, both a successful plan — while
+// the route's preview fails in both orders, naming the page and both records, rather than show "kept" for a page the apply may delete.
+test('DECLARED DIFFERENCE — two creation receipts naming one page under different keys: the route refuses in either listing order', async () => {
   for (const [order, reversed] of [['listed', false], ['reversed', true]]) {
     const scenario = { workspace: withDisagreeing, ...listing(reversed ? { STUB_LISTING_REVERSE: '1' } : {}) };
-    const older = await runRoute(`disagreeing-${order}`, scenario, 'older');
-    outcomes.push(disagreeingOutcome(older, older.volume, reversed));
-    const newer = await runRoute(`disagreeing-${order}`, scenario, 'newer');
+    const newer = await runRoute(`disagreeing-${order}`, scenario);
     disagreeingRefused(newer, newer.volume);
     assertNoFileEffects(newer);
   }
-  assert.deepEqual(outcomes.sort(), [false, true], 'the older plan deleted the page in one order and kept it in the other');
 });
 
-// Two pending creations of one page under different keys with different names (withPendingUnderTwoKeys): the older plan — and the
-// apply's own resolver, which reads as it did — kept the page in one order and deleted it in the other, both a successful plan; the
-// new route refuses in both, naming the page and both pending creations. So it does too when a teardown record of the page appears only
-// between the plan's two listings: the new route exempts a page only by a teardown record its preview used.
+// Two pending creations of one page under different keys with different names (withPendingUnderTwoKeys): the retired older plan — and
+// the apply's own resolver, which reads as it did — kept the page in one order and deleted it in the other, both a successful plan; the
+// route refuses in both, naming the page and both pending creations. So it does too when a teardown record of the page appears only
+// between the plan's two listings: the route exempts a page only by a teardown record its preview used.
 for (const [what, between] of [
   ['two pending creations naming one page under different keys, with no teardown record', false],
   ['a pending creation under another key and a teardown record written between the plan\'s two listings', true],
 ]) {
-  test(`DECLARED DIFFERENCE — ${what}: the older plan followed the listing order, the new route refuses in either`, async () => {
-    const outcomes = [];
+  test(`DECLARED DIFFERENCE — ${what}: the route refuses in either listing order`, async () => {
     for (const [order, reversed] of [['listed', false], ['reversed', true]]) {
       const scenario = {
         workspace: (built, ws) => withPendingUnderTwoKeys(built, ws, between), ...listing(reversed ? { STUB_LISTING_REVERSE: '1' } : {}),
         environ: () => ({ STUB_LISTING_LATER: BETWEEN.later.join(',') }),
       };
       const label = `${between ? 'between-listings' : 'pending-two-keys'}-${order}`;
-      const older = await runRoute(label, scenario, 'older');
-      planned(older.record);
-      const line = JSON.parse(older.record.stdout).plan.find((text) => text.startsWith(`${oracle.PAGES_STEP}: ${BETWEEN.pageId} `));
-      assert.ok(line, older.record.stdout);
-      const deleted = /\(would delete\)$/.test(line);
-      if (!deleted) assert.match(line, /\(kept — a create this app started under this id was never acknowledged, but the page is named "Kitchen Page", not what that create sent/, line);
-      outcomes.push(deleted);
-      const newer = await runRoute(label, scenario, 'newer');
+      const newer = await runRoute(label, scenario);
       assert.equal(newer.record.exit, 1, newer.record.stdout);
       const refused = discoveryFailed(newer.record);
       assert.match(refused, new RegExp(`: This app's records \\(page-ownership\\.pending\\.[0-9a-f]{64}\\.json, page-ownership\\.pending\\.[0-9a-f]{64}\\.json\\) disagree about which names identify page ${BETWEEN.pageId}; run the same teardown command again when no build or other teardown is using this workspace\\. If it refuses again, move aside all but one of the listed files \\(keep them, unedited; touch no other file\\) and preview without --apply\\. Apply only after a successful preview lists the page as "would delete"; if it fails or omits the page, stop; if not proven, try another listed file\\. If none says "would delete", the apply leaves the page: remove it only if yours\\. Re-preview after any change; unsure where a record came from\\? Check the page in Power Apps first\\.\\)$`), refused);
@@ -496,37 +427,33 @@ for (const [what, between] of [
       assert.equal(newer.record.requests.length, 0, 'nothing is sent once the evidence disagrees');
       assertNoFileEffects(newer);
     }
-    assert.deepEqual(outcomes.sort(), [false, true], 'the older plan deleted the page in one order and kept it in the other');
   });
 }
 
 // A gone page named by two creation receipts with different names and marked for deletion by a teardown record
 // (withAbsentNamedTwice): order cannot change what is deleted — the page is not there — but it changes the name the plan prints for it.
-// The older plan labelled it with the receipt the volume listed first, so each order printed the other name; the new route reads the
-// receipts in their names' order, so it prints the same name in both. Both plan, and say the page is not found.
-test('DECLARED DIFFERENCE — a gone page named differently by two creation receipts and marked for deletion: the older plan\'s label followed the listing order, the new route\'s does not', async () => {
-  const labels = { older: [], newer: [] };
+// The retired older plan labelled it with the receipt the volume listed first, so each order printed the other name; the route reads
+// the receipts in their names' order, so it prints the same name in both. It plans, and says the page is not found.
+test('DECLARED DIFFERENCE — a gone page named differently by two creation receipts and marked for deletion: the route\'s label does not follow the listing order', async () => {
+  const labels = [];
   for (const [order, reversed] of [['listed', false], ['reversed', true]]) {
     const scenario = { workspace: withAbsentNamedTwice, ...listing(reversed ? { STUB_LISTING_REVERSE: '1' } : {}) };
-    for (const route of ['older', 'newer']) {
-      const ran = await runRoute(`absent-named-twice-${order}`, scenario, route);
-      planned(ran.record);
-      const line = JSON.parse(ran.record.stdout).plan.find((text) => text.includes(ABSENT));
-      assert.ok(line, ran.record.stdout);
-      assert.match(line, /not found/, line);
-      const said = [...new Set(ABSENT_NAMES.values())].filter((name) => line.includes(`"${name}"`));
-      assert.equal(said.length, 1, line);
-      labels[route].push(said[0]);
-      if (route === 'newer') assertNoFileEffects(ran);
-    }
+    const ran = await runRoute(`absent-named-twice-${order}`, scenario);
+    planned(ran.record);
+    const line = JSON.parse(ran.record.stdout).plan.find((text) => text.includes(ABSENT));
+    assert.ok(line, ran.record.stdout);
+    assert.match(line, /not found/, line);
+    const said = [...new Set(ABSENT_NAMES.values())].filter((name) => line.includes(`"${name}"`));
+    assert.equal(said.length, 1, line);
+    labels.push(said[0]);
+    assertNoFileEffects(ran);
   }
-  assert.deepEqual([...labels.older].sort(), [...new Set(ABSENT_NAMES.values())].sort(), 'the older plan printed each name in one order');
   const first = ABSENT_NAMES.get([...ABSENT_NAMES.keys()].sort()[0]);
-  assert.deepEqual(labels.newer, [first, first], 'the new route prints the name of the receipt whose file name sorts first, in either order');
+  assert.deepEqual(labels, [first, first], 'the route prints the name of the receipt whose file name sorts first, in either order');
 });
 
 // Records that name one page under two keys but give it the same names, and every record set the released writer wrote
-// (fixtures/teardown-plan-released), each in the volume's listing order and its reverse: both routes answer alike, and the new route's
+// (fixtures/teardown-plan-released), each in the volume's listing order and its reverse: the route answers alike in both orders, and its
 // plan, where it succeeds, is held to the apply's own resolver in both orders (runCase membership) — agreeing records are not refused.
 const RELEASED = path.join(__dirname, 'fixtures', 'teardown-plan-released');
 const releasedSet = (set) => (built, ws) => {
@@ -538,18 +465,19 @@ const AGREEING = {
   ...Object.fromEntries(Object.keys(JSON.parse(fs.readFileSync(path.join(RELEASED, 'provenance.json'), 'utf8')).sets).map((set) => [`the released records '${set}'`, releasedSet(set)])),
 };
 for (const [name, workspace] of Object.entries(AGREEING)) {
-  test(`${name}: the plan mode answers as the older plan did in either listing order, and deletes what the apply would`, async () => {
+  test(`${name}: the plan mode answers alike in either listing order, and deletes what the apply would`, async () => {
+    const answers = [];
     for (const [order, reversed] of [['listed', false], ['reversed', true]]) {
       const scenario = { workspace, ...listing(reversed ? { STUB_LISTING_REVERSE: '1' } : {}) };
-      const older = await runRoute(`agreeing-${order}`, scenario, 'older');
-      const newer = await runRoute(`agreeing-${order}`, scenario, 'newer');
-      // A record the older plan could not read it named by its full path, the new route by its name (the declared record-name difference).
-      const named = (neutral) => JSON.parse(JSON.stringify(neutral).split('<work>/app/.maker-workspace/').join(''));
-      assert.deepEqual(oracle.neutralOf(newer.record), named(oracle.neutralOf(older.record)));
-      // A record set both routes refuse (one misfiled under another kind's name) is a failed preview, which under-reports nothing.
+      const newer = await runRoute(`agreeing-${order}`, scenario);
+      // The case's own label names the order; the rest is the answer.
+      const { case: label, ...answer } = oracle.neutralOf(newer.record);
+      answers.push(answer);
+      // A record set the route refuses (one misfiled under another kind's name) is a failed preview, which under-reports nothing.
       assert.equal(!!newer.membership, newer.record.exit === 0, 'a plan that succeeds is held to the apply\'s resolver');
       assertNoFileEffects(newer);
     }
+    assert.deepEqual(answers[1], answers[0], 'the same answer and sends in either listing order');
   });
 }
 // A command line may list the workspace by its real path: on macOS the temporary folder a test is handed is under /var, a link to

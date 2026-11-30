@@ -16,8 +16,6 @@
       "scripts/host/app-read-download.js LEGACY_ONLY_SEAMS": 3,
       "scripts/host/build-host-select.js selectBuildHost": 2,
       "scripts/host/build-root-bases.js ambient-build-host": 1,
-      "scripts/teardown-model-app.js runOlder": 2,
-      "scripts/teardown-model-app.js olderPlan": 1,
       "engine/bindings.js legacyRead": 2
     },
     "construction": {
@@ -50,16 +48,14 @@
       "scripts/provision-solution.js createMakerSdk": 1,
       "scripts/solution-settings.js createAzHttpClient": 2,
       "scripts/solutions.js createAzHttpClient": 1,
-      "scripts/teardown-model-app.js createAzHttpClient": 1,
-      "scripts/teardown-model-app.js createMakerSdk": 2,
+      "scripts/teardown-model-app.js createMakerSdk": 1,
       "scripts/verify-model-app.js createAzHttpClient": 1,
       "scripts/verify-model-app.js createMakerSdk": 1
     },
     "bodyEntry": {
       "scripts/build-model-app.js runSdkBuild": 3,
       "scripts/build-model-app.js buildModelApp(": 1,
-      "scripts/lib/changed-only-flow.js buildModelApp(": 3,
-      "scripts/teardown-model-app.js teardownModelApp(": 1
+      "scripts/lib/changed-only-flow.js buildModelApp(": 3
     },
     "hostImporters": {
       "scripts/host/engine-build-host.js <- scripts/build-model-app.js": 1,

@@ -1,19 +1,17 @@
 'use strict';
-// The teardown apply's page step on its two routes, through the real entry (helpers/reach-cli.js runEntry) over the stateful fake
-// organisation and one in-memory socket (helpers/teardown-engine-route.js overSocket), as teardown-apply-routes.test.js runs them:
-// the older route ("today's" below: runOlder, what --apply ran before it moved to the engine) reads the page-ownership records from
-// the disk itself (lib/page-ownership-records.js); the engine route — the command line's — hands the runner the engine's checked
-// readers (host/teardown-records.js teardownPageReaders, the preview's composition).
-//   - On the states both readers answer alike — pages the build made, a page whose creation was never confirmed, no pages, another
-//     app's record beside this app's, a second key naming the page by the same name, an earlier teardown's record beside pending
-//     creations under two names, and a table the managed debt holds (with its no-debt control) — the two routes send the same
-//     requests and print, exit with and leave the same; a malformed spec is refused alike, before any reader is made.
+// The teardown apply's page step on the engine route, through the real entry (helpers/reach-cli.js runEntry) over the stateful fake
+// organisation and an in-memory socket (helpers/teardown-engine-route.js engineRoute), as teardown-apply-routes.test.js runs it: the
+// entry hands the runner the engine's checked readers (host/teardown-records.js teardownPageReaders, the preview's composition).
+//   - Pages the build made, a page whose creation was never confirmed, no pages, another app's record beside this app's, a second key
+//     naming the page by the same name, an earlier teardown's record beside pending creations under two names, and a table the
+//     managed debt holds (with its no-debt control): the page goes when the build made one, exit 0, no leftovers; a malformed spec is
+//     refused before any reader is made, and nothing is sent.
 //   - The record reads are made under the app's build lease, after the tombstone is written, by readers made once per run.
-//   - Where only the checked readers refuse, the routes differ, as declared: records naming one page under two keys by two names
-//     (ambiguous) and a listing past the bound (overflow). Today's route goes on; the engine route refuses in the words below, before
-//     the app is deleted, and its end is the end of any failed run: the lease released, the tombstone and the workspace kept, exit 1,
-//     the end said once — and nothing but reads is sent. Reads that fail while the page step resolves (a record that is not JSON, a
-//     saved-layer answer that cannot be read, a reset connection, a refused second batch) end the same way.
+//   - Where the checked readers refuse (DECLARED: the retired older route, which read the records from the disk itself, went on):
+//     records naming one page under two keys by two names (ambiguous) and a listing past the bound (overflow). The run refuses in
+//     the words below, before the app is deleted, and its end is the end of any failed run: the lease released, the tombstone and
+//     the workspace kept, exit 1, the end said once — and nothing but reads is sent. Reads that fail while the page step resolves (a
+//     record that is not JSON, a saved-layer answer that cannot be read, a reset connection, a refused second batch) end the same way.
 //   - The repair the ambiguous refusal states, followed on its fixture beside another page's own record, which the refusal does not
 //     list: the rerun refuses alike; with one listed file kept, the preview shows what it decides, the apply after the preview that
 //     says "would delete" completes, and the other page goes as its record proves; with the other kept, both say the page is kept.
@@ -31,7 +29,7 @@ const { createLifecycleHarness } = require('./helpers/lifecycle-harness.js');
 const { runEntry } = require('./helpers/reach-cli.js');
 const { loadCli } = require('./helpers/cli-harness.js');
 const { seededNames, named } = require('./helpers/reach-ids.js');
-const { overSocket, removeAz } = require('./helpers/teardown-engine-route.js');
+const { engineRoute, removeAz } = require('./helpers/teardown-engine-route.js');
 const { seedManagedDebt } = require('./helpers/managed-debt.js');
 const { getAuthToken } = require('../lib/dataverse-auth.js');
 const { readPageOwnership, recordPageCreation, recordPagePending, recordPageTeardown } = require('../lib/page-ownership-records.js');
@@ -99,7 +97,7 @@ const STATES = {
     },
   },
   'no pages': { spec: NO_PAGES_SPEC },
-  // The reset of the table a managed build withheld is saved and not published, on both routes.
+  // The reset of the table a managed build withheld is saved and not published.
   'managed debt': {
     spec: DEBT_SPEC,
     seed: (env) => seedManagedDebt({ workspaceDir: env.workspaceDir, environment: env.org.origin, appUniqueName: APP, solutionUniqueName: 'ContosoRoutes' }, { key: 'contoso_task/held', table: 'contoso_task' }),
@@ -200,17 +198,16 @@ function tempLeftovers() {
 }
 
 /**
- * The teardown's apply on `route` over a fresh build of the state's spec, seeded as the state says.
- * @param {'older'|'engine'} route
+ * The teardown's apply over a fresh build of the state's spec, seeded as the state says.
  * @param {{ spec: object, seed?: Function }} state
  * @param {{ requires?: object, envArg?: (origin: string) => string, answer?: Function, env?: object }} [options] `requires`: modules
  *   the entry requires, replaced; `answer(req, next)`: the service's answer to a request (helpers/in-memory-https.js shapes,
  *   `{ reset: true }` among them), `next()` being the fake service's own; `env`: a build already made (built), run on as it stands
  */
-async function teardownOn(route, state, options = {}) {
+async function teardownOn(state, options = {}) {
   const env = options.env || await built(state.spec, state.seed);
-  const socket = overSocket(route, (req) => (options.answer ? options.answer(req, () => env.org.request(req)) : env.org.request(req)));
-  // The token memo is filled first, so each route's Azure CLI calls are its own.
+  const socket = engineRoute((req) => (options.answer ? options.answer(req, () => env.org.request(req)) : env.org.request(req)));
+  // The token memo is filled first, so the run's Azure CLI calls are its own.
   getAuthToken(env.org.origin);
   const receipts = fs.readdirSync(env.workspaceDir).filter((n) => n.startsWith('page-ownership.')).sort();
   const before = workspaceHashes(env.workspaceDir);
@@ -226,7 +223,7 @@ async function teardownOn(route, state, options = {}) {
   } finally {
     socket.close();
   }
-  assert.deepEqual(socket.denied, [], `the ${route} route called the other route's sender`);
+  assert.deepEqual(socket.denied, [], 'the engine route called the entry\'s Node transport');
   const wire = socket.wire.map((req) => ({
     method: req.method,
     url: req.url,
@@ -266,43 +263,37 @@ function offNavigation(env) {
   assert.ok(changed > 0, 'the page was in the navigation');
 }
 
-describe('the teardown apply\'s page step, both routes over one socket', () => {
+describe('the teardown apply\'s page step over one socket', () => {
   for (const [name, state] of Object.entries(STATES)) {
     if (name === 'ambiguous') continue;
-    test(`${name}: the engine's checked readers answer as today's reader — the same requests, output, exit and workspace`, async () => {
-      const older = await teardownOn('older', state);
-      const engine = await teardownOn('engine', state);
-      assert.deepEqual(engine.seen, older.seen);
-      assert.equal(older.seen.exitCode, 0, older.seen.stderr);
-      assert.deepEqual(older.seen.leftovers, [], 'no throwaway folder is left');
-      assert.equal(pageDeletes(older.seen), state.spec === NO_PAGES_SPEC ? 0 : 1, 'the page is deleted when the build made one');
+    test(`${name}: the engine's checked readers let the run end clean, the page deleted when the build made one`, async () => {
+      const engine = await teardownOn(state);
+      assert.equal(engine.seen.exitCode, 0, engine.seen.stderr);
+      assert.deepEqual(engine.seen.leftovers, [], 'no throwaway folder is left');
+      assert.equal(pageDeletes(engine.seen), state.spec === NO_PAGES_SPEC ? 0 : 1, 'the page is deleted when the build made one');
       if ('withheld' in state) {
-        const publishes = older.seen.wire.filter((r) => /\/PublishXml$/.test(r.url) && /contoso_task/.test(r.body || '')).length;
+        const publishes = engine.seen.wire.filter((r) => /\/PublishXml$/.test(r.url) && /contoso_task/.test(r.body || '')).length;
         assert.equal(publishes, state.withheld ? 0 : 1, 'the child\'s reset is published only with no debt');
-        assert.equal(older.seen.stderr.includes(WITHHELD), state.withheld, older.seen.stderr);
+        assert.equal(engine.seen.stderr.includes(WITHHELD), state.withheld, engine.seen.stderr);
       }
     });
   }
 
-  test('an --env in upper case with a trailing slash: the records still bind the environment the run talks to, on both routes', async () => {
+  test('an --env in upper case with a trailing slash: the records still bind the environment the run talks to', async () => {
     const envArg = (origin) => `${origin.toUpperCase()}/`;
-    const older = await teardownOn('older', STATES.owned, { envArg });
-    const engine = await teardownOn('engine', STATES.owned, { envArg });
-    assert.deepEqual(engine.seen, older.seen);
-    assert.equal(older.seen.exitCode, 0, older.seen.stderr);
-    assert.equal(pageDeletes(older.seen), 1);
+    const engine = await teardownOn(STATES.owned, { envArg });
+    assert.equal(engine.seen.exitCode, 0, engine.seen.stderr);
+    assert.equal(pageDeletes(engine.seen), 1);
   });
 
   // The readers are made from the spec before the run validates it: made at the first read, they never meet a spec the run refuses.
   for (const [label, broken] of Object.entries({ 'pages that are not a list': { pages: {} }, 'no app': { app: null } })) {
-    test(`a spec with ${label}: refused in the same words on both routes, and nothing is sent`, async () => {
+    test(`a spec with ${label}: refused, and nothing is sent`, async () => {
       const state = { spec: PAGES_SPEC, seed: (env) => fs.writeFileSync(env.specPath, JSON.stringify({ ...PAGES_SPEC, ...broken })) };
-      const older = await teardownOn('older', state);
-      const engine = await teardownOn('engine', state);
-      assert.deepEqual(engine.seen, older.seen);
-      for (const run of [older, engine]) assert.deepEqual(run.after, run.before, 'the workspace is left byte for byte');
-      assert.notEqual(older.seen.exitCode, 0, older.seen.stdout);
-      assert.deepEqual(older.seen.wire, []);
+      const engine = await teardownOn(state);
+      assert.deepEqual(engine.after, engine.before, 'the workspace is left byte for byte');
+      assert.notEqual(engine.seen.exitCode, 0, engine.seen.stdout);
+      assert.deepEqual(engine.seen.wire, []);
     });
   }
 });
@@ -334,33 +325,22 @@ function assertRefusedEnd(engine, message) {
 }
 
 describe('declared differences: where only the engine\'s checked readers refuse', () => {
-  test('ambiguous: records naming one page under two keys by two names — today\'s route goes on; the engine route refuses in these words', async () => {
-    const older = await teardownOn('older', STATES.ambiguous);
-    const engine = await teardownOn('engine', STATES.ambiguous);
-    // Today's route decides the page by whichever receipt the volume lists first (the page id is the build's, so the order is too):
-    // what it does with the page is not pinned, only that it goes on.
-    assert.equal(older.seen.exitCode, 0, older.seen.stderr);
-    assert.deepEqual(older.seen.result.deleted.app, ['<appmodules "Routes">'], 'today\'s route deletes the app');
+  test('DECLARED: ambiguous: records naming one page under two keys by two names — the engine route refuses in these words', async () => {
+    const engine = await teardownOn(STATES.ambiguous);
     const files = createdReceipts(engine.env.workspaceDir);
     assert.equal(files.length, 2);
-    const words = disagreeWords(files, `<page "${PAGE}">`);
-    assert.ok(!`${older.seen.stdout}${older.seen.stderr}`.includes('disagree about which names identify page'), 'today\'s route does not refuse');
-    assertRefusedEnd(engine, words);
+    assertRefusedEnd(engine, disagreeWords(files, `<page "${PAGE}">`));
   });
 
   // The bound is this machine's (65,536 records, node-command-run.js LOCAL_RECORD_LIMITS); writing that many costs minutes, so the
   // engine route runs the REAL composition (host/teardown-records.js, loaded afresh) with only that bound lowered below the records
-  // in the folder. Today's route reads every record with no bound, so it is run as it is.
-  test('overflow: more page-ownership records than the bound — today\'s route reads them all and goes on; the engine route refuses in these words', async () => {
+  // in the folder.
+  test('DECLARED: overflow: more page-ownership records than the bound — the engine route refuses in these words', async () => {
     const state = STATES['another app\'s record'];
-    const older = await teardownOn('older', state);
-    assert.equal(older.seen.exitCode, 0, older.seen.stderr);
-    assert.equal(pageDeletes(older.seen), 1, 'today\'s route goes on and deletes the page');
-    assert.equal(older.receipts.length, 2);
     const bounded = loadCli(path.join(__dirname, '..', 'host', 'teardown-records.js'), {
       requires: { './node-command-run.js': { ...nodeCommandRun, LOCAL_RECORD_LIMITS: Object.freeze({ ...nodeCommandRun.LOCAL_RECORD_LIMITS, matches: 1 }) } },
     }).exports;
-    const engine = await teardownOn('engine', state, { requires: { './host/teardown-records.js': bounded } });
+    const engine = await teardownOn(state, { requires: { './host/teardown-records.js': bounded } });
     assert.equal(engine.receipts.length, 2);
     assertRefusedEnd(engine, 'The workspace folder \'.maker-workspace\' has more than 1 names that look like page records; check that `--workspace` points to the workspace this app was built with.');
   });
@@ -390,9 +370,9 @@ describe('declared differences: where only the engine\'s checked readers refuse'
   test('ambiguous, the stated repair: the rerun refuses alike; one listed file kept whose preview says "would delete", and the next apply completes, the unlisted record of another page left in place and used', async () => {
     const { env, listed, third, stray } = await twoPages();
     const words = disagreeWords(listed, `<page "${PAGE}">`);
-    const first = await teardownOn('engine', STATES.ambiguous, { env });
+    const first = await teardownOn(STATES.ambiguous, { env });
     assertRefusedEnd(first, words);
-    const again = await teardownOn('engine', STATES.ambiguous, { env });
+    const again = await teardownOn(STATES.ambiguous, { env });
     assert.equal(again.seen.exitCode, 1, again.seen.stdout);
     assert.deepEqual(again.seen.result.errors, [{ step: PAGES_STEP, message: words }], 'the rerun refuses in the same words');
     assert.deepEqual(again.seen.wire.filter((r) => r.method !== 'GET'), [], 'and sends nothing but reads');
@@ -409,7 +389,7 @@ describe('declared differences: where only the engine\'s checked readers refuse'
     assert.ok(ownKept.stderr.includes(WOULD_DELETE), ownKept.stderr);
     assert.ok(ownKept.stderr.includes(SUMMARY_WOULD_DELETE), ownKept.stderr);
 
-    const applied = await teardownOn('engine', STATES.ambiguous, { env });
+    const applied = await teardownOn(STATES.ambiguous, { env });
     assert.equal(applied.seen.exitCode, 0, applied.seen.stderr);
     assert.equal(applied.seen.result.ok, true);
     assert.equal(deletesOf(applied.seen, PAGE), 1, 'the page is deleted once');
@@ -433,7 +413,7 @@ describe('declared differences: where only the engine\'s checked readers refuse'
     assert.ok(preview.stderr.includes(KEPT_NOT_PROVEN), preview.stderr);
     assert.ok(preview.stderr.includes(SUMMARY_WOULD_DELETE), preview.stderr);
 
-    const applied = await teardownOn('engine', STATES.ambiguous, { env });
+    const applied = await teardownOn(STATES.ambiguous, { env });
     assert.equal(applied.seen.exitCode, 0, applied.seen.stderr);
     assert.equal(deletesOf(applied.seen, PAGE), 0, 'the page is never deleted');
     assert.equal(deletesOf(applied.seen, SUMMARY), 1, 'the other page is');
@@ -465,7 +445,7 @@ describe('declared differences: where only the engine\'s checked readers refuse'
 const realPlan = require('../host/app-teardown-plan.js');
 const { nodeEngineHttp } = require('../host/node-transport.js');
 async function previewOn(env) {
-  const socket = overSocket('engine', (req) => env.org.request(req));
+  const socket = engineRoute((req) => env.org.request(req));
   const planForTeardown = (options) => {
     const tokens = nodeCommandRun.commandTokens();
     if (typeof tokens.openRun === 'function') tokens.openRun();
@@ -508,7 +488,7 @@ test('the engine route reads the page-ownership records under the build lease, w
       return { ownership: () => { look('ownership'); return readers.ownership(); }, pendingCreations: () => { look('pendingCreations'); return readers.pendingCreations(); } };
     },
   };
-  const engine = await teardownOn('engine', STATES.owned, { requires: { './host/teardown-records.js': wrapped } });
+  const engine = await teardownOn(STATES.owned, { requires: { './host/teardown-records.js': wrapped } });
   assert.equal(engine.seen.exitCode, 0, engine.seen.stderr);
   assert.equal(made, 1);
   // The page step's resolution (ownership, then the pending creations) and the completion scan after the page is deleted.
@@ -529,38 +509,33 @@ const spoken = (url) => url.replace(/%20/g, ' ');
 const parserWords = (() => { try { JSON.parse('{ not json'); } catch (error) { return error.message; } return null; })();
 
 describe('reads that fail while the page step resolves: the engine route ends refused, before anything is deleted', () => {
-  // A record the run cannot read beside the build's good one. Both routes refuse before anything is sent, in different words:
-  // today's route names the record by its path and gives the parser's words, the engine's checked readers (as the switched preview
-  // does) name it by its name and say it is not valid JSON.
+  // A record the run cannot read beside the build's good one: refused before anything is sent. The engine's checked readers (as the
+  // preview's do) name it by its name and say it is not valid JSON.
   test('a record that is not JSON beside a good one', async () => {
     const state = { spec: PAGES_SPEC, seed: (env) => fs.writeFileSync(path.join(env.workspaceDir, BROKEN), '{ not json') };
-    const older = await teardownOn('older', state);
-    const engine = await teardownOn('engine', state);
+    const engine = await teardownOn(state);
     assert.equal(engine.receipts.length, 2);
-    assertRefusedEnd(older, `${['<root>', 'app', '.maker-workspace', BROKEN].join(path.sep)} is not a readable page-ownership record (${parserWords}) - inspect it; delete it only if no page it names still exists`);
     assertRefusedEnd(engine, `${BROKEN} is not a readable page-ownership record (not valid JSON: ${parserWords}) - inspect it; delete it only if no page it names still exists`);
   });
 
-  test('a saved-layer answer of 200 that holds no readable result set: the same refusal on both routes', async () => {
+  test('a saved-layer answer of 200 that holds no readable result set: refused', async () => {
     const answer = (req, ask) => (isSavedLayers(req) ? { statusCode: 200, headers: { 'Content-Type': 'application/json' }, body: '{"value":"x"}' } : ask());
-    const older = await teardownOn('older', STATES.owned, { answer });
-    const engine = await teardownOn('engine', STATES.owned, { answer });
-    assert.deepEqual(engine.seen, older.seen);
+    const engine = await teardownOn(STATES.owned, { answer });
     assertRefusedEnd(engine, `${CANDIDATES(1)} (the generative pages: no readable result set) ${NOT_DELETED} <page "${PAGE}"> "${PAGE}" (stored name unreadable)`);
   });
 
-  // Six attempts, five backoffs (about 26 s of real waiting: the in-process route has no clock to freeze), so the engine route only;
-  // today's route ends alike (teardown-plan-command-pairs.test.js pins the same exhaustion for the preview).
+  // Six attempts, five backoffs (about 26 s of real waiting: the in-process route has no clock to freeze);
+  // teardown-plan-command-pairs.test.js pins the same exhaustion for the preview.
   test('a saved-layer read whose connection is reset on every attempt', async () => {
-    const engine = await teardownOn('engine', STATES.owned, { answer: (req, ask) => (isSavedLayers(req) ? { reset: true } : ask()) });
+    const engine = await teardownOn(STATES.owned, { answer: (req, ask) => (isSavedLayers(req) ? { reset: true } : ask()) });
     assert.equal(engine.seen.wire.filter(isSavedLayers).length, 6, 'the read is attempted six times');
     const url = spoken(engine.seen.wire.find(isSavedLayers).url);
     assertRefusedEnd(engine, `${CANDIDATES(1)} (Transport failure reaching ${url}: Request failed: socket hang up) ${NOT_DELETED} <page "${PAGE}"> "${PAGE}" (stored name unreadable)`);
   });
 
-  test('fifty-one candidates, the second saved-layer batch answered 418: the same refusal on both routes', async () => {
+  test('fifty-one candidates, the second saved-layer batch answered 418: refused', async () => {
     // The build's own record (named by its random page id, so listed anywhere among the others) is replaced by fifty with fixed ids,
-    // so the two builds list them in one order and the two routes are compared whole; the manifest's page is the fifty-first.
+    // so they list in one order; the manifest's page is the fifty-first.
     const state = {
       spec: PAGES_SPEC,
       seed: (env) => {
@@ -569,9 +544,7 @@ describe('reads that fail while the page step resolves: the engine route ends re
       },
     };
     const teapot = () => { let batches = 0; return (req, ask) => (isSavedLayers(req) && ++batches === 2 ? { statusCode: 418, headers: { 'Content-Type': 'application/json' }, body: '{"error":{"code":"0x0","message":"I am a teapot"}}' } : ask()); };
-    const older = await teardownOn('older', state, { answer: teapot() });
-    const engine = await teardownOn('engine', state, { answer: teapot() });
-    assert.deepEqual(engine.seen, older.seen);
+    const engine = await teardownOn(state, { answer: teapot() });
     assert.equal(engine.seen.wire.filter(isSavedLayers).length, 2, 'the second batch is the one refused');
     const [{ message }] = engine.seen.result.errors;
     const second = spoken(engine.seen.wire.filter(isSavedLayers)[1].url);
@@ -593,7 +566,7 @@ test('a reader refused at the completion scan: the app and the page are deleted,
       return { ownership: () => (++reads === 2 ? Promise.reject(new Error('the records went away')) : readers.ownership()), pendingCreations: () => readers.pendingCreations() };
     },
   };
-  const engine = await teardownOn('engine', STATES.owned, { requires: { './host/teardown-records.js': wrapped } });
+  const engine = await teardownOn(STATES.owned, { requires: { './host/teardown-records.js': wrapped } });
   const { seen, env } = engine;
   assert.equal(reads, 2, 'the resolution\'s ownership read, then the scan\'s, refused');
   assert.equal(seen.exitCode, 1, seen.stdout);

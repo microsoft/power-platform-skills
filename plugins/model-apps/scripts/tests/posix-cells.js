@@ -71,8 +71,8 @@ const CELLS = [
 const ACCOUNT_CELLS = [
   { file: "scripts/tests/host-node-sources.test.js", name: "node sources: a file the account cannot read is denied, and a folder it cannot list fails the prefix that covers it", runsOn: ["linux", "darwin"] },
   { file: "scripts/tests/host-node-storage.test.js", name: "a release whose folder will not go keeps it recorded and registered — a leftover the next open removes — and does not forget it", runsOn: ["linux", "darwin"] },
-  { file: "scripts/tests/teardown-plan-command-records.test.js", name: "DECLARED DIFFERENCE — a receipt this account may not read: each route as declared", runsOn: ["linux", "darwin"] },
-  { file: "scripts/tests/teardown-plan-command-records.test.js", name: "DECLARED DIFFERENCE — a workspace folder this account may not list: each route as declared", runsOn: ["linux", "darwin"] },
+  { file: "scripts/tests/teardown-plan-command-records.test.js", name: "DECLARED DIFFERENCE — a receipt this account may not read: the route as declared", runsOn: ["linux", "darwin"] },
+  { file: "scripts/tests/teardown-plan-command-records.test.js", name: "DECLARED DIFFERENCE — a workspace folder this account may not list: the route as declared", runsOn: ["linux", "darwin"] },
 ];
 
 const PLATFORM_WORD = /\bprocess\s*\.\s*(?:platform|getuid|geteuid)\b|\bos\s*\.\s*platform\s*\(/;

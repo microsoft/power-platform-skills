@@ -1,35 +1,26 @@
 'use strict';
-// Teardown scenarios the route oracle has not recorded, for the both-route comparison (teardown-scenarios-both-routes.test.js)
-// only. Each is a scenario in the route oracle's shape (fixtures/route-oracle/teardown/scenarios.js: `setup`, `answer`, `argv`,
-// and the child's own `cancel`, `probes`, `child`, `jump`, `runLimitMs`), built on the recorded `no-debt` environment: its app,
-// its answers and its state, with the one thing the scenario is about answered first. They are not recordings: the retained older route is
-// tied to them only by running beside the engine route here.
-//   delete-401-once         a record DELETE answered 401 once: the token is asked for again and the DELETE sent again;
-//   delete-401-repeat       the same DELETE answered 401 every time: how often it is sent, and how the run ends;
+// Teardown scenarios the route oracle has not recorded, run on the engine route by teardown-socket-scenarios.test.js over
+// helpers/teardown-socket-run.js. Each is a scenario in the route oracle's shape (fixtures/route-oracle/teardown/scenarios.js:
+// `setup`, `answer`, `argv`, and the child's own `child` and `jump`), built on the recorded `no-debt` environment: its app, its
+// answers and its state, with the one thing the scenario is about answered first.
 //   hold-before-continuation  a reset publish answered 401, and while that answer is on its way another run's attempt starts
 //                           holding one of its tables: what the publish sent again carries;
 //   retry-after-long        a relationship DELETE throttled with Retry-After: 600 (the clock is moved past the wait, which is
-//                           written down): the wait each route takes, then the DELETE again;
+//                           written down): the wait the route takes, then the DELETE again;
 //   workflow-uncertain      a business rule whose state change an earlier run sent and never saw confirmed (a persisted
 //                           `unconfirmed` workflow effect on the rule's row): the rule is deactivated and deleted, and the
 //                           binding store is left as it was;
-//   unreadable-inline       the binding store unreadable and an SDK without the batched publish (publishArtifacts and
-//                           publishArtifact hidden, as teardown-managed-debt.test.js hides them): the resets publish inline;
-//   http-101                the icon web resource DELETE answered `101 Switching Protocols`;
 //   batch-throttled         the app and sitemap change set answered with its first operation 429 (Retry-After: 1), then whole;
 //   batch-deadlock          the same change set answered with its first operation 500, a SQL deadlock, then whole;
-//   paged-read-retry        the app's sitemap link read in two pages (`@odata.nextLink`), the second answered 503 once.
-//   page-records-ambiguous  two of this app's page-ownership receipts name one page under two keys by two names;
-//   page-records-overflow   two receipts for two pages, past a records listing bound lowered to one;
-//   page-record-not-json    a file named as a page-ownership record whose text is not JSON;
-//   earlier-teardown-listed the workspace's tombstone lists another teardown whose process id is in use: the snapshot is kept;
+//   paged-read-retry        the app's sitemap link read in two pages (`@odata.nextLink`), the second answered 503 once;
 //   killed-run-workspace    a killed run's temporary workspace is in the temp folder: the run removes it and says so.
+// Until the older apply route was removed, each ran on both routes and the two runs had to be the same; what the engine route
+// did then is kept as each scenario's expected run (evals/model-apps/engine/recordings/teardown-socket/<name>.json).
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 const { seedManagedDebt } = require('./managed-debt.js');
 const { openManagedBindings } = require('../../lib/managed-bindings.js');
-const { recordPageCreation } = require('../../lib/page-ownership-records.js');
-const { tombstoneSnapshot } = require('../../lib/apply-snapshot-store.js');
 const { FIXED } = require('./route-oracle-recorder.js');
 const { workspaceParent } = require('../../lib/temp-workspace.js');
 
@@ -82,10 +73,33 @@ const answering = (first) => (req, shared) => {
 // True the first n times `key` is asked.
 const firstTimes = (shared, key, n = 1) => { shared.tries[key] = (shared.tries[key] || 0) + 1; return shared.tries[key] <= n; };
 
+// Every set-up made repeatable: it runs in the test's process, where a binding store it seeds would otherwise take random tokens and
+// the time it was written, so the starting state — and the run's expected workspace — would differ each time. Ids are a counter
+// of their own and the clock is the recorder's fixed time, only while the set-up runs.
+function fixedSetup(setup) {
+  return (args) => {
+    const uuid = crypto.randomUUID;
+    const RealDate = Date;
+    let n = 0;
+    crypto.randomUUID = () => `5e7a0000-0000-4000-8000-${(++n).toString(16).padStart(12, '0')}`;
+    function SetupDate(...a) {
+      if (!new.target) return new RealDate(FIXED.time).toString();
+      return a.length ? new RealDate(...a) : new RealDate(FIXED.time);
+    }
+    SetupDate.prototype = RealDate.prototype;
+    Object.setPrototypeOf(SetupDate, RealDate);
+    SetupDate.now = () => FIXED.time;
+    globalThis.Date = SetupDate;
+    try { return setup(args); } finally { crypto.randomUUID = uuid; globalThis.Date = RealDate; }
+  };
+}
+
 const RELATIONSHIP_DELETE = `DELETE /RelationshipDefinitions(${ID(31)})`;
 const workspaceOf = (runDir) => path.join(runDir, 'app', '.maker-workspace');
-// lib/temp-workspace.js sweepWarning, for the one workspace killed-run-workspace leaves, as the comparison normalises it.
-const SWEPT = `⚠ removed 1 temporary workspace left in ${path.join('<run>', 'temp', path.basename(workspaceParent({ os: { tmpdir: () => '' } })))} by a run that is no longer running — it held page source and the environment's address: teardown-<leftover>-<random> (pid <leftover>)`;
+// lib/temp-workspace.js sweepWarning, for the one workspace killed-run-workspace leaves, as helpers/teardown-socket-run.js
+// normalises it. The folder's name is the platform's (POSIX adds the user id), so it is computed here, not written down.
+const SWEPT_PARENT = path.join('<run>', 'temp', path.basename(workspaceParent({ os: { tmpdir: () => '' } })));
+const SWEPT = `⚠ removed 1 temporary workspace left in ${SWEPT_PARENT} by a run that is no longer running — it held page source and the environment's address: teardown-<leftover>-<random> (pid <leftover>)`;
 
 // The business rule of workflow-uncertain: one ACTIVE definition row on contoso_task, the row an earlier run's state change named.
 const RULE = { id: ID(41), name: 'Require title', table: 'contoso_task' };
@@ -110,44 +124,15 @@ function declareRule(runDir) {
   fs.writeFileSync(file, `${JSON.stringify(spec, null, 2)}\n`);
 }
 
-const HIDDEN = new Set(['publishArtifacts', 'publishArtifact']);
-
-// The page-ownership records of the page-record scenarios, written by the command line's own writer (lib/page-ownership-records.js)
-// as a build of this app leaves them. Their pages are gone from the environment (the saved-layer read answers no row), so the older
-// route, which reads every record as it is, goes on to delete the app; the engine route's checked readers refuse the records first.
-const PAGES = { overview: { id: ID(51), name: 'Overview' }, details: { id: ID(52), name: 'Details' } };
-const RECEIPTS = {
-  'page-records-ambiguous': [['overview', PAGES.overview], ['elsewhere', { ...PAGES.overview, name: 'Another Page' }]],
-  'page-records-overflow': [['overview', PAGES.overview], ['details', PAGES.details]],
-};
-const writeReceipts = (workspaceDir, name) => { for (const [key, { id, name: pageName }] of RECEIPTS[name]) recordPageCreation(workspaceDir, STORE.appUniqueName, key, id, pageName, ENVIRONMENT); };
-const BROKEN_RECORD = `page-ownership.created.${'f'.repeat(64)}.json`;
-const NOT_JSON = '{ not json';
-const pagesGone = answering((line) => (line.startsWith('GET /uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?') ? rows([]) : null));
-// Each scenario's facts (helpers/teardown-both-routes.js brokenFacts): what the retained older route does in it, the part a run must show
-// for it to count as having done the scenario at all. A declared difference gives the engine route's own
-// (teardown-scenarios-both-routes.test.js); otherwise both routes must keep these.
+// Each scenario's facts (teardown-socket-scenarios.test.js brokenFacts): the part a run must show for it to count as having done the
+// scenario at all, before its whole run is held to the expected one.
 const op = (method, address) => `${method} ${API}${address}`;
 const PUBLISH = op('POST', '/PublishXml');
 const BATCH = op('POST', '/$batch');
 const RELATIONSHIP = op('DELETE', `/RelationshipDefinitions(${ID(31)})`);
 const RESETS = (...tables) => `<importexportxml><entities>${tables.map((t) => `<entity>${t}</entity>`).join('')}</entities></importexportxml>`;
-// The page-record scenarios' older route: the app torn down whole.
-const DELETED = [{ kind: 'end', status: 0 }, { kind: 'sends', op: BATCH, count: 1 }, { kind: 'stdout-json', match: { ok: true, errors: [] } }];
 
 const scenarios = {
-  'delete-401-once': {
-    setup: base.setup,
-    argv: TEARDOWN,
-    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: RELATIONSHIP, count: 2 }, { kind: 'reauthenticated', op: RELATIONSHIP }, { kind: 'stdout-json', match: { ok: true, errors: [] } }],
-    answer: answering((line, req, shared) => (line === RELATIONSHIP_DELETE && firstTimes(shared, 'delete') ? UNAUTHORIZED() : null)),
-  },
-  'delete-401-repeat': {
-    setup: base.setup,
-    argv: TEARDOWN,
-    facts: [{ kind: 'end', status: 1 }, { kind: 'reauthenticated', op: RELATIONSHIP }, { kind: 'stdout-json', match: { ok: false } }],
-    answer: answering((line) => (line === RELATIONSHIP_DELETE ? UNAUTHORIZED() : null)),
-  },
   'hold-before-continuation': {
     setup: base.setup,
     argv: TEARDOWN,
@@ -187,27 +172,6 @@ const scenarios = {
       return null;
     }),
   },
-  'unreadable-inline': {
-    setup: recorded['debt-unreadable'].setup,
-    argv: TEARDOWN,
-    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: PUBLISH, count: 2, bodyIncludes: [RESETS('contoso_task'), RESETS('contoso_milestone')] }, { kind: 'sends', op: BATCH, count: 1 }],
-    answer: base.answer,
-    child: ({ plugin }) => {
-      const makerSdk = require(plugin('scripts/lib/maker-sdk.js'));
-      const create = makerSdk.createMakerSdk;
-      makerSdk.createMakerSdk = (...args) => new Proxy(create(...args), { get: (sdk, key, receiver) => (HIDDEN.has(key) ? undefined : Reflect.get(sdk, key, receiver)) });
-    },
-  },
-  'http-101': {
-    setup: base.setup,
-    argv: TEARDOWN,
-    facts: [{ kind: 'end', status: 0, pending: op('DELETE', `/webresourceset(${ID(5)})`) }, { kind: 'sends', op: op('DELETE', `/webresourceset(${ID(5)})`), count: 1 }],
-    // The older route never settles a DELETE answered 101 (its socket is handed over and never answered again): with nothing
-    // left to keep it alive, the process exits by itself, status 0 and no output, that offer still open. The engine route
-    // goes on to a failed end. The limit is only a guard: a run that reaches it is rejected, not compared.
-    runLimitMs: 15000,
-    answer: answering((line) => (line === `DELETE /webresourceset(${ID(5)})` ? { raw: 'HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n' } : null)),
-  },
   'batch-throttled': {
     setup: base.setup,
     argv: TEARDOWN,
@@ -238,51 +202,10 @@ const scenarios = {
       return base.answer(req, shared);
     },
   },
-  // The page as the second key names it differs from the first's, so which name decides the page depends on the order the records
-  // are read in: the older route reads them in the folder's order and goes on; the engine refuses (engine/features/pages/ownership-records.js).
-  'page-records-ambiguous': {
-    setup: ({ runDir }) => { base.setup({ runDir }); writeReceipts(workspaceOf(runDir), 'page-records-ambiguous'); },
-    argv: TEARDOWN,
-    facts: DELETED,
-    answer: pagesGone,
-  },
-  // Two receipts, each for a page of its own, past the bound on how many records one listing reads. The bound this machine uses
-  // (host/node-command-run.js LOCAL_RECORD_LIMITS, 65,536) is far past any workspace, so the run lowers it to one before the entry
-  // loads, as teardown-apply-page-readers.test.js does: the engine route runs the real composition (host/teardown-records.js) with
-  // only that bound lowered. The older route reads every name the folder holds, whatever the bound.
-  'page-records-overflow': {
-    setup: ({ runDir }) => { base.setup({ runDir }); writeReceipts(workspaceOf(runDir), 'page-records-overflow'); },
-    argv: TEARDOWN,
-    facts: DELETED,
-    answer: pagesGone,
-    child: ({ plugin }) => {
-      const run = require(plugin('scripts/host/node-command-run.js'));
-      run.LOCAL_RECORD_LIMITS = Object.freeze({ ...run.LOCAL_RECORD_LIMITS, matches: 1 });
-    },
-  },
-  // Both routes refuse a record they cannot parse before the app is deleted; they say it in other words.
-  'page-record-not-json': {
-    setup: ({ runDir }) => { base.setup({ runDir }); fs.mkdirSync(workspaceOf(runDir), { recursive: true }); fs.writeFileSync(path.join(workspaceOf(runDir), BROKEN_RECORD), NOT_JSON); },
-    argv: TEARDOWN,
-    facts: [{ kind: 'end', status: 1 }, { kind: 'sends', op: BATCH, count: 0 }, { kind: 'stdout-json', match: { ok: false } }],
-    answer: base.answer,
-  },
-  // The workspace's tombstone already lists another teardown, seen at the run's starting time, whose process id is in use (this
-  // test's own process, which outlives both runs). Both routes delete the app and keep the snapshot; they say it in other words.
-  'earlier-teardown-listed': {
-    setup: ({ runDir }) => {
-      base.setup({ runDir });
-      const listed = tombstoneSnapshot(workspaceOf(runDir), { pid: process.pid, now: () => FIXED.time });
-      if (!listed.ok) throw new Error(`earlier-teardown-listed: ${listed.reason}`);
-    },
-    argv: TEARDOWN,
-    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: BATCH, count: 1 }, { kind: 'stdout-json', match: { ok: true, errors: [] } }],
-    answer: base.answer,
-  },
   // A run killed after it made its temporary workspace (lib/temp-workspace.js) left it, with its owner record, in the temp folder
   // this run uses: a process that makes one there with the run's own host name and ends at SIGKILL. The first workspace this run
-  // makes sweeps it and says so on stderr. The killed process's id is written to the transcript (`leftover`) so the comparison
-  // can name it as it names the run's own.
+  // makes sweeps it and says so on stderr. The killed process's id is written to the transcript (`leftover`) so the run's
+  // normalisation can name it as it names the run's own.
   'killed-run-workspace': {
     setup: base.setup,
     argv: TEARDOWN,
@@ -303,5 +226,6 @@ const scenarios = {
     },
   },
 };
+for (const scenario of Object.values(scenarios)) scenario.setup = fixedSetup(scenario.setup);
 
-module.exports = { scenarios, API, PAGES, writeReceipts, BROKEN_RECORD, NOT_JSON };
+module.exports = { scenarios, API, ID, RULE, SWEPT_PARENT };

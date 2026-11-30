@@ -22,8 +22,7 @@ const { validateAppSpec, migrateAppSpec } = require('./lib/app-spec.js');
 const { runTeardown } = require('./lib/sdk-teardown.js');
 const { classifyOps } = require('./lib/op-diff.js');
 const { checkWorkspaceClearable } = require('./lib/workspace-paths.js');
-const { createAzHttpClient } = require('./lib/sdk-http-client.js');
-const { nodeTransport, processSocket } = require('./host/node-transport.js');
+const { processSocket } = require('./host/node-transport.js');
 const { openStandaloneManagedFence } = require('./lib/managed-standalone-fence.js');
 const { parseArgs, validateFlags, readJsonArg, emitResult } = require('./lib/dataverse-auth.js');
 const snapStore = require('./lib/apply-snapshot-store.js');
@@ -33,7 +32,7 @@ const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { withAppBuildLease } = require('./lib/app-operation-lease.js');
 const { appUniqueName } = require('../engine/contract/app-unique-name.js');
 const { assertTeardownClear } = require('./lib/configuration-create-guard.js');
-const { workspaceClear, applyOnEngine, keptSnapshot } = require('./lib/teardown-apply-end.js');
+const { applyOnEngine, keptSnapshot } = require('./lib/teardown-apply-end.js');
 const { TEARDOWN_FLAGS, teardownArguments } = require('./lib/teardown-arguments.js');
 
 // The highest folder on the way to `dir` that does not exist yet (`dir` itself when only it is missing), or null when `dir` exists: what
@@ -61,35 +60,6 @@ function configurationRefusal(workspaceDir, log) {
   }
 }
 
-// Build an SDK client for teardown. Uses the same az-token HttpClient as build-model-app.js.
-// `publicationBarrier` (lib/managed-standalone-fence.js): the managed debt of the app's workspace, checked at every publish request the client sends.
-async function makeSdk(env, publicationBarrier) {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('./lib/maker-sdk.js');
-  // On the Node socket (host/node-transport.js), behind the barrier when there is one.
-  const { request } = nodeTransport(env);
-  const httpClient = createAzHttpClient(env, { request: publicationBarrier ? publicationBarrier.gateRequest(request) : request });
-  // Teardown uses a minimal SDK client (no workspace, no solution header) — just queryRecords
-  // and delete methods. Use a throw-away temp dir since initWorkspace is mandatory.
-  const sdkTempDir = makeTempWorkspace('teardown-');
-  const workspace = sdkWorkspace(sdkTempDir);
-  try {
-    const sdk = workspace.holdSdk(createMakerSdk({
-      workspaceStorage: createNodeWorkspaceStorage(sdkTempDir),
-      instanceUrl: env,
-      httpClient,
-    }));
-    await sdk.initWorkspace();
-    return { sdk, cleanup: workspace.cleanup };
-  } catch (err) {
-    // If SDK initialization fails, no caller-owned cleanup function exists yet; remove the
-    // throwaway workspace here so an auth/SDK startup error does not leak temp directories.
-    // Quietly: preserve the SDK/auth startup error as the actionable failure; a best-effort temp cleanup
-    // problem would otherwise mask the reason teardown could not even initialize.
-    workspace.cleanup({ quietly: true });
-    throw err;
-  }
-}
-
 // Turn engine progress events into a phase-grouped, status-marked teardown log — the same shape
 // build-model-app.js uses: ▶ <phase>, then per step [n/total] with ✓ (deleted) / ⊘ (not found, kept on
 // purpose, or not attempted — the label says which) / ✗ (failed). A dry-run lists the same plan with a ▢
@@ -111,8 +81,8 @@ function cliEmit(log, opts = {}) {
   };
 }
 
-// `ending` is the engine route's end under the lease (lib/teardown-apply-end.js leaseSettlement), null on the older route — which is
-// what the exported teardownModelApp runs, so a caller's `deps` are read exactly as they always were.
+// `ending` is the engine route's end under the lease (lib/teardown-apply-end.js leaseSettlement), null for the exported
+// teardownModelApp (a caller handing its own SDK), so a caller's `deps` are read exactly as they always were.
 function teardownModelApp(spec, opts, deps) {
   return runTeardownApp(spec, opts, deps, null);
 }
@@ -189,7 +159,7 @@ async function runTeardownApp(spec, opts, deps, ending) {
     try {
       const ran = runTeardown(spec, { apply: opts.apply, workspaceDir: opts.workspaceDir, env: opts.env, ...(opts.publicationBarrier ? { publicationBarrier: opts.publicationBarrier } : {}), ...(opts.managedFenceError ? { managedFenceError: opts.managedFenceError } : {}), ...(ending !== null ? { pageReaders: opts.pageReaders } : {}) }, { sdk: deps.sdk, emit, warn });
       // The engine route's end (`ending`) is awaited HERE, before the release below reads whether the run was clean: a request still
-      // in flight, or a send the end could not account for, keeps the tombstone and the workspace. The older route awaits `ran`.
+      // in flight, or a send the end could not account for, keeps the tombstone and the workspace. A handed SDK awaits `ran`.
       r = await (ending === null ? ran : ending.fenced(ran, teardownId !== null));
     } finally {
       if (heartbeat) clearInterval(heartbeat);
@@ -265,35 +235,32 @@ async function runTeardownApp(spec, opts, deps, ending) {
   return r;
 }
 
-// The engine route's entry over a socket a test injects (the both-route child, tests/helpers/teardown-socket-child.js): no command
+// The engine route's entry over a socket a test injects (tests/helpers/teardown-socket-child.js): no command
 // line, flag or environment variable reaches it. `host` is the fake socket in place of the network (its own `agents` holding its own
 // https.Agent, required; optionally its `lookup` and the invocation's `cancel`), each read once as an own property
 // (host/injected-socket.js takeSocket); with no such host it refuses. The rest is main()'s (runEntry), which hands the process socket.
 function runOnEngine(host) {
-  return new Promise((resolve) => { resolve(require('./host/injected-socket.js').takeSocket(host)); }).then((taken) => runEntry({}, taken));
+  return new Promise((resolve) => { resolve(require('./host/injected-socket.js').takeSocket(host)); }).then((taken) => runEntry(taken));
 }
 
-// The engine route's SDK, made over the run's client in a throwaway folder; `keep` is told the folder first, so the owner retires
-// it whatever happens next (lib/teardown-apply-end.js applyOnEngine).
+// The engine route's SDK in a throwaway folder: a failed construction (it builds the filesystem adapter) removes the folder quietly,
+// so its own error is the one emitted; a made one's folder goes to `keep`, retired by the owner (lib/teardown-apply-end.js applyOnEngine).
 function sdkOver(env, client, keep) {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('./lib/maker-sdk.js');
-  const sdkTempDir = makeTempWorkspace('teardown-');
-  return keep(sdkWorkspace(sdkTempDir)).holdSdk(createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(sdkTempDir), instanceUrl: env, httpClient: client }));
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('./lib/maker-sdk.js'), sdkTempDir = makeTempWorkspace('teardown-'), workspace = sdkWorkspace(sdkTempDir);
+  let sdk;
+  try { sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(sdkTempDir), instanceUrl: env, httpClient: client }); } catch (error) { workspace.cleanup({ quietly: true }); throw error; }
+  return keep(workspace).holdSdk(sdk);
 }
 
 // The --clear-workspace step (lib/teardown-apply-end.js), with the entry's own collaborators.
 const CLEAR_PARTS = Object.freeze({ snapStore, assertTeardownClear, checkWorkspaceClearable, checkPageOwnershipClearable, assertDashboardRecordsClear: require('./lib/dashboard-create-journal.js').assertDashboardRecordsClear, assertOrdinaryViewsClear: (dir) => require('./lib/ordinary-view-continuation.js').assertClear(dir) });
-const clearOf = (apply, flags, workspaceDir) => workspaceClear({ apply, flags, workspaceDir }, { ...CLEAR_PARTS, makeWritesBlocking, proc: process });
 
 // --apply runs on the engine route over the process socket (host/node-transport.js processSocket: Node's global https agent, so
-// keep-alive, the shared pool and the proxy settings are as before); a preview ignores it. The older route, for tests only
-// (tests/helpers/teardown-older-entry.js starts it for the route oracle and the both-route comparison), is runEntry with no engine
-// host: what main() ran before --apply moved, kept until it is deleted. No production module reaches it.
-function main(deps = {}) {
-  return runEntry(deps, processSocket());
+// keep-alive, the shared pool and the proxy settings are as before); a preview ignores it.
+function main() {
+  return runEntry(processSocket());
 }
-function runOlder() { return runEntry({}, null); }
-async function runEntry(deps, host) {
+async function runEntry(host) {
   const argv = process.argv.slice(2);
   const { flags, env, specArg, workspaceArg } = teardownArguments(parseArgs(argv), validateFlags(argv, TEARDOWN_FLAGS), { makeWritesBlocking, proc: process });
   const specPath = path.resolve(typeof specArg === 'string' && specArg.startsWith('@') ? specArg.slice(1) : specArg);
@@ -302,56 +269,31 @@ async function runEntry(deps, host) {
   const allowDestructive = flags['allow-destructive'] === true;
   const workspaceDir = workspaceArg || path.join(path.dirname(specPath), '.maker-workspace');
   // No --apply: the engine's read-only app.teardown.plan answers, the host ignored (host/app-teardown-plan.js: no SDK scratch folder, lease or fence; a
-  // refusal is a failed preview, never a fallback). deps.olderPlan is a test-only seam that keeps the older plan, so the spawned pairs can compare the two.
-  if (!apply && deps.olderPlan !== true) return emitResult(...(await require('./host/app-teardown-plan.js').planForTeardown({ env, spec, workspaceDir, log: (m) => process.stderr.write(m + '\n'), cliEmit })));
+  // refusal is a failed preview, never a fallback).
+  if (!apply) return emitResult(...(await require('./host/app-teardown-plan.js').planForTeardown({ env, spec, workspaceDir, log: (m) => process.stderr.write(m + '\n'), cliEmit })));
   // The managed debt a build of this app left in its workspace, read before the client exists so the client's transport is gated by it
   // (lib/managed-standalone-fence.js); runTeardown withholds the resets' table publish it names. A store that cannot be read withholds every one.
-  let managed = {};
-  if (apply) {
-    try {
-      managed = { publicationBarrier: openStandaloneManagedFence({ environment: env, workspaceDir, spec }).barrier };
-    } catch (error) {
-      managed = { managedFenceError: error };
-    }
+  let managed;
+  try {
+    managed = { publicationBarrier: openStandaloneManagedFence({ environment: env, workspaceDir, spec }).barrier };
+  } catch (error) {
+    managed = { managedFenceError: error };
   }
   // #807: a workspace holding configuration create evidence is refused before the destructive client exists. teardownModelApp checks it
   // again under the app's build lease, which is the check that counts; this one only spares the client and its throwaway workspace.
-  if (apply) {
-    const refused = configurationRefusal(workspaceDir, (m) => process.stderr.write(m + '\n'));
-    if (refused) {
-      makeWritesBlocking(process.stdout, process.stderr);
-      emitResult(false, refused);
-      return;
-    }
+  const refused = configurationRefusal(workspaceDir, (m) => process.stderr.write(m + '\n'));
+  if (refused) {
+    makeWritesBlocking(process.stdout, process.stderr);
+    emitResult(false, refused);
+    return;
   }
-  if (apply && host !== null) {
-    return applyOnEngine({ env, spec, opts: { apply, allowDestructive, workspaceDir, env, ...managed, pageReaders: require('./host/teardown-records.js').teardownPageReaders({ env, spec, workspaceDir }) }, managed, flags, workspaceDir, host }, {
-      openTeardownApply: require('./host/teardown-apply.js').openTeardownApply, sdkOver: (client, keep) => sdkOver(env, client, keep),
-      runTeardownApp, clearParts: CLEAR_PARTS, emitResult, makeWritesBlocking, proc: process,
-    });
-  }
-  const { sdk, cleanup } = await makeSdk(env, managed.publicationBarrier);
-  let r;
-  let thrown = null;
-  try {
-    // --clear-workspace runs under the app's build lease, and its outcome is written after the teardown returns (lib/teardown-apply-end.js).
-    const clear = clearOf(apply, flags, workspaceDir);
-    const deps = { log: (m) => process.stderr.write(m + '\n'), sdk, underLease: clear.underLease };
-    r = await teardownModelApp(spec, { apply, allowDestructive, workspaceDir, env, ...managed }, deps);
-    clear.report();
-  } catch (err) {
-    thrown = err;
-  } finally {
-    cleanup();
-  }
-  // emitResult() calls process.exit(), so emit AFTER cleanup() has run.
-  if (thrown) {
-    emitResult(false, thrown);
-  }
-  emitResult(r.ok, r);
+  return applyOnEngine({ env, spec, opts: { apply, allowDestructive, workspaceDir, env, ...managed, pageReaders: require('./host/teardown-records.js').teardownPageReaders({ env, spec, workspaceDir }) }, managed, flags, workspaceDir, host }, {
+    openTeardownApply: require('./host/teardown-apply.js').openTeardownApply, sdkOver: (client, keep) => sdkOver(env, client, keep),
+    runTeardownApp, clearParts: CLEAR_PARTS, emitResult, makeWritesBlocking, proc: process,
+  });
 }
 
 if (require.main === module) {
   main().catch((err) => emitResult(false, err));
 }
-module.exports = { teardownModelApp, cliEmit, main, runOnEngine, runOlder };
+module.exports = { teardownModelApp, cliEmit, main, runOnEngine };

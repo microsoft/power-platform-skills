@@ -108,8 +108,18 @@ function brokenFacts(facts, text) {
 
 // The build route a run of the build command line is given (route-oracle-recorder.js buildRoutePreloads). A recording whose header
 // says `source.selection: 'product'` was recorded with nothing injected — the product chose its own host — and is replayed the same
-// way, so it keeps holding whatever route the product picks; every other recording runs the ambient host by name, as it always has.
-const buildRouteOf = (header) => (header.source && header.source.selection === 'product' ? null : undefined);
+// way, so it keeps holding whatever route the product picks. So is a recording made on the product route (`source.route: 'product'`,
+// the recorder's switch in runEntry): for the build command line that switch means the product's own route, never the ambient host's
+// preload, whatever the operation. A recording of another command line is given no build route at all (buildRoutePreloads refuses
+// one), so for it the answer stays undefined. Every other recording of the build command line runs the ambient host by name, as it
+// always has.
+const BUILD_ENTRY = 'scripts/build-model-app.js';
+const buildRouteOf = (header) => {
+  const source = header.source;
+  if (!source) return undefined;
+  if (source.selection === 'product') return null;
+  return source.route === 'product' && source.entry === BUILD_ENTRY ? null : undefined;
+};
 
 // JUDGED BY COMPARISON: the one place a check does not replay a recording byte for byte. The plan recordings (the build's dry run
 // and --preview-push) were recorded on the product's own selection while that selection gave them today's SDK client; it now runs
@@ -183,7 +193,7 @@ async function record(operation, name, opts, work) {
     operation,
     scenario: name,
     summary: scenario.summary,
-    source: { sha: opts.sha, entry: scenario.entry || mod.entry, level: scenario.level || 'command-line', ...(scenario.note ? { note: scenario.note } : {}), ...(mod.selection === 'product' ? { selection: 'product' } : {}) },
+    source: { sha: opts.sha, entry: scenario.entry || mod.entry, level: scenario.level || 'command-line', ...(scenario.note ? { note: scenario.note } : {}), ...(mod.selection === 'product' ? { selection: 'product' } : {}), ...(mod.route === 'product' ? { route: 'product' } : {}) },
     scope: recorder.SCOPE,
     replaySeed: REPLAY_SEED,
     inputs: {

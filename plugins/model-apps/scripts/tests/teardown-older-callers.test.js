@@ -1,7 +1,7 @@
 'use strict';
-// No test reaches the teardown's older apply route silently. The command line's --apply runs on the engine route; the older route
-// is kept for the tests alone until it is deleted, and a test that drives it measures what no maker runs. Each test file that
-// reaches it in process — naming it, or importing a helper that reaches it, under whatever name it is then called — is in
+// No test reaches the teardown's shared body silently. The command line's --apply runs on the engine route only; the body under it
+// stays exported for callers that hand their own SDK, and a test that drives it measures the body, not the route a maker runs. Each
+// test file that reaches it in process — naming it, or importing a helper that reaches it, under whatever name it is then called — is in
 // helpers/teardown-older-callers.js with its kind and why. This file fails for one that is not, and for a listed file that no
 // longer reaches it (the list never outlives what it describes).
 
@@ -37,10 +37,8 @@ const fakeLists = {
 
 test('the markers are found in code and not in comments', () => {
   assert.deepEqual(markersOf("const { teardownModelApp } = require('../teardown-model-app.js');\n"), ['teardownModelApp']);
-  assert.deepEqual(markersOf('  enter: (exported) => exported.runOlder(),\n'), ['runOlder']);
-  assert.deepEqual(markersOf('const run = (deps = {}) => runEntry(deps, null);\n'), ['runEntry(deps, null)']);
-  assert.deepEqual(markersOf("const { enterOlder } = require('./helpers/teardown-older-entry.js');\n"), ['teardown-older-entry']);
-  assert.deepEqual(markersOf('// teardownModelApp, runOlder named in a comment\n * runEntry(deps, null)\n'), []);
+  assert.deepEqual(markersOf('  run: (exported) => exported.teardownModelApp(spec),\n'), ['teardownModelApp']);
+  assert.deepEqual(markersOf('// teardownModelApp named in a comment\n * teardownModelApp(spec)\n'), []);
 });
 
 test('a helper is imported by require, resolve or its file named to run it, not by a message that mentions it', () => {
@@ -77,9 +75,9 @@ test('a file that only names the body in a spawned case passes nothing on; a sta
   });
 });
 
-test('every test file that reaches the older apply route is listed with its kind and why, and every listed file still reaches it', () => {
+test('every test file that reaches the shared teardown body is listed with its kind and why, and every listed file still reaches it', () => {
   const reached = reachers(tree());
-  assert.deepEqual(audit(reached), clean, 'a test reaches the older route without saying so — list it in helpers/teardown-older-callers.js (OLDER_CALLERS if it names the route, IMPORTERS under the helper it imports), or move it to the shipped route; remove what no longer reaches it');
+  assert.deepEqual(audit(reached), clean, 'a test reaches the shared teardown body without saying so — list it in helpers/teardown-older-callers.js (OLDER_CALLERS if it names the route, IMPORTERS under the helper it imports), or move it to the shipped route; remove what no longer reaches it');
   for (const [file, { kind, reason }] of Object.entries(OLDER_CALLERS)) {
     assert.ok(['older', 'both', 'shipped'].includes(kind), `${file}: kind ${kind}`);
     assert.ok(typeof reason === 'string' && reason.length > 20, `${file}: a reason`);

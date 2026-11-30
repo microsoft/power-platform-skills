@@ -143,7 +143,7 @@ test('a proved view deleted after its rerun is created afresh by the next build,
 });
 
 test('a proved view deleted by a real teardown is created afresh by the next build; a teardown that clears the workspace is not refused', async () => {
-  for (const [route, rerun, down] of [['engine', 'today', 'engine'], ['today', 'engine', 'older']]) {
+  for (const [route, rerun, down] of [['engine', 'today', 'engine'], ['today', 'engine', 'engine']]) {
     const at = await continued(route, rerun);
     const torn = await inProcess({ kind: 'teardown', route: down, folder: at.folder, spec: at.spec }, { orgOf: at.orgOf, answer: LANGUAGES });
     assert.strictEqual(torn.exit, 0, `${at.what} → a teardown on ${down}: ${torn.stderr.slice(-1500)}`);
@@ -151,7 +151,7 @@ test('a proved view deleted by a real teardown is created afresh by the next bui
     await freshAfterDelete(at, rerun);
   }
   // The record of a proved create is nothing a later build needs to stop a second view, so --clear-workspace drops it, silently.
-  for (const [route, rerun, down] of [['today', 'engine', 'engine'], ['engine', 'today', 'older']]) {
+  for (const [route, rerun, down] of [['today', 'engine', 'engine'], ['engine', 'today', 'engine']]) {
     const at = await continued(route, rerun);
     const torn = await inProcess({ kind: 'teardown', route: down, folder: at.folder, spec: at.spec, argv: ['--clear-workspace'] }, { orgOf: at.orgOf, answer: LANGUAGES });
     const what = `${at.what} → a teardown on ${down} with --clear-workspace`;
@@ -392,9 +392,9 @@ test('a view whose confirmation was not saved is not taken from a doubtful read 
   }
 });
 
-// The record of a create still owed keeps the workspace whole at --clear-workspace on either teardown route: it names the id and the way on.
+// The record of a create still owed keeps the workspace whole at --clear-workspace after a build on either route: it names the id and the way on.
 test('a teardown that clears the workspace keeps one whose view create is still owed, naming its id', async () => {
-  for (const [route, down] of [['engine', 'engine'], ['today', 'older']]) {
+  for (const [route, down] of [['engine', 'engine'], ['today', 'engine']]) {
     const at = await stop(route, true);
     const bytes = fs.readFileSync(recordPath(at.folder));
     const torn = await inProcess({ kind: 'teardown', route: down, folder: at.folder, spec: at.spec, argv: ['--clear-workspace'] }, { orgOf: at.orgOf, answer: LANGUAGES });
