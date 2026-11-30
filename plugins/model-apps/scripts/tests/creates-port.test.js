@@ -294,8 +294,9 @@ function requireGraph(entry, { gated = false, cut = false } = {}) {
 // module. 449 with host/node/workspace-upgrade.js: every apply wraps its app-folder store in it, and on a bundle that writes format 1 that
 // wrapper passes every call through unchanged. 446 since the old build host left the product (it is test code now,
 // tests/helpers/old-route-host.js): host/ambient-build-host.js and the two modules only it loaded, lib/configuration-create-bridge.js
-// and lib/deferred-workflow-gate.js, left the reach.
-const TODAYS_ROUTE = { modules: 446, sha256: 'bf26c85daf8f0f13faa4e4baaf10efc95174064fc1293b486244ce096f420aac' };
+// and lib/deferred-workflow-gate.js, left the reach. 447 with lib/default-view-enrich-step.js, where the default views' enrichment
+// step moved out of lib/sdk-build.js — no stable-identity module.
+const TODAYS_ROUTE = { modules: 447, sha256: '8d34ad8feb1e00e74eb408381523b73b9788b989ed085fa44ebf91ec980c5558' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');
