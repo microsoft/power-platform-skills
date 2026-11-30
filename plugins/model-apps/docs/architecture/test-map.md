@@ -8,12 +8,12 @@ Every stamped test file of the model-apps plugin, by area, then layer, then kind
 engine route with the old build route, or still drive the old route through its test seam, and retire when that seam is
 ported.
 
-407 stamped files; 488 older files carry no stamp yet.
+408 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 2 | 0 | 26 | 1 | 0 | 29 |
-| build | 74 | 4 | 9 | 10 | 15 | 112 |
+| build | 75 | 4 | 9 | 10 | 15 | 113 |
 | cli | 2 | 7 | 1 | 0 | 0 | 10 |
 | download | 18 | 6 | 0 | 0 | 3 | 27 |
 | engine-core | 29 | 8 | 3 | 1 | 7 | 48 |
@@ -151,6 +151,7 @@ ported.
     - `scripts/tests/managed-publish-once.test.js`
     - `scripts/tests/ordinary-view-proof.test.js`
     - `scripts/tests/route-oracle-paired.test.js`
+    - `scripts/tests/sample-insert-once-real-bundle.test.js`
   - guard
     - `scripts/tests/build-root-containment-scan.test.js`
     - `scripts/tests/old-route-host.test.js`
