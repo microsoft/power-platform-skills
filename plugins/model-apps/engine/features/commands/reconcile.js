@@ -43,7 +43,7 @@
 
 const {
   canonicalJson, intentSha256, emptyResult, operation, refusal, isAuthorized,
-  lookupBinding, bindingRecord, driftVerdict, pushIfChanged, normalizeGuid, createThroughPort, boundIdentity,
+  lookupBinding, bindingRecord, driftVerdict, pushIfChanged, normalizeGuid, createThroughPort, boundIdentity, withWriteReceipt,
 } = require('../../contract/declared-reconcile.js');
 
 const KIND = 'command';
@@ -437,7 +437,7 @@ async function applyCommandReconcile(plan, { sdk }, ctx = {}) {
       return result;
     }
     if (created.status === 'unknown') {
-      for (const o of [...creates, ...updates]) result.unknown.push({ key: o.key, code: created.code || 'WRITE_OUTCOME_UNKNOWN' });
+      for (const o of [...creates, ...updates]) result.unknown.push(withWriteReceipt({ key: o.key, code: created.code || 'WRITE_OUTCOME_UNKNOWN' }, created));
       return result;
     }
     ids = ids || created.childIds;
@@ -450,7 +450,7 @@ async function applyCommandReconcile(plan, { sdk }, ctx = {}) {
       return result;
     }
     if (!pushed || pushed.outcome === 'unknown') {
-      for (const o of updates) result.unknown.push({ key: o.key, code: (pushed && pushed.code) || 'WRITE_OUTCOME_UNKNOWN' });
+      for (const o of updates) result.unknown.push(withWriteReceipt({ key: o.key, code: (pushed && pushed.code) || 'WRITE_OUTCOME_UNKNOWN' }, pushed));
       return result;
     }
     if (pushed.outcome === 'refused') {

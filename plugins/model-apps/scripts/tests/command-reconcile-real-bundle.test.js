@@ -392,6 +392,26 @@ test('a create whose push facts say it wrote nothing binds the controls it finds
   assert.deepStrictEqual(result.managedBindings.map((b) => [b.key, b.origin]).sort(), [['account/approve', 'adopted'], ['account/more', 'adopted'], ['account/more/export', 'adopted']]);
   assert.deepStrictEqual(result.refused.map((r) => r.code), ['creation-adopted-rerun']);
 });
+
+// The unknown entries the build's halt prints carry what an SDK with typed outcomes proved of the push (push-facts.js writeReceiptOf).
+test('an unknown command bar push carries what its facts proved, on the create and the edit', async () => {
+  const { unknownPushSdk } = require('./helpers/feature-ports.js');
+  const CHILD = 'c0c0c0c0-0000-4000-8000-000000000001';
+  const apply = async (srv, commands, ports, proved) => {
+    const sdk = await srv.newSdk();
+    const ctx = { managed: ports.managed, creates: ports.creates, appUniqueName: 'cr_app', environmentFingerprint: 'env-1' };
+    const plan = await planCommandReconcile({ entity: 'account', commands, sdk, webResources: WEB, defaultParameters: DEFAULTS }, ctx);
+    return applyCommandReconcile(plan, { sdk: unknownPushSdk(sdk, { proved }) }, ctx);
+  };
+  const said = (proved) => `${proved ? `written for certain: ${proved}` : 'nothing written for certain'}; not known: command account; the server's answer: CONNECTION_ERROR`;
+  const first = await apply(createCommandBarServer(), baseCommands(), { managed: fakeManaged(), creates: fakeCreates() }, [CHILD]);
+  assert.deepStrictEqual(first.unknown.map((u) => [u.key, u.code, u.message]), ['account/approve', 'account/more', 'account/more/export'].map((key) => [key, 'ECONNRESET', said(CHILD)]));
+  const srv = createCommandBarServer();
+  const ports = { managed: fakeManaged(), creates: fakeCreates() };
+  await reconcile(srv, baseCommands(), ports);
+  const edit = await apply(srv, [{ ...baseCommands()[0], label: 'Approve now' }, baseCommands()[1]], ports, []);
+  assert.deepStrictEqual(edit.unknown.map((u) => [u.key, u.code, u.message, u.writeReceipt.recording]), [['account/approve', 'ECONNRESET', said(''), null]]);
+});
 test('an explicit rowId that contradicts the stored binding is refused with zero writes; the same id in another form is not a conflict', async () => {
   const A = 'a4a4a4a4-0000-4000-8000-000000000001';
   const B = 'a4a4a4a4-0000-4000-8000-000000000002';

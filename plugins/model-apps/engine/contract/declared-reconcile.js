@@ -15,7 +15,7 @@
 
 const { sha256Hex: sha256 } = require('../support/sha256.js');
 const { hasUnsyncedEdits } = require('../support/unsynced-edits.js');
-const { mayHaveWritten, pushFactsOf, wroteNothing, writeReceiptOf } = require('../support/push-facts.js');
+const { mayHaveWritten, pushFactsOf, wroteNothing, writeReceiptOf, writeReceiptWords } = require('../support/push-facts.js');
 const { canonicalJson, approvalKey, normalizeGuid } = require('./reconcile-common.js');
 
 /** The sha256 of a value's canonical JSON — the `intentSha256` of a managed binding. */
@@ -339,6 +339,18 @@ function withReceipt(answer, value) {
   return receipt ? { ...answer, writeReceipt: receipt } : answer;
 }
 
+// The reader of that receipt: the unknown entry (or the stop) a reconciler reports for an answer carrying one gets it listed and, in
+// words, on its message — the ids written for certain, the write not known, whether the workspace recorded it, both causes — so a
+// halt that prints `code — message` names them. The words hold ids and codes only (writeReceiptWords), never a service message.
+// No receipt (the vendored bundle): the target is returned unchanged.
+function withWriteReceipt(target, answer) {
+  const receipt = answer && answer.writeReceipt;
+  if (!receipt || !target) return target;
+  const words = writeReceiptWords(receipt);
+  if (target instanceof Error) return Object.assign(target, { message: `${target.message} (${words})`, writeReceipt: receipt });
+  return { ...target, message: target.message ? `${target.message} (${words})` : words, writeReceipt: receipt };
+}
+
 // Whether a checked push's answer says the SDK wrote nothing (pushChecked 'unchanged', carrying the SDK's row: an exact existing row
 // adopted, or one already holding the change): a create sent that way made no row and no child, so a caller records none as created.
 // pushIfChanged's own 'unchanged' (no row: nothing was sent) and every answer of today's bundle (no facts) are not it.
@@ -453,6 +465,7 @@ function createFeatureSettlement({ barrier, markIncomplete, settled, recordBindi
 }
 
 module.exports = {
+  withWriteReceipt,
   canonicalJson,
   intentSha256,
   emptyResult,
