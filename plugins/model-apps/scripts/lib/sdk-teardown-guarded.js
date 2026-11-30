@@ -5,7 +5,7 @@
 const { FOREIGN_BAR_REASON } = require('../../engine/features/commands/bar-scope.js');
 const { FORM_GUID_RE } = require('../../engine/contract/app-spec.js');
 const { errMsg } = require('../../engine/support/err-msg.js');
-const { restoreStockMainForm } = require('./teardown-stock-form.js');
+const { restoreStockMainForm } = require('../../engine/teardown/stock-main-form.js');
 
 /** @param {{ isNotFound: (err: unknown) => boolean }} helpers */
 function guardedHandlers({ isNotFound }) {

@@ -87,7 +87,7 @@ const { readPageOwnership, readPendingCreations, recordPageTeardown, completePag
 const { danglingSitemapOf, deleteAppWithoutSitemap } = require('./app-sitemap-dangling.js');
 const { guardedDeletesOf } = require('../../engine/compat/push-result.js');
 const { guardedHandlers } = require('./sdk-teardown-guarded.js');
-const { restoreStockMainForm } = require('./teardown-stock-form.js');
+const { restoreStockMainForm } = require('../../engine/teardown/stock-main-form.js');
 
 // OData v4 string-literal escaping lives in ./odata.js. `odataStr` is kept as a backward-compatible
 // alias because it is part of this module's exported (and unit-tested) surface.

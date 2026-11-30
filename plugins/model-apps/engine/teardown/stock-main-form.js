@@ -1,7 +1,7 @@
 'use strict';
-// One step of a main form's teardown, shared by the kind's own handler (lib/sdk-teardown.js KIND_HANDLERS) and the handler of an SDK
-// whose deletes are guarded (lib/sdk-teardown-guarded.js): both call it only from their tables, through the run guard.
-const { odataLit } = require('../../engine/contract/odata.js');
+// One step of a main form's teardown, shared by the kind's own handler (scripts/lib/sdk-teardown.js KIND_HANDLERS) and the handler of an SDK
+// whose deletes are guarded (scripts/lib/sdk-teardown-guarded.js): both call it only from their tables, through the run guard.
+const { odataLit } = require('../contract/odata.js');
 
 // Before deleting a MAIN form the build promoted to the entity default (Gap 2), restore a stock
 // main form as the active default — Dataverse refuses to delete the default form and refuses to

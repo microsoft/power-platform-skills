@@ -27,7 +27,7 @@ const EFFECT_MODULES = [
   '../../engine/features/forms/form-lookup.js', '../../engine/features/forms/systemform-published.js', '../../engine/features/security/role-lookup.js',
   // The guarded handlers' bodies: named only inside the GUARDED_HANDLERS table, and called only as handlers are; and the main
   // form's stock-default restore, which writes, named only inside the handler tables.
-  './sdk-teardown-guarded.js', './teardown-stock-form.js',
+  './sdk-teardown-guarded.js', '../../engine/teardown/stock-main-form.js',
 ];
 // Names imported from an effect module, or handed the SDK, that are pure: each takes data and returns data, sending, reading and writing nothing.
 const PURE = new Map([
