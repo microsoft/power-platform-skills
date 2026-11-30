@@ -337,6 +337,11 @@ function withReceipt(answer, value) {
   return receipt ? { ...answer, writeReceipt: receipt } : answer;
 }
 
+// Whether a checked push's answer says the SDK wrote nothing (pushChecked 'unchanged', carrying the SDK's row: an exact existing row
+// adopted, or one already holding the change): a create sent that way made no row and no child, so a caller records none as created.
+// pushIfChanged's own 'unchanged' (no row: nothing was sent) and every answer of today's bundle (no facts) are not it.
+const wroteNothingAnswer = (pushed) => !!pushed && pushed.outcome === 'unchanged' && !!pushed.sdkResult;
+
 /**
  * Push only when the workspace copy holds an edit the server has not seen (unsynced-edits.js), so
  * a no-op reconciliation sends nothing. Returns the pushChecked answer, or { outcome: 'unchanged' }.
@@ -465,6 +470,7 @@ module.exports = {
   driftVerdict,
   bindsUnchanged,
   pushChecked,
+  wroteNothingAnswer,
   pushIfChanged,
   queuePublication,
   settledPublications,

@@ -27,6 +27,7 @@ const { editSwitchRequired, existingRowDispatches, WORKFLOW_EFFECT_FULFILLED } =
 const { runWithWorkflowEffect } = require('./workflow-effect-context.js');
 const { CODES, COMPLETION_MAX_BYTES } = require('./managed-bindings.js');
 const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
+const { neverResend } = require('../../engine/support/push-facts.js');
 
 const { ACTIVE, DRAFT } = require('../../engine/contract/workflow-states.js');
 const { BuildHalt } = require('./build-halt.js');
@@ -100,11 +101,15 @@ function causeChain(err) {
   return chain;
 }
 
-// An answer that leaves the outcome open (no answer, a 5xx, a success the SDK could not use, an unknown outcome).
+// A typed final error on the chain: the newer SDK's push facts say the write must never be sent again (engine/support/push-facts.js
+// neverResend), so it may stand and no refusal code beside it proves it wrote nothing. Never on today's bundle (no facts).
+const isTypedFinal = (chain) => chain.some((e) => neverResend(e));
+
+// An answer that leaves the outcome open (no answer, a 5xx, a success the SDK could not use, an unknown outcome, a typed final error).
 function leavesOutcomeOpen(chain) {
   return chain.some((e) => {
     const status = e.statusCode != null ? e.statusCode : e.status;
-    return e.outcome === 'unknown' || /outcome[-_ ]?unknown/i.test(String(e.code || '')) || e.code === 'BUSINESS_RULE_LEFT_DEACTIVATED'
+    return e.outcome === 'unknown' || /outcome[-_ ]?unknown/i.test(String(e.code || '')) || e.code === 'BUSINESS_RULE_LEFT_DEACTIVATED' || isTypedFinal([e])
       || (Number.isInteger(status) && (status === 0 || status >= 500 || (status >= 200 && status < 300)));
   });
 }
@@ -572,6 +577,7 @@ module.exports = {
   answeredRefusal,
   causeChain,
   leavesOutcomeOpen,
+  isTypedFinal,
   coded,
   STATE_BODY,
   ACTIVE,

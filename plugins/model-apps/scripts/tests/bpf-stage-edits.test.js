@@ -555,6 +555,17 @@ for (const [how, refusePush] of [['thrown', notImplemented()], ['returned by val
   });
 }
 
+// A refusal code on an error whose push facts say the write may stand (the newer SDK: `resend: 'never'`) is no proof that nothing
+// was written, so the flow is not reported as untouched: the build stops on that final error. Inert on today's bundle (no facts).
+test('a refusal code on a typed final error (the write may stand) halts the build instead of reporting the edit as not applied', async () => {
+  const d = DEPLOYED();
+  const final = Object.defineProperty(notImplemented(), 'pushFacts', { value: Object.freeze({ type: 'bpf', id: 'flow-1', outcome: 'unknown', resend: 'never' }) });
+  const r = await rebuild(flowOf([...d.stages, stage('Archive', 'Notes:new_notes')]), d, { refusePush: final });
+  assert.ok(r.error, 'the build stops');
+  assert.ok(!r.done.some((e) => e.status === 'skip'), 'nothing is reported as skipped');
+  assert.ok(!r.warnings.some((w) => /NOT applied/.test(w)), 'nothing claims the edit was not applied');
+});
+
 test('STATE: an edit the SDK refuses does not stop the flow\'s state from being converged', async () => {
   const d = DEPLOYED();
   const want = flowOf([...d.stages, stage('Archive', 'Notes:new_notes')]);

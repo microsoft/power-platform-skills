@@ -1038,6 +1038,23 @@ test('a LEFT_DEACTIVATED that WRAPS the preview failure still halts — broad ma
     `this must not be recorded as a skip; got ${JSON.stringify(skip && skip.label)}`);
 });
 
+// The newer SDK types a write whose outcome it cannot read as final (its push facts say `resend: 'never'`): the rule may stand, even
+// when the error also names the unavailable member. That is no "this environment cannot host rules": the build stops on the final
+// error. Inert on today's bundle, whose errors carry no facts.
+test('a typed final error that also names the unavailable member halts: a rule that may stand is never reported as unsupported', async () => {
+  const { sdk } = require('./helpers/mock-sdk.js').makeSimpleMockSdk();
+  const { provision } = provisionThatCannotAuthorRules();
+  const final = Object.assign(new Error("does not expose 'Microsoft.Dynamics.CRM.CreateProcessWithWfomJson'"), { code: 'BUSINESS_RULE_API_UNAVAILABLE' });
+  Object.defineProperty(final, 'pushFacts', { value: Object.freeze({ type: 'businessRule', id: 'br-new', outcome: 'unknown', resend: 'never' }) });
+  provision.pushArtifact = async () => { throw final; };
+  const events = [];
+  const err = await runBuild(ruleOnlySpec(), {
+    sdk, provisionSdk: provision, apply: true, phases: ['business-rules'], warn: () => {}, emit: (e) => events.push(e),
+  }).then(() => null, (e) => e);
+  assert.ok(err, 'the build stops on the final error');
+  assert.strictEqual(events.find((e) => e.phase === 'business-rules' && e.status === 'skip'), undefined, 'no skip');
+});
+
 // --- the operator table, and why it must mirror the SDK exactly ---------------------------------
 
 test('REAL BUNDLE: every spec operator EXISTS in the SDK table, and none silently becomes Equals', () => {
