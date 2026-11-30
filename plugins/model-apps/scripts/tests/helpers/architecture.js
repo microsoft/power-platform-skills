@@ -1929,6 +1929,18 @@ function buildCommandInputFailures(tokens, importer) {
   const at = (tok, what) => failures.push(`${importer}:${tok ? tok.line : 0} ${what}`);
   const header = tokens.findIndex((tok, k) => tok.depth === 0 && spells(tokens, k, RUN_BUILD_COMMAND));
   if (header < 0) return [`${importer} has no top-level runBuildCommand(input)`];
+  // The chosen host is used only as chosen: `host.make(…)`, and the one `host.testSeam === true` that hands the test seam
+  // (tests/helpers/old-route-seam.js) the entry's own edges (one-route.json `testSeam`). The one-route baseline counts those two names
+  // only, so a renamed or new hook on the host, a second seam check, or the host handed on whole (to a function, an array, a
+  // destructure, a computed member) fails here instead.
+  const bodyOpen = header + RUN_BUILD_COMMAND.length - 1;
+  let seamChecks = 0;
+  for (let k = bodyOpen + 1; k < closerOf(tokens, bodyOpen); k++) {
+    if (!isTok(tokens[k], 'name', 'host') || isTok(tokens[k - 1], 'punct', '.') || isTok(tokens[k - 1], 'punct', '?.')) continue;
+    if (spells(tokens, k - 1, ['const', 'host', '=', 'buildHostOf', '(']) || spells(tokens, k, ['host', '.', 'make', '('])) continue;
+    if (spells(tokens, k, ['host', '.', 'testSeam', '=', '=', '=', 'true'])) { seamChecks++; if (seamChecks > 1) at(tokens[k], `runBuildCommand checks host.testSeam ${seamChecks} times: once is the seam's one injection point`); continue; }
+    at(tokens[k], 'runBuildCommand uses its host other than host.make(…) and the one host.testSeam === true check');
+  }
   let j = header + RUN_BUILD_COMMAND.length;
   const prefix = () => {
     if (!spells(tokens, j, ['const', '{'])) return false;

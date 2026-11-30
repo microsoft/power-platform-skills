@@ -41,10 +41,14 @@ const GONE = new Set([...OLD_MODULES, ...OLD_NAMES, "route: 'ambient'", 'deps.ro
 // is the test seam (`testSeam`) is handed the entry's own edges (`seamEdges`), because the doubles the seam's tests install are those
 // edges as the entry requires them. Counted per file in the `testSeam` group, which may only shrink.
 const SEAM_SITES = new Set(['testSeam', 'seamEdges']);
-// What opts a test into the old build host (helpers/old-route-seam.js): a file-wide `useOldRouteSeam(reason)`, a one-run
-// `oldRouteSeam(reason)`, or the recorder's child preload `SEAM_PRELOAD`. Counted per test file in the `seamUsers` group, which may
-// only shrink: a test that passes on the engine route leaves the list, and no new one joins it.
-const SEAM_USES = new Set(['useOldRouteSeam', 'oldRouteSeam', 'SEAM_PRELOAD']);
+// Every way a test file can reach the old build host: the opt-ins of helpers/old-route-seam.js (a file-wide `useOldRouteSeam(reason)`,
+// a one-run `oldRouteSeam(reason)`, the recorder's child preload `SEAM_PRELOAD`), the seam's other exports and the old host's own
+// (taken directly they skip the opt-in and its reason), and a string naming the seam's files (a preload or host passed as a path to
+// run, or read as text). Counted per test file in the `seamUsers` group, which may only shrink: a test that passes on the engine route
+// leaves the list, and no new one joins it.
+const SEAM_USES = new Set(['useOldRouteSeam', 'oldRouteSeam', 'SEAM_PRELOAD', 'oldRouteHost', 'seamBuildHostOf', 'seamSelector', 'seamRequires',
+  'makeAmbientBuild', 'ambientBuildHost']);
+const SEAM_FILES = /old-route-(seam|host)/;
 const SEAM_HOME = /^scripts\/tests\/helpers\/old-route-(seam|seam-preload|host)\.js$/;
 // Entry scripts that make no SDK or HTTP client of their own any more: theirs comes from scripts/host, through the engine.
 const NO_OWN_CONSTRUCTION = new Set(['scripts/download-model-app.js']);
@@ -103,7 +107,9 @@ function seamUsers(root) {
   for (const abs of arch.listSources(path.join(root, 'scripts', 'tests'), new Set(['node_modules', 'fixtures']))) {
     const rel = path.relative(root, abs).split(path.sep).join('/');
     if (SEAM_HOME.test(rel)) continue;
-    for (const t of arch.tokenize(fs.readFileSync(abs, 'utf8'))) if (t.type === 'name' && SEAM_USES.has(t.value)) bump(out, rel);
+    for (const t of arch.tokenize(fs.readFileSync(abs, 'utf8'))) {
+      if ((t.type === 'name' && SEAM_USES.has(t.value)) || (isText(t) && SEAM_FILES.test(String(t.value)))) bump(out, rel);
+    }
   }
   return out;
 }
