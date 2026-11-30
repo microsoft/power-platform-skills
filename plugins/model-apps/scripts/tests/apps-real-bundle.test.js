@@ -3,6 +3,10 @@
 // (helpers/fake-apps-org.js) that answers the reads the script makes and the writes the SDK's app create makes in the shapes the real bundle
 // asks for them. A stub of the SDK can only agree with the script about the SDK; this is what tells the plugin that a re-vendored bundle
 // moved a read, wrote in another order, stopped taking a field of the app, or began to publish inside the create.
+// A temp folder of this file's own, before anything reads os.tmpdir(): the script's first workspace sweeps the plugin's temp folder for the
+// workspaces of runs that are gone and names each one on stderr, so in the suite's shared temp folder another file's killed child made a clean run's
+// stderr non-empty.
+require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
