@@ -828,13 +828,14 @@ test('inside an effect context, reads pass and spend nothing; the one matching s
   assert.ok(persisted.dispatchToken);
   assert.equal(wire.workflows.get(FLOW).statecode, 1, 'the service applied it: only a fresh read may now settle it');
 
-  // The legacy client, with no gate, re-sends the same answer as it always did.
+  // A client with no gate sends it once too: the newer SDK hands a 503 back after one send, since the write may have run behind it
+  // (only a service protection 429 that asks for a wait is sent again). Six answers are scripted so a re-send would find one.
   const legacyWire = createManagedWire();
   legacyWire.workflows.set(FLOW, { workflowid: FLOW, statecode: 0, statuscode: 1 });
   for (let i = 0; i < 6; i += 1) legacyWire.script((e) => e.method === 'PATCH', { statusCode: 503, body: { error: { code: '0x80040216' } }, unapplied: true });
   const plain = await sdkOver(legacyWire);
   await errOf(plain.sdk.updateRecord('workflow', FLOW, { statecode: 1, statuscode: 2 }));
-  assert.equal(sends(legacyWire, (e) => e.method === 'PATCH'), 6);
+  assert.equal(sends(legacyWire, (e) => e.method === 'PATCH'), 1);
 });
 
 test('a row with an uncertain effect is readable and not writable outside a context; a later matching proof settles it without a send', async () => {
