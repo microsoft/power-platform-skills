@@ -7,7 +7,7 @@
 //
 // The Quick Find FIND columns are what a grid's search box (and a lookup's search) match typed
 // text against. They live in the table's Quick Find VIEW, in its `<filter isquickfindfields="1">`;
-// the SDK models that filter as `ViewArtifact.findColumns` (types/view.ts) and refuses a typed
+// the SDK models that filter as `ViewArtifact.findColumns` (cds-maker-sdk.v2.d.ts) and refuses a typed
 // write it cannot represent faithfully (`view-find-filter-unsupported`). This module:
 //   1. resolves the ONE Quick Find view by the SDK's exact-one rule — the single listed view with
 //      `queryType === 4 && isDefault` (a table can hold several querytype-4 views, and more than
@@ -37,7 +37,7 @@ const { validateQuickFindSpec } = require('../../contract/quick-find.js');
 
 /**
  * Check a search request against the table's live settings — the `tables[]` entry of the SDK's
- * `getSearchSettings({ tables: [entity] })` (api/SearchApi.ts: { changeTrackingEnabled,
+ * `getSearchSettings({ tables: [entity] })` (SearchSettings in cds-maker-sdk.v2.d.ts: { changeTrackingEnabled,
  * syncToSearchIndex, searchEnabled, canEnableSearch, ... }). Returns null when the request may go
  * ahead, else a refusal. A table missing from the answer is refused, never assumed.
  */

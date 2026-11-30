@@ -273,7 +273,7 @@ const PRE_WRITE_CODES = new Set([
   'COMMAND_IMMUTABLE_COLUMN_CHANGED',
   'COMMAND_CHILD_LOCATION_MISMATCH',
   'COMMAND_CONTEXT_ENTITY_UNRESOLVED',
-  // The SDK's ValidationError (errors/index.ts): its issues are checked before any request is built.
+  // The SDK's exported ValidationError (scripts/vendor/cds-maker-sdk.v2.d.ts): its issues are checked before any request is built.
   'VALIDATION_ERROR',
   'INVALID_ARGUMENT',
 ]);

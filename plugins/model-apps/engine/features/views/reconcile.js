@@ -9,7 +9,7 @@
 //   * sort, including sort on a joined table;
 //   * joins — `linkEntities: [{ name, from, to, alias?, linkType?, filters? }]`;
 //   * the description, when the spec sets one.
-// Everything else round-trips through the SDK's lossless bags (types/view.ts `fetchBag`/
+// Everything else round-trips through the SDK's lossless bags (ViewArtifact `fetchBag`/
 // `layoutBag`): per-cell attributes, link-entity options, the Quick Find filter, undeclared joins.
 //
 // Two things the typed layer cannot carry are REFUSED rather than written over:
