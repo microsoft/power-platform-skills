@@ -50,13 +50,14 @@ test('on the default route every build and data apply is today\'s recording, or 
   assert.equal(rows.length, Object.values(SIZES).reduce((a, b) => a + b, 0));
   assert.deepEqual(stopped.map((r) => `${r.operation}/${r.scenario} ${r.class}: ${r.first}`), [], 'every scenario identical or allowed');
   assert.deepEqual(dead, [], 'no allowance absorbs nothing');
-  // Every apply the recorder did not kill was selected onto the engine (the runner refuses any other); a killed apply leaves no witness
-  // and the standalone verify entry selects no build host.
-  const header = (r) => committedHeader(r.operation, r.scenario);
-  const applies = rows.filter((r) => header(r).source.entry === 'scripts/build-model-app.js');
-  const killed = applies.filter((r) => header(r).inputs.cancel).length;
-  const tally = rows.reduce((n, r) => ({ ...n, [r.selected]: (n[r.selected] || 0) + 1 }), {});
-  assert.deepEqual(tally, { engine: applies.length - killed, none: rows.length - applies.length + killed }, 'which route each scenario was selected onto');
+  // Every apply the recorder did not kill was selected onto the engine, and every dry run and push preview onto the plan host — a host of
+  // its own (host/build-plan-host.js), not the engine's (the runner refuses either elsewhere); a killed run leaves no witness and the
+  // standalone verify entry selects no build host. The expected count of each is read from the committed headers (expectedRouteOf).
+  const { expectedRouteOf } = require('./record-route-parity.js');
+  const count = (list) => list.reduce((n, k) => ({ ...n, [k]: (n[k] || 0) + 1 }), {});
+  const tally = count(rows.map((r) => r.selected));
+  assert.deepEqual(tally, count(rows.map((r) => expectedRouteOf(committedHeader(r.operation, r.scenario)))), 'which route each scenario was selected onto');
+  assert.ok(tally.plan > 0 && tally.engine > 0, 'the matrix holds plans and applies both');
 });
 
 // The scenarios whose HTTP client backs off. Today's route is run first, with the observer: its recording must stay as committed,
