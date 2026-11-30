@@ -538,7 +538,8 @@ async function readForDownload({ env, appArg, outDir, prior, options, managedMan
 
 // The command line's route choice (download-model-app.js main). Every download reads through `app.read`; the managed download
 // (--include-managed) too, its restore made inside the run's own read session (managedRestore). `legacyRead` is the test seam that
-// keeps the older route for a test that hands it doubles of its parts. No failure of the engine's route falls back to the older one.
+// keeps the older route for the schedule-replay recorder and the replays of what it recorded, and for nothing else
+// (download-engine-route.test.js counts every file that names it). No failure of the engine's route falls back to the older one.
 //
 // The seams only the older read takes: its SDK, its client and its reads. Handed to a run that takes the engine's route, a double
 // would be ignored and the run would go out on the real socket instead of the test's, so it is refused by name, and a test says
@@ -554,7 +555,7 @@ const MANAGED_SEAMS = Object.freeze(['connections']);
  */
 async function engineRoutePrior(deps, outDir, io, { managed = false } = {}) {
   const ignored = LEGACY_ONLY_SEAMS.filter((name) => deps[name] !== undefined && !(managed && MANAGED_SEAMS.includes(name)));
-  if (ignored.length) throw new Error(`download main: ${ignored.join(', ')} ${ignored.length === 1 ? 'is a double' : 'are doubles'} of the older read's parts, which this run does not take; pass legacyRead: true, or a transport`);
+  if (ignored.length) throw new Error(`download main: ${ignored.join(', ')} ${ignored.length === 1 ? 'is a double' : 'are doubles'} of the older read's parts, which this run does not take; hand the run a transport`);
   const prior = await capturePrior(outDir);
   if (!prior.refusal) return prior;
   io.emitResult(false, prior.refusal);

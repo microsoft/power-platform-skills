@@ -890,8 +890,9 @@ may ask for it (`engine/transport/read-policy.js` `MANAGED_READ_TARGETS` lists e
 it; a plain download sends and is refused exactly as before, and a hosting run gains nothing). Either flag alone is refused
 before sign-in. The managed recordings of `scripts/tests/download-oracle.test.js` were recorded on the older read and replay
 identical on this route (`scripts/tests/download-oracle-managed.test.js`). A native failure never falls back to the older
-read. On the engine route a test double that only the older read takes is refused by name (`LEGACY_ONLY_SEAMS`); a test that
-still exercises the older read, which no product path takes any more, opts in with `legacyRead`. Pinned by
+read. On the engine route a test double that only the older read takes is refused by name (`LEGACY_ONLY_SEAMS`). The older
+read is reached only through main's `legacyRead` seam, which only the schedule-replay recorder and the replays of what it
+recorded still take; a test counts every file that names it and fails on any other. Pinned by
 `scripts/tests/download-engine-route.test.js`. The seam goes with the older read; until then it may only shrink.
 
 Besides the differences named here and under the run's transport above, the switched download differs from the older read

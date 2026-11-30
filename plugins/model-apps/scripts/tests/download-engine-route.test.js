@@ -67,7 +67,7 @@ test('a double of the older read\'s parts, handed to a plain download, is refuse
   let made = 0;
   await assert.rejects(
     run(['--env', 'https://contoso.crm.dynamics.com', '--app', 'contoso_app', '--out', out], { makeDownloadSdk: async () => { made += 1; return {}; }, httpClient: {} }),
-    /download main: makeDownloadSdk, httpClient are doubles of the older read's parts, which this run does not take; pass legacyRead: true, or a transport/,
+    /download main: makeDownloadSdk, httpClient are doubles of the older read's parts, which this run does not take; hand the run a transport/,
   );
   assert.equal(made, 0);
   assert.deepEqual(fs.readdirSync(out), []);
@@ -85,7 +85,7 @@ for (const part of OLDER_READ_PARTS) {
     let preflights = null;
     await assert.rejects(
       run(['--env', 'https://contoso.crm.dynamics.com', '--app', 'contoso_app', '--out', out], { [part]: double, preflightAuth: async () => { preflights = (preflights || 0) + 1; return { ok: true }; } }),
-      new RegExp(`^Error: download main: ${part} is a double of the older read's parts, which this run does not take; pass legacyRead: true, or a transport$`),
+      new RegExp(`^Error: download main: ${part} is a double of the older read's parts, which this run does not take; hand the run a transport$`),
     );
     assert.equal(called, 0);
     assert.equal(preflights, null, 'refused before the sign-in probe');
@@ -97,6 +97,47 @@ test('every part the route refuses has its own test above', () => {
   assert.deepEqual([...LEGACY_ONLY_SEAMS].sort(), [...OLDER_READ_PARTS].sort());
 });
 
+// The older read is reached only through main's test seam (`deps.legacyRead`), and only the schedule-replay recorder and the replays of
+// what it recorded still take it, until those recordings are made again on the engine's route. Every name of the seam in the plugin,
+// as an identifier or a string, is counted (helpers/architecture.js tokenize: comments are not), and a file this list does not hold,
+// or one that names it more often, fails: no product path, and no other test, can take the older read again. engine/bindings.js's
+// `legacyRead` is another thing of the same name (whether the operation's legacy port was read without a throw).
+const OLDER_READ_SEAM_NAMES = {
+  'scripts/download-model-app.js': 1,
+  'engine/bindings.js': 2,
+  'scripts/tests/helpers/one-route.js': 1,
+  'scripts/tests/helpers/lifecycle-harness.js': 4,
+  'scripts/tests/helpers/replay-lifecycle.js': 4,
+  'scripts/tests/helpers/replay-set-tests.js': 1,
+  'scripts/tests/helpers/read-recording.js': 2,
+  'scripts/tests/record-schedule-replays.js': 1,
+};
+function olderReadSeamNames(root) {
+  const { tokenize } = require('./helpers/architecture.js');
+  const seam = ['legacy', 'Read'].join('');
+  const found = {};
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const abs = path.join(dir, entry.name);
+      if (entry.isDirectory()) { if (entry.name !== 'node_modules') walk(abs); continue; }
+      if (!/\.[cm]?js$/.test(entry.name)) continue;
+      const n = tokenize(fs.readFileSync(abs, 'utf8')).filter((t) => (t.type === 'name' || t.type === 'string') && t.value === seam).length;
+      if (n) found[path.relative(root, abs).split(path.sep).join('/')] = n;
+    }
+  };
+  walk(root);
+  return found;
+}
+
+test('no product path and no test but the schedule-replay recorder and its replays names the older read\'s seam', () => {
+  const root = path.join(__dirname, '..', '..');
+  const found = olderReadSeamNames(root);
+  const unlisted = Object.entries(found).filter(([rel, n]) => !(rel in OLDER_READ_SEAM_NAMES) || n > OLDER_READ_SEAM_NAMES[rel]).map(([rel, n]) => `${rel}: ${n}`);
+  assert.deepEqual(unlisted, [], 'a file that takes the older read, which no product path and no other test may');
+  // A file that names it less often, or no more, is taken out of the list by the change that removed it.
+  assert.deepEqual(found, OLDER_READ_SEAM_NAMES);
+});
+
 test('--include-managed takes the engine\'s route too: a double of the older read is refused there, and only `connections` is taken', async () => {
   const store = path.join(tmp('dl-engine-route-store-'), 'bindings.json');
   const managed = ['--include-managed', '--managed-manifest', store];
@@ -104,7 +145,7 @@ test('--include-managed takes the engine\'s route too: a double of the older rea
   let made = 0;
   await assert.rejects(
     run(['--env', 'https://contoso.crm.dynamics.com', '--app', 'contoso_app', '--out', out, ...managed, '--include-capabilities'], { makeDownloadSdk: async () => { made += 1; return {}; } }),
-    /^Error: download main: makeDownloadSdk is a double of the older read's parts, which this run does not take; pass legacyRead: true, or a transport$/,
+    /^Error: download main: makeDownloadSdk is a double of the older read's parts, which this run does not take; hand the run a transport$/,
   );
   assert.equal(made, 0);
   assert.deepEqual(fs.readdirSync(out), []);
