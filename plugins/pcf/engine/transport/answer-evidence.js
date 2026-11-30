@@ -118,7 +118,7 @@ function provedNotDispatched(answer) {
   return evidence !== null && evidence.kind === 'not-sent' && evidence.cause !== 'cancelled' && evidence.cause !== 'timeout';
 }
 
-// The SDK's trusted-host convention for a create whose answer was lost (the SDK's HOSTING.md, "A create whose answer was lost"):
+// The SDK's trusted-host convention for a create whose answer was lost:
 // an own, non-enumerable, non-writable, non-configurable data property under this registered symbol, value exactly `true`, on the
 // transport Error the client throws for a row create. The SDK then stops that create with a typed "outcome unknown" error that
 // keeps the sent id, instead of a bare connection failure, and may (for a view, only when the push grants it) read that id once

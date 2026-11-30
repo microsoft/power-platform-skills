@@ -3,7 +3,8 @@
 //
 // pcf ships the core alone, not model-apps' Node adapters file: pcf opens no workspace (so it needs no file-system store) and
 // compiles no page (so it needs no compiler loader), and the core requires no module at all. What the core does need is the
-// host bootstrap its HOSTING.md lists, installed BEFORE it loads: it reads `window` while it loads. Node already has `process`,
+// host bootstrap the core expects of its host, installed BEFORE it loads: it reads `window` while it loads (tests/pcf-dataverse.test.js
+// loads it this way, through makePcfSdk). Node already has `process`,
 // timers, Web Crypto (`globalThis.crypto`), `URL` and `URLSearchParams`; it has no `window`, so a
 // headless one is installed here — the same members the SDK's own bare-host test installs (listeners, `location`, animation
 // frames, `navigator`) and nothing else. A `window` some other code installed first is left exactly as it is.
