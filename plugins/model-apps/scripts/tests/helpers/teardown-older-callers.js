@@ -131,8 +131,7 @@ const IMPORTED = {
     'teardown-plan-oracle.test.js',
   ],
   'helpers/replay-set-tests.js': [
-    'schedule-replay-command-line.test.js', 'schedule-replay-in-order.test.js', 'schedule-replay-seeded.test.js',
-    'schedule-replay-theme.test.js',
+    'schedule-replay-in-order.test.js', 'schedule-replay-seeded.test.js', 'schedule-replay-theme.test.js',
   ],
   'helpers/replay-plant-child.js': [
     'schedule-replay-planted.test.js',

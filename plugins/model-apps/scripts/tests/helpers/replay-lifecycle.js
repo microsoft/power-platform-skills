@@ -56,7 +56,6 @@ function replayRouting(extra = {}) {
 /**
  * Make the fake environment and the harness, under replay. Answers { org, harness, root, phase(step, options), dispose() }.
  * `createMakerSdk`: the harness's SDK factory (lifecycle-harness.js), for a witness that stands in for one SDK call.
- * `legacyRead`: every download runs the older read, which no product path takes any more (the harness's option), not app.read.
  * `phase(step, { schedule, choose, answerFor, seed })` replays one lifecycle step and answers the replay's result with `text` (the
  * canonical trace), `trail` (the request trail, as the golden test writes it) and `step` (the phase).
  */
@@ -66,7 +65,7 @@ const realOf = (p) => {
     return path.join(realOf(path.dirname(p)), path.basename(p));
   }
 };
-async function openLifecycle({ seed = 1, observer = {}, root: given, createMakerSdk, legacyRead = false } = {}) {
+async function openLifecycle({ seed = 1, observer = {}, root: given, createMakerSdk } = {}) {
   // A test passes a folder from helpers/temp-dirs.js (removed when its file ends); the recording command makes its own.
   // By its real path: the command line's download names the folders it stages by the output folder's real path, so a temporary
   // folder reached through a link or a short name (a Windows runner's TEMP is C:\Users\RUNNER~1\…, macOS's /var is /private/var)
@@ -79,7 +78,7 @@ async function openLifecycle({ seed = 1, observer = {}, root: given, createMaker
   try {
     await setup.run(async () => {
       org = createLifecycleOrg();
-      harness = createLifecycleHarness(org, root, { observer: routing.observer, legacyRead, ...(createMakerSdk ? { createMakerSdk } : {}) });
+      harness = createLifecycleHarness(org, root, { observer: routing.observer, ...(createMakerSdk ? { createMakerSdk } : {}) });
       await seedForeignWork(org);
     });
   } catch (e) {
@@ -194,12 +193,12 @@ const readSidecar = (phase, kind) => { const f = sidecarFile(phase, kind); retur
 /**
  * Run one set's lifecycle. `schedules` maps a recorded phase to its stored schedule (replay), or is null (record: the in-order set
  * answers in request order, the seeded set's chooser picks). `onPhase(phase, result, recorded)` sees each phase's result.
- * `family` is which lifecycle (FAMILIES): the kitchen sink's own, or the theme downloads. `observer` and `legacyRead` are openLifecycle's.
+ * `family` is which lifecycle (FAMILIES): the kitchen sink's own, or the theme downloads. `observer` is openLifecycle's.
  */
-async function runSet(set, { schedules = null, root, onPhase, family = 'lifecycle', observer, legacyRead = false } = {}) {
+async function runSet(set, { schedules = null, root, onPhase, family = 'lifecycle', observer } = {}) {
   const spec = SETS[set];
   const { phases, prepare } = FAMILIES[family];
-  const lc = await openLifecycle({ root, legacyRead, ...(observer ? { observer } : {}) });
+  const lc = await openLifecycle({ root, ...(observer ? { observer } : {}) });
   try {
     if (prepare) await prepare(lc);
     for (const phase of phases) {

@@ -536,12 +536,11 @@ async function readForDownload({ env, appArg, outDir, prior, options, managedMan
   return [false, { ok: false, error: words ? `${error.message.replace(/\.\s*$/, '')}. ${words}` : error.message }];
 }
 
-// The command line's route choice (download-model-app.js main). Every download reads through `app.read`; the managed download
-// (--include-managed) too, its restore made inside the run's own read session (managedRestore). `legacyRead` is the test seam that
-// keeps the older route for the schedule-replay recorder and the replays of what it recorded, and for nothing else
-// (download-engine-route.test.js counts every file that names it). No failure of the engine's route falls back to the older one.
+// The command line's route (download-model-app.js main). Every download reads through `app.read`; the managed download
+// (--include-managed) too, its restore made inside the run's own read session (managedRestore). There is no other route: the
+// older read's seam is gone, and download-engine-route.test.js fails on any file that names it again.
 //
-// The seams only the older read takes: its SDK, its client and its reads. Handed to a run that takes the engine's route, a double
+// The seams only the older read took: its SDK, its client and its reads. Handed to a run that takes the engine's route, a double
 // would be ignored and the run would go out on the real socket instead of the test's, so it is refused by name, and a test says
 // which route it means rather than reaching a network by accident. `connections` is the one a managed run still takes: the
 // environment's connections are its restore's own read (managedRestore), and a plain run, which never reads them, refuses it.

@@ -1805,10 +1805,9 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   read-only session, widened for a managed local `app.read` only by the targets `engine/transport/read-policy.js`
   `MANAGED_READ_ADDITIONS` lists, each with the managed download golden that needs it; the environment's connections are
   still read outside it, as a build reads them (`list-connections.js`). Either flag alone is refused before sign-in, and
-  an engine refusal never falls back to the older route (`makeDownloadSdk`, `runDownload`), which no product path takes:
-  only the schedule-replay recorder and the replays of what it recorded still pass `legacyRead: true`, and
-  `tests/download-engine-route.test.js` fails on any other file that names it; on the engine route an older-route double is
-  refused by name (`LEGACY_ONLY_SEAMS`). The managed-family tests run the real command line over their own wire with only the
+  there is no older route to fall back to: main's `legacyRead` seam is gone (the schedule replays are recorded on `app.read`),
+  `tests/download-engine-route.test.js` fails on any file that names it again, and an older-read double
+  (`makeDownloadSdk`, `runDownload`, ...) is refused by name (`LEGACY_ONLY_SEAMS`). The managed-family tests run the real command line over their own wire with only the
   read of the app itself replaced (`tests/helpers/managed-download.js`). The approved differences are listed in `docs/architecture/guardrails.md`.
   **On Windows with a libuv before 1.47 (Node 20), a listed name holding U+FFFD fails the prefix that lists it**
   (`scripts/host/node/source-checks.js`, `LOSSY_NAMES`), so such a name in the output folder refuses the earlier spec's

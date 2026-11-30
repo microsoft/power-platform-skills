@@ -66,28 +66,13 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { assertSafeOutputDir, assertPlainFileTarget, assertFileReplaceable, writeFileSafe } = require('./lib/safe-fs.js');
+const { assertSafeOutputDir, assertPlainFileTarget, writeFileSafe } = require('./lib/safe-fs.js');
 const {
   writePageTree, assertPageTreeReplaceable, makePageStage, removePageStage, stagedReadbackRefused, generatedFolders,
 } = require('./host/node/page-tree-swap.js');
-const { parseArgs, validateFlags, emitResult, preflightAuth, dataverseOrigin, requireDataverseOrigin, webApiUrl, readLanguageCodeFlag } = require('./lib/dataverse-auth.js');
-const { writeBaseline } = require('./lib/deployed-baseline.js');
+const { parseArgs, validateFlags, emitResult, preflightAuth, requireDataverseOrigin, webApiUrl, readLanguageCodeFlag } = require('./lib/dataverse-auth.js');
 const { createAzHttpClient } = require('./lib/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
-const { makeGenpageSdk } = require('./lib/genpage-sdk.js');
-const { restoreManagedForms } = require('./lib/declared-form-io.js');
-const { restoreManagedDashboards } = require('./lib/declared-dashboard-io.js');
-const { restoreManagedRules } = require('./lib/declared-rule-io.js');
-const { restoreManagedBpfs } = require('./lib/declared-bpf-io.js');
-const { restoreManagedViews } = require('./lib/declared-view-io.js');
-const { restoreManagedCharts } = require('./lib/declared-chart-io.js');
-const { restoreManagedConfiguration } = require('./lib/declared-configuration-io.js');
-const { readConnections } = require('./list-connections.js');
-const { storeRevision, assertStoreUnchanged } = require('./lib/managed-restore-report.js');
-const { subtractRestored } = require('../engine/contract/managed-restore-report.js');
-const { settleFragments } = require('./lib/managed-fragments.js');
-const { normalizeLanguageCode } = require('../engine/contract/app-spec.js');
-const { validateAppSpec } = require('./lib/app-spec.js');
 const { nodeReadServices, loadPageParser } = require('./host/download-read.js');
 const { appComponentEntities } = require('./lib/app-components.js');
 const { compareText } = require('../engine/contract/compare-text.js');
@@ -105,7 +90,7 @@ const { entityFromMetadata, readEntityWithDescriptions } = require('../engine/re
 const { notRoundTrippedSummary, roundTrippedAware, notRoundTrippedReport, notRoundTrippedWarning } = require('../engine/read/omissions-report.js');
 const { iconWebResources, droppedSubareaCount, recoverAppSolution } = require('../engine/read/app-assets.js');
 const { readModelApp } = require('../engine/read/model-app.js');
-const { readNavigationLanguage: readNavigationLanguageFrom, navigationLanguageRefusal } = require('../engine/read/navigation-language.js');
+const { readNavigationLanguage: readNavigationLanguageFrom } = require('../engine/read/navigation-language.js');
 const { resolveAppId } = require('../engine/read/app-identity.js');
 const { engineRoutePrior, signInCheck, downloadThroughEngine } = require('./host/app-read-download.js');
 
@@ -311,16 +296,6 @@ async function downloadApp({ sdk, genpage, outDir, appId, appUnique, allowLossy 
   return result;
 }
 
-// `error` with `sequel` (what the refusal or failure means for the app folder) added to its message. Its code and reason are kept, so a
-// caller that tells one failure from another by them still can; the original is its cause.
-function withSequel(error, sequel) {
-  if (!error || typeof error.message !== 'string') return error;
-  const told = new Error(`${error.message.replace(/\.\s*$/, '')}. ${sequel}`, { cause: error });
-  if (error.code !== undefined) told.code = error.code;
-  if (error.reason !== undefined) told.reason = error.reason;
-  return told;
-}
-
 async function main(deps = {}) {
   const argv = deps.argv || process.argv.slice(2);
   // Test seam: every side effect of main() — the process streams and exit, the result printer, the
@@ -331,10 +306,6 @@ async function main(deps = {}) {
     exit: deps.exit || process.exit,
     emitResult: deps.emitResult || emitResult,
     preflightAuth: deps.preflightAuth || preflightAuth,
-    makeDownloadSdk: deps.makeDownloadSdk || makeDownloadSdk,
-    makeGenpageSdk: deps.makeGenpageSdk || makeGenpageSdk,
-    runDownload: deps.runDownload || runDownload,
-    validateAppSpec: deps.validateAppSpec || validateAppSpec,
   };
   const { positional, flags } = parseArgs(argv);
   const USAGE = 'Usage: node download-model-app.js --env <url> --app <appId|uniqueName|displayName> --out <dir> [--allow-lossy-download] [--reset-page-keys] [--language-code <lcid>] [--include-capabilities] [--include-managed --managed-manifest <managed binding store file>]';
@@ -387,13 +358,10 @@ async function main(deps = {}) {
     io.emitResult(false, { ok: false, error: (e && e.message) || String(e) });
     return;
   }
-  // The spec this download may overwrite, and the language it pins (readAuthoredLanguageCode): the other source of the language the titles are read in.
-  const specOnDisk = path.join(outDir, 'app-spec.json');
-  // Every download, the managed one too, reads through the engine's `app.read`; only a test's `legacyRead` keeps this script's own read (host/app-read-download.js).
-  const legacyRoute = deps.legacyRead === true;
-  const prior = legacyRoute ? null : await engineRoutePrior(deps, outDir, io, { managed: includeManaged });
-  if (!legacyRoute && !prior) return; // an earlier spec that cannot be read refused the run, and said so
-  const pinnedLanguage = legacyRoute ? readAuthoredLanguageCode(specOnDisk) : prior.pinned;
+  // Every download, the managed one too, reads through the engine's `app.read` (host/app-read-download.js).
+  const prior = await engineRoutePrior(deps, outDir, io, { managed: includeManaged });
+  if (!prior) return; // an earlier spec that cannot be read refused the run, and said so
+  const pinnedLanguage = prior.pinned;
   // The flag outranks the pin, as it does for the build, but the spec this download writes keeps the pin (preserveAuthoredLanguageCode) and the flag is not written into it: titles read in the
   // flag's language and a spec that pins another would be rebuilt in the pin's, which writes one language's text as the other's. So the two must agree.
   if (languageFlag && pinnedLanguage && languageFlag !== pinnedLanguage) {
@@ -413,264 +381,13 @@ async function main(deps = {}) {
   // gate that stops it being mistaken for a round-trip gap.
   // The socket the run's Dataverse requests go out on (host/node-transport.js): this check's, and the download SDK's.
   const transport = deps.transport || nodeTransport(env);
-  const { auth, source } = await signInCheck({ io, env, transport, engineRoute: !legacyRoute && !deps.transport });
+  const { auth, source } = await signInCheck({ io, env, transport, engineRoute: !deps.transport });
   if (!auth.ok && !auth.inconclusive) { io.emitResult(false, { ok: false, ...(auth.code ? { code: auth.code } : {}), error: auth.error }); return; }
   // An INCONCLUSIVE probe must not block: it goes through a client with a weaker retry policy than
   // the one the download itself uses, so a transient 5xx here would otherwise fail a run that would
   // have succeeded. Surface it and continue.
   if (auth.inconclusive) io.stderr.write(`⚠ ${auth.error}\n`);
-  if (!legacyRoute) return downloadThroughEngine({ env, appArg, outDir, prior, transport: deps.transport, source, io, options: { languageCode: languageFlag, allowLossy: allowLossyDownload, resetPageKeys, includeCapabilities, includeManaged }, ...(includeManaged ? { managedManifestFile, connections: deps.connections } : {}) });
-  // Results are only RECORDED inside the guarded region and printed in `finally`, after the throwaway
-  // workspace is removed: the real printer ends the process (emitResult calls process.exit), so a
-  // cleanup placed after it never ran — every download used to leave its temp workspace behind.
-  let session;
-  let outcome = null;
-  const finish = (ok, payload) => { outcome = [ok, payload]; };
-  try {
-    session = await io.makeDownloadSdk(env, { ...deps, transport, languageCode: languageFlag, authoredLanguageCode: pinnedLanguage, themeReads: includeCapabilities });
-    // No language known — the flag, the spec on disk and the environment all gave none — means nothing has been read with a guess yet, and nothing is: the refusal is the result, before the app is
-    // resolved, and the spec and baseline on disk are as they were (navigationLanguageRefusal says how to go on).
-    if (typeof session.languageUnresolved === 'string') {
-      finish(false, { ok: false, code: 'navigation-language-unknown', error: navigationLanguageRefusal(session.languageUnresolved, specOnDisk) });
-      return;
-    }
-    const sdk = session.sdk;
-    const resolved = await resolveAppId(sdk, appArg);
-    if (resolved.error) { finish(false, { ok: false, error: resolved.error }); return; }
-    const appId = resolved.appId;
-    // Narrate a display-name match so the operator learns the app's stable identity: the unique name
-    // is what every later build/teardown must be given, and it survives a rename of the display name.
-    if (resolved.matchedBy === 'displayName') {
-      io.stderr.write(`(resolved display name '${appArg}' to app unique name '${resolved.uniqueName}' — prefer the unique name, it is immutable)\n`);
-    }
-
-    // Resolve the app's unique name early — needed for fetchSitemap (MEMBERSHIP) + manifest lookup.
-    const appRows = await sdk.queryRecords('appmodule', { select: ['uniquename'], filter: `appmoduleid eq ${appId}`, top: 1 });
-    const appUnique = appRows && appRows[0] && appRows[0].uniquename;
-    // The page backend reads through the download's own throwaway SDK, lent to it: nothing of its own to make or remove.
-    const genpage = io.makeGenpageSdk(env, { sdk });
-
-    // Every download stages its page tree (runDownload `stagePages`): it is checked and published below, after everything that can still
-    // stop the download, so a refusal or a failure before then leaves the maker's pages/ exactly as it was.
-    const result = await io.runDownload({ sdk, genpage, outDir, appId, appUnique, allowLossy: allowLossyDownload, resetPageKeys, languageCode: session.languageCode, includeCapabilities, themeReads: session.themeReads, stagePages: true, ...(includeManaged ? { deferReport: true } : {}) });
-    // The run's last writes: these lines, then the result and the exit, with no turn of the event loop between them — made blocking (lib/output-redaction.js).
-    makeWritesBlocking(process.stdout, io.stderr);
-    if (!result.ok) { finish(false, result); return; }
-
-    const { spec, pages, entities, webResources, droppedSubareas, droppedSubareaDetails, dashboardReconstructionError, dashboardWarnings, solutionCandidates, navIdsLeft, pageBindings, fieldSecurityProfiles } = result;
-    let { notRoundTripped } = result;
-    if (droppedSubareas > 0 || dashboardReconstructionError) {
-      const droppedList = (droppedSubareaDetails || [])
-        .map((d) => `${d.type}${d.id ? `:${d.id}` : ''}${d.title ? ` (${d.title})` : ''}`)
-        .join(', ');
-      const dashboardMessage = dashboardReconstructionError ? ` Dashboard reconstruction failed: ${dashboardReconstructionError}.` : '';
-      // Per-dashboard reasons, when there are any. Naming the subarea without saying WHY it dropped
-      // sends the reader looking at their sitemap when the cause is an unreadable artifact.
-      const causeMessage = (dashboardWarnings && dashboardWarnings.length)
-        ? ` Cause: ${dashboardWarnings.join('; ')}.`
-        : '';
-      const message = `${droppedSubareas} sitemap subarea(s) could not be round-tripped${droppedList ? `: ${droppedList}` : ''}.${dashboardMessage}${causeMessage} A rebuild from this spec will DROP them from the app nav.`;
-      if (!allowLossyDownload) {
-        io.stderr.write(`ERROR: ${message}\nPass --allow-lossy-download to write the partial spec anyway.\n`);
-        finish(false, { ok: false, error: message, droppedSubareas, droppedSubareaDetails, dashboardReconstructionError, ...(dashboardWarnings && dashboardWarnings.length ? { dashboardWarnings } : {}) });
-        return;
-      }
-      io.stderr.write(`WARNING: ${message}\n`);
-    }
-    // `reconstructed: true` — this spec was rebuilt from a DEPLOYED app, not authored. Authoring-only
-    // rules become warnings, because refusing to write a description of an app that already exists
-    // leaves the author with no artifact at all (see the pageInput producer rule).
-    const specPath = path.join(outDir, 'app-spec.json');
-    // Preserve the author's higher capability floor BEFORE validation, never after the version gate.
-    preserveAuthoredLanguageCode(spec, specPath);
-    // The explicit managed download: each declared form a committed group of the named binding store proves is restored into forms[]
-    // as the declaration it was built from (lib/declared-form-io.js restoreManagedForms), and each declared dashboard likewise into
-    // dashboards[], in place of the plain entry the download reconstructed for it (lib/declared-dashboard-io.js restoreManagedDashboards),
-    // and each declared business rule into businessRules[] (lib/declared-rule-io.js restoreManagedRules), which the plain download leaves out;
-    // and each declared business process flow into businessProcessFlows[] (lib/declared-bpf-io.js restoreManagedBpfs), which it leaves out too;
-    // and each declared view a stable build created into views[] (lib/declared-view-io.js restoreManagedViews), which it leaves out too;
-    // and each declared chart a stable build created into charts[] (lib/declared-chart-io.js restoreManagedCharts), which it leaves out too;
-    // every other is named, never silently dropped. A store file that is not this app's on this environment stops the download before
-    // anything is written.
-    let managedForms = null;
-    let managedDashboards = null;
-    let managedRules = null;
-    let managedBpfs = null;
-    let managedViews = null;
-    let managedCharts = null;
-    let managedConfiguration = null;
-    // The proved items the restore leaves out only for what the download cannot bring (lib/managed-fragments.js).
-    const fragments = [];
-    // The store's bytes as the restore first reads them: every family below reads the file on its own, so a build that rewrote it
-    // in between would have them prove against two revisions. Rechecked before anything is published (assertStoreUnchanged). A
-    // store that cannot be read here is left to the restore, which names a missing or foreign file in its own words.
-    let storeRev = null;
-    // The ids the restore put back into the spec, by inventory class (lib/managed-restore-report.js subtractRestored).
-    const restoredIds = {};
-    if (includeManaged) {
-      try { storeRev = storeRevision(managedManifestFile); } catch { /* named by the restore below */ }
-      const source = {
-        sdk,
-        spec,
-        file: managedManifestFile,
-        environment: dataverseOrigin(env),
-        appUniqueName: appUnique,
-        solutionUniqueName: spec.solution && spec.solution.uniqueName,
-        validate: (s) => io.validateAppSpec(s, { profile: 'plan', reconstructed: true }),
-        fragments,
-        publisher: result.publisher,
-        // The environment's connections, read as a build reads them (list-connections.js readConnections), and only when a page names a
-        // connection reference whose row holds a connection: such a reference is restored only when they prove it bound to its connector,
-        // the proof the rebuild's page gate asks for (lib/declared-configuration-io.js acceptReference). A failed read proves nothing, so
-        // the reference is left out (page-unready); it never stops the download. Handed the process end: Ctrl+C stops its token reads (lib/sdk-first.js).
-        connections: deps.connections || (async () => (await readConnections(dataverseOrigin(env), { onProcessEnd: require('./lib/exit-cleanup.js').onProcessEnd })).value),
-      };
-      try {
-        managedForms = await restoreManagedForms(source);
-        managedDashboards = await restoreManagedDashboards(source);
-        managedRules = await restoreManagedRules(source);
-        managedBpfs = await restoreManagedBpfs(source);
-        managedViews = await restoreManagedViews(source);
-        managedCharts = await restoreManagedCharts(source);
-        managedConfiguration = await restoreManagedConfiguration(source);
-      } catch (e) {
-        finish(false, { ok: false, code: (e && e.code) || 'managed-manifest-unusable', error: `${(e && e.message) || e}. Nothing was written.` });
-        return;
-      }
-      for (const s of managedForms.stale) io.stderr.write(`WARNING: managed form ${s.key} was not restored: ${s.reason}. It is left out of forms[], as every form is without --include-managed.\n`);
-      for (const l of managedForms.libraries || []) io.stderr.write(`NOTE: handler library '${l.name}' of managed form ${l.forms.join(', ')} was downloaded into webResources[] as external: a build reuses it where it exists without writing its content, creates it where it is missing, and a teardown never deletes it.\n`);
-      for (const s of managedDashboards.stale) io.stderr.write(`WARNING: managed dashboard ${s.key} was not restored: ${s.reason}. Its dashboard is downloaded as every dashboard is without --include-managed.\n`);
-      for (const s of managedRules.stale) io.stderr.write(`WARNING: managed business rule ${s.key} was not restored: ${s.reason}. It is left out of businessRules[], as every business rule is without --include-managed.\n`);
-      for (const s of managedBpfs.stale) io.stderr.write(`WARNING: managed business process flow ${s.key} was not restored: ${s.reason}. It is left out of businessProcessFlows[], as every process flow is without --include-managed.\n`);
-      for (const p of managedBpfs.personas || []) io.stderr.write(`NOTE: persona '${p.name}' was written from its role as it is now; a build owns a persona's role, so a privilege added to that role outside the spec is removed by the next build.\n`);
-      for (const o of managedViews.omitted) io.stderr.write(`WARNING: managed view ${o.key || o.id} was not restored: ${o.reason}. It is left out of views[], as every view is without --include-managed.\n`);
-      restoredIds.views = managedViews.restored.map((r) => r.id);
-      for (const o of managedCharts.omitted) io.stderr.write(`WARNING: managed chart ${o.key || o.id} was not restored: ${o.reason}. It is left out of charts[], as every chart is without --include-managed.\n`);
-      restoredIds.charts = managedCharts.restored.map((r) => r.id);
-      // Protected configuration (lib/declared-configuration-io.js): an item left out is named as every family's is; an item restored
-      // without some of its parts (a default, a value, a connection) names those parts, never their values.
-      for (const [list, r] of Object.entries(managedConfiguration)) {
-        for (const o of r.omitted) io.stderr.write(`WARNING: managed ${o.kind} ${o.key || o.id} was not restored: ${o.reason}. It is left out of ${list}[], as every ${o.kind} is without --include-managed.\n`);
-        for (const w of r.withheld) io.stderr.write(`NOTE: managed ${w.kind} ${w.key || w.id} was restored without ${w.fields.join(', ')}: ${w.reason}.\n`);
-      }
-      // The report runDownload deferred (`deferReport`), less what was restored, printed once. A runDownload that hands back no
-      // deferred parts printed its own report already (or had none), so nothing is printed twice.
-      if (result.deferredReport) {
-        notRoundTripped = notRoundTrippedReport(subtractRestored(result.deferredReport.inventory, restoredIds), spec, result.deferredReport.membershipNotes);
-        if (notRoundTripped) io.stderr.write(notRoundTrippedWarning(notRoundTripped));
-      }
-    }
-    const validation = io.validateAppSpec(spec, { profile: 'plan', reconstructed: true });
-    if (!validation.ok) {
-      finish(false, { ok: false, error: 'downloaded App Spec failed validation', errors: validation.errors });
-      return;
-    }
-    for (const w of validation.warnings || []) io.stderr.write(`WARNING: ${w}\n`);
-    // A defaulted `directEntry` must not be silent. hydrateSpec injects a conservative `emptyState` for
-    // pages that predate the field (otherwise this download would have hard-failed above and written no
-    // spec at all), but the author has to know a behaviour was chosen for them so they can change it.
-    const defaulted = spec.directEntryDefaulted || [];
-    if (defaulted.length) {
-      io.stderr.write(
-        `WARNING: ${defaulted.length} page(s) declare pageInput but predate directEntry — defaulted to `
-        + `{ "behavior": "emptyState" }: ${defaulted.join(', ')}.\n`
-        + '  Review each: change to "selector" if opening the page from the navigation should show a record picker.\n'
-      );
-    }
-    // The staged page tree is published here, for every download, after validation and everything else that can stop the download: its
-    // checks first (writePageTree's own refusals, made without writing, and the refusals writeFileSafe would make of app-spec.json —
-    // a link, a folder, a hard link, a read-only file or a folder where no new file can be made), then, for the managed download, the
-    // fragments file, then the tree, and only then the spec and the baseline. So a refusal or a failed write before this point leaves
-    // pages/, the spec and the baseline as they were, and a tree or a spec that cannot be replaced stops the managed download before its
-    // fragments file is written, with or without a page tree: a managed download of an app with no generative pages has no tree to check,
-    // but its fragments file is still written before the spec. The spec is still written after the tree, and the two are not one transaction: a write of it that
-    // fails for a reason no look beforehand can see (a full disk, a lock taken meanwhile) comes after the tree is published.
-    let managedFragments = null;
-    if (includeManaged) {
-      try {
-        assertStoreUnchanged(managedManifestFile, storeRev);
-      } catch (e) {
-        finish(false, { ok: false, code: e.code, error: `${e.message}. Nothing was written.` });
-        return;
-      }
-    }
-    if (result.stagedPages || includeManaged) {
-      if (result.stagedPages) result.stagedPages.check();
-      try {
-        assertFileReplaceable(specPath);
-      } catch (e) {
-        throw withSequel(e, `The download stopped before replacing anything: ${path.join(outDir, 'pages')} and ${specPath} are as they were`);
-      }
-    }
-    if (includeManaged) {
-      try {
-        managedFragments = settleFragments(outDir, { app: appUnique, items: fragments });
-      } catch (e) {
-        finish(false, { ok: false, code: (e && e.code) || 'managed-fragments-unwritable', error: (e && e.message) || String(e) });
-        return;
-      }
-      if (managedFragments) {
-        io.stderr.write(`WARNING: ${managedFragments.keys.length} managed item(s) left out only for what the download could not bring are written ready to paste in ${managedFragments.file}: add each "paste" entry to app-spec.json together with what its "needs" lists (from the spec it was built from), then build.\n`);
-      }
-    }
-    if (result.stagedPages) result.stagedPages.publish();
-    try {
-      writeFileSafe(specPath, JSON.stringify(spec, null, 2));
-    } catch (e) {
-      if (!result.stagedPages) throw e;
-      // Only what is known is said: the page tree was published, and then the write of the spec reported an error. What the spec on
-      // disk is now, and whether it matches the pages, is not: the app may be unchanged (the spec already matched), a rename can take
-      // effect and still report an error, and the swap keeps the previous tree when it cannot remove its folder (writePageTree warns
-      // of that itself). Running the same download again writes both once the cause is resolved.
-      throw withSequel(e, `This download had already published its page tree to ${path.join(outDir, 'pages')} when the write of ${specPath} reported this error, so whether ${specPath} matches those pages has not been confirmed: resolve the error and run the same download again`);
-    }
-    // AB#6726727: the spec just written is this app's server-current edit snapshot, so it is the baseline a later build lines the live
-    // sitemap up against — a nav change made in the designer after this download is then kept, not reverted by the now-stale spec. Its
-    // dashboard and page ids were read from this environment, so they are recorded as its deployed ids. Best-effort: a spec with no
-    // baseline still builds, and the build then reports each nav change it makes. It is named by `appUnique`, the published row's name,
-    // as before; a draft app has none there (a `null` stamp the next build refuses), so it takes the spec's name, from the saved layer.
-    try {
-      // Best-effort, like the baseline write itself: a missing snapshot does not fail the
-      // download. A link at .maker-workspace must still be named, not followed.
-      const baselineDir = path.join(outDir, '.maker-workspace');
-      assertSafeOutputDir(baselineDir, { create: true });
-      writeBaseline(baselineDir, spec, { appDir: outDir, environment: dataverseOrigin(env), appUniqueName: appUnique || (spec.app && spec.app.uniqueName) || appUnique, fromSpec: true });
-    } catch (e) {
-      if (e && e.code === 'UNSAFE_OUTPUT') io.stderr.write(`WARNING: ${e.message}\n`);
-    }
-    // A view or chart restore says something only when it restored or left out a group: a store with neither family answers the
-    // result a managed download gave before views and charts were restored, byte for byte.
-    const familyResult = (r) => (r && (r.restored.length || r.omitted.length) ? { restored: r.restored.map((x) => x.key), omitted: r.omitted } : null);
-    const viewsResult = familyResult(managedViews);
-    const chartsResult = familyResult(managedCharts);
-    // A configuration list says something only when it restored, left out or withheld part of an item, under its own key, so a store
-    // without protected configuration answers the result a managed download gave before it was restored, byte for byte.
-    const CONFIGURATION_RESULTS = { environmentVariables: 'managedEnvironmentVariables', connectionReferences: 'managedConnectionReferences', customApis: 'managedCustomApis', duplicateDetectionRules: 'managedDuplicateDetectionRules' };
-    const configurationResults = {};
-    for (const [list, r] of Object.entries(managedConfiguration || {})) {
-      if (!r.restored.length && !r.omitted.length && !r.withheld.length) continue;
-      configurationResults[CONFIGURATION_RESULTS[list]] = { restored: r.restored.map((x) => x.key), omitted: r.omitted, ...(r.withheld.length ? { withheld: r.withheld } : {}) };
-    }
-    // Each optional field is in the result only when it has something to say. `navIdsLeft` is absent in the usual case (runDownload leaves it out when no id is
-    // left) and could be an empty list from another producer, so it is checked for both: an empty list is no finding.
-    finish(true, { ok: true, spec: specPath, pages: pages.length, entities: entities.length, webResources: webResources.length, droppedSubareas, ...(notRoundTripped ? { notRoundTripped } : {}), ...(defaulted.length ? { directEntryDefaulted: defaulted } : {}), ...(navIdsLeft && navIdsLeft.length ? { navIdsLeft } : {}), ...    (pageBindings ? { pageBindings } : {}), ...(solutionCandidates ? { solutionCandidates } : {}), ...(managedForms ? { managedForms } : {}), ...(managedDashboards ? { managedDashboards } : {}), ...(managedRules ? { managedRules } : {}), ...(managedBpfs ? { managedBpfs } : {}), ...(viewsResult ? { managedViews: viewsResult } : {}), ...(chartsResult ? { managedCharts: chartsResult } : {}), ...configurationResults, ...(managedFragments ? { managedFragments } : {}), ...(fieldSecurityProfiles ? { fieldSecurityProfiles } : {}) });
-  } finally {
-    try { if (session) session.cleanup(); } catch { /* best-effort: the result below matters more */ }
-    if (outcome) io.emitResult(...outcome);
-  }
-}
-
-// The `languageCode` the spec already at `specPath` pins, or undefined when there is no such spec or it pins none (or a value that is no LCID). It is the value preserveAuthoredLanguageCode (below)
-// carries into the spec this download writes, read first because the SDK has to be built with it: it is the language a rebuild resolves before the environment's, so it is the one the
-// navigation titles are written in. Best-effort like that function: a missing, unreadable or malformed spec just pins nothing.
-function readAuthoredLanguageCode(specPath) {
-  try {
-    if (!fs.existsSync(specPath)) return undefined;
-    const lcid = normalizeLanguageCode(JSON.parse(fs.readFileSync(specPath, 'utf8')).languageCode);
-    return lcid === null ? undefined : lcid;
-  } catch {
-    return undefined;
-  }
+  return downloadThroughEngine({ env, appArg, outDir, prior, transport: deps.transport, source, io, options: { languageCode: languageFlag, allowLossy: allowLossyDownload, resetPageKeys, includeCapabilities, includeManaged }, ...(includeManaged ? { managedManifestFile, connections: deps.connections } : {}) });
 }
 
 // The page tree on disk, read with node's fs and path (parsePageTree): what the download reads back from the tree it wrote.

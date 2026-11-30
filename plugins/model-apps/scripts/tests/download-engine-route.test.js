@@ -97,20 +97,14 @@ test('every part the route refuses has its own test above', () => {
   assert.deepEqual([...LEGACY_ONLY_SEAMS].sort(), [...OLDER_READ_PARTS].sort());
 });
 
-// The older read is reached only through main's test seam (`deps.legacyRead`), and only the schedule-replay recorder and the replays of
-// what it recorded still take it, until those recordings are made again on the engine's route. Every name of the seam in the plugin,
-// as an identifier or a string, is counted (helpers/architecture.js tokenize: comments are not), and a file this list does not hold,
-// or one that names it more often, fails: no product path, and no other test, can take the older read again. engine/bindings.js's
-// `legacyRead` is another thing of the same name (whether the operation's legacy port was read without a throw).
+// The older read and main's test seam to it (`deps.legacyRead`) are gone: the schedule-replay recordings, its last users, are of the
+// engine's route. Every name of the seam in the plugin, as an identifier or a string, is counted (helpers/architecture.js tokenize:
+// comments are not), and a file this list does not hold, or one that names it more often, fails: no product path and no test can
+// bring the older read back. engine/bindings.js's `legacyRead` is another thing of the same name (whether the operation's legacy port
+// was read without a throw); helpers/one-route.js names it among the older routes' words that may not come back.
 const OLDER_READ_SEAM_NAMES = {
-  'scripts/download-model-app.js': 1,
   'engine/bindings.js': 2,
   'scripts/tests/helpers/one-route.js': 1,
-  'scripts/tests/helpers/lifecycle-harness.js': 4,
-  'scripts/tests/helpers/replay-lifecycle.js': 4,
-  'scripts/tests/helpers/replay-set-tests.js': 1,
-  'scripts/tests/helpers/read-recording.js': 2,
-  'scripts/tests/record-schedule-replays.js': 1,
 };
 function olderReadSeamNames(root) {
   const { tokenize } = require('./helpers/architecture.js');
@@ -129,7 +123,7 @@ function olderReadSeamNames(root) {
   return found;
 }
 
-test('no product path and no test but the schedule-replay recorder and its replays names the older read\'s seam', () => {
+test('no product path and no test names the older read\'s seam', () => {
   const root = path.join(__dirname, '..', '..');
   const found = olderReadSeamNames(root);
   const unlisted = Object.entries(found).filter(([rel, n]) => !(rel in OLDER_READ_SEAM_NAMES) || n > OLDER_READ_SEAM_NAMES[rel]).map(([rel, n]) => `${rel}: ${n}`);
