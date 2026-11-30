@@ -332,4 +332,4 @@ const NO_RECORD = Object.freeze({ resolve: (def, lookup) => lookup(), kept: () =
   lost: (def, error, what) => (what.type === 'view' && lostViewAnswer(error) ? viewUnrecordedHalt(what.id, error) : unansweredCreateHalt(error, what) || error) });
 const httpsOrigin = (env) => { try { const u = new URL(env); return u.protocol === 'https:' && !u.username && !u.password; } catch { return false; } };
 const viewCreatesIn = (scope, load) => (scope.dir && httpsOrigin(scope.env) ? load(scope) : NO_RECORD);
-module.exports = { pushFailed, requireSuccessfulPush, reportPartialPush, unansweredCreateHalt, lostViewAnswer, viewRerunHalt, viewUnrecordedHalt, viewContinuationRefused, viewProofUnsaved, viewUnconfirmed, viewCreatesIn, RESET_WORKSPACE };
+module.exports = { pushFailed, requireSuccessfulPush, reportPartialPush, sdkErrorOf, unansweredCreateHalt, lostViewAnswer, viewRerunHalt, viewUnrecordedHalt, viewContinuationRefused, viewProofUnsaved, viewUnconfirmed, viewCreatesIn, RESET_WORKSPACE };

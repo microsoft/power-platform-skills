@@ -159,6 +159,7 @@ const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { pushFailed } = require('./lib/entity-provision.js');
+const { sdkErrorOf } = require('./lib/push-outcome.js');
 const { collectionRows, currentLayerRow, savedPageRows } = require('../engine/features/app/app-components.js');
 const { isRestrictedSolution } = require('../engine/features/solution/system-solutions.js');
 const { readTargetSolution, readPageComponentType, pageComponent } = require('../engine/features/pages/solution.js');
@@ -201,7 +202,19 @@ class Refusal extends Error {
  */
 function failure(err, extra = {}) {
   const code = err && typeof err.code === 'string' ? err.code : undefined;
-  return { ok: false, ...(code ? { code } : {}), error: String((err && err.message) || err), ...extra };
+  return { ok: false, ...(code ? { code } : {}), error: wordsOf(err, code), ...extra };
+}
+
+// An SDK that answers typed outcomes reports a push whose answer was lost as `outcome: 'unknown'`, which the push-result adapter throws as
+// its own PUSH_OUTCOME_UNKNOWN ("push app <id>: a write was sent and its answer was lost or ambiguous, …") with the SDK's error beneath
+// it (lib/push-outcome.js sdkErrorOf). That error holds what only the SDK knows — that the rollback of a partial create was sent and
+// could not be confirmed, the platform code that interrupted it, and when the rows may be removed — which the vendored bundle threw as
+// itself. So its words follow the adapter's, and the maker still reads the SDK's own advice rather than a summary of it.
+function wordsOf(err, code) {
+  const said = String((err && err.message) || err);
+  const beneath = code ? sdkErrorOf(err, code, 'app') : null;
+  const more = beneath && typeof beneath.message === 'string' ? beneath.message.trim() : '';
+  return more && !said.includes(more) ? `${said} ${more}` : said;
 }
 
 /**
