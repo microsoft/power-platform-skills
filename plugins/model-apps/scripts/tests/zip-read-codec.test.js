@@ -1,4 +1,4 @@
-'use strict'; // @test area=engine-core layer=unit kind=transition
+'use strict'; // @test area=engine-core layer=unit kind=golden
 // The archive reader through its codec port (engine/codec/zip-read.js): the pure inflate of engine/codec/inflate.js answers
 // every archive exactly as Node's zlib does — the same bytes, the same refusal in the same words — in Node, and in a bare
 // JavaScript context with no Node built-ins (the host the engine must also run on). Three bodies of archives:

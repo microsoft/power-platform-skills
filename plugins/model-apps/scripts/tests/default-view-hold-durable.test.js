@@ -1,4 +1,4 @@
-'use strict'; // @test area=build layer=root kind=behaviour
+'use strict'; // @test area=build layer=unit kind=behaviour
 // The default-view hold outlives the invocation (lib/default-view-holds.js): a table whose enrichment left a view that may hold an
 // unrecorded write is held in the workspace, so a LATER build neither enriches it again nor publishes it, and a later teardown stops,
 // not ok, before it resets or deletes anything. Each invocation below gets a fresh barrier, as a new CLI run does.

@@ -1,4 +1,4 @@
-'use strict'; // @test area=teardown layer=recorded kind=transition
+'use strict'; // @test area=teardown layer=recorded kind=golden
 // THE REGISTERED app.teardown.plan HELD TO THE COMMITTED RECORD OF THE COMMAND LINE'S PLAN, whole: every case of the plan's oracle
 // (golden/teardown-plan-oracle, recorded from the command line in a process of its own before any of the plan moved) against the
 // operation run natively (`createEngine(...).run` in Node, full diagnostics), compared on

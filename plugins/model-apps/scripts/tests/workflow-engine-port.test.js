@@ -1,4 +1,4 @@
-'use strict'; // @test area=engine-core layer=root kind=behaviour
+'use strict'; // @test area=features layer=root kind=behaviour
 
 // A declared business rule and a declared business process flow settled on the engine route's terms: every write opened through
 // the lease's workflow port (`effect`) and sent through the two members of the child it hands over, the store screened only once

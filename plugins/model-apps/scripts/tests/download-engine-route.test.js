@@ -1,4 +1,4 @@
-'use strict'; // @test area=download layer=root kind=behaviour
+'use strict'; // @test area=download layer=root kind=golden
 // The download command line's route (download-model-app.js main): every download, --include-managed included, reads through the
 // engine's app.read (host/app-read-download.js); a managed one runs its restore inside the same read-only session. These hold what
 // the route is handed: no failure of it falls back to the older read, a double of the older read's parts is refused rather than

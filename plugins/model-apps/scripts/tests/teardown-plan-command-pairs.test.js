@@ -1,4 +1,4 @@
-'use strict'; // @test area=teardown layer=recorded kind=transition
+'use strict'; // @test area=teardown layer=entry kind=behaviour
 // The teardown command line's PLAN MODE on the SPAWNED command line: each scenario runs the command line as it is (the registered
 // `app.teardown.plan` through scripts/host/app-teardown-plan.js) over its own fresh loopback fake environment and a fake Azure CLI,
 // and holds what it printed, exited with, waited and sent (helpers/teardown-plan-oracle.js runCase: stdout and stderr bytes, the

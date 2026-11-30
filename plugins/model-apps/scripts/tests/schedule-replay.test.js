@@ -1,4 +1,4 @@
-'use strict'; // @test area=engine-core layer=recorded kind=golden
+'use strict'; // @test area=support layer=unit kind=behaviour
 // The completion controller (helpers/schedule-replay.js) and the trace and its invariants (helpers/replay-trace.js), on small programs
 // written for the purpose: what a completion is called, when the controller decides the code has drained, how a replay that cannot
 // follow its schedule fails, that a replay is byte-identical when repeated, that each invariant catches the violation it is about, and

@@ -13,16 +13,16 @@ ported.
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 2 | 0 | 26 | 1 | 0 | 29 |
-| build | 73 | 4 | 9 | 7 | 15 | 108 |
-| cli | 3 | 6 | 1 | 0 | 0 | 10 |
+| build | 74 | 4 | 9 | 10 | 15 | 112 |
+| cli | 2 | 7 | 1 | 0 | 0 | 10 |
 | download | 18 | 6 | 0 | 0 | 3 | 27 |
-| engine-core | 33 | 9 | 3 | 4 | 8 | 57 |
-| features | 23 | 0 | 0 | 5 | 2 | 30 |
+| engine-core | 29 | 8 | 3 | 1 | 7 | 48 |
+| features | 26 | 0 | 0 | 6 | 2 | 34 |
 | gates | 14 | 0 | 1 | 1 | 9 | 25 |
 | genpage | 4 | 0 | 0 | 0 | 0 | 4 |
 | hosts | 42 | 2 | 5 | 3 | 12 | 64 |
-| support | 17 | 3 | 2 | 0 | 2 | 24 |
-| teardown | 14 | 2 | 4 | 2 | 7 | 29 |
+| support | 18 | 3 | 2 | 0 | 2 | 25 |
+| teardown | 16 | 3 | 4 | 2 | 4 | 29 |
 
 ## By area
 
@@ -85,12 +85,15 @@ ported.
     - `scripts/tests/create-draft-pins.test.js`
     - `scripts/tests/create-rate-limit-answer.test.js`
     - `scripts/tests/create-request-body.test.js`
+    - `scripts/tests/default-view-hold-durable.test.js`
     - `scripts/tests/final-outcome-veto.test.js`
     - `scripts/tests/old-workspaces.test.js`
     - `scripts/tests/sdk-build-entry.test.js`
     - `scripts/tests/stable-create-ack-facet.test.js`
     - `scripts/tests/stable-create-lane.test.js`
     - `scripts/tests/stable-create-runner.test.js`
+  - golden
+    - `scripts/tests/temp-workspace-default-path.test.js`
   - guard
     - `scripts/tests/build-bind-reach.test.js`
     - `scripts/tests/build-engine-borrowers.test.js`
@@ -142,20 +145,21 @@ ported.
     - `scripts/tests/build-root-withheld.test.js`
     - `scripts/tests/build-root-workflow-port.test.js`
     - `scripts/tests/data-stage-root.test.js`
-    - `scripts/tests/default-view-hold-durable.test.js`
     - `scripts/tests/engine-build-host.test.js`
     - `scripts/tests/exact-edit-authority.test.js`
     - `scripts/tests/lost-create-resend.test.js`
+    - `scripts/tests/managed-publish-once.test.js`
     - `scripts/tests/ordinary-view-proof.test.js`
     - `scripts/tests/route-oracle-paired.test.js`
-  - golden
-    - `scripts/tests/temp-workspace-default-path.test.js`
   - guard
     - `scripts/tests/build-root-containment-scan.test.js`
     - `scripts/tests/old-route-host.test.js`
     - `scripts/tests/old-route-seam.test.js`
   - pin
     - `scripts/tests/engine-build-parts.test.js`
+    - `scripts/tests/managed-creates-lock.test.js`
+    - `scripts/tests/publication-wiring-route-lock.test.js`
+    - `scripts/tests/schedule-replay-witnesses.test.js`
 - entry
   - behaviour
     - `scripts/tests/build-entry-copied-claim.test.js`
@@ -185,10 +189,10 @@ ported.
     - `scripts/tests/cli-goldens-host-tools.test.js`
 - entry
   - behaviour
-    - `scripts/tests/cli-crash-stderr.test.js`
     - `scripts/tests/dashboard-decision-cli.test.js`
     - `scripts/tests/engine-dispatcher.test.js`
   - golden
+    - `scripts/tests/cli-crash-stderr.test.js`
     - `scripts/tests/cli-goldens-env-reads.test.js`
     - `scripts/tests/cli-goldens-env-writes-apps.test.js`
     - `scripts/tests/cli-goldens-env-writes-pages.test.js`
@@ -206,9 +210,10 @@ ported.
     - `scripts/tests/download-plugin-version.test.js`
     - `scripts/tests/download-prior-snapshot.test.js`
     - `scripts/tests/download-prior-spec-large.test.js`
-    - `scripts/tests/download-prior-spec.test.js`
     - `scripts/tests/download-read-model-app.test.js`
     - `scripts/tests/read-policy-download-wire.test.js`
+  - golden
+    - `scripts/tests/download-prior-spec.test.js`
 - root
   - behaviour
     - `scripts/tests/app-read-cancel.test.js`
@@ -221,15 +226,19 @@ ported.
     - `scripts/tests/app-read-publication.test.js`
     - `scripts/tests/app-read-server-failure.test.js`
     - `scripts/tests/app-read-settlement.test.js`
+  - golden
     - `scripts/tests/download-engine-route.test.js`
+- entry
+  - behaviour
+    - `scripts/tests/download-sign-in.test.js`
 - recorded
+  - behaviour
+    - `scripts/tests/app-read-secured-columns.test.js`
   - golden
     - `scripts/tests/app-read-business-rules.test.js`
-    - `scripts/tests/app-read-secured-columns.test.js`
     - `scripts/tests/download-oracle-managed.test.js`
     - `scripts/tests/download-oracle.test.js`
     - `scripts/tests/download-retry-parity.test.js`
-    - `scripts/tests/download-sign-in.test.js`
 
 ### engine-core
 
@@ -247,6 +256,7 @@ ported.
     - `scripts/tests/engine-pages-primitives.test.js`
     - `scripts/tests/engine-profile-agreement.test.js`
     - `scripts/tests/engine-profiles.test.js`
+    - `scripts/tests/managed-epoch-hold.test.js`
     - `scripts/tests/managed-invocation-key.test.js`
     - `scripts/tests/publication-permit-callbacks.test.js`
     - `scripts/tests/result-schema-answers.test.js`
@@ -255,6 +265,7 @@ ported.
   - golden
     - `scripts/tests/empty-elements-linear.test.js`
     - `scripts/tests/publish-readers-linear.test.js`
+    - `scripts/tests/zip-read-codec.test.js`
     - `scripts/tests/zip-read-corpus.test.js`
   - guard
     - `engine/tests/port-types.test.js`
@@ -268,36 +279,27 @@ ported.
     - `scripts/tests/epoch-grant-membership.test.js`
     - `scripts/tests/managed-activation-reclaim.test.js`
     - `scripts/tests/managed-create-port.test.js`
-    - `scripts/tests/managed-epoch-hold.test.js`
     - `scripts/tests/managed-epoch-witness.test.js`
     - `scripts/tests/managed-owner-window.test.js`
-    - `scripts/tests/managed-publish-once.test.js`
     - `scripts/tests/managed-scope-publisher-wiring.test.js`
     - `scripts/tests/managed-set-port.test.js`
     - `scripts/tests/publication-journal-fault.test.js`
     - `scripts/tests/publication-lock.test.js`
     - `scripts/tests/publication-permit.test.js`
-    - `scripts/tests/publication-selection.test.js`
-    - `scripts/tests/workflow-engine-build.test.js`
-    - `scripts/tests/workflow-engine-port.test.js`
-  - pin
-    - `scripts/tests/managed-creates-lock.test.js`
-    - `scripts/tests/publication-wiring-route-lock.test.js`
-    - `scripts/tests/workflow-engine-locks.test.js`
 - recorded
   - golden
     - `scripts/tests/schedule-replay-in-order.test.js`
     - `scripts/tests/schedule-replay-planted.test.js`
     - `scripts/tests/schedule-replay-seeded.test.js`
     - `scripts/tests/schedule-replay-theme.test.js`
-    - `scripts/tests/schedule-replay-witnesses.test.js`
-    - `scripts/tests/schedule-replay.test.js`
 
 ### features
 
-- root
+- unit
   - behaviour
     - `scripts/tests/app-header-writes-paired.test.js`
+- root
+  - behaviour
     - `scripts/tests/configuration-build-engine-scope.test.js`
     - `scripts/tests/configuration-exact-edit-route.test.js`
     - `scripts/tests/configuration-port-lock.test.js`
@@ -318,12 +320,16 @@ ported.
     - `scripts/tests/dashboard-selection-register.test.js`
     - `scripts/tests/form-layout-runner.test.js`
     - `scripts/tests/form-membership-lease.test.js`
+    - `scripts/tests/publication-selection.test.js`
+    - `scripts/tests/workflow-engine-build.test.js`
+    - `scripts/tests/workflow-engine-port.test.js`
   - pin
     - `scripts/tests/configuration-body-create-route-lock.test.js`
     - `scripts/tests/configuration-build-route-lock.test.js`
     - `scripts/tests/configuration-sdk-writes-lock.test.js`
     - `scripts/tests/dashboard-plain-today-lock.test.js`
     - `scripts/tests/dashboard-route-lock.test.js`
+    - `scripts/tests/workflow-engine-locks.test.js`
 - entry
   - behaviour
     - `scripts/tests/dashboard-lost-create-recovery.test.js`
@@ -451,6 +457,7 @@ ported.
     - `scripts/tests/record-ungated-sdk-trace.test.js`
     - `scripts/tests/recording-compare.test.js`
     - `scripts/tests/remove-tree.test.js`
+    - `scripts/tests/schedule-replay.test.js`
   - guard
     - `scripts/tests/child-ledger-preload.test.js`
     - `scripts/tests/cli-characterization-runner.test.js`
@@ -491,13 +498,16 @@ ported.
     - `scripts/tests/teardown-older-callers.test.js`
     - `scripts/tests/teardown-publication-siblings.test.js`
 - entry
+  - behaviour
+    - `scripts/tests/teardown-plan-command-pairs.test.js`
+    - `scripts/tests/teardown-plan-command-records.test.js`
+    - `scripts/tests/teardown-socket-scenarios.test.js`
   - guard
     - `scripts/tests/teardown-entry-arguments.test.js`
 - recorded
-  - behaviour
-    - `scripts/tests/teardown-socket-scenarios.test.js`
   - golden
     - `scripts/tests/route-oracle.test.js`
+    - `scripts/tests/teardown-plan-native-differential.test.js`
     - `scripts/tests/teardown-plan-oracle.test.js`
 
 ## Retire when the test seam is ported
@@ -543,7 +553,6 @@ test seam is ported; a behaviour they still hold moves into a root or unit test 
   - `scripts/tests/hash-engine-parity.test.js`
   - `scripts/tests/request-scope-characterization.test.js`
   - `scripts/tests/url-service-parity.test.js`
-  - `scripts/tests/zip-read-codec.test.js`
 - root
   - `scripts/tests/managed-checked-set.test.js`
 
@@ -599,6 +608,3 @@ test seam is ported; a behaviour they still hold moves into a root or unit test 
   - `scripts/tests/strict-teardown-plan-shapes.test.js`
 - recorded
   - `scripts/tests/strict-teardown-plan.test.js`
-  - `scripts/tests/teardown-plan-command-pairs.test.js`
-  - `scripts/tests/teardown-plan-command-records.test.js`
-  - `scripts/tests/teardown-plan-native-differential.test.js`

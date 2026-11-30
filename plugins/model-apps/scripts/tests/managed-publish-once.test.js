@@ -1,4 +1,4 @@
-'use strict'; // @test area=engine-core layer=root kind=behaviour
+'use strict'; // @test area=build layer=root kind=behaviour
 // One table publish per proved obligation, on the real build entry over the route oracle's loopback organisation
 // (helpers/route-oracle-org.js), on the build's one route: the product's own selection, which helpers/engine-route-preload.js only
 // witnesses. Each run is answered live

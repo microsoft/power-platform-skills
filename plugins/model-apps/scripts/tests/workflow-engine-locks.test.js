@@ -1,4 +1,4 @@
-'use strict'; // @test area=engine-core layer=root kind=pin
+'use strict'; // @test area=features layer=root kind=pin
 
 // What a declared business rule and a declared business process flow send today, pinned before the engine route learns to send
 // them over its lease's workflow port: the ambient build's workflow traffic, read from the command-line recordings. The engine route
