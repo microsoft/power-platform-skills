@@ -60,9 +60,11 @@ const argAdapterPrivateCopies = argValues('--adapter-private-copy');
 // Rebuilding a GIVEN commit, and checking a rebuild against what is committed (v2 only):
 //   --commit <commit>  build the commit's own sources, taken out of git into a scratch folder (sdk-at-commit.js), whatever the
 //                      checkout is on; the checkout is only read. Needs --from-src: a commit holds sources, not a built lib/.
-//   --out <dir>        write the three files, PROVENANCE.v2.json and the code table there instead of vendor/ and the evals tree
-//   --check            build into a scratch folder (or --out) and compare with the committed files (build-v2.js checkDifferences):
-//                      exit 0 when they are reproduced, 1 when anything differs; nothing in the repository is written
+//   --out <dir>        copy the three files, PROVENANCE.v2.json and the code table there instead of writing vendor/ and the evals tree
+//                      (a folder holding committed SDK artifacts, or a link to one of them, is refused: out-folder.js)
+//   --check            compare the build with the committed files (build-v2.js checkDifferences): exit 0 when they are reproduced, 1
+//                      when anything differs; nothing in the repository is written
+// With either, the build runs in a private scratch folder; a check compares from there, and --out receives a copy only afterwards.
 const CHECK = process.argv.includes('--check');
 const argOut = argValues('--out')[0] || null;
 const argCommit = argValues('--commit')[0] || null;
@@ -70,6 +72,17 @@ if ((CHECK || argOut) && !V2) {
   makeWritesBlocking(process.stdout, process.stderr);
   console.error('REFUSING: --check and --out build the v2 files; add --v2.');
   process.exit(2);
+}
+// An --out that holds committed artifacts (the plugin's vendor folder, the evals tree's code table, the PCF copies), under any alias,
+// or a link to one of their files, is refused here, before the SDK is read: a check that wrote over its references would compare a
+// drifted bundle with itself, and a plain --out would overwrite a tracked file. The copy rechecks (out-folder.js publishOut).
+if (argOut) {
+  const refusal = require('./out-folder.js').outRefusal(path.resolve(argOut));
+  if (refusal) {
+    makeWritesBlocking(process.stdout, process.stderr);
+    console.error(`REFUSING: ${refusal}.`);
+    process.exit(2);
+  }
 }
 if (argCommit && !FROM_SRC) {
   makeWritesBlocking(process.stdout, process.stderr);
@@ -111,7 +124,8 @@ const atCommitPath = (p) => {
 };
 const codesTable = atCommitPath(argCodesTable);
 const codesCatalog = atCommitPath(argCodesCatalog);
-const OUT_DIR = argOut ? path.resolve(argOut) : CHECK ? scratch('maker-sdk-check-') : null;
+// The build's own folder: never --out itself, so nothing is written there before the comparison (or at all, on a failure).
+const OUT_DIR = argOut || CHECK ? scratch('maker-sdk-build-') : null;
 const LIB_OR_SRC = FROM_SRC ? 'src' : 'lib';
 const ENTRY_EXT = FROM_SRC ? '.ts' : '.js';
 const SDK_ENTRY = path.join(sdkRoot, `packages/cds-maker-sdk/${LIB_OR_SRC}/index${ENTRY_EXT}`);
@@ -361,6 +375,10 @@ if (V2) {
     })
     .then(({ differences }) => {
       if (differences) process.exitCode = differences.length ? 1 : 0;
+      if (argOut) {
+        const written = require('./out-folder.js').publishOut(OUT_DIR, path.resolve(argOut));
+        console.log(`copied ${written.length} file(s) -> ${path.resolve(argOut)}`);
+      }
     })
     .catch((err) => {
       console.error('BUNDLE FAILED:', err && err.message ? err.message : err);

@@ -57,9 +57,9 @@ test('a cause cycle ends', () => {
   assert.equal(facts.pushFactsOf(a), null);
 });
 
-test('created evidence: a save or a committed primary — never adopted, unchanged or unknown', () => {
+test('created evidence: a completed save only — never a partial push, adopted, unchanged or unknown', () => {
   assert.equal(facts.createdEvidence({ outcome: 'saved' }), true);
-  assert.equal(facts.createdEvidence({ outcome: 'partial', primary: 'committed' }), true);
+  assert.equal(facts.createdEvidence({ outcome: 'partial', primary: 'committed' }), false);
   assert.equal(facts.createdEvidence({ outcome: 'partial', primary: 'compensated' }), false);
   for (const outcome of ['adopted', 'unchanged', 'unknown', 'refused', 'failed', 'notAttempted', 'unrecognised']) {
     assert.equal(facts.createdEvidence({ outcome }), false, outcome);

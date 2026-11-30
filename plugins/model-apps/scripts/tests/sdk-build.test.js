@@ -473,6 +473,7 @@ function mockSdk(opts = {}) {
     createPersonaRole: async (spec) => {
       calls.push({ name: 'createPersonaRole', args: [spec] });
       if (opts.roleConflict) throw new Error(`A role named '${spec.persona}' already exists in this business unit and was not created by the SDK`);
+      if (opts.roleError) throw opts.roleError(spec);
       const privs = [...(spec.jobs || []).flatMap((j) => j.privileges || []), ...(spec.additionalPrivileges || [])];
       return { roleId: `role-${spec.persona}`, name: spec.persona, reused: !!opts.rolesExist, appliedPrivileges: privs.map((p) => ({ entity: p.entity, privilegeName: `prv-${p.entity}`, privilegeType: (p.access || [])[0] || 'Read', scope: p.scope || 'user' })), assignedTeams: (spec.assignTo && spec.assignTo.teams) || [], assignedUsers: (spec.assignTo && spec.assignTo.users) || [] };
     },
@@ -5739,6 +5740,22 @@ test('security phase: a SEC-1 conflict (foreign same-name role) halts the build 
     runSdkBuild(personaSpec(), { sdk, apply: true }),
     (e) => e.phase === 'security' && e.code === 'security-role-failed' && /could not be authored/.test(e.message)
   );
+});
+
+test('security phase: the SDK\'s refusal of a role another identity changed halts in plain words; any other answer keeps the SDK\'s', async () => {
+  const refusal = (status) => (spec) => Object.assign(new Error(`A role named '${spec.persona}' in this business unit carries the SDK marker but was last modified by another identity; refusing to modify or assign it. Check the role and its members, then delete or rename it.`), { code: 'INVALID_ARGUMENT', ...(status ? { statusCode: status } : {}) });
+  await assert.rejects(runSdkBuild(personaSpec(), { sdk: mockSdk({ roleError: refusal(0) }).sdk, apply: true }), (e) => {
+    assert.strictEqual(e.code, 'security-role-failed');
+    assert.match(e.message, /security role "Ticket Agent" could not be authored: someone else \(an administrator, say\) changed security role "Ticket Agent" after this tooling made it, so the build will not change the role or give it to anyone: check the role and who holds it, then delete or rename it, and run the build again/);
+    assert.doesNotMatch(e.message, /SDK marker|refusing/);
+    return true;
+  });
+  // A 403 that quotes the same words is not the SDK's own refusal (that one sends nothing): its message stays the SDK's.
+  await assert.rejects(runSdkBuild(personaSpec(), { sdk: mockSdk({ roleError: refusal(403) }).sdk, apply: true }), (e) => /could not be authored: A role named 'Ticket Agent' .*refusing to modify/.test(e.message));
+  const { roleRefusalWords } = require('../../engine/features/security/role-refusal-words.js');
+  assert.match(roleRefusalWords('R', Object.assign(new Error("A role named 'R' in this business unit carries the SDK marker but was created by another identity; refusing to modify or assign it."), { code: 'INVALID_ARGUMENT' })), /^security role "R" was made by another sign-in/);
+  assert.match(roleRefusalWords('R', new Error('wrapped', { cause: Object.assign(new Error('412'), { code: 'VERSION_CONFLICT', statusCode: 412 }) })), /changed on the server while the build was updating it/);
+  assert.strictEqual(roleRefusalWords('R', Object.assign(new Error('An entity does not support Append'), { code: 'INVALID_ARGUMENT' })), null);
 });
 
 test('security phase: a duplicate app<->role association on re-run is swallowed as idempotent success', async () => {

@@ -307,3 +307,52 @@ test('node staging: the options are checked when the host is made', () => {
   assert.throws(() => createNodeStaging({ ...ok, managed: { storeCheck: () => {} } }), /managed/);
   assert.equal(createNodeStaging(ok).failure(), null);
 });
+
+// ---- two downloads into one folder ---------------------------------------------------------------------------------------------
+// The second download's commit is made while the first is publishing — right after the first has moved its page tree in and before
+// it writes its spec — as two processes can interleave. Without one lock over the whole publication both passed the earlier spec's
+// check and both answered published, leaving the spec and baseline of the one beside the page tree of the other.
+test('node staging: a second download into the same folder cannot publish while the first holds the folder', async () => {
+  const outDir = tempApp();
+  const pagesRoot = path.join(outDir, 'pages');
+  let second = null;
+  let other = null;
+  const hooked = Object.create(fs);
+  hooked.renameSync = function renameSync(from, to) {
+    const result = fs.renameSync(from, to);
+    if (other && same(to, pagesRoot)) { const run = other; other = null; second = run(); }
+    return result;
+  };
+  const make = (extra) => createNodeStaging({ outDir, environment: ENV, appUniqueName: 'new_a', warn: () => {}, priorSpec: { absent: true }, ...extra });
+  try {
+    const first = make({ fs: hooked });
+    const later = make({ leaseDeps: { attempts: 1 } });
+    const a = await first.port.open({ purpose: 'download' });
+    const b = await later.port.open({ purpose: 'download' });
+    await a.write('app-spec.json', bytesOf(specText('first')));
+    await a.write('pages/p1/page.tsx', bytesOf('first page'));
+    await b.write('app-spec.json', bytesOf(specText('second')));
+    await b.write('pages/p2/page.tsx', bytesOf('second page'));
+    other = () => b.commit();
+    assert.deepEqual(await a.commit(), { kind: 'published', baseline: 'written' });
+    assert.ok(second, 'the second commit ran while the first was publishing');
+    assert.deepEqual(await second, { kind: 'refused' });
+    assert.deepEqual([later.failure().step, later.failure().subject, later.failure().error.code], ['checks', 'publish-lock', 'DOWNLOAD_LOCKED']);
+    assert.match(later.failure().error.message, /\.download-publish\.lock/);
+    assert.deepEqual(visibleIn(outDir), { spec: 'first', tree: { 'pages/p1/page.tsx': 'first page' }, baseline: 'first' });
+    assert.equal(fs.existsSync(path.join(outDir, '.download-publish.lock')), false, 'the lock is let go');
+  } finally { fs.rmSync(outDir, { recursive: true, force: true }); }
+});
+
+test('node staging: a publication lock left by a download proven gone does not block the next one', async () => {
+  const { ownerStamp } = require('../lib/process-owner.js');
+  const owner = { probe: () => 'gone' };
+  const { outDir, host, done } = nodeHost({ leaseDeps: { attempts: 1, owner } });
+  try {
+    fs.writeFileSync(path.join(outDir, '.download-publish.lock'), JSON.stringify({ ...ownerStamp({ ...owner, pid: process.pid + 1 }), rnd: 'x' }));
+    const session = await host.port.open({ purpose: 'download' });
+    await session.write('app-spec.json', bytesOf(specText('new')));
+    assert.deepEqual(await session.commit(), { kind: 'published', baseline: 'written' });
+    assert.equal(fs.existsSync(path.join(outDir, '.download-publish.lock')), false);
+  } finally { done(); }
+});

@@ -449,6 +449,34 @@ test('a new form that asks for the timeline stores it in the shape that renders'
   assert.equal(timelines.length, 1, 'exactly one timeline is stored');
 });
 
+// The stop a form write the push could not settle raises carries what an SDK with typed outcomes proved of it (push-facts.js
+// writeReceiptOf), listed and in words. The vendored bundle has no facts, so there the stop is as it was.
+test('a form create whose push facts leave it unknown stops with what they proved', async () => {
+  const { unknownPushSdk } = require('./helpers/feature-ports.js');
+  const spec = formSpec([{ name: 'sec_main', columns: 1, fields: ['new_name'] }]);
+  const CHILD = '55555555-0000-4000-8000-0000000000c1';
+  const wrap = (sdk) => { sdk.pushArtifact = unknownPushSdk({ pushArtifact: sdk.pushArtifact.bind(sdk) }, { proved: [CHILD] }).pushArtifact; };
+  const lost = await create(spec, ports(), { wrap });
+  assert.deepEqual(codes(lost.result), ['form-layout-write-unknown']);
+  let stop = lost.result.error;
+  while (stop && !stop.writeReceipt) stop = stop.cause;
+  assert.ok(stop, 'the stop carries the receipt');
+  assert.deepEqual(stop.writeReceipt.proved.map((e) => e.targetId), [CHILD]);
+  assert.match(stop.message, new RegExp(`\\(written for certain: ${CHILD}; not known: form [0-9a-f-]{36}; the server's answer: CONNECTION_ERROR\\)$`));
+});
+test('a form create whose push facts say it wrote nothing records neither the form nor any child as created', async () => {
+  const spec = formSpec([{ name: 'sec_main', columns: 1, fields: ['new_name'] }]);
+  const ctx = ports();
+  const wrap = (sdk) => {
+    const push = sdk.pushArtifact.bind(sdk);
+    sdk.pushArtifact = async (type, id) => Object.defineProperty({ ...(await push(type, id)) }, 'pushFacts', { value: Object.freeze({ type, id, outcome: 'unchanged' }) });
+  };
+  // Not this run's create, so the form is bound only as an adoption, under the maker's approval.
+  const { result } = await create(spec, ctx, { wrap });
+  assert.deepEqual(codes(result), ['managed-adoption-required']);
+  assert.equal(groupOf(ctx, spec.forms[0]).committed, null, 'nothing is bound, and nothing as created');
+});
+
 test('a create whose answer is lost binds nothing and holds its table; the next run proves it from the stored proof, binds it only under the form adoption approval, and never sends it again', async () => {
   const spec = formSpec([{ name: 'sec_main', columns: 1, fields: ['new_name'] }]);
   const form = spec.forms[0];

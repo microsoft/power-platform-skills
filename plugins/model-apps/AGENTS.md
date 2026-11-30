@@ -25,8 +25,8 @@ fine, a skill-to-skill call is not, and neither may write a file the other treat
 (this is why `write-page-plan.js` emits `app-builder-page-plan.md`, not `genpage-plan.md`).
 
 Plus **`/report-issue`** to file bugs against this repo. Dataverse mutation flows through the
-shared, vendored SDK (`scripts/vendor/cds-maker-sdk.cjs`) — see `## Building & Testing` — except for
-the few surfaces it does not model, which use `dataverseRequest()` (see `## Dataverse Access From
+shared, vendored SDK — its v2 core (`scripts/vendor/cds-maker-sdk.v2.core.cjs`, loaded through
+`scripts/lib/sdk-bundle.js`) — see `## Building & Testing` — except for the few surfaces it does not model, which use `dataverseRequest()` (see `## Dataverse Access From
 Scripts`).
 
 **Requirements:**
@@ -1791,12 +1791,12 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   result carries it as `pageFiles`. The read makes its own page readers per read over the `parser` it is handed
   (`createPageViews`); the lexer-alone switch is the host's, which `loadPageParser` honours. A theme-capturing download
   (`--include-capabilities`) reads through the explicit theme read route, handed in as `themeReads`: the read session
-  (`app.read`; in the test seam, its `makeDownloadSdk`) opens the download's theme read session (`lib/download-theme-reads.js` over `engine/gates/theme-read-session.js`), sends every
+  (`app.read`; in the test seam, its `makeDownloadSdk`) opens the download's theme read session (`app.read`: a theme family of `engine/gates/session-root.js`, handed in as `themes.app`; the test seam: `tests/helpers/download-theme-reads.js` over `engine/gates/theme-read-session.js`), sends every
   request of the download through its gate run, and answers the port the capture opens its `themeRead` scope with; a
   client handed in ready-made (`deps.httpClient`) gets no port, so its capture is refused (`APP_THEME_READ_INCOMPLETE`).
   The build and verify keep the ambient guard (`lib/app-theme-reads.js`, AsyncLocalStorage), and no caller may be added
   to it (`tests/ambient-theme-scope-users.test.js`, shrink-only). `tests/download-theme-route.test.js` runs the capture
-  on both routes over the recorded theme downloads' answers and requires the same result and sends.
+  ambiently and through the command line (`app.read`'s `themes.app`) over the recorded theme downloads' answers and requires the same result and sends.
   **The command line runs the read as the engine's `app.read`.** Every download (`main`, with or without
   `--include-managed`) runs `app.read` through the Node host (`scripts/host/app-read-download.js`: the output folder
   as its `sources` and `staging`, the Azure CLI token and the download's socket as its `http`, or a caller's own
@@ -2592,8 +2592,9 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   that the spec gives none. A read that fails or answers something that is no list of roles (a
   refusal, a 404 for a draft's roles, a row that names no role) is reported in the document and in
   `warnings` as "not checked", never as "no roles"; it never fails the command.
-- **`scripts/vendor/cds-maker-sdk.cjs`** — the SDK vendored as a self-contained headless bundle
-  (rebuild via `scripts/_vendor-build/`); **`scripts/lib/sdk-http-client.js`** injects an
+- **`scripts/vendor/cds-maker-sdk.v2.core.cjs`** — the SDK's v2 core, vendored as a self-contained headless bundle
+  and loaded through `scripts/lib/sdk-bundle.js`, with its Node adapters (`cds-maker-sdk.v2.node.cjs`; rebuild via
+  `scripts/_vendor-build/build.js --v2`); **`scripts/lib/sdk-http-client.js`** injects an
   `az`-token HttpClient. No browser, no relay — the SDK reuses the designer's own serializers.
 - The build log is **phase-grouped with per-step status** (`▶ phase` / `[n/total] ✓ created` /
   `⊘ skipped` / `✗ failed`) + a closing summary. A **dry run resolves each item against the live
@@ -4468,7 +4469,7 @@ engine/                        ← the engine: the modules that run without Node
   features/tables/schema-facts.js ← pure data-model provisioning fact extractor for evals
   features/views/assignment.js ← pure: which declared views share one table and name (`declaredViewGroups`), who owns which savedqueryid (`createOwnerLedger`: one owner per row, a conflict whatever the sources), which rows of a name a paginated read identified (`viewCandidates`, with why it is incomplete) and whether distinct rows can satisfy the declarations nobody owns (`matchDistinctRows`: a witness or a Hall-deficient set, never an assignment) — verify's proof for same-named declared views
   features/views/filter-labels.js ← resolves a view filter's Choice labels against the environment's option metadata; the build's pre-flight (skipped for a spec with a localized label) and views-phase gate, the dry run, verify and lint all use it
-  gates/theme-read-session.js  ← `createThemeReadSession({ socket, makeClient, workflowEffectGate, makeError })`: the download's theme capture over the gate run — one run, its dataverse connection fenced on `socket`, the client made with its decisions (theme reads judged), the root view, and `adopt(sdk)` → `{ sdk, themeReads }`: the SDK seen through the root, and the port whose `open` runs the capture in `root.withScope(run.themeRead({ appId }), …)` on the child's view of that SDK (`join` drains the child). Pure; the Node side is `scripts/lib/download-theme-reads.js`
+  gates/theme-read-session.js  ← `createThemeReadSession({ socket, makeClient, workflowEffectGate, makeError })`: the download's theme capture over the gate run — one run, its dataverse connection fenced on `socket`, the client made with its decisions (theme reads judged), the root view, and `adopt(sdk)` → `{ sdk, themeReads }`: the SDK seen through the root, and the port whose `open` runs the capture in `root.withScope(run.themeRead({ appId }), …)` on the child's view of that SDK (`join` drains the child). Pure; used by tests only (`scripts/tests/helpers/download-theme-reads.js`): the command line's capture is a theme family of `session-root.js`
   gates/theme-read.js          ← the theme read policy's rules as pure decisions over a state the caller owns (no AsyncLocalStorage, no module state): which reads it judges (`shapeOf`), a judged collection read to its end through the caller's `nextPage` (at most 40 pages, every row placed, a follow-up GET included) and answered as one page, the setting checks, and the state's write counter and first-failure latch (`createThemeReadState`, `judgeThemeAnswer`; given `live()`, a later page whose request fails while the scope is live is latched too, and a continuation link must name the collection it pages (`pageAfter` `samePath`), neither of which the ambient guard does). The ambient guard (`scripts/lib/app-theme-reads.js`) and the gate run's `themeRead` facet (`gates/gate-run.js`: a run- and attempt-bound scope whose sends are admitted by the client's injected check, opened only on a run whose dataverse client judges theme reads and on a view that declares that client (otherwise refused unopened, by name), each write counted once at its first handoff; the same facet nested reuses the outer scope's counters, as the ambient guard nested in itself does) both use it; `tests/gate-theme-read.test.js` and `scripts/tests/gate-pairs-theme.test.js` pin the two against each other
   read/model-app.js            ← `readModelApp(sdk, options, { prior, parser, pageSink, warn, progress, services, themeReads })`: the app download without its host (every remote read and all the assembly; no file, no output, no process state). `scripts/download-model-app.js` is its host. The modules below, to `omissions-report.js`, are its parts, each pure over what it is handed:
   read/download-basics.js      ← the orders a download writes pages, artifacts and notes in, a table's metadata path, the accepted read concurrency, Dataverse label reading, rows by id
@@ -5896,6 +5897,9 @@ node scripts/run-tests.js
 # One part of it, as each CI job runs it (here the second of four; the four together run every file once):
 node scripts/run-tests.js --shard=2/4
 
+# Only the stamped test files of one area / layer / kind while you work (see "Test stamps"); NOT the merge gate:
+node scripts/run-tests.js --area teardown
+
 # Plugin suite + the vendored SDK's Jest suite (Node 20):
 NODE20_BIN=/path/to/node20/bin node scripts/run-tests.js --with-sdk /path/to/sdk-repo
 ```
@@ -5974,7 +5978,10 @@ NODE20_BIN=/path/to/node20/bin node scripts/run-tests.js --with-sdk /path/to/sdk
 
 **The vendored SDK lives in a separate repo.** The Dataverse mechanics are in
 that repo's `packages/cds-maker-sdk` package. This plugin
-ships a **self-contained bundle** at `scripts/vendor/cds-maker-sdk.cjs` (NOT the SDK source). The SDK
+ships **self-contained bundles** in `scripts/vendor/` (NOT the SDK source). The runtime the plugin loads is the v2
+core (`cds-maker-sdk.v2.core.cjs`, through `scripts/lib/sdk-bundle.js`), with its Node adapters
+(`cds-maker-sdk.v2.node.cjs`), declarations (`cds-maker-sdk.v2.d.ts`) and `PROVENANCE.v2.json`. The older
+`cds-maker-sdk.cjs` (with `PROVENANCE.json`) is a test/reference artifact that no production module loads. The SDK
 owns deterministic wire formats (create/query/delete, AI settings/row-summaries, `seedRecordGraph`,
 `enrichDefaultViews`, artifact resolve/cascade); the plugin owns judgment (spec validation, candidate
 selection, prompt authoring). To change SDK behavior:
@@ -5985,15 +5992,29 @@ npm run build          # tsc
 npm test               # Jest (Node 20)
 npm run lint           # (Node 20)
 
-# 2. Rebuild the vendored bundle here (reads the SDK's lib/, so build the SDK first) — from repo root:
-node plugins/model-apps/scripts/_vendor-build/build.js --sdk /path/to/sdk-repo
-# → rewrites scripts/vendor/cds-maker-sdk.cjs (~540 KB). COMMIT the rebuilt bundle.
+# 2. Rebuild the v2 bundles here — from repo root. --codes-table / --codes-catalog name the SDK's safe-error
+#    table (.ts) and its error catalog folder (build.js header); add --from-src --deps <dir> to build from sources,
+#    and --commit <sha> to build a given commit.
+node plugins/model-apps/scripts/_vendor-build/build.js --sdk /path/to/sdk-repo --v2 \
+  --codes-table <table.ts> --codes-catalog <catalog-dir>
+# → rewrites the three v2 files, PROVENANCE.v2.json and evals/model-apps/sdk/cds-maker-sdk.v2.codes.json.
+
+# 3. Verify: rebuild the same inputs into a scratch folder and compare with what is committed (exit 0 = reproduced).
+#    --out <dir> also copies the build there afterwards; a folder holding committed SDK files is refused.
+node plugins/model-apps/scripts/_vendor-build/build.js --sdk /path/to/sdk-repo --v2 \
+  --codes-table <table.ts> --codes-catalog <catalog-dir> --check
+
+# 4. Copy the core and its provenance into pcf (byte copies), then confirm every copy matches:
+cp plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs plugins/model-apps/scripts/vendor/PROVENANCE.v2.json \
+  plugins/pcf/scripts/vendor/
+node scripts/validate-plugin-copies.js
+# COMMIT the rebuilt files, the code table and the pcf copies together.
 ```
 
 Only the SDK `src/` is committed in the SDK repo (`lib/` is gitignored). A type-only/whitespace SDK
 edit produces a byte-identical `lib/*.js`, so the bundle only needs rebuilding when SDK **runtime**
-changes. **Never patch the bundle** to work around an SDK defect: the next re-vendor silently
-reverts it and the hash in `PROVENANCE.json` stops matching. Fix it upstream and re-vendor.
+changes. **Never patch a bundle** to work around an SDK defect: the next re-vendor silently
+reverts it and the hash in `PROVENANCE.v2.json` stops matching. Fix it upstream and re-vendor.
 
 **The TypeScript compiler the SDK compiles generative pages with is vendored too** —
 `scripts/vendor/typescript/` (`typescript.min.js.br`, its `LICENSE.txt` and `ThirdPartyNoticeText.txt`, and
@@ -7454,7 +7475,7 @@ touching `ikey.json`.
 
 Line 1 of every test file names what it covers: `'use strict'; // @test area=<area> layer=<layer> kind=<kind>`.
 `scripts/tests/test-stamps.test.js` fails on a new file without one, or with a label outside these lists
-(`scripts/tests/helpers/test-stamps.js` holds them); older files sit on the shrink-only
+(`scripts/lib/test-stamp.js` holds them and the one parser, which the runner's selection below reads too); older files sit on the shrink-only
 `scripts/tests/architecture-baselines/unstamped-tests.json` until they are stamped. That list may name only files on
 the frozen `unstamped-tests-origin.json` (its digest is pinned in the helper), so swapping a stamped older file for a
 new unstamped one fails even though the count stays the same. The stamps are mapped in
@@ -7472,6 +7493,24 @@ new unstamped one fails even though the count stays the same. The stamps are map
   committed record; re-record only on purpose), `guard` (a static or structural rule over the code), `pin` (today's
   internal order, turns or reads moved; loosen it when it blocks a refactor), `transition` (compares the engine
   route with the old build route, or drives the old route through its test seam; retire it when that seam is ported).
+
+**Running one area, layer or kind.** While you work on one area, run its stamped tests rather than the whole suite (about
+20,000 tests, 20–30 minutes on a developer machine):
+
+```bash
+node scripts/run-tests.js --area teardown                        # the stamped teardown files
+node scripts/run-tests.js --area build,gates --layer root         # a comma list is any of its labels; options combine (all must match)
+node scripts/run-tests.js --kind pin --shard=1/2                  # --shard deals out the selection, not the whole suite
+node scripts/run-tests.js --area teardown --list                  # print the files it would run (stdout), run nothing
+```
+
+The run (`scripts/lib/test-select.js`) prints how many stamped files it selected and how many unstamped files it did not
+consider: an unstamped (or wrongly stamped) file is never selected, so an area's selection misses its older tests. It refuses
+an unknown label (listing the valid ones), a selection that matches nothing, `--with-sdk`, and a stray word (`--area build
+gates` — the labels of one option are a comma list), each with exit code 2, and
+otherwise exits non-zero on any failure exactly as the full run does. **A selected run is never the merge gate:** a change
+reaches past its own area, so run the whole suite — `node scripts/run-tests.js` with no `--area`, `--layer` or `--kind`,
+unchanged by any of this — before a merge; the selected run says so before its tests and again under its summary.
 
 ## Eval Suite
 

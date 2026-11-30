@@ -82,10 +82,10 @@ const {
   isApproved,
   projectionBaseline,
   partsDriftVerdict,
-  pushChecked,
+  pushChecked, wroteNothingAnswer,
   pushIfChanged,
   normalizeGuid,
-  rulesOf,
+  rulesOf, withWriteReceipt,
 } = require('../../engine/contract/declared-reconcile.js');
 const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
 const { readRetainedCopy, runnerOf, permitFacet, createWiring, retainedAdoption, unsentCopyMessage, requestRetainedDigest, requireRetainedPresent, unknownWriteMessage } = require('./dashboard-recovery-workspace.js');
@@ -1384,8 +1384,8 @@ async function applyDashboard(s, r, { token = null, sendEpoch = null } = {}, eng
     pushed = r.create ? await pushChecked(sdk, KIND, id) : await pushIfChanged(sdk, KIND, id);
   }
   if (pushed.outcome === 'refused') throw stop('dashboard-rejected', `the edit of dashboard "${key}" was refused`, { rules: pushed.rules || [] });
-  if (pushed.outcome === 'unknown') throw stop('dashboard-write-unknown', unknownWriteMessage(s, r, pushed.failure));
-  return { createdRoot: r.create, createdTiles: r.additions.map((e) => e.tileKey), ...(descriptor ? { descriptor: true } : {}) };
+  if (pushed.outcome === 'unknown') throw withWriteReceipt(stop('dashboard-write-unknown', unknownWriteMessage(s, r, pushed.failure)), pushed);
+  return { createdRoot: r.create && !wroteNothingAnswer(pushed), createdTiles: wroteNothingAnswer(pushed) ? [] : r.additions.map((e) => e.tileKey), ...(descriptor ? { descriptor: true } : {}) };
 }
 
 // Whether this create can be receipted: an installed send observer that scopes a create receipt, a barrier that gates the

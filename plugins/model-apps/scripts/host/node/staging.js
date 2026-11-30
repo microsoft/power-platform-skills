@@ -15,7 +15,8 @@
 //                               a staged one's place after it was written (a hard link to a file outside, or one rewritten
 //                               in place) refuses the commit — and the staging folder removed (the download's
 //                               WARNING lines when it cannot be), a folder found replaced by a link at any check refusing the
-//                               commit; then the earlier app-spec.json held to what the run read of it (priorSpec, holdPriorSpec);
+//                               commit; then, holding the folder's publication lock (PUBLISH_LOCK) until the baseline is
+//                               written, the earlier app-spec.json held to what the run read of it (priorSpec, holdPriorSpec);
 //                               then, for the managed download, its binding store held unchanged (managed.storeCheck); then,
 //                               when a tree is due (the spec alone, for a managed download with none), the refusals
 //                               writePageTree and the spec's write would make, made without writing (as the download makes
@@ -41,6 +42,18 @@ const { writeBaseline: writeDeployedBaseline } = require('../../lib/deployed-bas
 const { writePageTree, assertPageTreeReplaceable, makePageStage, removePageStage, stagedReadbackRefused } = require('./page-tree-swap.js');
 const { stagingKeyOf, stagingOverLimit } = require('../../../engine/ports/staging.js');
 const { confinePortableName } = require('../../../engine/support/logical-path.js');
+const { withRecordLease } = require('../../lib/record-lease.js');
+
+// The publication lock of one output folder: `<out>/.download-publish.lock`. Two downloads into the same folder each held the
+// earlier spec to what they read and then replaced pages/ and the spec in turn; one could pass that check after the other had
+// installed its pages and before it wrote its spec, and both answered published — the spec and the baseline of the one, the page
+// tree of the other. So the whole publication, from the earlier spec's last check through the fragments file, pages/, the spec
+// and the baseline, holds this lock. It lives in the folder itself, so every path that names the folder (an alias, a link above
+// it) takes the same file. It is the workspace records' lease (lib/record-lease.js): taken over only from a download proven
+// gone, and waited for about a second; one still held after that (a download paused, or one whose death cannot be proven) refuses
+// this publication before it replaces anything, with the lock named, rather than blocking forever.
+const PUBLISH_LOCK = '.download-publish';
+const publishLocked = (reason) => Object.assign(new Error(`the download's publication lock was not taken: ${reason}. Another download into this folder may be publishing; nothing was replaced — run the same download again when it has finished (if none is running, delete that lock file first)`), { code: 'DOWNLOAD_LOCKED' });
 
 // Far above any app's page tree; the download held everything in memory before it had bounds at all.
 const DEFAULT_LIMITS = Object.freeze({ maxEntries: 100000, maxTotalBytes: 1024 * 1024 * 1024 });
@@ -141,12 +154,14 @@ function heldToWritten(stageFs, file, written) {
  * @param {{ maxEntries: number, maxTotalBytes: number }} [options.limits]
  * @param {typeof fs} [options.fs]          for tests: a faulty fs under every check and write
  * @param {Function} [options.writeBaseline] for tests: a baseline write that fails
+ * @param {{ attempts?: number, sleep?: Function, owner?: object }} [options.leaseDeps]
+ *        for tests: the publication lock's wait and owner seams (lib/record-lease.js withRecordLease `deps`)
  * @param {{ storeCheck: () => void, fragments: () => void }} [options.managed]
  *        the managed download's two last checks, each refusing the publication (step 'checks', subject 'managed-store' or
  *        'managed-fragments') when it throws: the binding store unchanged, and the fragments file written (see publish)
  * @returns {{ port: object, failure: () => ({ step: string, subject: string, error: unknown } | null) }}
  */
-function createNodeStaging({ outDir, environment, appUniqueName, warn, priorSpec = null, limits = DEFAULT_LIMITS, fs: fsImpl = fs, writeBaseline = writeDeployedBaseline, managed = null } = {}) {
+function createNodeStaging({ outDir, environment, appUniqueName, warn, priorSpec = null, limits = DEFAULT_LIMITS, fs: fsImpl = fs, writeBaseline = writeDeployedBaseline, managed = null, leaseDeps = {} } = {}) {
   for (const [name, value] of Object.entries({ outDir, environment, appUniqueName })) {
     if (typeof value !== 'string' || value.length === 0) throw new TypeError(`createNodeStaging: \`${name}\` is a non-empty string`);
   }
@@ -158,6 +173,7 @@ function createNodeStaging({ outDir, environment, appUniqueName, warn, priorSpec
   stagingOverLimit(bounds, { entries: 0, bytes: 0 });
   // As the download names them: pages/ under the resolved folder, the spec and the workspace under the folder as given.
   const pagesRoot = path.join(path.resolve(outDir), 'pages');
+  const publishRoot = path.resolve(outDir);
   const specPath = path.join(outDir, 'app-spec.json');
   let lastFailure = null;
   const fail = (step, subject, error) => { lastFailure = Object.freeze({ step, subject, error }); };
@@ -202,6 +218,13 @@ function createNodeStaging({ outDir, environment, appUniqueName, warn, priorSpec
       if (!spec) return REFUSED;
       if (stage && (left === 'UNSAFE_OUTPUT' || stage.refused())) { fail('checks', 'staging-folder', stagedReadbackRefused(stage.dir)); return REFUSED; }
       if (readError) { fail('checks', 'staging-folder', readError); return REFUSED; }
+      // Everything from the earlier spec's last check to the baseline runs under the folder's publication lock (PUBLISH_LOCK).
+      const leased = withRecordLease(publishRoot, PUBLISH_LOCK, () => publishHeld(spec, pages, treeDue), leaseDeps);
+      if (!leased.ok) { fail('checks', 'publish-lock', publishLocked(leased.reason)); return REFUSED; }
+      return leased.value;
+    }
+
+    function publishHeld(spec, pages, treeDue) {
       if (priorSpec) {
         try { holdPriorSpec(specPath, priorSpec, fsImpl); } catch (e) { fail('checks', 'prior-spec', e); return REFUSED; }
       }

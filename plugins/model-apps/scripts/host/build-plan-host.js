@@ -3,7 +3,8 @@
 // an unnamed run without --apply). A plan sends reads only, so it needs no write root, no lease of the build lock and no gate. What it
 // does need is what an apply's root gives every request: the engine's run transport (engine/transport/run-transport.js) over the
 // command line's evidenced port (host/node-transport.js `evidencedEngineHttp`), with the token read the same way as an apply's
-// (lib/dataverse-auth.js getAuthToken), so a dry run and an apply share one socket, one kind of client and one token source.
+// (lib/dataverse-auth.js getAuthToken), so a dry run and an apply share one socket, one kind of client and one token source. A plan the
+// dispatcher runs in a batch signs with that operation's own tokens instead (`getToken`, host/engine-node-host.js defaultLegacy).
 //
 // One ungated session of that transport is opened, and its client is the only HTTP client of the run: both SDK instances
 // (host/build-root-bases.js, made as an apply's root makes them, over a throwaway workspace — a plan never opens or binds the app
@@ -55,10 +56,11 @@ const REFUSING_CREATES = Object.freeze({ run: async () => { throw makeError(PLAN
 /**
  * One plan or preview's construction.
  * @param {{ env: string, spec: object, workspaceDir: string, throttle: object, previewPush: boolean, authoringLanguageCode?: number,
- *   seal: Function, run: Function }} input `seal` and `run`: the invocation's engine entry pair (lib/sdk-build-entry.js)
+ *   seal: Function, run: Function, getToken?: Function }} input `seal` and `run`: the invocation's engine entry pair (lib/sdk-build-entry.js);
+ *   `getToken(origin, { fresh })`: the dispatcher's per-operation token source (engine-node-host.js), in place of the process memo
  */
 async function makePlanBuild(input) {
-  const { env, spec, workspaceDir, throttle, previewPush, authoringLanguageCode, seal, run } = input;
+  const { env, spec, workspaceDir, throttle, previewPush, authoringLanguageCode, seal, run, getToken } = input;
   const { agents, lookup, cancel } = takeSocket(processSocket());
   const target = auth.dataverseOrigin(String(env));
   if (!target) {
@@ -80,7 +82,9 @@ async function makePlanBuild(input) {
     reading: SOCKET_READING,
     tokenFailure: (origin) => auth.tokenFailureKind(origin),
     throttle,
-    getToken: (origin, options) => auth.getAuthToken(origin, options),
+    // The standalone command signs with the process memo, one command one account. A batch hands each operation its own tokens
+    // (`getToken`), because the memo is keyed by resource alone: a sign-in change between two plans would not reach the second.
+    getToken: typeof getToken === 'function' ? (origin, options) => getToken(origin, options) : (origin, options) => auth.getAuthToken(origin, options),
   });
   // A clean-up step of the session that failed (a cancel listener that threw) is told on stderr; stdout carries the JSON result.
   const session = transport.openSession({ admitSend: admitPlanSend, report: (e) => process.stderr.write(`⚠ ${e.step} failed: ${e.because}\n`) });

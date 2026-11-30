@@ -225,7 +225,7 @@ function createLifecycleHarness(org, root, { createMakerSdk = createVendoredMake
 
   // download-model-app.js main(), with the seams it gives: the result printer, the process exit, the auth probe, and the transport its own
   // client is made over (the fake's socket, the token and the sleep): the download makes its client as the command line does, so its theme
-  // capture goes through the explicit theme read route (lib/download-theme-reads.js), which a client handed in ready-made cannot.
+  // capture goes through the explicit theme read route (engine/gates/session-root.js), which a client handed in ready-made cannot.
   // `includeCapabilities` / `allowLossy` add the command line's --include-capabilities (which also captures the app's theme) and
   // --allow-lossy-download; the lifecycle's own download gives neither. Every download is the command line's own, app.read.
   // The socket, token and sleep a command line run is handed (main's `transport`): the fake's, the run's own retries over it.

@@ -23,7 +23,7 @@
 // The engine this script makes holds one token cache for the whole batch (engine/tokens.js, lib/engine-node-tokens.js): each token is
 // read once per signed-in identity and environment, read again when it is about to expire or the service refuses it, and the signed-in
 // account is looked at again at the start of every operation — as a process per operation would. The operations that reach the
-// environment through it are spec.render --view doc --env and app.verify; app.plan's live plan still signs in its own way.
+// environment through it are spec.render --view doc --env, app.verify and app.plan's live plan.
 //
 // Exit status: 0 when every envelope is ok, 1 otherwise (and 2 for a command line this script cannot read). The status is set through
 // process.exitCode, never process.exit: an operation must not be able to end the batch it is part of, and the output is written whole.
@@ -31,7 +31,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { parseArgs, validateFlags, readJsonArg, readAliasedFlag, readLanguageCodeFlag } = require('./lib/dataverse-auth.js');
+const { parseArgs, validateFlags, readJsonArg, readLanguageCodeFlag } = require('./lib/dataverse-auth.js');
 const { createNodeEngine, NATIVE_COMMANDS } = require('./host/engine-node-host.js');
 
 // The flags each operation reads. Anything else is refused before the operation runs (validateFlags), as the CLIs refuse it.
@@ -54,46 +54,6 @@ class UsageError extends Error {}
 
 const readFileArg = (value) => path.resolve(value.startsWith('@') ? value.slice(1) : value);
 
-// The build's flag-to-options mapping for a DRY RUN, as build-model-app.js main() makes it. Not shared code: main() builds the same
-// object inline, interleaved with its own refusals, so this is a copy kept in step by a test (engine-dispatcher.test.js compares the
-// two answers). Moving the mapping into one function both call is the next step, not this one.
-function planOptions(argv, flags, spec, specPath, env, workspaceDir) {
-  const { authorizationKeys, envTruthy, parseLanguageCode } = require('./build-model-app.js');
-  const { stagePhasesOrResolve } = require('./lib/stages.js');
-  const list = (v) => (typeof v === 'string' ? v.split(',').map((s) => s.trim()).filter(Boolean) : undefined);
-  const authorization = authorizationKeys(argv, spec);
-  if (authorization.error) throw new UsageError(authorization.error);
-  const languageCode = parseLanguageCode(readAliasedFlag(flags, 'language-code', 'languageCode'));
-  return {
-    languageCode,
-    options: {
-      apply: false,
-      sampleData: false,
-      publish: false,
-      livePlan: flags['no-live-plan'] !== true,
-      verify: false,
-      phases: stagePhasesOrResolve({ stage: flags.stage, only: list(flags.only), skip: list(flags.skip), from: flags.from, to: flags.to }),
-      profile: 'plan',
-      allowDestructive: false,
-      authorizedDestructive: authorization.keys,
-      configurationBindings: undefined,
-      ...(authorization.adopt.size ? { authorizedAdoption: authorization.adopt } : {}),
-      ...(authorization.overwrite.size ? { authorizedOverwrite: authorization.overwrite } : {}),
-      ...(authorization.webResourceAdopt.size ? { authorizedWebResourceAdoption: authorization.webResourceAdopt } : {}),
-      ...(authorization.webResourceOverwrite.size ? { authorizedWebResourceOverwrite: authorization.webResourceOverwrite } : {}),
-      ...(authorization.publicationRisk.size ? { publicationRisk: authorization.publicationRisk } : {}),
-      ...(authorization.configurationApprovals.size ? { configurationApprovals: authorization.configurationApprovals } : {}),
-      ...(authorization.configurationRetirements.size ? { configurationRetirements: authorization.configurationRetirements } : {}),
-      ...(authorization.commandStateRows.size || authorization.commandStateTables.size ? { commandStateApprovals: { rows: authorization.commandStateRows, tables: authorization.commandStateTables } } : {}),
-      nonInteractive: envTruthy(process.env.POWER_PLATFORM_SKILLS_NONINTERACTIVE),
-      languageCode,
-      appDir: path.dirname(specPath),
-      env,
-      workspaceDir,
-    },
-  };
-}
-
 /** One command line (`[op, ...flags]`) → the engine request it stands for. Throws UsageError for a line it cannot read. */
 function requestFor(line) {
   const [op, ...argv] = line;
@@ -115,18 +75,14 @@ function requestFor(line) {
     if (flags.view) input.view = flags.view;
     if (flags.entity) input.entity = flags.entity;
     if (flags.env) input.envUrl = flags.env;
-  } else if (op === 'app.plan' && specPath) {
-    const { migrateAppSpec } = require('./lib/app-spec.js');
-    input.spec = migrateAppSpec(input.spec);
-    input.env = flags.env;
-    input.workspaceDir = workspaceFor();
-    Object.assign(input, planOptions(argv, flags, input.spec, specPath, flags.env, input.workspaceDir));
+  } else if (op === 'app.plan') {
+    return { op, input: require('./host/plan-request.js').planRequest(input, { argv, flags, specPath, workspaceDir: workspaceFor(), UsageError }) };
   } else if (op === 'app.verify') {
     if (flags.env) input.env = flags.env;
-    if (specPath) {
-      input.specPath = specPath;
-      input.workspaceDir = workspaceFor();
-    }
+    if (specPath) input.specPath = specPath;
+    // An explicit --workspace stands with or without --spec; the spec folder's workspace only fills a value the input file leaves out.
+    const workspaceDir = flags.workspace || input.workspaceDir || workspaceFor();
+    if (workspaceDir) input.workspaceDir = workspaceDir;
     const languageCode = readLanguageCodeFlag(flags);
     if (languageCode !== undefined) input.languageCode = languageCode;
     if (flags['inspect-components'] === true) input.inspectComponents = true;

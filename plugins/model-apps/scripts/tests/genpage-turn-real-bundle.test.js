@@ -461,6 +461,39 @@ test('a turn id is checked before anything is read — only a GUID (braces and c
   });
 });
 
+// ── The compiler a turn binds is the SDK that compiles the page ──
+
+// The identity a turn was bound to when the v1 SDK compiled pages, read from the committed provenance of the retired bundle and the compiler.
+function retiredV1Identity() {
+  const vendor = path.join(__dirname, '..', 'vendor');
+  const read = (file) => JSON.parse(fs.readFileSync(path.join(vendor, file), 'utf8'));
+  const ts = read(path.join('typescript', 'PROVENANCE.json'));
+  return { kind: 'bundled', sdkBundleSha256: read('PROVENANCE.json').bundleSha256, typescriptVersion: ts.version, typescriptSha256: ts.minified.sha256 };
+}
+
+test('REAL BUNDLE: a turn binds the v2 SDK that compiles its page — and a record bound under the retired v1 SDK is refused with nothing written and advice to look first, never retried as the same request', async () => {
+  const { normalizeTurnRequest, makeTurnRecord } = require('../lib/page-turn-intent.js');
+  await inWorld(async ({ server, genpage, open, turnsDir }) => {
+    const args = { source: SOURCE, prompt: 'change', turnId: TURN };
+    loseTheAnswer(server);
+    await assert.rejects(genpage.update(OTHER, args), (e) => e.outcome === 'unknown');
+    heal(server);
+    const bound = JSON.parse(fs.readFileSync(recordFile(turnsDir), 'utf8'));
+    const underV1 = normalizeTurnRequest({ operation: 'update', environment: INSTANCE, args, compilerIdentity: retiredV1Identity() }).requestSha256;
+    assert.notStrictEqual(bound.requestSha256, underV1, 'the turn is not bound to the retired v1 bundle, which compiles nothing now');
+
+    // The same request as the plugin bound it while the v1 SDK compiled pages: an interrupted turn from before the upgrade.
+    const old = makeTurnRecord({ turnId: TURN, operation: bound.operation, environmentFingerprint: bound.environmentFingerprint, pageId: bound.pageId, requestSha256: underV1, effectiveInputsSha256: bound.effectiveInputsSha256 });
+    const text = `${JSON.stringify(old)}\n`;
+    fs.writeFileSync(recordFile(turnsDir), text);
+    const at = mark(server);
+    await assert.rejects(open().update(OTHER, args), (e) => e.code === 'GENPAGE_TURN_STATE_INCOMPLETE' && e.outcome === 'nothing' && e.turnId === TURN
+      && /retired v1 SDK/.test(e.message) && /inspect the page/.test(e.message) && /Do not use a new ID merely to retry an unresolved create/.test(e.message));
+    assertNothingWritten(server, at);
+    assert.strictEqual(fs.readFileSync(recordFile(turnsDir), 'utf8'), text, 'the record is left exactly as it was');
+  });
+});
+
 test('a turn record that cannot establish the original request — an earlier format, a broken file, a malformed adapter answer — is refused, nothing written, the record kept', async () => {
   await inWorld(async ({ server, open, turnsDir }) => {
     fs.mkdirSync(turnsDir, { recursive: true });

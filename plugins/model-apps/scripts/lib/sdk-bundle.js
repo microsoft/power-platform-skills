@@ -4,7 +4,7 @@
 // with the v1 call shape the plugin's callers still use, `createMakerSdk(options)`, rebuilt over it by the compatibility entry
 // (engine/compat/sdk-v1-over-v2.js).
 //
-// Load order matters under Node: the core reads `window` while it loads (the SDK's HOSTING.md puts a headless `window` on the
+// Load order matters under Node: the core reads `window` while it loads (the core expects its host to put a headless `window` on the
 // host), and the adapters file installs that `window` before it requires the core. So the adapters are required FIRST.
 //
 // Every other export is the core's or the adapters' own — the error classes above all — so an `instanceof SdkError` in the plugin

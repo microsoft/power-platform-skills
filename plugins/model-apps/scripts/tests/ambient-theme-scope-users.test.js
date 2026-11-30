@@ -1,6 +1,6 @@
 'use strict'; // @test area=architecture layer=unit kind=guard
 // The callers of the AMBIENT theme read route (lib/app-theme-reads.js, scoped by AsyncLocalStorage), a shrink-only ratchet. The
-// download captures an app's theme through the explicit route (lib/download-theme-reads.js, the gate run's `themeRead` facet); the
+// download captures an app's theme through the explicit route (engine/gates/session-root.js, the gate run's `themeRead` facet); the
 // build and verify still open their theme scopes the ambient way, around work that is not only reads. AsyncLocalStorage is a Node
 // API, so no caller may be added: a new theme operation takes the explicit route, and a caller that moves off the ambient one
 // lowers its count here (an entry at 0 is deleted). A use is a line of code (not a comment) outside the ambient module that names
@@ -52,7 +52,7 @@ test('the ambient theme read route has no caller beyond its baseline, and the do
   const uses = ambientUses();
   assert.equal(uses['scripts/download-model-app.js'], undefined, 'the download captures the theme through the explicit route');
   for (const [file, count] of Object.entries(uses)) {
-    assert.ok(file in BASELINE, `${file} uses the ambient theme read route (${count} line(s)): take the explicit route (lib/download-theme-reads.js) instead`);
+    assert.ok(file in BASELINE, `${file} uses the ambient theme read route (${count} line(s)): take the explicit route (engine/gates/session-root.js theme families) instead`);
     assert.ok(count <= BASELINE[file], `${file} has ${count} ambient theme read uses, more than its baseline ${BASELINE[file]}`);
   }
   // Shrink-only: a count that fell is lowered here, so the ratchet holds at the new level.

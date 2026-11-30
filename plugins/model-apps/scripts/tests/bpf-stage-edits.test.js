@@ -555,6 +555,20 @@ for (const [how, refusePush] of [['thrown', notImplemented()], ['returned by val
   });
 }
 
+// A refusal code on an error whose push facts say the write may stand is no proof that nothing was written, so the flow is not
+// reported as untouched: the build stops on that error. The newer SDK says so as a final error (`resend: 'never'`) or as a partial
+// push whose first write committed and was recorded (no `resend` mark). Inert on today's bundle (no facts).
+test('a refusal code on a typed error whose write may stand (final, or partial and recorded) halts the build instead of reporting the edit as not applied', async () => {
+  for (const facts of [{ outcome: 'unknown', resend: 'never' }, { outcome: 'partial', primary: 'committed', local: { kind: 'recorded' } }]) {
+    const d = DEPLOYED();
+    const mayStand = Object.defineProperty(notImplemented(), 'pushFacts', { value: Object.freeze({ type: 'bpf', id: 'flow-1', ...facts }) });
+    const r = await rebuild(flowOf([...d.stages, stage('Archive', 'Notes:new_notes')]), d, { refusePush: mayStand });
+    assert.ok(r.error, `${facts.outcome}: the build stops`);
+    assert.ok(!r.done.some((e) => e.status === 'skip'), `${facts.outcome}: nothing is reported as skipped`);
+    assert.ok(!r.warnings.some((w) => /NOT applied/.test(w)), `${facts.outcome}: nothing claims the edit was not applied`);
+  }
+});
+
 test('STATE: an edit the SDK refuses does not stop the flow\'s state from being converged', async () => {
   const d = DEPLOYED();
   const want = flowOf([...d.stages, stage('Archive', 'Notes:new_notes')]);

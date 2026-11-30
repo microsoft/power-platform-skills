@@ -15,9 +15,11 @@ const core = require('./engine-node-core.js');
 // script itself (not its libraries) because the CLI holds the logic, so the dispatcher and the CLI run the same code. Every other
 // operation (app.verify, spec.validate, spec.lint, spec.render …) judges the spec in the engine and takes none.
 function defaultLegacy() {
-  const lazy = (load) => (...args) => load()(...args);
   return {
-    planBuild: lazy(() => require('../build-model-app.js').runBuildCommand),
+    // The script's export is read at each call, so the module is loaded on first use. The run's tokens, when the engine hands them
+    // over, become the plan's token source (legacyAuth below): without them a batch's second live plan would sign with the token the
+    // process memo kept for the first plan's account.
+    planBuild: (input, options) => require('../build-model-app.js').runBuildCommand({ ...input, ...legacyAuth(options) }),
   };
 }
 
