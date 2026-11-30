@@ -27,7 +27,7 @@
 //   - the leftover lister: lib/workspace-configuration-memory.js legacyCopyFolders — the sensitive folders of a workspace still holding
 //     files an earlier plugin version wrote (names only, never content); the warning goes to stderr as every script's warnings do;
 //   - the ambient theme read policy (lib/app-theme-reads.js, scoped by AsyncLocalStorage), required only for a caller that asks for
-//     `themeReads` (the build and verify; the download takes the explicit route, lib/download-theme-reads.js);
+//     `themeReads` (the build and verify; the download takes the explicit route, engine/gates/session-root.js);
 //   - the Power Apps service client, required only for a caller that asks for `connectivity`: it pulls in the Azure CLI token code,
 //     which an instance that never reads connections does not need.
 // The decorator is made once per process, so the legacy-copy warning is given once per workspace folder per process: a build makes
