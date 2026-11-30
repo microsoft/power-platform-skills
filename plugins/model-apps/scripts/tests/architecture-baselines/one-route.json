@@ -56,6 +56,8 @@
       "scripts/tests/build-setup.test.js": 3,
       "scripts/tests/command-state-wiring.test.js": 1,
       "scripts/tests/creates-port.test.js": 1,
+      "scripts/tests/dashboard-lost-create-recovery.test.js": 3,
+      "scripts/tests/dashboard-refused-create.test.js": 3,
       "scripts/tests/data-stage-root.test.js": 3,
       "scripts/tests/helpers/build-command-capture.js": 3,
       "scripts/tests/helpers/build-command-harness.js": 5,
@@ -69,7 +71,9 @@
       "scripts/tests/helpers/route-oracle-recorder.js": 5,
       "scripts/tests/lost-create-resend.test.js": 3,
       "scripts/tests/old-route-host.test.js": 10,
-      "scripts/tests/old-route-seam.test.js": 20
+      "scripts/tests/old-route-seam.test.js": 20,
+      "scripts/tests/ordinary-view-proof.test.js": 3,
+      "scripts/tests/stable-view-refused-create.test.js": 3
     }
   },
   "transportOnly": {
