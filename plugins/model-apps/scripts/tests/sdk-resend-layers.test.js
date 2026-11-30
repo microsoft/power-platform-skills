@@ -11,6 +11,10 @@
 // a conditional-delete $batch the platform throttled. What the SDK still re-sends: an app DELETE that raced the platform's search-index
 // insert (SQL 547 on the AppModule_DVTableSearch_M365AppModuleId constraint) — an answer the client never re-sends, so they add.
 // Both layers judge a deadlock by the LAST SQL number an answer gives, so a SQL text that quotes 1205 is not one to either.
+//
+// A bundle that answers typed outcomes changes the client's half for its WRITES (engine/transport/typed-write-once.js): the SDK reports
+// what a write did, so the client sends each once, a deadlock included, and only the documented service-protection 429 is re-sent.
+// Those cases are pinned per bundle below (`TYPED`); reads and the SDK's own search-index re-send are the same on both.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -19,8 +23,10 @@ const path = require('node:path');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { KIND_HANDLERS, deleteStep, runTeardown } = require('../lib/sdk-teardown.js');
 const { appSitemapLinkRows } = require('./helpers/app-sitemap-link-rows.js');
+const { answersTypedOutcomes } = require('../../engine/compat/push-result.js');
 
 const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const TYPED = answersTypedOutcomes(require(BUNDLE));
 const ENV = 'https://contoso.crm.dynamics.com';
 const APP_ID = '11111111-1111-1111-1111-111111111111';
 const APP_UNIQUE_ID = '22222222-2222-2222-2222-222222222222';
@@ -128,6 +134,13 @@ async function settle(t, promise) {
   if (state === 'rejected') throw error;
   return value;
 }
+const outcomeOf = (t, promise) => settle(t, promise).then((value) => ({ value }), (error) => ({ error }));
+// A typed bundle's write that lost one deadlock: sent once, with no back-off, and not reported as done.
+function sentOnce(outcome, sends, sleeps, done) {
+  assert.strictEqual(sends, 1, 'a typed SDK\u2019s write is sent once');
+  assert.deepStrictEqual(sleeps, []);
+  assert.ok(outcome.error || !done(outcome.value), 'the write is not reported as done');
+}
 
 // --- an app delete -----------------------------------------------------------------------------------
 
@@ -157,8 +170,10 @@ test('a deadlock on the same change set is the client\u2019s to re-send: the SDK
   const sleeps = [];
   const org = appOrg([deadlocked, deleted]);
   const sdk = await sdkOver(org.request, sleeps);
-  const result = await settle(t, sdk.deleteAppCascade(APP_ID, APP_UNIQUE_ID));
-  assert.ok(result.success);
+  const outcome = await outcomeOf(t, sdk.deleteAppCascade(APP_ID, APP_UNIQUE_ID));
+  if (TYPED) return sentOnce(outcome, org.batchPosts(), sleeps, (v) => v.success);
+  const result = outcome.value;
+  assert.ok(result && result.success, outcome.error && outcome.error.stack);
   assert.strictEqual(org.batchPosts(), 2);
   assert.deepStrictEqual(sleeps, [1000], 'the client\u2019s own first back-off, and no SDK wait on top of it');
 });
@@ -169,17 +184,19 @@ test('a persistent deadlock costs four change sets: the client\u2019s three re-s
   const org = appOrg([deadlocked]);
   const sdk = await sdkOver(org.request, sleeps);
   await assert.rejects(settle(t, sdk.deleteAppCascade(APP_ID, APP_UNIQUE_ID)));
-  assert.strictEqual(org.batchPosts(), 4);
-  assert.deepStrictEqual(sleeps, [1000, 2000, 4000]);
+  assert.strictEqual(org.batchPosts(), TYPED ? 1 : 4);
+  assert.deepStrictEqual(sleeps, TYPED ? [] : [1000, 2000, 4000]);
 });
 
 test('the two triggers add: a race, then a deadlock, then success is three change sets', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const org = appOrg([raced, deadlocked, deleted]);
   const sdk = await sdkOver(org.request);
-  const result = await settle(t, sdk.deleteAppCascade(APP_ID, APP_UNIQUE_ID));
-  assert.ok(result.success);
-  assert.strictEqual(org.batchPosts(), 3);
+  const outcome = await outcomeOf(t, sdk.deleteAppCascade(APP_ID, APP_UNIQUE_ID));
+  // On a typed bundle the SDK's race re-send still happens; the deadlock that follows it is the client's to send once.
+  assert.strictEqual(org.batchPosts(), TYPED ? 2 : 3);
+  if (TYPED) return assert.ok(outcome.error || !outcome.value.success);
+  assert.ok(outcome.value && outcome.value.success);
 });
 
 // --- a read -----------------------------------------------------------------------------------------
@@ -243,8 +260,10 @@ test('one deadlock on a form create costs one re-send in all: the client\u2019s,
   const org = formOrg(['deadlock', 'ok']);
   const sdk = await sdkOver(org.request, sleeps);
   const art = await sdk.createArtifact('form', mainForm);
-  const pushed = await settle(t, sdk.pushArtifact('form', art.id));
-  assert.strictEqual(pushed.saved, true);
+  const outcome = await outcomeOf(t, sdk.pushArtifact('form', art.id));
+  if (TYPED) return sentOnce(outcome, org.posts(), sleeps, (v) => v.saved);
+  const pushed = outcome.value;
+  assert.strictEqual(pushed && pushed.saved, true);
   assert.strictEqual(org.posts(), 2);
   assert.strictEqual(sleeps.length, 1, 'one client back-off; the SDK\u2019s 1 s wait never happened');
 });
@@ -256,8 +275,8 @@ test('a form create that deadlocks every time is sent six times — the client\u
   const sdk = await sdkOver(org.request, sleeps);
   const art = await sdk.createArtifact('form', mainForm);
   await settle(t, sdk.pushArtifact('form', art.id)).catch(() => undefined);
-  assert.strictEqual(org.posts(), 6);
-  assert.strictEqual(sleeps.length, 5, 'the client\u2019s five back-offs, and no SDK wait between them');
+  assert.strictEqual(org.posts(), TYPED ? 1 : 6);
+  assert.strictEqual(sleeps.length, TYPED ? 0 : 5, 'the client\u2019s five back-offs, and no SDK wait between them');
 });
 
 // A view create is POSTed to /savedqueries, after one read of the table's ObjectTypeCode (the grid `object`
@@ -295,8 +314,10 @@ test('one deadlock on a view create costs one re-send in all: the client\u2019s,
   const org = viewOrg(['deadlock', 'ok']);
   const sdk = await sdkOver(org.request, sleeps);
   const art = await sdk.createArtifact('view', activeAccounts);
-  const pushed = await settle(t, sdk.pushArtifact('view', art.id));
-  assert.strictEqual(pushed.saved, true);
+  const outcome = await outcomeOf(t, sdk.pushArtifact('view', art.id));
+  if (TYPED) return sentOnce(outcome, org.posts(), sleeps, (v) => v.saved);
+  const pushed = outcome.value;
+  assert.strictEqual(pushed && pushed.saved, true);
   assert.strictEqual(org.posts(), 2);
   assert.strictEqual(sleeps.length, 1, 'one client back-off; the SDK\u2019s 1 s wait never happened');
 });
@@ -308,8 +329,8 @@ test('a view create that deadlocks every time is sent six times — the client\u
   const sdk = await sdkOver(org.request, sleeps);
   const art = await sdk.createArtifact('view', activeAccounts);
   await settle(t, sdk.pushArtifact('view', art.id)).catch(() => undefined);
-  assert.strictEqual(org.posts(), 6);
-  assert.strictEqual(sleeps.length, 5, 'the client\u2019s five back-offs, and no SDK wait between them');
+  assert.strictEqual(org.posts(), TYPED ? 1 : 6);
+  assert.strictEqual(sleeps.length, TYPED ? 0 : 5, 'the client\u2019s five back-offs, and no SDK wait between them');
 });
 
 // --- a publish ----------------------------------------------------------------------------------------------------
@@ -353,8 +374,10 @@ test('a publish the SDK makes that loses one deadlock is re-sent by the client a
   const sleeps = [];
   const org = publishOrg(['deadlock', 'ok']);
   const sdk = await sdkOver(org.request, sleeps);
-  const created = await settle(t, sdk.createWebResource(webResource));
-  assert.strictEqual(created.id, WEB_RESOURCE_ID);
+  const outcome = await outcomeOf(t, sdk.createWebResource(webResource));
+  if (TYPED) return sentOnce(outcome, org.publishes(), sleeps, () => true);
+  const created = outcome.value;
+  assert.strictEqual(created && created.id, WEB_RESOURCE_ID);
   assert.strictEqual(org.publishes(), 2, 'the first send and the client\u2019s one re-send');
   assert.deepStrictEqual(sleeps, [1000], 'the client\u2019s first back-off');
 });
@@ -366,8 +389,8 @@ test('a publish the SDK makes that deadlocks every time is sent four times — t
   const sdk = await sdkOver(org.request, sleeps);
   const error = await settle(t, sdk.createWebResource(webResource)).then(() => assert.fail('the publish never landed'), (e) => e);
   assert.strictEqual(error.code, 'WEB_RESOURCE_UNVERIFIED', 'the row exists and its publication is unconfirmed');
-  assert.strictEqual(org.publishes(), 4);
-  assert.deepStrictEqual(sleeps, [1000, 2000, 4000]);
+  assert.strictEqual(org.publishes(), TYPED ? 1 : 4);
+  assert.deepStrictEqual(sleeps, TYPED ? [] : [1000, 2000, 4000]);
 });
 
 test('a publish the lock refuses is sent ONCE by the SDK and the client alike, and its refusal is the cause of what the SDK throws', async (t) => {
@@ -562,7 +585,9 @@ test('a skill-row delete that loses a deadlock as a 400 is re-sent by the client
   const sleeps = [];
   const org = summaryOrg({ skill: ['wrappedDeadlock', 'deleted'] });
   const sdk = await sdkOver(org.request, sleeps);
-  await settle(t, removeAccountSummary(sdk));
+  const outcome = await outcomeOf(t, removeAccountSummary(sdk));
+  if (TYPED) return sentOnce(outcome, org.skillDeletes(), sleeps, () => true);
+  if (outcome.error) throw outcome.error;
   assert.strictEqual(org.skillDeletes(), 2);
   assert.deepStrictEqual(sleeps, [1000], 'the client\u2019s own first back-off');
 });
@@ -582,7 +607,9 @@ test('a skill-row delete that loses a deadlock as a 500 is the client\u2019s to 
   const sleeps = [];
   const org = summaryOrg({ skill: ['deadlock', 'deleted'] });
   const sdk = await sdkOver(org.request, sleeps);
-  await settle(t, removeAccountSummary(sdk));
+  const outcome = await outcomeOf(t, removeAccountSummary(sdk));
+  if (TYPED) return sentOnce(outcome, org.skillDeletes(), sleeps, () => true);
+  if (outcome.error) throw outcome.error;
   assert.strictEqual(org.skillDeletes(), 2);
   assert.deepStrictEqual(sleeps, [1000], 'the client\u2019s own first back-off, and no SDK wait on top of it');
 });
@@ -593,7 +620,7 @@ test('a skill-row delete that deadlocks every time is sent four times — the cl
   const org = summaryOrg({ skill: ['deadlock'] });
   const sdk = await sdkOver(org.request, sleeps);
   await assert.rejects(settle(t, removeAccountSummary(sdk)));
-  assert.strictEqual(org.skillDeletes(), 4);
-  assert.deepStrictEqual(sleeps, [1000, 2000, 4000]);
+  assert.strictEqual(org.skillDeletes(), TYPED ? 1 : 4);
+  assert.deepStrictEqual(sleeps, TYPED ? [] : [1000, 2000, 4000]);
   assert.deepStrictEqual(org.deletes('/msdyn_aimodels('), [], 'the model is never touched while the skill row stands');
 });

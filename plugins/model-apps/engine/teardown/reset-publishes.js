@@ -21,12 +21,15 @@ function canBatchResetDefaultViewPublishes(sdk) {
 
 // A reset whose record (or the receipt on its error) names a view it cannot vouch for — the newer SDK's "reconciliation required", or a
 // write that may stand unconfirmed (lib/push-facts.js unsettledEnrichmentOf) — owes no publish: the table's entry is replaced by a hold, which
-// the settle reports instead of publishing, because a publish would put a state nobody has reviewed live. A record without those facts (the
-// vendored bundle) names none, and the first pending artifact of each table is queued exactly as before.
+// the settle reports instead of publishing, because a publish would put a state nobody has reviewed live. It also stops the run (`ctx.stop`, the
+// run guard's, engine/teardown/run-guard.js) at that table, before any relationship delete: the stop rule ends a teardown at the first owned row
+// whose state it cannot read, and the table's deletes would remove the view with it unreviewed. A record without those facts (the vendored
+// bundle) names none, and the first pending artifact of each table is queued exactly as before.
 function recordDeferredResetPublish(ctx, logical, record) {
   if (!ctx || !record) return;
   const unsettled = unsettledEnrichmentOf(record);
   if (unsettled.length) {
+    if (typeof ctx.stop === 'function') ctx.stop(unsettled.map((id) => ({ step: `default-view reset of ${logical}`, id, outcome: 'unresolved', cause: 'write-unrecorded' })));
     const held = ctx.owedByTable.get(logical);
     const ids = held && held.unsettled ? [...new Set([...held.unsettled, ...unsettled])] : unsettled;
     ctx.owedByTable.set(logical, { table: logical, unsettled: ids });

@@ -306,7 +306,7 @@ class FakeGenPageServer {
     this.requests.push({ method: 'POST', path: '/$batch', headers: {}, body, batched: false });
     if (this.beforeBatch) this.beforeBatch(body);
     const refused = this.failBatch ? this.failBatch(this.batches.length) : undefined;
-    if (refused !== undefined) return Promise.resolve(typeof refused === 'object' ? json(refused.status, { error: { message: 'injected' } }, refused.headers || {}) : json(refused, { error: { message: 'injected' } }));
+    if (refused !== undefined) return Promise.resolve(typeof refused === 'object' ? json(refused.status, refused.body || { error: { message: 'injected' } }, refused.headers || {}) : json(refused, { error: { message: 'injected' } }));
     if (this.strandBatch && this.strandBatch(this.batches.length)) {
       this.stranded.push(body);
       return Promise.reject(new Error('Request failed: connect ETIMEDOUT'));

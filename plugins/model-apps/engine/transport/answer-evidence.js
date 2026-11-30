@@ -203,4 +203,32 @@ function rateLimitedCreate(error, kind, name, id) {
   return { refused: false, words: `The create of ${kind} '${name}' returned HTTP 429 (Too Many Requests). That answer does not confirm whether the row at ${id} was created. The build stopped rather than sending the create again. Keep the workspace.` };
 }
 
-module.exports = { stampAnswerEvidence, answerEvidence, mayResend, mayResendSafeRead, isRowCreate, provedNotDispatched, createAnswerLost, markRowCreateFailure, createNotDispatched, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal, rateLimitedCreate };
+// THE SEND RULE OF A TYPED SDK'S WRITE. An SDK that answers typed push outcomes (engine/compat/push-result.js answersTypedOutcomes) reports a
+// write whose answer it could not read as `unknown`, never re-sends it, and the plugin then stops on it rather than adopting whatever landed. A
+// re-send underneath it, by this client, would defeat that: the SDK would read the answer of a SECOND send as the answer to its one write, and a
+// write that ran twice (a 5xx in front of a write that committed; a lock 429, which measured live does not prove the request did not run) would
+// be reported as one clean write. So the compat facade marks every write such an SDK sends (push-result.js sendsWritesOnce), and the client
+// (http-client.js `call`) sends a marked write ONCE, but for: the service protection refusal that asked for a wait (refusedUnstarted: HTTP 429,
+// one of SERVICE_PROTECTION_CODES, and a positive `Retry-After` — the documented answer to a request the service did not run, see the link
+// above; a 429 asking no wait is not that answer, so nothing proves it did not start); a 401, refused before it ran (the token is refreshed and
+// the write sent again, as any request is); and a send proved never to have left (provedNotDispatched). Every other answer — lost, 408, 5xx (a
+// deadlock victim's included), the customization lock's 429 — is handed back as it came. The vendored bundle answers no typed outcome, so
+// nothing is marked and the client sends exactly as it always did.
+// A registered symbol: the facade and the client are loaded from different files (and the client's tests load it in a bare context), so the
+// mark must be the same key in each. Read as an own DATA property only, so an accessor runs no caller code.
+const WRITE_ONCE = Symbol.for('power-platform-skills.model-apps.typed-write-once');
+function writesOnce(options) {
+  if (options === null || typeof options !== 'object') return false;
+  try {
+    const own = Object.getOwnPropertyDescriptor(options, WRITE_ONCE);
+    return own !== undefined && own.value === true;
+  } catch {
+    return false;
+  }
+}
+const refusedUnstarted = (res, askedMs) => res.statusCode === 429 && askedMs > 0 && isServiceProtectionRefusal(res);
+
+module.exports = {
+  stampAnswerEvidence, answerEvidence, mayResend, mayResendSafeRead, isRowCreate, provedNotDispatched, createAnswerLost, markRowCreateFailure, createNotDispatched, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal, rateLimitedCreate,
+  WRITE_ONCE, writesOnce, refusedUnstarted,
+};
