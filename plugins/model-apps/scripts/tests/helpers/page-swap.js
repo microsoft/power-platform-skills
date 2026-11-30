@@ -13,14 +13,14 @@ const SWAP_B = '5c0a4889-45fd-46ea-91a8-ff876914d644';
 const MAKER_ONLY = '77777777-7777-4777-8777-777777777777';
 const DOWNLOADED_A = 'export default () => "downloaded";\n';
 
-// A pages/ the maker has worked in: a page the app still has, edited, and a page only the maker has.
-function seedEditedPages(out) {
+// A pages/ the maker has worked in: a page the app still has (`edited`, by its id), edited, and a page only the maker has.
+function seedEditedPages(out, edited = SWAP_A) {
   const write = (rel, text) => {
     fs.mkdirSync(path.dirname(path.join(out, rel)), { recursive: true });
     fs.writeFileSync(path.join(out, rel), text);
   };
-  write(`pages/${SWAP_A}/page.tsx`, 'export default () => "edited by the maker";\n');
-  write(`pages/${SWAP_A}/config.json`, '{"dataSources":["contoso_item"]}');
+  write(`pages/${edited}/page.tsx`, 'export default () => "edited by the maker";\n');
+  write(`pages/${edited}/config.json`, '{"dataSources":["contoso_item"]}');
   write(`pages/${MAKER_ONLY}/page.tsx`, 'export default () => "not uploaded yet";\n');
 }
 

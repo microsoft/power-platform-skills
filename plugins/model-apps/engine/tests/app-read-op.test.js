@@ -449,14 +449,7 @@ test('a languageCode the earlier spec pins otherwise is refused before the sessi
 // The cases a wire fake makes only at great cost: a subarea dropped with no per-dashboard reason, a spec that fails validation, pages
 // whose directEntry was defaulted, an empty list of nav ids left. The command line's wording of the same answers over a fake
 // environment is in scripts/tests/download-workspace-isolation.test.js.
-function sessionReturning(read) {
-  return {
-    async read(_use, { prepare }) {
-      await prepare(async () => ({ status: 200, headers: {}, body: { value: [{ languagecode: 1033 }] } }));
-      return { ok: true, status: 'ok', value: { read }, error: null, leaks: [], releaseFailures: [], retained: [], quarantined: [] };
-    },
-  };
-}
+const { sessionReturning } = require('../../scripts/tests/helpers/app-read-finish.js');
 const minimalSpec = () => ({ schemaVersion: 2, solution: { uniqueName: 'PagesSolution', publisherPrefix: 'test' }, app: { name: 'Pages App', uniqueName: 'pagesapp' }, entities: [], pages: [],
   appShell: { areas: [{ label: 'A', groups: [{ label: 'G', subAreas: [{ title: 'Site', url: 'https://contoso.example' }] }] }] } });
 const readOf = (extra = {}) => ({ ok: true, spec: minimalSpec(), pages: [], entities: [], webResources: [], droppedSubareas: 0, droppedSubareaDetails: [], dashboardWarnings: [], ...extra });
