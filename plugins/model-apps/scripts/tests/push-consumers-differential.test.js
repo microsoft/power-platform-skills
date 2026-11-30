@@ -531,21 +531,25 @@ async function lostViewPush(bundle) {
 }
 
 // A form create the SDK answered final: its table is blocked on the invocation's barrier before the attempt's error is chosen, so
-// the halt owes no publish of that table, and the next attempt with the same barrier publishes nothing of it either.
+// the halt owes no publish of that table, and the next attempt with the same barrier publishes nothing of it either. The block is
+// the build's one choke point's (final-outcome-veto.js, installed on a typed provisioning SDK): the mock answers typed outcomes, and
+// the SDK's final answer is re-addressed to the form this build pushed, as a typed SDK names the row it was asked to push.
 closed('a form create of unknown outcome holds its table\u2019s publish, in the halt and in the next attempt', async (bundle) => {
   const made = await H.sdkOver(bundle, H.scriptedOrg([{ method: 'POST', path: /\/systemforms(\?|$)/, answer: H.LOST }]));
   const form = await made.sdk.createArtifact('form', { name: 'Project', entityLogicalName: 'account', formType: 'Main', status: 'Active' });
   const unknown = (await H.settled(made.sdk.pushArtifact('form', form.id))).error;
+  const pushedAs = (id) => Object.defineProperty(Object.assign(new Error(unknown.message, { cause: unknown.cause }), { code: unknown.code }), 'pushFacts', { value: Object.freeze({ ...pushFactsOf(unknown), id }) });
   const barrier = createPublicationBarrier();
   const out = await buildAttempt(null, barrier, { tweak: (mock) => {
+    markTypedOutcomes(mock, true);
     const push = mock.pushArtifact;
-    mock.pushArtifact = async (type, ...rest) => { if (type === 'form') throw unknown; return push.call(mock, type, ...rest); };
+    mock.pushArtifact = async (type, id, ...rest) => { if (type === 'form') throw pushedAs(id); return push.call(mock, type, id, ...rest); };
   } });
   // The form create's own stop (lib/push-outcome.js unansweredCreateHalt reads the SDK's error beneath the adapter's), never sent again.
   assert.deepEqual([out.halt.code, out.halt.retry], ['ARTIFACT_CREATE_OUTCOME_UNKNOWN', RETRY.NEVER]);
   assert.deepEqual(out.halt.owedPublishes.map((t) => t[1]).filter((id) => /cnt_project/.test(id)), [], 'the halt owes no publish of the form\u2019s table');
   assert.deepEqual(barrier.withheld().map((w) => w.table), ['cnt_project']);
-  assert.match(barrier.withheld()[0].blockedBy[0], /^form Project \(PUSH_OUTCOME_UNKNOWN: .*read it back/);
+  assert.match(barrier.withheld()[0].blockedBy[0], /^form form-1 \(PUSH_OUTCOME_UNKNOWN: its outcome is final, so it is not sent again; read it back/);
   const retry = await buildAttempt(null, barrier);
   assert.deepEqual(retry.published.filter((p) => /cnt_project|^app /.test(p)), [], 'nothing of the held table is published by the next attempt');
 });
