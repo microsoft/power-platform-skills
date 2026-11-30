@@ -191,11 +191,10 @@ function transportFailure(v2, url, err) {
 
 // A gate run's refusal of a call before the socket (engine/gates/refusal-count.js): a plain Error the run marked, under this
 // registered key, with `{ sentBefore }` — how many mutations the refusing scope had handed on. It is final and nothing of it
-// left, so it is re-typed as the SDK's own `GATE_SCOPE_REFUSED` (which v2 and today's bundle's push hand through unchanged — a
-// typed bundle answers it as an `unknown` push, and the push-result adapter hands it on as itself, push-result.js outcomeUnknown —
-// and the retry policy reads as never to be re-run) with the marker carried on for the configuration classifier, instead of being
-// worded as a lost answer. Recognised by the marker alone, never by a code or a word of the message: an unmarked rejection is worded as
-// before. Answers the typed refusal, or null. The message is read once, as transportFailure reads it.
+// left, so it is re-typed as the SDK's own `GATE_SCOPE_REFUSED` (today's bundle's push hands it through; a typed one's as an
+// `unknown` push the adapter hands on as itself, push-result.js outcomeUnknown; the retry policy never re-runs it), marker kept for
+// the configuration classifier, instead of being worded as a lost answer. Recognised by the marker alone, never by a code or a word
+// of the message: an unmarked rejection is worded as before. Answers the typed refusal, or null; the message is read once.
 const GATE_REFUSAL = Symbol.for('power-platform-skills.gate-refusal');
 // The mark on every answer a gate run's view gives (engine/context/gate-view.js), read as an own data property of it only.
 const GATE_VIEW = Symbol.for('power-platform-skills.model-apps.gate-view');

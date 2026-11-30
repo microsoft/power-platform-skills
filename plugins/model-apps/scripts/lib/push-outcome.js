@@ -52,6 +52,19 @@ function sdkErrorOf(error, code, type) {
   return isObject(inner) && inner !== error ? inner : null;
 }
 
+// The words of a failed push of `type` for a maker. A typed SDK reports a push whose answer was lost as `outcome: 'unknown'`, which the
+// push-result adapter throws as its own PUSH_OUTCOME_UNKNOWN ("push app <id>: a write was sent and its answer was lost or ambiguous, …")
+// with the SDK's error beneath it (sdkErrorOf). That error holds what only the SDK knows — e.g. that the rollback of a partial app create
+// was sent and could not be confirmed, the platform code that interrupted it, and when the rows may be removed — which the vendored
+// bundle threw as itself. So its words follow the adapter's, and the maker still reads the SDK's own advice rather than a summary of it.
+function sdkWordsOf(error, type) {
+  const code = error && typeof error.code === 'string' ? error.code : undefined;
+  const said = String((error && error.message) || error);
+  const beneath = code ? sdkErrorOf(error, code, type) : null;
+  const more = beneath && typeof beneath.message === 'string' ? beneath.message.trim() : '';
+  return more && !said.includes(more) ? `${said} ${more}` : said;
+}
+
 // How an operator resets a workspace by hand, where the build cannot do it itself. Most of `.maker-workspace`
 // is state a re-run rebuilds — the SDK's copies are re-read from the environment, and without the
 // changed-only snapshot the next `--changed-only` run just does a full build — but six kinds of file record
@@ -332,4 +345,4 @@ const NO_RECORD = Object.freeze({ resolve: (def, lookup) => lookup(), kept: () =
   lost: (def, error, what) => (what.type === 'view' && lostViewAnswer(error) ? viewUnrecordedHalt(what.id, error) : unansweredCreateHalt(error, what) || error) });
 const httpsOrigin = (env) => { try { const u = new URL(env); return u.protocol === 'https:' && !u.username && !u.password; } catch { return false; } };
 const viewCreatesIn = (scope, load) => (scope.dir && httpsOrigin(scope.env) ? load(scope) : NO_RECORD);
-module.exports = { pushFailed, requireSuccessfulPush, reportPartialPush, sdkErrorOf, unansweredCreateHalt, lostViewAnswer, viewRerunHalt, viewUnrecordedHalt, viewContinuationRefused, viewProofUnsaved, viewUnconfirmed, viewCreatesIn, RESET_WORKSPACE };
+module.exports = { pushFailed, requireSuccessfulPush, reportPartialPush, sdkErrorOf, sdkWordsOf, unansweredCreateHalt, lostViewAnswer, viewRerunHalt, viewUnrecordedHalt, viewContinuationRefused, viewProofUnsaved, viewUnconfirmed, viewCreatesIn, RESET_WORKSPACE };
