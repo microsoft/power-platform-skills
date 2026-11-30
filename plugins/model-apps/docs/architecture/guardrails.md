@@ -1094,12 +1094,16 @@ it and enriches the table again.
 
 These are not one consumer's gaps. A final outcome has to veto the whole attempt: the limiter's other workers, the
 outer retry, publish, clean-up and a restart. That is built once at the run level, on the write composition root.
-The transport has one more requirement: a typed-bundle write is sent once, decided before its first dispatch. Today's
-transport re-sends some writes on a throttle or a 5xx, which is kept until the switch. Two readers already follow that
-rule on an SDK that answers typed outcomes. A create's HTTP 429, which that SDK types unknown, keeps the build's own
+On an SDK that answers typed outcomes, the transport sends each write once, decided before its first dispatch: the
+compat facade marks every write that SDK sends (`engine/compat/push-result.js` `sendsWritesOnce`, on the options object
+itself so a gate's ticket and the request scope stay on it), and the client sends a marked write once but for a service
+protection refusal that asked for a wait (`Retry-After`), a 401 and a send proved never to have left
+(`engine/transport/answer-evidence.js` `writesOnce`, `refusedUnstarted`). A 5xx, a deadlock victim, the customization
+lock's 429, a 408 and a lost answer are handed back as they came. Today's bundle marks nothing, so today's transport
+re-sends as it always did. Two readers follow the same rule. A create's HTTP 429, which that SDK types unknown, keeps the build's own
 words for it on every route (`engine/support/push-facts.js` `answerBeneath` hands `rateLimitedCreate` the client's
 answer). A page write the service protection limits declined to start (HTTP 429 with `0x80072322`, `0x80072321` or
-`0x80072326`) is the one write answer still waited out and sent again
+`0x80072326`) is the one write answer still waited out and sent again, and only when it carries a `Retry-After` that asks for a wait
 (`engine/features/pages/typed-push.js` `refusedToStart`); any other 429 at a page write, the customization lock's
 among them, stays final and is sent once.
 
