@@ -43,6 +43,8 @@ function makeTempDir(prefix) {
  * @returns {string}
  */
 function withoutPath(text, dir) {
+  // An empty `dir` would split between every character and leave a word check nothing to find: refused, so a check can never pass that way.
+  if (typeof dir !== 'string' || dir.length === 0) throw new TypeError('withoutPath: a non-empty dir is required');
   return [dir, JSON.stringify(dir).slice(1, -1)].reduce((out, spelling) => out.split(spelling).join('<dir>'), text);
 }
 
