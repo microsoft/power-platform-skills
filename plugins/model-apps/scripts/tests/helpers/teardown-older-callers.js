@@ -102,7 +102,7 @@ const IMPORTED = {
     'lock-refused-page-publish-real-bundle.test.js', 'push-preview.test.js', 'sdk-options-real-bundle.test.js',
     'sdk-publication-real-bundle.test.js', 'teardown-apply-page-readers.test.js', 'teardown-apply-routes.test.js',
     'transport-entry-socket.test.js', 'verify-theme-root.test.js', 'verify-theme-spec.test.js', 'view-key-refusal.test.js',
-    'workspace-upgrade-real-bundle.test.js',
+    'workspace-upgrade-format.test.js', 'workspace-upgrade-real-bundle.test.js',
   ],
   'helpers/app-read-replay.js': [
     'app-read-business-rules.test.js', 'app-read-cancel.test.js', 'app-read-chain-settlement.test.js',
