@@ -11,6 +11,7 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const { createRedactionScope } = require('../redaction.js');
 const { createEngine, CODES } = require('../index.js');
+const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
 
 const TOKEN = 'synthetic-token-value-0123456789abcdef';
 const scoped = () => {
@@ -92,10 +93,10 @@ test('any other value that is not plain data is refused with NOT_PLAIN_DATA rath
   assert.deepEqual(scope.scrub([shared, shared]), [{ s: '[REDACTED]' }, { s: '[REDACTED]' }]);
 });
 
-// An engine whose `app.verify` reads a token (or does not) and then answers with what the test says.
+// An engine whose `app.verify` reads a token (or does not) and then answers with what the test says. The spec is one verification
+// accepts, so the run reaches the environment's port.
 function engineAnswering(answer, { token = true } = {}) {
   const ports = {
-    legacy: { migrateAppSpec: (spec) => spec, validateForVerify: () => ({ ok: true, warnings: [] }) },
     files: {},
     environment: {
       verifyDeployment: async (input, { warn, tokens }) => {
@@ -105,9 +106,14 @@ function engineAnswering(answer, { token = true } = {}) {
     },
     tokens: { identity: () => 'someone', read: () => ({ token: TOKEN, expiresOn: null, identity: 'someone' }), now: () => 0 },
   };
-  return createEngine(ports, { profile: 'local', capabilities: ['files', 'environment'], diagnostics: 'full' });
+  return createEngine(ports, { profile: 'local', capabilities: ['files', 'environment'], diagnostics: 'full', services: { url: { parse: nodeUrlFacts }, facts: { pluginVersion: '2.25.0' } } });
 }
-const verify = { op: 'app.verify', input: { spec: {}, env: 'https://contoso.crm.dynamics.com', specPath: 'app-spec.json', workspaceDir: '.maker-workspace' } };
+const validSpec = {
+  solution: { uniqueName: 'ContosoTasks', publisherPrefix: 'contoso' },
+  app: { name: 'Task Tracker' },
+  entities: [{ schemaName: 'contoso_task', displayName: 'Task', primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' }, columns: [] }],
+};
+const verify = { op: 'app.verify', input: { spec: validSpec, env: 'https://contoso.crm.dynamics.com', specPath: 'app-spec.json', workspaceDir: '.maker-workspace' } };
 
 test('a run that obtained a token and answers a value that is not plain data is refused with NOT_PLAIN_DATA, its contents not handed back', async () => {
   const fromResult = await engineAnswering(() => ({ found: new Map([['secret', TOKEN]]) })).run(verify);

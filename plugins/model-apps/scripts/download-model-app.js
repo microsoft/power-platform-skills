@@ -389,9 +389,9 @@ async function main(deps = {}) {
   }
   // The spec this download may overwrite, and the language it pins (readAuthoredLanguageCode): the other source of the language the titles are read in.
   const specOnDisk = path.join(outDir, 'app-spec.json');
-  // The plain download reads through the engine's `app.read`; --include-managed, and a test's `legacyRead`, keep this script's own read (host/app-read-download.js says why).
-  const legacyRoute = includeManaged || deps.legacyRead === true;
-  const prior = legacyRoute ? null : await engineRoutePrior(deps, outDir, io);
+  // Every download, the managed one too, reads through the engine's `app.read`; only a test's `legacyRead` keeps this script's own read (host/app-read-download.js).
+  const legacyRoute = deps.legacyRead === true;
+  const prior = legacyRoute ? null : await engineRoutePrior(deps, outDir, io, { managed: includeManaged });
   if (!legacyRoute && !prior) return; // an earlier spec that cannot be read refused the run, and said so
   const pinnedLanguage = legacyRoute ? readAuthoredLanguageCode(specOnDisk) : prior.pinned;
   // The flag outranks the pin, as it does for the build, but the spec this download writes keeps the pin (preserveAuthoredLanguageCode) and the flag is not written into it: titles read in the
@@ -419,7 +419,7 @@ async function main(deps = {}) {
   // the one the download itself uses, so a transient 5xx here would otherwise fail a run that would
   // have succeeded. Surface it and continue.
   if (auth.inconclusive) io.stderr.write(`⚠ ${auth.error}\n`);
-  if (!legacyRoute) return downloadThroughEngine({ env, appArg, outDir, prior, transport: deps.transport, source, io, options: { languageCode: languageFlag, allowLossy: allowLossyDownload, resetPageKeys, includeCapabilities } });
+  if (!legacyRoute) return downloadThroughEngine({ env, appArg, outDir, prior, transport: deps.transport, source, io, options: { languageCode: languageFlag, allowLossy: allowLossyDownload, resetPageKeys, includeCapabilities, includeManaged }, ...(includeManaged ? { managedManifestFile, connections: deps.connections } : {}) });
   // Results are only RECORDED inside the guarded region and printed in `finally`, after the throwaway
   // workspace is removed: the real printer ends the process (emitResult calls process.exit), so a
   // cleanup placed after it never ran — every download used to leave its temp workspace behind.

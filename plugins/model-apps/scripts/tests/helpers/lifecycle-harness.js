@@ -227,8 +227,8 @@ function createLifecycleHarness(org, root, { createMakerSdk = createVendoredMake
   // client is made over (the fake's socket, the token and the sleep): the download makes its client as the command line does, so its theme
   // capture goes through the explicit theme read route (lib/download-theme-reads.js), which a client handed in ready-made cannot.
   // `includeCapabilities` / `allowLossy` add the command line's --include-capabilities (which also captures the app's theme) and
-  // --allow-lossy-download; the lifecycle's own download gives neither. `legacyRead` runs the older read the command line keeps for
-  // --include-managed (main's `legacyRead`; the harness's `legacyRead` option makes it every download's default): the replays of
+  // --allow-lossy-download; the lifecycle's own download gives neither. `legacyRead` runs the older read, which no product path
+  // takes any more (main's `legacyRead`; the harness's `legacyRead` option makes it every download's default): the replays of
   // app.read (app-read-replay.js) and the schedule replays' recordings (replay-lifecycle.js) are of it, not of app.read itself.
   // The socket, token and sleep a command line run is handed (main's `transport`): the fake's, the run's own retries over it.
   const commandLineTransport = () => ({ request: transport, getToken: () => TOKEN, sleep: async () => {} });

@@ -794,7 +794,7 @@ test('the build command refuses the same spec on a dry run before it reads a tok
 // the form without the option. Every path that builds or plans a build keeps the refusal above. The paths that
 // only READ a spec to act on what was deployed take the same finding as a warning, so an app built from it can
 // still be torn down, previewed and verified: the structural profile (teardown and preview) always, and
-// read-only verification through `fieldOptionKeys: 'warn'`, which only verify-model-app.js passes.
+// read-only verification through `fieldOptionKeys: 'warn'`, which only app.verify (engine/operations/app-verify.js) passes.
 
 const { lintSpec } = require('../lint-app-spec.js');
 const { scriptsMatching } = require('./helpers/production-scripts.js');
@@ -860,5 +860,5 @@ test('the downgrade moves nothing but this finding: a malformed entry, a value t
 });
 
 test('no script but the verify CLI passes the fieldOptions key downgrade', () => {
-  assert.deepStrictEqual(scriptsMatching(/fieldOptionKeys\s*:\s*['"]warn['"]/), ['verify-model-app.js']);
+  assert.deepStrictEqual(scriptsMatching(/fieldOptionKeys\s*:\s*['"]warn['"]/), ['engine/operations/app-verify.js']);
 });

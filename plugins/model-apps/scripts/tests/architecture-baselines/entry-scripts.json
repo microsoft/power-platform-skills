@@ -48,7 +48,7 @@
       "scripts/solution-settings.js": 1645,
       "scripts/solutions.js": 78,
       "scripts/teardown-model-app.js": 299,
-      "scripts/verify-model-app.js": 967,
+      "scripts/verify-model-app.js": 947,
       "scripts/write-app-spec-doc.js": 120,
       "scripts/write-page-plan.js": 165
     }

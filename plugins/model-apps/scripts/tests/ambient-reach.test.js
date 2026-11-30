@@ -44,12 +44,14 @@ const row = (flags = {}) => ({ ...NONE, ...flags });
 // The operation-closure driver: plan, build (inline verify and the data phase inside it), data plan and add, verify,
 // teardown plan and apply over the lifecycle org, and last the teardown's apply on the engine route over an org of its
 // own. Its build and plan go through build-model-app.js runBuildCommand, the
-// command line's own composition (makeSdk), with a spec that has no stable creates and no protected configuration, so
+// command line's own composition (makeSdk for the build, the plan host for the plan), with a spec that has no stable creates and no protected configuration, so
 // the stores are read, always empty, and nothing enters them. Its verify, data and teardown drives touch no store (the teardown
 // plan through the registered operation, dispatched natively over the Node host's ports). The one exception is the build's publish of
 // the plain dashboard it created (lib/dashboard-plain-publication.js), which enters the publication permit and is screened at the barrier.
 const OP_DRIVER_REACH = {
-  'app.plan': row({ C: 'e', W: 'e', D: 'e', P: 'e' }),
+  // The plan runs on the plan host (host/build-plan-host.js): no root and no gates, so it reads none of the configuration, workflow
+  // or dashboard-receipt stores the older route read (always empty there); the publication barrier is still read, empty.
+  'app.plan': row({ P: 'e' }),
   'app.build': row({ C: 'e', W: 'e', D: 'e', P: 'EAeX' }),
   'app.build>app.verify': row({ C: 'e', W: 'e', D: 'e', P: 'e' }),
   'app.build>data.add.phase': row({ C: 'e', W: 'e', D: 'e', P: 'e' }),
@@ -113,9 +115,10 @@ const RETRIED_WRITES_REACH = {
 };
 
 // Store instances per drive process. The module-level stores are made once per process; the create run (R) is made per
-// stable build and the dashboard receipt (D) per managed feature contract, so theirs follow what the drive ran.
+// stable build and the dashboard receipt (D) per managed feature contract, so theirs follow what the drive ran: the op driver's one D
+// is its build's — its plan runs on the plan host (host/build-plan-host.js), which makes no managed feature contract.
 const INSTANCES = {
-  op: { C: 1, D: 2, M: 1, P: 1, W: 1 },
+  op: { C: 1, D: 1, M: 1, P: 1, W: 1 },
   read: { C: 1, M: 1, P: 1, W: 1 },
   'command-line': { C: 1, M: 1, P: 1, R: 1, W: 1 },
   'late-412': { W: 1 },
@@ -213,7 +216,7 @@ async function driveCommandLine(census, dir) {
     await census.operation(name, () => downloadMain({
       argv: ['--env', org.origin, '--app', 'contoso_review', '--out', path.join(dir, name.replace(/\W+/g, '-')), '--include-managed', '--managed-manifest', store],
       stderr: { write: () => true }, exit: () => {}, emitResult: (good, payload) => { emitted = { ok: good, payload }; },
-      preflightAuth: async () => ({ ok: true }), httpClient: harness.client, ...extra,
+      preflightAuth: async () => ({ ok: true }), transport: harness.commandLineTransport(), ...extra,
     }));
     return emitted;
   };

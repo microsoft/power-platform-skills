@@ -412,17 +412,20 @@ test('the CLI hands the engine a web resource\'s approvals in their own sets, ne
   spec.webResources = [{ name: 'new_/scripts/Case.js', type: 'js', content: 'var a = 1;', reconcile: 'declared' }];
   fs.writeFileSync(path.join(dir, 'app-spec.json'), JSON.stringify(spec));
   const engines = [];
+  // A plan runs on the plan host (host/build-plan-host.js): the engine is the invocation's entry runner, and the SDKs are made where
+  // loadCli's `requires` do not reach (helpers/plan-host-maker-sdk.js puts the stand-in there).
+  const sdkBuild = require('../lib/sdk-build.js');
   const cli = loadCli(path.join(scriptsDir, 'build-model-app.js'), {
     argv: ['--env', ENV, '--spec', `@${path.join(dir, 'app-spec.json')}`, '--no-live-plan', '--authorize', 'adopt:webresource:new_/scripts/case.js', '--authorize=overwrite:webresource:NEW_/scripts/Case.js'],
     env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
     requires: {
       './lib/dataverse-auth.js': loadCli(path.join(scriptsDir, 'lib', 'dataverse-auth.js')).exports,
-      './lib/sdk-http-client.js': { createAzHttpClient: () => ({}), SQL_DEADLOCK_VICTIM: /Sql Number: 1205/ },
-      './lib/maker-sdk.js': { createNodeWorkspaceStorage: (d) => ({ dir: d }), createMakerSdk: () => ({ initWorkspace: async () => {} }) },
-      './lib/sdk-build.js': { ...require('../lib/sdk-build.js'), runSdkBuild: async (s, options) => { engines.push(options); return { ok: true, dryRun: true, planItems: [] }; } },
+      './lib/sdk-build.js': { ...sdkBuild, createEngineEntry: () => ({ ...sdkBuild.createEngineEntry(), run: async (s, options) => { engines.push(options); return { ok: true, dryRun: true, planItems: [] }; } }) },
     },
   });
-  await assert.rejects(cli.main(), (err) => err && err.exitCode === 0);
+  const { withPlanHostMakerSdk } = require('./helpers/plan-host-maker-sdk.js');
+  await withPlanHostMakerSdk({ createNodeWorkspaceStorage: (d) => ({ dir: d }), createMakerSdk: () => ({ initWorkspace: async () => {} }) },
+    () => assert.rejects(cli.main(), (err) => err && err.exitCode === 0));
   assert.equal(engines.length, 1);
   assert.deepEqual([...(engines[0].authorizedWebResourceAdoption || [])], ['new_/scripts/case.js']);
   assert.deepEqual([...(engines[0].authorizedWebResourceOverwrite || [])], ['new_/scripts/case.js']);

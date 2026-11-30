@@ -65,6 +65,21 @@ nodeSocket.nodeTransport = () => ({ request: (opts) => auth.makeRequest(opts) })
 // stays the Node socket's: every case here is answered with a status, and a status is read alike by either reading.
 const { requestHttp } = require(path.resolve(__dirname, '..', '..', 'host', 'request-http.js'));
 nodeSocket.nodeEngineHttp = () => requestHttp({ request: (opts) => auth.makeRequest(opts), getToken: (origin, options) => auth.getAuthToken(origin, options) });
+// The process socket (host/node-transport.js processSocket), which the build's plan host (host/build-plan-host.js) and its write parts
+// send over through the product's own evidenced port: an in-memory https agent whose server hands each request to the same fake transport,
+// so a dry run reads the fake platform with the product's port, framing and evidence, never the network. A fake's `{ error }` (no answer at
+// all) is the connection reset with no status line, as a dropped connection reaches that port.
+nodeSocket.processSocket = (() => {
+  let socket = null;
+  const answer = async (req) => {
+    const res = await auth.makeRequest({ url: req.url, method: req.method, headers: req.headers, ...(req.body === undefined ? {} : { body: req.body.toString('utf8') }) });
+    return res && res.error !== undefined ? { reset: true } : res;
+  };
+  return () => {
+    if (!socket) socket = require('./in-memory-https.js').inMemoryHttps(answer);
+    return Object.freeze({ agents: Object.freeze({ https: socket.agent }) });
+  };
+})();
 auth.getAuthToken = () => { tokenReads.dataverse += 1; return config.noDataverseToken ? null : cloud.tokens.dataverse; };
 auth.getAuthTokenAsync = async () => auth.getAuthToken();
 auth.getPowerAppsToken = () => { tokenReads.powerApps += 1; return config.noPowerAppsToken ? null : cloud.tokens.powerApps; };

@@ -4,8 +4,6 @@
   "executed": [
     "scripts/host/standalone-read.js",
     "scripts/lib/app-roles.js",
-    "scripts/lib/app-spec.js",
-    "scripts/lib/contract-host.js",
     "scripts/lib/declared-form-io.js",
     "scripts/lib/deployed-baseline.js",
     "scripts/lib/hash.js",

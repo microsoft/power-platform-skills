@@ -1,5 +1,5 @@
 'use strict';
-// `legacyRead: true`: main runs the older read, the one --include-managed takes, which these tests hand doubles of its parts. The plain command line reads through the engine's app.read; its record is download-oracle.test.js.
+// `legacyRead: true`: main runs the older read, which no product path takes any more (--include-managed reads through app.read too), so these tests can hand doubles of its parts. The command line's own route is recorded by download-oracle.test.js and download-oracle-managed.test.js.
 // Output writes into a folder the user named must not follow a link left at that name.
 // A symbolic link, a directory junction, or a hard link would make the write land on some
 // other file. These tests pin each sink: refuse, leave the other name unchanged, and keep
@@ -17,6 +17,7 @@ const { main: downloadMain, runDownload } = require('../download-model-app.js');
 const { readerFor } = require('../verify-model-app.js');
 const { buildModelApp } = require('../build-model-app.js');
 const { loadCli } = require('./helpers/cli-harness.js');
+const { withPlanHostMakerSdk } = require('./helpers/plan-host-maker-sdk.js');
 const { ambientBuildRequires } = require('./helpers/ambient-build-route.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 
@@ -636,7 +637,7 @@ const realAuth = require('../lib/dataverse-auth.js');
 // emitResult lives in a required module, so it sees the real process.exit. A stub that throws
 // keeps the test runner alive and still proves the CLI halted.
 function loadBuild(argv, factory) {
-  return loadCli(BUILD_CLI, {
+  const cli = loadCli(BUILD_CLI, {
     argv,
     env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
     requires: {
@@ -652,12 +653,13 @@ function loadBuild(argv, factory) {
           throw err;
         },
       },
-      './lib/maker-sdk.js': {
-        createMakerSdk: (...args) => factory(args[0]),
-        createNodeWorkspaceStorage: (dir) => ({ dir }),
-      },
     },
   });
+  // A dry run makes its SDKs on the plan host (host/build-root-bases.js), where `requires` do not reach: the factory is put there for
+  // each run of main() (helpers/plan-host-maker-sdk.js).
+  const main = cli.main;
+  cli.main = (...args) => withPlanHostMakerSdk({ createMakerSdk: (...a) => factory(a[0]), createNodeWorkspaceStorage: (dir) => ({ dir }) }, () => main(...args));
+  return cli;
 }
 
 function buildSpec(dir) {

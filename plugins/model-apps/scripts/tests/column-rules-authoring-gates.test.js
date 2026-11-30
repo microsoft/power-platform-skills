@@ -1,7 +1,7 @@
 'use strict';
 
 // The two column rules (lib/app-spec.js: an AutoNumber column needs a format, and `required` is true, false or "recommended") are errors on every path
-// that builds, plans or provisions. Read-only verification alone turns them into warnings — verify-model-app.js passes `columnValues: 'warn'`, as it passes
+// that builds, plans or provisions. Read-only verification alone turns them into warnings — app.verify (engine/operations/app-verify.js) passes `columnValues: 'warn'`, as it passes
 // `relationshipCollisions: 'warn'` — because it creates and updates nothing and the spec of an app an earlier release built must still reach the deployment
 // (verify-model-app.test.js runs the CLI over such specs). These tests pin that the downgrade is that narrow: an option only that one caller passes, which moves
 // nothing but these two rules, and which no authoring gate takes.
@@ -125,5 +125,5 @@ test('the provision-entities gate has no downgrade: it refuses both rules, howev
 });
 
 test('no script but the verify CLI passes the downgrade', () => {
-  assert.deepStrictEqual(scriptsMatching(/columnValues\s*:\s*['"]warn['"]/), ['verify-model-app.js']);
+  assert.deepStrictEqual(scriptsMatching(/columnValues\s*:\s*['"]warn['"]/), ['engine/operations/app-verify.js']);
 });

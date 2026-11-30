@@ -4,7 +4,7 @@
 // and the rollout flags read from this plugin's own switches — and the engine services (Node's URL parser and this plugin's
 // version). The engine stays free of Node; this file is where Node meets it.
 //
-// A CLI shim calls createNodeEngine({ env, legacy, environment }) with the legacy functions it ALREADY holds (its own module-scope
+// A CLI shim calls createNodeEngine({ env, legacy, environment }) with the functions it ALREADY holds (its own module-scope
 // bindings), and never has them re-required here: several tests load a CLI with stubbed requires (tests/helpers/cli-harness.js
 // loadCli), and a port fetched from the real module would bypass those stubs. `env` is passed in for the same reason — the sandbox
 // replaces `process`, and this file must not read the real one behind it.
@@ -204,7 +204,8 @@ function createNodeEngine(options, fill = null) {
   // The engine services: Node's WHATWG URL parser, for the App Spec contract's URL rules, and this plugin's own version, read from
   // its manifest once, here. Null when it cannot be read: the engine then has no 'facts' service and refuses the operations that
   // need it by name (SERVICE_UNAVAILABLE) — an unreadable running version is not a finding about the spec. `options.pluginVersion`
-  // is a caller's version in its place, given only where the caller has shown the version is never compared (app-teardown-plan.js).
+  // is a caller's version in its place: app-teardown-plan.js, which has shown the version is never compared, and verify-model-app.js,
+  // which hands the version as the engine compares it ('0' when the manifest's is unusable) and puts a refusal back in its own words.
   const version = options.pluginVersion !== undefined ? options.pluginVersion : pluginVersion();
   const services = { url: createNodeUrl(), facts: { pluginVersion: version } };
   const engine = createEngine(ports, { profile, capabilities, rollout: rolloutFlags(env), diagnostics: 'full', services });

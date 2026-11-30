@@ -107,7 +107,7 @@ test('an operation is handed a frozen context that holds only what its descripto
     return () => { op.run = run; };
   });
   try {
-    const legacy = { migrateAppSpec: (s) => s, validateForVerify: () => ({ errors: [], warnings: [] }), planBuild: () => ({ ok: true, payload: {} }) };
+    const legacy = { planBuild: () => ({ ok: true, payload: {} }) };
     const environment = { verifyDeployment: async () => ({ ok: true, checks: [] }), readAppAccess: async () => ({ roles: [] }) };
     const tokens = { read: () => ({ token: null }), now: () => 0, identity: () => 'maker' };
     const engine = createEngine({ legacy, files: {}, environment, tokens }, { profile: 'local', capabilities: [...CAPABILITIES], services: SERVICES, diagnostics: 'full' });
@@ -123,7 +123,7 @@ test('an operation is handed a frozen context that holds only what its descripto
     assert.deepEqual(keys('spec.validate'), ['copy', 'facts', 'input']);
     assert.deepEqual(keys('spec.lint'), ['copy', 'facts', 'input', 'ports']);
     assert.deepEqual(keys('app.plan'), ['copy', 'input', 'ports']);
-    assert.deepEqual(keys('app.verify'), ['CODES', 'copy', 'failure', 'input', 'ports', 'tokens', 'warn']);
+    assert.deepEqual(keys('app.verify'), ['CODES', 'copy', 'facts', 'failure', 'input', 'ports', 'tokens', 'warn'], 'verification judges the spec itself, so it is handed the facts');
     for (const id of Object.keys(seen)) assert.ok(Object.isFrozen(seen[id]), `${id}: the context is frozen`);
   } finally {
     for (const undo of restore) undo();
@@ -135,4 +135,35 @@ test('the validation profiles are one frozen list, the contract\'s, which the op
   assert.ok(Object.isFrozen(contract.VALIDATION_PROFILES));
   assert.equal(require('../operations/spec-validate.js').VALIDATION_PROFILES, contract.VALIDATION_PROFILES);
   assert.equal(require('../contract/index.js').VALIDATION_PROFILES, contract.VALIDATION_PROFILES);
+});
+
+// app.verify migrates and judges the spec in the engine, with verification's own leniency, as the authoring operations judge theirs:
+// it needs the engine services and no legacy port. A rule an earlier release did not enforce (here a view key the build now refuses)
+// is a warning, streamed before the environment is asked; a spec verification still refuses is SPEC_INVALID, its warnings first.
+test('app.verify judges the spec in the engine with verification\'s leniency, needing the services and no legacy port', async () => {
+  const contract = require('../contract/app-spec.js');
+  const op = require('../operations/app-verify.js');
+  assert.equal(op.legacy, undefined);
+  assert.deepEqual(op.services, ['url', 'facts']);
+  const input = (over) => ({ spec: spec(over), env: 'https://contoso.crm.dynamics.com', specPath: 's', workspaceDir: 'w' });
+  const lenient = { views: [{ entity: 'contoso_task', name: 'Red tasks', filter: [{ attr: 'contoso_name', op: 'eq', value: 'x' }] }] };
+  const strict = contract.validateAppSpec(spec(lenient), { profile: 'deploy' }, { ...SERVICES.facts, parseUrl: nodeUrlFacts });
+  const refusal = strict.errors.filter((e) => /unknown key 'filter'/.test(e));
+  assert.equal(refusal.length, 1, JSON.stringify(strict.errors));
+  const handed = [];
+  const environment = { verifyDeployment: async (given) => { handed.push(given.spec); return { report: { ok: true, checks: [], missing: [] } }; } };
+  const engine = createEngine({ files: {}, environment }, { profile: 'local', capabilities: ['environment', 'files'], services: SERVICES, diagnostics: 'full' });
+  const streamed = [];
+  const passed = await engine.run({ op: 'app.verify', input: input(lenient) }, { onWarning: (w) => streamed.push(w) });
+  assert.equal(passed.ok, true, JSON.stringify(passed.error));
+  assert.ok(refusal.every((e) => passed.warnings.includes(e) && streamed.includes(e)), JSON.stringify(passed.warnings));
+  assert.equal(handed.length, 1);
+  const refused = await engine.run({ op: 'app.verify', input: input({ ...lenient, app: {} }) });
+  assert.equal(refused.ok, false);
+  assert.equal(refused.error.code, CODES.SPEC_INVALID);
+  assert.ok(refused.error.details.errors.some((e) => /app\.name/.test(e)), JSON.stringify(refused.error.details));
+  assert.ok(refusal.every((e) => refused.warnings.includes(e)), 'the warnings of a refused spec are reported too');
+  assert.equal(handed.length, 1, 'a refused spec never reaches the environment');
+  const bare = await createEngine({ files: {}, environment }, { profile: 'local', capabilities: ['environment', 'files'] }).run({ op: 'app.verify', input: input() });
+  assert.equal(bare.error.code, CODES.SERVICE_UNAVAILABLE);
 });

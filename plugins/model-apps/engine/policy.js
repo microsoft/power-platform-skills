@@ -163,8 +163,8 @@ function gate({ op, input, profile, rollout, capabilities, variants, perCall = {
   return { notices: decision.notices };
 }
 
-// The name a host uses to say it binds the legacy delegates (`ports.legacy`: the functions in scripts/ that app.plan and app.verify
-// still hand their work to). It is declared beside the capabilities, as the same inert metadata, because only a host that has those
+// The name a host uses to say it binds the legacy delegates (`ports.legacy`: the function in scripts/ that app.plan still hands its
+// work to). It is declared beside the capabilities, as the same inert metadata, because only a host that has those
 // scripts can bind them: a sandboxed host has none, and must be neither offered an operation that needs them nor fail inside one.
 // The command line's profile always has them, so `local` needs no declaration (create-with-profile.js readOptions). It is not one of
 // CAPABILITIES — describe() does not list it — and it goes away with the last operation that lists legacy members.

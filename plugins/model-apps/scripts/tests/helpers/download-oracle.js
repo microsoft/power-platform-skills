@@ -241,7 +241,8 @@ async function builtEnvironment(root, app) {
   assert.equal(org.origin, ORG);
   // Loaded only for an app that asks for it, so a case that does not is run exactly as it was recorded.
   const wire = app.workflows ? require('./workflow-wire.js').createWorkflowWire() : null;
-  const request = wire ? (req) => (WORKFLOWS.test(dataPath(req.url)) ? wire.request(req) : org.request(req)) : org.request;
+  const served = wire ? (req) => (WORKFLOWS.test(dataPath(req.url)) ? wire.request(req) : org.request(req)) : org.request;
+  const request = app.backingTables ? withBackingTables(org, wire, served) : served;
   const harness = createLifecycleHarness(org, path.join(root, 'build'), wire ? { observer: { transport: () => request } } : {});
   const spec = app.spec ? app.spec() : kitchenSinkSpec();
   const built = await withSeededRandom(app.seededRandom, () => harness.build(spec, app.buildOptions ? app.buildOptions(spec) : {}));
@@ -268,6 +269,24 @@ async function withSeededRandom(seeded, run) {
 }
 // The workflow table's paths (route-oracle-org.js routes the same ones), matched on the path after `/api/data/v9.x`.
 const WORKFLOWS = /^\/workflows(?:\(|\?|$)/i;
+// Activating a process flow makes the platform create its backing table: an organization-owned table whose logical name is the
+// flow's stored `uniquename`, which a persona's flow grant is made on. The workflow table is served by the wire, which models no
+// table, so for an app that asks (`backingTables`) the organisation holds each active flow's table from the answer that activated it.
+function withBackingTables(org, wire, request) {
+  return async (req) => {
+    const answer = await request(req);
+    for (const row of wire.rows.values()) {
+      const name = String(row.uniquename || '').toLowerCase();
+      if (row.kind !== 'bpf' || Number(row.statecode) !== 1 || !name || org.metadata.tables.has(name)) continue;
+      const table = org.metadata.makeTable({ SchemaName: name, OwnershipType: 'OrganizationOwned', DisplayName: row.name, DisplayCollectionName: row.name, Attributes: [] });
+      org.metadata.tables.set(name, table);
+      for (const p of table.Privileges) {
+        org.seedRow('privileges', { privilegeid: p.PrivilegeId, name: p.Name, accessright: p.PrivilegeType, canbebasic: p.CanBeBasic, canbelocal: p.CanBeLocal, canbedeep: p.CanBeDeep, canbeglobal: p.CanBeGlobal });
+      }
+    }
+    return answer;
+  };
+}
 const dataPath = (url) => { const at = url.indexOf('/api/data/'); return at < 0 ? url : decodeURIComponent(url.slice(url.indexOf('/', at + '/api/data/'.length))); };
 // The binding store's file name prefix (lib/managed-bindings.js PREFIX): `managed-bindings.<hash>.json` in the build's workspace.
 const STORE_PREFIX = 'managed-bindings.';
@@ -491,6 +510,19 @@ function onlyRow(org, set, column, value) {
 }
 // A declared rule or flow is sent only through the workflow effect gate the command line makes for it (lifecycle-harness.js workflowGate).
 const WORKFLOW_GATE = () => ({ workflowGate: true });
+// A Custom API: protected configuration with no value to bind, so the build is given no settings. Recorded, like every case above,
+// from the command line's own managed read before it moved onto the engine's app.read.
+const DECLARED_API = { uniqueName: 'contoso_Ping', binding: 'global', requestParameters: [{ uniqueName: 'In', type: 'string' }], responseProperties: [{ uniqueName: 'Out', type: 'string' }] };
+function customApiBuild(spec) {
+  const { readDeploymentBindings } = require('../../lib/configuration-artifacts.js');
+  const configurationBindings = readDeploymentBindings({}, spec);
+  assert.deepEqual(configurationBindings.errors, [], 'no settings bind the spec');
+  return { configurationBindings };
+}
+// A flow whose securityRoles name a persona: the download proves the persona from the role the build made for it and writes it.
+// Recorded, like every case above, from the command line's own managed read before it moved onto the engine's app.read.
+const DISPATCHER = { persona: 'Dispatcher', jobs: [{ name: 'Triage items', privileges: [{ entity: 'contoso_item', access: ['read', 'write'] }] }] };
+const personaSpec = () => managedSpec({ personas: [DISPATCHER], businessProcessFlows: [{ ...DECLARED_BPF, securityRoles: { personas: ['Dispatcher'] } }] });
 Object.assign(APPS, {
   'managed-views': { spec: () => managedSpec({ views: [DECLARED_VIEW], charts: [DECLARED_CHART] }), prepare: () => {} },
   'managed-form': { spec: () => managedSpec({ forms: [DECLARED_FORM] }), seededRandom: true, prepare: () => {} },
@@ -499,6 +531,8 @@ Object.assign(APPS, {
   'managed-rule': { spec: () => managedSpec({ businessRules: [DECLARED_RULE] }), workflows: true, buildOptions: WORKFLOW_GATE, prepare: () => {} },
   'managed-bpf': { spec: () => managedSpec({ businessProcessFlows: [DECLARED_BPF] }), workflows: true, buildOptions: WORKFLOW_GATE, prepare: () => {} },
   'managed-configuration': { spec: configuredSpec, orgOptions: { configuration: true }, buildOptions: configurationBuild, prepare: () => {} },
+  'managed-custom-api': { spec: () => managedSpec({ configurationIdentity: 'stable-v1', customApis: [DECLARED_API] }), orgOptions: { configuration: true }, buildOptions: customApiBuild, prepare: () => {} },
+  'managed-persona': { spec: personaSpec, workflows: true, backingTables: true, buildOptions: WORKFLOW_GATE, prepare: () => {} },
 });
 const MANAGED = ['--include-managed', '--managed-manifest', '<store>'];
 // The fragments file's name carries the time and random digits (lib/managed-fragments.js): this pins both in the command line's process.
@@ -509,6 +543,16 @@ add('managed-dashboard', { app: 'managed-dashboard', managed: {}, extra: MANAGED
 add('managed-rule', { app: 'managed-rule', managed: {}, extra: MANAGED });
 add('managed-bpf', { app: 'managed-bpf', managed: {}, extra: MANAGED });
 add('managed-configuration', { app: 'managed-configuration', managed: {}, extra: MANAGED });
+add('managed-custom-api', { app: 'managed-custom-api', managed: {}, extra: MANAGED });
+add('managed-persona', { app: 'managed-persona', managed: {}, extra: MANAGED });
+// A maker gave the persona's role a privilege no table carries (prvExportToExcel is one): the download names it, from the
+// `privileges` table, in why the persona is left out, and still writes the rest. Recorded from the command line's own managed read.
+const EXPORT_PRIVILEGE = '7a1c0e55-0000-4000-8000-00000000e0e1';
+add('managed-persona-refused', { app: 'managed-persona', managed: {}, extra: MANAGED, preloads: [FRAGMENTS_NAME], environment: (org) => {
+  const role = onlyRow(org, 'roles', 'name', 'Dispatcher');
+  org.seedRow('privileges', { privilegeid: EXPORT_PRIVILEGE, name: 'prvExportToExcel', accessright: 0, canbebasic: false, canbelocal: false, canbedeep: false, canbeglobal: true });
+  org.seedRow('roleprivilegescollection', { roleid: role.id, privilegeid: EXPORT_PRIVILEGE, privilegedepthmask: 8 });
+} });
 // Stale and omitted: a maker's edit after the build, so a fresh read no longer shows what the last proof saw.
 add('managed-stale-view', { app: 'managed-views', managed: {}, extra: MANAGED, environment: (org) => {
   const view = onlyRow(org, 'savedqueries', 'name', 'Items');
