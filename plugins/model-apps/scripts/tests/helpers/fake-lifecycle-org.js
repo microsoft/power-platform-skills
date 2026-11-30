@@ -1073,14 +1073,15 @@ function createLifecycleOrg(options = {}) {
   // Actions and functions (unbound and bound). Each answers as the platform does; null when the path is not one.
   // An action or function takes the parameters in its body or its path, never a query option — but for the ones that read rows
   // (RetrieveUnpublished*: the options of a read) and RetrieveFilteredForms (its `@e`, `@t`, `@u` parameter aliases).
-  const ACTIONS = /^\/(WhoAmI(?:\(\))?|RetrieveProvisionedLanguages\(\)|RetrieveAvailableLanguages\(\)|PublishXml|PublishAllXml|AddSolutionComponent|AddAppComponents|RemoveAppComponents|InsertStatusValue|InsertOptionValue|SaveSettingValue|RetrieveSetting\(.*\)|\$batch|[A-Za-z_]\w*\([^)]+\)\/Microsoft\.Dynamics\.CRM\.(AddPrivilegesRole|ReplacePrivilegesRole)|[A-Za-z_]\w*\/Microsoft\.Dynamics\.CRM\.CreateMultiple)$/;
+  const ACTIONS = /^\/(WhoAmI(?:\(\))?|RetrieveProvisionedLanguages(?:\(\))?|RetrieveAvailableLanguages(?:\(\))?|PublishXml|PublishAllXml|AddSolutionComponent|AddAppComponents|RemoveAppComponents|InsertStatusValue|InsertOptionValue|SaveSettingValue|RetrieveSetting\(.*\)|\$batch|[A-Za-z_]\w*\([^)]+\)\/Microsoft\.Dynamics\.CRM\.(AddPrivilegesRole|ReplacePrivilegesRole)|[A-Za-z_]\w*\/Microsoft\.Dynamics\.CRM\.CreateMultiple)$/;
   async function actions(method, p, query, body, headers, where) {
     if (ACTIONS.test(p)) noQuery(query, p);
-    // WhoAmI is a function, so `/WhoAmI()` is its call; Dataverse answers `/WhoAmI` alike.
+    // WhoAmI is a function, so `/WhoAmI()` is its call; Dataverse answers `/WhoAmI` alike, and so every parameterless function here
+    // (the plugin's own reads send the bare name, the SDK the call).
     // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/whoami
     if (method === 'GET' && (p === '/WhoAmI' || p === '/WhoAmI()')) return json(200, { UserId: IDS.user, BusinessUnitId: IDS.businessUnit, OrganizationId: IDS.organization });
-    if (method === 'GET' && p === '/RetrieveProvisionedLanguages()') return json(200, { RetrieveProvisionedLanguages: pageServer.languages.provisioned });
-    if (method === 'GET' && p === '/RetrieveAvailableLanguages()') return json(200, { LocaleIds: pageServer.languages.available });
+    if (method === 'GET' && /^\/RetrieveProvisionedLanguages(\(\))?$/.test(p)) return json(200, { RetrieveProvisionedLanguages: pageServer.languages.provisioned });
+    if (method === 'GET' && /^\/RetrieveAvailableLanguages(\(\))?$/.test(p)) return json(200, { LocaleIds: pageServer.languages.available });
     if (method === 'POST' && p === '/PublishXml') {
       publishXml(body.ParameterXml);
       await pageServer.receive('POST', `${PAGE_API}/PublishXml`, body, { headers }, false, {});

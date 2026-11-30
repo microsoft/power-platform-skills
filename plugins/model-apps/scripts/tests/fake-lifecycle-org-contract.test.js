@@ -642,13 +642,13 @@ test('a change set of guarded DELETEs: one stale part answers 412 alone and roll
     tokens[appactionid] = answered(await send(org, 'GET', `/appactions(${appactionid})?$select=appactionid`))['@odata.etag'];
   }
   const changeSet = (tokenOf) => [
-    '--batch_u2', 'Content-Type: multipart/mixed;boundary=changeset_u2', '',
-    ...ids.flatMap((id, i) => ['--changeset_u2', 'Content-Type: application/http', 'Content-Transfer-Encoding: binary', `Content-ID: ${i + 1}`, '',
+    '--batch_del', 'Content-Type: multipart/mixed;boundary=changeset_del', '',
+    ...ids.flatMap((id, i) => ['--changeset_del', 'Content-Type: application/http', 'Content-Transfer-Encoding: binary', `Content-ID: ${i + 1}`, '',
       `DELETE ${org.API}/appactions(${id}) HTTP/1.1`, `If-Match: ${tokenOf(id)}`, '', '']),
-    '--changeset_u2--', '--batch_u2--', '',
+    '--changeset_del--', '--batch_del--', '',
   ].join('\r\n');
   const post = async (text) => {
-    const res = await org.request({ url: `${org.API}/$batch`, method: 'POST', headers: { 'Content-Type': 'multipart/mixed;boundary=batch_u2' }, body: text });
+    const res = await org.request({ url: `${org.API}/$batch`, method: 'POST', headers: { 'Content-Type': 'multipart/mixed;boundary=batch_del' }, body: text });
     assert.deepEqual(org.unexpected, []);
     return [...String(res.body).matchAll(/Content-ID: (\d+)\r\n\r\nHTTP\/1\.1 (\d{3})/g)].map((m) => [m[1], Number(m[2])]);
   };
@@ -685,6 +685,171 @@ test('a page DELETE\'s If-Match: a stale token is refused 412 and deletes nothin
     assert.equal((await send(page.org, 'DELETE', `/uxagentprojects(${PAGE})`, undefined, { 'If-Match': page[which] })).status, 204, which);
     assert.equal((await send(page.org, 'GET', `/uxagentprojects(${PAGE})?$select=uxagentprojectid`, undefined, draft)).status, 404);
   }
+});
+
+// HTTP header names are case-insensitive (RFC 9110 §5.1), and Node hands a server every name lower-cased: the page tables read
+// `if-match` and `mscrm.includeunpublished` as they read `If-Match` and `MSCRM.IncludeUnpublished`.
+// See: https://www.rfc-editor.org/rfc/rfc9110#section-5.1
+test('the page tables read request headers whatever their case: a lower-case if-match is checked, a lower-case include-unpublished shows the draft', async () => {
+  const PAGE = '33333333-0000-4000-8000-000000000062';
+  const org = await empty();
+  assert.equal((await send(org, 'POST', '/uxagentprojects', { uxagentprojectid: PAGE, name: 'Overview' })).status, 204);
+  const first = answered(await send(org, 'GET', `/uxagentprojects(${PAGE})?$select=uxagentprojectid,name`, undefined, { 'mscrm.includeunpublished': 'true' }))['@odata.etag'];
+  assert.equal((await send(org, 'PATCH', `/uxagentprojects(${PAGE})`, { name: 'Overview (edited)' }, { 'if-match': '*' })).status, 204, 'a lower-case if-match: * updates');
+  const stale = await send(org, 'DELETE', `/uxagentprojects(${PAGE})`, undefined, { 'if-match': first });
+  assert.equal(stale.status, 412, JSON.stringify(stale.body));
+  const current = answered(await send(org, 'GET', `/uxagentprojects(${PAGE})?$select=uxagentprojectid,name`, undefined, { 'MSCRM.IncludeUnpublished': 'true' }));
+  assert.equal(current.name, 'Overview (edited)', 'nothing was deleted');
+  assert.equal((await send(org, 'DELETE', `/uxagentprojects(${PAGE})`, undefined, { 'if-match': current['@odata.etag'] })).status, 204);
+});
+
+// A function without parameters is called as `/WhoAmI()` and answered alike as `/WhoAmI` (the plugin's own reads send the bare name,
+// the SDK the call): each test organisation answers both spellings with the same answer.
+// See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/use-web-api-functions
+test('function routes: each test organisation answers a parameterless function with and without its parentheses alike', async () => {
+  const org = await empty();
+  for (const name of ['WhoAmI', 'RetrieveProvisionedLanguages', 'RetrieveAvailableLanguages']) {
+    assert.deepEqual(answered(await send(org, 'GET', `/${name}`)), answered(await send(org, 'GET', `/${name}()`)), name);
+  }
+
+  const { answeredHere } = require('./helpers/route-oracle-org.js');
+  for (const spelling of ['/RetrieveProvisionedLanguages', '/RetrieveProvisionedLanguages()']) {
+    const here = answeredHere({ method: 'GET', path: spelling }, { provisionedLanguages: [1033, 3082] });
+    assert.deepEqual(here && JSON.parse(here.body).RetrieveProvisionedLanguages, [1033, 3082], `the route oracle's ${spelling}`);
+  }
+  const { answers } = require('./helpers/dashboard-lost-create.js');
+  for (const spelling of ['RetrieveProvisionedLanguages', 'RetrieveProvisionedLanguages()']) {
+    const answer = await answers(null)({ method: 'GET', url: `https://contoso.crm.dynamics.com/api/data/v9.0/${spelling}` }, '', 'engine');
+    assert.ok(answer, `the lost-create run's ${spelling}`);
+  }
+
+  const { createDataFixOrg, ORIGIN } = require('./helpers/data-fix-org.js');
+  const fix = createDataFixOrg();
+  const who = await Promise.all(['WhoAmI', 'WhoAmI()'].map((name) => fix.request({ url: `${ORIGIN}/api/data/v9.2/${name}`, method: 'GET' })));
+  assert.deepEqual(who.map((res) => res.statusCode), [200, 200], 'the data-fix organisation');
+  assert.equal(who[0].body, who[1].body);
+
+  const { createConfigOrg } = require('./helpers/fake-config-org.js');
+  const config = createConfigOrg({ languages: [1033, 1036] });
+  for (const name of ['WhoAmI', 'RetrieveProvisionedLanguages']) {
+    const res = await Promise.all([name, `${name}()`].map((spelling) => config.request({ url: `https://contoso.crm.dynamics.com/api/data/v9.2/${spelling}`, method: 'GET', headers: {} })));
+    assert.deepEqual(res.map((r) => r.statusCode), [200, 200], `the configuration organisation's ${name}`);
+  }
+
+  const { FakeGenPageServer, API } = require('./helpers/fake-genpage-server.js');
+  const pages = new FakeGenPageServer();
+  pages.languages = { base: 1033, provisioned: [1033, 1025], available: [1033, 1025] };
+  for (const name of ['RetrieveProvisionedLanguages', 'RetrieveAvailableLanguages']) {
+    const res = await Promise.all([name, `${name}()`].map((spelling) => pages.http().get(`${API}/${spelling}`)));
+    assert.deepEqual(res.map((r) => r.status), [200, 200], `the page tables' ${name}`);
+    assert.deepEqual(res[0].body, res[1].body);
+  }
+
+  // The list-languages preload replaces the client's factory for the process it loads in; it is put back once read.
+  const client = require('../lib/sdk-http-client.js');
+  const factory = client.createAzHttpClient;
+  const previous = process.env.FAKE_ORG_LANGUAGES;
+  process.env.FAKE_ORG_LANGUAGES = JSON.stringify({ base: 1033, provisioned: [1033, 1025], available: [1033, 1025] });
+  try {
+    require('./helpers/fake-org-languages-preload.js');
+    const fake = client.createAzHttpClient();
+    for (const name of ['RetrieveProvisionedLanguages', 'RetrieveAvailableLanguages']) {
+      const res = await Promise.all([name, `${name}()`].map((spelling) => fake.get(`https://contoso.crm.dynamics.com/api/data/v9.2/${spelling}`)));
+      assert.deepEqual(res[0], res[1], `the list-languages preload's ${name}`);
+    }
+  } finally {
+    client.createAzHttpClient = factory;
+    if (previous === undefined) delete process.env.FAKE_ORG_LANGUAGES; else process.env.FAKE_ORG_LANGUAGES = previous;
+  }
+});
+
+// A change set is all or nothing: a page DELETE before a part that fails is rolled back with the rest — the published copy a plain
+// read is served included — and the failing part's answer carries the service's error, as a part's answer does.
+// See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/execute-batch-operations-using-web-api#change-sets
+test('a page change set that fails rolls back a page DELETE, its published copy too, and the failed part carries its error', async () => {
+  const { FakeGenPageServer, API } = require('./helpers/fake-genpage-server.js');
+  const PAGE = '33333333-0000-4000-8000-000000000063';
+  const server = new FakeGenPageServer();
+  server.seedPage(PAGE, { name: 'Overview' });
+  assert.equal((await server.http().post(`${API}/PublishXml`, { ParameterXml: `<uxagentproject>${PAGE}</uxagentproject>` })).status, 204);
+  const missing = '33333333-0000-4000-8000-0000000000ff';
+  const body = [
+    '--batch_del', 'Content-Type: multipart/mixed;boundary=changeset_del', '',
+    '--changeset_del', 'Content-Type: application/http', 'Content-Transfer-Encoding: binary', 'Content-ID: 1', '',
+    `DELETE ${API}/uxagentprojects(${PAGE}) HTTP/1.1`, 'If-Match: *', '', '',
+    '--changeset_del', 'Content-Type: application/http', 'Content-Transfer-Encoding: binary', 'Content-ID: 2', '',
+    `PATCH ${API}/uxagentprojectfiles(${missing}) HTTP/1.1`, 'Content-Type: application/json', 'If-Match: *', '', '{"filename":"x"}', '',
+    '--changeset_del--', '--batch_del--', '',
+  ].join('\r\n');
+  const res = await server.http().postRaw(`${API}/$batch`, body);
+  assert.match(String(res.body), /Content-ID: 2\r\n\r\nHTTP\/1\.1 404 [^\r]*\r\n[\s\S]*Does Not Exist/, 'the failed part, with its error');
+  assert.equal((await server.http().get(`${API}/uxagentprojects(${PAGE})?$select=uxagentprojectid,name`)).status, 200, 'the published copy is still served');
+  assert.equal((await server.http().get(`${API}/uxagentprojects(${PAGE})?$select=uxagentprojectid,name`, { headers: { 'MSCRM.IncludeUnpublished': 'true' } })).status, 200, 'and the draft');
+});
+
+// The other test organisations that serve a DELETE apply the same rule: a token the row no longer holds is refused 412 and nothing is
+// deleted; the current token, `*`, or no header deletes.
+test('a DELETE\'s If-Match on the managed wire, the workflow wire and the apps organisation: a stale token is refused 412 and deletes nothing', async () => {
+  const STALE = 412;
+  const { createManagedWire, ORIGIN: MANAGED } = require('./helpers/managed-wire.js');
+  const FORM = '33333333-0000-4000-8000-000000000071';
+  const managed = async () => {
+    const wire = createManagedWire();
+    const call = (method, where, headers = {}, body) => wire.request({ url: `${MANAGED}/api/data/v9.2/${where}`, method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    assert.equal((await call('POST', 'systemforms', {}, { formid: FORM, name: 'Main', type: 2, objecttypecode: 'account', formxml: '<form/>' })).statusCode, 204);
+    const first = (await call('GET', `systemforms(${FORM})/Microsoft.Dynamics.CRM.RetrieveUnpublished()`)).headers.etag;
+    assert.equal((await call('PATCH', `systemforms(${FORM})`, { 'If-Match': first }, { formxml: '<form><tabs/></form>' })).statusCode, 204);
+    // The publish of the pending edit moves both layers to one new token, so the create's is held by neither.
+    assert.equal((await call('POST', 'PublishXml', {}, { ParameterXml: '<importexportxml><entities><entity>account</entity></entities></importexportxml>' })).statusCode, 204);
+    const saved = (await call('GET', `systemforms(${FORM})/Microsoft.Dynamics.CRM.RetrieveUnpublished()`)).headers.etag;
+    assert.notEqual(saved, first);
+    return { wire, call, first, saved };
+  };
+  const m = await managed();
+  assert.equal((await m.call('DELETE', `systemforms(${FORM})`, { 'if-match': m.first })).statusCode, STALE, 'the managed wire refuses a stale token');
+  assert.ok(m.wire.saved.has(FORM), 'and keeps the form');
+  assert.equal((await m.call('DELETE', `systemforms(${FORM})`, { 'If-Match': m.saved })).statusCode, 204);
+  assert.ok(!m.wire.saved.has(FORM));
+
+  const { createWorkflowWire, ORIGIN: FLOWS } = require('./helpers/workflow-wire.js');
+  const FLOW = '33333333-0000-4000-8000-000000000072';
+  const flows = createWorkflowWire();
+  const flow = (method, where, headers = {}, body) => flows.request({ url: `${FLOWS}/api/data/v9.2/${where}`, method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  assert.equal((await flow('POST', 'workflows', {}, { workflowid: FLOW, name: 'Flow', category: 4 })).statusCode, 201);
+  assert.equal((await flow('PATCH', `workflows(${FLOW})`, { 'If-Match': 'W/"1"' }, { name: 'Flow (renamed)' })).statusCode, 204);
+  assert.equal((await flow('DELETE', `workflows(${FLOW})`, { 'if-match': 'W/"1"' })).statusCode, STALE, 'the workflow wire refuses a stale token');
+  assert.equal((await flow('GET', `workflows(${FLOW})`)).statusCode, 200, 'and keeps the row');
+  assert.equal((await flow('DELETE', `workflows(${FLOW})`, { 'If-Match': 'W/"2"' })).statusCode, 204);
+
+  const { createFakeAppsOrg } = require('./helpers/fake-apps-org.js');
+  const APP = '33333333-0000-4000-8000-000000000073';
+  const SITEMAP = '33333333-0000-4000-8000-000000000074';
+  const appsOrg = () => {
+    const apps = createFakeAppsOrg();
+    const call = (method, where, headers = {}, body) => apps.request({ url: `${apps.origin}/api/data/v9.0${where}`, method, headers: { 'Content-Type': 'application/json', ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
+    return { apps, call };
+  };
+  const a = appsOrg();
+  assert.equal((await a.call('POST', '/appmodules', {}, { appmoduleid: APP, name: 'Sales', uniquename: 'contoso_sales' })).statusCode, 204);
+  assert.equal((await a.call('POST', '/sitemaps', {}, { sitemapid: SITEMAP, sitemapnameunique: 'contoso_sales', sitemapname: 'Sales', sitemapxml: '<SiteMap/>' })).statusCode, 201);
+  assert.equal((await a.call('DELETE', `/appmodules(${APP})`, { 'if-match': 'W/"1"' })).statusCode, STALE, 'the apps organisation refuses a stale token');
+  assert.equal(a.apps.state.apps.length, 1, 'and keeps the app');
+  const changeSet = (sitemapToken) => [
+    '--batch_del', 'Content-Type: multipart/mixed;boundary=changeset_del', '',
+    '--changeset_del', 'Content-Type: application/http', 'Content-Transfer-Encoding: binary', 'Content-ID: 1', '',
+    `DELETE ${a.apps.origin}/api/data/v9.0/appmodules(${APP}) HTTP/1.1`, 'If-Match: *', '', '',
+    '--changeset_del', 'Content-Type: application/http', 'Content-Transfer-Encoding: binary', 'Content-ID: 2', '',
+    `DELETE ${a.apps.origin}/api/data/v9.0/sitemaps(${SITEMAP}) HTTP/1.1`, `If-Match: ${sitemapToken}`, '', '',
+    '--changeset_del--', '--batch_del--', '',
+  ].join('\r\n');
+  const batch = (text) => a.apps.request({ url: `${a.apps.origin}/api/data/v9.0/$batch`, method: 'POST', headers: { 'Content-Type': 'multipart/mixed;boundary=batch_del' }, body: text });
+  const refused = await batch(changeSet('W/"1"'));
+  assert.match(String(refused.body), /Content-ID: 2\r\n\r\nHTTP\/1\.1 412/, 'a change set with a stale part answers that part 412');
+  assert.deepEqual([a.apps.state.apps.length, a.apps.state.sitemaps.length], [1, 1], 'and deletes nothing');
+  const sitemapToken = (await a.call('GET', `/sitemaps(${SITEMAP})`)).headers.etag;
+  await batch(changeSet(sitemapToken));
+  assert.deepEqual([a.apps.state.apps.length, a.apps.state.sitemaps.length], [0, 0], 'current tokens delete both');
+  assert.deepEqual(a.apps.unexpected, []);
 });
 
 test('form layers, older model (formCreateUnpublished): a create publishes nothing and an app publish leaves a held form alone', async () => {

@@ -44,6 +44,10 @@ const API = `${INSTANCE}/api/data/v9.0`;
 const GUID = '([0-9a-fA-F-]{36})';
 
 const json = (status, body, headers = {}) => ({ status, headers, body });
+// A request header by name, whatever its case: HTTP header names are case-insensitive (RFC 9110 §5.1), and Node hands a server every
+// name lower-cased, while the SDK writes `If-Match` and a change-set part carries whatever its writer typed.
+// See: https://www.rfc-editor.org/rfc/rfc9110#section-5.1
+const headerOf = (headers, name) => (Object.entries(headers || {}).find(([key]) => key.toLowerCase() === name.toLowerCase()) || [])[1];
 
 // Two contents are the same when both are absent or hold the same bytes.
 const sameBytes = (a, b) => (a === undefined || b === undefined ? a === b : Buffer.from(a).equals(Buffer.from(b)));
@@ -75,8 +79,8 @@ function batchEnvelope(parts) {
     // The headers a part carries of its own — a refused part's `Retry-After` — come before the OData version, as a service writes them.
     ...Object.entries(part.headers || {}).map(([name, value]) => `${name}: ${value}`),
     'OData-Version: 4.0',
-    '',
-    '',
+    // A failed part carries the service's error body, `{ "error": { "code": "0x…", "message": "…" } }`; a success carries none.
+    ...(part.body === undefined ? ['', ''] : ['Content-Type: application/json; odata.metadata=minimal', '', JSON.stringify(part.body), '']),
   ].join('\r\n'));
   return `--${outer}\r\nContent-Type: multipart/mixed; boundary=${inner}\r\n\r\n${rendered.join('')}--${inner}--\r\n--${outer}--\r\n`;
 }
@@ -321,6 +325,10 @@ class FakeGenPageServer {
     if (!boundary) return Promise.resolve(json(400, { error: { message: 'no change set' } }));
     const parts = body.split(`--${boundary}`).slice(1);
     const staged = cloneState(this.state);
+    // The published copies are kept beside the state, not in it. A part's DELETE or publish replaces an entry, never changes one in
+    // place, so what a rollback restores is the entry each part replaced — not a copy of the whole map, which would also undo what a
+    // concurrent writer (`afterRequest`) published meanwhile.
+    const undo = new Map();
     const statuses = [];
     this.batchStamp = this.now();
     try {
@@ -340,18 +348,24 @@ class FakeGenPageServer {
           headers[line.slice(0, colon).trim()] = line.slice(colon + 1).trim();
         }
         const path = target.startsWith(API) ? decodeURI(target.slice(API.length)) : target;
-        const contentType = headers['Content-Type'] || '';
+        const contentType = headerOf(headers, 'Content-Type') || '';
         const opBody = rawBody === '' ? undefined : contentType.startsWith('application/json') ? JSON.parse(rawBody) : Buffer.from(rawBody, 'utf8');
         const request = { method, path, headers, body: opBody, batched: true };
         this.requests.push(request);
         const injected = this.failOn ? this.failOn(method, path, true, headers) : undefined;
         // A status, or `{ status, headers }` for a refused part that carries headers of its own (a throttle's `Retry-After`).
         const failed = injected === undefined ? undefined : typeof injected === 'object' ? injected : { status: injected };
+        const before = new Map(this.publishedPages);
         const response = failed ? json(failed.status) : this.execute(staged, request, {});
+        for (const id of new Set([...before.keys(), ...this.publishedPages.keys()])) {
+          if (before.get(id) !== this.publishedPages.get(id) && !undo.has(id)) undo.set(id, before.get(id));
+        }
         if (this.afterRequest) this.afterRequest(request);
         if (response.status < 200 || response.status >= 300) {
-          // Rolled back: nothing is committed, and only the failing part is reported.
-          return Promise.resolve(json(200, batchEnvelope([{ contentId, status: response.status, headers: failed && failed.headers }])));
+          // Rolled back: nothing is committed — the published copies a part touched included — and only the failing part is
+          // reported, with the error it answered.
+          for (const [id, entry] of undo) if (entry === undefined) this.publishedPages.delete(id); else this.publishedPages.set(id, entry);
+          return Promise.resolve(json(200, batchEnvelope([{ contentId, status: response.status, headers: failed && failed.headers, body: response.body }])));
         }
         statuses.push({ contentId, status: response.status });
       }
@@ -366,8 +380,8 @@ class FakeGenPageServer {
 
   execute(state, request, transport) {
     const { method, path, headers, body } = request;
-    const unpublishedVisible = headers['MSCRM.IncludeUnpublished'] === 'true';
-    const ifMatch = headers['If-Match'];
+    const unpublishedVisible = headerOf(headers, 'MSCRM.IncludeUnpublished') === 'true';
+    const ifMatch = headerOf(headers, 'If-Match');
     const updateGate = () => (ifMatch === undefined
       ? json(412, { error: { code: '0x80040333', message: 'A record with matching key values already exists.' } })
       : ifMatch !== '*' ? json(400, { error: { code: '0x80040216', message: 'The retrieval of version numbers failed.' } }) : undefined);
@@ -375,8 +389,8 @@ class FakeGenPageServer {
       const entityDefinition = /^\/EntityDefinitions\(LogicalName='([^']+)'\)/.exec(path);
       if (entityDefinition) return this.entityDefinitions(entityDefinition[1], path.slice(entityDefinition[0].length).split('?')[0]);
       if (path === '/organizations?$select=languagecode') return json(200, { value: [{ languagecode: this.languages.base }] });
-      if (path === '/RetrieveProvisionedLanguages()') return json(200, { RetrieveProvisionedLanguages: this.languages.provisioned });
-      if (path === '/RetrieveAvailableLanguages()') return json(200, { LocaleIds: this.languages.available });
+      if (/^\/RetrieveProvisionedLanguages(\(\))?$/.test(path)) return json(200, { RetrieveProvisionedLanguages: this.languages.provisioned });
+      if (/^\/RetrieveAvailableLanguages(\(\))?$/.test(path)) return json(200, { LocaleIds: this.languages.available });
       // A draft is invisible without the header; a PUBLISHED page is served as it was last published.
       const projectRead = new RegExp(`^/uxagentprojects\\(${GUID}\\)`).exec(path);
       if (projectRead) {
@@ -477,7 +491,7 @@ class FakeGenPageServer {
       // The content endpoint ignores If-Match (measured: a stale token was accepted). A BRAND check, not `instanceof`.
       const bytes = ArrayBuffer.isView(body) ? new Uint8Array(body.buffer, body.byteOffset, body.byteLength).slice() : Buffer.from(String(body === undefined ? '' : body), 'utf8');
       file.content = this.mangleContent ? this.mangleContent(bytes) : bytes;
-      file.contentName = headers['x-ms-file-name'];
+      file.contentName = headerOf(headers, 'x-ms-file-name');
       file.etag = this.nextEtag();
       // MEASURED: a draft-only write of a file's content moves its versionnumber — in the plain (published-layer) read as well as in the unpublished one.
       file.version = this.nextVersion();
