@@ -474,6 +474,7 @@
       "scripts/lib/declared-form-io.js": 6,
       "scripts/lib/declared-rule-io.js": 6,
       "scripts/lib/declared-view-io.js": 6,
+      "scripts/lib/default-view-holds.js": 2,
       "scripts/lib/deferred-workflow-gate.js": 1,
       "scripts/lib/deployed-baseline.js": 2,
       "scripts/lib/detect-browser.js": 3,

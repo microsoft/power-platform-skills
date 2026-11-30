@@ -25,6 +25,8 @@ const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 const test = require('node:test');
 const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const { mapLimit } = require('../../engine/support/map-limit.js');
 const { makeRunner } = require('../lib/entity-provision.js');
 const { pushFactsOf } = require('../../engine/support/push-facts.js');
@@ -364,7 +366,7 @@ const pendingOf = (logical) => ({ updated: [`defview-${logical}`], results: [], 
 // One build attempt over `real` (cnt_task's enrichment; null: a mock one that saves) and the invocation's barrier: its halt, or none,
 // and every publish it sent.
 // `publish: false` is the build without --publish (the SDK publishes the enrichment itself); `tweak(sdk)` changes the mock first.
-async function buildAttempt(real, barrier, { publish = true, tweak } = {}) {
+async function buildAttempt(real, barrier, { publish = true, tweak, place } = {}) {
   const { sdk, calls } = makeSimpleMockSdk();
   const query = sdk.queryRecords;
   sdk.queryRecords = async (entity, ...rest) => (entity === 'systemform' ? [] : query(entity, ...rest));
@@ -379,7 +381,7 @@ async function buildAttempt(real, barrier, { publish = true, tweak } = {}) {
   if (tweak) tweak(sdk);
   const published = () => calls.filter((c) => c[0] === 'publish').map((c) => c[1]);
   try {
-    await runSdkBuild(buildSpec(), { sdk, apply: true, publish, publicationBarrier: barrier, warn: () => {} });
+    await runSdkBuild(buildSpec(), { sdk, apply: true, publish, publicationBarrier: barrier, warn: () => {}, ...place });
     return { published: published() };
   } catch (halt) {
     return { halt, published: published() };
@@ -438,6 +440,31 @@ for (const c of ENRICH_CASES) {
     assert.deepEqual(retry.published.filter((p) => /cnt_task|^app /.test(p)), [], 'nothing of the held table is published');
   });
 }
+
+// The hold outlives the invocation (lib/default-view-holds.js): a NEW build of the same workspace — a new barrier, as a new CLI run
+// has — loads it, so the held table is neither enriched nor published again. Today's bundle holds nothing, so it records nothing.
+S.both('build enrichment: deliberate change — a held table stays held for the next invocation of the same workspace', async (bundle, which) => {
+  const workspaceDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dv-hold-'));
+  try {
+    const place = { workspaceDir, env: H.ORIGIN };
+    const { sdk } = await enrichOver(bundle, ENRICH_CASES[0]);
+    const first = await buildAttempt(sdk, createPublicationBarrier(), { place });
+    assert.ok(first.halt, 'the first invocation stops at the view');
+    const file = path.join(workspaceDir, 'default-view-holds.json');
+    assert.equal(fs.existsSync(file), which === 'trial');
+    if (which !== 'trial') return;
+    let enriched = 0;
+    const second = await buildAttempt(null, createPublicationBarrier(), { place, tweak: (mock) => {
+      markTypedOutcomes(mock, true);
+      const enrich = mock.enrichDefaultViews;
+      mock.enrichDefaultViews = async (logical, ...rest) => { if (logical === 'cnt_task') enriched += 1; return enrich(logical, ...rest); };
+    } });
+    assert.equal(enriched, 0, 'the held table is not enriched again');
+    assert.deepEqual(second.published.filter((p) => /cnt_task|^app /.test(p)), [], 'nothing of the held table is published');
+  } finally {
+    fs.rmSync(workspaceDir, { recursive: true, force: true });
+  }
+});
 
 // The teardown resets the built-in default views of each table before its relationships are deleted, and pays the publish each reset
 // owes once (engine/teardown/reset-publishes.js). cnt_child2's reset is the REAL bundle's.

@@ -24,10 +24,17 @@ const { partialEnrichment } = require('./default-view-enrichment.js');
 // (lib/publication-barrier.js) and is read back from it (withheld()): an engine module keeps no table of its own between callers.
 const holdLabel = (logical) => `the default-view enrichment of ${logical} (`;
 
-function holdUnsettled(barrier, logical, record) {
+function holdDefaultViews(barrier, logical, ids) {
+  if (ids.length) barrier.block(logical, `${holdLabel(logical)}view ${ids.join(', ')} may hold a write the workspace did not record — fetch it with overwrite and review it, then remove its entry from the workspace's default-view-holds.json)`);
+}
+
+// The hold is also kept beyond the invocation, through the `holds` port (lib/default-view-holds.js: the workspace's record, which the next
+// build loads into its barrier and the next teardown stops on); blocked first, so a record that cannot be written still holds this invocation.
+function holdUnsettled(barrier, logical, record, holds) {
   const ids = unsettledEnrichmentOf(record);
   if (!ids.length) return;
-  barrier.block(logical, `${holdLabel(logical)}view ${ids.join(', ')} may hold a write the workspace did not record — fetch it with overwrite and review it)`);
+  holdDefaultViews(barrier, logical, ids);
+  if (holds) holds.record(logical, ids);
 }
 
 const heldUnsettled = (barrier, logical) => barrier.withheld().some((w) => (w.blockedBy || []).some((l) => l.startsWith(holdLabel(logical))));
@@ -37,7 +44,8 @@ const heldUnsettled = (barrier, logical) => barrier.withheld().some((w) => (w.bl
  * outcomes: engine/compat/push-result.js typedOutcomesOf, which a feature module does not require), recordOwed(logical, record),
  * marked(err) (the build's stop for a default view), managed() (null unless the table is routed: its managed publication),
  * publishOne(type, id, label) (the build's table publication of one artifact), requireSuccessfulPush (lib/push-outcome.js, the build's
- * stop for a push refused by value — handed in, as an engine module takes nothing from scripts/lib) }. Answers the ids of the views it updated.
+ * stop for a push refused by value — handed in, as an engine module takes nothing from scripts/lib), holds (null, or the workspace's
+ * record of held tables: { record(logical, ids) }, typed SDK only) }. Answers the ids of the views it updated.
  */
 async function enrichTableDefaultViews(sdk, logical, cols, run) {
   const { authorViewIds, barrier, defer, typed, recordOwed, marked, managed, publishOne, requireSuccessfulPush } = run;
@@ -56,7 +64,7 @@ async function enrichTableDefaultViews(sdk, logical, cols, run) {
     return updated;
   }
   const owe = (record) => {
-    holdUnsettled(barrier, logical, record);
+    holdUnsettled(barrier, logical, record, run.holds);
     if (defer) recordOwed(logical, record);
   };
   let record;
@@ -86,4 +94,4 @@ async function enrichTableDefaultViews(sdk, logical, cols, run) {
   return record.updated;
 }
 
-module.exports = { enrichTableDefaultViews };
+module.exports = { enrichTableDefaultViews, holdDefaultViews };

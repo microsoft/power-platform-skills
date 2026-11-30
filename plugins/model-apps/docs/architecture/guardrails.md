@@ -1089,8 +1089,11 @@ the attempt's error is chosen, so neither the halt's settle nor a later attempt 
 views' enrichment is deferred and inspected on every route of an SDK that answers typed outcomes
 (`engine/features/views/default-view-enrich-step.js`) — a table held for a view that may hold an unrecorded write is not enriched
 again by the invocation, and the teardown's own reset of such a view stops the run, not ok, before any relationship
-delete (cause `write-unrecorded`). That hold lasts for the invocation (its barrier): a new invocation is not held by
-it and enriches the table again.
+delete (cause `write-unrecorded`). The hold outlives the invocation: an applied build also writes it to the workspace
+(`scripts/lib/default-view-holds.js`, `default-view-holds.json`, keyed by the environment's origin fingerprint), every
+later build of that workspace loads it into its barrier before its first phase, and a later teardown stops, not ok, before
+its first step. It is released by hand, as a page verdict is: fetch the view with overwrite, review it, then remove its
+entry.
 
 These are not one consumer's gaps. A final outcome has to veto the whole attempt: the limiter's other workers, the
 outer retry, publish, clean-up and a restart. That is built once at the run level, on the write composition root.

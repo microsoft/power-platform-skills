@@ -1,0 +1,81 @@
+'use strict';
+// The default-view hold outlives the invocation (lib/default-view-holds.js): a table whose enrichment left a view that may hold an
+// unrecorded write is held in the workspace, so a LATER build neither enriches it again nor publishes it, and a later teardown stops,
+// not ok, before it resets or deletes anything. Each invocation below gets a fresh barrier, as a new CLI run does.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { enrichTableDefaultViews } = require('../../engine/features/views/default-view-enrich-step.js');
+const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { defaultViewHolds, holdPersistedDefaultViews, readDefaultViewHolds } = require('../lib/default-view-holds.js');
+const { runTeardown } = require('../lib/sdk-teardown.js');
+const { markGuardedDeletes } = require('../../engine/compat/push-result.js');
+
+const ENV = 'https://contoso.crm.dynamics.com';
+const VIEW = '00000000-0000-4000-8000-0000000000a1';
+const lost = Object.defineProperty({ id: VIEW, type: 'view', saved: false }, 'pushFacts', { value: Object.freeze({ type: 'view', id: VIEW, outcome: 'unknown', resend: 'never' }) });
+
+function workspace(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dv-hold-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+function enrichRun(barrier, holds) {
+  return {
+    authorViewIds: [], barrier, defer: false, typed: true, holds, recordOwed: () => {}, marked: (e) => e, managed: null,
+    publishOne: async () => {}, requireSuccessfulPush: () => {},
+  };
+}
+
+test('a view left unsettled holds its table in the workspace: the next invocation neither enriches nor publishes it, and another environment is not held', async (t) => {
+  const workspaceDir = workspace(t);
+  const first = createPublicationBarrier();
+  const sdk = { enrichDefaultViews: async () => ({ updated: [], results: [lost], pendingPublish: [] }) };
+  await enrichTableDefaultViews(sdk, 'account', [], enrichRun(first, defaultViewHolds({ workspaceDir, environment: ENV, apply: true })));
+  assert.deepEqual(readDefaultViewHolds(workspaceDir, ENV), { account: [VIEW] });
+
+  const second = holdPersistedDefaultViews(createPublicationBarrier(), { workspaceDir, environment: ENV });
+  let sent = 0;
+  const again = { enrichDefaultViews: async () => { sent += 1; return { updated: [], results: [], pendingPublish: [] }; } };
+  assert.deepEqual(await enrichTableDefaultViews(again, 'account', [], enrichRun(second, null)), []);
+  assert.equal(sent, 0, 'the held table is not enriched again');
+  assert.equal(second.allow('account', 'publish account'), false, 'nor published');
+  assert.match(second.withheld()[0].blockedBy[0], new RegExp(`view ${VIEW} may hold a write the workspace did not record`));
+
+  const elsewhere = holdPersistedDefaultViews(createPublicationBarrier(), { workspaceDir, environment: 'https://fabrikam.crm.dynamics.com' });
+  assert.equal(elsewhere.allow('account', 'publish account'), true);
+});
+
+test('a dry run records no hold', async (t) => {
+  const workspaceDir = workspace(t);
+  const sdk = { enrichDefaultViews: async () => ({ updated: [], results: [lost], pendingPublish: [] }) };
+  await enrichTableDefaultViews(sdk, 'account', [], enrichRun(createPublicationBarrier(), defaultViewHolds({ workspaceDir, environment: ENV, apply: false })));
+  assert.deepEqual(readDefaultViewHolds(workspaceDir, ENV), {});
+});
+
+test('a later teardown over a held workspace stops, not ok, before it resets, publishes or deletes anything', async (t) => {
+  const workspaceDir = workspace(t);
+  defaultViewHolds({ workspaceDir, environment: ENV, apply: true }).record('cnt_child', [VIEW]);
+  const calls = [];
+  const sdk = {
+    resolveArtifact: async (kind, identity) => (kind === 'solution' ? [{ id: 'sol-1', name: identity.uniqueName }] : []),
+    enrichDefaultViews: async (logical) => { calls.push(`reset ${logical}`); return { updated: [], results: [], pendingPublish: [] }; },
+    publishArtifact: async (type, id) => { calls.push(`publish ${id}`); return { type, id, shipped: true }; },
+    publishArtifacts: async (targets) => targets.map(({ type, id }) => { calls.push(`publish ${id}`); return { type, id, shipped: true }; }),
+    deleteRelationship: async (name) => { calls.push(`delete ${name}`); },
+    deleteTable: async (name) => { calls.push(`delete ${name}`); },
+    deleteSolution: async () => { calls.push('delete solution'); },
+  };
+  markGuardedDeletes(sdk, true);
+  const spec = {
+    solution: { uniqueName: 'ContosoHold', publisherPrefix: 'cnt' },
+    entities: ['cnt_parent', 'cnt_child'].map((s) => ({ schemaName: s, primaryAttribute: { schemaName: 'cnt_name' }, columns: [] })),
+    relationships: [{ type: 'OneToMany', referenced: 'cnt_parent', referencing: 'cnt_child', lookup: { schemaName: 'cnt_ParentId' } }],
+  };
+  const result = await runTeardown(spec, { apply: true, env: ENV, workspaceDir }, { sdk, emit: () => {}, warn: () => {} });
+  assert.equal(result.ok, false);
+  assert.deepEqual(result.survivors.map((r) => [r.id, r.cause]), [[VIEW, 'write-unrecorded']]);
+  assert.deepEqual(calls, [], 'nothing reset, published or deleted');
+});

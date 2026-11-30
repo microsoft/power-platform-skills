@@ -7026,8 +7026,8 @@ function createCallInputs(spec, opts, bound, barrier) {
   // Header-less client for solution lifecycle + artifact pushes (Dataverse rejects the
   // MSCRM.SolutionUniqueName header on createSolution and on savedquery/systemform/appmodule
   // creates); metadata + records keep the header-ful `sdk`. Reads (find*/fetch*) ignore the
-  // header, so either client works for discovery. A typed SDK's pushes are read at one choke point: a final outcome vetoes the run (final-outcome-veto.js).
-  const provision = ((given) => (typedOutcomesOf(given) ? require('./final-outcome-veto.js').vetoFinalPushes(given, barrier) : given))(opts.provisionSdk || sdk);
+  // header, so either client works for discovery. A typed SDK's pushes are read at one choke point: a final outcome vetoes the run (final-outcome-veto.js); its barrier first takes the workspace's default-view holds (default-view-holds.js).
+  const provision = ((given) => (typedOutcomesOf(given) ? require('./final-outcome-veto.js').vetoFinalPushes(given, barrier && require('./default-view-holds.js').holdPersistedDefaultViews(barrier, { workspaceDir: applyWorkspaceOf(opts), environment: opts.env })) : given))(opts.provisionSdk || sdk);
   const phases = opts.phases || PHASES;
   const has = (p) => phases.includes(p);
   const concurrency = opts.concurrency || 4;
@@ -7573,7 +7573,7 @@ async function defaultViewEnrichmentPhase(callInputs, attemptState) {
       const marked = (err) => { const stopped = defaultViewStop(err, logical); return createdHere ? markFreshTable(stopped, logical) : stopped; };
       // The SDK call, how its answer is read and who publishes it: engine/features/views/default-view-enrich-step.js (typed SDK: always deferred and inspected).
       await runner.run('views', `enrich default views for ${logical}`, () => enrichTableDefaultViews(provision, logical, cols, {
-        authorViewIds, barrier: owed.barrier, defer: deferDefaultViewPublish, recordOwed, marked, requireSuccessfulPush, typed: typedOutcomesOf(provision), publishOne: (type, id, label) => tablePublication.one(type, id, logical, label, { observed: 'sdk-views-phase' }),
+        authorViewIds, barrier: owed.barrier, defer: deferDefaultViewPublish, recordOwed, marked, requireSuccessfulPush, typed: typedOutcomesOf(provision), holds: typedOutcomesOf(provision) ? require('./default-view-holds.js').defaultViewHolds({ workspaceDir: applyWorkspaceOf(callInputs.opts), environment: callInputs.opts.env, apply: callInputs.apply }) : null, publishOne: (type, id, label) => tablePublication.one(type, id, logical, label, { observed: 'sdk-views-phase' }),
         managed: isRouted(logical) ? () => tablePublication.managed([logical], { phase: 'views', path: `default views of ${logical}`, observed: 'managed-views-phase' }) : null,
       }));
     }
