@@ -403,6 +403,24 @@ test('a pending record cannot be relabelled into a receipt, and a damaged one fa
   assert.ok(fs.existsSync(file), 'a record that cannot be read is never consumed');
 });
 
+// A create the SDK answered final (`resend: 'never'` in its push facts) is kept in its own pending record, so a later build reads that verdict and never sends it
+// again; any other failure leaves the record as it was. The verdict is a field of the same record (one file), and a value other than `true` is not a record.
+test('a final create outcome is kept in its pending record, which a later build reads as final; any other failure leaves the record as it was', (t) => {
+  const dir = workspace(t);
+  const sent = { name: 'Overview', sourceSha256: SRC };
+  lib().recordPagePending(dir, APP, 'overview', ID, sent.name, ENV_A, sent.sourceSha256);
+  const plain = Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' });
+  assert.equal(lib().recordPageVerdict(dir, APP, 'overview', ID, sent, ENV_A, plain), false);
+  assert.deepEqual(lib().readPendingCreations(dir, APP, ENV_A).get('overview'), [{ pageId: ID, sent: [sent] }]);
+  const final = new Error('whether creating it was applied is not known', { cause: Object.defineProperty(new Error('lost'), 'pushFacts', { value: { outcome: 'unknown', resend: 'never' } }) });
+  assert.equal(lib().recordPageVerdict(dir, APP, 'overview', ID, sent, ENV_A, final), true);
+  assert.deepEqual(lib().readPendingCreations(dir, APP, ENV_A).get('overview'), [{ pageId: ID, sent: [{ ...sent, final: true }] }]);
+  assert.equal(pendingFiles(dir).length, 1, 'the same record, not a second one');
+  const file = path.join(dir, pendingFiles(dir)[0]);
+  fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), final: 'yes' }) + '\n');
+  assert.throws(() => lib().readPendingCreations(dir, APP, ENV_A), (e) => e.message.includes(file));
+});
+
 test('an unsupported receipt version cannot be treated as an empty ownership set', (t) => {
   const dir = workspace(t);
   const record = { schemaVersion: 1, kind: 'created', appUniqueName: APP, key: 'overview', pageId: ID, name: 'Overview' };

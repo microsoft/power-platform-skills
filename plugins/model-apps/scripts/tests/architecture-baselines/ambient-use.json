@@ -57,6 +57,7 @@
       "scripts/lib/dashboard-recovery-workspace.js": 1,
       "scripts/lib/data-fix-runner.js": 1,
       "scripts/lib/dataverse-auth.js": 1,
+      "scripts/lib/default-view-holds.js": 1,
       "scripts/lib/deployed-baseline.js": 1,
       "scripts/lib/detect-browser.js": 1,
       "scripts/lib/engine-node-tokens.js": 1,

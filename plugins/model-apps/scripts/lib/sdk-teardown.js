@@ -1240,7 +1240,7 @@ async function runTeardown(spec, opts = {}, deps = {}) {
     deferPublish: canBatchResetDefaultViewPublishes(deps.sdk),
     owedByTable: new Map(),
     warnings: [],
-    warn: deps.warn,
+    warn: deps.warn, stop: guard.stop,
     flushing: false,
     barrier: opts.publicationBarrier || null,
     managedFenceError: opts.managedFenceError || null,
@@ -1252,8 +1252,8 @@ async function runTeardown(spec, opts = {}, deps = {}) {
       deferredResetPublishes.managedFenceError = error;
     }
   }
-  const holder = {};
-  let result;
+  const holder = {}; // a held default view (lib/default-view-holds.js, typed SDK only) stops the run before its first step:
+  if (opts.apply === true && guardedDeletesOf(deps.sdk)) guard.effect('read', () => require('./default-view-holds.js').stopHeldTeardown(guard, { workspaceDir: opts.workspaceDir, environment: opts.env })); let result;
   try {
     result = await runTeardownSteps(spec, opts, deps, deferredResetPublishes, guard, checked, holder);
     return result;

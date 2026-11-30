@@ -2,6 +2,17 @@
 // The bounded-concurrency map every fan-out of build, verify and download goes through.
 // Kept out of entity-provision.js so a reader that only fans out does not load the build's provisioning code.
 
+const { neverResend } = require('./push-facts.js');
+
+// Whether a later in-flight failure replaces the one chosen so far: a final one over one that is not; otherwise, with
+// `firstInOrder`, the lower index.
+function outranks(err, idx, chosen, chosenIndex, firstInOrder) {
+  const final = neverResend(err);
+  const chosenFinal = neverResend(chosen);
+  if (final !== chosenFinal) return final;
+  return firstInOrder && idx < chosenIndex;
+}
+
 // Bounded-concurrency map — parallelize independent ops without flooding Dataverse (which
 // raises SQL-deadlock risk). Preserves input order in the result.
 //
@@ -19,6 +30,12 @@
 // sequential loop over the same items would have met first — independent of response timing. Read-only
 // fan-outs whose report must not depend on which request answered first (verify, download) opt in; the
 // build's write fan-outs keep the first failure in time, which is the one that stopped the phase.
+//
+// A FINAL failure outranks both rules: a write whose outcome may stand unknown to the workspace (push-facts.js neverResend — an
+// answer lost, a save the workspace did not record) must never be sent again, so when an in-flight sibling of it fails too — a
+// first-in-time timeout, say, which runs the attempt again — the final one is reported, and the attempt ends never-retry naming
+// that write. Only an SDK that answers typed outcomes marks a failure final, and the check runs only when a SECOND failure meets a
+// first, so a fan-out of the vendored bundle reports exactly the failure it always did.
 async function mapLimit(items, limit, fn, { firstInOrder = false } = {}) {
   const out = new Array(items.length);
   let i = 0;
@@ -32,7 +49,7 @@ async function mapLimit(items, limit, fn, { firstInOrder = false } = {}) {
         out[idx] = await fn(items[idx], idx);
       } catch (err) {
         if (!failed) { failed = true; firstError = err; firstErrorIndex = idx; }
-        else if (firstInOrder && idx < firstErrorIndex) { firstError = err; firstErrorIndex = idx; }
+        else if (outranks(err, idx, firstError, firstErrorIndex, firstInOrder)) { firstError = err; firstErrorIndex = idx; }
         return;
       }
     }

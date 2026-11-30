@@ -73,11 +73,20 @@ for (const [name, hazard] of Object.entries(HAZARDS)) {
   test(`drain: after an answer, the controller waits through ${name} before it picks the next release`, async () => {
     const root = makeTempDir('schedule-replay-drain-');
     fs.writeFileSync(path.join(root, 'slow.txt'), 'x'.repeat(1 << 16));
-    let done = false;
-    hazard.start(() => { done = true; }, root);
-    await hazard.naive();
-    assert.equal(done, false, 'the naive drain would have returned before the hazard finished');
-    await new Promise((resolve) => { const wait = () => (done ? resolve() : determinism.real.setImmediate(wait)); wait(); });
+    // That a naive drain returns too early is a race for the libuv hazard: readFile's open, stat, read and close each finish on a
+    // thread, and on a loaded machine (measured: about one run in seventy, twelve suites at once) all four can be handed back inside
+    // the one turn the naive drain waits. The hazard is real if the naive drain EVER returns first, so each try waits for the hazard
+    // to finish before the next starts, and the first try that sees it still running settles the claim; for the other two the first
+    // try always does. No try is bounded by time.
+    let early = false;
+    for (let attempt = 0; attempt < 20 && !early; attempt += 1) {
+      let done = false;
+      hazard.start(() => { done = true; }, root);
+      await hazard.naive();
+      early = !done;
+      await new Promise((resolve) => { const wait = () => (done ? resolve() : determinism.real.setImmediate(wait)); wait(); });
+    }
+    assert.equal(early, true, 'the naive drain would have returned before the hazard finished');
 
     const seen = [];
     const choose = (outstanding) => { seen.push(idsOf(outstanding)); return outstanding.find((e) => e.target === '/a') || outstanding[outstanding.length - 1]; };

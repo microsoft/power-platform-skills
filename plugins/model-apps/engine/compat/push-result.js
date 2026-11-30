@@ -102,6 +102,40 @@ function guardedDeletesOf(sdk) {
     return false;
   }
 }
+// The same mark read for what it also says: the SDK answers typed push outcomes (it is set only when the push adapter is typed). A
+// caller that must inspect every write the SDK answers — the build's default-view enrichment (engine/features/views/default-view-enrich-step.js) —
+// reads this, so on today's bundle nothing it does changes.
+const typedOutcomesOf = guardedDeletesOf;
+
+// The write mark of a typed SDK (engine/transport/answer-evidence.js, THE SEND RULE OF A TYPED SDK'S WRITE): the client sends a marked
+// write once but for the documented throttle, so the SDK's one answer is the answer of its one send. The facade puts `sendsWritesOnce`
+// between the host's client and the SDK's connection; with `typed` false (today's bundle) it hands the client back untouched. Each verb
+// but `get` is a write; its options are its last argument, after the body for all but `delete`. They are marked IN PLACE: on the engine
+// route they carry the call's ticket, which a gate admits only on that same object (engine/context/scope-lineage.js), so a copy would be
+// refused, and a copy would lose the request scope stamped on them. Options that cannot take the mark (frozen) are refused before
+// anything is sent: sent unmarked, the write could be sent twice under the SDK's one answer.
+const WRITE_ONCE = Symbol.for('power-platform-skills.model-apps.typed-write-once');
+const WRITE_VERBS = ['post', 'patch', 'delete', 'put', 'postRaw', 'patchRaw'];
+function markWriteOnce(options) {
+  const marked = options === undefined || options === null ? {} : options;
+  if (typeof marked !== 'object' || !Object.isExtensible(marked)
+    || !Reflect.defineProperty(marked, WRITE_ONCE, { value: true, enumerable: true, writable: false, configurable: false })) {
+    throw new TypeError('a typed SDK\u2019s write was not sent: its request options cannot carry the send-once mark');
+  }
+  return marked;
+}
+function sendsWritesOnce(client, typed) {
+  if (typed !== true || !client || typeof client !== 'object') return client;
+  const marking = {};
+  // Looked up on each read, as the facade's v1WordedClient reads a verb, so a verb the host's client gains or drops later is seen as it is.
+  for (const verb of ['get', ...WRITE_VERBS]) {
+    const at = verb === 'delete' ? 0 : 1;
+    const send = verb === 'get' ? (...args) => client.get(...args)
+      : (url, ...given) => client[verb](url, ...Object.assign([...given], { [at]: markWriteOnce(given[at]) }));
+    Object.defineProperty(marking, verb, { get: () => (typeof client[verb] === 'function' ? send : undefined), enumerable: true });
+  }
+  return marking;
+}
 
 const identity = (value) => value;
 const INERT = Object.freeze({ typed: false, single: identity, item: identity, batch: identity, enrichment: identity, enrichmentError: identity, batchError: identity });
@@ -472,4 +506,4 @@ function createPushResultAdapter(v2, { typed = answersTypedOutcomes(v2) } = {}) 
   return { typed: true, single, item, batch, enrichment, enrichmentError, batchError };
 }
 
-module.exports = { createPushResultAdapter, answersTypedOutcomes, BY_VALUE_CODES, markGuardedDeletes, guardedDeletesOf };
+module.exports = { createPushResultAdapter, answersTypedOutcomes, BY_VALUE_CODES, markGuardedDeletes, guardedDeletesOf, typedOutcomesOf, markWriteOnce, sendsWritesOnce };

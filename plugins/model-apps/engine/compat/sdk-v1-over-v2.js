@@ -14,7 +14,7 @@
 //
 // Engine rules: no Node API, no `process`, no clock, no random source and no module state. The v2 bundle and a `parseUrl` (a WHATWG URL parser, which a bare V8 host does not have as a global) are injected by
 // the caller, so this file can be loaded in any host the SDK itself runs in.
-const { createPushResultAdapter, markGuardedDeletes } = require('./push-result.js');
+const { createPushResultAdapter, markGuardedDeletes, sendsWritesOnce } = require('./push-result.js');
 
 // Where each v1 method the plugin calls lives in v2, as the SDK's migration map places it (every one keeps its name).
 const PLACEMENT = {
@@ -491,7 +491,7 @@ function createCompatMakerSdkFactory(v2, { parseUrl } = {}) {
     // guard's own refusal is an SdkError, which the wording passes through unchanged.
     // `deadlockResend: false`: the host's transport is the one layer that re-sends a SQL deadlock victim (engine/transport/http-client.js), so
     // the SDK sends each request once and hands the answer back; with both on, a deadlock that never clears cost their product.
-    const base = v2.createDataverseConnection({ instanceUrl, httpClient: remembered(v1WordedClient(v2, liveClient)), deadlockResend: false, ...(readConcurrency !== undefined ? { readConcurrency } : {}) });
+    const base = v2.createDataverseConnection({ instanceUrl, httpClient: remembered(v1WordedClient(v2, sendsWritesOnce(liveClient, pushResults.typed))), deadlockResend: false, ...(readConcurrency !== undefined ? { readConcurrency } : {}) });
     const connection = solutionUniqueName ? v2.withSolution(base, solutionUniqueName) : base;
     const session = v2.createAuthoringSession(connection, defined({
       workspaceStorage, languageCode, cacheStalenessMs, createRecovery, genPageIteration, typescript, collectionLimits,

@@ -76,7 +76,7 @@ const { readSystemFormPublication, readSystemFormRootPresence, systemFormLayerSh
 const { tablesPublishXml } = require('./table-publish.js');
 const { postPublishXml } = require('../../engine/codec/publish-xml.js');
 const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
-const { rateLimitedCreate } = require('../../engine/transport/answer-evidence.js');
+const { rateLimitedCreate } = require('../../engine/transport/answer-evidence.js'); const { answerBeneath } = require('../../engine/support/push-facts.js');
 const {
   refusal,
   isApproved,
@@ -1897,7 +1897,7 @@ async function reconcileDeclaredForm(input, ctx = {}, runFeature = runManagedFea
     if (pushed.outcome === 'saved') return { sent: true, acknowledged: true, created: !!p.create, newChildren: p.newChildren || [] };
     await resetOwnCopy(p, formId);
     if (pushed.outcome === 'refused') throw codeError('form-layout-rejected', `the form was not saved (${pushed.code || 'refused'})`);
-    const limited = p.create ? rateLimitedCreate(pushed.failure, 'form', def.name, formId) : null;
+    const limited = p.create ? rateLimitedCreate(answerBeneath(pushed.failure), 'form', def.name, formId) : null;
     throw codeError('form-layout-write-unknown', limited ? `${limited.words}${limited.refused ? '' : ' The next run proves it from a fresh read before anything else.'}` : 'the form write did not settle; the next run proves it from a fresh read before anything else');
   };
   // The local SDK materialisation and its ONE push. A recovery that sends the attempt again (continuing, resuming) redoes it whole, exactly as a first run does, from the copy the preflight proved clean.

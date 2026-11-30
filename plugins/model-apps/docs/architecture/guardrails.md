@@ -1075,19 +1075,50 @@ while `scripts/tests/push-consumers-differential.test.js` lists a known gap. Eac
 `known gap: …`. It runs only with the newer bundle loaded (`MODEL_APPS_TRIAL_SDK_VENDOR`) and skips visibly without it.
 It asserts today's wrong result, and its comment states the result expected once the gap is closed:
 
-- a final outcome (unknown, or saved but not recorded) does not yet stop the other in-flight workers, the outer retry,
-  or a later publish of the same table;
-- eager default-view enrichment and a restarted run can re-send a write whose outcome is not known;
-- a page run that restarts forgets the "never re-send" verdict of the run before it;
 - the pass-through create paths and the checked bridge can still report "created" for an adopted or unchanged row;
-- a failed app-pin repair returns the earlier success;
 - partial effects, created ids and the remote-versus-local distinction are lost in the declared-reconcile catch and
   in the manifest path.
 
+Closed so far, each by a test in the same file that runs on the newer bundle: the limiter reports a final outcome in
+flight over a first-in-time failure that would run the attempt again (`engine/support/map-limit.js`); a failed app-pin
+repair answers the repair push's final error; a page create answered final keeps that verdict in its pending record
+(`final: true`, `scripts/lib/page-ownership-records.js` `recordPageVerdict`), so no later build sends it again — the
+page backend refuses a resumed create that carries it (`GENPAGE_CREATE_FINAL`) until the page is reviewed and the
+record removed; a form or view create answered final holds its table on the invocation's publication barrier before
+the attempt's error is chosen, so neither the halt's settle nor a later attempt publishes that table; and the default
+views' enrichment is deferred and inspected on every route of an SDK that answers typed outcomes
+(`engine/features/views/default-view-enrich-step.js`) — a table held for a view that may hold an unrecorded write is not enriched
+again by the invocation, and the teardown's own reset of such a view stops the run, not ok, before any relationship
+delete (cause `write-unrecorded`). The hold outlives the invocation: an applied build also writes it to the workspace
+(`scripts/lib/default-view-holds.js`, `default-view-holds.json`, keyed by the environment's origin fingerprint), every
+later build of that workspace loads it into its barrier before its first phase, and a later teardown stops, not ok, before
+its first step. It is released by hand, as a page verdict is: fetch the view with overwrite, review it, then remove its
+entry.
+
 These are not one consumer's gaps. A final outcome has to veto the whole attempt: the limiter's other workers, the
 outer retry, publish, clean-up and a restart. That is built once at the run level, on the write composition root.
-The transport has one more requirement: a typed-bundle write is sent once, decided before its first dispatch. Today's
-transport re-sends some writes on a throttle or a 5xx, which is kept until the switch.
+The invocation's publication barrier carries ONE registry of final outcomes (`engine/support/push-facts.js`
+`noteFinalOutcome`, `finalOutcomesOf`). It is filled at one choke point: on an SDK that answers typed outcomes, the
+build's provisioning SDK has its `pushArtifact`, `pushPrepared` and `pushAll` read where the build chooses that SDK
+(`scripts/lib/final-outcome-veto.js`, installed by `sdk-build.js` `createCallInputs`, on the same object so the lease
+still knows its base by identity). A final answer, thrown or returned by value (a partial row, a batch item), is written
+to the registry and its publish scope (its table, or a dashboard by its id) blocked on the barrier before the caller
+sees it — so before the limiter chooses the attempt's error, before any phase's catch, and for every later publish and
+the clean-up after the last attempt. The outer retry (`build-model-app.js`) never runs an attempt again once the
+registry holds an entry, whatever error the attempt reports. A failed app-pin repair answered final by value throws
+that final error as a thrown one does (`scripts/lib/app-pin-recovery.js`).
+On an SDK that answers typed outcomes, the transport sends each write once, decided before its first dispatch: the
+compat facade marks every write that SDK sends (`engine/compat/push-result.js` `sendsWritesOnce`, on the options object
+itself so a gate's ticket and the request scope stay on it), and the client sends a marked write once but for a service
+protection refusal that asked for a wait (`Retry-After`), a 401 and a send proved never to have left
+(`engine/transport/answer-evidence.js` `writesOnce`, `refusedUnstarted`). A 5xx, a deadlock victim, the customization
+lock's 429, a 408 and a lost answer are handed back as they came. Today's bundle marks nothing, so today's transport
+re-sends as it always did. Two readers follow the same rule. A create's HTTP 429, which that SDK types unknown, keeps the build's own
+words for it on every route (`engine/support/push-facts.js` `answerBeneath` hands `rateLimitedCreate` the client's
+answer). A page write the service protection limits declined to start (HTTP 429 with `0x80072322`, `0x80072321` or
+`0x80072326`) is the one write answer still waited out and sent again, and only when it carries a `Retry-After` that asks for a wait
+(`engine/features/pages/typed-push.js` `refusedToStart`); any other 429 at a page write, the customization lock's
+among them, stays final and is sent once.
 
 The list only shrinks. A test in the same file fails when a known-gap test and the list differ, or when the list is
 longer than its ceiling. Closing a gap flips its test's assertions, removes its name and lowers the ceiling.

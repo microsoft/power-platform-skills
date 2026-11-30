@@ -25,6 +25,7 @@
 const { collectionRows, currentAppLayer, tableRefs, applyAppMainForms, pinDeclaredArtifacts } = require('../../engine/features/app/app-components.js');
 const { entityTablesOfSiteMap } = require('./genpage-sdk.js');
 const { odataLit } = require('./odata.js');
+const { neverResend } = require('../../engine/support/push-facts.js');
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { FORM_GUID_RE } = require('../../engine/contract/app-spec.js');
 
@@ -170,6 +171,7 @@ const reasonOf = (error) => String((error && error.code) || (error && error.mess
 //   repaired   one more push added what was missing, and a re-read proves it
 //   incomplete a read failed, the second push was refused or answered unknown again, or a component is still missing:
 //              `error` (code APP_PIN_UNCONFIRMED) for the caller to report as a partial, nonzero result
+// and rejects with the repair push's own error when the SDK answered it final (never to be sent again).
 async function reconcileUnconfirmedPin({ provision, appId, intent, pushed, push }) {
   const trigger = pinWarningOf(pushed, appId);
   if (!trigger) return { outcome: 'none', pushed, missing: [] };
@@ -198,8 +200,14 @@ async function reconcileUnconfirmedPin({ provision, appId, intent, pushed, push 
     await pinDeclaredArtifacts(provision, appId, { forms: intent.forms, views: intent.views, charts: intent.charts, dashboards: intent.dashboards });
     second = await push();
   } catch (error) {
+    // A repair push the SDK answers final — its answer lost, or saved and not recorded — is what the repair answers: it is never
+    // sent again, so it is thrown as it came (its facts and its never-retry rule with it) rather than folded into the earlier
+    // push's success, which the build would then accept as saved and publish. The vendored bundle marks no answer final.
+    if (neverResend(error)) throw error;
     return incomplete(`the repair push failed: ${reasonOf(error)}`, missing);
   }
+  // A final answer by value (a partial the workspace did not record) is the repair's answer as a thrown one is, for the same reason.
+  if (second && second.saved === false && neverResend(second.error)) throw second.error;
   if (!second || second.saved === false) return incomplete(`the repair push was refused: ${reasonOf(second && second.error)}`, missing, second || pushed);
   if (pinWarningOf(second, appId)) return incomplete('the repair push\'s pin answer was lost too', missing, second);
   let still;
