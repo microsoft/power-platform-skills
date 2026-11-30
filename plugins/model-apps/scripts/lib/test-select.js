@@ -31,13 +31,19 @@ const refused = (message) => ({ exit: 2, stderr: `${message}\n${USAGE}\n` });
 // { select: null } when no selection is asked for; { select: { area?: [...], layer?: [...], kind?: [...] }, list } for one; { error } else.
 function selectOption(args) {
   const select = {};
+  const given = [];
+  const strays = [];
   let list = false;
   for (let at = 0; at < args.length; at += 1) {
     const arg = args[at];
     if (arg === '--list') { list = true; continue; }
+    // The SDK path is --with-sdk's value, not a stray word (run-tests.js reads it; a selection then refuses --with-sdk below).
+    if (arg === '--with-sdk' && args[at + 1] !== undefined && !args[at + 1].startsWith('--')) { at += 1; continue; }
     const match = OPTION.exec(arg);
     if (!match) {
       if (NEAR.test(arg)) return { error: `unknown option ${arg}` };
+      // A word that is no option's value, e.g. `gates` in `--area build gates`, kept with the option it follows (if it follows one).
+      if (!arg.startsWith('--')) strays.push({ arg, follows: given.length && given[given.length - 1].end === at - 1 ? given[given.length - 1] : null });
       continue;
     }
     const key = match[1];
@@ -49,8 +55,16 @@ function selectOption(args) {
     const unknown = labels.find((label) => !LABELS[key].includes(label));
     if (unknown !== undefined) return { error: `unknown ${key} "${unknown}": the ${key} labels are ${LABELS[key].join(', ')}` };
     select[key] = [...new Set(labels)];
+    given.push({ key, value, end: at });
   }
-  if (!Object.keys(select).length) return list ? { error: '--list prints the files a selection runs: give --area, --layer or --kind with it' } : { select: null };
+  if (!given.length) return list ? { error: '--list prints the files a selection runs: give --area, --layer or --kind with it' } : { select: null };
+  // Only with a selection: the runner ignores words it does not know, and the full run keeps doing so. In a selection a stray word is
+  // almost always a second label typed with a space (`--area build gates`), which would otherwise be dropped without a word.
+  if (strays.length) {
+    const { arg, follows } = strays[0];
+    const { key, value } = follows || given[0];
+    return { error: `unexpected argument "${arg}": the labels of one option are a comma list, as in --${key} ${value},${arg}` };
+  }
   return { select, list };
 }
 

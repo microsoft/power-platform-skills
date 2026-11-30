@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { withTempDir, summarize } = require('../run-tests.js');
+const { withTempDir, summarize, pluginTestFiles } = require('../run-tests.js');
 const { shardOption } = require('../lib/test-shard.js');
 const { selectedRun } = require('../lib/test-select.js');
 const { LABELS } = require('../lib/test-stamp.js');
@@ -41,7 +41,7 @@ test('the runner and the stamp guard read stamps with one parser and one set of 
 
 test('with no --area, --layer or --kind there is no selection, and not one file is read: the full run is as it was', () => {
   const unread = () => assert.fail('a full run reads no test file to choose it');
-  for (const args of [[], ['--shard=2/4'], ['--with-sdk', 'sdk']]) {
+  for (const args of [[], ['--shard=2/4'], ['--with-sdk', 'sdk'], ['stray', 'words']]) {
     assert.equal(selectedRun(args, FILES, unread, shardOption(args).shard), null, args.join(' '));
   }
 });
@@ -86,6 +86,10 @@ test('a selection that is not well formed is refused with the usage line, and no
     [['--areas', 'build'], 'unknown option --areas'],
     [['--list'], '--list prints the files a selection runs'],
     [['--area', 'build', '--with-sdk', 'sdk'], 'a selected run covers the plugin suite only'],
+    [['--with-sdk', 'sdk', '--area', 'build'], 'a selected run covers the plugin suite only'],
+    [['--area', 'build', 'gates'], 'unexpected argument "gates": the labels of one option are a comma list, as in --area build,gates'],
+    [['--kind=pin', 'golden', '--layer', 'root'], 'unexpected argument "golden": the labels of one option are a comma list, as in --kind pin,golden'],
+    [['gates', '--area', 'build'], 'unexpected argument "gates": the labels of one option are a comma list, as in --area build,gates'],
   ];
   for (const [args, said] of cases) {
     const run = select(...args);
@@ -178,16 +182,20 @@ test('the runner runs only the selected files, fails on a failing one exactly as
   assert.ok(teardown.out.includes('planted failure'));
 });
 
-test('on the real suite, --list prints the stamped files of an area and runs nothing, and an unknown label exits 2', () => {
+test('on the real suite, --list prints the stamped files of an area in the runner\'s order and runs nothing, and an unknown label exits 2', () => {
   const runner = path.join(__dirname, '..', 'run-tests.js');
-  const opts = { cwd: path.join(__dirname, '..', '..'), encoding: 'utf8', timeout: 60000 };
-  const listed = spawnSync(process.execPath, [runner, '--area', 'teardown', '--list'], opts);
+  const pluginRoot = path.join(__dirname, '..', '..');
+  const opts = { cwd: pluginRoot, encoding: 'utf8', timeout: 60000, env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' } };
+  // `gates` has files in both scripts/tests and engine/tests, so the order is checked across the two folders: the runner's own discovery
+  // (scripts/tests, then engine/tests, each sorted), not the stamp map's single sorted list.
+  const listed = spawnSync(process.execPath, [runner, '--area', 'gates', '--list'], opts);
   assert.equal(listed.status, 0, listed.stderr);
   const files = listed.stdout.split('\n').filter(Boolean);
-  const teardown = stamps.testFiles().filter((file) => stamps.readStamp(fs.readFileSync(path.join(__dirname, '..', '..', file), 'utf8')).stamp?.area === 'teardown');
-  assert.ok(teardown.length > 0);
-  assert.deepEqual(files.map((file) => file.split(path.sep).join('/')), teardown);
-  assert.match(listed.stderr, new RegExp(`^selected ${files.length} of \\d+ stamped test files by area=teardown$`, 'm'));
+  const discovered = [...pluginTestFiles(path.join(pluginRoot, 'scripts', 'tests')), ...pluginTestFiles(path.join(pluginRoot, 'engine', 'tests'), path.join('engine', 'tests'))];
+  const gates = discovered.filter((file) => stamps.readStamp(fs.readFileSync(path.join(pluginRoot, file), 'utf8')).stamp?.area === 'gates');
+  assert.ok(gates.some((file) => file.startsWith(`scripts${path.sep}`)) && gates.some((file) => file.startsWith(`engine${path.sep}`)), 'gates has files in both folders');
+  assert.deepEqual(files, gates);
+  assert.match(listed.stderr, new RegExp(`^selected ${files.length} of \\d+ stamped test files by area=gates$`, 'm'));
   assert.match(listed.stderr, /^\d+ test files carry no valid stamp and were not considered/m);
   assert.doesNotMatch(listed.stdout + listed.stderr, /=== plugin node:test/);
 

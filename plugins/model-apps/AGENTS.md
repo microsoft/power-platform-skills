@@ -7488,7 +7488,8 @@ node scripts/run-tests.js --area teardown --list                  # print the fi
 
 The run (`scripts/lib/test-select.js`) prints how many stamped files it selected and how many unstamped files it did not
 consider: an unstamped (or wrongly stamped) file is never selected, so an area's selection misses its older tests. It refuses
-an unknown label (listing the valid ones), a selection that matches nothing, and `--with-sdk`, each with exit code 2, and
+an unknown label (listing the valid ones), a selection that matches nothing, `--with-sdk`, and a stray word (`--area build
+gates` — the labels of one option are a comma list), each with exit code 2, and
 otherwise exits non-zero on any failure exactly as the full run does. **A selected run is never the merge gate:** a change
 reaches past its own area, so run the whole suite — `node scripts/run-tests.js` with no `--area`, `--layer` or `--kind`,
 unchanged by any of this — before a merge; the selected run says so before its tests and again under its summary.
