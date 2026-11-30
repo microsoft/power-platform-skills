@@ -477,6 +477,7 @@ const localEngine = (ports, options = {}) => createEngine(ports, { services: SER
 
 const MARKED_CASES = {
   'error:UNKNOWN_OPERATION': () => hostingEngine().run({ op: 'zqmark.op', input: { spec: markedSpec() } }),
+  'error:OPERATION_NOT_CALLABLE': () => hostingEngine().run({ op: 'app.build', input: { spec: markedSpec(), zqmark: 'zqmark' } }),
   'error:INVALID_INPUT': () => hostingEngine().run({ op: 'spec.validate', input: { spec: markedSpec(), zqmark: 'zqmark' } }),
   // Verification judges the spec in the engine, so its refusal is of a marked spec it finds invalid (a column of a marked type),
   // with a judged warning beside it (an AutoNumber column with no format). Crafted Error objects in a list are the plan's case below.

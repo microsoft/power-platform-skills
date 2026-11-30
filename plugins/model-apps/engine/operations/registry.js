@@ -31,6 +31,7 @@
 
 const { checkSchema } = require('../contract/result-schema.js');
 const { viewsProblem } = require('../contract/native-views.js');
+const { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS } = require('../contract/request-policy.js');
 
 const OPERATIONS = Object.freeze([
   require('./spec-validate.js'),
@@ -63,6 +64,11 @@ function checkDescriptor(op) {
 }
 
 for (const op of OPERATIONS) checkDescriptor(op);
+
+// Callable (registered here) and policy only are the two halves of the policy's request names: a name in both, or in neither, would
+// make describe() and the OPERATION_NOT_CALLABLE refusal say something the engine does not do.
+const misfiled = REQUEST_OPERATIONS.filter((id) => OPERATIONS.some((op) => op.id === id) === POLICY_ONLY_OPERATIONS.includes(id));
+if (misfiled.length) throw new TypeError(`engine: request operations neither registered nor policy only, or both, in contract/request-policy.js: ${misfiled.join(', ')}`);
 
 /** @param {string} id */
 function findOperation(id) {
