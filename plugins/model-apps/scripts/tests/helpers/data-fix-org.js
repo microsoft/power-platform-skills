@@ -117,7 +117,7 @@ function createDataFixOrg({ rows = 4, seed } = {}) {
     if (parsed.origin !== ORIGIN) throw new Error(`a request to another origin: ${url}`);
     const where = decodeURIComponent(parsed.pathname + parsed.search).replace(/^\/api\/data\/v9\.\d+/, '');
     org.requests.push({ method, path: where });
-    if (method === 'GET' && where === '/WhoAmI') return json(200, org.identity);
+    if (method === 'GET' && (where === '/WhoAmI' || where === '/WhoAmI()')) return json(200, org.identity);
     if (method === 'GET' && where.startsWith("/EntityDefinitions(LogicalName='contoso_ticket')?")) {
       return json(200, { EntitySetName: 'contoso_tickets', PrimaryIdAttribute: 'contoso_ticketid', PrimaryNameAttribute: 'contoso_name', IsOptimisticConcurrencyEnabled: true });
     }

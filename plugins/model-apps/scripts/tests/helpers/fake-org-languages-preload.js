@@ -28,8 +28,8 @@ client.createAzHttpClient = () => ({
       if (org.refuse) return answer(org.refuse.status, { error: { message: org.refuse.message } });
       return answer(200, { value: [{ languagecode: org.base }] });
     }
-    if (/\/RetrieveProvisionedLanguages\(\)$/.test(where)) return answer(200, { RetrieveProvisionedLanguages: org.provisioned });
-    if (/\/RetrieveAvailableLanguages\(\)$/.test(where)) return answer(200, { LocaleIds: org.available });
+    if (/\/RetrieveProvisionedLanguages(\(\))?$/.test(where)) return answer(200, { RetrieveProvisionedLanguages: org.provisioned });
+    if (/\/RetrieveAvailableLanguages(\(\))?$/.test(where)) return answer(200, { LocaleIds: org.available });
     throw new Error(`unexpected request: GET ${where}`);
   },
   post: refused,

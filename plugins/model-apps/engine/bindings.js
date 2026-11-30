@@ -13,7 +13,7 @@ const USES = Object.freeze(['warn', 'failure', 'safe']);
 const CONTEXT_VIEWS = Object.freeze(['input', 'copy', 'ports', 'facts', 'tokens', 'warn', 'failure', 'CODES', 'safe']);
 
 // The legacy port as an operation sees it: the members it declares and nothing else, frozen. Each member is read where the
-// operation reaches it (`ports.legacy.migrateAppSpec(…)`), as when the operation read the host's port itself, so a run that fails
+// operation reaches it (`ports.legacy.planBuild(…)`), as when the operation read the host's port itself, so a run that fails
 // early never reads a later member and which failure it answers is unchanged; a function is still called on the host's object (its
 // `this` unchanged). A port or member that is not callable is handed on as read, so it fails as it did.
 const pinLegacy = (legacy, members) => {

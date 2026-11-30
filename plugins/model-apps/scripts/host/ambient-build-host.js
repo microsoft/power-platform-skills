@@ -117,7 +117,10 @@ async function makeSdk(captured, env, spec, workspaceDir, languageCode, { persis
       ...(languageCode ? { languageCode } : {}),
     }));
     provisionSdk = holdSdk(createMakerSdk({
-      workspaceStorage: createNodeWorkspaceStorage(provisionDir),
+      // An apply's store announces, or refuses, the SDK's one-way upgrade of an older app folder (node/workspace-upgrade.js).
+      workspaceStorage: persistent
+        ? require('./node/workspace-upgrade.js').announcingStorage(createNodeWorkspaceStorage(provisionDir), { workspaceDir: provisionDir, spec })
+        : createNodeWorkspaceStorage(provisionDir),
       instanceUrl: env,
       httpClient,
       // Must match the `sdk` instance above: `pushArtifact` refuses a push whose stored artifact
@@ -145,7 +148,7 @@ async function makeSdk(captured, env, spec, workspaceDir, languageCode, { persis
       // reads or writes anything, and where it reads a manifest the JSON parser may reject. That is an
       // operator's problem to solve, not a crash: say which environments are involved and what the safe ways
       // forward are (lib/workspace-binding.js). Only an apply can meet it: a preview's workspace is brand new.
-      throw workspaceBindingError(err, { env, workspaceDir }) || err;
+      throw workspaceBindingError(err, { env, workspaceDir }) || require('./node/workspace-upgrade.js').workspaceUpgradeError(err, { workspaceDir }) || err;
     }
     // The configuration items (environment variables, connection references, Custom APIs, duplicate-detection rules) are written through
     // `sdk`, because their creates must join the solution, and the SDK writes each one as an artifact: it creates it in the workspace, pushes

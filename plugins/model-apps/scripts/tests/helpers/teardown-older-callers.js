@@ -2,28 +2,25 @@
 
 const path = require('node:path');
 
-// Every test file that reaches the teardown's OLDER apply route in process, or names it, each with why. The command line's --apply
-// runs on the engine route (teardown-model-app.js main → runEntry with the process socket); the older route stays runnable for the
-// tests alone until it is deleted. A test that drives the older route without saying so would go on measuring a route no maker
-// runs, so teardown-older-callers.test.js fails for a file that reaches it and is not listed here, and for a listed file that no
-// longer does. A file reaches it in one of two ways (reachers):
+// Every test file that runs the teardown's shared body in process with an SDK of its own (no engine host), or names it, each with
+// why. The command line's --apply runs on the engine route only (teardown-model-app.js main → runEntry with the process socket); the
+// older apply route is deleted, and the body under it stays exported for callers that hand their own SDK. A test that runs that
+// body without saying so measures the body, not the route a maker runs, so teardown-older-callers.test.js fails for a file that
+// reaches it and is not listed here, and for a listed file that no longer does. A file reaches it in one of two ways (reachers):
 //   it names the older body in code, not comments (MARKERS):
 //     teardownModelApp      the teardown body with no engine host (runTeardownApp with no ending), the SDK handed in;
-//     runOlder              the entry's test-only older route (teardown-model-app.js), and its starter helpers/teardown-older-entry.js;
-//     runEntry(deps, null)  the entry with no host, as the older route runs it;
-//     teardown-older-entry  the older route's starter (helpers/teardown-older-entry.js);
 //   or it IMPORTS a helper that reaches it — requires it, resolves it, or names its file to run it — whatever it then calls
 //   (a harness's `teardown` destructured under another name, a helper that re-exports one under its own). Which helpers reach
 //   it is derived, from each helper's own code, not listed: a helper reaches it as any file does. A file that only names the
 //   body (kind `shipped`) passes nothing on.
 // Kinds (OLDER_CALLERS):
-//   older    a control: it measures the older route or the shared teardown body under it on purpose, and says what for;
-//   both     it measures the shipped engine route beside the retained older one;
+//   older    a control: it measures the shared teardown body on purpose, and says what for;
+//   both     it measures the shipped engine route beside the shared body;
 //   shipped  it names a marker but runs the shipped route (a spawned command line).
 // IMPORTERS: the files that reach it only by importing such a helper, by the helper they import, with why they import it.
 // The lifecycle suites tear down through lifecycle-harness.js, which calls the shared teardown body (runTeardownApp, which both
 // routes run) with the harness's own SDK over the fake organisation: the route is chosen above that function, so what these pin —
-// what is deleted, in what order, what is left — is the body's, and the routes' own differences are pinned by the both-routes suites.
+// what is deleted, in what order, what is left — is the body's, and the engine route's own wiring is pinned by its socket suites.
 const HARNESS = 'tears down through lifecycle-harness.js (the shared teardown body with the harness\'s SDK); the route sits above it';
 const BODY = 'calls teardownModelApp with an SDK of its own: pins the shared teardown body (runTeardownApp), which the engine route runs too';
 
@@ -46,14 +43,7 @@ const OLDER_CALLERS = Object.freeze({
   'sdk-build-declared.test.js': { kind: 'older', reason: BODY },
   'teardown-page-readers.test.js': { kind: 'older', reason: `${BODY}; the page readers' refusals on the engine route are teardown-apply-page-readers.test.js's` },
   'teardown-row-summary-removal.test.js': { kind: 'older', reason: BODY },
-  'teardown-model-app.test.js': { kind: 'older', reason: 'pins the older route\'s own wiring (its SDK workspace, lease and clear) through runEntry with no host, and the body through teardownModelApp' },
-  'page-ownership-clear.test.js': { kind: 'older', reason: 'pins --clear-workspace\'s refusals on the older route (runOlder); the engine route runs the same clear step (lib/teardown-apply-end.js)' },
-  'helpers/teardown-older-entry.js': { kind: 'older', reason: 'the older route\'s starter: the recordings\' source.entry and the both-routes comparison\'s older side' },
-  'teardown-older-entry.test.js': { kind: 'older', reason: 'pins that the older route stays test-only: its exports, and that no shipped file loads its entry' },
-  'route-oracle.test.js': { kind: 'older', reason: 'the teardown recordings are of the retained older entry; teardown-scenarios-both-routes.test.js holds the shipped route to them' },
-  'helpers/teardown-engine-route.js': { kind: 'both', reason: 'overSocket: either route over one in-memory socket, the older one through runOlder' },
-  'helpers/teardown-socket-child.js': { kind: 'both', reason: 'the both-routes child: the engine route over its in-memory socket on one side, the older entry on the other' },
-  'teardown-managed-debt.test.js': { kind: 'both', reason: 'every managed-debt case on both routes, the older one through runOlder' },
+  'teardown-model-app.test.js': { kind: 'older', reason: 'pins the shared body through teardownModelApp with its own SDK; the entry\'s wiring (its SDK workspace, lease and clear) runs through main with the teardown root stood in for' },
   'helpers/op-closure.js': { kind: 'both', reason: 'records teardownModelApp (app.teardown, the older body) beside runEntry with a host (app.teardown.engine, shipped)' },
   'helpers/op-closure-baseline.js': { kind: 'both', reason: 'the closure baselines of app.teardown (older) and app.teardown.engine (shipped)' },
   'helpers/op-closure-driver.js': { kind: 'both', reason: 'drives app.teardown through lifecycle-harness.js and app.teardown.engine through the entry over an in-memory socket' },
@@ -63,8 +53,8 @@ const OLDER_CALLERS = Object.freeze({
   'cli-goldens-env-writes-apps.test.js': { kind: 'shipped', reason: 'runs the golden case named teardownModelApp: a spawned command line, the shipped route' },
 });
 
-// Why each group imports its helper. Each helper below reaches the older body through lifecycle-harness.js or the both-routes
-// child; the files that import it use it for what is said here.
+// Why each group imports its helper. Each helper below reaches the shared body through lifecycle-harness.js; the files that import
+// it use it for what is said here.
 const WHY = Object.freeze({
   'helpers/lifecycle-harness.js': 'uses the lifecycle harness for its fake organisation and its build, download or read commands',
   'helpers/app-read-replay.js': 'replays the app read or the teardown plan (helpers/app-read-replay.js, over the lifecycle harness)',
@@ -74,8 +64,6 @@ const WHY = Object.freeze({
   'helpers/op-closure.js': 'the closure recorder (helpers/op-closure.js), which records the older body beside the shipped route',
   'helpers/read-closure-driver.js': 'drives the read closures (over the lifecycle harness)',
   'helpers/lifecycle-trail-format.js': 'formats the lifecycle harness\'s trail',
-  'helpers/teardown-socket-child.js': 'runs the both-routes child, the older entry on one side',
-  'helpers/teardown-both-routes.js': 'runs a teardown on either route, or both, over one socket (helpers/teardown-both-routes.js)',
   'helpers/op-closure-baseline.js': 'the closure baselines, which include the older body\'s',
   'helpers/read-closure-baseline.js': 'the read closure baselines (over the lifecycle harness)',
   'helpers/teardown-plan-oracle.js': 'the teardown-plan recordings (helpers/teardown-plan-oracle.js, over the lifecycle harness)',
@@ -83,10 +71,6 @@ const WHY = Object.freeze({
   'helpers/replay-plant-child.js': 'the planted schedule replay child (over the lifecycle harness)',
   'helpers/read-recording.js': 'reads a schedule recording (helpers/read-recording.js, from the schedule replays)',
   'helpers/teardown-plan-effects-child.js': 'the teardown-plan effects child (over the app-read replay)',
-  'helpers/teardown-engine-route.js': 'tears down on either route over one in-memory socket (helpers/teardown-engine-route.js)',
-  'helpers/ordinary-view-process.js': 'runs one build or teardown per OS process (helpers/ordinary-view-process.js), a teardown on either route',
-  'helpers/ordinary-view-processes.js': 'forks the per-process build or teardown (helpers/ordinary-view-processes.js)',
-  'helpers/dashboard-lost-create.js': 'builds a dashboard whose create answer is lost, on either route (helpers/dashboard-lost-create.js, which forks its builds through helpers/ordinary-view-processes.js and never tears down)',
 });
 const IMPORTED = {
   'helpers/lifecycle-harness.js': [
@@ -101,8 +85,8 @@ const IMPORTED = {
     'helpers/teardown-plan-oracle.js', 'helpers/workspace-upgrade.js', 'lifecycle-trail-golden-real-bundle.test.js',
     'lock-refused-page-publish-real-bundle.test.js', 'push-preview.test.js', 'sdk-options-real-bundle.test.js',
     'sdk-publication-real-bundle.test.js', 'teardown-apply-page-readers.test.js', 'teardown-apply-routes.test.js',
-    'transport-entry-socket.test.js', 'verify-theme-root.test.js', 'verify-theme-spec.test.js', 'view-key-refusal.test.js',
-    'workspace-upgrade-real-bundle.test.js',
+    'teardown-managed-debt.test.js', 'transport-entry-socket.test.js', 'verify-theme-root.test.js', 'verify-theme-spec.test.js', 'view-key-refusal.test.js',
+    'workspace-upgrade-format.test.js', 'workspace-upgrade-real-bundle.test.js',
   ],
   'helpers/app-read-replay.js': [
     'app-read-business-rules.test.js', 'app-read-cancel.test.js', 'app-read-chain-settlement.test.js',
@@ -136,13 +120,6 @@ const IMPORTED = {
   'helpers/lifecycle-trail-format.js': [
     'helpers/replay-trace.js',
   ],
-  'helpers/teardown-socket-child.js': [
-    'helpers/teardown-both-routes.js',
-  ],
-  'helpers/teardown-both-routes.js': [
-    'helpers/teardown-recording-replay.js', 'teardown-cross-route-resume.test.js', 'teardown-engine-recording-replay.test.js',
-    'teardown-scenarios-both-routes.test.js',
-  ],
   'helpers/op-closure-baseline.js': [
     'op-closure.test.js',
   ],
@@ -166,26 +143,11 @@ const IMPORTED = {
   'helpers/teardown-plan-effects-child.js': [
     'teardown-plan-effects.test.js',
   ],
-  'helpers/teardown-engine-route.js': [
-    'helpers/ordinary-view-process.js',
-  ],
-  'helpers/ordinary-view-process.js': [
-    'helpers/ordinary-view-processes.js',
-  ],
-  'helpers/ordinary-view-processes.js': [
-    'helpers/dashboard-lost-create.js', 'ordinary-view-proof.test.js', 'stable-view-refused-create.test.js',
-  ],
-  'helpers/dashboard-lost-create.js': [
-    'build-entry-cross-route.test.js', 'creates-port.test.js', 'dashboard-lost-create-recovery.test.js', 'dashboard-refused-create.test.js',
-  ],
 };
 const IMPORTERS = Object.freeze(Object.fromEntries(Object.entries(IMPORTED).map(([helper, files]) => [helper, Object.freeze({ kind: 'imports', reason: WHY[helper], files: Object.freeze(files) })])));
 
 const MARKERS = Object.freeze([
   ['teardownModelApp', /\bteardownModelApp\b/],
-  ['runOlder', /\brunOlder\b/],
-  ['runEntry(deps, null)', /\brunEntry\(\s*deps\s*,\s*null\s*\)/],
-  ['teardown-older-entry', /teardown-older-entry/],
 ]);
 
 // A file's code: its lines that are not comments.

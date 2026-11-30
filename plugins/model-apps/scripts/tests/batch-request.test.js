@@ -66,6 +66,17 @@ test('the same batch with bare line feeds (the platform has been seen to take th
   assert.deepStrictEqual(operations(lf.body, lf.contentType), operations(crlf.body, crlf.contentType));
 });
 
+test('a part\'s header names are read whatever their case: a lower-case content-id names its operation as Content-ID does', () => {
+  // Header names are case-insensitive (RFC 9110 5.1, https://www.rfc-editor.org/rfc/rfc9110#section-5.1), and Node's own parser
+  // lower-cases them, so the reader must not depend on the casing a writer chose.
+  const crlf = renderDocumentedBatch({ changeSets: [[{ method: 'PATCH', target: ROW, contentId: '1', body: { name: 'x' } }, { method: 'DELETE', target: ROW, contentId: '2' }]] });
+  const lower = crlf.body.replace(/^Content-ID:/gm, 'content-id:').replace(/^Content-Transfer-Encoding:/gm, 'content-transfer-encoding:');
+  assert.notStrictEqual(lower, crlf.body);
+  assert.ok(!/^Content-ID:/m.test(lower));
+  assert.deepStrictEqual(operations(lower, crlf.contentType).map((op) => op.contentId), ['1', '2']);
+  assert.deepStrictEqual(operations(lower, crlf.contentType), operations(crlf.body, crlf.contentType));
+});
+
 test('the boundary is the one the Content-Type declares — quoted or not, with or without a space after the semicolon, whatever the case of the names around it', () => {
   const { body } = renderChangeSet([{ method: 'PATCH', path: `/appmodules(${APP})`, body: { name: 'x' } }], { batch: 'batch_a.b+c' });
   for (const contentType of ['multipart/mixed;boundary=batch_a.b+c', 'multipart/mixed; boundary=batch_a.b+c', 'multipart/mixed; boundary="batch_a.b+c"', 'Multipart/Mixed ; Boundary = "batch_a.b+c"; charset=utf-8', 'multipart/mixed;boundary=batch_a.b+c;']) {

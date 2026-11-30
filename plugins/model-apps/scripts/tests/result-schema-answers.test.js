@@ -24,7 +24,7 @@ const { undeclared } = require('../../engine/contract/result-schema.js');
 const { snapshot, copy } = require('../../engine/snapshot.js');
 const PROFILES = require('../../engine/profiles/index.js');
 const { runSdkBuild, appUniqueName } = require('../lib/sdk-build.js');
-const { migrateAppSpec, facts, pluginVersion } = require('../lib/app-spec.js');
+const { facts, pluginVersion } = require('../lib/app-spec.js');
 const { createNodeUrl } = require('../host/node/url.js');
 const { runPushPreview, DISCLAIMER } = require('../lib/push-preview.js');
 const { verifySpec } = require('../lib/verify-spec.js');
@@ -53,7 +53,6 @@ const services = { url: createNodeUrl(), facts: { pluginVersion: pluginVersion()
 const dryRun = (spec, opts) => runSdkBuild(spec, { sdk: failingSdk(), apply: false, phases: ['data-model', 'app-shell'], emit: () => {}, warn: () => {}, ...opts });
 const withCommand = (location) => ({ ...membershipSpec(), commands: [{ entity: 'contoso_item', label: 'Approve', ...(location ? { location } : {}) }] });
 const verifyPorts = (inspected) => ({
-  legacy: { migrateAppSpec, validateForVerify: () => ({ ok: true, errors: [], warnings: [] }) },
   files: {},
   environment: {
     verifyDeployment: async ({ spec }) => ({

@@ -1,10 +1,10 @@
 'use strict';
-// The teardown command line's PLAN MODE, old and new, on the SPAWNED command line: each scenario runs the older plan
-// (helpers/teardown-plan-older-cli.js, the command line with its plan made by the code it had before the engine planned for it) and
-// the command line as it is (the registered `app.teardown.plan` through scripts/host/app-teardown-plan.js), each over its own fresh
-// loopback fake environment with the same answers and a fake Azure CLI, and compares what each printed, exited with and sent
-// (helpers/teardown-plan-oracle.js runCase: stdout and stderr bytes, the requests, their header sets — tokens included — and the
-// sockets). The recorded cases (teardown-plan-oracle.test.js) hold both routes to the oracle; these are the sends and failures the
+// The teardown command line's PLAN MODE on the SPAWNED command line: each scenario runs the command line as it is (the registered
+// `app.teardown.plan` through scripts/host/app-teardown-plan.js) over its own fresh loopback fake environment and a fake Azure CLI,
+// and holds what it printed, exited with, waited and sent (helpers/teardown-plan-oracle.js runCase: stdout and stderr bytes, the
+// requests, their header sets — tokens included — and the sockets) to what the scenario says. Each scenario was until now also run
+// on the older plan and compared with it; that plan is retired, and what the comparison showed is what the scenarios now assert.
+// The recorded cases (teardown-plan-oracle.test.js) hold the route to the oracle; these are the sends and failures the
 // oracle does not record: throttles and the waits they ask (a Retry-After in each date form and either side of the two-digit-year
 // pivot — 50 read as 1950 by a clock in 1950 — read in a time zone that is not UTC, by a clock frozen 20 s before each date so the
 // exact wait, not the cap, is compared),
@@ -12,16 +12,16 @@
 // an app that is only a draft or is not there, no workspace folder, a page manifest naming a page that is gone, `--workspace`, and
 // when lines are printed relative to the sends. The pairs where the page-ownership records differ are teardown-plan-command-records.test.js.
 //
-// Every scenario is the SAME on both routes but for the file effects (the older plan made an SDK scratch folder; the new route makes
-// none, which is asserted), except the DECLARED DIFFERENCES in DECLARED below, each pinned here with what each route does:
-//   - the signed-in account changes mid-run: the older plan went on as the other account; the new route stops, nothing sent with
-//     the other account's token, and answers a failed preview (the download's rule, scripts/host/node-command-run.js commandTokens)
-//     — also when a token that names no principal comes before or between the two accounts' tokens;
-//   - an app unique name longer than an app selection admits (256 characters): the older plan planned with it; the new route
-//     answers a failed preview before anything is read, saying why;
-//   - a killed run's workspace in the plugin's temp folder: the older plan's scratch workspace swept it (and said so); the new route
-//     makes no workspace, so it sweeps none.
-// The pairs run one after the other: runCase restarts the fakes' GUID stream, which both routes of a pair must see from the start.
+// No run touches a file (asserted). DECLARED below holds the cases where the retired older plan did otherwise, each pinned with
+// what the route does:
+//   - the signed-in account changes mid-run: the route stops, nothing sent with the other account's token, and answers a failed
+//     preview (the download's rule, scripts/host/node-command-run.js commandTokens) — also when a token that names no principal
+//     comes before or between the two accounts' tokens (the older plan went on as the other account);
+//   - an app unique name longer than an app selection admits (256 characters): a failed preview before anything is read, saying
+//     why (the older plan planned with it);
+//   - a killed run's workspace in the plugin's temp folder: the route makes no workspace, so it sweeps none (the older plan's
+//     scratch workspace swept it, and said so).
+// The runs go one after the other: runCase restarts the fakes' GUID stream.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -46,8 +46,8 @@ const MAKER = jwt({ tid: TENANT, oid: '00000000-0000-0000-0000-00000000000a' });
 const TESTER = jwt({ tid: TENANT, oid: '00000000-0000-0000-0000-00000000000b' });
 const OPAQUE = 'opaque-token-of-a-sign-in-0123456789';
 // The command's principal is the first one a token NAMES. Signed in as `first`, the third request refused and the CLI then signed in
-// as `second`, the fifth refused and the CLI then signed in as TESTER: the older plan went on as each; the new route takes the first
-// named of `first` and `second` as the command's and stops before TESTER's token is sent.
+// as `second`, the fifth refused and the CLI then signed in as TESTER: the route takes the first named of `first` and `second` as
+// the command's and stops before TESTER's token is sent.
 function accountChangesAround(name, first, second) {
   return {
     [name]: {
@@ -60,11 +60,6 @@ function accountChangesAround(name, first, second) {
           signIn(az, n === 3 ? second : TESTER);
           return UNAUTHORIZED;
         };
-      },
-      older({ record }) {
-        assert.equal(record.exit, 0);
-        assert.match(record.stdout, PLANNED);
-        assert.ok(Object.values(record.headerSets).some((set) => set.includes(`Authorization: Bearer ${TESTER}`)), 'the older plan went on as the other account');
       },
       newer({ record }) {
         assert.equal(record.exit, 1);
@@ -126,12 +121,12 @@ function withGonePage(answer) {
 // without a zone is read as the host's local time.
 const FROZEN_AT = '2025-01-01T00:00:00Z';
 const ZONE = 'America/Los_Angeles';
-// The plan's lines and answer, whichever the route, when the run read the whole app.
+// The plan's lines and answer when the run read the whole app.
 const PLANNED = /"ok":true,"dryRun":true/;
 const failedRead = (why) => new RegExp(`page discovery failed: could not read the page manifest[^"]*${why}`);
 
-// Each scenario: how its environment, CLI and arguments differ from the 'pages' case, what both routes must do (`exit`, `stdout`,
-// `waits` — the waits the older client waited, to the millisecond, at a jitter of one half — `azCalls`), and `order` to compare when
+// Each scenario: how its environment, CLI and arguments differ from the 'pages' case, what the route must do (`exit`, `stdout`,
+// `waits` — the waits the older client waited, which the route still waits, to the millisecond, at a jitter of one half — `azCalls`), and `order` to compare when
 // each line was printed relative to each send.
 const SCENARIOS = {
   // A Retry-After date, in each form RFC 9110 section 5.6.7 has a recipient read, 20 s ahead of the frozen clock where it can be: the
@@ -185,7 +180,7 @@ const SCENARIOS = {
   },
   // A write root's per-send identity travels under names no read route may look up on an object that does not own them: with a
   // getter that throws planted on Object.prototype for each, and the builtins that would make an identity planted to throw when
-  // the gate run makes one, both routes plan, print and send as they always did.
+  // the gate run makes one, the route plans, prints and sends as it always did.
   'a throwing inherited getter for each name a write root\'s send identity travels under': {
     preloads: [INHERITED_SEND_NAMES], env: { INHERITED_SEND_NAMES: '1' },
   },
@@ -238,7 +233,7 @@ const SCENARIOS = {
   ]))),
   'no Azure CLI on PATH': { answers: ({ bin }) => { removeAz(bin); return undefined; }, exit: 1, stdout: failedRead('Azure CLI \\(`az`\\) is not on PATH'), azCalls: 0 },
   // The optional page compiler's provenance (scripts/vendor/typescript/PROVENANCE.json) missing: the plan compiles and parses
-  // nothing, and neither route reads that file (nor any other of the compiler's), so each plans as it always did.
+  // nothing, and the route does not read that file (nor any other of the compiler's), so it plans as it always did.
   'the optional compiler\'s provenance missing': { preloads: [PROVENANCE_FAULT], env: { PROVENANCE_FAULT: 'missing' } },
   'an Azure CLI slower than its timeout': {
     env: { POWER_PLATFORM_SKILLS_AZ_TIMEOUT_MS: '1000' },
@@ -252,10 +247,10 @@ const SCENARIOS = {
   'the Azure CLI removed after the first send': { answers: nthAnswered(1, ({ bin }) => { removeAz(bin); return null; }), azCalls: 1 },
   'an app that is only a draft': { environment: (org) => { for (const row of org.rowsOf('appmodules').values()) Object.assign(row, { published: null, publishedVersion: null }); } },
   'an app that is not there': { environment: (org) => org.rowsOf('appmodules').clear() },
-  // No workspace folder beside the spec: nothing is listed, and neither route makes the folder (the run's file effects are none).
+  // No workspace folder beside the spec: nothing is listed, and the route does not make the folder (the run's file effects are none).
   'no workspace folder': { workspace: () => {} },
   // The page manifest names the built page and a page that is gone: the plan lists both by id and stored name, the gone one as not
-  // found, and changes nothing (page-ownership.test.js holds the older plan to this behind main's test seam). The environment is the
+  // found, and changes nothing (as the retired older plan did). The environment is the
   // built one as it is, manifest and navigation, and no workspace is beside the spec, so the live page is the manifest's, not a receipt's.
   // The manifest is what the environment HOLDS (runCase `holds`), so the apply's candidate resolver reads it too.
   'a page manifest naming a live page and one that is gone': {
@@ -263,16 +258,16 @@ const SCENARIOS = {
     workspace: () => {},
     holds: () => (sent, answer) => (/\/webresourceset\?.*pagemanifest/.test(sent.url) ? withGonePage(answer) : answer),
     stdout: new RegExp(`^\\{"ok":true,"dryRun":true,.*${oracle.PAGES_STEP}: [0-9a-f-]{36} \\\\"Kitchen Page\\\\" \\(would delete\\).*${oracle.PAGES_STEP}: ${GONE_PAGE} \\\\"Contoso Draft\\\\" \\(not found — manifest name only\\)`),
-    check(older, newer) {
+    check(newer) {
       const seen = manifestsSeen.splice(0);
-      assert.equal(seen.length, 4, 'each route read the page manifest once, and the apply\'s resolver once in each listing order');
+      assert.equal(seen.length, 3, 'the route read the page manifest once, and the apply\'s resolver once in each listing order');
       for (const pages of seen) {
         assert.equal(pages.length, 1, 'the manifest held the built page before the gone one was added');
         assert.equal(pages[0].name, 'Kitchen Page');
         assert.notEqual(pages[0].pageId, GONE_PAGE);
       }
       // The page the plan would delete is the manifest's live page, not one a receipt named (the workspace has none).
-      for (const { record } of [older, newer]) assert.ok(record.stdout.includes(`: ${seen[0][0].pageId} \\"Kitchen Page\\" (would delete)`), record.stdout);
+      assert.ok(newer.record.stdout.includes(`: ${seen[0][0].pageId} \\"Kitchen Page\\" (would delete)`), newer.record.stdout);
     },
   },
   'a blank app unique name': { spec: (spec) => { spec.app.uniqueName = '   '; return spec; } },
@@ -303,17 +298,11 @@ for (const scenario of Object.values(SCENARIOS)) {
   if (scenario.azCalls === undefined) scenario.azCalls = 1;
 }
 
-// The DECLARED DIFFERENCES: what each route does where they differ, asserted on the pair.
+// The DECLARED DIFFERENCES from the retired older plan: what the route does there.
 const DECLARED = {
   'the signed-in account changes at a 401': {
     token: MAKER,
     answers: nthAnswered(3, ({ az }) => { signIn(az, TESTER); return UNAUTHORIZED; }),
-    older({ record, azCalls }) {
-      assert.equal(record.exit, 0);
-      assert.match(record.stdout, PLANNED);
-      assert.ok(Object.values(record.headerSets).some((set) => set.includes(`Authorization: Bearer ${TESTER}`)), 'the older plan went on as the other account');
-      assert.equal(azCalls, 2);
-    },
     newer({ record, azCalls }) {
       assert.equal(record.exit, 1);
       const answer = JSON.parse(record.stdout);
@@ -338,10 +327,6 @@ const DECLARED = {
     token: MAKER,
     spec: (spec) => { spec.app.uniqueName = '   '; return spec; },
     answers: nthAnswered(2, ({ az }) => { signIn(az, TESTER); return UNAUTHORIZED; }),
-    older({ record }) {
-      assert.equal(record.exit, 0);
-      assert.match(record.stdout, PLANNED);
-    },
     newer({ record }) {
       assert.equal(record.exit, 1, `${record.stdout} ${JSON.stringify(record.requests)}`);
       const answer = JSON.parse(record.stdout);
@@ -353,11 +338,6 @@ const DECLARED = {
   },
   'an app unique name longer than 256 characters': {
     spec: (spec) => { spec.app.uniqueName = 'x'.repeat(300); return spec; },
-    older({ record }) {
-      assert.equal(record.exit, 0);
-      assert.match(record.stdout, PLANNED);
-      assert.ok(record.requests.length > 0);
-    },
     newer({ record, azCalls }) {
       assert.equal(record.exit, 1);
       assert.deepEqual(record.requests, []);
@@ -371,20 +351,15 @@ const DECLARED = {
     },
   },
   // The older plan made an SDK scratch workspace (lib/temp-workspace.js makeTempWorkspace), and the first one a process makes sweeps
-  // the workspaces killed runs left in the plugin's temp folder. The new route makes none, so it sweeps none: the next run that makes
+  // the workspaces killed runs left in the plugin's temp folder. The route makes none, so it sweeps none: the next run that makes
   // a workspace does (a build, a download, an apply).
   "a killed run's workspace left in the plugin's temp folder": {
     answers: ({ tmp }) => { planted = plantKilledWorkspace(tmp); return undefined; },
-    older({ record }) {
+    newer({ record }) {
       assert.equal(record.exit, 0);
-      assert.match(record.stderr, /^⚠ removed 1 temporary workspace left in [^\n]* by a run that is no longer running[^\n]*genpage-\d+-/m);
-      assert.equal(fs.existsSync(planted), false, 'the older plan swept it');
-    },
-    newer({ record }, older) {
-      assert.equal(record.exit, 0);
-      assert.equal(record.stderr, older.record.stderr.replace(/^⚠ removed 1 temporary workspace[^\n]*\n/m, ''), 'the same, without the sweep\'s line');
-      assert.equal(record.stdout, older.record.stdout);
-      assert.ok(fs.existsSync(planted), 'the new route left it for the next run that makes a workspace');
+      assert.match(record.stdout, PLANNED);
+      assert.doesNotMatch(record.stderr, /removed 1 temporary workspace/, 'no sweep, and no sweep\'s line');
+      assert.ok(fs.existsSync(planted), 'the route left it for the next run that makes a workspace');
     },
   },
 };
@@ -402,8 +377,8 @@ function plantKilledWorkspace(tmp) {
 const root = makeTempDir('teardown-plan-command-pairs-');
 test.after(() => fs.rmSync(root, { recursive: true, force: true }));
 
-// One route of a pair: its record, how many times it ran the CLI, and — when asked — its waits and its order of lines and sends.
-async function runRoute(name, scenario, route) {
+// One run: its record, how many times it ran the CLI, and — when asked — its waits and its order of lines and sends.
+async function runRoute(name, scenario) {
   const clock = scenario.waits !== undefined;
   const preloads = [...(clock ? [FROZEN] : []), ...(scenario.order ? [ORDER] : []), ...(scenario.preloads || [])];
   let work;
@@ -416,51 +391,41 @@ async function runRoute(name, scenario, route) {
       ...(scenario.order ? { STREAM_ORDER_LOG: `${work}-order.json` } : {}),
     };
   };
-  // The new route, where its plan succeeds, is held to the apply's own page resolver: never fewer pages to delete (runCase membership).
+  // Where its plan succeeds, it is held to the apply's own page resolver: never fewer pages to delete (runCase membership).
   const ran = await oracle.runCase({ ...BASE, ...scenario, name: name.replace(/[^a-z0-9]+/gi, '-').slice(0, 40) }, {
-    root, environ, preloads, ...(route === 'older' ? { entry: oracle.OLDER_PLAN } : { membership: true }),
+    root, environ, preloads, membership: true,
   });
   if (ran.skipped) return ran;
   const read = (file) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null);
   return { ...ran, waits: clock ? read(`${work}-clock.json`) : null, order: scenario.order ? read(`${work}-order.json`) : null };
 }
-// The new route's run touches no file at all: not the workspace, not even a scratch folder in TEMP.
+// The run touches no file at all: not the workspace, not even a scratch folder in TEMP.
 function assertNoFileEffects(newer) {
   assert.deepEqual(oracle.fileEffectProblems(newer.record, newer.before, { scratch: false }), []);
 }
 
 for (const [name, scenario] of Object.entries(SCENARIOS)) {
-  test(`${name}: the plan mode answers, waits and sends as the older plan did`, async (t) => {
-    const older = await runRoute(name, scenario, 'older');
-    if (older.skipped) return t.skip(older.skipped);
-    const newer = await runRoute(name, scenario, 'newer');
-    assert.deepEqual(oracle.neutralOf(newer.record), oracle.neutralOf(older.record));
+  test(`${name}: the plan mode answers, waits and sends as the scenario says`, async (t) => {
+    const newer = await runRoute(name, scenario);
+    if (newer.skipped) return t.skip(newer.skipped);
     assertNoFileEffects(newer);
-    assert.equal(older.record.exit, scenario.exit, older.record.stderr);
-    assert.match(older.record.stdout, scenario.stdout);
-    if (scenario.stderr) assert.match(older.record.stderr, scenario.stderr);
-    assert.equal(older.azCalls, scenario.azCalls, 'the older plan ran the CLI as many times as the scenario says');
-    assert.equal(newer.azCalls, older.azCalls, 'the same number of CLI runs');
-    if (scenario.waits) {
-      assert.deepEqual(older.waits, scenario.waits, 'the older client waited as the scenario says');
-      assert.deepEqual(newer.waits, older.waits, 'the same waits');
-    }
-    if (scenario.check) scenario.check(older, newer);
+    assert.equal(newer.record.exit, scenario.exit, newer.record.stderr);
+    assert.match(newer.record.stdout, scenario.stdout);
+    if (scenario.stderr) assert.match(newer.record.stderr, scenario.stderr);
+    assert.equal(newer.azCalls, scenario.azCalls, 'the route ran the CLI as many times as the scenario says');
+    if (scenario.waits) assert.deepEqual(newer.waits, scenario.waits, 'the route waited as the scenario says');
+    if (scenario.check) scenario.check(newer);
     if (scenario.order) {
-      assert.ok(older.order.some((line) => line.startsWith('send ')) && older.order.some((line) => line.startsWith('say ')), older.order.join('\n'));
-      assert.deepEqual(newer.order, older.order, 'the same lines, between the same sends');
+      assert.ok(newer.order.some((line) => line.startsWith('send ')) && newer.order.some((line) => line.startsWith('say ')), newer.order.join('\n'));
     }
   });
 }
 
 for (const [name, declared] of Object.entries(DECLARED)) {
-  test(`DECLARED DIFFERENCE — ${name}: each route as declared`, async (t) => {
-    const older = await runRoute(name, declared, 'older');
-    if (older.skipped) return t.skip(older.skipped);
-    // Each route is checked as soon as it has run: a scenario may hold what its run left (a planted folder) only until the next run.
-    declared.older(older);
-    const newer = await runRoute(name, declared, 'newer');
-    declared.newer(newer, older);
+  test(`DECLARED DIFFERENCE — ${name}: the route as declared`, async (t) => {
+    const newer = await runRoute(name, declared);
+    if (newer.skipped) return t.skip(newer.skipped);
+    declared.newer(newer);
     assertNoFileEffects(newer);
   });
 }

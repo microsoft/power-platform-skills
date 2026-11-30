@@ -149,7 +149,6 @@ function cases() {
       ],
       request: { op: 'app.verify', input: { spec: membershipSpec(), env: ENV, specPath: 'app-spec.json', workspaceDir: 'w' } },
       ports: () => ({
-        legacy: { migrateAppSpec, validateForVerify: () => ({ ok: true, errors: [], warnings: [] }) },
         files: {},
         environment: {
           verifyDeployment: () => keep('app.verify', {

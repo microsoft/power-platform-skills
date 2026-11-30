@@ -12,7 +12,7 @@
       "scripts/check-griffel-styles.js": 93,
       "scripts/check-page-files.js": 68,
       "scripts/check-version.js": 156,
-      "scripts/configuration-recovery.js": 625,
+      "scripts/configuration-recovery.js": 620,
       "scripts/connector.js": 237,
       "scripts/create-connection-reference.js": 231,
       "scripts/data-fix.js": 134,
@@ -47,8 +47,8 @@
       "scripts/smoke-eval.js": 273,
       "scripts/solution-settings.js": 1645,
       "scripts/solutions.js": 78,
-      "scripts/teardown-model-app.js": 357,
-      "scripts/verify-model-app.js": 967,
+      "scripts/teardown-model-app.js": 299,
+      "scripts/verify-model-app.js": 947,
       "scripts/write-app-spec-doc.js": 120,
       "scripts/write-page-plan.js": 165
     }

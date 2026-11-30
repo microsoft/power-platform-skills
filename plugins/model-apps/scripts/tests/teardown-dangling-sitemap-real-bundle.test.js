@@ -642,3 +642,26 @@ test('unchanged: an app with no SiteMap component whose namesake sitemap is anot
   const sent = env.org.since(run.mark).map((r) => r.path);
   for (const read of proofReads(app)) assert.ok(!sent.includes(read), `not sent: ${read}`);
 });
+
+test('the app\'s row version is read from its ETag header whatever the case of the header\'s name: a real socket hands it lower-cased, a host may not', async () => {
+  // The header alone carries the version here (the body has no `@odata.etag`), so a name read in one case only would answer "no
+  // row version" and the proof would stop before it began. Every other read is refused, so a version that WAS read ends in a
+  // proof that cannot be made, in the proof's own words.
+  const id = '11111111-2222-3333-4444-555555555555';
+  for (const name of ['ETag', 'etag', 'ETAG']) {
+    const sent = [];
+    const client = {
+      get: async (url) => {
+        sent.push(url);
+        if (url === `/appmodules(${id})?$select=appmoduleid`) return { status: 200, headers: { [name]: 'W/"7"' }, body: { appmoduleid: id } };
+        throw new Error('not read in this test');
+      },
+      delete: async () => { throw new Error('nothing is deleted in this test'); },
+    };
+    const error = await dangling().deleteAppWithoutSitemap(client, { appId: id, appName: 'Case Management', sitemapId: '66666666-7777-8888-9999-000000000000', refused: new Error('refused') }).then(() => null, (e) => e);
+    assert.ok(error, name);
+    assert.doesNotMatch(error.message, /could not read one/, `${name}: the version was read from the header`);
+    assert.match(error.message, /could not prove it/, `${name}: the proof began on that version`);
+    assert.equal(sent[0], `/appmodules(${id})?$select=appmoduleid`, name);
+  }
+});

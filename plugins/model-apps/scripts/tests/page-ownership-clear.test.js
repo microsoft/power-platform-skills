@@ -34,6 +34,18 @@ function workspace(t) {
   return dir;
 }
 
+// The teardown root's owner (engine/gates/teardown-root.js own), as it answers a run whose end is clean: the work's value, or what
+// it threw, with an outcome of no failed clean-up.
+async function settledOwner(work) {
+  const outcome = { status: 'ok', cleanup: [] };
+  const settle = async () => outcome;
+  try {
+    return { failed: false, value: await work({ client: {}, settle }), outcome };
+  } catch (error) {
+    return { failed: true, error, outcome };
+  }
+}
+
 async function runClear(dir, { sdk, spec, realEngine = false, store } = {}) {
   const emissions = [];
   const cli = loadCli(path.resolve(__dirname, '..', 'teardown-model-app.js'), {
@@ -50,15 +62,16 @@ async function runClear(dir, { sdk, spec, realEngine = false, store } = {}) {
         readJsonArg: () => spec || ({ app: { name: 'Contoso Pages', uniqueName: APP }, solution: { uniqueName: 'ContosoPages', publisherPrefix: 'contoso' } }),
         emitResult: (ok, result) => { emissions.push({ ok, result }); },
       },
-      './lib/sdk-http-client.js': { createAzHttpClient: () => ({}) },
+      // The teardown root (host/teardown-apply.js) with no Dataverse role behind it: the owner is run as the root runs it, and its end
+      // is clean. The SDK below is the run's whole service, so the clear step is what these cases measure.
+      './host/teardown-apply.js': { openTeardownApply: () => ({ own: settledOwner }) },
       './lib/maker-sdk.js': {
         createNodeWorkspaceStorage: () => ({}),
         createMakerSdk: () => sdk || ({ initWorkspace: async () => {} }),
       },
     },
   });
-  // The older apply route, through its test entry (runOlder): the clear's refusals are pinned on it here, whatever main() runs.
-  await cli.exports.runOlder();
+  await cli.exports.main();
   assert.equal(emissions.length, 1);
   assert.equal(emissions[0].ok, true, `refusing cache cleanup does not rerun or fail a completed remote teardown: ${JSON.stringify(emissions[0].result)}\n${cli.stderrText()}`);
   return cli.stderrText();

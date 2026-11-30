@@ -137,6 +137,10 @@ function batchResponse(parts) {
   return { statusCode: 200, headers: { 'content-type': `multipart/mixed; boundary=${batch}` }, body };
 }
 
+// The tokens a row holds, per table: the fake keeps no row versions, so each table's rows share them — what a read by id answers
+// (`W/"1001"`), and for a sitemap what its create answers (`W/"2001"`).
+const TOKENS = { appmodules: ['W/"1001"'], sitemaps: ['W/"1001"', 'W/"2001"'] };
+
 function createFakeAppsOrg(options = {}) {
   const origin = options.origin || 'https://contoso.crm.dynamics.com';
   const state = {
@@ -352,10 +356,23 @@ function createFakeAppsOrg(options = {}) {
     return null;
   }
 
-  function remove(where) {
+  // A DELETE's If-Match is checked as a conditional write's is: a row's tokens here are fixed per table (TOKENS), so a token other
+  // than those, `*`, or none is stale — refused 412, and nothing is deleted. A row that is not there deletes as before.
+  // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/perform-conditional-operations-using-web-api#apply-optimistic-concurrency
+  function staleDelete(where, headers) {
+    const m = new RegExp(`^/(appmodules|sitemaps)\\((${GUID})\\)`).exec(where);
+    if (!m) return false;
+    const ifMatch = (Object.entries(headers || {}).find(([name]) => name.toLowerCase() === 'if-match') || [])[1];
+    const list = m[1] === 'appmodules' ? state.apps : state.sitemaps;
+    const key = m[1] === 'appmodules' ? 'appmoduleid' : 'sitemapid';
+    return Boolean(ifMatch && ifMatch !== '*' && !TOKENS[m[1]].includes(ifMatch) && list.some((row) => lc(row[key]) === lc(m[2])));
+  }
+
+  function remove(where, headers) {
     // The SDK removes what a failed create wrote: the appmodule by id (and a sitemap it had written, by id).
     const m = new RegExp(`^/(appmodules|sitemaps)\\((${GUID})\\)`).exec(where);
     if (!m) return null;
+    if (staleDelete(where, headers)) return json(412, { error: { code: '0x80060882', message: "The version of the existing record doesn't match the RowVersion property provided." } });
     const list = m[1] === 'appmodules' ? state.apps : state.sitemaps;
     const key = m[1] === 'appmodules' ? 'appmoduleid' : 'sitemapid';
     const at = list.findIndex((row) => lc(row[key]) === lc(m[2]));
@@ -372,6 +389,9 @@ function createFakeAppsOrg(options = {}) {
       unexpected.push(`POST $batch (${refused ? `${refused.method} ${refused.path}` : 'no operations'})`);
       return json(400, { error: { code: '0x80060888', message: 'the fake org applies only change sets of deletes by id' } });
     }
+    // A stale part refuses the whole change set: only that part is answered, and nothing is deleted.
+    const stale = operations.find((op) => staleDelete(op.path, op.headers));
+    if (stale) return batchResponse([{ contentId: stale.contentId, status: 412 }]);
     for (const op of operations) remove(op.path);
     return batchResponse(operations.map((op) => ({ contentId: op.contentId, status: 204 })));
   }
@@ -388,7 +408,7 @@ function createFakeAppsOrg(options = {}) {
     const early = options.answer && options.answer(recorded);
     if (early) return early;
     if (PAGE_PATH.test(where)) return pageRequest({ method, headers, body: isJson ? body : undefined }, where);
-    const answered = method === 'GET' ? get(where) : method === 'POST' ? (recorded.operations ? batch(recorded) : post(where, recorded.body || {})) : method === 'DELETE' ? remove(where) : null;
+    const answered = method === 'GET' ? get(where) : method === 'POST' ? (recorded.operations ? batch(recorded) : post(where, recorded.body || {})) : method === 'DELETE' ? remove(where, headers) : null;
     if (answered) return answered;
     unexpected.push(`${method} ${where}`);
     return json(404, { error: { code: '0x80060888', message: `the fake org does not answer ${method} ${where}` } });

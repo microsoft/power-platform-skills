@@ -50,12 +50,11 @@ async function build(job, orgOf, t) {
   return { exit: r.exit, stderr: r.stderr, wire: r.wire.map((w) => plain(w, w.body)) };
 }
 
-// The teardown command line on its engine route (main()) or its older one (runOlder), over the same organisation: it deletes what the
-// app's solution holds.
+// The teardown command line on its engine route (main()), over the organisation: it deletes what the app's solution holds.
 async function teardown(job, orgOf) {
-  const { overSocket, removeAz } = require('./teardown-engine-route.js');
+  const { engineRoute, removeAz } = require('./teardown-engine-route.js');
   const { runEntry } = require('./reach-cli.js');
-  const socket = overSocket(job.route || 'engine', async (req) => {
+  const socket = engineRoute(async (req) => {
     const own = (await ask('answer', { req: plain(req, req.body), from: 'teardown' })).res;
     return decoded(own) || orgOf.request(req);
   });

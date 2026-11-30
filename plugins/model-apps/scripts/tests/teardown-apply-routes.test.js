@@ -1,20 +1,18 @@
 'use strict';
-// A teardown's apply on its two routes — the shipped engine route (teardown-model-app.js main: host/teardown-apply.js,
-// engine/gates/teardown-root.js) and the retained older one (runOlder: host/node-transport.js nodeTransport under
-// lib/sdk-http-client.js createAzHttpClient) — through the real entry (helpers/reach-cli.js runEntry) over the stateful fake organisation,
-// each over the SAME in-memory socket (helpers/teardown-engine-route.js overSocket) and the same fake Azure CLI. The route not
-// taken is denied by call. A pair runs one route and then the other, each on its own fresh build of SPEC, and compares what each
-// printed (stdout and stderr whole), exited with, wrote to the workspace and left in the temp folder, and every request the
-// socket read: its method, URL, header lines in order (the token included) and body.
+// A teardown's apply on the engine route (teardown-model-app.js main: host/teardown-apply.js, engine/gates/teardown-root.js) through
+// the real entry (helpers/reach-cli.js runEntry) over the stateful fake organisation, an in-memory socket
+// (helpers/teardown-engine-route.js engineRoute) and a fake Azure CLI. The entry's Node transport is denied by call. Each run is on
+// its own fresh build of SPEC, and is measured by what it printed (stdout and stderr whole), exited with, wrote to the workspace and
+// left in the temp folder, and every request the socket read: its method, URL, header lines in order (the token included) and body.
 //
-// Pairs: a clean teardown; a record delete answered 401 once (the token is read again and the delete re-sent) and on every send;
-// the app's build lease already held (refused before anything is fenced); a configuration create receipt found under the lease;
-// a startup failure whose quiet clean-up also fails. Engine route only, with what the older route does beside it where they differ
-// (DECLARED): the clean-up of the SDK's throwaway folder failing after a teardown that succeeded or failed — on the older route the
-// clean-up's error replaces the result; the engine route keeps the result and adds the clean-up's failure; and the invocation's cancel signal
-// firing mid-run — nothing further is sent, and the run's unclean end keeps the tombstone and the workspace. Plus the entry:
-// what main() reads of its dependencies and flags, that it hands the engine route Node's global agent, and the refusal of a host
-// with no socket of its own. In the titles below, "today" is the older route: what --apply ran before it moved to the engine.
+// Cases: a clean teardown; a record delete answered 401 once (the token is read again and the delete re-sent) and on every send;
+// the app's build lease already held (refused before anything is fenced); a configuration create receipt found before or under the
+// lease; the clean-up of the SDK's throwaway folder failing after a teardown that succeeded or failed (the result is kept and the
+// clean-up's failure added); a startup failure whose quiet clean-up also fails; and the invocation's cancel signal firing mid-run —
+// nothing further is sent, and the run's unclean end keeps the tombstone and the workspace. Plus the entry: what main() reads of its
+// dependencies and flags, that it hands the engine route Node's global agent, and the refusal of a host with no socket of its own.
+// The cases marked DECLARED are where the retired older route (the SDK's own client over the Node transport, which --apply ran before
+// it moved to the engine) did otherwise; each pins what the engine route does.
 
 const { describe, test, after } = require('node:test');
 const assert = require('node:assert/strict');
@@ -26,7 +24,7 @@ const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness } = require('./helpers/lifecycle-harness.js');
 const { runEntry } = require('./helpers/reach-cli.js');
 const { seededNames, named } = require('./helpers/reach-ids.js');
-const { overSocket, removeAz } = require('./helpers/teardown-engine-route.js');
+const { engineRoute, removeAz } = require('./helpers/teardown-engine-route.js');
 const { createNodeCancel } = require('../host/node/cancel.js');
 const realTempWorkspace = require('../lib/temp-workspace.js');
 const realSdk = require('../lib/maker-sdk.js');
@@ -99,30 +97,27 @@ function workspaceFiles(dir) {
   }
   return out;
 }
-// A tombstone's generation and teardown ids are random, and its times are the run's: its shape is what both routes must agree on.
+// A tombstone's generation and teardown ids are random, and its times are the run's: its shape is what a case compares.
 function shapeOfSnapshot(text) {
   const doc = JSON.parse(text);
   return { eligible: doc.eligible, keys: Object.keys(doc).sort() };
 }
 
 /**
- * Runs the teardown command line on `route` over a fresh build, and measures it.
- * @param {'older'|'engine'} route
- * @param {{ answer?: Function, argv?: string[], envArg?: string, requires?: object, cancel?: object, holdConnection?: Function, around?: Function, deps?: object, auth?: object, unauthorized?: boolean, until?: Promise<unknown> }} [options]
+ * Runs the teardown command line over a fresh build, and measures it.
+ * @param {{ answer?: Function, argv?: string[], envArg?: string, requires?: object, cancel?: object, holdConnection?: Function, around?: Function, deps?: object, auth?: object, unauthorized?: boolean }} [options]
  *   `answer(req, ask)`: the socket's answer to each request (`ask()` is the fake organisation's own); `around(env, go)` runs the
- *   teardown inside something the test holds (the app's build lease); `deps` replaces what main() — the engine route — is handed; `auth` replaces
- *   exports of the entry's lib/dataverse-auth.js (reach-cli.js); `unauthorized`: without --allow-destructive; `until`: the run is
- *   measured when it settles, or as it is when this settles first (`pending: true`, reach-cli.js); `host(agents)`: the engine
+ *   teardown inside something the test holds (the app's build lease); `deps` is handed to main(), which reads none of it; `auth` replaces
+ *   exports of the entry's lib/dataverse-auth.js (reach-cli.js); `unauthorized`: without --allow-destructive; `host(agents)`: the engine
  *   route's runOnEngine is handed what this makes of the socket's agents
  */
-async function teardownOn(route, options = {}) {
-  assert.ok(route === 'engine' || !Object.hasOwn(options, 'deps'), 'main() is the engine route: the older one takes no dependencies');
+async function teardownOn(options = {}) {
   const env = await built();
   const answer = options.answer || ((req, ask) => ask());
-  const socket = overSocket(route, (req) => answer(req, () => env.org.request(req)), { cancel: options.cancel, holdConnection: options.holdConnection });
+  const socket = engineRoute((req) => answer(req, () => env.org.request(req)), { cancel: options.cancel, holdConnection: options.holdConnection });
   const leftBefore = tempLeftovers();
-  // The process's token memo (lib/dataverse-auth.js) is filled before either route runs, so the Azure CLI calls each makes are
-  // its own re-reads (a 401's `{ fresh: true }`), not whichever route happened to run first.
+  // The process's token memo (lib/dataverse-auth.js) is filled before the run, so the Azure CLI calls it makes are its own re-reads
+  // (a 401's `{ fresh: true }`), not the first read of whichever case happened to run first.
   getAuthToken(env.org.origin);
   const azBefore = socket.az.calls().length;
   const go = () => runEntry('teardown-model-app.js', {
@@ -130,7 +125,6 @@ async function teardownOn(route, options = {}) {
     request: () => { throw new Error('the reach-cli transport is not this test\'s: every request goes through the socket'); },
     requires: { ...socket.requires, ...(options.requires || {}) },
     ...(options.auth ? { auth: options.auth } : {}),
-    ...(options.until ? { until: options.until } : {}),
     ...(Object.hasOwn(options, 'deps') ? { deps: options.deps } : options.host ? { enter: (exported) => exported.runOnEngine(options.host(socket.agents)) } : { enter: socket.enter }),
   });
   let result;
@@ -139,7 +133,7 @@ async function teardownOn(route, options = {}) {
   } finally {
     socket.close();
   }
-  assert.deepEqual(socket.denied, [], `the ${route} route called the other route's sender`);
+  assert.deepEqual(socket.denied, [], 'the engine route called the entry\'s Node transport');
   const wire = socket.wire.map((req) => ({
     method: req.method,
     url: req.url,
@@ -161,12 +155,11 @@ async function teardownOn(route, options = {}) {
     leftovers: tempLeftovers().filter((name) => !leftBefore.includes(name)).length,
     payload: result.payload,
     azCalls: socket.az.calls().length - azBefore,
-    ...(options.until ? { pending: result.pending } : {}),
   })), env };
 }
 
 // The run's folder, wherever a path names it (a refusal names the lock file it found), as <root>: each run builds in its own. A
-// route that resolves the folder prints its real path, which on macOS is not the path it was given (/private/var/… for /var/…),
+// run that resolves the folder prints its real path, which on macOS is not the path it was given (/private/var/… for /var/…),
 // so that is a form of the folder too, matched first since it holds the other.
 function rooted(root, value) {
   let real = root;
@@ -181,65 +174,53 @@ function rooted(root, value) {
   return walk(value);
 }
 
-// Both routes, compared: everything but the environment each ran in.
-async function pair(options) {
-  const older = await teardownOn('older', options);
-  const engine = await teardownOn('engine', options);
-  const { env: olderEnv, ...olderSeen } = older;
-  const { env: engineEnv, ...engineSeen } = engine;
-  assert.deepEqual(engineSeen, olderSeen);
-  return { older, engine };
-}
-
-describe('teardown apply, both routes over one socket', () => {
-  test('a clean teardown: the same requests, header lines in order, the same output and workspace, and no leftovers', async () => {
-    const { older } = await pair({});
-    assert.equal(older.exitCode, 0, older.stderr);
-    assert.equal(older.leftovers, 0);
-    assert.ok(older.wire.some(isIconDelete) && older.wire.some(isTableDelete));
+describe('teardown apply over one socket', () => {
+  test('a clean teardown: the icon and the table deleted, exit 0, and no leftovers', async () => {
+    const run = await teardownOn({});
+    assert.equal(run.exitCode, 0, run.stderr);
+    assert.equal(run.leftovers, 0);
+    assert.ok(run.wire.some(isIconDelete) && run.wire.some(isTableDelete));
   });
 
-  test('a record delete answered 401 once: the token is read again and the delete sent again, on both routes alike', async () => {
+  test('a record delete answered 401 once: the token is read again and the delete sent again', async () => {
     let refused = 0;
-    const { older } = await pair({ answer: (req, ask) => (isIconDelete(req) && refused++ % 2 === 0 ? UNAUTHORIZED : ask()) });
-    assert.equal(older.wire.filter(isIconDelete).length, 2, 'the delete re-sent once');
-    assert.equal(older.azCalls, 1, 'the token read again once');
-    assert.equal(older.exitCode, 0, older.stderr);
+    const run = await teardownOn({ answer: (req, ask) => (isIconDelete(req) && refused++ % 2 === 0 ? UNAUTHORIZED : ask()) });
+    assert.equal(run.wire.filter(isIconDelete).length, 2, 'the delete re-sent once');
+    assert.equal(run.azCalls, 1, 'the token read again once');
+    assert.equal(run.exitCode, 0, run.stderr);
   });
 
-  test('a record delete answered 401 on every send: the same re-sends, and the same failed step', async () => {
-    const { older } = await pair({ answer: (req, ask) => (isIconDelete(req) ? UNAUTHORIZED : ask()) });
-    assert.equal(older.exitCode, 1);
-    assert.ok(older.wire.filter(isIconDelete).length >= 2);
+  test('a record delete answered 401 on every send: re-sent, and the step failed', async () => {
+    const run = await teardownOn({ answer: (req, ask) => (isIconDelete(req) ? UNAUTHORIZED : ask()) });
+    assert.equal(run.exitCode, 1);
+    assert.ok(run.wire.filter(isIconDelete).length >= 2);
   });
 
-  test('the app\'s build lease already held: both routes refuse before anything is fenced or deleted, with the same words', async () => {
-    const { older } = await pair({
+  test('the app\'s build lease already held: refused before anything is fenced or deleted', async () => {
+    const run = await teardownOn({
       around: (env, go) => withAppBuildLease({ workspaceDir: env.workspaceDir, appUniqueName: 'contoso_routes', warn: () => {} }, go),
     });
-    assert.equal(older.wire.filter((req) => req.method !== 'GET').length, 0);
+    assert.equal(run.exitCode, 1);
+    assert.equal(run.wire.filter((req) => req.method !== 'GET').length, 0);
   });
 
-  test('a configuration create receipt found before the lease: both routes refuse with the same document, and the engine root is never opened', async () => {
+  test('a configuration create receipt found before the lease: refused with the document, and the engine root is never opened', async () => {
     const halt = () => Object.assign(new Error('a configuration create unit is not settled (configuration-create-pending)'), {
       name: 'ConfigurationCreateHalt', code: 'configuration-create-pending', retry: 'never', nextStep: 'Run configuration-recovery.js inspect.',
     });
     const guard = { assertTeardownClear: () => { throw halt(); } };
-    const older = await teardownOn('older', { requires: { './lib/configuration-create-guard.js': guard } });
-    const engine = await teardownOn('engine', {
+    const run = await teardownOn({
       requires: {
         './lib/configuration-create-guard.js': guard,
         './host/teardown-apply.js': { openTeardownApply: () => { throw new Error('the engine root was opened for a refused teardown'); } },
       },
     });
-    const strip = ({ env, ...seen }) => seen;
-    assert.deepEqual(strip(engine), strip(older));
-    assert.equal(older.exitCode, 1);
-    assert.match(older.stdout, /configuration-create-pending/);
-    assert.deepEqual(older.wire, []);
+    assert.equal(run.exitCode, 1);
+    assert.match(run.stdout, /configuration-create-pending/);
+    assert.deepEqual(run.wire, []);
   });
 
-  test('a configuration create receipt found under the lease: both routes refuse before the fence, with the same document', async () => {
+  test('a configuration create receipt found under the lease: refused before the fence, with the document', async () => {
     const halt = () => Object.assign(new Error('a configuration create unit is not settled (configuration-create-pending)'), {
       name: 'ConfigurationCreateHalt', code: 'configuration-create-pending', retry: 'never', nextStep: 'Run configuration-recovery.js inspect.',
     });
@@ -247,14 +228,11 @@ describe('teardown apply, both routes over one socket', () => {
       let n = 0;
       return { assertTeardownClear: () => { n += 1; if (n === 2) throw halt(); } };
     };
-    // A fresh guard per route: each route's second check is the one under the lease.
-    const older = await teardownOn('older', { requires: { './lib/configuration-create-guard.js': guard() } });
-    const engine = await teardownOn('engine', { requires: { './lib/configuration-create-guard.js': guard() } });
-    const strip = ({ env, ...seen }) => seen;
-    assert.deepEqual(strip(engine), strip(older));
-    assert.equal(older.exitCode, 1);
-    assert.match(older.stdout, /configuration-create-pending/);
-    assert.equal(older.wire.filter((req) => req.method !== 'GET').length, 0);
+    // The second check is the one under the lease.
+    const run = await teardownOn({ requires: { './lib/configuration-create-guard.js': guard() } });
+    assert.equal(run.exitCode, 1);
+    assert.match(run.stdout, /configuration-create-pending/);
+    assert.equal(run.wire.filter((req) => req.method !== 'GET').length, 0);
   });
 });
 
@@ -270,10 +248,10 @@ function busyFolders() {
     remove: () => { for (const dir of kept) fs.rmSync(dir, { recursive: true, force: true }); },
   };
 }
-async function withBusyFolders(route, options = {}) {
+async function withBusyFolders(options = {}) {
   const busy = busyFolders();
   try {
-    return await teardownOn(route, { ...options, requires: { ...(options.requires || {}), './lib/temp-workspace.js': busy.module } });
+    return await teardownOn({ ...options, requires: { ...(options.requires || {}), './lib/temp-workspace.js': busy.module } });
   } finally {
     busy.remove();
   }
@@ -284,55 +262,42 @@ const WARNED = `⚠ the teardown's temporary SDK folder could not be removed: ${
 const tombstoned = (run) => run.workspace && run.workspace[snapStore.SNAPSHOT_FILE] && run.workspace[snapStore.SNAPSHOT_FILE].eligible === false;
 
 describe('teardown apply on the engine route: one owner from the client to the emitted result', () => {
-  test('DECLARED: the throwaway folder\'s removal fails after a clean teardown — today its error replaces the result; the engine route keeps the result, failed, with the clean-up\'s failure beside it', async () => {
-    const older = await withBusyFolders('older');
-    const engine = await withBusyFolders('engine');
-    assert.deepEqual(writesOf(engine), writesOf(older));
-    assert.equal(older.exitCode, 1);
-    assert.equal(older.stdout, '');
-    assert.ok(older.stderr.endsWith(`\n${PLANTED_RM}\n`), older.stderr);
-    const log = older.stderr.slice(0, -`${PLANTED_RM}\n`.length);
+  // DECLARED: the older route's clean-up error replaced the result.
+  test('DECLARED: the throwaway folder\'s removal fails after a clean teardown — the engine route keeps the result, failed, with the clean-up\'s failure beside it', async () => {
+    const engine = await withBusyFolders();
     assert.equal(engine.exitCode, 1);
     const { payload } = engine;
     assert.ok(engine.stdout.startsWith('{"ok":false,') && engine.stdout.endsWith(`,"cleanupError":"${PLANTED_RM}"}\n`), engine.stdout);
     assert.deepEqual({ ok: payload.ok, errors: payload.errors, cleanupError: payload.cleanupError }, { ok: false, errors: [], cleanupError: PLANTED_RM });
     assert.deepEqual(payload.deleted.table, ['contoso_item']);
-    assert.equal(engine.stderr, `${log}${WARNED}Operation completed with 0 error(s); see stdout JSON\n`);
+    assert.ok(engine.stderr.endsWith(`${WARNED}Operation completed with 0 error(s); see stdout JSON\n`), engine.stderr);
   });
 
   test('a teardown that failed a step and whose folder removal also fails: the failed result is kept whole, the clean-up\'s failure added, the tombstone kept', async () => {
     const answer = (req, ask) => (isTableDelete(req) ? BAD_REQUEST : ask());
-    const older = await withBusyFolders('older', { answer });
-    const engine = await withBusyFolders('engine', { answer });
-    assert.deepEqual(writesOf(engine), writesOf(older));
-    assert.equal(older.stdout, '', 'today the clean-up\'s error replaced the failed result');
+    const engine = await withBusyFolders({ answer });
     const { payload } = engine;
     assert.equal(payload.ok, false);
     assert.deepEqual(payload.errors.map((e) => e.step), ['table contoso_item']);
     assert.equal(payload.cleanupError, PLANTED_RM);
     assert.ok(engine.stderr.endsWith(`${WARNED}Operation completed with 1 error(s); see stdout JSON\n`), engine.stderr);
-    assert.ok(tombstoned(older) && tombstoned(engine));
+    assert.ok(tombstoned(engine));
   });
 
-  test('a startup failure whose quiet clean-up also fails: both routes print the startup error alone and exit 1', async () => {
+  test('a startup failure whose quiet clean-up also fails: the startup error alone is printed, exit 1', async () => {
     const failingStart = { ...realSdk, createMakerSdk: (o) => new Proxy(realSdk.createMakerSdk(o), { get: (sdk, key, receiver) => (key === 'initWorkspace' ? async () => { throw new Error('planted: the SDK could not start'); } : Reflect.get(sdk, key, receiver)) }) };
-    const older = await withBusyFolders('older', { requires: { './lib/maker-sdk.js': failingStart } });
-    const engine = await withBusyFolders('engine', { requires: { './lib/maker-sdk.js': failingStart } });
-    // the older route rejects and the entry's failure handler prints; the engine route prints from main(): the same bytes either way
-    const { env: a, thrown: olderThrown, ...olderSeen } = older;
-    const { env: b, thrown: engineThrown, ...engineSeen } = engine;
-    assert.deepEqual(engineSeen, olderSeen);
-    assert.equal(olderThrown, 'planted: the SDK could not start');
-    assert.equal(engineThrown, null);
-    assert.equal(older.exitCode, 1);
-    assert.equal(older.stdout, '');
-    assert.equal(older.stderr, 'planted: the SDK could not start\n');
-    assert.deepEqual(older.wire, []);
+    const engine = await withBusyFolders({ requires: { './lib/maker-sdk.js': failingStart } });
+    // printed from main(), not by the entry's failure handler: nothing is thrown
+    assert.equal(engine.thrown, null);
+    assert.equal(engine.exitCode, 1);
+    assert.equal(engine.stdout, '');
+    assert.equal(engine.stderr, 'planted: the SDK could not start\n');
+    assert.deepEqual(engine.wire, []);
   });
 
   test('the invocation cancelled while a delete is in flight: nothing further is sent, every later step fails unsent, and the tombstone and workspace are kept', async () => {
     const cancel = createNodeCancel();
-    const run = await teardownOn('engine', { cancel: cancel.signal, argv: ['--clear-workspace'], answer: (req, ask) => { if (isTableDelete(req)) cancel.cancel(); return ask(); } });
+    const run = await teardownOn({ cancel: cancel.signal, argv: ['--clear-workspace'], answer: (req, ask) => { if (isTableDelete(req)) cancel.cancel(); return ask(); } });
     assert.deepEqual(writesOf(run).map((w) => w.split(' ')[0]), ['POST', 'DELETE']);
     assert.ok(isTableDelete(run.wire[run.wire.length - 1]), 'the table delete is the last request the socket read');
     assert.equal(run.exitCode, 1);
@@ -345,7 +310,7 @@ describe('teardown apply on the engine route: one owner from the client to the e
   test('a run whose end is not clean though every step succeeded: the teardown fails, the tombstone stays and --clear-workspace clears nothing', async () => {
     // A cancel signal that cannot be left: the session's clean-up fails at the end (engine/gates/teardown-root.js own's settle).
     const sticky = { isCancelled: () => false, subscribe: () => () => { throw new Error('planted: the cancel signal cannot be left'); } };
-    const run = await teardownOn('engine', { cancel: sticky, argv: ['--clear-workspace'] });
+    const run = await teardownOn({ cancel: sticky, argv: ['--clear-workspace'] });
     assert.equal(run.exitCode, 1);
     const { payload } = run;
     assert.deepEqual(payload.deleted.table, ['contoso_item'], 'every step succeeded');
@@ -395,22 +360,22 @@ function readOnce(value, reads, name) {
 }
 
 describe('the entry: main() is the engine route over the process socket, whatever it is handed; a preview ignores the socket', () => {
-  test('a default apply reads nothing of the dependencies it is handed, and runs the engine route (the older senders are denied)', async () => {
+  test('a default apply reads nothing of the dependencies it is handed, and runs the engine route (the entry\'s Node transport is denied)', async () => {
     const deps = watched();
-    const run = await teardownOn('engine', { deps: deps.proxy });
+    const run = await teardownOn({ deps: deps.proxy });
     assert.equal(run.exitCode, 0, run.stderr);
     assert.deepEqual(deps.traps, []);
   });
 
-  test('main(null) applies, and dependencies that inherit an older plan, overrides or an end run the engine route', async () => {
-    assert.equal((await teardownOn('engine', { deps: null })).exitCode, 0);
+  test('main(null) applies, and dependencies that inherit anything run the engine route', async () => {
+    assert.equal((await teardownOn({ deps: null })).exitCode, 0);
     const inherited = watched();
-    const run = await teardownOn('engine', { deps: Object.create(inherited.proxy) });
+    const run = await teardownOn({ deps: Object.create(inherited.proxy) });
     assert.equal(run.exitCode, 0, run.stderr);
     assert.deepEqual(inherited.traps, []);
   });
 
-  test('a preview reads only olderPlan of its dependencies', async () => {
+  test('a preview reads nothing of its dependencies', async () => {
     const env = await built();
     const deps = watched();
     const plan = { planForTeardown: async () => [true, { ok: true, dryRun: true }] };
@@ -421,43 +386,22 @@ describe('the entry: main() is the engine route over the process socket, whateve
       deps: deps.proxy,
     });
     assert.equal(result.exitCode, 0, result.stderr);
-    assert.deepEqual(deps.traps, [['get', 'olderPlan']]);
+    assert.deepEqual(deps.traps, []);
   });
 
-  // The one run that reaches the route choice with no --apply: the test-only older plan, through main(), which hands it the process
-  // socket. It must stay the older preview — the engine route is for an apply only.
-  test('a preview kept on the older plan stays a preview when main() hands it the process socket: the engine root is never opened', async () => {
-    const env = await built();
-    const sent = [];
-    const result = await runEntry('teardown-model-app.js', {
-      argv: ['--env', env.org.origin, '--spec', `@${env.specPath}`],
-      request: (req) => { sent.push(req.method); return env.org.request(req); },
-      requires: {
-        './host/app-teardown-plan.js': { planForTeardown: async () => { throw new Error('the engine plan for an older-plan preview'); } },
-        './host/teardown-apply.js': { openTeardownApply: () => { throw new Error('the engine root for a preview'); } },
-      },
-      deps: { olderPlan: true },
-    });
-    assert.equal(result.exitCode, 0, result.stderr);
-    assert.equal(result.payload.dryRun, true, JSON.stringify(result.payload));
-    assert.deepEqual(sent.filter((method) => method !== 'GET'), [], 'a preview sends no write');
-  });
-
-  test('--clear-workspace is read only under the lease, twice on a clean run and never on a refusal at startup or under the lease, on both routes', async () => {
-    for (const route of ['older', 'engine']) {
-      const startup = watchedFlags();
-      const refusedAtStartup = await teardownOn(route, { argv: ['--clear-workspace'], auth: startup.auth, requires: { './lib/configuration-create-guard.js': haltOnCheck(1) } });
-      assert.equal(refusedAtStartup.exitCode, 1);
-      assert.deepEqual(startup.traps(), STARTUP_FLAG_READS, `${route}: a refusal at startup`);
-      const lease = watchedFlags();
-      const refusedUnderLease = await teardownOn(route, { argv: ['--clear-workspace'], auth: lease.auth, requires: { './lib/configuration-create-guard.js': haltOnCheck(2) } });
-      assert.equal(refusedUnderLease.exitCode, 1);
-      assert.match(refusedUnderLease.stdout, /configuration-create-pending/);
-      assert.deepEqual(lease.traps(), STARTUP_FLAG_READS, `${route}: a refusal under the lease`);
-      const clean = watchedFlags();
-      assert.equal((await teardownOn(route, { argv: ['--clear-workspace'], auth: clean.auth })).exitCode, 0);
-      assert.deepEqual(clean.traps(), CLEAN_FLAG_READS, `${route}: a clean run`);
-    }
+  test('--clear-workspace is read only under the lease, twice on a clean run and never on a refusal at startup or under the lease', async () => {
+    const startup = watchedFlags();
+    const refusedAtStartup = await teardownOn({ argv: ['--clear-workspace'], auth: startup.auth, requires: { './lib/configuration-create-guard.js': haltOnCheck(1) } });
+    assert.equal(refusedAtStartup.exitCode, 1);
+    assert.deepEqual(startup.traps(), STARTUP_FLAG_READS, 'a refusal at startup');
+    const lease = watchedFlags();
+    const refusedUnderLease = await teardownOn({ argv: ['--clear-workspace'], auth: lease.auth, requires: { './lib/configuration-create-guard.js': haltOnCheck(2) } });
+    assert.equal(refusedUnderLease.exitCode, 1);
+    assert.match(refusedUnderLease.stdout, /configuration-create-pending/);
+    assert.deepEqual(lease.traps(), STARTUP_FLAG_READS, 'a refusal under the lease');
+    const clean = watchedFlags();
+    assert.equal((await teardownOn({ argv: ['--clear-workspace'], auth: clean.auth })).exitCode, 0);
+    assert.deepEqual(clean.traps(), CLEAN_FLAG_READS, 'a clean run');
   });
 
   test('a host with no socket of its own — its own agents holding its own https.Agent — is refused, by runOnEngine and by main(), before any token, SDK, folder, request or output exists', async () => {
@@ -471,9 +415,8 @@ describe('the entry: main() is the engine route over the process socket, whateve
     for (const host of [undefined, null, {}, Object.create({ agents: { https: agent } }), { agents: null }, 'agents',
       { agents: {} }, { agents: { https: undefined } }, { agents: Object.create({ https: agent }) }, { agents: { https: {} } }, { agents: { http: agent } }]) {
       const trap = (name) => () => { touched.push(name); throw new Error(`${name}: not reached`); };
-      // The test entry, handed the host; and main(), whose process socket is the host (the one check on the shipped path). `null` is
-      // not one main() can be handed: it is the older entry's own mark (runOlder), and processSocket returns the global agent's host.
-      for (const entered of [{ enter: (exported) => exported.runOnEngine(host) }, ...(host === null ? [] : [{ requires: { './host/node-transport.js': { processSocket: () => host } } }])]) {
+      // The test entry, handed the host; and main(), whose process socket is the host (the one check on the shipped path).
+      for (const entered of [{ enter: (exported) => exported.runOnEngine(host) }, { requires: { './host/node-transport.js': { processSocket: () => host } } }]) {
         const run = await runEntry('teardown-model-app.js', {
           argv: ['--env', env.org.origin, '--spec', `@${env.specPath}`, '--apply', '--allow-destructive'],
           request: trap('request'),
@@ -493,15 +436,14 @@ describe('the entry: main() is the engine route over the process socket, whateve
   });
 
   // The shipped path, unreplaced: main() as the command line runs it, the real processSocket. The engine root is stood in for at its
-  // opener, which records the host it was handed and stops the run there, so nothing is sent; the older route's senders are denied.
+  // opener, which records the host it was handed and stops the run there, so nothing is sent; the entry's Node transport is denied.
   test('on --apply, main() hands the engine route Node\'s global https agent itself — the object, not a copy or a fresh agent — and a preview hands it nothing it reads', async () => {
     const env = await built();
     const handed = [];
     const STOP = 'stopped at the engine root';
     const realTransport = require('../host/node-transport.js');
     const shipped = {
-      './host/node-transport.js': { ...realTransport, nodeTransport: () => { throw new Error('the older route\'s transport'); } },
-      './lib/sdk-http-client.js': { createAzHttpClient: () => { throw new Error('the older route\'s client'); } },
+      './host/node-transport.js': { ...realTransport, nodeTransport: () => { throw new Error('the entry\'s Node transport'); } },
       './host/teardown-apply.js': { openTeardownApply: (options) => { handed.push(options.host); throw new Error(STOP); } },
     };
     const run = await runEntry('teardown-model-app.js', {
@@ -537,7 +479,7 @@ describe('the entry: main() is the engine route over the process socket, whateve
     });
     for (const [make, expected] of [[inherited, ['agents', 'https']], [own, ['agents', 'https', 'lookup', 'cancel']]]) {
       const reads = [];
-      const run = await teardownOn('engine', { host: (agents) => make(agents, reads) });
+      const run = await teardownOn({ host: (agents) => make(agents, reads) });
       assert.equal(run.exitCode, 0, run.stderr);
       assert.deepEqual(reads, expected);
     }
@@ -545,10 +487,10 @@ describe('the entry: main() is the engine route over the process socket, whateve
 });
 
 describe('the engine route\'s host takes what the entry read, and nothing else', () => {
-  test('an --env that is not a Dataverse origin: both routes refuse with the same words, at the same point, before any folder or request', async () => {
-    const { older } = await pair({ envArg: 'https://contoso.crm.dynamics.com/main.aspx' });
-    assert.equal(older.thrown, 'Invalid Dataverse org URL "https://contoso.crm.dynamics.com/main.aspx": expected the environment\'s https:// origin only (e.g. https://contoso.crm.dynamics.com).');
-    assert.deepEqual([older.wire, older.leftovers], [[], 0]);
+  test('an --env that is not a Dataverse origin: refused, before any folder or request', async () => {
+    const run = await teardownOn({ envArg: 'https://contoso.crm.dynamics.com/main.aspx' });
+    assert.equal(run.thrown, 'Invalid Dataverse org URL "https://contoso.crm.dynamics.com/main.aspx": expected the environment\'s https:// origin only (e.g. https://contoso.crm.dynamics.com).');
+    assert.deepEqual([run.wire, run.leftovers], [[], 0]);
   });
 
   test('the managed debt is exactly one own outcome: a failed read withholds everything, an inherited barrier never stands in for it, and neither or both is refused', () => {
@@ -651,16 +593,13 @@ const isTombstoned = (dir) => {
 };
 
 describe('the engine route keeps the run\'s first failure, and ends the run inside the lease', () => {
-  test('DECLARED: the --clear-workspace outcome cannot be written after a clean teardown — today its error replaces the result; the engine route keeps the result, failed, with the reason beside it', async () => {
+  // DECLARED: the older route's error writing the outcome replaced the result.
+  test('DECLARED: the --clear-workspace outcome cannot be written after a clean teardown — the engine route keeps the result, failed, with the reason beside it', async () => {
     // A workspace the teardown makes itself (none was there): the clear is deferred, and its outcome is checked only when written.
     const fresh = (env, go) => { fs.rmSync(env.workspaceDir, { recursive: true, force: true }); return go(); };
     const paths = { ...require('../lib/workspace-paths.js'), checkWorkspaceClearable: () => { throw new Error('planted: the workspace could not be checked'); } };
     const options = { argv: ['--clear-workspace'], around: fresh, requires: { './lib/workspace-paths.js': paths } };
-    const older = await teardownOn('older', options);
-    const engine = await teardownOn('engine', options);
-    assert.deepEqual(writesOf(engine), writesOf(older));
-    assert.deepEqual([older.exitCode, older.stdout], [1, '']);
-    assert.ok(older.stderr.endsWith('\nplanted: the workspace could not be checked\n'), older.stderr);
+    const engine = await teardownOn(options);
     assert.equal(engine.exitCode, 1);
     assert.deepEqual({ ok: engine.payload.ok, errors: engine.payload.errors, cleanupError: engine.payload.cleanupError }, { ok: false, errors: [], cleanupError: 'planted: the workspace could not be checked' });
     assert.ok(engine.stderr.endsWith('⚠ the --clear-workspace outcome could not be written: planted: the workspace could not be checked\nOperation completed with 0 error(s); see stdout JSON\n'), engine.stderr);
@@ -672,7 +611,7 @@ describe('the engine route keeps the run\'s first failure, and ends the run insi
     const module = { ...realTempWorkspace, sdkWorkspace: (dirs) => { kept.push(...[].concat(dirs)); return realTempWorkspace.sdkWorkspace(dirs, { rmSync: () => { throw undefined; } }); } }; // eslint-disable-line no-throw-literal
     let run;
     try {
-      run = await teardownOn('engine', { requires: { './lib/temp-workspace.js': module } });
+      run = await teardownOn({ requires: { './lib/temp-workspace.js': module } });
     } finally {
       for (const dir of kept) fs.rmSync(dir, { recursive: true, force: true });
     }
@@ -693,7 +632,7 @@ describe('the engine route keeps the run\'s first failure, and ends the run insi
       const busy = busyFolders();
       let run;
       try {
-        run = await teardownOn('engine', { cancel: sticky.signal, around: sticky.around, requires: { './lib/maker-sdk.js': startingWith(thrown), './lib/temp-workspace.js': busy.module } });
+        run = await teardownOn({ cancel: sticky.signal, around: sticky.around, requires: { './lib/maker-sdk.js': startingWith(thrown), './lib/temp-workspace.js': busy.module } });
       } finally {
         busy.remove();
       }
@@ -707,7 +646,7 @@ describe('the engine route keeps the run\'s first failure, and ends the run insi
 
   test('a configuration refusal under the lease and an end that fails: both are kept, the end inside the lease, and no tombstone is claimed', async () => {
     const sticky = stickyCancel();
-    const run = await teardownOn('engine', { cancel: sticky.signal, around: sticky.around, requires: { './lib/configuration-create-guard.js': haltOnCheck(2) } });
+    const run = await teardownOn({ cancel: sticky.signal, around: sticky.around, requires: { './lib/configuration-create-guard.js': haltOnCheck(2) } });
     assert.equal(run.exitCode, 1);
     assert.equal(run.payload.ok, false);
     assert.match(JSON.stringify(run.payload), /configuration-create-pending/);
@@ -719,13 +658,11 @@ describe('the engine route keeps the run\'s first failure, and ends the run insi
   test('a tombstone that could not be written and an end that fails: both failures kept, the end inside the lease, and no tombstone said to stay', async () => {
     const sticky = stickyCancel();
     const store = { ...snapStore, tombstoneSnapshot: () => { throw new Error('planted: the tombstone could not be written'); } };
-    const older = await teardownOn('older', { requires: { './lib/apply-snapshot-store.js': store } });
-    const engine = await teardownOn('engine', { cancel: sticky.signal, around: sticky.around, requires: { './lib/apply-snapshot-store.js': store } });
-    assert.deepEqual([older.exitCode, older.stdout, older.stderr], [1, '', 'planted: the tombstone could not be written\n']);
-    assert.deepEqual(writesOf(older), []);
+    const engine = await teardownOn({ cancel: sticky.signal, around: sticky.around, requires: { './lib/apply-snapshot-store.js': store } });
     assert.deepEqual(writesOf(engine), []);
-    // The tombstone's failure is the run's, printed as today; the end's failure beside it, before it; no tombstone is said to stay.
-    assert.deepEqual([engine.exitCode, engine.stdout, engine.stderr], [1, '', `${STICKY_LEAK}${older.stderr}`]);
+    // The tombstone's failure is the run's, printed alone as the failure handler prints one; the end's failure before it; no
+    // tombstone is said to stay.
+    assert.deepEqual([engine.exitCode, engine.stdout, engine.stderr], [1, '', `${STICKY_LEAK}planted: the tombstone could not be written\n`]);
     assert.deepEqual(sticky.seen.leased, [true]);
     assert.equal(engine.leftovers, 0, 'the SDK\'s throwaway folder was retired though the owner rejected');
   });
@@ -739,7 +676,7 @@ describe('the engine route keeps the run\'s first failure, and ends the run insi
       return { own: async (work) => { ran.push(await root.own(work)); throw new Error('planted: the owner rejected after the work'); } };
     };
     const end = { ...realEnd, applyOnEngine: (a, parts) => realEnd.applyOnEngine(a, { ...parts, openTeardownApply: rejecting(parts.openTeardownApply) }) };
-    const engine = await teardownOn('engine', { requires: { './lib/teardown-apply-end.js': end } });
+    const engine = await teardownOn({ requires: { './lib/teardown-apply-end.js': end } });
     assert.equal(ran.length, 1, 'the real work ran once, through the real root');
     assert.equal(ran[0].failed, false, 'the work itself completed');
     assert.deepEqual([engine.exitCode, engine.stdout], [1, ''], engine.stderr);
@@ -755,7 +692,7 @@ describe('the engine route\'s end is awaited under the lease while a request is 
     let solutionSent = false;
     const detached = detachedCall('deleteWebResource', 1);
     let dir = null;
-    const running = teardownOn('engine', {
+    const running = teardownOn({
       requires: { './lib/maker-sdk.js': detached.module },
       around: (env, go) => { dir = env.workspaceDir; return go(); },
       answer: async (req, ask) => { if (isIconDelete(req)) { held += 1; await hold.opened; } if (isSolutionDelete(req)) solutionSent = true; return ask(); },
@@ -779,7 +716,7 @@ describe('the engine route\'s end is awaited under the lease while a request is 
     const sticky = stickyCancel();
     const detached = detachedCall('deleteWebResource', 1);
     const BAD = { statusCode: 400, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040203', message: 'planted: the solution cannot be deleted.' } }) };
-    const running = teardownOn('engine', {
+    const running = teardownOn({
       cancel: sticky.signal,
       around: sticky.around,
       requires: { './lib/maker-sdk.js': detached.module },
@@ -806,7 +743,7 @@ describe('the engine route\'s end is awaited under the lease while a request is 
     const asked = [];
     const detached = detachedCall('deleteWebResource', 1);
     let dir = null;
-    const run = await teardownOn('engine', {
+    const run = await teardownOn({
       argv: ['--clear-workspace'],
       requires: { './lib/maker-sdk.js': detached.module },
       // The icon's delete is never connected: it waits as a request whose TCP connect has not finished, nothing of it handed over.
@@ -842,7 +779,7 @@ describe('the engine route\'s end is awaited under the lease while a request is 
       let seen = 0;
       const detached = startLeavingAReadInFlight(reached.opened);
       let dir = null;
-      const run = await teardownOn('engine', {
+      const run = await teardownOn({
         requires: { ...requires, './lib/maker-sdk.js': detached.module },
         around: (env, go) => { dir = env.workspaceDir; return go(); },
         answer: async (req, ask) => { seen += 1; reached.open(); await hold.opened; return ask(); },
@@ -865,7 +802,7 @@ describe('a run that threw, and whose end failed twice', () => {
     const sticky = stickyCancel();
     const detached = startLeavingAReadInFlight(reached.opened);
     const store = { ...snapStore, tombstoneSnapshot: () => { throw new Error('planted: the tombstone could not be written'); } };
-    const run = await teardownOn('engine', {
+    const run = await teardownOn({
       cancel: sticky.signal,
       around: sticky.around,
       requires: { './lib/apply-snapshot-store.js': store, './lib/maker-sdk.js': detached.module },
@@ -898,7 +835,7 @@ describe('the lease\'s take-over warning is said inside the engine route\'s held
       ...realEnd,
       applyOnEngine: (a, parts) => realEnd.applyOnEngine(a, { ...parts, proc: { stdout: parts.proc.stdout, stderr: { write: (s) => { if (String(s).includes('released the build lock')) throw new Error('planted: the take-over warning could not be written'); return parts.proc.stderr.write(s); } } } }),
     };
-    const run = await teardownOn('engine', {
+    const run = await teardownOn({
       cancel,
       requires: { './lib/maker-sdk.js': detached.module, './lib/teardown-apply-end.js': end },
       // A lock whose owner is gone: the lease takes it over, and says so.
@@ -920,7 +857,7 @@ describe('the lease\'s take-over warning is said inside the engine route\'s held
   });
 });
 
-// ---- Named both-route cases --------------------------------------------------------------------------------------------------
+// ---- Named cases ---------------------------------------------------------------------------------------------------------------
 const P = require('../lib/configuration-create-plan.js');
 const S = require('../lib/configuration-create-state.js');
 const A = require('../lib/configuration-artifacts.js');
@@ -947,17 +884,17 @@ function bytesUnder(dir, at = '') {
   return out;
 }
 
-describe('both routes, named cases', () => {
-  test('a real pending configuration create receipt before the run: both routes refuse with the same document, send no write, and leave the workspace byte for byte as they found it', async () => {
-    // No client of either route is made for a refused run: the engine root, the SDK, either route's HTTP client and the run itself
-    // are denied by call. The managed fence is opened once per route before the receipt check, as today's entry orders it: a read
-    // of the persisted holds into a barrier that, with no client made, gates nothing.
+describe('named cases', () => {
+  test('a real pending configuration create receipt before the run: refused with the document, no write sent, and the workspace left byte for byte as it was found', async () => {
+    // No client is made for a refused run: the engine root, the SDK, the SDK's own HTTP client, the Node transport and the run itself
+    // are denied by call. The managed fence is opened once before the receipt check, as the entry orders it: a read of the persisted
+    // holds into a barrier that, with no client made, gates nothing.
     const opened = [];
     const denied = (name) => () => { opened.push(name); throw new Error(`${name} was called for a refused teardown`); };
     const fences = [];
     const found = new Map();
     const realFence = require('../lib/managed-standalone-fence.js');
-    const { older, engine } = await pair({
+    const engine = await teardownOn({
       around: async (env, go) => {
         writeReceipt(env.workspaceDir);
         const before = bytesUnder(env.workspaceDir);
@@ -975,55 +912,52 @@ describe('both routes, named cases', () => {
       },
     });
     assert.deepEqual(opened, []);
-    assert.notEqual(older.env.workspaceDir, engine.env.workspaceDir);
-    assert.deepEqual(fences, [older.env.workspaceDir, engine.env.workspaceDir], 'one fence read per route, of that route\'s own workspace');
-    assert.equal(older.exitCode, 1);
-    assert.match(older.stdout, /configuration-create/);
-    assert.deepEqual(writesOf(older), []);
-    for (const { env } of [older, engine]) {
-      const [before, after] = found.get(env.workspaceDir);
-      assert.ok(Object.keys(before).length > 0, 'the receipt is in the workspace');
-      assert.deepEqual(after, before, 'a refused run leaves its workspace as it found it');
-    }
+    assert.deepEqual(fences, [engine.env.workspaceDir], 'one fence read, of the run\'s own workspace');
+    assert.equal(engine.exitCode, 1);
+    assert.match(engine.stdout, /configuration-create/);
+    assert.deepEqual(writesOf(engine), []);
+    const [before, after] = found.get(engine.env.workspaceDir);
+    assert.ok(Object.keys(before).length > 0, 'the receipt is in the workspace');
+    assert.deepEqual(after, before, 'a refused run leaves its workspace as it found it');
   });
 
-  test('a real receipt that appears between the first check and the lease: both routes refuse under the lease with the same document', async () => {
+  test('a real receipt that appears between the first check and the lease: refused under the lease with the document', async () => {
     const lease = { ...realLease, withAppBuildLease: (o, fn) => { writeReceipt(o.workspaceDir); return realLease.withAppBuildLease(o, fn); } };
-    const { older } = await pair({ requires: { './lib/app-operation-lease.js': lease } });
-    assert.equal(older.exitCode, 1);
-    assert.match(older.stdout, /configuration-create/);
-    assert.deepEqual(writesOf(older), []);
+    const run = await teardownOn({ requires: { './lib/app-operation-lease.js': lease } });
+    assert.equal(run.exitCode, 1);
+    assert.match(run.stdout, /configuration-create/);
+    assert.deepEqual(writesOf(run), []);
   });
 
-  test('--clear-workspace after a clean teardown: an existing workspace is cleared, and a fresh one reported as nothing to clear, the same on both routes', async () => {
-    const existing = await pair({ argv: ['--clear-workspace'] });
-    assert.equal(existing.older.exitCode, 0, existing.older.stderr);
-    assert.match(existing.older.stderr, /\ncleared workspace <root>/);
-    assert.equal(existing.older.workspace, null);
-    const fresh = await pair({ argv: ['--clear-workspace'], around: (env, go) => { fs.rmSync(env.workspaceDir, { recursive: true, force: true }); return go(); } });
-    assert.equal(fresh.older.exitCode, 0, fresh.older.stderr);
-    assert.match(fresh.older.stderr, /\nskipped --clear-workspace: /);
+  test('--clear-workspace after a clean teardown: an existing workspace is cleared, and a fresh one reported as nothing to clear', async () => {
+    const existing = await teardownOn({ argv: ['--clear-workspace'] });
+    assert.equal(existing.exitCode, 0, existing.stderr);
+    assert.match(existing.stderr, /\ncleared workspace <root>/);
+    assert.equal(existing.workspace, null);
+    const fresh = await teardownOn({ argv: ['--clear-workspace'], around: (env, go) => { fs.rmSync(env.workspaceDir, { recursive: true, force: true }); return go(); } });
+    assert.equal(fresh.exitCode, 0, fresh.stderr);
+    assert.match(fresh.stderr, /\nskipped --clear-workspace: /);
   });
 
-  test('an apply without --allow-destructive: both routes refuse with the same words, and nothing is written', async () => {
-    const { older } = await pair({ unauthorized: true });
-    assert.equal(older.exitCode, 1);
-    assert.match(older.stdout + older.stderr, /--allow-destructive/);
-    assert.deepEqual(writesOf(older), []);
+  test('an apply without --allow-destructive: refused, and nothing is written', async () => {
+    const run = await teardownOn({ unauthorized: true });
+    assert.equal(run.exitCode, 1);
+    assert.match(run.stdout + run.stderr, /--allow-destructive/);
+    assert.deepEqual(writesOf(run), []);
   });
 
-  test('a malformed version token in every answer: no request carries it — teardown\'s one If-Match is a batch part\'s, well formed — and both routes send the same bytes', async () => {
+  test('a malformed version token in every answer: no request carries it — teardown\'s one If-Match is a batch part\'s, well formed', async () => {
     const answer = async (req, ask) => {
       const reply = await ask();
       if (req.method !== 'GET' || typeof reply.body !== 'string' || !ETAG.test(reply.body)) return reply;
       return { ...reply, body: reply.body.replace(ETAG, 'W/\\"$1\\r\\nX-Injected: 1\\"') };
     };
-    const { older } = await pair({ answer });
-    assert.equal(older.exitCode, 0, older.stderr);
+    const run = await teardownOn({ answer });
+    assert.equal(run.exitCode, 0, run.stderr);
     // Every answer's token was tampered with, and none of it reaches a request: the batch's If-Match is a well-formed W/"<n>".
-    const batch = older.wire.find((req) => req.method === 'POST' && /\$batch$/.test(req.url));
+    const batch = run.wire.find((req) => req.method === 'POST' && /\$batch$/.test(req.url));
     assert.deepEqual(batch.body.match(/If-Match: .*/g).map((line) => /^If-Match: W\/"\d+"\r?$/.test(line)), [true, true]);
-    assert.ok(older.wire.every((req) => !/X-Injected/.test(`${req.headers.join('\n')}\n${req.body || ''}`)), 'never on the wire');
+    assert.ok(run.wire.every((req) => !/X-Injected/.test(`${req.headers.join('\n')}\n${req.body || ''}`)), 'never on the wire');
   });
 });
 
@@ -1044,34 +978,14 @@ describe('DECLARED: an answer Node\'s request client never settles', () => {
     return () => { nodeHttps.request = realRequest; };
   }
   const iconDelete = (url, options) => options.method === 'DELETE' && /\/webresourceset\(/.test(url);
-  // Today's run is measured off the socket, not the clock: `until` settles once the icon delete has arrived and the run has then
-  // stayed unsettled for SETTLE_MS, since under load the older route can take longer than any fixed wait to get there. CAP_MS
-  // bounds a run that never sends it, which then fails by saying so (`true` only once the delete arrived).
-  const SETTLE_MS = 500;
-  const CAP_MS = 60_000;
-  function iconDeleteWatch() {
-    let seen;
-    const arrived = new Promise((resolve) => { seen = resolve; });
-    let cap;
-    const until = Promise.race([
-      arrived.then(() => new Promise((resolve) => setTimeout(() => resolve(true), SETTLE_MS))),
-      new Promise((resolve) => { cap = setTimeout(() => resolve(false), CAP_MS); }),
-    ]).finally(() => clearTimeout(cap));
-    return { seen, until };
-  }
+  // DECLARED: on the older route such a run never ended.
   for (const [what, prepare, words] of [
-    ['a 101 that switches protocols', (seen) => ({ answer: (req, ask) => (isIconDelete(req) ? (seen(), { raw: SWITCH }) : ask()), undo: () => {} }), 'The request failed'],
-    ['a socket Node closes before any answer', (seen) => ({ answer: (req, ask) => (isIconDelete(req) ? (seen(), new Promise(() => {})) : ask()), undo: closingOnly(iconDelete) }), 'socket hang up'],
+    ['a 101 that switches protocols', () => ({ answer: (req, ask) => (isIconDelete(req) ? { raw: SWITCH } : ask()), undo: () => {} }), 'The request failed'],
+    ['a socket Node closes before any answer', () => ({ answer: (req, ask) => (isIconDelete(req) ? new Promise(() => {}) : ask()), undo: closingOnly(iconDelete) }), 'socket hang up'],
   ]) {
-    test(`${what} to a web resource delete: today the run never ends; the engine route fails that step, sent once, and keeps the solution`, async () => {
-      const watch = iconDeleteWatch();
-      const older = prepare(watch.seen);
-      const stalled = await teardownOn('older', { answer: older.answer, until: watch.until }).finally(older.undo);
-      assert.equal(await watch.until, true, `today's run had not sent the icon delete after ${CAP_MS / 1000} s`);
-      assert.equal(stalled.pending, true, `today the run waits forever: still unsettled ${SETTLE_MS} ms after the icon delete was sent`);
-      assert.equal(stalled.wire.filter(isIconDelete).length, 1);
-      const engine = prepare(() => {});
-      const run = await teardownOn('engine', { answer: engine.answer }).finally(engine.undo);
+    test(`${what} to a web resource delete: the engine route fails that step, sent once, and keeps the solution`, async () => {
+      const engine = prepare();
+      const run = await teardownOn({ answer: engine.answer }).finally(engine.undo);
       assert.equal(run.exitCode, 1);
       assert.equal(run.wire.filter(isIconDelete).length, 1, 'the delete sent once');
       assert.ok(!run.wire.some(isSolutionDelete), 'the solution is kept, as after any failed step');
@@ -1087,49 +1001,39 @@ describe('DECLARED: an answer Node\'s request client never settles', () => {
 
 describe('DECLARED: the engine gate refuses what the command line\'s barrier sends', () => {
   const { openTeardownApply } = require('../host/teardown-apply.js');
-  const { nodeTransport } = require('../host/node-transport.js');
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
   const ORIGIN = 'https://contoso.crm.dynamics.com';
   const PUBLISH = `${ORIGIN}/api/data/v9.2/PublishXml`;
   const publishOf = (tables, pad = '') => ({ ParameterXml: `<importexportxml><entities>${tables.map((t) => `<entity>${t}</entity>`).join('')}</entities></importexportxml>${pad}` });
   const NO_CONTENT = { statusCode: 204, headers: {}, body: '' };
   const outcomeOf = (p) => Promise.resolve(p).then((res) => (res && res.status) || 'answered', (error) => error.code || error.message);
-  async function bothRoutes(barrierOf, body) {
-    const older = overSocket('older', () => NO_CONTENT);
-    let olderSaid;
-    try {
-      const { request } = older.requires['./host/node-transport.js'].nodeTransport(ORIGIN);
-      olderSaid = await outcomeOf(createAzHttpClient(ORIGIN, { request: barrierOf().gateRequest(request) }).post(PUBLISH, body));
-    } finally { older.close(); }
-    const engine = overSocket('engine', () => NO_CONTENT);
+  // The older route's client sent these (whole, or trimmed to the unheld tables); the engine gate refuses them unsent.
+  async function engineSends(barrierOf, body) {
+    const engine = engineRoute(() => NO_CONTENT);
     let engineSaid;
     try {
       const root = openTeardownApply({ env: ORIGIN, managed: { publicationBarrier: barrierOf() }, host: { agents: engine.agents } });
       const owned = await root.own(({ client }) => outcomeOf(client.post(PUBLISH, body)));
       engineSaid = owned.value;
     } finally { engine.close(); }
-    return { older: { said: olderSaid, sent: older.wire.map((req) => req.body) }, engine: { said: engineSaid, sent: engine.wire.map((req) => req.body) } };
+    return { said: engineSaid, sent: engine.wire.map((req) => req.body) };
   }
 
-  test('a PublishXml past the budget the gate reads a publish within, nothing held: today sent whole; the engine refuses it unsent (teardown\'s reset publish names one table per reset, far below)', async () => {
+  test('a PublishXml past the budget the gate reads a publish within, nothing held: the engine refuses it unsent (teardown\'s reset publish names one table per reset, far below)', async () => {
     const body = publishOf(['contoso_item'], `<!--${'x'.repeat(270_000)}-->`);
-    const seen = await bothRoutes(() => createPublicationBarrier(), body);
-    assert.equal(seen.older.sent.length, 1);
-    assert.equal(seen.older.said, 204);
-    assert.deepEqual(seen.engine.sent, []);
-    assert.match(String(seen.engine.said), /refused|budget/);
+    const seen = await engineSends(() => createPublicationBarrier(), body);
+    assert.deepEqual(seen.sent, []);
+    assert.match(String(seen.said), /refused|budget/);
   });
 
-  test('a PublishXml naming a held table beside an unheld one: today sent trimmed to the unheld; the engine refuses it unsent (teardown\'s reset publishes ask per table first, so never send one)', async () => {
+  test('a PublishXml naming a held table beside an unheld one: the engine refuses it unsent (teardown\'s reset publishes ask per table first, so never send one)', async () => {
     const holding = () => {
       const b = createPublicationBarrier();
       b.hold('held-1', [{ type: 'table', table: 'contoso_item' }], [], 'a managed view that may be pending');
       return b;
     };
-    const seen = await bothRoutes(holding, publishOf(['contoso_item', 'account']));
-    assert.deepEqual(seen.older.sent.map((b) => /contoso_item/.test(b)), [false]);
-    assert.deepEqual(seen.engine.sent, []);
-    assert.equal(seen.engine.said, 'gate-scope-refused');
+    const seen = await engineSends(holding, publishOf(['contoso_item', 'account']));
+    assert.deepEqual(seen.sent, []);
+    assert.equal(seen.said, 'gate-scope-refused');
   });
 });
 
@@ -1168,7 +1072,7 @@ describe('the engine route\'s SDK over the root\'s frozen client', () => {
       return new RealProxy(target, handler);
     }
     SpyProxy.revocable = (target, handler) => { seen.targets.push(target); return RealProxy.revocable(target, handler); };
-    const run = await teardownOn('engine', {
+    const run = await teardownOn({
       requires: { './host/teardown-apply.js': host, './lib/maker-sdk.js': sdk },
       answer: (req, ask) => { sent.push(req.method); return ask(); },
       around: async (_env, go) => { globalThis.Proxy = SpyProxy; try { return await go(); } finally { globalThis.Proxy = RealProxy; } },

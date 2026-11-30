@@ -1,12 +1,11 @@
 'use strict';
 // The command line's teardown plan (its dry run), held to its differential oracle (helpers/teardown-plan-oracle.js): each case run as a
 // maker runs it — its own process, token, socket and workspace, against a fake environment on loopback TLS — must answer exactly its
-// golden (the older plan) or its approved record (the plan through the engine): the exit code, both streams, and every request in the
-// order it was dispatched, on every platform; and, on
-// Windows (where the goldens were recorded), every file left in the work folder and every file-system mutation it attempted. Elsewhere
-// those two are held to what they prove — every scratch folder made is tracked and finally removed, nothing in the workspace — because
-// the plugin's temporary folder is made differently there (helpers/teardown-plan-oracle.js, recordDifferences). The goldens were
-// recorded from the command line before any of its plan moved (record-teardown-plan-oracle.js; never by a test).
+// approved record (the plan through the engine, derived from the case's golden): the exit code, both streams, and every request in
+// the order it was dispatched, on every platform; and, on Windows (where the goldens were recorded), every file left in the work
+// folder and every file-system mutation it attempted. Elsewhere those two are held to what they prove (helpers/teardown-plan-oracle.js,
+// recordDifferences). The goldens were recorded from the command line before any of its plan moved (record-teardown-plan-oracle.js;
+// never by a test); the older plan they were recorded from is retired, so they are fixed inputs here.
 const oracle = require('./helpers/teardown-plan-oracle.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -15,28 +14,18 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
-const { CASES, runCase, goldenFile, recordText, recordDifferences, fileEffectProblems, OLDER_PLAN, approvedRecord, approvedFile, approvedPin } = oracle;
+const { CASES, runCase, goldenFile, recordText, recordDifferences, fileEffectProblems, approvedRecord, approvedFile, approvedPin } = oracle;
 const golden = (name) => JSON.parse(fs.readFileSync(goldenFile(name), 'utf8'));
 
 let root;
 test.before(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'teardown-plan-oracle-test-')); });
 test.after(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
-// Since the switch the command line's plan is the engine's app.teardown.plan, so each case is run twice: the OLDER plan (the command
-// line's own code, still reachable for this comparison only) must answer its golden as before, and the switched command line must
-// answer the case's approved record (helpers/teardown-plan-oracle.js approvedRecord: the golden with the approved differences only),
-// whose digest its committed pin holds.
+// Since the switch the command line's plan is the engine's app.teardown.plan: each case must answer its approved record
+// (helpers/teardown-plan-oracle.js approvedRecord: the golden with the approved differences only), whose digest its committed pin holds.
 for (const name of Object.keys(CASES)) {
-  test(`the command line's older teardown plan, ${name}: its golden (what it said and sent exactly; its file effects exactly on Windows, by their rule elsewhere)`, { timeout: 240000 }, async (t) => {
-    assert.ok(fs.existsSync(goldenFile(name)), `${name} has a golden (record it: node scripts/tests/record-teardown-plan-oracle.js)`);
-    const ran = await runCase(CASES[name], { root, entry: OLDER_PLAN });
-    if (ran.skipped) { t.skip(ran.skipped); return; }
-    const expected = golden(name);
-    assert.deepEqual(recordDifferences(ran.record, expected, { before: ran.before }), []);
-    if (process.platform === 'win32') assert.equal(recordText(ran.record), recordText(expected));
-  });
-
   test(`the command line's teardown plan through the engine, ${name}: its approved record (no file effect at all; the work folder as left)`, { timeout: 240000 }, async (t) => {
+    assert.ok(fs.existsSync(goldenFile(name)), `${name} has a golden`);
     const approved = approvedRecord(name, golden(name));
     assert.ok(fs.existsSync(approvedFile(name)), `${name} has an approved pin (record it: node scripts/tests/record-teardown-plan-oracle.js)`);
     assert.equal(fs.readFileSync(approvedFile(name), 'utf8').replace(/\r\n/g, '\n'), `${JSON.stringify(approvedPin(approved), null, 2)}\n`);
