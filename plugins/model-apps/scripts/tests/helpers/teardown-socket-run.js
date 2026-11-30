@@ -10,7 +10,7 @@
 //   calls     above the socket, every call of the HTTP client the SDK was handed (`offer`: method name, URL, headers, body) and
 //             how it settled (`settle`: the value's digest and status, or the error's name, code, status and message), a
 //             `no-send` line before the settle of a
-//             call no request on the socket was made for, a scenario's probes and the waits its clock skipped (`wait`), in the
+//             call no request on the socket was made for, and the waits its clock skipped (`wait`), in the
 //             order they happened;
 //   stdout, stderr (losslessly, as the bodies), status, signal;
 //   workspace, temp, home  each folder the run could write, file by file, its bytes (as UTF-8 text, or base64 when they are not);
@@ -106,11 +106,6 @@ function normalised(run, pid, seen, leftovers = []) {
 
 const seedOf = (name) => crypto.createHash('sha256').update(name).digest().readUInt32LE(0);
 
-function wireOp(op) {
-  const space = op.indexOf(' ');
-  return `${op.slice(0, space)} ${new URL(op.slice(space + 1)).href}`;
-}
-
 // The whole process tree of a run, ended: on Windows az is a batch shim under cmd.exe and a request may have one in flight, so
 // ending the child alone would leave them running.
 function killTree(child) {
@@ -139,17 +134,15 @@ async function runOn(scenarios, name, start, options) {
   fs.writeFileSync(transcript, '');
   const configFile = path.join(run, 'child.json');
   fs.writeFileSync(configFile, JSON.stringify({
-    pluginDir: PLUGIN_DIR, scenarios, name, transcript, seed: scenario.seed ?? seedOf(name),
-    cancelAt: scenario.cancel ? { ...scenario.cancel, op: wireOp(scenario.cancel.op) } : null,
+    pluginDir: PLUGIN_DIR, scenarios, name, transcript, seed: seedOf(name),
   }));
   const temp = path.join(run, 'temp');
   const env = {
     ...process.env,
-    PATH: `${path.join(run, 'az')}${path.delimiter}${scenario.noHistory ? path.dirname(process.execPath) : process.env.PATH || ''}`,
+    PATH: `${path.join(run, 'az')}${path.delimiter}${process.env.PATH || ''}`,
     FAKE_PAC_CONFIG: az.configPath,
     TEMP: temp, TMP: temp, TMPDIR: temp,
     HOME: path.join(run, 'home'), USERPROFILE: path.join(run, 'home'),
-    ...(scenario.noHistory ? { GIT_CEILING_DIRECTORIES: options.root } : {}),
     POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1',
     POWER_PLATFORM_SKILLS_TELEMETRY_PCF_OPTOUT: '1',
   };
@@ -162,7 +155,7 @@ async function runOn(scenarios, name, start, options) {
   const stderr = [];
   child.stdout.on('data', (b) => stdout.push(b));
   child.stderr.on('data', (b) => stderr.push(b));
-  const limit = scenario.runLimitMs || RUN_LIMIT_MS;
+  const limit = RUN_LIMIT_MS;
   let killed = false;
   const timer = setTimeout(() => { killed = true; killTree(child); }, limit);
   let ended;
@@ -185,7 +178,7 @@ async function runOn(scenarios, name, start, options) {
     // In the order the requests arrived (`n`, taken as each header block was parsed), not the order their bodies ended.
     requests: events.filter((e) => e.ev === 'request').sort((a, b) => a.n - b.n)
       .map(({ ev, n, rawHeaders, ...req }) => ({ ...req, rawHeaders: rawHeaders.map(([k, v]) => `${k}: ${v}`) })),
-    calls: events.filter((e) => ['offer', 'no-send', 'settle', 'probe', 'wait'].includes(e.ev)),
+    calls: events.filter((e) => ['offer', 'no-send', 'settle', 'wait'].includes(e.ev)),
     stdout: bytesOf(Buffer.concat(stdout)),
     stderr: bytesOf(Buffer.concat(stderr)),
     status,

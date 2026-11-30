@@ -1,7 +1,7 @@
 'use strict';
 // The child process of helpers/teardown-socket-run.js: ONE teardown command line, on the engine route, over an in-memory socket
-// answered by ONE scenario (helpers/teardown-rollback-scenarios.js). `node teardown-socket-child.js <config.json> -- <argv…>`, run
-// from the scenario's `<run>/app`. The config: { pluginDir, scenarios: <module file>, name, transcript: <file>, seed, cancelAt? }.
+// answered by ONE scenario (helpers/teardown-rollback-scenarios.js, helpers/teardown-socket-scenarios.js). `node teardown-socket-child.js
+// <config.json> -- <argv…>`, run from the scenario's `<run>/app`. The config: { pluginDir, scenarios: <module file>, name, transcript: <file>, seed }.
 //
 // Order matters, and is the point of this file:
 //   0. the run made repeatable, as the route oracle's recorder makes it (route-oracle-recorder.js fixRun): Math.random and
@@ -24,13 +24,12 @@
 //      one (host/node-transport.js processSocket reads it at the call) — and the SDK-client senders it must not reach
 //      (nodeTransport, createAzHttpClient) are denied. Above the socket, the HTTP client the entry hands the SDK
 //      (lib/maker-sdk.js createMakerSdk's `httpClient`) is watched as the recorder watches it: each call (`offer`) and how it
-//      settled (`settle`), and a scenario's `probes` offered through it before the SDK's first call of its own;
+//      settled (`settle`);
 //   4. the entry, behind the production guard: main(), what the command line runs.
 // The scenario's `answer(req, shared)` answers each request as the route-oracle recorder's port asks it (route-oracle-recorder.js),
 // with the request in that shape. Below the socket there is no logical call to number sends by, so `call` is the n-th send of
-// its op and `attempt` is 1. An answer is `{ status, headers, body, delayMs? }`, or `{ lost: true }` (the socket destroyed after
-// the request was read), or `{ raw }` (bytes written to the socket as they are, e.g. a 101), or null (a request no rule answers:
-// 501, and an `unexpected` line, which fails the case).
+// its op and `attempt` is 1. An answer is `{ status, headers, body }`, or null (a request no rule answers: 501, and an
+// `unexpected` line, which fails the case).
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -135,31 +134,6 @@ const { socketPair } = require('./in-memory-https.js');
 const counts = new Map();
 let arrived = 0;
 
-// A scenario answer with `delayMs` (fixtures/route-oracle/teardown/scenarios.js: `delayed-response`, the reset publish answered
-// late; `gate-at-entry-client`, the first of two overlapping reads answered last) is answered at a rendezvous, not after a wall
-// clock sleep: it is held until it is the ONLY request on the agent still waiting for its answer — every request sent beside it
-// has been answered and its exchange closed — and then the run's clock is moved on by `delayMs`, as if it had waited that long.
-// So the order it asks for holds however slow the machine is, and no healthy run sleeps. One held answer at a time is what the
-// scenarios need; a second held beside it would wait for the first, and the run limit would end the run (a failure).
-const outstanding = new Set();
-const held = [];
-function heldUntilAlone(delayMs) {
-  const from = elapsed;
-  return new Promise((resolve) => {
-    const ready = () => {
-      if (outstanding.size > 1) return false;
-      if (elapsed < from + delayMs) elapsed = from + delayMs;
-      resolve();
-      return true;
-    };
-    if (!ready()) held.push(ready);
-  });
-}
-function closed(req) {
-  if (!outstanding.delete(req)) return;
-  for (const ready of held.splice(0)) if (!ready()) held.push(ready);
-}
-
 function cancel() {
   const listeners = process.listenerCount('SIGINT');
   note({ ev: 'cancel', signal: 'SIGINT', handled: listeners > 0 });
@@ -200,7 +174,6 @@ const server = nodeHttp.createServer((req, res) => {
     const op = `${method} ${url}`;
     const call = (counts.get(op) || 0) + 1;
     counts.set(op, call);
-    if (config.cancelAt && config.cancelAt.op === op && config.cancelAt.call === call) return cancel();
     const at = url.indexOf('/api/data/');
     const rest = at < 0 ? url : url.slice(url.indexOf('/', at + '/api/data/'.length));
     let json;
@@ -211,9 +184,6 @@ const server = nodeHttp.createServer((req, res) => {
       note({ ev: 'unexpected', op, call });
       answer = { status: 501, headers: { 'Content-Type': 'text/plain' }, body: 'no rule of the scenario answers this request' };
     }
-    if (Number.isInteger(answer.delayMs) && answer.delayMs > 0) await heldUntilAlone(answer.delayMs);
-    if (answer.lost) { req.socket.destroy(); return undefined; }
-    if (answer.raw !== undefined) { req.socket.write(answer.raw); return undefined; }
     const text = answer.body === undefined || answer.body === null ? '' : String(answer.body);
     res.writeHead(answer.status, { ...(answer.headers || {}), 'Content-Length': Buffer.byteLength(text) });
     res.end(text);
@@ -275,8 +245,6 @@ agent.addRequest = function owned(req, ...rest) {
       });
     });
   }
-  outstanding.add(req);
-  req.once('close', () => closed(req));
   return addRequest.call(this, req, ...rest);
 };
 let offers = 0;
@@ -300,7 +268,6 @@ async function offer(name, args, call) {
 }
 const makerSdk = require(plugin('scripts/lib/maker-sdk.js'));
 const createMakerSdk = makerSdk.createMakerSdk;
-let probed = false;
 makerSdk.createMakerSdk = function watchingOffers(options, ...rest) {
   const client = options && options.httpClient;
   if (!client) return createMakerSdk.call(this, options, ...rest);
@@ -310,24 +277,6 @@ makerSdk.createMakerSdk = function watchingOffers(options, ...rest) {
   const names = new Set([...Object.keys(client), ...[...CALLS].filter((name) => typeof client[name] === 'function')]);
   for (const name of names) wrapped[name] = typeof client[name] === 'function' && CALLS.has(name) ? (...args) => offer(name, args, (given) => client[name](...given)) : client[name];
   const sdk = createMakerSdk.call(this, { ...options, httpClient: wrapped }, ...rest);
-  const probes = Array.isArray(scenario.probes) ? scenario.probes : [];
-  if (probes.length && !probed && sdk && typeof sdk.initWorkspace === 'function') {
-    probed = true;
-    const init = sdk.initWorkspace;
-    sdk.initWorkspace = async function probingFirst(...args) {
-      for (const p of probes) {
-        note({ ev: 'probe', name: p.name });
-        if (Array.isArray(p.together)) {
-          const shape = p.sharedOptions ? Object.freeze(JSON.parse(JSON.stringify(p.sharedOptions))) : undefined;
-          if (shape && shape.headers) Object.freeze(shape.headers);
-          await Promise.all(p.together.map((q) => Promise.resolve().then(() => wrapped[q.call](...q.args, ...(shape ? [shape] : []))).catch(() => {})));
-          continue;
-        }
-        try { await wrapped[p.call](...p.args); } catch { /* its settle line says how it ended */ }
-      }
-      return init.apply(this, args);
-    };
-  }
   return sdk;
 };
 if (typeof scenario.child === 'function') scenario.child({ plugin, note, shared, cancel });
