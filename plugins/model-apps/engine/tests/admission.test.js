@@ -580,6 +580,44 @@ test('an operation that delegates is handed only the legacy members it declares,
   }
 });
 
+// app.plan declares one legacy member today, so a descriptor that declares two is made here, from app.plan's own, and handed to the
+// binding as the engine hands it: the binding's loop over op.legacy must still read, check and hand on every member it lists.
+test('an operation that declares two legacy members is handed those two only, and is refused when one of them is not bound', () => {
+  const { pinPorts } = require('../bindings.js');
+  const { OPERATIONS } = require('../operations/registry.js');
+  const two = { ...OPERATIONS.find((o) => o.id === 'app.plan'), legacy: ['planBuild', 'planOther'] };
+  const input = plan(spec(), { options: { livePlan: false } }).input;
+  const watched = (host, reads) => new Proxy(host, { get: (t, k) => { reads.push(k); return t[k]; } });
+  const host = { tag: 'host', planBuild() { return `build ${this.tag}`; }, planOther() { return `other ${this.tag}`; }, undeclared: () => 'undeclared' };
+  // Hosted (members checked at binding): each declared member read once, in order, and nothing else.
+  const reads = [];
+  const bound = pinPorts({ legacy: watched(host, reads), files: {} }, two, input, true);
+  assert.equal(bound.refusal, undefined, JSON.stringify(bound.refusal));
+  assert.deepEqual(Object.keys(bound.ports.legacy), ['planBuild', 'planOther']);
+  assert.deepEqual(reads, ['planBuild', 'planOther']);
+  assert.deepEqual([bound.ports.legacy.planBuild(), bound.ports.legacy.planOther()], ['build host', 'other host'], 'called on the host object');
+  assert.equal(bound.ports.legacy.undeclared, undefined);
+  // One member bound, the other not: refused as the legacy capability, naming the missing member — whichever of the two it is.
+  for (const [present, missing] of [['planBuild', 'planOther'], ['planOther', 'planBuild']]) {
+    const half = pinPorts({ legacy: { [present]: () => 'ran' }, files: {} }, two, input, true);
+    assert.equal(half.refusal && half.refusal.code, CODES.CAPABILITY_UNAVAILABLE, `${missing} unbound`);
+    assert.deepEqual(half.refusal.details, { operation: 'app.plan', capability: 'legacy' });
+    assert.match(half.refusal.message, new RegExp(`without a ${missing} function`));
+  }
+  // Every member throws when read: both are read, the first throw is the one kept, and it is not taken for an unbound member.
+  const thrownReads = [];
+  const throwing = new Proxy({}, { get: (_, k) => { thrownReads.push(k); throw new Error(`${String(k)} unavailable`); } });
+  const failed = pinPorts({ legacy: throwing, files: {} }, two, input, true);
+  assert.equal(failed.refusal, undefined);
+  assert.equal(failed.thrown.cause.message, 'planBuild unavailable');
+  assert.deepEqual(thrownReads, ['planBuild', 'planOther']);
+  // The command line keeps its lazy members: a missing one is not refused at binding, and both are still the only ones handed on.
+  const lazy = pinPorts({ legacy: { planBuild: () => 'ran' }, files: {} }, two, input, false);
+  assert.equal(lazy.refusal, undefined);
+  assert.deepEqual(Object.keys(lazy.ports.legacy), ['planBuild', 'planOther']);
+  assert.equal(lazy.ports.legacy.planOther, undefined);
+});
+
 // A binding whose lookup THROWS is not a missing capability: the binding was there and failed. Its own exception settles through the
 // operation's usual failure path, as on the base (681084ee), where the operation read the port itself: under 'full' the thrown text
 // and the very error as `cause`, under 'safe' the fixed envelope. Each binding is still read once, and nothing is dispatched.
