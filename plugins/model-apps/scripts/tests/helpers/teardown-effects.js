@@ -5,7 +5,8 @@
 //
 // Guarded regions — where an effectful call may stand:
 //   - the argument list of `guard.effect(…)`;
-//   - the `KIND_HANDLERS = { … }` table: its resolvers and deleters are called only as `handler.resolve(…)`, `handler.del(…)` and
+//   - the `KIND_HANDLERS = { … }` table and the `GUARDED_HANDLERS = { … }` table (the handlers a guarded SDK's run uses in their place,
+//     made by lib/sdk-teardown-guarded.js, through `teardownHandlers` into the run guard): their resolvers and deleters are called only as `handler.resolve(…)`, `handler.del(…)` and
 //     `handler.confirmAbsent(…)`, and each such call is itself a site below, so it must stand inside `guard.effect(…)`;
 //   - the body of a CONTAINED top-level function: one this module does not export and that is named only inside guarded regions
 //     (a greatest fixpoint — a helper only a handler or another contained helper calls is contained too).
@@ -14,7 +15,7 @@
 //   - a handler's own call: `.resolve(…)`, `.del(…)`, `.confirmAbsent(…)` (not `Promise.resolve`);
 //   - any mention — a call, or the function passed on as a value — of a name imported from an EFFECT module (one that reads or
 //     writes the environment or the workspace), unless it is on the reasoned PURE allow-list;
-//   - a call of a function defined elsewhere that is handed the SDK (`f(sdk, …)`), as it may send with it.
+//   - a call of a function defined elsewhere that is handed the SDK (`f(sdk, …)`), as it may send with it, unless it is on PURE.
 // Read from tokens (scripts/tests/helpers/architecture.js tokenize), so a name in a comment or a string is not a site.
 const { tokenize } = require('./architecture.js');
 
@@ -24,8 +25,11 @@ const EFFECT_MODULES = [
   '../../engine/teardown/reset-publishes.js', '../../engine/teardown/page-preview.js',
   '../../engine/features/app/app-components.js', '../../engine/features/app/sitemap-pages.js', '../../engine/features/dashboards/dashboard-lookup.js',
   '../../engine/features/forms/form-lookup.js', '../../engine/features/forms/systemform-published.js', '../../engine/features/security/role-lookup.js',
+  // The guarded handlers' bodies: named only inside the GUARDED_HANDLERS table, and called only as handlers are; and the main
+  // form's stock-default restore, which writes, named only inside the handler tables.
+  './sdk-teardown-guarded.js', '../../engine/teardown/stock-main-form.js',
 ];
-// Names imported from an effect module that are pure: each takes data and returns data, sending, reading and writing nothing.
+// Names imported from an effect module, or handed the SDK, that are pure: each takes data and returns data, sending, reading and writing nothing.
 const PURE = new Map([
   ['formText', 'renders a form\'s XML to text for the reference search; no I/O'],
   ['roleBuClause', 'builds an OData filter clause from a business-unit id; no I/O'],
@@ -36,6 +40,7 @@ const PURE = new Map([
   ['warnStoppedResetPublishes', 'turns the in-memory queue into warning text after a stop; sends nothing'],
   ['dryRunFormBlockers', 'reads only through the form scan it is handed, which the runner wraps in guard.effect; sends nothing itself'],
   ['previewLines', 'turns the plan and the page resolutions already read into the preview\'s lines; no I/O'],
+  ['guardedDeletesOf', 'reads a symbol the compat SDK set on itself (engine/compat/push-result.js); calls nothing on it, sends nothing'],
 ]);
 const HANDLER_CALLS = new Set(['resolve', 'del', 'confirmAbsent']);
 const NOT_CALLS = new Set(['async', 'function', 'if', 'for', 'while', 'switch', 'catch', 'return', 'typeof', 'await', 'void', 'in', 'of', 'instanceof']);
@@ -109,6 +114,7 @@ function unguardedEffects(src) {
   for (let k = 0; k < tokens.length; k++) {
     if (name(tokens[k], 'guard') && punct(tokens[k + 1], '.') && name(tokens[k + 2], 'effect') && punct(tokens[k + 3], '(')) spans.push([k + 3, closer(tokens, k + 3)]);
     if (name(tokens[k], 'KIND_HANDLERS') && punct(tokens[k + 1], '=') && punct(tokens[k + 2], '{')) spans.push([k + 2, closer(tokens, k + 2)]);
+    if (name(tokens[k], 'GUARDED_HANDLERS') && punct(tokens[k + 1], '=') && punct(tokens[k + 2], '{')) spans.push([k + 2, closer(tokens, k + 2)]);
   }
   const inSpans = (k, list) => list.some(([a, b]) => k >= a && k <= b);
   // A greatest fixpoint: start from every unexported function, drop one named anywhere outside the guarded regions, repeat.
@@ -141,7 +147,7 @@ function unguardedEffects(src) {
     if (member && HANDLER_CALLS.has(t.value) && punct(tokens[k + 1], '(') && !name(tokens[k - 2], 'Promise')) { report(k, `.${t.value}(…)`); continue; }
     if (!member && sinks.has(t.value) && !punct(tokens[k + 1], ':')) { report(k, `${t.value}`); continue; }
     // A function defined elsewhere handed the SDK: `f(sdk, …)` or `x.f(sdk, …)`.
-    if (punct(tokens[k + 1], '(') && !local.has(t.value) && !HANDLER_CALLS.has(t.value) && !sinks.has(t.value) && !NOT_CALLS.has(t.value)) {
+    if (punct(tokens[k + 1], '(') && !local.has(t.value) && !HANDLER_CALLS.has(t.value) && !sinks.has(t.value) && !NOT_CALLS.has(t.value) && !PURE.has(t.value)) {
       const end = closer(tokens, k + 1);
       const d = tokens[k + 1].depth + 1;
       if (tokens.slice(k + 2, end).some((x) => name(x, 'sdk') && x.depth === d && !punct(tokens[tokens.indexOf(x) - 1], '.'))) report(k, `${t.value}(sdk, …)`);

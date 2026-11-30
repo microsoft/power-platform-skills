@@ -24,13 +24,15 @@ const { normalizer } = require('./helpers/download-oracle.js');
 const { recordPlan, planBuilds, runPlanInNode, wire } = require('./helpers/teardown-plan-replay.js');
 const { hostAnswering } = require('./helpers/app-read-replay.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { onRoute } = require('./helpers/guarded-route.js');
 const { cliEmit } = require('../teardown-model-app.js');
 
 // The cases plan over builds made once for the file (helpers/teardown-plan-replay.js planBuilds): a dry run changes nothing there.
 const BUILDS = planBuilds(makeTempDir('teardown-plan-native-builds-'));
 
 const GOLDEN_DIR = path.join(__dirname, 'golden', 'teardown-plan-oracle');
-const golden = (name) => JSON.parse(fs.readFileSync(path.join(GOLDEN_DIR, `${name}.json`), 'utf8'));
+// The golden as recorded on today's route, read on the loaded bundle's (helpers/guarded-route.js: the page manifest planned last).
+const golden = (name) => onRoute.golden(JSON.parse(fs.readFileSync(path.join(GOLDEN_DIR, `${name}.json`), 'utf8')));
 const PAGES_STEP = 'generative pages proven for this app';
 const WORKSPACE = '<work>/app/.maker-workspace/';
 // The two headers below the client, which the record has last on every request.

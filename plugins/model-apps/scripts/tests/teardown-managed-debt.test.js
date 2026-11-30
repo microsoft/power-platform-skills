@@ -38,6 +38,7 @@ const { seedManagedDebt } = require('./helpers/managed-debt.js');
 const { runEntry, TOKEN } = require('./helpers/reach-cli.js');
 const { engineRoute, removeAz } = require('./helpers/teardown-engine-route.js');
 const { seededNames, named } = require('./helpers/reach-ids.js');
+const { onRoute } = require('./helpers/guarded-route.js');
 const bundledSdk = require('../lib/maker-sdk.js');
 
 after(() => probe.restore());
@@ -146,8 +147,9 @@ function payloadOf(warnings) {
   };
 }
 // The progress log, whole; a withheld reset publish is warned where the publish would have been, after the resets.
+// As recorded on today's route; on the guarded one the page manifest's step is the last (helpers/guarded-route.js).
 function stderrOf(warnings) {
-  return [
+  return onRoute.text([
     '', '▶ app', '  [1/12] ✓ app module "Reach" (1 deleted)',
     '', '▶ pages', '  [2/12] ⊘ generative pages proven for this app (not found)',
     '', '▶ views', '  [3/12] ✓ reset default views for contoso_task (drop parent lookups) (1 deleted)', '  [4/12] ✓ reset default views for contoso_note (drop parent lookups) (1 deleted)',
@@ -159,7 +161,7 @@ function stderrOf(warnings) {
     '', '✓ teardown complete — 10 deleted, 2 not found, 0 failed (12 steps)',
     "▸ the publisher with prefix 'contoso' is kept: teardown never deletes a publisher, which other solutions may share — delete it in Power Apps (Solutions → Publishers) once nothing uses it",
     '',
-  ].join('\n');
+  ].join('\n'));
 }
 
 // ---- The environment -------------------------------------------------------------------------------------------------------------
