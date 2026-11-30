@@ -230,7 +230,19 @@ test('neighbour: a reopen that reads the reserved row as absent creates it once,
 // then decides. A form stops with the id it sent and the draft kept, reading nothing (an unpublished form's read cannot prove the row
 // is the one sent); a view is read once at its id and adopted only when the read proves it exactly the view sent, else it stops the
 // same way. Either way exactly one create reached the organisation.
-const FORM_LOST = (id) => `The form create returned no usable answer. The form may exist at ${id}; no second create was sent. Keep the draft. Check that ID before rerunning. If it is your form, set \`forms[].formId\` to this ID and run the build again.`;
+// The build's own advice for a form whose create may stand (lib/push-outcome.js unansweredCreateHalt), whichever SDK worded the stop:
+// the id it sent, that nothing was sent again, and the spec field that binds to that row — once on each line that tells the stop (the
+// command line says it at the form's step and again in its summary).
+const PIN_ADVICE = 'If it is your form, set `forms[].formId` to this ID and run the build again.';
+// Each telling line is the SDK's own stop (its first sentence), never the build's fallback for a plain ConnectionError ("The form create
+// for '<name>' lost its connection …"), which would mean the SDK stopped typing the lost create. Today's bundle's words are pinned whole.
+const SDK_LOST = 'The form create returned no usable answer.';
+const TODAY_FORM_LOST = (id) => `${SDK_LOST} The form may exist at ${id}; no second create was sent. Keep the draft. Check that ID before rerunning. ${PIN_ADVICE}`;
+const ON_TRIAL = !!process.env.MODEL_APPS_TRIAL_SDK_VENDOR;
+const advisesPin = (text, id) => {
+  const told = text.split('\n').filter((line) => line.includes(`The form may exist at ${id}; no second create was sent.`));
+  return told.length > 0 && told.every((line) => line.includes(SDK_LOST) && line.split(PIN_ADVICE).length === 2) && (ON_TRIAL || told.every((line) => line.includes(TODAY_FORM_LOST(id))));
+};
 // The view's stop keeps the id it sent for the maker's rerun (see the rerun tests below).
 const VIEW_LOST = (id) => `The create of view 'Open Projects' returned no usable answer; a read of that ID did not prove it was the view sent. It may exist at ${id}; no second create was sent. Keep this workspace and the view definition unchanged, then run the build again. It will use the same ID, not create another view with a new ID.`;
 const ORDINARY = {
@@ -294,7 +306,7 @@ test('an ordinary form whose create answer was lost stops on either route with t
       for (const applied of [true, false]) {
         const { left, id, what } = await lostOrdinary(t, 'form', route, cut, applied);
         assert.notStrictEqual(left.exit, 0, `${what}: the run stops at the form`);
-        assert.ok(left.stderr.includes(FORM_LOST(id)), `${what}: ${left.stderr.slice(-900)}`);
+        assert.ok(advisesPin(left.stderr, id), `${what}: ${left.stderr.slice(-900)}`);
         assert.deepStrictEqual(byIdRead(left.wire, id), [], `${what}: nothing reads the row to adopt it`);
       }
     }
