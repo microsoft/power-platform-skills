@@ -17,8 +17,6 @@ const realSdkBuild = require('../lib/sdk-build.js');
 const realEngineDeps = require('../host/engine-build-deps.js');
 const { entriesOver } = require('../lib/sdk-build-entry.js');
 const { makeRunner, provisionDataModel } = require('../lib/entity-provision.js');
-const { useOldRouteSeam } = require('./helpers/old-route-seam.js');
-useOldRouteSeam('on the engine host its first failure is: a final halt publishes the view an earlier attempt saved and no publish phase published');
 
 const TRANSIENT = 'CustomizationLockException: try again later';
 const TABLE = 'contoso_project';

@@ -50,7 +50,6 @@
       "scripts/tests/build-bootstrap-today.test.js": 3,
       "scripts/tests/build-command-ambient.test.js": 3,
       "scripts/tests/build-command-order.test.js": 3,
-      "scripts/tests/build-halt-settlement.test.js": 3,
       "scripts/tests/build-host-selection.test.js": 7,
       "scripts/tests/build-lease-cli.test.js": 3,
       "scripts/tests/build-model-app.test.js": 5,
