@@ -28,7 +28,7 @@ const { takeUrlAnswer } = require('../ports/url.js');
 const { withRequestScope } = require('../context/request-scope.js');
 // The decisions a caller may inject (send-once, the workflow effect gate, the explicit admission): engine/transport/send-hooks.js.
 const { createSendHooks, dispatching, answered } = require('./send-hooks.js');
-const { mayResend, mayResendSafeRead, isRowCreate, provedNotDispatched, markRowCreateFailure, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal, writesOnce, refusedUnstarted } = require('./answer-evidence.js');
+const { mayResend, mayResendSafeRead, isRowCreate, isBulkCreate, provedNotDispatched, markRowCreateFailure, markBulkCreateFailure, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal, writesOnce, refusedUnstarted } = require('./answer-evidence.js');
 
 // The facts of `url` by the host's parser (the `url` port: eleven facts, or null where the URL Standard says parsing fails), read
 // through the port's own check, so an answer whose facts do not agree is no URL either. Null for both.
@@ -872,6 +872,10 @@ function createHttpClient(orgUrl, deps, options) {
     // idempotent rebuild then adopts whatever did land. A conditional write that got an ANSWER
     // (429, 5xx) keeps the status retry above; that trade-off is unchanged.
     const headerNames = isWrite ? Object.keys(admitted || (options && options.headers) || {}) : [], conditional = headerNames.some((h) => h.toLowerCase() === 'if-match'), rowCreate = method_ === 'POST' && isRowCreate(method_, target.pathname, headerNames);
+    // A bulk create (answer-evidence.js isBulkCreate: CreateMultiple) keeps the row create's send rule, whatever writeOnce says: a replay inserts every row again.
+    const bulkCreate = method_ === 'POST' && !rowCreate && isBulkCreate(method_, target.pathname, headerNames), createOnce = rowCreate || bulkCreate;
+    // A create's transport Error, marked by what its answer proves (a lost row-create answer for the SDK, a send proved never dispatched for the build).
+    const markCreate = (error, res) => (bulkCreate ? markBulkCreateFailure(error, res) : markRowCreateFailure(error, rowCreate && res));
 
     // What the caller is given for an answer that is not sent again — the last the loop got, or a throttled one a budgeted client did not wait for. An answer that is not a success is what an SDK makes an error message of (it quotes the body, and the
     // scripts print that message), so the token is taken out of it first — the body in whatever mode it is read in, and the headers. A success is the caller's data and is returned exactly as it came.
@@ -965,11 +969,11 @@ function createHttpClient(orgUrl, deps, options) {
         // as an uncertain outcome rather than replayed. The idempotent rebuild adopts whatever landed.
         // Reads, PATCH/PUT and metadata deletes keep the retry below.
         if (res.incompleteResponse && method_ === 'POST') {
-          throw markRowCreateFailure(transportError(res, `Request failed: ${scrubText(res.error)} — the server had already answered ${res.statusCode}, so this POST may have been applied; it was not re-sent. Re-run to reconcile.`), rowCreate && res);
+          throw markCreate(transportError(res, `Request failed: ${scrubText(res.error)} — the server had already answered ${res.statusCode}, so this POST may have been applied; it was not re-sent. Re-run to reconcile.`), res);
         }
         // A failure the port decided alone once the request may have been dispatched is never re-sent, whatever its words say (answer-evidence.js): the older socket never gave it, so the transient rule was not made for it. Nor a row create (answer-evidence.js isRowCreate, judged once per call, for a POST only, from the path the origin check read and the header names the conditional test above listed, so a failure parses nothing more and no request's headers are read or listed more often than before the rule existed) unless its evidence proves it never left: a reset cannot say the service did not apply it. Such a create whose answer was lost (createAnswerLost) is thrown marked for the SDK, here and above, so it stops with the sent id, and one proved never dispatched is marked for the build; neither mark is a licence to send again.
-        const resendable = rowCreate || writeOnce ? provedNotDispatched(res) : mayResend(res) || (resendSafeReads && method_ === 'GET' && bodyOut === null && mayResendSafeRead(res));
-        if (last || noRetry || publishOnce || !resendable || !isTransientTransportFailure(res.error, res.code)) throw markRowCreateFailure(transportError(res, `Request failed: ${scrubText(res.error)}`), rowCreate && res);
+        const resendable = createOnce || writeOnce ? provedNotDispatched(res) : mayResend(res) || (resendSafeReads && method_ === 'GET' && bodyOut === null && mayResendSafeRead(res));
+        if (last || noRetry || publishOnce || !resendable || !isTransientTransportFailure(res.error, res.code)) throw markCreate(transportError(res, `Request failed: ${scrubText(res.error)}`), res);
         await sleep(backoffMs(attempt));
         continue;
       }
@@ -983,9 +987,9 @@ function createHttpClient(orgUrl, deps, options) {
         }
         continue;
       }
-      if (TRANSIENT.has(res.statusCode) && !last && (writeOnce ? refusedUnstarted(res, retryAfterMs(res.headers, now(), Infinity, parseDate)) : !noRetry && (!(publishOnce || rowCreate) || isServiceProtectionRefusal(res) || (!publishOnce && isSqlDeadlockVictim(res))))) {
+      if (TRANSIENT.has(res.statusCode) && !last && (writeOnce ? refusedUnstarted(res, retryAfterMs(res.headers, now(), Infinity, parseDate)) : !noRetry && (!(publishOnce || createOnce) || isServiceProtectionRefusal(res) || (!publishOnce && isSqlDeadlockVictim(res))))) {
         // A throttle (HTTP 429) is waited out inside the run's budget when the client has one, and handed back as it came when the wait does not fit (waitOutThrottle). What else is re-sent here — a customization lock or a deadlock victim (500), a gateway (502, 503, 504) — is not throttling, and keeps its own schedule.
-        // A row create only on the two answers that prove it did not run (the service protection limits' 429, a deadlock victim rolled back); any other 429 or 5xx goes back as it came, unknown.
+        // A row create or a bulk create only on the two answers that prove it did not run (the service protection limits' 429, a deadlock victim rolled back); any other 429 or 5xx goes back as it came, unknown.
         if (throttle && res.statusCode === 429) {
           if (await waitOutThrottle({ res, attempt, method: method_, url })) continue;
           return deliver(res, history);

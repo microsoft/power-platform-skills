@@ -27,6 +27,7 @@
     "scripts/lib/publication-barrier.js",
     "scripts/lib/relationship-metadata.js",
     "scripts/lib/safe-fs.js",
+    "scripts/lib/sample-insert-outcome.js",
     "scripts/lib/sdk-build.js",
     "scripts/lib/web-resource-records.js"
   ],

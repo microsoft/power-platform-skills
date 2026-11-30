@@ -106,6 +106,24 @@ function isRowCreate(method, pathname, headers) {
   return method === 'POST' && typeof pathname === 'string' && ROW_CREATE_PATH.test(pathname) && !(Array.isArray(headers) ? headers : Object.keys(headers || {})).some((name) => CONDITIONAL_HEADER.test(name));
 }
 
+// A BULK CREATE: the bound action `CreateMultiple` on a table's collection, which inserts every row of its `Targets` in one request — the
+// SDK's createRecordsBulk, which the build's sample data is seeded through (seedRecordGraph). Read, like a row create, from the method, the
+// PATHNAME and the header names only:
+//   POST /api/data/v9.0/contoso_projects/Microsoft.Dynamics.CRM.CreateMultiple     a bulk create (the SDK's spelling)
+//   POST /api/data/v9.2/contoso_projects/CreateMultiple                            matched too: the safe side, whatever the service routes
+// The rows carry no id the build reserved, so nothing tells a replay from a first insert: a 502/503/504 from a gateway, a timeout or a reset
+// can sit in front of an insert that COMMITTED, and the same request sent again inserts every row a second time. Measured offline with the
+// pinned SDK: a 504 then a 200 left two rows named A and handed back only the second id, as a clean seed. So it is sent once on such an answer
+// whatever the SDK says of its writes (writesOnce), and its failure goes back to the caller as it came. Unlike a row create it is never
+// marked as a lost create answer (CREATE_ANSWER_LOST): that convention is for a create that keeps an id it sent, and this one sends none.
+// See https://learn.microsoft.com/power-apps/developer/data-platform/bulk-operations
+const BULK_CREATE_PATH = /^\/api\/data\/v\d+\.\d+\/[A-Za-z_][A-Za-z0-9_]*\/(?:Microsoft\.Dynamics\.CRM\.)?CreateMultiple\/?$/i;
+
+/** Whether `method` at `pathname`, with the request's `headers` (an object or the list of its names), is a bulk create (see above). */
+function isBulkCreate(method, pathname, headers) {
+  return method === 'POST' && typeof pathname === 'string' && BULK_CREATE_PATH.test(pathname) && !(Array.isArray(headers) ? headers : Object.keys(headers || {})).some((name) => CONDITIONAL_HEADER.test(name));
+}
+
 /**
  * Whether a failed ROW CREATE may be sent again: only when the port's own evidence proves nothing was dispatched (not-sent — a
  * name that did not resolve, a connection never opened; Node's words for it change nothing), and not because the invocation itself
@@ -180,7 +198,13 @@ function markRowCreateFailure(error, answer) {
   return error;
 }
 
-/** Whether `error` is the transport Error of a row create the port proved was never dispatched (markRowCreateFailure). */
+/** Mark the transport Error `error` of a failed BULK CREATE (isBulkCreate) that its `answer` proves was never dispatched, as markRowCreateFailure does for a row create, and nothing else. Answers `error`. */
+function markBulkCreateFailure(error, answer) {
+  if (answer !== null && typeof answer === 'object' && (EvidenceMark.read(answer) || {}).kind === 'not-sent') new NotSentMark(error);
+  return error;
+}
+
+/** Whether `error` is the transport Error of a row create (or a bulk create) the port proved was never dispatched (markRowCreateFailure, markBulkCreateFailure). */
 const createNotDispatched = (error) => NotSentMark.has(error);
 
 // The codes of Dataverse's service protection limits, the only 429s it documents as a refusal to START a request, asking the caller to wait for `Retry-After` and send
@@ -229,6 +253,6 @@ function writesOnce(options) {
 const refusedUnstarted = (res, askedMs) => res.statusCode === 429 && askedMs > 0 && isServiceProtectionRefusal(res);
 
 module.exports = {
-  stampAnswerEvidence, answerEvidence, mayResend, mayResendSafeRead, isRowCreate, provedNotDispatched, createAnswerLost, markRowCreateFailure, createNotDispatched, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal, rateLimitedCreate,
+  stampAnswerEvidence, answerEvidence, mayResend, mayResendSafeRead, isRowCreate, isBulkCreate, provedNotDispatched, createAnswerLost, markRowCreateFailure, markBulkCreateFailure, createNotDispatched, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal, rateLimitedCreate,
   WRITE_ONCE, writesOnce, refusedUnstarted,
 };
