@@ -26,7 +26,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { makeTempDir, withoutPath } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness } = require('./helpers/lifecycle-harness.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
@@ -440,7 +440,7 @@ test('a build settling an entry that another build changed after it read it — 
   assert.ok(halted.error, 'B stops');
   assert.match(halted.error.message, new RegExp(`dashboard "${BOARD}": an earlier build recorded a create of it as ${sent} that may have been sent, and did not see it join solution '${SOLUTION}'; that record keeps no copy of what was sent, and no dashboard had that id when it was read\\. It is not created, published or added until you decide`));
   assert.match(halted.error.message, /Its older record \(.*dashboard-creation\.[0-9a-f]{64}\.json\) could not be cleared; this build's record guards that id now\. An earlier create or publish of it may still take effect\.$/);
-  assert.doesNotMatch(halted.error.message, /(?<!not )\bdelete\b|keep:dashboard-create/i, 'it asks for no delete, and offers no keep of a row it never read');
+  assert.doesNotMatch(withoutPath(halted.error.message, env.harness.workspaceDir), /(?<!not )\bdelete\b|keep:dashboard-create/i, 'it asks for no delete, and offers no keep of a row it never read');
   assert.deepEqual(recorded(env), { [BOARD]: { id: sent, reportedId: reported } }, 'the older record keeps both ids');
   assert.deepEqual({ id: journal(env).id, held: journal(env).held }, { id: sent, held: { reason: 'older', detail: 'absent' } }, 'the build\'s record holds the id it read');
   assert.deepEqual(boards(env.org), [reported]);
@@ -653,7 +653,7 @@ test('both ids the record holds answer — the one the build sent and the one th
   assert.deepEqual(memberships(env.org, halted.mark), []);
   assert.deepEqual(formDeletes(env.org, halted.mark), []);
   assert.match(halted.error.message, new RegExp(`dashboard "${BOARD}": an earlier build stopped after creating it, and both ids it recorded for it name a row now — ${sent}, the id its create was sent with, and ${reported}, the id the service reported for the dashboard it made — so it cannot tell on its own which one is this app's\\. Nothing was added to the solution or deleted\\. Do not delete either dashboard to settle this: the other one may be another app's\\. Check in Maker which one this app's build made \\(the service reported ${reported}\\), add that one to solution '${SOLUTION}' and publish it there, then remove the entry '${BOARD}' from .*dashboard-creation\\.[0-9a-f]{64}\\.json and run the build again: it then reuses the dashboard the solution holds and leaves the other as it is\\.`));
-  assert.doesNotMatch(halted.error.message, /(?<!not )\bdelete\b/i, 'the way out asks for no dashboard to be deleted');
+  assert.doesNotMatch(withoutPath(halted.error.message, env.harness.workspaceDir), /(?<!not )\bdelete\b/i, 'the way out asks for no dashboard to be deleted');
   assert.equal(isTransientHalt(halted.error), false);
   assert.deepEqual(recorded(env), left, 'the record is kept');
   assert.deepEqual(boards(env.org).sort(), [sent, reported].sort(), 'both rows are left as they are');
@@ -678,7 +678,7 @@ test('after a re-keyed create, only the id the service reported is the row the c
   assert.deepEqual(formDeletes(env.org, halted.mark), [], 'nothing is deleted');
   assert.ok(halted.error, 'the build stops');
   assert.match(halted.error.message, new RegExp(`dashboard "${BOARD}": an earlier build stopped after creating it\\. Its create was sent as ${sent}, but the service reported the dashboard it made as ${reported}, which is gone now, and ${sent} names a row this build never saw its create make\\. Nothing was added to the solution or deleted, and no dashboard was created\\. That row is not known to be this app's: do not delete or change it on this build's account\\. Find out whose it is, then remove the entry '${BOARD}' from .*dashboard-creation\\.[0-9a-f]{64}\\.json and run the build again: it then finds the dashboard by name, as it does when nothing is recorded\\.`));
-  assert.doesNotMatch(halted.error.message, /(?<!not )\bdelete\b/i, 'it asks for no dashboard to be deleted');
+  assert.doesNotMatch(withoutPath(halted.error.message, env.harness.workspaceDir), /(?<!not )\bdelete\b/i, 'it asks for no dashboard to be deleted');
   assert.equal(isTransientHalt(halted.error), false, 'conflicting evidence is a person\'s to settle: the build does not run again on its own');
   assert.deepEqual(recorded(env), left, 'the record is kept');
   assert.deepEqual(members(env.org), []);
