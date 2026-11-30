@@ -74,12 +74,19 @@ function holdPersistedDefaultViews(barrier, { workspaceDir, environment }) {
   return barrier;
 }
 
-/** Stops a teardown run guard (engine/teardown/run-guard.js) on every held view of the workspace for `environment`. */
-function stopHeldTeardown(guard, { workspaceDir, environment }) {
+/** Stops a teardown run guard (engine/teardown/run-guard.js) on every held view of the workspace for `environment`, and tells the maker,
+ * through the run's warnings (`ctx`: its `warnings` list and `warn`), where each hold is kept and how to release it. */
+function stopHeldTeardown(guard, { workspaceDir, environment }, ctx = {}) {
   if (!environment) return;
-  const entries = Object.entries(readDefaultViewHolds(workspaceDir, environment))
-    .flatMap(([logical, ids]) => ids.map((id) => ({ step: `default-view reset of ${logical}`, id, outcome: 'unresolved', cause: 'write-unrecorded' })));
+  // A table whose list was emptied by hand holds nothing (the build holds it only for a listed view), so it neither stops nor warns.
+  const held = Object.entries(readDefaultViewHolds(workspaceDir, environment)).filter(([, ids]) => Array.isArray(ids) && ids.length);
+  const entries = held.flatMap(([logical, ids]) => ids.map((id) => ({ step: `default-view reset of ${logical}`, id, outcome: 'unresolved', cause: 'write-unrecorded' })));
   if (entries.length) guard.stop(entries);
+  for (const [logical, ids] of held) {
+    const message = `default-view reset of ${logical} was not started: the teardown stopped before its first step because view${ids.length > 1 ? 's' : ''} ${ids.join(', ')} may hold a write the workspace did not record. It is held in ${path.join(workspaceRoot(workspaceDir), FILE)}: fetch ${ids.length > 1 ? 'each' : 'the'} view with overwrite and review it, then remove the ${logical} entry from that file and run the teardown again`;
+    if (Array.isArray(ctx.warnings)) ctx.warnings.push(message);
+    if (typeof ctx.warn === 'function') ctx.warn(message);
+  }
 }
 
 module.exports = { readDefaultViewHolds, defaultViewHolds, holdPersistedDefaultViews, stopHeldTeardown };

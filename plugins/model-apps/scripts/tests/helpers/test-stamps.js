@@ -1,8 +1,9 @@
 'use strict';
 // Test stamps: line 1 of a test file says what part of the plugin it covers, which layer it drives and what kind of test it
 // is, so a change can find the tests it touches, and the tests that go when the old build route goes, without reading every
-// file. The label meanings live in one place, AGENTS.md "Test stamps"; this module holds the allowed values, reads the stamps
-// and renders docs/architecture/test-map.md from them.
+// file. The label meanings live in one place, AGENTS.md "Test stamps"; the allowed values and the parser are in lib/test-stamp.js,
+// which scripts/run-tests.js also reads to run the files of one area, layer or kind. This module checks the stamps and renders
+// docs/architecture/test-map.md from them.
 //
 //   node scripts/tests/helpers/test-stamps.js           print the map
 //   node scripts/tests/helpers/test-stamps.js --write   rewrite docs/architecture/test-map.md
@@ -15,6 +16,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pluginTestFiles } = require('../../run-tests.js');
+const { LABELS, TEMPLATE, readStamp } = require('../../lib/test-stamp.js');
 
 const PLUGIN_ROOT = path.resolve(__dirname, '..', '..', '..');
 const DOC = path.join(PLUGIN_ROOT, 'docs', 'architecture', 'test-map.md');
@@ -29,19 +31,6 @@ const UNSTAMPED_CEILING = 488;
 // it fails until this line is changed too, in the guard's own code where a review sees it.
 const UNSTAMPED_ORIGIN_DIGEST = '627b7fec6d7bca439afeaeb21844cbace4e9712223a95cf7eb50a6a2ab3af552';
 
-const LABELS = Object.freeze({
-  area: Object.freeze(['architecture', 'build', 'cli', 'download', 'engine-core', 'features', 'gates', 'genpage', 'hosts', 'support', 'teardown']),
-  layer: Object.freeze(['unit', 'root', 'entry', 'recorded']),
-  kind: Object.freeze(['behaviour', 'golden', 'guard', 'pin', 'transition']),
-});
-const KEYS = Object.keys(LABELS);
-
-// Line 1 is the stamp, after the `'use strict';` directive or alone (a comment before the directive keeps it a directive):
-//   'use strict'; // @test area=build layer=root kind=behaviour
-//   // @test area=build layer=root kind=behaviour
-const STAMP = /^(?:'use strict';[ \t]*)?\/\/ @test area=(\S+) layer=(\S+) kind=(\S+)[ \t]*$/;
-const TEMPLATE = `'use strict'; // @test ${KEYS.map((k) => `${k}=<${LABELS[k].join('|')}>`).join(' ')}`;
-
 // Every test file the suite runs (scripts/run-tests.js's own discovery), as plugin-relative paths with forward slashes.
 function testFiles(root = PLUGIN_ROOT) {
   const engineTests = path.join(root, 'engine', 'tests');
@@ -50,18 +39,6 @@ function testFiles(root = PLUGIN_ROOT) {
     ...(fs.existsSync(engineTests) ? pluginTestFiles(engineTests, path.join('engine', 'tests')) : []),
   ];
   return files.map((f) => f.split(path.sep).join('/')).sort();
-}
-
-// { stamp: { area, layer, kind } } for a valid stamp, { problem } for a line 1 that tries to be one and is not, {} for none.
-function readStamp(text) {
-  const first = String(text).split('\n', 1)[0].replace(/\r$/, '');
-  if (!first.includes('@test')) return {};
-  const m = STAMP.exec(first);
-  if (!m) return { problem: `line 1 is not a stamp of the form: ${TEMPLATE}` };
-  const stamp = { area: m[1], layer: m[2], kind: m[3] };
-  const bad = KEYS.filter((k) => !LABELS[k].includes(stamp[k]));
-  if (bad.length) return { problem: bad.map((k) => `${k}=${stamp[k]} is not one of ${LABELS[k].join(', ')}`).join('; ') };
-  return { stamp };
 }
 
 function readUnstamped(file = UNSTAMPED) {
@@ -131,6 +108,9 @@ function renderMap(root = PLUGIN_ROOT) {
   p('[AGENTS.md, "Test stamps"](../../AGENTS.md). Tests of kind `transition` are listed apart, at the end: they compare the');
   p('engine route with the old build route, or still drive the old route through its test seam, and retire when that seam is');
   p('ported.');
+  p();
+  p('`node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop');
+  p('while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).');
   p();
   p(`${stamped.length} stamped files; ${testFiles(root).length - stamped.length} older files carry no stamp yet.`);
   p();

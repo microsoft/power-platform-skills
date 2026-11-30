@@ -201,3 +201,12 @@ test('a Quick Find write whose outcome is unknown keeps its table unpublished fo
   assert.equal(tablePublishes(srv, 'account'), 0);
   assert.deepEqual(barrier.withheld().map((w) => [w.table, w.skipped]), [['account', ['view Active Accounts']]]);
 });
+test('a Quick Find write whose push facts leave it unknown carries what they proved', async () => {
+  const { unknownPushSdk } = require('./helpers/feature-ports.js');
+  const srv = server([activeRow, quickFindRow()]);
+  const sdk = await srv.newSdk();
+  const plan = await planQuickFind({ entity: 'account', quickFind: { findColumns: ['name', 'emailaddress1'] }, sdk }, {});
+  const result = await applyQuickFind(plan, { sdk: unknownPushSdk(sdk) }, {});
+  assert.deepEqual(result.unknown.map((u) => [u.code, u.message, u.writeReceipt.unknown]), [['quick-find-write-unknown',
+    `the Quick Find write did not report its outcome; check the view (nothing written for certain; not known: view ${QF_ID}; the server's answer: CONNECTION_ERROR)`, { type: 'view', id: QF_ID }]]);
+});

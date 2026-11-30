@@ -32,6 +32,7 @@ const {
   isAuthorized,
   pushIfChanged,
   commitPublication,
+  withWriteReceipt,
 } = require('../../contract/declared-reconcile.js');
 const { validateQuickFindSpec } = require('../../contract/quick-find.js');
 
@@ -189,7 +190,7 @@ async function applyQuickFindPlan(plan, sdk) {
   } else {
     // The write may have been stored: recorded (withheld) for the publication barrier.
     result.pendingPublish.push({ key: plan.key, scope: { type: 'view', id: plan.viewId, table: plan.entity } });
-    result.unknown.push(refusal(plan.key, 'quick-find-write-unknown', 'the Quick Find write did not report its outcome; check the view'));
+    result.unknown.push(withWriteReceipt(refusal(plan.key, 'quick-find-write-unknown', 'the Quick Find write did not report its outcome; check the view'), pushed));
   }
   return result;
 }
