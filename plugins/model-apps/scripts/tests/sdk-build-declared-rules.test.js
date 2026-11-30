@@ -1,5 +1,4 @@
 'use strict';
-// `legacyRead: true`: main runs the older read, which no product path takes any more (--include-managed reads through app.read too), so these tests can hand doubles of its parts. The command line's own route is recorded by download-oracle.test.js and download-oracle-managed.test.js.
 // Declared business rules (businessRules[].reconcile: "declared") wired into the build: the spec gate, the business-rules phase's
 // dispatch to the managed rule helper (lib/rule-settlement.js settleDeclaredRule), the halt it is given, the workflow effect gate the
 // build binds to its store (lib/deferred-workflow-gate.js), the "cannot host rules" skip, and a stored attempt whose declaration
@@ -12,6 +11,8 @@
 // The build path is behind lib/declared-features.js; each test sets it explicitly and restores it.
 
 const test = require('node:test');
+// First: the managed download's seam must be in place before anything loads the engine's operations (helpers/managed-download.js).
+const { managedDownload } = require('./helpers/managed-download.js');
 const assert = require('node:assert/strict');
 const { runSdkBuild } = require('../lib/sdk-build.js');
 const { validateAppSpec } = require('../lib/app-spec.js');
@@ -29,7 +30,6 @@ const path = require('node:path');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
 const { buildModelApp, authorizationKeys } = require('../build-model-app.js');
 const { readerFor, isolatedReaderFor } = require('../verify-model-app.js');
-const { main: downloadMain } = require('../download-model-app.js');
 const { verifySpec } = require('../lib/verify-spec.js');
 const { readVerifyManifest } = require('../lib/declared-form-io.js');
 const { storeFileName } = require('../lib/managed-bindings.js');
@@ -660,32 +660,16 @@ test('verify reads a pending declared rule by its own id before any name lookup,
 
 // --- the explicit managed download -------------------------------------------------------------------------------------------
 
-// download-model-app.js main with its side effects replaced: the download's SDK is a real one over the wire, and runDownload answers
-// the spec a download of this app hydrates, which holds no business rule (a plain download reconstructs none), or `plain` if given.
-async function download(wire, out, argv, { plain, ...extra } = {}) {
-  const { sdk } = await sdkOver(wire);
-  const dl = Object.create(sdk);
-  dl.queryRecords = async (table, o) => (table === 'appmodule' ? [{ uniquename: APP }] : sdk.queryRecords(table, o));
+// The command line's download (download-model-app.js main) over the wire (helpers/managed-download.js): the app's read answers the spec
+// a download of this app hydrates, which holds no business rule (a plain download reconstructs none), or `plain` if given.
+async function download(wire, out, argv, { plain } = {}) {
   const downloaded = specWith([]);
   delete downloaded.businessRules;
   if (plain) downloaded.businessRules = plain;
-  const emitted = [];
-  const said = [];
   const mark = wire.log.length;
-  await downloadMain({
-    argv: ['--env', ORIGIN, '--app', '00000000-0000-0000-0000-00000000a222', '--out', out, ...argv],
-    stderr: { write: (text) => { said.push(String(text)); return true; } },
-    exit: () => {},
-    emitResult: (ok, payload) => emitted.push({ ok, payload }),
-    legacyRead: true,
-    preflightAuth: async () => ({ ok: true }),
-    makeDownloadSdk: async () => ({ sdk: dl, cleanup() {} }),
-    makeGenpageSdk: () => ({}),
-    runDownload: async () => ({ ok: true, spec: downloaded, pages: [], entities: [], webResources: [], droppedSubareas: 0, droppedSubareaDetails: [] }),
-    ...extra,
-  });
+  const { emitted, said } = await managedDownload({ request: wire.request, origin: ORIGIN, app: APP, out, argv, read: () => ({ spec: downloaded }) });
   const specFile = path.join(out, 'app-spec.json');
-  return { emitted, said: said.join(''), calls: wire.log.slice(mark), written: fs.existsSync(specFile) ? JSON.parse(fs.readFileSync(specFile, 'utf8')) : null };
+  return { emitted, said, calls: wire.log.slice(mark), written: fs.existsSync(specFile) ? JSON.parse(fs.readFileSync(specFile, 'utf8')) : null };
 }
 const storeFileOf = (dir) => path.join(dir, storeFileName(environmentFingerprint(ORIGIN), APP, SOLUTION));
 

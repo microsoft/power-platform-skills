@@ -890,9 +890,9 @@ may ask for it (`engine/transport/read-policy.js` `MANAGED_READ_TARGETS` lists e
 it; a plain download sends and is refused exactly as before, and a hosting run gains nothing). Either flag alone is refused
 before sign-in. The managed recordings of `scripts/tests/download-oracle.test.js` were recorded on the older read and replay
 identical on this route (`scripts/tests/download-oracle-managed.test.js`). A native failure never falls back to the older
-read. On the engine route a test double that only the older read takes is refused by name (`LEGACY_ONLY_SEAMS`); a test that
-still exercises the older read, which no product path takes any more, opts in with `legacyRead`. Pinned by
-`scripts/tests/download-engine-route.test.js`. The seam goes with the older read; until then it may only shrink.
+read. A test double that only the older read took is refused by name (`LEGACY_ONLY_SEAMS`). The older read's seam in main
+(`legacyRead`) is gone, and a test counts every file that names it and fails on any new one. Pinned by
+`scripts/tests/download-engine-route.test.js`.
 
 Besides the differences named here and under the run's transport above, the switched download differs from the older read
 in three ways, each pinned:
@@ -902,11 +902,10 @@ in three ways, each pinned:
   (`scripts/tests/download-engine-route.test.js`).
 - A failure answer's body is returned without the session's client marks (`engine/tests/read-only-session.test.js`).
 - Inside the hidden staging folder only, the pages are written straight to `<staging>/pages/` rather than into a swap
-  folder renamed into place, so one fewer temporary name is drawn. The schedule replays stay the older read's record
-  (`record-schedule-replays.js` records them with `legacyRead`), and `scripts/tests/schedule-replay-command-line.test.js`
-  replays every lifecycle and theme schedule through the command line and holds it to that record with only the staging
-  folder's layout, its seeded temporary names and the record-operation count normalized. Requests, schedules, releases,
-  records, streams, outcomes and the files left behind are equal. The staging folder is removed at the run's commit rather
+  folder renamed into place, so one fewer temporary name is drawn. The schedule replays were recorded again on this route
+  with that as the only difference: each download trace lost its one swap-folder rename (and one from its record-operation
+  count) and its staging folder's seeded names; requests, schedules, releases, records, streams, outcomes and the files left
+  behind are byte-identical (the replays are `scripts/tests/schedule-replay-{in-order,seeded,theme}.test.js`). The staging folder is removed at the run's commit rather
   than as soon as the read ends, so when it cannot be removed, the warning naming it comes after the run's own warnings (a
   lossy download's dropped subareas, validation warnings) rather than before them: the same lines, that one moved
   (`scripts/tests/download-engine-route.test.js`).

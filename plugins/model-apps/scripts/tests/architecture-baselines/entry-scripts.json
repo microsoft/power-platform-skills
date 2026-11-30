@@ -17,7 +17,7 @@
       "scripts/create-connection-reference.js": 231,
       "scripts/data-fix.js": 134,
       "scripts/dataverse-request.js": 84,
-      "scripts/download-model-app.js": 694,
+      "scripts/download-model-app.js": 411,
       "scripts/generate-page-manifest.js": 531,
       "scripts/genpage-base.js": 192,
       "scripts/genpage-plan-provenance.js": 498,

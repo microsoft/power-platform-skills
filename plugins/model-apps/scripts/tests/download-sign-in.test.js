@@ -1,7 +1,7 @@
 'use strict';
-// Signing in, on the download command line's engine route (download-model-app.js main → host/app-read-download.js), against the
-// older read the command line keeps. The engine route words a token it could not get as the older route did (a missing Azure CLI,
-// a slow one), asks a caller's transport for a fresh token after a 401 as the older client asked it, and runs the whole command as
+// Signing in, on the download command line (download-model-app.js main → host/app-read-download.js). It words a token it could not
+// get as the older read it replaced did (a missing Azure CLI, a slow one; the words asserted below are the older read's), asks a
+// caller's transport for a fresh token after a 401 once, as the older client asked it, and runs the whole command as
 // the one principal its first token was issued to (read from that token's own claims): a token the Azure CLI then hands out for
 // another account faults the run, so nothing more is sent and nothing is written — where the older read went on as that account.
 const test = require('node:test');
@@ -33,8 +33,8 @@ async function builtApp() {
   return built;
 }
 
-// main on one route ('older' or 'engine'), with the sign-in probe passed (it is not what these tests are about), its lines and results.
-async function onRoute(route, argv, extra = {}) {
+// main, with the sign-in probe passed (it is not what these tests are about), its lines and results.
+async function onRoute(argv, extra = {}) {
   const said = [];
   const results = [];
   const write = process.stderr.write;
@@ -47,7 +47,6 @@ async function onRoute(route, argv, extra = {}) {
       emitResult: (ok, payload) => results.push({ ok, payload }),
       preflightAuth: async () => ({ ok: true }),
       ...extra,
-      ...(route === 'older' ? { legacyRead: true } : {}),
     });
   } finally {
     process.stderr.write = write;
@@ -80,12 +79,13 @@ const MAKER = jwt({ tid: TENANT, oid: '00000000-0000-0000-0000-00000000000a' });
 const TESTER = jwt({ tid: TENANT, oid: '00000000-0000-0000-0000-00000000000b' });
 
 // Each test signs in to an environment of its own: the process remembers a token per environment (lib/dataverse-auth.js).
-test('no Azure CLI on PATH: both routes say so, with how to install it, and write nothing', async () => {
+test('no Azure CLI on PATH: it says so, with how to install it, and writes nothing', async () => {
   const emptyPath = tmp('dl-sign-in-nopath-');
   await withEnv({ PATH: emptyPath }, async () => {
-    for (const route of ['older', 'engine']) {
-      const out = tmp(`dl-sign-in-missing-${route}-`);
-      const ran = await onRoute(route, ['--env', { older: 'https://contoso-older-missing.crm.dynamics.com', engine: 'https://contoso-engine-missing.crm.dynamics.com' }[route], '--app', 'contoso_app', '--out', out]);
+    {
+      const route = 'engine';
+      const out = tmp('dl-sign-in-missing-');
+      const ran = await onRoute(['--env', 'https://contoso-engine-missing.crm.dynamics.com', '--app', 'contoso_app', '--out', out]);
       assert.equal(ran.results.length, 1, `${route}: ${ran.said}`);
       assert.equal(ran.results[0].ok, false, route);
       assert.match(ran.results[0].payload.error, /Azure CLI \(`az`\) is not on PATH\. Install it from https:\/\/aka\.ms\/azure-cli and run `az login`\./, `${route}: ${JSON.stringify(ran.results[0].payload)}`);
@@ -94,7 +94,7 @@ test('no Azure CLI on PATH: both routes say so, with how to install it, and writ
   });
 });
 
-test('an Azure CLI that does not answer in time: both routes say how long it was given and how to allow it longer', async () => {
+test('an Azure CLI that does not answer in time: it says how long it was given and how to allow it longer', async () => {
   const slow = tmp('dl-sign-in-slow-');
   if (process.platform === 'win32') {
     fs.writeFileSync(path.join(slow, 'az.cmd'), `@"${path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'ping.exe')}" -n 4 127.0.0.1 >nul\r\n`);
@@ -104,9 +104,10 @@ test('an Azure CLI that does not answer in time: both routes say how long it was
     fs.chmodSync(path.join(slow, 'az'), 0o755);
   }
   await withEnv({ PATH: slow, POWER_PLATFORM_SKILLS_AZ_TIMEOUT_MS: '1000' }, async () => {
-    for (const route of ['older', 'engine']) {
-      const out = tmp(`dl-sign-in-timeout-${route}-`);
-      const ran = await onRoute(route, ['--env', { older: 'https://contoso-older-slow.crm.dynamics.com', engine: 'https://contoso-engine-slow.crm.dynamics.com' }[route], '--app', 'contoso_app', '--out', out]);
+    {
+      const route = 'engine';
+      const out = tmp('dl-sign-in-timeout-');
+      const ran = await onRoute(['--env', 'https://contoso-engine-slow.crm.dynamics.com', '--app', 'contoso_app', '--out', out]);
       assert.equal(ran.results.length, 1, `${route}: ${ran.said}`);
       assert.equal(ran.results[0].ok, false, route);
       assert.match(ran.results[0].payload.error, /`az account get-access-token` did not answer within 1 s\..*POWER_PLATFORM_SKILLS_AZ_TIMEOUT_MS=120000/, `${route}: ${JSON.stringify(ran.results[0].payload)}`);
@@ -115,9 +116,10 @@ test('an Azure CLI that does not answer in time: both routes say how long it was
   });
 });
 
-test('a 401 on the first request: both routes ask the caller\'s transport for a fresh token once, as the older client asked, and finish', async () => {
+test('a 401 on the first request: it asks the caller\'s transport for a fresh token once, as the older client asked, and finishes', async () => {
   const { org, harness, spec } = await builtApp();
-  for (const route of ['older', 'engine']) {
+  {
+    const route = 'engine';
     const asked = [];
     const base = harness.commandLineTransport();
     let refused = false;
@@ -129,7 +131,7 @@ test('a 401 on the first request: both routes ask the caller\'s transport for a 
         return base.request(req);
       },
     };
-    const ran = await onRoute(route, ['--env', org.origin, '--app', appUniqueName(spec), '--out', tmp(`dl-sign-in-401-${route}-`)], { transport });
+    const ran = await onRoute(['--env', org.origin, '--app', appUniqueName(spec), '--out', tmp('dl-sign-in-401-')], { transport });
     assert.equal(ran.results.length, 1, `${route}: ${ran.said}`);
     assert.equal(ran.results[0].ok, true, `${route}: ${JSON.stringify(ran.results[0].payload)}`);
     assert.equal(asked.filter(Boolean).length, 1, `${route}: ${JSON.stringify(asked)}`);

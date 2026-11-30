@@ -1,0 +1,976 @@
+{
+  "source": {
+    "route": "older",
+    "commit": "ae8294e6d",
+    "note": "download-retry-parity.test.js download(legacy = true, scenario) for every scenario: how often the target read was sent, the waits (their lengths on the Retry-After rows), and the exit, result, lines and file hashes, ids named by order of appearance (helpers/app-read-replay.js byIdOrder)"
+  },
+  "cases": {
+    "a reset once, then the answer": {
+      "targetSends": 2,
+      "waits": 1,
+      "exits": [],
+      "results": [
+        {
+          "ok": true,
+          "payload": {
+            "ok": true,
+            "spec": "<out>\\app-spec.json",
+            "pages": 1,
+            "entities": 3,
+            "webResources": 1,
+            "droppedSubareas": 0,
+            "notRoundTripped": {
+              "classes": [
+                {
+                  "kind": "forms",
+                  "count": 5,
+                  "label": "form"
+                },
+                {
+                  "kind": "views",
+                  "count": 9,
+                  "label": "view"
+                },
+                {
+                  "kind": "charts",
+                  "count": 1,
+                  "label": "chart"
+                },
+                {
+                  "kind": "commands",
+                  "count": 3,
+                  "label": "command"
+                }
+              ],
+              "total": 18,
+              "entities": [
+                {
+                  "entity": "contoso_project",
+                  "forms": [
+                    "Information",
+                    "Project"
+                  ],
+                  "views": [
+                    "Active Projects",
+                    "Inactive Projects",
+                    "Open Projects"
+                  ],
+                  "charts": [
+                    "Projects by Priority"
+                  ],
+                  "commands": [
+                    "Approve",
+                    "Escalate",
+                    "More"
+                  ],
+                  "businessRules": []
+                },
+                {
+                  "entity": "contoso_tag",
+                  "forms": [
+                    "Information"
+                  ],
+                  "views": [
+                    "Active Tag Catalog",
+                    "Inactive Tag Catalog"
+                  ],
+                  "charts": [],
+                  "commands": [],
+                  "businessRules": []
+                },
+                {
+                  "entity": "contoso_task",
+                  "forms": [
+                    "Information",
+                    "Task"
+                  ],
+                  "views": [
+                    "Active Task Items",
+                    "Inactive Task Items",
+                    "My Open Tasks",
+                    "Open Tasks"
+                  ],
+                  "charts": [],
+                  "commands": [],
+                  "businessRules": []
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "said": "WARNING: relationship 'contoso_contoso_task_account + contoso_contoso_task_contact' on 'contoso_task' is not carried into the spec: lookup 'contoso_customer' is polymorphic (targets account, contact) and relationships[] declares exactly one referenced table per lookup\nWARNING: 1 form(s) are restricted to specific security roles (contoso_project.Project). This download does not reconstruct forms[], so that restriction is NOT carried into the spec — rebuilding into a fresh environment would recreate them visible to EVERY role. Re-declare it with forms[].securityRoles before a cross-environment rebuild.\nNOTE: this download does not reconstruct forms[], views[], charts[], commands[] — 5 forms, 9 views, 1 chart, 3 commands on 3 table(s) are absent from the rebuildable spec.\n  They are NOT lost: every one is listed under `descriptionInventory` in app-spec.json, and they remain on the deployed app.\n  Rebuilding into THIS environment leaves them untouched. Rebuilding into a DIFFERENT environment will NOT recreate them —\n  re-declare the ones you need in forms[], views[], charts[], commands[], or copy them with a solution export.\n    contoso_project — forms: Information, Project; views: Active Projects, Inactive Projects, Open Projects; charts: Projects by Priority; commands: Approve, Escalate, More\n    contoso_tag — forms: Information; views: Active Tag Catalog, Inactive Tag Catalog\n    contoso_task — forms: Information, Task; views: Active Task Items, Inactive Task Items, My Open Tasks, Open Tasks\nNOTE: 1 relationship(s) could not be expressed in relationships[] and are absent from the rebuildable spec.\n  They remain on the deployed app, so rebuilding into THIS environment leaves them untouched. Rebuilding into a\n  DIFFERENT environment will NOT recreate them — re-declare or re-create the ones you need there.\n    - contoso_task: contoso_contoso_task_account + contoso_contoso_task_contact — lookup 'contoso_customer' is polymorphic (targets account, contact) and relationships[] declares exactly one referenced table per lookup\n",
+      "files": {
+        ".maker-workspace/last-applied.json": "3ac972b82ccd0b460ec73c84838f73a40c8a49d188174d3a93ce98e430371dd8",
+        "app-spec.json": "9f8a068a1baa36fb877e7d7f0ed55eb50deb91034c1a48d9a5c311b05379be23",
+        "pages/<id 3>/config.json": "9019e70d50c41e8f2e5669628bcfd4228bf499939b9ca8f7cd3ec9165f8bc122",
+        "pages/<id 3>/page.tsx": "a6f87a353dc97563aaa007e73b2c51859bd1b5faff440162d419b393c63c2569",
+        "pages/<id 3>/prompt.txt": "b35bc7bfb24c2938ab0bdc9d0b66d7c0b068b4ed3254633f220fb875e2357314"
+      }
+    },
+    "a reset on every attempt": {
+      "targetSends": 6,
+      "waits": 5,
+      "exits": [],
+      "results": [
+        {
+          "ok": true,
+          "payload": {
+            "ok": true,
+            "spec": "<out>\\app-spec.json",
+            "pages": 1,
+            "entities": 3,
+            "webResources": 1,
+            "droppedSubareas": 0,
+            "notRoundTripped": {
+              "classes": [
+                {
+                  "kind": "forms",
+                  "count": 5,
+                  "label": "form"
+                },
+                {
+                  "kind": "views",
+                  "count": 9,
+                  "label": "view"
+                },
+                {
+                  "kind": "charts",
+                  "count": 1,
+                  "label": "chart"
+                },
+                {
+                  "kind": "commands",
+                  "count": 3,
+                  "label": "command"
+                }
+              ],
+              "total": 18,
+              "entities": [
+                {
+                  "entity": "contoso_project",
+                  "forms": [
+                    "Information",
+                    "Project"
+                  ],
+                  "views": [
+                    "Active Projects",
+                    "Inactive Projects",
+                    "Open Projects"
+                  ],
+                  "charts": [
+                    "Projects by Priority"
+                  ],
+                  "commands": [
+                    "Approve",
+                    "Escalate",
+                    "More"
+                  ],
+                  "businessRules": []
+                },
+                {
+                  "entity": "contoso_tag",
+                  "forms": [
+                    "Information"
+                  ],
+                  "views": [
+                    "Active Tag Catalog",
+                    "Inactive Tag Catalog"
+                  ],
+                  "charts": [],
+                  "commands": [],
+                  "businessRules": []
+                },
+                {
+                  "entity": "contoso_task",
+                  "forms": [
+                    "Information",
+                    "Task"
+                  ],
+                  "views": [
+                    "Active Task Items",
+                    "Inactive Task Items",
+                    "My Open Tasks",
+                    "Open Tasks"
+                  ],
+                  "charts": [],
+                  "commands": [],
+                  "businessRules": []
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "said": "WARNING: relationship 'contoso_contoso_task_account + contoso_contoso_task_contact' on 'contoso_task' is not carried into the spec: lookup 'contoso_customer' is polymorphic (targets account, contact) and relationships[] declares exactly one referenced table per lookup\nWARNING: 1 form(s) are restricted to specific security roles (contoso_project.Project). This download does not reconstruct forms[], so that restriction is NOT carried into the spec — rebuilding into a fresh environment would recreate them visible to EVERY role. Re-declare it with forms[].securityRoles before a cross-environment rebuild.\nNOTE: this download does not reconstruct forms[], views[], charts[], commands[] — 5 forms, 9 views, 1 chart, 3 commands on 3 table(s) are absent from the rebuildable spec.\n  They are NOT lost: every one is listed under `descriptionInventory` in app-spec.json, and they remain on the deployed app.\n  Rebuilding into THIS environment leaves them untouched. Rebuilding into a DIFFERENT environment will NOT recreate them —\n  re-declare the ones you need in forms[], views[], charts[], commands[], or copy them with a solution export.\n    contoso_project — forms: Information, Project; views: Active Projects, Inactive Projects, Open Projects; charts: Projects by Priority; commands: Approve, Escalate, More\n    contoso_tag — forms: Information; views: Active Tag Catalog, Inactive Tag Catalog\n    contoso_task — forms: Information, Task; views: Active Task Items, Inactive Task Items, My Open Tasks, Open Tasks\nNOTE: 1 relationship(s) could not be expressed in relationships[] and are absent from the rebuildable spec.\n  They remain on the deployed app, so rebuilding into THIS environment leaves them untouched. Rebuilding into a\n  DIFFERENT environment will NOT recreate them — re-declare or re-create the ones you need there.\n    - contoso_task: contoso_contoso_task_account + contoso_contoso_task_contact — lookup 'contoso_customer' is polymorphic (targets account, contact) and relationships[] declares exactly one referenced table per lookup\n",
+      "files": {
+        ".maker-workspace/last-applied.json": "3ac972b82ccd0b460ec73c84838f73a40c8a49d188174d3a93ce98e430371dd8",
+        "app-spec.json": "9f8a068a1baa36fb877e7d7f0ed55eb50deb91034c1a48d9a5c311b05379be23",
+        "pages/<id 3>/config.json": "9019e70d50c41e8f2e5669628bcfd4228bf499939b9ca8f7cd3ec9165f8bc122",
+        "pages/<id 3>/page.tsx": "a6f87a353dc97563aaa007e73b2c51859bd1b5faff440162d419b393c63c2569",
+        "pages/<id 3>/prompt.txt": "b35bc7bfb24c2938ab0bdc9d0b66d7c0b068b4ed3254633f220fb875e2357314"
+      }
+    },
+    "a reset on every attempt of the language read": {
+      "targetSends": 6,
+      "waits": 5,
+      "exits": [],
+      "results": [
+        {
+          "ok": false,
+          "payload": {
+            "ok": false,
+            "code": "navigation-language-unknown",
+            "error": "the environment's base language could not be read (Request failed: read ECONNRESET), so the language the app's navigation titles are written in is not known, and a spec written with the titles of a guessed language could overwrite the right ones on the next rebuild. Nothing was written. Run the download again; or name the language with --language-code <lcid> (the flag the build and verify take): the environment's base language, for example 1033 or 3082; or pin \"languageCode\" in <out>\\app-spec.json."
+          }
+        }
+      ],
+      "said": "",
+      "files": {}
+    },
+    "a throttle with Retry-After in seconds, then the answer": {
+      "targetSends": 2,
+      "waits": 1,
+      "sleeps": [
+        7000
+      ],
+      "exits": [],
+      "results": [
+        {
+          "ok": true,
+          "payload": {
+            "ok": true,
+            "spec": "<out>\\app-spec.json",
+            "pages": 1,
+            "entities": 3,
+            "webResources": 1,
+            "droppedSubareas": 0,
+            "notRoundTripped": {
+              "classes": [
+                {
+                  "kind": "forms",
+                  "count": 5,
+                  "label": "form"
+                },
+                {
+                  "kind": "views",
+                  "count": 9,
+                  "label": "view"
+                },
+                {
+                  "kind": "charts",
+                  "count": 1,
+                  "label": "chart"
+                },
+                {
+                  "kind": "commands",
+                  "count": 3,
+                  "label": "command"
+                }
+              ],
+              "total": 18,
+              "entities": [
+                {
+                  "entity": "contoso_project",
+                  "forms": [
+                    "Information",
+                    "Project"
+                  ],
+                  "views": [
+                    "Active Projects",
+                    "Inactive Projects",
+                    "Open Projects"
+                  ],
+                  "charts": [
+                    "Projects by Priority"
+                  ],
+                  "commands": [
+                    "Approve",
+                    "Escalate",
+                    "More"
+                  ],
+                  "businessRules": []
+                },
+                {
+                  "entity": "contoso_tag",
+                  "forms": [
+                    "Information"
+                  ],
+                  "views": [
+                    "Active Tag Catalog",
+                    "Inactive Tag Catalog"
+                  ],
+                  "charts": [],
+                  "commands": [],
+                  "businessRules": []
+                },
+                {
+                  "entity": "contoso_task",
+                  "forms": [
+                    "Information",
+                    "Task"
+                  ],
+                  "views": [
+                    "Active Task Items",
+                    "Inactive Task Items",
+                    "My Open Tasks",
+                    "Open Tasks"
+                  ],
+                  "charts": [],
+                  "commands": [],
+                  "businessRules": []
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "said": "WARNING: relationship 'contoso_contoso_task_account + contoso_contoso_task_contact' on 'contoso_task' is not carried into the spec: lookup 'contoso_customer' is polymorphic (targets account, contact) and relationships[] declares exactly one referenced table per lookup\nWARNING: 1 form(s) are restricted to specific security roles (contoso_project.Project). This download does not reconstruct forms[], so that restriction is NOT carried into the spec — rebuilding into a fresh environment would recreate them visible to EVERY role. Re-declare it with forms[].securityRoles before a cross-environment rebuild.\nNOTE: this download does not reconstruct forms[], views[], charts[], commands[] — 5 forms, 9 views, 1 chart, 3 commands on 3 table(s) are absent from the rebuildable spec.\n  They are NOT lost: every one is listed under `descriptionInventory` in app-spec.json, and they remain on the deployed app.\n  Rebuilding into THIS environment leaves them untouched. Rebuilding into a DIFFERENT environment will NOT recreate them —\n  re-declare the ones you need in forms[], views[], charts[], commands[], or copy them with a solution export.\n    contoso_project — forms: Information, Project; views: Active Projects, Inactive Projects, Open Projects; charts: Projects by Priority; commands: Approve, Escalate, More\n    contoso_tag — forms: Information; views: Active Tag Catalog, Inactive Tag Catalog\n    contoso_task — forms: Information, Task; views: Active Task Items, Inactive Task Items, My Open Tasks, Open Tasks\nNOTE: 1 relationship(s) could not be expressed in relationships[] and are absent from the rebuildable spec.\n  They remain on the deployed app, so rebuilding into THIS environment leaves them untouched. Rebuilding into a\n  DIFFERENT environment will NOT recreate them — re-declare or re-create the ones you need there.\n    - contoso_task: contoso_contoso_task_account + contoso_contoso_task_contact — lookup 'contoso_customer' is polymorphic (targets account, contact) and relationships[] declares exactly one referenced table per lookup\n",
+      "files": {
+        ".maker-workspace/last-applied.json": "3ac972b82ccd0b460ec73c84838f73a40c8a49d188174d3a93ce98e430371dd8",
+        "app-spec.json": "9f8a068a1baa36fb877e7d7f0ed55eb50deb91034c1a48d9a5c311b05379be23",
+        "pages/<id 3>/config.json": "9019e70d50c41e8f2e5669628bcfd4228bf499939b9ca8f7cd3ec9165f8bc122",
+        "pages/<id 3>/page.tsx": "a6f87a353dc97563aaa007e73b2c51859bd1b5faff440162d419b393c63c2569",
+        "pages/<id 3>/prompt.txt": "b35bc7bfb24c2938ab0bdc9d0b66d7c0b068b4ed3254633f220fb875e2357314"
+      }
+    },
+    "a throttle with Retry-After an HTTP date, then the answer": {
+      "targetSends": 2,
+      "waits": 1,
+      "sleeps": [
+        60000
+      ],
+      "exits": [],
+      "results": [
+        {
+          "ok": true,
+          "payload": {
+            "ok": true,
+            "spec": "<out>\\app-spec.json",
+            "pages": 1,
+            "entities": 3,
+            "webResources": 1,
+            "droppedSubareas": 0,
+            "notRoundTripped": {
+              "classes": [
+                {
+                  "kind": "forms",
+                  "count": 5,
+                  "label": "form"
+                },
+                {
+                  "kind": "views",
+                  "count": 9,
+                  "label": "view"
+                },
+                {
+                  "kind": "charts",
+                  "count": 1,
+                  "label": "chart"
+                },
+                {
+                  "kind": "commands",
+                  "count": 3,
+                  "label": "command"
+                }
+              ],
+              "total": 18,
+              "entities": [
+                {
+                  "entity": "contoso_project",
+                  "forms": [
+                    "Information",
+                    "Project"
+                  ],
+                  "views": [
+                    "Active Projects",
+                    "Inactive Projects",
+                    "Open Projects"
+                  ],
+                  "charts": [
+                    "Projects by Priority"
+                  ],
+                  "commands": [
+                    "Approve",
+                    "Escalate",
+                    "More"
+                  ],
+                  "businessRules": []
+                },
+                {
+                  "entity": "contoso_tag",
+                  "forms": [
+                    "Information"
+                  ],
+                  "views": [
+                    "Active Tag Catalog",
+                    "Inactive Tag Catalog"
+                  ],
+                  "charts": [],
+                  "commands": [],
+                  "businessRules": []
+                },
+                {
+                  "entity": "contoso_task",
+                  "forms": [
+                    "Information",
+                    "Task"
+                  ],
+                  "views": [
+                    "Active Task Items",
+                    "Inactive Task Items",
+                    "My Open Tasks",
+                    "Open Tasks"
+                  ],
+                  "charts": [],
+                  "commands": [],
+                  "businessRules": []
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "said": "WARNING: relationship 'contoso_contoso_task_account + contoso_contoso_task_contact' on 'contoso_task' is not carried into the spec: lookup 'contoso_customer' is polymorphic (targets account, contact) and relationships[] declares exactly one referenced table per lookup\nWARNING: 1 form(s) are restricted to specific security roles (contoso_project.Project). This download does not reconstruct forms[], so that restriction is NOT carried into the spec — rebuilding into a fresh environment would recreate them visible to EVERY role. Re-declare it with forms[].securityRoles before a cross-environment rebuild.\nNOTE: this download does not reconstruct forms[], views[], charts[], commands[] — 5 forms, 9 views, 1 chart, 3 commands on 3 table(s) are absent from the rebuildable spec.\n  They are NOT lost: every one is listed under `descriptionInventory` in app-spec.json, and they remain on the deployed app.\n  Rebuilding into THIS environment leaves them untouched. Rebuilding into a DIFFERENT environment will NOT recreate them —\n  re-declare the ones you need in forms[], views[], charts[], commands[], or copy them with a solution export.\n    contoso_project — forms: Information, Project; views: Active Projects, Inactive Projects, Open Projects; charts: Projects by Priority; commands: Approve, Escalate, More\n    contoso_tag — forms: Information; views: Active Tag Catalog, Inactive Tag Catalog\n    contoso_task — forms: Information, Task; views: Active Task Items, Inactive Task Items, My Open Tasks, Open Tasks\nNOTE: 1 relationship(s) could not be expressed in relationships[] and are absent from the rebuildable spec.\n  They remain on the deployed app, so rebuilding into THIS environment leaves them untouched. Rebuilding into a\n  DIFFERENT environment will NOT recreate them — re-declare or re-create the ones you need there.\n    - contoso_task: contoso_contoso_task_account + contoso_contoso_task_contact — lookup 'contoso_customer' is polymorphic (targets account, contact) and relationships[] declares exactly one referenced table per lookup\n",
+      "files": {
+        ".maker-workspace/last-applied.json": "3ac972b82ccd0b460ec73c84838f73a40c8a49d188174d3a93ce98e430371dd8",
+        "app-spec.json": "9f8a068a1baa36fb877e7d7f0ed55eb50deb91034c1a48d9a5c311b05379be23",
+        "pages/<id 3>/config.json": "9019e70d50c41e8f2e5669628bcfd4228bf499939b9ca8f7cd3ec9165f8bc122",
+        "pages/<id 3>/page.tsx": "a6f87a353dc97563aaa007e73b2c51859bd1b5faff440162d419b393c63c2569",
+        "pages/<id 3>/prompt.txt": "b35bc7bfb24c2938ab0bdc9d0b66d7c0b068b4ed3254633f220fb875e2357314"
+      }
+    },
+    "an unavailable service once, then the answer": {
+      "targetSends": 2,
+      "waits": 1,
+      "exits": [],
+      "results": [
+        {
+          "ok": true,
+          "payload": {
+            "ok": true,
+            "spec": "<out>\\app-spec.json",
+            "pages": 1,
+            "entities": 3,
+            "webResources": 1,
+            "droppedSubareas": 0,
+            "notRoundTripped": {
+              "classes": [
+                {
+                  "kind": "forms",
+                  "count": 5,
+                  "label": "form"
+                },
+                {
+                  "kind": "views",
+                  "count": 9,
+                  "label": "view"
+                },
+                {
+                  "kind": "charts",
+                  "count": 1,
+                  "label": "chart"
+                },
+                {
+                  "kind": "commands",
+                  "count": 3,
+                  "label": "command"
+                }
+              ],
+              "total": 18,
+              "entities": [
+                {
+                  "entity": "contoso_project",
+                  "forms": [
+                    "Information",
+                    "Project"
+                  ],
+                  "views": [
+                    "Active Projects",
+                    "Inactive Projects",
+                    "Open Projects"
+                  ],
+                  "charts": [
+                    "Projects by Priority"
+                  ],
+                  "commands": [
+                    "Approve",
+                    "Escalate",
+                    "More"
+                  ],
+                  "businessRules": []
+                },
+                {
+                  "entity": "contoso_tag",
+                  "forms": [
+                    "Information"
+                  ],
+                  "views": [
+                    "Active Tag Catalog",
+                    "Inactive Tag Catalog"
+                  ],
+                  "charts": [],
+                  "commands": [],
+                  "businessRules": []
+                },
+                {
+                  "entity": "contoso_task",
+                  "forms": [
+                    "Information",
+                    "Task"
+                  ],
+                  "views": [
+                    "Active Task Items",
+                    "Inactive Task Items",
+                    "My Open Tasks",
+                    "Open Tasks"
+                  ],
+                  "charts": [],
+                  "commands": [],
+                  "businessRules": []
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "said": "WARNING: relationship 'contoso_contoso_task_account + contoso_contoso_task_contact' on 'contoso_task' is not carried into the spec: lookup 'contoso_customer' is polymorphic (targets account, contact) and relationships[] declares exactly one referenced table per lookup\nWARNING: 1 form(s) are restricted to specific security roles (contoso_project.Project). This download does not reconstruct forms[], so that restriction is NOT carried into the spec — rebuilding into a fresh environment would recreate them visible to EVERY role. Re-declare it with forms[].securityRoles before a cross-environment rebuild.\nNOTE: this download does not reconstruct forms[], views[], charts[], commands[] — 5 forms, 9 views, 1 chart, 3 commands on 3 table(s) are absent from the rebuildable spec.\n  They are NOT lost: every one is listed under `descriptionInventory` in app-spec.json, and they remain on the deployed app.\n  Rebuilding into THIS environment leaves them untouched. Rebuilding into a DIFFERENT environment will NOT recreate them —\n  re-declare the ones you need in forms[], views[], charts[], commands[], or copy them with a solution export.\n    contoso_project — forms: Information, Project; views: Active Projects, Inactive Projects, Open Projects; charts: Projects by Priority; commands: Approve, Escalate, More\n    contoso_tag — forms: Information; views: Active Tag Catalog, Inactive Tag Catalog\n    contoso_task — forms: Information, Task; views: Active Task Items, Inactive Task Items, My Open Tasks, Open Tasks\nNOTE: 1 relationship(s) could not be expressed in relationships[] and are absent from the rebuildable spec.\n  They remain on the deployed app, so rebuilding into THIS environment leaves them untouched. Rebuilding into a\n  DIFFERENT environment will NOT recreate them — re-declare or re-create the ones you need there.\n    - contoso_task: contoso_contoso_task_account + contoso_contoso_task_contact — lookup 'contoso_customer' is polymorphic (targets account, contact) and relationships[] declares exactly one referenced table per lookup\n",
+      "files": {
+        ".maker-workspace/last-applied.json": "3ac972b82ccd0b460ec73c84838f73a40c8a49d188174d3a93ce98e430371dd8",
+        "app-spec.json": "9f8a068a1baa36fb877e7d7f0ed55eb50deb91034c1a48d9a5c311b05379be23",
+        "pages/<id 3>/config.json": "9019e70d50c41e8f2e5669628bcfd4228bf499939b9ca8f7cd3ec9165f8bc122",
+        "pages/<id 3>/page.tsx": "a6f87a353dc97563aaa007e73b2c51859bd1b5faff440162d419b393c63c2569",
+        "pages/<id 3>/prompt.txt": "b35bc7bfb24c2938ab0bdc9d0b66d7c0b068b4ed3254633f220fb875e2357314"
+      }
+    },
+    "a timeout once, then the answer": {
+      "targetSends": 2,
+      "waits": 1,
+      "exits": [],
+      "results": [
+        {
+          "ok": true,
+          "payload": {
+            "ok": true,
+            "spec": "<out>\\app-spec.json",
+            "pages": 1,
+            "entities": 3,
+            "webResources": 1,
+            "droppedSubareas": 0,
+            "notRoundTripped": {
+              "classes": [
+                {
+                  "kind": "forms",
+                  "count": 5,
+                  "label": "form"
+                },
+                {
+                  "kind": "views",
+                  "count": 9,
+                  "label": "view"
+                },
+                {
+                  "kind": "charts",
+                  "count": 1,
+                  "label": "chart"
+                },
+                {
+                  "kind": "commands",
+                  "count": 3,
+                  "label": "command"
+                }
+              ],
+              "total": 18,
+              "entities": [
+                {
+                  "entity": "contoso_project",
+                  "forms": [
+                    "Information",
+                    "Project"
+                  ],
+                  "views": [
+                    "Active Projects",
+                    "Inactive Projects",
+                    "Open Projects"
+                  ],
+                  "charts": [
+                    "Projects by Priority"
+                  ],
+                  "commands": [
+                    "Approve",
+                    "Escalate",
+                    "More"
+                  ],
+                  "businessRules": []
+                },
+                {
+                  "entity": "contoso_tag",
+                  "forms": [
+                    "Information"
+                  ],
+                  "views": [
+                    "Active Tag Catalog",
+                    "Inactive Tag Catalog"
+                  ],
+                  "charts": [],
+                  "commands": [],
+                  "businessRules": []
+                },
+                {
+                  "entity": "contoso_task",
+                  "forms": [
+                    "Information",
+                    "Task"
+                  ],
+                  "views": [
+                    "Active Task Items",
+                    "Inactive Task Items",
+                    "My Open Tasks",
+                    "Open Tasks"
+                  ],
+                  "charts": [],
+                  "commands": [],
+                  "businessRules": []
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "said": "WARNING: relationship 'contoso_contoso_task_account + contoso_contoso_task_contact' on 'contoso_task' is not carried into the spec: lookup 'contoso_customer' is polymorphic (targets account, contact) and relationships[] declares exactly one referenced table per lookup\nWARNING: 1 form(s) are restricted to specific security roles (contoso_project.Project). This download does not reconstruct forms[], so that restriction is NOT carried into the spec — rebuilding into a fresh environment would recreate them visible to EVERY role. Re-declare it with forms[].securityRoles before a cross-environment rebuild.\nNOTE: this download does not reconstruct forms[], views[], charts[], commands[] — 5 forms, 9 views, 1 chart, 3 commands on 3 table(s) are absent from the rebuildable spec.\n  They are NOT lost: every one is listed under `descriptionInventory` in app-spec.json, and they remain on the deployed app.\n  Rebuilding into THIS environment leaves them untouched. Rebuilding into a DIFFERENT environment will NOT recreate them —\n  re-declare the ones you need in forms[], views[], charts[], commands[], or copy them with a solution export.\n    contoso_project — forms: Information, Project; views: Active Projects, Inactive Projects, Open Projects; charts: Projects by Priority; commands: Approve, Escalate, More\n    contoso_tag — forms: Information; views: Active Tag Catalog, Inactive Tag Catalog\n    contoso_task — forms: Information, Task; views: Active Task Items, Inactive Task Items, My Open Tasks, Open Tasks\nNOTE: 1 relationship(s) could not be expressed in relationships[] and are absent from the rebuildable spec.\n  They remain on the deployed app, so rebuilding into THIS environment leaves them untouched. Rebuilding into a\n  DIFFERENT environment will NOT recreate them — re-declare or re-create the ones you need there.\n    - contoso_task: contoso_contoso_task_account + contoso_contoso_task_contact — lookup 'contoso_customer' is polymorphic (targets account, contact) and relationships[] declares exactly one referenced table per lookup\n",
+      "files": {
+        ".maker-workspace/last-applied.json": "3ac972b82ccd0b460ec73c84838f73a40c8a49d188174d3a93ce98e430371dd8",
+        "app-spec.json": "9f8a068a1baa36fb877e7d7f0ed55eb50deb91034c1a48d9a5c311b05379be23",
+        "pages/<id 3>/config.json": "9019e70d50c41e8f2e5669628bcfd4228bf499939b9ca8f7cd3ec9165f8bc122",
+        "pages/<id 3>/page.tsx": "a6f87a353dc97563aaa007e73b2c51859bd1b5faff440162d419b393c63c2569",
+        "pages/<id 3>/prompt.txt": "b35bc7bfb24c2938ab0bdc9d0b66d7c0b068b4ed3254633f220fb875e2357314"
+      }
+    },
+    "a timeout on every attempt": {
+      "targetSends": 6,
+      "waits": 5,
+      "exits": [],
+      "results": [
+        {
+          "ok": true,
+          "payload": {
+            "ok": true,
+            "spec": "<out>\\app-spec.json",
+            "pages": 1,
+            "entities": 3,
+            "webResources": 1,
+            "droppedSubareas": 0,
+            "notRoundTripped": {
+              "classes": [
+                {
+                  "kind": "forms",
+                  "count": 5,
+                  "label": "form"
+                },
+                {
+                  "kind": "views",
+                  "count": 9,
+                  "label": "view"
+                },
+                {
+                  "kind": "charts",
+                  "count": 1,
+                  "label": "chart"
+                },
+                {
+                  "kind": "commands",
+                  "count": 3,
+                  "label": "command"
+                }
+              ],
+              "total": 18,
+              "entities": [
+                {
+                  "entity": "contoso_project",
+                  "forms": [
+                    "Information",
+                    "Project"
+                  ],
+                  "views": [
+                    "Active Projects",
+                    "Inactive Projects",
+                    "Open Projects"
+                  ],
+                  "charts": [
+                    "Projects by Priority"
+                  ],
+                  "commands": [
+                    "Approve",
+                    "Escalate",
+                    "More"
+                  ],
+                  "businessRules": []
+                },
+                {
+                  "entity": "contoso_tag",
+                  "forms": [
+                    "Information"
+                  ],
+                  "views": [
+                    "Active Tag Catalog",
+                    "Inactive Tag Catalog"
+                  ],
+                  "charts": [],
+                  "commands": [],
+                  "businessRules": []
+                },
+                {
+                  "entity": "contoso_task",
+                  "forms": [
+                    "Information",
+                    "Task"
+                  ],
+                  "views": [
+                    "Active Task Items",
+                    "Inactive Task Items",
+                    "My Open Tasks",
+                    "Open Tasks"
+                  ],
+                  "charts": [],
+                  "commands": [],
+                  "businessRules": []
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "said": "WARNING: relationship 'contoso_contoso_task_account + contoso_contoso_task_contact' on 'contoso_task' is not carried into the spec: lookup 'contoso_customer' is polymorphic (targets account, contact) and relationships[] declares exactly one referenced table per lookup\nWARNING: 1 form(s) are restricted to specific security roles (contoso_project.Project). This download does not reconstruct forms[], so that restriction is NOT carried into the spec — rebuilding into a fresh environment would recreate them visible to EVERY role. Re-declare it with forms[].securityRoles before a cross-environment rebuild.\nNOTE: this download does not reconstruct forms[], views[], charts[], commands[] — 5 forms, 9 views, 1 chart, 3 commands on 3 table(s) are absent from the rebuildable spec.\n  They are NOT lost: every one is listed under `descriptionInventory` in app-spec.json, and they remain on the deployed app.\n  Rebuilding into THIS environment leaves them untouched. Rebuilding into a DIFFERENT environment will NOT recreate them —\n  re-declare the ones you need in forms[], views[], charts[], commands[], or copy them with a solution export.\n    contoso_project — forms: Information, Project; views: Active Projects, Inactive Projects, Open Projects; charts: Projects by Priority; commands: Approve, Escalate, More\n    contoso_tag — forms: Information; views: Active Tag Catalog, Inactive Tag Catalog\n    contoso_task — forms: Information, Task; views: Active Task Items, Inactive Task Items, My Open Tasks, Open Tasks\nNOTE: 1 relationship(s) could not be expressed in relationships[] and are absent from the rebuildable spec.\n  They remain on the deployed app, so rebuilding into THIS environment leaves them untouched. Rebuilding into a\n  DIFFERENT environment will NOT recreate them — re-declare or re-create the ones you need there.\n    - contoso_task: contoso_contoso_task_account + contoso_contoso_task_contact — lookup 'contoso_customer' is polymorphic (targets account, contact) and relationships[] declares exactly one referenced table per lookup\n",
+      "files": {
+        ".maker-workspace/last-applied.json": "3ac972b82ccd0b460ec73c84838f73a40c8a49d188174d3a93ce98e430371dd8",
+        "app-spec.json": "9f8a068a1baa36fb877e7d7f0ed55eb50deb91034c1a48d9a5c311b05379be23",
+        "pages/<id 3>/config.json": "9019e70d50c41e8f2e5669628bcfd4228bf499939b9ca8f7cd3ec9165f8bc122",
+        "pages/<id 3>/page.tsx": "a6f87a353dc97563aaa007e73b2c51859bd1b5faff440162d419b393c63c2569",
+        "pages/<id 3>/prompt.txt": "b35bc7bfb24c2938ab0bdc9d0b66d7c0b068b4ed3254633f220fb875e2357314"
+      }
+    },
+    "a timeout on every attempt of the language read": {
+      "targetSends": 6,
+      "waits": 5,
+      "exits": [],
+      "results": [
+        {
+          "ok": false,
+          "payload": {
+            "ok": false,
+            "code": "navigation-language-unknown",
+            "error": "the environment's base language could not be read (Request failed: Request timed out), so the language the app's navigation titles are written in is not known, and a spec written with the titles of a guessed language could overwrite the right ones on the next rebuild. Nothing was written. Run the download again; or name the language with --language-code <lcid> (the flag the build and verify take): the environment's base language, for example 1033 or 3082; or pin \"languageCode\" in <out>\\app-spec.json."
+          }
+        }
+      ],
+      "said": "",
+      "files": {}
+    },
+    "a reset thrown with its code": {
+      "targetSends": 1,
+      "waits": 0,
+      "exits": [],
+      "results": [
+        {
+          "ok": true,
+          "payload": {
+            "ok": true,
+            "spec": "<out>\\app-spec.json",
+            "pages": 1,
+            "entities": 3,
+            "webResources": 1,
+            "droppedSubareas": 0,
+            "notRoundTripped": {
+              "classes": [
+                {
+                  "kind": "forms",
+                  "count": 5,
+                  "label": "form"
+                },
+                {
+                  "kind": "views",
+                  "count": 9,
+                  "label": "view"
+                },
+                {
+                  "kind": "charts",
+                  "count": 1,
+                  "label": "chart"
+                },
+                {
+                  "kind": "commands",
+                  "count": 3,
+                  "label": "command"
+                }
+              ],
+              "total": 18,
+              "entities": [
+                {
+                  "entity": "contoso_project",
+                  "forms": [
+                    "Information",
+                    "Project"
+                  ],
+                  "views": [
+                    "Active Projects",
+                    "Inactive Projects",
+                    "Open Projects"
+                  ],
+                  "charts": [
+                    "Projects by Priority"
+                  ],
+                  "commands": [
+                    "Approve",
+                    "Escalate",
+                    "More"
+                  ],
+                  "businessRules": []
+                },
+                {
+                  "entity": "contoso_tag",
+                  "forms": [
+                    "Information"
+                  ],
+                  "views": [
+                    "Active Tag Catalog",
+                    "Inactive Tag Catalog"
+                  ],
+                  "charts": [],
+                  "commands": [],
+                  "businessRules": []
+                },
+                {
+                  "entity": "contoso_task",
+                  "forms": [
+                    "Information",
+                    "Task"
+                  ],
+                  "views": [
+                    "Active Task Items",
+                    "Inactive Task Items",
+                    "My Open Tasks",
+                    "Open Tasks"
+                  ],
+                  "charts": [],
+                  "commands": [],
+                  "businessRules": []
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "said": "WARNING: relationship 'contoso_contoso_task_account + contoso_contoso_task_contact' on 'contoso_task' is not carried into the spec: lookup 'contoso_customer' is polymorphic (targets account, contact) and relationships[] declares exactly one referenced table per lookup\nWARNING: 1 form(s) are restricted to specific security roles (contoso_project.Project). This download does not reconstruct forms[], so that restriction is NOT carried into the spec — rebuilding into a fresh environment would recreate them visible to EVERY role. Re-declare it with forms[].securityRoles before a cross-environment rebuild.\nNOTE: this download does not reconstruct forms[], views[], charts[], commands[] — 5 forms, 9 views, 1 chart, 3 commands on 3 table(s) are absent from the rebuildable spec.\n  They are NOT lost: every one is listed under `descriptionInventory` in app-spec.json, and they remain on the deployed app.\n  Rebuilding into THIS environment leaves them untouched. Rebuilding into a DIFFERENT environment will NOT recreate them —\n  re-declare the ones you need in forms[], views[], charts[], commands[], or copy them with a solution export.\n    contoso_project — forms: Information, Project; views: Active Projects, Inactive Projects, Open Projects; charts: Projects by Priority; commands: Approve, Escalate, More\n    contoso_tag — forms: Information; views: Active Tag Catalog, Inactive Tag Catalog\n    contoso_task — forms: Information, Task; views: Active Task Items, Inactive Task Items, My Open Tasks, Open Tasks\nNOTE: 1 relationship(s) could not be expressed in relationships[] and are absent from the rebuildable spec.\n  They remain on the deployed app, so rebuilding into THIS environment leaves them untouched. Rebuilding into a\n  DIFFERENT environment will NOT recreate them — re-declare or re-create the ones you need there.\n    - contoso_task: contoso_contoso_task_account + contoso_contoso_task_contact — lookup 'contoso_customer' is polymorphic (targets account, contact) and relationships[] declares exactly one referenced table per lookup\n",
+      "files": {
+        ".maker-workspace/last-applied.json": "3ac972b82ccd0b460ec73c84838f73a40c8a49d188174d3a93ce98e430371dd8",
+        "app-spec.json": "9f8a068a1baa36fb877e7d7f0ed55eb50deb91034c1a48d9a5c311b05379be23",
+        "pages/<id 3>/config.json": "9019e70d50c41e8f2e5669628bcfd4228bf499939b9ca8f7cd3ec9165f8bc122",
+        "pages/<id 3>/page.tsx": "a6f87a353dc97563aaa007e73b2c51859bd1b5faff440162d419b393c63c2569",
+        "pages/<id 3>/prompt.txt": "b35bc7bfb24c2938ab0bdc9d0b66d7c0b068b4ed3254633f220fb875e2357314"
+      }
+    },
+    "a reset's words thrown with no code": {
+      "targetSends": 1,
+      "waits": 0,
+      "exits": [],
+      "results": [
+        {
+          "ok": true,
+          "payload": {
+            "ok": true,
+            "spec": "<out>\\app-spec.json",
+            "pages": 1,
+            "entities": 3,
+            "webResources": 1,
+            "droppedSubareas": 0,
+            "notRoundTripped": {
+              "classes": [
+                {
+                  "kind": "forms",
+                  "count": 5,
+                  "label": "form"
+                },
+                {
+                  "kind": "views",
+                  "count": 9,
+                  "label": "view"
+                },
+                {
+                  "kind": "charts",
+                  "count": 1,
+                  "label": "chart"
+                },
+                {
+                  "kind": "commands",
+                  "count": 3,
+                  "label": "command"
+                }
+              ],
+              "total": 18,
+              "entities": [
+                {
+                  "entity": "contoso_project",
+                  "forms": [
+                    "Information",
+                    "Project"
+                  ],
+                  "views": [
+                    "Active Projects",
+                    "Inactive Projects",
+                    "Open Projects"
+                  ],
+                  "charts": [
+                    "Projects by Priority"
+                  ],
+                  "commands": [
+                    "Approve",
+                    "Escalate",
+                    "More"
+                  ],
+                  "businessRules": []
+                },
+                {
+                  "entity": "contoso_tag",
+                  "forms": [
+                    "Information"
+                  ],
+                  "views": [
+                    "Active Tag Catalog",
+                    "Inactive Tag Catalog"
+                  ],
+                  "charts": [],
+                  "commands": [],
+                  "businessRules": []
+                },
+                {
+                  "entity": "contoso_task",
+                  "forms": [
+                    "Information",
+                    "Task"
+                  ],
+                  "views": [
+                    "Active Task Items",
+                    "Inactive Task Items",
+                    "My Open Tasks",
+                    "Open Tasks"
+                  ],
+                  "charts": [],
+                  "commands": [],
+                  "businessRules": []
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "said": "WARNING: relationship 'contoso_contoso_task_account + contoso_contoso_task_contact' on 'contoso_task' is not carried into the spec: lookup 'contoso_customer' is polymorphic (targets account, contact) and relationships[] declares exactly one referenced table per lookup\nWARNING: 1 form(s) are restricted to specific security roles (contoso_project.Project). This download does not reconstruct forms[], so that restriction is NOT carried into the spec — rebuilding into a fresh environment would recreate them visible to EVERY role. Re-declare it with forms[].securityRoles before a cross-environment rebuild.\nNOTE: this download does not reconstruct forms[], views[], charts[], commands[] — 5 forms, 9 views, 1 chart, 3 commands on 3 table(s) are absent from the rebuildable spec.\n  They are NOT lost: every one is listed under `descriptionInventory` in app-spec.json, and they remain on the deployed app.\n  Rebuilding into THIS environment leaves them untouched. Rebuilding into a DIFFERENT environment will NOT recreate them —\n  re-declare the ones you need in forms[], views[], charts[], commands[], or copy them with a solution export.\n    contoso_project — forms: Information, Project; views: Active Projects, Inactive Projects, Open Projects; charts: Projects by Priority; commands: Approve, Escalate, More\n    contoso_tag — forms: Information; views: Active Tag Catalog, Inactive Tag Catalog\n    contoso_task — forms: Information, Task; views: Active Task Items, Inactive Task Items, My Open Tasks, Open Tasks\nNOTE: 1 relationship(s) could not be expressed in relationships[] and are absent from the rebuildable spec.\n  They remain on the deployed app, so rebuilding into THIS environment leaves them untouched. Rebuilding into a\n  DIFFERENT environment will NOT recreate them — re-declare or re-create the ones you need there.\n    - contoso_task: contoso_contoso_task_account + contoso_contoso_task_contact — lookup 'contoso_customer' is polymorphic (targets account, contact) and relationships[] declares exactly one referenced table per lookup\n",
+      "files": {
+        ".maker-workspace/last-applied.json": "3ac972b82ccd0b460ec73c84838f73a40c8a49d188174d3a93ce98e430371dd8",
+        "app-spec.json": "9f8a068a1baa36fb877e7d7f0ed55eb50deb91034c1a48d9a5c311b05379be23",
+        "pages/<id 3>/config.json": "9019e70d50c41e8f2e5669628bcfd4228bf499939b9ca8f7cd3ec9165f8bc122",
+        "pages/<id 3>/page.tsx": "a6f87a353dc97563aaa007e73b2c51859bd1b5faff440162d419b393c63c2569",
+        "pages/<id 3>/prompt.txt": "b35bc7bfb24c2938ab0bdc9d0b66d7c0b068b4ed3254633f220fb875e2357314"
+      }
+    }
+  }
+}

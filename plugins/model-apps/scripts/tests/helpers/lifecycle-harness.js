@@ -150,7 +150,7 @@ function kitchenSinkSpec() {
 //   attempt(ms)         is told each wait of a build between its whole-run attempts, before the build's own `sleep` runs;
 //   clientDeps          more deps of the production client the commands share (`random`, `sleep`: its backoff's jitter and wait), for
 //                       a test that holds another route's retries to that client's (teardown-plan-retry.test.js).
-function createLifecycleHarness(org, root, { createMakerSdk = createVendoredMakerSdk, observer = {}, legacyRead: legacyReadDefault = false } = {}) {
+function createLifecycleHarness(org, root, { createMakerSdk = createVendoredMakerSdk, observer = {} } = {}) {
   const transport = observer.transport ? observer.transport(org.request) : org.request;
   const aboveGate = observer.aboveGate || ((request) => request);
   const line = observer.line || (() => {});
@@ -227,12 +227,10 @@ function createLifecycleHarness(org, root, { createMakerSdk = createVendoredMake
   // client is made over (the fake's socket, the token and the sleep): the download makes its client as the command line does, so its theme
   // capture goes through the explicit theme read route (lib/download-theme-reads.js), which a client handed in ready-made cannot.
   // `includeCapabilities` / `allowLossy` add the command line's --include-capabilities (which also captures the app's theme) and
-  // --allow-lossy-download; the lifecycle's own download gives neither. `legacyRead` runs the older read, which no product path
-  // takes any more (main's `legacyRead`; the harness's `legacyRead` option makes it every download's default): the replays of
-  // app.read (app-read-replay.js) and the schedule replays' recordings (replay-lifecycle.js) are of it, not of app.read itself.
+  // --allow-lossy-download; the lifecycle's own download gives neither. Every download is the command line's own, app.read.
   // The socket, token and sleep a command line run is handed (main's `transport`): the fake's, the run's own retries over it.
   const commandLineTransport = () => ({ request: transport, getToken: () => TOKEN, sleep: async () => {} });
-  async function downloadApp(appUnique, outDir, { languageCode, includeCapabilities = false, allowLossy = false, legacyRead = legacyReadDefault } = {}) {
+  async function downloadApp(appUnique, outDir, { languageCode, includeCapabilities = false, allowLossy = false } = {}) {
     let emitted;
     const stderr = [];
     // runDownload writes its WARNING lines to process.stderr itself (main's `stderr` seam carries the rest): both are what the maker reads.
@@ -246,7 +244,6 @@ function createLifecycleHarness(org, root, { createMakerSdk = createVendoredMake
         emitResult: (ok, payload) => { emitted = { ok, payload }; },
         preflightAuth: async () => ({ ok: true }),
         transport: commandLineTransport(),
-        ...(legacyRead ? { legacyRead: true } : {}),
       });
     } finally {
       process.stderr.write = write;

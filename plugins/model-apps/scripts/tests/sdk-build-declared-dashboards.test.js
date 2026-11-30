@@ -1,5 +1,4 @@
 'use strict';
-// `legacyRead: true`: main runs the older read, which no product path takes any more (--include-managed reads through app.read too), so these tests can hand doubles of its parts. The command line's own route is recorded by download-oracle.test.js and download-oracle-managed.test.js.
 // Declared dashboards (dashboards[].reconcile: "declared") wired into the build: the spec gate, the dashboards phase's dispatch to
 // the managed dashboard helper (lib/dashboard-reconcile.js settleDeclaredDashboard and publishDeclaredDashboard), the halt it is
 // given, the publish by the dashboard's own id, and the typed approvals the halts name. Everything runs through the real engine
@@ -10,6 +9,8 @@
 // The build path is behind lib/declared-features.js (on in this release); each test sets it explicitly and restores it.
 
 const test = require('node:test');
+// First: the managed download's seam must be in place before anything loads the engine's operations (helpers/managed-download.js).
+const { managedDownload } = require('./helpers/managed-download.js');
 const assert = require('node:assert/strict');
 const { runSdkBuild } = require('../lib/sdk-build.js');
 const { validateAppSpec } = require('../lib/app-spec.js');
@@ -22,7 +23,6 @@ const path = require('node:path');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
 const { buildModelApp, authorizationKeys } = require('../build-model-app.js');
 const { readerFor, isolatedReaderFor } = require('../verify-model-app.js');
-const { main: downloadMain } = require('../download-model-app.js');
 const { verifySpec } = require('../lib/verify-spec.js');
 const { readSystemFormRootPresence } = require('../../engine/features/forms/systemform-published.js');
 const { readVerifyManifest } = require('../lib/declared-form-io.js');
@@ -496,35 +496,17 @@ test('verify lists a bound dashboard whose publication is not confirmed as unver
   });
 });
 
-// download-model-app.js main with its side effects replaced: the download's SDK is a real one over the wire (it answers the app's
-// unique name itself), and runDownload answers the spec a download of this app hydrates: the site map's dashboard as a plain entry
-// pinned by its id.
-async function download(wire, out, argv, { plainId, ...extra } = {}) {
-  const { sdk } = await sdkOver(wire);
-  const dl = Object.create(sdk);
-  dl.queryRecords = async (table, o) => (table === 'appmodule' ? [{ uniquename: APP }] : sdk.queryRecords(table, o));
+// The command line's download (download-model-app.js main) over the wire (helpers/managed-download.js): the app's read answers the spec
+// a download of this app hydrates: the site map's dashboard as a plain entry pinned by its id.
+async function download(wire, out, argv, { plainId } = {}) {
   const downloaded = makeSpec({ declared: false });
   downloaded.dashboards = plainId ? [{ name: 'Ops', dashboardId: plainId, description: 'Daily', tiles: [{ type: 'iframe', url: 'https://contoso.example/map', name: 'Map' }] }] : [];
   // With no plain entry, the site map has no dashboard either (the download reconstructs the dashboards its site map names).
   if (!plainId) downloaded.appShell.areas[0].groups[0].subAreas = [{ url: 'https://contoso.example/home', title: 'Home' }];
-  const emitted = [];
-  const said = [];
-  let exited = null;
   const mark = wire.log.length;
-  await downloadMain({
-    argv: ['--env', ORIGIN, '--app', '00000000-0000-0000-0000-00000000a222', '--out', out, ...argv],
-    stderr: { write: (text) => { said.push(String(text)); return true; } },
-    exit: (code) => { exited = code; },
-    emitResult: (ok, payload) => emitted.push({ ok, payload }),
-    legacyRead: true,
-    preflightAuth: async () => ({ ok: true }),
-    makeDownloadSdk: async () => ({ sdk: dl, cleanup() {} }),
-    makeGenpageSdk: () => ({}),
-    runDownload: async () => ({ ok: true, spec: downloaded, pages: [], entities: [], webResources: [], droppedSubareas: 0, droppedSubareaDetails: [] }),
-    ...extra,
-  });
+  const { emitted, said, exited } = await managedDownload({ request: wire.request, origin: ORIGIN, app: APP, out, argv, read: () => ({ spec: downloaded }) });
   const specFile = path.join(out, 'app-spec.json');
-  return { emitted, said: said.join(''), exited, calls: wire.log.slice(mark), written: fs.existsSync(specFile) ? JSON.parse(fs.readFileSync(specFile, 'utf8')) : null };
+  return { emitted, said, exited, calls: wire.log.slice(mark), written: fs.existsSync(specFile) ? JSON.parse(fs.readFileSync(specFile, 'utf8')) : null };
 }
 const storeFileOf = (dir) => path.join(dir, storeFileName(environmentFingerprint(ORIGIN), APP, SOLUTION));
 // What the managed download restores for makeSpec()'s dashboard bound by `group`: the declaration as authored, plus the root and tile ids

@@ -1,10 +1,11 @@
 'use strict';
-// `legacyRead: true`: main runs the older read, which no product path takes any more (--include-managed reads through app.read too), so these tests can hand doubles of its parts. The command line's own route is recorded by download-oracle.test.js and download-oracle-managed.test.js.
 // The explicit managed download (download-model-app.js main, --include-managed --managed-manifest <store>) over the build that made
 // the store: a stable view and chart (createIdentity "stable-v1") built into a fake Dataverse by the real build and the real SDK, then
-// downloaded through main with only its connections replaced. runDownload answers what the plain download of this app hydrates: no
-// views[] or charts[], and the view and chart in the not-round-tripped inventory, by id.
+// downloaded through main over the fake org (helpers/managed-download.js). The app's read answers what the plain download of this app
+// hydrates: no views[] or charts[], and the view and chart in the not-round-tripped inventory, by id.
 const test = require('node:test');
+// First: the managed download's seam must be in place before anything loads the engine's operations (helpers/managed-download.js).
+const { managedDownload } = require('./helpers/managed-download.js');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -13,7 +14,7 @@ const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundl
 const { runSdkBuild } = require('../lib/sdk-build.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { PREFIX } = require('../lib/managed-bindings.js');
-const { main: downloadMain, notRoundTrippedSummary, notRoundTrippedWarning } = require('../download-model-app.js');
+const { notRoundTrippedSummary, notRoundTrippedWarning } = require('../../engine/read/omissions-report.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 const { gatedClient } = require('./helpers/gated-fake-client.js');
 
@@ -72,42 +73,17 @@ function plainDownload(built) {
   return { spec, inventory };
 }
 
-// download-model-app.js main with its connections replaced; runDownload keeps runDownload's contract for the report: printed by it
-// unless main asks it to defer (`deferReport`), then handed back as its parts.
-async function download(org, out, argv, { downloaded, ...extra } = {}) {
-  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(newDir()), instanceUrl: org.origin, httpClient: org.httpClient });
-  await sdk.initWorkspace();
-  const dl = Object.create(sdk);
-  dl.queryRecords = async (table, o) => (table === 'appmodule' ? [{ uniquename: APP }] : sdk.queryRecords(table, o));
-  const asked = [];
-  const emitted = [];
-  const said = [];
-  const printed = [];
+// The command line's download over the fake org (helpers/managed-download.js). The app's read keeps the read's contract for the report:
+// printed by it unless the run asks it to defer (`deferReport`), then handed back as its parts. `result` adds to what the read answers.
+async function download(org, out, argv, { downloaded, result = {}, ...extra } = {}) {
   const mark = org.calls.length;
-  await downloadMain({
-    argv: ['--env', org.origin, '--app', APP_ID, '--out', out, ...argv],
-    stderr: { write: (text) => { said.push(String(text)); return true; } },
-    exit: () => {},
-    emitResult: (ok, payload) => emitted.push({ ok, payload }),
-    legacyRead: true,
-    preflightAuth: async () => ({ ok: true }),
-    makeDownloadSdk: async () => ({ sdk: dl, cleanup() {} }),
-    makeGenpageSdk: () => ({}),
-    runDownload: async (args) => {
-      asked.push(args);
-      const spec = JSON.parse(JSON.stringify(downloaded.spec));
-      const notRoundTripped = notRoundTrippedSummary(downloaded.inventory);
-      if (!args.deferReport && notRoundTripped) printed.push(notRoundTrippedWarning(notRoundTripped));
-      return {
-        ok: true, spec, pages: [], entities: [], webResources: [], droppedSubareas: 0, droppedSubareaDetails: [], notRoundTripped,
-        ...(args.deferReport ? { deferredReport: { inventory: downloaded.inventory, membershipNotes: [] } } : {}),
-      };
-    },
-    ...extra,
+  const r = await managedDownload({
+    httpClient: org.httpClient, origin: org.origin, app: APP, appId: APP_ID, out, argv, ...extra,
+    read: () => ({ spec: JSON.parse(JSON.stringify(downloaded.spec)), inventory: downloaded.inventory, ...result }),
   });
   const specFile = path.join(out, 'app-spec.json');
   const calls = org.calls.slice(mark);
-  return { asked, emitted, said: said.join(''), printed: printed.join(''), calls, writes: calls.filter((c) => c.method !== 'GET'), written: fs.existsSync(specFile) ? JSON.parse(fs.readFileSync(specFile, 'utf8')) : null };
+  return { asked: r.read ? [r.read] : [], emitted: r.emitted, said: r.said, printed: r.printed, calls, writes: calls.filter((c) => c.method !== 'GET'), written: fs.existsSync(specFile) ? JSON.parse(fs.readFileSync(specFile, 'utf8')) : null };
 }
 
 async function builtApp(extra) {
@@ -122,7 +98,7 @@ async function builtApp(extra) {
 
 // --- the report seam ---------------------------------------------------------------------------------------------------------------
 
-test('the managed download asks runDownload to defer the not-round-tripped report and prints it once, after the restore, less what it restored; the plain one does not ask', async () => {
+test('the managed download asks the read of the app to defer the not-round-tripped report and prints it once, after the restore, less what it restored; the plain one does not ask', async () => {
   const { org, built, flags } = await builtApp();
   const downloaded = plainDownload(built);
   // A stock view no store proves: it stays in the report.
@@ -135,16 +111,16 @@ test('the managed download asks runDownload to defer the not-round-tripped repor
   // The declared view and chart are restored into views[] and charts[], so only the stock view is still reported as left out.
   const left = notRoundTrippedSummary({ views: [stock] });
   const warning = notRoundTrippedWarning(notRoundTrippedSummary(downloaded.inventory));
-  assert.equal(managed.printed, '', 'runDownload printed nothing itself');
+  assert.equal(managed.printed, '', 'the read printed nothing itself');
   assert.equal(managed.said.split(notRoundTrippedWarning(left)).length - 1, 1, `main printed the report once: ${managed.said}`);
   assert.equal(managed.said.includes(warning), false, 'and never the report that still names what was restored');
   assert.deepEqual(managed.emitted[0].payload.notRoundTripped, left);
 
   const plain = await download(org, newDir(), [], { downloaded });
   assert.equal(plain.emitted[0].ok, true, JSON.stringify(plain.emitted));
-  assert.equal('deferReport' in plain.asked[0], false, 'the plain download asks runDownload exactly what it did');
-  assert.equal(plain.printed, warning, 'runDownload printed the report, as it always did');
-  assert.equal(plain.said.includes(warning), false, 'and main did not print it again');
+  assert.equal('deferReport' in plain.asked[0], false, 'the plain download asks the read exactly what it did');
+  assert.equal(plain.printed, warning, 'the read printed the report, as it always did');
+  assert.equal(plain.said.split(warning).length - 1, 1, 'and the run did not print it again');
   assert.deepEqual(plain.emitted[0].payload.notRoundTripped, notRoundTrippedSummary(downloaded.inventory));
 });
 
@@ -529,20 +505,12 @@ test('chartDeclarationFromLive says only one count of the id by one column of th
 
 // --- field security profiles: reported by both downloads, restored by neither ---------------------------------------------------
 
-test('the field security profiles runDownload reports reach the result of a plain and a managed download alike, and neither declares one', async () => {
+test('the field security profiles the read of the app reports reach the result of a plain and a managed download alike, and neither declares one', async () => {
   const { org, built, flags } = await builtApp();
   const downloaded = plainDownload(built);
   const omitted = [{ kind: 'fieldSecurityProfile', id: '00000000-0000-4000-8000-0000000000f1', name: 'HR', code: 'ownership-unproven', reason: 'no binding store record proves this app authored it, so it is not declared' }];
-  const runDownload = async (args) => {
-    const notRoundTripped = notRoundTrippedSummary(downloaded.inventory);
-    return {
-      ok: true, spec: JSON.parse(JSON.stringify(downloaded.spec)), pages: [], entities: [], webResources: [], droppedSubareas: 0, droppedSubareaDetails: [], notRoundTripped,
-      fieldSecurityProfiles: { omitted },
-      ...(args.deferReport ? { deferredReport: { inventory: downloaded.inventory, membershipNotes: [] } } : {}),
-    };
-  };
   for (const argv of [[], flags]) {
-    const run = await download(org, newDir(), argv, { downloaded, runDownload });
+    const run = await download(org, newDir(), argv, { downloaded, result: { fieldSecurityProfiles: { omitted } } });
     assert.equal(run.emitted[0].ok, true, JSON.stringify(run.emitted) + run.said);
     assert.deepEqual(run.emitted[0].payload.fieldSecurityProfiles, { omitted });
     assert.equal('fieldSecurityProfiles' in run.written, false);

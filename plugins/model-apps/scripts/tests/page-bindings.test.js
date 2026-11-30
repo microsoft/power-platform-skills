@@ -1,5 +1,4 @@
 'use strict';
-// `legacyRead: true`: main runs the older read, which no product path takes any more (--include-managed reads through app.read too), so these tests can hand doubles of its parts. The command line's own route is recorded by download-oracle.test.js and download-oracle-managed.test.js.
 // A generative page's connector and Custom API bindings, in an App Spec and through a download and a rebuild.
 //
 // A page holds two lists beside its data sources and its model, in its config.json: `connectorBindings` (each entry names a connection reference by its
@@ -22,7 +21,8 @@ const path = require('node:path');
 const { validateAppSpec, pageBindingsProblem, statedPageBindings, migrateAppSpec, PAGE_BINDINGS } = require('../lib/app-spec.js');
 const { statableBindings } = require('../lib/page-bindings.js');
 const { hydrateSpec } = require('./helpers/node-read.js');
-const { runDownload, parseDownloadedPages, pageBindingsReport, pageBindingsNote, main } = require('../download-model-app.js');
+const { runDownload, parseDownloadedPages, pageBindingsReport, pageBindingsNote } = require('../download-model-app.js');
+const { finishRead } = require('./helpers/app-read-finish.js');
 const { runSdkBuild, BuildHalt } = require('../lib/sdk-build.js');
 const { classifyPages } = require('../../engine/build/changed-only/classify.js');
 const { buildManifest } = require('../../engine/features/pages/manifest.js');
@@ -583,30 +583,20 @@ test('a page whose list the spec cannot state is downloaded without it, and the 
   }
 });
 
-test('main puts pageBindings in the JSON result, and leaves it out when there is none', async () => {
-  const run = async (result) => {
-    const outDir = tmp('page-bindings-main-');
-    const results = [];
-    await main({
-      argv: ['--env', ENV, '--app', APP_UNIQUE, '--out', outDir],
-      stderr: { write: () => {} },
-      emitResult: (ok, payload) => results.push({ ok, payload }),
-      legacyRead: true,
-      preflightAuth: async () => ({ ok: true }),
-      makeGenpageSdk: () => ({}),
-      makeDownloadSdk: async () => ({ sdk: { queryRecords: async (_set, opts = {}) => (/uniquename eq/.test(opts.filter || '') ? [{ appmoduleid: APP_ID }] : [{ uniquename: APP_UNIQUE }]) }, cleanup() {} }),
-      runDownload: async () => ({ ok: true, spec: { schemaVersion: 2, solution: { uniqueName: 'ContosoBindings', publisherPrefix: 'contoso' }, app: { name: 'Bindings App', uniqueName: APP_UNIQUE }, entities: [], pages: [], appShell: { areas: [] } }, pages: [], entities: [], webResources: [], droppedSubareas: 0, droppedSubareaDetails: [], dashboardWarnings: [], ...result }),
-      validateAppSpec: () => ({ ok: true, warnings: [] }),
-    });
-    assert.strictEqual(results.length, 1);
-    return results[0];
-  };
-  const report = pageBindingsReport([{ pageId: A, key: 'weather', name: 'Weather', connectorBindings: [WEATHER] }], []);
-  const withReport = await run({ pageBindings: report });
-  assert.strictEqual(withReport.ok, true);
-  assert.deepStrictEqual(withReport.payload.pageBindings, report);
-  const without = await run({});
-  assert.strictEqual('pageBindings' in without.payload, false);
+// The command line prints the operation's answer whole (scripts/host/app-read-download.js, readForDownload), so the field is the answer's.
+test('a download\'s answer carries pageBindings as the read reported it, and leaves it out when no page holds any', async () => {
+  const { result } = await downloadPagesHolding();
+  const { answer, staged } = await finishRead(result);
+  assert.strictEqual(answer.failed, undefined, JSON.stringify(answer));
+  assert.deepStrictEqual(JSON.parse(staged.spec).pages.find((p) => p.key === 'weather').connectorBindings, [WEATHER, SHAREPOINT], 'the published spec states the lists');
+  assert.deepStrictEqual(answer.pageBindings, result.pageBindings);
+  assert.deepStrictEqual(answer.pageBindings.pages.map((p) => p.key), ['weather']);
+  const pages = environmentPages().map(({ connectorBindings, actionBindings, ...rest }) => rest);
+  const { readSdk } = downloadFixture(pages);
+  const { value: none } = await withStderr(() => runDownload({ sdk: readSdk(), genpage: fakeGenpage({ pages: livePages(pages) }), outDir: tmp('page-bindings-answer-none-'), appId: APP_ID, appUnique: APP_UNIQUE }));
+  const without = await finishRead(none);
+  assert.strictEqual(without.answer.failed, undefined, JSON.stringify(without.answer));
+  assert.strictEqual('pageBindings' in without.answer, false);
 });
 
 // ── a spec states a list only whole, and only what is known to be safe ───────────────────────────────────────────────────────────
@@ -643,23 +633,13 @@ async function downloadPagesHolding({ connectorBindings, actionBindings, allowLo
   return { result, stderr, outDir, weather: result.spec.pages.find((p) => p.key === 'weather') };
 }
 
-// What `main` writes to disk and prints for a download's result: the persistence path every sink goes through.
+// What the download writes to disk and prints for a read's result: the engine operation publishes the spec (staged.spec is the
+// app-spec.json it writes) and answers what the command line prints whole, beside the warnings it hands to stderr.
 async function persisted(downloaded) {
-  const outDir = tmp('page-bindings-main-out-');
-  const printed = [];
-  await main({
-    argv: ['--env', ENV, '--app', APP_UNIQUE, '--out', outDir],
-    stderr: { write: () => {} },
-    emitResult: (ok, payload) => printed.push({ ok, payload }),
-    legacyRead: true,
-    preflightAuth: async () => ({ ok: true }),
-    makeGenpageSdk: () => ({}),
-    makeDownloadSdk: async () => ({ sdk: { queryRecords: async (_set, opts = {}) => (/uniquename eq/.test(opts.filter || '') ? [{ appmoduleid: APP_ID }] : [{ uniquename: APP_UNIQUE }]) }, cleanup() {} }),
-    runDownload: async () => downloaded,
-  });
-  assert.strictEqual(printed.length, 1);
-  assert.strictEqual(printed[0].ok, true, JSON.stringify(printed[0].payload));
-  return { spec: fs.readFileSync(path.join(outDir, 'app-spec.json'), 'utf8'), printed: JSON.stringify(printed) };
+  const { answer, warnings, staged } = await finishRead(downloaded);
+  assert.strictEqual(answer.failed, undefined, JSON.stringify(answer));
+  assert.strictEqual(typeof staged.spec, 'string', 'the spec was published');
+  return { spec: staged.spec, printed: JSON.stringify({ ok: true, ...answer }) + warnings.join('') };
 }
 
 test('a list that holds a credential, a connection id or a property no spec states — in any entry — is left out of the spec WHOLE, and the download says where, never what', async () => {
