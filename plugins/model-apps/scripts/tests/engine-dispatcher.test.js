@@ -103,3 +103,35 @@ test('a command line the dispatcher cannot read exits 2 with the reason', (t) =>
   assert.match(r.stderr, /Usage: node modelapps\.js/);
   assert.strictEqual(r.stdout, '');
 });
+
+// An --input file and explicit flags: the flags are applied whether or not --spec is given, at both levels of a plan's input, and a
+// spec's defaults fill only what neither gives. Without this an explicitly offline plan (--no-live-plan) could run live reads.
+test('explicit flags override an --input file for app.plan and app.verify, with or without --spec', (t) => {
+  const { requestFor } = require('../modelapps.js');
+  const dir = workdir(t);
+  const old = { env: 'https://old.crm.dynamics.com', workspaceDir: path.join(dir, 'old-ws'), languageCode: 1033 };
+  fs.writeFileSync(path.join(dir, 'plan.json'), JSON.stringify({ ...old, spec: JSON.parse(fs.readFileSync(SAMPLE, 'utf8')), options: { ...old, livePlan: true } }));
+  const newWs = path.join(dir, 'new-ws');
+  const flags = ['--input', path.join(dir, 'plan.json'), '--env', ENV_URL, '--workspace', newWs, '--no-live-plan', '--language-code', '1036'];
+  const plan = requestFor(['app.plan', ...flags]).input;
+  for (const level of [plan, plan.options]) {
+    assert.strictEqual(level.env, ENV_URL);
+    assert.strictEqual(level.workspaceDir, newWs);
+    assert.strictEqual(level.languageCode, 1036);
+  }
+  assert.strictEqual(plan.options.livePlan, false);
+
+  // With --spec as well: the file's own value stands where no flag is given, and the spec's defaults fill what the file leaves out.
+  fs.writeFileSync(path.join(dir, 'opts.json'), JSON.stringify({ options: { livePlan: false } }));
+  const withSpec = requestFor(['app.plan', '--input', path.join(dir, 'opts.json'), '--spec', path.join(dir, 'app-spec.json'), '--env', ENV_URL]).input;
+  assert.strictEqual(withSpec.options.livePlan, false);
+  assert.strictEqual(withSpec.options.env, ENV_URL);
+  assert.strictEqual(withSpec.options.profile, 'plan');
+  assert.strictEqual(withSpec.workspaceDir, path.join(dir, '.maker-workspace'));
+  assert.ok(Array.isArray(withSpec.options.phases) && withSpec.options.phases.length > 0);
+
+  fs.writeFileSync(path.join(dir, 'verify.json'), JSON.stringify({ env: old.env, workspaceDir: old.workspaceDir }));
+  const verify = requestFor(['app.verify', '--input', path.join(dir, 'verify.json'), '--workspace', newWs, '--env', ENV_URL]).input;
+  assert.strictEqual(verify.workspaceDir, newWs);
+  assert.strictEqual(verify.env, ENV_URL);
+});

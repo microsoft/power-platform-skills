@@ -392,6 +392,7 @@
       "scripts/host/node/storage.js": 8,
       "scripts/host/node/url.js": 0,
       "scripts/host/node/workspace-upgrade.js": 2,
+      "scripts/host/plan-request.js": 8,
       "scripts/host/request-http.js": 0,
       "scripts/host/standalone-read.js": 0,
       "scripts/host/teardown-apply.js": 8,
