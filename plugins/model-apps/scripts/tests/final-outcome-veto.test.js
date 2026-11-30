@@ -72,9 +72,37 @@ test('the SDK keeps its identity (the lease knows its base by it), and a second 
   assert.deepEqual([finalOutcomesOf(first).length, finalOutcomesOf(second).length], [0, 1]);
 });
 
+// A deferred create is pushed unpublished, so its facts name no publish scope; when the local artifact cannot be read after the
+// push, the table it was read under before the push still holds it.
+test('a final create whose facts name no scope and whose local copy cannot be read afterwards still holds its table', async () => {
+  const barrier = createPublicationBarrier();
+  const sdk = typedSdk([(type, id) => { sent = true; throw unknown(type, id); }]);
+  let sent = false;
+  sdk.getArtifact = async (type, id) => { if (sent) throw new Error('the local copy is gone'); return { id, entityLogicalName: 'contact' }; };
+  const provision = vetoFinalPushes(sdk, barrier);
+  await assert.rejects(provision.pushArtifact('form', FORM), { code: 'PUSH_OUTCOME_UNKNOWN' });
+  assert.deepEqual(finalOutcomesOf(barrier).map((e) => e.scope), [{ type: 'table', table: 'contact' }]);
+  assert.equal(barrier.allow('contact', 'settle after a halt'), false);
+});
+
 test('today\u2019s bundle (no typed outcomes) gets its SDK back untouched', () => {
   const sdk = { pushArtifact: async () => ({ saved: true }) };
   assert.equal(vetoFinalPushes(sdk, createPublicationBarrier()), sdk);
+});
+
+// The wiring: the build's ONE choke point is installed where its provisioning SDK is chosen (sdk-build.js createCallInputs). Every
+// push site's own check rests on it, so cutting it there must turn this red — a standalone test of vetoFinalPushes cannot.
+test('the build\u2019s provisioning SDK carries the veto: a final push through it is noted and its table held, today\u2019s SDK is handed back as it came', async () => {
+  const { createCallInputs } = require('../lib/sdk-build.js');
+  const barrier = createPublicationBarrier();
+  const given = typedSdk([(type, id) => { throw unknown(type, id); }]);
+  const { provision } = createCallInputs({}, { sdk: {}, provisionSdk: given }, undefined, barrier);
+  assert.equal(provision, given, 'the same object: the lease knows its base by identity');
+  await assert.rejects(provision.pushArtifact('form', FORM), { code: 'PUSH_OUTCOME_UNKNOWN' });
+  assert.deepEqual(finalOutcomesOf(barrier).map((e) => [e.type, e.id, e.scope]), [['form', FORM, { type: 'table', table: 'account' }]]);
+  assert.equal(barrier.allow('account', 'settle after a halt'), false);
+  const plain = { pushArtifact: async () => ({ saved: true }) };
+  assert.equal(createCallInputs({}, { sdk: plain }, undefined, createPublicationBarrier()).provision.pushArtifact, plain.pushArtifact);
 });
 
 test('the registry is the invocation\u2019s: entries are frozen copies, and a root that is not an object holds none', () => {

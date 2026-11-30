@@ -59,6 +59,7 @@ const {
   partsDriftVerdict,
   boundIdentity,
   createThroughPort,
+  withWriteReceipt,
 } = require('../../contract/declared-reconcile.js');
 const { CHART_TYPES, ID_MEASURES, lc, isDeclaredChart, declaredChartKey, compileChartIntent } = require('../../contract/chart-reconcile.js');
 
@@ -303,7 +304,7 @@ async function applyChartCreate(plan, sdk, ctx, result) {
     // The create may have been stored: its table's publication is recorded (withheld) so the build's
     // publication barrier keeps the table unpublished (publication-barrier.js).
     result.pendingPublish.push({ key: plan.key, scope: { type: 'chart', id, table: plan.intent.entity } });
-    result.unknown.push(refusal(plan.key, 'chart-write-unknown', 'the chart create did not report its outcome; check the table\'s charts'));
+    result.unknown.push(withWriteReceipt(refusal(plan.key, 'chart-write-unknown', 'the chart create did not report its outcome; check the table\'s charts'), created));
   }
   return result;
 }
@@ -384,7 +385,7 @@ async function applyChartPlan(plan, sdk, ctx) {
   } else {
     // The write may have been stored: recorded (withheld) for the publication barrier.
     result.pendingPublish.push({ key: plan.key, scope: { type: 'chart', id, table: plan.intent.entity } });
-    result.unknown.push(refusal(plan.key, 'chart-write-unknown', 'the chart write did not report its outcome; check the chart'));
+    result.unknown.push(withWriteReceipt(refusal(plan.key, 'chart-write-unknown', 'the chart write did not report its outcome; check the chart'), pushed));
   }
   return result;
 }

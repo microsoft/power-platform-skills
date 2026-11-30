@@ -108,6 +108,37 @@ test('a missing declared dashboard is created under its catalog id with catalog 
   assert.equal(w.wire.writes().length, before, 'an unchanged, published dashboard sends no write and no publish');
 });
 
+// What an SDK with typed outcomes says of a dashboard create reaches the stop and the bindings (push-facts.js): a push it leaves
+// unknown stops with what it proved, listed and in words; a push it says wrote nothing (the row already stood) records nothing as
+// created. The vendored bundle answers no facts, so neither changes a build on it.
+const withPushFacts = (sdk, answer) => new Proxy(sdk, { get(t, p) {
+  if (p !== 'pushArtifact') return typeof t[p] === 'function' ? t[p].bind(t) : t[p];
+  return async (type, id) => answer(await t.pushArtifact(type, id), type, id);
+} });
+test('a dashboard create whose push facts leave it unknown stops with what they proved', async () => {
+  const w = await world({ observer: false });
+  const proved = 'c1c1c1c1-0000-4000-8000-0000000000c1';
+  w.sdk = withPushFacts(w.sdk, (row, type, id) => {
+    throw Object.defineProperty(Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }), 'pushFacts', { value: Object.freeze({ type, id, outcome: 'unknown', resend: 'never', knownEffects: [{ phase: 'children', operation: 'create', targetId: proved }], error: { code: 'CONNECTION_ERROR' } }) });
+  });
+  const d = declared([{ key: 'open', type: 'list', view: 'Open cases' }]);
+  const id = catalogFor(d).identityFor('dashboard', 'ops').derivedId;
+  const err = await (async () => { try { await settle(w, d); } catch (e) { return e; } return null; })();
+  const stop = causeChain(err).find((e) => e.code === 'dashboard-write-unknown' && e.writeReceipt);
+  assert.ok(stop, `coded: ${causeChain(err).map((e) => e.code)}`);
+  assert.deepEqual(stop.writeReceipt.proved.map((e) => e.targetId), [proved]);
+  assert.ok(stop.message.endsWith(`(written for certain: ${proved}; not known: dashboard ${id}; the server's answer: CONNECTION_ERROR)`), stop.message);
+});
+test('a dashboard create whose push facts say it wrote nothing records nothing as created', async () => {
+  const w = await world({ observer: false });
+  w.sdk = withPushFacts(w.sdk, (row, type, id) => Object.defineProperty({ ...row }, 'pushFacts', { value: Object.freeze({ type, id, outcome: 'unchanged' }) }));
+  const d = declared([{ key: 'open', type: 'list', view: 'Open cases' }]);
+  await settle(w, d).catch(() => null);
+  const group = w.store.readGroup('dashboard', 'ops');
+  const records = ((group && group.committed && group.committed.records) || []);
+  assert.ok(!records.some((r) => r.origin === 'created'), JSON.stringify(records.map((r) => [r.kind, r.origin])));
+});
+
 // The vendored SDK sends a dashboard PATCH's If-Match from a plain read of the row (readSystemFormRowEtag), which answers the PUBLISHED
 // token (live-verified on 9.2.26115.1) — the one the service checks it against (helpers/managed-wire.js header). So a second
 // saved-only edit, sent while the saved token has moved away from the published one, still lands.

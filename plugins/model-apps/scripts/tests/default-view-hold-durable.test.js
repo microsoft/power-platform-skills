@@ -74,8 +74,24 @@ test('a later teardown over a held workspace stops, not ok, before it resets, pu
     entities: ['cnt_parent', 'cnt_child'].map((s) => ({ schemaName: s, primaryAttribute: { schemaName: 'cnt_name' }, columns: [] })),
     relationships: [{ type: 'OneToMany', referenced: 'cnt_parent', referencing: 'cnt_child', lookup: { schemaName: 'cnt_ParentId' } }],
   };
-  const result = await runTeardown(spec, { apply: true, env: ENV, workspaceDir }, { sdk, emit: () => {}, warn: () => {} });
+  const warned = [];
+  const result = await runTeardown(spec, { apply: true, env: ENV, workspaceDir }, { sdk, emit: () => {}, warn: (m) => warned.push(m) });
   assert.equal(result.ok, false);
   assert.deepEqual(result.survivors.map((r) => [r.id, r.cause]), [[VIEW, 'write-unrecorded']]);
   assert.deepEqual(calls, [], 'nothing reset, published or deleted');
+  // The maker reads where the hold is kept and how to release it: the file, the view to fetch and review, the entry to remove.
+  const words = `default-view reset of cnt_child was not started: the teardown stopped before its first step because view ${VIEW} may hold a write the workspace did not record. It is held in ${path.join(workspaceDir, 'default-view-holds.json')}: fetch the view with overwrite and review it, then remove the cnt_child entry from that file and run the teardown again`;
+  assert.deepEqual([warned, result.warnings], [[words], [words]]);
+});
+
+test('a table whose held views were all released by hand (an empty list) neither stops the teardown nor warns', (t) => {
+  const { stopHeldTeardown } = require('../lib/default-view-holds.js');
+  const workspaceDir = workspace(t);
+  defaultViewHolds({ workspaceDir, environment: ENV, apply: true }).record('cnt_child', [VIEW]);
+  defaultViewHolds({ workspaceDir, environment: ENV, apply: true }).record('cnt_other', []);
+  const stopped = [];
+  const warned = [];
+  stopHeldTeardown({ stop: (entries) => stopped.push(...entries.map((e) => e.id)) }, { workspaceDir, environment: ENV }, { warn: (m) => warned.push(m) });
+  assert.deepEqual(stopped, [VIEW]);
+  assert.deepEqual(warned.map((m) => m.split(' was not started')[0]), ['default-view reset of cnt_child']);
 });

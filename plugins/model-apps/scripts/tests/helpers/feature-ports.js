@@ -325,4 +325,18 @@ function buildPublishPaths({ sdk, client, publish, barrier = null, recordBinding
   };
 }
 
-module.exports = { fakeCreates, passThroughCreates, fakeManaged, fakePublication, buildPublicationQueues, buildPublishPaths };
+// The SDK `sdk` with every push sent for real and then answered as an SDK with typed outcomes answers a write it cannot settle: it
+// throws an error carrying (non-enumerable, frozen, as the SDK attaches them) push facts that prove `proved` child ids committed and
+// leave the push itself unknown, never to be sent again. It lets a reconciler's unknown entry or stop be checked for the receipt.
+function unknownPushSdk(sdk, { proved = [], remote = 'CONNECTION_ERROR' } = {}) {
+  return new Proxy(sdk, { get(t, p) {
+    if (p !== 'pushArtifact') return typeof t[p] === 'function' ? t[p].bind(t) : t[p];
+    return async (type, id) => {
+      await t.pushArtifact(type, id);
+      const facts = { type, id, outcome: 'unknown', resend: 'never', knownEffects: proved.map((targetId) => ({ phase: 'children', operation: 'create', targetId, state: 'committed' })), error: { code: remote } };
+      throw Object.defineProperty(Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }), 'pushFacts', { value: Object.freeze(facts) });
+    };
+  } });
+}
+
+module.exports = { fakeCreates, passThroughCreates, fakeManaged, fakePublication, buildPublicationQueues, buildPublishPaths, unknownPushSdk };
