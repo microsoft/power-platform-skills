@@ -140,7 +140,7 @@ async function settle(run) {
   } catch (e) {
     return e && e.exitCode !== undefined ? { exitCode: e.exitCode } : { thrown: e, heldThen: run.held() };
   } finally {
-    if (run.answered) run.answered.restore();
+    if (run.answered) run.answered.close();
   }
 }
 

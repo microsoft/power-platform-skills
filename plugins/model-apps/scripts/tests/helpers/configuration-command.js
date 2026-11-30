@@ -103,7 +103,7 @@ function runCommand(spec, { org, appDir, apply = true, argv = ['--stage', 'data'
       if (e && e.exitCode !== undefined) exitCode = e.exitCode;
       else thrown = e;
     } finally {
-      engine.restore();
+      engine.close();
     }
     let payload;
     try { payload = JSON.parse(authCli.stdoutText()); } catch { payload = undefined; }

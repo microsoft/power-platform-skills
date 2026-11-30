@@ -93,7 +93,7 @@ function command(script, { org, argv, trace, request: onRequest, requires = {}, 
         try { await cli.exports.reportMainFailure(e); } catch (exit) { if (exit.exitCode === undefined) throw exit; }
       }
     } finally {
-      if (engine) engine.restore();
+      if (engine) engine.close();
     }
     const stdout = auth.stdout.slice(authOutStart).join('') + cli.stdout.slice(stdoutStart).join('');
     const stderr = cli.stderr.slice(stderrStart).join('') + auth.stderr.slice(authErrStart).join('');

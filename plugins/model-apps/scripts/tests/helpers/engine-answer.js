@@ -33,6 +33,14 @@ function engineBody(requires) {
 }
 const tokenFor = (audience) => `token-for-${String(audience).replace(/[^a-z0-9.]+/gi, '-')}`;
 
+// Every global-agent guard an install made, with its liveness and the connection it replaced: a restore walks past the ended ones.
+const GUARDS = new WeakMap();
+function liveConnection(guard) {
+  let next = GUARDS.get(guard).previous;
+  while (GUARDS.has(next) && !GUARDS.get(next).own.live) next = GUARDS.get(next).previous;
+  return next;
+}
+
 /**
  * @param {(req: { url: string, method: string, headers: object, body: string|undefined }, text: string|undefined) => (object|Promise<object>)} answer
  * @param {{ trace?: string[], makerSdk?: object }} [options] `trace`: handed to the engine host fixture, which notes `parts`, `root` and
@@ -68,7 +76,15 @@ function engineAnswer(answer, { trace, makerSdk } = {}) {
     const getAuthToken = realAuth.getAuthToken;
     const getPowerAppsTokenAsync = realAuth.getPowerAppsTokenAsync;
     const own = { live: true };
-    https.globalAgent.createConnection = () => { ambientSockets.attempts += 1; throw new Error('the engine route opened a connection on Node\'s global agent'); };
+    // Like the token doubles below, the guard is put back only while it is still this install's, and an ended guard passes every
+    // connection on: two answers live at once may be restored in either order, and the first restored must not drop the other's guard.
+    const refuse = function refuseConnection(...args) {
+      if (!own.live) return Reflect.apply(globalConnection, this, args);
+      ambientSockets.attempts += 1;
+      throw new Error('the engine route opened a connection on Node\'s global agent');
+    };
+    GUARDS.set(refuse, { own, previous: globalConnection });
+    https.globalAgent.createConnection = refuse;
     const authToken = function authToken(audience, options) {
       if (!own.live) return Reflect.apply(getAuthToken, this, [audience, options]);
       tokens.push({ audience, fresh: Boolean(options && options.fresh) });
@@ -83,14 +99,16 @@ function engineAnswer(answer, { trace, makerSdk } = {}) {
     };
     realAuth.getAuthToken = authToken;
     realAuth.getPowerAppsTokenAsync = powerAppsToken;
-    installed = { own, globalConnection, getAuthToken, getPowerAppsTokenAsync, authToken, powerAppsToken };
+    installed = { own, refuse, getAuthToken, getPowerAppsTokenAsync, authToken, powerAppsToken };
   }
   function restore() {
     if (!installed) return;
-    const { own, globalConnection, getAuthToken, getPowerAppsTokenAsync, authToken, powerAppsToken } = installed;
+    const { own, refuse, getAuthToken, getPowerAppsTokenAsync, authToken, powerAppsToken } = installed;
     installed = null;
     own.live = false;
-    https.globalAgent.createConnection = globalConnection;
+    // What this guard replaced may itself be a guard that has ended since (another answer restored first): skip past those, so the
+    // last restore leaves the global agent exactly as it was before either install.
+    if (https.globalAgent.createConnection === refuse) https.globalAgent.createConnection = liveConnection(refuse);
     // Put back only what is still this install's: another double (a test's t.mock.method) may have replaced it since, and whichever
     // is restored last must not reinstate one that has ended — so an ended double passes every read on instead.
     if (realAuth.getAuthToken === authToken) realAuth.getAuthToken = getAuthToken;
