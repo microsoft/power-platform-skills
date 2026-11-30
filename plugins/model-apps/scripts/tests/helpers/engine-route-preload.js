@@ -21,7 +21,7 @@
 //                                 "edges": [{ "target": "host", "frames": [{ "fn": "engine", "file": "scripts/build-model-app.js" }, …] }, …],
 //                                 "ambient": { "clients": 0, "builds": 0 } }
 // beside the recorder's own files, outside the run folder, so it is never one of the run's files. Its write is still a mark in the
-// stream (the recorder marks every write, on any path); helpers/route-parity.js takes exactly that one line out before comparing.
+// stream (the recorder marks every write, on any path), so a test that compares such a run's lines takes that one line out first.
 //
 // THE CLOCK. The HTTP client's backoff waits elapse on a logical clock, and what each asked to wait is written to
 // <work>/route-sleeps.json (helpers/route-parity-clock.js); installed first, before anything here loads the node clock. With the
@@ -30,7 +30,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { WITNESS } = require('./route-parity.js');
+const { WITNESS } = require('./route-witness.js');
 const edges = require('./engine-edges.js').recordEdges();
 
 const config = global.__modelAppsRouteOracleConfig;

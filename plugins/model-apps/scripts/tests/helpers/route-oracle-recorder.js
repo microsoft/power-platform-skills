@@ -1869,7 +1869,7 @@ const asyncMark = (line) => line.ev === 'mark' && !/Sync$/.test(line.op) && line
 // completed stays after it — and otherwise takes the smallest line first. Every causal pair is kept, also one that a third
 // mark overlapping both would have put in one sorted block (a, then b issued after a completed, and c in flight across both:
 // c may move, b never moves before a). No mark moves past another event. The causal numbers each mark carries (installMarks
-// `order`) are dropped here; a caller that passes `ordinals` (the parity comparison only, record-route-parity.js) is handed
+// `order`) are dropped here; a caller that passes `ordinals` is handed
 // them, one [issued, seen] per async mark in the order listed, and the lines are the same either way.
 function canonicalOrder(lines, ordinals = null) {
   const out = [];

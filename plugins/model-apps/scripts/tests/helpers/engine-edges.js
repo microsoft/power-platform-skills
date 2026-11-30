@@ -7,7 +7,7 @@
 // The static lock (architecture.js checkBuildRouteEdges) reads the sources; this is its run-time counterpart, for what a reading cannot
 // see — a load through an alias of `require`, `createRequire`, a dynamic `import()` or a computed path. `recordEdges` records the call
 // stack at the moment each target module is compiled (Module.prototype._compile, which every one of those ways of loading a CommonJS
-// file goes through), in a child that runs the build command line (helpers/engine-edge-witness-preload.js, and the route-parity
+// file goes through), in a child that runs the build command line (helpers/engine-edge-witness-preload.js, and the route
 // witness, helpers/engine-route-preload.js), and `edgeProblems` judges the records.
 const path = require('node:path');
 const Module = require('node:module');

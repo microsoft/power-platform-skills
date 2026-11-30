@@ -218,7 +218,7 @@ function installRouteClock({ Module, pluginDir, workDir, logical = false, epoch,
       // THE DISPATCH-TOKEN MINT (engine route only). A workflow effect's dispatch token is drawn by run-transport.js `newToken`
       // (uuidV4FromBytes(entropy.bytes(16))), where today's route draws crypto.randomUUID, the recording's dec0de00-… counter. Each
       // value that call answers is witnessed, `{ ev: 'mint', role: 'dispatchToken', value }`, so the comparator renames exactly the
-      // values the engine minted for that role (route-parity.js aliasMinted) and never a token another call formed or the inputs carried.
+      // values the engine minted for that role and never a token another call formed or the inputs carried.
       // Run-transport takes the function by destructuring as it loads, so it is replaced here, before that load reads it; the value
       // and the draw under it are the function's own.
       exported.uuidV4FromBytes = function witnessedUuidV4FromBytes(...args) {

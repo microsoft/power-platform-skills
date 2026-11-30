@@ -1,11 +1,11 @@
 'use strict';
 // The build's one workflow effect gate, made before the managed binding store it screens against is open and bound to that store
-// once the build has opened it. Nothing requires this module yet: the build still runs on today's route (scripts/lib/
-// deferred-workflow-gate.js), and this gate is composed into the build's run transport only when the build root is integrated.
-// It is the shape the production gate takes in engine/context/workflow-effect-gate.js, held here as a double over the real
-// gate run until that file may change.
+// once the build has opened it. The build's write root composes it into the build's run transport (./write-root.js, made by
+// scripts/host/build-root.js). It is the shape the production gate takes in engine/context/workflow-effect-gate.js, held here
+// as a double over the real gate run until that file may change.
 //
-// Why not today's stand-in: a gate run's connection takes only a gate that also rechecks at the handoff and reads an effect
+// Why not the ambient host's gate (scripts/lib/deferred-workflow-gate.js): a gate run's connection takes only a gate that also
+// rechecks at the handoff and reads an effect
 // record (gate-run.js `decisions`), which that stand-in does not; and its unbound screen asks the AsyncLocalStorage context
 // (`currentWorkflowEffect`), which no engine-route request may consult. This gate reads only the request's explicit scope.
 

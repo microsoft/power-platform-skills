@@ -1,7 +1,6 @@
 'use strict';
-// The build's ports over a write root: the primitives the build root mints for each attempt lease, built and tested here before
-// any production path reaches them. Nothing requires this module yet: the build still runs on today's route, and these pieces
-// are composed into it only when the build root is integrated.
+// The build's ports over a write root: the primitives the build root mints for each attempt lease. The build's Node host composes
+// them (scripts/host/build-root.js and the build-* parts beside it).
 //
 // What lives here now:
 //   createGetOnly(compat)   the Power Apps reads of one lease (the SDK's `powerAppsServiceClient`): GET through the root's compat

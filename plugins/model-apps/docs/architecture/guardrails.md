@@ -889,10 +889,11 @@ the restore is made inside the run's own read session, between the read and the 
 may ask for it (`engine/transport/read-policy.js` `MANAGED_READ_TARGETS` lists each read it adds, with the recording that needs
 it; a plain download sends and is refused exactly as before, and a hosting run gains nothing). Either flag alone is refused
 before sign-in. The managed recordings of `scripts/tests/download-oracle.test.js` were recorded on the older read and replay
-identical on this route (`scripts/tests/download-oracle-managed.test.js`). A native failure never falls back to the older
-read. A test double that only the older read took is refused by name (`LEGACY_ONLY_SEAMS`). The older read's seam in main
-(`legacyRead`) is gone, and a test counts every file that names it and fails on any new one. Pinned by
-`scripts/tests/download-engine-route.test.js`.
+identical on this route (`scripts/tests/download-oracle-managed.test.js`). There is no other read to fall back to: the
+older read's seam in main is gone, the handed-SDK read (`makeDownloadSdk`, `runDownload`, `downloadApp`) lives only in the
+test seam `scripts/tests/helpers/handed-sdk-download.js`, which no product module may import, and the command line makes no
+SDK or client of its own. A test double of an SDK or client the command line does not take is refused by name
+(`REFUSED_DOUBLES`). Pinned by `scripts/tests/download-engine-route.test.js` and `scripts/tests/architecture-one-route.test.js`.
 
 Besides the differences named here and under the run's transport above, the switched download differs from the older read
 in three ways, each pinned:
