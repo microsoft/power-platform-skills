@@ -78,7 +78,8 @@ function holdPersistedDefaultViews(barrier, { workspaceDir, environment }) {
  * through the run's warnings (`ctx`: its `warnings` list and `warn`), where each hold is kept and how to release it. */
 function stopHeldTeardown(guard, { workspaceDir, environment }, ctx = {}) {
   if (!environment) return;
-  const held = Object.entries(readDefaultViewHolds(workspaceDir, environment));
+  // A table whose list was emptied by hand holds nothing (the build holds it only for a listed view), so it neither stops nor warns.
+  const held = Object.entries(readDefaultViewHolds(workspaceDir, environment)).filter(([, ids]) => Array.isArray(ids) && ids.length);
   const entries = held.flatMap(([logical, ids]) => ids.map((id) => ({ step: `default-view reset of ${logical}`, id, outcome: 'unresolved', cause: 'write-unrecorded' })));
   if (entries.length) guard.stop(entries);
   for (const [logical, ids] of held) {
