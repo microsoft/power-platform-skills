@@ -715,7 +715,9 @@ test('an edit interrupted before its commit leaves the committed group as it was
 });
 
 const causeCategory = (err) => { for (let e = err; e; e = e.cause) if (e.category) return e.category; return null; };
-const ruleCopy = (dir, id) => [path.join(dir, 'sdk', 'business-rules', `${id}.json`), path.join(dir, 'sdk', '.metadata', 'business-rules', `${id}.meta.json`)];
+// The copy's own files: the row, its meta file and — kept by the newer SDK in a file of its own — the snapshot the server last returned.
+const ruleCopy = (dir, id) => [path.join(dir, 'sdk', 'business-rules', `${id}.json`), path.join(dir, 'sdk', '.metadata', 'business-rules', `${id}.meta.json`),
+  path.join(dir, 'sdk', '.metadata', 'business-rules', `${id}.baseline.json`)];
 
 test('a local copy with an edit no run sent stops every path before any request and is kept byte for byte', async () => {
   const fs = require('node:fs');
@@ -732,8 +734,11 @@ test('a local copy with an edit no run sent stops every path before any request 
     assert.deepEqual(wire.log.slice(out.from), [], 'no request at all');
     assert.deepEqual(fs.readFileSync(file), bytes, 'the local copy is kept');
   }
-  // The remedy the message names: delete only the copy's own two files; the binding store is untouched.
-  for (const f of ruleCopy(dir, id)) fs.rmSync(f, { force: true });
+  // The remedy the message names: delete only the copy's own three files; the binding store is untouched.
+  for (const f of ruleCopy(dir, id)) {
+    assert.ok(fs.existsSync(f), `the copy has ${path.basename(f)}`);
+    fs.rmSync(f);
+  }
   const next = await settle(wire, dir, RULE);
   assert.ifError(next.error);
   assert.equal(next.result.noop, true);
