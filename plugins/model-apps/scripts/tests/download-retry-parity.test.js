@@ -28,6 +28,7 @@ const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, kitchenSinkSpec, appUniqueName } = require('./helpers/lifecycle-harness.js');
 const { main } = require('../download-model-app.js');
 const { byIdOrder } = require('./helpers/app-read-replay.js');
+const { olderCase } = require('./helpers/older-read-golden.js');
 const OLDER = require('./golden/older-read/download-retry-parity.json');
 
 const roots = [];
@@ -141,12 +142,8 @@ async function download(scenario) {
     sleeps,
   };
 }
-// The older read's run of one scenario, as recorded; the header says which route recorded it.
-const older = (name) => {
-  assert.equal(OLDER.source.route, 'older');
-  assert.ok(OLDER.cases[name], name);
-  return OLDER.cases[name];
-};
+// The older read's run of one scenario, as recorded (the output folder's separator this platform's: helpers/older-read-golden.js).
+const older = (name) => olderCase(OLDER, name);
 
 for (const [name, scenario] of Object.entries(SCENARIOS)) {
   test(`${name}: the command line sends, waits and ends as the older read did`, async () => {

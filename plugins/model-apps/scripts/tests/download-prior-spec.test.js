@@ -413,7 +413,14 @@ test('an earlier spec that is not JSON: the older read\'s warnings, in the same 
   assert.deepEqual(was.results, [true]);
   assert.equal(was.specAsWithNoEarlierSpec, true);
   assert.equal(seen['not-json'].lines.filter((l) => /options could not be read/.test(l)).length, 2, seen['not-json'].lines.join('\n'));
-  assert.deepEqual(seen['not-json'].lines, was.warnings);
+  // The reason in the options warning is JSON.parse's own message, which is the runtime's (V8's) wording, not the read's: the golden
+  // holds Node 22's, and Node 20 words the same refusal without "(line 1 column 2)". So that part of the expectation is what this
+  // runtime's JSON.parse says of the same text; every other word stays as recorded.
+  const RECORDED_PARSE_WORDS = "Expected property name or '}' in JSON at position 1 (line 1 column 2)";
+  let parseWords = null;
+  try { JSON.parse('{not json'); } catch (error) { parseWords = error.message; }
+  assert.equal(was.warnings.filter((l) => l.includes(`(${RECORDED_PARSE_WORDS})`)).length, 2, was.warnings.join('\n'));
+  assert.deepEqual(seen['not-json'].lines, was.warnings.map((l) => l.split(`(${RECORDED_PARSE_WORDS})`).join(`(${parseWords})`)));
   assert.deepEqual(seen.none.lines, []);
   assert.equal(seen['not-json'].spec, seen.none.spec);
 });
