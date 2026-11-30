@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 
 // The workflow family's port, made by its production maker over what the root hands it: `effect(record, work)` opens the build
 // run's workflow effect for that record beneath the lease's own view and hands `work` a child that is exactly the two ways a workflow

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=golden
 // The characterization of the archive reader: what each archive of tests/helpers/archive-corpus.js inflates to (its length and
 // SHA-256), or the words it is refused with, recorded in golden/zip-read-corpus.json from scripts/lib/zip-read.js as it was
 // before inflating went through a codec. A reader that answers any archive differently fails here.

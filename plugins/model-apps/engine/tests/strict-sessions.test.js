@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=root kind=behaviour
 // Strict check (b) for an operation's SDK sessions: the bundled session root (engine/gates/session-root.js) opens a read
 // session over the REAL vendored SDK core and the run's own transport (transport/run-transport.js, over the real HTTP client),
 // the operation reads through the read-only facade it is handed, tries what it must not, and the root closes everything — with

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=gates layer=root kind=transition
 // Pairs of the dispatch facets (engine/gates/dispatch-facets.js): every scenario runs once on the ambient route the CLI
 // uses today (the publication barrier's gate over the attempt send observer, scoped by AsyncLocalStorage) and once on the
 // explicit gate run, bundled and run in a strict realm (helpers/gate-pairs-dispatch.js), and the two traces — every note

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=root kind=behaviour
 // The per-operation seam of a protected configuration port (configuration-protected-sets.js protectedOperationSeam): a build
 // root's driver runs the port's own create or exact edit with the operation's opener, which runs that operation's PRIMARY
 // push set and hands its entry one grant. Only the primary set opens through it, once; the solution membership an edit

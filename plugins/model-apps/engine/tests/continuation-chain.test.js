@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // engine/transport/continuation-chain.js, through the checked transport a read-only session sends by: a continuation link is
 // followed only as the next page of the chain whose page issued it, once, in the LOGICAL CALL that read it. A request's logical call
 // is its scope's `readCall` token (here `callScope()`, a frozen token of its own, as the session root's calls stamp it). Each case

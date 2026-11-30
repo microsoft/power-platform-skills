@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=root kind=behaviour
 // EVERY REFUSAL OF THE ENGINE FAULTS THE SESSION — A THEME READ SCOPE'S TOO. A theme capture keeps a latch of its own (it serves the
 // capture's verdict: engine/gates/theme-reads.js); it is no substitute for the session's fault (engine/gates/session-fault.js). So a
 // request the engine refuses inside a theme read scope, even one the SDK or the feature code catches and swallows, ends the read as a

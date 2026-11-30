@@ -15,10 +15,6 @@ const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.j
 
 const scriptsDir = path.join(__dirname, '..');
 const SOURCE = "import * as React from 'react';\nexport default function Page() { return <div>Hello</div>; }\n";
-// The throttle the page writes below meet is the service protection limit's own 429 (engine/transport/answer-evidence.js SERVICE_PROTECTION_CODES): a refusal to START the
-// request, the one write answer an SDK with typed outcomes still sends again after its Retry-After. Any other 429 a write gets is sent once there, so a bare one would
-// test that rule instead of the budget's wiring; the vendored bundle waits out either.
-const SERVICE_PROTECTION = { error: { code: '0x80072322', message: 'Number of requests exceeded the limit of 6000 over time window of 300 seconds.' } };
 const isBudget = (value) => ['fits', 'spend', 'announce', 'decline', 'declined', 'note'].every((name) => typeof (value && value[name]) === 'function');
 
 // ── The page backend ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -57,7 +53,7 @@ test('a client that is injected is the caller\'s own: the backend does not make 
 test('a page write that is given no budget spends the one its backend was handed — the client\'s waits and the write\'s resends are one budget — and one it is given wins', async () => {
   const throttledFirst = () => {
     const server = new FakeGenPageServer();
-    server.failBatch = (n) => (n === 1 ? { status: 429, headers: { 'retry-after': '9' }, body: SERVICE_PROTECTION } : undefined);
+    server.failBatch = (n) => (n === 1 ? { status: 429, headers: { 'retry-after': '9' } } : undefined);
     return server;
   };
   const backend = (server, deps, slept) => makeGenpageSdk(INSTANCE, { httpClient: server.http(), sleep: async (ms) => { slept.push(ms); }, random: () => 0, ...deps });
@@ -83,7 +79,7 @@ test('a page write that is given no budget spends the one its backend was handed
   // Handed nothing: a budget of its own for each write, so two writes that are throttled for 200 s each both fit, as they always did.
   const slept3 = [];
   const server = new FakeGenPageServer();
-  server.failBatch = (n) => (n === 1 || n === 3 ? { status: 429, headers: { 'retry-after': '200' }, body: SERVICE_PROTECTION } : undefined);
+  server.failBatch = (n) => (n === 1 || n === 3 ? { status: 429, headers: { 'retry-after': '200' } } : undefined);
   const plain = backend(server, {}, slept3);
   try {
     await plain.create({ name: 'First', source: SOURCE, prompt: 'p', agentMessage: 'r' });
@@ -94,7 +90,7 @@ test('a page write that is given no budget spends the one its backend was handed
 
 test('a budget that is not one is no budget — the backend\'s write makes one of its own, and its client is given none', async () => {
   const server = new FakeGenPageServer();
-  server.failBatch = (n) => (n === 1 ? { status: 429, headers: { 'retry-after': '9' }, body: SERVICE_PROTECTION } : undefined);
+  server.failBatch = (n) => (n === 1 ? { status: 429, headers: { 'retry-after': '9' } } : undefined);
   const slept = [];
   const seen = [];
   const genpage = makeGenpageSdk(INSTANCE, { createHttpClient: (env, options) => { seen.push(options); return server.http(); }, throttle: { fits: true }, sleep: async (ms) => { slept.push(ms); }, random: () => 0 });

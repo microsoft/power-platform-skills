@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=root kind=behaviour
 // PROBES of the write root as it is today (engine/gates/write-root.js), with the real v1-compatible SDK
 // (scripts/lib/sdk-bundle.js `createMakerSdk`) over the evidenced Node port and a loopback server: which ways of handing the SDK a
 // root's client construct, which of them send under the root's tickets — through the gate, each attempt naming its logical send

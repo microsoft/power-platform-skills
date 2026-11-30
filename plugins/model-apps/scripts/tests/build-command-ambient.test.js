@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=pin
 // Run build-setup.test.js (client workflow gate and retry barrier identities) and app-build-lease.test.js alongside these captures when rethreading the command.
 
 const assert = require('node:assert/strict');

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=entry kind=guard
 // The teardown command line's argument errors, exactly: for no arguments, --help, an unknown or mistyped flag, a value-taking flag
 // without its value, and a missing --env or spec, the process prints the same bytes on the same stream and exits 1, before it reads
 // any file (the spec named here does not exist). The usage text is written out in full below, so a change of one character in it, a

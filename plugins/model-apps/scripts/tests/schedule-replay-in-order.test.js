@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=recorded kind=golden
 // SCHEDULE REPLAY, IN ORDER (EAGER — A DIAGNOSTIC): the whole lifecycle (helpers/lifecycle-harness.js, the real vendored SDK over the
 // stateful fake Dataverse) replayed under the completion controller (helpers/schedule-replay.js), every request answered as soon as it
 // is asked, as the lifecycle trail test runs it. Each phase must give its recorded merged trace — every request, answer, file write,

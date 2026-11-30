@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=entry kind=guard
 // The build route's three lazy entry edges, held two ways. The engine build host (scripts/host/engine-build-host.js) is loaded only by
 // the `engine` callback the build command hands buildHostOf, and the root's production parts and the build root only by the host's
 // own `make`; nothing reads an environment variable or any other knob to choose the route.

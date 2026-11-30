@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=golden
 // The DEFAULT path of lib/temp-workspace.js — what every production caller reaches: no options, `{ mkdtempSync }` (undefined in production) or
 // `{ lent: true }` — pinned as the module behaved before strict allocation was added to it. Strict allocation and its sweep of what a strict maker leaves
 // are opt-in and reached by no production caller; this test is what shows that adding them changed nothing a caller of the default path can observe.

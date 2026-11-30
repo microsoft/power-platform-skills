@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=gates layer=unit kind=behaviour
 // Who holds a call's claim, and what the gate owns of a request, on the composed path: a gate run (engine/gates/gate-run.js)
 // with its views, its fenced HTTP client (engine/transport/http-client.js) and a composed read policy
 // (engine/transport/send-hooks.js composeAdmission), loaded normally and inside a bare V8 context.

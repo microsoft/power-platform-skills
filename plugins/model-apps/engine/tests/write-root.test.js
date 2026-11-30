@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=gates layer=root kind=behaviour
 // The write root's connections (engine/gates/write-root.js, engine/gates/roles.js): one run transport and one gate run per
 // operation, a connection per client role made with that role's audience, methods and send-once rule over the operation's own
 // workflow effect store — never the no-effect store a read session is screened against — and the end order that drains every

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // What the run withheld, as the engine build root hands it back: on the engine route the record of withheld publication scopes
 // stays in the run's publication barrier, which the root never hands out. The root answers `withheld()` instead: a frozen,
 // data-only snapshot taken when the run ends (on success, on a halt and on a failed end alike), each item as the barrier reports it

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=root kind=behaviour
 // What a teardown delete that did not go through means, and where it stops the teardown: the outcome classes of a conditional
 // (`guarded`) delete and the stop rule (engine/teardown/delete-outcomes.js) — a protected or unresolved row this teardown owns ends the
 // run at the step that met it, nothing about it is persisted, and a re-run reads it again — as the runner applies them

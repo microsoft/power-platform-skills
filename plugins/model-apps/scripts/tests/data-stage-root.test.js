@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The data stage of the build command (`build-model-app.js --apply --stage data`: the solution, data-model and sample-data
 // phases) through the real entry, main, with the SDK, the socket gates and the failure handler it wires itself — not a driver that
 // hands the engine prepared SDKs or a client. helpers/reach-cli.js runEntry replaces only what reaches outside the process: the

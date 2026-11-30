@@ -73,7 +73,6 @@ const CAUSES = Object.freeze({
   'step-failed': { outcome: 'unresolved', words: 'its step failed before every row of it was settled, so whether its rows are still there is unknown' },
   'order-unsafe': { outcome: 'unresolved', words: 'a table planned before it would remove its rows with the table before its conditional delete could check them' },
   'ambiguous': { outcome: 'unresolved', words: 'the answer to its delete is neither a deletion nor a refusal this teardown can read' },
-  'write-unrecorded': { outcome: 'unresolved', words: 'a write to it may stand that the workspace did not record (its answer was lost, or it was saved and not recorded), so it must be fetched again and reviewed' },
   'managed-or-foreign': { outcome: 'foreign', words: 'it is managed, or does not carry this tooling\'s marker' },
   'managed': { outcome: 'foreign', words: 'it is managed' },
   'no-marker': { outcome: 'foreign', words: 'it does not carry this tooling\'s marker' },

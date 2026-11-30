@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=unit kind=guard
 // THE PATH TO THE PORT, derived from source: from a gated session's request, through the gate's decision of a gated session's request to the port's `send`, every
 // call and await on the way (helpers/hand-off-points.js `pointsIn`), so an edit that puts outside code, an await or a second
 // sender between the last check and the port fails here — whatever the behaviour tests happen to drive. The path:

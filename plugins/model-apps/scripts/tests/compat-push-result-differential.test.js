@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=transition
 // THE PUSH RESULT ADAPTER, OVER BOTH REAL BUNDLES (engine/compat/push-result.js).
 //
 // The same scripted service answers and local faults are given to two real SDK bundles behind the compat entry: today's vendored
@@ -153,8 +153,7 @@ for (const [label, answer, sends, todayRetry] of [
     await editViews(sdk, [A]);
     const outcome = await H.settled(sdk.pushArtifact('view', A));
     const got = thrown(outcome);
-    // A typed SDK's write is sent once by the client (engine/transport/typed-write-once.js); the 429 here asks for no wait.
-    assert.equal(patchesOf(org, A), which === 'today' ? sends : 1, 'the write went on the wire as often as the plugin\u2019s client sends it');
+    assert.equal(patchesOf(org, A), sends, 'the write went on the wire as often as the plugin\u2019s client re-sends it, on both');
     if (which === 'today') {
       assert.equal(got.code, 'CONNECTION_ERROR');
       // Pinned as today answers it: a lost or 5xx/429 answer is run again by the build, which re-sends a write that may have landed.

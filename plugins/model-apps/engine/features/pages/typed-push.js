@@ -14,7 +14,6 @@
 //              send wrote nothing, so a create stops on it as on any refusal, instead of reading and sending it again.
 const pushFacts = require('../../support/push-facts.js');
 const { genpageError } = require('./content.js');
-const { isServiceProtectionRefusal } = require('../../transport/answer-evidence.js');
 
 const messageOf = (error) => String((error && error.message) || error);
 
@@ -46,25 +45,4 @@ function finalPushError(error, what, id, doing) {
   return genpageError(`${what}: ${why}.`, { code: error && error.code, cause: error, outcome: 'unknown', pageId: id });
 }
 
-/**
- * The answer beneath a page write the SDK typed unknown when that answer was the service protection limits declining to START the
- * change set, else `thrown` as it came. Dataverse answers a request it will not start, for its number of requests, execution time or
- * concurrency, HTTP 429 with one of three codes (answer-evidence.js SERVICE_PROTECTION_CODES) and a `Retry-After`, and documents that
- * nothing of it ran (https://learn.microsoft.com/power-apps/developer/data-platform/api-limits#retry-operations). An SDK that answers
- * typed outcomes says every 429 is an unknown outcome; such a 429 at the page's one `$batch`, with no committed effect in the facts,
- * is handed back as the client's own ConnectionError
- *   { code: 'CONNECTION_ERROR', statusCode: 429, url: '<org>/api/data/v9.0/$batch', cause: { error: { code: '0x80072322', … } } }
- * so the backend waits it out and sends it again exactly as it does on the vendored bundle (genpage-sdk.js pushThroughThrottle). Any
- * other 429 (the customization lock's 0x80071151, none at all), one that asked for no wait (`asked`, the push's `Retry-After` in ms as
- * watchThrottles heard it: the documented refusal always carries one, so without it nothing proves the change set did not start) and
- * every other answer stays final: it is sent once.
- */
-function refusedToStart(thrown, asked) {
-  const facts = pushFacts.pushFactsOf(thrown);
-  if (!(asked > 0) || !facts || facts.outcome !== 'unknown' || pushFacts.committedEffects(facts).length) return thrown;
-  const answer = pushFacts.answerBeneath(thrown);
-  if (answer === thrown || answer.code !== 'CONNECTION_ERROR' || answer.statusCode !== 429 || !/\/\$batch$/.test(String(answer.url))) return thrown;
-  return isServiceProtectionRefusal({ statusCode: 429, body: answer.cause }) ? answer : thrown;
-}
-
-module.exports = { typedPushMark, finalPushError, refusedToStart };
+module.exports = { typedPushMark, finalPushError };

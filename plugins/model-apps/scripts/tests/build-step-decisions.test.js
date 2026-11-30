@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=pin
 // When runSdkBuildPhases makes its decisions and its state, pinned by what an SDK double sees. Every selection decision of a step is made
 // where it always was: as the step is reached, after the step before it has finished, so a caller that changes its phase list while the
 // build runs sees each later decision made on the list as it is then. A statement that reads an option, the spec or an earlier phase's

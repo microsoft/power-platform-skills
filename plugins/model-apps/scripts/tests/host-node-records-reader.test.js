@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // The Node host's READ-ONLY records port (scripts/host/node/records-reader.js): the folder is looked at lazily and never made; a
 // folder positively missing reads as no records for that observation only; a folder that is there is bound, and once bound, its
 // replacement or removal is refused rather than read as empty; a link, a junction or a file in its place is refused; and the port

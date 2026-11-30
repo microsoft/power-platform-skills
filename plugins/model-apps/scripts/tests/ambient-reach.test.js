@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=entry kind=pin
 // Which operation reaches which ambient gate store today, measured (helpers/als-census.js) and pinned.
 //
 // Seven stores in scripts/lib still carry a gate's context through AsyncLocalStorage: C configuration-transport.js,

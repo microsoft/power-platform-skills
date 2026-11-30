@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // Declared-dashboard work is handed its SELECTED workspace's facet, never the dispatch's child. For a selection of a dashboard
 // workspace scope, the publication's permit and receipt call `work(facet)` with exactly one argument: a fresh frozen
 // {fetchArtifact, publishArtifact} (permit) or {pushArtifact} (receipt), each taking exactly ('dashboard', row) for the one row

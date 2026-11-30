@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // The plan host's own refusals (host/build-plan-host.js), driven through `planBuildHost.make` as the build command calls it
 // (build-model-app.js runBuildCommand: the invocation's real engine entry pair, lib/sdk-build-entry.js), over an in-memory socket
 // (helpers/in-memory-https.js) handed in place of the process socket. What is replaced is only what a maker's machine supplies — the

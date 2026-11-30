@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The build root's bootstrap: what `make` does with the build command's own memoised bootstrap reads (its WhoAmI, and the organization's
 // provisioned languages).
 //

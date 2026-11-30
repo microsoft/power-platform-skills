@@ -115,15 +115,6 @@ test('a repair push that throws is incomplete', async () => {
   assert.match(result.error.message, /repair push failed: NETWORK/);
 });
 
-test('a repair push answered final BY VALUE (a partial the workspace did not record) throws that final error, as a thrown one does', async () => {
-  const fake = double({ members: [] });
-  const error = Object.defineProperty(Object.assign(new Error('later step failed'), { code: 'PUSH_SAVED_NOT_RECORDED' }), 'pushFacts', { value: Object.freeze({ type: 'app', id: APP, outcome: 'partial', resend: 'never' }) });
-  await assert.rejects(
-    reconcileUnconfirmedPin({ provision: fake.provision, appId: APP, intent: intent(), pushed: lostPin(), push: async () => ({ saved: false, error }) }),
-    (thrown) => thrown === error,
-  );
-});
-
 test('pinIntentOf: tables and dashboards from the navigation, ids normalised, no header or navigation kept', () => {
   const artifact = {
     name: 'Membership', description: 'kept out',

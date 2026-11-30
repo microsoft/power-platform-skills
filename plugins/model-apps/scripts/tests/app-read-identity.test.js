@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=root kind=behaviour
 // The app the registered app.read publishes is ONE app. The id the request resolves to is the authority; the unique name first read
 // for that id (the published lookup, or the saved layer for a draft whose published lookup has no row) is bound with it, and any later
 // reply naming another unique name for the same id refuses the read (APP_IDENTITY_CHANGED) before anything of that other name is

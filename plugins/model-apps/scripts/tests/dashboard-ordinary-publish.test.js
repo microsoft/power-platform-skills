@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // A plain dashboard's publish on the engine route (lib/dashboard-plain-publication.js, handed `ordinary`): an ORDINARY publish, needing
 // no store. The plain record registers it with the root for its exact dashboard id and its own hold token, then sends the one
 // PublishXml under that selection's permit, on the run's own publication barrier, through the connection the permit's scope hands

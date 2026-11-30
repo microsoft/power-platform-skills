@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // Which selections a lease's publication answers. A selection is an opaque key the trusted workspace code mints; the lease's
 // publication answers it only once that code has REGISTERED it, through a workspace coordinator the lease opened for one purpose,
 // operation and base: the base's own SDK first (the source workspace), then at most one workspace made from it (the isolated

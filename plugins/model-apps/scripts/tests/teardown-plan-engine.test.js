@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=unit kind=transition
 // The REGISTERED app.teardown.plan held to the command line's own plan, case by case.
 //
 // Each case of the plan's differential oracle (helpers/teardown-plan-oracle.js, its goldens recorded from the command line before any

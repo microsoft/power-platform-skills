@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // Safe answers are assembled from each operation's declared result schema (engine/result-schema.js). This test plants a distinct
 // marker in every DIAGNOSTIC source the producers have — what a service, the SDK, a reader, a port or an exception said — and asserts
 // that no marker reaches the serialized safe envelope, while the authored parts of the answer stay. It runs the real producers where

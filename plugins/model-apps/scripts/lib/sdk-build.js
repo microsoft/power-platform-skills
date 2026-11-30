@@ -16,7 +16,7 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { sha256 } = require('./hash.js');
 const { resolveAppSource } = require('./app-source-path.js');
-const { readPageOwnership, recordPageCreation, recordPagePending, recordPageVerdict, readPendingCreations, completePendingCreations, creationIds } = require('./page-ownership-records.js');
+const { readPageOwnership, recordPageCreation, recordPagePending, readPendingCreations, completePendingCreations, creationIds } = require('./page-ownership-records.js');
 const { readPublishedPages, writePublishedPages, sameFileVersions } = require('./page-publish-records.js');
 const { leftOnDiskWarning } = require('../../engine/support/left-on-disk.js');
 const { authorizeFlag } = require('./cli-failure.js');
@@ -157,7 +157,7 @@ const { createAppPublication, noteAppPublishLock } = require('./app-publication-
 const { appWriteTables, appPushTables, preAppTables, publishTablesXml, readSavedNotPublished, describeSavedNotPublished, readAppFormChartTables, describePreAppRefusal, describeUnreadAppComponents } = require('./table-publish.js');
 const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
 const { uniqueKeys } = require('../../engine/support/unique-keys.js');
-const { neverResend } = require('../../engine/support/push-facts.js'); const { enrichTableDefaultViews } = require('../../engine/features/views/default-view-enrich-step.js'); const { typedOutcomesOf } = require('../../engine/compat/push-result.js');
+const { unsettledEnrichmentOf } = require('../../engine/support/push-facts.js');
 const { createSolutionMembership, ensureSolutionComponent } = require('../../engine/features/solution/membership.js');
 const { readPageComponentType, pageComponent } = require('../../engine/features/pages/solution.js');
 const { openUnconfirmedWebResources } = require('./web-resource-records.js');
@@ -3181,7 +3181,7 @@ async function assignFieldSecurityProfiles({ runner, spec, provision, ids }) {
 
 const protectedHookups = new WeakMap(); // the protected configuration hookup of each gate (one per invocation), kept across whole-build retries
 async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
-  const callInputs = createCallInputs(spec, opts, bound, owed.barrier);
+  const callInputs = createCallInputs(spec, opts, bound);
   const { sdk, apply, sampleData, publish, emit, provision, phases, has, concurrency } = callInputs;
   const plan = planFor(spec, { sampleData, publish, phases });
 
@@ -6542,7 +6542,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
       await createInPlace(id, meta && meta.specForm);
       await addSubgrids(id, def, null);
     } else id = (viewCreates.kept(def) || viewCreates.drafted(def, await provision.createArtifact(type, def))).id;
-    let pushed; try { pushed = await viewCreates.push(def, () => provision.pushArtifact(type, id, type === 'view' ? { recoverLostView: 'adoptExact' } : undefined), { type, id, name: def.name }); } catch (error) { if (def.entityLogicalName && neverResend(error)) owed.barrier.block(def.entityLogicalName, `${type} ${def.name} (${error.code}: its create may stand and is not sent again — read it back and review it before its table is published)`); throw viewCreates.lost(def, error, { type, id, name: def.name }); } pushed = requireSuccessfulPush(pushed, `${type} ${def.name}`, opts.warn, { ownCreate: true }); // awaited here, unwrapped, so a healthy push costs no promise turn and the build's writes keep their recorded order; a view this run's SDK just drafted may be adopted by one read of its id when the create's answer was lost — never re-sent; a form is not (it stops with its id); an answer that says nothing of whether the create ran (502/503/504, a timeout) stops it too, never run again under a new id, and a stopped view's id is kept for the maker's rerun
+    let pushed; try { pushed = await viewCreates.push(def, () => provision.pushArtifact(type, id, type === 'view' ? { recoverLostView: 'adoptExact' } : undefined), { type, id, name: def.name }); } catch (error) { throw viewCreates.lost(def, error, { type, id, name: def.name }); } pushed = requireSuccessfulPush(pushed, `${type} ${def.name}`, opts.warn, { ownCreate: true }); // awaited here, unwrapped, so a healthy push costs no promise turn and the build's writes keep their recorded order; a view this run's SDK just drafted may be adopted by one read of its id when the create's answer was lost — never re-sent; a form is not (it stops with its id); an answer that says nothing of whether the create ran (502/503/504, a timeout) stops it too, never run again under a new id, and a stopped view's id is kept for the maker's rerun
     noteSaved(def.entityLogicalName, `${type} ${def.name}`);
     await provision.addSolutionComponent({ componentId: pushed.id, componentType: COMPONENT_TYPE[type], solutionUniqueName: sol.uniqueName });
     return pushed.id;
@@ -7020,14 +7020,14 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
  * @property {number} concurrency how many artifacts a phase sends at once
  */
 /** @returns {CallInputs} and `bound`, only when the engine root carries it (its sealer's private record): never on today's route */
-function createCallInputs(spec, opts, bound, barrier) {
+function createCallInputs(spec, opts, bound) {
   const { sdk, apply = false, sampleData = false, publish = false } = opts;
   const emit = opts.emit || (() => undefined);
   // Header-less client for solution lifecycle + artifact pushes (Dataverse rejects the
   // MSCRM.SolutionUniqueName header on createSolution and on savedquery/systemform/appmodule
   // creates); metadata + records keep the header-ful `sdk`. Reads (find*/fetch*) ignore the
-  // header, so either client works for discovery. A typed SDK's pushes are read at one choke point: a final outcome vetoes the run (final-outcome-veto.js); its barrier first takes the workspace's default-view holds (default-view-holds.js).
-  const provision = ((given) => (typedOutcomesOf(given) ? require('./final-outcome-veto.js').vetoFinalPushes(given, barrier && require('./default-view-holds.js').holdPersistedDefaultViews(barrier, { workspaceDir: applyWorkspaceOf(opts), environment: opts.env })) : given))(opts.provisionSdk || sdk);
+  // header, so either client works for discovery.
+  const provision = opts.provisionSdk || sdk;
   const phases = opts.phases || PHASES;
   const has = (p) => phases.includes(p);
   const concurrency = opts.concurrency || 4;
@@ -7571,11 +7571,47 @@ async function defaultViewEnrichmentPhase(callInputs, attemptState) {
       // and replaces it on the next fetch — a resend of such a copy would be refused however long the build waited.
       const createdHere = createdTables.has(logical);
       const marked = (err) => { const stopped = defaultViewStop(err, logical); return createdHere ? markFreshTable(stopped, logical) : stopped; };
-      // The SDK call, how its answer is read and who publishes it: engine/features/views/default-view-enrich-step.js (typed SDK: always deferred and inspected).
-      await runner.run('views', `enrich default views for ${logical}`, () => enrichTableDefaultViews(provision, logical, cols, {
-        authorViewIds, barrier: owed.barrier, defer: deferDefaultViewPublish, recordOwed, marked, requireSuccessfulPush, typed: typedOutcomesOf(provision), holds: typedOutcomesOf(provision) ? require('./default-view-holds.js').defaultViewHolds({ workspaceDir: applyWorkspaceOf(callInputs.opts), environment: callInputs.opts.env, apply: callInputs.apply }) : null, publishOne: (type, id, label) => tablePublication.one(type, id, logical, label, { observed: 'sdk-views-phase' }),
-        managed: isRouted(logical) ? () => tablePublication.managed([logical], { phase: 'views', path: `default views of ${logical}`, observed: 'managed-views-phase' }) : null,
-      }));
+      const viewSdk = provision;
+      // A view the record (or the receipt on its error) cannot vouch for — the newer SDK's "reconciliation required", or a write that may
+      // stand unconfirmed — withholds the WHOLE table's publish for the invocation (the barrier outlives this attempt, so a retry and the
+      // settle after a halt withhold it too) until the view is fetched again and reviewed; its save stays saved and the run incomplete.
+      // A record without the facts (the vendored bundle) names none, and the table is owed exactly as before.
+      const owe = (record) => {
+        const ids = unsettledEnrichmentOf(record);
+        if (ids.length) owed.barrier.block(logical, `the default-view enrichment of ${logical} (view ${ids.join(', ')} may hold a write the workspace did not record — fetch it with overwrite and review it)`);
+        recordOwed(logical, record);
+      };
+      await runner.run('views', `enrich default views for ${logical}`, async () => {
+        if (!deferDefaultViewPublish) {
+          const held = !owed.barrier.allow(logical, `default views of ${logical}`);
+          const enrichOpts = held ? { excludeViewIds: authorViewIds, publish: false } : { excludeViewIds: authorViewIds };
+          let updated;
+          try {
+            ({ updated } = await viewSdk.enrichDefaultViews(logical, cols, enrichOpts));
+          } catch (err) {
+            throw marked(err);
+          }
+          // A routed table is held above; the managed publisher publishes it in place of the SDK.
+          if (isRouted(logical)) await tablePublication.managed([logical], { phase: 'views', path: `default views of ${logical}`, observed: 'managed-views-phase' });
+          return updated;
+        }
+        try {
+          const record = await viewSdk.enrichDefaultViews(logical, cols, { excludeViewIds: authorViewIds, publish: false });
+          owe(record);
+          // A view whose push was REFUSED — the SDK answers a concurrent edit's 412 by value, not with a
+          // throw — saved nothing, so it fails the step as any other refused push does, rather than leave
+          // the table looking enriched. That is also what lets the CLI treat a completed publish phase as
+          // paying an earlier attempt's debt (`owedPaid`): every attempt that gets past this step has saved
+          // each table's default views again, so it owes, and publishes, the same tables. Without --publish
+          // the SDK publishes the enrichment itself and reports no per-view results, so a refusal there
+          // stays as silent as it always was.
+          for (const pushed of record.results || []) requireSuccessfulPush(pushed, `default view ${pushed && pushed.id} of ${logical}`);
+          return record.updated;
+        } catch (err) {
+          owe(partialEnrichment(err));
+          throw marked(err);
+        }
+      });
     }
   }
 }
@@ -9751,7 +9787,7 @@ async function pagesPhase(callInputs, attemptState) {
       // could land, so it is consumed; an outcome that is not known keeps it. No workspace, no record (recordCreate says so).
       const createPage = async (p, fields) => {
         const key = keyOf(p);
-        let sentUnder = null, sentWhat = null;
+        let sentUnder = null;
         try {
           return await genpage.create({
             ...fields,
@@ -9762,7 +9798,7 @@ async function pagesPhase(callInputs, attemptState) {
             ...(opts.throttle ? { throttle: opts.throttle } : {}),
             ...(resumeIds.has(key) ? { pageId: resumeIds.get(key), sentBefore: resumeSent.get(key) } : {}),
             beforeSend: async (id, sent) => {
-              sentUnder = id; sentWhat = sent;
+              sentUnder = id;
               if (opts.workspaceDir) recordPagePending(opts.workspaceDir, appUnique, key, id, sent.name, opts.env, sent.sourceSha256);
             },
           });
@@ -9773,7 +9809,7 @@ async function pagesPhase(callInputs, attemptState) {
           if (sentUnder && opts.workspaceDir && e && e.outcome === 'nothing' && !resumeIds.has(key)) {
             try { completePendingCreations(opts.workspaceDir, appUnique, [sentUnder], opts.env); } catch { /* the record of a create that wrote nothing: the next build resumes it, or keeps it while the key is bound to another page — not a reason to halt */ }
           }
-          if (sentUnder && opts.workspaceDir) { try { recordPageVerdict(opts.workspaceDir, appUnique, key, sentUnder, sentWhat, opts.env, e); } catch (w) { if (typeof opts.warn === 'function') opts.warn(`page "${key}": its create (${sentUnder}) must not be sent again, but its pending record could not say so (${w.message}); review page ${sentUnder} before building again`); } } throw e; // a final answer is kept in the record, so no later build sends it again (recordPageVerdict)
+          throw e;
         }
       };
       const implemented = [];

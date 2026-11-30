@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=gates layer=unit kind=behaviour
 
 // A 412 to a business rule's or process flow's conditional workflow write, on the ambient route (the command line's
 // clients, lib/workflow-effect-context.js): the gate notes it for the dispatch it answers. A 412 that comes back after the

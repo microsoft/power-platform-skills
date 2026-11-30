@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The production `connections` part (scripts/host/engine-build-parts.js) composed into a build root: the connection read the
 // command makes before a build, through the root and inside a pre-build lease's task. Pinned here:
 //   - over a Public-cloud org the SDK answers through the root: the org read with the Dataverse credential, the Power Apps reads

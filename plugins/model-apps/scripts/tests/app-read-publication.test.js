@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=root kind=behaviour
 // A SUCCESSFUL app.read SAYS WHAT ITS PUBLICATION DID FROM THE INVOCATION'S OWN EVIDENCE. The publication the run's staging view
 // opened is evidence the invocation owns (engine/native-views.js `published()`); a failure is already settled with it. A success is
 // held to the same evidence: an operation that answers a `publication` other than what the commit did — `none` after an

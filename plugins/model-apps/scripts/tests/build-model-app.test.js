@@ -570,29 +570,6 @@ test('transient auto-retry: a view rejected for a lookup the build just created 
   assert.ok(calls.some((c) => c[0] === 'createSolution'), 'the build ran');
 });
 
-test('transient auto-retry: an attempt that noted a final push outcome is never run again, even when the error it reports is transient', async () => {
-  // A sibling's write whose outcome is final (lib/final-outcome-veto.js notes it on the invocation's barrier) vetoes the run:
-  // running the attempt again would send that write again, whichever error the limiter reported.
-  const { noteFinalOutcome } = require('../../engine/support/push-facts.js');
-  const publicationBarrier = require('../lib/publication-barrier.js').createPublicationBarrier();
-  const { sdk } = mockSdk();
-  const sent = [];
-  const push = sdk.pushArtifact;
-  sdk.pushArtifact = async (type, ...rest) => {
-    if (type !== 'view') return push(type, ...rest);
-    sent.push(rest[0]);
-    noteFinalOutcome(publicationBarrier, { type: 'form', id: '00000000-0000-4000-8000-000000000001', code: 'PUSH_OUTCOME_UNKNOWN', scope: null });
-    throw lagAnswer(LAG_WORDS);
-  };
-  const events = [];
-  const journal = { path: 'x', record: (e) => events.push(e), close: () => {} };
-  await assert.rejects(buildModelApp(desk, { apply: true, env: 'https://x', retryDelayMs: 0 }, { sdk, journal, publicationBarrier }));
-  // The views of one attempt are pushed side by side; no view is pushed twice, as a second attempt would.
-  assert.ok(sent.length > 0);
-  assert.strictEqual(new Set(sent).size, sent.length, 'each view sent once: one attempt');
-  assert.ok(!events.some((e) => e.status === 'retry'), 'no retry');
-});
-
 test('transient auto-retry: a view rejected for a column the spec never declared halts at once', async () => {
   const { sdk } = mockSdk();
   const push = sdk.pushArtifact;

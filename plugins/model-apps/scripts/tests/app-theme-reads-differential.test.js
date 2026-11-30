@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=transition
 // The ambient theme read guard after its rules moved to engine/gates/theme-read.js, against the guard as it was before
 // (fixtures/app-theme-reads.base.js, a frozen copy): each case runs both over the same fake client and requires the same
 // ordered sends (URL, options, body), the same answers, the same failures (name, code, message, marker, own fields, the

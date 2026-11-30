@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=entry kind=behaviour
 // Which build route a run takes when it names no host: host/build-host-select.js chooses from the invocation alone, at the entrance of
 // runBuildCommand (build-model-app.js). An apply without a push preview runs on the engine host; a plan and a preview on the plan host (a
 // read-only session of the engine's transport, host/build-plan-host.js); an apply asking for a push preview, which the command line cannot

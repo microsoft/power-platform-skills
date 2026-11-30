@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // Two stable creates (declared views and charts, createIdentity "stable-v1") on one build.
 //
 // Today's route (no build root): the views and charts phases fan their artifacts out at the build's default concurrency, and

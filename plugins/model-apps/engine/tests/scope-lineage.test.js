@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=gates layer=unit kind=behaviour
 // The binding the explicit write gates are built on (engine/context/scope-lineage.js) and the one join of a send's marks
 // (engine/context/mark-join.js), loaded normally and inside a bare V8 context.
 

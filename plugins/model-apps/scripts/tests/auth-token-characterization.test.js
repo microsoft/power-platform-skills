@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=pin
 // What the token path does TODAY, in a process per step — pinned before the one-process dispatcher was given a token cache of its own
 // (engine/tokens.js, lib/engine-node-tokens.js), so a change to either is a deliberate one:
 //   - lib/dataverse-auth.js readAzToken starts `az account get-access-token … --query accessToken -o tsv`: it asks for the token alone,

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // The lane that serializes an engine build's stable creates (lib/stable-create-lane.js), on its own: FIFO with one holder, the work
 // called only when it reaches the head, the first failure kept and every item queued before it refused unstarted, no retry, and two
 // lanes independent. The real build's use of it is pinned in build-root-stable-siblings.test.js.

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // The standalone commands' read session (host/standalone-read.js): verify-model-app.js and create-connection-reference.js make their
 // one HTTP client through it, from the client factory and transport the entry itself required. The module requires nothing, so a
 // factory or transport stubbed at the entry (standalone-command-setup.test.js) is the one used, and the entries name no old route.

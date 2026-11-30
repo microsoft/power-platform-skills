@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=unit kind=behaviour
 // The download in two parts. readModelApp makes every remote read and all the assembly, and answers the data with the warnings in the order
 // they arose. What it needs of the host it is handed: the prior-data readers (`prior`), which it calls where the download always read the
 // earlier app-spec.json — the page keys once the app, its sitemap, theme, manifest and pages have been checked, the authored options only in

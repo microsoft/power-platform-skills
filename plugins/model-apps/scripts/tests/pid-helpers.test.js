@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=unit kind=behaviour
 // The test helpers that stand between a dead process and a test of what it left (helpers/pid-gone.js, helpers/kill-target-client.js deadPid):
 // they check the test's premise and never run the code under test twice, and every wait they do ends.
 const { test } = require('node:test');

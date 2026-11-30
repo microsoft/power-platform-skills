@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=recorded kind=golden
 // One verdict per URL, whatever conformant parser the host has. engine/tests/fixtures/url-verdicts.corpus.json records the App Spec
 // contract's verdict on every absolute input of the facts corpus (engine/support/url-facts.corpus.json); each answer the facts
 // corpus licenses for an input — the one recorded answer, or each of an unsettled input's — must give that verdict, through the

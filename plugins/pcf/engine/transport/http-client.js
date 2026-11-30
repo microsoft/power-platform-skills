@@ -28,7 +28,7 @@ const { takeUrlAnswer } = require('../ports/url.js');
 const { withRequestScope } = require('../context/request-scope.js');
 // The decisions a caller may inject (send-once, the workflow effect gate, the explicit admission): engine/transport/send-hooks.js.
 const { createSendHooks, dispatching, answered } = require('./send-hooks.js');
-const { mayResend, mayResendSafeRead, isRowCreate, provedNotDispatched, markRowCreateFailure, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal, writesOnce, refusedUnstarted } = require('./answer-evidence.js');
+const { mayResend, mayResendSafeRead, isRowCreate, provedNotDispatched, markRowCreateFailure, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal } = require('./answer-evidence.js');
 
 // The facts of `url` by the host's parser (the `url` port: eleven facts, or null where the URL Standard says parsing fails), read
 // through the port's own check, so an answer whose facts do not agree is no URL either. Null for both.
@@ -846,8 +846,6 @@ function createHttpClient(orgUrl, deps, options) {
     // one — every client the build makes today, on the ambient route — the caller's headers are read at each look.
     const { scope, admitted, effectSend, once } = hooks.decide(method_, url, bodyOut, options, ctl.bytes === true, entered);
     const noRetry = recordDelete || isBatch || once;
-    // A typed SDK's write (answer-evidence.js writesOnce): sent once, but for the service protection refusal that asked for a wait, a 401 and a send proved never to have left.
-    const writeOnce = !once && method_ !== 'GET' && writesOnce(options);
     // A PUBLISH (`POST …/PublishXml`, `…/PublishAllXml`) is sent ONCE on a 5xx, on a transport failure and on a 429 — but for the two answers that prove
     // the platform never started it: a 401 (refused before it ran: the token is refreshed and the publish sent again, as any request is) and a 429 of the
     // service protection limits (isServiceProtectionRefusal: waited out like any throttled request, inside the run's budget when the client has one).
@@ -968,7 +966,7 @@ function createHttpClient(orgUrl, deps, options) {
           throw markRowCreateFailure(transportError(res, `Request failed: ${scrubText(res.error)} — the server had already answered ${res.statusCode}, so this POST may have been applied; it was not re-sent. Re-run to reconcile.`), rowCreate && res);
         }
         // A failure the port decided alone once the request may have been dispatched is never re-sent, whatever its words say (answer-evidence.js): the older socket never gave it, so the transient rule was not made for it. Nor a row create (answer-evidence.js isRowCreate, judged once per call, for a POST only, from the path the origin check read and the header names the conditional test above listed, so a failure parses nothing more and no request's headers are read or listed more often than before the rule existed) unless its evidence proves it never left: a reset cannot say the service did not apply it. Such a create whose answer was lost (createAnswerLost) is thrown marked for the SDK, here and above, so it stops with the sent id, and one proved never dispatched is marked for the build; neither mark is a licence to send again.
-        const resendable = rowCreate || writeOnce ? provedNotDispatched(res) : mayResend(res) || (resendSafeReads && method_ === 'GET' && bodyOut === null && mayResendSafeRead(res));
+        const resendable = rowCreate ? provedNotDispatched(res) : mayResend(res) || (resendSafeReads && method_ === 'GET' && bodyOut === null && mayResendSafeRead(res));
         if (last || noRetry || publishOnce || !resendable || !isTransientTransportFailure(res.error, res.code)) throw markRowCreateFailure(transportError(res, `Request failed: ${scrubText(res.error)}`), rowCreate && res);
         await sleep(backoffMs(attempt));
         continue;
@@ -983,7 +981,7 @@ function createHttpClient(orgUrl, deps, options) {
         }
         continue;
       }
-      if (TRANSIENT.has(res.statusCode) && !last && (writeOnce ? refusedUnstarted(res, retryAfterMs(res.headers, now(), Infinity, parseDate)) : !noRetry && (!(publishOnce || rowCreate) || isServiceProtectionRefusal(res) || (!publishOnce && isSqlDeadlockVictim(res))))) {
+      if (TRANSIENT.has(res.statusCode) && !last && !noRetry && (!(publishOnce || rowCreate) || isServiceProtectionRefusal(res) || (!publishOnce && isSqlDeadlockVictim(res)))) {
         // A throttle (HTTP 429) is waited out inside the run's budget when the client has one, and handed back as it came when the wait does not fit (waitOutThrottle). What else is re-sent here — a customization lock or a deadlock victim (500), a gateway (502, 503, 504) — is not throttling, and keeps its own schedule.
         // A row create only on the two answers that prove it did not run (the service protection limits' 429, a deadlock victim rolled back); any other 429 or 5xx goes back as it came, unknown.
         if (throttle && res.statusCode === 429) {
@@ -1016,7 +1014,7 @@ function createHttpClient(orgUrl, deps, options) {
       const columnCreateBatch = isBatch && isColumnCreateBatch(bodyOut);
       // `once` dominates both: a request the caller sent once is not sent again for a 429 or a deadlock either — the exceptions above are for the requests a caller
       // has not said that of.
-      const throttled = !once && !writeOnce && ((recordDelete && res.statusCode === 429) || ((conditionalDeleteBatch || columnCreateBatch) && isBatchThrottled(res)));
+      const throttled = !once && ((recordDelete && res.statusCode === 429) || ((conditionalDeleteBatch || columnCreateBatch) && isBatchThrottled(res)));
       if (throttled && !last) {
         if (throttle) {
           if (await waitOutThrottle({ res, attempt, method: method_, url, batch: isBatch })) continue;
@@ -1026,7 +1024,7 @@ function createHttpClient(orgUrl, deps, options) {
         await sleep(Math.max(retryWaitMs(res, attempt), isBatch ? batchRetryAfterMs(res, now(), RETRY_AFTER_CAP_MS, parseDate) : 0));
         continue;
       }
-      const deadlocked = !once && !writeOnce && ((recordDelete && isDeleteDeadlockVictim(res))
+      const deadlocked = !once && ((recordDelete && isDeleteDeadlockVictim(res))
         || (publishOnce && isSqlDeadlockVictim(res))
         || (conditionalDeleteBatch && isBatchDeadlockVictim(res)));
       if (deadlocked && attempt < DEADLOCK_RESENDS) {

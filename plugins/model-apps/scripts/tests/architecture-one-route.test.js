@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=entry kind=guard
 // The one-route list (architecture-baselines/one-route.json, measured by helpers/one-route.js): what is left of the old build route
 // and of the constructions beside the engine's, held at today's truth so it can only shrink, and the read / write table of the
 // transport-only entry scripts. When the old route is gone, its groups are empty and this stays as the rule that keeps them so.

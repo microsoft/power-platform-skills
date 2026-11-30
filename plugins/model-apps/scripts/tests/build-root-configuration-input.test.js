@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 
 // The configuration family's input on the build root (scripts/host/build-create-drivers.js createConfigurationInput): its write
 // scope and four lazy entrances to the lease's terminal port, which the root opens over members and a context of its own. A plain

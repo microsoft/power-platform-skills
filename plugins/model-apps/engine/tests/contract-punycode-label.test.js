@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=recorded kind=golden
 // engine/contract/punycode-label.js: the RFC 3492 decoder the engine uses to judge an ACE (`xn--`) host label itself, because
 // conformant WHATWG parsers disagree on a label that does not decode (the facts corpus's unsettled inputs). Held to the RFC's own
 // sample strings, to Node's IDNA on every IDN host of the facts corpus, and to the labels the engine refuses.

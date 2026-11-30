@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=gates layer=root kind=transition
 // The explicit managed create set facet (`managedCreateSet`, engine/gates/gate-run.js and create-facets.js over engine/gates/managed-create-set.js)
 // and the explicit create run handle (`createRun`, over engine/gates/create-run.js) against the ambient route every
 // caller uses today — lib/managed-create-transport.js (runWithManagedCreateSet, composeWriteGates, AsyncLocalStorage) and

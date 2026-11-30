@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // One publication authority per build: the run's publication barrier (lib/publication-barrier.js) decides every send of the build,
 // the page backend's included. The build makes its page backend itself (lib/sdk-build.js pagesPhase, makeGenpageSdk), and that
 // backend gates its HTTP client only when it is handed the barrier (lib/genpage-sdk.js, `publicationBarrier`), so these tests drive

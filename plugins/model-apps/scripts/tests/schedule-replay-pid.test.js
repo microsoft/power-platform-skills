@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=recorded kind=golden
 // SCHEDULE REPLAY, PROCESS ID: the replays' traces mask the process id only where the run writes it (helpers/replay-trace.js pidSites).
 // When the mask matched the id anywhere between two separators, a run whose process id equalled a whole group of a fixture's GUID
 // (2988 in an attribute's metadata id, 9112 in a page's id) printed that GUID as `…-<pid>-…`, and the held replays differed from their

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=root kind=behaviour
 // The teardown command line with managed publication debt in its workspace, through the real entry (teardown-model-app.js main,
 // and its own failure handler) on the engine route over the stateful fake organisation, reached through an in-memory socket
 // (helpers/teardown-engine-route.js). The entry opens the standalone managed fence (lib/managed-standalone-fence.js), and the

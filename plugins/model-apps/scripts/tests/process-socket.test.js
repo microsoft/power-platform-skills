@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=entry kind=behaviour
 // The process socket (scripts/host/node-transport.js processSocket): what the command line hands the teardown's engine route
 // on --apply, so the engine route's requests go out on the same Node agent as the older route's did — by identity — and so keep
 // the keep-alive pool, the proxy routing NODE_USE_ENV_PROXY sets up, and the CA store that the older route had.

@@ -258,7 +258,7 @@ test('the spec decides the mode: no createIdentity and no new feature intents is
 // when the workspace store holds a managed publish that may have been sent (routeStored answers it); that edge is gated too. Apart
 // from those gated edges the default build must load none of the new modules, and must still hand the engine the plain pass-through.
 const GATED_EDGES = [['sdk-build.js', 'creates-stable-build.js'], ['verify-spec.js', 'creates-stable-build.js'], ['sdk-build.js', 'creates-catalog.js'], ['sdk-build.js', 'rule-settlement.js'], ['app-spec.js', 'rule-settlement.js'], ['declared-rule-io.js', 'rule-settlement.js'], ['sdk-build.js', 'bpf-settlement.js'], ['app-spec.js', 'bpf-settlement.js'], ['declared-bpf-io.js', 'bpf-settlement.js'], ['dashboard-reconcile.js', 'creates-identity.js'], ['dashboard-recovery-workspace.js', 'creates-local.js'], ['dashboard-create-reopen.js', 'creates-local.js'], ['ordinary-view-continuation.js', 'creates-local.js'], ['verify-model-app.js', 'configuration-protected.js'],
-  ['sdk-build.js', 'managed-create-context.js'], ['sdk-build.js', 'view-publication-recovery.js'], ['sdk-build.js', 'configuration-create-bindings.js'], ['sdk-build.js', 'configuration-protected.js'], ['sdk-build.js', 'final-outcome-veto.js'], ['sdk-build.js', 'default-view-holds.js'],
+  ['sdk-build.js', 'managed-create-context.js'], ['sdk-build.js', 'view-publication-recovery.js'], ['sdk-build.js', 'configuration-create-bindings.js'], ['sdk-build.js', 'configuration-protected.js'],
   ['configuration-build.js', 'configuration-create-writer.js'], ['configuration-build.js', 'configuration-create-state.js'], ['configuration-build.js', 'configuration-create-plan.js'], ['configuration-build.js', 'configuration-create-recovery.js'],
   ['configuration-artifacts.js', 'configuration-create-plan.js'], ['configuration-artifacts.js', 'configuration-create-state.js'],
   ['configuration-create-guard.js', 'configuration-create-recovery.js'], ['configuration-create-guard.js', 'configuration-create-state.js'], ['configuration-create-guard.js', 'configuration-create-plan.js']];
@@ -294,9 +294,8 @@ function requireGraph(entry, { gated = false, cut = false } = {}) {
 // module. 449 with host/node/workspace-upgrade.js: every apply wraps its app-folder store in it, and on a bundle that writes format 1 that
 // wrapper passes every call through unchanged. 446 since the old build host left the product (it is test code now,
 // tests/helpers/old-route-host.js): host/ambient-build-host.js and the two modules only it loaded, lib/configuration-create-bridge.js
-// and lib/deferred-workflow-gate.js, left the reach. 447 with engine/features/views/default-view-enrich-step.js, where the default views' enrichment
-// step moved out of lib/sdk-build.js — no stable-identity module.
-const TODAYS_ROUTE = { modules: 447, sha256: '5f41b721b2fa1cb48b4e07982de5fe00fd29c78d36dc3fb3e549265406000d8d' };
+// and lib/deferred-workflow-gate.js, left the reach.
+const TODAYS_ROUTE = { modules: 446, sha256: 'bf26c85daf8f0f13faa4e4baaf10efc95174064fc1293b486244ce096f420aac' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

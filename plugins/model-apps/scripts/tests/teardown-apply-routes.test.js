@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=root kind=behaviour
 // A teardown's apply on the engine route (teardown-model-app.js main: host/teardown-apply.js, engine/gates/teardown-root.js) through
 // the real entry (helpers/reach-cli.js runEntry) over the stateful fake organisation, an in-memory socket
 // (helpers/teardown-engine-route.js engineRoute) and a fake Azure CLI. The entry's Node transport is denied by call. Each run is on

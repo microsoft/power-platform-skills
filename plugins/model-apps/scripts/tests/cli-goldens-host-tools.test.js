@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=cli layer=root kind=guard
 // Pins the output of the host and developer tools (interaction mode, version notice, fixture capture, modelapps.js, the test runner's
 // usage error) and the contract cases of the App Spec tools that engine-facade-goldens.test.js leaves out. Regenerate (only for an
 // intended change) with UPDATE_GOLDENS=1. Also holds the guard that every entry script has a golden.

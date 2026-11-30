@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // What a caller of the vendored SDK receives when a write root refuses a call before the socket. The root refuses a call whose
 // scope has closed with a plain Error coded `gate-scope-refused` (engine/context/scope-lineage.js), and its gate run marks that
 // refusal, under a registered symbol, with how many mutations the refusing scope had handed off by then

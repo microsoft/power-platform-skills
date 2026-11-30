@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // A build that stops for good still settles what its attempts owed (build-model-app.js, after the last attempt): the views and forms they
 // saved that no publish phase published, what the spec's tables still hold saved and not published, and the name column lengths no
 // attempt got as far as setting. Today's route sends that over the SDKs the command holds; the engine route holds none, so it sends it in

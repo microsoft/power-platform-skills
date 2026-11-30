@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // The SDK's per-operation transport hook (v2 `withTransport` / `withSessionTransport`, reached through the compatibility
 // entry as `sdk.withTransport(wrap)`) carries the plugin's write gates EXPLICITLY, and allows and refuses exactly the
 // sends the ambient (AsyncLocalStorage) gates do today.

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=guard
 // The engine's result registries (engine/contract/result-registries.js) held to their producers' source. Under safe diagnostics an
 // engine text field outside its registry is a broken contract (the run answers the fixed failure envelope), so a registry must be
 // exactly what the producers emit: a value they emit that is not listed would fail real runs; a value listed that nothing emits is a

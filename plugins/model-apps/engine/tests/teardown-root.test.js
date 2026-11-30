@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=gates layer=root kind=behaviour
 // The teardown root (engine/gates/teardown-root.js): one owner, one Dataverse client and nothing else of the run, the end
 // claimed once and drained before the owner is answered, and a failure told by its presence.
 

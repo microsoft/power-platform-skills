@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=recorded kind=transition
 // OLD/NEW PAIRS for the teardown preview's strengthenings that were pinned on the new side only: the command line's dry run
 // (teardown-model-app.js teardownModelApp, apply off — the old side) and the registered app.teardown.plan through dispatch over the
 // Node host's read-only records port (the new side), run on the SAME folder with the SAME change made to it, each held to what it

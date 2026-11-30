@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=recorded kind=golden
 // Planted changes: does the schedule replay see a wrong change to the code under test? Each plant (helpers/replay-plant-child.js PLANTS)
 // is a small, deliberately wrong edit of product code, made in a child process as the module is compiled — nothing on disk changes —
 // and each must be caught by an invariant of helpers/replay-trace.js or by a pinned trace or shape changing. The control plants

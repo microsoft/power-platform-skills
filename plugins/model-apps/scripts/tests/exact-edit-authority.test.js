@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // A protected exact edit through the build root's edit terminal (engine/gates/edit-writer.js `edits.run`), over the real terminal
 // authority, the real set drivers and configuration input (scripts/host/build-create-drivers.js) and the real protected
 // configuration port a lease selects (selectLeasePort, as the root's hookup does), against a loopback org.

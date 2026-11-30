@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=unit kind=behaviour
 // app.teardown.plan's ADMISSION AND VIEWS (engine/native-views.js): what the teardown preview is handed, keyed by its admitted
 // operation id and nothing a request says — its read session and a READ-ONLY records view, never staging, the earlier spec or the
 // page compiler; a private in-memory scratch, so the host's storage port is never called; and a records view that lists only the

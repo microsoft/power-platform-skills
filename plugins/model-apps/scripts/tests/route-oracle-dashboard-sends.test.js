@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=recorded kind=guard
 
 // What every route recording's traffic must show about the plain dashboard publication, as a structure rather than a frozen catalogue:
 // the build publishes or adds only a dashboard it created in that run, only once its create was answered with success and its saved layer

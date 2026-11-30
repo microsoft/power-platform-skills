@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=pin
 // engine/transport/run-transport.js: the Dataverse transport of one run, made from the invocation's ports, and the ONE fence every
 // attempt of a session's client passes before it reaches the port. Each case runs the real HTTP client (http-client.js) over the
 // strict in-memory host (helpers/memory-host.js) and its one-attempt http port, so a request the case did not declare fails it, the

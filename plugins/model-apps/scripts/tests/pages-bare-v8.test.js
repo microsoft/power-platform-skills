@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=entry kind=behaviour
 // A generative page is checked and prepared in a bare V8 realm — no Node API at all — and the answer is the one Node gives, byte for byte.
 //
 // The realm (helpers/bare-commonjs.js) is a `vm` context with only the ECMAScript built-ins (its `console` is deleted too) and a CommonJS loader

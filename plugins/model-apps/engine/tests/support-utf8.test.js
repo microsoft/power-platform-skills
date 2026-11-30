@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=unit kind=transition
 // engine/support/utf8.js against Node, mode by mode. Today's callers need three decodes, and each mode is checked against the
 // exact Node call it stands for:
 //   FATAL_KEEP_BOM   new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })   scripts/lib/genpage-sdk.js, configuration-create-state.js

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=pin
 // The Node host's ports composed the way the engine composes a host (engine/ports/capabilities.js composeHost): each adapter in
 // scripts/host/node/ is offered, each passes its checker (a port that failed it would have no view and offer nothing), and what the
 // local profile still lacks is named — the ports no Node adapter exists for yet. None of this is wired: no caller composes these

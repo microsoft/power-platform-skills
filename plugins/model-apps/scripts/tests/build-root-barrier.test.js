@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The engine route's one publication barrier: the write parts' own, which the root binds to the run's transport. The root hands it
 // to the command as `publicationBarrier` (build-root.js) and, through each lease's seal, to the build body (sdk-build-entry.js), so
 // the command's unchanged deps seam (build-model-app.js buildModelApp) loads the binding store's persisted holds into the very

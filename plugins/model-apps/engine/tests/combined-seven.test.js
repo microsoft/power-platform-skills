@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=gates layer=root kind=behaviour
 // The seven write facets TOGETHER through the write root (engine/gates/write-root.js), in the strict bundle: the root and the
 // request scope module bundled by the engine's own bundler into ONE bundle (one copy of every module, as in the host's), the
 // bundle scanned with no finding allowed, and evaluated in a strict realm of mode 'throw' (helpers/strict-realm.js) — every

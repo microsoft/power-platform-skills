@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=unit kind=guard
 // docs/architecture/current-structure.md is generated from the code by helpers/architecture-map.js. This test
 // fails when the committed doc no longer says what the code measures: the prose and every exact number must
 // match; a `~` line count may drift 10% before the doc must be regenerated.

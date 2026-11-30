@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=recorded kind=golden
 // The command line's download, held to its differential oracle (helpers/download-oracle.js): each case run as a maker runs it — its own
 // process, sign-in probe, token and socket, against a fake environment on loopback TLS — must answer exactly its golden: the exit code,
 // both streams, every file left in the work folder, and every request in the order it was dispatched. The goldens were recorded from the

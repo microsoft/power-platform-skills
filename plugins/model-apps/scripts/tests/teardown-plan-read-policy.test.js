@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=unit kind=behaviour
 // The teardown preview's read policy (engine/transport/teardown-read-shapes.js through read-policy.js, operation app.teardown.plan):
 // every request the command line's preview was recorded sending (golden/teardown-plan-oracle), as it left the HTTP client, is
 // admitted before signing and as it leaves; a read of a listed target is admitted whatever its columns, filter, expansion or paging

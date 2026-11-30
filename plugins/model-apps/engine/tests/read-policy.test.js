@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // engine/transport/read-policy.js: a read-only session admits a GET of the TARGETS its operation lists (entity sets, the functions
 // bound to them, the metadata navigations), with any read query options — not every GET. Its requests, as framed on the wire, are
 // admitted; an unlisted target, every other method, a body, a tunnelled method, a batch, a caller's own credential and a request

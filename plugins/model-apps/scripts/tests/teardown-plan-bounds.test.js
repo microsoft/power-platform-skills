@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=unit kind=behaviour
 // The BOUNDS of the page-ownership evidence the registered app.teardown.plan reads through the Node host's read-only records port
 // (scripts/host/node/records.js DEFAULT_LIMITS), each side of each: 256 page-ownership names in one listing, 4,096 entries enumerated
 // in the workspace folder (unrelated names count), 32 MiB in one record, 64 MiB read by one listing — a hosted runtime's bounds

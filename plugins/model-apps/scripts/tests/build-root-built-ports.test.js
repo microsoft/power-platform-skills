@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The two lease ports the build root builds itself and hands to their family's maker to answer as they are: the plain facet (the
 // provision SDK as the web resource reconcile uses it, each sending member refused once the lease is not the one being worked)
 // and the publication producer selector, which answers a selection's producer half — never its owner half — over one dispatch per

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=root kind=behaviour
 // HOW A PAGE CHAIN SETTLES, on the composed path (the recorded command-line download replayed through the registered app.read, in
 // Node and in the strict realm; helpers/app-read-replay.js).
 //

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // THE SDK'S ERROR-CODE TABLE, READ FROM ITS SOURCE (scripts/_vendor-build/sdk-codes.js).
 //
 // The vendor build reads the SDK's generated safe-error table and the catalog it is generated from, so the code list the engine pins

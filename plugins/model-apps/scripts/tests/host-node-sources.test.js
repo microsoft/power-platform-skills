@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // The Node sources adapter (scripts/host/node/sources.js): the sources conformance cases on a real folder under both spelling
 // policies, then what the conformance cases cannot reach — the volume's own spellings, links and junctions, hard links, entries
 // swapped between their listing and their open, long paths, the folder bounds. Every folder these tests make is under one

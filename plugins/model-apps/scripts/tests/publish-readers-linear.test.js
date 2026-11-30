@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=golden
 
 // Two readers of a PublishXml body run before anything is sent, so each must stay linear in the body it reads:
 //   - parameterTargets (engine/gates/publish-request.js, the gate's byte copy of lib/publication-barrier.js's) found the

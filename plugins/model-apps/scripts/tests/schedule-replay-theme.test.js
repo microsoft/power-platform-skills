@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=recorded kind=golden
 // SCHEDULE REPLAY, THEME DOWNLOADS: the kitchen-sink app downloaded again once a theme is in place for it — without the theme capture,
 // with it (palette and header; a header logo; the theme's setting definitions in two pages; a failed second page, which the strict
 // download refuses) — each download a phase replayed in both sets (helpers/replay-lifecycle.js THEME_PHASES). Each must give its

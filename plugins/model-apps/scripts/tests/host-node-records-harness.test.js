@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=guard
 // The child-process harness the records tests share (helpers/records-harness.js `child`): its ends are what make a killed or
 // failed child a failure rather than a pass, so they are held here on real children. A failed spawn is still joined at `close`;
 // an `exit` whose `close` does not come refuses a pending wait within a bound; `finish` refuses a child that did not exit cleanly.

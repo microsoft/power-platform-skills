@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=unit kind=transition
 // engine/support/logical-path.js against path.posix. These are LOGICAL names (a file's name inside an app folder, '/' separated, the
 // same on every host), never host paths: the arithmetic is path.posix's, checked on the committed corpus and on seeded combinations of
 // the segments that make it hard ('.', '..', '', dotted names, a backslash); the POSIX confinement check is this module's own rule,

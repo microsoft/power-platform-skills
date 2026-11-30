@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=entry kind=guard
 // The architecture ratchets on the real plugin tree: each measurement must equal its committed baseline in
 // scripts/tests/architecture-baselines/. A failure says what grew (fix the code) or what shrank (run the
 // --lower command it prints and commit the baseline). docs/architecture/guardrails.md explains each one;

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // engine/transport/read-only-session.js: the checked transport and the read-only facade an operation that declares no mutation is
 // handed. Each case runs over a client double that records every call it is given, so "refused before it was sent" is a count of zero.
 

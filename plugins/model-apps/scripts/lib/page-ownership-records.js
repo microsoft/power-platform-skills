@@ -5,7 +5,6 @@ const { sha256 } = require('./hash.js');
 const { resolveAppSource } = require('./app-source-path.js');
 const { writeFileAtomic } = require('./apply-snapshot-store.js');
 const { assertSafeOutputDir } = require('./safe-fs.js');
-const { neverResend } = require('../../engine/support/push-facts.js');
 
 const PREFIX = 'page-ownership.';
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -64,12 +63,10 @@ function recordName(r) {
 // what the build asks for by the ordinary update. One record per create that was sent under the id: a resumed create with another name or source adds a record, and
 // the earlier one stays, because the page may hold either.
 const SOURCE_HASH = FINGERPRINT; // both are a SHA-256 in lower-case hex
-// A pending record may also carry `final: true`, written by recordPageVerdict when the SDK answered its create final: one key more, and only that value.
 function validRecord(r) {
-  const verdict = r && r.kind === 'pending' && Object.prototype.hasOwnProperty.call(r, 'final') ? 1 : 0;
   return r && r.schemaVersion === 2 && FINGERPRINT.test(r.environmentFingerprint)
     && ['created', 'teardown', 'pending'].includes(r.kind)
-    && Object.keys(r).length === (r.kind === 'pending' ? 8 + verdict : 7) && (!verdict || r.final === true)
+    && Object.keys(r).length === (r.kind === 'pending' ? 8 : 7)
     && (r.kind !== 'pending' || (typeof r.sourceSha256 === 'string' && SOURCE_HASH.test(r.sourceSha256)))
     && nonempty(r.appUniqueName) && r.appUniqueName === r.appUniqueName.toLowerCase()
     && nonempty(r.pageId) && GUID.test(r.pageId) && nonempty(r.name)
@@ -164,18 +161,6 @@ function recordPagePending(workspaceDir, appUniqueName, key, pageId, name, envir
   return saveRecord(workspaceDir, 'pending', appUniqueName, key, pageId, name, environment, sourceSha256);
 }
 
-// A create the SDK answered FINAL (its push facts say `resend: 'never'`: the change set's answer was lost, or it was saved and the SDK's workspace did not record it)
-// must never be sent again — not by this build, and not by a later one that finds the page missing and would otherwise resume the create under the same id. So the
-// verdict is written into that create's own pending record (`final: true`; the file name is the record's identity, so it is the same record), which readPendingCreations
-// hands on with what was sent and the page backend reads as "do not send". Answers whether it was written; any other failure leaves the record as it was. The record
-// is consumed only as any pending record is: the page is adopted after it is read back and proved, deleted by teardown, or the maker removes the record after review.
-function recordPageVerdict(workspaceDir, appUniqueName, key, pageId, sent, environment, error) {
-  if (!neverResend(error)) return false;
-  const r = saveRecord(workspaceDir, 'pending', appUniqueName, key, pageId, sent.name, environment, sent.sourceSha256);
-  if (r.final !== true) writeFileAtomic(path.join(workspaceRoot(workspaceDir, true), recordName(r)), JSON.stringify({ ...r, final: true }) + '\n');
-  return true;
-}
-
 // The creations this app started in this environment and never acknowledged, as Map<key, [{ pageId, sent: [{ name, sourceSha256 }] }]> — one entry per page id, `sent` the
 // name and source hash of every create that was sent under it (a build resumed under the same id with another name or source adds one; the page may hold either).
 // A pending record is INTENT, and grants nothing: it is not a creation receipt, so it never makes a page this build "owns" (readPageOwnership and creationIds do not see
@@ -192,7 +177,7 @@ function readPendingCreations(workspaceDir, appUniqueName, environment) {
     const entries = pending.get(r.key);
     let entry = entries.find((e) => e.pageId === r.pageId);
     if (!entry) { entry = { pageId: r.pageId, sent: [] }; entries.push(entry); }
-    entry.sent.push({ name: r.name, sourceSha256: r.sourceSha256, ...(r.final === true ? { final: true } : {}) });
+    entry.sent.push({ name: r.name, sourceSha256: r.sourceSha256 });
   }
   // The files come back in the order of their hashed names: sorted, so what a message says does not depend on it.
   const byText = (x, y) => (x < y ? -1 : x > y ? 1 : 0);
@@ -267,4 +252,4 @@ function checkPageOwnershipClearable(workspaceDir) {
   return { ok: false, reason: `unconsumed local page ownership records remain: ${remaining}. Preserve the workspace; resume teardown in the original app and environment. Teardown consumes a record when it deletes the page or confirms its absence. A record whose page you have confirmed gone may be deleted by hand, then re-run --clear-workspace. Do not relabel records to another environment.${pending}` };
 }
 
-module.exports = { PREFIX, environmentFingerprint, workspaceRoot, readPageOwnership, recordPageCreation, recordPagePending, recordPageVerdict, readPendingCreations, completePendingCreations, recordPageTeardown, creationIds, completePageDeletions, checkPageOwnershipClearable };
+module.exports = { PREFIX, environmentFingerprint, workspaceRoot, readPageOwnership, recordPageCreation, recordPagePending, readPendingCreations, completePendingCreations, recordPageTeardown, creationIds, completePageDeletions, checkPageOwnershipClearable };

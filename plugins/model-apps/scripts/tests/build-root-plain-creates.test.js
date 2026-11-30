@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 
 // The plain creation port of the build root: the terminal part's `plainCreates()` (engine-build-parts.js: the pass-through port,
 // lib/creates-passthrough.js) is called by the root only, once per plain lease, at the first ready open of that lease's terminal

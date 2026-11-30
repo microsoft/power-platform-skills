@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=guard
 
 // Who can hold a gate run's `bind` (engine/gates/gate-run.js viewOf). `bind(t, role)` stamps a transport with a view's lineage, so
 // whatever holds it can make a sender that the run's client of `role` admits as that view's. It is never exported: a run hands it

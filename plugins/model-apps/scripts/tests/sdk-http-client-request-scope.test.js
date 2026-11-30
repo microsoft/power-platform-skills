@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // The explicit request scope (engine/context/request-scope.js) on its way through the HTTP client: a request sent through a
 // scoped client hands its scope to the low-level `request` as well as to `sendOnce` and the write gate, so a wrapper of
 // `request` (the publication barrier's gateRequest, an observer) reads the same authority the client judged the request by.

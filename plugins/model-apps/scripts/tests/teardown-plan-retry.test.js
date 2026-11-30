@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=unit kind=transition
 // The teardown preview RETRIES ITS READS AS THE COMMAND LINE DOES. A read is idempotent, and today's route sends one again on a
 // transient failure: the production client's policy (engine/transport/http-client.js under scripts/lib/sdk-http-client.js
 // createAzHttpClient) re-sends a reset connection and a 429 or 5xx answer, six attempts in all, waiting between them on its backoff

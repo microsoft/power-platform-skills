@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=root kind=behaviour
 // A managed attempt run with the build's owner half of its dispatch (engine/gates/build-dispatch.js createBuildDispatch
 // `owner`) in place of the ambient send observer: runManagedFeature (lib/managed-feature-contract.js) opens the attempt's
 // window on the build's run after markSending, closes it after the change is applied, runs its durable commit THROUGH the

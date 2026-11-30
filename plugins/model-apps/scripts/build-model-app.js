@@ -73,7 +73,7 @@ const { envTruthy } = require('./lib/interaction-mode.js');
 const { verifySpec } = require('./lib/verify-spec.js');
 const { readerFor, isolatedReaderFor } = require('./verify-model-app.js');
 const { makeGenpageSdk } = require('./lib/genpage-sdk.js');
-const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js'); const { finalOutcomesOf } = require('../engine/support/push-facts.js');
+const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
 const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');
 const { engineBuildDeps, ENGINE_MADE } = require('./host/engine-build-deps.js');
 const { createPassthroughCreates } = require('./lib/creates-passthrough.js');
@@ -966,7 +966,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
       collectOwedPublishes(owedAcrossAttempts, err && err.owedPublishes);
       if (err && Array.isArray(err.owedLengths)) owedLengths = err.owedLengths;
       let halted = err;
-      const transient = isTransientHalt(err, { spec }) && !finalOutcomesOf(publicationBarrier).length; // a push answered final (push-facts.js, filled by lib/final-outcome-veto.js) vetoes every further attempt, whichever error this one reports
+      const transient = isTransientHalt(err, { spec });
       const ask = transient ? throttleAskOf(err) : null;
       // The words of the halt for a wait that does not fit: stop, and say what the service asked. The build is idempotent, so a later run goes on from here.
       const budgetHalt = (askedMs, waitMs) => new BuildHalt(`${err && err.phase ? `${err.phase} stopped` : 'the build stopped'}: ${waitDoesNotFit(throttle, { askedMs, waitMs })}`, {

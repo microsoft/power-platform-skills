@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=root kind=pin
 // Locks on today's managed creates and updates, pinned through the build's own entry (buildModelApp, the function the command
 // line runs) and the real vendored SDK over the fake Dataverse orgs, before the managed families' sends can be routed through a
 // port the build root hands. Each lock passes on the code as it is; a change to one request, its order or its refusal fails it.

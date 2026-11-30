@@ -134,39 +134,4 @@ function unsettledEnrichmentOf(record) {
   return ids;
 }
 
-/**
- * The transport answer beneath a push the adapter typed unknown, else `error` itself. A typed SDK's 429 at a create reaches its
- * caller as the adapter's PUSH_OUTCOME_UNKNOWN, whose facts keep the client's own ConnectionError:
- *   { code: 'PUSH_OUTCOME_UNKNOWN', pushFacts: { outcome: 'unknown', error: { code: 'CONNECTION_ERROR', statusCode: 429, url, cause } } }
- * A reader that words that answer (answer-evidence.js rateLimitedCreate reads `statusCode` and `url`) needs the ConnectionError, as the
- * vendored bundle threw it. An error that already carries its `url`, or has no unknown facts (the vendored bundle), is answered as it came.
- */
-function answerBeneath(error) {
-  if (typeof own(error, 'url') === 'string') return error;
-  const facts = pushFactsOf(error);
-  const inner = facts && own(facts, 'outcome') === 'unknown' ? own(facts, 'error') : undefined;
-  return inner !== null && typeof inner === 'object' && inner !== error ? inner : error;
-}
-
-// THE INVOCATION'S REGISTRY OF FINAL OUTCOMES. One list per write root — the invocation's publication barrier, which every attempt,
-// publish and clean-up of the invocation already shares — of the pushes whose outcome is final (neverResend), each
-// { type, id, code, scope } with `scope` the publish scope the writer blocked (or null). It is filled at the provisioning SDK's one choke
-// point (lib/final-outcome-veto.js) before the caller sees the answer, and read by the outer retry (build-model-app.js: any entry and
-// the attempt is never run again). Kept ON the root, under a registered non-enumerable symbol, so a new invocation (a new root) starts
-// empty and this module holds no state of its own. Today's bundle answers no final outcome, so nothing is ever written.
-const FINAL_OUTCOMES = Symbol.for('power-platform-skills.model-apps.final-outcomes');
-function finalOutcomesOf(root) {
-  const list = own(root, FINAL_OUTCOMES);
-  return Array.isArray(list) ? list.slice() : [];
-}
-function noteFinalOutcome(root, { type, id, code, scope }) {
-  if (root === null || typeof root !== 'object') return;
-  let list = own(root, FINAL_OUTCOMES);
-  if (!Array.isArray(list)) {
-    list = [];
-    Object.defineProperty(root, FINAL_OUTCOMES, { value: list });
-  }
-  list.push(Object.freeze({ type, id, code, scope: scope ? Object.freeze({ ...scope }) : null }));
-}
-
-module.exports = { pushFactsOf, neverResend, notRecorded, createdEvidence, wroteNothing, committedEffects, committedEffectWords, mayHaveWritten, reconciliationRequiredOf, unsettledEnrichmentOf, answerBeneath, finalOutcomesOf, noteFinalOutcome };
+module.exports = { pushFactsOf, neverResend, notRecorded, createdEvidence, wroteNothing, committedEffects, committedEffectWords, mayHaveWritten, reconciliationRequiredOf, unsettledEnrichmentOf };

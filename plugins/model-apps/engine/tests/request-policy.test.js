@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // The request policy (engine/contract/request-policy.js): for a mode profile and a request, whether the request may run, or the
 // named refusal it gets. It holds the coarse switches a profile carries (the operation, each App Spec feature, a rollout flag),
 // the finer rules a profile switches (a solution name, no restyling of an existing table, inline web resource content, keyed and

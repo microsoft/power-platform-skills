@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=cli layer=entry kind=golden
 // Pins the output of the scripts that build, change, move or remove an app (provisioning, build, verify, teardown, download, promotion,
 // the smoke evaluation, configuration recovery): their contract, their dry runs and their answer to a refused or missing environment.
 // Regenerate (only for an intended change) with UPDATE_GOLDENS=1.

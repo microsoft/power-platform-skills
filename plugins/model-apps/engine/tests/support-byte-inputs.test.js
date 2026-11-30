@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=unit kind=behaviour
 // Every engine/support helper that takes bytes, against the shapes bytes arrive in. Each answer must be the answer for the bytes the
 // array really holds — its [[ViewedArrayBuffer]] from [[ByteOffset]] for [[ArrayLength]] bytes — whatever realm made it, whatever
 // view it is, and whatever an own `length` property or a subclass getter claims; and a detached or out-of-bounds view is a coded

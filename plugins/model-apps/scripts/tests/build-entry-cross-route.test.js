@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=entry kind=transition
 // A run left owing something on one route is resumed on the other, the route switched, in the same app folder and against the same
 // organisation. Today's route runs for real in this process (helpers/build-command-capture.js: the real command and SDK over the
 // organisation, only the transport and the token replaced); the engine route from the real entry, main(), with the real body on the

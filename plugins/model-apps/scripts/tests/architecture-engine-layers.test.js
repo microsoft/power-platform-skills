@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=unit kind=guard
 // The file rule for plugins/model-apps/engine/: engine code runs on any JavaScript host, so it gets no
 // ambient authority (no Node built-ins, no `process`, no clock, no module state). Which folder may require
 // which has one owner, the folder graph check (ENGINE_GRAPH_RULES; its own tests are in

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=behaviour
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const facts = require('../support/push-facts.js');
@@ -101,16 +101,4 @@ test('unsettledEnrichmentOf: the views marked reconciliation required, then each
   assert.deepEqual(facts.unsettledEnrichmentOf(record), ['v2', 'v3'], 'a saved row and a zero-write refusal hold nothing back');
   // Today's record: rows without facts, a refusal among them, name nothing.
   assert.deepEqual(facts.unsettledEnrichmentOf({ updated: ['v1'], results: [{ type: 'view', id: 'v1', saved: true }, { type: 'view', id: 'v2', saved: false, error: new Error('412') }], pendingPublish: [] }), []);
-});
-
-test('answerBeneath: the transport answer beneath a typed unknown push, else the error as it came', () => {
-  const answer = Object.assign(new Error('HTTP 429'), { statusCode: 429, url: 'https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries?$select=savedqueryid' });
-  const adapter = withFacts(Object.assign(new Error('push view v1: unknown'), { code: 'PUSH_OUTCOME_UNKNOWN' }), { type: 'view', id: 'v1', outcome: 'unknown', error: answer, resend: 'never' });
-  assert.equal(facts.answerBeneath(adapter), answer, 'a typed SDK: the client\'s own answer, which rateLimitedCreate words');
-  assert.equal(facts.answerBeneath(answer), answer, 'the vendored bundle threw the answer itself');
-  const plain = new Error('x');
-  assert.equal(facts.answerBeneath(plain), plain, 'no facts');
-  const refused = withFacts(new Error('refused'), { type: 'view', id: 'v1', outcome: 'refused', error: answer });
-  assert.equal(facts.answerBeneath(refused), refused, 'only an unknown outcome is read beneath');
-  assert.equal(facts.answerBeneath(undefined), undefined);
 });

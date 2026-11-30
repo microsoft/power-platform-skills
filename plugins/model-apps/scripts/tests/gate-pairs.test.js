@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=gates layer=root kind=transition
 // The explicit write gates (engine/gates/gate-run.js) against the ambient ones every caller uses today, facet by facet:
 // configuration send-once (C) and the workflow effect (W). Each pair runs one scenario in both modes and compares the
 // ordered trace (helpers/gate-pairs.js): offers, token requests, handoffs with their full target, headers and unmasked

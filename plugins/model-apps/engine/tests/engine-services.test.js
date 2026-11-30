@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // The engine services (engine/services.js): what an operation needs beyond its input and its ports — the host's URL parser and the
 // running plugin's version — given once, at construction, and declared by each operation that needs them.
 //

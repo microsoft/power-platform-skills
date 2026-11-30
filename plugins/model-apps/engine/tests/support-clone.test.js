@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=unit kind=behaviour
 // engine/support/clone.js. For plain data the copy must be what structuredClone gives (the Node call the engine cannot make), and the tests
 // check that on seeded trees, on values made in another realm, and on the edges a JSON round trip would silently change (-0, NaN,
 // Infinity, '__proto__' as a key, a Uint8Array). Where this module refuses what structuredClone would copy (undefined, a class instance,

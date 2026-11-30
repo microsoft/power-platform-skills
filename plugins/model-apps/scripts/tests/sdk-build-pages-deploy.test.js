@@ -2151,31 +2151,6 @@ test('deploy: a create whose answer is lost and whose page cannot be read is not
   } finally { fs.rmSync(appDir, { recursive: true, force: true }); }
 });
 
-test('deploy: a page create the SDK answered final is never sent again — its pending record keeps the verdict, and the next build sends nothing and stops', async () => {
-  const { appDir, spec } = onePageApp('Overview');
-  fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
-  const server = new FakeGenPageServer();
-  try {
-    // Build 1: the create is sent and the SDK answers it final (`resend: 'never'` in its push facts), as the newer SDK does for a change set whose answer was lost.
-    const g = realPageBackend(server);
-    const create = g.create;
-    g.create = async (args) => {
-      await args.beforeSend('9d3a77c1-0000-4000-8000-0000000000f1', { name: 'Overview', sourceSha256: sha256(PAGE_SOURCE) });
-      const lost = Object.defineProperty(Object.assign(new Error('read ECONNRESET'), { code: 'PUSH_OUTCOME_UNKNOWN' }), 'pushFacts', { value: { outcome: 'unknown', resend: 'never' } });
-      throw Object.assign(new Error('whether creating it was applied is not known', { cause: lost }), { code: 'PUSH_OUTCOME_UNKNOWN', outcome: 'unknown', transient: false });
-    };
-    await assert.rejects(buildPages(spec, appDir, g), (e) => e.phase === 'pages');
-    g.create = create;
-    assert.deepStrictEqual(pendingOf(spec, appDir).get('p')[0].sent, [{ name: 'Overview', sourceSha256: sha256(PAGE_SOURCE), final: true }], 'the verdict is in the record of that create');
-
-    // Build 2: the page is not there, and the create is not sent again under its id.
-    const { RETRY, retryPolicyFor } = require('../lib/retry-policy.js');
-    await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), (e) => e.phase === 'pages' && e.cause && e.cause.code === 'GENPAGE_CREATE_FINAL' && retryPolicyFor(e) === RETRY.NEVER);
-    assert.deepStrictEqual([server.batches.length, server.state.projects.size], [0, 0], 'nothing was sent');
-    assert.strictEqual(pendingOf(spec, appDir).size, 1, 'and the record stays until the page is reviewed');
-  } finally { fs.rmSync(appDir, { recursive: true, force: true }); }
-});
-
 test('deploy: the page a lost create left is adopted and then written like any page the build created — a file edited since goes up as an update, not as a second create that collides', async () => {
   const { appDir, spec } = onePageApp('Overview');
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');

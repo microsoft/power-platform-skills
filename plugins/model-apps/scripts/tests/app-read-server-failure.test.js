@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=root kind=behaviour
 // A SERVER failure on a later page is not an engine refusal. When the service answers a follow with an HTTP error, the registered
 // app.read does exactly what today's command line does with the same answer: the same requests in the same order, the same outcome
 // (it publishes where the command line tolerates the failure and writes its files, it fails where the command line fails), and the

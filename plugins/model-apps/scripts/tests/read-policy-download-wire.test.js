@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=unit kind=behaviour
 // engine/transport/read-policy.js against the WIRE: every request of the recorded model-app download, exactly as the HTTP client
 // hands it to the port — method, URL as sent (percent-encoded or not, as the SDK built it), headers and body — must be admitted by
 // the read policy, both before signing (admitCall) and as it leaves (admitSend). The recorded trace prints its targets decoded

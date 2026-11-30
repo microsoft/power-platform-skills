@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The configuration writer (C) and the managed creates family (M) accept each other's calls on the engine route (C→M: the writer's
 // value and exact edit through the family's terminals; M→C: the family's protected create running the writer's own body), through the assembled
 // build root (engine/tests/helpers/build-host-for-test.js) with the production makers (host/build-lease-makers.js) and the production

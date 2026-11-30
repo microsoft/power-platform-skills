@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=unit kind=behaviour
 // An earlier app-spec.json larger than the sources port's own bound (64 MiB), on the download command line (download-model-app.js
 // main). The older read opened it whole with fs.readFileSync; the command line reads it through the Node sources port with the
 // bound a local run's earlier spec takes (prior-snapshot.js LOCAL_PRIOR_SPEC_MAX_BYTES), so the language it pins still guards the

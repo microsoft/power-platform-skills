@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=root kind=behaviour
 // A SUCCESSFUL REPLY THAT ECHOES THE BEARER INSIDE DATA THE READ PUBLISHES is masked as the command line masks it. A successful
 // answer is the caller's data — the transport hands it on as it came (engine/transport/http-client.js scrubs only an answer that is
 // not a success) — so a token echoed in a projected field (the app's description, a page's source) reaches the bytes the read

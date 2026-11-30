@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // A declared dashboard's create on the engine route (lib/dashboard-reconcile.js createReceipted, wired by
 // lib/dashboard-recovery-workspace.js createWiring): the body its push would send is asked of its selection's dry create (the
 // lease face's `dry`, never worked out over the SDK it was given), the whole local draft is compared and hashed first, the

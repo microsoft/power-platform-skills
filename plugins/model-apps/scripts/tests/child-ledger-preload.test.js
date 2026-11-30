@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=unit kind=guard
 // The leftover attribution of helpers/child-ledger-preload.js: a process counts as the batch's only by an id the ledger holds AND a
 // start time that fits it, because Windows reuses a freed id within seconds and other runs on the machine take them.
 const test = require('node:test');

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=root kind=behaviour
 // Page chains through the COMPOSED read-only session: the real session root and its gate run, the run transport, the checked
 // transport and the sending HTTP client over a strict in-memory host. Who may follow a link is the logical call that read the page
 // (transport/continuation-chain.js); here each call is a scope the root opened beneath the gate run, so a follow carries the call's
