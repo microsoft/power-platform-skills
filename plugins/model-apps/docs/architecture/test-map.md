@@ -8,19 +8,19 @@ Every stamped test file of the model-apps plugin, by area, then layer, then kind
 engine route with the old build route, or still drive the old route through its test seam, and retire when that seam is
 ported.
 
-403 stamped files; 488 older files carry no stamp yet.
+407 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 2 | 0 | 26 | 1 | 0 | 29 |
-| build | 71 | 4 | 9 | 7 | 15 | 106 |
+| build | 73 | 4 | 9 | 7 | 15 | 108 |
 | cli | 3 | 6 | 1 | 0 | 0 | 10 |
 | download | 18 | 6 | 0 | 0 | 3 | 27 |
 | engine-core | 33 | 9 | 3 | 4 | 8 | 57 |
 | features | 23 | 0 | 0 | 5 | 2 | 30 |
 | gates | 14 | 0 | 1 | 1 | 9 | 25 |
-| genpage | 3 | 0 | 0 | 0 | 0 | 3 |
-| hosts | 41 | 2 | 5 | 3 | 12 | 63 |
+| genpage | 4 | 0 | 0 | 0 | 0 | 4 |
+| hosts | 42 | 2 | 5 | 3 | 12 | 64 |
 | support | 17 | 3 | 2 | 0 | 2 | 24 |
 | teardown | 14 | 2 | 4 | 2 | 7 | 29 |
 
@@ -85,6 +85,7 @@ ported.
     - `scripts/tests/create-draft-pins.test.js`
     - `scripts/tests/create-rate-limit-answer.test.js`
     - `scripts/tests/create-request-body.test.js`
+    - `scripts/tests/final-outcome-veto.test.js`
     - `scripts/tests/old-workspaces.test.js`
     - `scripts/tests/sdk-build-entry.test.js`
     - `scripts/tests/stable-create-ack-facet.test.js`
@@ -141,6 +142,7 @@ ported.
     - `scripts/tests/build-root-withheld.test.js`
     - `scripts/tests/build-root-workflow-port.test.js`
     - `scripts/tests/data-stage-root.test.js`
+    - `scripts/tests/default-view-hold-durable.test.js`
     - `scripts/tests/engine-build-host.test.js`
     - `scripts/tests/exact-edit-authority.test.js`
     - `scripts/tests/lost-create-resend.test.js`
@@ -354,6 +356,9 @@ ported.
 
 ### genpage
 
+- unit
+  - behaviour
+    - `engine/tests/page-typed-push.test.js`
 - root
   - behaviour
     - `scripts/tests/command-state-run-refusals.test.js`
@@ -373,6 +378,7 @@ ported.
     - `engine/tests/request-policy.test.js`
     - `engine/tests/run-transport-reading.test.js`
     - `engine/tests/transport-http-client.test.js`
+    - `engine/tests/transport-typed-write-once.test.js`
     - `scripts/tests/bare-context.test.js`
     - `scripts/tests/build-plan-host.test.js`
     - `scripts/tests/build-write-parts.test.js`

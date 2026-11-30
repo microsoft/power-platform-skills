@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // The send rule of a typed SDK's write (engine/transport/answer-evidence.js writesOnce, its use in http-client.js `call`, and the
 // facade's mark, engine/compat/push-result.js sendsWritesOnce): a write an SDK that answers typed push outcomes makes is sent ONCE,
 // but for the service protection refusal that asked for a wait; the same request unmarked is re-sent exactly as it always was.
