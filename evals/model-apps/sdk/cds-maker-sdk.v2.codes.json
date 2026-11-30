@@ -1,1025 +1,1303 @@
 {
-  "sdkCommit": "ae528bb4e056974553476c067b2df7f9e005707a",
+  "sdkCommit": "df16502d6cb818d8bb2a19a340b40f69e712cdac",
   "codes": {
     "AMBIGUOUS_ARTIFACT": {
       "message": "More than one row matches the name; resolve the artifact by id or alternate key.",
-      "thrown": true
+      "thrown": true,
+      "status": "conflict"
     },
     "ANCESTOR_NOT_SERVED": {
       "message": "An ancestor of an inspected command row is not served.",
-      "thrown": false
+      "thrown": false,
+      "status": "warning"
     },
     "ANCESTOR_UNDETERMINED": {
       "message": "The ancestors of an inspected command row could not be determined.",
-      "thrown": false
+      "thrown": false,
+      "status": "warning"
     },
     "APP_COMPONENTS_NOT_PERSISTED": {
       "message": "The declared tables are not components of the app after the write reported success.",
-      "thrown": true
+      "thrown": true,
+      "status": "partial"
     },
     "APP_COMPONENTS_UNVERIFIED": {
       "message": "The app components were written, but the write could not be verified.",
-      "thrown": true
+      "thrown": true,
+      "status": "unverified"
     },
     "APP_DELETE_NOT_ATOMIC": {
       "message": "The app owns a site map, and the injected HttpClient cannot send one atomic change set.",
-      "thrown": true
+      "thrown": true,
+      "status": "unsupported"
     },
     "APP_DRAFT_HEADER_NOT_WRITABLE": {
       "message": "The app row is unpublished, and a draft header cannot be written.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "APP_ENTITY_COMPONENT_UNRESOLVED": {
       "message": "A table of the app could not be resolved to its metadata.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "APP_ICON_UNRESOLVED": {
       "message": "The app needs an icon, and no image web resource is available.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "APP_MAIN_FORM_PUBLISH_CONFLICT": {
       "message": "The publish change set was refused because another writer changed the app.",
-      "thrown": true
+      "thrown": true,
+      "status": "conflict"
     },
     "APP_MAIN_FORM_PUBLISH_WITHHELD": {
       "message": "The publish was withheld and no publish request was sent; the saved change stays unpublished.",
-      "thrown": true
+      "thrown": true,
+      "status": "partial"
     },
     "APP_MAIN_FORM_REMOVAL_UNSUPPORTED": {
       "message": "Exact Main-form reconciliation of the app is not supported here.",
-      "thrown": true
+      "thrown": true,
+      "status": "unsupported"
     },
     "APP_MAIN_FORM_SET_NOT_APPLIED": {
       "message": "The Main forms of the app do not match the allow-list after the write.",
-      "thrown": true
+      "thrown": true,
+      "status": "partial"
     },
     "APP_MAIN_FORM_SET_UNVERIFIED": {
       "message": "The Main-form allow-list of the app was written, but the write could not be verified.",
-      "thrown": true
+      "thrown": true,
+      "status": "unverified"
     },
     "APP_NOT_FOUND": {
       "message": "The app was not found.",
-      "thrown": true
+      "thrown": true,
+      "status": "notFound"
     },
     "APP_PART_COMPONENT_TYPE_UNRESOLVED": {
       "message": "The component type could not be resolved in this environment.",
-      "thrown": false
+      "thrown": false,
+      "status": "unreadable"
     },
     "APP_PIN_REBASE_REQUIRED": {
       "message": "The app token moved; the component pin must be rebased.",
-      "thrown": false
+      "thrown": false,
+      "status": "warning"
     },
     "APP_PIN_TOKEN_UNCONFIRMED": {
       "message": "The app token after the component pin could not be confirmed.",
-      "thrown": false
+      "thrown": false,
+      "status": "warning"
     },
     "APP_SITEMAP_SHARED": {
       "message": "The app site map is also used by another app.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "APP_SITEMAP_UNRESOLVED": {
       "message": "Whether the app has a site map could not be determined.",
-      "thrown": true
+      "thrown": true,
+      "status": "unreadable"
     },
     "APP_THEME_LOGO_INVALID": {
       "message": "The theme logo is not valid.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "APP_THEME_NAME_TAKEN": {
       "message": "Another theme already uses this name.",
-      "thrown": true
+      "thrown": true,
+      "status": "conflict"
     },
     "APP_THEME_NOT_IN_SOLUTION": {
       "message": "The theme was saved, but it could not be added to the solution.",
-      "thrown": true
+      "thrown": true,
+      "status": "partial"
     },
     "APP_THEME_NOT_RESOLVED": {
-      "message": "The app was published, but the platform does not resolve the expected theme for it.",
-      "thrown": true
+      "message": "The theme setting was saved, but after the publish another writer changed it, or the call stopped before its result was confirmed.",
+      "thrown": true,
+      "status": "unverified"
     },
     "APP_THEME_NOT_SAVED": {
       "message": "The theme was not saved.",
-      "thrown": true
+      "thrown": true,
+      "status": "partial"
     },
     "APP_THEME_PUBLISH_BLOCKED": {
       "message": "The requested publication would be refused.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "APP_THEME_PUBLISH_FAILED": {
       "message": "The theme was saved, but the app publication failed.",
-      "thrown": true
+      "thrown": true,
+      "status": "partial"
     },
     "APP_THEME_UNAVAILABLE": {
       "message": "The modern theme is not available in this environment.",
-      "thrown": true
+      "thrown": true,
+      "status": "unsupported"
     },
     "APP_UPDATE_NO_ETAG": {
       "message": "No concurrency token is held for the app row, so the write cannot be conditional.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "APP_UPDATE_OUTCOME_UNKNOWN": {
       "message": "The app write was sent, but whether it committed is not known.",
       "thrown": true,
+      "status": "unknownOutcome",
       "unknown": true
     },
     "ARTIFACT_ALREADY_EXISTS": {
       "message": "An artifact with this identity already exists.",
-      "thrown": true
+      "thrown": true,
+      "status": "conflict"
     },
     "ARTIFACT_CREATE_OUTCOME_UNKNOWN": {
       "message": "A create was sent and its answer was lost; the row it may have made is not recorded here.",
       "thrown": true,
+      "status": "unknownOutcome",
       "unknown": true
     },
     "ARTIFACT_DELETE_NO_ETAG": {
       "message": "No concurrency token is held for the artifact, so the delete cannot be conditional.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
+    },
+    "ARTIFACT_DELETE_UNVERIFIABLE": {
+      "message": "The delete could only be made atomic and conditional through a change set the injected HttpClient cannot send, so the SDK refused it before any request.",
+      "thrown": true,
+      "status": "refusal"
     },
     "ARTIFACT_IN_USE": {
       "message": "The artifact is still used by other components.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "ARTIFACT_LANGUAGE_MISMATCH": {
       "message": "The artifact was fetched in another language than this SDK is configured with.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "ARTIFACT_NOT_FOUND": {
       "message": "The artifact was not found in the workspace.",
-      "thrown": true
+      "thrown": true,
+      "status": "notFound"
     },
     "ARTIFACT_PROJECTION_STALE": {
       "message": "The workspace copy of the artifact was produced by another projection version; fetch it again before pushing.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "ARTIFACT_UPDATE_NO_ETAG": {
       "message": "No concurrency token is held for the artifact, so the write cannot be conditional.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "BPF_CREATE_NOT_ROLLED_BACK": {
       "message": "The create failed part-way, and the rollback could not remove the process; it still exists.",
-      "thrown": true
+      "thrown": true,
+      "status": "partial"
     },
     "BPF_CREATE_NO_TOKEN": {
       "message": "The process was created, but the server returned no concurrency token for it.",
-      "thrown": true
+      "thrown": true,
+      "status": "unverified"
     },
     "BPF_CREATE_REMOVED_AFTER_CONFLICT": {
       "message": "Another writer changed the process right after it was created, and the create was rolled back.",
-      "thrown": true
+      "thrown": true,
+      "status": "conflict"
     },
     "BPF_CREATE_ROLLBACK_OUTCOME_UNKNOWN": {
       "message": "The create failed part-way, and whether the rollback removed the process is not known.",
       "thrown": true,
+      "status": "unknownOutcome",
       "unknown": true
     },
     "BPF_DEACTIVATE_OUTCOME_UNKNOWN": {
       "message": "Whether deactivating the process committed is not known.",
       "thrown": true,
+      "status": "unknownOutcome",
       "unknown": true
     },
     "BPF_LEFT_DEACTIVATED": {
       "message": "The process was deactivated and could not be reactivated; it is left disabled.",
-      "thrown": true
+      "thrown": true,
+      "status": "partial"
     },
     "BPF_REACTIVATE_OUTCOME_UNKNOWN": {
       "message": "The process was deactivated, and whether it was reactivated is not known.",
       "thrown": true,
+      "status": "unknownOutcome",
       "unknown": true
     },
     "BPF_STATE_UNREADABLE": {
       "message": "The state of the process could not be read.",
-      "thrown": true
+      "thrown": true,
+      "status": "unreadable"
     },
     "BPF_WRITE_NOT_ECHOED": {
       "message": "The operation was applied, but the server returned no concurrency token for it.",
-      "thrown": true
+      "thrown": true,
+      "status": "unverified"
     },
     "BUSINESS_RULE_ACTIVATIONS_LEFT": {
       "message": "The business-rule definition is gone, but some of its activations could not be deleted (they are named), or could not be read again to prove none remains.",
-      "thrown": true
+      "thrown": true,
+      "status": "partial"
     },
     "BUSINESS_RULE_ACTIVATIONS_UNREADABLE": {
       "message": "The activations of the business rule could not be read, so the rule was not deleted.",
-      "thrown": true
+      "thrown": true,
+      "status": "unreadable"
     },
     "BUSINESS_RULE_API_UNAVAILABLE": {
       "message": "Business-rule authoring is not available in this environment.",
-      "thrown": true
+      "thrown": true,
+      "status": "unsupported"
     },
     "BUSINESS_RULE_CHANGED_BEFORE_DELETE": {
       "message": "Another writer changed the business rule after it was checked, so it was not deleted.",
-      "thrown": true
+      "thrown": true,
+      "status": "conflict"
     },
     "BUSINESS_RULE_LEFT_DEACTIVATED": {
       "message": "The business-rule write failed, and the rule could not be reactivated; it is left deactivated.",
-      "thrown": true
+      "thrown": true,
+      "status": "partial"
     },
     "COLLECTION_READ_LIMIT_EXCEEDED": {
       "message": "The collection read exceeded its configured limit.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "COLUMN_VISUALIZATION_BIND_FAILED": {
       "message": "The column was created, but binding its visualization failed.",
-      "thrown": true
+      "thrown": true,
+      "status": "partial"
     },
     "COMMAND_CHILD_LOCATION_MISMATCH": {
       "message": "A new command is at another location than its parent.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "COMMAND_CONTEXT_ENTITY_UNRESOLVED": {
       "message": "The table of a new command could not be resolved.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "COMMAND_DUPLICATE_ROW": {
       "message": "A command row appears twice.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "COMMAND_IMMUTABLE_COLUMN_CHANGED": {
       "message": "The push would change a column of a command row that cannot change.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "COMMAND_PARENT_LOCATION_UNREADABLE": {
       "message": "The location of the parent of a new command could not be read.",
-      "thrown": true
+      "thrown": true,
+      "status": "unreadable"
     },
     "COMMAND_ROW_NOT_IN_BAR": {
       "message": "A command row would be placed under a row that is not in this command.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "COMMAND_TABLE_MISMATCH": {
       "message": "The command names another table than its id.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "COMPARISON_NOT_ESTABLISHED": {
       "message": "The dashboard comparison could not be established.",
-      "thrown": false
+      "thrown": false,
+      "status": "unreadable"
     },
     "CONNECTION_ERROR": {
       "message": "The request failed.",
-      "thrown": true
+      "thrown": true,
+      "status": "transport"
     },
     "CONNECTION_REFERENCE_COMPONENT_TYPE_UNRESOLVED": {
       "message": "The component type could not be resolved in this environment.",
-      "thrown": false
+      "thrown": false,
+      "status": "unreadable"
     },
     "CONNECTIVITY_CLOUD_UNSUPPORTED": {
       "message": "The org is not in a cloud this read supports.",
-      "thrown": true
+      "thrown": true,
+      "status": "unsupported"
     },
     "CONNECTIVITY_ENVIRONMENT_UNVERIFIED": {
       "message": "The environment of this org could not be verified.",
-      "thrown": true
+      "thrown": true,
+      "status": "unverified"
     },
     "CONNECTIVITY_NOT_CONFIGURED": {
       "message": "This SDK has no client for the connectivity service.",
-      "thrown": true
+      "thrown": true,
+      "status": "unsupported"
     },
     "CONNECTIVITY_RESPONSE_UNREADABLE": {
       "message": "The connectivity response could not be read.",
-      "thrown": true
+      "thrown": true,
+      "status": "unreadable"
     },
     "CONNECTIVITY_ROUTE_DECOMMISSIONED": {
       "message": "The connectivity route is decommissioned for this environment.",
-      "thrown": true
+      "thrown": true,
+      "status": "unsupported"
     },
     "CONNECTIVITY_UNAUTHORIZED": {
       "message": "The connectivity request was refused.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "CONNECTOR_NOT_TABULAR": {
       "message": "The connector has no tables.",
-      "thrown": true
+      "thrown": true,
+      "status": "unsupported"
     },
     "CONNECTOR_OPERATION_NOT_FOUND": {
       "message": "The connector has no operation with this id.",
-      "thrown": true
+      "thrown": true,
+      "status": "notFound"
     },
     "CONNECTOR_RUNTIME_UNSUPPORTED": {
       "message": "The connector runs where this SDK does not send a token.",
-      "thrown": true
+      "thrown": true,
+      "status": "unsupported"
     },
     "CONNECTOR_SCHEMA_TOO_LARGE": {
       "message": "The response schema is larger than the limit allows.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "CONNECTOR_SWAGGER_UNSUPPORTED": {
       "message": "The connector definition is outside the supported contract.",
-      "thrown": true
+      "thrown": true,
+      "status": "unsupported"
     },
     "CUSTOM_API_COMPONENT_TYPE_UNRESOLVED": {
       "message": "The component type could not be resolved in this environment.",
-      "thrown": false
+      "thrown": false,
+      "status": "unreadable"
     },
     "CUSTOM_API_DELETE_UNVERIFIABLE": {
       "message": "The SDK cannot establish that the delete is safe.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "CUSTOM_API_LABELS_UNSUPPORTED": {
       "message": "The push changes localized labels the SDK does not write.",
-      "thrown": true
+      "thrown": true,
+      "status": "unsupported"
     },
     "CUSTOM_API_NOT_ATOMIC": {
       "message": "The injected HttpClient cannot delete the custom API atomically.",
-      "thrown": true
+      "thrown": true,
+      "status": "unsupported"
     },
     "CUSTOM_API_OPTION_UNRECOGNIZED": {
       "message": "The custom API has an option value the SDK does not know.",
-      "thrown": true
+      "thrown": true,
+      "status": "unsupported"
     },
     "DATA_FIX_ACCESS_REFUSED": {
       "message": "The service refused the request before running it.",
-      "thrown": false
+      "thrown": false,
+      "status": "refusal"
     },
     "DATA_FIX_COLUMNS_INVALID": {
       "message": "The data fix cannot write one or more columns.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "DATA_FIX_CONCURRENCY_UNSUPPORTED": {
       "message": "The table does not have optimistic concurrency, so a data fix refuses it.",
-      "thrown": true
+      "thrown": true,
+      "status": "unsupported"
     },
     "DATA_FIX_PLAN_INVALID": {
       "message": "The data fix plan is not valid.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "DATA_FIX_PLAN_OTHER_ORG": {
       "message": "The data fix plan was made on another org; plan again on this one.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "DATA_FIX_READ_FAILED": {
       "message": "A read for the data fix failed.",
-      "thrown": true
+      "thrown": true,
+      "status": "transport"
     },
     "DATA_FIX_REQUEST_NOT_SENT": {
       "message": "A request could not be built.",
-      "thrown": false
+      "thrown": false,
+      "status": "defect"
     },
     "DATA_FIX_REQUEST_UNKNOWN_OUTCOME": {
       "message": "Whether a sent request committed is not known.",
       "thrown": false,
+      "status": "unknownOutcome",
       "unknown": true
     },
     "DATA_FIX_TABLE_NOT_FOUND": {
       "message": "The table was not found.",
-      "thrown": true
+      "thrown": true,
+      "status": "notFound"
     },
     "DATA_FIX_THROTTLE_BUDGET_EXHAUSTED": {
       "message": "Service protection kept refusing the requests beyond the throttle budget.",
-      "thrown": false
+      "thrown": false,
+      "status": "transport"
     },
     "DATA_FIX_TOO_MANY_ROWS": {
       "message": "The filter selects more rows than the limit allows.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "DATETIME_BEHAVIOR_MISSING": {
       "message": "The table has date and time columns without a behavior, so the platform refused the new column.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "DEFAULT_VIEW_COPY_UNSENT_EDITS": {
       "message": "The local copy of a default view names another table and holds a local change, so the copy was kept as it is.",
-      "thrown": true
+      "thrown": true,
+      "status": "conflict"
     },
     "DEFAULT_VIEW_TABLE_UNRESOLVED": {
       "message": "The server answered a default view without its table, so the view was not edited or sent.",
-      "thrown": true
+      "thrown": true,
+      "status": "unreadable"
     },
     "DUPLICATE_PROJECTED_ID": {
       "message": "Two inspected command rows project to the same id.",
-      "thrown": false
+      "thrown": false,
+      "status": "warning"
     },
     "DUPLICATE_RULE_IDENTITY_MISMATCH": {
       "message": "The push targets another duplicate rule than the one it guarded.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "DUPLICATE_RULE_PUBLISH_FAILED": {
       "message": "The duplicate rule was saved, but publishing it was refused.",
-      "thrown": true
+      "thrown": true,
+      "status": "partial"
     },
     "DUPLICATE_RULE_READ_INCOMPLETE": {
       "message": "The conditions of the duplicate rule could not be read completely.",
-      "thrown": true
+      "thrown": true,
+      "status": "unreadable"
     },
     "DUPLICATE_RULE_UPDATE_NOT_ATOMIC": {
       "message": "The injected HttpClient cannot send the change atomically.",
-      "thrown": true
+      "thrown": true,
+      "status": "unsupported"
     },
     "ENRICH_DEFAULT_VIEWS_PUBLISH_FAILED": {
       "message": "One or more views were saved, but their publication failed or could not be confirmed.",
-      "thrown": true
+      "thrown": true,
+      "status": "partial"
     },
     "ENTITY_ENVELOPE_ALSO_SHIPS_UNRELATED_UNPUBLISHED_CHANGES": {
       "message": "Publishing this table also publishes its other unpublished changes.",
-      "thrown": false
+      "thrown": false,
+      "status": "warning"
     },
     "ENVIRONMENT_LANGUAGES_UNREADABLE": {
-      "message": "The org languages, or the base language a schema call selected, could not be read.",
-      "thrown": true
+      "message": "The org languages, the base language a schema call selected, or the language of a form control label defaulted from its column, could not be read.",
+      "thrown": true,
+      "status": "unreadable"
     },
     "ENVIRONMENT_VARIABLE_DELETE_NOT_ATOMIC": {
       "message": "The injected HttpClient cannot delete the variable and its value atomically.",
-      "thrown": true
+      "thrown": true,
+      "status": "unsupported"
     },
     "ENVIRONMENT_VARIABLE_DELETE_UNGUARDED": {
       "message": "The delete of the Secret variable cannot be guarded.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "ENVIRONMENT_VARIABLE_SECRET_UNRECOGNIZED": {
       "message": "The Secret variable does not hold a secret reference the SDK manages.",
-      "thrown": true
+      "thrown": true,
+      "status": "unsupported"
     },
     "ENVIRONMENT_VARIABLE_TYPE_UNRECOGNIZED": {
       "message": "The environment variable has a type the SDK does not know.",
-      "thrown": true
+      "thrown": true,
+      "status": "unsupported"
     },
     "ENVIRONMENT_VARIABLE_VALUE_UNSETTLED": {
       "message": "The outcome of the last value write is not known, so no request can be conditioned on it; fetch the variable again.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "FIELD_PERMISSION_UNRECOGNIZED": {
       "message": "A field permission has a value the SDK cannot represent.",
-      "thrown": true
+      "thrown": true,
+      "status": "unsupported"
     },
     "FIELD_SECURITY_COLUMN_NOT_SECURED": {
       "message": "A field permission names a column that is not secured.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "FIELD_SECURITY_PROFILE_PLATFORM_MANAGED": {
       "message": "The profile is platform-managed and cannot be written.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "FIELD_SECURITY_PROFILE_PUSH_NOT_ATOMIC": {
       "message": "The injected HttpClient cannot change the permissions atomically.",
-      "thrown": true
+      "thrown": true,
+      "status": "unsupported"
     },
     "FORM_GENPAGE_TARGET_NOT_FOUND": {
       "message": "The form embeds one or more generative pages that do not exist.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "FORM_GENPAGE_TARGET_UNVERIFIABLE": {
       "message": "The form XML could not be parsed, so its generative pages cannot be verified.",
-      "thrown": true
+      "thrown": true,
+      "status": "unreadable"
     },
     "FORM_TYPE_IMMUTABLE": {
       "message": "The push would change the type of an existing form.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "GENPAGE_COMPILER_INVALID": {
       "message": "The supplied TypeScript compiler is not the typescript module.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "GENPAGE_COMPILER_UNAVAILABLE": {
       "message": "This push must compile a generative page, and no TypeScript compiler was supplied.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "GENPAGE_COMPILER_VERSION": {
       "message": "The supplied TypeScript compiler is not the version generative pages are compiled with.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "GENPAGE_COMPILE_DEPTH_EXCEEDED": {
       "message": "The generative page is nested too deeply to compile.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "GENPAGE_COMPONENT_TYPE_UNRESOLVED": {
       "message": "The component type could not be resolved in this environment.",
-      "thrown": false
+      "thrown": false,
+      "status": "unreadable"
     },
     "GENPAGE_CONTENT_NOT_TEXT": {
       "message": "A generative-page file is not UTF-8 text.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "GENPAGE_CONTENT_UNREADABLE": {
       "message": "The content of a generative-page file could not be read.",
-      "thrown": true
+      "thrown": true,
+      "status": "unreadable"
     },
     "GENPAGE_CONTENT_WRITE_UNSUPPORTED": {
       "message": "The injected HttpClient cannot write generative-page file content.",
-      "thrown": true
+      "thrown": true,
+      "status": "unsupported"
     },
     "GENPAGE_DATA_SOURCE_INCOMPLETE": {
       "message": "The column metadata of a data source could not be read completely.",
-      "thrown": true
+      "thrown": true,
+      "status": "unreadable"
     },
     "GENPAGE_FILES_REQUIRED": {
       "message": "The generative-page update has no files list.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "GENPAGE_HISTORY_NOT_DELETED": {
       "message": "The generative page was deleted, but its conversation history was not fully removed.",
-      "thrown": true
+      "thrown": true,
+      "status": "partial"
     },
     "GENPAGE_PUBLISHED_READ_MOVED": {
       "message": "The published generative page changed while it was read.",
-      "thrown": true
+      "thrown": true,
+      "status": "conflict"
     },
     "GENPAGE_PUBLISHED_READ_UNVERSIONED": {
       "message": "The published generative page answered without version tokens.",
-      "thrown": true
+      "thrown": true,
+      "status": "unverified"
     },
     "GENPAGE_RETAINED_ROW_MISSING": {
       "message": "A generative-page file to keep is not on the server; fetch the page again.",
-      "thrown": true
+      "thrown": true,
+      "status": "conflict"
     },
     "GENPAGE_RETAIN_ON_CREATE": {
       "message": "A new generative page asked to keep content it does not have. This is an SDK defect.",
-      "thrown": true
+      "thrown": true,
+      "status": "defect"
     },
     "GENPAGE_RUNTIME_TYPES_INVALID": {
       "message": "The generated runtime types do not compile. This is an SDK defect.",
-      "thrown": true
+      "thrown": true,
+      "status": "defect"
     },
     "GENPAGE_TURN_CONFLICT": {
       "message": "The pending turn of the generative page is already recorded as another message.",
-      "thrown": true
+      "thrown": true,
+      "status": "conflict"
     },
     "GENPAGE_TURN_NOT_ATOMIC": {
       "message": "The injected HttpClient cannot record the turn atomically.",
-      "thrown": true
+      "thrown": true,
+      "status": "unsupported"
     },
     "GENPAGE_WRITE_UNKNOWN": {
       "message": "The generative-page write is of an unknown kind. This is an SDK defect.",
-      "thrown": true
+      "thrown": true,
+      "status": "defect"
     },
     "IDENTITY_MISMATCH": {
       "message": "The inspected dashboard has another identity than the one requested.",
-      "thrown": false
+      "thrown": false,
+      "status": "conflict"
     },
     "INCOMPATIBLE_WORKSPACE": {
       "message": "The workspace schema version is newer than this SDK supports.",
-      "thrown": true
+      "thrown": true,
+      "status": "unsupported"
     },
     "INSPECTION_NOT_SUPPORTED": {
       "message": "Inspection supports the command and dashboard types only.",
-      "thrown": true
+      "thrown": true,
+      "status": "unsupported"
     },
     "INSPECTION_UNREADABLE": {
       "message": "The artifact could not be read completely.",
-      "thrown": true
+      "thrown": true,
+      "status": "unreadable"
     },
     "INVALID_ARGUMENT": {
-      "message": "An argument or an observed value is invalid.",
-      "thrown": true
+      "message": "An argument or an observed value is invalid. A security role refused this way is not the caller's own (no SDK marker, managed, or created or last modified by another identity): use another name, or remove that role by hand.",
+      "thrown": true,
+      "status": "refusal"
     },
     "INVALID_JSON_POINTER": {
       "message": "The JSON pointer is not valid.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "INVALID_PARENT_KIND": {
       "message": "An inspected command row has a parent of the wrong kind.",
-      "thrown": false
+      "thrown": false,
+      "status": "warning"
     },
     "LANGUAGES_UNREADABLE": {
       "message": "The org languages could not be read for the dashboard inspection.",
-      "thrown": false
+      "thrown": false,
+      "status": "unreadable"
     },
     "LOCAL_EDITS_WOULD_BE_LOST": {
       "message": "The local copy has unpushed edits and the server copy has moved.",
-      "thrown": true
+      "thrown": true,
+      "status": "conflict"
     },
     "LOCATION_MISMATCH": {
       "message": "An inspected command row is at another location than its parent.",
-      "thrown": false
+      "thrown": false,
+      "status": "warning"
     },
     "MIXED_APP_SCOPE": {
       "message": "An inspected command bar mixes rows of different app scopes.",
-      "thrown": false
+      "thrown": false,
+      "status": "warning"
     },
     "NOT_IMPLEMENTED": {
       "message": "The operation is not implemented.",
-      "thrown": true
+      "thrown": true,
+      "status": "unsupported"
     },
     "NOT_PROJECTED": {
       "message": "An inspected command row is not projected.",
-      "thrown": false
+      "thrown": false,
+      "status": "warning"
     },
     "PARENT_NOT_IN_BAR": {
       "message": "An inspected command row names a parent that is not in the command bar.",
-      "thrown": false
+      "thrown": false,
+      "status": "warning"
     },
     "PATH_NOT_FOUND": {
       "message": "The path was not found in the artifact.",
-      "thrown": true
+      "thrown": true,
+      "status": "notFound"
     },
     "PATH_TRAVERSAL": {
       "message": "A path outside the workspace root was refused.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "PCF_COLUMN_UNAVAILABLE": {
       "message": "The column of a bound code component could not be read.",
-      "thrown": false
+      "thrown": false,
+      "status": "unreadable"
     },
     "PCF_CONTROL_NOT_FOUND": {
       "message": "No single installed code component has the bound name.",
-      "thrown": false
+      "thrown": false,
+      "status": "refusal"
     },
     "PCF_MANIFEST_UNAVAILABLE": {
       "message": "The manifest of a bound code component could not be read.",
-      "thrown": false
+      "thrown": false,
+      "status": "unreadable"
     },
     "PREVIEW_APP_PIN_GUARD_NOT_EVALUATED": {
       "message": "A later guarded component pin of the app is not evaluated by this preview.",
-      "thrown": false
+      "thrown": false,
+      "status": "warning"
     },
     "PREVIEW_BATCH_DEPENDENCY": {
       "message": "The artifact depends on another artifact in the same batch.",
-      "thrown": false
+      "thrown": false,
+      "status": "warning"
     },
     "PREVIEW_CREATE_ADOPTION_ELIGIBLE": {
       "message": "The create would adopt an existing component.",
-      "thrown": false
+      "thrown": false,
+      "status": "warning"
     },
     "PREVIEW_DELETE_OF_MANAGED": {
       "message": "The push would delete a managed component.",
-      "thrown": false
+      "thrown": false,
+      "status": "warning"
     },
     "PREVIEW_LAYER_OVER_MANAGED": {
       "message": "The push would add an unmanaged layer over a managed component.",
-      "thrown": false
+      "thrown": false,
+      "status": "warning"
     },
     "PREVIEW_PLAN_INCOMPLETE": {
       "message": "A pre-push check ended before the first write of its write path. This is an SDK defect.",
-      "thrown": true
+      "thrown": true,
+      "status": "defect"
     },
     "PREVIEW_READ_FAILED": {
       "message": "A read of the pre-push check failed, so the check is not settled.",
-      "thrown": false
+      "thrown": false,
+      "status": "unreadable"
     },
     "PREVIEW_REMOTE_CHANGES_UNAVAILABLE": {
       "message": "The remote changes could not be read for this check.",
-      "thrown": false
+      "thrown": false,
+      "status": "unreadable"
     },
     "PREVIEW_SIBLING_MOVED": {
       "message": "The app header moved on the server, but this push writes no header field, so it is not a conflict.",
-      "thrown": false
+      "thrown": false,
+      "status": "warning"
     },
     "PREVIEW_SOLUTION_MANAGED": {
       "message": "The target solution is managed.",
-      "thrown": false
+      "thrown": false,
+      "status": "warning"
     },
     "PREVIEW_SOLUTION_NOT_FOUND": {
       "message": "The target solution was not found.",
-      "thrown": false
+      "thrown": false,
+      "status": "notFound"
     },
     "PREVIEW_VARIABLE_VALUE_WRITE": {
       "message": "The push also writes the value row of the environment variable, outside the solution.",
-      "thrown": false
+      "thrown": false,
+      "status": "warning"
     },
     "PREVIEW_WRITE_REFUSED": {
       "message": "A read-only operation attempted a write, and the write was refused. This is an SDK defect.",
-      "thrown": true
+      "thrown": true,
+      "status": "defect"
     },
     "PRIMARY_COLUMN_REQUIRED_NOT_APPLIED": {
       "message": "The table was created, but the requested primary-column level could not be established; do not run the create again.",
-      "thrown": true
+      "thrown": true,
+      "status": "partial"
     },
     "PROMOTION_APP_NOT_IN_PACKAGE": {
       "message": "The named app is not in the package.",
       "thrown": false,
+      "status": "notFound",
       "phase": "preflight"
     },
     "PROMOTION_ATTEMPT_IN_PROGRESS": {
       "message": "Another promotion attempt holds this target.",
       "thrown": false,
+      "status": "conflict",
       "phase": "preflight"
     },
     "PROMOTION_CLEANUP_FAILED": {
       "message": "Removal of the staged upload could not be confirmed; it may remain in the target.",
       "thrown": false,
+      "status": "partial",
       "phase": "cleanup"
     },
     "PROMOTION_CODEC_REQUIRED": {
       "message": "A host codec with callable inflateRaw and sha256 is required.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "PROMOTION_COMPONENT_COLLISION": {
       "message": "An existing target component belongs to another owner, layer or identity.",
       "thrown": false,
+      "status": "conflict",
       "phase": "preflight"
     },
     "PROMOTION_CONNECTION_CONNECTOR_MISMATCH": {
       "message": "The mapped connection's connector differs from the reference's.",
       "thrown": false,
+      "status": "conflict",
       "phase": "preflight"
     },
     "PROMOTION_CONNECTION_NOT_IN_TARGET": {
       "message": "The mapped connection does not exist in the target.",
       "thrown": false,
+      "status": "notFound",
       "phase": "preflight"
     },
     "PROMOTION_CONNECTION_UNMAPPED": {
       "message": "A packaged connection reference has no target connection.",
       "thrown": false,
+      "status": "refusal",
       "phase": "preflight"
     },
     "PROMOTION_COVERAGE_GAP": {
       "message": "A required component, file or field cannot be carried, matched or completely interpreted.",
       "thrown": false,
+      "status": "unsupported",
       "phase": "preflight"
     },
     "PROMOTION_DEPENDENCY_IDENTITY_UNRESOLVED": {
       "message": "A required component has no unambiguous supported identity.",
       "thrown": false,
+      "status": "refusal",
       "phase": "preflight"
     },
     "PROMOTION_DEPENDENCY_MISSING": {
       "message": "A required component is neither in the package nor in the target.",
       "thrown": false,
+      "status": "notFound",
       "phase": "stage"
     },
     "PROMOTION_DESTRUCTIVE_SCHEMA_CHANGE": {
       "message": "The import would change existing schema destructively.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "PROMOTION_ENVIRONMENT_MISMATCH": {
       "message": "The receiving environment is not the one the plan or receipt is bound to.",
       "thrown": true,
+      "status": "refusal",
       "phase": "preflight"
     },
     "PROMOTION_HOLDING_PRESENT": {
       "message": "A holding solution or patch on the target requires external reconciliation.",
       "thrown": false,
+      "status": "refusal",
       "phase": "preflight"
     },
     "PROMOTION_IMPORT_FAILED": {
       "message": "The import failed or was canceled.",
       "thrown": false,
+      "status": "refusal",
       "phase": "import"
     },
     "PROMOTION_IMPORT_UNKNOWN": {
       "message": "Whether the import was submitted or completed cannot be settled.",
       "thrown": false,
+      "status": "unknownOutcome",
       "phase": "import",
       "unknown": true
     },
     "PROMOTION_JOURNAL_FAILED": {
       "message": "The attempt journal could not record this step.",
-      "thrown": true
+      "thrown": true,
+      "status": "partial"
     },
     "PROMOTION_JOURNAL_REQUIRED": {
       "message": "A trusted atomic journal (begin, read, replace, release) is required to apply a plan.",
       "thrown": true,
+      "status": "refusal",
       "phase": "preflight"
     },
     "PROMOTION_NON_ATOMIC_IMPORT_NOT_ACKNOWLEDGED": {
       "message": "acknowledgeNonAtomicImport must be exactly true.",
       "thrown": false,
+      "status": "refusal",
       "phase": "preflight"
     },
     "PROMOTION_PACKAGE_MODE_MISMATCH": {
       "message": "The selected import mode differs from the package's managed bit.",
       "thrown": false,
+      "status": "refusal",
       "phase": "preflight"
     },
     "PROMOTION_PACKAGE_UNREADABLE": {
       "message": "The package is not a solution package this SDK reads safely.",
       "thrown": true,
+      "status": "refusal",
       "phase": "preflight"
     },
     "PROMOTION_PLAN_INVALID": {
       "message": "The plan is not a valid, unaltered plan for these package bytes.",
       "thrown": true,
+      "status": "refusal",
       "phase": "preflight"
     },
     "PROMOTION_PLAN_STALE": {
       "message": "A planned precondition changed on the target.",
-      "thrown": false
+      "thrown": false,
+      "status": "conflict"
     },
     "PROMOTION_PUBLICATION_SCOPE_UNKNOWN": {
       "message": "The complete approved publication footprint cannot be established.",
       "thrown": false,
+      "status": "unreadable",
       "phase": "preflight"
     },
     "PROMOTION_PUBLISHER_MISMATCH": {
       "message": "The target solution's publisher differs from the package's.",
       "thrown": false,
+      "status": "conflict",
       "phase": "preflight"
     },
     "PROMOTION_PUBLISH_REQUIRED": {
       "message": "A necessary additional app publication has not been authorized.",
       "thrown": false,
+      "status": "refusal",
       "phase": "preflight"
     },
     "PROMOTION_READ_BUDGET_EXCEEDED": {
       "message": "A configured read budget was exhausted.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "PROMOTION_RECEIPT_UNVERIFIED": {
       "message": "The attempt to resume cannot be authenticated against the journal.",
       "thrown": true,
+      "status": "refusal",
       "phase": "preflight"
     },
     "PROMOTION_SAME_ENVIRONMENT": {
       "message": "The source and target are the same organization.",
       "thrown": false,
+      "status": "refusal",
       "phase": "preflight"
     },
     "PROMOTION_SECRET_VALUE": {
       "message": "Secret content would be uploaded, or a Secret input is not a reference.",
       "thrown": false,
+      "status": "refusal",
       "phase": "preflight"
     },
     "PROMOTION_SETTING_UNAVAILABLE": {
       "message": "A required setting definition is neither incoming nor available in the target.",
-      "thrown": false
+      "thrown": false,
+      "status": "notFound"
     },
     "PROMOTION_SOURCE_PACKAGE_MISMATCH": {
       "message": "The package does not correspond to the named source solution as it is now.",
       "thrown": false,
+      "status": "conflict",
       "phase": "preflight"
     },
     "PROMOTION_STAGE_FAILED": {
       "message": "The package did not pass staging on the target.",
       "thrown": false,
+      "status": "refusal",
       "phase": "stage"
     },
     "PROMOTION_STAGE_UNKNOWN": {
       "message": "The staging outcome or its upload id could not be read.",
       "thrown": false,
+      "status": "unknownOutcome",
       "phase": "stage",
       "unknown": true
     },
     "PROMOTION_STEP_FAILED": {
       "message": "A planned step was refused or failed.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "PROMOTION_TARGET_MODE_MISMATCH": {
       "message": "The target's solution has the other managed bit; conversion is not an update.",
       "thrown": false,
+      "status": "conflict",
       "phase": "preflight"
     },
     "PROMOTION_TENANT_MISMATCH": {
       "message": "The source and target environments are in different tenants.",
       "thrown": false,
+      "status": "refusal",
       "phase": "preflight"
     },
     "PROMOTION_UPGRADE_NOT_SUPPORTED": {
       "message": "Upgrade, holding import and solution deletion are not supported.",
       "thrown": true,
+      "status": "unsupported",
       "phase": "preflight"
     },
     "PROMOTION_VALUE_REQUIRED": {
       "message": "A required variable, or one with a packaged current value, needs a non-empty target value.",
       "thrown": false,
+      "status": "refusal",
       "phase": "preflight"
     },
     "PROMOTION_VERIFICATION_FAILED": {
       "message": "A required postcondition does not match, or could not be verified, after the import.",
       "thrown": false,
+      "status": "unverified",
       "phase": "verify"
     },
     "PROMOTION_VERIFICATION_UNAVAILABLE": {
       "message": "A required reader, condition or certified protocol is unavailable.",
-      "thrown": true
+      "thrown": true,
+      "status": "unsupported"
     },
     "PROMOTION_VERSION_REFUSED": {
       "message": "A fresh import of the same or an older version, or an unsupported version, is refused.",
       "thrown": false,
+      "status": "refusal",
       "phase": "preflight"
     },
     "PUBLISH_SCOPE_INCOMPLETE": {
       "message": "The publication of the scope stopped at a part that did not succeed; each part and its outcome are on the error.",
-      "thrown": true
+      "thrown": true,
+      "status": "partial"
     },
     "PUSH_NOT_ATTEMPTED": {
       "message": "This push was not attempted because an artifact in the batch could not be prepared.",
-      "thrown": true
+      "thrown": true,
+      "status": "partial"
     },
     "PUSH_PREPARATION_STALE": {
       "message": "The local artifact or its version changed after the push was prepared; prepare it again.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "PUSH_PREPARATION_USED": {
       "message": "This push preparation was already sent; prepare the push again to send another.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
+    },
+    "PUSH_SAVED_NOT_RECORDED": {
+      "message": "The write was saved, but the workspace could not record it; fetch the artifact again before the next push.",
+      "thrown": true,
+      "status": "partial",
+      "phase": "persistence"
     },
     "READ_FAILED": {
       "message": "A read for the dashboard inspection failed.",
-      "thrown": false
+      "thrown": false,
+      "status": "unreadable"
     },
     "READ_RESOURCE_INCOMPLETE": {
       "message": "A Discovery read stopped before its last page; no partial list was returned.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "READ_RESOURCE_UNREADABLE": {
       "message": "A Discovery read answered something it cannot establish; no value was returned.",
-      "thrown": true
+      "thrown": true,
+      "status": "unreadable"
     },
     "ROW_SUMMARY_MODEL_NAME_TAKEN": {
       "message": "The row-summary AI model name is held by a model this call may not replace.",
-      "thrown": true
+      "thrown": true,
+      "status": "conflict"
     },
     "ROW_SUMMARY_MODEL_NOT_DELETED": {
       "message": "The row summary was removed, but its AI model was not deleted.",
-      "thrown": true
+      "thrown": true,
+      "status": "partial"
     },
     "ROW_SUMMARY_REMOVAL_UNCONFIRMED": {
       "message": "Whether the row summary was removed could not be confirmed.",
       "thrown": true,
+      "status": "unknownOutcome",
       "unknown": true
     },
     "ROW_SUMMARY_TEMPLATE_NOT_FOUND": {
       "message": "This org has no AI template for a row summary.",
-      "thrown": true
+      "thrown": true,
+      "status": "notFound"
+    },
+    "SDK_OPERATION_STOPPED": {
+      "message": "The host stopped further SDK work.",
+      "thrown": true,
+      "status": "refusal",
+      "recoverable": false,
+      "transient": false
     },
     "SDK_UNKNOWN_ERROR": {
       "message": "The operation failed.",
-      "thrown": false
+      "thrown": false,
+      "status": "defect"
     },
     "SESSION_DISPOSED": {
       "message": "The authoring session was disposed; create a new session.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "SESSION_IN_USE": {
       "message": "The authoring session still has work in progress, so it was not disposed.",
-      "thrown": true
+      "thrown": true,
+      "status": "conflict"
     },
     "SESSION_STORAGE_IN_USE": {
       "message": "The workspace storage is already used by a live authoring session.",
-      "thrown": true
+      "thrown": true,
+      "status": "conflict"
     },
     "SITEMAP_TARGET_NOT_FOUND": {
       "message": "The site map links to one or more generative pages that do not exist.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "SITEMAP_TARGET_UNVERIFIABLE": {
       "message": "The site map could not be parsed, so its generative-page links cannot be verified.",
-      "thrown": true
+      "thrown": true,
+      "status": "unreadable"
     },
     "SOLUTION_COMPONENT_UNCLASSIFIED": {
       "message": "A solution component answered without a readable type, so it could not be classified.",
-      "thrown": true
+      "thrown": true,
+      "status": "unreadable"
     },
     "SOLUTION_STAGING_FAILED": {
       "message": "The package did not pass staging in this environment.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "SOLUTION_STAGING_UNREADABLE": {
       "message": "The staging reply could not be read.",
-      "thrown": true
+      "thrown": true,
+      "status": "unreadable"
     },
     "STALE_ARTIFACT": {
       "message": "The edit was made against a copy that has since been replaced, by a revalidation or by a push; read the artifact again and re-apply the edit.",
-      "thrown": true
+      "thrown": true,
+      "status": "conflict"
     },
     "SYSTEMFORM_KIND_MISMATCH": {
       "message": "The form row is of another kind than requested.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "TABLE_BUSINESS_RULES_UNREADABLE": {
       "message": "The business rules of the table could not be read, so the table was not deleted.",
-      "thrown": true
+      "thrown": true,
+      "status": "unreadable"
     },
     "TABLE_HAS_BUSINESS_RULES": {
       "message": "The table still has business rules, so it was not deleted; remove each definition, then each activation, first.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
+    },
+    "TABLE_METADATA_MALFORMED": {
+      "message": "The table metadata answered a name or a choice value that is not well formed, so it was not used.",
+      "thrown": true,
+      "status": "unreadable"
     },
     "TABLE_METADATA_NOT_VISIBLE": {
       "message": "The table was created, but its metadata was not readable after repeated attempts; do not run the create again.",
-      "thrown": true
+      "thrown": true,
+      "status": "unverified"
     },
     "TABLE_SEARCH_NOT_ALLOWED": {
       "message": "The table cannot be included in Dataverse search.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "UNKNOWN_KIND": {
       "message": "An inspected command row has a kind the SDK does not know.",
-      "thrown": false
+      "thrown": false,
+      "status": "warning"
     },
     "UNSUPPORTED_LOCATION": {
       "message": "An inspected command row is at a location the SDK does not support.",
-      "thrown": false
+      "thrown": false,
+      "status": "warning"
     },
     "UPSERT_OUTCOME_UNKNOWN": {
       "message": "The upsert was sent, but whether it created or updated a row is not known.",
       "thrown": true,
+      "status": "unknownOutcome",
       "unknown": true
     },
     "VALIDATION_ERROR": {
       "message": "The artifact failed validation.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "VERSION_CONFLICT": {
-      "message": "Another writer changed the artifact since it was read. Fetch it again and re-apply the change.",
-      "thrown": true
+      "message": "Another writer changed the artifact since it was read, or the copy names a child row the artifact on the server does not hold. Fetch it again and re-apply the change. A security role delete refused this way found the role changed after its ownership read: call it again, and it checks ownership on the current row.",
+      "thrown": true,
+      "status": "conflict"
     },
     "WEB_RESOURCE_UNVERIFIED": {
       "message": "The web resource was written, but the write could not be verified.",
-      "thrown": true
+      "thrown": true,
+      "status": "unverified"
     },
     "WORKFLOW_DELETE_UNSETTLED": {
       "message": "The delete failed, and the process it deactivated could not be reactivated.",
-      "thrown": true
+      "thrown": true,
+      "status": "partial"
     },
     "WORKFLOW_KIND_MISMATCH": {
       "message": "The workflow is of another kind than requested.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
+    },
+    "WORKSPACE_BASELINE_CORRUPT": {
+      "message": "The workspace baseline record is missing or corrupt; preserve local edits and refetch with overwrite, or clean the workspace.",
+      "thrown": true,
+      "status": "unreadable"
+    },
+    "WORKSPACE_MANIFEST_NOT_RECORDED": {
+      "message": "Workspace files changed, but their manifest update could not be confirmed.",
+      "thrown": true,
+      "status": "unverified",
+      "phase": "persistence"
     },
     "WORKSPACE_NOT_INITIALIZED": {
       "message": "The workspace is not initialized; call initWorkspace first.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     },
     "WORKSPACE_ORG_MISMATCH": {
       "message": "The workspace belongs to another org.",
-      "thrown": true
+      "thrown": true,
+      "status": "refusal"
     }
   }
 }

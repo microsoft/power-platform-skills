@@ -87,6 +87,7 @@ interface SetAppThemeResult {
         created: boolean;
     };
     published: boolean;
+    resolution?: 'verified' | 'lagging';
     resolved: {
         source: AppThemeSource;
         webResourceName?: string;
@@ -657,6 +658,66 @@ type GenPageRuntimeTypesDetail = 'None' | 'ColorsDefaultsConstraints' | 'ColorsD
 interface GenPageRuntimeTypesOptions {
     detail?: GenPageRuntimeTypesDetail;
 }
+interface BpfArtifact {
+    id: string | null;
+    name: string;
+    uniqueName?: string;
+    entityLogicalName: string;
+    description?: string;
+    status: 'Draft' | 'Active';
+    order?: number;
+    stages: BpfStage[];
+    globalActions?: BpfAction[];
+    securityRoles?: BpfSecurityRoleGrant[];
+    bag?: BpfBag;
+}
+type BpfBag = Record<string, unknown> & {
+    xaml?: HybridBag;
+    xamlProlog?: string;
+    xamlEol?: 'crlf' | 'lf';
+};
+interface BpfStage {
+    id: string;
+    name: string;
+    category?: number;
+    entityLogicalName: string;
+    relationshipName?: string;
+    nextStageId?: string;
+    steps: BpfStep[];
+    actions?: BpfAction[];
+    branch?: BpfBranch;
+    bag?: BpfBag;
+}
+interface BpfStep {
+    id: string;
+    name: string;
+    fieldName?: string;
+    required?: boolean;
+    bag?: BpfBag;
+}
+interface BpfAction {
+    id: string;
+    kind: 'workflow' | 'action' | 'flow';
+    trigger: 'stageEntry' | 'stageExit' | 'processCompleted' | 'processAbandoned';
+    processId: string;
+    uniqueName?: string;
+    bag?: BpfBag;
+}
+interface BpfBranch {
+    logic: 'AND' | 'OR';
+    clauses: BpfBranchClause[];
+    nextStageId: string;
+    bag?: BpfBag;
+}
+interface BpfBranchClause {
+    fieldName: string;
+    operator: string;
+    value?: string;
+}
+interface BpfSecurityRoleGrant {
+    roleId: string;
+    access: Array<'create' | 'read' | 'write' | 'delete'>;
+}
 type EnvironmentVariableType = 'string' | 'number' | 'boolean' | 'json' | 'dataSource' | 'secret';
 interface EnvironmentVariableValue {
     value: string | null;
@@ -763,7 +824,7 @@ interface DuplicateRuleArtifact {
     status: DuplicateRuleStatus;
     conditions: DuplicateRuleCondition[];
 }
-type TypedArtifact = FormArtifact | ViewArtifact | BusinessRuleArtifact | AppArtifact | CommandArtifact | ChartArtifact | DashboardArtifact | GenPageArtifact | EnvironmentVariableArtifact | ConnectionReferenceArtifact | FieldSecurityProfileArtifact | CustomApiArtifact | DuplicateRuleArtifact;
+type TypedArtifact = FormArtifact | ViewArtifact | BusinessRuleArtifact | AppArtifact | CommandArtifact | ChartArtifact | DashboardArtifact | GenPageArtifact | BpfArtifact | EnvironmentVariableArtifact | ConnectionReferenceArtifact | FieldSecurityProfileArtifact | CustomApiArtifact | DuplicateRuleArtifact;
 interface ArtifactByType {
     form: FormArtifact;
     view: ViewArtifact;
@@ -773,11 +834,19 @@ interface ArtifactByType {
     chart: ChartArtifact;
     dashboard: DashboardArtifact;
     genPage: GenPageArtifact;
+    bpf: BpfArtifact;
     environmentVariable: EnvironmentVariableArtifact;
     connectionReference: ConnectionReferenceArtifact;
     fieldSecurityProfile: FieldSecurityProfileArtifact;
     customApi: CustomApiArtifact;
     duplicateRule: DuplicateRuleArtifact;
+}
+interface CommandDeleteReceipt {
+    readonly kind: 'commandRowsDeleted';
+    readonly table: string;
+    readonly deletedRowIds: ReadonlyArray<string>;
+    readonly membership: 'preflightOnly';
+    readonly additionalCascadeEffects: 'notEnumerated';
 }
 type ArtifactType = 'form' | 'view' | 'businessRule' | 'app' | 'command' | 'chart' | 'dashboard' | 'genPage' | 'bpf' | 'environmentVariable' | 'connectionReference' | 'fieldSecurityProfile' | 'customApi' | 'duplicateRule';
 declare const ARTIFACT_TYPES: ArtifactType[];
@@ -806,6 +875,7 @@ interface WorkspaceManifest {
     createdAt: string;
     lastSyncAt?: string;
     artifacts: ArtifactSummary[];
+    baselineMigration?: 'pending' | 'complete';
 }
 interface ArtifactFilter {
     entityLogicalName?: string;
@@ -852,20 +922,13 @@ type PublishState = {
 } | {
     kind: 'unverifiable';
     reason: string;
+} | {
+    kind: 'unknown';
+    error: Error;
+} | {
+    kind: 'notAttempted';
+    reason: 'pushFailed';
 };
-interface PushResult {
-    type: ArtifactType;
-    id: string;
-    saved: boolean;
-    shipped: boolean;
-    publish: PublishState;
-    publishScope?: PublishScope;
-    error?: Error;
-    warnings?: string[];
-    refreshed?: true;
-    adoptedExisting?: true;
-    appMainForms?: AppMainFormsOutcome;
-}
 interface PublishResult {
     type: ArtifactType;
     id: string;
@@ -878,12 +941,8 @@ interface PendingPublish {
     artifacts: Array<{
         type: ArtifactType;
         id: string;
+        workspace: 'recorded' | 'reconciliationRequired';
     }>;
-}
-interface DeferredDefaultViewEnrichment {
-    updated: string[];
-    results: PushResult[];
-    pendingPublish: PendingPublish[];
 }
 interface DiffEntry {
     pointer: string;
@@ -929,6 +988,110 @@ interface DeleteAppCascadeResult {
     failures: DeleteAppCascadeFailure[];
     retained: DeleteAppCascadeRetained[];
 }
+interface CodedPushError extends Error {
+    readonly code: string;
+    readonly issues?: ReadonlyArray<ValidationIssue>;
+}
+type NonEmpty<T> = readonly [
+    T,
+    ...T[]
+];
+interface PushMutation {
+    readonly phase: 'content' | 'state' | 'membership' | 'security' | 'history' | 'rollback';
+    readonly operation: 'create' | 'update' | 'delete' | 'action';
+    readonly targetId?: string;
+}
+type Recording<E extends Error = Error> = {
+    readonly kind: 'recorded';
+} | {
+    readonly kind: 'notRecorded';
+    readonly error: E;
+} | {
+    readonly kind: 'notAttempted';
+};
+interface PushFacts {
+    readonly publish: Exclude<PublishState, {
+        kind: 'notAttempted';
+    }>;
+    readonly publishScope?: PublishScope;
+    readonly warnings?: ReadonlyArray<string>;
+    readonly refreshed?: true;
+    readonly appMainForms?: AppMainFormsOutcome;
+}
+type SavedFollowUp = {
+    readonly kind: 'complete';
+} | {
+    readonly kind: 'partial';
+    readonly error: Error;
+    readonly effects: ReadonlyArray<PushMutation>;
+} | {
+    readonly kind: 'unknown';
+    readonly error: Error;
+    readonly knownEffects: ReadonlyArray<PushMutation>;
+};
+interface PushIdentity {
+    readonly type: ArtifactType;
+    readonly id: string;
+}
+type SavedPushResult = PushIdentity & PushFacts & {
+    readonly outcome: 'saved';
+    readonly local: Exclude<Recording<CodedPushError>, {
+        kind: 'notAttempted';
+    }>;
+    readonly followUp: SavedFollowUp;
+};
+type AdoptedPushResult = PushIdentity & Omit<PushFacts, 'publish' | 'publishScope'> & {
+    readonly outcome: 'adopted';
+    readonly publish: {
+        readonly kind: 'notRequested';
+    };
+    readonly local: Exclude<Recording, {
+        kind: 'notAttempted';
+    }>;
+};
+type UnchangedPushResult = PushIdentity & PushFacts & {
+    readonly outcome: 'unchanged';
+    readonly local: Exclude<Recording, {
+        kind: 'notAttempted';
+    }>;
+};
+type RefusedPushResult = PushIdentity & {
+    readonly outcome: 'refused';
+    readonly error: CodedPushError;
+};
+type FailedPushResult = PushIdentity & {
+    readonly outcome: 'failed';
+    readonly error: Error;
+};
+type PartialPushResult = PushIdentity & Omit<PushFacts, 'publish'> & {
+    readonly publish: PublishState;
+    readonly outcome: 'partial';
+    readonly error: Error;
+    readonly effects: NonEmpty<PushMutation>;
+    readonly primary: 'notCommitted' | 'committed' | 'compensated';
+    readonly local: Recording<CodedPushError>;
+};
+type UnknownPushResult = PushIdentity & Omit<PushFacts, 'publish'> & {
+    readonly publish: PublishState;
+    readonly outcome: 'unknown';
+    readonly error: Error;
+    readonly knownEffects: ReadonlyArray<PushMutation>;
+    readonly primary: 'notCommitted' | 'committed' | 'compensated' | 'unknown';
+    readonly local: Recording;
+};
+type SinglePushResult = SavedPushResult | AdoptedPushResult | UnchangedPushResult | RefusedPushResult | FailedPushResult | PartialPushResult | UnknownPushResult;
+type NotAttemptedPushResult = PushIdentity & {
+    readonly outcome: 'notAttempted';
+    readonly reason: 'batchPreparationFailed';
+    readonly error: CodedPushError;
+};
+type PushResult = SinglePushResult | NotAttemptedPushResult;
+type PushOutcome = PushResult['outcome'];
+interface DeferredDefaultViewEnrichment {
+    updated: string[];
+    results: PushResult[];
+    pendingPublish: PendingPublish[];
+}
 interface PushPreparation {
     readonly type: ArtifactType;
     readonly id: string;
@@ -943,7 +1106,7 @@ interface AuthoringSessionExtensions {
         already: string[];
     }>;
     readonly preparePush: (type: ArtifactType, id: string) => Promise<PushPreparation>;
-    readonly pushPrepared: (preparation: PushPreparation) => Promise<PushResult>;
+    readonly pushPrepared: (preparation: PushPreparation) => Promise<SinglePushResult>;
 }
 interface CollectionReadLimits {
     readonly maxPages: number;
@@ -972,6 +1135,7 @@ interface AttributeMetadata {
     logicalName: string;
     displayName: string;
     localizedDisplayName?: Record<number, string>;
+    displayNameLanguage?: number;
     attributeType: string;
     isCustomAttribute: boolean;
     maxLength?: number;
@@ -1104,7 +1268,9 @@ interface PushAllPreview {
     sharedRequests: number;
 }
 interface RemoteDeleteOperation {
-    (type: ArtifactType, id: string): Promise<void>;
+    (type: 'command', id: string): Promise<CommandDeleteReceipt>;
+    (type: Exclude<ArtifactType, 'command'>, id: string): Promise<void>;
+    (type: ArtifactType, id: string): Promise<void | CommandDeleteReceipt>;
     (type: ArtifactType, id: string, options: {
         readonly recoverMissingSitemap?: boolean;
     }): Promise<{
@@ -1112,6 +1278,7 @@ interface RemoteDeleteOperation {
             kind: 'missingSitemap';
             sitemapId: string;
         };
+        deletion?: CommandDeleteReceipt;
     }>;
 }
 type WorkspaceKey = readonly [
@@ -1170,7 +1337,7 @@ interface AuthoringSession extends AuthoringSessionExtensions {
     }): Promise<PublishResult[]>;
     pushArtifact(type: ArtifactType, id: string, options?: {
         recoverLostView?: 'adoptExact';
-    }): Promise<PushResult>;
+    }): Promise<SinglePushResult>;
     pushAll(): Promise<PushResult[]>;
     previewPush(type: ArtifactType, id: string, options?: PushPreviewOptions): Promise<PushPreview>;
     previewPushAll(options?: PushPreviewOptions): Promise<PushAllPreview>;
@@ -1224,74 +1391,22 @@ declare const dataverseConnectionBrand: unique symbol;
 interface DataverseConnection {
     readonly [dataverseConnectionBrand]: never;
 }
+interface DataverseStopSignal {
+    readonly aborted: boolean;
+    addEventListener(type: 'abort', listener: () => void, options?: {
+        readonly once?: boolean;
+    }): void;
+    removeEventListener(type: 'abort', listener: () => void): void;
+}
 interface DataverseConnectionBinding {
     readonly instanceUrl: string;
     readonly httpClient: HttpClient;
     readonly readConcurrency?: number;
+    readonly signal?: DataverseStopSignal;
     readonly deadlockResend?: boolean;
 }
 declare function createAuthoringSession(connection: DataverseConnection, options: AuthoringSessionOptions): AuthoringSession;
 declare function withSessionTransport(session: AuthoringSession | AuthoringSessionView, wrap: (transport: HttpClient) => HttpClient): AuthoringSessionView;
-interface BpfArtifact {
-    id: string | null;
-    name: string;
-    uniqueName?: string;
-    entityLogicalName: string;
-    description?: string;
-    status: 'Draft' | 'Active';
-    order?: number;
-    stages: BpfStage[];
-    globalActions?: BpfAction[];
-    securityRoles?: BpfSecurityRoleGrant[];
-    bag?: BpfBag;
-}
-type BpfBag = Record<string, unknown> & {
-    xaml?: HybridBag;
-    xamlProlog?: string;
-    xamlEol?: 'crlf' | 'lf';
-};
-interface BpfStage {
-    id: string;
-    name: string;
-    category?: number;
-    entityLogicalName: string;
-    relationshipName?: string;
-    nextStageId?: string;
-    steps: BpfStep[];
-    actions?: BpfAction[];
-    branch?: BpfBranch;
-    bag?: BpfBag;
-}
-interface BpfStep {
-    id: string;
-    name: string;
-    fieldName?: string;
-    required?: boolean;
-    bag?: BpfBag;
-}
-interface BpfAction {
-    id: string;
-    kind: 'workflow' | 'action' | 'flow';
-    trigger: 'stageEntry' | 'stageExit' | 'processCompleted' | 'processAbandoned';
-    processId: string;
-    uniqueName?: string;
-    bag?: BpfBag;
-}
-interface BpfBranch {
-    logic: 'AND' | 'OR';
-    clauses: BpfBranchClause[];
-    nextStageId: string;
-    bag?: BpfBag;
-}
-interface BpfBranchClause {
-    fieldName: string;
-    operator: string;
-    value?: string;
-}
-interface BpfSecurityRoleGrant {
-    roleId: string;
-    access: Array<'create' | 'read' | 'write' | 'delete'>;
-}
 interface ConnectionInfo {
     connectionId: string;
     displayName: string;
@@ -2452,8 +2567,8 @@ declare class VersionConflictError extends SdkError {
     id: string;
     localEtag: string | null;
     serverEtag: string | null;
-    detail?: string;
-    constructor(type: string, id: string, localEtag: string | null, serverEtag: string | null, detail?: string);
+    detail?: string | undefined;
+    constructor(type: string, id: string, localEtag: string | null, serverEtag: string | null, detail?: string | undefined);
 }
 declare class ConnectionError extends SdkError {
     url: string;
@@ -2503,8 +2618,8 @@ declare class IncompatibleWorkspaceError extends SdkError {
 type AppThemeErrorCode = 'APP_THEME_UNAVAILABLE' | 'APP_THEME_LOGO_INVALID' | 'APP_THEME_NAME_TAKEN' | 'APP_THEME_NOT_SAVED' | 'APP_THEME_NOT_IN_SOLUTION' | 'APP_THEME_PUBLISH_FAILED' | 'APP_THEME_PUBLISH_BLOCKED' | 'APP_THEME_NOT_RESOLVED';
 declare class AppThemeError extends SdkError {
     appId: string;
-    webResourceName?: string;
-    constructor(code: AppThemeErrorCode, appId: string, message: string, webResourceName?: string);
+    webResourceName?: string | undefined;
+    constructor(code: AppThemeErrorCode, appId: string, message: string, webResourceName?: string | undefined);
 }
 interface ArtifactDependent {
     table: string;
@@ -2514,8 +2629,8 @@ interface ArtifactDependent {
 declare class ArtifactInUseError extends SdkError {
     type: string;
     id: string;
-    dependents?: ArtifactDependent[];
-    constructor(type: string, id: string, message: string, dependents?: ArtifactDependent[]);
+    dependents?: ArtifactDependent[] | undefined;
+    constructor(type: string, id: string, message: string, dependents?: ArtifactDependent[] | undefined);
 }
 declare const INSPECTION_NOT_SUPPORTED_CODE = "INSPECTION_NOT_SUPPORTED";
 declare const INSPECTION_UNREADABLE_CODE = "INSPECTION_UNREADABLE";
@@ -2537,10 +2652,10 @@ declare class DateTimeBehaviorMissingError extends SdkError {
     constructor(table: string, columns: ReadonlyArray<string>);
 }
 declare class DataFixError extends SdkError {
-    readonly httpStatus?: number;
-    readonly path?: string;
-    readonly maxRows?: number;
-    constructor(code: string, message: string, httpStatus?: number, path?: string, maxRows?: number);
+    readonly httpStatus?: number | undefined;
+    readonly path?: string | undefined;
+    readonly maxRows?: number | undefined;
+    constructor(code: string, message: string, httpStatus?: number | undefined, path?: string | undefined, maxRows?: number | undefined);
 }
 declare class DataFixColumnsInvalidError extends DataFixError {
     readonly issues: ReadonlyArray<DataFixColumnIssue>;
@@ -2590,6 +2705,20 @@ interface SolutionsApiExtensions {
 declare class PublishScopeIncompleteError extends SdkError {
     readonly publication: ScopePublicationEvidence;
     constructor(message: string, publication: ScopePublicationEvidence);
+}
+type ManifestBatchOperation = 'fetchSolution' | 'pushAll' | 'publishArtifacts' | 'enrichDefaultViews';
+declare class WorkspaceManifestNotRecordedError extends SdkError {
+    readonly operation: ManifestBatchOperation;
+    readonly partialResults: FetchSolutionResult | PushResult[] | PublishResult[];
+    readonly manifestError: unknown;
+    readonly primaryError?: unknown | undefined;
+    constructor(operation: ManifestBatchOperation, partialResults: FetchSolutionResult | PushResult[] | PublishResult[], manifestError: unknown, primaryError?: unknown | undefined);
+}
+type OperationStopPhase = 'send' | 'wait';
+declare class SdkOperationStoppedError extends SdkError {
+    readonly phase: OperationStopPhase;
+    readonly nextRequest: 'notSent';
+    constructor(phase: OperationStopPhase);
 }
 type SafeErrorPhase = 'preflight' | 'stage' | 'import' | 'steps' | 'verify' | 'cleanup' | 'complete' | 'admission' | 'send' | 'wait' | 'persistence';
 interface SafeError {
@@ -2896,4 +3025,4 @@ declare class NodeFileSystemStorage implements WorkspaceStorage {
 }
 declare function createNodeWorkspaceStorage(rootPath: string): WorkspaceStorage;
 declare function loadNodeTypeScript(): Promise<GenPageTypeScript>;
-export { ARTIFACT_TYPES, type AccessLevel, type ActionNode, type AddElementOptions, type AddPosition, type AddSolutionComponentOptions, type AiReadiness, AmbiguousArtifactError, type AppAiFeatureOutcome, type AppAiFeatureValue, type AppAiFlags, type AppArtifact, type AppComponents, type AppHeaderColors, type AppMainFormsOutcome, type AppMainFormsTableOutcome, type AppSettingRow, type AppSettingWriteOutcome, type AppSettingsApi, type AppTheme, type AppThemeBinding, AppThemeError, type AppThemeErrorCode, type AppThemeInfo, type AppThemeLogo, type AppThemePendingReason, type AppThemeRowState, type AppThemeSource, type AppThemeWriteOutcome, type AppliedPrivilege, type ApplyDataFixOptions, type ArtifactByType, type ArtifactDependent, type ArtifactDiff, type ArtifactFilter, type ArtifactIdentity, ArtifactInUseError, type ArtifactInspection, type ArtifactKind, ArtifactNotFoundError, type ArtifactSummary, type ArtifactType, type AssociateOptions, type AttributeChoice, type AttributeMetadata, type AuthoringSession, type AuthoringSessionOptions, type AuthoringSessionView, type BagChild, type BpfAction, type BpfArtifact, type BpfBag, type BpfBranch, type BpfBranchClause, type BpfSecurityRoleGrant, type BpfStage, type BpfStep, type BranchItem, type BusinessRuleActionBase, type BusinessRuleActionType, type BusinessRuleArtifact, type BusinessRuleBag, type BusinessRuleClauseOperator, type BusinessRuleExpressionModel, type BusinessRuleExpressionOperand, type BusinessRuleFieldMetadata, type BusinessRuleLookupValue, type BusinessRuleScope, type BusinessRuleStatus, type BusinessRuleValueBearingAction, type BusinessRuleValueType, type BytesResourceRead, COMMAND_CHILD_LOCATION_MISMATCH_CODE, COMMAND_IMMUTABLE_COLUMN_CHANGED_CODE, type CallerIdentity, type ChartArtifact, type ChartCategory, type ChartPresentation, type ChartSeries, type ChartSeriesType, type Clause, type CollectionReadLimits, type CollectionReadOptions, type ColumnIdentity, type ColumnOption, type ColumnSourceType, type ColumnSummary, type ColumnTraits, type ColumnType, type ColumnVisualizationType, type CommandArtifact, type CommandBag, type CommandBar, type CommandControl, type CommandControlMatch, type CommandControlQuery, type CommandDiagnosticCode, type CommandFlyoutGroup, type CommandGroup, type CommandInspectOptions, type CommandInspection, type CommandInspectionDiagnostic, type CommandJavaScriptAction, type CommandPlacement, type CommandRowKind, type CommandRowObservation, type CommandSurface, type ConditionNode, ConnectionError, type ConnectionInfo, type ConnectionReferenceArtifact, type ConnectionReferenceSetting, type ConnectivityApi, type ConnectivityClients, type ConnectorOperationParameter, type ConnectorOperationSchema, type ConnectorOperationSummary, type ConnectorOperations, type ConnectorTableColumn, type ConnectorTableSchema, type ConnectorTableSummary, type ConnectorTables, type CreateAlternateKeyOptions, type CreateAlternateKeyResult, type CreateColumnOptions, type CreateColumnResult, type CreateGlobalOptionSetOptions, type CreateGlobalOptionSetResult, type CreatePublisherOptions, type CreatePublisherResult, type CreateRecordResult, type CreateRelationshipOptions, type CreateRelationshipResult, type CreateRoleOptions, type CreateSolutionOptions, type CreateSolutionResult, type CreateTableOptions, type CreateTableResult, type CreateWebResourceOptions, type CreateWebResourceResult, type CustomApiArtifact, type CustomApiBinding, type CustomApiDataType, type CustomApiProcessingSteps, type CustomApiRequestParameter, type CustomApiResponseProperty, type CustomerColumnOptions, type DashboardArtifact, type DashboardComponent, type DashboardInspectOptions, type DashboardInspection, type DashboardInspectionReason, type DashboardRow, type DataFixByFilter, type DataFixByRows, type DataFixColumn, type DataFixColumnIssue, type DataFixColumnKind, DataFixColumnsInvalidError, type DataFixDiagnostic, DataFixError, type DataFixExcludedRow, type DataFixLookupValue, type DataFixPlan, type DataFixRequest, type DataFixResult, type DataFixRow, type DataFixRowOutcome, type DataFixRowRequest, type DataFixRowStatus, type DataFixSelection, type DataFixTable, type DataFixValue, type DataFixValues, type DataverseConnection, type DataverseConnectionBinding, type DataverseReadConfiguration, type DateTimeBehavior, DateTimeBehaviorMissingError, type DeferredDefaultViewEnrichment, type DeleteAppCascadeFailure, type DeleteAppCascadeResult, type DeleteAppCascadeRetained, type DeleteAppCascadeTarget, type DeleteAppCascadeTargetType, type DeploymentSettingsTemplate, type DeploymentSettingsTemplateOptions, type DiffEntry, type DiscoveryApi, type DuplicateRuleArtifact, type DuplicateRuleCondition, type DuplicateRuleMatch, type DuplicateRuleStatus, type EntityMetadata, type EntityPrivilege, type EntityPrivilegeInfo, type EnvironmentLanguages, type EnvironmentVariableArtifact, type EnvironmentVariableSetting, type EnvironmentVariableType, type EnvironmentVariableValue, type ExportSolutionOptions, type ExportSolutionResult, type FeatureState, type FetchArtifactOptions, type FetchSolutionResult, type FetchSolutionSkippedComponent, type FieldPermission, type FieldPermissionUnmaskedRead, type FieldSecurityProfileArtifact, type FilterCondition, type FilterGroup, type FindResult, type FindTablesOptions, type FindableKind, type FormArtifact, type FormCell, type FormColumn, type FormControl, type FormCustomControl, type FormGenPageEmbed, type FormRow, type FormSection, type FormSecurityRolesOptions, type FormTab, type GenPageArtifact, type GenPageBag, type GenPageConversationEntry, type GenPageFile, type GenPageFileContent, type GenPageIteration, type GenPageJsonValue, type GenPageRuntimeTypesDetail, type GenPageRuntimeTypesOptions, type GenPageTurn, type GenPageTypeScript, type GenPageTypeScriptProvider, type GetSearchSettingsOptions, HEADER_NAV_BOOLEAN_RULE, type HttpClient, type HttpResponse, type HybridBag, INSPECTION_NOT_SUPPORTED_CODE, INSPECTION_UNREADABLE_CODE, type ImportSolutionOptions, type ImportSolutionResult, IncompatibleWorkspaceError, type InsertStatusValueOptions, type InspectionApi, type InspectionApiOptions, InspectionUnreadableError, InvalidArgumentError, type JobToBeDone, JsonPointerError, type JsonResourceRead, type LabelText, type ListOptions, LocalEditsWouldBeLostError, type LocalizedText, type LockUnlockAction, type MoveElementOptions, NodeFileSystemStorage, type NodePredicate, NotImplementedError, type OwnershipType, type PartialWriteTokens, PathNotFoundError, PathTraversalError, type PendingPublish, type PersonaRoleSpec, type PlanPromotionInput, type PrivilegeScope, type PromotionApi, type PromotionApiOptions, type PromotionApplyOptions, type PromotionCheck, type PromotionCheckResult, type PromotionCodec, type PromotionCoverage, type PromotionEnvironment, PromotionError, type PromotionErrorCode, type PromotionIdentity, type PromotionIntent, type PromotionJournal, type PromotionJournalRecord, type PromotionJson, type PromotionLimits, type PromotionObservation, type PromotionPhase, type PromotionPlan, type PromotionProblem, type PromotionReceipt, type PromotionRequirement, type PromotionResult, type PromotionState, type PromotionStep, type PromptColumn, type PromptSpec, type PublishResult, type PublishScope, PublishScopeIncompleteError, type PublishState, type PushAllPreview, type PushPreview, type PushPreviewAction, type PushPreviewComponent, type PushPreviewComponentLayers, type PushPreviewConcurrency, type PushPreviewConcurrencyVerdict, type PushPreviewFinding, type PushPreviewLayer, type PushPreviewObservation, type PushPreviewOptions, type PushPreviewOutcome, type PushPreviewPublish, type PushPreviewSolution, type PushResult, type QueryRecordsOptions, type RawNode, type ReadOnlyConnection, type ReadOnlyConnectionObservation, type ReadResourceFailureReason, type ReadResourcePaging, type ReadResourcePagingEvidence, type ReadResourcePlane, type ReadResourceRequest, type ReadResourceResponseKind, type RecommendationAction, type RecommendationActionStepMeta, type RecommendationApplyAction, type RecordData, type RecordQueryResult, type RecordsApi, type RelationshipMetadata, type RelationshipType, type RemoveRowSummaryResult, type RequestOptions, type ResolvedArtifact, type ResourceRead, type ResourceReadOf, type RoleAssignment, type RoleResult, type RowBag, type SafeError, type SafeErrorPhase, type SchemaApi, type ScopePublication, type ScopePublicationEvidence, type ScopePublicationPart, type ScopePublicationRequest, SdkError, type SearchEnvironmentSettings, type SearchIndexStatus, type SearchSettings, type SearchTableSettings, type SecurityApi, type SeedBind, type SeedEntityGroup, type SeedRecord, type SeedRecordGraphOptions, type SetAppAiFeaturesOptions, type SetAppAiFeaturesResult, type SetAppThemeOptions, type SetAppThemeResult, type SetBusinessRequiredAction, type SetDefaultValueAction, type SetFieldValueAction, type SetVisibilityAction, type SettingScope, type SettingValue, type ShowErrorMessageAction, type SiteMap, type SiteMapArea, type SiteMapGroup, type SiteMapSubArea, type SolutionDeploymentSettings, type SolutionInfo, type SolutionsApi, type SortExpression, StaleArtifactError, THEME_PALETTE_SLOTS, TableSearchNotAllowedError, type TableSummary, type TextResourceRead, type ThemeColor, type ThemePaletteSlot, type TranslationExport, type TypedArtifact, type UpdateColumnByIdentityOptions, type UpdateColumnOptions, type UpdateTableOptions, type UpdateWebResourceOptions, type UpsertKey, UpsertOutcomeUnknownError, type UpsertRecordOptions, type UpsertRecordResult, ValidationError, type ValidationIssue, VersionConflictError, type ViewArtifact, type ViewColumn, type ViewLinkEntity, type WebResourceType, WebResourceUnverifiedError, type WebResourcesApi, type WorkspaceKey, type WorkspaceManifest, WorkspaceNotInitializedError, WorkspaceOrgMismatchError, type WorkspaceStorage, type WrapperInfo, attachCause, createAppSettingsApi, createAuthoringSession, createConnectivityApi, createDataverseConnection, createDiscoveryApi, createInspectionApi, createNodeWorkspaceStorage, createPromotionApi, createRecordsApi, createSchemaApi, createSecurityApi, createSolutionsApi, createWebResourcesApi, defaultDashboard, loadNodeTypeScript, projectConnectorOperationSchema, projectConnectorOperations, readCleanupWarnings, readDashboardRow, readOnlyConnection, readPartialEnrichment, readPartialTokens, toSafeError, withCleanupWarnings, withPartialEnrichment, withPartialTokens, withReadConfiguration, withSessionTransport, withSolution, withTransport, withoutSolution, writeDashboardRow };
+export { ARTIFACT_TYPES, type AccessLevel, type ActionNode, type AddElementOptions, type AddPosition, type AddSolutionComponentOptions, type AdoptedPushResult, type AiReadiness, AmbiguousArtifactError, type AppAiFeatureOutcome, type AppAiFeatureValue, type AppAiFlags, type AppArtifact, type AppComponents, type AppHeaderColors, type AppMainFormsOutcome, type AppMainFormsTableOutcome, type AppSettingRow, type AppSettingWriteOutcome, type AppSettingsApi, type AppTheme, type AppThemeBinding, AppThemeError, type AppThemeErrorCode, type AppThemeInfo, type AppThemeLogo, type AppThemePendingReason, type AppThemeRowState, type AppThemeSource, type AppThemeWriteOutcome, type AppliedPrivilege, type ApplyDataFixOptions, type ArtifactByType, type ArtifactDependent, type ArtifactDiff, type ArtifactFilter, type ArtifactIdentity, ArtifactInUseError, type ArtifactInspection, type ArtifactKind, ArtifactNotFoundError, type ArtifactSummary, type ArtifactType, type AssociateOptions, type AttributeChoice, type AttributeMetadata, type AuthoringSession, type AuthoringSessionOptions, type AuthoringSessionView, type BagChild, type BpfAction, type BpfArtifact, type BpfBag, type BpfBranch, type BpfBranchClause, type BpfSecurityRoleGrant, type BpfStage, type BpfStep, type BranchItem, type BusinessRuleActionBase, type BusinessRuleActionType, type BusinessRuleArtifact, type BusinessRuleBag, type BusinessRuleClauseOperator, type BusinessRuleExpressionModel, type BusinessRuleExpressionOperand, type BusinessRuleFieldMetadata, type BusinessRuleLookupValue, type BusinessRuleScope, type BusinessRuleStatus, type BusinessRuleValueBearingAction, type BusinessRuleValueType, type BytesResourceRead, COMMAND_CHILD_LOCATION_MISMATCH_CODE, COMMAND_IMMUTABLE_COLUMN_CHANGED_CODE, type CallerIdentity, type ChartArtifact, type ChartCategory, type ChartPresentation, type ChartSeries, type ChartSeriesType, type Clause, type CodedPushError, type CollectionReadLimits, type CollectionReadOptions, type ColumnIdentity, type ColumnOption, type ColumnSourceType, type ColumnSummary, type ColumnTraits, type ColumnType, type ColumnVisualizationType, type CommandArtifact, type CommandBag, type CommandBar, type CommandControl, type CommandControlMatch, type CommandControlQuery, type CommandDeleteReceipt, type CommandDiagnosticCode, type CommandFlyoutGroup, type CommandGroup, type CommandInspectOptions, type CommandInspection, type CommandInspectionDiagnostic, type CommandJavaScriptAction, type CommandPlacement, type CommandRowKind, type CommandRowObservation, type CommandSurface, type ConditionNode, ConnectionError, type ConnectionInfo, type ConnectionReferenceArtifact, type ConnectionReferenceSetting, type ConnectivityApi, type ConnectivityClients, type ConnectorOperationParameter, type ConnectorOperationSchema, type ConnectorOperationSummary, type ConnectorOperations, type ConnectorTableColumn, type ConnectorTableSchema, type ConnectorTableSummary, type ConnectorTables, type CreateAlternateKeyOptions, type CreateAlternateKeyResult, type CreateColumnOptions, type CreateColumnResult, type CreateGlobalOptionSetOptions, type CreateGlobalOptionSetResult, type CreatePublisherOptions, type CreatePublisherResult, type CreateRecordResult, type CreateRelationshipOptions, type CreateRelationshipResult, type CreateRoleOptions, type CreateSolutionOptions, type CreateSolutionResult, type CreateTableOptions, type CreateTableResult, type CreateWebResourceOptions, type CreateWebResourceResult, type CustomApiArtifact, type CustomApiBinding, type CustomApiDataType, type CustomApiProcessingSteps, type CustomApiRequestParameter, type CustomApiResponseProperty, type CustomerColumnOptions, type DashboardArtifact, type DashboardComponent, type DashboardInspectOptions, type DashboardInspection, type DashboardInspectionReason, type DashboardRow, type DataFixByFilter, type DataFixByRows, type DataFixColumn, type DataFixColumnIssue, type DataFixColumnKind, DataFixColumnsInvalidError, type DataFixDiagnostic, DataFixError, type DataFixExcludedRow, type DataFixLookupValue, type DataFixPlan, type DataFixRequest, type DataFixResult, type DataFixRow, type DataFixRowOutcome, type DataFixRowRequest, type DataFixRowStatus, type DataFixSelection, type DataFixTable, type DataFixValue, type DataFixValues, type DataverseConnection, type DataverseConnectionBinding, type DataverseReadConfiguration, type DataverseStopSignal, type DateTimeBehavior, DateTimeBehaviorMissingError, type DeferredDefaultViewEnrichment, type DeleteAppCascadeFailure, type DeleteAppCascadeResult, type DeleteAppCascadeRetained, type DeleteAppCascadeTarget, type DeleteAppCascadeTargetType, type DeploymentSettingsTemplate, type DeploymentSettingsTemplateOptions, type DiffEntry, type DiscoveryApi, type DuplicateRuleArtifact, type DuplicateRuleCondition, type DuplicateRuleMatch, type DuplicateRuleStatus, type EntityMetadata, type EntityPrivilege, type EntityPrivilegeInfo, type EnvironmentLanguages, type EnvironmentVariableArtifact, type EnvironmentVariableSetting, type EnvironmentVariableType, type EnvironmentVariableValue, type ExportSolutionOptions, type ExportSolutionResult, type FailedPushResult, type FeatureState, type FetchArtifactOptions, type FetchSolutionResult, type FetchSolutionSkippedComponent, type FieldPermission, type FieldPermissionUnmaskedRead, type FieldSecurityProfileArtifact, type FilterCondition, type FilterGroup, type FindResult, type FindTablesOptions, type FindableKind, type FormArtifact, type FormCell, type FormColumn, type FormControl, type FormCustomControl, type FormGenPageEmbed, type FormRow, type FormSection, type FormSecurityRolesOptions, type FormTab, type GenPageArtifact, type GenPageBag, type GenPageConversationEntry, type GenPageFile, type GenPageFileContent, type GenPageIteration, type GenPageJsonValue, type GenPageRuntimeTypesDetail, type GenPageRuntimeTypesOptions, type GenPageTurn, type GenPageTypeScript, type GenPageTypeScriptProvider, type GetSearchSettingsOptions, HEADER_NAV_BOOLEAN_RULE, type HttpClient, type HttpResponse, type HybridBag, INSPECTION_NOT_SUPPORTED_CODE, INSPECTION_UNREADABLE_CODE, type ImportSolutionOptions, type ImportSolutionResult, IncompatibleWorkspaceError, type InsertStatusValueOptions, type InspectionApi, type InspectionApiOptions, InspectionUnreadableError, InvalidArgumentError, type JobToBeDone, JsonPointerError, type JsonResourceRead, type LabelText, type ListOptions, LocalEditsWouldBeLostError, type LocalizedText, type LockUnlockAction, type ManifestBatchOperation, type MoveElementOptions, NodeFileSystemStorage, type NodePredicate, type NonEmpty, type NotAttemptedPushResult, NotImplementedError, type OwnershipType, type PartialPushResult, type PartialWriteTokens, PathNotFoundError, PathTraversalError, type PendingPublish, type PersonaRoleSpec, type PlanPromotionInput, type PrivilegeScope, type PromotionApi, type PromotionApiOptions, type PromotionApplyOptions, type PromotionCheck, type PromotionCheckResult, type PromotionCodec, type PromotionCoverage, type PromotionEnvironment, PromotionError, type PromotionErrorCode, type PromotionIdentity, type PromotionIntent, type PromotionJournal, type PromotionJournalRecord, type PromotionJson, type PromotionLimits, type PromotionObservation, type PromotionPhase, type PromotionPlan, type PromotionProblem, type PromotionReceipt, type PromotionRequirement, type PromotionResult, type PromotionState, type PromotionStep, type PromptColumn, type PromptSpec, type PublishResult, type PublishScope, PublishScopeIncompleteError, type PublishState, type PushAllPreview, type PushFacts, type PushIdentity, type PushMutation, type PushOutcome, type PushPreparation, type PushPreview, type PushPreviewAction, type PushPreviewComponent, type PushPreviewComponentLayers, type PushPreviewConcurrency, type PushPreviewConcurrencyVerdict, type PushPreviewFinding, type PushPreviewLayer, type PushPreviewObservation, type PushPreviewOptions, type PushPreviewOutcome, type PushPreviewPublish, type PushPreviewSolution, type PushResult, type QueryRecordsOptions, type RawNode, type ReadOnlyConnection, type ReadOnlyConnectionObservation, type ReadResourceFailureReason, type ReadResourcePaging, type ReadResourcePagingEvidence, type ReadResourcePlane, type ReadResourceRequest, type ReadResourceResponseKind, type RecommendationAction, type RecommendationActionStepMeta, type RecommendationApplyAction, type RecordData, type RecordQueryResult, type Recording, type RecordsApi, type RefusedPushResult, type RelationshipMetadata, type RelationshipType, type RemoveRowSummaryResult, type RequestOptions, type ResolvedArtifact, type ResourceRead, type ResourceReadOf, type RoleAssignment, type RoleResult, type RowBag, type SafeError, type SafeErrorPhase, type SavedFollowUp, type SavedPushResult, type SchemaApi, type ScopePublication, type ScopePublicationEvidence, type ScopePublicationPart, type ScopePublicationRequest, SdkError, SdkOperationStoppedError, type SearchEnvironmentSettings, type SearchIndexStatus, type SearchSettings, type SearchTableSettings, type SecurityApi, type SeedBind, type SeedEntityGroup, type SeedRecord, type SeedRecordGraphOptions, type SetAppAiFeaturesOptions, type SetAppAiFeaturesResult, type SetAppThemeOptions, type SetAppThemeResult, type SetBusinessRequiredAction, type SetDefaultValueAction, type SetFieldValueAction, type SetVisibilityAction, type SettingScope, type SettingValue, type ShowErrorMessageAction, type SinglePushResult, type SiteMap, type SiteMapArea, type SiteMapGroup, type SiteMapSubArea, type SolutionDeploymentSettings, type SolutionInfo, type SolutionsApi, type SortExpression, StaleArtifactError, THEME_PALETTE_SLOTS, TableSearchNotAllowedError, type TableSummary, type TextResourceRead, type ThemeColor, type ThemePaletteSlot, type TranslationExport, type TypedArtifact, type UnchangedPushResult, type UnknownPushResult, type UpdateColumnByIdentityOptions, type UpdateColumnOptions, type UpdateTableOptions, type UpdateWebResourceOptions, type UpsertKey, UpsertOutcomeUnknownError, type UpsertRecordOptions, type UpsertRecordResult, ValidationError, type ValidationIssue, VersionConflictError, type ViewArtifact, type ViewColumn, type ViewLinkEntity, type WebResourceType, WebResourceUnverifiedError, type WebResourcesApi, type WorkspaceKey, type WorkspaceManifest, WorkspaceManifestNotRecordedError, WorkspaceNotInitializedError, WorkspaceOrgMismatchError, type WorkspaceStorage, type WrapperInfo, attachCause, createAppSettingsApi, createAuthoringSession, createConnectivityApi, createDataverseConnection, createDiscoveryApi, createInspectionApi, createNodeWorkspaceStorage, createPromotionApi, createRecordsApi, createSchemaApi, createSecurityApi, createSolutionsApi, createWebResourcesApi, defaultDashboard, loadNodeTypeScript, projectConnectorOperationSchema, projectConnectorOperations, readCleanupWarnings, readDashboardRow, readOnlyConnection, readPartialEnrichment, readPartialTokens, toSafeError, withCleanupWarnings, withPartialEnrichment, withPartialTokens, withReadConfiguration, withSessionTransport, withSolution, withTransport, withoutSolution, writeDashboardRow };

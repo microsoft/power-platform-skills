@@ -119,8 +119,14 @@ const MAX_CHAIN = 8;
 //                                id the create sent, so a rerun must compare that id first — a whole-build retry would mint a new one. The build
 //                                raises the same code itself for an ordinary create answered 502/503/504 or ended by a timeout or a reset
 //                                that the SDK cannot see as lost (lib/push-outcome.js unansweredCreateHalt; unansweredCreateOf below)
+//   PUSH_SAVED_NOT_RECORDED      a push the service SAVED whose workspace record could not be written: the write committed, so a run again
+//                                would send it a second time over a stale baseline; fetch the artifact again instead
+//   WORKSPACE_MANIFEST_NOT_RECORDED
+//                                the workspace's files changed after a write but its manifest update could not be confirmed: what the
+//                                workspace says was sent is not known, so the write is not sent again
 const OUTCOME_UNKNOWN_CODES = Object.freeze(new Set(['UPSERT_OUTCOME_UNKNOWN', 'APP_UPDATE_OUTCOME_UNKNOWN',
-  'BPF_CREATE_ROLLBACK_OUTCOME_UNKNOWN', 'BPF_DEACTIVATE_OUTCOME_UNKNOWN', 'BPF_REACTIVATE_OUTCOME_UNKNOWN', 'ARTIFACT_CREATE_OUTCOME_UNKNOWN']));
+  'BPF_CREATE_ROLLBACK_OUTCOME_UNKNOWN', 'BPF_DEACTIVATE_OUTCOME_UNKNOWN', 'BPF_REACTIVATE_OUTCOME_UNKNOWN', 'ARTIFACT_CREATE_OUTCOME_UNKNOWN',
+  'PUSH_SAVED_NOT_RECORDED', 'WORKSPACE_MANIFEST_NOT_RECORDED']));
 
 // An error the plugin words around a failure of the service: `status` is the HTTP status the service answered, `words` its own words about it (the only text the decision reads of this
 // error), `cause` the failure itself. What the message quotes of the maker's is the plugin's, and does not decide.

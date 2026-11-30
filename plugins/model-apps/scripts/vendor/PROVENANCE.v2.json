@@ -1,14 +1,14 @@
 {
-  "commit": "ae528bb4e056974553476c067b2df7f9e005707a",
+  "commit": "df16502d6cb818d8bb2a19a340b40f69e712cdac",
   "dirtySdkPackage": 0,
-  "libBuiltAt": "2026-11-26T19:29:33.958Z",
-  "newestSrcAt": "2026-11-26T23:25:35.773Z",
+  "libBuiltAt": "2026-11-29T20:26:38.000Z",
+  "newestSrcAt": "2026-11-29T20:26:38.000Z",
   "libIsStale": false,
   "fromSrc": true,
   "nostub": false,
   "esbuildVersion": "0.28.1",
-  "nodeVersion": "v26.13.0",
-  "builtAt": "2026-11-26T23:31:19.490Z",
+  "nodeVersion": "v24.21.0",
+  "builtAt": "2026-11-30T17:11:57.501Z",
   "thirdPartyPackages": {
     "@xmldom/xmldom": "0.8.15",
     "compare-versions": "3.4.0",
@@ -26,16 +26,16 @@
   "rollupPluginDtsVersion": "6.1.1",
   "files": {
     "cds-maker-sdk.v2.core.cjs": {
-      "sha256": "108e49f532fbd3d07baa8d2f3864a4839d548ff0cd946690d61699c173e77d89",
-      "bytes": 1349974
+      "sha256": "1cc3c3b4219affc70de750d337b011202b26013b12734dd8c80b49331f557422",
+      "bytes": 1439469
     },
     "cds-maker-sdk.v2.node.cjs": {
-      "sha256": "62abf6f30fa5a8e7d135e07ad07c4fa46cf3f7c68bbbac3c5a91b81af6f837a6",
-      "bytes": 5175
+      "sha256": "9b6e1d2beab01e210f4cac4276c63c42e9769e18d95b091ebfdb1a4943d4b5ab",
+      "bytes": 5183
     },
     "cds-maker-sdk.v2.d.ts": {
-      "sha256": "fcc652095ccce8186ea60945e573a9f95908cad1c26f03a74d6da4df1e9b3dad",
-      "bytes": 105887
+      "sha256": "3e15f7217069948c58a0e3e2b7ee83735475c2c9e2a4d7539e3d6f5f81f8cd51",
+      "bytes": 111349
     }
   }
 }
