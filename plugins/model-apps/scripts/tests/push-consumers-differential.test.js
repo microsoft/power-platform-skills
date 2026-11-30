@@ -31,6 +31,8 @@ const { pushFactsOf } = require('../../engine/support/push-facts.js');
 const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
 const { reconcileUnconfirmedPin } = require('../lib/app-pin-recovery.js');
 const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
+const { recordPagePending, recordPageVerdict, readPendingCreations } = require('../lib/page-ownership-records.js');
+const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { APP } = require('./helpers/app-membership-sdk.js');
 const PIN = require('./helpers/app-pin-double.js');
 
@@ -532,18 +534,6 @@ gap('eager default-view enrichment and a restarted run can re-send', 'a view wri
   assert.deepEqual(out.deletes, ['delete cnt_parent_cnt_child1', 'delete cnt_parent_cnt_child2']);
 });
 
-// After: the page's final state is persisted before the halt, and a restarted run may only read the page back until it is reviewed.
-gap('a page run that restarts forgets the never-re-send verdict', 'a page create stranded and halted unknown is sent again and published by a fresh backend resuming its id', async (bundle) => {
-  const page = S.pageBackend(bundle);
-  page.server.strandBatch = (n) => n === 1;
-  const first = await createPage(page);
-  assert.equal(first.error.code, 'PUSH_OUTCOME_UNKNOWN');
-  const fresh = makeGenpageSdk(H.ORIGIN, { createSdk: async () => (await H.sdkOver(bundle, null, { httpClient: page.server.http(), pageCompiler: true })).sdk });
-  const again = await pageOutcome({ genpage: fresh }, (g) => g.create({ name: 'P', source: S.PAGE_SOURCE, pageId: first.error.pageId }));
-  assert.ok(!again.error, again.error && again.error.message);
-  assert.deepEqual([page.sends(), page.publishes()], [2, 1], 'today: two change sets and a publish (wrong)');
-});
-
 // After: a create receipt and the authority it grants come from the completed push's facts, never from the create branch chosen.
 gap('the pass-through create paths and the checked bridge can still report created for an adopted or unchanged row', 'the pass-through port answers created for an adopted form; the checked push answers saved for an unchanged bar (the build\u2019s bridge makes that created) and refused for the adoption', async (bundle) => {
   const adopt = async () => {
@@ -624,16 +614,33 @@ closed('a failed app-pin repair answers the repair push\u2019s final error, neve
   assert.equal(retryPolicyFor(out.error), RETRY.NEVER);
 });
 
+// A page create the SDK answered final: the build keeps that verdict in the create's own pending record (recordPageVerdict), and a
+// backend that resumes the id with the record's sends refuses to send the change set again or publish, until the page is reviewed.
+closed('a page create halted final keeps its verdict in its pending record, and a fresh backend resuming the id sends nothing', async (bundle) => {
+  const page = S.pageBackend(bundle);
+  page.server.strandBatch = (n) => n === 1;
+  let sent = null;
+  const first = await pageOutcome(page, (g) => g.create({ name: 'P', source: S.PAGE_SOURCE, beforeSend: async (id, what) => { sent = { id, what }; } }));
+  assert.equal(first.error.code, 'PUSH_OUTCOME_UNKNOWN');
+  const dir = makeTempDir('page-verdict-');
+  recordPagePending(dir, 'contoso_app', 'p', sent.id, sent.what.name, H.ORIGIN, sent.what.sourceSha256);
+  assert.equal(recordPageVerdict(dir, 'contoso_app', 'p', sent.id, sent.what, H.ORIGIN, first.error), true);
+  const [record] = readPendingCreations(dir, 'contoso_app', H.ORIGIN).get('p');
+  const fresh = makeGenpageSdk(H.ORIGIN, { createSdk: async () => (await H.sdkOver(bundle, null, { httpClient: page.server.http(), pageCompiler: true })).sdk });
+  const again = await pageOutcome({ genpage: fresh }, (g) => g.create({ name: 'P', source: S.PAGE_SOURCE, pageId: record.pageId, sentBefore: record.sent }));
+  assert.deepEqual([again.error && again.error.code, again.error && again.error.outcome, again.error && again.error.pageId], ['GENPAGE_CREATE_FINAL', 'unknown', sent.id]);
+  assert.deepEqual([page.sends(), page.publishes()], [1, 0], 'one change set, no publish');
+});
+
 // The known gaps by name. Closing one flips its test, deletes its name here and lowers KNOWN_GAP_CEILING; a gap found later is
 // closed, not listed (the ceiling is never raised), so the newer bundle is vendored only once this list is empty.
 const KNOWN_GAPS = Object.freeze([
   'a final outcome does not stop the other in-flight workers, the outer retry, or a later publish of the same table',
   'eager default-view enrichment and a restarted run can re-send',
-  'a page run that restarts forgets the never-re-send verdict',
   'the pass-through create paths and the checked bridge can still report created for an adopted or unchanged row',
   'partial effects, ids and the remote-versus-local distinction are lost in the declared-reconcile catch and the manifest path',
 ]);
-const KNOWN_GAP_CEILING = 5;
+const KNOWN_GAP_CEILING = 4;
 // A known gap's registration as this file writes it, at the start of a line: gap('<name>', … Built from parts so that this line
 // and the controls below are not registrations themselves.
 const GAP_HEAD = ['gap', "('"];

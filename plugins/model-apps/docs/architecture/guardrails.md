@@ -1075,14 +1075,18 @@ while `scripts/tests/push-consumers-differential.test.js` lists a known gap. Eac
 `known gap: …`. It runs only with the newer bundle loaded (`MODEL_APPS_TRIAL_SDK_VENDOR`) and skips visibly without it.
 It asserts today's wrong result, and its comment states the result expected once the gap is closed:
 
-- a final outcome (unknown, or saved but not recorded) does not yet stop the other in-flight workers, the outer retry,
-  or a later publish of the same table;
+- a final outcome (unknown, or saved but not recorded) of a form create does not yet hold its table's publish;
 - eager default-view enrichment and a restarted run can re-send a write whose outcome is not known;
-- a page run that restarts forgets the "never re-send" verdict of the run before it;
 - the pass-through create paths and the checked bridge can still report "created" for an adopted or unchanged row;
-- a failed app-pin repair returns the earlier success;
 - partial effects, created ids and the remote-versus-local distinction are lost in the declared-reconcile catch and
   in the manifest path.
+
+Closed so far, each by a test in the same file that runs on the newer bundle: the limiter reports a final outcome in
+flight over a first-in-time failure that would run the attempt again (`engine/support/map-limit.js`); a failed app-pin
+repair answers the repair push's final error; and a page create answered final keeps that verdict in its pending record
+(`final: true`, `scripts/lib/page-ownership-records.js` `recordPageVerdict`), so no later build sends it again — the
+page backend refuses a resumed create that carries it (`GENPAGE_CREATE_FINAL`) until the page is reviewed and the
+record removed.
 
 These are not one consumer's gaps. A final outcome has to veto the whole attempt: the limiter's other workers, the
 outer retry, publish, clean-up and a restart. That is built once at the run level, on the write composition root.

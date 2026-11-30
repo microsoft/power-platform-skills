@@ -1089,9 +1089,9 @@ function makeGenpageSdk(env, deps = {}) {
       if (!turnReq) id = (given === undefined ? String(newId()) : given).toLowerCase();
       const who = JSON.stringify(name);
       const model = args.model ? String(args.model) : undefined;
-      // What is sent under the id, by which a page found there is recognised (holdsWhatWasSent): this create's, and those of the creates an earlier call sent under it.
+      // What is sent under the id, by which a page found there is recognised (holdsWhatWasSent): this create's, and those of the creates an earlier call sent under it. An earlier create the SDK answered FINAL (`final: true`, page-ownership-records.js recordPageVerdict: not known whether it was applied, or saved and not recorded) is never sent again by whoever resumes it — only reading the page back and reviewing it settles that (a build that finds the page holding what was sent adopts it before it gets here).
       const sentNow = { name, sourceSha256: sha256(source) };
-      const sent = [sentNow, ...(given !== undefined && Array.isArray(args.sentBefore) ? args.sentBefore : [])];
+      const sent = [sentNow, ...(given !== undefined && Array.isArray(args.sentBefore) ? args.sentBefore : [])]; if (given !== undefined && sent.some((s) => s && s.final === true)) throw genpageError(`generative page ${who}: a create an earlier build sent under id ${id} ended with an outcome the SDK will not send again, so nothing was sent this time and nothing was published. Read page ${id} back from the environment and reconcile it; once it is reviewed, remove the pending record of that create and build again.`, { code: 'GENPAGE_CREATE_FINAL', outcome: 'unknown', pageId: id });
       // The content this create asks for, in the shape an update plans against — and as one hash, for the caller that keeps what it published (contentFingerprint).
       const fields = { source, name, dataSources, model, connectorBindings, actionBindings };
       const fingerprint = contentFingerprint(fields);

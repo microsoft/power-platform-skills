@@ -16,7 +16,7 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { sha256 } = require('./hash.js');
 const { resolveAppSource } = require('./app-source-path.js');
-const { readPageOwnership, recordPageCreation, recordPagePending, readPendingCreations, completePendingCreations, creationIds } = require('./page-ownership-records.js');
+const { readPageOwnership, recordPageCreation, recordPagePending, recordPageVerdict, readPendingCreations, completePendingCreations, creationIds } = require('./page-ownership-records.js');
 const { readPublishedPages, writePublishedPages, sameFileVersions } = require('./page-publish-records.js');
 const { leftOnDiskWarning } = require('../../engine/support/left-on-disk.js');
 const { authorizeFlag } = require('./cli-failure.js');
@@ -9787,7 +9787,7 @@ async function pagesPhase(callInputs, attemptState) {
       // could land, so it is consumed; an outcome that is not known keeps it. No workspace, no record (recordCreate says so).
       const createPage = async (p, fields) => {
         const key = keyOf(p);
-        let sentUnder = null;
+        let sentUnder = null, sentWhat = null;
         try {
           return await genpage.create({
             ...fields,
@@ -9798,7 +9798,7 @@ async function pagesPhase(callInputs, attemptState) {
             ...(opts.throttle ? { throttle: opts.throttle } : {}),
             ...(resumeIds.has(key) ? { pageId: resumeIds.get(key), sentBefore: resumeSent.get(key) } : {}),
             beforeSend: async (id, sent) => {
-              sentUnder = id;
+              sentUnder = id; sentWhat = sent;
               if (opts.workspaceDir) recordPagePending(opts.workspaceDir, appUnique, key, id, sent.name, opts.env, sent.sourceSha256);
             },
           });
@@ -9809,7 +9809,7 @@ async function pagesPhase(callInputs, attemptState) {
           if (sentUnder && opts.workspaceDir && e && e.outcome === 'nothing' && !resumeIds.has(key)) {
             try { completePendingCreations(opts.workspaceDir, appUnique, [sentUnder], opts.env); } catch { /* the record of a create that wrote nothing: the next build resumes it, or keeps it while the key is bound to another page — not a reason to halt */ }
           }
-          throw e;
+          if (sentUnder && opts.workspaceDir) { try { recordPageVerdict(opts.workspaceDir, appUnique, key, sentUnder, sentWhat, opts.env, e); } catch (w) { if (typeof opts.warn === 'function') opts.warn(`page "${key}": its create (${sentUnder}) must not be sent again, but its pending record could not say so (${w.message}); review page ${sentUnder} before building again`); } } throw e; // a final answer is kept in the record, so no later build sends it again (recordPageVerdict)
         }
       };
       const implemented = [];
