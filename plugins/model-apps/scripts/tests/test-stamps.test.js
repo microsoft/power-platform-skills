@@ -1,0 +1,64 @@
+'use strict'; // @test area=architecture layer=unit kind=guard
+// Every test file carries a stamp on line 1 (area, layer and kind, from the lists in helpers/test-stamps.js), except the
+// older files on the shrink-only list architecture-baselines/unstamped-tests.json. The fixtures below prove each rule bites
+// on a tree of its own: an unstamped new file, a bad label and a grown list each fail, naming the file and what to do.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { makeTempDir } = require('./helpers/temp-dirs');
+const stamps = require('./helpers/test-stamps');
+
+test('every test file is stamped, or is an older file on the shrink-only unstamped list', () => {
+  assert.deepEqual(stamps.stampFindings(), []);
+});
+
+// A tree with one stamped test, one older unstamped test on the list and whatever `extra` adds.
+function tree(extra = {}) {
+  const root = makeTempDir('test-stamps-');
+  const files = {
+    'scripts/tests/new.test.js': "'use strict'; // @test area=build layer=root kind=behaviour\n",
+    'scripts/tests/old.test.js': "'use strict';\n",
+    ...extra,
+  };
+  for (const [rel, text] of Object.entries(files)) {
+    fs.mkdirSync(path.join(root, path.dirname(rel)), { recursive: true });
+    fs.writeFileSync(path.join(root, rel), text);
+  }
+  return root;
+}
+const OLDER = ['scripts/tests/old.test.js'];
+
+test('the fixture tree is clean, so each failure below comes from what it adds', () => {
+  assert.deepEqual(stamps.stampFindings({ root: tree(), unstamped: OLDER, ceiling: 1 }), []);
+});
+
+test('a new test file without a stamp fails, naming the file and the line to add', () => {
+  const findings = stamps.stampFindings({ root: tree({ 'engine/tests/plain.test.js': "'use strict';\n" }), unstamped: OLDER, ceiling: 1 });
+  assert.deepEqual(findings, [`engine/tests/plain.test.js has no stamp: make line 1 ${stamps.TEMPLATE}`]);
+  assert.match(stamps.TEMPLATE, /^'use strict'; \/\/ @test area=<architecture\|.*> layer=<unit\|.*> kind=<behaviour\|.*>$/);
+});
+
+test('a stamp with a label outside its list, or of the wrong form, fails', () => {
+  const root = tree({
+    'scripts/tests/label.test.js': "'use strict'; // @test area=build layer=root kind=smoke\n",
+    'scripts/tests/form.test.js': "'use strict'; // @test kind=pin area=build layer=root\n",
+  });
+  const findings = stamps.stampFindings({ root, unstamped: OLDER, ceiling: 1 });
+  assert.equal(findings.length, 2);
+  assert.match(findings[0], /^scripts\/tests\/form\.test\.js: line 1 is not a stamp of the form/);
+  assert.match(findings[1], /^scripts\/tests\/label\.test\.js: kind=smoke is not one of behaviour, golden, guard, pin, transition$/);
+});
+
+test('the unstamped list only shrinks: a name added fails, and a stamped or removed file must leave it', () => {
+  const root = tree({ 'scripts/tests/added.test.js': "'use strict';\n" });
+  const grown = stamps.stampFindings({ root, unstamped: ['scripts/tests/added.test.js', ...OLDER], ceiling: 1 });
+  assert.equal(grown.length, 1);
+  assert.match(grown[0], /lists 2 files, above its ceiling of 1: nothing may be added to it/);
+
+  const stampedOld = stamps.stampFindings({ root: tree({ 'scripts/tests/old.test.js': "'use strict'; // @test area=cli layer=entry kind=golden\n" }), unstamped: OLDER, ceiling: 1 });
+  assert.deepEqual(stampedOld, ['scripts/tests/old.test.js is stamped: remove it from architecture-baselines/unstamped-tests.json and lower UNSTAMPED_CEILING']);
+
+  const shrunk = stamps.stampFindings({ root: tree({ 'scripts/tests/old.test.js': "'use strict'; // @test area=cli layer=entry kind=golden\n" }), unstamped: [], ceiling: 1 });
+  assert.deepEqual(shrunk, ['architecture-baselines/unstamped-tests.json shrank to 0: lower UNSTAMPED_CEILING in scripts/tests/helpers/test-stamps.js to 0']);
+});
