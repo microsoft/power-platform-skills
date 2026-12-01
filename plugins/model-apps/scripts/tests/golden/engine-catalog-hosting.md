@@ -13,6 +13,12 @@ Capabilities supplied by this host: `files`, `environment`, `external`, `browser
 | `app.verify` | Verify a deployed app against its App Spec: report what is present, missing or could not be checked. | no | `environment`; `files` |
 | `solution.provision` | Create a Dataverse solution under a named publisher, or the environment's default publisher. | yes | `environment` |
 | `app.list` | List the model-driven apps of the environment, drafts included, with whether each is published and has unpublished changes. | no | `environment` |
+| `ai.preflight` | Report which AI features are ready in the environment (or for one app), each feature's effective setting, and the admin actions for the ones that are off. | no | `environment` |
+| `page.sharedCheck` | Name the other apps whose navigation shows a page, and say whether the user has confirmed an edit may reach every one of them. | no | `environment` |
+| `table.lookupMetadata` | Read the lookup columns of tables, each with its complete target set and the concrete paths a page can filter a target through. | no | `environment` |
+| `app.commandStates` | List the modern command buttons of an app's tables, each with its stored state and whether a row-state edit may change it. | no | `environment` |
+| `connector.describe` | Read what a connector offers: its operations, one operation's parameters and response, or a tabular connector's columns. | no | `environment` |
+| `connection.list` | List the environment's connections and connection references, connections already bound by a reference first. | no | `environment` |
 | `customApi.list` | List the Custom APIs a generative page can bind to: Global ones and those bound to the given tables, with their declared parameter kinds. | no | `environment` |
 | `language.list` | List the languages the environment has provisioned, with culture code, English name and text direction, and its base language. | no | `environment` |
 | `table.list` | List the tables of the environment, or the ones a search names (by substring, or exactly by logical name), optionally only the custom or the standard ones. | no | `environment` |
@@ -113,6 +119,62 @@ List the model-driven apps of the environment, drafts included, with whether eac
 | Input | Type | Required | Description |
 |---|---|---|---|
 | `search` | string | no | keep only the apps whose name or unique name holds this text, in any letter case |
+
+## `ai.preflight`
+
+Report which AI features are ready in the environment (or for one app), each feature's effective setting, and the admin actions for the ones that are off.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `app` | string | no | the unique name of the app whose app-scope settings are read beside the environment's |
+
+## `page.sharedCheck`
+
+Name the other apps whose navigation shows a page, and say whether the user has confirmed an edit may reach every one of them.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `pageId` | string | yes | the page (a GUID) the edit is uploaded to |
+| `appId` | string | yes | the app (a GUID) the edit is made from, never named as another app |
+| `confirmed` | array | yes | the unique names of the apps the user confirmed the change may reach (none is an empty list) |
+
+## `table.lookupMetadata`
+
+Read the lookup columns of tables, each with its complete target set and the concrete paths a page can filter a target through.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `tables` | array | yes | the logical names of the tables to read, at least one, each read once |
+
+## `app.commandStates`
+
+List the modern command buttons of an app's tables, each with its stored state and whether a row-state edit may change it.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `app` | string | yes | the app's unique name |
+| `entity` | string | no | one table's logical name, in any letter case; without it, every table of the app |
+| `location` | string | no | only the buttons of one bar: MainTab, HomeTab, ContextualTab |
+
+## `connector.describe`
+
+Read what a connector offers: its operations, one operation's parameters and response, or a tabular connector's columns.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `form` | string | yes | the question: operations, operation, table |
+| `connector` | string | yes | the connector's short name (shared_office365users) or its full API id |
+| `connectionId` | string | yes | the connection's id, as list-connections prints it |
+| `operation` | string | no | the operation id (form operation only) |
+| `dataset` | string | no | the dataset (form table only, with table) |
+| `table` | string | no | the table (form table only, with dataset) |
+
+## `connection.list`
+
+List the environment's connections and connection references, connections already bound by a reference first.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
 
 ## `customApi.list`
 
