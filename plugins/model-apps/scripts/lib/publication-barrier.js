@@ -87,20 +87,22 @@
 //                     delete-only `$batch`, a read) goes as it came. Nothing is named in a withheld reply's slot when the
 //                     barrier knows no table it could list.
 
-const { AsyncLocalStorage } = require('node:async_hooks');
 const { readXmlElements } = require('../../engine/codec/strict-xml.js');
 const { transferRequestScope } = require('../../engine/context/request-scope.js');
+const { ambient } = require('../host/ambient-context.js');
+const { permitRecord, permitFor, permitFacets } = require('./publication-permits.js');
 const { tableKey, dashboardKey, withheldAnswer, refusedAnswer, permitOwn, permitSentOnceAnswer, permitRefusedAnswer, permitWithheldAnswer, withoutEmptyElements } = require('../../engine/gates/publication-answers.js');
 const { createChangeTally, addLabelled, addScopes, createCutRecord } = require('../../engine/gates/barrier-changes.js');
-const { isReadMethod, isBatchPath, pinPathOf, headerValue, screenPinnedWrite, screenPinnedBatch, answerTo } = require('./publication-pin-screen.js');
+const { isReadMethod, isBatchPath, pinPathOf, headerValue, screenPinnedWrite, screenPinnedBatch, answerTo, pathnameOf, bodyText } = require('./publication-pin-screen.js');
 const { screenWithheldAll } = require('./withhold-all-batch.js');
 const { describeWithheld, describeWithheldApp } = require('./publication-withheld-text.js');
 // Named by its registered key (withPendingOwner sets it) so a build takes no data from the words module, only its functions.
 const PENDING_OWNER = Symbol.for('model-apps.publication.pending-owner');
 
 // The permit a managed publication runs under (withSendPermit). Module-wide because an async context crosses every
-// barrier, but each permit names its barrier, and a gate honours only its own.
-const permits = new AsyncLocalStorage();
+// barrier, but each permit names its barrier, and a gate honours only its own. It follows the awaits of the publish it wraps
+// (scripts/host/ambient-context.js); a request sent through a run's view is judged by its own permit (lib/publication-permits.js).
+const permits = new ambient.Store();
 
 /** A row id as a pinned create names it: lowercased, without braces, or '' (dashboardKey's rule). */
 const guidKey = dashboardKey;
@@ -215,20 +217,6 @@ function parameterTargets(xml) {
     }
   }
   return [...targets];
-}
-
-function pathnameOf(url) {
-  try {
-    return new URL(String(url)).pathname;
-  } catch {
-    return String(url || '');
-  }
-}
-
-function bodyText(body) {
-  if (typeof body === 'string') return body;
-  if (Buffer.isBuffer(body)) return body.toString('utf8');
-  return body == null ? '' : null;
 }
 
 // An ordinary barrier reads no argument, so nothing a caller hands it makes it withhold everything: only createWithholdAllBarrier, or a
@@ -555,8 +543,10 @@ function barrierOver(everything) {
       if (typeof request !== 'function') throw new TypeError('gateRequest: the transport to wrap must be a function');
       gated = true;
       const onward = (req) => {
-        const permit = permits.getStore();
-        if (permit && permit.barrier === barrier && isPublish(req)) return permitted(permit, req, request);
+        // The raw request carries the scope its client call was sent under (engine/transport/http-client.js withRequestScope).
+        const { permit, answer } = permitFor(req, barrier, permits.getStore(), isPublish);
+        if (answer) return Promise.resolve(answer);
+        if (permit) return permitted(permit, req, request);
         if (!anyGated()) return request(req);
         const screened = screenPublish(req);
         return screened.answer ? Promise.resolve(screened.answer) : request(screened.req);
@@ -579,8 +569,8 @@ function barrierOver(everything) {
     /**
      * The create-pin screen of gateRequest on its own, for a transport the explicit write gates compose
      * (engine/gates/create-run.js): `(req) =>` the 409 answer of a request a pin stops, or null to send it. It is the same
-     * check gateRequest makes first, without the publish permit (which gateRequest reads from an AsyncLocalStorage the
-     * explicit route does not use). Asking for it gates the transport (gatesTransport), as gateRequest does. `answerTo`: publication-pin-screen.js's.
+     * check gateRequest makes first, without the publish permit (which gateRequest reads from the request's scope or the ambient carrier; the explicit
+     * route's dispatch facets hold their own). Asking for it gates the transport (gatesTransport), as gateRequest does. `answerTo`: publication-pin-screen.js's.
      */
     pinScreen() {
       gated = true;
@@ -588,7 +578,7 @@ function barrierOver(everything) {
     },
     /**
      * The publication screen of gateRequest on its own, for the explicit write gates' dispatch facets
-     * (engine/gates/dispatch-facets.js), which hold the send permit themselves instead of in this module's AsyncLocalStorage
+     * (engine/gates/dispatch-facets.js), which hold the send permit themselves instead of in this module's permit carrier
      * and decide a permitted publish in permitted's order. Asking for it gates the transport, as gateRequest does. Answers a
      * frozen port: `isPublish(req)`; `targets(req)` (permitTargets); `own(scope)` the permit's scope as withSendPermit names
      * it; `screen(req, except)` the ordinary screen ({ req }, { answer }, or { answer, cut, of } for a publish of nothing) or,
@@ -648,11 +638,12 @@ function barrierOver(everything) {
      * sent because the scope is withheld by something else; `onRefused()` once, when a request is refused unsent because its
      * publish targets are not exactly `scope` (the permit is refused for good before it is told). Answers what `fn` answers.
      */
-    withSendPermit({ token, scope, onDispatch, onWithheld, onRefused } = {}, fn) {
-      if (!token || !scope || typeof onDispatch !== 'function' || typeof fn !== 'function') throw new TypeError('withSendPermit: a token, a scope, onDispatch and the publish to run are required');
-      const own = permitOwn(scope);
-      if (!own) throw new TypeError('withSendPermit: the scope names no table or dashboard');
-      return permits.run({ barrier, token, own, onDispatch, onWithheld, onRefused, dispatched: false, refused: false }, fn);
+    withSendPermit(args = {}, fn) {
+      return permits.run(permitRecord(barrier, args, 'withSendPermit', ', onDispatch and the publish to run are', typeof fn === 'function'), fn);
+    },
+    /** The explicit form of withSendPermit, same arguments without `fn`: `{ facets, end }` (lib/publication-permits.js permitFacets). */
+    sendPermitFacets(args = {}) {
+      return permitFacets(barrier, args);
     },
     /**
      * May the build write or publish the app? `added`: the tables whose Main forms this write adds;

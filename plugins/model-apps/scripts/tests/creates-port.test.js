@@ -255,12 +255,23 @@ test('the spec decides the mode: no createIdentity and no new feature intents is
 // its name with another under createIdentity (#845). Those edges are gated too. The build requires view-publication-recovery.js only
 // when the workspace store holds a managed publish that may have been sent (routeStored answers it); that edge is gated too. Apart
 // from those gated edges the default build must load none of the new modules, and must still hand the engine the plain pass-through.
-const GATED_EDGES = [['sdk-build.js', 'creates-stable-build.js'], ['verify-spec.js', 'creates-stable-build.js'], ['sdk-build.js', 'creates-catalog.js'], ['sdk-build.js', 'rule-settlement.js'], ['app-spec.js', 'rule-settlement.js'], ['declared-rule-io.js', 'rule-settlement.js'], ['sdk-build.js', 'bpf-settlement.js'], ['app-spec.js', 'bpf-settlement.js'], ['declared-bpf-io.js', 'bpf-settlement.js'], ['dashboard-reconcile.js', 'creates-identity.js'], ['dashboard-recovery-workspace.js', 'creates-local.js'], ['dashboard-create-reopen.js', 'creates-local.js'], ['ordinary-view-continuation.js', 'creates-local.js'], ['verify-model-app.js', 'configuration-protected.js'],
-  ['sdk-build.js', 'managed-create-context.js'], ['sdk-build.js', 'view-publication-recovery.js'], ['sdk-build.js', 'configuration-create-bindings.js'], ['sdk-build.js', 'configuration-protected.js'], ['sdk-build.js', 'final-outcome-veto.js'], ['sdk-build.js', 'default-view-holds.js'],
+// The engine is the build writer, lib/sdk-build.js cut into lib/build-writer/: each of its gated edges is named by the part that holds the
+// lazy require (a plugin-relative path under lib/, since a part's file name — run.js, views.js — is not unique in the plugin), and the
+// rest by file name as before.
+const GATED_EDGES = [['lib/build-writer/run-form-retirement.js', 'creates-stable-build.js'], ['verify-spec.js', 'creates-stable-build.js'],
+  ['lib/build-writer/forms.js', 'creates-catalog.js'], ['lib/build-writer/dashboards.js', 'creates-catalog.js'], ['lib/build-writer/business-rules.js', 'creates-catalog.js'], ['lib/build-writer/business-process-flows.js', 'creates-catalog.js'],
+  ['lib/build-writer/business-rules.js', 'rule-settlement.js'], ['app-spec.js', 'rule-settlement.js'], ['declared-rule-io.js', 'rule-settlement.js'], ['lib/build-writer/business-process-flows.js', 'bpf-settlement.js'], ['app-spec.js', 'bpf-settlement.js'], ['declared-bpf-io.js', 'bpf-settlement.js'], ['dashboard-reconcile.js', 'creates-identity.js'], ['dashboard-recovery-workspace.js', 'creates-local.js'], ['dashboard-create-reopen.js', 'creates-local.js'], ['ordinary-view-continuation.js', 'creates-local.js'], ['verify-model-app.js', 'configuration-protected.js'],
+  ['lib/build-writer/run-feature-state.js', 'managed-create-context.js'], ['lib/build-writer/run.js', 'view-publication-recovery.js'], ['lib/build-writer/run-feature-state.js', 'configuration-create-bindings.js'], ['lib/build-writer/run-feature-state.js', 'configuration-protected.js'],
+  ['lib/build-writer/call-inputs.js', 'final-outcome-veto.js'], ['lib/build-writer/call-inputs.js', 'default-view-holds.js'], ['lib/build-writer/views.js', 'default-view-holds.js'],
   ['configuration-build.js', 'configuration-create-writer.js'], ['configuration-build.js', 'configuration-create-state.js'], ['configuration-build.js', 'configuration-create-plan.js'], ['configuration-build.js', 'configuration-create-recovery.js'],
   ['configuration-artifacts.js', 'configuration-create-plan.js'], ['configuration-artifacts.js', 'configuration-create-state.js'],
   ['configuration-create-guard.js', 'configuration-create-recovery.js'], ['configuration-create-guard.js', 'configuration-create-state.js'], ['configuration-create-guard.js', 'configuration-create-plan.js']];
 const SCRIPTS = path.join(__dirname, '..');
+// A module as GATED_EDGES names an importer: a build-writer part by its path under scripts/, any other module by its file name.
+const importerName = (file) => {
+  const rel = path.relative(SCRIPTS, file).split(path.sep).join('/');
+  return rel.startsWith('lib/build-writer/') ? rel : path.basename(file);
+};
 const NEW_MODULES = ['creates-identity.js', 'creates-capabilities.js', 'creates-port.js', 'creates-catalog.js'].map((f) => path.join(SCRIPTS, 'lib', f));
 // The build command reaches the engine route only through its one lazy edge (BUILD_ROUTE_SELECTION, checked site by site); a
 // walk of today's route cuts that edge alone, and the feature-gated edges above stay as they are.
@@ -277,7 +288,7 @@ function requireGraph(entry, { gated = false, cut = false } = {}) {
     for (const m of src.matchAll(/require\(\s*(['"])(\.{1,2}\/[^'"]+)\1\s*\)/g)) {
       let target = path.resolve(path.dirname(file), m[2]);
       if (!fs.existsSync(target) && fs.existsSync(`${target}.js`)) target = `${target}.js`;
-      if (gated && GATED_EDGES.some(([from, to]) => path.basename(file) === from && path.basename(target) === to)) continue;
+      if (gated && GATED_EDGES.some(([from, to]) => importerName(file) === from && path.basename(target) === to)) continue;
       if (cut && file === SELECTION[0] && target === SELECTION[1]) continue;
       if (/\.js$/.test(target) && fs.existsSync(target) && !target.includes(`${path.sep}vendor${path.sep}`)) stack.push(target);
     }
@@ -299,8 +310,13 @@ function requireGraph(entry, { gated = false, cut = false } = {}) {
 // which judges the sample rows' bulk insert (sent once; an unknown outcome stops the build) — no stable-identity module. 451 with
 // lib/unanswered-create.js, where the reading of a create that lost its answer moved out of lib/retry-policy.js to keep that module in its
 // line budget — no stable-identity module. 453 with host/node/state-files.js and host/node/state-locks.js, the workspace file and lock
-// ports the shared Node ports (host/node/ports.js) hand out — no stable-identity module.
-// The create modules only the gated stable-identity edge may load (lib/sdk-build.js `spec.createIdentity !== undefined`): every
+// ports the shared Node ports (host/node/ports.js) hand out — no stable-identity module. 468 with the local-state modules moved into
+// engine/state/ and engine/features/pages/ (their lib/ files stay as bindings) — no stable-identity module. 483 with the transport and contract modules moved into engine/transport/ and
+// engine/contract/ (their lib/ files stay as bindings) and the app-list and solution-provision operations — no stable-identity module. 531 since
+// lib/sdk-build.js was cut into the 49
+// parts of lib/build-writer/ (it stays as their facade), whose leaf imports name engine/ modules directly, so lib/page-manifest.js, an
+// alias only lib/sdk-build.js required, left the reach and the product — no stable-identity module.
+// The create modules only the gated stable-identity edge may load (lib/build-writer/run-form-retirement.js `spec.createIdentity !== undefined`): every
 // lib/creates-*.js but the plain pass-through, which today's route wires.
 // Listed by their library paths and followed through the fold's recorded moves (helpers/fold-switch.js), so a module that moves into
 // engine/ stays in the list under its new path and the relaxed check below never runs on an empty list.
@@ -308,7 +324,7 @@ const STABLE_IDENTITY_AT_FOLD = ['creates-capabilities.js', 'creates-catalog.js'
 // A creates module added to the library after the fold began joins the list by hand: this fails until it does.
 assert.deepEqual(fs.readdirSync(path.join(__dirname, '..', 'lib')).filter((n) => /^creates-.*\.js$/.test(n) && n !== 'creates-passthrough.js').map((n) => `scripts/lib/${n}`).filter((f) => !STABLE_IDENTITY_AT_FOLD.includes(f)), []);
 const stableIdentity = (moves = fold.readMoves()) => STABLE_IDENTITY_AT_FOLD.map((f) => moves.get(f) || f);
-const TODAYS_ROUTE = { modules: 453, sha256: 'ca7a51c9e98763e8660bd11a9cd882b887a433dae127f3d49155b1df7b139996' };
+const TODAYS_ROUTE = { modules: 531, sha256: '7e5749d2a15ad083b0ee71e59bb7ec4d38ed4a352e53f4f610b23e9c35bf42e1' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');
@@ -322,22 +338,28 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   if (fold.relaxed()) assert.deepEqual(reached.filter((f) => STABLE_IDENTITY.includes(f)), [], 'today\'s route loads no stable-identity module');
   else assert.deepEqual({ modules: reached.length, sha256: crypto.createHash('sha256').update(reached.join('\n')).digest('hex') }, TODAYS_ROUTE, 'today\'s route loads exactly the modules it did');
   assert.ok(graph.has(path.join(SCRIPTS, 'lib', 'sdk-build.js')), 'the walk reaches the engine (control)');
+  // ... and every part of it: a gated edge named for a part the walk never reads would hold nothing.
+  const { writerFiles, writerSource } = require('./helpers/fresh-writer.js');
+  assert.deepEqual(writerFiles().filter((f) => !graph.has(f)).map((f) => path.basename(f)), [], 'the walk reaches every part of the build writer (control)');
   assert.ok(requireGraph(path.join(SCRIPTS, 'build-model-app.js')).has(path.join(SCRIPTS, 'lib', 'creates-port.js')), 'the gated edge is the wiring (control)');
-  const engine = fs.readFileSync(path.join(SCRIPTS, 'lib', 'sdk-build.js'), 'utf8');
-  assert.match(engine, /if \(spec\.createIdentity !== undefined\) \{\n {4}const \{ createStableCreates \} = require\('\.\/creates-stable-build\.js'\);/);
-  assert.equal(engine.match(/require\('\.\/creates-stable-build\.js'\)/g).length, 1, 'the only edge into the stable modules is the gated one');
-  assert.match(engine, /if \(!formCatalog\) \{\n {10}const \{ createIntentCatalog \} = require\('\.\/creates-catalog\.js'\);/);
-  assert.match(engine, /if \(!dashboardCatalog\) \{\n {10}const \{ createIntentCatalog \} = require\('\.\/creates-catalog\.js'\);/);
-  assert.match(engine, /if \(!ruleCatalog\) \{\n {10}const \{ createIntentCatalog \} = require\('\.\/creates-catalog\.js'\);/);
-  assert.match(engine, /if \(!bpfCatalog\) \{\n {10}const \{ createIntentCatalog \} = require\('\.\/creates-catalog\.js'\);/);
-  assert.equal(engine.match(/require\('\.\/creates-catalog\.js'\)/g).length, 4, 'the catalog is required only where a declared form, dashboard, business rule or process flow settles');
+  // The engine is the whole build writer (the facade and every part, LF): a count over it is a count over the engine as it was over the
+  // one file. A gated require is matched in the part that holds it, one folder below lib/, so it names its module with '../'.
+  const engine = writerSource().text;
+  const part = (name) => fs.readFileSync(path.join(SCRIPTS, 'lib', 'build-writer', name), 'utf8').replace(/\r\n/g, '\n');
+  assert.match(part('run-form-retirement.js'), /if \(spec\.createIdentity !== undefined\) \{\n {4}const \{ createStableCreates \} = require\('\.\.\/creates-stable-build\.js'\);/);
+  assert.equal(engine.match(/require\('\.\.?\/creates-stable-build\.js'\)/g).length, 1, 'the only edge into the stable modules is the gated one');
+  assert.match(part('forms.js'), /if \(!formCatalog\) \{\n {10}const \{ createIntentCatalog \} = require\('\.\.\/creates-catalog\.js'\);/);
+  assert.match(part('dashboards.js'), /if \(!dashboardCatalog\) \{\n {10}const \{ createIntentCatalog \} = require\('\.\.\/creates-catalog\.js'\);/);
+  assert.match(part('business-rules.js'), /if \(!ruleCatalog\) \{\n {10}const \{ createIntentCatalog \} = require\('\.\.\/creates-catalog\.js'\);/);
+  assert.match(part('business-process-flows.js'), /if \(!bpfCatalog\) \{\n {10}const \{ createIntentCatalog \} = require\('\.\.\/creates-catalog\.js'\);/);
+  assert.equal(engine.match(/require\('\.\.?\/creates-catalog\.js'\)/g).length, 4, 'the catalog is required only where a declared form, dashboard, business rule or process flow settles');
   // The business-rule helper is required only inside the rules phase's declared branches (its dispatch and the sweep of a stored
   // attempt whose declaration was removed, both behind the flag) and by the spec gate for a declared rule.
-  assert.equal(engine.match(/require\('\.\/rule-settlement\.js'\)/g).length, 2);
+  assert.equal(engine.match(/require\('\.\.?\/rule-settlement\.js'\)/g).length, 2);
   // The spec gate's rule validation is the pure contract half (engine/contract/rule-settlement.js), which loads no runtime module.
   assert.equal(fs.readFileSync(path.join(SCRIPTS, '..', 'engine', 'contract', 'app-spec.js'), 'utf8').match(/require\('\.\/rule-settlement\.js'\)/g).length, 1);
   // The process-flow helper likewise: the dispatch and the sweep in the engine, and the spec gate for a declared flow.
-  assert.equal(engine.match(/require\('\.\/bpf-settlement\.js'\)/g).length, 2);
+  assert.equal(engine.match(/require\('\.\.?\/bpf-settlement\.js'\)/g).length, 2);
   assert.equal(fs.readFileSync(path.join(SCRIPTS, '..', 'engine', 'contract', 'app-spec.js'), 'utf8').match(/require\('\.\/bpf-settlement\.js'\)/g).length, 1);
   // The rule reader loads it only through one lazy accessor, which verify and the download call only for a committed rule group.
   assert.match(fs.readFileSync(path.join(SCRIPTS, 'lib', 'declared-rule-io.js'), 'utf8'), /^const settlement = \(\) => require\('\.\/rule-settlement\.js'\);$/m);
@@ -367,11 +389,13 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   const command = fs.readFileSync(path.join(SCRIPTS, 'build-model-app.js'), 'utf8');
   assert.match(command, /managed: \(\) => opts\.apply && protectedConfigurationInPlay\(spec, \{ apply: true, env, workspaceDir, appDir: opts\.appDir \}\),/);
   assert.equal(command.match(/managed-create-transport\.js/g), null, 'the command no longer requires it itself');
-  assert.match(engine, /if \(opts\.managedCreateGate && workflowStore && !opts\.protectedConfiguration\) \{\n {4}opts\.managedCreateGate\.bind\(workflowStore\);\n {4}const \{ \.\.\.given \} = opts;\n {4}const hookupArgs = \[opts\.managedCreateGate, workflowStore, [^\n]*\];\n {4}const made = protectedHookups\.get\(opts\.managedCreateGate\);\n {4}const hookup = made && made\.store === workflowStore \? made : require\('\.\/managed-create-context\.js'\)\.protectedConfigurationFor\(\.\.\.hookupArgs, \(\) => \{ const \{ NOT_FOUND_CODE \} = require\('\.\/configuration-create-bindings\.js'\); const \{ createProtectedConfiguration \} = require\('\.\/configuration-protected\.js'\); return /);
-  assert.match(engine, /^const protectedHookups = new WeakMap\(\);/m);
+  const featureState = part('run-feature-state.js');
+  assert.match(featureState, /if \(opts\.managedCreateGate && workflowStore && !opts\.protectedConfiguration\) \{\n {4}opts\.managedCreateGate\.bind\(workflowStore\);\n {4}const \{ \.\.\.given \} = opts;\n {4}const hookupArgs = \[opts\.managedCreateGate, workflowStore, [^\n]*\];\n {4}const made = protectedHookups\.get\(opts\.managedCreateGate\);\n {4}const hookup = made && made\.store === workflowStore \? made : require\('\.\.\/managed-create-context\.js'\)\.protectedConfigurationFor\(\.\.\.hookupArgs, \(\) => \{ const \{ NOT_FOUND_CODE \} = require\('\.\.\/configuration-create-bindings\.js'\); const \{ createProtectedConfiguration \} = require\('\.\.\/configuration-protected\.js'\); return /);
+  assert.match(featureState, /^const protectedHookups = new WeakMap\(\);/m);
+  assert.equal(engine.match(/^const protectedHookups = /gm).length, 1, 'one module keeps the hookups');
   assert.equal(engine.match(/protectedHookups\.(get|set)\(/g).length, 2, 'the hookups are kept by their gate only where the engine asks for one');
   for (const m of ['managed-create-context', 'configuration-create-bindings', 'configuration-protected']) {
-    assert.equal(engine.match(new RegExp(`require\\('\\./${m}\\.js'\\)`, 'g')).length, 1, `${m}.js is required only where the engine asks for the hookup`);
+    assert.equal(engine.match(new RegExp(`require\\('\\.\\.?/${m}\\.js'\\)`, 'g')).length, 1, `${m}.js is required only where the engine asks for the hookup`);
   }
   assert.equal(engine.match(/protectedConfigurationFor\(/g).length, 1, 'the engine asks for the hookup once, behind the gate, and defines none');
   const context = fs.readFileSync(path.join(SCRIPTS, 'lib', 'managed-create-context.js'), 'utf8');
@@ -449,7 +473,8 @@ test('a declared dashboard build that meets no refusal never loads the refused c
 // throw. `ctl` is read at each call: `failLookup` names a module whose lookup throws, `factoryThrows` makes reading the context's hookup
 // factory throw. Reads of the context's exports are traced too (`read <export>`).
 function hookupBlockRunner(t, events, ctl = {}) {
-  const engine = fs.readFileSync(path.join(SCRIPTS, 'lib', 'sdk-build.js'), 'utf8');
+  // The block is the run's feature state's (lib/build-writer/run-feature-state.js), which looks the modules up from one folder below lib/.
+  const engine = fs.readFileSync(path.join(SCRIPTS, 'lib', 'build-writer', 'run-feature-state.js'), 'utf8').replace(/\r\n/g, '\n');
   const start = engine.indexOf('  if (opts.managedCreateGate && workflowStore && !opts.protectedConfiguration) {');
   const block = engine.slice(start, engine.indexOf('\n  }\n', start) + 4);
   assert.ok(start > 0 && block.includes('protectedConfigurationFor('), 'the guarded block is found (control)');
@@ -468,9 +493,9 @@ function hookupBlockRunner(t, events, ctl = {}) {
   const tracedRequire = (id) => {
     events.push(`lookup ${path.basename(id)}`);
     if (ctl.failLookup && id.endsWith(ctl.failLookup)) throw new Error('the lookup failed');
-    if (id === './managed-create-context.js') return traced;
-    if (id === './configuration-create-bindings.js') return { NOT_FOUND_CODE: 'not-found' };
-    if (id === './configuration-protected.js') return { createProtectedConfiguration: ({ store }) => { events.push('construct'); return { store }; } };
+    if (id === '../managed-create-context.js') return traced;
+    if (id === '../configuration-create-bindings.js') return { NOT_FOUND_CODE: 'not-found' };
+    if (id === '../configuration-protected.js') return { createProtectedConfiguration: ({ store }) => { events.push('construct'); return { store }; } };
     throw new Error(`unexpected lookup ${id}`);
   };
   // What the engine module keeps at module level for this block is declared once per runner, as the engine module declares it: a lazily
@@ -478,7 +503,8 @@ function hookupBlockRunner(t, events, ctl = {}) {
   const memo = [...new Set([...block.matchAll(/(\w+) \|\| \(\1 = require\(/g)].map((m) => m[1]))].map((n) => `let ${n} = null;`);
   const kept = [...new Set([...block.matchAll(/(\w+)\.get\(opts\.managedCreateGate\)/g)].map((m) => m[1]))].map((n) => `const ${n} = new WeakMap();`);
   // eslint-disable-next-line no-new-func
-  return new Function('require', `${[...memo, ...kept].join('\n')}\nreturn (opts, workflowStore) => { let configurationOpts = opts;\n${block}\nreturn configurationOpts; };`)(tracedRequire);
+  // The split moved the build function's `configurationOpts` onto its one `run` object, which the block assigns through.
+  return new Function('require', `${[...memo, ...kept].join('\n')}\nreturn (opts, workflowStore) => { const run = { configurationOpts: opts };\n${block}\nreturn run.configurationOpts; };`)(tracedRequire);
 }
 
 // Reading the hookup factory off the context module right after looking the module up is the one read a cold call adds to what the

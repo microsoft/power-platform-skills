@@ -15,8 +15,8 @@
 // A build binds it only when the spec declares a business rule or process flow, or the store already holds a workflow
 // effect (an earlier run's write whose outcome must still be screened), so every other build sends what it always sent.
 
-const { MISMATCH, currentWorkflowEffect, createWorkflowEffectGate } = require('./workflow-effect-context.js');
-const { workflowEffectOf } = require('../../engine/context/workflow-effect-gate.js');
+const { MISMATCH, currentWorkflowContext, createWorkflowEffectGate } = require('./workflow-effect-context.js');
+const { gateFacet, missingScope } = require('./run-scope-gates.js');
 
 function createDeferredWorkflowGate() {
   let store = null;
@@ -25,8 +25,12 @@ function createDeferredWorkflowGate() {
     screen(req) {
       if (gate) return gate.screen(req);
       const method = String((req && req.method) || 'GET').toUpperCase();
-      const explicit = workflowEffectOf(req && req.scope);
-      const effect = explicit ? explicit.effect : currentWorkflowEffect();
+      // Strict precedence (lib/run-scope-gates.js): a request that carries a scope is judged by its own context only, read as
+      // an own property as the bound gate reads it; the ambient context is read only for one that carries none. A scoped
+      // write that names none inside an ambient context is refused unsent, as the bound gate refuses it.
+      const { value: context, missing } = gateFacet(req ? req.scope : null, 'workflowEffect', currentWorkflowContext() || undefined);
+      if (missing && method !== 'GET' && method !== 'HEAD') throw missingScope(`a ${method} of a workflow`, 'workflow effect');
+      const effect = context ? context.effect : null;
       if (effect && method !== 'GET' && method !== 'HEAD') {
         throw Object.assign(new Error(`the ${effect.effect} of ${effect.family} "${effect.key}" was not sent: the build's workflow effect gate is not bound to its managed binding store`), { code: MISMATCH });
       }

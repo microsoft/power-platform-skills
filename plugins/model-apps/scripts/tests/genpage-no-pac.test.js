@@ -60,8 +60,12 @@ test('scripts/genpage.js has the page verbs pac used to run, asks the page backe
 
 test('a page is a sub-area of ONE shape: the build and the placement of a page into an app both build it with genPageSubArea', () => {
   const read = (rel) => fs.readFileSync(path.join(SCRIPTS_DIR, rel), 'utf8');
-  for (const rel of ['lib/sdk-build.js', 'lib/genpage-sdk.js']) {
-    assert.match(read(rel), /require\('\.\.\/\.\.\/engine\/features\/app\/genpage-subarea\.js'\)/, `${rel} builds the sub-area with genPageSubArea`);
+  // The build's sub-area is built where the build writer pushes the app header (lib/build-writer/app-header.js, one folder deeper).
+  for (const [rel, re] of [
+    ['lib/build-writer/app-header.js', /require\('\.\.\/\.\.\/\.\.\/engine\/features\/app\/genpage-subarea\.js'\)/],
+    ['lib/genpage-sdk.js', /require\('\.\.\/\.\.\/engine\/features\/app\/genpage-subarea\.js'\)/],
+  ]) {
+    assert.match(read(rel), re, `${rel} builds the sub-area with genPageSubArea`);
   }
   // An object literal of that shape is spelled out in engine/features/app/genpage-subarea.js — and, as a lookup key rather than a sub-area, in engine/features/app/sitemap-merge.js
   // (`subAreaTargetKey({ type: 'GenPage', genPageId })`). A third place would be a second shape.

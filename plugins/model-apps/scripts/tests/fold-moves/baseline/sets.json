@@ -83,6 +83,9 @@
       "fs",
       "path"
     ],
+    "scripts/host/ambient-context.js": [
+      "async_hooks"
+    ],
     "scripts/host/app-read-download.js": [
       "buffer",
       "crypto",
@@ -209,11 +212,17 @@
       "fs",
       "path"
     ],
-    "scripts/lib/app-theme-reads.js": [
-      "async_hooks"
-    ],
     "scripts/lib/apply-snapshot-store.js": [
       "fs",
+      "path"
+    ],
+    "scripts/lib/build-writer/commands.js": [
+      "crypto"
+    ],
+    "scripts/lib/build-writer/pages-create.js": [
+      "fs"
+    ],
+    "scripts/lib/build-writer/pages.js": [
       "path"
     ],
     "scripts/lib/configuration-create-bindings.js": [
@@ -237,17 +246,14 @@
     "scripts/lib/configuration-protected.js": [
       "crypto"
     ],
-    "scripts/lib/configuration-transport.js": [
-      "async_hooks"
-    ],
     "scripts/lib/creates-identity.js": [
       "crypto"
     ],
     "scripts/lib/creates-passthrough.js": [
       "crypto"
     ],
-    "scripts/lib/creates-stable-build.js": [
-      "async_hooks"
+    "scripts/lib/dashboard-create-answers.js": [
+      "crypto"
     ],
     "scripts/lib/dashboard-create-journal.js": [
       "crypto",
@@ -308,14 +314,12 @@
       "crypto"
     ],
     "scripts/lib/managed-create-transport.js": [
-      "async_hooks",
       "crypto"
     ],
     "scripts/lib/managed-epoch-hold.js": [
       "path"
     ],
     "scripts/lib/managed-feature-contract.js": [
-      "async_hooks",
       "crypto"
     ],
     "scripts/lib/managed-fragments.js": [
@@ -367,18 +371,10 @@
       "crypto",
       "zlib"
     ],
-    "scripts/lib/publication-barrier.js": [
-      "async_hooks"
-    ],
     "scripts/lib/push-preview.js": [
       "fs"
     ],
     "scripts/lib/safe-fs.js": [
-      "crypto",
-      "fs",
-      "path"
-    ],
-    "scripts/lib/sdk-build.js": [
       "crypto",
       "fs",
       "path"
@@ -473,7 +469,6 @@
       "path"
     ],
     "scripts/lib/workflow-effect-context.js": [
-      "async_hooks",
       "crypto"
     ],
     "scripts/lib/workspace-configuration-memory.js": [
@@ -740,6 +735,9 @@
       "os",
       "vm",
       "zlib"
+    ],
+    "scripts/host/ambient-context.js": [
+      "async_hooks"
     ],
     "scripts/host/app-read-download.js": [
       "async_hooks",
@@ -1023,6 +1021,288 @@
       "http",
       "https",
       "os"
+    ],
+    "scripts/lib/build-writer/app-header.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/build-writer/app-shell.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/build-writer/binding-groups.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/lib/build-writer/business-process-flows.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/build-writer/business-rules.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/build-writer/call-inputs.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/lib/build-writer/charts.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https"
+    ],
+    "scripts/lib/build-writer/command-states.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https"
+    ],
+    "scripts/lib/build-writer/commands.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https"
+    ],
+    "scripts/lib/build-writer/common.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https"
+    ],
+    "scripts/lib/build-writer/dashboards.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/build-writer/data-model.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https"
+    ],
+    "scripts/lib/build-writer/entry.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/build-writer/forms.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/build-writer/page-checks.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https"
+    ],
+    "scripts/lib/build-writer/pages-create.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/build-writer/pages-deployment.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https"
+    ],
+    "scripts/lib/build-writer/pages-identity.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https"
+    ],
+    "scripts/lib/build-writer/pages-shared-scan.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https"
+    ],
+    "scripts/lib/build-writer/pages.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/build-writer/plan.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https"
+    ],
+    "scripts/lib/build-writer/publication.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/lib/build-writer/run-artifacts.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/build-writer/run-feature-state.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/lib/build-writer/run-form-cells.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https"
+    ],
+    "scripts/lib/build-writer/run-form-grids.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https"
+    ],
+    "scripts/lib/build-writer/run-form-reconcile.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https"
+    ],
+    "scripts/lib/build-writer/run-form-retirement.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/build-writer/run-notes.js": [
+      "async_hooks"
+    ],
+    "scripts/lib/build-writer/run-publish-app.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/build-writer/run.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/build-writer/sample-data.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https"
+    ],
+    "scripts/lib/build-writer/security.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https"
+    ],
+    "scripts/lib/build-writer/sitemap-fence.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https"
+    ],
+    "scripts/lib/build-writer/steps.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/build-writer/view-defs.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https"
+    ],
+    "scripts/lib/build-writer/views.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/lib/build-writer/web-resources.js": [
+      "fs"
     ],
     "scripts/lib/changed-only-flow.js": [
       "async_hooks",
@@ -1921,15 +2201,15 @@
     "scripts/lib/app-spec.js": [
       "node:fs"
     ],
-    "scripts/lib/app-theme-reads.js": [
-      "node:async_hooks"
-    ],
     "scripts/lib/apply-snapshot-store.js": [
       "node:fs",
       "process.true"
     ],
     "scripts/lib/build-journal.js": [
       "process.true"
+    ],
+    "scripts/lib/build-writer/pages-create.js": [
+      "node:fs"
     ],
     "scripts/lib/cli-failure.js": [
       "process.true"
@@ -1940,12 +2220,6 @@
     "scripts/lib/configuration-create-state.js": [
       "node:fs",
       "process.true"
-    ],
-    "scripts/lib/configuration-transport.js": [
-      "node:async_hooks"
-    ],
-    "scripts/lib/creates-stable-build.js": [
-      "node:async_hooks"
     ],
     "scripts/lib/dashboard-create-journal.js": [
       "node:fs"
@@ -1984,12 +2258,6 @@
     "scripts/lib/managed-bindings.js": [
       "node:fs"
     ],
-    "scripts/lib/managed-create-transport.js": [
-      "node:async_hooks"
-    ],
-    "scripts/lib/managed-feature-contract.js": [
-      "node:async_hooks"
-    ],
     "scripts/lib/managed-fragments.js": [
       "node:fs"
     ],
@@ -2023,9 +2291,6 @@
       "node:fs",
       "process.true"
     ],
-    "scripts/lib/publication-barrier.js": [
-      "node:async_hooks"
-    ],
     "scripts/lib/push-preview.js": [
       "node:fs"
     ],
@@ -2035,9 +2300,6 @@
     "scripts/lib/safe-fs.js": [
       "node:fs",
       "process.true"
-    ],
-    "scripts/lib/sdk-build.js": [
-      "node:fs"
     ],
     "scripts/lib/sdk-first.js": [
       "node:fs"
@@ -2102,9 +2364,6 @@
     "scripts/lib/windows-folder-acl.js": [
       "node:fs",
       "process.true"
-    ],
-    "scripts/lib/workflow-effect-context.js": [
-      "node:async_hooks"
     ],
     "scripts/lib/workspace-configuration-memory.js": [
       "node:fs"

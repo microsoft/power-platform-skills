@@ -16,22 +16,29 @@
 //   - inside the scope a GET keeps its ordinary retry: a read changes nothing;
 //   - outside the scope the answer is always false, so every other request of the build keeps exactly the retry
 //     behaviour it had. An App Spec without configuration fields never enters the scope.
-// The scope is an AsyncLocalStorage context, so it follows the awaited work of the call it wraps and nothing else: two
-// writes running side by side do not share it, and it closes when the wrapped promise settles, by value or by throw.
-// See: https://nodejs.org/api/async_context.html#class-asynclocalstorage
+// A run that sends through its own view carries the scope on every request: it builds the view with
+// `maker.withTransport((t) => scopedClient(t, configurationWriteFacets()))` (engine/context/request-scope.js), and the client
+// hands each request's scope to `configurationSendOnce` as its third argument. The command line still opens the scope
+// around an SDK call of the shared SDK (`withConfigurationWrite`); that scope follows the awaited work of the call it wraps
+// and nothing else (scripts/host/ambient-context.js, the compatibility path): two writes running side by side do not share
+// it, and it closes when the wrapped promise settles, by value or by throw. It goes once every caller sends through a view.
 //
 // The build composes this predicate with any it already has (the translation export's), e.g.
 //   createAzHttpClient(env, { sendOnce: (m, u, s) => isTranslationExport(m, u) || configurationSendOnce(m, u, s) })
 // so an earlier predicate is never replaced.
 
 // The rule itself is engine/context/configuration-scope.js, where the scope is a facet a caller puts on its client
-// explicitly (engine/context/request-scope.js). The client passes the request's explicit scope as the third argument;
-// when it names the configuration facet, it decides, and the ambient AsyncLocalStorage scope below is not asked.
+// explicitly (engine/context/request-scope.js). The client passes the request's explicit scope as the third argument.
+// Precedence is strict (lib/run-scope-gates.js): a request that carries a scope is judged by that scope alone, never by the
+// ambient one; a scoped WRITE that does not name the configuration facet while an ambient write is open around it is
+// refused unsent (it has no send-once scope of its own, and its operation's must not be borrowed). The ambient scope below
+// decides only a request that carries no scope.
 
-const { AsyncLocalStorage } = require('node:async_hooks');
 const engine = require('../../engine/context/configuration-scope.js');
+const { ambient } = require('../host/ambient-context.js');
+const { gateFacet, missingScope } = require('./run-scope-gates.js');
 
-const scope = new AsyncLocalStorage();
+const scope = new ambient.Store();
 
 // Run `fn` inside the send-once scope and return (or throw) exactly what it does.
 function withConfigurationWrite(fn) {
@@ -40,12 +47,22 @@ function withConfigurationWrite(fn) {
 }
 
 // The HTTP client's question: must this request be sent exactly once? `url` is not inspected: inside the scope the
-// method alone decides, so a write the SDK sends on a path this module never heard of is still covered.
+// method alone decides, so a write the SDK sends on a path this module never heard of is still covered. A scoped write that
+// names no send-once scope while it runs inside the ambient one is refused unsent (lib/run-scope-gates.js `missing`): sent as
+// an ordinary write it could be sent again, which its operation forbids.
 function configurationSendOnce(method, url, explicitScope) {
-  const own = explicitScope && explicitScope.configurationWrite !== undefined ? explicitScope : scope.getStore();
-  return engine.configurationSendOnce(method, url, own);
+  const { scoped, value, missing } = gateFacet(explicitScope, 'configurationWrite', scope.getStore());
+  const m = String(method || 'GET').toUpperCase();
+  if (missing && m !== 'GET' && m !== 'HEAD') throw missingScope(`a configuration ${m}`, 'send-once write scope');
+  return engine.configurationSendOnce(method, url, scoped ? (value !== undefined ? { configurationWrite: value } : null) : value);
 }
 
 const inConfigurationWrite = () => engine.inConfigurationScope(scope.getStore());
 
-module.exports = { withConfigurationWrite, configurationSendOnce, inConfigurationWrite };
+// The facets a run's view is built with, so every request sent through it is in the send-once scope, and the operation's
+// `end`. The facet holds no state and grants nothing (it only stops a re-send), so a view kept past its operation is not
+// refused: it keeps sending each write once, the stricter of the two answers. `end` is there so every builder of
+// lib/run-scope-gates.js has one shape.
+const configurationWriteFacets = () => Object.freeze({ facets: engine.CONFIGURATION_WRITE, end: () => {} });
+
+module.exports = { withConfigurationWrite, configurationSendOnce, inConfigurationWrite, configurationWriteFacets };

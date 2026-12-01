@@ -34,15 +34,28 @@
 // it as the typed local failure it is — never as a network error to retry, and never as a saved result.
 
 const crypto = require('node:crypto');
-const { AsyncLocalStorage } = require('node:async_hooks');
+const { ambient } = require('../host/ambient-context.js');
+const { Lifetime, gateFacet, missingScope, liveAfterMark } = require('./run-scope-gates.js');
+const { MISMATCH, CREATE_SET_FACET, openCreateSet, closeCreateSet, createSetFacets } = require('./managed-create-set-scope.js');
 const { canonicalJson, normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
 const { apiPath } = require('./workflow-effect-context.js');
 const { MAX_BATCH_PARTS, ROLES: BATCH_ROLES, batchConfig, parseCustomApiChangeset, constituentFault, readChangesetAnswer } = require('./managed-create-batch.js');
 
-const MISMATCH = 'managed-create-request-mismatch';
 const HEX64 = /^[0-9a-f]{64}$/;
 const FIELD_NAME = /^[A-Za-z_][A-Za-z0-9_@.]{0,127}$/;
-const als = new AsyncLocalStorage();
+// The create set in force. runWithManagedCreateSet opens it around an SDK operation of the shared SDK, so it follows that
+// call's awaits (scripts/host/ambient-context.js, the compatibility path); a run's own view carries it as its facet
+// (managedCreateSetFacets). Strict precedence (lib/run-scope-gates.js): a scoped request is judged by its own set only
+// (none: inert, as outside every set); the ambient set decides only a request that carries no scope.
+const als = new ambient.Store();
+// The set a request is judged in. A scoped mutation that names no set while it runs inside an ambient one is refused unsent
+// (lib/run-scope-gates.js `missing`): judged as outside every set it would leave unscreened by the set its operation runs.
+const setOf = (carried, method) => {
+  const { value, missing } = gateFacet(carried, CREATE_SET_FACET, als.getStore());
+  const m = String(method || 'GET').toUpperCase();
+  if (missing && !isRead(m)) throw missingScope(`a ${m}`, 'managed create set');
+  return value;
+};
 
 function mismatch(message, code = MISMATCH) {
   return Object.assign(new Error(message), { code });
@@ -460,8 +473,8 @@ function latch(scope, e) {
 function createDeferredManagedCreateGate() {
   let store = null;
   return {
-    screen({ method, url, body, headers } = {}) {
-      const scope = als.getStore();
+    screen({ method, url, body, headers, scope: carried } = {}) {
+      const scope = setOf(carried, method);
       if (!scope) return null;
       const m = String(method || 'GET').toUpperCase();
       if (isRead(m)) return null;
@@ -527,18 +540,7 @@ function createDeferredManagedCreateGate() {
  * request it left running is refused after that, and an answer that arrives after it is not read.
  */
 async function runWithManagedCreateSet(set, fn) {
-  if (!set || typeof set.classify !== 'function' || !Array.isArray(set.entries) || set.entries.length === 0) throw new TypeError('runWithManagedCreateSet needs the set\'s entries and its classifier');
-  if (typeof fn !== 'function') throw new TypeError('runWithManagedCreateSet needs the operation to run');
-  const batch = set.batch === undefined || set.batch === null ? null : batchConfig(set.batch);
-  const entries = new Map();
-  for (const e of set.entries) {
-    if (!e || typeof e.token !== 'string' || entries.has(e.token)) throw new TypeError('runWithManagedCreateSet entries are distinct { token, epoch }');
-    entries.set(e.token, { token: e.token, epoch: e.epoch === undefined ? null : e.epoch });
-  }
-  const scope = {
-    store: set.store || null, entries, classify: set.classify, deleteCode: set.deleteCode || MISMATCH, label: set.label || 'create set', batch,
-    sent: new Set(), facts: [], errors: [], handles: [], closed: false,
-  };
+  const scope = openCreateSet(set, 'runWithManagedCreateSet', typeof fn === 'function', batchConfig);
   let value;
   let error = null;
   try {
@@ -546,12 +548,11 @@ async function runWithManagedCreateSet(set, fn) {
   } catch (e) {
     error = e;
   }
-  scope.closed = true;
-  // A request that was dispatched and never answered before the operation settled (the SDK did not await it, or its
-  // answer was lost) may still be applied: it is an unknown fact, never silence a later check could read as success.
-  for (const pending of scope.handles) scope.facts.push(...pending());
-  return { value, error, localError: scope.errors[0] || null, facts: scope.facts.slice() };
+  return { value, error, ...closeCreateSet(scope) };
 }
+
+// The scope's lifecycle (open, close, a run's facet) is in managed-create-set-scope.js.
+const managedCreateSetFacets = (set) => createSetFacets(set, batchConfig);
 
 /** Is the caller inside a protected create-set scope? */
 function inManagedCreateSet() {
@@ -586,7 +587,7 @@ function composeWriteGates(...gates) {
   };
   return {
     screen(req) {
-      const scope = als.getStore();
+      const scope = setOf(req ? req.scope : null, req ? req.method : undefined);
       if (!scope) return screenAll(req);
       let handle;
       try {
@@ -597,9 +598,14 @@ function composeWriteGates(...gates) {
       }
       if (!handle) return handle;
       const latched = Object.create(handle);
+      // A run's own set (managedCreateSetFacets) is checked again once the mark has been waited for: the set may be closed
+      // while the request waits there, and nothing is sent for a set that has ended. An ambient set is screened as before.
+      const live = Lifetime.marked(scope) ? (mark) => liveAfterMark(mark, scope, `a ${String(req.method || 'GET').toUpperCase()} of a managed create set`) : null;
       latched.dispatching = (...args) => {
         try {
-          return handle.dispatching(...args);
+          if (!live) return handle.dispatching(...args);
+          const out = live(() => handle.dispatching(...args));
+          return out && typeof out.then === 'function' ? out.catch((e) => { latch(scope, e); throw e; }) : out;
         } catch (e) {
           latch(scope, e);
           throw e;
@@ -614,6 +620,7 @@ module.exports = {
   MISMATCH,
   createDeferredManagedCreateGate,
   runWithManagedCreateSet,
+  managedCreateSetFacets,
   composeWriteGates,
   inManagedCreateSet,
   sentProjection,

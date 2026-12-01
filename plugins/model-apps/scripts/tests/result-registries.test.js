@@ -70,7 +70,8 @@ test('the calls that add a check by a variable kind are the known ones', () => {
 
 test('the plan registries are the build\'s own phases, item states, listed operations and command-state statuses', () => {
   assert.deepEqual([...R.PLAN_PHASES], [...require('../lib/stages.js').PHASES]);
-  const build = read('sdk-build.js');
+  // The writer is lib/sdk-build.js and the parts it was cut into (lib/build-writer/): read all of it.
+  const build = require('./helpers/fresh-writer.js').writerSource().text;
   // item.state = 'unknown';   item.state = t.found === null ? 'unknown' : (t.found ? 'reuse' : 'create');   — an assignment, never `===`
   const states = [...build.matchAll(/\bitem\.state\s*=(?!=)\s*([^;\n]+)/g)].flatMap((m) => literals(m[1]));
   assert.deepEqual(sorted(states), sorted(R.PLAN_ITEM_STATES));

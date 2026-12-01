@@ -24,7 +24,7 @@ const BASELINE = Object.freeze({
   // for that binding and the base names alone; the count is of lines, so this entry cannot narrow the use further than that.
   'scripts/host/build-lease-ports.js': 1,
   'scripts/lib/maker-sdk.js': 1, // the loader behind the SDK option `themeReads` (engine/transport/sdk-session.js)
-  'scripts/lib/sdk-build.js': 1, // the build's theme run
+  'scripts/lib/build-writer/run-notes.js': 1, // the build's theme run (themeRunOf), cut out of lib/sdk-build.js unchanged
   'scripts/verify-model-app.js': 3, // verify's theme reader: its SDK, the request for it, and its theme run
 });
 
