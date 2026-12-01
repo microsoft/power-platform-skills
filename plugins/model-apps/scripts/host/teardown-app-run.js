@@ -9,7 +9,8 @@
 //                 tombstone and its heartbeat (lib/apply-snapshot-store.js), the configuration create evidence
 //                 (lib/configuration-create-guard.js), and the folders a lease makes.
 //
-// The caller's `deps` and `opts` are read here once, before the run; the run's steps are scripts/lib/sdk-teardown.js runTeardown, the
+// The caller's `deps` and `opts` are read here once, as the command line's own run read them: nothing of either before the spec is
+// validated, the SDK only when the steps start, and the caller's under-lease work only when it is due; the run's steps are scripts/lib/sdk-teardown.js runTeardown, the
 // handler table its tests stand handlers in for.
 //
 // The Node modules behind both ports, and the Node engine itself (host/engine-node-core.js), are the entry's own (`node` below:
@@ -18,14 +19,6 @@
 
 // A version the contract compares by its digits is handed on as that (comparablePluginVersion), never as this.
 const VERSION_NEVER_COMPARED = '0.0.0';
-
-// The spec as the engine's plain-data input takes it: the command line's is parsed JSON already, and so is its copy; a caller handing its
-// own object has the members JSON would keep read (a member set to undefined left out, as reading it is the same). Anything JSON cannot
-// copy (a cycle) is handed on as it is, for the engine to refuse.
-function plainSpec(spec) {
-  if (spec === null || typeof spec !== 'object') return spec;
-  try { return JSON.parse(JSON.stringify(spec)); } catch { return spec; }
-}
 
 // The workspace's journal on this machine. Each store is read at the call, so a test that stands a store method in is heard.
 const journalOf = ({ topmostMissingDir, snapStore, assertTeardownClear, withAppBuildLease }) => Object.freeze({
@@ -47,9 +40,11 @@ const journalOf = ({ topmostMissingDir, snapStore, assertTeardownClear, withAppB
 // (lib/managed-standalone-fence.js rereadManagedFence); the run's steps read the barrier, the fence's failure and the page readers from it.
 // The steps are handed the caller's own spec object (the operation's is the engine's copy of it), as they always were.
 function environmentOf(spec, opts, deps, ending, { runTeardown, openStandaloneManagedFence, rereadManagedFence }) {
-  const { log: givenLog, warn: givenWarn, emit: givenEmit, sdk, underLease } = deps;
-  const log = givenLog || (() => undefined);
-  const warn = givenWarn || ((message) => log(`⚠ teardown warning: ${message}`));
+  // In the order the command line's run read them: its printer first. The SDK and the under-lease work are read when they are used, so a
+  // refusal (a teardown not authorized, a held lease) never reads them.
+  const log = deps.log || (() => undefined);
+  const warn = deps.warn || ((message) => log(`⚠ teardown warning: ${message}`));
+  const givenEmit = deps.emit;
   let held = opts;
   return {
     runTeardown: (_spec, run, { emit, warn: told }) => runTeardown(spec, {
@@ -57,12 +52,12 @@ function environmentOf(spec, opts, deps, ending, { runTeardown, openStandaloneMa
       ...(held.publicationBarrier ? { publicationBarrier: held.publicationBarrier } : {}),
       ...(held.managedFenceError ? { managedFenceError: held.managedFenceError } : {}),
       ...(ending !== null ? { pageReaders: held.pageReaders } : {}),
-    }, { sdk, emit, warn: told }),
+    }, { sdk: deps.sdk, emit, warn: told }),
     rereadFence: () => { held = rereadManagedFence(held, spec, openStandaloneManagedFence); },
     log,
     warn,
     emit: (event) => givenEmit(event),
-    underLease: async (result, info) => { if (typeof underLease === 'function') await underLease(result, info); },
+    underLease: async (result, info) => { if (typeof deps.underLease === 'function') await deps.underLease(result, info); },
     endFenced: ending === null ? (ran) => ran : (ran, tombstoned) => ending.fenced(ran, tombstoned),
     endLeased: ending === null ? (work) => work : (work) => ending.leased(work),
     endWarned: ending === null ? (told) => told : (told) => ending.warned(told),
@@ -88,20 +83,17 @@ function teardownHostOver(node) {
    * @param {object | null} ending the engine route's end under the lease, or null
    */
   async function runTeardownOnEngine(spec, opts, deps, ending) {
-    // A caller that hands no options or no deps was answered on an invalid spec before either was read, and threw on a valid one.
-    if (opts === null || opts === undefined || deps === null || deps === undefined) {
-      const v = validateAppSpec(spec, { profile: 'structural' });
-      if (!v.ok) return { ok: false, errors: v.errors };
-    }
-    // The engine's 'facts' service needs a version it can compare. When this plugin's own is not one (usablePluginVersion), the spec is
-    // validated here as the command line always did, a refusal answered in its words; one that passes runs with the version as the
-    // contract compared it, or — unknown, so the spec declares no minimum — with the lowest version, never compared.
+    // The caller's own spec object is validated here first, as the command line's run did, before any option or dep is read: a refusal
+    // is answered without touching either (a caller's SDK getter, a missing `deps`), and a spec that is not an object is answered in
+    // the contract's words. The operation validates the engine's copy of it again; the copy holds the same values (no JSON round-trip:
+    // a `1e400` the file wrote reads as Infinity in both), so both answer alike.
+    const v = validateAppSpec(spec, { profile: 'structural' });
+    if (!v.ok) return { ok: false, errors: v.errors };
+    // The engine's 'facts' service needs a version it can compare. When this plugin's own is not one (usablePluginVersion), the spec runs
+    // with the version as the contract compared it above, or — unknown, so the spec declares no minimum — with the lowest version, never
+    // compared.
     let pluginVersion;
-    if (usablePluginVersion() === null) {
-      const v = validateAppSpec(spec, { profile: 'structural' });
-      if (!v.ok) return { ok: false, errors: v.errors };
-      pluginVersion = comparablePluginVersion() || VERSION_NEVER_COMPARED;
-    }
+    if (usablePluginVersion() === null) pluginVersion = comparablePluginVersion() || VERSION_NEVER_COMPARED;
     const { printsItself, ...environment } = environmentOf(spec, opts, deps, ending, node);
     // The engine takes plain data only (engine/snapshot.js): an option the caller left undefined is left out, as reading it is the same.
     const options = Object.fromEntries(Object.entries({
@@ -109,7 +101,11 @@ function teardownHostOver(node) {
       engineRoute: ending !== null, tally: !printsItself,
     }).filter(([, value]) => value !== undefined));
     const engine = createNodeEngine({ env: process.env, capabilities: ['environment', 'journal'], environment, journal, pluginVersion });
-    const envelope = await engine.run({ op: 'app.teardown', input: { spec: plainSpec(spec), options } });
+    // The spec is handed on as the caller's object: the engine copies it once (host/engine-node-core.js encodeRequest), sharing its
+    // strings, so a large inline asset is never held twice. A spec the engine cannot take as plain data (a cycle, an accessor — never
+    // one the command line read from a file) is answered as a refusal, never thrown, as an invalid spec is.
+    const envelope = await engine.run({ op: 'app.teardown', input: { spec, options } });
+    if (!envelope.ok && envelope.error && envelope.error.code === 'INVALID_INPUT') return { ok: false, errors: [envelope.error.message] };
     if (!envelope.ok) rethrow(envelope);
     return envelope.result;
   }

@@ -4,7 +4,8 @@
 // unknown one, a missing or unreadable spec, an --env that is not an environment), the confirmation --apply needs
 // (--allow-destructive), --clear-workspace, a --workspace that is not there yet, a spec the validation refuses, a workspace holding
 // configuration create evidence, a clean run and the same run again, and a run interrupted between two
-// table deletes and then resumed. The route oracle's recordings and helpers/teardown-socket-scenarios.js hold the environment's
+// table deletes and then resumed; a spec value JSON.parse reads as Infinity (`1e400`) and its controls, a 31 MiB spec under an
+// 80 MB heap, a delete failing midway, nothing to delete, another build holding the app's lock, and a preview (no --apply). The route oracle's recordings and helpers/teardown-socket-scenarios.js hold the environment's
 // answers (failures midway, throttling, holds); this golden holds the command line around them. Regenerate (only for an intended
 // change) with UPDATE_GOLDENS=1; the comparison ignores how git checked the golden out (LF or CRLF).
 //
