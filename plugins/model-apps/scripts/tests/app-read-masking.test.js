@@ -4,7 +4,7 @@
 // not a success) — so a token echoed in a projected field (the app's description, a page's source) reaches the bytes the read
 // publishes. Today's writers (lib/safe-fs.js writeFileSafe, lib/apply-snapshot-store.js writeFileAtomic) take every token the
 // process noted out of what they write (lib/output-redaction.js), and the Node host notes the token its tokens port obtains
-// (lib/engine-node-tokens.js), so the registered app.read over the Node host's tokens and staging ports must leave the very bytes
+// (host/node/engine-node-tokens.js), so the registered app.read over the Node host's tokens and staging ports must leave the very bytes
 // the command line leaves: the spec, page.tsx and the baseline masked the same way, and the safe answer, the warning hook and the
 // host's events free of the token.
 //
@@ -17,7 +17,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { ORG, recordDownload, hostAnswering, runInNode } = require('./helpers/app-read-replay.js');
-const { createAzTokenSource } = require('../lib/engine-node-tokens.js');
+const { createAzTokenSource } = require('../host/node/engine-node-tokens.js');
 const { createNodeStaging } = require('../host/node/staging.js');
 
 // Synthetic: shaped as a JWT (three base64url parts, an `exp` far ahead) so the token source reads its expiry; it names no tenant or user.

@@ -640,7 +640,7 @@ test('when a process ends it removes the plugin\'s folder if nothing is left in 
   assert.deepStrictEqual(fs.readdirSync(root), [], 'a normal run leaves the temp folder as it found it');
 });
 
-// A cleanup of a caller's own — the one solution-settings.js registers with lib/exit-cleanup.js, which removes the workspace it LENT — runs after the maker's listener for the end of the process, so it asks for the same removal of
+// A cleanup of a caller's own — the one solution-settings.js registers with host/node/exit-cleanup.js, which removes the workspace it LENT — runs after the maker's listener for the end of the process, so it asks for the same removal of
 // the plugin's folder once the workspace is gone. The removal is the same one: a plain `rmdir`, which takes a folder only when it is empty.
 test('pruneWorkspaceParents takes the plugin\'s folder when nothing is left in it, and only then — a workspace in it, lent or not, keeps it, whole', (t) => {
   const { deps } = tempRoot(t);

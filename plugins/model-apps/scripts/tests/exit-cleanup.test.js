@@ -1,5 +1,5 @@
 'use strict';
-// A cleanup that runs, synchronously, when the process ends in a way JavaScript can see (lib/exit-cleanup.js): `process.exit`, an exit through an uncaught error, and a termination signal — after which the
+// A cleanup that runs, synchronously, when the process ends in a way JavaScript can see (host/node/exit-cleanup.js): `process.exit`, an exit through an uncaught error, and a termination signal — after which the
 // process ends as it would have had nothing been listening: BY the signal on POSIX, with STATUS_CONTROL_C_EXIT (0xC000013A) on Windows, which has no signal to raise — unless the program has a handler of its
 // own for the signal, which keeps the decision. The signal handling is tested with a stand-in for `process` (it cannot be delivered the same way on every platform, and the real thing would end the test run),
 // and the whole of it with real child processes: the exit and the uncaught error everywhere, a signal the child raises in itself everywhere, a signal sent from outside where the platform has them (POSIX), and
@@ -11,7 +11,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { EventEmitter, once } = require('node:events');
 const { fork } = require('node:child_process');
-const { onProcessEnd, SIGNALS } = require('../lib/exit-cleanup.js');
+const { onProcessEnd, SIGNALS } = require('../host/node/exit-cleanup.js');
 const { runInConsoles, controlProblem } = require('./helpers/console-event.js');
 
 const WINDOWS = process.platform === 'win32';

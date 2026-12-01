@@ -919,7 +919,7 @@ hard link, or rewritten in place, before the commit is refused (`UNSAFE_OUTPUT`)
 app's description, a page's source) is that reply's data — the transport scrubs only an answer that is not a success — so the
 published files are masked exactly as today's writers mask them: `writeFileSafe` and `writeFileAtomic` take every token the
 process noted out of what they write (`lib/output-redaction.js`), the Node host's tokens port notes the token it obtains
-(`lib/engine-node-tokens.js`), and the Node staging port holds a page's last read to the masked bytes it put on disk. The
+(`host/node/engine-node-tokens.js`), and the Node staging port holds a page's last read to the masked bytes it put on disk. The
 command line and the registered read over the Node host's token source and staging leave the same spec, `page.tsx` and
 baseline bytes (the echo as `Bearer <token>`), and the safe answer, the warning hook and the host's events stay free of the
 token: `scripts/tests/app-read-masking.test.js`. The masking is the HOST's: a host that publishes without the same masking

@@ -489,13 +489,13 @@ test('every place a token is read from the Azure CLI or sent to a service notes 
   // still called first on every token, so the hook adds a listener and never replaces it.
   assert.match(withoutComments(fs.readFileSync(productionScripts().find((file) => scriptLabel(file) === 'lib/sdk-http-client.js'), 'utf8')), /^\s+noteToken: typeof deps\.noteToken === 'function' \? \(token\) => \{ noteToken\(token\); deps\.noteToken\(token\); \} : noteToken,$/m, 'the command line\'s client is told to note them');
   // The one-process dispatcher reads its tokens through its own source, so that they never enter the per-process memo another caller
-  // in that process could be handed (lib/engine-node-tokens.js says why it is not a call to getAuthToken). It notes each one too.
-  assert.strictEqual(notes('lib/engine-node-tokens.js').length, 1, 'the dispatcher\'s token source, on each read');
-  assert.deepStrictEqual(scriptsMatching(AZ_TOKEN_READ), ['lib/dataverse-auth.js', 'lib/engine-node-tokens.js'], 'and the Azure CLI is asked for a token in these two places only');
+  // in that process could be handed (host/node/engine-node-tokens.js says why it is not a call to getAuthToken). It notes each one too.
+  assert.strictEqual(notes('host/node/engine-node-tokens.js').length, 1, 'the dispatcher\'s token source, on each read');
+  assert.deepStrictEqual(scriptsMatching(AZ_TOKEN_READ), ['host/node/engine-node-tokens.js', 'lib/dataverse-auth.js'], 'and the Azure CLI is asked for a token in these two places only');
 });
 
 test('the token sources the writer pin follows are the modules that ask the Azure CLI, and every export of theirs obtains a token unless listed with why — a new one is covered as it is exported', () => {
-  assert.deepStrictEqual(tokenSources().map(scriptLabel).sort(), ['lib/dataverse-auth.js', 'lib/engine-node-tokens.js']);
+  assert.deepStrictEqual(tokenSources().map(scriptLabel).sort(), ['host/node/engine-node-tokens.js', 'lib/dataverse-auth.js']);
   for (const [label, none] of Object.entries(OBTAINS_NONE)) {
     const file = tokenSources().find((candidate) => scriptLabel(candidate) === label);
     assert.ok(file, `${label}, listed as exporting what obtains no token, is a token source`);
@@ -503,7 +503,7 @@ test('the token sources the writer pin follows are the modules that ask the Azur
   }
   const obtaining = obtainingExports();
   for (const name of ['createAzTokenSource', 'legacyTokenGetter', 'azProfileIdentity', 'tokenExpiry', 'tokenFailureText', 'azTokenArgs']) {
-    assert.ok(obtaining['lib/engine-node-tokens.js'].includes(name), `${name} counts`);
+    assert.ok(obtaining['host/node/engine-node-tokens.js'].includes(name), `${name} counts`);
   }
   for (const name of ['getAuthToken', 'getAuthTokenAsync', 'getPowerAppsToken', 'getPowerAppsTokenAsync', 'dataverseRequest', 'preflightAuth']) {
     assert.ok(obtaining['lib/dataverse-auth.js'].includes(name), `${name} counts`);
@@ -527,7 +527,7 @@ test('the writer pin catches a planted unguarded writer that obtains a token —
   }
   // The factories of modules that are not sources are seen through: what they take from a source is what the writer would run.
   const through = [
-    ['host/engine-node-host.js', 'createNodeEngine', /host\/engine-node-host\.js: takes (?:createAzTokenSource|legacyTokenGetter) from lib\/engine-node-tokens\.js/],
+    ['host/engine-node-host.js', 'createNodeEngine', /host\/engine-node-host\.js: takes (?:createAzTokenSource|legacyTokenGetter) from host\/node\/engine-node-tokens\.js/],
     ['lib/maker-sdk.js', 'createMakerSdk', /from lib\/dataverse-auth\.js, which obtains a token/],
     ['lib/sdk-http-client.js', 'createAzHttpClient', /lib\/sdk-http-client\.js: takes getAuthToken from lib\/dataverse-auth\.js/],
     ['lib/genpage-sdk.js', 'makeGenpageSdk', /from lib\/dataverse-auth\.js, which obtains a token/],
@@ -538,8 +538,8 @@ test('the writer pin catches a planted unguarded writer that obtains a token —
     assert.ok(findings.some((finding) => expected.test(finding)), `${name}: ${findings.join('\n')}`);
   }
   // A module of the writer's own that wraps one is followed as well.
-  fs.writeFileSync(path.join(dir, 'wrapper.js'), `module.exports = () => require(${real('lib/engine-node-tokens.js')}).createAzTokenSource();\n`);
-  assert.deepStrictEqual(tokenReach(plant('wrapped.js', "const made = require('./wrapper.js')();")), ['wrapper.js: takes createAzTokenSource from lib/engine-node-tokens.js, which obtains a token']);
+  fs.writeFileSync(path.join(dir, 'wrapper.js'), `module.exports = () => require(${real('host/node/engine-node-tokens.js')}).createAzTokenSource();\n`);
+  assert.deepStrictEqual(tokenReach(plant('wrapped.js', "const made = require('./wrapper.js')();")), ['wrapper.js: takes createAzTokenSource from host/node/engine-node-tokens.js, which obtains a token']);
   // What cannot be told is a finding too: a source taken whole or with a rest pattern, a require of a computed path, an import.
   assert.deepStrictEqual(tokenReach(plant('whole.js', `const auth = require(${real('lib/dataverse-auth.js')});\nconst made = auth;`)), ['whole.js: takes lib/dataverse-auth.js whole, so what it calls cannot be told']);
   assert.deepStrictEqual(tokenReach(plant('rest.js', `const { parseArgs, ...made } = require(${real('lib/dataverse-auth.js')});`)), ['rest.js: takes lib/dataverse-auth.js whole, so what it calls cannot be told']);

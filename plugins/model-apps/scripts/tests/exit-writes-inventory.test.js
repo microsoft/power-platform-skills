@@ -167,7 +167,7 @@ const ALLOWED = {
   'scripts/download-model-app.js': [1, USAGE],
   'scripts/generate-page-manifest.js': [1, '--help prints a constant help text (329 bytes)'],
   'scripts/launch-playwright-mcp.js': [2, 'the server\'s own end: a signal\'s name, or nothing (the server wrote its output itself)'],
-  'scripts/lib/exit-cleanup.js': [2, `ends the process on a signal and ${NOTHING}`],
+  'scripts/host/node/exit-cleanup.js': [2, `ends the process on a signal and ${NOTHING}`],
   'scripts/lib/feature-flags.js': [2, 'the CLI\'s constant usage line, and "enabled" or "disabled"'],
   'scripts/lib/process-runner.js': [1, 'the synchronous tree call\'s helper writes its one JSON answer and exits only in that write\'s callback, once the answer is taken whole'],
   'scripts/lib/teardown-arguments.js': [1, USAGE],

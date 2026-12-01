@@ -478,7 +478,7 @@ test('a reference a page names is restored only when the connections prove it bo
 // download hands them the end of the process, as connector.js does: Ctrl+C while they run stops both Azure CLI trees — the program
 // doing the work, not only the shim Node started (helpers/secure-build-root.js fakeCli records each pid) — and pac is never asked.
 // The process is ended from JavaScript (process.emit), with nothing of the program's listening; the cleanup then ends it as cancelled
-// (lib/exit-cleanup.js), and that call is recorded here instead of carried out, so the test runner lives on to look.
+// (host/node/exit-cleanup.js), and that call is recorded here instead of carried out, so the test runner lives on to look.
 test('Ctrl+C while the download reads the connections\' tokens stops both Azure CLI trees, never asks pac, and ends the process as cancelled before it answers', async (t) => {
   const { fakeCli, alive, until } = require('./helpers/secure-build-root.js');
   const spec = configuredSpec();

@@ -63,6 +63,14 @@
     [
       "scripts/lib/attempt-state.js",
       "engine/state/attempt-state.js"
+    ],
+    [
+      "scripts/lib/engine-node-tokens.js",
+      "scripts/host/node/engine-node-tokens.js"
+    ],
+    [
+      "scripts/lib/exit-cleanup.js",
+      "scripts/host/node/exit-cleanup.js"
     ]
   ]
 }
