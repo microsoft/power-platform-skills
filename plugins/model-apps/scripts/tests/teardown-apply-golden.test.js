@@ -10,7 +10,7 @@ const assert = require('node:assert/strict');
 const { assertGolden, normalizeEol, GOLDEN_DIR } = require('./helpers/golden.js');
 const fs = require('node:fs');
 const path = require('node:path');
-const { applyVectors, vectorText } = require('../../engine/tests/helpers/teardown-apply-vectors.js');
+const { applyVectors, portedVectors, vectorText } = require('../../engine/tests/helpers/teardown-apply-vectors.js');
 const runGuard = require('../../engine/teardown/run-guard.js');
 
 const NAME = 'teardown-apply-vectors.json';
@@ -40,4 +40,42 @@ test('the golden compares the same under a CRLF checkout', () => {
   assert.notEqual(crlf, lf);
   assert.equal(normalizeEol(crlf), lf);
   assert.equal(normalizeEol(lf), lf);
+});
+
+test('teardown apply vectors match the golden (Node, the engine module over ports)', async () => {
+  assertGolden(NAME, vectorText(await portedVectors(require('../../engine/teardown/apply.js'), runGuard)));
+});
+
+// The same vectors made and judged INSIDE a hosted realm (the hosting worker's globals only): the module, the run guard and the vector
+// maker come from one engine bundle, so nothing the module reaches for can come from Node.
+test('teardown apply vectors match the golden (bare V8)', async () => {
+  const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
+  const { createRealmCopy } = require('../../engine/tests/helpers/realm-copy.js');
+  const hosted = createHostedRealm({
+    entries: { subject: 'teardown/apply.js', runGuard: 'teardown/run-guard.js' },
+    helpers: { vectors: 'teardown-apply-vectors.js' },
+  });
+  const copy = createRealmCopy({ realm: hosted.realm });
+  const run = copy.toHost(hosted.helpers.vectors.portedVectors);
+  const vectors = await run(copy.toHost(hosted.engine.subject), copy.toHost(hosted.engine.runGuard));
+  assertGolden(NAME, vectorText(vectors));
+  assert.deepEqual(hosted.trespass(), [], 'the module reached for nothing the hosting worker lacks');
+});
+
+test('a host that hands the teardown apply too few ports is refused by name, before anything is made', () => {
+  const { createTeardownApply } = require('../../engine/teardown/apply.js');
+  const calls = [];
+  const spy = (name) => () => { calls.push(name); };
+  const state = {
+    files: Object.fromEntries(['resolve', 'safeDir', 'join', 'readText', 'appSource', 'lstat', 'readdir', 'unlink', 'writeAtomic'].map((m) => [m, spy(`files.${m}`)])),
+    url: { parse: spy('url.parse') },
+    redact: { text: spy('redact.text') },
+  };
+  const wait = { wait: spy('wait') };
+  for (const ports of [undefined, {}, { wait }, { state }, { wait: {}, state }, { wait, state: { ...state, url: {} } }, { wait, state: { ...state, files: { ...state.files, writeAtomic: undefined } } }]) {
+    assert.throws(() => createTeardownApply(ports), (err) => err.code === 'PORT_MISSING' && /createTeardownApply/.test(err.message));
+  }
+  const made = createTeardownApply({ wait, state });
+  assert.deepEqual(Object.keys(made).sort(), ['KIND_HANDLERS', 'handlersFor', 'runTeardownSteps']);
+  assert.deepEqual(calls, [], 'checking and making read, write and wait for nothing');
 });

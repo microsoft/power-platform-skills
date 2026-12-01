@@ -116,6 +116,8 @@ const SHARED_CORE = [
   // Moved from scripts/lib for verify, teardown and sample data (scripts/tests/fold-moves/U09b.json).
   'teardown/apply-end.js',
   'teardown/guarded.js',
+  // Moved from scripts/lib for teardown (scripts/tests/fold-moves/U09b2.json).
+  'teardown/apply.js',
   'transport/halt.js',
   'transport/insert-outcome.js',
   'transport/unanswered-create.js',

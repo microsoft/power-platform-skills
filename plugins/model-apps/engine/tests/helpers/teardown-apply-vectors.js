@@ -235,4 +235,24 @@ async function applyVectors(api, runGuard, waits) {
   };
 }
 
-module.exports = { applyVectors, vectorText, FAILURES };
+// The same vectors of the engine module itself (engine/teardown/apply.js createTeardownApply), over ports made here: a wait port that
+// records each wait and settles at once, and state ports that refuse every use — the handlers read and write no page-ownership record,
+// so a vector that reached one would change its verdict and fail the golden.
+const STATE_PORTS = { files: ['resolve', 'safeDir', 'join', 'readText', 'appSource', 'lstat', 'readdir', 'unlink', 'writeAtomic'], url: ['parse'], redact: ['text'] };
+function refusingState() {
+  const state = {};
+  for (const [port, methods] of Object.entries(STATE_PORTS)) {
+    state[port] = {};
+    for (const method of methods) state[port][method] = () => { throw new Error(`state.${port}.${method}: no teardown vector reads or writes a record`); };
+  }
+  return state;
+}
+
+async function portedVectors(apply, runGuard) {
+  const waits = [];
+  const { KIND_HANDLERS, handlersFor } = apply.createTeardownApply({ wait: { wait: (ms) => { waits.push(ms); return Promise.resolve(); } }, state: refusingState() });
+  const api = { deleteStep: apply.deleteStep, KIND_HANDLERS, teardownHandlers: (sdk, { guarded }) => handlersFor(guarded) };
+  return applyVectors(api, runGuard, waits);
+}
+
+module.exports = { applyVectors, portedVectors, vectorText, FAILURES };

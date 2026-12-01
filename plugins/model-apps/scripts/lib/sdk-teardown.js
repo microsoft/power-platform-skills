@@ -1,5 +1,5 @@
 'use strict';
-// The Node binding of the teardown apply: its logic is lib/teardown-apply.js, which takes its waits and this workspace's page-ownership
+// The Node binding of the teardown apply: its logic is engine/teardown/apply.js, which takes its waits and this workspace's page-ownership
 // records as ports; this file hands it the Node ones (scripts/host/node/ports.js, and the `wait` key's own module), so every caller
 // keeps the API it had. What a teardown deletes, in which order, and why, is said there.
 //

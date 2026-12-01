@@ -569,7 +569,7 @@ test('only the engine apply passes pageReaders', () => {
     }
   };
   for (const top of ['scripts', 'engine', 'hooks', 'skills']) if (fs.existsSync(path.join(root, top))) walk(path.join(root, top));
-  assert.deepEqual([...found.keys()].sort(), ['scripts/host/teardown-records.js', 'engine/teardown/apply.js', 'scripts/teardown-model-app.js']);
+  assert.deepEqual([...found.keys()].sort(), ['engine/teardown/apply.js', 'scripts/host/teardown-records.js', 'scripts/teardown-model-app.js']);
   const entry = found.get('scripts/teardown-model-app.js');
   assert.equal(entry.length, 2, entry.join('\n'));
   assert.match(entry[0], /\.\.\.\(ending !== null \? \{ pageReaders: opts\.pageReaders \} : \{\}\) \}, \{ sdk: deps\.sdk, emit, warn \}\);$/);
@@ -577,7 +577,7 @@ test('only the engine apply passes pageReaders', () => {
   assert.deepEqual(found.get('scripts/host/teardown-records.js').filter((line) => !/^function teardownPageReaders\(|^module\.exports = /.test(line)), []);
   // Inside the runner, each use is pinned: the one read of the caller's option, handed to the resolution and the three completion
   // scans — a second caller in the runner (a wrapper handing runTeardown readers of its own) adds a line here, or a call below.
-  // The runner's page step is its pure half (lib/teardown-apply.js); its Node binding (lib/sdk-teardown.js) names neither.
+  // The runner's page step is its pure half (engine/teardown/apply.js); its Node binding (lib/sdk-teardown.js) names neither.
   assert.deepEqual(found.get('engine/teardown/apply.js'), [
     'resolve(sdk, target, pageReaders) {',
     'return resolvePageCandidates(sdk, target, pageReaders || {',
@@ -589,7 +589,7 @@ test('only the engine apply passes pageReaders', () => {
     'pageResolutions.set(step, { error: pageReaders ? presentFailure(error) : error });',
     ...Array(3).fill('let pending = pageTeardownRecords(guard, pageReaders, opts, step);'),
   ]);
-  const runner = ['sdk-teardown.js', 'teardown-apply.js'].map((file) => fs.readFileSync(path.join(root, 'scripts', 'lib', file), 'utf8')).join('\n').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
+  const runner = ['scripts/lib/sdk-teardown.js', 'engine/teardown/apply.js'].map((file) => fs.readFileSync(path.join(root, file), 'utf8')).join('\n').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
   assert.deepEqual(runner.split(/\r?\n/).filter((line) => /\brunTeardown\b/.test(line)).map((line) => line.trim()), [
     'async function runTeardown(spec, opts = {}, deps = {}) {',
     'module.exports = { planTeardown, runTeardown, deleteStep, odataStr, KIND_HANDLERS, teardownHandlers };',
