@@ -452,8 +452,9 @@ test('the catalogue tells an operation that writes into the caller\'s folder fro
   for (const op of local.operations) {
     // app.read changes no environment, but publishes the App Spec and its page tree into the folder the caller chose, replacing what is there.
     assert.equal(op.publishes, op.id === 'app.read', op.id);
-    // solution.provision is the one that changes the environment (it creates a solution); it writes nothing into a folder.
-    assert.equal(op.mutates, op.id === 'solution.provision', op.id);
+    // solution.provision (it creates a solution), solution.addPage (it adds components to one) and dataverse.request (it sends the
+    // caller's request, of any method) change the environment; none writes into a folder.
+    assert.equal(op.mutates, ['solution.provision', 'solution.addPage', 'dataverse.request'].includes(op.id), op.id);
   }
   const row = renderCatalog('local').split('\n').find((l) => l.startsWith('| `app.read`'));
   assert.match(row, /\| files in the output folder \|/, 'its catalogue row says what it changes');

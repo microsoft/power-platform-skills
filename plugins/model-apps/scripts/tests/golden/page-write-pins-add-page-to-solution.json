@@ -1,0 +1,758 @@
+{
+  "contract/bad-app-id": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore",
+      "not-a-guid"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Not a GUID: app id 'not-a-guid'. Nothing was added to ContosoCore.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/bad-env": {
+    "argv": [
+      "contoso",
+      "ContosoCore"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node add-page-to-solution.js <envUrl> <solutionUniqueName> [<appId>] [--page-ids <id1,id2>] [--connection-refs <logicalName1,logicalName2>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/bad-page-id": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore",
+      "--page-ids",
+      "nope"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Not a GUID: page id 'nope'. Nothing was added to ContosoCore.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --help\nUsage: node add-page-to-solution.js <envUrl> <solutionUniqueName> [<appId>] [--page-ids <id1,id2>] [--connection-refs <logicalName1,logicalName2>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node add-page-to-solution.js <envUrl> <solutionUniqueName> [<appId>] [--page-ids <id1,id2>] [--connection-refs <logicalName1,logicalName2>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/no-az": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-ids",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|EntityDefinitions(LogicalName='uxagentproject')?$select=ObjectTypeCode",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "contract/nothing-to-add": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node add-page-to-solution.js <envUrl> <solutionUniqueName> [<appId>] [--page-ids <id1,id2>] [--connection-refs <logicalName1,logicalName2>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/page-ids-without-value": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore",
+      "--page-ids"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --page-ids requires a value\nUsage: node add-page-to-solution.js <envUrl> <solutionUniqueName> [<appId>] [--page-ids <id1,id2>] [--connection-refs <logicalName1,logicalName2>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/unknown-flag": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-ids",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "--bogus",
+      "x"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --bogus\nUsage: node add-page-to-solution.js <envUrl> <solutionUniqueName> [<appId>] [--page-ids <id1,id2>] [--connection-refs <logicalName1,logicalName2>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/without-solution": {
+    "argv": [
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node add-page-to-solution.js <envUrl> <solutionUniqueName> [<appId>] [--page-ids <id1,id2>] [--connection-refs <logicalName1,logicalName2>]\n",
+    "files": {},
+    "requests": []
+  },
+  "fake/401": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-ids",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Resolve component type for uxagentproject failed: HTTP 401 — The user is not a member of the organization.. The active Azure CLI identity could not be read. These scripts authenticate through the ACTIVE Azure CLI account, not the selected PAC profile, so this is an identity problem rather than a Dataverse privilege issue — run `az login --tenant <the tenant that owns this org>` and retry.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|EntityDefinitions(LogicalName='uxagentproject')?$select=ObjectTypeCode",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "fake/404": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-ids",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Resolve component type for uxagentproject failed: HTTP 404 — Resource not found for the segment.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|EntityDefinitions(LogicalName='uxagentproject')?$select=ObjectTypeCode",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "fake/429": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-ids",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Resolve component type for uxagentproject failed: HTTP 429 — Number of requests exceeded the limit of 6000 over time window of 300 seconds.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|EntityDefinitions(LogicalName='uxagentproject')?$select=ObjectTypeCode",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "fake/no-answer": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-ids",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Request failed: socket hang up\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|EntityDefinitions(LogicalName='uxagentproject')?$select=ObjectTypeCode",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "pin/add-no-answer": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore",
+      "11111111-1111-4111-8111-111111111111"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Request failed: socket hang up\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com|AddSolutionComponent",
+        "headers": {},
+        "body": "{\"ComponentId\":\"<guid-1>\",\"ComponentType\":80,\"SolutionUniqueName\":\"ContosoCore\",\"AddRequiredComponents\":true}"
+      },
+      {
+        "via": "makeRequest",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/AddSolutionComponent",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer page-pin-token",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"ComponentId\":\"<guid-1>\",\"ComponentType\":80,\"SolutionUniqueName\":\"ContosoCore\",\"AddRequiredComponents\":true}"
+      },
+      {
+        "via": "makeRequest",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/AddSolutionComponent",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer page-pin-token",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"ComponentId\":\"<guid-1>\",\"ComponentType\":80,\"SolutionUniqueName\":\"ContosoCore\",\"AddRequiredComponents\":true}"
+      },
+      {
+        "via": "makeRequest",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/AddSolutionComponent",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer page-pin-token",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"ComponentId\":\"<guid-1>\",\"ComponentType\":80,\"SolutionUniqueName\":\"ContosoCore\",\"AddRequiredComponents\":true}"
+      }
+    ]
+  },
+  "pin/add-refused-403": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore",
+      "11111111-1111-4111-8111-111111111111",
+      "--page-ids",
+      "22222222-2222-4222-8222-222222222222"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Add component 11111111-1111-4111-8111-111111111111 (type 80) to ContosoCore failed: HTTP 403 — Principal user is missing prvWriteSolution privilege.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|EntityDefinitions(LogicalName='uxagentproject')?$select=ObjectTypeCode",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "makeRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/EntityDefinitions(LogicalName='uxagentproject')?$select=ObjectTypeCode",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer page-pin-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "dataverseRequest",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com|AddSolutionComponent",
+        "headers": {},
+        "body": "{\"ComponentId\":\"<guid-1>\",\"ComponentType\":80,\"SolutionUniqueName\":\"ContosoCore\",\"AddRequiredComponents\":true}"
+      },
+      {
+        "via": "makeRequest",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/AddSolutionComponent",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer page-pin-token",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"ComponentId\":\"<guid-1>\",\"ComponentType\":80,\"SolutionUniqueName\":\"ContosoCore\",\"AddRequiredComponents\":true}"
+      }
+    ]
+  },
+  "pin/app-only": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore",
+      "11111111-1111-4111-8111-111111111111"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"added\":[{\"type\":\"appmodule\",\"id\":\"11111111-1111-4111-8111-111111111111\"}]}\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com|AddSolutionComponent",
+        "headers": {},
+        "body": "{\"ComponentId\":\"<guid-1>\",\"ComponentType\":80,\"SolutionUniqueName\":\"ContosoCore\",\"AddRequiredComponents\":true}"
+      },
+      {
+        "via": "makeRequest",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/AddSolutionComponent",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer page-pin-token",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"ComponentId\":\"<guid-1>\",\"ComponentType\":80,\"SolutionUniqueName\":\"ContosoCore\",\"AddRequiredComponents\":true}"
+      }
+    ]
+  },
+  "pin/app-pages-refs": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore",
+      "11111111-1111-4111-8111-111111111111",
+      "--page-ids",
+      "22222222-2222-4222-8222-222222222222,33333333-3333-4333-8333-333333333333,22222222-2222-4222-8222-222222222222",
+      "--connection-refs",
+      "contoso_ref"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"added\":[{\"type\":\"appmodule\",\"id\":\"11111111-1111-4111-8111-111111111111\"},{\"type\":\"uxagentproject\",\"id\":\"22222222-2222-4222-8222-222222222222\"},{\"type\":\"uxagentproject\",\"id\":\"33333333-3333-4333-8333-333333333333\"},{\"type\":\"connectionreference\",\"logicalName\":\"contoso_ref\",\"id\":\"44444444-4444-4444-8444-444444444444\"}]}\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|EntityDefinitions(LogicalName='uxagentproject')?$select=ObjectTypeCode",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "makeRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/EntityDefinitions(LogicalName='uxagentproject')?$select=ObjectTypeCode",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer page-pin-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|EntityDefinitions(LogicalName='connectionreference')?$select=ObjectTypeCode",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "makeRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/EntityDefinitions(LogicalName='connectionreference')?$select=ObjectTypeCode",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer page-pin-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|connectionreferences?$filter=connectionreferencelogicalname eq 'contoso_ref'&$select=connectionreferenceid&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "makeRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/connectionreferences?$filter=connectionreferencelogicalname eq 'contoso_ref'&$select=connectionreferenceid&$top=1",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer page-pin-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "dataverseRequest",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com|AddSolutionComponent",
+        "headers": {},
+        "body": "{\"ComponentId\":\"<guid-1>\",\"ComponentType\":80,\"SolutionUniqueName\":\"ContosoCore\",\"AddRequiredComponents\":true}"
+      },
+      {
+        "via": "makeRequest",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/AddSolutionComponent",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer page-pin-token",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"ComponentId\":\"<guid-1>\",\"ComponentType\":80,\"SolutionUniqueName\":\"ContosoCore\",\"AddRequiredComponents\":true}"
+      },
+      {
+        "via": "dataverseRequest",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com|AddSolutionComponent",
+        "headers": {},
+        "body": "{\"ComponentId\":\"<guid-2>\",\"ComponentType\":10200,\"SolutionUniqueName\":\"ContosoCore\",\"AddRequiredComponents\":true}"
+      },
+      {
+        "via": "makeRequest",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/AddSolutionComponent",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer page-pin-token",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"ComponentId\":\"<guid-2>\",\"ComponentType\":10200,\"SolutionUniqueName\":\"ContosoCore\",\"AddRequiredComponents\":true}"
+      },
+      {
+        "via": "dataverseRequest",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com|AddSolutionComponent",
+        "headers": {},
+        "body": "{\"ComponentId\":\"<guid-3>\",\"ComponentType\":10200,\"SolutionUniqueName\":\"ContosoCore\",\"AddRequiredComponents\":true}"
+      },
+      {
+        "via": "makeRequest",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/AddSolutionComponent",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer page-pin-token",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"ComponentId\":\"<guid-3>\",\"ComponentType\":10200,\"SolutionUniqueName\":\"ContosoCore\",\"AddRequiredComponents\":true}"
+      },
+      {
+        "via": "dataverseRequest",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com|AddSolutionComponent",
+        "headers": {},
+        "body": "{\"ComponentId\":\"<guid-4>\",\"ComponentType\":10300,\"SolutionUniqueName\":\"ContosoCore\",\"AddRequiredComponents\":false}"
+      },
+      {
+        "via": "makeRequest",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/AddSolutionComponent",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer page-pin-token",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"ComponentId\":\"<guid-4>\",\"ComponentType\":10300,\"SolutionUniqueName\":\"ContosoCore\",\"AddRequiredComponents\":false}"
+      }
+    ]
+  },
+  "pin/bad-env": {
+    "argv": [
+      "contoso",
+      "ContosoCore",
+      "11111111-1111-4111-8111-111111111111"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "'contoso' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials).\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "POST",
+        "url": "contoso|AddSolutionComponent",
+        "headers": {},
+        "body": "{\"ComponentId\":\"<guid-1>\",\"ComponentType\":80,\"SolutionUniqueName\":\"ContosoCore\",\"AddRequiredComponents\":true}"
+      }
+    ]
+  },
+  "pin/no-token": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore",
+      "11111111-1111-4111-8111-111111111111"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com|AddSolutionComponent",
+        "headers": {},
+        "body": "{\"ComponentId\":\"<guid-1>\",\"ComponentType\":80,\"SolutionUniqueName\":\"ContosoCore\",\"AddRequiredComponents\":true}"
+      }
+    ]
+  },
+  "pin/nothing-to-add": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore",
+      "--page-ids",
+      ","
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Nothing to add: name an app, --page-ids or --connection-refs. Nothing was added to ContosoCore.\n",
+    "files": {},
+    "requests": []
+  },
+  "pin/pages-only": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore",
+      "--page-ids",
+      "22222222-2222-4222-8222-222222222222"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"added\":[{\"type\":\"uxagentproject\",\"id\":\"22222222-2222-4222-8222-222222222222\"}]}\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|EntityDefinitions(LogicalName='uxagentproject')?$select=ObjectTypeCode",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "makeRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/EntityDefinitions(LogicalName='uxagentproject')?$select=ObjectTypeCode",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer page-pin-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "dataverseRequest",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com|AddSolutionComponent",
+        "headers": {},
+        "body": "{\"ComponentId\":\"<guid-1>\",\"ComponentType\":10200,\"SolutionUniqueName\":\"ContosoCore\",\"AddRequiredComponents\":true}"
+      },
+      {
+        "via": "makeRequest",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/AddSolutionComponent",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer page-pin-token",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"ComponentId\":\"<guid-1>\",\"ComponentType\":10200,\"SolutionUniqueName\":\"ContosoCore\",\"AddRequiredComponents\":true}"
+      }
+    ]
+  },
+  "pin/ref-id-not-guid": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore",
+      "--connection-refs",
+      "contoso_ref"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Connection reference 'contoso_ref' has a connectionreferenceid that is not a GUID (42).\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|EntityDefinitions(LogicalName='connectionreference')?$select=ObjectTypeCode",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "makeRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/EntityDefinitions(LogicalName='connectionreference')?$select=ObjectTypeCode",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer page-pin-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|connectionreferences?$filter=connectionreferencelogicalname eq 'contoso_ref'&$select=connectionreferenceid&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "makeRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/connectionreferences?$filter=connectionreferencelogicalname eq 'contoso_ref'&$select=connectionreferenceid&$top=1",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer page-pin-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "pin/refs-only-not-found": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore",
+      "--connection-refs",
+      "contoso_missing"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Lookup connection reference contoso_missing failed: HTTP 404 — Resource not found for the segment.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|EntityDefinitions(LogicalName='connectionreference')?$select=ObjectTypeCode",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "makeRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/EntityDefinitions(LogicalName='connectionreference')?$select=ObjectTypeCode",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer page-pin-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|connectionreferences?$filter=connectionreferencelogicalname eq 'contoso_missing'&$select=connectionreferenceid&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "makeRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/connectionreferences?$filter=connectionreferencelogicalname eq 'contoso_missing'&$select=connectionreferenceid&$top=1",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer page-pin-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "pin/type-unresolved": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore",
+      "--page-ids",
+      "22222222-2222-4222-8222-222222222222"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Entity 'uxagentproject' did not return a valid ObjectTypeCode\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|EntityDefinitions(LogicalName='uxagentproject')?$select=ObjectTypeCode",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "makeRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/EntityDefinitions(LogicalName='uxagentproject')?$select=ObjectTypeCode",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer page-pin-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  }
+}

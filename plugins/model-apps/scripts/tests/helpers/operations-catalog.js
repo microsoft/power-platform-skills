@@ -45,6 +45,9 @@ const HOSTING_NOT_OFF = Object.freeze({
   // On for a host that binds the environment port (absent, each is a CAPABILITY_UNAVAILABLE refusal naming it before any I/O); the
   // bare-V8 proof is engine/tests/write-ops-bare-v8.test.js.
   'solution.provision': 'on', 'app.list': 'on',
+  'solution.addPage': 'on',
+  // dataverse.request is off until an independent probe of its guards passes (engine/tests/dataverse-request-guards.test.js holds
+  // them, on Node and in a bare V8 realm, under a hosting profile with it on).
 });
 // An id and a module name are written into generated JavaScript (a quoted string and a require path), so both are held to a plain
 // shape: an id of dotted lower-case words, a module a file name directly in engine/operations (no folder, no '..', no quote).
