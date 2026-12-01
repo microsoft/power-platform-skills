@@ -2,7 +2,8 @@
 // The two configuration registries a build keeps by object identity — the protected body's creation adapter and the create writer's
 // bridge — answer as they did before their logic moved into the engine. The vectors (helpers/configuration-registry-vectors.js) were run
 // on the library modules as they were before, and fixtures/configuration-registry-goldens.json is what they answered. Here they run
-// again over the library modules every importer still requires, and each answer must be that fixture byte for byte.
+// again over the library bindings every importer still requires, and in a bare V8 realm over the engine halves, and each answer must
+// be that fixture byte for byte.
 //
 // `node scripts/tests/configuration-registry-goldens.test.js --write` rewrites the fixture from the Node answers. It was run ONCE,
 // before the change; running it again after a behaviour change would bless the change, which is the one thing this file exists to catch.
@@ -12,6 +13,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const V = require('./helpers/configuration-registry-vectors.js');
+const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
 
 const FIXTURE = path.join(__dirname, 'fixtures', 'configuration-registry-goldens.json');
 
@@ -35,5 +37,44 @@ if (process.argv.includes('--write')) {
     const answers = await nodeAnswers();
     assert.deepStrictEqual(Object.keys(answers).sort(), Object.keys(golden).sort());
     for (const [group, answer] of Object.entries(answers)) same(group, answer);
+  });
+
+  // The engine halves, bundled and run in the strict realm a hosting worker's V8 is: each makes its own table there and answers the
+  // goldens, reaching for nothing the realm does not offer. The other two configuration modules moved beside them load in the same
+  // bundle (they have no table, so loading is what is proven of them here; their behaviour is their own tests').
+  test('hosted V8: the engine halves answer the goldens with a table of their own', async () => {
+    const { realm, engine, trespass } = createHostedRealm({
+      entries: {
+        bodyCreates: 'features/configuration/configuration-body-creates.js',
+        bridge: 'features/configuration/configuration-create-bridge.js',
+        childSdk: 'features/configuration/configuration-child-sdk.js',
+        exactEdit: 'features/configuration/configuration-exact-edit.js',
+      },
+    });
+    const run = (fn, ...args) => realm.evaluate(`(${fn})`, { filename: 'configuration-registry-vectors.js', owner: 'harness' })(...args);
+    const bind = (source) => realm.evaluate(`(${source})`, { filename: 'configuration-registry-binding.js', owner: 'harness' });
+    const bodyCreates = bind('function (E) { var t = E.createBodyCreates(); return { familyAnswer: E.familyAnswer, bindBodyCreates: t.bindBodyCreates, bodyCreatesOf: t.bodyCreatesOf }; }')(engine.bodyCreates);
+    same('bodyCreates', await run(V.bodyCreatesVectors, bodyCreates));
+    same('bridge', run(V.bridgeVectors, bind('function (E) { return E.createConfigurationCreateBridges(); }')(engine.bridge)));
+    const loaded = bind('function (c, e) { return JSON.stringify([typeof c.childSdk, typeof e.exactEditOf]); }')(engine.childSdk, engine.exactEdit);
+    assert.strictEqual(loaded, '["function","function"]');
+    assert.deepStrictEqual(trespass(), [], 'what the realm recorded besides the globals it offers');
+  });
+
+  // Each table belongs to the one factory call that made it: a context bound in one is unknown to another.
+  test('each factory call makes its own table', () => {
+    const { createBodyCreates } = require('../../engine/features/configuration/configuration-body-creates.js');
+    const { createConfigurationCreateBridges } = require('../../engine/features/configuration/configuration-create-bridge.js');
+    const [a, b] = [createBodyCreates(), createBodyCreates()];
+    const ctx = {};
+    a.bindBodyCreates(ctx, undefined);
+    assert.notStrictEqual(a.bodyCreatesOf(ctx), null);
+    assert.strictEqual(b.bodyCreatesOf(ctx), null);
+    assert.doesNotThrow(() => b.bindBodyCreates(ctx, undefined), 'binding in another table is not a second binding');
+    const [x, y] = [createConfigurationCreateBridges(), createConfigurationCreateBridges()];
+    const sdk = {};
+    x.attachConfigurationCreateBridge(sdk, { httpClient: { post() {} }, apiUrl: () => '' });
+    assert.notStrictEqual(x.configurationCreateBridgeOf(sdk), null);
+    assert.strictEqual(y.configurationCreateBridgeOf(sdk), null);
   });
 }
