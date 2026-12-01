@@ -107,9 +107,10 @@ if (process.argv.includes('--write')) {
   test('hosted V8: the pure halves answer the goldens through their ports', async () => {
     const { parse } = require('../host/node/url.js');
     const commandStateEngine = require('../../engine/contract/command-state-contract.js');
+    const approvalsEngine = require('../../engine/contract/command-state-approvals.js');
     const table = {};
     const recording = { parse: (text, base) => { const facts = parse(text, base); table[text] = facts; return facts; } };
-    V.commandStateVectors(bindCommandState(commandStateEngine, recording));
+    V.commandStateVectors(bindCommandState(commandStateEngine, approvalsEngine, recording));
 
     const { realm, engine, trespass } = createHostedRealm({
       entries: {
@@ -118,6 +119,7 @@ if (process.argv.includes('--write')) {
         appSpec: 'contract/app-spec.js',
         appSpecHost: 'contract/app-spec-host.js',
         commandState: 'contract/command-state-contract.js',
+        approvals: 'contract/command-state-approvals.js',
         ai: 'features/app/ai-app-settings.js',
       },
     });
@@ -135,11 +137,11 @@ if (process.argv.includes('--write')) {
     }`)(engine.appSpecHost, engine.appSpec, 'unused');
     same('appSpecVersions', run(V.appSpecVersionVectors, hostFor, engine.appSpec));
 
-    const bound = inRealm(`function (E, json) {
+    const bound = inRealm(`function (E, A, json) {
       var table = JSON.parse(json);
       var url = { parse: function (text) { if (!Object.prototype.hasOwnProperty.call(table, text)) throw new Error('unrecorded URL ' + text); return table[text]; } };
-      return (${bindCommandState})(E, url);
-    }`)(engine.commandState, JSON.stringify(table));
+      return (${bindCommandState})(E, A, url);
+    }`)(engine.commandState, engine.approvals, JSON.stringify(table));
     same('commandState', run(V.commandStateVectors, bound));
 
     const proof = inRealm(`function (ai) {
@@ -151,13 +153,66 @@ if (process.argv.includes('--write')) {
 
     assert.deepStrictEqual(trespass(), [], 'what the realm recorded besides the globals it offers');
   });
+
+  // The culture table in the same realm, which has no Intl. With a names port it answers the goldens; without one (no `names`, or
+  // null) a language has no name — the documented pure answer — and nothing reached for the host's Intl to find one.
+  test('hosted V8: the culture table answers the goldens, and without a names port answers no names and reads no Intl', () => {
+    const { realm, engine, trespass } = createHostedRealm({ entries: { lcid: 'support/lcid-cultures.js' } });
+    same('cultures', realm.evaluate(`(${V.cultureVectors})`, { filename: 'leaf-vectors.js', owner: 'harness' })(engine.lcid));
+    const unnamed = realm.evaluate(`(function (L) {
+      return JSON.stringify({
+        one: L.describeLanguage(1025),
+        nulled: L.describeLanguage(1033, null),
+        name: L.languageName('en-US'),
+        environment: L.describeEnvironmentLanguages({ baseLanguage: 1033, provisioned: [1037, 9999] }),
+      });
+    })`, { filename: 'leaf-goldens-binding.js', owner: 'harness' })(engine.lcid);
+    assert.deepStrictEqual(JSON.parse(unnamed), {
+      one: { lcid: 1025, code: 'ar-SA', name: null, rtl: true },
+      nulled: { lcid: 1033, code: 'en-US', name: null, rtl: false },
+      name: null,
+      environment: {
+        baseLanguage: { lcid: 1033, code: 'en-US', name: null, rtl: false },
+        languages: [{ lcid: 1037, code: 'he-IL', name: null, rtl: true }, { lcid: 9999, code: null, name: null, rtl: null }],
+        unmapped: [9999],
+        summary: ['1037 he-IL — RTL: Yes', '9999 unknown — RTL: unknown'],
+      },
+    });
+    assert.deepStrictEqual(trespass(), [], 'what the realm recorded besides the globals it offers');
+  });
+
+  // isSafeHttpUrl is the App Spec host's one answer that is a URL parse: in the realm it parses through the host's parseUrl, here a
+  // table Node's own URL filled, and answers what the Node binding answers for the same texts — never a `false` for want of a parser.
+  test('hosted V8: the App Spec host answers isSafeHttpUrl through its parseUrl port as Node does', () => {
+    const texts = ['https://contoso.example/a', 'http://contoso.example', 'javascript:alert(1)', 'not a url', '', 'https://user@contoso.example',
+      'HTTPS://X.EXAMPLE', 'ftp://contoso.example', 'https://xn--nxasmq6b.example', 'https://xn--zz.example'];
+    const table = {};
+    for (const text of texts) {
+      try { const u = new URL(text); table[text] = { protocol: u.protocol, hostname: u.hostname }; } catch { table[text] = null; }
+    }
+    const nodeAnswers = texts.map((text) => lib('app-spec').isSafeHttpUrl(text));
+    assert.ok(nodeAnswers.includes(true) && nodeAnswers.includes(false), 'the texts must hold both answers');
+    const { realm, engine, trespass } = createHostedRealm({ entries: { appSpecHost: 'contract/app-spec-host.js' } });
+    const answers = realm.evaluate(`(function (H, json, textsJson) {
+      var table = JSON.parse(json);
+      var parseUrl = function (text) {
+        if (!Object.prototype.hasOwnProperty.call(table, text)) throw new Error('unrecorded URL ' + text);
+        if (table[text] === null) throw new TypeError('Invalid URL');
+        return table[text];
+      };
+      var host = H.hostAppSpec({ readPluginVersion: function () { return null; }, parseUrl: parseUrl });
+      return JSON.stringify(JSON.parse(textsJson).map(function (text) { return host.isSafeHttpUrl(text); }));
+    })`, { filename: 'leaf-goldens-binding.js', owner: 'harness' })(engine.appSpecHost, JSON.stringify(table), JSON.stringify(texts));
+    assert.deepStrictEqual(JSON.parse(answers), nodeAnswers);
+    assert.deepStrictEqual(trespass(), [], 'what the realm recorded besides the globals it offers');
+  });
 }
 
-// The command-state approvals as the library exports them, with the origin read through `url` (a url port).
-function bindCommandState(E, url) {
-  return Object.assign({}, E, {
-    canonicalOrigin: (value) => E.canonicalOrigin(value, url),
-    commandStateApprovalKey: (fields) => E.commandStateApprovalKey(fields, url),
-    commandTablePublishApprovalKey: (fields) => E.commandTablePublishApprovalKey(fields, url),
+// The command-state contract and its approvals as the library exports them, with the origin read through `url` (a url port).
+function bindCommandState(E, A, url) {
+  return Object.assign({}, E, A, {
+    canonicalOrigin: (value) => A.canonicalOrigin(value, url),
+    commandStateApprovalKey: (fields) => A.commandStateApprovalKey(fields, url),
+    commandTablePublishApprovalKey: (fields) => A.commandTablePublishApprovalKey(fields, url),
   });
 }

@@ -4,8 +4,9 @@
 // module(s) it is handed, with no closure and no host API in its body, so the same text runs in Node over the library modules and in a bare
 // V8 realm over the engine modules; its answer is a JSON text, compared byte for byte with scripts/tests/fixtures/leaf-goldens.json.
 //
-// The goldens were captured from the code as it was BEFORE these modules were made pure (`node scripts/tests/helpers/leaf-vectors.js
-// --write`, run on that commit), so a vector that changes is a behaviour change, never a re-baseline: the file is written once.
+// The goldens were captured from the code as it was BEFORE these modules were made pure (these vectors over that commit's library
+// modules; leaf-goldens.test.js --write is the writer), so a vector that changes is a behaviour change, never a re-baseline: the file is
+// written once.
 //
 // What a vector holds: an answer, or a thrown error's name, message and code. Inputs that only Node can make (a Buffer) are in the
 // `node*` groups, which run in Node only.
