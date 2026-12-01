@@ -111,8 +111,10 @@ function withConfigurationWriteView(fn) {
   if (then === NATIVE_THEN) {
     try { return Reflect.apply(then, answer, [ended, failed]); } catch (error) { end(); return Promise.reject(error); }
   }
+  // Called on a later turn as a promise would call it; what `then` returns is not its result (promise semantics never read it), so it
+  // is dropped rather than handed down the chain, where a thenable it returned would be adopted. A `then` that throws rejects.
   return new Promise((resolve, reject) => {
-    Promise.resolve().then(() => Reflect.apply(then, answer, [resolve, reject])).catch(reject);
+    Promise.resolve().then(() => { Reflect.apply(then, answer, [resolve, reject]); }).catch(reject);
   }).then(ended, failed);
 }
 

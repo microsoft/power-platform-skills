@@ -1334,6 +1334,26 @@ each('configuration write: a callback answering a foreign thenable ends the view
   settle();
   assert.equal(await handed, 7);
   assert.deepEqual([await settled(kept.post(`${API}/late`, {})), sent], ['RUN_SCOPE_ENDED', ['POST /while-live']]);
+  // What a thenable's `then` returns is not its result (promise semantics never read it): one that returns a thenable that rejects
+  // still settles only through the functions it was handed. Before, the returned object was adopted: the caller's promise rejected
+  // with its error ahead of the settlement, and the view ended while the operation was still running.
+  {
+    const { client, sent } = realmClient(R, [answer(204), answer(204)]);
+    let kept;
+    let finish;
+    const handed = CT.withConfigurationWriteView((v) => {
+      kept = v(client);
+      return { then(ok) { finish = ok; return { then(_, no) { no(new Error('ignored return value')); } }; } };
+    });
+    let state = 'pending';
+    Promise.resolve(handed).then((v) => { state = v; }, (e) => { state = e.message; });
+    for (let i = 0; i < 20; i += 1) await Promise.resolve();
+    assert.equal(state, 'pending');
+    assert.equal(await settled(kept.patch(`${API}/accounts(1)`, {})), 'ok');
+    finish(7);
+    assert.equal(await handed, 7);
+    assert.deepEqual([await settled(kept.post(`${API}/late`, {})), sent], ['RUN_SCOPE_ENDED', ['PATCH /accounts(1)']]);
+  }
   // An ordinary value is still answered synchronously.
   assert.equal(CT.withConfigurationWriteView(() => 7), 7);
 });
