@@ -1,5 +1,5 @@
 {
-  "sdkCommit": "a8e6f5bd24497e08799ef0cce2f41d67f13b8934",
+  "sdkCommit": "4e3a1001250e121cacee3325c9691cbe65245804",
   "codes": {
     "AMBIGUOUS_ARTIFACT": {
       "message": "More than one row matches the name; resolve the artifact by id or alternate key.",
@@ -163,10 +163,42 @@
       "status": "unknownOutcome",
       "unknown": true
     },
+    "ARTIFACT_DELETE_INCOMPLETE": {
+      "message": "Part of the remote delete was applied and the rest was not; read the artifact before deciding.",
+      "thrown": false,
+      "status": "unknownOutcome",
+      "unknown": true
+    },
+    "ARTIFACT_DELETE_IN_USE": {
+      "message": "The remote delete was refused because another component references or depends on the artifact.",
+      "thrown": false,
+      "status": "refusal"
+    },
+    "ARTIFACT_DELETE_NOT_FOUND": {
+      "message": "The artifact to delete was not found on the server.",
+      "thrown": false,
+      "status": "notFound"
+    },
     "ARTIFACT_DELETE_NO_ETAG": {
       "message": "No concurrency token is held for the artifact, so the delete cannot be conditional.",
       "thrown": true,
       "status": "refusal"
+    },
+    "ARTIFACT_DELETE_REFUSED": {
+      "message": "The remote delete was refused.",
+      "thrown": true,
+      "status": "refusal"
+    },
+    "ARTIFACT_DELETE_SYSTEM_MANAGED": {
+      "message": "The remote delete was refused because the platform manages the artifact.",
+      "thrown": false,
+      "status": "refusal"
+    },
+    "ARTIFACT_DELETE_UNKNOWN": {
+      "message": "The remote delete was sent, but whether the artifact was deleted is not known.",
+      "thrown": true,
+      "status": "unknownOutcome",
+      "unknown": true
     },
     "ARTIFACT_DELETE_UNVERIFIABLE": {
       "message": "The delete could only be made atomic and conditional through a change set the injected HttpClient cannot send, so the SDK refused it before any request.",
@@ -271,6 +303,18 @@
       "thrown": true,
       "status": "partial"
     },
+    "CHANGE_SET_OUTCOME_UNKNOWN": {
+      "message": "The change set was sent, but whether it was written is not known.",
+      "thrown": true,
+      "status": "unknownOutcome",
+      "unknown": true
+    },
+    "CHANGE_SET_REJECTED": {
+      "message": "The change set was refused by the service as a whole.",
+      "thrown": true,
+      "status": "refusal",
+      "unknown": false
+    },
     "COLLECTION_READ_LIMIT_EXCEEDED": {
       "message": "The collection read exceeded its configured limit.",
       "thrown": true,
@@ -320,6 +364,13 @@
       "message": "The dashboard comparison could not be established.",
       "thrown": false,
       "status": "unreadable"
+    },
+    "CONNECTION_DISPOSED": {
+      "message": "The connection was disposed; create a new connection.",
+      "thrown": true,
+      "status": "refusal",
+      "recoverable": false,
+      "transient": false
     },
     "CONNECTION_ERROR": {
       "message": "The request failed.",
@@ -1098,6 +1149,16 @@
       "thrown": true,
       "status": "partial"
     },
+    "PUSH_PREPARATION_REMOTE_CHANGED": {
+      "message": "The server copy changed since the local copy was last synced, as read when the push was prepared; the push was refused before its write. Re-fetch, or accept the verdict to send it still conditioned on the held version.",
+      "thrown": true,
+      "status": "refusal"
+    },
+    "PUSH_PREPARATION_REMOTE_UNKNOWN": {
+      "message": "Whether the server copy changed since the local copy was last synced could not be determined when the push was prepared; the push was refused before its write. Prepare it again, or accept the verdict to send it still conditioned on the held version.",
+      "thrown": true,
+      "status": "refusal"
+    },
     "PUSH_PREPARATION_STALE": {
       "message": "The local artifact or its version changed after the push was prepared; prepare it again.",
       "thrown": true,
@@ -1134,6 +1195,38 @@
       "thrown": true,
       "status": "unreadable"
     },
+    "RECORD_ALREADY_EXISTS": {
+      "message": "A row at the chosen id matched what this create sends, and this call wrote nothing.",
+      "thrown": false,
+      "status": "conflict"
+    },
+    "RECORD_CLIENT_IDS_UNSUPPORTED": {
+      "message": "The table does not take caller-chosen row ids; create the rows without them.",
+      "thrown": true,
+      "status": "unsupported",
+      "transient": false
+    },
+    "RECORD_EXISTS_UNPROVEN": {
+      "message": "The service refused the create as a duplicate of the chosen id; this call wrote nothing, and a read did not show the row at that id is the one sent.",
+      "thrown": true,
+      "status": "conflict"
+    },
+    "RECORD_NOT_FOUND": {
+      "message": "No row was found at the id to delete.",
+      "thrown": false,
+      "status": "notFound"
+    },
+    "RECORD_WRITE_REFUSED": {
+      "message": "The record write was refused.",
+      "thrown": false,
+      "status": "refusal"
+    },
+    "RECORD_WRITE_UNKNOWN": {
+      "message": "The record write was answered as a success, but the answer did not show which rows were written.",
+      "thrown": true,
+      "status": "unknownOutcome",
+      "unknown": true
+    },
     "ROW_SUMMARY_MODEL_NAME_TAKEN": {
       "message": "The row-summary AI model name is held by a model this call may not replace.",
       "thrown": true,
@@ -1154,6 +1247,48 @@
       "message": "This org has no AI template for a row summary.",
       "thrown": true,
       "status": "notFound"
+    },
+    "SCHEMA_ALREADY_EXISTS": {
+      "message": "The schema component to create already exists; the create did not change it.",
+      "thrown": false,
+      "status": "conflict"
+    },
+    "SCHEMA_IN_USE": {
+      "message": "The schema write was refused because another component references or depends on the component.",
+      "thrown": false,
+      "status": "refusal"
+    },
+    "SCHEMA_NAME_CONFLICT": {
+      "message": "The schema create was refused because a name it uses is taken; the create wrote nothing.",
+      "thrown": false,
+      "status": "refusal"
+    },
+    "SCHEMA_NOT_FOUND": {
+      "message": "The schema component to delete was not found.",
+      "thrown": false,
+      "status": "notFound"
+    },
+    "SCHEMA_SYSTEM_MANAGED": {
+      "message": "The schema write was refused because the platform manages the component.",
+      "thrown": false,
+      "status": "refusal"
+    },
+    "SCHEMA_WRITE_INCOMPLETE": {
+      "message": "The schema component was created, but a later write of the same call was not proven; read the component before deciding.",
+      "thrown": false,
+      "status": "unknownOutcome",
+      "unknown": true
+    },
+    "SCHEMA_WRITE_REFUSED": {
+      "message": "The schema write was refused.",
+      "thrown": true,
+      "status": "refusal"
+    },
+    "SCHEMA_WRITE_UNKNOWN": {
+      "message": "The schema write was sent, but whether it was applied is not known.",
+      "thrown": true,
+      "status": "unknownOutcome",
+      "unknown": true
     },
     "SDK_OPERATION_STOPPED": {
       "message": "The host stopped further SDK work.",

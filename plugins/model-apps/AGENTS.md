@@ -6004,7 +6004,9 @@ npm run lint           # (Node 20)
 
 # 2. Rebuild the v2 bundles here — from repo root. --codes-table / --codes-catalog name the SDK's safe-error
 #    table (.ts) and its error catalog folder (build.js header); add --from-src --deps <dir> to build from sources,
-#    and --commit <sha> to build a given commit.
+#    and --commit <sha> to build a given commit. The committed bundle (SDK commit 4e3a1001250e) also needs
+#    --adapter-private-copy utils/hostCapabilities: its Node adapters import that stateless core module. PROVENANCE does
+#    not record the flag, so give it to every rebuild and --check of that commit.
 node plugins/model-apps/scripts/_vendor-build/build.js --sdk /path/to/sdk-repo --v2 \
   --codes-table <table.ts> --codes-catalog <catalog-dir>
 # → rewrites the three v2 files, PROVENANCE.v2.json and evals/model-apps/sdk/cds-maker-sdk.v2.codes.json.
