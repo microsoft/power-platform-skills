@@ -6,7 +6,10 @@
 //                       removed with fs.rmSync — read from `fs` at call time, so a test that replaces it sees its replacement called
 //   loadMakerSdk        lib/maker-sdk.js, required only when it is called: the bundle is large, and the pure half loads it inside its guard
 //   createAzHttpClient  lib/sdk-http-client.js's az-token client
-// They are made here rather than taken from scripts/host/node/ports.js, which has no scratch folder yet (an ask of this unit's report).
+// They are made here rather than taken from scripts/host/node/ports.js: a scripts/lib binding may reach scripts/host/node only through
+// that factory, and the factory cannot hand out a scratch folder without reaching child_process (temp-workspace makes the folder private
+// with icacls on Windows), which the import-graph count of its hard I/O refuses. host/node/scratch.js makes the same two calls; when the
+// factory can take it, this binding takes it from there.
 const fs = require('node:fs');
 const { createAzHttpClient } = require('./sdk-http-client.js');
 const { makeTempWorkspace } = require('./temp-workspace.js');

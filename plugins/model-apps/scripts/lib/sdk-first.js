@@ -8,8 +8,10 @@
 //   createAzHttpClient  lib/sdk-http-client.js's az-token client
 //   scratch             a folder from lib/temp-workspace.js, removed with fs.rmSync (read from `fs` at call time)
 //   loadMakerSdk        lib/maker-sdk.js, required only when it is called: the bundle is large
-// They are made here rather than taken from the shared factory, which has no scratch folder yet and whose lease helpers would be loaded
-// with it (an ask of this unit's report).
+// They are made here rather than taken from the shared factory (scripts/host/node/ports.js): a scripts/lib binding may reach
+// scripts/host/node only through it, and it cannot hand out a scratch folder without reaching child_process (temp-workspace makes the
+// folder private with icacls on Windows) and loading its lease helpers with it. host/node/scratch.js makes the same two calls; when the
+// factory can take it, this binding takes it from there.
 const fs = require('node:fs');
 const auth = require('./dataverse-auth.js');
 const { createAzHttpClient } = require('./sdk-http-client.js');
