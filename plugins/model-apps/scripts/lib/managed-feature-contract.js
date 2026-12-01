@@ -32,10 +32,10 @@
 
 const { runWithWorkflowEffect } = require('./workflow-effect-context.js');
 const { sendWindowOf, commitThenEnd, sendPermitOf, dispatchMark } = require('./managed-send-ports.js');
-const { AsyncLocalStorage } = require('node:async_hooks');
-const crypto = require('node:crypto');
+const { ambient } = require('../host/ambient-context.js');
+const { Lifetime, requestFacet, unusable } = require('./run-scope-gates.js');
 const { CODES, classifyPersisted, attemptProvenUnsent, resumableCreate, dashboardCreateResumable, checkDeclaration, checkCompletionBytes, rootCreateAcknowledged, publicationRiskApproval, publicationRemedy, blockedPublication } = require('./managed-bindings.js');
-const { canonicalJson, normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
+const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
 const { LAYER_READERS } = require('../../engine/features/managed/layer-readers.js');
 
 const PUBLICATION_UNVERIFIED = 'managed-publication-unverified';
@@ -629,126 +629,8 @@ function existingRowDispatches({ pending, effects } = {}) {
     && e.state === 'definitely-unsent' && e.dispatchToken === null && !ownActivationCandidate({ pending, effects }, e));
 }
 
-// The answers that say the service did not carry the request out, so a mutation answered with one is not counted as
-// possibly applied (createAttemptSendObserver). Narrow on purpose: everything else — a success, a 5xx or 429 (a gateway
-// or a lock may answer in front of a write that ran; the client's publish rule measured exactly that), a 408, a lost or
-// cut-off answer, any answer to a `$batch` — leaves the mutation possibly applied. So does an answer the client itself
-// answers by sending again (lib/sdk-http-client.js: a 401 is re-sent with a fresh token, 429/500/502/503/504 on its
-// transient schedule): that answer ends nothing, because the logical operation it belongs to is still dispatching.
-//   412 to an `If-Match` request  the precondition was false, so the method was not applied (RFC 9110 §13.1.1, §15.5.13;
-//                                https://learn.microsoft.com/power-apps/developer/data-platform/webapi/perform-conditional-operations-using-web-api);
-//   400, 403, 404, 412           only with a Dataverse error in the body, `{ "error": { "code": "0x80040203", … } }`, so
-//                                the platform itself refused the one operation (an intermediary answers no Dataverse
-//                                code), and a single Dataverse operation that fails is rolled back whole
-//                                (https://learn.microsoft.com/power-apps/developer/data-platform/event-framework).
-// None of these is re-sent by the client or by the retry policy (lib/retry-policy.js: a 400, 403, 404 or 412 is a
-// verdict); a layer that sends again anyway is counted again (createAttemptSendObserver).
-const NOT_STARTED_WITH_CODE = new Set([400, 403, 404, 412]);
-const DATAVERSE_ERROR_CODE = /^0x[0-9a-f]{8}$/i;
-
-function headerOf(headers, name) {
-  for (const [k, v] of Object.entries(headers || {})) if (k.toLowerCase() === name) return v;
-  return undefined;
-}
-
-function dataverseErrorCode(body) {
-  let parsed = body;
-  try {
-    if (Buffer.isBuffer(body)) parsed = JSON.parse(body.toString('utf8'));
-    else if (typeof body === 'string') parsed = JSON.parse(body);
-  } catch {
-    return null;
-  }
-  const code = parsed && typeof parsed === 'object' && parsed.error && typeof parsed.error === 'object' ? parsed.error.code : null;
-  return typeof code === 'string' && DATAVERSE_ERROR_CODE.test(code) ? code : null;
-}
-
-// The operation path a request names, as the service resolves it: the URL's path percent-decoded once. `/%24batch` is
-// `/$batch` there (a URL parser or proxy in front of the service may decode it), so the spelling of the URL must not decide
-// whether an answer is one operation's. Answers null — so no answer of it ends anything — for a URL that does not parse,
-// a malformed escape (`%zz`, a lone `%`), or a `%` still left after the decoding (`%2524batch`: whether another layer
-// decodes it again is not known here).
-function canonicalOperationPath(url) {
-  let raw;
-  try { raw = new URL(url).pathname; } catch { return null; }
-  let decoded;
-  try { decoded = decodeURIComponent(raw); } catch { return null; }
-  return decoded.includes('%') ? null : decoded;
-}
-
-// `receipt` ({ rootId, bodySha256 }): given only for a dashboard create receipt's own unconditional create (or a view refusal
-// witness's), which a service protection 429 (engine/transport/answer-evidence.js) did not start; a two-argument caller never credits a 429.
-function notStartedAnswer(req, res, receipt) {
-  if (!res || res.error || res.incompleteResponse || !Number.isInteger(res.statusCode)) return false;
-  const path = canonicalOperationPath(req && req.url);
-  // A `$batch` anywhere in the path: its answer is not one rolled-back operation's.
-  if (path === null || /\$batch/i.test(path)) return false;
-  if (receipt && res.statusCode === 429) return req.method === 'POST' && receiptOwns(receipt, req) && headerOf(req.headers, 'if-match') === undefined
-    && headerOf(req.headers, 'if-none-match') === undefined && require('../../engine/transport/answer-evidence.js').isServiceProtectionRefusal({ statusCode: 429, body: jsonObjectOf(res.body) });
-  if (res.statusCode === 412 && headerOf(req.headers, 'if-match') !== undefined) return true;
-  return NOT_STARTED_WITH_CODE.has(res.statusCode) && dataverseErrorCode(res.body) !== null;
-}
-
-// --- dashboard create receipts (withDashboardCreateReceipt) ---------------------------------------------------------------
-const plainGuid = (value) => normalizeGuid(value) || null;
-const sha256Hex = (text) => crypto.createHash('sha256').update(text, 'utf8').digest('hex');
-
-// A request or answer body as a JSON object, or null: makeRequest carries text (a string or a Buffer); an object is taken
-// as it is. An array, a scalar or text that does not parse is null.
-function jsonObjectOf(body) {
-  let value = body;
-  try {
-    if (Buffer.isBuffer(body)) value = JSON.parse(body.toString('utf8'));
-    else if (typeof body === 'string') value = JSON.parse(body);
-  } catch {
-    return null;
-  }
-  return value && typeof value === 'object' && !Array.isArray(value) && !Buffer.isBuffer(value) ? value : null;
-}
-
-// Is `req` the receipt's own create? Only a direct POST to the systemforms collection (a view witness's: savedqueries; no `$batch`, the path
-// read as the service reads it: canonicalOperationPath) whose body names the root in `formid` (`savedqueryid`) and hashes to the recorded body, e.g.
-//   POST https://contoso.crm.dynamics.com/api/data/v9.2/systemforms
-//   {"formid":"0b7c…","name":"Declared Dashboard","type":0,"objecttypecode":"none","formxml":"<form …>",…}
-function receiptOwns(scope, req) {
-  const path = canonicalOperationPath(req && req.url);
-  if (path === null || /\$batch/i.test(path) || !(scope.view ? /\/savedqueries\/?$/i : /\/systemforms\/?$/i).test(path)) return false;
-  const body = jsonObjectOf(req.body);
-  if (!body || plainGuid(scope.view ? body.savedqueryid : body.formid) !== scope.rootId) return false;
-  return sha256Hex(canonicalJson(body)) === scope.bodySha256;
-}
-
-// Did the service answer the create as made? The raw transport's answer (makeRequest: { statusCode, headers, body }, with
-// `error` / `incompleteResponse` on a cut-off one): 200, 201 or 204, complete; an empty body, or a JSON object with no
-// `error` whose `formid`, if any, is the root; an `OData-EntityId` header, if any, naming the root, e.g.
-//   OData-EntityId: https://contoso.crm.dynamics.com/api/data/v9.2/systemforms(0b7c…)
-// Anything else — a 202, a duplicate key, a timeout, another row's id — acknowledges nothing.
-function createAnswered(res, rootId) {
-  if (!res || res.error || res.incompleteResponse || ![200, 201, 204].includes(res.statusCode)) return false;
-  const raw = res.body;
-  const empty = raw === undefined || raw === null || raw === '' || (Buffer.isBuffer(raw) && raw.length === 0);
-  if (!empty) {
-    const body = jsonObjectOf(raw);
-    if (!body || body.error !== undefined) return false;
-    if (body.formid !== undefined && plainGuid(body.formid) !== rootId) return false;
-  }
-  const entityId = headerOf(res.headers, 'odata-entityid');
-  if (entityId !== undefined) {
-    const m = /\/systemforms\((\{?[0-9a-f-]{36}\}?)\)\/?$/i.exec(String(entityId).trim());
-    if (!m || plainGuid(m[1]) !== rootId) return false;
-  }
-  return true;
-}
-
-// The local answer to a receipt's create that is not sent: a final status (lib/retry-policy.js), so the client does not
-// send it again, in the barrier's refusal shape (lib/publication-barrier.js).
-function receiptRefused(message) {
-  return {
-    statusCode: 409,
-    headers: { 'content-type': 'application/json; charset=utf-8' },
-    body: JSON.stringify({ error: { code: 'dashboard-create-receipt-refused', message: `the dashboard create was not sent: ${message}` } }),
-  };
-}
+// The answer rules (not-started answers, a receipt's own create and its acknowledgement) live in lib/dashboard-create-answers.js.
+const { notStartedAnswer, dataverseErrorCode, receiptOwns, createAnswered, receiptRefused, plainGuid } = require('./dashboard-create-answers.js');
 
 /**
  * The send observer of managed attempts: the build's transport, wrapped so that a mutation sent while an attempt's
@@ -774,8 +656,15 @@ function receiptRefused(message) {
 function createAttemptSendObserver() {
   const windows = new Set();
   // The create receipt (or view refusal witness) in force for the async context of one create push (withDashboardCreateReceipt).
-  // Its own instance per observer, so an observer never reads another's scope.
-  const receipts = new AsyncLocalStorage();
+  // Its own instance per observer, so an observer never reads another's scope. The build opens it around a push of the shared
+  // SDK, so it follows that call's awaits (scripts/host/ambient-context.js, the compatibility path); a run that sends
+  // through its own view carries it on its requests (dashboardReceiptFacets), under this observer's own `self` mark.
+  // Precedence is strict (lib/run-scope-gates.js): a request that carries a scope is judged by its own receipt only (none:
+  // counted on the windows as any request), and the ambient receipt decides only a request that carries no scope.
+  const receipts = new ambient.Store();
+  const self = Object.freeze({});
+  // The facet a run's view carries a receipt in; the observer that made it is marked on it, so another observer refuses it.
+  const RECEIPT_FACET = 'dashboardCreateReceipt';
   let installed = false;
   // Count `req` on every window now open or trailing, before it leaves. Answers the windows open at that moment.
   const countOnWindows = () => {
@@ -816,6 +705,18 @@ function createAttemptSendObserver() {
     noteNotStarted(openAtSend, req, res, scope);
     return res;
   };
+  // The checked scope of one receipt (or view witness), marked as this observer's (`self`). `fnOk` is the caller's own check
+  // of its push, folded into the one refusal so withDashboardCreateReceipt's errors stay as they were.
+  const receiptScope = ({ store, token, sendEpoch, rootId, bodySha256 } = {}, kind, fnOk, what, last) => {
+    if (!installed) throw codedError(CODES.notSettled, 'a dashboard create receipt needs the send observer installed on the build\'s transport');
+    const root = plainGuid(rootId);
+    if ((kind !== undefined && kind !== 'view') || (kind === undefined && (!store || typeof store.noteDashboardCreateDispatch !== 'function'
+      || typeof store.noteDashboardCreateAnswer !== 'function')) || typeof token !== 'string' || !token || !Number.isSafeInteger(sendEpoch)
+      || sendEpoch < 1 || !root || typeof bodySha256 !== 'string' || !/^[0-9a-f]{64}$/.test(bodySha256) || !fnOk) {
+      throw new TypeError(`${what}: a store, the attempt token, its send epoch, the root id${last}`);
+    }
+    return { store: kind ? null : store, token, sendEpoch, rootId: root, bodySha256, error: null, view: kind === 'view', observer: self };
+  };
   return {
     get installed() { return installed; },
     wrap(transport = require('./dataverse-auth.js').makeRequest) {
@@ -823,7 +724,19 @@ function createAttemptSendObserver() {
       installed = true;
       return async function observedRequest(req) {
         const method = String((req && req.method) || 'GET').toUpperCase();
-        const scope = receipts.getStore();
+        const open = receipts.getStore();
+        const { scoped, value: scope, missing } = requestFacet(req, RECEIPT_FACET, open);
+        const mutation = method !== 'GET' && method !== 'HEAD';
+        // A scoped mutation inside a push that holds a receipt, through a view that carries none of its own, is refused unsent
+        // (lib/run-scope-gates.js `missing`); so is a scoped request that is the ambient receipt's exact create but not its own
+        // receipt's: either would send a receipted create unrecorded. The ambient receipt only refuses here, it never grants.
+        if (mutation && missing) return receiptRefused('it carries a run scope without the create receipt the push it runs in holds (RUN_SCOPE_MISSING)');
+        if (mutation && scoped && scope && open && !open.view && method === 'POST' && receiptOwns(open, req) && !receiptOwns(scope, req)) {
+          return receiptRefused('it is the create of a receipt its run scope does not carry (RUN_SCOPE_MISSING)');
+        }
+        // A mutation under another observer's receipt, or one whose push has returned, is answered here, unsent and final.
+        const why = scoped && scope && mutation ? unusable(scope, (s) => s.observer === self) : null;
+        if (why) return receiptRefused(`${why.reason} (${why.code})`);
         if (scope && !scope.view && method === 'POST' && receiptOwns(scope, req)) return receiptedCreate(scope, req, transport);
         if (!windows.size || method === 'GET' || method === 'HEAD') return transport(req);
         // Which windows were open when the request left: only those may record its not-started answer, and only if they
@@ -852,15 +765,8 @@ function createAttemptSendObserver() {
      * into an unknown write. Answers what `fn` answers. `kind` 'view' makes it a view's refusal witness: no store, no note and no
      * error of its own, so `fn` runs as it is; its exact savedqueries create counts as any mutation and only its own 429 is noted, on its window.
      */
-    withDashboardCreateReceipt({ store, token, sendEpoch, rootId, bodySha256 } = {}, fn, kind) {
-      if (!installed) throw codedError(CODES.notSettled, 'a dashboard create receipt needs the send observer installed on the build\'s transport');
-      const root = plainGuid(rootId);
-      if ((kind !== undefined && kind !== 'view') || (kind === undefined && (!store || typeof store.noteDashboardCreateDispatch !== 'function'
-        || typeof store.noteDashboardCreateAnswer !== 'function')) || typeof token !== 'string' || !token || !Number.isSafeInteger(sendEpoch)
-        || sendEpoch < 1 || !root || typeof bodySha256 !== 'string' || !/^[0-9a-f]{64}$/.test(bodySha256) || typeof fn !== 'function') {
-        throw new TypeError('withDashboardCreateReceipt: a store, the attempt token, its send epoch, the root id, the body hash and the push are required');
-      }
-      const scope = { store: kind ? null : store, token, sendEpoch, rootId: root, bodySha256, error: null, view: kind === 'view' };
+    withDashboardCreateReceipt(receipt = {}, fn, kind) {
+      const scope = receiptScope(receipt, kind, typeof fn === 'function', 'withDashboardCreateReceipt', ', the body hash and the push are required');
       const rethrow = () => { if (scope.error) throw scope.error; };
       return scope.view ? receipts.run(scope, fn) : receipts.run(scope, async () => {
         let out;
@@ -874,6 +780,17 @@ function createAttemptSendObserver() {
         rethrow();
         return out;
       });
+    },
+    /**
+     * The explicit form of withDashboardCreateReceipt, same arguments without the push: `facets` to build the run's view
+     * with (engine/context/request-scope.js scopedClient), so its exact create is this receipt's as one sent inside
+     * withDashboardCreateReceipt's `fn` is; and `end()`, called once the push through that view has returned or thrown
+     * (lib/run-scope-gates.js runScoped), which ends the receipt — a mutation sent later through the view is answered
+     * unsent — and throws the receipt store's error as withDashboardCreateReceipt does then.
+     */
+    dashboardReceiptFacets(receipt = {}, kind) {
+      const scope = Lifetime.open(receiptScope(receipt, kind, true, 'dashboardReceiptFacets', ' and the body hash are required'));
+      return Object.freeze({ facets: Object.freeze({ [RECEIPT_FACET]: scope }), end() { Lifetime.end(scope); if (scope.error) throw scope.error; } });
     },
     /**
      * Open the send window of the attempt `token` in `store`, under the `epoch` its markSending answered (fenced: a
