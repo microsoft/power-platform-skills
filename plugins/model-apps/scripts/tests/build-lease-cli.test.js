@@ -18,8 +18,6 @@ const path = require('node:path');
 const { appFolder: folderFor, command, settle } = require('./helpers/build-command-harness.js');
 const realEntityProvision = require('../lib/entity-provision.js');
 const { RETRY } = require('../lib/retry-policy.js');
-const { useOldRouteSeam } = require('./helpers/old-route-seam.js');
-useOldRouteSeam('on the engine host its first failure is: an SDK or a journal that cannot be opened, a halted phase, a verify that cannot run and a baseline that cannot be ...');
 
 const SPEC = {
   schemaVersion: 2,

@@ -85,7 +85,7 @@ const {
   pushChecked,
   canonicalJson,
   normalizeGuid,
-  intentSha256,
+  intentSha256, withWriteReceipt,
 } = require('../../engine/contract/declared-reconcile.js');
 
 // The managed binding family of a declared form (managed-bindings.js), and the schema of its composite proof.
@@ -1895,10 +1895,13 @@ async function reconcileDeclaredForm(input, ctx = {}, runFeature = runManagedFea
     }
     // The save answer acknowledges what this request made: the root only when it was the root's CREATE, and the children the plan reserved as new and sent in it.
     if (pushed.outcome === 'saved') return { sent: true, acknowledged: true, created: !!p.create, newChildren: p.newChildren || [] };
+    // A push whose facts say it wrote nothing (pushChecked 'unchanged': the SDK adopted an exact existing row, or the row already held
+    // it) settled the form, and made nothing: neither the root nor any child is this request's create, so none is recorded as created.
+    if (pushed.outcome === 'unchanged') return { sent: true, acknowledged: true, created: false, newChildren: [] };
     await resetOwnCopy(p, formId);
     if (pushed.outcome === 'refused') throw codeError('form-layout-rejected', `the form was not saved (${pushed.code || 'refused'})`);
     const limited = p.create ? rateLimitedCreate(answerBeneath(pushed.failure), 'form', def.name, formId) : null;
-    throw codeError('form-layout-write-unknown', limited ? `${limited.words}${limited.refused ? '' : ' The next run proves it from a fresh read before anything else.'}` : 'the form write did not settle; the next run proves it from a fresh read before anything else');
+    throw withWriteReceipt(codeError('form-layout-write-unknown', limited ? `${limited.words}${limited.refused ? '' : ' The next run proves it from a fresh read before anything else.'}` : 'the form write did not settle; the next run proves it from a fresh read before anything else'), pushed);
   };
   // The local SDK materialisation and its ONE push. A recovery that sends the attempt again (continuing, resuming) redoes it whole, exactly as a first run does, from the copy the preflight proved clean.
   const sendCreate = async (p, formId) => {

@@ -11,8 +11,6 @@ const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
 const { intentFor, capabilityFor, allocates, kindAliasOf, DESCRIPTORS } = require('../lib/creates-capabilities.js');
 const { stableCreateIdV1 } = require('../lib/creates-identity.js');
 const { checkBuildRouteEdges, BUILD_ROUTE_SELECTION } = require('./helpers/architecture.js');
-const { useOldRouteSeam } = require('./helpers/old-route-seam.js');
-useOldRouteSeam('on the engine host its first failure is: a declared dashboard build that meets no refusal never loads the refused create\'s continuation, on either route');
 
 const SOL = { kind: 'solution', solution: 'contosocore' };
 const TABLE = { kind: 'table', solution: 'contosocore', table: 'contoso_order' };
@@ -295,9 +293,11 @@ function requireGraph(entry, { gated = false, cut = false } = {}) {
 // wrapper passes every call through unchanged. 446 since the old build host left the product (it is test code now,
 // tests/helpers/old-route-host.js): host/ambient-build-host.js and the two modules only it loaded, lib/configuration-create-bridge.js
 // and lib/deferred-workflow-gate.js, left the reach. 447 with engine/features/views/default-view-enrich-step.js, where the default views' enrichment
-// step moved out of lib/sdk-build.js — no stable-identity module. 448 with lib/sample-insert-outcome.js, which judges the sample rows'
-// bulk insert (sent once; an unknown outcome stops the build) — no stable-identity module.
-const TODAYS_ROUTE = { modules: 448, sha256: 'b48d3efd4027d06429ee3a26de7e9e9bdf56c248ee0653009817c4119945167e' };
+// step moved out of lib/sdk-build.js — no stable-identity module. 448 with engine/features/security/role-refusal-words.js, which words
+// the SDK's refusal of a security role the build may not change — no stable-identity module. 449 with lib/genpage-compiler-identity.js,
+// which binds a page turn to the SDK core that compiles it (lib/genpage-sdk.js) — no stable-identity module. 450 with lib/sample-insert-outcome.js,
+// which judges the sample rows' bulk insert (sent once; an unknown outcome stops the build) — no stable-identity module.
+const TODAYS_ROUTE = { modules: 450, sha256: '36bdeaf5852bfd13ceeb85607cb742dacce07c2c8032bbbb6f8bc075c54368a6' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

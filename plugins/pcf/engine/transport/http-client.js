@@ -27,7 +27,7 @@ const { takeUrlAnswer } = require('../ports/url.js');
 // `options`, and this client hands it to the send-once predicate, the gate and the low-level `request`.
 const { withRequestScope } = require('../context/request-scope.js');
 // The decisions a caller may inject (send-once, the workflow effect gate, the explicit admission): engine/transport/send-hooks.js.
-const { createSendHooks, dispatching, answered } = require('./send-hooks.js');
+const { createSendHooks, dispatching, answered, refuseDisagreeingSpellings } = require('./send-hooks.js');
 const { mayResend, mayResendSafeRead, isRowCreate, isBulkCreate, provedNotDispatched, markRowCreateFailure, markBulkCreateFailure, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal, writesOnce, refusedUnstarted } = require('./answer-evidence.js');
 
 // The facts of `url` by the host's parser (the `url` port: eleven facts, or null where the URL Standard says parsing fails), read
@@ -872,8 +872,9 @@ function createHttpClient(orgUrl, deps, options) {
     // idempotent rebuild then adopts whatever did land. A conditional write that got an ANSWER
     // (429, 5xx) keeps the status retry above; that trade-off is unchanged.
     const headerNames = isWrite ? Object.keys(admitted || (options && options.headers) || {}) : [], conditional = headerNames.some((h) => h.toLowerCase() === 'if-match'), rowCreate = method_ === 'POST' && isRowCreate(method_, target.pathname, headerNames);
-    // A bulk create (answer-evidence.js isBulkCreate: CreateMultiple) keeps the row create's send rule, whatever writeOnce says: a replay inserts every row again.
-    const bulkCreate = method_ === 'POST' && !rowCreate && isBulkCreate(method_, target.pathname, headerNames), createOnce = rowCreate || bulkCreate;
+    // A bulk create (answer-evidence.js isBulkCreate: CreateMultiple) keeps the row create's send rule, whatever writeOnce says and whatever
+    // condition header it carries: a replay inserts every row again.
+    const bulkCreate = method_ === 'POST' && !rowCreate && isBulkCreate(method_, target.pathname), createOnce = rowCreate || bulkCreate;
     // A create's transport Error, marked by what its answer proves (a lost row-create answer for the SDK, a send proved never dispatched for the build).
     const markCreate = (error, res) => (bulkCreate ? markBulkCreateFailure(error, res) : markRowCreateFailure(error, rowCreate && res));
 
@@ -927,6 +928,7 @@ function createHttpClient(orgUrl, deps, options) {
         'OData-Version': '4.0',
         ...(admitted || (options && options.headers) || {}),
       };
+      refuseDisagreeingSpellings(headers);
       if (ctl.bytes) {
         // A file's content: the bytes as they are. `$value` answers the content, not JSON, so it is asked for as any type.
         if (!(admitted ? Object.keys(admitted).some((h) => h.toLowerCase() === 'accept') : options && options.headers && Object.keys(options.headers).some((h) => h.toLowerCase() === 'accept'))) headers.Accept = '*/*';

@@ -1,10 +1,10 @@
 'use strict'; // @test area=download layer=root kind=transition
 // The download's theme capture on its two routes, over the fake environment the recorded theme downloads read
 // (helpers/replay-lifecycle.js, the theme family): the ambient guard (lib/app-theme-reads.js, which the build and verify still
-// use) and the explicit theme read session the command line now captures through (lib/download-theme-reads.js). For each recorded
-// case — the app's theme, a theme naming a header logo, the definitions in two pages, a failed second page — the same
-// downloadAppTheme is run on each route over the same answers, and both must give the same capture and send the same requests,
-// in the same order, with the same headers. The schedule replays (schedule-replay-theme.test.js) pin the whole download, as
+// use) and the command line itself (download-model-app.js main → the engine's app.read, whose read session hands the capture its
+// theme reads port, `themes.app`). For each recorded case — the app's theme, a theme naming a header logo, the definitions in two
+// pages, a failed second page — the ambient capture and the command line run over the same answers, and the command line must
+// give the same capture and send the capture's requests in the same order, with the same headers. The schedule replays (schedule-replay-theme.test.js) pin the whole download, as
 // recorded before the switch; this pins the two routes against each other, so a change to either shows here.
 
 require('./helpers/replay-determinism.js');
@@ -18,7 +18,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
 const { ambientThemeReads, isThemeReadGuarded } = require('../lib/app-theme-reads.js');
-const { openDownloadThemeReads } = require('../lib/download-theme-reads.js');
+const { openDownloadThemeReads } = require('./helpers/download-theme-reads.js');
 const { downloadAppTheme, createAppThemeRun } = require('../../engine/features/app/app-theme.js');
 const { main: downloadMain } = require('../download-model-app.js');
 const { makeDownloadSdk } = require('./helpers/handed-sdk-download.js');
@@ -48,7 +48,8 @@ function tapped() {
   let answer = () => undefined;
   const transport = {
     request: (req) => {
-      sent.push({ method: req.method, url: pageNamed(req.url), headers: { ...req.headers }, body: req.body });
+      // A bodyless GET's body is `undefined` from one client and `null` from another: both are no body.
+      sent.push({ method: req.method, url: pageNamed(req.url), headers: { ...req.headers }, body: req.body == null ? null : req.body });
       const instead = answer(req);
       return instead !== undefined ? instead : lc.org.request(req);
     },
@@ -58,36 +59,51 @@ function tapped() {
   return { sent, transport, arm: (fn) => { answer = fn; } };
 }
 
-// One capture on `route`: the SDK made as the download makes it on that route, then downloadAppTheme, its sends counted from
-// the capture's start (the SDK's own set-up is not the capture).
-async function capture(route, answer) {
+// The ambient capture: the SDK made as the build and verify make it, then downloadAppTheme, its sends counted from the capture's
+// start (the SDK's own set-up is not the capture).
+async function ambientCapture(answer) {
   const { sent, transport, arm } = tapped();
-  const workspaceStorage = createNodeWorkspaceStorage(makeTempDir('download-theme-route-ws-'));
   const origin = lc.org.origin;
-  let sdk;
-  let reads;
-  if (route === 'ambient') {
-    sdk = createMakerSdk({ workspaceStorage, instanceUrl: origin, httpClient: createAzHttpClient(origin, transport), themeReads: true });
-    reads = ambientThemeReads;
-  } else {
-    const session = openDownloadThemeReads(transport, (more) => createAzHttpClient(origin, { ...transport, ...more }));
-    ({ sdk, themeReads: reads } = session.adopt(createMakerSdk({ workspaceStorage, instanceUrl: origin, httpClient: session.base, callEntryOf: session.callEntryOf })));
-  }
+  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(makeTempDir('download-theme-route-ws-')), instanceUrl: origin, httpClient: createAzHttpClient(origin, transport), themeReads: true });
   await sdk.initWorkspace();
   sent.length = 0;
   if (answer) arm(answer());
-  const result = await downloadAppTheme({ sdk, appId, themeRun: createAppThemeRun(reads) });
+  const result = await downloadAppTheme({ sdk, appId, themeRun: createAppThemeRun(ambientThemeReads) });
   return { result, sent };
 }
 
+// The command line's capture: download-model-app.js main → the engine's app.read, which captures through the theme reads port its
+// read session hands it (`themes.app`) — the route a maker's download takes. `answer` is armed once the ambient capture's first
+// request is sent, so it answers the same request on both routes.
+async function commandLineCapture(firstSend, answer) {
+  const { sent, transport, arm } = tapped();
+  if (answer) {
+    const respond = answer();
+    arm((req) => (pageNamed(req.url) === firstSend.url ? (arm(respond), respond(req)) : undefined));
+  }
+  return { ...(await cli(null, false, { sent, transport })), sent };
+}
+
+// The capture's sends are the run of the command line's sends that begins at the ambient capture's first: the same requests, in the
+// same order, with the same headers.
+function sendsFrom(sent, first) {
+  const at = sent.findIndex((r) => r.url === first.url && r.method === first.method);
+  return at < 0 ? [] : sent.slice(at);
+}
+
 async function assertSameCapture(expect) {
-  const ambient = await capture('ambient');
-  const explicit = await capture('explicit');
+  const ambient = await ambientCapture();
+  const engine = await commandLineCapture(ambient.sent[0]);
   assert.ok(ambient.sent.length > 0, 'the capture read the environment');
-  assert.ok(ambient.sent.every((r) => r.method === 'GET'), 'a capture only reads');
-  assert.deepEqual(explicit.sent, ambient.sent, 'the same requests, in the same order, with the same headers');
-  assert.deepEqual(explicit.result, ambient.result);
-  expect(explicit);
+  assert.ok(engine.sent.every((r) => r.method === 'GET'), 'a download only reads');
+  assert.deepEqual(sendsFrom(engine.sent, ambient.sent[0]).slice(0, ambient.sent.length), ambient.sent, 'the same requests, in the same order, with the same headers');
+  if (ambient.result.status === 'captured') {
+    assert.match(engine.emitted, /^\{"ok":true/, engine.stderr);
+    assert.deepEqual(engine.spec.app.theme, ambient.result.theme);
+  } else {
+    assert.match(engine.emitted, new RegExp(`^\\{"ok":false,"payload":\\{"ok":false,"code":"${ambient.result.code}"`), engine.stderr);
+  }
+  expect(ambient);
 }
 
 test('the app\'s theme: the same capture and the same sends on both routes', async () => {
@@ -97,7 +113,7 @@ test('the app\'s theme: the same capture and the same sends on both routes', asy
   });
 });
 
-test('a theme naming a header logo: the logo follow-up read is the explicit route\'s too', async () => {
+test('a theme naming a header logo: the logo follow-up read is the command line\'s too', async () => {
   pointThemeAtLogo(lc.org);
   await assertSameCapture(({ result, sent }) => {
     assert.equal(result.status, 'captured', JSON.stringify(result));
@@ -107,10 +123,14 @@ test('a theme naming a header logo: the logo follow-up read is the explicit rout
 
 test('the theme\'s setting definitions in two pages: both routes read the second page and capture the theme whole', async () => {
   lc.org.pageReads({ match: THEME_DEFINITIONS_READ, size: 1 });
-  await assertSameCapture(({ result, sent }) => {
-    assert.equal(result.status, 'captured', JSON.stringify(result));
-    assert.equal(sent.filter((r) => r.url.includes('$skiptoken=')).length, 1, 'the second page was read');
-  });
+  try {
+    await assertSameCapture(({ result, sent }) => {
+      assert.equal(result.status, 'captured', JSON.stringify(result));
+      assert.equal(sent.filter((r) => r.url.includes('$skiptoken=')).length, 1, 'the second page was read');
+    });
+  } finally {
+    lc.org.pageReads({});
+  }
 });
 
 test('a second page that fails: both routes refuse the capture as incomplete, after the same sends', async () => {
@@ -122,26 +142,28 @@ test('a second page that fails: both routes refuse the capture as incomplete, af
   }
 });
 
-// An error the real SDK propagates out of the capture keeps its own code on the explicit route, as on the ambient one: the
-// latch only turns a capture that would conclude into APP_THEME_READ_INCOMPLETE, never the code of a refusal
-// (theme-read-session.js, difference (b)). `answer` makes, per route, what answers the capture's first request.
+// An error the real SDK propagates out of the capture keeps its own code on the command line, as on the ambient route: the theme
+// port only turns a capture that would conclude into APP_THEME_READ_INCOMPLETE, never the code of a refusal. `answer` makes, per
+// route, what answers the capture's first request.
 test('the real SDK\'s own errors: a 412 on the first app lookup, and a rejection that is not an Error, keep their codes on both routes', async () => {
   const firstOnly = (respond) => () => { let done = false; return (req) => (done ? undefined : (done = true, respond(req))); };
   const cases = [
-    ['a 412 on the first app lookup', firstOnly(() => Promise.resolve({ statusCode: 412, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80060882', message: 'The version of the existing record does not match.' } }) })), 'VERSION_CONFLICT', 1],
+    ['a 412 on the first app lookup', firstOnly(() => Promise.resolve({ statusCode: 412, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80060882', message: 'The version of the existing record does not match.' } }) })), 'VERSION_CONFLICT'],
     ['a socket rejection with a string', firstOnly(() => Promise.reject('cancelled')), 'CONNECTION_ERROR'],
   ];
-  for (const [name, answer, code, sends] of cases) {
-    const ambient = await capture('ambient', answer);
-    const explicit = await capture('explicit', answer);
+  const plain = await ambientCapture();
+  // The capture's first request is sent once in the whole download, so what answers it answers the capture's own request.
+  const whole = await commandLineCapture(plain.sent[0]);
+  assert.equal(whole.sent.filter((r) => r.url === plain.sent[0].url).length, 1, 'the capture\'s first request is the download\'s only one of its kind');
+  for (const [name, answer, code] of cases) {
+    const ambient = await ambientCapture(answer);
+    const engine = await commandLineCapture(plain.sent[0], answer);
     assert.deepEqual(ambient.result, { status: 'refused', code }, name);
-    assert.deepEqual(explicit.result, ambient.result, name);
-    assert.deepEqual(explicit.sent, ambient.sent, `${name}: the same sends`);
-    assert.ok(ambient.sent.every((r) => r.method === 'GET'), `${name}: a capture only reads`);
-    if (sends) assert.equal(ambient.sent.length, sends, `${name}: one GET`);
+    assert.match(engine.emitted, new RegExp(`^\\{"ok":false,"payload":\\{"ok":false,"code":"${code}"`), `${name}: ${engine.stderr}`);
+    assert.ok(engine.sent.every((r) => r.method === 'GET'), `${name}: a download only reads`);
+    assert.deepEqual(engine.files, {}, `${name}: a strict download that cannot capture the theme writes nothing`);
   }
 });
-
 // A theme read scope settles in the turns it always has: work beside it (another read, a marker) keeps its order.
 test('a theme read scope that succeeds and one that fails settle in their usual turns beside other work', async () => {
   const session = openDownloadThemeReads({ request() { throw new Error('no request is sent'); } }, (more) => createAzHttpClient(lc.org.origin, { ...more, getToken: () => 'unused' }));
@@ -246,8 +268,8 @@ function filesOf(dir) {
   }
   return out;
 }
-async function cli(history, allowLossy) {
-  const { sent, transport } = cliTransport(history);
+async function cli(history, allowLossy, made = cliTransport(history)) {
+  const { sent, transport } = made;
   const outDir = makeTempDir('download-theme-cli-');
   const stderr = [];
   let emitted = null;

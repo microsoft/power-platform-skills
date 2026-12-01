@@ -257,4 +257,23 @@ function createSendHooks(host) {
 const dispatching = (effectSend) => (effectSend ? joinMarks([() => effectSend.dispatching()]) : null);
 const answered = (effectSend, res) => (effectSend ? joinMarks([() => effectSend.answered(res)]) : null);
 
-module.exports = { createSendHooks, composeAdmission, dispatching, answered };
+// A request is refused unsent when the caller names one header in two casings with two values (`If-Match: W/"1"` and `if-match: *`).
+// HTTP header names are case-insensitive (RFC 9110 section 5.1, https://www.rfc-editor.org/rfc/rfc9110#section-5.1) and the socket keeps
+// ONE value for them — Node's `setHeader` keeps the last — so that PATCH reaches the service as an unconditional write, while every
+// check that reads the first spelling (http-client.js's conditional test, a workflow effect's precondition) saw the guarded one. Spellings
+// that agree leave as they were given (the ambient route sends the caller's headers as given; an admission already folds them into
+// one key). The headers the client sets itself are not judged: a caller's own `accept` or `content-type` replaces the default, as before.
+// http-client.js calls it on each attempt's built headers object: that object is read, never the caller's again, so a caller's header getter runs no more often than it did.
+const CLIENT_HEADERS = new Set(['authorization', 'accept', 'odata-maxversion', 'odata-version', 'content-type', 'content-length']);
+function refuseDisagreeingSpellings(headers) {
+  const seen = new Map();
+  for (const name of Object.keys(headers)) {
+    const key = name.toLowerCase();
+    if (CLIENT_HEADERS.has(key)) continue;
+    const value = JSON.stringify(headers[name]);
+    if (seen.has(key) && seen.get(key) !== value) throw Object.assign(new Error(`a request was not sent: it names the header ${name} more than once, in different casings with different values, and only one of them would leave`), { code: 'header-repeated' });
+    seen.set(key, value);
+  }
+}
+
+module.exports = { createSendHooks, composeAdmission, dispatching, answered, refuseDisagreeingSpellings };

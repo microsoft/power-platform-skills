@@ -205,8 +205,20 @@ const sdkWithoutBatchedPublish = {
   createMakerSdk: (...args) => new Proxy(bundledSdk.createMakerSdk(...args), { get: (sdk, key, receiver) => (HIDDEN.has(key) ? undefined : Reflect.get(sdk, key, receiver)) }),
 };
 
+// The entry's managed fence with `then()` run once, right after the entry's own first read of the store and before the teardown takes
+// the app's build lease: what a build of this app that records a hold and lets its lease go in that window leaves behind.
+function afterFirstFenceRead(then) {
+  const real = require('../lib/managed-standalone-fence.js');
+  let first = true;
+  return { './lib/managed-standalone-fence.js': { ...real, openStandaloneManagedFence: (...args) => {
+    const fence = real.openStandaloneManagedFence(...args);
+    if (first) { first = false; then(); }
+    return fence;
+  } } };
+}
+
 // Runs the teardown command line and measures it: what it printed, every request and write it sent, and the stores it touched.
-async function teardown(env, { sdk } = {}) {
+async function teardown(env, { sdk, requires = {} } = {}) {
   const from = env.org.requests.length;
   let sent = 0;
   const request = (req) => { sent += 1; return env.org.request(req); };
@@ -218,7 +230,7 @@ async function teardown(env, { sdk } = {}) {
     measured = await probe.measure(() => runEntry('teardown-model-app.js', {
       argv: ['--env', env.org.origin, '--spec', `@${env.specPath}`, '--apply', '--allow-destructive'],
       request,
-      requires: { ...(sdk ? { './lib/maker-sdk.js': sdk } : {}), ...engine.requires },
+      requires: { ...(sdk ? { './lib/maker-sdk.js': sdk } : {}), ...requires, ...engine.requires },
       enter: engine.enter,
     }));
   } finally {
@@ -343,6 +355,26 @@ describe('teardown command line over managed publication debt (engine route)', (
     assert.equal(fs.readFileSync(file, 'utf8'), '{not json');
   });
 
+  test('a hold a build records after the entry read the store, before the teardown takes the lease: its table\'s publish is withheld', async () => {
+    const env = await built();
+    const run = await teardown(env, { requires: afterFirstFenceRead(() => env.debt('contoso_task', { id: '11111111-2222-4333-8444-000000000001' })) });
+    assertCompleted(env, run, [withheld('contoso_task', HELD)]);
+    assert.deepEqual(run.wire, bundledWrites('contoso_note'));
+    assertGated(run);
+    assertTornDown(env, run);
+  });
+
+  test('a store that becomes unreadable after the entry read it: every reset publish is withheld under the lease', async () => {
+    const env = await built();
+    const run = await teardown(env, { requires: afterFirstFenceRead(() => {
+      env.debt('contoso_task', { id: '11111111-2222-4333-8444-000000000001' });
+      fs.writeFileSync(storeFile(env.harness), '{not json');
+    }) });
+    assertCompleted(env, run, [withheld('contoso_task', UNREADABLE), withheld('contoso_note', UNREADABLE)]);
+    assert.deepEqual(run.wire, bundledWrites());
+    assertTornDown(env, run);
+  });
+
   test('under debt, the conditional resets and the $batch pass the gate exactly as without it', async () => {
     const env = await built();
     env.debt('contoso_task', { id: '11111111-2222-4333-8444-000000000001' });
@@ -377,6 +409,17 @@ describe('teardown command line with an SDK that has no batched publish: the wri
     assert.deepEqual(touched(run.stores), []);
     assertTornDown(env, run);
     assert.equal(fs.readFileSync(file, 'utf8'), '{not json');
+  });
+
+  test('a store that becomes unreadable after the entry read it: the bound barrier widens, and each child\'s inline publish is withheld', async () => {
+    const env = await built();
+    const run = await teardown(env, { sdk: sdkWithoutBatchedPublish, requires: afterFirstFenceRead(() => {
+      env.debt('contoso_task', { id: '11111111-2222-4333-8444-000000000001' });
+      fs.writeFileSync(storeFile(env.harness), '{not json');
+    }) });
+    assertCompleted(env, run, []);
+    assert.deepEqual(run.wire, perTableWrites());
+    assertTornDown(env, run);
   });
 
   test('no debt (control): each child\'s publish is sent as its resets are saved', async () => {

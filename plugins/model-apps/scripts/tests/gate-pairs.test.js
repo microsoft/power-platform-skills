@@ -649,14 +649,15 @@ async function duplicateHeaders(mode) {
   }
   return { outcomes };
 }
-test('gate pairs, configuration: a conditional header named twice — strengthened: agreeing, it leaves as one key; disagreeing, it is refused unsent (ambient: both keys leave)', async () => {
+// On the ambient route agreeing spellings still leave as given; disagreeing ones are refused there too (http-client.js
+// refuseDisagreeingSpellings): the socket would send only one of them, so key order, not the caller, would pick the precondition.
+test('gate pairs, configuration: a conditional header named twice — strengthened: agreeing, it leaves as one key (ambient: as given); disagreeing, it is refused unsent on both routes', async () => {
   const p = await G.pair(duplicateHeaders);
   assert.deepEqual(p.lookups, []);
   const ifMatch = (line) => JSON.parse(line.split(' ').slice(3).join(' ')).headers.filter(([k]) => k === 'if-match');
-  assert.deepEqual(p.ambient.outcomes, ['status 503', 'status 503']);
+  assert.deepEqual(p.ambient.outcomes, ['status 503', 'error a request was not sent: it names the header if-match more than once, in different casings with different values, and only one of them would leave']);
   assert.deepEqual(handoffs(p.ambient.trace).map(ifMatch), [
     [['if-match', { text: '"v1"' }], ['if-match', { text: '"v1"' }]],
-    [['if-match', { text: '"v1"' }], ['if-match', { text: '"v2"' }]],
   ]);
   assert.deepEqual(p.explicit.outcomes, ['status 503', 'error a request was not sent: its if-match is named more than once, with different values (If-Match, if-match)']);
   assert.deepEqual(handoffs(p.explicit.trace).map(ifMatch), [[['if-match', { text: '"v1"' }]]]);

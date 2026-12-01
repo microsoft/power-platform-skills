@@ -28,6 +28,7 @@ const { createEngineEntry } = require('../lib/sdk-build.js');
 const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
 
 const wire = [];
+const bearers = [];
 const sessions = [];
 const stage = { bases: null, probe: null };
 let socket;
@@ -39,6 +40,7 @@ const originals = {
 before(() => {
   socket = inMemoryHttps(async (req) => {
     wire.push(`${req.method} ${req.url}`);
+    bearers.push(Object.entries(req.headers).filter(([name]) => name.toLowerCase() === 'authorization').map(([, value]) => value)[0]);
     return { statusCode: 200, headers: { 'content-type': 'application/json' }, body: '{"UserId":"00000000-0000-0000-0000-000000000001"}' };
   });
   nodeTransport.processSocket = () => Object.freeze({ agents: Object.freeze({ https: socket.agent }) });
@@ -72,7 +74,7 @@ after(() => {
   socket.close();
 });
 
-beforeEach(() => { wire.length = 0; sessions.length = 0; stage.bases = null; stage.probe = null; });
+beforeEach(() => { wire.length = 0; bearers.length = 0; sessions.length = 0; stage.bases = null; stage.probe = null; });
 
 const { planBuildHost, PLAN_READ_ONLY } = require('../host/build-plan-host.js');
 
@@ -191,4 +193,19 @@ describe('a failure while making the plan closes its session (e)', () => {
     await assert.rejects(sessions[0].session.client.get(READ));
     assert.deepEqual(wire, []);
   });
+});
+
+test('a plan handed a token source signs with it, not with the process memo: a batch plan carries its own account (f)', async () => {
+  const asked = [];
+  const built = await makePlan({ getToken: (origin, options) => { asked.push(origin); return 'run-token'; } });
+  try {
+    await clientOf(built).get(READ);
+    assert.deepEqual(bearers, ['Bearer run-token']);
+    assert.ok(asked.length >= 1 && asked.every((o) => o === ENV), JSON.stringify(asked));
+  } finally { built.made.cleanup(); }
+  const standalone = await makePlan();
+  try {
+    await clientOf(standalone).get(READ);
+    assert.deepEqual(bearers, ['Bearer run-token', 'Bearer plan-host-test-token'], 'without one, the standalone command keeps the process memo');
+  } finally { standalone.made.cleanup(); }
 });

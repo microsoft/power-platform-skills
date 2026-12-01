@@ -5,7 +5,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createRowTableServer } = require('./helpers/row-table-server.js');
-const { fakeManaged, fakePublication, fakeCreates, passThroughCreates, buildPublicationQueues } = require('./helpers/feature-ports.js');
+const { fakeManaged, fakePublication, fakeCreates, passThroughCreates, buildPublicationQueues, unknownPushSdk } = require('./helpers/feature-ports.js');
 const { settledPublications } = require('../../engine/contract/declared-reconcile.js');
 const {
   isDeclaredView,
@@ -310,6 +310,26 @@ test('a view create is refused without the port and while an earlier create is p
     assert.equal(srv.writes.length, 0);
     assert.deepEqual(result.saved, []);
   }
+});
+// A push an SDK with typed outcomes leaves unknown says what its facts proved (push-facts.js writeReceiptOf): the unknown entry the
+// build's halt prints carries the receipt, listed and in words, on the create and on the edit. The vendored bundle has no facts.
+test('an unknown view push carries what its facts proved — the ids written for certain, the write not known, the server\'s answer — on the create and the edit', async () => {
+  const CHILD = '22222222-0000-4000-8000-0000000000c1';
+  const created = createRowTableServer({ tables: { savedqueries: 'savedqueryid' } });
+  const ctx = { managed: fakeManaged(), creates: fakeCreates() };
+  const sdk = await created.newSdk();
+  const view = { entity: 'account', name: 'New view', reconcile: 'declared', activeOnly: false, columns: ['name'] };
+  const plan = await planViewReconcile({ view, sdk }, ctx);
+  const first = await applyViewReconcile(plan, { sdk: unknownPushSdk(sdk, { proved: [CHILD] }) }, ctx);
+  const id = ctx.creates.calls[0].ids.id;
+  assert.deepEqual(first.unknown.map((u) => [u.code, u.writeReceipt.proved.map((e) => e.targetId)]), [['view-write-unknown', [CHILD]]]);
+  assert.ok(first.unknown[0].message.endsWith(`(written for certain: ${CHILD}; not known: view ${id}; the server's answer: CONNECTION_ERROR)`), first.unknown[0].message);
+  const srv = server();
+  const edit = await srv.newSdk();
+  const editPlan = await planViewReconcile({ view: declared(), sdk: edit }, { authorizedAdoption: true, managed: fakeManaged() });
+  const second = await applyViewReconcile(editPlan, { sdk: unknownPushSdk(edit) }, { authorizedAdoption: true, managed: fakeManaged() });
+  assert.deepEqual(second.unknown.map((u) => [u.code, u.writeReceipt.unknown]), [['view-write-unknown', { type: 'view', id: VID }]]);
+  assert.ok(second.unknown[0].message.endsWith(`(nothing written for certain; not known: view ${VID}; the server's answer: CONNECTION_ERROR)`), second.unknown[0].message);
 });
 test('a created view that cannot be read back stays unknown and records no guessed baseline; the next run does not create it again', async () => {
   const srv = createRowTableServer({ tables: { savedqueries: 'savedqueryid' } });

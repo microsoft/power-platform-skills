@@ -8,12 +8,15 @@ Every stamped test file of the model-apps plugin, by area, then layer, then kind
 engine route with the old build route, or still drive the old route through its test seam, and retire when that seam is
 ported.
 
-408 stamped files; 488 older files carry no stamp yet.
+`node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
+while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
+
+410 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 2 | 0 | 26 | 1 | 0 | 29 |
-| build | 75 | 4 | 9 | 10 | 15 | 113 |
+| build | 76 | 4 | 9 | 10 | 15 | 114 |
 | cli | 2 | 7 | 1 | 0 | 0 | 10 |
 | download | 18 | 6 | 0 | 0 | 3 | 27 |
 | engine-core | 29 | 8 | 3 | 1 | 7 | 48 |
@@ -21,7 +24,7 @@ ported.
 | gates | 14 | 0 | 1 | 1 | 9 | 25 |
 | genpage | 4 | 0 | 0 | 0 | 0 | 4 |
 | hosts | 42 | 2 | 5 | 3 | 12 | 64 |
-| support | 18 | 3 | 2 | 0 | 2 | 25 |
+| support | 19 | 3 | 2 | 0 | 2 | 26 |
 | teardown | 16 | 3 | 4 | 2 | 4 | 29 |
 
 ## By area
@@ -86,6 +89,7 @@ ported.
     - `scripts/tests/create-rate-limit-answer.test.js`
     - `scripts/tests/create-request-body.test.js`
     - `scripts/tests/default-view-hold-durable.test.js`
+    - `scripts/tests/engine-answer.test.js`
     - `scripts/tests/final-outcome-veto.test.js`
     - `scripts/tests/old-workspaces.test.js`
     - `scripts/tests/sdk-build-entry.test.js`
@@ -465,6 +469,7 @@ ported.
 - entry
   - behaviour
     - `scripts/tests/run-tests-arguments.test.js`
+    - `scripts/tests/run-tests-select.test.js`
 - recorded
   - golden
     - `engine/tests/contract-punycode-label.test.js`

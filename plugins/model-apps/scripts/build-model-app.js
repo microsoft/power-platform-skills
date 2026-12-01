@@ -2153,7 +2153,7 @@ async function runBuildCommand(input) {
   // `throttle`) and the build's own retry loop (`deps.throttle`). A wait of more than a few seconds is announced on stderr — stdout carries the JSON result.
   const throttle = makeThrottleBudget({ warn: (m) => process.stderr.write(`⚠ ${m}\n`) });
   const engineIn = boot ? engineInput({ env, spec, workspaceDir, authoringLanguageCode, throttle, opts, seal: engineEntry.seal, gates: gatePredicates({ spec, env, workspaceDir, opts }), bootstrap: boot.bootstrap }) : null;
-  const built = engineIn ? await host.make(engineIn) : engineEntry ? await host.make({ route: 'plan', env, spec, workspaceDir, authoringLanguageCode, throttle, previewPush: opts.previewPush === true, seal: engineEntry.seal, run: engineEntry.run }) : await host.make({
+  const built = engineIn ? await host.make(engineIn) : engineEntry ? await host.make({ route: 'plan', env, spec, workspaceDir, authoringLanguageCode, throttle, previewPush: opts.previewPush === true, seal: engineEntry.seal, run: engineEntry.run, ...(input.getToken ? { getToken: input.getToken } : {}) }) : await host.make({
     env, spec, workspaceDir, authoringLanguageCode, throttle, persistent: opts.apply, previewPush: opts.previewPush === true && !opts.apply,
     captured: seamEdges({ transport, spec, env, workspaceDir, opts }) });
   // From here a host construction (for an apply, a root) is made: whatever throws below, the journal's open included, reaches `net`,

@@ -12,13 +12,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { appFolder } = require('./helpers/build-command-harness.js');
 const entry = require('./helpers/engine-entry-route.js');
+const { useOldRouteSeam } = require('./helpers/old-route-seam.js');
+useOldRouteSeam('its today runs (todayRun) are the old host side of its comparisons with the engine route; they go with the seam');
 const { makeOrg, spec: orgSpec } = require('./helpers/route-oracle-org.js');
 const realSdkBuild = require('../lib/sdk-build.js');
 const realEngineDeps = require('../host/engine-build-deps.js');
 const { entriesOver } = require('../lib/sdk-build-entry.js');
 const { makeRunner, provisionDataModel } = require('../lib/entity-provision.js');
-const { useOldRouteSeam } = require('./helpers/old-route-seam.js');
-useOldRouteSeam('on the engine host its first failure is: a final halt publishes the view an earlier attempt saved and no publish phase published');
 
 const TRANSIENT = 'CustomizationLockException: try again later';
 const TABLE = 'contoso_project';

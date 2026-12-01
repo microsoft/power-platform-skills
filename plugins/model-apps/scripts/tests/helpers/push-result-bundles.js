@@ -74,6 +74,11 @@ function headerOf(sent, name) {
   const key = Object.keys(sent.headers || {}).find((k) => k.toLowerCase() === name.toLowerCase());
   return key === undefined ? undefined : sent.headers[key];
 }
+// EVERY value a request carried for a header name, in any casing. A socket library keeps one of several casings of a name (Node's keeps the
+// last), so a check that reads only the first (headerOf) can pass for a request whose wire value is another one.
+function headersOf(sent, name) {
+  return Object.keys(sent.headers || {}).filter((k) => k.toLowerCase() === name.toLowerCase()).map((k) => sent.headers[k]);
+}
 
 // The workspace store of a bundle, with a fault that can be armed: while armed, every call of the store member `fault.on`
 // (`writeTextAtomic`, failing as a full disk does, or `readText`, as a failing disk does) whose key `fault.only` matches —
@@ -125,4 +130,4 @@ async function settled(promise) {
   try { return { value: await promise }; } catch (error) { return { error }; }
 }
 
-module.exports = { ORIGIN, TRIAL_ENV, today, trial, skipWithoutTrial, scriptedOrg, headerOf, sdkOver, settled, json, dataverseError, LOST };
+module.exports = { ORIGIN, TRIAL_ENV, today, trial, skipWithoutTrial, scriptedOrg, headerOf, headersOf, sdkOver, settled, json, dataverseError, LOST };

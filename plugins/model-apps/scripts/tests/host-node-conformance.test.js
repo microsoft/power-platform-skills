@@ -273,7 +273,13 @@ test('node http: a status outside the answer limits was read, so it is no-answer
 
 // ---- http: what is dispatched, judged by the socket (TLS) -----------------------------------------------------------------------
 const bytes = (text) => new Uint8Array(Buffer.from(text, 'utf8'));
-const within = (promise, ms, what) => Promise.race([promise, wait(ms).then(() => { throw new Error(`${what}: still pending after ${ms} ms`); })]);
+// The watchdog is cleared once the send settles: a pending timer holds the test process open for its whole bound (15 s for the 101 case)
+// after a test that already passed.
+const within = (promise, ms, what) => {
+  let timer;
+  const watchdog = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${what}: still pending after ${ms} ms`)), ms); });
+  return Promise.race([promise, watchdog]).finally(() => clearTimeout(timer));
+};
 
 // A loopback HTTPS server that records each request it read completely (method, path, body) and lets a case hold a reply.
 async function tlsServer(certificate, { onRequest }) {

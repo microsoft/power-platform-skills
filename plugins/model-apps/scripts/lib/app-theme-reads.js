@@ -11,8 +11,8 @@
 // every returned row is placed against what the read asked for, or the read fails with APP_THEME_READ_INCOMPLETE and the
 // operation's outcome is unknown. Nothing is guessed, and a row is never dropped to make an answer fit.
 //
-// Callers. The build and verify; the download captures a theme through the explicit route instead (lib/download-theme-reads.js,
-// the gate run's `themeRead` facet over the same rules), and no caller may be added here (tests/ambient-theme-scope-users.test.js).
+// Callers. The build and verify; the download captures a theme through the explicit route instead (the read session's
+// theme reads port, engine/gates/session-root.js, the gate run's `themeRead` facet over the same rules), and no caller may be added here (tests/ambient-theme-scope-users.test.js).
 //
 // Runs. A theme run's setting-key proof is shared by object identity of the client it is keyed on. The ambient route keys it on
 // `sdk.dataverse`, so only wrappers of ONE SDK share it (two SDKs made over one HTTP client have different `.dataverse` objects).

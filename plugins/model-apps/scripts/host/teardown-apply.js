@@ -14,7 +14,7 @@
 //                byte limit and its reading, so the client waits, re-sends and words its failures as the older one did;
 //   the barrier  the persisted holds' barrier the managed fence opened (lib/managed-standalone-fence.js), or — when the app's
 //                managed binding store could not be read — a barrier that withholds every table and dashboard
-//                (lib/publication-barrier.js `createWithholdAllBarrier`): a teardown that cannot read its holds cannot show
+//                (lib/managed-standalone-fence.js `createUnreadableStoreBarrier`): a teardown that cannot read its holds cannot show
 //                that any table's saved layer is safe to put live. The older route sent such a publish with no gate at all.
 //                The entry hands in exactly one of the two outcomes of that read, each an own property read once: a barrier
 //                on the prototype, or both at once, is refused — an inherited barrier must never stand in for a failed read.
@@ -31,14 +31,12 @@ const { createNodeCancel } = require('./node/cancel.js');
 const { createNodeUrl } = require('./node/url.js');
 const { UNREACHABLE_DEADLINE_MS } = require('./node/http.js');
 const { createTeardownRoot } = require('../../engine/gates/teardown-root.js');
-const { createWithholdAllBarrier } = require('../lib/publication-barrier.js');
+const { createUnreadableStoreBarrier } = require('../lib/managed-standalone-fence.js');
 const { dataverseOrigin, getAuthToken, tokenFailureKind } = require('../lib/dataverse-auth.js');
 
 // The 'engine' credential shape needs a tokens port; this one answers no token, because the write root's run signs each send with
 // the Dataverse source below (write-root.js `sources`) and never asks the port's.
 const UNSIGNED = Object.freeze({ identity: () => null, read: () => ({ token: null }) });
-
-const WITHHOLD_ALL_LABEL = 'the app\'s managed binding store could not be read';
 
 /**
  * The barrier a teardown's apply sends behind on the engine route.
@@ -50,7 +48,7 @@ function teardownBarrier(managed) {
   const read = own('publicationBarrier');
   const failed = own('managedFenceError');
   if (read === failed) throw new TypeError('teardown: the managed debt is read as exactly one of a barrier or the failure to read it');
-  if (failed) return createWithholdAllBarrier(WITHHOLD_ALL_LABEL);
+  if (failed) return createUnreadableStoreBarrier();
   const barrier = managed.publicationBarrier;
   if (barrier === null || typeof barrier !== 'object') throw new TypeError('teardown: the managed fence answered no barrier');
   return barrier;

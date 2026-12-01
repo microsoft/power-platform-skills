@@ -44,6 +44,22 @@ test('merges per-call headers (solution + If-Match) and keeps caller Content-Typ
   assert.strictEqual(calls[0].headers['If-Match'], 'W/"7"');
 });
 
+// HTTP header names are case-insensitive, and the socket keeps ONE value for a name a request carries in two casings (Node's keeps the
+// last): a PATCH handed `If-Match: W/"1"` and `if-match: *` reaches the service as an unconditional write. So a request that names
+// one header twice with two values is refused before anything is sent, instead of letting key order pick its precondition.
+test('a request that names one header twice, in two casings with two values, is refused unsent; one casing of each is sent as it came', async () => {
+  for (const headers of [{ 'If-Match': 'W/"1"', 'if-match': '*' }, { 'If-None-Match': '*', 'IF-NONE-MATCH': 'W/"2"' }, { 'MSCRM.SolutionUniqueName': 'A', 'mscrm.solutionuniquename': 'B' }]) {
+    const { request, calls } = fakeTransport({ statusCode: 204, headers: {}, body: '' });
+    const http = createAzHttpClient('https://org.crm.dynamics.com', { getToken: () => 'TOK', request });
+    await assert.rejects(http.patch('https://org.crm.dynamics.com/x', { a: 1 }, { headers }), /names the header .+ more than once/, JSON.stringify(headers));
+    assert.strictEqual(calls.length, 0, `${JSON.stringify(headers)}: nothing sent`);
+  }
+  const { request, calls } = fakeTransport({ statusCode: 204, headers: {}, body: '' });
+  const http = createAzHttpClient('https://org.crm.dynamics.com', { getToken: () => 'TOK', request });
+  await http.patch('https://org.crm.dynamics.com/x', { a: 1 }, { headers: { 'if-match': 'W/"1"', 'mscrm.solutionuniquename': 'A' } });
+  assert.deepStrictEqual(Object.keys(calls[0].headers).filter((k) => /^if-match$/i.test(k)).map((k) => calls[0].headers[k]), ['W/"1"']);
+});
+
 // A file's CONTENT (`…/filecontent/$value`) is bytes — a generative page's rows, an image — and the SDK takes it as bytes. Parsed as JSON, a page's
 // `config.json` came back as an object and the SDK refused every page read (GENPAGE_CONTENT_UNREADABLE, measured live); decoded as text, bytes that are not
 // UTF-8 would be corrupted. Any other read is parsed as before.
@@ -2139,6 +2155,17 @@ test('a bulk create (CreateMultiple) that may have been applied is sent once —
       await http.post(url, { Targets: [{ contoso_name: 'A' }] }).then(() => {}, () => {});
       assert.strictEqual(calls.length, 1, `${url} ${what}: one insert`);
     }
+    // A condition header changes nothing of that: the action still carries no id a replay could be told apart by, so a gateway
+    // timeout or a reset in front of it is never replayed, with an If-Match or an If-None-Match of any value.
+    for (const headers of [{ 'If-Match': '*' }, { 'If-None-Match': '*' }, { 'if-match': 'W/"1"' }]) {
+      assert.strictEqual(isBulkCreate('POST', new URL(url).pathname, Object.keys(headers)), true, `${url} ${JSON.stringify(headers)}`);
+      for (const [what, failure] of [['a gateway timeout', { statusCode: 504, headers: {}, body: '' }], ['a reset before any answer', { error: 'socket hang up', code: 'ECONNRESET' }]]) {
+        const { request, calls } = fakeTransport(() => (calls.length <= 1 ? failure : { statusCode: 200, headers: {}, body: '{"Ids":["x"]}' }));
+        const http = createAzHttpClient(ORG, { getToken: () => 'TOK', request, sleep: async () => {} });
+        await http.post(url, { Targets: [{ contoso_name: 'A' }] }, { headers }).then(() => {}, () => {});
+        assert.strictEqual(calls.length, 1, `${url} ${JSON.stringify(headers)} ${what}: one insert`);
+      }
+    }
     for (const [what, refusal] of [['a 401', { statusCode: 401, headers: {}, body: '' }], ['the service protection 429', PROTECTION]]) {
       const { request, calls } = fakeTransport(() => (calls.length <= 1 ? refusal : { statusCode: 200, headers: {}, body: '{"Ids":["x"]}' }));
       const http = createAzHttpClient(ORG, { getToken: () => 'TOK', request, sleep: async () => {} });
@@ -2150,9 +2177,9 @@ test('a bulk create (CreateMultiple) that may have been applied is sent once —
     assert.strictEqual((await http.post(url, { Targets: [{ contoso_name: 'A' }] })).status, 500, `${url} a deadlock victim: handed back as it came`);
     assert.strictEqual(calls.length, 1, `${url} a deadlock victim: one insert`);
   }
-  // Not a bulk create: another action, the action of a keyed row, a conditional POST, a create off the API root.
+  // Not a bulk create: another action, the action of a keyed row, a create off the API root, a PATCH.
   for (const [method, path, headers] of [['POST', '/api/data/v9.2/contoso_things/Microsoft.Dynamics.CRM.UpdateMultiple', []], ['POST', '/api/data/v9.2/contoso_things(00000000-0000-0000-0000-000000000001)/Microsoft.Dynamics.CRM.CreateMultiple', []],
-    ['POST', '/api/data/v9.2/contoso_things/Microsoft.Dynamics.CRM.CreateMultiple', ['If-Match']], ['POST', '/contoso/api/data/v9.2/contoso_things/CreateMultiple', []], ['PATCH', '/api/data/v9.2/contoso_things/CreateMultiple', []]]) {
+    ['POST', '/contoso/api/data/v9.2/contoso_things/CreateMultiple', []], ['PATCH', '/api/data/v9.2/contoso_things/CreateMultiple', []]]) {
     assert.strictEqual(isBulkCreate(method, path, headers), false, `${method} ${path} ${headers}`);
   }
 });

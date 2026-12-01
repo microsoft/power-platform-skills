@@ -18,7 +18,7 @@ const { PROJECT } = require('./helpers/engine-entry-route.js');
 const org = require('./helpers/route-oracle-org.js');
 const { inProcess } = require('./helpers/ordinary-view-processes.js');
 const { useOldRouteSeam } = require('./helpers/old-route-seam.js');
-useOldRouteSeam('on the engine host its first failure is: a proved view deleted after its rerun is created afresh by the next build, once, on either route');
+useOldRouteSeam('its today runs are the old host side of a comparison with the engine route (helpers/ordinary-view-process.js runs them on the seam); they go with the seam');
 
 const NAME = 'Open Projects';
 const SPEC = () => org.spec({ entities: [PROJECT], views: [{ entity: 'contoso_project', name: NAME, columns: ['contoso_name', 'contoso_status'] }] });
