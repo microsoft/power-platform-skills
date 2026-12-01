@@ -20,7 +20,7 @@ test('push outcomes: every failed push, partial push, lost create and record sco
 
 test('push outcomes: the engine half parses no URL itself — the readers of a lost create are refused without a url port and read through the one given', () => {
   const engine = require('../../engine/managed/push-outcome.js');
-  for (const ports of [undefined, {}, { url: {} }, { url: { parse: 'x' } }]) {
+  for (const ports of [undefined, null, {}, { url: {} }, { url: { parse: 'x' } }]) {
     assert.throws(() => engine.createPushOutcomeReaders(ports), { name: 'TypeError', code: 'PORT_MISSING' });
   }
   // A lost view create's own POST (the first such input the vectors hold): Node's parse finds it is the create's own, so the build

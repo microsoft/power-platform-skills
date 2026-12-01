@@ -66,7 +66,7 @@ test('creates port: a malformed request is refused before the create runs', asyn
 
 test('creates port: the engine half takes no id source of its own — without one it is refused by name before any create', async () => {
   const engine = require('../../engine/managed/creates-passthrough.js');
-  for (const ports of [undefined, {}, { newId: undefined }, { newId: 'x' }]) {
+  for (const ports of [undefined, null, {}, { newId: undefined }, { newId: 'x' }]) {
     assert.throws(() => engine.createPassthroughCreates(ports), { name: 'TypeError', code: 'PORT_MISSING', ports: ['newId'] });
   }
   // The Node binding supplies Node's entropy when the caller does not, and hands the engine's helpers through unchanged.

@@ -285,9 +285,10 @@ const viewUnconfirmed = (name, id, reason, cause) => new BuildHalt(`The build co
 // the URL the SDK reports, as WHATWG parses it (the path after dot segments and backslashes are resolved, the search as serialized),
 // so a host's parse must be the URL Standard's (engine/support/url-facts.corpus.json). The port is handed a string: a value that is
 // not one is converted here as `new URL` converted it (undefined reads as 'undefined'), and a conversion or parse that throws reads
-// as no URL, as `new URL` throwing did.
-function createPushOutcomeReaders({ url } = {}) {
-  requirePorts('createPushOutcomeReaders', { url }, { url: ['parse'] });
+// as no URL, as `new URL` throwing did. The ports are checked before they are read, so none at all (undefined, null) is refused by name.
+function createPushOutcomeReaders(ports) {
+  requirePorts('createPushOutcomeReaders', ports, { url: ['parse'] });
+  const { url } = ports;
   const parse = (text) => {
     try {
       return url.parse(String(text));

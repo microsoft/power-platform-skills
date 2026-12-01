@@ -26,8 +26,10 @@ const { requirePorts } = require('../support/required-ports.js');
 
 // `newId` is the host's entropy (scripts/host/node/ports.js `entropy.uuid` in Node, through the binding scripts/lib/creates-passthrough.js):
 // this module takes no id source of its own, so a host that composes it without one is refused by name (PORT_MISSING) before any create.
-function createPassthroughCreates({ newId } = {}) {
-  requirePorts('createPassthroughCreates', { newId }, { newId: null });
+// The ports are checked before they are read, so a caller that hands in none (undefined, null) is refused by name as well.
+function createPassthroughCreates(ports) {
+  requirePorts('createPassthroughCreates', ports, { newId: null });
+  const { newId } = ports;
   return {
     async run(request, execute) {
       const { kind, key, childKeys = [] } = request || {};
