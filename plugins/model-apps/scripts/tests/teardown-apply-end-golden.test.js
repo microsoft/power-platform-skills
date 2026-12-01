@@ -18,3 +18,16 @@ test('teardown apply end vectors match the golden (Node)', async () => {
   if (process.env.UPDATE_GOLDENS === '1') fs.writeFileSync(GOLDEN, text(vectors));
   assert.equal(text(vectors), fs.readFileSync(GOLDEN, 'utf8'));
 });
+
+// The same vectors made and judged INSIDE a hosted realm (the hosting worker's globals only), on the module's own bundled copy: nothing
+// it does reaches past what the worker offers.
+test('teardown apply end vectors match the golden (bare V8)', async () => {
+  const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
+  const { createRealmCopy } = require('../../engine/tests/helpers/realm-copy.js');
+  const hosted = createHostedRealm({ entries: { subject: 'teardown/apply-end.js' }, helpers: { vectors: 'teardown-apply-end-vectors.js' } });
+  const copy = createRealmCopy({ realm: hosted.realm });
+  const run = copy.toHost(hosted.helpers.vectors.applyEndVectors);
+  const vectors = await run(copy.toHost(hosted.engine.subject));
+  assert.equal(text(vectors), fs.readFileSync(GOLDEN, 'utf8'));
+  assert.deepEqual(hosted.trespass(), [], 'the module reached for nothing the hosting worker lacks');
+});

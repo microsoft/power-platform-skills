@@ -6,7 +6,7 @@
 // Guarded regions — where an effectful call may stand:
 //   - the argument list of `guard.effect(…)`;
 //   - the `KIND_HANDLERS = { … }` table and the `GUARDED_HANDLERS = { … }` table (the handlers a guarded SDK's run uses in their place,
-//     made by lib/sdk-teardown-guarded.js, through `teardownHandlers` into the run guard): their resolvers and deleters are called only as `handler.resolve(…)`, `handler.del(…)` and
+//     made by engine/teardown/guarded.js, through `teardownHandlers` into the run guard): their resolvers and deleters are called only as `handler.resolve(…)`, `handler.del(…)` and
 //     `handler.confirmAbsent(…)`, and each such call is itself a site below, so it must stand inside `guard.effect(…)`;
 //   - the body of a CONTAINED top-level function: one this module does not export and that is named only inside guarded regions
 //     (a greatest fixpoint — a helper only a handler or another contained helper calls is contained too).

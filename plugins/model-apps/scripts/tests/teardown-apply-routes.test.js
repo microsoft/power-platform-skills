@@ -676,7 +676,7 @@ describe('the engine route keeps the run\'s first failure, and ends the run insi
       return { own: async (work) => { ran.push(await root.own(work)); throw new Error('planted: the owner rejected after the work'); } };
     };
     const end = { ...realEnd, applyOnEngine: (a, parts) => realEnd.applyOnEngine(a, { ...parts, openTeardownApply: rejecting(parts.openTeardownApply) }) };
-    const engine = await teardownOn({ requires: { './lib/teardown-apply-end.js': end } });
+    const engine = await teardownOn({ requires: { '../engine/teardown/apply-end.js': end } });
     assert.equal(ran.length, 1, 'the real work ran once, through the real root');
     assert.equal(ran[0].failed, false, 'the work itself completed');
     assert.deepEqual([engine.exitCode, engine.stdout], [1, ''], engine.stderr);
@@ -837,7 +837,7 @@ describe('the lease\'s take-over warning is said inside the engine route\'s held
     };
     const run = await teardownOn({
       cancel,
-      requires: { './lib/maker-sdk.js': detached.module, './lib/teardown-apply-end.js': end },
+      requires: { './lib/maker-sdk.js': detached.module, '../engine/teardown/apply-end.js': end },
       // A lock whose owner is gone: the lease takes it over, and says so.
       around: (env, go) => {
         seen.dir = env.workspaceDir;

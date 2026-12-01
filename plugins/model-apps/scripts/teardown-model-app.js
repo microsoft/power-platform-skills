@@ -81,7 +81,7 @@ function cliEmit(log, opts = {}) {
   };
 }
 
-// `ending` is the engine route's end under the lease (lib/teardown-apply-end.js leaseSettlement), null for the exported
+// `ending` is the engine route's end under the lease (engine/teardown/apply-end.js leaseSettlement), null for the exported
 // teardownModelApp (a caller handing its own SDK), so a caller's `deps` are read exactly as they always were.
 function teardownModelApp(spec, opts, deps) {
   return runTeardownApp(spec, opts, deps, null);
@@ -244,7 +244,7 @@ function runOnEngine(host) {
 }
 
 // The engine route's SDK in a throwaway folder: a failed construction (it builds the filesystem adapter) removes the folder quietly,
-// so its own error is the one emitted; a made one's folder goes to `keep`, retired by the owner (lib/teardown-apply-end.js applyOnEngine).
+// so its own error is the one emitted; a made one's folder goes to `keep`, retired by the owner (engine/teardown/apply-end.js applyOnEngine).
 function sdkOver(env, client, keep) {
   const { createMakerSdk, createNodeWorkspaceStorage } = require('./lib/maker-sdk.js'), sdkTempDir = makeTempWorkspace('teardown-'), workspace = sdkWorkspace(sdkTempDir);
   let sdk;
@@ -252,7 +252,7 @@ function sdkOver(env, client, keep) {
   return keep(workspace).holdSdk(sdk);
 }
 
-// The --clear-workspace step (lib/teardown-apply-end.js), with the entry's own collaborators.
+// The --clear-workspace step (engine/teardown/apply-end.js), with the entry's own collaborators.
 const CLEAR_PARTS = Object.freeze({ snapStore, assertTeardownClear, checkWorkspaceClearable, checkPageOwnershipClearable, assertDashboardRecordsClear: require('./lib/dashboard-create-journal.js').assertDashboardRecordsClear, assertOrdinaryViewsClear: (dir) => require('./lib/ordinary-view-continuation.js').assertClear(dir) });
 
 // --apply runs on the engine route over the process socket (host/node-transport.js processSocket: Node's global https agent, so

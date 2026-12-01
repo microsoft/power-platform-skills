@@ -1080,7 +1080,7 @@ const KIND_HANDLERS = {
   },
 };
 
-// The handlers a run with a guarded SDK uses in place of the kinds above (lib/sdk-teardown-guarded.js): each kind's own handler with
+// The handlers a run with a guarded SDK uses in place of the kinds above (engine/teardown/guarded.js): each kind's own handler with
 // `guarded: true` and a delete that holds the row first; every other kind, and every kind on an SDK that is not guarded, is the handler
 // above. Which kinds are guarded is engine/teardown/run-guard.js GUARDED_KINDS (the engine's preview plans by the same list). A literal
 // table, so the effect scan (tests/helpers/teardown-effects.js) reads it as a guarded region, as KIND_HANDLERS.
