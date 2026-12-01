@@ -1,5 +1,5 @@
 {
-  "sdkCommit": "df16502d6cb818d8bb2a19a340b40f69e712cdac",
+  "sdkCommit": "176560a0dc0ffa015d4864875b48675c9af81c12",
   "codes": {
     "AMBIGUOUS_ARTIFACT": {
       "message": "More than one row matches the name; resolve the artifact by id or alternate key.",
@@ -1100,6 +1100,11 @@
     },
     "PUSH_PREPARATION_STALE": {
       "message": "The local artifact or its version changed after the push was prepared; prepare it again.",
+      "thrown": true,
+      "status": "refusal"
+    },
+    "PUSH_PREPARATION_UNGUARDED": {
+      "message": "Preparing this push must store an identity the SDK assigned, and the workspace store has no conditional write (replaceTextIf) to store it without risking a save made meanwhile.",
       "thrown": true,
       "status": "refusal"
     },

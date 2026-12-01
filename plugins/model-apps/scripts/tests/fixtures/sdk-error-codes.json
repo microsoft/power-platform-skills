@@ -230,6 +230,7 @@
   "PUBLISH_SCOPE_INCOMPLETE": "typed",
   "PUSH_NOT_ATTEMPTED": "typed",
   "PUSH_PREPARATION_STALE": "typed",
+  "PUSH_PREPARATION_UNGUARDED": "typed",
   "PUSH_PREPARATION_USED": "typed",
   "PUSH_SAVED_NOT_RECORDED": "outcome-unknown",
   "READ_FAILED": "diagnostic",

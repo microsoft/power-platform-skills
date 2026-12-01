@@ -1098,7 +1098,9 @@ interface PushPreparation {
     readonly payload: unknown;
     readonly payloadText: string;
     readonly projection?: TypedArtifact;
+    readonly kind: 'create' | 'update';
     readonly version: string | null;
+    readonly validators: string | null;
 }
 interface AuthoringSessionExtensions {
     readonly ensureAppTableComponents: (appId: string, tables: ReadonlyArray<string>) => Promise<{
@@ -1288,6 +1290,7 @@ type WorkspaceKey = readonly [
 interface WorkspaceStorage {
     readText(key: WorkspaceKey): Promise<string | null>;
     writeTextAtomic(key: WorkspaceKey, text: string): Promise<void>;
+    replaceTextIf?(key: WorkspaceKey, expected: string, text: string): Promise<boolean>;
     deleteFile(key: WorkspaceKey): Promise<void>;
     deleteByPrefix(prefix: WorkspaceKey): Promise<void>;
     ensureContainer?(prefix: WorkspaceKey): Promise<void>;
@@ -3019,6 +3022,7 @@ declare class NodeFileSystemStorage implements WorkspaceStorage {
     readText(key: WorkspaceKey): Promise<string | null>;
     writeTextAtomic(key: WorkspaceKey, text: string): Promise<void>;
     deleteFile(key: WorkspaceKey): Promise<void>;
+    replaceTextIf(key: WorkspaceKey, expected: string, text: string): Promise<boolean>;
     deleteByPrefix(prefix: WorkspaceKey): Promise<void>;
     ensureContainer(prefix: WorkspaceKey): Promise<void>;
     exists(key: WorkspaceKey): Promise<boolean>;
