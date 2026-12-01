@@ -3,12 +3,12 @@
 // and the profile create and assignment steps. Moved from lib/sdk-build.js unchanged.
 
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
-const { sampleRecordsFor } = require('../../../engine/contract/app-spec.js');
+const { sampleRecordsFor } = require('../../contract/app-spec.js');
 // The build's retry policy (retry-policy.js): every halt below is raised with what a run again may do — RETRY.NEVER, or a policy decided from the failure it wraps — and every failure the engine
 // raises itself is made by refusal() (deterministic) or serviceFailure() (the plugin's words around a failure of the service), because the build's retry reads a failure's STRUCTURE and the
 // service's words, never a message that quotes what the maker named. tests/halt-retry-policy.test.js enumerates the halts in this file and holds each to a table.
-const { securedBeforeSeed, planFieldSecurity, applyFieldSecurity, assignFieldSecurity } = require('../../../engine/features/tables/field-security.js');
-const { refusal } = require('../../../engine/transport/retry-policy.js');
+const { securedBeforeSeed, planFieldSecurity, applyFieldSecurity, assignFieldSecurity } = require('../../features/tables/field-security.js');
+const { refusal } = require('../../transport/retry-policy.js');
 
 // What the plan, the dry run and the progress call the field security work, by the name the spec gives each profile. The design asks the
 // preview to name who will actually gain access to the secured columns, or to say that no one is named: a profile with no `assignTo`
@@ -63,7 +63,7 @@ async function refuseSeedIntoUnsecuredColumns({ runner, spec, provision }) {
   });
 }
 
-// Field security profiles (lib/field-security.js), one step per declared profile, in the data-model phase after its columns are secured
+// Field security profiles (features/tables/field-security.js), one step per declared profile, in the data-model phase after its columns are secured
 // and before any sample row is written. Each step finds the profile by name and reads what the environment holds (planFieldSecurity),
 // then creates it through the create port (`creates`, lib/creates-passthrough.js: it mints the profile's id and its permissions' ids before
 // anything is sent) or finds it already as declared. A profile that exists and differs, one whose create did not confirm, or one whose

@@ -57,10 +57,10 @@ const { resolveExistingFormId } = require('../../../engine/features/forms/form-l
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
 const { NOTES_CLASS_ID, SDK_COLUMN_TYPE } = require('../../../engine/build/writer/common.js');
-const { SEED_SECURITY_STEP, deferredAssignmentsLabel, fieldSecurityAssignmentsLabel, fieldSecurityProfileLabel, profilesWithAssignments, seededSecuredTables } = require('./field-security-steps.js');
-const { artifactIdentityQuery, chartDef, existingViewLabelNote, viewLabelReaders, viewReconcileEdits } = require('./view-defs.js');
+const { SEED_SECURITY_STEP, deferredAssignmentsLabel, fieldSecurityAssignmentsLabel, fieldSecurityProfileLabel, profilesWithAssignments, seededSecuredTables } = require('../../../engine/build/writer/field-security-steps.js');
+const { artifactIdentityQuery, chartDef, existingViewLabelNote, viewLabelReaders, viewReconcileEdits } = require('../../../engine/build/writer/view-defs.js');
 const { appHasCrossPageNav } = require('./page-checks.js');
-const { roleGrantLabel } = require('./security.js');
+const { roleGrantLabel } = require('../../../engine/build/writer/security.js');
 
 // --- the ordered plan (dry-run + totals) -----------------------------------------------
 function planFor(spec, opts) {
