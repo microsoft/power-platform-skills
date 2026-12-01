@@ -1376,6 +1376,28 @@ each('a child scope naming a facet with a value of another kind keeps the outer 
   assert.notDeepEqual(plain(wire), [['POST', '/root', true]]);
 });
 
+each('a child scope naming an object of the same type that is no operation\'s facet keeps the live outer facet', async (realm) => {
+  const R = REALMS[realm]('app-theme-reads', [HTTP, SEND_HOOKS]);
+  const T = R.lib;
+  const { client, sent } = realmClient(R, [answer(200, '{"value":[]}'), answer(200, '{"value":[]}'), answer(200, '{"value":[]}')]);
+  const guard = T.guardAppThemeReads(client);
+  const sdk = T.markThemeReadGuarded(sdkOver(guard), guard);
+  const run = T.themeReadFacets(sdk, { appId: APP });
+  const parent = view(R, guard, run.facets);
+  assert.equal(await settled(parent.get(`${API}/parent`)), 'ok');
+  // Before, the plain `{}` (an object, like the facet) replaced the parent's live facet: RUN_SCOPE_FOREIGN, nothing sent.
+  assert.equal(await settled(view(R, parent, { appThemeReadScope: {} }).get(`${API}/child`)), 'ok');
+  assert.equal(await settled(parent.get(`${API}/a`, R.scope.withRequestScope({}, { appThemeReadScope: {} }))), 'ok');
+  assert.deepEqual(sent, ['GET /parent', 'GET /child', 'GET /a']);
+  // A facet another operation opened still replaces it, and is judged as its own: another guard's scope is refused unsent.
+  const stranger = T.guardAppThemeReads({ get: async () => ({}) });
+  const foreign = T.themeReadFacets(T.markThemeReadGuarded({}, stranger), { appId: APP });
+  assert.equal(await settled(view(R, parent, foreign.facets).get(`${API}/foreign`)), 'RUN_SCOPE_FOREIGN');
+  assert.deepEqual(sent, ['GET /parent', 'GET /child', 'GET /a']);
+  run.end();
+  foreign.end();
+});
+
 // P and D judge only some requests of their view (a publish; a dashboard create), at the transport's `request` wrapper, which
 // the client calls on EVERY attempt: a re-send the client scheduled inside the operation is answered there, unsent, once the
 // permit or receipt has ended — the same answer a view kept past its operation gets. Neither facet is fenced (request-scope.js
