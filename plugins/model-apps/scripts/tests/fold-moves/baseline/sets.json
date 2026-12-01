@@ -83,6 +83,9 @@
       "fs",
       "path"
     ],
+    "scripts/host/ambient-context.js": [
+      "async_hooks"
+    ],
     "scripts/host/app-read-download.js": [
       "buffer",
       "crypto",
@@ -209,9 +212,6 @@
       "fs",
       "path"
     ],
-    "scripts/lib/app-theme-reads.js": [
-      "async_hooks"
-    ],
     "scripts/lib/apply-snapshot-store.js": [
       "fs",
       "path"
@@ -237,17 +237,14 @@
     "scripts/lib/configuration-protected.js": [
       "crypto"
     ],
-    "scripts/lib/configuration-transport.js": [
-      "async_hooks"
-    ],
     "scripts/lib/creates-identity.js": [
       "crypto"
     ],
     "scripts/lib/creates-passthrough.js": [
       "crypto"
     ],
-    "scripts/lib/creates-stable-build.js": [
-      "async_hooks"
+    "scripts/lib/dashboard-create-answers.js": [
+      "crypto"
     ],
     "scripts/lib/dashboard-create-journal.js": [
       "crypto",
@@ -308,14 +305,12 @@
       "crypto"
     ],
     "scripts/lib/managed-create-transport.js": [
-      "async_hooks",
       "crypto"
     ],
     "scripts/lib/managed-epoch-hold.js": [
       "path"
     ],
     "scripts/lib/managed-feature-contract.js": [
-      "async_hooks",
       "crypto"
     ],
     "scripts/lib/managed-fragments.js": [
@@ -366,9 +361,6 @@
     "scripts/lib/promotion-plan.js": [
       "crypto",
       "zlib"
-    ],
-    "scripts/lib/publication-barrier.js": [
-      "async_hooks"
     ],
     "scripts/lib/push-preview.js": [
       "fs"
@@ -473,7 +465,6 @@
       "path"
     ],
     "scripts/lib/workflow-effect-context.js": [
-      "async_hooks",
       "crypto"
     ],
     "scripts/lib/workspace-configuration-memory.js": [
@@ -740,6 +731,9 @@
       "os",
       "vm",
       "zlib"
+    ],
+    "scripts/host/ambient-context.js": [
+      "async_hooks"
     ],
     "scripts/host/app-read-download.js": [
       "async_hooks",
@@ -1921,9 +1915,6 @@
     "scripts/lib/app-spec.js": [
       "node:fs"
     ],
-    "scripts/lib/app-theme-reads.js": [
-      "node:async_hooks"
-    ],
     "scripts/lib/apply-snapshot-store.js": [
       "node:fs",
       "process.true"
@@ -1940,12 +1931,6 @@
     "scripts/lib/configuration-create-state.js": [
       "node:fs",
       "process.true"
-    ],
-    "scripts/lib/configuration-transport.js": [
-      "node:async_hooks"
-    ],
-    "scripts/lib/creates-stable-build.js": [
-      "node:async_hooks"
     ],
     "scripts/lib/dashboard-create-journal.js": [
       "node:fs"
@@ -1984,12 +1969,6 @@
     "scripts/lib/managed-bindings.js": [
       "node:fs"
     ],
-    "scripts/lib/managed-create-transport.js": [
-      "node:async_hooks"
-    ],
-    "scripts/lib/managed-feature-contract.js": [
-      "node:async_hooks"
-    ],
     "scripts/lib/managed-fragments.js": [
       "node:fs"
     ],
@@ -2022,9 +2001,6 @@
     "scripts/lib/process-runner.js": [
       "node:fs",
       "process.true"
-    ],
-    "scripts/lib/publication-barrier.js": [
-      "node:async_hooks"
     ],
     "scripts/lib/push-preview.js": [
       "node:fs"
@@ -2102,9 +2078,6 @@
     "scripts/lib/windows-folder-acl.js": [
       "node:fs",
       "process.true"
-    ],
-    "scripts/lib/workflow-effect-context.js": [
-      "node:async_hooks"
     ],
     "scripts/lib/workspace-configuration-memory.js": [
       "node:fs"

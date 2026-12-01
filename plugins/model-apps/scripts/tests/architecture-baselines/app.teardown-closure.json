@@ -23,6 +23,7 @@
     "scripts/teardown-model-app.js"
   ],
   "constants": [
+    "scripts/host/ambient-context.js",
     "scripts/lib/managed-bindings.js",
     "scripts/lib/page-bindings.js",
     "scripts/lib/retry-policy.js",
