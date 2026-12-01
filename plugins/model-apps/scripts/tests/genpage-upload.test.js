@@ -1092,7 +1092,7 @@ test('--add-to-sitemap asks for the environment\'s base language once, before th
     assert.deepStrictEqual(only(genpage, 'placeInApp'), [APP, { pages: [{ pageId: NEW_ID, title: 'N' }], dataSources: 'account', languageCode: language }]);
     const order = genpage.calls.map((c) => c.method);
     assert.strictEqual(order.filter((method) => method === 'baseLanguage').length, 1, 'asked once');
-    // The language is read before the page is written: a create that places its page first reads the app's titles in it (lib/page-name-taken.js), and the placement is told that same answer.
+    // The language is read before the page is written: a create that places its page first reads the app's titles in it (engine/features/pages/page-name-taken.js), and the placement is told that same answer.
     assert.ok(order.indexOf('baseLanguage') < order.indexOf('create') && order.indexOf('create') < order.indexOf('placeInApp'), `the language is read, then the page written, then the placement: ${order.join(', ')}`);
   }
 });
@@ -1109,7 +1109,7 @@ test('an upload that places no page — it only pins the views of its tables —
   assert.deepStrictEqual(appless.of('baseLanguage'), []);
 });
 
-// A create that places its page reads the base language BEFORE it writes anything: the titles the page's name is checked against are read in it (lib/page-name-taken.js).
+// A create that places its page reads the base language BEFORE it writes anything: the titles the page's name is checked against are read in it (engine/features/pages/page-name-taken.js).
 // So a language that cannot be read stops the create with nothing made — it no longer leaves a page that is written and not placed. (A run that COMPLETES a
 // placement is not asked about its name, reads the language at the placement, and reports as below.)
 test('a language that cannot be read stops a create that places its page before anything is written — nothing is guessed in its place, and no page is left unplaced', async () => {

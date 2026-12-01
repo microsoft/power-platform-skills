@@ -16,7 +16,6 @@
     "scripts/host/ambient-context.js",
     "scripts/host/engine-build-deps.js",
     "scripts/lib/changed-only-flow.js",
-    "scripts/lib/command-state-read.js",
     "scripts/lib/command-state-run.js",
     "scripts/lib/managed-bindings.js",
     "scripts/lib/retry-policy.js",

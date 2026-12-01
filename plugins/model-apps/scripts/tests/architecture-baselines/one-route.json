@@ -3,6 +3,7 @@
   "groups": {
     "oldRouteNames": {},
     "construction": {
+      "engine/features/process-flows/workflow-reclaim-workspace.js createMakerSdk": 1,
       "scripts/ai-preflight.js createAzHttpClient": 1,
       "scripts/ai-preflight.js createMakerSdk": 1,
       "scripts/configuration-recovery.js createMakerSdk": 1,
@@ -18,7 +19,6 @@
       "scripts/lib/sdk-first.js createMakerSdk": 1,
       "scripts/lib/sdk-first.js createAzHttpClient": 1,
       "scripts/lib/throwaway-sdk.js createMakerSdk": 1,
-      "scripts/lib/workflow-reclaim-workspace.js createMakerSdk": 1,
       "scripts/lib/workspace-binding.js createMakerSdk": 2,
       "scripts/list-command-states.js createAzHttpClient": 1,
       "scripts/plan-app-promotion.js createAzHttpClient": 2,

@@ -45,8 +45,6 @@
       "scripts/lib/page-bindings.js <- scripts/create-connection-reference.js :: tokenLike": 1,
       "scripts/lib/page-bindings.js <- scripts/lib/configuration-create-guard.js :: PAGE_BINDINGS": 1,
       "scripts/lib/page-bindings.js <- scripts/lib/genpage-sdk.js :: mergeBindings": 1,
-      "scripts/lib/page-bindings.js <- scripts/lib/page-binding-targets.js :: PAGE_BINDINGS": 1,
-      "scripts/lib/page-bindings.js <- scripts/lib/page-binding-targets.js :: statedPageBindings": 1,
       "scripts/lib/pageref-resolver.js <- evals/model-apps/genpage/lib/navigation-contract.js :: describePageRefLocations": 1,
       "scripts/lib/pageref-resolver.js <- evals/model-apps/genpage/lib/navigation-contract.js :: extractNavTargets": 1,
       "scripts/lib/pageref-resolver.js <- evals/model-apps/genpage/lib/navigation-contract.js :: navTargetParity": 1,

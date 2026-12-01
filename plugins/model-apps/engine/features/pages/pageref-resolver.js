@@ -1,5 +1,8 @@
 'use strict';
 const { isTrivia, isLineTerminator } = require('./source-literals.js');
+// The page readers are a port (engine/ports/page-views.js): every reader that reads a page refuses, by name and before it reads anything,
+// options that hand in none.
+const { requirePageViews } = require('../../ports/page-views.js');
 
 // Pure STRUCTURAL resolver for generative-page cross-page navigation. Authors emit a link as a stable
 // symbolic token — pageId: "PAGEREF_<key>" — because the real GenPageId is minted by the server at
@@ -692,7 +695,6 @@ function tokenRange(tokens, from, to) {
 // page readers to ask (typescript-views.js createPageViews), which are the caller's — where the parser comes from, and what is kept of its parses, is the host's
 // (scripts/lib/pageref-resolver.js) or the read's; `ts` or `loadParser`, the compiler to settle a guess with (a host's own where it has no file system).
 function lexNavigation(src, options) {
-  if (!options || !options.pageViews) throw new TypeError('pageref-resolver: options.pageViews (typescript-views.js createPageViews) is required to read a page.');
   const { keep, frontier, views } = options.pageViews.guessedPageViews(src, options);
   if (views !== null) return { mask: views.keep, tokens: pageRefTokens(src, null), frontier: null };
   return { mask: keep, tokens: pageRefTokens(src, frontier), frontier };
@@ -775,6 +777,7 @@ function analyzeNavigation(src, options) {
 // the string literal 'generative' are returned — a non-generative or dynamic pageType is not a cross-page genpage
 // navigation.
 function extractNavTargets(code, options) {
+  requirePageViews('pageref-resolver extractNavTargets', options);
   return analyzeNavigation(String(code || ''), options).targets;
 }
 
@@ -790,6 +793,7 @@ function extractNavTargets(code, options) {
 // `frontier`, { start, kind, line, column } — and `reaches: true` for the second — saying where the source stops being read for certain
 // (see lexNavigation).
 function strayPageRefs(code, options) {
+  requirePageViews('pageref-resolver strayPageRefs', options);
   const src = String(code || '');
   const { targets, tokens, frontier } = analyzeNavigation(src, options);
   // The spans a token may sit in and be accounted for, merged: a nested call's value can lie inside an outer one's. The value of a call
@@ -842,6 +846,7 @@ function pageRefAdvice(refs) {
 
 // The first place the lexer guessed in `code` — { start, kind, line, column } — or null when it guessed nowhere (see lexNavigation).
 function navigationFrontier(code, options) {
+  requirePageViews('pageref-resolver navigationFrontier', options);
   const src = String(code || '');
   const { frontier } = lexNavigation(src, options);
   return frontier ? { start: frontier.at, kind: frontier.kind, ...locate(lineStarts(src), frontier.at) } : null;
@@ -852,6 +857,7 @@ function navigationFrontier(code, options) {
 // halt says "declared-but-absent: [detail]", and the author, who can see the call, cannot act on it. The note names the guess, what
 // it could be, and what to change.
 function frontierNote(code, options) {
+  requirePageViews('pageref-resolver frontierNote', options);
   const frontier = navigationFrontier(code, options);
   if (!frontier) return '';
   return `the page has a "${frontier.kind}" ambiguity at line ${frontier.line}, column ${frontier.column}, so a navigation call written after it may not be seen: ${AMBIGUITY_TEXT[frontier.kind]} — ${AMBIGUITY_REMEDY}`;
@@ -860,6 +866,7 @@ function frontierNote(code, options) {
 // Sorted-unique keys referenced by a CANONICAL nav pageref (the parity input). Derived from the
 // oracle, so only real nav call sites count — a decoy PAGEREF_ string is never included.
 function navReferencedKeys(code, options) {
+  requirePageViews('pageref-resolver navReferencedKeys', options);
   const keys = new Set();
   for (const t of extractNavTargets(code, options)) if (t.kind === 'pageref') keys.add(t.key);
   return [...keys].sort();
@@ -870,6 +877,7 @@ function navReferencedKeys(code, options) {
 // deploy a dead link. Derived from the oracle, so a malformed PAGEREF that is NOT a nav pageId is
 // ignored here — strayPageRefs is the one that reports it.
 function navMalformedRefs(code, options) {
+  requirePageViews('pageref-resolver navMalformedRefs', options);
   const bad = new Set();
   for (const token of malformedTokens(analyzeNavigation(String(code || ''), options))) bad.add(`PAGEREF_${token.key}`);
   return [...bad].sort();
@@ -903,6 +911,7 @@ const isRewritten = (target) => target.kind === 'pageref' && !target.afterFronti
 //                RESOLVED text with no exemption and no lexer to mislead it: the lexer may read that text differently from the source,
 //                and a token it hid is still there.
 function resolvePageRefs(sources, keyToId, options) {
+  requirePageViews('pageref-resolver resolvePageRefs', options);
   const deployment = new Map();
   const unresolved = new Set();
   const residual = [];
@@ -957,6 +966,7 @@ function resolvePageRefs(sources, keyToId, options) {
 // What it leaves is reported by what is in the RESULT, not by what it was sure of: `left` has an entry for every known id still in the
 // result text, whatever it is there (see knownIdsLeft), so a call the lexer hid is reported like any other.
 function reverseResolveNavIdsReport(code, idToKey, options) {
+  requirePageViews('pageref-resolver reverseResolveNavIdsReport', options);
   const byLower = new Map([...(idToKey || new Map())].map(([id, key]) => [String(id).toLowerCase(), key]));
   const s = String(code || '');
   const original = analyzeNavigation(s, options);
@@ -1066,6 +1076,7 @@ function knownIdsLeft(text, byLower, analysis, options) {
 
 // The rewritten source alone, for a caller that has no use for what was left.
 function reverseResolveNavIds(code, idToKey, options) {
+  requirePageViews('pageref-resolver reverseResolveNavIds', options);
   return reverseResolveNavIdsReport(code, idToKey, options).code;
 }
 
