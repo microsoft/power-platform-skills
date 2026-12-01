@@ -32,6 +32,34 @@ const { createSafeProjector } = require('../../engine/safe-envelope.js');
 
 const MARK = 'zqdiag';
 const mark = (where) => `${MARK}-${where}`;
+
+const READ = require('./helpers/read-op-ports.js');
+// A read operation's run over its marked ports; `planted` holds once a run has read an environment port (so a marker was answered).
+function readCase(op, label, sources, make) {
+  let read = false;
+  const { input } = make(mark);
+  const ports = () => {
+    const { input: _, ...made } = make(mark);
+    const environment = Object.fromEntries(Object.entries(made.environment).map(([name, fn]) => [name, (...args) => { read = true; return fn(...args); }]));
+    return { ...made, environment };
+  };
+  return { op, label, sources, request: { op, input }, ports, planted: () => read };
+}
+// A fixture of the operation's answer shape, projected by the engine's own safe projector, for what a run cannot carry a marker in.
+function projectedCase(op, sources, raw) {
+  return {
+    op,
+    label: "an answer of the operation's shape, the computed values planted",
+    sources,
+    run: async (diagnostics) => {
+      if (diagnostics === 'full') return { ok: true, op, result: raw };
+      const projector = createSafeProjector({ profile: 'local', capabilities: [...CAPABILITIES], services, operations: OPERATIONS });
+      return { ok: true, op, result: projector.result(op, raw) };
+    },
+    planted: () => true,
+  };
+}
+
 const ENV = 'https://contoso.crm.dynamics.com';
 // The services the Node host gives the engine, so the authoring operations judge a spec as the command line's validator does.
 const services = { url: createNodeUrl(), facts: { pluginVersion: pluginVersion() } };
@@ -301,72 +329,26 @@ function cases() {
       },
       planted: () => true,
     },
-    {
-      // customApi.list: every API listed is what the environment holds, so the list is planted.
-      op: 'customApi.list',
-      sources: ['customApis'],
-      request: { op: 'customApi.list', input: { entities: ['account'] } },
-      ports: () => ({ environment: { compareNames: (a, b) => (a < b ? -1 : a > b ? 1 : 0), origin: () => ENV, customApiQuery: async () => ({ value: [
-        { uniquename: mark('api'), isprivate: false, bindingtype: 0, isfunction: false, CustomAPIRequestParameters: [{ uniquename: mark('parameter'), type: 10 }], CustomAPIResponseProperties: [] },
-      ] }) } }),
-      planted: () => true,
-    },
-    {
-      // language.list: the names are the host's, of codes the environment answered; the summary is drawn from them.
-      op: 'language.list',
-      sources: ['baseLanguage', 'languages', 'unmapped', 'summary'],
-      request: { op: 'language.list', input: {} },
-      ports: () => ({ environment: { environmentLanguages: async () => ({ baseLanguage: 1033, provisioned: [1033, 4096] }), languageName: () => mark('language') } }),
-      planted: () => true,
-    },
-    {
-      // table.list: the tables are the environment's and the terms the caller's search — each a list a safe answer counts.
-      op: 'table.list',
-      sources: ['search', 'tables', 'missing'],
-      request: { op: 'table.list', input: { terms: [mark('table'), mark('missing')], exact: true } },
-      ports: () => ({ environment: { findTables: async () => [{ logicalName: mark('table'), schemaName: mark('schema'), displayName: mark('display'), isCustom: true }] } }),
-      planted: () => true,
-    },
-    {
-      op: 'solution.inspect',
-      label: 'an inventory whose names carry markers',
-      sources: ['solution', 'inventory.byKind', 'inventory.artifacts', 'inventory.notExpanded', 'inventory.skipped', 'inventory.unknownKinds'],
-      request: { op: 'solution.inspect', input: { solution: 'ContosoCore', includeArtifacts: true } },
-      ports: () => inspectPorts('ContosoCore'),
-      planted: () => true,
-    },
-    {
-      op: 'solution.inspect',
-      label: 'a read that failed with a marked message',
-      sources: ['error'],
-      request: { op: 'solution.inspect', input: { solution: mark('solution') } },
-      ports: () => inspectPorts(mark('solution'), true),
-      planted: () => true,
-    },
-    {
-      // promotion.plan: the plan is the SDK's, of the package and the two environments — every part of it planted.
-      op: 'promotion.plan',
-      label: 'a plan whose parts carry markers',
-      sources: ['plan.outcome', 'plan.importKind', 'plan.planDigest', 'plan.package', 'plan.intent', 'plan.refusals', 'plan.warnings', 'plan.requirements', 'plan.coverage', 'plan.steps', 'plan.reads'],
-      request: { op: 'promotion.plan', input: { package: 'pkg.zip', app: mark('app'), requirements: 'requirements.json' } },
-      ports: () => promotionPorts({
-        outcome: mark('outcome'), importKind: mark('kind'), planDigest: mark('digest'), package: { solutionUniqueName: mark('solution') },
-        intent: { appUniqueName: mark('app'), mode: 'managed', values: [], connections: [], settingOverrides: [], overwriteUnmanagedCustomizations: false, publishWorkflows: false, acknowledgeNonAtomicImport: false, publishApp: false },
-        problems: [{ code: 'PROMOTION_COVERAGE_GAP', phase: 'preflight', blocking: true, message: mark('refusal') }, { code: 'PROMOTION_WARNING', phase: 'preflight', blocking: false, message: mark('warning') }],
-        coverage: [{ subject: { kind: 'table', logicalName: mark('table') }, delivery: 'refused', required: true, complete: false }],
-        steps: [{ id: mark('step'), kind: 'import' }], reads: { marker: mark('reads') },
-      }),
-      planted: () => true,
-    },
-    {
-      // promotion.plan: a plan the SDK could not make answers its error's code and fixed-text problem.
-      op: 'promotion.plan',
-      label: 'a plan that could not be made, with a marked problem',
-      sources: ['error'],
-      request: { op: 'promotion.plan', input: { package: 'pkg.zip', app: 'contoso_Tickets' } },
-      ports: () => promotionPorts(null, Object.assign(new Error('the read failed'), { code: 'PROMOTION_READ_FAILED', problem: { code: 'PROMOTION_READ_FAILED', phase: 'read', blocking: true, message: mark('problem') } })),
-      planted: () => true,
-    },
+    // The read operations, through the engine's own features over in-memory ports in the shapes the command line's bindings answer
+    // (helpers/read-op-ports.js), every text the environment or the maker's files say marked.
+    readCase('ai.preflight', 'a gate off, its environment value indeterminate', ['features[].setting', 'features[].effectiveValue', 'adminActions'], READ.aiPreflight),
+    readCase('ai.preflight', 'an app that could not be read', ['appError'], (say) => READ.aiPreflight(say, { appUnreadable: true })),
+    readCase('page.sharedCheck', 'shared with an app the user has not confirmed', ['apps', 'unconfirmed', 'message'], READ.pageShared),
+    readCase('page.baseCheck', 'the deployed page differs', ['deployedText', 'deployedCopyPath'], READ.pageBase),
+    readCase('page.baseCheck', 'the deployed page could not be read', ['downloadError'], (say) => READ.pageBase(say, { pageUnreadable: true })),
+    readCase('table.lookupMetadata', 'one table, one lookup', ['tables'], READ.lookupMetadata),
+    readCase('app.commandStates', 'one button, its label', ['commands'], READ.commandStates),
+    readCase('connector.describe', 'operations', ['operations'], (say) => READ.connector(say, 'operations')),
+    readCase('connector.describe', 'one operation, after a fallback', ['operation', 'parameters', 'response', 'fallback'], (say) => READ.connector(say, 'operation')),
+    readCase('connector.describe', 'a table', ['table', 'columns'], (say) => READ.connector(say, 'table')),
+    readCase('connection.list', 'a connection after a fallback, and its reference', ['connections', 'connectionReferences', 'connectionsFallback'], READ.connections),
+    readCase('customApi.list', 'a global API and one bound to a table', ['customApis'], READ.customApis),
+    readCase('language.list', 'the base language and one without a culture', ['baseLanguage', 'languages', 'unmapped', 'summary'], READ.languages),
+    readCase('table.list', 'an exact search with a missing term', ['search', 'tables', 'missing'], READ.tables),
+    readCase('solution.inspect', 'an inventory whose names carry markers', ['solution', 'inventory.byKind', 'inventory.artifacts', 'inventory.notExpanded', 'inventory.skipped', 'inventory.unknownKinds'], READ.solutionInspect),
+    readCase('solution.inspect', 'a read that failed with a marked message', ['error'], (say) => READ.solutionInspect(say, { failing: true })),
+    readCase('promotion.plan', 'a plan whose parts carry markers', ['plan.outcome', 'plan.importKind', 'plan.planDigest', 'plan.package', 'plan.intent', 'plan.refusals', 'plan.warnings', 'plan.requirements', 'plan.coverage', 'plan.steps', 'plan.reads'], READ.promotionPlan),
+    readCase('promotion.plan', 'a plan that could not be made, with a marked problem', ['error'], (say) => READ.promotionPlan(say, { failing: true })),
     {
       // spec.writeDoc answers what spec.render's document answers of the environment's read — here a reason the service gave — in its
       // warnings: projected before they are drawn under 'safe', so the marker is in the 'full' answer only. The document written is
@@ -375,47 +357,31 @@ function cases() {
       label: 'an unreadable read',
       sources: [],
       run: async (diagnostics) => {
-        const stored = { '/work/app-spec.json': JSON.stringify(membershipSpec()) };
-        const files = {
-          resolve: (p) => (p.startsWith('/') ? p : `/work/${p}`), dirname: (p) => p.slice(0, p.lastIndexOf('/')) || '/', join: (...parts) => parts.join('/'),
-          readText: (p) => stored[p], safeDir: () => {}, writeSafe: (p, text) => { stored[p] = text; },
-        };
-        const environment = { readAppAccess: async (url, spec) => ({ state: 'unreadable', appUnique: appUniqueName(spec), reason: `${mark('reason')} the service said no` }) };
-        const answer = await createEngine({ files, environment }, { profile: 'local', capabilities: [...CAPABILITIES], ...(diagnostics ? { diagnostics } : {}), services })
-          .run({ op: 'spec.writeDoc', input: { specFile: 'app-spec.json', envUrl: ENV } });
+        const stored = {};
+        const { input, ...ports } = READ.specDoc(mark, { stored });
+        const answer = await createEngine(ports, { profile: 'local', capabilities: [...CAPABILITIES], ...(diagnostics ? { diagnostics } : {}), services })
+          .run({ op: 'spec.writeDoc', input });
         assert.equal(stored['/work/model-app-plan.md'].includes(MARK), diagnostics === 'full', 'the document written is drawn as the answer is');
         return answer;
       },
       planted: () => true,
     },
+    // What a run cannot carry a marker in — a value the feature computes (a setting's scope, a SHA-256) or a GUID the environment
+    // answers and the reader requires — is planted in a fixture of the answer's shape and projected by the engine's own safe projector.
+    projectedCase('ai.preflight', ['features[].effectiveScope'], {
+      features: [{ feature: 'formFill', enabled: false, setting: 'FormFillBarUXEnabled', effectiveValue: '0', effectiveScope: mark('scope'), effectiveIndeterminate: false }],
+      adminActions: [],
+    }),
+    projectedCase('page.baseCheck', ['deployedSha256', 'localSha256'], {
+      comparison: { marker: 'absent', deployed: 'unknown', local: 'no-base' }, deployedSha256: mark('deployed'), localSha256: mark('local'), contentSame: false,
+    }),
+    projectedCase('app.commandStates', ['app.uniqueName', 'app.appId', 'tables'], {
+      app: { uniqueName: mark('app'), appId: mark('app id') }, optimisticConcurrency: true,
+      tables: [{ entity: 'contoso_note', metadataId: mark('table id'), inApp: true }], count: 0, candidates: 0, commands: [],
+    }),
   ];
   return { list, captured };
 }
-
-// The read scripts' operations over in-memory environment ports of the shapes their command lines bind, each name the environment answers marked.
-const inspectPorts = (name, failing) => ({
-  environment: {
-    sdkHttpClient: () => ({ get: async () => ({ data: {} }) }),
-    makeSdk: () => ({
-      getSolution: async (unique) => {
-        // A read error answers only its own public words: a host that sets them is where a marker could ride.
-        if (failing) throw Object.assign(new Error('the read failed'), { publicMessage: `${mark('read')} the read failed` });
-        return { solutionId: 's1', uniqueName: unique, friendlyName: mark('friendly'), version: '1.0.0.0', isManaged: false, publisherUniqueName: mark('publisher') };
-      },
-      initWorkspace: async () => {},
-      fetchSolution: async () => ({ summaries: [{ type: 'form', id: 'f1', name: mark('form'), entityLogicalName: 'account' }, { type: mark('kind'), id: 'g1', name: 'G' }], skipped: [mark('skipped')] }),
-    }),
-  },
-});
-
-const promotionPorts = (plan, failure) => ({
-  files: { readBytes: () => new Uint8Array([80, 75, 3, 4]), readText: () => JSON.stringify([{ id: mark('requirement'), kind: 'connection', requiredBefore: 'import' }]) },
-  environment: {
-    sdkHttpClient: () => ({ get: async () => ({ status: 200, data: {} }) }),
-    promotionCodec: () => ({ encodeBase64: (bytes) => `${bytes.length}bytes`, inflateRaw: () => new Uint8Array(0), sha256: () => '' }),
-    makeSdk: (client, side) => ({ side, planPromotion: async () => { if (failure) throw failure; return plan; } }),
-  },
-});
 
 // The marked app, recorded once and replayed per run.
 let markedRecording = null;

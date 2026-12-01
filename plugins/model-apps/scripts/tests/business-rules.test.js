@@ -760,7 +760,8 @@ test('every business-rule query constrains workflow type intentionally', () => {
     // matching nothing.
     assert.deepStrictEqual(raw, [], `${file} has a business-rule query that does not constrain type: ${raw.join(' | ')}`);
   }
-  const teardown = fs.readFileSync(path.resolve(__dirname, '..', 'lib', 'sdk-teardown.js'), 'utf8');
+  // The teardown's handlers are its pure half (engine/teardown/apply.js), which lib/sdk-teardown.js binds to the Node ports.
+  const teardown = fs.readFileSync(path.resolve(__dirname, '..', '..', 'engine', 'teardown', 'apply.js'), 'utf8');
   assert.match(teardown, /type eq 1 or type eq 2/, 'teardown must include the activated-copy row it is responsible for deleting');
 });
 

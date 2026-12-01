@@ -444,6 +444,10 @@ function gitTree(files) {
   const t = tree(files);
   const git = (...args) => execFileSync('git', ['-c', 'user.name=fold', '-c', 'user.email=fold@example.com', '-c', 'core.autocrlf=false', '-c', 'commit.gpgsign=false', ...args], { cwd: t.root, encoding: 'utf8' });
   git('init', '-q');
+  // A recent git starts `git maintenance run --auto` detached after a commit, and its .git/objects/maintenance.lock comes and goes
+  // while a test snapshots the tree (seen on macOS runners): the fixture repo runs no automatic maintenance, for every git call in it.
+  git('config', 'maintenance.auto', 'false');
+  git('config', 'gc.auto', '0');
   git('add', '-A');
   git('commit', '-q', '-m', 'base');
   return { ...t, git };

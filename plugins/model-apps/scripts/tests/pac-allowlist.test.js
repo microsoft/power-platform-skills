@@ -9,7 +9,8 @@
 //                                   not serve), pac answers instead (lib/sdk-first.js decides when).
 //   pac model genpage list-connector-operations | get-connector-schema
 //                                   connector.js, through lib/pac-fallback.js: the same, for a connector's operations and schemas, and
-//                                   for a tabular connector's table columns.
+//                                   for a tabular connector's table columns. The argv is built by pacArgs of
+//                                   engine/features/app/connector-request.js, which starts nothing: connector.js is its one caller.
 //   pac solution create-settings | import
 //                                   solution-settings.js, through lib/pac-fallback.js: a settings template made offline from a zip — the one
 //                                   start no SDK refusal precedes, so it is named (NAMED_ROUTES) — and the import features the SDK does not apply.
@@ -94,6 +95,8 @@ const ALLOWED_RUN_PAC_CALLS = [
 const ALLOWED_LITERAL_FILES = [
   'check-auth.js',
   'connector.js',
+  'engine/features/app/connector-request.js',
+  'engine/operations/connection-list.js',
   'engine/transport/sdk-first.js',
   'lib/pac-fallback.js',
   'lib/telemetry/lib/agent-info.js',
@@ -144,15 +147,25 @@ test('pac is started in exactly these places, for exactly these commands', () =>
 
 test('runPac — the one wrapper that takes its argv from a caller — runs only the connector verbs and the two solution verbs', () => {
   assert.deepStrictEqual(PRODUCTION.runPacCalls, ALLOWED_RUN_PAC_CALLS);
-  // connector.js passes an argv it builds: every one it can build is a connector verb of `pac model genpage`.
-  const connector = withoutComments(fs.readFileSync(path.join(SCRIPTS_DIR, 'connector.js'), 'utf8'));
-  const built = [...connector.matchAll(/\[\s*(['"`])model\1\s*,\s*(['"`])genpage\2\s*,\s*(['"`])([\w-]+)\3/g)].map((m) => m[4]);
+  // connector.js passes an argv built by pacArgs, which moved with the connector question's rules to the engine (a pure module that starts
+  // nothing): every argv it can build is a connector verb of `pac model genpage`, and connector.js builds none of its own.
+  const read = (file) => withoutComments(fs.readFileSync(path.join(SCRIPTS_DIR, file), 'utf8'));
+  const connector = read('connector.js');
+  const builder = read(path.join('..', 'engine', 'features', 'app', 'connector-request.js'));
+  assert.match(connector, /require\('\.\.\/engine\/features\/app\/connector-request\.js'\)/, 'connector.js takes pacArgs from the engine module');
+  assert.match(connector, /\bconst args = pacArgs\(request\);/);
+  const built = [...builder.matchAll(/\[\s*(['"`])model\1\s*,\s*(['"`])genpage\2\s*,\s*(['"`])([\w-]+)\3/g)].map((m) => m[4]);
   assert.deepStrictEqual([...new Set(built)].sort(), ['get-connector-schema', 'list-connector-operations']);
-  assert.doesNotMatch(connector, /\[\s*(['"`])(?!model\1)[a-z-]+\1\s*,\s*(['"`])[a-z-]+\2\s*,\s*(['"`])--/, 'no other argv shape in connector.js');
+  const anyOtherArgv = /\[\s*(['"`])(?!model\1)[a-z-]+\1\s*,\s*(['"`])[a-z-]+\2\s*,\s*(['"`])--/;
+  assert.doesNotMatch(builder, anyOtherArgv, 'no other argv shape in connector-request.js');
+  assert.doesNotMatch(connector, anyOtherArgv, 'no other argv shape in connector.js');
+  assert.doesNotMatch(connector, /\[\s*(['"`])model\1\s*,\s*(['"`])genpage\2/, 'connector.js builds no `pac model genpage` argv itself');
 });
 
 test('only these scripts hold the string pac in their code, so an indirection cannot hide a new start', () => {
-  // connector.js, solution-settings.js and engine/transport/sdk-first.js (the rule of lib/sdk-first.js, split from its Node binding) also report `source: 'pac'` in their output.
+  // connector.js, solution-settings.js and engine/transport/sdk-first.js (the rule of lib/sdk-first.js, split from its Node binding) also report `source: 'pac'` in their output;
+  // the engine operations connector.describe and connection.list name 'pac' only as a value of that answer field (connector-request.js SOURCES,
+  // connection-list.js's result schema) and start no process.
   assert.deepStrictEqual(PRODUCTION.literalFiles, ALLOWED_LITERAL_FILES);
 });
 
