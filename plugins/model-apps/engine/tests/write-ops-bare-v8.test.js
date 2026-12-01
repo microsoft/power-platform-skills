@@ -434,3 +434,47 @@ test('app.commandStates in a bare V8 host sends the GETs the command line sends 
   await realms.realm.drain();
   assert.deepEqual(realms.realm.leaks(), [], 'the run left something behind in the engine realm');
 });
+
+// connector.describe: the SDK-first read with its pac fallback is the command line's (lib/sdk-first.js and lib/pac-fallback.js, a local
+// tool), so the proof is at the port, as table.lookupMetadata's: in the bare realm, over an in-memory reader, the operation asks the
+// same normalized questions and answers the same envelope as on Node for the same input, under both profiles (a refused one too).
+function composeConnector(engineApi, outer) {
+  const calls = [];
+  const environment = { connectorAnswer: (request) => { calls.push(JSON.parse(JSON.stringify(request))); return outer.read(JSON.stringify(request)).then((text) => JSON.parse(text)); } };
+  const engineFor = (profile) => engineApi.createEngine({ environment }, { profile, capabilities: ['environment'], diagnostics: profile === 'local' ? 'full' : 'safe' });
+  return {
+    run: (profile, inputText) => engineFor(profile).run({ op: 'connector.describe', input: JSON.parse(inputText) }).then((answer) => JSON.stringify(answer)),
+    calls: () => JSON.stringify(calls.splice(0)),
+  };
+}
+
+test('connector.describe in a bare V8 host asks what it asks on Node and answers the same for the same input', async () => {
+  const realms = engineRealm({ root: engineDir });
+  const read = (requestText) => {
+    const request = JSON.parse(requestText);
+    const value = request.form === 'operations' ? { operations: [{ name: 'MyProfile_V2', summary: 'Get my profile (V2)' }] }
+      : request.form === 'operation' ? { operation: request.operation, parameters: [{ name: 'id', required: true }], response: {} }
+        : { table: request.table, columns: [{ name: 'Title', type: 'string', required: false }] };
+    return Promise.resolve(JSON.stringify(request.form === 'table' ? { source: 'pac', value } : { source: 'sdk', value }));
+  };
+  const driver = realms.realm.evaluate(`(${composeConnector.toString()})`, { filename: 'connector-compose.js', owner: 'driver' })(realms.engineApi, realms.bridge.toInner({ read }));
+  const { engine: E } = registeredEngine();
+  const connectionId = 'shared-office365users-0f8fad5b';
+  for (const input of [
+    { form: 'operations', connector: 'shared_office365users', connectionId },
+    { form: 'operation', connector: '/providers/Microsoft.PowerApps/apis/shared_office365users', connectionId, operation: 'MyProfile_V2' },
+    { form: 'table', connector: 'shared_sharepointonline', connectionId, dataset: 'https://contoso.sharepoint.com/sites/pets', table: 'Pets' },
+    { form: 'operation', connector: 'shared_office365users', connectionId },
+  ]) {
+    for (const profile of ['local', 'hosting']) {
+      const nodeCalls = [];
+      const onNode = await E.createEngine({ environment: { connectorAnswer: (request) => { nodeCalls.push(JSON.parse(JSON.stringify(request))); return read(JSON.stringify(request)).then((text) => JSON.parse(text)); } } },
+        { profile, capabilities: ['environment'], diagnostics: profile === 'local' ? 'full' : 'safe' }).run({ op: 'connector.describe', input });
+      const inRealm = JSON.parse(await driver.run(profile, JSON.stringify(input)));
+      assert.deepEqual(inRealm, JSON.parse(JSON.stringify(onNode)), `${profile} ${JSON.stringify(input)}`);
+      assert.deepEqual(JSON.parse(driver.calls()), nodeCalls, `${profile} ${JSON.stringify(input)}`);
+    }
+  }
+  await realms.realm.drain();
+  assert.deepEqual(realms.realm.leaks(), [], 'the run left something behind in the engine realm');
+});

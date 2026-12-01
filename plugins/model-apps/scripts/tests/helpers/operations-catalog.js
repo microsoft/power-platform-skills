@@ -52,6 +52,7 @@ const HOSTING_NOT_OFF = Object.freeze({
   'page.sharedCheck': 'on',
   'table.lookupMetadata': 'on',
   'app.commandStates': 'on',
+  'connector.describe': 'on',
   // dataverse.request is off until an independent probe of its guards passes (engine/tests/dataverse-request-guards.test.js holds
   // them, on Node and in a bare V8 realm, under a hosting profile with it on).
 });

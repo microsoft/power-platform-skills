@@ -39,6 +39,7 @@ const READ_OPS = [
   ['page.sharedCheck', { pageId: PAGE, appId: APP, confirmed: [] }, ['pageSharedWith']],
   ['table.lookupMetadata', { tables: ['opportunity'] }, ['lookupMetadata']],
   ['app.commandStates', { app: 'contoso_Support' }, ['commandStateGet', 'apiUrl']],
+  ['connector.describe', { form: 'operations', connector: 'shared_office365users', connectionId: 'shared-office365users-0f8fad5b' }, ['connectorAnswer']],
 ];
 
 test('each read operation is registered, and both profiles list it on', () => {
@@ -322,4 +323,46 @@ test('app.commandStates: an app the environment does not have is OPERATION_FAILE
   const answer = await engineOver('local', port).run({ op: 'app.commandStates', input: { app: 'contoso_Missing' } });
   assert.equal(answer.error.code, 'OPERATION_FAILED');
   assert.match(answer.error.cause.code, /^command-state-/);
+});
+
+// connector.describe: the SDK-first read with its pac fallback is the port; the operation holds the question to the command line's rules
+// and prints the answer's own JSON with the plugin's `source` and `fallback`.
+const CONNECTION = 'shared-office365users-0f8fad5b';
+test('connector.describe asks the reader the normalized question and answers its JSON, the plugin\'s words last; safe, only counts', async () => {
+  const fallback = { code: 'CONNECTIVITY_NOT_CONFIGURED', message: 'not configured' };
+  const { port, calls } = memoryPort(['connectorAnswer'], () => ({ source: 'pac', fallback, value: { operation: 'MyProfile_V2', parameters: [{ name: 'id' }], response: {}, source: 'x', ok: false } }));
+  const input = { form: 'operation', connector: '/providers/Microsoft.PowerApps/apis/shared_office365users', connectionId: CONNECTION, operation: 'MyProfile_V2' };
+  const answer = await engineOver('local', port).run({ op: 'connector.describe', input });
+  assert.equal(JSON.stringify(answer.result), JSON.stringify({ operation: 'MyProfile_V2', parameters: [{ name: 'id' }], response: {}, source: 'pac', fallback }));
+  assert.deepEqual(calls, [['connectorAnswer', { form: 'operation', connector: 'shared_office365users', connectionId: CONNECTION, operation: 'MyProfile_V2' }]]);
+  const safe = await engineOver('hosting', memoryPort(['connectorAnswer'], () => ({ source: 'sdk', value: { operations: [{ name: 'a' }, { name: 'b' }] } })).port)
+    .run({ op: 'connector.describe', input: { form: 'operations', connector: 'shared_office365users', connectionId: CONNECTION } });
+  assert.equal(safe.ok, true, JSON.stringify(safe.error));
+  assert.deepEqual(safe.result, { operations: 2, source: 'sdk' });
+});
+
+test('connector.describe refuses a question the command line would not ask, naming the field, before the read', async () => {
+  const base = { form: 'operations', connector: 'shared_sql', connectionId: CONNECTION };
+  for (const [input, field] of [
+    [{ ...base, form: 'list' }, 'form'], [{ ...base, connector: '..' }, 'connector'], [{ ...base, connectionId: 'a b' }, 'connectionId'],
+    [{ ...base, form: 'operation' }, 'operation'], [{ ...base, form: 'operation', operation: '-x' }, 'operation'], [{ ...base, operation: 'X' }, 'operation'],
+    [{ ...base, form: 'table', dataset: 'd' }, 'table'], [{ ...base, dataset: 'd', table: 't' }, 'dataset,table'],
+  ]) {
+    for (const profile of ['local', 'hosting']) {
+      const { port, calls } = memoryPort(['connectorAnswer'], () => { throw new Error('called'); });
+      const answer = await engineOver(profile, port).run({ op: 'connector.describe', input });
+      assert.equal(answer.error.code, 'INVALID_INPUT', `${profile} ${JSON.stringify(input)}`);
+      const named = profile === 'local' ? answer.error.details.field : answer.error.details.findings.map((f) => f.path[0]).join();
+      assert.equal(named, profile === 'local' ? field.split(',')[0] : field, `${profile} ${JSON.stringify(input)}`);
+      assert.deepEqual(calls, [], `${profile} ${JSON.stringify(input)}`);
+    }
+  }
+});
+
+test('connector.describe: a failed read is OPERATION_FAILED carrying the thrown error, its code and fallback, whole under full diagnostics', async () => {
+  const thrown = Object.assign(new Error('pac failed'), { code: 'PAC_FAILED', fallback: { code: 'CONNECTIVITY_NOT_CONFIGURED', message: 'm' } });
+  const { port } = memoryPort(['connectorAnswer'], () => { throw thrown; });
+  const answer = await engineOver('local', port).run({ op: 'connector.describe', input: { form: 'operations', connector: 'shared_sql', connectionId: CONNECTION } });
+  assert.equal(answer.error.code, 'OPERATION_FAILED');
+  assert.equal(answer.error.cause, thrown);
 });

@@ -23,6 +23,7 @@
     "page.baseCheck": "off",
     "table.lookupMetadata": "on",
     "app.commandStates": "on",
+    "connector.describe": "on",
     "solution.addPage": "on",
     "dataverse.request": "off"
   },
