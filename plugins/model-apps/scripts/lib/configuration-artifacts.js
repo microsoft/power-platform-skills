@@ -1716,7 +1716,9 @@ async function applyUpdate(op, ctx, result, known) {
         placeChild(change, child, childId);
         childIds[child.slot] = childId;
         handle.ids = { id, childIds: { ...childIds } };
-        return level(index + 1, inner);
+        // Each level's view (the create's own, `inner`) composes with the levels around it, never replaces them: the push
+        // runs inside every create of this update, as the nested ambient scopes did.
+        return level(index + 1, view && inner ? (t) => inner(view(t)) : inner || view);
       });
     } catch (error) {
       if (error && error[TAGGED]) throw error;

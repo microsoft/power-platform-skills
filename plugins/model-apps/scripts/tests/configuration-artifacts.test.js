@@ -421,6 +421,32 @@ test('custom API: immutable fields refuse, a removed parameter is destructive an
 
 });
 
+test('custom API: the one push of an update that creates two children runs in the views of BOTH creates, composed', async () => {
+  const sdk = stubSdk({ remotes: { 'customApi:contoso_calc': apiRemote() } });
+  const spec = base({ customApis: [{ uniqueName: 'contoso_Calc', requestParameters: ['A', 'B', 'C', 'D'].map((uniqueName) => ({ uniqueName, type: 'integer' })) }] });
+  const plan = await C.planConfiguration(spec, { fence: null, sdk });
+  assert.deepEqual([plan.operations[0].action, plan.operations[0].destructive], ['update', false]);
+  // Each create hands its own view (a protected create set's, managed-create-context.js run) as `execute`'s fourth argument.
+  // A view here is a stand-in SDK that records the trail of views it was built through and pushes on the stub.
+  const pushedThrough = [];
+  const viewOf = (target, tag) => {
+    const trail = [...(target.trail || []), tag];
+    const view = { trail, withTransport: () => view, pushArtifact: (kind, id) => { pushedThrough.push(trail); return sdk.pushArtifact(kind, id); } };
+    return view;
+  };
+  const port = passPort();
+  let n = 0;
+  const run = port.run;
+  port.run = function (request, execute) {
+    const tag = `set${n++}`;
+    return run.call(this, request, (ids) => execute(ids, undefined, undefined, (target) => viewOf(target, tag)));
+  };
+  const result = await C.applyConfiguration(plan, { fence: null, sdk, creates: port });
+  assert.equal(result.saved.length, 1, JSON.stringify(result));
+  // Before views composed, the second create's view replaced the first's and the push ran in `set1` alone.
+  assert.deepEqual(pushedThrough, [['set0', 'set1']]);
+});
+
 test('creates go through the create port, with one id per child and a composite failure kept unknown', async () => {
   const spec = base({
     environmentVariables: [{ schemaName: 'contoso_S', type: 'string' }],
