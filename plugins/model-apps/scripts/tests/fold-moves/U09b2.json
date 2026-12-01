@@ -34,6 +34,9 @@
     "scripts/lib/push-preview.js": [
       "scripts/lib/push-preview.js",
       "scripts/lib/push-preview-core.js"
+    ],
+    "scripts/host/node/ports.js": [
+      "scripts/host/node/ports/utf8.js"
     ]
   }
 }

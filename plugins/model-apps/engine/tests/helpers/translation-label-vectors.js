@@ -6,7 +6,8 @@
 // nothing, and a client is made here from its description.
 //
 // `translationLabelPortVectors` runs the engine module (engine/verify/translation-labels.js) over the ports a host hands it: a url
-// port answering from the cases' table of facts (`urlFacts`, made with Node's parser), and the archive codec given.
+// port answering from the cases' table of facts (`urlFacts`, made with Node's parser), the archive codec given and the UTF-8 decoder given
+// (`utf8`: decodeFatal). `wrap` (optional) hands the ports through a caller's wrapper first: a test that counts each port read passes one.
 
 function plain(value) {
   if (value instanceof Map) return { map: [...value].map(([k, v]) => [plain(k), plain(v)]) };
@@ -61,10 +62,11 @@ async function translationLabelVectors(subject, cases) {
   return { reads, urls };
 }
 
-async function translationLabelPortVectors(engine, codec, cases) {
+async function translationLabelPortVectors(engine, codec, cases, { utf8, wrap } = {}) {
   const has = (text) => Object.prototype.hasOwnProperty.call(cases.urlFacts, text);
   const url = { parse: (text, base) => (base === undefined && has(text) ? cases.urlFacts[text] : null) };
-  const made = engine.createTranslationLabels({ url, codec });
+  const ports = { url, codec, utf8 };
+  const made = engine.createTranslationLabels(wrap ? wrap(ports) : ports);
   return translationLabelVectors({ readTranslationLabels: made.readTranslationLabels, isTranslationExport: made.isTranslationExport, settleCaption: engine.settleCaption }, cases);
 }
 

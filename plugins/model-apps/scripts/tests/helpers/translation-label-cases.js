@@ -117,6 +117,7 @@ function translationLabelCases() {
     ['a workbook with two marks', archiveAnswer(zipOf(entry(workbookWith(Buffer.from('Detalles'), { before: [0xef, 0xbb, 0xbf, 0xef, 0xbb, 0xbf] }))))],
     ['a workbook with half a mark', archiveAnswer(zipOf(entry(workbookWith(Buffer.from('Detalles'), { before: [0xef, 0xbb] }))))],
     ['a workbook with a UTF-16 mark', archiveAnswer(zipOf(entry(workbookWith(Buffer.from('Detalles'), { before: [0xff, 0xfe] }))))],
+    ['a workbook in UTF-16LE', archiveAnswer(zipOf(entry(Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(workbook(), 'utf16le')]))))],
     ['a caption with a mark inside it', archiveAnswer(zipOf(entry(workbookWith([0xef, 0xbb, 0xbf, 0x44]))))],
     ['a caption of four-byte characters', archiveAnswer(zipOf(entry(workbookWith([0xf0, 0x9f, 0x98, 0x80, 0xf4, 0x8f, 0xbf, 0xbf]))))],
     ['a caption with a noncharacter', archiveAnswer(zipOf(entry(workbookWith([0xef, 0xbf, 0xbe]))))],

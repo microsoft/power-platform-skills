@@ -56,8 +56,7 @@
 const { readXmlElements, XML_PREDEFINED } = require('../codec/strict-xml.js');
 const { readZipEntry } = require('../codec/zip-read.js');
 const { decodeBase64 } = require('../support/base64.js');
-const { decodeUtf8Fatal } = require('../support/utf8.js');
-const { requirePorts } = require('../support/required-ports.js');
+const { takePorts } = require('../support/required-ports.js');
 
 const WORKBOOK_ENTRY = 'CrmTranslations.xml';
 const LABELS_SHEET = 'Localized Labels';
@@ -373,11 +372,11 @@ const said = (err) => String((err && err.message) || err).slice(0, 300);
  *
  *   readTranslationLabels(sdk.dataverse, 'Contoso_Tickets') → { ok: true, languages, lookup } | { ok: false, reason }
  *
- * @param {{ inflateRaw: Function }} codec the host's raw-DEFLATE codec (the `codec` port: see createTranslationLabels)
+ * @param {{ codec: { inflateRaw: Function }, utf8: { decodeFatal: Function } }} ports the host's raw-DEFLATE codec and UTF-8 decoder (see createTranslationLabels)
  * @param {{ post: Function }} client the SDK's Dataverse client: `post(path, body)` resolves `{ status, headers, body }` and does not throw on a non-2xx
  * @param {string} solutionUniqueName
  */
-async function readTranslationLabels(codec, client, solutionUniqueName) {
+async function readTranslationLabels({ codec, utf8 }, client, solutionUniqueName) {
   try {
     const name = typeof solutionUniqueName === 'string' ? solutionUniqueName.trim() : '';
     if (!name) return { ok: false, reason: 'there is no solution name to export the translations of' };
@@ -402,9 +401,9 @@ async function readTranslationLabels(codec, client, solutionUniqueName) {
     } catch (err) {
       return { ok: false, reason: `the archive of the export is not readable: ${said(err)}` };
     }
-    // TextDecoder('utf-8', { fatal: true })'s reading, with no host API: one leading byte order mark dropped, and null (not a
-    // U+FFFD) for bytes that are not UTF-8.
-    const xml = decodeUtf8Fatal(bytes);
+    // TextDecoder('utf-8', { fatal: true })'s reading: one leading byte order mark dropped, and null (not a U+FFFD) for bytes that are
+    // not UTF-8 — through the host's decoder, so Node holds a large workbook once, as before (see createTranslationLabels).
+    const xml = utf8.decodeFatal(bytes);
     if (xml === null) return { ok: false, reason: 'the workbook of the export is not valid UTF-8' };
     // The bytes were read as UTF-8, so a document that says it is in another encoding is not the one that was read.
     const declared = /^\s*<\?xml\b[^?]*?\bencoding\s*=\s*["']([^"']+)["']/i.exec(xml.slice(0, 300));
@@ -438,16 +437,18 @@ function isTranslationExport(urls, method, url) {
 /**
  * The two functions of this module that reach past their arguments, bound to the host's ports: `url` (engine/ports/url.js: `parse(text)`
  * answers the URL's facts, or null where the URL Standard says parsing fails) for `isTranslationExport`, and `codec` (engine/codec/zip-read.js:
- * `inflateRaw(bytes, { maxOutput })`, zlib on Node, the engine's own inflate where there is none) for `readTranslationLabels`. Both are refused
- * by name, before anything is asked, when absent (engine/support/required-ports.js).
+ * `inflateRaw(bytes, { maxOutput })`, zlib on Node, the engine's own inflate where there is none) and `utf8` (`decodeFatal(bytes)`: the text,
+ * one leading byte order mark dropped, or null for bytes that are not UTF-8 — Node's TextDecoder in one native call, engine/support/utf8.js
+ * decodeUtf8Fatal where there is none) for `readTranslationLabels`. All are refused by name, before anything is asked, when absent, and
+ * each is read once, here (engine/support/required-ports.js takePorts).
  *
- *   createTranslationLabels({ url, codec }) → { readTranslationLabels(client, solutionUniqueName), isTranslationExport(method, url) }
+ *   createTranslationLabels({ url, codec, utf8 }) → { readTranslationLabels(client, solutionUniqueName), isTranslationExport(method, url) }
  */
 function createTranslationLabels(ports) {
-  requirePorts('createTranslationLabels', ports, { url: ['parse'], codec: ['inflateRaw'] });
-  const { url: urls, codec } = ports;
+  const { url: urls, codec, utf8 } = takePorts('createTranslationLabels', ports, { url: ['parse'], codec: ['inflateRaw'], utf8: ['decodeFatal'] });
+  const reading = Object.freeze({ codec, utf8 });
   return Object.freeze({
-    readTranslationLabels: (client, solutionUniqueName) => readTranslationLabels(codec, client, solutionUniqueName),
+    readTranslationLabels: (client, solutionUniqueName) => readTranslationLabels(reading, client, solutionUniqueName),
     isTranslationExport: (method, url) => isTranslationExport(urls, method, url),
   });
 }
