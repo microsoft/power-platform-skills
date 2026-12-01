@@ -17,6 +17,7 @@ const { createCancelController } = require('../../engine/ports/cancel.js');
 const { registerHttpConformance, BIG_BODY } = require('../../engine/tests/port-conformance/http.js');
 const { registerClockConformance } = require('../../engine/tests/port-conformance/clock.js');
 const { registerEntropyConformance } = require('../../engine/tests/port-conformance/entropy.js');
+const { registerLanguagesConformance } = require('../../engine/tests/port-conformance/languages.js');
 const { registerCancelConformance } = require('../../engine/tests/port-conformance/cancel.js');
 const { checkHttpOutcome } = require('../../engine/ports/http.js');
 const { checkUrl } = require('../../engine/ports/url.js');
@@ -26,6 +27,8 @@ const { makeRequest } = require('../lib/dataverse-auth.js');
 const { makeTestCertificate } = require('./helpers/test-certificate.js');
 const { createNodeClock } = require('../host/node/clock.js');
 const { createNodeEntropy } = require('../host/node/entropy.js');
+const { createNodeLanguages } = require('../host/node/languages.js');
+const { nodePorts } = require('../host/node/ports.js');
 const { createNodeCancel, cancelFromAbortSignal } = require('../host/node/cancel.js');
 const { createNodeUrl } = require('../host/node/url.js');
 const { parseUrlFacts } = require('../lib/contract-host.js');
@@ -123,6 +126,30 @@ registerHttpConformance('node http (TLS, engine credentials)', nodeHttpFixture({
 
 registerClockConformance('node clock', async () => ({ port: createNodeClock(), elapse: wait }));
 registerEntropyConformance('node entropy', async () => ({ port: createNodeEntropy() }));
+
+// The Node languages adapter over lib/dataverse-auth.js's own readers, sent on a request that answers as dataverseRequest does
+// ({ status, data } for every HTTP answer); unreachable, it answers 503 to one read and throws a refused socket for the other, so both
+// of the readers' failure surfaces are crossed. Built directly and through nodePorts, which is how a host composes it.
+function nodeLanguagesFixture(viaPorts) {
+  return async ({ reachable }) => {
+    const envUrl = 'https://contoso.crm.dynamics.com';
+    const request = async (url, method, apiPath) => {
+      assert.equal(url, envUrl);
+      assert.equal(method, 'GET');
+      if (!reachable) {
+        if (apiPath === 'RetrieveProvisionedLanguages') throw new Error('Request failed: connect ECONNREFUSED');
+        return { status: 503, data: 'Service Unavailable' };
+      }
+      if (apiPath === 'RetrieveProvisionedLanguages') return { status: 200, data: { RetrieveProvisionedLanguages: [1033, 3082] } };
+      if (apiPath === 'organizations?$select=languagecode&$top=1') return { status: 200, data: { value: [{ languagecode: 1033 }] } };
+      return { status: 404, data: null };
+    };
+    const languageReads = { load: () => require('../lib/dataverse-auth.js'), request };
+    return { port: viaPorts ? nodePorts({ languageReads }).languages : createNodeLanguages(languageReads), envUrl };
+  };
+}
+registerLanguagesConformance('node languages', nodeLanguagesFixture(false));
+registerLanguagesConformance('node languages (through nodePorts)', nodeLanguagesFixture(true));
 registerCancelConformance('node cancel', async () => createNodeCancel());
 registerCancelConformance('node cancel (from an AbortSignal)', async () => {
   const controller = new AbortController();

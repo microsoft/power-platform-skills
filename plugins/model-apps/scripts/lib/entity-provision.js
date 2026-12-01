@@ -1691,10 +1691,11 @@ async function provisionSolution({ sdk, provision, runner, solution }) {
 // checked against the provisioned set here, so the halt happens once — before the SDK exists and
 // long before any label is written.
 //
-// `readOrg(url, failed)` / `provisionedLanguages` are injected for tests; a read `failed(why)` and `refusedFirst`: see resolveLanguageCode.
-async function resolveAuthoringLanguage({ envUrl, languageCode, spec, warn, readOrg, provisionedLanguages, refusedFirst }) {
-  const readOrgLcid = readOrg || ((url) => readOrgLanguageCode(url));
-  const probe = provisionedLanguages || (() => readProvisionedLanguages(envUrl));
+// `readOrg(url, failed)` / `provisionedLanguages` are injected for tests; a read `failed(why)` and `refusedFirst`: see resolveLanguageCode. `languages` is the port of both reads (engine/ports/languages.js; on Node, host/node/languages.js): what an injected reader does not cover is read through it (a `languages` lacking a read is refused by name before anything is read), and only without either does the default send on dataverse-auth's own socket.
+async function resolveAuthoringLanguage({ envUrl, languageCode, spec, warn, readOrg, provisionedLanguages, languages, refusedFirst }) {
+  if (languages !== undefined) require('../../engine/support/required-ports.js').requirePorts('resolveAuthoringLanguage', { languages }, { languages: ['orgLanguageCode', 'provisionedLanguages'] });
+  const readOrgLcid = readOrg || (languages ? (url, failed) => languages.orgLanguageCode(url, failed) : (url) => readOrgLanguageCode(url));
+  const probe = provisionedLanguages || (languages ? () => languages.provisionedLanguages(envUrl) : () => readProvisionedLanguages(envUrl));
   return await resolveLanguageCode({
     // resolveLanguageCode only needs `.queryRecords('organization', …)`; adapt the transport read to
     // that shape rather than duplicating the precedence ladder, so the two paths cannot drift.

@@ -15,6 +15,8 @@ const { registerStorageConformance } = require('./port-conformance/storage.js');
 const { createMemoryStoragePort } = require('../transport/memory-storage-port.js');
 const { registerClockConformance } = require('./port-conformance/clock.js');
 const { registerEntropyConformance } = require('./port-conformance/entropy.js');
+const { registerLanguagesConformance } = require('./port-conformance/languages.js');
+const { createMemoryLanguages } = require('./helpers/memory-languages.js');
 const { registerCancelConformance } = require('./port-conformance/cancel.js');
 const { registerSourcesConformance, SOURCE_FILES } = require('./port-conformance/sources.js');
 const { registerStagingConformance } = require('./port-conformance/staging.js');
@@ -432,6 +434,10 @@ registerClockConformance('memory host', async () => {
   return { port: host.ports.clock, elapse: (ms) => host.time.advance(ms), pendingTimers: host.time.pending };
 });
 registerEntropyConformance('memory host', async () => ({ port: createMemoryHost().ports.entropy }));
+registerLanguagesConformance('memory languages', async ({ reachable }) => ({
+  port: createMemoryLanguages({ [ORIGIN]: reachable ? { base: 1033, provisioned: [1033, 3082] } : { unreachable: 'HTTP 503' } }).port,
+  envUrl: ORIGIN,
+}));
 registerCancelConformance('memory host', async () => {
   const host = createMemoryHost();
   return { signal: host.ports.cancel, cancel: host.cancel };
