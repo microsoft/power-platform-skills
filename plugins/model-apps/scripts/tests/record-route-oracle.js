@@ -110,9 +110,9 @@ function brokenFacts(facts, text) {
 // The build route a run of the build command line is given (route-oracle-recorder.js buildRoutePreloads). A recording made on the
 // product route (`source.route: 'product'`, the recorder's switch in runEntry) was recorded with nothing injected — the product chose
 // its own host — and is replayed the same way, so it keeps holding whatever route the product picks; for the build command line that
-// switch means the product's own route, never the ambient host's preload, whatever the operation. A recording of another command line
+// switch means the product's own route, whatever the operation. A recording of another command line
 // is given no build route at all (buildRoutePreloads refuses one), so for it the answer stays undefined. A recording of the build
-// command line without the switch runs the ambient host by name.
+// command line without the switch is refused by buildRoutePreloads: the build has no other route to run it on.
 const BUILD_ENTRY = 'scripts/build-model-app.js';
 const buildRouteOf = (header) => {
   const source = header.source;
@@ -134,8 +134,8 @@ function unsettled(text) {
 
 // The header's source of a new recording. Only the product route is recorded: a scenario module that does not name it
 // (`route: 'product'`) is refused here, before anything runs, because a header without source.route makes buildRouteOf answer
-// undefined and the recorder would then run the build command line through the ambient host's preload — a route the product no
-// longer has. Replays still read buildRouteOf, so a committed recording is replayed exactly as its header says.
+// undefined, and the recorder refuses to run the build command line on anything but the product's own selection. Replays still
+// read buildRouteOf, so a committed recording is replayed exactly as its header says.
 function sourceOf(mod, scenario, sha) {
   if (mod.route !== 'product') throw new Error(`the route oracle records only on the product route; the scenario module for ${mod.entry} must set route: 'product'`);
   return { sha, entry: scenario.entry || mod.entry, level: scenario.level || 'command-line', ...(scenario.note ? { note: scenario.note } : {}), route: 'product' };

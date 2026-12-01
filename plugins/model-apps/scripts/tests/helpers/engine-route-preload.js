@@ -19,7 +19,7 @@
 //   <work>/route-witness.json   { "selections": [{ "named": false, "route": "engine" }],
 //                                 "ports": [{ "attempts": 3, "requests": ["GET /api/data/v9.0/…", …] }],
 //                                 "edges": [{ "target": "host", "frames": [{ "fn": "engine", "file": "scripts/build-model-app.js" }, …] }, …],
-//                                 "seam": { "clients": 0, "builds": 0 } }
+//                                 "seam": { "clients": 0 } }
 // beside the recorder's own files, outside the run folder, so it is never one of the run's files. Its write is still a mark in the
 // stream (the recorder marks every write, on any path), so a test that compares such a run's lines takes that one line out first.
 //
@@ -40,18 +40,16 @@ require('./route-parity-clock.js').installRouteClock({ Module: require('node:mod
 const selections = [];
 const SELECTOR = path.join(__dirname, '..', '..', 'host', 'build-host-select.js');
 const PLAN_HOST = path.join(__dirname, '..', '..', 'host', 'build-plan-host.js');
-// THE OLD ROUTE'S CONSTRUCTION. An apply on the engine host, and a plan or a preview on the plan host, makes no build of the old route
-// seam's host (helpers/old-route-host.js) and no az client: every send goes through the engine's ports. Both constructors are counted
-// as their modules load (before anything destructures them), each call handed to the real one with its arguments and its answer
-// unchanged, so a run that constructs either is seen even if it sends nothing through it.
-const seam = { clients: 0, builds: 0 };
+// THE OLD ROUTE'S CONSTRUCTION. An apply on the engine host, and a plan or a preview on the plan host, makes no az client: every send
+// goes through the engine's ports. Its constructor is counted as its module loads (before anything destructures it), each call handed
+// to the real one with its arguments and its answer unchanged, so a run that constructs one is seen even if it sends nothing through it.
+const seam = { clients: 0 };
 const COUNTED = [
   { file: path.join(__dirname, '..', '..', 'lib', 'sdk-http-client.js'), name: 'createAzHttpClient', count: 'clients' },
-  { file: path.join(__dirname, 'old-route-host.js'), name: 'makeAmbientBuild', count: 'builds' },
 ];
 // The plan host's identity, read off the module cache only: the selection's own `plan` callback loads it, and this never calls it.
 const planHostOf = () => { const m = require.cache[PLAN_HOST]; return m && m.exports ? m.exports.planBuildHost : undefined; };
-const routeOf = (host) => (host && host.testSeam === true ? 'seam' : host !== undefined && host === planHostOf() ? 'plan' : 'engine');
+const routeOf = (host) => (host !== undefined && host === planHostOf() ? 'plan' : 'engine');
 // Windows paths compare without case (route-oracle-recorder.js runEntry folds them the same way).
 const fold = (p) => (process.platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p));
 const Module = require('node:module');
@@ -71,9 +69,6 @@ Module._load = function witnessedLoad(request, parent, isMain) {
     counted.add(c.file);
     const real = exported[c.name];
     exported[c.name] = function countedConstruction(...args) { seam[c.count] += 1; return real.apply(this, args); };
-    // The seam host's frozen `{ make }` holds the real constructor, captured before this ran; the entry calls through it, so it is
-    // replaced by one over the counted constructor (the same object everywhere: no module has destructured it yet).
-    if (c.count === 'builds' && exported.ambientBuildHost) exported.ambientBuildHost = Object.freeze({ ...exported.ambientBuildHost, make: exported[c.name] });
   }
   if (selectorWrapped || typeof exported.buildHostOf !== 'function' || fold(resolved) !== fold(SELECTOR)) return exported;
   selectorWrapped = true;
@@ -110,7 +105,7 @@ transport.evidencedEngineHttp = function witnessedEngineHttp(...args) {
   return { ...result, evidence };
 };
 
-// THE PORT ENTRY (evidence sidecar on only). The seam's recorder records a send where the SDK enters its port, synchronously; the
+// THE PORT ENTRY (evidence sidecar on only). The old route recorded a send where the SDK entered its port, synchronously; the
 // engine's recorded send is the bridge's, at the request's hand-over to its connected socket (route-parity-node-request.js), a
 // later turn. To compare the two at a like boundary, the engine port's own synchronous entry is observed too: the root's reader of
 // each attempt's logical send (`evidence.offers(take)`) is the first thing the port's send runs, once per physical attempt

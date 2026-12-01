@@ -11,12 +11,12 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-432 stamped files; 489 older files carry no stamp yet.
+429 stamped files; 489 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 28 | 1 | 0 | 32 |
-| build | 76 | 4 | 9 | 10 | 15 | 114 |
+| build | 77 | 4 | 7 | 8 | 15 | 111 |
 | cli | 2 | 9 | 1 | 0 | 0 | 12 |
 | download | 18 | 7 | 0 | 0 | 3 | 28 |
 | engine-core | 38 | 8 | 3 | 1 | 7 | 57 |
@@ -96,6 +96,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/engine-answer.test.js`
     - `scripts/tests/final-outcome-veto.test.js`
     - `scripts/tests/old-workspaces.test.js`
+    - `scripts/tests/reach-cli-guards.test.js`
     - `scripts/tests/sdk-build-entry.test.js`
     - `scripts/tests/stable-create-ack-facet.test.js`
     - `scripts/tests/stable-create-lane.test.js`
@@ -106,7 +107,6 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build-bind-reach.test.js`
     - `scripts/tests/build-engine-borrowers.test.js`
   - pin
-    - `scripts/tests/build-command-ambient.test.js`
     - `scripts/tests/build-command-order.test.js`
     - `scripts/tests/build-phase-table.test.js`
     - `scripts/tests/build-step-decisions.test.js`
@@ -162,8 +162,6 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/sample-insert-once-real-bundle.test.js`
   - guard
     - `scripts/tests/build-root-containment-scan.test.js`
-    - `scripts/tests/old-route-host.test.js`
-    - `scripts/tests/old-route-seam.test.js`
   - pin
     - `scripts/tests/engine-build-parts.test.js`
     - `scripts/tests/managed-creates-lock.test.js`
@@ -173,7 +171,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
   - behaviour
     - `scripts/tests/build-entry-copied-claim.test.js`
     - `scripts/tests/build-entry-engine.test.js`
-    - `scripts/tests/build-host-selection.test.js`
+    - `scripts/tests/build-host-entrance.test.js`
     - `scripts/tests/build-route-default.test.js`
     - `scripts/tests/stable-view-refused-create.test.js`
   - guard
@@ -182,7 +180,6 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/route-oracle-build-faults.test.js`
   - pin
     - `scripts/tests/build-entry-switch.test.js`
-    - `scripts/tests/build-setup.test.js`
 - recorded
   - golden
     - `scripts/tests/app-spec-contract-golden.test.js`

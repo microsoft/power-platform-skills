@@ -29,20 +29,20 @@ function productSources(root) {
 }
 
 // The old route's names. A module name is matched inside a string (a require spec, a path in a message); the rest as identifiers.
-// `old-route-host` and `old-route-seam` are the old build host and its installer, now test code under scripts/tests/helpers.
+// `old-route-host` and `old-route-seam` are the old build host and its installer, kept as test code for a while and now deleted.
 const OLD_MODULES = ['ambient-build-host', 'ambient-ports', 'old-route-host', 'old-route-seam'];
 const OLD_NAMES = new Set(['makeAmbientBuild', 'ambientBuildHost', 'ambientPorts', 'selectBuildHost', 'ambientRoute', 'ambientCaptured', 'runOlder', 'olderPlan', 'legacyRead',
   'LEGACY_ONLY_SEAMS', 'makeDownloadSdk', 'runDownload', 'downloadApp']);
 // What has been removed for good: a product source naming one of these again fails whatever the baseline says, so a seam that reached a
 // second construction (the old standalone client, the teardown's older entry, the download's own SDK and its handed-SDK read, the old
 // build host, the selector that chose it and the build body's `deps.route` choice) cannot come back by a baseline edit. The download's
-// handed-SDK read and the old build host live on as test seams under scripts/tests/helpers, where no product module can reach them.
+// handed-SDK read lives on as a test seam under scripts/tests/helpers, where no product module can reach it; the old build host is gone.
 const GONE = new Set([...OLD_MODULES, ...OLD_NAMES, "route: 'ambient'", 'deps.route']);
-// The one injection point the old build host still has in a product module (build-model-app.js runBuildCommand): a host that says it
-// is the test seam (`testSeam`) is handed the entry's own edges (`seamEdges`), because the doubles the seam's tests install are those
-// edges as the entry requires them. Counted per file in the `testSeam` group, which may only shrink.
+// The injection point the old build host had in a product module (build-model-app.js runBuildCommand): a host that said it was the
+// test seam (`testSeam`) was handed the entry's own edges (`seamEdges`). Both are removed; the `testSeam` group still counts them per
+// file and may only shrink, so a seam brought back shows up here.
 const SEAM_SITES = new Set(['testSeam', 'seamEdges']);
-// Every way a test file can reach the old build host: the opt-ins of helpers/old-route-seam.js (a file-wide `useOldRouteSeam(reason)`,
+// Every way a test file could reach the old build host (removed, with its seam): the opt-ins of helpers/old-route-seam.js (a file-wide `useOldRouteSeam(reason)`,
 // a one-run `oldRouteSeam(reason)`, the recorder's child preload `SEAM_PRELOAD`), the seam's other exports and the old host's own
 // (taken directly they skip the opt-in and its reason), and a string naming the seam's files (a preload or host passed as a path to
 // run, or read as text). Counted per test file in the `seamUsers` group, which may only shrink: a test that passes on the engine route
@@ -54,6 +54,9 @@ const SEAM_HOME = /^scripts\/tests\/helpers\/old-route-(seam|seam-preload|host)\
 // Entry scripts that make no SDK or HTTP client of their own any more: theirs comes from scripts/host, through the engine.
 const NO_OWN_CONSTRUCTION = new Set(['scripts/download-model-app.js']);
 const CONSTRUCTORS = new Set(['createMakerSdk', 'createAzHttpClient']);
+// The host's one SDK factory (scripts/host/node/maker-ports.js): the place construction is meant to collect in, so it is not a site of its own.
+// What still constructs outside it is counted, and only shrinks.
+const FACTORY_HOMES = new Set(['scripts/host/node/maker-ports.js']);
 const BODY_CALLS = new Set(['buildModelApp', 'teardownModelApp']);
 // The two-argument build body is defined in build-writer/entry.js, and named by the facade that exports it (sdk-build.js) and the
 // entries over it (sdk-build-entry.js); any other reference is a caller that hands it an SDK.
@@ -81,7 +84,7 @@ function scanTokens(rel, tokens, groups) {
     // `deps.route`: the build body choosing its arms by a route it is told, rather than by what it is handed.
     if (t.value === 'route' && isPunct(tokens[k - 1], '.') && tokens[k - 2] && tokens[k - 2].type === 'name' && tokens[k - 2].value === 'deps') bump(groups.oldRouteNames, `${rel} deps.route`);
     if (SEAM_SITES.has(t.value)) bump(groups.testSeam, `${rel} ${t.value}`);
-    if (CONSTRUCTORS.has(t.value) && isCall(tokens, k)) bump(groups.construction, `${rel} ${t.value}`);
+    if (CONSTRUCTORS.has(t.value) && isCall(tokens, k) && !FACTORY_HOMES.has(rel)) bump(groups.construction, `${rel} ${t.value}`);
     if (t.value === 'runSdkBuild' && !BODY_HOMES.has(rel)) bump(groups.bodyEntry, `${rel} runSdkBuild`);
     if (BODY_CALLS.has(t.value) && isCall(tokens, k)) bump(groups.bodyEntry, `${rel} ${t.value}(`);
   });

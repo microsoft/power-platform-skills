@@ -18,7 +18,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createMakerSdk } = require('../lib/sdk-bundle.js');
 const { runSdkBuild } = require('../lib/sdk-build.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { buildModelApp } = require('../build-model-app.js');
+const { buildModelApp } = require('./helpers/build-host-for-test.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 const { gatedClient } = require('./helpers/gated-fake-client.js');
 

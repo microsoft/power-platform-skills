@@ -1,8 +1,8 @@
 'use strict'; // @test area=build layer=root kind=transition
-// The inline verify's app theme check after a build, on today's route: the comparison the engine route's verify is held to. The
+// The inline verify's app theme check after a build, on the engine route the command line takes. The
 // app is built into the stateful fake organisation, its theme put in place as another maker's tools leave it (helpers/app-theme-seed.js)
 // with the theme's two records members of the app's solution, and the build's own `--verify` reader (build-model-app.js
-// inlineVerifyReader, over what the old build host kept as the test seam, helpers/old-route-host.js, makes: the provision SDK and verify's isolated reader on the run's one
+// inlineVerifyReader, over what the build host makes: the provision SDK and verify's isolated reader on the run's one
 // client) checks the spec's theme. Every request the check sends is logged in order — `METHOD /path?query STATUS`, the query decoded
 // and ids named by their rows (helpers/reach-ids.js) — so a read added, dropped, repeated or reordered fails.
 // The fake does not model `solutioncomponentdefinitions` (each environment numbers its own component types), so the one read of it the
