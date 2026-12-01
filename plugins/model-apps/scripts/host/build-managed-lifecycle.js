@@ -288,7 +288,7 @@ function createManagedLifecycle({ publication, takeOwner, workspaces, ordinary, 
           : `${said} for another run, which claimed it after this one did. Wait for that run to finish, then rerun before any manual action`;
         return Object.assign(new Error(message), { ...err, code: err.code, cause: err });
       };
-      // The activation reclaim (lib/managed-activation-reclaim.js), handed to runManagedFeature as its second argument — never a
+      // The activation reclaim (engine/managed/managed-activation-reclaim.js), handed to runManagedFeature as its second argument — never a
       // field of the feature's, so no family can switch it on or stand in for it — and only for a workflow family on a base
       // selection whose feature reads its Draft (`activationPending`, a read that sends nothing). The store is fingerprinted
       // (digest and revision) BEFORE that read, from the reading the attempt is being recovered from: the claim compares both

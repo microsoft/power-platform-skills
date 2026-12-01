@@ -556,7 +556,7 @@ module.exports = {
   DEFAULT_VIEW_NO_TABLE_CODE, unsentDefaultView,
   // Also the reader of an answer's code for lib/entity-provision.js, which recognises an "already exists" refusal by it (isAlreadyExists).
   serviceCodeOf,
-  // The readers of an SDK ConnectionError that lib/unanswered-create.js judges a create sent once by.
+  // The readers of an SDK ConnectionError that unanswered-create.js judges a create sent once by.
   isObject, isConnectionError, isTransportBlip, typedCode, answerOf,
   // And of its whole OData error ({ code, message }), for the teardown of a business process flow, which reads the message of the one answer it re-sends (lib/sdk-teardown.js).
   answeredErrorOf,

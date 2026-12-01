@@ -365,7 +365,7 @@ test('the root carries its lease\'s runners to the build body through the sealer
   }
 });
 
-// The activation reclaim (lib/managed-activation-reclaim.js): a rule or process flow whose activation was answered 412 is
+// The activation reclaim (engine/managed/managed-activation-reclaim.js): a rule or process flow whose activation was answered 412 is
 // sent again only through the reclaim the lifecycle hands runManagedFeature privately, on a base selection, when the
 // feature's read-only `activationPending` reads its Draft still at the held version: one fresh claim (epoch 2, the stale
 // invocation's witness refused), then its keyed `apply` under `reclaiming`. Every other case recovers through `prove`.

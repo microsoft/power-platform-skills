@@ -1,5 +1,5 @@
 'use strict'; // @test area=engine-core layer=root kind=behaviour
-// The activation-only reclaim's claim (lib/managed-activation-reclaim.js, managed-bindings.js markSending `claim: 'reclaim'`):
+// The activation-only reclaim's claim (engine/managed/managed-activation-reclaim.js, managed-bindings.js markSending `claim: 'reclaim'`):
 // a business rule's or process flow's create acknowledged, its activation PATCH answered 412 and noted definitely unsent. A
 // later invocation may claim that one activation again, only against the store exactly as it read it (digest AND revision)
 // and only while the attempt still has that shape; the claim moves the epoch and arms only the new invocation's witness.
