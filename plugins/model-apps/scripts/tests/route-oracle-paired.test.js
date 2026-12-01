@@ -163,7 +163,7 @@ test('a reply from an old build attempt settles only its own write, without a re
   assert.deepEqual({ shared, remade }, SHARED_ACROSS_ATTEMPTS);
 });
 // Filled from the loop as it is (build-model-app.js ~:1011–1170): the per-run state every attempt borrows. `seededSamples` is the keyless
-// sample inserts this invocation proved it ran: shared so a retried attempt does not insert those rows again (sample-insert-outcome.js).
+// sample inserts this invocation proved it ran: shared so a retried attempt does not insert those rows again (engine/transport/insert-outcome.js).
 const SHARED_ACROSS_ATTEMPTS = { shared: ['buildLease', 'createdTables', 'creates', 'owedLengths', 'publicationBarrier', 'seededSamples', 'throttle'], remade: [] };
 
 // Legacy PATCH with an unproved workflow effect.

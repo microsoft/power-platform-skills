@@ -2,7 +2,7 @@
 
 // The answer of a create sent once, read from the SDK's ConnectionError: whether it says nothing of whether the create ran (unansweredCreateOf,
 // for the halt that makes it final, lib/push-outcome.js unansweredCreateHalt), and the positive proof that it never left (createProvedUnsent,
-// for lib/sample-insert-outcome.js). Kept apart from lib/retry-policy.js, whose readers of a failure these use, so that each stays one concern.
+// for insert-outcome.js). Kept apart from retry-policy.js, whose readers of a failure these use, so that each stays one concern.
 const { isObject, isConnectionError, isTransportBlip, typedCode, answerOf } = require('./retry-policy.js');
 
 // What came back for a CREATE the caller knows was sent once and may have been applied, when that answer says nothing of whether it ran: `{ status }` for a 408 (the
@@ -34,7 +34,7 @@ function unansweredCreateOf(error) {
   if (PRE_CONNECT_CODES.has(raised) || PRE_CONNECT_WORDS.test(words)) return null;
   return { timedOut: TIMEOUT_CODES.has(raised) || /timed out/i.test(words) };
 }
-// POSITIVE proof that a create's request never left, for a caller that sends a create again only on it (lib/sample-insert-outcome.js): a status-0 ConnectionError the port proved
+// POSITIVE proof that a create's request never left, for a caller that sends a create again only on it (insert-outcome.js): a status-0 ConnectionError the port proved
 // never dispatched (createNotDispatched), or one before the connection could carry it — "getaddrinfo EAI_AGAIN|ENOTFOUND <host>", "connect ECONNREFUSED 203.0.113.10:443", "… before
 // secure TLS connection was established". Unlike unansweredCreateOf's null, a failure this does not recognise is NOT proof: a 200 cut off or too large to read, or a failure the
 // transport could not name ("The request failed"), may each have followed an insert the service ran. And evidence of dispatch dominates: a failure after the answer's status

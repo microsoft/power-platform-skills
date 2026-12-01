@@ -20,3 +20,19 @@ test('the sample insert decisions and words match the golden (Node)', async () =
   assert.equal(text(vectors), fs.readFileSync(GOLDEN, 'utf8'));
   assert.ok(vectors.outcome.length > 300 && vectors.steps.length > 25, 'the matrix covers every url, status and cause');
 });
+
+// The same vectors made and judged INSIDE a hosted realm (the hosting worker's globals only): the module and the evidence marks come
+// from one engine bundle, so a mark the helper stamps is the mark the module reads, and nothing reaches past what the worker offers.
+test('the sample insert decisions and words match the golden (bare V8)', async () => {
+  const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
+  const { createRealmCopy } = require('../../engine/tests/helpers/realm-copy.js');
+  const hosted = createHostedRealm({
+    entries: { outcome: 'transport/insert-outcome.js', evidence: 'transport/answer-evidence.js' },
+    helpers: { vectors: 'insert-outcome-vectors.js' },
+  });
+  const copy = createRealmCopy({ realm: hosted.realm });
+  const run = copy.toHost(hosted.helpers.vectors.insertOutcomeVectors);
+  const vectors = await run(copy.toHost(hosted.engine.outcome), copy.toHost(hosted.engine.evidence));
+  assert.equal(text(vectors), fs.readFileSync(GOLDEN, 'utf8'));
+  assert.deepEqual(hosted.trespass(), [], 'the module reached for nothing the hosting worker lacks');
+});
