@@ -185,9 +185,88 @@
     ],
     "exit": 1,
     "stdout": "",
-    "stderr": "solution failed: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
+    "stderr": "solution failed: HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName: The user is not a member of the organization.\n",
     "files": {},
-    "requests": []
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
   },
   "fake/404": {
     "argv": [
@@ -199,9 +278,23 @@
     ],
     "exit": 1,
     "stdout": "",
-    "stderr": "solution failed: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
+    "stderr": "solution failed: HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName: Resource not found for the segment.\n",
     "files": {},
-    "requests": []
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
   },
   "org/apply": {
     "argv": [

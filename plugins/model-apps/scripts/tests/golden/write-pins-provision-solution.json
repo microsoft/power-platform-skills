@@ -113,9 +113,166 @@
     ],
     "exit": 1,
     "stdout": "",
-    "stderr": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='publisher')?$select=EntitySetName: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
+    "stderr": "HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='publisher')?$select=EntitySetName: The user is not a member of the organization.\n",
     "files": {},
-    "requests": []
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='publisher')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='publisher')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='publisher')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='publisher')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='publisher')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='publisher')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
   },
   "fake/404": {
     "argv": [
@@ -125,9 +282,114 @@
     ],
     "exit": 1,
     "stdout": "",
-    "stderr": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='publisher')?$select=EntitySetName: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
+    "stderr": "HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='publisher')?$select=EntitySetName: Resource not found for the segment.\n",
     "files": {},
-    "requests": []
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='publisher')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "org/bad-version": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore",
+      "Contoso Core",
+      "--version",
+      "not-a-version"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"solutionId\":\"5a1e0000-0000-4000-8000-000000000001\",\"uniqueName\":\"ContosoCore\",\"friendlyName\":\"Contoso Core\",\"publisherUniqueName\":\"contoso\",\"publisherPrefix\":\"contoso\"}\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=_publisherid_value&$filter=uniquename%20eq%20'Default'&$top=1",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='publisher')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/publishers?$select=publisherid%2Cuniquename%2Ccustomizationprefix&$filter=isreadonly%20eq%20false&$top=1",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"uniquename\":\"ContosoCore\",\"friendlyname\":\"Contoso Core\",\"version\":\"not-a-version\",\"publisherid@odata.bind\":\"/publishers(<guid-1>)\",\"description\":\"Contoso Core (created by Power Platform model-apps)\"}"
+      }
+    ]
   },
   "org/create": {
     "argv": [
@@ -344,9 +606,9 @@
       "ContosoSol",
       "Contoso Sol"
     ],
-    "exit": 0,
-    "stdout": "{\"ok\":true,\"solutionId\":\"5a1e0000-0000-4000-8000-000000000001\",\"uniqueName\":\"ContosoSol\",\"friendlyName\":\"Contoso Sol\",\"publisherUniqueName\":\"contoso\",\"publisherPrefix\":\"contoso\"}\n",
-    "stderr": "",
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Version conflict (412) from https://contoso.crm.dynamics.com/api/data/v9.0/solutions\n",
     "files": {},
     "requests": [
       {

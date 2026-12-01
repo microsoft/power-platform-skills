@@ -15,8 +15,9 @@ const { createConfigOrg } = require(path.join(__dirname, 'fake-config-org.js'));
 const scenario = JSON.parse(process.env.WRITE_PIN_ORG || '{}');
 // The fake registers `publisher` only through options.tables (its EntitySetName defaults to `publishers`), and the SDK reads that
 // entity set name before it queries publishers, so it is registered here.
+const solution = scenario.solution || { uniqueName: 'ContosoSol', version: '1.0.0.0', prefix: 'contoso' };
 const org = createConfigOrg({
-  solution: scenario.solution || { uniqueName: 'ContosoSol', version: '1.0.0.0', prefix: 'contoso' },
+  solution,
   tables: [{ logicalName: 'publisher', objectTypeCode: 7101, duplicateDetectionEnabled: false }],
 });
 
@@ -41,6 +42,13 @@ http.createAzHttpClient = (env, deps = {}) => realCreate(env, {
       return { statusCode: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ value: [{ publisherid: pub.publisherid, uniquename: pub.uniquename, customizationprefix: pub.customizationprefix }] }) };
     }
     if (method === 'POST' && where === '/solutions') {
+      // A solution whose unique name is already taken is refused, as Dataverse refuses a duplicate key on create: 412 with the
+      // DuplicateRecord code. See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/web-service-error-codes
+      const taken = String(solution.uniqueName).toLowerCase();
+      const asked = String((JSON.parse(String(req.body || '{}')).uniquename) || '').toLowerCase();
+      if (asked === taken) {
+        return { statusCode: 412, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040237', message: 'A record with matching key values already exists.' } }) };
+      }
       return { statusCode: 204, headers: { 'odata-entityid': `${org.origin}/api/data/v9.0/solutions(5a1e0000-0000-4000-8000-000000000001)` }, body: '' };
     }
     return org.request(req);

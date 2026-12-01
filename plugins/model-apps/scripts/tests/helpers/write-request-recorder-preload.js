@@ -18,10 +18,18 @@
 // appearance, because the fakes mint row ids at random (randomUUID); a pinned GUID the case passes is renamed alike in every run.
 const fs = require('node:fs');
 const path = require('node:path');
+const { AsyncLocalStorage } = require('node:async_hooks');
 
 const LIB = path.resolve(__dirname, '..', '..', 'lib');
 const log = [];
-let inClient = 0;
+// Whether the code running now is inside a recorded request (a `client` or a `dataverseRequest`). Held as async context, not a
+// counter: a transport that awaits (a token read, a retry's sleep) before calling makeRequest would find a counter already back
+// at zero — a try/finally around a call that returns a promise unwinds before the promise settles — and record the request twice.
+const inRecorded = new AsyncLocalStorage();
+// WRITE_PIN_AZ_TOKEN=1 has the az-token client read its token through `auth.getAuthToken` at call time — the export the generic fake
+// (fake-power-platform-preload.js) replaces with its own Azure CLI token. The client otherwise holds the original function, taken
+// when it was loaded (before the fake), so a case over that fake stops at "Azure CLI (az) is not on PATH" and sends nothing.
+const TEST_TOKEN = process.env.WRITE_PIN_AZ_TOKEN === '1' ? (origin, options) => require(path.join(LIB, 'dataverse-auth.js')).getAuthToken(origin, options) : null;
 
 const text = (body) => (body === undefined || body === null ? null : Buffer.isBuffer(body) ? body.toString('utf8') : typeof body === 'string' ? body : JSON.stringify(body));
 const headersOf = (headers) => Object.fromEntries(Object.entries(headers || {}).map(([k, v]) => [k.toLowerCase(), String(v)]).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
@@ -30,18 +38,14 @@ const entry = (via, req) => ({ via, method: String(req.method || 'GET').toUpperC
 const client = require(path.join(LIB, 'sdk-http-client.js'));
 const realCreate = client.createAzHttpClient;
 client.createAzHttpClient = (origin, deps = {}) => {
-  if (!deps || typeof deps.request !== 'function') return realCreate(origin, deps);
-  const inner = deps.request;
+  const signed = TEST_TOKEN ? { ...(deps || {}), getToken: TEST_TOKEN } : deps;
+  if (!signed || typeof signed.request !== 'function') return realCreate(origin, signed);
+  const inner = signed.request;
   return realCreate(origin, {
-    ...deps,
+    ...signed,
     request: (req) => {
       log.push(entry('client', req));
-      inClient += 1;
-      try {
-        return inner(req);
-      } finally {
-        inClient -= 1;
-      }
+      return inRecorded.run(true, () => inner(req));
     },
   });
 };
@@ -51,13 +55,13 @@ if (process.env.WRITE_PIN_INNER_PRELOAD) require(process.env.WRITE_PIN_INNER_PRE
 const auth = require(path.join(LIB, 'dataverse-auth.js'));
 const realMake = auth.makeRequest;
 auth.makeRequest = (req) => {
-  if (!inClient) log.push(entry('makeRequest', req));
+  if (!inRecorded.getStore()) log.push(entry('makeRequest', req));
   return realMake(req);
 };
 const realDataverse = auth.dataverseRequest;
 auth.dataverseRequest = (envUrl, method, apiPath, body, opts) => {
   log.push({ via: 'dataverseRequest', method: String(method).toUpperCase(), url: `${envUrl}|${apiPath}`, headers: {}, body: text(body) });
-  return realDataverse(envUrl, method, apiPath, body, opts);
+  return inRecorded.run(true, () => realDataverse(envUrl, method, apiPath, body, opts));
 };
 
 process.on('exit', () => {
