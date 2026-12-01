@@ -22,7 +22,8 @@
 // What this proves is structure, identifiers, sources, quotes and agreement between the approved and the written records. It
 // does not prove that a quote entails a predicate, that a decision is material, or that prose elsewhere does not contradict it.
 
-const path = require('node:path');
+// A page file's key is its path.posix-normalized spelling; the engine's logical-path arithmetic answers exactly that, with no Node.
+const { normalizePath } = require('../../engine/support/logical-path.js');
 const { planSection } = require('../../engine/features/pages/plan-sections.js');
 
 const ASSUMPTION_ID = /^A[1-9][0-9]*$/;
@@ -126,7 +127,7 @@ function entryFields(body, known, label, fail) {
 // A page file as the Pages table and planTargets spell it: backticks dropped, `.` segments removed (`./a.tsx` is `a.tsx`).
 function pageFileKey(text) {
   const bare = String(text || '').trim().replace(/^`(.*)`$/, '$1').trim();
-  return bare ? path.posix.normalize(bare) : '';
+  return bare ? normalizePath(bare) : '';
 }
 
 const quoteless = (text) => text.replace(/^(["'“‘])(.*)(["'”’])$/u, (all, open, inner, close) => (

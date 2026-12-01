@@ -376,3 +376,19 @@ test('page-file keys: the engine\'s normalizePath answers path.posix.normalize f
     'é/ü.tsx', 'a/b/../../..', './', '/', 'a/..', '~/a.tsx', 'C:/a.tsx', 'a/b/.', '...', '.a', 'a/.../b', 'src/pages/Orders.tsx', './src//pages/./Orders.tsx'];
   for (const spelling of corpus) assert.equal(normalizePath(spelling), path.posix.normalize(spelling), JSON.stringify(spelling));
 });
+
+// The readers are pure: in a V8 realm with nothing of Node they read the written plan and the preview, and compare them, as on Node.
+test('plan semantics: the same records and comparison in a bare V8 realm as on Node', () => {
+  const { createBareRealm, moduleTexts } = require('./helpers/bare-commonjs.js');
+  const MODULE = 'scripts/lib/genpage-plan-semantics.js';
+  const realm = createBareRealm({ texts: moduleTexts([MODULE]) });
+  const bare = realm.require(MODULE);
+  const answers = (m) => {
+    const w = m.readWrittenSemantics(written());
+    const p = m.readPreviewSemantics(preview());
+    return JSON.stringify({ w: m.semanticRecord(w), p: m.semanticRecord(p), compared: m.compareSemantics(p, w), problems: m.writtenSemanticsProblems(w) });
+  };
+  assert.equal(answers(bare), answers(semantics));
+  assert.deepStrictEqual([...realm.refused], []);
+  assert.deepStrictEqual(realm.injected, []);
+});
