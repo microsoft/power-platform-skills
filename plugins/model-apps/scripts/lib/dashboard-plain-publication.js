@@ -35,6 +35,7 @@ const { COMPONENT_TYPE } = require('../../engine/contract/solution-component-typ
 const { readSystemFormPublication, readSystemFormRootPresence } = require('../../engine/features/forms/systemform-published.js');
 const { sentDashboardDigest, savedDashboardDigest, missingSavedField } = require('../../engine/features/forms/dashboard-create-projection.js');
 const { postPublishXml } = require('../../engine/codec/publish-xml.js');
+const { scopedClient } = require('../../engine/context/request-scope.js');
 const { openDashboardJournal, declarationOf } = require('./dashboard-create-journal.js');
 
 // One systemform row read by its id in the SAVED layer, through the SDK's own client:
@@ -350,6 +351,7 @@ function openPlainDashboardPublication({ workspaceDir, environment, appUniqueNam
     let failure;
     let delays;
     let sleep;
+    let permitted;
     try { delays = settleDelays(settle); sleep = settleSleep(settle); } catch (err) { failure = err; }
     if (!failure && ordinary !== undefined && !portOk()) failure = refusal('the lease carries no complete ordinary publish port');
     if (!failure) barrier.hold(token, [scope], [e.id], `${label(e)} (its publish is being sent)`);
@@ -369,10 +371,14 @@ function openPlainDashboardPublication({ workspaceDir, environment, appUniqueNam
         onRefused: () => { withheld = true; },
       };
       const xml = `<importexportxml><dashboards><dashboard>${e.id}</dashboard></dashboards></importexportxml>`;
-      if (!failure) answer = await (ordinary !== undefined ? ordinaryPermit(e, permit, xml) : barrier.withSendPermit(permit, () => postPublishXml(dataverse, xml)));
+      // The permit rides on the publish request itself (a view of the client scoped with the permit's facet), not on an ambient
+      // store around the call: the barrier reads it from the request (publication-permits.js permitFacets). It ends with this publish,
+      // in the `finally` below, so ending it schedules nothing the send did not.
+      if (!failure) answer = await (ordinary !== undefined ? ordinaryPermit(e, permit, xml) : postPublishXml(scopedClient(dataverse, (permitted = barrier.sendPermitFacets(permit)).facets), xml));
     } catch (err) {
       failure = err;
     } finally {
+      if (permitted) permitted.end();
       if (delays) barrier.release(token);
     }
     if (!dispatched || withheld) {
