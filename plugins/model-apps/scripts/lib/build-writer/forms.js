@@ -9,7 +9,7 @@ const {
   subgridRelationshipName,
 } = require('../../../engine/contract/app-spec.js');
 const { isDeclaredFormOn, isOwnCustomTable, selectDefaultForm } = require('../../../engine/contract/form-order.js');
-const { requireSuccessfulPush } = require('../entity-provision.js');
+const { requireSuccessfulPush } = require('../../../engine/features/tables/entity-provision.js');
 // Pure App Spec -> canonical SDK intent compiler (new form topology + generic-surface intents).
 const { compileFormIntent, quickViewCellIntent } = require('../../../engine/features/forms/artifact-intent.js');
 const { placementOf, resolvePlacement } = require('../../../engine/contract/form-subgrid-placement.js');
