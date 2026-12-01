@@ -5949,19 +5949,14 @@ NODE20_BIN=/path/to/node20/bin node scripts/run-tests.js --with-sdk /path/to/sdk
   that choice and replayed by `node scripts/tests/record-route-oracle.js --check`; the pieces that replay rests on
   (the recorder's Node peer, its logical clock and jitter supply) and the engine's compat clients and certification
   read are held on their own in `scripts/tests/engine-route-parts.test.js`.
-- **The old build construction is a test seam, and the list of its users only shrinks.** The construction the build
-  used before the engine host (`scripts/tests/helpers/old-route-host.js`) is test code. A test whose fakes cannot
-  answer the engine host yet puts its builds on it with `useOldRouteSeam(reason)` or `oldRouteSeam(reason)`
-  (`scripts/tests/helpers/old-route-seam.js`), naming its first failure on the engine host as the reason; a
-  command-line child gets it through the test-only `--require` preload `old-route-seam-preload.js`, and the
-  recorder's set-up builds use that preload too. The product keeps one injection point for it, `seamEdges` in
-  `scripts/build-model-app.js`, reached only by a host that says `testSeam: true`, which no product host does.
-  `scripts/tests/architecture-one-route.test.js` fails if a product module names the old host, a selector or a route
-  choice again, if the injection point grows, or if a test file joins the seam's users
-  (`architecture-baselines/one-route.json`, groups `testSeam` and `seamUsers`). A user is any test file that opts in,
-  takes one of the seam's or the old host's exports directly, or names their files in a string (a preload or host path
-  to run, or a source read), so a test cannot reach the seam around the list. Move a file off the seam when it
-  passes on the engine host, and take it out of the list in the same change.
+- **The old build construction is gone, test seam included.** Every test builds on the host the product chooses:
+  `scripts/build-model-app.js` makes its engine entry unconditionally and uses its host only through `host.make(…)`,
+  with no injection point a test could hand another construction through. `scripts/tests/architecture-one-route.test.js`
+  fails if a product module names the old host, a selector or a route choice again, if a helper whose name starts
+  `old-route-` comes back, or if a test file other than the guard and its helper names the old seam
+  (`architecture-baselines/one-route.json`, groups `testSeam` and `seamUsers`); `build-route-edges.test.js` plants a
+  seam check, a new hook and the host handed on whole, and the rule must catch each. A test whose fakes cannot answer
+  the engine host grows its fakes; it does not get a route of its own.
 - **A test that compares paths must accept the real name of a folder.** The product names an output folder
   by its real path (`fs.realpathSync.native`), which is not always the path the test gave it: `os.tmpdir()` is
   `/var/...` on macOS while its real path is `/private/var/...`, and on Windows CI it can be an 8.3 short name

@@ -31,7 +31,7 @@ function engineHostOver(socket, { trace = [], makerSdk } = {}) {
   const realRoot = require('../../host/build-root.js');
   // `makerSdk`: a test's watch on the SDKs the bases part makes (its lib/maker-sdk.js module), for a test that counts the SDKs a build
   // makes or the workspaces it prepares. The production bases part is then loaded over that module and nothing else.
-  const madeBases = makerSdk ? loadCli(BASES, { requires: { '../lib/maker-sdk.js': makerSdk } }).exports.makeBuildBases : null;
+  const madeBases = makerSdk ? basesOver(makerSdk) : null;
   const log = { required: [], parts: [], roots: [], writeRoots: [], built: [], ends: [], order: [], bases: [] };
   const parts = {
     engineBuildParts: (...args) => {
@@ -74,6 +74,15 @@ function engineHostOver(socket, { trace = [], makerSdk } = {}) {
   return { host: exports.engineBuildHost, exports, log };
 }
 
+// The production bases part (host/build-root-bases.js makeBuildBases) loaded over `makerSdk` (a lib/maker-sdk.js-shaped module): bound at
+// the host's maker port (host/node/maker-ports.js), which is where the part makes its SDKs and workspace stores — an override of
+// lib/maker-sdk.js on the part itself would bind a module the part never requires, and the real SDK would run unseen.
+function basesOver(makerSdk) {
+  const { nodeMakerPorts } = require('../../host/node/maker-ports.js');
+  const port = { nodeMakerPorts: () => nodeMakerPorts(() => makerSdk) };
+  return loadCli(BASES, { requires: { './node/maker-ports.js': port } }).exports.makeBuildBases;
+}
+
 // A socket whose agent never connects: each attempt is counted and refused, for the cases that must acquire nothing.
 function refusingSocket() {
   const agent = new https.Agent();
@@ -82,4 +91,4 @@ function refusingSocket() {
   return { socket: Object.freeze({ agents: Object.freeze({ https: agent }) }), counted };
 }
 
-module.exports = { engineHostOver, refusingSocket };
+module.exports = { engineHostOver, refusingSocket, basesOver };

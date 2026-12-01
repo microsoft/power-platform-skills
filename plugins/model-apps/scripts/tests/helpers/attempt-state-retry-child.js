@@ -22,7 +22,7 @@ factory.createAttemptState = (members) => {
 const { inOwnWorkspace } = require('./own-app-folder.js');
 const { makeSimpleMockSdk } = require('./mock-sdk.js');
 const { runSdkBuild } = require('../../lib/sdk-build.js');
-const { buildModelApp: buildModelAppInPlace } = require('../../build-model-app.js');
+const { buildModelApp: buildModelAppInPlace } = require('./build-host-for-test.js');
 const buildModelApp = inOwnWorkspace(buildModelAppInPlace);
 
 const desk = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', '..', 'samples', 'app-spec.support-desk.json'), 'utf8'));

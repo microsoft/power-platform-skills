@@ -294,7 +294,7 @@ test('a halt\'s debts are settled once: the barrier is asked once for each table
 // Each attempt of a retried build owes what IT left unpublished, even when the SDK rejects both attempts with the very same error
 // object: what an attempt owes belongs to that attempt, not to the error it halts on.
 test('a retried build halting twice on the same error object owes the second attempt\'s publishes, and its settlement publishes them', async () => {
-  const { buildModelApp: buildModelAppInPlace } = require('../build-model-app.js');
+  const { buildModelApp: buildModelAppInPlace } = require('./helpers/build-host-for-test.js');
   const { inOwnWorkspace } = require('./helpers/own-app-folder.js');
   const { ConnectionError } = require('../lib/maker-sdk.js');
   const buildModelApp = inOwnWorkspace(buildModelAppInPlace);

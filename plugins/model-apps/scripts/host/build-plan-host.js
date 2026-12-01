@@ -30,7 +30,8 @@ const { createRunTransport } = require('../../engine/transport/run-transport.js'
 const { readOnlyHttpClient } = require('../../engine/support/readonly-operations.js');
 // Called through the module at each call, not destructured, so a test watching a token read sees each one (as build-write-parts.js).
 const auth = require('../lib/dataverse-auth.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+// The SDK and its store are made through the host's one factory (node/maker-ports.js), never constructed here.
+const makerPorts = require('./node/maker-ports.js').nodeMakerPorts(() => require('../lib/maker-sdk.js'));
 const { probeWorkspaceBindingNote } = require('../lib/workspace-binding.js');
 const { usesCommandStates } = require('../lib/command-state-contract.js');
 
@@ -102,7 +103,7 @@ async function makePlanBuild(input) {
   try {
     // The preview did not open the app folder's workspace, so it cannot be refused by it — but an --apply would be, and the operator is
     // better told now. The probe reads the folder read-only and answers null on any failure.
-    folderNote = await probeWorkspaceBindingNote(createMakerSdk, createNodeWorkspaceStorage(workspaceDir), { env, workspaceDir, httpClient: client });
+    folderNote = await probeWorkspaceBindingNote(makerPorts.sdk, makerPorts.workspaceStorage(workspaceDir), { env, workspaceDir, httpClient: client });
   } catch (err) {
     bases.release();
     close();
