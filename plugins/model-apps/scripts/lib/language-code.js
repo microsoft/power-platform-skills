@@ -5,7 +5,7 @@
 
 const { normalizeLanguageCode } = require('./app-spec.js');
 const { RETRY, refusal } = require('./retry-policy.js');
-const { BuildHalt } = require('./build-halt.js');
+const { BuildHalt } = require('../../engine/transport/halt.js');
 
 // The refusal of resolveLanguageCode when no language is given and the organization's cannot be read.
 const LANGUAGE_UNRESOLVED = 'LANGUAGE_UNRESOLVED';

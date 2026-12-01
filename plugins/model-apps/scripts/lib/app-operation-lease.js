@@ -48,7 +48,7 @@ const { assertSafeOutputDir, assertPlainFileTarget } = require('./safe-fs.js');
 // closure measurement sees (tests/op-closure.test.js), and data taken from a module outside engine/ would widen their reach unseen.
 const { acquireLease, releaseLease, leasePath } = require('./apply-snapshot-store.js');
 const { ownerStamp, ownerState, describeOwner, processAlive } = require('./process-owner.js');
-const { BuildHalt } = require('./build-halt.js');
+const { BuildHalt } = require('../../engine/transport/halt.js');
 const { RETRY } = require('./retry-policy.js');
 
 // The one lower-casing the page-publish record uses for an app's name (page-publish-records.js: `String(name || '').toLowerCase()`), nothing more

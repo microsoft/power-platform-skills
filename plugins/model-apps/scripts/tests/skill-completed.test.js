@@ -14,7 +14,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const sc = require('../lib/telemetry/skill-completed.js');
-const { PHASES } = require('../lib/stages.js');
+const { PHASES } = require('../../engine/support/stages.js');
 const { buildModelApp, completionFor, reportCompletion } = require('../build-model-app.js');
 const { ConnectionError } = require('../lib/maker-sdk.js');
 // Removes every folder these tests make once the file is done; the suite fails on anything left in its temp folder.

@@ -29,7 +29,7 @@ const { readDeploymentBindings, configurationContext, runConfigurationStep } = r
 const { openManagedBindings } = require('../lib/managed-bindings.js');
 const { buildModelApp, isTransientHalt, authorizationKeys } = require('../build-model-app.js');
 const { runSdkBuild } = require('../lib/sdk-build.js');
-const { STAGES } = require('../lib/stages.js');
+const { STAGES } = require('../../engine/support/stages.js');
 const { RETRY } = require('../lib/retry-policy.js');
 
 const SP = '/providers/Microsoft.PowerApps/apis/shared_sharepointonline';

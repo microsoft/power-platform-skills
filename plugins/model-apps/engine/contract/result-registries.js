@@ -27,7 +27,7 @@ const VERIFY_CHECK_KINDS = Object.freeze([
 // does not name, and a managed binding's group (named by the bound record's key). Their names are withheld under safe diagnostics.
 const ENVIRONMENT_NAMED_CHECK_KINDS = Object.freeze(['page-extra', ...MANAGED_FAMILIES.map((family) => `managed-${family}`)]);
 
-// The build's phases, in order (scripts/lib/stages.js PHASES): what a dry run's plan item names as its phase.
+// The build's phases, in order (engine/support/stages.js PHASES): what a dry run's plan item names as its phase.
 const PLAN_PHASES = Object.freeze([
   'solution', 'data-model', 'sample-data', 'web-resources', 'views', 'charts', 'forms', 'business-rules', 'business-process-flows',
   'commands', 'dashboards', 'app-shell', 'pages', 'ai-features', 'security', 'publish',

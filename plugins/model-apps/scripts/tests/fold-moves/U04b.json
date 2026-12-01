@@ -1,0 +1,12 @@
+{
+  "moves": [
+    [
+      "scripts/lib/build-halt.js",
+      "engine/transport/halt.js"
+    ],
+    [
+      "scripts/lib/stages.js",
+      "engine/support/stages.js"
+    ]
+  ]
+}

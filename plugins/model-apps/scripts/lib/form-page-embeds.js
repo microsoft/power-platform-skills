@@ -327,7 +327,7 @@ function withEmbeds(error, result) {
 function requireEmbedsApplied(result, phase = 'pages') {
   const missing = [...((result && result.refused) || []).map((r) => ({ ...r, outcome: 'refused' })), ...((result && result.unknown) || []).map((u) => ({ ...u, outcome: 'unknown' }))];
   if (!missing.length) return result;
-  const { BuildHalt } = require('./build-halt.js');
+  const { BuildHalt } = require('../../engine/transport/halt.js');
   const { RETRY } = require('./retry-policy.js');
   const words = missing.map((m) => `${m.key} (${m.outcome}: ${m.reason})`).join(', ');
   const halt = new BuildHalt(`the generative pages requested on forms were not all embedded: ${words}`, { phase, code: 'form-page-embeds-incomplete', recoverable: false, retry: RETRY.NEVER });
@@ -350,7 +350,7 @@ function pageIdFrom(keyToId, ref) {
 function requirePagesPhaseForEmbeds(spec, phases) {
   const missing = pagesPhaseMissingForEmbeds(spec, phases);
   if (!missing) return undefined;
-  const { BuildHalt } = require('./build-halt.js');
+  const { BuildHalt } = require('../../engine/transport/halt.js');
   const { RETRY } = require('./retry-policy.js');
   const halt = new BuildHalt(`${missing.why}. The build stopped before writing anything; run it with the pages phase (a full build).`,
     { phase: 'preflight', code: 'form-page-embeds-incomplete', recoverable: false, retry: RETRY.NEVER });

@@ -51,7 +51,7 @@ const { RETRY, retryPolicyFor, refusal, serviceFailure, serviceCodeOf } = requir
 const { sampleInsertStep, reuseSeededThisRun, isBulkInsertUrl } = require('./sample-insert-outcome.js'); // a sample insert is sent again only on proof the first did not run
 // What the run's throttle budget says when it refuses a wait (the words of the build's own halt for it), for the step guard in makeRunner.
 const { waitDoesNotFit } = require('../../engine/transport/throttle-budget.js');
-const { BuildHalt } = require('./build-halt.js');
+const { BuildHalt } = require('../../engine/transport/halt.js');
 const { mapLimit } = require('../../engine/support/map-limit.js');
 // Moved out of this module unchanged and re-exported below, so that verify and the modules that push can take them without loading this one.
 const { resolveLanguageCode } = require('./language-code.js');

@@ -74,7 +74,7 @@ test('verify checks each declared entry; a reader that cannot read command rows,
 });
 
 test('a verify of exactly --stage data reports each entry phase-skipped and reads no row; a full or unrestricted verify still checks them', async () => {
-  const { STAGES, PHASES } = require('../lib/stages.js');
+  const { STAGES, PHASES } = require('../../engine/support/stages.js');
   const base = { findTable: async () => ({ logicalName: 'new_x' }), findColumns: async () => [], queryRecords: async () => [], sitemapXml: async () => '<SiteMap/>' };
   const s = { ...spec([state(ROW), state(ROW2, { disabled: true })]), appShell: { areas: [] } };
   const kind = (r) => r.checks.filter((c) => c.kind === 'command-state').map((c) => [c.name, c.present]);

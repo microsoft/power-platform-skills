@@ -24,7 +24,7 @@ const { configurationSendOnce } = require('../lib/configuration-transport.js');
 const { readDeploymentBindings } = require('../lib/configuration-artifacts.js');
 const { attachConfigurationCreateBridge } = require('../lib/configuration-create-writer.js');
 const { buildModelApp } = require('../build-model-app.js');
-const { STAGES } = require('../lib/stages.js');
+const { STAGES } = require('../../engine/support/stages.js');
 
 const SOLUTION = 'ContosoSol';
 const SP = '/providers/Microsoft.PowerApps/apis/shared_sharepointonline';
