@@ -1,4 +1,4 @@
-# 403 requests, 12 publishes
+# 417 requests, 12 publishes
 ## up to publish 1: importexportxml(webresources(webresource=#id))
   2x GET /EntityDefinitions(<id>)/Attributes?$select=MetadataId,LogicalName -> 200
   3x GET /EntityDefinitions(<id>)?$select=LogicalName,EntitySetName,PrimaryIdAttribute,PrimaryNameAttribute -> 200
@@ -97,7 +97,7 @@
   4x GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,type -> 200
   1x GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,description,formxml,type,objecttypecode,istabletenabled -> 200
   2x GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,type -> 200
-  3x GET /systemforms(<id>)?$select=formid -> 200
+ 11x GET /systemforms(<id>)?$select=formid -> 200
   1x GET /systemforms(<id>)?$select=formid,name,description,formxml,type,objecttypecode,istabletenabled -> 200
   1x GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project Card' and type eq 6&$top=2 -> 200
   1x GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project' and type eq 2&$top=2 -> 200
@@ -260,7 +260,7 @@
   2x GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,aiappdescription&$filter=appmoduleid eq <id>&$top=1 -> 200
   1x GET /appsettings/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appsettingid,value&$filter=_parentappmoduleid_value eq <id> and _settingdefinitionid_value eq <id> -> 200
   2x GET /businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value eq null&$top=1 -> 200
-  1x GET /roles?$select=roleid,description,ismanaged,_createdby_value&$filter=name eq 'Kitchen Planner' and _businessunitid_value eq <id> -> 200
+  1x GET /roles?$select=roleid,description,ismanaged,_createdby_value,_modifiedby_value&$filter=name eq 'Kitchen Planner' and _businessunitid_value eq <id> -> 200
   1x GET /roles?$select=roleid,name,ismanaged&$filter=name eq 'Basic User' and _businessunitid_value eq <id>&$top=5 -> 200
   1x GET /savedqueries?$select=savedqueryid&$filter=returnedtypecode eq 'contoso_project' and querytype eq 0 and isdefault eq true&$top=1 -> 200
   1x GET /settingdefinitions?$select=settingdefinitionid,uniquename,displayname&$filter=uniquename eq 'HeaderAndNavigationRefresh' -> 200
@@ -268,7 +268,7 @@
   2x GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapname,sitemapnameunique,sitemapxml&$filter=sitemapid eq <id>&$top=1 -> 200
   2x GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber -> 200
   2x GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,type -> 200
-  1x GET /systemforms(<id>)?$select=formid -> 200
+  5x GET /systemforms(<id>)?$select=formid -> 200
   1x PATCH /appsettings(<id>) #7a0f420e -> 204
   1x PATCH /systemforms(<id>) #e39def73 -> 204
   1x POST /AddSolutionComponent #c1ba6652 -> 200
@@ -322,6 +322,7 @@
   1x GET /sitemaps?$select=sitemapxml&$filter=sitemapid eq <id>&$top=1 -> 200
   1x GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,description,formxml,type,objecttypecode,istabletenabled,iscustomizable,componentstate,versionnumber -> 200
   2x GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formxml -> 200
+  2x GET /systemforms(<id>)?$select=formid -> 200
   1x GET /systemforms/Microsoft.Dynamics.CRM.RetrieveFilteredForms(EntityLogicalName=@e,FormType=@t,User=@u)?@e='contoso_task'&@t=2&@u={'@odata.id':'systemusers(<id>)'} -> 200
   2x GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project Card' and type eq 6&$top=2 -> 200
   2x GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project' and type eq 2&$top=2 -> 200

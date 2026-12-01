@@ -95,12 +95,35 @@ const odataError = (status, code, message, headers = {}) => jsonAnswer(status, {
 // A connection reset after the request went out (the answer is lost); `applied`: the environment carried the request out.
 const lost = (applied) => ({ lost: 'ECONNRESET', message: 'socket hang up', applied: Boolean(applied) });
 
+// The privileges a process flow's table lists (fixed placeholder ids; Append, AppendTo, Assign and Share are listed beside the four
+// the SDK reads, as a table's metadata lists them).
+const FLOW_TABLE_PRIVILEGES = [['Create', 1], ['Read', 2], ['Write', 3], ['Delete', 4], ['Append', 5], ['AppendTo', 6], ['Assign', 7], ['Share', 8]];
 // Answers the organisation does not model, before it is asked.
 function answeredHere(req, options, env) {
   // The app setting row's layer-qualified unique key, Active, as an environment holds it (engine/features/app/
   // app-theme-identity.js shows the observed shape); the organisation models no key of a system table.
   if (options.themeDefinitions && req.method === 'GET' && req.path.startsWith("/EntityDefinitions(LogicalName='appsetting')/Keys?")) {
     return jsonAnswer(200, { value: [{ LogicalName: 'uniquerelationshipattribute', KeyAttributes: ['componentstate', 'overwritetime', 'parentappmoduleid', 'settingdefinitionid'], EntityKeyIndexStatus: 'Active' }] });
+  }
+  // A business process flow's own table, which the newer bundle reads on every fetch of a flow to report the roles that hold
+  // its privileges (BpfSecurityApi readBpfSecurityRoles; a failed read is "roles not read", never an error):
+  //   GET /EntityDefinitions(LogicalName='new_projectflow')?$select=LogicalName,IsBPFEntity,Privileges
+  //   -> { "LogicalName": "new_projectflow", "IsBPFEntity": true, "Privileges": [{ "PrivilegeId": "<id>", "PrivilegeType": "Create" }, …] }
+  //   GET /roleprivilegescollection?$select=roleid,privilegeid,privilegedepthmask&$filter=privilegeid eq <id> or …  ->  { "value": [] }
+  // Neither the organisation nor the workflow table models a flow's table, so it is answered here for a flow the workflow
+  // table holds (the flow's unique name is its table's logical name), with no role granted on it: the oracle's environment
+  // models no security roles. A read of any other table's privileges is left unanswered, so the recorder refuses it.
+  // https://learn.microsoft.com/en-us/power-automate/business-process-flows-overview
+  const flowTable = /^\/EntityDefinitions\(LogicalName='([^']+)'\)\?\$select=LogicalName,IsBPFEntity,Privileges$/.exec(req.path);
+  if (env && env.wire && req.method === 'GET' && flowTable
+    && [...env.wire.rows.values()].some((row) => row.kind === 'bpf' && String(row.uniquename || '').toLowerCase() === flowTable[1])) {
+    return jsonAnswer(200, {
+      LogicalName: flowTable[1], IsBPFEntity: true,
+      Privileges: FLOW_TABLE_PRIVILEGES.map(([PrivilegeType, n]) => ({ PrivilegeId: `b9f00000-0000-4000-8000-${String(n).padStart(12, '0')}`, PrivilegeType })),
+    });
+  }
+  if (env && env.wire && req.method === 'GET' && /^\/roleprivilegescollection\?\$select=roleid,privilegeid,privilegedepthmask&\$filter=privilegeid eq b9f00000-/.test(req.path)) {
+    return jsonAnswer(200, { value: [] });
   }
   if (req.method === 'GET' && /^\/solutioncomponentdefinitions\?/.test(req.path) && req.path.includes("primaryentityname eq 'appsetting'")) {
     return jsonAnswer(200, { value: [{ solutioncomponenttype: APPSETTING_TYPE, primaryentityname: 'appsetting' }] });
