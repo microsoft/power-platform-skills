@@ -9,7 +9,7 @@ const { diffPhases, PHASE_SLICES, stableStringify } = require('../lib/phase-diff
 const { classifyChanges } = require('../../engine/build/changed-only/classify.js');
 const { verifySpec } = require('../lib/verify-spec.js');
 const { renderAppSpecDoc } = require('../../engine/features/app/spec-doc.js');
-const { buildModelApp, authorizationKeys } = require('../build-model-app.js');
+const { buildModelApp, authorizationKeys } = require('./helpers/build-host-for-test.js');
 const { commandStateApprovalKey, commandTablePublishApprovalKey } = require('../lib/command-state-contract.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 

@@ -19,7 +19,7 @@ const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { createMakerSdk } = require('../lib/maker-sdk.js');
 const { runSdkBuild } = require('../lib/sdk-build.js');
-const { buildModelApp } = require('../build-model-app.js');
+const { buildModelApp } = require('./helpers/build-host-for-test.js');
 
 const PLUGIN = path.resolve(__dirname, '..', '..');
 const TOKEN = 'dashboard-plain-today-token-0123456789';

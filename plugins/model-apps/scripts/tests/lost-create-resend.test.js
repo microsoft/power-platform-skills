@@ -723,7 +723,7 @@ test('a build with no environment origin or workspace for a view record builds a
   const os = require('node:os');
   const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
   const { runSdkBuild } = require('../lib/sdk-build.js');
-  const { buildModelApp } = require('../build-model-app.js');
+  const { buildModelApp } = require('./helpers/build-host-for-test.js');
   const { createFakeDataverse } = require('./helpers/fake-dataverse.js');
   const spec = () => ({
     $schemaVersion: '1.0',

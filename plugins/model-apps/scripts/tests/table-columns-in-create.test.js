@@ -979,7 +979,7 @@ test('a change set the budget had room to wait for and the client\'s sends ran o
 });
 
 test('through the build, a change set the budget has no room to wait for halts the build once with the budget\'s halt — it is not run again, waits for nothing and creates no column one by one', async () => {
-  const { buildModelApp: buildModelAppInPlace, isTransientHalt } = require('../build-model-app.js');
+  const { buildModelApp: buildModelAppInPlace, isTransientHalt } = require('./helpers/build-host-for-test.js');
   const buildModelApp = inOwnFolder(buildModelAppInPlace);
   const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
   const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
@@ -1131,7 +1131,7 @@ test('a length step the runner stopped before it began is not a length that was 
 });
 
 test('through the build, the budget refusing the first of two owed name lengths halts the build once — the second table is set, the length refused is not sent again, and the next run finishes', async () => {
-  const { buildModelApp: buildModelAppInPlace, isTransientHalt } = require('../build-model-app.js');
+  const { buildModelApp: buildModelAppInPlace, isTransientHalt } = require('./helpers/build-host-for-test.js');
   const buildModelApp = inOwnFolder(buildModelAppInPlace);
   const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
   const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
@@ -2064,7 +2064,7 @@ test('a length that cannot be set while the phase is halting is a failed, warned
 // table, keeps its name column as it finds it: one halt, one set. "Nothing labelled is created after the read that sets it" is therefore a claim about one attempt: the retry
 // creates what the halt kept the first attempt from, after that attempt's read (alignPrimaryNameLength). This is run through the build's own retry loop.
 test('after a transient halt that follows a sized table\'s create, the length is set exactly once — by the attempt that created the table — and the retry, which finds the table, does not set it again', async () => {
-  const { buildModelApp: buildModelAppInPlace } = require('../build-model-app.js');
+  const { buildModelApp: buildModelAppInPlace } = require('./helpers/build-host-for-test.js');
   const buildModelApp = inOwnFolder(buildModelAppInPlace);
   const spec = {
     app: { name: 'Ticket Desk' },
@@ -2840,7 +2840,7 @@ test('a key labelled in several languages, made ahead of the length step and ref
 // stub misbehaves: the first N requests of a kind answer 503 — and, for the writes of the table, change nothing. `arrange(dv)` is a
 // last word on the stub, made after the faults are in place: a test wraps the transport in it (swapAfterIdentityRead).
 async function buildWithRetries(spec, { dataverse = OVERRIDING, faults = {}, arrange, halts = false } = {}) {
-  const { buildModelApp: buildModelAppInPlace } = require('../build-model-app.js');
+  const { buildModelApp: buildModelAppInPlace } = require('./helpers/build-host-for-test.js');
   const buildModelApp = inOwnFolder(buildModelAppInPlace);
   const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
   const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
@@ -3452,7 +3452,7 @@ test('settleOwedLengths: a build that stops for good does not set the length of 
 });
 
 test('the final settle of a build that stops for good, after a retry that never reached the data-model phase, leaves a table another maker made again alone — and the halt is still what is reported', async () => {
-  const { buildModelApp: buildModelAppInPlace } = require('../build-model-app.js');
+  const { buildModelApp: buildModelAppInPlace } = require('./helpers/build-host-for-test.js');
   const buildModelApp = inOwnFolder(buildModelAppInPlace);
   const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
   const runSdkBuild = inOwnFolder(runSdkBuildInPlace);

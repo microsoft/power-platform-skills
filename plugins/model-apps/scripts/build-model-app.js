@@ -803,9 +803,9 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
   // retried automatically on --apply: the build is idempotent, so a retry reuses everything already
   // created. Non-transient halts (e.g. a bad spec / genuine 400) are NOT retried.
   const maxRetries = opts.maxRetries != null ? opts.maxRetries : (opts.apply ? 3 : 0);
-  // Injectable apply seam: production defaults to runSdkBuild; tests inject a stub to drive verify
-  // without a live SDK.
-  const runBuild = deps.runBuild || runSdkBuild;
+  // The runner is always handed in (runBuildCommand gives the host's `built.runBuild`); with no default, no caller reaches the old two-argument
+  // entry (lib/sdk-build.js runSdkBuild) by leaving it out. A test that drives this directly takes its runner from tests/helpers/build-host-for-test.js.
+  const runBuild = typeof deps.runBuild === 'function' ? deps.runBuild : (() => { throw new TypeError('buildModelApp: deps.runBuild is the build runner the host hands in'); })();
   // The create port feature creates go through (a field security profile today). A plain pass-through: it gives no fence, so a
   // whole-build retry after a lost answer to a create can create a second row of the same name, as for every other create.
   const creates = deps.creates || createPassthroughCreates();
