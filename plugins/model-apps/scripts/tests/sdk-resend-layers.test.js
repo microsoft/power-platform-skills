@@ -462,6 +462,18 @@ test('a form delete is fetched first — the fetch reads the row\u2019s kind —
   const before = org.requests.slice(0, org.requests.indexOf(org.deletes()[0]));
   assert.ok(before.length > 0 && before.every((r) => r.method === 'GET'), 'only reads before it');
   assert.ok(before.some((r) => /RetrieveUnpublished\(\)\?\$select=[^&]*\btype\b/.test(r.path)), 'the row\u2019s kind is read before the delete');
+  // The whole exchange, in order: the fetch (an id check, then the row with its kind and version), the delete's own two id
+  // checks and its kind read, and the one DELETE on the fetched version. Nothing after it, and nothing sent twice.
+  const ROW = `/api/data/v9.0/systemforms(${FORM_ID})`;
+  const ID_CHECK = ['GET', `${ROW}?$select=formid`, null];
+  assert.deepStrictEqual(org.requests.map((r) => [r.method, r.path, r.headers['If-Match'] || null]), [
+    ID_CHECK,
+    ['GET', `${ROW}/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber`, null],
+    ID_CHECK,
+    ID_CHECK,
+    ['GET', `${ROW}/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,type`, null],
+    ['DELETE', ROW, 'W/"7"'],
+  ]);
 });
 
 test('teardown reports a refused kind with the SDK\u2019s own words, stops at that step, and deletes nothing', async () => {
@@ -489,6 +501,14 @@ test('teardown reports a refused kind with the SDK\u2019s own words, stops at th
   const failure = result.errors.find((e) => /^form /.test(e.step));
   assert.ok(failure, JSON.stringify(result.errors));
   assert.match(failure.message, /unresolved: .*Refusing to fetch systemform '4{8}-4{4}-4{4}-4{4}-4{12}' as a form: it is a mobile express form \(type 5\)\. Nothing was read into the workspace\..*the teardown stops here/);
+  // The step prints where the operator reads the run. A kept row is now a step that ends "unresolved" (the SDK refuses at the
+  // fetch, before any delete, so the step is not a failed delete); the SDK's own words are in the run's errors above, which the
+  // command prints. Exactly the form step's start and its unresolved end, and every later step not attempted.
+  const formSteps = events.filter((e) => /^form /.test(e.label));
+  assert.deepStrictEqual(formSteps.map((e) => [e.status, e.skip || null]), [['start', null], ['skip', 'unresolved']]);
+  assert.match(formSteps[1].label, /^form "Mobile" \(account\) \(0 deleted, 1 kept — unresolved: /);
+  const later = events.slice(events.indexOf(formSteps[1]) + 1);
+  assert.ok(later.length > 0 && later.every((e) => e.status === 'skip' && e.skip === 'not-attempted'), JSON.stringify(later));
   assert.deepStrictEqual(org.deletes(), [], 'no DELETE was sent for the row');
   assert.ok(!(result.deleted.form || []).length);
 });
