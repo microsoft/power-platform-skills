@@ -193,6 +193,18 @@ test('spec.writeDoc: off in the hosting profile; locally a missing files or envi
   assert.deepEqual(calls, []);
 });
 
+test('spec.writeDoc: an empty envUrl reads no environment, so it needs no environment port', async () => {
+  const spec = { schemaVersion: 2, app: { name: 'Contoso', uniqueName: 'contoso_app' }, tables: [] };
+  const write = async (input) => {
+    const stored = { '/work/app/app-spec.json': JSON.stringify(spec) };
+    const answer = await docEngine('local', { files: memoryFiles(stored).files }).run({ op: 'spec.writeDoc', input });
+    return { answer, doc: stored['/work/app/model-app-plan.md'] };
+  };
+  const empty = await write({ specFile: 'app/app-spec.json', envUrl: '' });
+  assert.equal(empty.answer.ok, true, JSON.stringify(empty.answer.error));
+  assert.equal(empty.doc, (await write({ specFile: 'app/app-spec.json' })).doc);
+});
+
 test('spec.writeDoc: writes spec.render\'s document beside the spec (or at out), after the environment read; an unreadable spec is SPEC_INVALID, unwritten', async () => {
   const spec = { schemaVersion: 2, app: { name: 'Contoso', uniqueName: 'contoso_app' }, tables: [] };
   const stored = { '/work/app/app-spec.json': JSON.stringify(spec) };

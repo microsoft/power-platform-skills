@@ -20,7 +20,8 @@ module.exports = {
   summary: 'Write the design document of an App Spec file (model-app-plan.md) beside it, or to the path the caller names.',
   mutates: false,
   capabilities: ['files'],
-  conditionalCapabilities: [{ capability: 'environment', when: 'envUrl is given', applies: (input) => input.envUrl !== undefined }],
+  // run() reads the environment only for a non-empty envUrl, so an empty one needs no environment port.
+  conditionalCapabilities: [{ capability: 'environment', when: 'envUrl is given', applies: (input) => Boolean(input.envUrl) }],
   // The methods run() calls on its ports: the files port's path math, its read and its link-refusing writer; the environment's read of
   // the app's roles, when it needs that port.
   calls: { files: ['resolve', 'dirname', 'join', 'readText', 'safeDir', 'writeSafe'], environment: ['readAppAccess'] },
