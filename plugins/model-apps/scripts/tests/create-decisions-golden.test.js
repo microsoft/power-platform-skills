@@ -11,6 +11,7 @@ const V = require('../../engine/tests/helpers/create-decisions-vectors.js');
 const I = require('../../engine/contract/creates-identity.js');
 const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
 const U = require('../../engine/transport/unanswered-create.js');
+const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
 
 const errOf = (fn) => {
   try {
@@ -20,13 +21,13 @@ const errOf = (fn) => {
   }
 };
 
-async function passthroughAnswers() {
+async function passthroughAnswers(vectors = V, create = createPassthroughCreates) {
   const out = [];
-  for (const input of V.passthroughInputs()) {
+  for (const input of vectors.passthroughInputs()) {
     let n = 0;
-    const port = createPassthroughCreates({ newId: () => `minted-${(n += 1)}` });
+    const port = create({ newId: () => `minted-${(n += 1)}` });
     try {
-      const a = await port.run(input.request, async () => V.resultOf(input.result));
+      const a = await port.run(input.request, async () => vectors.resultOf(input.result));
       out.push({ outcome: a.outcome, id: a.id === undefined ? null : a.id, evidence: a.evidence === undefined ? null : a.evidence, childIds: a.childIds });
     } catch (e) {
       out.push({ error: { name: e.name, message: e.message } });
@@ -52,4 +53,24 @@ test('a create\u2019s ConnectionError: unanswered and proved-unsent are exactly 
     return [U.unansweredCreateOf(e), U.createProvedUnsent(e)];
   });
   assert.deepStrictEqual(answers, GOLDEN.unanswered);
+});
+
+// The same decisions from the engine modules alone, bundled and run in a strict realm laid out as the hosting worker's V8 (no Node
+// built-ins, no host globals): the inputs are built inside it by the same vectors helper, and every answer must equal the record.
+// An answer is compared as JSON, since the realm's objects carry the realm's own prototypes.
+test('the same decisions, answered by the engine alone in a bare-V8 realm, are exactly as recorded and touch nothing outside it', async () => {
+  const hosted = createHostedRealm({
+    entries: { identity: 'contract/creates-identity.js', passthrough: 'managed/creates-passthrough.js', unanswered: 'transport/unanswered-create.js' },
+    helpers: { vectors: 'create-decisions-vectors.js' },
+  });
+  const { identity: RI, passthrough: RP, unanswered: RU } = hosted.engine;
+  const RV = hosted.helpers.vectors;
+  const plain = (value) => JSON.parse(JSON.stringify(value));
+  assert.deepStrictEqual(plain(RV.uuidInputs().map(([ns, name]) => errOf(() => RI.uuidV5(ns, name)))), GOLDEN.uuidV5);
+  assert.deepStrictEqual(plain(RV.rootSpecs().map((spec) => errOf(() => RI.stableCreateIdV1(spec)))), GOLDEN.roots);
+  assert.deepStrictEqual(plain(RV.childInputs().map(([p, k, parts]) => errOf(() => RI.stableChildIdV1(p, k, parts)))), GOLDEN.children);
+  assert.deepStrictEqual(plain(RV.nameKeyInputs().map((name) => errOf(() => RI.nameKeyPart(name)))), GOLDEN.nameKeys);
+  assert.deepStrictEqual(plain(await passthroughAnswers(RV, RP.createPassthroughCreates)), GOLDEN.passthrough);
+  assert.deepStrictEqual(plain(RV.connectionInputs().map((input) => { const e = RV.connectionErrorOf(input); return [RU.unansweredCreateOf(e), RU.createProvedUnsent(e)]; })), GOLDEN.unanswered);
+  assert.deepStrictEqual(hosted.trespass(), []);
 });
