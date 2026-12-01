@@ -1,0 +1,12 @@
+{
+  "moves": [
+    [
+      "scripts/lib/unanswered-create.js",
+      "engine/transport/unanswered-create.js"
+    ],
+    [
+      "scripts/lib/sample-insert-outcome.js",
+      "engine/transport/insert-outcome.js"
+    ]
+  ]
+}

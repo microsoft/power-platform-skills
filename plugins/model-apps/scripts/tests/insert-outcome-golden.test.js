@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { insertOutcomeVectors } = require('../../engine/tests/helpers/insert-outcome-vectors.js');
 const evidence = require('../../engine/transport/answer-evidence.js');
-const outcome = require('../lib/sample-insert-outcome.js');
+const outcome = require('../../engine/transport/insert-outcome.js');
 
 const GOLDEN = path.join(__dirname, 'golden', 'insert-outcome-vectors.json');
 const text = (vectors) => `${JSON.stringify(vectors, null, 1)}\n`;
