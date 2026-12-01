@@ -784,7 +784,13 @@ function briefReason(err) {
 // transport failure, which the SDK reports as a ConnectionError with status 0), was a server error, or could not be read although the
 // platform answered with a success status ("cannot be confirmed"). A change set can commit behind each of those. A 4xx is a refusal —
 // nothing was created — and so is anything the SDK raises before it sends (an error that is not a ConnectionError).
+// Since SDK commit 4e3a1001250e the SDK also names an answer it could not read as a write whose outcome is unknown, e.g. a 200 whose
+// multipart body arrived without its envelope's `Content-Type: multipart/mixed; boundary=…` (the SDK reads no part of an answer whose
+// boundary it was not told): SCHEMA_WRITE_UNKNOWN, or CHANGE_SET_OUTCOME_UNKNOWN for the change set as a whole. Those are the same
+// "may have committed" and take the same read of the table — never the one-by-one creates, which would send a committed column again.
+const BATCH_OUTCOME_UNKNOWN_CODES = new Set(['SCHEMA_WRITE_UNKNOWN', 'CHANGE_SET_OUTCOME_UNKNOWN']);
 function outcomeUnknown(err) {
+  if (err && BATCH_OUTCOME_UNKNOWN_CODES.has(err.code)) return true;
   if (!err || err.code !== 'CONNECTION_ERROR') return false;
   const status = err.statusCode;
   return !status || status >= 500 || (status >= 200 && status < 300);

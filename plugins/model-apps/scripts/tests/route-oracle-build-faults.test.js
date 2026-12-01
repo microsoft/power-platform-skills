@@ -195,3 +195,44 @@ test('dashboard-declared-unacknowledged-rerun recorded over a create that was ne
   assert.equal(committedLines.find((l, n) => n > probe && l.ev === 'answer' && l.op === lines[probe].op).status, 200);
   assert.notEqual(fs.readFileSync(path.join(out, 'build', `${name}.jsonl`), 'utf8'), fs.readFileSync(committed, 'utf8'));
 });
+
+// A column change set that COMMITTED, answered with the platform's own multipart success bytes but without the envelope's
+// Content-Type (the header removed from the response, nothing else). The SDK cannot read a boundary it was not told and reports
+// the write as unknown (SCHEMA_WRITE_UNKNOWN); the build must read the table's columns, find both, and send no column again —
+// as it did when the same answer arrived as an unreadable ConnectionError. Judged on the physical sends, not the exit code.
+const STRIP_BATCH_CONTENT_TYPE = `'use strict';
+const https = require('node:https');
+const request = https.request;
+https.request = function productRequest(target, options, ...rest) {
+  const req = request.call(this, target, options, ...rest);
+  if (!/\\/\\$batch$/.test(String(target))) return req;
+  const emit = req.emit;
+  req.emit = function (event, res, ...more) {
+    if (event === 'response' && res) {
+      delete res.headers['content-type'];
+      const raw = [];
+      for (let i = 0; i < res.rawHeaders.length; i += 2) if (res.rawHeaders[i].toLowerCase() !== 'content-type') raw.push(res.rawHeaders[i], res.rawHeaders[i + 1]);
+      res.rawHeaders = raw;
+    }
+    return emit.call(this, event, res, ...more);
+  };
+  return req;
+};
+`;
+test('data/stage-cold: a committed column change set whose answer lost its Content-Type is read back — no column is posted again', { skip }, (t) => {
+  const work = tempDir(t, 'fault-batch-type');
+  const preload = path.join(work, 'fault.js');
+  fs.writeFileSync(preload, STRIP_BATCH_CONTENT_TYPE);
+  const name = 'stage-cold';
+  const sha = kit.linesOf(path.join(kit.ORACLE, 'data'), name)[0].source.sha;
+  const out = path.join(work, 'out');
+  const run = runner(['--operation', 'data', '--only', name, '--source-sha', sha, '--out-dir', out, '--preload', preload], { work });
+  assert.equal(run.status, 0, run.out);
+  const sends = kit.linesOf(path.join(out, 'data'), name).filter((l) => l.ev === 'send').map((l) => l.op);
+  const batch = sends.findIndex((op) => /^POST \S*\/\$batch$/.test(op));
+  assert.ok(batch > 0, 'the columns went out in one change set');
+  assert.match(sends[batch + 1], /^GET \S*\/EntityDefinitions\([^)]+\)\/Attributes\?\$select=MetadataId,LogicalName$/, 'the next request reads the table\'s columns');
+  assert.deepEqual(sends.filter((op) => /^POST \S*\/Attributes$/.test(op)), [], 'no column is created after the change set');
+  const committed = kit.linesOf(path.join(kit.ORACLE, 'data'), name).filter((l) => l.ev === 'send' && !/^GET /.test(l.op)).length;
+  assert.equal(sends.filter((op) => !/^GET /.test(op)).length, committed, 'and no more writes than the run whose answer was read');
+});
