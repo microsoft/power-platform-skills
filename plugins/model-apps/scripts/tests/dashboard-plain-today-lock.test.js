@@ -122,9 +122,15 @@ async function todays() {
 // dda4089c15049f11 since a page turn binds the SDK core that compiles it: lib/genpage-compiler-identity.js joined the loaded set; the rest is unchanged.
 // Modules d2aa9f961bab290a since the sample rows' bulk insert is judged by lib/sample-insert-outcome.js (sent once, an unknown
 // outcome a stop), which joined the loaded set; reads, turns and requests are unchanged.
-// Modules 901cc3881ce8a0aa since the shared Node ports (host/node/ports.js) hand out the workspace file and lock ports:
+// Reads a9076b0a34852fcf, turns 755 (from 639) and modules 089bdc7796dec696 on the newer SDK, whose pushes answer a typed outcome: the
+// build then vetoes a final push of unknown outcome and holds the default views a lost write left (lib/final-outcome-veto.js and
+// lib/default-view-holds.js join the loaded set and read opts.env and opts.workspaceDir); the requests are unchanged.
+// Modules a505c03ceaebcc37 once both of those met: the newer SDK's set with lib/genpage-compiler-identity.js and
+// lib/sample-insert-outcome.js, and lib/unanswered-create.js, which the readers of a create sent once moved to from lib/retry-policy.js;
+// reads, turns and requests are unchanged.
+// Modules 01e1a019433115f5 since the shared Node ports (host/node/ports.js) hand out the workspace file and lock ports:
 // host/node/state-files.js and host/node/state-locks.js joined the loaded set; reads, turns and requests are unchanged.
-const TODAY = Object.freeze({ reads: '63717bb5c550b40c', turns: 639, wire: 'b78bea3ecc0d30bc', modules: '901cc3881ce8a0aa' });
+const TODAY = Object.freeze({ reads: 'a9076b0a34852fcf', turns: 755, wire: 'b78bea3ecc0d30bc', modules: '01e1a019433115f5' });
 
 test("today's route, a plain iframe dashboard: the same reads and writes of its inputs, turns, modules and requests", async () => {
   await todays();

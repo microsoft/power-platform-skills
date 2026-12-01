@@ -2121,21 +2121,49 @@ async function buildPages(spec, appDir, genpage, extra = {}) {
     return await runSdkBuild(spec, { sdk: mockSdk().sdk, apply: true, env: BUILD_ENV, appDir, workspaceDir: path.join(appDir, '.maker-workspace'), genpage, phases: PHASES, ...extra });
   } finally { await genpage.dispose(); }
 }
+// The newer SDK answers a page write whose answer was lost, or that never arrived, as `unknown` and a write in doubt is sent once: the
+// pages phase stops with the page's id and the instruction to reconcile it, and the pending record keeps that verdict (`final: true`), so no
+// later build sends the create again — a later build that finds the page holding what was sent adopts it; one that does not stops
+// GENPAGE_CREATE_FINAL. Older bundles read the minted id and adopted or re-sent the page within the first build.
+const finalStop = (e) => {
+  assert.strictEqual(e.phase, 'pages');
+  assert.match(e.message, /NOT sent again and NOT published\. Read page \S+ back from the environment and reconcile it/);
+  assert.strictEqual(e.cause && e.cause.outcome, 'unknown');
+  return true;
+};
 const pendingOf = (spec, appDir) => readPendingCreations(path.join(appDir, '.maker-workspace'), appUniqueName(spec), BUILD_ENV);
 const receiptsOf = (spec, appDir) => readPageOwnership(path.join(appDir, '.maker-workspace'), appUniqueName(spec), BUILD_ENV).created;
+// A build killed while its create was in flight: the pending record was written before the send and no verdict after it, because the process
+// ended before the answer came. Its send can still land, and the record carries no final verdict, so the next build resumes the create under
+// the same id. On the newer bundle a send that ENDS without a usable answer is recorded final (finalStop above), so this is how a resumable
+// create comes about: build 1's stranded send stands for the request in flight, and the verdict that build wrote is taken off its record.
+const { PREFIX: OWNERSHIP_PREFIX } = require('../lib/page-ownership-records.js');
+async function killedInFlight(server, spec, appDir) {
+  server.strandBatch = () => true;
+  await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), finalStop);
+  server.strandBatch = undefined;
+  const workspaceDir = path.join(appDir, '.maker-workspace');
+  const [[key, [pending]]] = [...pendingOf(spec, appDir)];
+  for (const f of fs.readdirSync(workspaceDir)) if (f.startsWith(`${OWNERSHIP_PREFIX}pending.`)) fs.rmSync(path.join(workspaceDir, f));
+  for (const s of pending.sent) recordPagePending(workspaceDir, appUniqueName(spec), key, pending.pageId, s.name, BUILD_ENV, s.sourceSha256);
+  assert.ok(pendingOf(spec, appDir).get(key)[0].sent.every((s) => s.final === undefined), 'no verdict: the build ended before its answer');
+  return pendingOf(spec, appDir).get(key)[0];
+}
 
 test('deploy: a create whose answer is lost and whose page cannot be read is not forgotten — the next build adopts the page it left, where it used to create another', async () => {
   const { appDir, spec } = onePageApp('Overview');
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
   const server = new FakeGenPageServer();
   try {
-    // Build 1: the create commits, its answer is lost, and the read that would settle it fails too.
+    // Build 1: the create commits, its answer is lost, and the read that would settle it fails too. The SDK answers the lost answer
+    // `unknown` and a write in doubt is sent once: the backend stops with the id and does not read the page (finalStop).
     server.afterCommit = lostAnswer;
     server.failOn = rowReadsFail;
-    await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), (e) => e.phase === 'pages' && /the outcome of creating it is unknown/.test(e.message));
+    await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), finalStop);
     const [id, ...others] = [...server.state.projects.keys()];
     assert.ok(id && !others.length, 'the page IS on the service — one page');
-    assert.deepStrictEqual([...pendingOf(spec, appDir)], [['p', [{ pageId: id, sent: [{ name: 'Overview', sourceSha256: sha256(PAGE_SOURCE) }] }]]], 'and the build wrote down the id it minted for the spec entry before it sent anything — with the name and the source it sent');
+    assert.strictEqual(server.batches.length, 1, 'sent once');
+    assert.deepStrictEqual([...pendingOf(spec, appDir)], [['p', [{ pageId: id, sent: [{ name: 'Overview', sourceSha256: sha256(PAGE_SOURCE), final: true }] }]]], 'and the build wrote down the id it minted for the spec entry before it sent anything — with the name and the source it sent, and the final verdict');
     assert.deepStrictEqual(receiptsOf(spec, appDir), [], 'a pending creation is intent, not ownership: nothing was acknowledged, so there is no creation receipt');
 
     // Build 2: a new process on the same workspace, the service healthy.
@@ -2199,29 +2227,35 @@ test('deploy: the page a lost create left is adopted and then written like any p
   } finally { fs.rmSync(appDir, { recursive: true, force: true }); }
 });
 
-test('deploy: a create that never arrived is sent again by the next build under the SAME id — one page — and a late send of the first collides on the id instead of making another', async () => {
+test('deploy: a create that never arrived is not sent again by the next build — it stops GENPAGE_CREATE_FINAL with the record kept, and once the stranded send lands a later build adopts that one page', async () => {
   const { appDir, spec } = onePageApp('Overview');
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
   const server = new FakeGenPageServer();
   try {
-    // Build 1: both sends of the create time out in flight; the service has seen neither yet.
-    server.strandBatch = (n) => n <= 2;
-    await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), (e) => e.phase === 'pages' && /was sent twice and neither answer could be used/.test(e.message));
+    // Build 1: the create's one send times out in flight; the service has not seen it yet.
+    server.strandBatch = (n) => n <= 1;
+    await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), finalStop);
+    assert.strictEqual(server.batches.length, 1, 'sent once');
     assert.strictEqual(server.state.projects.size, 0, 'nothing has landed');
     const [[key, [pending]]] = [...pendingOf(spec, appDir)];
     assert.strictEqual(key, 'p');
 
-    // Build 2 finds no such page, so it sends the create again — under the id build 1 minted, not a new one.
+    // Build 2 finds no such page, and the record says the create's outcome was final: it is not sent again, under any id, because the send
+    // build 1 gave up on can still land.
     server.strandBatch = undefined;
+    const { RETRY, retryPolicyFor } = require('../lib/retry-policy.js');
+    await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), (e) => e.phase === 'pages' && e.cause && e.cause.code === 'GENPAGE_CREATE_FINAL' && e.cause.pageId === pending.pageId && retryPolicyFor(e) === RETRY.NEVER);
+    assert.deepStrictEqual([server.batches.length, server.state.projects.size], [1, 0], 'nothing was sent');
+    assert.deepStrictEqual([...pendingOf(spec, appDir).keys()], ['p'], 'and the record is kept');
+
+    // The request build 1 gave up on reaches the service now, under the recorded id; the next build finds it holding what was sent and adopts it.
+    await server.landStranded();
     const result = await buildPages(spec, appDir, realPageBackend(server));
     assert.deepStrictEqual([...server.state.projects.keys()], [pending.pageId], 'one page, under the recorded id');
     assert.strictEqual(result.created.pages.p, pending.pageId);
+    assert.strictEqual(server.batches.length, 1, 'adopted, not written');
     assert.strictEqual(pendingOf(spec, appDir).size, 0, 'acknowledged: the record is consumed');
     assert.deepStrictEqual(receiptsOf(spec, appDir).map((r) => r.pageId), [pending.pageId]);
-
-    // The two requests build 1 gave up on reach the service now: each collides on the project id and is rolled back whole.
-    await server.landStranded();
-    assert.deepStrictEqual([...server.state.projects.keys()], [pending.pageId], 'no second page');
     assert.strictEqual(server.messagesOf(pending.pageId).length, 2, 'and the conversation holds the turn once');
   } finally { fs.rmSync(appDir, { recursive: true, force: true }); }
 });
@@ -2265,7 +2299,7 @@ test('deploy: a pre-created navigation target is resumed like any create — the
     let lost = true;
     server.afterCommit = () => { if (lost) lostAnswer(); };
     server.failOn = (method, requestPath, batched) => (lost ? rowReadsFail(method, requestPath, batched) : undefined);
-    await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), (e) => e.phase === 'pages' && /the outcome of creating it is unknown/.test(e.message));
+    await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), finalStop);
     const [detailId, ...others] = [...server.state.projects.keys()];
     assert.ok(detailId && !others.length, 'the target is on the service, and nothing else');
     assert.deepStrictEqual([...pendingOf(spec, appDir).keys()], ['detail'], 'recorded under its own key, before its create was sent');
@@ -2406,9 +2440,9 @@ test('deploy: a key bound to another page does not consume the record of a creat
   const server = new FakeGenPageServer();
   const BOUND = '9d3a77c1-0000-4000-8000-0000000000b1';
   try {
-    // Build 1: both sends are in flight when the build gives up on them.
+    // Build 1: its one send is in flight when the build gives up on it.
     server.strandBatch = () => true;
-    await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), (e) => e.phase === 'pages');
+    await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), finalStop);
     const [[, [pending]]] = [...pendingOf(spec, appDir)];
 
     // The spec now binds the key to a page that is in this app's navigation.
@@ -2420,7 +2454,7 @@ test('deploy: a key bound to another page does not consume the record of a creat
     const second = await buildPages(spec, appDir, realPageBackend(server), { ...withNavigation(), warn: (m) => warnings.push(m) });
     assert.strictEqual(second.created.pages.p, BOUND, 'the key stays bound to its page');
     assert.deepStrictEqual([...server.state.projects.keys()], [BOUND], 'nothing was created for it');
-    assert.deepStrictEqual([...pendingOf(spec, appDir)], [['p', [{ pageId: pending.pageId, sent: [{ name: 'Overview', sourceSha256: sha256(PAGE_SOURCE) }] }]]], 'the record of the create that can still land is KEPT');
+    assert.deepStrictEqual([...pendingOf(spec, appDir)], [['p', [{ pageId: pending.pageId, sent: [{ name: 'Overview', sourceSha256: sha256(PAGE_SOURCE), final: true }] }]]], 'the record of the create that can still land is KEPT, with its final verdict');
     const kept = warnings.filter((m) => m.includes(pending.pageId));
     assert.strictEqual(kept.length, 1);
     assert.match(kept[0], /is not resumed\. No such page is in the environment now, but a request still in flight can create it later, so its record is kept/);
@@ -2449,15 +2483,14 @@ test('deploy: a resumed create whose send is refused while the earlier build\'s 
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
   const server = new FakeGenPageServer();
   try {
-    server.strandBatch = () => true;
-    await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), (e) => e.phase === 'pages');
-    const [[, [pending]]] = [...pendingOf(spec, appDir)];
+    const pending = await killedInFlight(server, spec, appDir);
     assert.strictEqual(server.state.projects.size, 0, 'nothing has landed yet');
 
-    // Build 2 finds no page and resumes under the same id. Its send is refused — a throttle — and while it is, the request build 1 gave up on lands.
+    // Build 2 finds no page and resumes under the same id. Its send is refused — the service protection limit's throttle, which asks for a wait (a bare
+    // 429 is a write in doubt on the typed bundle, sent once: D2) — and while it is, the request build 1 gave up on lands.
     server.strandBatch = undefined;
-    server.failBatch = () => { server.landStranded(); return 429; };
-    const result = await buildPages(spec, appDir, realPageBackend(server));
+    server.failBatch = () => { server.landStranded(); return ASKS_ONE_SECOND; };
+    const result = await buildPages(spec, appDir, throttleBackend(server, []));
     server.failBatch = undefined;
     assert.strictEqual(result.created.pages.p, pending.pageId);
     assert.deepStrictEqual([...server.state.projects.keys()], [pending.pageId], 'one page: the one the refusal was read for');
@@ -2472,14 +2505,12 @@ test('deploy: a resumed create whose send is refused while nothing has landed is
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
   const server = new FakeGenPageServer();
   try {
-    server.strandBatch = () => true;
-    await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), (e) => e.phase === 'pages');
-    const [[, [pending]]] = [...pendingOf(spec, appDir)];
+    const pending = await killedInFlight(server, spec, appDir);
 
-    // Build 2: refused, and nothing lands. The refusal proves nothing about the request build 1 gave up on.
+    // Build 2: refused by the service protection limit's throttle (ASKS_ONE_SECOND), and nothing lands. The refusal proves nothing about the request build 1 gave up on.
     server.strandBatch = undefined;
-    server.failBatch = () => 429;
-    const failure = await buildPages(spec, appDir, realPageBackend(server)).then(() => null, (e) => e);
+    server.failBatch = () => ASKS_ONE_SECOND;
+    const failure = await buildPages(spec, appDir, throttleBackend(server, [])).then(() => null, (e) => e);
     server.failBatch = undefined;
     assert.ok(failure, 'the build stops');
     assert.strictEqual(failure.phase, 'pages');
@@ -2511,9 +2542,7 @@ test('deploy: an earlier build\'s request that lands just before the resumed sen
   spec.pages[0].model = 'model-before';
   spec.pages[0].prompt = 'First request';
   try {
-    server.strandBatch = () => true;
-    await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), (e) => e.phase === 'pages');
-    const [[, [pending]]] = [...pendingOf(spec, appDir)];
+    const pending = await killedInFlight(server, spec, appDir);
 
     // The spec changes — another model, another prompt, the same source — and the request build 1 gave up on lands right before the resumed send, which then collides on the id.
     server.strandBatch = undefined;
@@ -2539,9 +2568,7 @@ test('deploy: the spec renamed the page since the build that left it pending —
   fs.writeFileSync(path.join(a.appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
   const server = new FakeGenPageServer();
   try {
-    server.strandBatch = () => true;
-    await assert.rejects(buildPages(a.spec, a.appDir, realPageBackend(server)), (e) => e.phase === 'pages');
-    const [[, [pending]]] = [...pendingOf(a.spec, a.appDir)];
+    const pending = await killedInFlight(server, a.spec, a.appDir);
     server.strandBatch = undefined;
     a.spec.pages[0].name = 'Overview, renamed';
     server.beforeBatch = () => { server.beforeBatch = undefined; server.landStranded(); };
@@ -2599,9 +2626,7 @@ test('deploy: a page that comes to hold a pending id after the listing — named
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
   const server = new FakeGenPageServer();
   try {
-    server.strandBatch = () => true;
-    await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), (e) => e.phase === 'pages');
-    const [[, [pending]]] = [...pendingOf(spec, appDir)];
+    const pending = await killedInFlight(server, spec, appDir);
 
     // After the listing this build read, a page with the same source but another name appears under the id: the resumed send then collides on it.
     server.strandBatch = undefined;
@@ -2693,21 +2718,22 @@ test('deploy: a resumed create with another name or source adds a record — the
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
   const server = new FakeGenPageServer();
   try {
-    server.strandBatch = () => true;
-    await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), (e) => e.phase === 'pages');
-    // Build 2 changes both, and is stranded as well.
+    await killedInFlight(server, spec, appDir);
+    // Build 2 changes both, resumes the create under the one id, and is stranded as well: its own send ends final.
     const edited = PAGE_SOURCE.replace('Page</div>', 'Edited</div>');
     fs.writeFileSync(path.join(appDir, 'p.tsx'), edited, 'utf8');
     spec.pages[0].name = 'Overview 2';
+    server.strandBatch = () => true;
     await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), (e) => e.phase === 'pages');
+    server.strandBatch = undefined;
     const [[, [pending]]] = [...pendingOf(spec, appDir)];
     assert.deepStrictEqual(pending.sent, [
       { name: 'Overview', sourceSha256: sha256(PAGE_SOURCE) },
-      { name: 'Overview 2', sourceSha256: sha256(edited) },
+      { name: 'Overview 2', sourceSha256: sha256(edited), final: true },
     ].sort((a, b) => (`${a.name}\n${a.sourceSha256}` < `${b.name}\n${b.sourceSha256}` ? -1 : 1)), 'what each build sent under the one id');
-    // Build 3 is healthy: the page lands (only the first-sent request lands; the rest collide), and it is the OLD one — adopted, and brought to what build 3 asks for.
-    server.strandBatch = undefined;
-    server.beforeBatch = () => { server.beforeBatch = undefined; server.landStranded(); };
+    // The requests land before build 3 (only the first-sent one lands; the other collides), and the page is the OLD one. A create under the id is
+    // final now, so build 3 sends no create: it finds the page in its listing holding what build 1 sent, adopts it and brings it to what build 3 asks for.
+    await server.landStranded();
     const result = await buildPages(spec, appDir, realPageBackend(server));
     assert.strictEqual(result.created.pages.p, pending.pageId);
     assert.strictEqual(server.state.projects.get(pending.pageId).name, 'Overview 2');
@@ -4816,12 +4842,16 @@ test('deploy: a page write the service throttles once (429) is waited out inside
   }
 });
 
+// The service protection limits' refusal carries a Retry-After, and on the typed bundle a 429 without one is not taken for it: it is a write in doubt, sent once.
+// A throttle the backend waits out is therefore one that asks for a wait; asking for one second leaves the backend's own schedule (1, 2, 4, 8, 8 s) as the longer.
+const ASKS_ONE_SECOND = { status: 429, headers: { 'retry-after': '1' } };
+
 test('deploy: a throttle that outlasts the backend\'s waits writes nothing and is run again by the build — the page, a "SQL Timeouts" one, is there once, from the run that got through', async () => {
   const { appDir, spec } = onePageApp('SQL Timeouts');
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
   const server = new FakeGenPageServer();
   // The six sends of the first run are refused, and the first of the second run is taken.
-  server.failBatch = (n) => (n <= 6 ? 429 : undefined);
+  server.failBatch = (n) => (n <= 6 ? ASKS_ONE_SECOND : undefined);
   const slept = [];
   const genpage = throttleBackend(server, slept);
   try {
@@ -4845,7 +4875,7 @@ test('deploy: a throttle that never lifts ends the build with nothing written an
   const { appDir, spec } = onePageApp('Overview');
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
   const server = new FakeGenPageServer();
-  server.failBatch = () => 429;
+  server.failBatch = () => ASKS_ONE_SECOND;
   const genpage = throttleBackend(server, []);
   try {
     const out = await driveBuild(spec, appDir, { genpage, runOpts: pagesWorkspace(appDir) });
@@ -4907,7 +4937,7 @@ test('deploy: an edited page whose update the service throttles is waited out an
   // Another edit that the service throttles every time: the page is as it was, no turn is recorded, and the next healthy build writes it once.
   const again = edited.replace('Edited</div>', 'Edited again</div>');
   fs.writeFileSync(path.join(appDir, 'p.tsx'), again, 'utf8');
-  server.failBatch = () => 429;
+  server.failBatch = () => ASKS_ONE_SECOND;
   const stuck = throttleBackend(server, []);
   const writesBefore = server.batches.length;
   try {
@@ -5059,8 +5089,8 @@ test('deploy: the budget is the run\'s for an update as it is for a create — a
   }
 });
 
-test('deploy: a throttle that never says how long keeps the waits it always had — 1, 2, 4, 8 and 8 s a run, the build\'s 3 s, 6 s and 12 s between — inside the budget, with nothing for the build to stop on', async () => {
-  const run = throttledSetup('Overview', () => 429);
+test('deploy: a throttle that asks for a second keeps the waits it always had — 1, 2, 4, 8 and 8 s a run, the build\'s 3 s, 6 s and 12 s between — inside the budget, with nothing for the build to stop on', async () => {
+  const run = throttledSetup('Overview', () => ASKS_ONE_SECOND);
   try {
     const out = await run.drive();
     assert.ok(out.halt);

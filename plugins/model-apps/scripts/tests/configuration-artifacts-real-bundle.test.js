@@ -156,7 +156,7 @@ test('values: replacing or deleting a value, and rebinding or unbinding a refere
   assert.deepEqual(h.org.unexpected, []);
 });
 
-test('refusals happen before the first write: another connector, a changed Custom API contract, a label edit in a multilingual org', async () => {
+test('refusals happen before the first write: another connector, a changed Custom API contract; a label edit in a multilingual org is saved', async () => {
   const h = await harness({ languages: [1033, 1036] });
   const s = spec();
   delete s.duplicateDetectionRules;
@@ -176,9 +176,14 @@ test('refusals happen before the first write: another connector, a changed Custo
   const label = spec();
   delete label.duplicateDetectionRules;
   label.customApis[0].displayName = 'Calculate';
+  // The SDK used to refuse a label edit on an org with several languages (CUSTOM_API_LABELS_UNSUPPORTED). It now reads the
+  // labels in every language and writes the edit in the org's language with SetLocLabels, beside the row's PATCH.
   const labelled = await h.run(label);
-  assert.deepEqual(labelled.result.refused, [{ kind: 'customApi', key: 'contoso_Calc', id: ids.calc, code: 'CUSTOM_API_LABELS_UNSUPPORTED' }]);
-  assert.deepEqual(labelled.writes, []);
+  assert.deepEqual(labelled.result.refused, []);
+  assert.deepEqual(labelled.result.saved.map((x) => [x.kind, x.key, x.id, x.action, x.fields]), [['customApi', 'contoso_Calc', ids.calc, 'update', ['/displayName']]]);
+  assert.deepEqual(labelled.writes, [`PATCH /customapis(${ids.calc})`, 'POST /SetLocLabels']);
+  assert.equal(h.org.rows('customapis')[0].displayname, 'Calculate');
+  assert.deepEqual((await h.run(label)).writes, [], 'the saved label reads back as unchanged');
   assert.deepEqual(h.org.unexpected, []);
 });
 
@@ -265,7 +270,8 @@ test('a create whose answer was lost is the typed unknown with its cause and saf
   const s = referenceOnly();
   const first = await h.run(s);
   const id = h.creates.idOf('connectionReference', 'contoso_sp');
-  assert.deepEqual(first.result.unknown, [{ kind: 'connectionReference', key: 'contoso_sp', id, code: 'create-outcome-unknown', cause: 'CONNECTION_ERROR' }]);
+  // The SDK types a create whose answer was lost as a push of unknown outcome; that is the cause the item carries.
+  assert.deepEqual(first.result.unknown, [{ kind: 'connectionReference', key: 'contoso_sp', id, code: 'create-outcome-unknown', cause: 'PUSH_OUTCOME_UNKNOWN' }]);
   assert.deepEqual(first.result.unknown[0].handle, { formatVersion: 1, kind: 'connectionReference', key: 'contoso_sp', identity: { uniqueName: 'contoso_sp' }, ids: { id, childIds: {} } });
   assert.ok(!Object.keys(first.result.unknown[0]).includes('handle'), 'the handle never reaches a printed result');
   // Sent once: the configuration send-once rule keeps the client from re-sending a create whose answer was lost.
@@ -388,7 +394,7 @@ test('a child create whose answer was lost leaves the item unknown and stops the
   edited.customApis[0].requestParameters.push({ uniqueName: 'C', type: 'string' });
   edited.duplicateDetectionRules[0].description = 'later';
   const lost = await h.run(edited);
-  assert.deepEqual(lost.result.unknown.map((u) => [u.kind, u.key, u.code, u.cause]), [['customApi', 'contoso_Calc', 'CONFIGURATION_WRITE_UNKNOWN', 'CONNECTION_ERROR']]);
+  assert.deepEqual(lost.result.unknown.map((u) => [u.kind, u.key, u.code, u.cause]), [['customApi', 'contoso_Calc', 'CONFIGURATION_WRITE_UNKNOWN', 'PUSH_OUTCOME_UNKNOWN']]);
   assert.deepEqual(lost.result.refused.map((r) => [r.kind, r.code]), [['duplicateRule', 'CONFIGURATION_STOPPED_AFTER_UNKNOWN']]);
   assert.ok(!lost.writes.some((w) => w.includes('duplicaterule')));
   const params = () => h.org.rows('customapirequestparameters').filter((p) => p.uniquename === 'C');
@@ -687,15 +693,17 @@ test('a create committed behind a lost answer is never reported as nothing writt
   const sentOnce = await once.run(s);
   assert.equal(sentOnce.requests.filter((r) => r.method === 'POST').length, 1);
   assert.equal(sentOnce.result.unknown.length, 1);
-  // A client without the rule re-sends; the re-send is refused 412 because the first one committed, which the SDK
-  // answers as ARTIFACT_ALREADY_EXISTS (saved: false). That is a create that landed, so it stays unknown.
+  // A client without the rule (the generic retry loop) does not re-send it either: the SDK sends a create whose answer was
+  // lost once and types it as a push of unknown outcome, whatever the client would retry. The create landed, so it stays
+  // unknown — never refused, never saved.
   let sends = 0;
   const retrying = await harness({ retrying: true, lose: ({ method, path }) => method === 'POST' && path.startsWith('/connectionreferences') && ++sends === 1 });
   const resent = await retrying.run(s);
+  assert.equal(sends, 1, 'the create is sent once');
   assert.equal(retrying.org.rows('connectionreferences').length, 1);
   assert.deepEqual(resent.result.refused, []);
   assert.deepEqual(resent.result.saved, []);
-  assert.deepEqual(resent.result.unknown.map((u) => [u.code, u.cause]), [['create-outcome-unknown', 'ARTIFACT_ALREADY_EXISTS']]);
+  assert.deepEqual(resent.result.unknown.map((u) => [u.code, u.cause]), [['create-outcome-unknown', 'PUSH_OUTCOME_UNKNOWN']]);
   // A refusal of a first, only send is still a refusal: nothing was written.
   const refusing = await harness({ intercept: ({ method, path }) => (method === 'POST' && path.startsWith('/connectionreferences') ? { statusCode: 400, body: { error: { code: '0x80040203', message: 'bad' } } } : undefined) });
   const refused = await refusing.run(s);

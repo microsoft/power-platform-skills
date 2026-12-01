@@ -125,12 +125,20 @@ async function todays(spec) {
 // each table's collection name: one promise keeps a lookup's answer, for each of the two lookups sent. Every request is as measured.
 // The turns are Node 26's. They count Node's own promises too, and the build's file work goes through fs/promises, for which Node
 // 20, 22 and 24 make more promises than Node 26 does: as measured on each, the same 244 more on every fixture here.
+// On the SDK that answers typed push outcomes the requests are the same, and two things moved, both of it: the build reads
+// `opts.workspaceDir` and `opts.env` once more, for the default-view holds it keeps only for a typed provisioning SDK
+// (lib/sdk-build.js, lib/default-view-holds.js), and the SDK itself makes more promises — 502, 502, 462 and 486 more turns, the same
+// on Node 24 and Node 26. The final-outcome veto then added 110 more turns on this SDK, with the same requests, reads, order and
+// rows: it reads the table of each artifact a push sends, beside that push (lib/final-outcome-veto.js tableBefore), so a final
+// answer can still name the table to hold. On this SDK that read is local, but it waits for the artifact's own lock and reads the
+// workspace copy, 55 turns a read, one read for each of the two pushes on every fixture here (with the read turned off, every
+// fixture is 110 fewer). On the older bundle these pins did not move.
 const EARLIER_NODE_TURNS = Number(process.versions.node.split('.')[0]) >= 26 ? 0 : 244;
 const TODAY = Object.freeze({
-  'two views on one table': { reads: '69faba594f4aa62e', turns: 2983, order: '31e2fe65ad79abac', requests: '5f9deeb61b723e06', rows: 'e546e3de0224b5dd' },
-  'two views on two tables': { reads: '69faba594f4aa62e', turns: 3001, order: '31e2fe65ad79abac', requests: '1ddedb8183735637', rows: 'c17f7f2b1987eeba' },
-  'a view and a chart': { reads: 'f886d29277899465', turns: 2836, order: 'c99ecfa2155b611f', requests: '60b552b32557f042', rows: '3e2500b410ea29fb' },
-  'two charts on two tables': { reads: '00ab988b4c2f6435', turns: 2767, order: '0b2955e16a8c9536', requests: 'e9963b8998dd6f5d', rows: '318fe525a83cb9de' },
+  'two views on one table': { reads: 'a6cdfd5977c28d71', turns: 3595, order: '31e2fe65ad79abac', requests: '5f9deeb61b723e06', rows: 'e546e3de0224b5dd' },
+  'two views on two tables': { reads: 'a6cdfd5977c28d71', turns: 3613, order: '31e2fe65ad79abac', requests: '1ddedb8183735637', rows: 'c17f7f2b1987eeba' },
+  'a view and a chart': { reads: 'c2dc3e652a202a00', turns: 3408, order: 'c99ecfa2155b611f', requests: '60b552b32557f042', rows: '3e2500b410ea29fb' },
+  'two charts on two tables': { reads: '22a4d46287c7134e', turns: 3363, order: '0b2955e16a8c9536', requests: 'e9963b8998dd6f5d', rows: '318fe525a83cb9de' },
 });
 
 for (const [name, spec] of Object.entries(FIXTURES)) {

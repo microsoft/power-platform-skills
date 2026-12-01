@@ -72,6 +72,9 @@ const SAVED = `GET systemforms(${ID})/Microsoft.Dynamics.CRM.RetrieveUnpublished
 const PUBLISHED = `GET systemforms(${ID})?$select=formid,name,description,formxml,type,objecttypecode`;
 const SAVED_FULL = `GET systemforms(${ID})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,description,formxml,type,objecttypecode,istabletenabled,iscustomizable,componentstate,versionnumber`;
 const CREATE = 'POST systemforms?$select=formid';
+// The newer SDK asks whether the form row exists before it reads or saves one, and again after a fetch, so a row
+// deleted under it is told apart from one it may not read.
+const EXISTS = `GET systemforms(${ID})?$select=formid`;
 const ENVELOPE = `<importexportxml><dashboards><dashboard>${ID}</dashboard></dashboards></importexportxml>`;
 
 async function receiptedCreate() {
@@ -101,8 +104,8 @@ test('the receipted create of a declared dashboard: its draft and the body it se
   assert.equal(out.id, catalogFor(d).identityFor('dashboard', 'ops').derivedId);
   assert.equal(out.id, ID);
   assert.deepEqual(trace, [
-    SAVED_FULL, 'markSending', 'noteDashboardCreateDraft', 'pinCreate', 'withDashboardCreateReceipt', 'noteDashboardCreateDispatch', CREATE,
-    'noteDashboardCreateAnswer', 'pin.release', SAVED_FULL, SAVED, PUBLISHED, 'noteSaved', 'commitGroup', 'release',
+    EXISTS, 'markSending', 'noteDashboardCreateDraft', 'pinCreate', 'withDashboardCreateReceipt', 'noteDashboardCreateDispatch', CREATE,
+    'noteDashboardCreateAnswer', 'pin.release', EXISTS, SAVED_FULL, EXISTS, SAVED, PUBLISHED, 'noteSaved', 'commitGroup', 'release',
   ]);
   assert.equal(notes.length, 1);
   assert.deepEqual(Object.keys(notes[0]), ['sendEpoch', 'rootId', 'draftSha256', 'bodySha256']);
@@ -125,7 +128,7 @@ test('the scope publish of a declared dashboard: the layers read, one permit, th
   const p = await publishDeclaredDashboard({ store, barrier, sdk, key: 'ops', id: out.id });
   assert.deepEqual(p, { sent: true, withheld: false, confirmed: [{ family: 'dashboard', key: 'ops' }], held: false });
   assert.deepEqual(trace, [
-    SAVED, PUBLISHED, 'permit', 'fetchArtifact', SAVED_FULL, 'publishArtifact', 'markPublishDispatch', 'POST PublishXml', SAVED, PUBLISHED, 'confirmPublished',
+    SAVED, PUBLISHED, 'permit', 'fetchArtifact', EXISTS, SAVED_FULL, EXISTS, 'publishArtifact', 'markPublishDispatch', 'POST PublishXml', SAVED, PUBLISHED, 'confirmPublished',
   ]);
   assert.deepEqual(permits, [['token', 'scope', 'onDispatch', 'onWithheld', 'onRefused']]);
   assert.deepEqual(JSON.parse(bodies['POST PublishXml']), { ParameterXml: ENVELOPE });

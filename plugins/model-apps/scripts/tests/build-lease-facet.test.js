@@ -377,7 +377,10 @@ test('at the build root a declared dashboard\'s facet is its selected workspace\
       row = { ...pushed, name: 'Fetched Dashboard', type: 0 };
       assert.equal(await codeOf(face.permit(permitArgs(trace, 'permit-2'), async (f) => { kept.push(f); await f.fetchArtifact('dashboard', ROOT); return f.publishArtifact('dashboard', ROOT); })), 'answered');
       assert.deepEqual(trace, ['permit dispatch', 'note receipt-dispatch attempt-1', 'note receipt-answer attempt-1 dt-1', 'permit dispatch']);
-      assert.deepEqual(seen(), ['POST PublishXml -', 'POST systemforms contoso_app', `GET systemforms(${ROOT})/Microsoft.Dynamics.CRM.RetrieveUnpublished() -`, 'POST PublishXml contoso_app']);
+      // The fetch reads the dashboard's id alone before and after its saved layer (`systemforms(<id>)?$select=formid`, the newer SDK's
+      // read for the token of its next write); like the fetch itself they carry no solution header.
+      assert.deepEqual(seen(), ['POST PublishXml -', 'POST systemforms contoso_app', `GET systemforms(${ROOT}) -`, `GET systemforms(${ROOT})/Microsoft.Dynamics.CRM.RetrieveUnpublished() -`, `GET systemforms(${ROOT}) -`, 'POST PublishXml contoso_app']);
+      assert.deepEqual(w.server.seen.filter((x) => /systemforms\([^)]+\)\?/.test(x.path)).map((x) => x.path.replace(/^.*\?/, '')), ['$select=formid', '$select=formid']);
       assert.deepEqual(forks.map((x) => [x.languageCode, x.dataverse.solutionUniqueName, x.dataverse.instanceUrl]), [[1036, 'contoso_app', w.server.origin], [1036, 'contoso_app', w.server.origin]], 'one fork per callback, of the isolate itself');
       assert.equal((await isolated.getArtifact('dashboard', ROOT)).name, 'Fetched Dashboard', 'the fetch wrote the isolate\'s files');
       assert.equal((await lease.provisionSdk.getArtifact('dashboard', ROOT)).name, 'Source Dashboard', 'and not the source\'s');

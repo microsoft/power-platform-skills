@@ -1,0 +1,110 @@
+{
+  "instanceUrl": "https://contoso.crm.dynamics.com",
+  "createdAt": "2026-11-30T17:28:00.280Z",
+  "artifacts": [
+    {
+      "type": "view",
+      "id": "de995371-08e8-4d38-88b5-219b94cb7985",
+      "name": "Open Projects",
+      "entityLogicalName": "contoso_project",
+      "isDirty": false
+    },
+    {
+      "type": "view",
+      "id": "e8b741f4-9794-43da-a73e-1b3c37f733f1",
+      "name": "Open Tasks",
+      "entityLogicalName": "contoso_task",
+      "isDirty": false
+    },
+    {
+      "type": "view",
+      "id": "e08c3331-d673-45fb-8a4c-f84de78d02ba",
+      "name": "My Open Tasks",
+      "entityLogicalName": "contoso_task",
+      "isDirty": false
+    },
+    {
+      "type": "view",
+      "id": "f0e00000-0000-4000-8000-000000000933",
+      "name": "Active Projects",
+      "entityLogicalName": "contoso_project",
+      "isDirty": false
+    },
+    {
+      "type": "view",
+      "id": "f0e00000-0000-4000-8000-000000000934",
+      "name": "Inactive Projects",
+      "entityLogicalName": "contoso_project",
+      "isDirty": false
+    },
+    {
+      "type": "view",
+      "id": "f0e00000-0000-4000-8000-0000000009d6",
+      "name": "Active Task Items",
+      "entityLogicalName": "contoso_task",
+      "isDirty": false
+    },
+    {
+      "type": "view",
+      "id": "f0e00000-0000-4000-8000-0000000009d7",
+      "name": "Inactive Task Items",
+      "entityLogicalName": "contoso_task",
+      "isDirty": false
+    },
+    {
+      "type": "chart",
+      "id": "a3f282cf-49e8-475a-b4b0-e6d0adeae645",
+      "name": "Projects by Priority",
+      "entityLogicalName": "contoso_project",
+      "isDirty": false
+    },
+    {
+      "type": "form",
+      "id": "c480bc5b-c73b-4374-9b95-9ae2197df9a8",
+      "name": "Project Card",
+      "entityLogicalName": "contoso_project",
+      "isDirty": false
+    },
+    {
+      "type": "form",
+      "id": "69ff22f6-91a5-4f05-8fcf-80699817a0f5",
+      "name": "Project",
+      "entityLogicalName": "contoso_project",
+      "isDirty": false
+    },
+    {
+      "type": "form",
+      "id": "205e4440-55e2-4660-94a2-2226131995a1",
+      "name": "Task",
+      "entityLogicalName": "contoso_task",
+      "isDirty": false
+    },
+    {
+      "type": "form",
+      "id": "24b68ace-4e76-46cc-8459-8e28bd18362a",
+      "name": "Task Quick Create",
+      "entityLogicalName": "contoso_task",
+      "isDirty": false
+    },
+    {
+      "type": "command",
+      "id": "contoso_project",
+      "name": "command:contoso_project",
+      "entityLogicalName": "contoso_project",
+      "isDirty": false
+    },
+    {
+      "type": "dashboard",
+      "id": "0a96a08b-9897-4850-a983-2f836ae7d887",
+      "name": "Kitchen Overview",
+      "isDirty": false
+    },
+    {
+      "type": "app",
+      "id": "0b352481-92a5-4f69-bfba-c311caf61838",
+      "name": "Kitchen Sink",
+      "isDirty": false
+    }
+  ],
+  "schemaVersion": 1
+}

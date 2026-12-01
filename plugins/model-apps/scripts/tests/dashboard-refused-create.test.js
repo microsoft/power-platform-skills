@@ -14,8 +14,10 @@ const { provenRefusedCreate } = require('../lib/dashboard-create-reopen.js');
 
 const refusal = (code, after) => ({ statusCode: 429, headers: { 'content-type': 'application/json', 'retry-after': after },
   body: JSON.stringify({ error: { code, message: 'Number of requests exceeded the limit of 6000 over time window of 300 seconds.' } }) });
-// Each of the three codes, in either case. The run takes the waits of '0' and declines the hour, so the third refusal ends it.
-const REFUSALS = [refusal('0x80072322', '0'), refusal('0x80072321', '0'), refusal('0X80072326', '3600')];
+// Each of the three codes, in either case. The run takes the waits of a second and declines the hour, so the third refusal ends it.
+// The wait asked must be positive: a typed SDK's write is sent again only after a service protection refusal that asked for one
+// (engine/transport/answer-evidence.js refusedUnstarted), so a '0' would end the run at the first refusal.
+const REFUSALS = [refusal('0x80072322', '1'), refusal('0x80072321', '1'), refusal('0X80072326', '3600')];
 // The organisation's answers, with the dashboard creates answered by `refusals` in order and then by the organisation itself.
 function refusing(orgOf, refusals = REFUSALS) {
   const own = L.answers(orgOf);

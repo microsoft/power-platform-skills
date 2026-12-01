@@ -1,7 +1,8 @@
 {
   "case": "unauthorized",
   "differences": [
-    "scratch"
+    "scratch",
+    "manifest-last"
   ],
-  "recordSha256": "450ffe3c7dc89f1776ea54b37e89aedb686173bbc63d8ab42dd0e985e2cf5720"
+  "recordSha256": "30c60c3b6066ab3ac54ea541445de8242c6839ce14e6b3f17600c0645425aa22"
 }

@@ -23,7 +23,9 @@ const spec = (columns = ['contoso_name', 'contoso_status']) => org.spec({ minimu
 const json = (statusCode, body, headers = {}) => ({ statusCode, headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
 const refusal = (code, after) => json(429, { error: { code, message: 'Number of requests exceeded the limit of 6000 over time window of 300 seconds.' } }, { 'retry-after': after });
 // Six refusals, each code in either case, each wait taken: the transport's six sends all refused. Or one whose wait the run declines.
-const SIX = [refusal('0x80072322', '0'), refusal('0x80072321', '0'), refusal('0X80072326', '0'), refusal('0x80072322', '0'), refusal('0x80072321', '0'), refusal('0x80072326', '0')];
+// The wait asked must be positive: a typed SDK's write is sent again only after a service protection refusal that asked for one
+// (engine/transport/answer-evidence.js refusedUnstarted), so a '0' would end the run at the first refusal.
+const SIX = [refusal('0x80072322', '1'), refusal('0x80072321', '1'), refusal('0X80072326', '1'), refusal('0x80072322', '1'), refusal('0x80072321', '1'), refusal('0x80072326', '1')];
 const LONG = [refusal('0x80072322', '3600')];
 const isCreate = (req) => req.method === 'POST' && /\/savedqueries(\?|$)/.test(req.url);
 const creates = (wire) => wire.filter(isCreate);
@@ -116,7 +118,7 @@ test('a declared view create the service protection limits refused once and then
     const fine = await refused(route, [], healthy);
     assert.deepStrictEqual([fine.run.exit, fine.sent.length, healthy], [0, 1, [0]], `${route}: a healthy create: ${fine.run.stderr.slice(-2500)}`);
     const notes = [];
-    const { folder, orgOf, run, sent, id } = await refused(route, [refusal('0x80072322', '0')], notes);
+    const { folder, orgOf, run, sent, id } = await refused(route, [refusal('0x80072322', '1')], notes);
     assert.deepStrictEqual(notes, [0, 1], `${route}: the refused send noted not started before the re-send`);
     assert.strictEqual(run.exit, 0, `${route}: ${run.stderr.slice(-2500)}`);
     assert.strictEqual(sent.length, 2, `${route}: the refused create and its one re-send`);

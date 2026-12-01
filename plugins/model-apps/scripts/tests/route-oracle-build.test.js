@@ -942,7 +942,9 @@ test('the build recordings reach a cold build, unchanged rebuilds in full and ch
     assert.match(stderrOf('build', name), /released the build lock .* is no longer running/, name);
     assert.deepEqual(outcomes('build', name, VIEW), [outcome], name);
     assert.deepEqual(create(name), create(first), `${name} sends ${first}'s create again`);
-    if (outcome === 412) assert.match(stderrOf('build', name), /so it was adopted/, name);
+    // The rerun that cannot see the view creates its kept row, so the adoption is its own create's. The one whose plain reads
+    // show the view reconciles it as an existing row; the SDK's typed answer says only "adopted", so the build claims no creator.
+    if (outcome === 412) assert.match(stderrOf('build', name), name === 'interrupted-rerun-applied' ? /so it was adopted/ : /an existing row at that id was adopted as it stands/, name);
     assert.equal(end(name), 0, name);
   }
   // A managed create interrupted: its rerun refuses the local create the service never acknowledged and writes nothing; once

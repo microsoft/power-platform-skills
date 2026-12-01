@@ -1,0 +1,230 @@
+{
+  "id": "f0e00000-0000-4000-8000-0000000009d6",
+  "name": "Active Task Items",
+  "description": "",
+  "entityLogicalName": "contoso_task",
+  "queryType": 0,
+  "isDefault": true,
+  "columns": [
+    {
+      "name": "contoso_title",
+      "width": 300,
+      "order": 0
+    },
+    {
+      "name": "contoso_hours",
+      "width": 150,
+      "order": 1
+    },
+    {
+      "name": "contoso_done",
+      "width": 150,
+      "order": 2
+    },
+    {
+      "name": "contoso_customer",
+      "width": 150,
+      "order": 3
+    },
+    {
+      "name": "contoso_projectid",
+      "width": 150,
+      "order": 4
+    }
+  ],
+  "filters": {
+    "type": "and",
+    "conditions": [
+      {
+        "attribute": "statecode",
+        "operator": "eq",
+        "value": "0"
+      }
+    ],
+    "groups": []
+  },
+  "sort": [
+    {
+      "attribute": "contoso_title",
+      "descending": false,
+      "entityname": ""
+    }
+  ],
+  "fetchBag": {
+    "a": [
+      [
+        "version",
+        "1.0"
+      ],
+      [
+        "mapping",
+        "logical"
+      ]
+    ],
+    "c": [
+      {
+        "i": 0,
+        "node": {
+          "n": "entity",
+          "a": [
+            [
+              "name",
+              "contoso_task"
+            ]
+          ],
+          "c": [
+            {
+              "n": "attribute",
+              "a": [
+                [
+                  "name",
+                  "contoso_title"
+                ]
+              ],
+              "c": []
+            },
+            {
+              "n": "attribute",
+              "a": [
+                [
+                  "name",
+                  "createdon"
+                ]
+              ],
+              "c": []
+            },
+            {
+              "n": "order",
+              "a": [
+                [
+                  "attribute",
+                  "contoso_title"
+                ],
+                [
+                  "descending",
+                  "false"
+                ]
+              ],
+              "c": []
+            },
+            {
+              "n": "filter",
+              "a": [
+                [
+                  "type",
+                  "and"
+                ]
+              ],
+              "c": [
+                {
+                  "n": "condition",
+                  "a": [
+                    [
+                      "attribute",
+                      "statecode"
+                    ],
+                    [
+                      "operator",
+                      "eq"
+                    ],
+                    [
+                      "value",
+                      "0"
+                    ]
+                  ],
+                  "c": []
+                }
+              ]
+            },
+            {
+              "n": "attribute",
+              "a": [
+                [
+                  "name",
+                  "contoso_taskid"
+                ]
+              ],
+              "c": []
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "layoutBag": {
+    "a": [
+      [
+        "name",
+        "resultset"
+      ],
+      [
+        "object",
+        "10302"
+      ],
+      [
+        "jump",
+        "contoso_title"
+      ],
+      [
+        "select",
+        "1"
+      ],
+      [
+        "icon",
+        "1"
+      ],
+      [
+        "preview",
+        "1"
+      ]
+    ],
+    "c": [
+      {
+        "i": 0,
+        "node": {
+          "n": "row",
+          "a": [
+            [
+              "name",
+              "result"
+            ],
+            [
+              "id",
+              "contoso_taskid"
+            ]
+          ],
+          "c": [
+            {
+              "n": "cell",
+              "a": [
+                [
+                  "name",
+                  "contoso_title"
+                ],
+                [
+                  "width",
+                  "300"
+                ]
+              ],
+              "c": []
+            },
+            {
+              "n": "cell",
+              "a": [
+                [
+                  "name",
+                  "createdon"
+                ],
+                [
+                  "width",
+                  "125"
+                ]
+              ],
+              "c": []
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

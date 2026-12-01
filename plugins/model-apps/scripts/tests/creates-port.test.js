@@ -296,13 +296,19 @@ function requireGraph(entry, { gated = false, cut = false } = {}) {
 // step moved out of lib/sdk-build.js — no stable-identity module. 448 with engine/features/security/role-refusal-words.js, which words
 // the SDK's refusal of a security role the build may not change — no stable-identity module. 449 with lib/genpage-compiler-identity.js,
 // which binds a page turn to the SDK core that compiles it (lib/genpage-sdk.js) — no stable-identity module. 450 with lib/sample-insert-outcome.js,
-// which judges the sample rows' bulk insert (sent once; an unknown outcome stops the build) — no stable-identity module. 455 with
-// host/node/ports.js, the one factory of the Node ports, and the two state adapters it hands out (host/node/state-files.js,
-// host/node/state-locks.js) — no stable-identity module.
+// which judges the sample rows' bulk insert (sent once; an unknown outcome stops the build) — no stable-identity module. 451 with
+// lib/unanswered-create.js, where the reading of a create that lost its answer moved out of lib/retry-policy.js to keep that module in its
+// line budget — no stable-identity module. 453 with host/node/state-files.js and host/node/state-locks.js, the workspace file and lock
+// ports the shared Node ports (host/node/ports.js) hand out — no stable-identity module.
 // The create modules only the gated stable-identity edge may load (lib/sdk-build.js `spec.createIdentity !== undefined`): every
 // lib/creates-*.js but the plain pass-through, which today's route wires.
-const STABLE_IDENTITY = fs.readdirSync(path.join(__dirname, '..', 'lib')).filter((n) => /^creates-.*\.js$/.test(n) && n !== 'creates-passthrough.js').map((n) => `scripts/lib/${n}`);
-const TODAYS_ROUTE = { modules: 455, sha256: 'e67ce74280fbeb032f048f3ae2ce02fa9ed03bf474150414d7fe05c9ff10292e' };
+// Listed by their library paths and followed through the fold's recorded moves (helpers/fold-switch.js), so a module that moves into
+// engine/ stays in the list under its new path and the relaxed check below never runs on an empty list.
+const STABLE_IDENTITY_AT_FOLD = ['creates-capabilities.js', 'creates-catalog.js', 'creates-identity.js', 'creates-local.js', 'creates-port.js', 'creates-stable-build.js'].map((n) => `scripts/lib/${n}`);
+// A creates module added to the library after the fold began joins the list by hand: this fails until it does.
+assert.deepEqual(fs.readdirSync(path.join(__dirname, '..', 'lib')).filter((n) => /^creates-.*\.js$/.test(n) && n !== 'creates-passthrough.js').map((n) => `scripts/lib/${n}`).filter((f) => !STABLE_IDENTITY_AT_FOLD.includes(f)), []);
+const stableIdentity = (moves = fold.readMoves()) => STABLE_IDENTITY_AT_FOLD.map((f) => moves.get(f) || f);
+const TODAYS_ROUTE = { modules: 453, sha256: 'ca7a51c9e98763e8660bd11a9cd882b887a433dae127f3d49155b1df7b139996' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');
@@ -311,6 +317,8 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   // While the fold is relaxed (helpers/fold-switch.js) every unit splits or moves modules on this route, and an exact count and hash
   // would be one constant all of them edit. The rule the pin stands for is checked instead: no stable-identity module is reached.
   // The integrator's strict run (MODEL_APPS_FOLD_STRICT=1) still holds the exact pin, and updates it once per merge.
+  const STABLE_IDENTITY = stableIdentity();
+  assert.ok(STABLE_IDENTITY.length && STABLE_IDENTITY.every((f) => fs.existsSync(path.join(PLUGIN, f))), `every stable-identity module is where the list (and the fold's moves) say: ${STABLE_IDENTITY.join(', ')}`);
   if (fold.relaxed()) assert.deepEqual(reached.filter((f) => STABLE_IDENTITY.includes(f)), [], 'today\'s route loads no stable-identity module');
   else assert.deepEqual({ modules: reached.length, sha256: crypto.createHash('sha256').update(reached.join('\n')).digest('hex') }, TODAYS_ROUTE, 'today\'s route loads exactly the modules it did');
   assert.ok(graph.has(path.join(SCRIPTS, 'lib', 'sdk-build.js')), 'the walk reaches the engine (control)');
@@ -599,5 +607,16 @@ test('a create stop is a refusal only with the port\u2019s pre-send certificate:
     assert.equal(after.status, 'unknown', `${code} without the certificate is an unknown outcome`);
     const before = await createThroughPort(portThrowing(markPreSend(Object.assign(new Error('before the send'), { code }))), request, execute);
     assert.deepEqual(before, { status: 'refused', code }, `${code} with the certificate is a refusal`);
+  }
+});
+test('a native match of a command bar is taken only at a name: a missing id is never read as the text "undefined" or "null"', async () => {
+  const { createThroughPort } = require('../../engine/contract/declared-reconcile.js');
+  const request = { kind: 'command', key: 'contoso_order|main' };
+  const portAnswering = (out) => ({ creates: { run: async () => out } });
+  const execute = async () => { throw new Error('execute is not reached'); };
+  const matched = (id) => ({ outcome: 'matched', evidence: 'native-match', ...(id === 'absent' ? {} : { id }) });
+  assert.equal((await createThroughPort(portAnswering(matched('contoso_order')), request, execute)).status, 'matched');
+  for (const id of ['absent', undefined, null, 42]) {
+    assert.equal((await createThroughPort(portAnswering(matched(id)), request, execute)).status, 'unknown', `id ${String(id)}`);
   }
 });

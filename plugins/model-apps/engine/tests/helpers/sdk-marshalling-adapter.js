@@ -14,7 +14,8 @@
 // what the compat layer needs to build a session over them: the connection, solution and transport factories (answered as
 // opaque handles), the authoring session and each API family (answered as objects with only the placed read members, and the
 // session's `dispose`), and the SDK's three error classes the engine constructs and tests (SdkError, ConnectionError,
-// InvalidArgumentError). Anything else is absent.
+// InvalidArgumentError), with WorkspaceManifestNotRecordedError beside them when the core offers it (errorClassesOf). Anything
+// else is absent.
 //
 // WHAT CROSSES, AND HOW (the rule is "data, or a handle"):
 //   SDK → engine   a member's answer, and every argument the SDK passes to a host function the engine gave it (its HttpClient,
@@ -53,6 +54,12 @@ const FACTORIES = Object.freeze({
   createConnectivityApi: 'connectivity', createInspectionApi: 'inspection', createPromotionApi: 'promotion',
 });
 const ERROR_CLASSES = Object.freeze([['SdkError', null], ['ConnectionError', 'SdkError'], ['InvalidArgumentError', 'SdkError']]);
+// The one class the engine reads only to learn which SDK it holds: a bundle that offers WorkspaceManifestNotRecordedError answers typed
+// push outcomes and guards its deletes (engine/compat/push-result.js answersTypedOutcomes), and app.teardown.plan orders its plan by
+// that (the page manifest after the last step). A host that hid it would make the engine plan as on the older bundle, so it is offered
+// exactly when the core offers it: an older core has none, and the adapter then offers the three above alone.
+const TYPED_ERROR_CLASS = Object.freeze(['WorkspaceManifestNotRecordedError', 'SdkError']);
+const errorClassesOf = (core) => Object.freeze(typeof core.WorkspaceManifestNotRecordedError === 'function' ? [...ERROR_CLASSES, TYPED_ERROR_CLASS] : ERROR_CLASSES);
 
 // Each family's members the read surfaces use (app.read's, a theme capture's, app.teardown.plan's), where PLACEMENT puts them; the session also keeps the two the session root
 // calls itself (engine/gates/session-root.js): `initWorkspace`, which opens the workspace, and `dispose`, which ends its lifetime.
@@ -150,6 +157,7 @@ const INNER = `(function (host, configText) {
  */
 function createSdkAdapter({ realm, bridge, core, sdkContext }) {
   const families = familyMembers();
+  const errorClasses = errorClassesOf(core);
   const [sdkObject, sdkArray] = vm.runInContext('[Object.prototype, Array.prototype]', sdkContext);
   const OBJECT_PROTOS = new Set([null, sdkObject, Object.prototype]);
   const ARRAY_PROTOS = new Set([sdkArray, Array.prototype]);
@@ -240,7 +248,7 @@ function createSdkAdapter({ realm, bridge, core, sdkContext }) {
     const id = nextId++;
     errorIdOfReal.set(error, id);
     realError.set(id, error);
-    const cls = [...ERROR_CLASSES].reverse().map(([name]) => name).find((name) => error instanceof core[name]) || null;
+    const cls = [...errorClasses].reverse().map(([name]) => name).find((name) => error instanceof core[name]) || null;
     const fields = [];
     for (const key of Object.getOwnPropertyNames(error)) {
       if (key === 'stack') continue;
@@ -400,7 +408,7 @@ function createSdkAdapter({ realm, bridge, core, sdkContext }) {
     bind(id, token) { realOfHandle.set(token, realById.get(id).real); },
     bindError(id, twin) { realOfTwin.set(twin, realError.get(id)); },
   };
-  const config = JSON.stringify({ factories: Object.keys(FACTORIES), errors: ERROR_CLASSES });
+  const config = JSON.stringify({ factories: Object.keys(FACTORIES), errors: errorClasses });
   const made = realm.evaluate(INNER, { filename: 'sdk-marshalling-adapter.inner.js', owner: 'host' })(bridge.toInner(host), config);
   inner = bridge.toOuter(made);
   return { core: made.core };

@@ -81,6 +81,11 @@ const {
   PENDING_PUBLISH, EAGER_ENRICHMENT, readResult, slots,
 } = require('./push-result-reading.js');
 
+// The refusals the host's own client makes of a write before it hands it to the transport, so they never leave the process:
+// GATE_SCOPE_REFUSED, the compat facade's refusal of a call whose gate scope has closed (sdk-v1-over-v2.js gateRefusal), and
+// APP_HEADER_NOT_PLAIN_TEXT, the app header guard's refusal of a text that is not plain (engine/transport/app-header-writes.js).
+const REFUSED_BEFORE_SEND = new Set(['GATE_SCOPE_REFUSED', 'APP_HEADER_NOT_PLAIN_TEXT']);
+
 // The newer SDK, by the one export that only it has (see WHICH SDK above).
 const answersTypedOutcomes = (v2) => (isObject(v2) || typeof v2 === 'function') && typeof v2.WorkspaceManifestNotRecordedError === 'function';
 
@@ -235,7 +240,15 @@ function createPushResultAdapter(v2, { typed = answersTypedOutcomes(v2) } = {}) 
   // The error a push whose write may or may not have been applied ends in. NEVER run again: a lost answer to a 503 is not a blip
   // to retry but a write that may already stand, so `transient:false` (the plugin's retry policy reads it first, through the
   // cause chain) wins over the status of the SDK's error beneath it.
+  //
+  // But for a write the host's own client refused before it left (REFUSED_BEFORE_SEND). The typed SDK records every rejected dispatch as
+  // `uncertain`, since a transport has no way to tell it the request never left, so it answers `unknown`. Such a refusal is handed on as
+  // itself instead: it is as final (`transient:false`, never run again), and the maker reads the refusal, which says what to change,
+  // rather than a lost answer that never happened. The compat facade's GATE_SCOPE_REFUSED keeps the gate run's marker, which the
+  // configuration classifier (lib/configuration-artifacts.js classifyFailure) reads to call it `nothing` ONLY when no mutation of its
+  // scope was handed off, and `unknown` otherwise (an unmarked one included) — so it claims nothing the SDK's `unknown` did not.
   function outcomeUnknown(result) {
+    if (typeof v2.SdkError === 'function' && result.error instanceof v2.SdkError && REFUSED_BEFORE_SEND.has(codeOf(result.error))) return withFacts(result.error, result, { final: true });
     const error = sdkError('PUSH_OUTCOME_UNKNOWN', `push ${result.type} ${result.id}: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the ${result.type} and reconcile it before the next push.`);
     hidden(error, 'cause', result.error);
     hidden(error, 'transient', false);

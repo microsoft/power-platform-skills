@@ -179,48 +179,49 @@ test('witness e: a whole-attempt retry halts on the very same error object in ev
 });
 
 // ---- (f) a lost answer to a write ---------------------------------------------------------------------------------------------------
-// A conditional write (If-Match) whose connection drops after it was sent is never re-sent (lib/sdk-http-client.js): it may still
-// commit, and a re-send could only be refused as a false version conflict. The step reports the outcome as unknown ("may still
-// commit"); the next attempt finds the row moved under its local copy and refuses to overwrite it, which halts the build.
+// The SDK answers typed outcomes, so every write it sends is marked to go once (engine/transport/answer-evidence.js writesOnce): the
+// client sends it again only after a service protection 429 that asked for a wait, a 401, or a send proved never to have left. A write
+// whose answer is lost — a conditional PATCH, a create cut off mid-answer, a create whose connection resets before any answer — is
+// handed back as it came, the SDK reports its outcome as not known, and the build halts there with PUSH_OUTCOME_UNKNOWN: an unknown
+// outcome is final, so no later attempt of this build sends it again either. The two duplicate-create hazards the older bundle had here
+// (a second attempt making the chart again; the client re-sending a reset create) are closed by that.
+const LOST = /a write was sent and its answer was lost or ambiguous, so whether it was applied is not known\. It is not sent again/;
+const haltedUnknown = (r) => assert.equal(r.error && r.error.code, 'PUSH_OUTCOME_UNKNOWN', r.text);
+
 test('witness f: a conditional write whose answer is lost is not re-sent, its outcome is reported as unknown, and the build halts', async () => {
   const losing = loseFirstViewPatch();
   const { r } = await witness(twoCharts(), { answerFor: losing.answerFor });
   assert.ok(losing.lost(), r.text);
   const patches = sends(r, (e) => e.method === 'PATCH' && e.target === losing.lost());
   assert.equal(patches.length, 1, 'sent once in the whole build, by no attempt again');
-  assert.match(lines(r, /✗ enrich default views/)[0], /was not re-sent, because it may still commit/);
-  assert.equal(r.error && r.error.code, 'LOCAL_EDITS_WOULD_BE_LOST', r.text);
+  assert.match(lines(r, /✗ enrich default views/)[0], LOST);
+  haltedUnknown(r);
   noViolations(r);
 });
 
-// A POST whose answer had begun (status and headers arrived, the body was cut off) may have been applied, so the client does not
-// re-send it either; the step's failure says so. The retry of the whole attempt then makes the chart again — KNOWN HAZARD (pinned):
-// the duplicate of witness e, reached through a lost answer.
-test('witness f: a create whose answer was cut off is not re-sent by the client; KNOWN HAZARD (pinned): the next attempt creates it again', async () => {
+test('witness f: a create whose answer was cut off is not re-sent, and the build halts with one chart made', async () => {
   let lost = false;
   const { lc, r } = await witness(twoCharts(), {
     answerFor: (e) => (!lost && isChartCreate(e) && named('First Kinds')(e) ? ((lost = true), { kind: 'lost', incompleteResponse: true }) : undefined),
   });
-  assert.match(lines(r, /✗ chart "First Kinds"/)[0], /this POST may have been applied; it was not re-sent/);
-  assert.deepEqual(sends(r, (e) => isChartCreate(e) && named('First Kinds')(e)).map((e) => e.id.split(' ')[0]), ['a1', 'a2']);
-  assert.equal(r.value && r.value.result.ok, true, r.text);
-  assert.equal(chartRows(lc, 'First Kinds').length, 2);
+  assert.match(lines(r, /✗ chart "First Kinds"/)[0], LOST);
+  assert.deepEqual(sends(r, (e) => isChartCreate(e) && named('First Kinds')(e)).map((e) => e.id.split(' ')[0]), ['a1']);
+  haltedUnknown(r);
+  assert.equal(chartRows(lc, 'First Kinds').length, 1);
   noViolations(r);
 });
 
-// KNOWN HAZARD, pinned not endorsed: an unconditional create whose connection resets before ANY answer is re-sent by the client (only a
-// conditional write and a POST already being answered are exempt). The create carries the id the SDK chose, so the re-send is refused as
-// a duplicate and nothing is made twice — but it is a re-send after an unknown outcome, and the invariant says so.
-test('witness f: KNOWN HAZARD (pinned): an unconditional create whose connection resets before any answer is re-sent, and the invariant reports it', async () => {
+test('witness f: an unconditional create whose connection resets before any answer is not re-sent, and every invariant holds', async () => {
   let lost = false;
   const { lc, r } = await witness(twoCharts(), {
     answerFor: (e) => (!lost && isChartCreate(e) && named('First Kinds')(e) ? ((lost = true), { kind: 'lost' }) : undefined),
   });
   const creates = sends(r, (e) => isChartCreate(e) && named('First Kinds')(e));
-  assert.deepEqual(creates.map((e) => e.resendAfter || 'first'), ['first', 'lost']);
-  assert.deepEqual(Object.keys(checkInvariants(r.events)), ['resendAllowed']);
-  assert.match(r.error && r.error.message, /a record already exists at that id/);
+  assert.deepEqual(creates.map((e) => e.resendAfter || 'first'), ['first']);
+  assert.match(lines(r, /✗ chart "First Kinds"/)[0], LOST);
+  haltedUnknown(r);
   assert.equal(chartRows(lc, 'First Kinds').length, 1, 'no duplicate');
+  noViolations(r);
 });
 
 // ---- (g) a deferred publish released only after its writes ----------------------------------------------------------------------------

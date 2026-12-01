@@ -58,7 +58,10 @@ async function sdkAt(languageCode) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lcid-'));
   dirs.push(dir);
   const capture = [];
-  const rec = (verb) => async (url, body) => { capture.push({ verb, url, body }); return {}; };
+  // Every write is answered as the platform answers a create it completed: HTTP 204 with no body. The SDK reads an app create's
+  // answer before it writes the sitemap and refuses one that is not a completed create (an answer with no status is not one), so a
+  // bare `{}` would stop the app push before the sitemap payload this file reads.
+  const rec = (verb) => async (url, body) => { capture.push({ verb, url, body }); return { status: 204, headers: {}, body: undefined }; };
   const sdk = createMakerSdk({
     workspaceStorage: createNodeWorkspaceStorage(dir),
     instanceUrl: 'https://contoso.crm.dynamics.com',

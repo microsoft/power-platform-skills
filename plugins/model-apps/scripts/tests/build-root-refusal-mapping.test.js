@@ -102,15 +102,19 @@ test('a push the root refuses before the socket reaches its caller typed — GAT
   } finally { await at.close(); }
 });
 
-test('a refusal without the gate run\'s marker is not typed: the SDK sends it once, the build does not run it again, and it stays CONNECTION_ERROR, classed unknown', async () => {
+// The SDK answers a write whose dispatch was rejected as a push of unknown outcome (engine/compat/push-result.js outcomeUnknown):
+// PUSH_OUTCOME_UNKNOWN, final, with the lost answer (the v1-worded CONNECTION_ERROR) as its cause.
+test('a refusal without the gate run\'s marker is not typed: the SDK sends it once, the build does not run it again, and it is a lost answer, classed unknown', async () => {
   const { sdk, created, calls } = await refusingSdk();
   const err = await failure(sdk.pushArtifact('environmentVariable', created.id));
   assert.deepEqual(calls, ['post'], 'one call into the client: the SDK does not re-send a rejected write');
-  assert.equal(err && err.code, 'CONNECTION_ERROR', 'the root\'s code and words alone do not make a root refusal');
+  assert.equal(err && err.code, 'PUSH_OUTCOME_UNKNOWN', 'the root\'s code and words alone do not make a root refusal');
+  assert.equal(err.cause && err.cause.code, 'CONNECTION_ERROR', 'the lost answer beneath it');
   assert.equal(markerOf(err), undefined);
-  assert.equal(retryPolicyFor(err), RETRY.SERVICE, 'its policy is the service\'s to decide, as for a lost answer');
-  assert.equal(isTransientHalt(haltAround(err)), false, 'and the build\'s own re-run does not run it again (no service words, no transport code)');
-  assert.deepEqual(classifyFailure(err, { singleWrite: true }), { code: 'CONNECTION_ERROR', outcome: 'unknown' });
+  assert.equal(markerOf(err.cause), undefined);
+  assert.equal(retryPolicyFor(err), RETRY.NEVER, 'a write whose outcome is unknown is never run again');
+  assert.equal(isTransientHalt(haltAround(err)), false, 'and the build\'s own re-run does not run it again');
+  assert.deepEqual(classifyFailure(err, { singleWrite: true }), { code: 'PUSH_OUTCOME_UNKNOWN', outcome: 'unknown' });
 });
 
 test('a refusal marked by a run that cannot name its scope carries an unknown count: typed GATE_SCOPE_REFUSED, never run again, classed unknown — never nothing', async () => {
@@ -471,7 +475,7 @@ test('a view of a run that is not a build\'s is answered through the compat exit
   assert.equal(markerOf(err), undefined, 'nothing marked');
 });
 
-test('a teardown\'s client still words a refusal of its closed scope as a lost answer: CONNECTION_ERROR, never the typed refusal', async () => {
+test('a teardown\'s client still words a refusal of its closed scope as a lost answer: an unknown outcome over CONNECTION_ERROR, never the typed refusal', async () => {
   const { createTeardownRoot } = require('../../engine/gates/write-root.js');
   const { evidencedEngineHttp } = require('../host/node-transport.js');
   const { transportOver } = require('./helpers/write-root-probe.js');
@@ -491,7 +495,8 @@ test('a teardown\'s client still words a refusal of its closed scope as a lost a
     assert.equal(owned.error, null, String(owned.error && owned.error.stack));
     const seen = server.seen.length;
     const err = await failure(sdk.pushArtifact('environmentVariable', created.id));
-    assert.equal(err.code, 'CONNECTION_ERROR');
+    assert.equal(err.code, 'PUSH_OUTCOME_UNKNOWN');
+    assert.equal(err.cause && err.cause.code, 'CONNECTION_ERROR');
     assert.equal(server.seen.length, seen, 'nothing sent');
   } finally { await server.close(); }
 });

@@ -905,7 +905,11 @@ test('a change set refused with HTTP 429 (the table is still locked) is sent aga
   assert.deepStrictEqual(events, baseline.events, 'and its steps');
 });
 
-test('a table still locked after the HTTP client has spent its attempts: the change set was sent six times, then the columns are created one by one, and the warning says the table was throttled', async () => {
+// On the SDK that answers typed push outcomes its change set is a write sent once (engine/transport/answer-evidence.js, the send
+// rule of a typed SDK's write): a 429 that asks for no wait is not the service protection limits' answer to a request it did not
+// run, so nothing proves the change set did not start, and the client hands the refusal back after the one send instead of
+// spending its attempts. The build then falls back to one request per column, as it does after any other refusal of the change set.
+test('a table still locked, its 429 asking no wait: the change set is sent once, then the columns are created one by one, and the warning says the table was throttled', async () => {
   const dv = fakeDataverse({ batchFails: () => ({ status: 429, headers: {}, body: TABLE_LOCKED_BODY }) });
   const { httpClient, sent, slept } = throughAzHttpClient(dv);
   const sdk = await realSdk(httpClient);
@@ -913,8 +917,8 @@ test('a table still locked after the HTTP client has spent its attempts: the cha
   const warnings = [];
   const spec = oneTable([textColumn('new_a'), textColumn('new_b')]);
   const result = await provisionDataModel({ sdk, provision: sdk, runner: makeRunner({ emit: (e) => events.push(e), total: 99 }), spec, apply: true, preResolvedLanguageCode: 1033, provisionedLanguages: async () => [1033], sleep: async () => {}, warn: (m) => warnings.push(m) });
-  assert.strictEqual(sent.filter((s) => /\/\$batch$/.test(s.url)).length, 6, 'six attempts in all, like any other throttled write');
-  assert.deepStrictEqual(slept, [1000, 2000, 4000, 8000, 8000]);
+  assert.strictEqual(sent.filter((s) => /\/\$batch$/.test(s.url)).length, 1, 'one attempt: a lock refusal that asks no wait does not prove the change set never started');
+  assert.deepStrictEqual(slept, [], 'so no wait either');
   assert.strictEqual(sent.filter((s) => /\/Attributes$/.test(s.url) && s.method === 'POST').length, 2, 'then each column by its own request');
   assert.deepStrictEqual(warnings, [`table new_ticket was throttled (${LOCKED_REASON}), so its 2 ordinary column(s) are created one by one instead of in one request`]);
   const baseline = await provisionOver(spec, { inlineColumns: false });
@@ -1019,12 +1023,14 @@ function twoOwedLengths({ key = false } = {}) {
   return spec;
 }
 // The first update of a length — the one that asks 120 — is throttled for ten minutes, which the budget has no room for; every other request is healthy.
+// The refusal is the service protection limits' (a code of theirs and a wait), the one 429 the client waits out on the SDK that answers typed push
+// outcomes; a 429 without that code is a write in doubt there, handed back after its one send without asking the budget.
 function firstLengthThrottled() {
   let refused = false;
   return (body) => {
     if (refused || body.MaxLength !== 120) return null;
     refused = true;
-    return { status: 429, headers: { 'retry-after': '600' }, body: { error: { message: 'throttled first length update' } } };
+    return { status: 429, headers: { 'retry-after': '600' }, body: { error: { code: '0x80072322', message: 'throttled first length update' } } };
   };
 }
 // One run of the data-model phase as a process makes it: its own SDK over the transport, its own budget, its own record of what is owed. `runnerOf` stands between the engine and its runner.

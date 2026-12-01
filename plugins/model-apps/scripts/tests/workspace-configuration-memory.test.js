@@ -118,7 +118,31 @@ async function earlierVersionFetched(org, ws) {
   await sdk.initWorkspace();
   const ids = org.rows('environmentvariabledefinitions').map((r) => r.environmentvariabledefinitionid);
   for (const id of ids) await sdk.fetchArtifact('environmentVariable', id, { overwrite: true });
+  asEarlierLayout(ws);
   return { sdk, ids };
+}
+// The vendored SDK keeps each last-synced snapshot in its own `<id>.baseline.json`, selected by digests in the `<id>.meta.json`
+// header (workspace format 2). Every plugin version that left these copies on disk wrote format 1, the snapshot inline in the
+// metadata file: `{ etag, …, snapshot: <artifact>, … }`. Put each sensitive pair back into that layout, the snapshot where the
+// layout fields stood (the SDK's own hydrated record), so the copies are the ones an earlier version really left. Called after
+// the vendored SDK's last touch of them: its diff can write a record it read back in format 2.
+const LAYOUT_FIELDS = ['baselineFormat', 'baselineRawDigest', 'baselineCanonicalDigest'];
+function asEarlierLayout(ws) {
+  for (const folder of ['environment-variables', 'connection-references']) {
+    const dir = path.join(ws, '.metadata', folder);
+    if (!fs.existsSync(dir)) continue;
+    for (const name of fs.readdirSync(dir).filter((n) => n.endsWith('.baseline.json'))) {
+      const baseline = path.join(dir, name);
+      const header = path.join(dir, name.replace(/\.baseline\.json$/, '.meta.json'));
+      const out = {};
+      for (const [key, value] of Object.entries(JSON.parse(fs.readFileSync(header, 'utf8')))) {
+        if (key === 'baselineFormat') out.snapshot = JSON.parse(fs.readFileSync(baseline, 'utf8'));
+        if (!LAYOUT_FIELDS.includes(key)) out[key] = value;
+      }
+      fs.writeFileSync(header, JSON.stringify(out, null, 2));
+      fs.rmSync(baseline);
+    }
+  }
 }
 // Every file under the two sensitive folders (and their metadata folders) of `ws`, relative path → bytes (hex).
 function sensitiveFiles(ws) {
@@ -232,6 +256,7 @@ test('a draft an earlier version left is never hidden or deleted: the SDK\u2019s
   const [draftId, otherId] = earlier.ids;
   await earlier.sdk.updateElement('environmentVariable', draftId, '/defaultValue', DRAFT);
   assert.equal(await hasUnsyncedEdits(earlier.sdk, 'environmentVariable', draftId), true, 'the earlier version reports the draft');
+  asEarlierLayout(ws);
   fs.rmSync(path.join(ws, 'environment-variables', `${otherId}.json`));
   fs.rmSync(path.join(ws, '.metadata', 'environment-variables', `${otherId}.meta.json`));
   const before = sensitiveFiles(ws);
@@ -270,6 +295,7 @@ test('a build whose verify meets a draft an earlier version left stops with the 
   const earlier = await earlierVersionFetched(first.org, ws);
   const id = first.org.rows('environmentvariabledefinitions').find((r) => r.schemaname === 'contoso_ApiBase').environmentvariabledefinitionid;
   await earlier.sdk.updateElement('environmentVariable', id, '/defaultValue', 'canary-draft-0d2e');
+  asEarlierLayout(ws);
   const before = sensitiveFiles(ws);
   const mark = first.org.requests.length;
   const stopped = await command(specOf(PROTECTED), { org: first.org, appDir, argv: ['--verify'] });
@@ -298,6 +324,7 @@ test('a build over a --workspace holding a draft an earlier version left keeps t
   const earlier = await earlierVersionFetched(first.org, ws);
   const id = first.org.rows('environmentvariabledefinitions').find((r) => r.schemaname === 'contoso_ApiBase').environmentvariabledefinitionid;
   await earlier.sdk.updateElement('environmentVariable', id, '/defaultValue', 'canary-draft-5be1');
+  asEarlierLayout(ws);
   const before = sensitiveFiles(ws);
   const mark = first.org.requests.length;
   const run = await withStderr(() => command(specOf(PROTECTED), { org: first.org, argv: ['--workspace', ws] }));
@@ -330,6 +357,7 @@ test('an apply over a dirty, malformed or orphaned pair an earlier version left 
     dirty: async () => {
       await earlier.sdk.updateElement('environmentVariable', id, '/defaultValue', 'canary-draft-77a1');
       assert.equal(await hasUnsyncedEdits(earlier.sdk, 'environmentVariable', id), true, 'the earlier version reports the draft');
+      asEarlierLayout(ws);
     },
     malformed: async () => fs.writeFileSync(copy, '{"truncated":'),
     'snapshot without a copy': async () => fs.rmSync(copy),

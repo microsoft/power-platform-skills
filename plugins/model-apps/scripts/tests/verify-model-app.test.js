@@ -1894,7 +1894,8 @@ test('readerFor REAL BUNDLE: the tiles of a published dashboard whose saved read
     ['list', 'Critical Queue', 'new_workorder', DASH_VIEW_CRITICAL, undefined],
     ['list', 'Gold Customers', 'new_customer', DASH_VIEW_GOLD, undefined],
   ]);
-  assert.deepStrictEqual(live.reads, ['published formxml', 'saved formxml', 'the SDK\u2019s fetch', 'published formxml', 'saved formxml'], 'the tiles are read between the two checks');
+  // The SDK's fetch reads the row by id before and after its RetrieveUnpublished, so a row deleted between the two is told from one never made.
+  assert.deepStrictEqual(live.reads, ['published formxml', 'saved formxml', 'published row version', 'the SDK\u2019s fetch', 'published row version', 'published formxml', 'saved formxml'], 'the tiles are read between the two checks');
   // A tile moved in the saved layer, over the same second language: refused before the SDK reads anything.
   const moved = await run(PUBLISHED_DASHBOARD, withCellCaptionsIn(dashboardXml([[DASH_CELLS.status, DASH_CELLS.priority], [DASH_CELLS.critical, DASH_CELLS.gold]])));
   assert.match(moved.error && moved.error.message, /^dashboard 33333333-0000-4000-8000-000000000001 has changes that are not published — publish it, then verify$/);
@@ -2098,7 +2099,7 @@ test('readerFor REAL BUNDLE: the tiles of a published dashboard are read for a u
     ['list', 'Gold Customers', 'new_customer', DASH_VIEW_GOLD, undefined],
   ]);
   // The organization's base language is read once, on the first pair (the only comparison that needs it at the same token), and kept for the second.
-  assert.deepStrictEqual(live.reads, ['published formxml', 'saved formxml', 'base language', 'the SDK\u2019s fetch', 'published formxml', 'saved formxml'], 'the tiles are read between the two checks');
+  assert.deepStrictEqual(live.reads, ['published formxml', 'saved formxml', 'base language', 'published row version', 'the SDK\u2019s fetch', 'published row version', 'published formxml', 'saved formxml'], 'the tiles are read between the two checks');
   // A saved layer written since the publish — its version moved — is not the published row: refused before the SDK reads anything.
   const written = await readDashboardThroughRealBundle(t, id, published, saved, { publishedVersion: ROW_VERSION, version: MOVED_VERSION });
   assert.match(written.error && written.error.message, /^dashboard 33333333-0000-4000-8000-000000000001 has changes that are not published — publish it, then verify$/);
