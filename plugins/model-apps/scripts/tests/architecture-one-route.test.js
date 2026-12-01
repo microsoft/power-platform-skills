@@ -8,12 +8,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { tokenize } = require('./helpers/architecture.js');
+const fold = require('./helpers/fold-switch.js');
 const { measureOneRoute, readOneRoute, compareOneRoute, GONE, NO_OWN_CONSTRUCTION } = require('./helpers/one-route.js');
 
 test('the one-route list matches the code and the recordings: nothing new, and nothing gone that the list still names', () => {
   const { worse, stale } = compareOneRoute(measureOneRoute(), readOneRoute());
   assert.deepEqual(worse, [], `got worse:\n${worse.join('\n')}`);
-  assert.deepEqual(stale, [], `got better; take these out of scripts/tests/architecture-baselines/one-route.json by hand:\n${stale.join('\n')}`);
+  // While the fold is in progress (helpers/fold-switch.js) a gain passes until the integrator takes it out; worse always fails.
+  if (!fold.relaxed()) assert.deepEqual(stale, [], `got better; take these out of scripts/tests/architecture-baselines/one-route.json by hand:\n${stale.join('\n')}`);
 });
 
 test('the read / write table lists every transport-only entry script once, a writer with the line that writes', () => {

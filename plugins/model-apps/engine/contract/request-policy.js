@@ -24,18 +24,15 @@ const { selectSummaryTables } = require('./ai-candidates.js');
 // today (engine/operations/registry.js) and the requests a hosted builder makes that are not registered yet. An id here that
 // the registry does not have is policy only (POLICY_ONLY_OPERATIONS below): the engine refuses a call to it as not callable; a
 // profile still decides it, so registering it later changes no profile. `app.read` reads an app back from the environment, so it has no spec to refuse.
-const REQUEST_OPERATIONS = Object.freeze([
-  'spec.validate', 'spec.lint', 'spec.render',
-  'app.plan', 'app.build', 'app.verify', 'app.read', 'app.teardown.plan', 'app.teardown',
-  'data.plan', 'data.add',
-]);
+// The list is generated (./request-operations.js) from engine/operations/catalog/<id>.json, one file per operation.
+const { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS } = require('./request-operations.js');
 // The request operations the engine does NOT register: names the policy decides for a host's own writer (today the Node command
 // line's build, data stage and teardown, which are entry scripts and not engine operations), and that no host can call through the
 // engine. A call to one is refused OPERATION_NOT_CALLABLE (not UNKNOWN_OPERATION: the name is known, it is just not callable here),
 // describe() lists them apart (`policyOnly`), and every profile must say why each is not callable even where its cell is on
 // (policy.js), so an 'on' cell is never read as a promise the engine runs it. Registering one later removes it from here.
 // engine/operations/registry.js is the list of what is callable; scripts/tests/engine-profiles.test.js holds the two lists apart.
-const POLICY_ONLY_OPERATIONS = Object.freeze(['app.build', 'app.teardown', 'data.plan', 'data.add']);
+// Generated beside REQUEST_OPERATIONS above: an operation whose catalogue file has no module (`policyOnly: true`).
 // The words of that refusal, one sentence for the full and the safe answer alike: `id` is one of POLICY_ONLY_OPERATIONS and
 // `callable` the registry's ids, both closed lists, so the safe answer may carry them.
 const notCallableMessage = (id, callable) => `'${id}' is decided by the request policy but is not an operation this engine runs: a host runs it through a writer of its own, and a call here does nothing (callable: ${callable.join(', ')})`;

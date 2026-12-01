@@ -22,6 +22,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { isBuiltin } = require('node:module');
+const fold = require('./fold-switch.js');
 
 const PLUGIN_ROOT = path.resolve(__dirname, '..', '..', '..');
 const BASELINE_DIR = path.join(PLUGIN_ROOT, 'scripts', 'tests', 'architecture-baselines');
@@ -1362,9 +1363,10 @@ function measureEngineCrossings(root) {
 }
 
 // The files engine/operations/registry.js loads as operations — `require('./spec-lint.js')` — or null when there is no registry
-// (a planted tree in the checker's own tests), in which case a file that names `run` at all is taken for an operation.
+// (a planted tree in the checker's own tests), in which case a file that names `run` at all is taken for an operation. The registry
+// takes its list from the generated index.js (helpers/operations-catalog.js) when there is one.
 function registeredOperations(dir) {
-  const file = path.join(dir, 'registry.js');
+  const file = path.join(dir, fs.existsSync(path.join(dir, 'index.js')) ? 'index.js' : 'registry.js');
   if (!fs.existsSync(file)) return null;
   return new Set(scanSource(fs.readFileSync(file, 'utf8')).requires.map((r) => r.spec).filter((s) => s.startsWith('./')).map((s) => s.slice(2)));
 }
@@ -1672,8 +1674,11 @@ function baselinePath(name, baselineDir = BASELINE_DIR) {
   return path.join(baselineDir, `${name}.json`);
 }
 
+// The committed baselines are read through the moves recorded during the fold (helpers/fold-switch.js), so a moved module keeps its
+// numbers under its new path, and --lower writes them under that path. A fixture baseline folder is read as it is.
 function readBaseline(name, baselineDir = BASELINE_DIR) {
-  return JSON.parse(fs.readFileSync(baselinePath(name, baselineDir), 'utf8'));
+  const baseline = JSON.parse(fs.readFileSync(baselinePath(name, baselineDir), 'utf8'));
+  return baselineDir === BASELINE_DIR ? fold.renameDeep(baseline) : baseline;
 }
 
 /**
@@ -1715,9 +1720,12 @@ function compare(name, measured, baseline) {
 }
 
 /** One message for a test failure, or null when the measurement matches the baseline. */
-function ratchetFailure(name, { root = PLUGIN_ROOT, baselineDir = BASELINE_DIR } = {}) {
+function ratchetFailure(name, { root = PLUGIN_ROOT, baselineDir = BASELINE_DIR, relaxed = false } = {}) {
   const baseline = readBaseline(name, baselineDir);
-  const { worse, stale } = compare(name, measures[name](root, { baseline }), baseline);
+  const { worse, stale: better } = compare(name, measures[name](root, { baseline }), baseline);
+  // `relaxed` (the fold switch, helpers/fold-switch.js): an improvement passes unrecorded, the integrator lowers once per merge.
+  // Worse always fails.
+  const stale = relaxed ? [] : better;
   if (!worse.length && !stale.length) return null;
   const lines = [];
   if (worse.length) {

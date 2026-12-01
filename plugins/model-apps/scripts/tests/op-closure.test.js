@@ -27,12 +27,12 @@ for (const op of Object.keys(OPERATIONS)) {
     const m = measure()[op];
     assert.deepEqual(m.problems, [], `the drive did not reach ${op} as its steps require`);
     assert.deepEqual(m.incomplete, [], 'a frozen member outside engine/ hides its calls from the measurement');
-    const problem = comparison(op, 'executed', m.executed, readBaseline(op).executed);
+    const problem = comparison(op, 'executed', m.executed, readBaseline(op).executed, { allowBetter: fold.relaxed() });
     assert.equal(problem, null, problem || '');
   });
 
   test(`${op} closure: takes data (not functions) from no module outside engine/ that its baseline does not list`, { timeout: 300000 }, () => {
-    const problem = comparison(op, 'constants', measureConstants(op, measure()[op].executed), readBaseline(op).constants);
+    const problem = comparison(op, 'constants', measureConstants(op, measure()[op].executed), readBaseline(op).constants, { allowBetter: fold.relaxed() });
     assert.equal(problem, null, problem || '');
   });
 }

@@ -14,6 +14,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const arch = require('./architecture.js');
+const fold = require('./fold-switch.js');
 
 const BASELINE = path.join(__dirname, '..', 'architecture-baselines', 'one-route.json');
 
@@ -130,8 +131,10 @@ function measureOneRoute(root = arch.PLUGIN_ROOT) {
   return { groups: { ...groups, ambientRecordings: ambientRecordings(), seamUsers: seamUsers(root) }, transportOnly };
 }
 
+// The committed list is read through the moves recorded during the fold (fold-switch.js); a fixture file is read as it is.
 function readOneRoute(file = BASELINE) {
-  return JSON.parse(fs.readFileSync(file, 'utf8'));
+  const list = JSON.parse(fs.readFileSync(file, 'utf8'));
+  return file === BASELINE ? fold.renameDeep(list) : list;
 }
 
 /**

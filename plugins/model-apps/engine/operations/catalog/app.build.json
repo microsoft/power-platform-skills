@@ -1,0 +1,21 @@
+{
+  "id": "app.build",
+  "order": 50,
+  "module": null,
+  "policyOnly": true,
+  "variants": [],
+  "local": {
+    "app.build": "on"
+  },
+  "hosting": {
+    "app.build": "on"
+  },
+  "reasons": {
+    "local": {
+      "app.build": "policy only: the command line's build (scripts/build-model-app.js) runs it, not an engine operation; a call to the engine is refused OPERATION_NOT_CALLABLE"
+    },
+    "hosting": {
+      "app.build": "policy only: the engine registers no build operation, so this cell decides a build request for a host's own writer, and a call to the engine is refused OPERATION_NOT_CALLABLE. A host enables hosted builds only once it supplies what docs/architecture/hosted-operations.md lists, durable hold state included"
+    }
+  }
+}
