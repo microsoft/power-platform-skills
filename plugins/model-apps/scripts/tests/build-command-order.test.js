@@ -17,8 +17,6 @@ const pages = require('../lib/genpage-sdk.js');
 const maker = require('../lib/maker-sdk.js');
 const http = require('../lib/sdk-http-client.js');
 const { TOKEN } = require('./helpers/reach-cli.js');
-const { useOldRouteSeam } = require('./helpers/old-route-seam.js');
-useOldRouteSeam('on the engine host its first failure is: today implicit inline page verify awaits its reader disposal before closing the journal and disposing the SDKs');
 
 function pageSpec() {
   const app = spec();
@@ -69,10 +67,13 @@ function fixture(t, { app = spec(), org = createLifecycleOrg(), reply, runAttemp
       if (fs.existsSync(approvalPath) && states.at(-1).verify === 'fail') trace.push('approval kept');
     });
   });
-  watch(t, maker, 'createMakerSdk', () => {}, (sdk) => {
+  // The build's own two SDKs are the root's bases (host/build-root-bases.js): the only SDKs made with the scope lineage's call-entry
+  // reader (`callEntryOf`). Every other SDK a run makes (a throwaway reader, the reclaim workspace) is traced as `dispose SDK` alone.
+  watch(t, maker, 'createMakerSdk', () => {}, (sdk, [options]) => {
+    const build = typeof options?.callEntryOf === 'function';
     watch(t, sdk, 'dispose', () => {
       trace.push('dispose SDK');
-      if (attempts.some((opts) => sdk === opts.sdk || sdk === opts.provisionSdk)) trace.push('dispose build SDK');
+      if (build) trace.push('dispose build SDK');
     });
   });
   watch(t, engine, 'openBuildBindingGroups', () => trace.push('open groups'));
@@ -90,7 +91,17 @@ function fixture(t, { app = spec(), org = createLifecycleOrg(), reply, runAttemp
     return runAttempt ? runAttempt(realBuild, ...args) : realBuild(...args);
   });
   watch(t, verify, 'verifySpec', () => trace.push('verify'));
-  watch(t, pages, 'makeGenpageSdk', () => trace.push('verify backend'), (backend) => {
+  // Only the verify's own page backend is traced: on the engine route the build's pages part makes one from the same factory before
+  // the build completes, and what it reads is the build's (the same reads the earlier construction sent through its own client).
+  const realPages = pages.makeGenpageSdk;
+  t.mock.method(pages, 'makeGenpageSdk', function (...args) {
+    const backend = Reflect.apply(realPages, this, args);
+    if (!trace.slice(traceStart).includes('human complete')) return backend;
+    trace.push('verify backend');
+    watchVerifyBackend(backend);
+    return backend;
+  });
+  function watchVerifyBackend(backend) {
     watch(t, backend, 'enumerateEnv', () => trace.push('verify page read'));
     const dispose = backend.dispose;
     t.mock.method(backend, 'dispose', function () {
@@ -102,7 +113,7 @@ function fixture(t, { app = spec(), org = createLifecycleOrg(), reply, runAttemp
         return result;
       });
     });
-  });
+  }
 
   const entries = new Map();
   let writing;
@@ -119,7 +130,10 @@ function fixture(t, { app = spec(), org = createLifecycleOrg(), reply, runAttemp
         if (endpoint === '/WhoAmI') trace.push('identity WhoAmI');
         if (endpoint === '/appmodules' && trace.at(-1) === 'identity WhoAmI') trace.push('identity app');
         if (endpoint.endsWith('.ExportTranslation')) trace.push('export translation');
-        if (endpoint === '/uxagentprojects' && req.method === 'GET' && trace.slice(traceStart).includes('verify page read')) trace.push('verify page wire');
+        // The fresh app's identity, read once when the build ends (lib/changed-only-flow.js endDeps.before), after the verify is journalled.
+        if (endpoint === '/appmodules' && req.method === 'GET' && /\$select=appmoduleid&/.test(req.url) &&
+          trace.slice(traceStart).some((event) => event.startsWith('journal verify'))) trace.push('new identity read');
+        if (endpoint === '/uxagentprojects' && req.method === 'GET' && trace.slice(traceStart).includes('verify')) trace.push('verify page wire');
         if (req.method !== 'GET' && !writing && !endpoint.endsWith('.ExportTranslation')) {
           trace.push('first send');
           writing = true;
@@ -139,9 +153,16 @@ function fixture(t, { app = spec(), org = createLifecycleOrg(), reply, runAttemp
   return { ...files, org, trace, states, attempts, orchestration, approve, approvalPath, run, move, log, status, snapshot: () => realRead(files.workspace) };
 }
 
-const only = (trace, ...events) => trace.filter((event) => events.includes(event));
-const fullEvents = ['journal open', 'identity WhoAmI', 'identity app', 'claim', 'open groups', 'full attempt', 'first send',
-  'human complete', 'verify', 'journal verify ok', 'journal close', 'approval consume', 'generation held', 'CAS', 'CAS pass', 'exit 0'];
+// Every order below is the engine route's, pinned as it is: nothing a run does is filtered out of it. The steps only the earlier build
+// construction had are still traced (`full attempt` / `fast attempt`: the build body's two-argument entry, lib/sdk-build.js
+// runSdkBuild), and `only` keeps them in every trace it compares, so one that comes back fails the order it lands in rather than passing
+// unseen. The run's one identity is the sign-in check's WhoAmI (host/build-host-select.js engineBootstrap); a fresh app's id is read
+// once more when the build ends (`new identity read`); and the root disposes its two SDKs (`dispose build SDK`) when it ends, after any
+// inline verify's page reader is disposed and before the journal closes.
+const NEVER = new Set(['full attempt', 'fast attempt']);
+const only = (trace, ...events) => trace.filter((event) => events.includes(event) || NEVER.has(event));
+const fullEvents = ['identity WhoAmI', 'journal open', 'claim', 'open groups', 'first send', 'human complete', 'verify', 'journal verify ok',
+  'new identity read', 'dispose build SDK', 'dispose build SDK', 'journal close', 'approval consume', 'generation held', 'CAS', 'CAS pass', 'exit 0'];
 
 function holdBoundary(label) {
   let arrived, release;
@@ -176,7 +197,7 @@ test('today implicit inline page verify awaits its reader disposal before closin
   assert.equal(r.exit, 0, r.stderr);
   assert.equal(r.payload.verify?.ok, true, 'the page-bearing build must verify even without the flag');
   const steps = ['first send', 'human complete', 'verify backend', 'verify', 'verify page read', 'verify page wire',
-    'dispose verify backend', 'verify backend disposed', 'journal close', 'dispose build SDK', 'dispose build SDK', 'exit 0'];
+    'dispose verify backend', 'verify backend disposed', 'dispose build SDK', 'dispose build SDK', 'journal close', 'exit 0'];
   assert.deepEqual(only(f.trace, ...steps, 'export translation'), steps);
   assert.deepEqual(f.org.unexpected, []);
 });
@@ -211,13 +232,15 @@ test('today explicit inline verify asks for a translation export after a form re
   const r = await f.run(['--verify', '--language-code', '3082']);
   assert.equal(r.exit, 0, r.stderr);
   assert.match(r.payload.verify.unverified.join(' '), /translation export/i);
-  assert.deepEqual(only(f.trace, 'verify', 'form read missing caption', 'export translation', 'verify page read', 'dispose verify backend', 'journal close'), [
-    'verify', 'form read missing caption', 'export translation', 'dispose verify backend', 'journal close',
+  // No page is read, by the verify's backend or on the wire. The verify still makes its page backend and disposes it before the journal
+  // closes: it asks for one whether or not a page is declared (host/engine-build-deps.js, `withGenpage(lease, true, …)`).
+  assert.deepEqual(only(f.trace, 'verify backend', 'verify', 'form read missing caption', 'export translation', 'verify page read', 'verify page wire', 'dispose verify backend', 'journal close'), [
+    'verify backend', 'verify', 'form read missing caption', 'export translation', 'dispose verify backend', 'journal close',
   ]);
   assert.deepEqual(org.unexpected, []);
 });
 
-test('today a fresh changed-only full build verifies, closes the journal and consumes approval before reading its new identity and committing', async (t) => {
+test('today a fresh changed-only full build verifies, reads its new identity once and releases its SDKs before closing the journal, consuming approval and committing', async (t) => {
   const f = fixture(t);
   f.approve();
   const r = await f.run(['--changed-only', '--verify']);
@@ -225,9 +248,7 @@ test('today a fresh changed-only full build verifies, closes the journal and con
   assert.equal(r.payload.changedOnly.decision, 'full');
   assert.equal(f.snapshot().eligible, true);
   assert.equal(fs.existsSync(f.approvalPath), false);
-  assert.deepEqual(only(f.trace, ...fullEvents), [
-    ...fullEvents.slice(0, -3), 'identity WhoAmI', 'identity app', ...fullEvents.slice(-3),
-  ]);
+  assert.deepEqual(only(f.trace, ...fullEvents), fullEvents);
   assert.deepEqual(f.states.map((s) => [s.status, s.verify]), [['complete', 'pass']]);
 });
 
@@ -243,9 +264,10 @@ test('today a changed-only pages fast build invalidates, writes, verifies and th
   assert.equal(r.payload.changedOnly.decision, 'fast');
   assert.equal(f.snapshot().eligible, true);
   assert.ok(fs.existsSync(f.approvalPath), 'the pages-only fast path leaves approval untouched');
-  const steps = ['journal open', 'identity WhoAmI', 'identity app', 'invalidate', 'open groups', 'fast attempt', 'first send',
-    'human complete', 'verify', 'verify page read', 'dispose verify backend', 'journal close', 'generation held', 'CAS', 'CAS pass', 'exit 0'];
-  assert.deepEqual(only(f.trace, ...steps, 'full attempt', 'approval consume'), steps);
+  const steps = ['identity WhoAmI', 'journal open', 'invalidate', 'open groups', 'first send', 'human complete', 'verify backend', 'verify',
+    'verify page read', 'verify page wire', 'dispose verify backend', 'journal verify ok', 'dispose build SDK', 'dispose build SDK', 'journal close',
+    'generation held', 'CAS', 'CAS pass', 'exit 0'];
+  assert.deepEqual(only(f.trace, ...steps, 'approval consume', 'new identity read'), steps);
 });
 
 test('today changed-only noop opens a journal but does not enter the build, verify, or close the journal', async (t) => {
@@ -265,8 +287,8 @@ test('today changed-only noop opens a journal but does not enter the build, veri
   assert.deepEqual(f.log().slice(logMark).map((entry) => entry.event), ['run-start']);
   assert.equal(f.status().state, 'running');
   assert.ok(fs.existsSync(f.approvalPath));
-  assert.deepEqual(only(f.trace, ...fullEvents, 'fast attempt', 'dispose SDK'), [
-    'journal open', 'identity WhoAmI', 'identity app', 'dispose SDK', 'dispose SDK', 'exit 0',
+  assert.deepEqual(only(f.trace, ...fullEvents, 'invalidate', 'verify backend', 'dispose SDK'), [
+    'identity WhoAmI', 'journal open', 'dispose SDK', 'dispose build SDK', 'dispose SDK', 'dispose build SDK', 'exit 0',
   ]);
 });
 
@@ -280,14 +302,17 @@ test('today a generation moved during the build is detected after journal and ap
   assert.equal(f.snapshot().eligible, false);
   assert.equal(fs.existsSync(f.approvalPath), false);
   assert.deepEqual(only(f.trace, ...fullEvents, 'generation moved', 'foreign generation', 'exit 1'), [
-    ...fullEvents.slice(0, 7), 'foreign generation', ...fullEvents.slice(7, 12), 'generation moved', 'exit 1',
+    ...fullEvents.slice(0, 5), 'foreign generation', ...fullEvents.slice(5, 8), ...fullEvents.slice(9, 13), 'generation moved', 'exit 1',
   ]);
 });
 
-test('today a generation moved during the fresh identity read loses CAS after provisional completion', async (t) => {
+// The generation is moved at the last moment it can be, as the snapshot commit starts. The earlier construction also re-read the
+// identity there (WhoAmI, then the app) and was first pinned with the move made during that read; the engine route sends no such read
+// (the identity is the sign-in check's one answer), so the move is made where both routes still have a step: the commit itself.
+test('today a generation moved after provisional completion loses CAS', async (t) => {
   let f;
-  let reads = 0;
-  f = fixture(t, { reply(_req, endpoint) { if (endpoint === '/WhoAmI' && ++reads === 2) f.move(); } });
+  let moved = false;
+  f = fixture(t, { beforeCas() { if (!moved) { moved = true; f.move(); } } });
   f.approve();
   const r = await f.run(['--changed-only', '--verify']);
   assert.equal(r.exit, 1, r.stderr);
@@ -295,7 +320,7 @@ test('today a generation moved during the fresh identity read loses CAS after pr
   assert.equal(f.snapshot().eligible, false);
   assert.equal(fs.existsSync(f.approvalPath), false);
   assert.deepEqual(only(f.trace, ...fullEvents, 'foreign generation', 'CAS conflict', 'exit 1'), [
-    ...fullEvents.slice(0, -3), 'identity WhoAmI', 'foreign generation', 'CAS', 'CAS conflict', 'exit 1',
+    ...fullEvents.slice(0, -2), 'foreign generation', 'CAS conflict', 'exit 1',
   ]);
 });
 
@@ -313,7 +338,7 @@ test('today explicit verify failure exits nonzero, records complete with failed 
   assert.equal(f.snapshot().eligible, false);
   assert.equal(fs.existsSync(f.approvalPath), true);
   assert.deepEqual(only(f.trace, ...fullEvents, 'approval kept', 'journal verify error', 'exit 1'), [
-    ...fullEvents.slice(0, 9), 'journal verify error', 'journal close', 'approval kept', 'generation held', 'exit 1',
+    ...fullEvents.slice(0, 7), 'journal verify error', 'dispose build SDK', 'dispose build SDK', 'journal close', 'approval kept', 'generation held', 'exit 1',
   ]);
   assert.deepEqual(f.states.map((s) => [s.status, s.verify]), [['complete', 'fail']]);
   assert.deepEqual(f.log().slice(-2).map((s) => [s.event, s.status, s.verify]), [
@@ -322,12 +347,6 @@ test('today explicit verify failure exits nonzero, records complete with failed 
   assert.equal(f.status().state, 'done');
 });
 
-function assertFreshAttempt([first, second]) {
-  for (const key of ['sdk', 'provisionSdk', 'publicationBarrier', 'sendObserver', 'workflowEffectGate', 'bindingGroups']) {
-    assert.ok(first[key] && second[key], key);
-    assert.notEqual(first[key], second[key], `${key} does not carry into the next invocation`);
-  }
-}
 
 test('today a terminal halt waits for the owed default-view publish answer before closing the journal and disposing the SDKs', async (t) => {
   const settlement = holdBoundary('owed default-view publication');
@@ -365,56 +384,62 @@ test('today a terminal halt waits for the owed default-view publish answer befor
   assert.equal(r.exit, 1, r.stderr);
   assert.match(`${r.stderr}\n${JSON.stringify(r.payload)}`, /Chart create refused for this build/);
   assert.deepEqual(only(f.trace, 'chart create refused', 'publish sent', 'publish answered', 'journal close', 'dispose build SDK', 'exit 1'), [
-    'chart create refused', 'publish sent', 'publish answered', 'journal close', 'dispose build SDK', 'dispose build SDK', 'exit 1',
+    'chart create refused', 'publish sent', 'publish answered', 'dispose build SDK', 'dispose build SDK', 'journal close', 'exit 1',
   ]);
   assert.equal(f.status().state, 'halted');
   assert.deepEqual(org.unexpected, []);
 });
 
-test('today cancellation reported from a pending attempt halts the journal and disposes SDKs before the next invocation', async (t) => {
-  const abort = new AbortController();
-  const cancelled = new engine.BuildHalt('attempt cancelled', { phase: 'data-model', code: 'cancelled', retry: 'never' });
+// A halt that arrives while the run is mid-write. The earlier construction was first pinned with a cancellation thrown at its
+// per-attempt runner, a boundary only it had (the engine route runs one root, not attempts); here the first write is held until the
+// test lets it go and is then refused, so the halt reaches both routes the same way: from the service, on a pending send.
+test('today a halt reported from a pending write halts the journal, keeps approval and the next invocation builds', async (t) => {
+  const release = new AbortController();
   let entered;
   const pending = new Promise((resolve) => { entered = resolve; });
-  const f = fixture(t, { runAttempt(real, ...args) {
-    if (abort.signal.aborted) return real(...args);
-    return new Promise((_resolve, reject) => {
-      abort.signal.addEventListener('abort', () => reject(cancelled), { once: true });
-      entered();
-    });
+  let held = false;
+  const f = fixture(t, { async reply(req) {
+    if (req.method === 'GET' || held) return undefined;
+    held = true;
+    entered();
+    await new Promise((resolve) => release.signal.addEventListener('abort', resolve, { once: true }));
+    return json({ error: { code: '0x80040203', message: 'Stopped for this build.' } }, 400);
   } });
   f.approve();
   const run = f.run(['--verify']);
-  await Promise.race([pending, run.then(() => assert.fail('the command exited before the cancellation boundary'))]);
-  abort.abort();
+  await Promise.race([pending, run.then(() => assert.fail('the command exited before the held write'))]);
+  release.abort();
   const first = await run;
   assert.equal(first.exit, 1, first.stderr);
-  assert.equal(first.thrown, cancelled);
+  assert.match(`${first.stderr}\n${JSON.stringify(first.payload)}`, /Stopped for this build/);
   assert.equal(fs.existsSync(f.approvalPath), true);
-  assert.deepEqual(only(f.trace, 'journal open', 'full attempt', 'verify', 'journal close', 'dispose SDK', 'approval consume', 'exit 1'), [
-    'journal open', 'full attempt', 'journal close', 'dispose SDK', 'dispose SDK', 'exit 1',
+  assert.deepEqual(only(f.trace, 'journal open', 'first send', 'verify', 'dispose build SDK', 'journal close', 'approval consume', 'exit 1'), [
+    'journal open', 'first send', 'dispose build SDK', 'dispose build SDK', 'journal close', 'exit 1',
   ]);
-  assert.deepEqual(f.states.map((s) => [s.status, s.code]), [['halt', 'cancelled']]);
+  assert.deepEqual(f.states.map((s) => s.status), ['halt']);
   assert.equal(f.status().state, 'halted');
   const next = await f.run(['--verify']);
   assert.equal(next.exit, 0, next.stderr);
-  assertFreshAttempt(f.attempts);
 });
 
 test('today an early auth refusal opens no gates, SDK or journal and the next invocation in that workspace can build', async (t) => {
   let calls = 0;
   const f = fixture(t, { authVerdict: () => ++calls === 1 ? { ok: false, error: 'sign in first' } : { ok: true } });
   watch(t, require('../lib/publication-barrier.js'), 'createPublicationBarrier', () => f.trace.push('barrier'));
-  watch(t, require('../lib/managed-feature-contract.js'), 'createAttemptSendObserver', () => f.trace.push('observer'));
+  // No `createAttemptSendObserver` watch: the engine route never makes that observer (its send windows are opened by its dispatch
+  // facets, host/dispatch-facets.js), so a watch on it could not show it was live in the positive control below.
   const first = await f.run(['--verify']);
   assert.equal(first.exit, 1);
-  assert.deepEqual(f.trace, ['transport', 'auth', 'exit 1']);
+  // The whole trace, nothing filtered: the sign-in check's own WhoAmI is the only send (helpers/build-command-capture.js sends it when the
+  // check is handed the engine route's bootstrap request), and no barrier, observer, binding group, SDK or journal is made.
+  assert.deepEqual(f.trace, ['transport', 'auth', 'identity WhoAmI', 'exit 1']);
   assert.equal(first.payload.error, 'sign in first');
   f.trace.length = 0;
   const second = await f.run(['--verify']);
   assert.equal(second.exit, 0, second.stderr);
-  assert.deepEqual(only(f.trace, 'barrier', 'observer', 'journal open', 'journal close', 'dispose SDK', 'exit 0'), [
-    'barrier', 'observer', 'journal open', 'journal close', 'dispose SDK', 'dispose SDK', 'exit 0',
+  // The positive control: every step the refusal above must not have taken is traced on a run that builds.
+  assert.deepEqual(only(f.trace, 'barrier', 'journal open', 'open groups', 'journal close', 'dispose build SDK', 'exit 0'), [
+    'barrier', 'journal open', 'open groups', 'dispose build SDK', 'dispose build SDK', 'journal close', 'exit 0',
   ]);
 });
 
@@ -429,10 +454,10 @@ test('today a late snapshot failure after successful work leaves a complete jour
   assert.equal(fs.existsSync(f.approvalPath), false);
   assert.equal(f.snapshot().eligible, false);
   assert.deepEqual(f.states.map((s) => [s.status, s.verify]), [['complete', 'pass']]);
-  assert.deepEqual(only(f.trace, 'human complete', 'verify', 'dispose verify backend', 'journal close', 'approval consume', 'CAS', 'dispose SDK', 'exit 1'), [
-    'human complete', 'verify', 'dispose verify backend', 'journal close', 'approval consume', 'CAS', 'dispose SDK', 'dispose SDK', 'exit 1',
+  // The root disposes its SDKs when it ends, before the journal closes, so the late fault finds them already released.
+  assert.deepEqual(only(f.trace, 'human complete', 'verify backend', 'verify', 'dispose verify backend', 'journal close', 'approval consume', 'CAS', 'dispose build SDK', 'exit 1'), [
+    'human complete', 'verify backend', 'verify', 'dispose verify backend', 'dispose build SDK', 'dispose build SDK', 'journal close', 'approval consume', 'CAS', 'exit 1',
   ]);
   const next = await f.run(['--changed-only', '--verify']);
   assert.equal(next.exit, 0, next.stderr);
-  assertFreshAttempt(f.attempts);
 });

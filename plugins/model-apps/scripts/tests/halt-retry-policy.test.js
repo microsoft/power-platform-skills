@@ -30,7 +30,7 @@ const {
 } = require('../lib/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { BuildHalt, makeRunner, requireSuccessfulPush, findExistingTable, resolveLanguageCode, checkLocalizedLabelLanguages } = require('../lib/entity-provision.js');
-const { buildModelApp, isTransientHalt } = require('../build-model-app.js');
+const { buildModelApp, isTransientHalt } = require('./helpers/build-host-for-test.js');
 const { SdkError, ConnectionError, createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
 const { serviceFailure } = require('../lib/retry-policy.js');
 const { acquireLease } = require('../lib/apply-snapshot-store.js');

@@ -8,8 +8,6 @@
 // (host/build-write-parts.js) take `createPublicationBarrier` when they are loaded, so the count is installed here, before anything
 // that loads them; each test file runs in its own process, so no other file sees it.
 const barrierModule = require('../lib/publication-barrier.js');
-const { useOldRouteSeam } = require('./helpers/old-route-seam.js');
-useOldRouteSeam('its today runs (todayRun) are the old host side of its comparisons with the engine route; they go with the seam');
 const barriersMade = [];
 const createBarrier = barrierModule.createPublicationBarrier;
 barrierModule.createPublicationBarrier = (...args) => {
@@ -675,6 +673,104 @@ test('on the engine route a generation that moves after the inner build succeede
     seen[route] = [outcome(full), outcome(fast)];
   }
   assert.deepStrictEqual(seen.engine, seen.today);
+});
+
+// A fast page apply is blessed only by a verify that ran and passed (lib/changed-only-flow.js: a fast decision needs `verify.ok`, where a full
+// one accepts no verify at all). The inline verify is answered as failed for the fast step alone, through the command's own verify module, so
+// the cold build before it is the real one and leaves the baseline the failed fast apply must not overwrite. After it the next apply cannot
+// trust the snapshot and builds in full again.
+test('on the engine route a fast changed-only page apply whose verify fails exits 1 with its decision and the failed verify: the deployed baseline is not overwritten and the snapshot is not re-blessed', async (t) => {
+  const spec = pageSpec();
+  const folder = appFolder(spec);
+  writePage(folder, 'Kitchen');
+  const orgOf = org.makeOrg();
+  const verifyModule = require('../lib/verify-spec.js');
+  const failing = { on: false, calls: 0 };
+  const modules = { './lib/verify-spec.js': { ...verifyModule, verifySpec: async (...args) => {
+    if (!failing.on) return verifyModule.verifySpec(...args);
+    failing.calls += 1;
+    return { ok: false, checks: [{ kind: 'page', name: 'overview' }], missing: [{ kind: 'page', name: 'overview' }] };
+  } } };
+  const step = async () => {
+    const out = await mainRun(t, spec, { folder, orgOf, argv: CHANGED_ONLY, modules });
+    return { exit: out.settled.exitCode, payload: out.run.printed.payload || {}, stderr: out.run.cli.stderrText() };
+  };
+  const cold = await step();
+  assert.strictEqual(cold.exit, 0, cold.stderr.slice(-600));
+  assert.strictEqual(cold.payload.changedOnly.decision, 'full');
+  const baseline = lastApplied(folder);
+  assert.ok(baseline, 'the cold build left a deployed baseline');
+  assert.strictEqual(snapshots.readSnapshot(folder.workspaceDir).eligible, true);
+  writePage(folder, 'Edited');
+  failing.on = true;
+  const fast = await step();
+  failing.on = false;
+  assert.strictEqual(failing.calls, 1, 'the fast apply ran its verify once');
+  assert.strictEqual(fast.exit, 1, fast.stderr.slice(-600));
+  assert.strictEqual(fast.payload.changedOnly.decision, 'fast');
+  assert.strictEqual(fast.payload.ok, true, 'the upload succeeded, but verification did not');
+  assert.strictEqual(fast.payload.verify.ok, false, 'the failed verify is reported');
+  assert.strictEqual(lastApplied(folder), baseline, 'the deployed baseline is not overwritten');
+  assert.notStrictEqual(snapshots.readSnapshot(folder.workspaceDir).eligible, true, 'the snapshot is not re-blessed');
+  // Control: with the verify answering again the next apply does not trust the snapshot the failed one left, though the change is one a
+  // fast apply could make: it builds in full and records the edit. (A full build over an app it did not make records an uncertified
+  // baseline, so that snapshot is not eligible either: only a cold build that made the app, or a verified fast one, blesses.)
+  const after = await step();
+  assert.strictEqual(after.exit, 0, after.stderr.slice(-600));
+  assert.strictEqual(after.payload.changedOnly.decision, 'full');
+  assert.strictEqual(after.payload.changedOnly.classify.verdict, 'fast', 'the change alone would have been a fast apply');
+  assert.match(after.payload.changedOnly.reason, /snapshot not eligible/);
+  assert.notStrictEqual(lastApplied(folder), baseline, 'the edited page is recorded');
+});
+
+// The identity a changed-only snapshot is bound to (lib/changed-only-flow.js resolveLiveIdentity, identityMatches): the organisation
+// (WhoAmI) and the app (found by its unique name). A snapshot recorded against another organisation or another app, or an app deleted
+// since, says nothing about what this environment holds, so a changed-only apply over it cannot be fast or a no-op: it falls back to a
+// full build: every page is built again (an unchanged one is read and left as it is) and the site map is written again. Only the fallback that proved it made a fresh app (the deleted one) records
+// an eligible baseline; the other two leave the snapshot unblessed. The organisation's own identity is fixed, so a foreign organisation
+// or app is planted in the snapshot, which is the same mismatch seen from the other side.
+test('on the engine route a changed-only apply over a snapshot of another organisation, of another app, or of an app since deleted falls back to a full build of every page and the site map', async (t) => {
+  const spec = pageSpec();
+  const folder = appFolder(spec);
+  writePage(folder, 'Kitchen');
+  const orgOf = org.makeOrg();
+  const step = async () => {
+    const mark = orgOf.mark();
+    const out = await mainRun(t, spec, { folder, orgOf, argv: CHANGED_ONLY });
+    return { exit: out.settled.exitCode, payload: out.run.printed.payload || {}, stderr: out.run.cli.stderrText(), writes: orgOf.writeNames(mark) };
+  };
+  const cold = await step();
+  assert.strictEqual(cold.exit, 0, cold.stderr.slice(-600));
+  assert.strictEqual(cold.payload.changedOnly.decision, 'full');
+  const eligible = snapshots.readSnapshot(folder.workspaceDir);
+  assert.strictEqual(eligible.eligible, true, 'a verified cold build establishes an eligible baseline');
+  const appOf = () => orgOf.find('appmodules', (row) => row.uniquename === spec.app.uniqueName).map((row) => row.appmoduleid);
+  assert.deepStrictEqual(appOf(), [eligible.appId]);
+  // The control: over the same snapshot, nothing changed, the apply is a no-op that writes nothing.
+  const noop = await step();
+  assert.strictEqual(noop.payload.changedOnly.decision, 'noop', noop.stderr.slice(-600));
+  assert.deepStrictEqual(noop.writes, []);
+  for (const identity of ['foreign-org', 'foreign-app', 'deleted']) {
+    const planted = { ...eligible };
+    if (identity === 'foreign-org') planted.orgId = '11111111-0000-4000-8000-000000000002';
+    if (identity === 'foreign-app') planted.appId = '22222222-0000-4000-8000-000000000003';
+    snapshots.writeSnapshotAtomic(folder.workspaceDir, planted);
+    if (identity === 'deleted') {
+      const res = await orgOf.request({ url: `${ENVIRONMENT}/api/data/v9.2/appmodules(${eligible.appId})`, method: 'DELETE', headers: {} });
+      assert.strictEqual(res.status || res.statusCode, 204, 'the app is deleted');
+    }
+    const fallback = await step();
+    assert.strictEqual(fallback.exit, 0, `${identity}: ${fallback.stderr.slice(-600)}`);
+    assert.strictEqual(fallback.payload.changedOnly.decision, 'full', `${identity} cannot be fast or a no-op`);
+    assert.match(fallback.payload.changedOnly.reason, identity === 'foreign-org' ? /orgId mismatch/ : identity === 'foreign-app' ? /appId mismatch/ : /app not found live/);
+    assert.deepStrictEqual(Object.keys(fallback.payload.created.pages), ['overview'], `${identity}: the pages phase built every page`);
+    assert.ok(fallback.writes.includes('PATCH sitemaps'), `${identity}: the site map is written again: ${JSON.stringify(fallback.writes)}`);
+    const [live] = appOf();
+    assert.strictEqual(fallback.payload.created.app, live, `${identity}: the build reports the app the environment holds`);
+    if (identity === 'deleted') assert.notStrictEqual(live, eligible.appId, 'a fresh app was made in place of the deleted one');
+    else assert.strictEqual(live, eligible.appId, `${identity}: the app the environment holds is kept`);
+    assert.strictEqual(snapshots.readSnapshot(folder.workspaceDir).eligible, identity === 'deleted', `${identity}: only the proven fresh replacement is eligible`);
+  }
 });
 
 test('on the engine route a partial apply that is not changed-only ends as today: no decision and no deployed baseline', async (t) => {

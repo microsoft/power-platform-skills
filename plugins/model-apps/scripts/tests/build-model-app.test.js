@@ -9,7 +9,7 @@ const fs = require('node:fs');
 // An apply that names no app folder and no workspace gets a workspace of its own, which holds its build lease (helpers/own-app-folder.js): its specs name
 // page source that is not on disk, which an app folder would make the build check.
 const { inOwnWorkspace } = require('./helpers/own-app-folder.js');
-const { buildModelApp: buildModelAppInPlace, isTransientHalt, discoverOpDiffState, parseLanguageCode, assertSnapshotInvalidated } = require(path.join(__dirname, '..', 'build-model-app.js'));
+const { buildModelApp: buildModelAppInPlace, isTransientHalt, discoverOpDiffState, parseLanguageCode, assertSnapshotInvalidated } = require('./helpers/build-host-for-test.js');
 const buildModelApp = inOwnWorkspace(buildModelAppInPlace);
 const { verifySpec } = require(path.join(__dirname, '..', 'lib', 'verify-spec.js'));
 const { resolveLanguageCode } = require(path.join(__dirname, '..', 'lib', 'entity-provision.js'));
@@ -3092,49 +3092,35 @@ test('build --verify wires readers that verify-spec will NOT skip role-privilege
   }
 });
 
-test('makeSdk\u2019s return shape and main\u2019s destructure stay in agreement', () => {
-  // A mismatch here is silent: destructuring a key the factory stopped returning yields `undefined`,
-  // and the first symptom is a TypeError deep in an apply run. Compared as SETS rather than pinned to
-  // a specific key list, so this keeps guarding the invariant as the shape legitimately changes — it
-  // previously asserted the literal `{ sdk, provisionSdk, httpClient, cleanup }`, and `httpClient` was
-  // removed when the raw-client escape hatch was retired in favour of `sdk.getEntityPrivileges`.
-  // makeSdk lives in the old build host, kept as the test seam (helpers/old-route-host.js), which hands its result back as `made`.
+test('the plan host\u2019s `made` and main\u2019s destructure stay in agreement', () => {
+  // A mismatch here is silent: destructuring a key the host stopped handing back yields `undefined`, and the first symptom is a
+  // TypeError deep in a run. Compared as SETS, so this keeps guarding the invariant as the shape legitimately changes. The plan host
+  // (host/build-plan-host.js) is the one host that hands back a `made`; on the engine route the Built carries none (its SDKs live in
+  // the root's leases) and main defaults it to an inert one, ENGINE_MADE.
   const src = fs.readFileSync(path.join(__dirname, '..', 'build-model-app.js'), 'utf8');
-  const host = fs.readFileSync(path.join(__dirname, 'helpers', 'old-route-host.js'), 'utf8');
-  const returned = /return \{ ([^}]*) \};/.exec(host.slice(host.indexOf('function makeSdk')));
-  assert.ok(returned, 'expected makeSdk to return an object literal');
-  // `await` is optional in the pattern: `makeSdk` became async when the SDK's workspace calls did,
-  // and this guard is about the KEY SETS agreeing, not about how the promise is unwrapped. main keeps
-  // the whole result as `made` (the inline verify reader takes all of it) and destructures the rest, so
-  // the keys it uses are the destructured ones plus those inlineVerifyReader reads off `made`.
-  assert.match(host, /const made = await makeSdk\(/, 'expected the host to keep makeSdk()\u2019s result');
-  // On the engine route the Built carries no `made` (its SDKs live in the root's leases): main defaults it to an inert one.
-  assert.match(src, /const \{ made(?: = ENGINE_MADE)?, [^}]*\} = built;/, 'expected main to keep the host\u2019s `made`');
+  const host = fs.readFileSync(path.join(__dirname, '..', 'host', 'build-plan-host.js'), 'utf8');
+  const returned = /const made = Object\.freeze\(\{ ([^}]*) \}\);/.exec(host);
+  assert.ok(returned, 'expected the plan host to freeze an object literal as `made`');
+  assert.match(src, /const \{ made = ENGINE_MADE, [^}]*\} = built;/, 'expected main to keep the host\u2019s `made`');
   const destructured = /const \{ ([^}]*) \} = made;/.exec(src);
-  assert.ok(destructured, 'expected main to destructure makeSdk()\u2019s result');
-  const helper = src.slice(src.indexOf('function inlineVerifyReader'), src.indexOf('\n}\n', src.indexOf('function inlineVerifyReader')));
+  assert.ok(destructured, 'expected main to destructure the host\u2019s `made`');
   const names = (s) => s.split(',').map((x) => x.trim()).filter(Boolean).sort();
-  const used = [...new Set([...names(destructured[1]), ...[...helper.matchAll(/made\.([A-Za-z_$][\w$]*)/g)].map((m) => m[1])])].sort();
-  assert.deepStrictEqual(used, names(returned[1]),
-    'main destructures keys makeSdk does not return (or ignores ones it does)');
+  assert.deepStrictEqual(names(destructured[1]), names(returned[1]), 'main destructures keys the plan host does not hand back (or ignores ones it does)');
 });
 
-// The build's verify read each dashboard through an isolated reader made with no client, so it created one of its
-// own — and a second Azure CLI token acquisition — beside the build's. makeSdk builds the reader around its own
-// client, and the verify wiring uses that reader.
-test('the build verifies dashboards through makeSdk\u2019s isolated reader, sharing the build\u2019s client', () => {
+// The build's verify read each dashboard through an isolated reader made with no client, so it created one of its own — and a second
+// Azure CLI token acquisition — beside the build's. On the engine route the verify runs in a post lease and takes the lease's isolated
+// reader (host/engine-build-parts.js), made around the lease's own client; the command makes none.
+test('the build verifies dashboards through its lease\u2019s isolated reader, made over the lease\u2019s own client', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'build-model-app.js'), 'utf8');
-  const host = fs.readFileSync(path.join(__dirname, 'helpers', 'old-route-host.js'), 'utf8');
-  const body = host.slice(host.indexOf('async function makeSdk'), host.indexOf('return { sdk, provisionSdk'));
-  assert.match(body, /const writeGate = managedCreateGate \? require\('\.\.\/\.\.\/lib\/managed-create-transport\.js'\)\.composeWriteGates\(workflowEffectGate, managedCreateGate\) : workflowEffectGate;/, 'the workflow effect gate alone unless protected configuration\u2019s managed create gate was made, and then both, composed into the one slot');
-  assert.match(body, /const gatedSocket = \(socket\) => \(publicationBarrier \? publicationBarrier\.gateRequest\(sendObserver \? sendObserver\.wrap\(socket\) : socket\) : socket\);/, 'the run\u2019s socket, behind the publication barrier\u2019s send gate with the managed attempts\u2019 send observer inside it when the build has them');
-  assert.match(body, /const httpClient = createAzHttpClient\(env, \{ throttle, sendOnce: captured\.sendOnce, request: gatedSocket\(transport\.request\), \.\.\.\(writeGate \? \{ workflowEffectGate: writeGate \} : \{\}\) \}\);/, 'one client, made with the run\u2019s throttle budget on the run\u2019s Node socket, that sends a translation export, and a configuration write, once and checks every publish at the publication barrier\u2019s send gate, with the managed attempts\u2019 send observer inside the gate, and screens a declared workflow write (and a protected configuration create) with the build\u2019s write gate only when it has one');
-  assert.match(body, /isolatedReaderFor\(env, \{ httpClient \}\)/, 'the reader is made around the build\u2019s own client');
-  const wiring = src.slice(src.indexOf('verify: async (s, verifyOpts) =>'));
-  assert.match(wiring.split(/\r?\n/).find((l) => /verifySpec\(/.test(l)), /inlineVerifyReader\(made, /, 'verify takes the readers makeSdk returned');
+  const hostDir = path.join(__dirname, '..', 'host');
+  const parts = fs.readFileSync(path.join(hostDir, 'engine-build-parts.js'), 'utf8');
+  assert.match(parts, /isolatedReader: \(dataverseGet, env\) => isolatedReaderFor\(env, \{ httpClient: clientOf\(dataverseGet, 'isolated reader'\) \}\)/, 'the reader is made around the lease\u2019s own client');
+  assert.match(src, /verifyOver: \(s, lease, genpage, verifyOpts, \{ isolateOnly, \.\.\.readers \}\) => verifySpec\(s, isolateOnly\(inlineVerifyReader\(lease, s, /, 'verify takes the lease\u2019s readers');
   const helper = src.slice(src.indexOf('function inlineVerifyReader'), src.indexOf('\n}\n', src.indexOf('function inlineVerifyReader')));
   assert.match(helper, /isolatedReader: made\.isolatedReader/, 'including the isolated reader');
-  assert.strictEqual((src.match(/isolatedReaderFor\(/g) || []).length + (host.match(/isolatedReaderFor\(/g) || []).length, 1, 'no second reader, and so no second client, is made');
+  const made = fs.readdirSync(hostDir).filter((f) => f.endsWith('.js')).reduce((n, f) => n + (fs.readFileSync(path.join(hostDir, f), 'utf8').match(/isolatedReaderFor\(/g) || []).length, 0);
+  assert.strictEqual((src.match(/isolatedReaderFor\(/g) || []).length + made, 1, 'no second reader, and so no second client, is made');
 });
 
 // #447 follow-up: an LCID reaches Dataverse as a label LanguageCode, so a value that merely SURVIVES
@@ -3918,323 +3904,6 @@ test('#587 a plain --apply calls the snapshot guard before building', () => {
   const before = src.slice(Math.max(0, i - 1500), i);
   assert.match(before, /if \(opts\.apply\) assertSnapshotInvalidated\(applySnapshotStore, workspaceDir\);/,
     'the guard must run, gated on apply, immediately before the mutation engine');
-});
-
-test('main changed-only full-fast-noop cycle uses the real flow', async () => {
-  const os = require('node:os');
-  const { loadCli } = require('./helpers/cli-harness.js');
-  const { oldRouteSeam } = require('./helpers/old-route-seam.js');
-  const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
-  const { withPageType, PAGE_TYPE } = require('./helpers/page-component-type.js');
-  const snapshotStore = require('../lib/apply-snapshot-store.js');
-  const { sha256 } = require('../lib/hash.js');
-  const genpageSdk = require('../lib/genpage-sdk.js');
-  const scriptsDir = path.join(__dirname, '..');
-  const appDir = fs.mkdtempSync(path.join(os.tmpdir(), 'main-changed-only-'));
-  const workspaceDir = path.join(appDir, '.maker-workspace');
-  const specPath = path.join(appDir, 'app-spec.json');
-  const env = 'https://contoso.crm.dynamics.com';
-  const orgId = '11111111-0000-4000-8000-000000000001';
-  const appIds = ['22222222-0000-4000-8000-000000000001', '22222222-0000-4000-8000-000000000002', '22222222-0000-4000-8000-000000000003'];
-  const appUniqueValue = '33333333-0000-4000-8000-000000000001';
-  const sitemapId = '44444444-0000-4000-8000-000000000001';
-  const pageIds = {
-    Overview: '55555555-0000-4000-8000-000000000001',
-    Detail: '55555555-0000-4000-8000-000000000002',
-  };
-  const spec = {
-    ...pageBearingSpec(),
-    solution: { uniqueName: 'ChangedOnlySln', publisherPrefix: 'contoso' },
-    app: { name: 'Renamed App', uniqueName: 'contoso_liveidentity' },
-    entities: [{ schemaName: 'contoso_item', primaryAttribute: { schemaName: 'contoso_name' }, columns: [] }],
-    pages: [
-      { key: 'overview', name: 'Overview', navigatesTo: [{ targetKey: 'detail' }], source: { kind: 'tsx', codeFile: 'overview.tsx' } },
-      { key: 'detail', name: 'Detail', source: { kind: 'tsx', codeFile: 'detail.tsx' } },
-    ],
-    // A new app is created with its navigation minus the pages, and Dataverse refuses a navigation with nothing left
-    // (lib/app-navigation.js), so the first run builds an app that has an entry that is not a page beside its pages.
-    appShell: { areas: [{ label: 'Main', groups: [{ label: 'Pages', subAreas: [{ page: 'overview' }, { page: 'detail' }, { url: 'https://contoso.example/help', title: 'Help' }] }] }] },
-  };
-  const state = { orgId, app: null, creates: 0, table: null, resources: new Map(), pages: new Map(), failDownload: false, left: [] };
-  const { sdk } = makeSimpleMockSdk();
-  const writes = [];
-  const uploads = [];
-  const whoAmI = [];
-  const sdkTempDirs = [];
-  // What the last run printed on stderr (see runMain).
-  let lastStderr = '';
-  const createArtifact = sdk.createArtifact;
-  sdk.createArtifact = (type, def) => {
-    if (type !== 'app') return createArtifact(type, def);
-    state.app = { ...jclone(def), id: appIds[state.creates++] };
-    return jclone(state.app);
-  };
-  sdk.initWorkspace = async () => {};
-  sdk.listArtifacts = async () => state.app ? [{ id: state.app.id, isDirty: false }] : [];
-  sdk.findArtifact = async (type, identity) => {
-    assert.strictEqual(type, 'app');
-    assert.strictEqual(identity.uniqueName, spec.app.uniqueName, 'rebuild resolves the immutable app name');
-    return state.app && state.app.id;
-  };
-  sdk.fetchArtifact = async (type, id) => {
-    assert.strictEqual(type, 'app');
-    assert.strictEqual(id, state.app.id);
-    return jclone(state.app);
-  };
-  sdk.getArtifact = async (type, id) => {
-    assert.strictEqual(type, 'app');
-    assert.strictEqual(id, state.app.id);
-    return jclone(state.app);
-  };
-  sdk.updateElement = async (type, id, pointer, value) => {
-    assert.strictEqual(type, 'app');
-    assert.strictEqual(id, state.app.id);
-    jpSet(state.app, pointer, jclone(value));
-    return jclone(state.app);
-  };
-  sdk.createTable = async (o) => {
-    state.table = { logicalName: o.schemaName.toLowerCase(), entitySetName: `${o.schemaName.toLowerCase()}s`, isCustom: true };
-    return state.table;
-  };
-  sdk.findTables = async () => state.table ? [state.table] : [];
-  sdk.findColumns = async () => [{ logicalName: 'contoso_name' }];
-  sdk.createWebResource = async (o) => {
-    const row = { webresourceid: `wr-${state.resources.size + 1}`, name: o.name, content: Buffer.from(o.content || '', 'utf8').toString('base64') };
-    state.resources.set(o.name, row);
-    return { id: row.webresourceid, name: row.name };
-  };
-  sdk.updateWebResource = async (id, o) => {
-    const row = [...state.resources.values()].find((r) => r.webresourceid === id);
-    assert.ok(row, `web resource ${id} exists`);
-    row.content = Buffer.from(o.content, 'utf8').toString('base64');
-  };
-  // The page table's component type is answered first: the build's pages join the spec's solution (engine/features/pages/solution.js).
-  sdk.dataverse = { get: withPageType(async (url) => {
-    // The shared-page scan lists the apps that were never published: the one app here is published, so it is the only row.
-    if (url.startsWith('/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()')) {
-      return { status: 200, body: { value: state.app ? [{ appmoduleid: state.app.id, appmoduleidunique: appUniqueValue, uniquename: spec.app.uniqueName, componentstate: 0 }] : [] } };
-    }
-    assert.match(url, /^\/EntityDefinitions\(LogicalName='/);
-    return state.table && !url.includes("LogicalName='entity'")
-      ? { status: 200, body: { LogicalName: state.table.logicalName, EntitySetName: state.table.entitySetName } }
-      : { status: 404, body: {} };
-  }) };
-  sdk.queryRecords = async (set, o = {}) => {
-    const filter = o.filter || '';
-    if (set === 'appmodule') {
-      if (filter) assert.strictEqual(filter, `uniquename eq '${spec.app.uniqueName}'`);
-      return state.app ? [{ appmoduleid: state.app.id, appmoduleidunique: appUniqueValue, uniquename: spec.app.uniqueName }] : [];
-    }
-    if (set === 'appmodulecomponent') {
-      assert.match(filter, new RegExp(`_appmoduleidunique_value eq ${appUniqueValue}`));
-      return /componenttype eq 62/.test(filter) ? [{ objectid: sitemapId, componenttype: 62 }] : [];
-    }
-    if (set === 'sitemap') {
-      if (/sitemapnameunique eq/.test(filter)) return [{ sitemapid: sitemapId }];
-      assert.strictEqual(filter, `sitemapid eq ${sitemapId}`);
-      // Render the page membership from the real engine's app definition, not from the desired spec.
-      const subareas = state.app.siteMap.areas.flatMap((a) => a.groups.flatMap((g) => g.subAreas || []));
-      return [{ sitemapxml: `<SiteMap><Area><Group>${subareas.filter((s) => s.genPageId).map((s) => `<SubArea GenPageId="${s.genPageId}"/>`).join('')}</Group></Area></SiteMap>` }];
-    }
-    if (set === 'webresource') {
-      const name = (filter.match(/name eq '([^']+)'/) || [])[1];
-      const row = state.resources.get(name);
-      return row ? [row] : [];
-    }
-    if (set === 'uxagentproject') {
-      return [...state.pages.values()].filter((p) => filter.includes(`uxagentprojectid eq ${p.pageId.toLowerCase()}`))
-        .map((p) => ({ uxagentprojectid: p.pageId, name: p.name }));
-    }
-    if (set === 'publisher') return [{ publisherid: 'publisher-1' }];
-    return [];
-  };
-  for (const method of Object.keys(sdk).filter((name) => /^(create|update|push|publish|add|remove|set|enrich|seed)/.test(name))) {
-    const original = sdk[method];
-    sdk[method] = (...args) => { writes.push({ method, args }); return original(...args); };
-  }
-  // The page backend the build and verify make (lib/genpage-sdk.js `makeGenpageSdk`), over the pages this fake environment holds: a write records what it was sent, and a read answers the page
-  // as the last write left it — or fails, as a verification read that cannot reach the service does. Every backend made through the seam is kept, to see that each was disposed.
-  const backends = [];
-  const answer = (o, pageId) => ({ pageId, name: o.name, publish: { kind: 'verified', detail: '' }, warnings: [] });
-  const makeBackend = () => {
-    const backend = {
-      disposed: false,
-      enumerateEnv: async () => {
-        const pages = [...state.pages.values()].map((p) => ({ pageId: p.pageId, name: p.name }));
-        return { ok: true, ids: pages.map((p) => p.pageId.toLowerCase()), pages };
-      },
-      create: async (o) => {
-        const pageId = pageIds[o.name];
-        uploads.push({ name: o.name, pageId, requestedId: null, code: o.source });
-        state.pages.set(pageId, { pageId, name: o.name, code: o.source });
-        return answer(o, pageId);
-      },
-      update: async (id, o) => {
-        uploads.push({ name: o.name, pageId: id, requestedId: id, code: o.source });
-        state.pages.set(id, { pageId: id, name: o.name, code: o.source });
-        return answer(o, id);
-      },
-      read: async (id) => {
-        if (state.failDownload) throw new Error('offline verification download failed');
-        const page = state.pages.get(id);
-        return { id, name: page.name, source: page.code, dataSources: [], conversation: [] };
-      },
-      dispose: () => { backend.disposed = true; return { left: state.left }; },
-    };
-    backends.push(backend);
-    return backend;
-  };
-  const genpageModule = { ...genpageSdk, makeGenpageSdk: (url) => {
-    assert.strictEqual(url, env);
-    return makeBackend();
-  } };
-  // Only transport/SDK construction is fake: main, buildModelApp, engine, verifier, flow and snapshot
-  // store remain real. Loading the engine with the page-backend seam avoids replacing the build with a stub.
-  // The writer binds the backend factory where the pages phase lives (lib/build-writer/pages.js), so the stand-in is installed at the backend's
-  // own module and the whole writer is loaded again over it.
-  const engine = require('./helpers/fresh-writer.js').loadWriterFresh(undefined, { stubs: { [require.resolve('../lib/genpage-sdk.js')]: genpageModule } });
-  const previousPath = process.env.PATH;
-  process.env.PATH = path.dirname(process.execPath);
-  const assertCleaned = () => {
-    for (const dir of sdkTempDirs) assert.strictEqual(fs.existsSync(dir), false, `temporary workspace removed: ${dir}`);
-    assert.deepStrictEqual(backends.filter((b) => !b.disposed).length, 0, 'every page backend the run made was disposed — each holds a workspace of page sources');
-    assert.strictEqual(fs.existsSync(snapshotStore.leasePath(workspaceDir)), false, 'snapshot lease released');
-    assert.strictEqual(fs.existsSync(path.join(workspaceDir, '.pageref-deploy')), false, 'no page staging folder is made');
-  };
-  const runMain = async (exitCode = 0) => {
-    writes.length = uploads.length = 0;
-    const authCli = loadCli(path.join(scriptsDir, 'lib', 'dataverse-auth.js'));
-    const auth = {
-      ...authCli.exports,
-      preflightAuth: async (url, opts) => {
-        assert.strictEqual(url, env);
-        // The build only uses the verdict, so it must not pay the success-path `az account show`.
-        assert.strictEqual(opts && opts.identityOnSuccess, false);
-        return { ok: true };
-      },
-      readOrgLanguageCode: async (url) => { assert.strictEqual(url, env); return 1033; },
-      dataverseRequest: async (...args) => {
-        // The read goes out on the run's Node socket: no body, and options that carry the socket.
-        assert.deepStrictEqual(args.slice(0, 4), [env, 'GET', 'WhoAmI', undefined]);
-        assert.strictEqual(typeof args[4].request, 'function');
-        whoAmI.push(state.orgId);
-        return { status: 200, data: { OrganizationId: state.orgId } };
-      },
-      emitResult: (ok, result) => { assertCleaned(); authCli.exports.emitResult(ok, result); },
-    };
-    const entityProvision = loadCli(path.join(scriptsDir, 'lib', 'entity-provision.js'), { requires: { './dataverse-auth.js': auth } }).exports;
-    const cli = loadCli(path.join(scriptsDir, 'build-model-app.js'), {
-      argv: ['--env', env, '--spec', '@' + specPath, '--apply', '--changed-only'],
-      env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
-      requires: {
-        './lib/dataverse-auth.js': auth,
-        './lib/entity-provision.js': entityProvision,
-        './lib/sdk-build.js': engine,
-        './lib/genpage-sdk.js': genpageModule,
-        './lib/sdk-http-client.js': { createAzHttpClient: () => ({}), SQL_DEADLOCK_VICTIM: /Sql Number: 1205/ },
-        './lib/maker-sdk.js': {
-          createNodeWorkspaceStorage: (dir) => { if (dir !== workspaceDir) sdkTempDirs.push(dir); return { dir }; },
-          createMakerSdk: (o) => { assert.strictEqual(o.instanceUrl, env); assert.strictEqual(o.languageCode, 1033); return sdk; },
-        },
-        ...oldRouteSeam('its doubles replace the entry\'s SDK and HTTP client factories, which the engine host does not use'),
-      },
-    });
-    await assert.rejects(cli.main(), (e) => e.exitCode === exitCode, cli.stderrText());
-    assert.strictEqual(authCli.exitCode, exitCode, 'the real emitter uses effective build/verify success');
-    assertCleaned();
-    lastStderr = cli.stderrText();
-    return JSON.parse(authCli.stdoutText());
-  };
-  try {
-    const overviewCode = 'export default function Overview(){ Xrm.Navigation.navigateTo({ pageType: "generative", pageId: "PAGEREF_detail" }); return null; }';
-    fs.writeFileSync(specPath, JSON.stringify(spec), 'utf8');
-    fs.writeFileSync(path.join(appDir, 'overview.tsx'), overviewCode, 'utf8');
-    fs.writeFileSync(path.join(appDir, 'detail.tsx'), 'export default function Detail(){ return null; }', 'utf8');
-    const full = await runMain();
-    assert.strictEqual(full.ok, true);
-    assert.strictEqual(full.verify.ok, true);
-    assert.strictEqual(full.changedOnly.decision, 'full');
-    assert.deepStrictEqual(uploads.map((u) => u.name).sort(), ['Detail', 'Overview']);
-    assert.ok(writes.some((w) => w.method === 'createTable'), 'first apply runs the data model');
-    const baseline = snapshotStore.readSnapshot(workspaceDir);
-    assert.strictEqual(baseline.eligible, true, 'a verified fresh full apply establishes eligibility');
-    assert.strictEqual(baseline.orgId, orgId);
-    assert.strictEqual(baseline.envUrl, env);
-    assert.strictEqual(baseline.appUniqueName, spec.app.uniqueName);
-    assert.strictEqual(baseline.appId, appIds[0]);
-    assert.deepStrictEqual(baseline.debt, []);
-    assert.deepStrictEqual(Object.keys(baseline.artifacts.pages).sort(), ['detail', 'overview']);
-    assert.strictEqual(baseline.artifacts.pages.detail.pageId, pageIds.Detail);
-    assert.strictEqual(whoAmI.length, 2, 'main resolves fresh identity before and after the full build');
-
-    const changedCode = overviewCode.replace('return null;', 'const revised = true; return null;');
-    const deployedCode = changedCode.replace('"PAGEREF_detail"', JSON.stringify(pageIds.Detail));
-    fs.writeFileSync(path.join(appDir, 'overview.tsx'), changedCode, 'utf8');
-    const fast = await runMain();
-    assert.strictEqual(fast.ok, true);
-    assert.strictEqual(fast.changedOnly.decision, 'fast');
-    assert.strictEqual(fast.verify.ok, true);
-    assert.deepStrictEqual(fast.changedOnly.pageKeys, ['overview']);
-    assert.deepStrictEqual(uploads, [{ name: 'Overview', pageId: pageIds.Overview, requestedId: pageIds.Overview, code: deployedCode }]);
-    // Each page is re-asserted in the spec's solution, as the manifest is: the one the fast apply writes, and the one it leaves as it is (sdk-build.js, the page manifest
-    // step), which gets the add and no write. This double keeps no solution, so none of them is found there and each is added.
-    assert.ok(writes.every((w) => w.method === 'updateWebResource' || (w.method === 'addSolutionComponent' && (w.args[0].componentType === 61
-      || (w.args[0].componentType === PAGE_TYPE && [pageIds.Overview, pageIds.Detail].includes(w.args[0].componentId))))),
-      `fast apply writes only the page manifest and the solution membership of the app's pages, never the data model or sitemap: ${JSON.stringify(writes)}`);
-    assert.deepStrictEqual(writes.filter((w) => w.method === 'addSolutionComponent' && w.args[0].componentType === PAGE_TYPE).map((w) => [w.args[0].componentId, w.args[0].addRequiredComponents]),
-      [[pageIds.Overview, true], [pageIds.Detail, true]], 'both pages are in the spec\'s solution, with their files: the changed one as it is written, the other once the pages are');
-    const eligible = snapshotStore.readSnapshot(workspaceDir);
-    assert.strictEqual(eligible.eligible, true);
-    assert.notStrictEqual(eligible.generation, baseline.generation);
-    assert.strictEqual(eligible.artifacts.pages.overview.sourceSha, sha256(changedCode));
-    assert.strictEqual(eligible.artifacts.pages.overview.deployedSha, sha256(deployedCode), 'snapshot records the actual nav-resolved upload, not the canonical source hash');
-    assert.deepStrictEqual(eligible.artifacts.pages.detail, baseline.artifacts.pages.detail, 'unchanged page identity and hashes survive');
-
-    const snapshotBytes = fs.readFileSync(snapshotStore.snapshotPath(workspaceDir));
-    const noop = await runMain();
-    assert.strictEqual(noop.ok, true);
-    assert.strictEqual(noop.noop, true);
-    assert.strictEqual(noop.changedOnly.decision, 'noop');
-    assert.deepStrictEqual(writes, [], 'NOOP makes no SDK writes');
-    assert.deepStrictEqual(uploads, [], 'NOOP makes no page writes');
-    assert.deepStrictEqual(fs.readFileSync(snapshotStore.snapshotPath(workspaceDir)), snapshotBytes, 'NOOP leaves the snapshot byte-identical');
-
-    fs.writeFileSync(path.join(appDir, 'overview.tsx'), changedCode + '\n', 'utf8');
-    state.failDownload = true;
-    const failedVerify = await runMain(1);
-    assert.strictEqual(failedVerify.ok, true, 'the upload succeeded, but verification did not');
-    assert.strictEqual(failedVerify.changedOnly.decision, 'fast');
-    assert.strictEqual(failedVerify.verify.ok, false);
-    assert.ok(failedVerify.verify.missing.some((m) => /offline verification download failed/.test(m)));
-    assert.strictEqual(snapshotStore.readSnapshot(workspaceDir).eligible, false, 'failed verification cannot re-bless the baseline');
-    state.failDownload = false;
-    fs.writeFileSync(path.join(appDir, 'overview.tsx'), changedCode, 'utf8');
-
-    for (const identity of ['foreign-org', 'foreign-app', 'deleted']) {
-      snapshotStore.writeSnapshotAtomic(workspaceDir, eligible);
-      state.orgId = identity === 'foreign-org' ? '11111111-0000-4000-8000-000000000002' : orgId;
-      if (identity === 'foreign-app') state.app.id = appIds[2];
-      if (identity === 'deleted') state.app = null;
-      // A page workspace each backend could not remove: the pages phase's own backend and the inline verify's each say so (dispose() answers `{ left }`), and the run still succeeds.
-      state.left = ['C:\\temp\\genpage-x1y2z3'];
-      const fallback = await runMain();
-      state.left = [];
-      assert.strictEqual(lastStderr.split('page source may be left on disk: C:\\temp\\genpage-x1y2z3').length - 1, 2, `${identity}: said by the pages phase's backend and by the inline verify's`);
-      assert.strictEqual(fallback.ok, true);
-      assert.strictEqual(fallback.changedOnly.decision, 'full', `${identity} identity cannot NOOP`);
-      assert.strictEqual(fallback.verify.ok, true);
-      assert.match(fallback.changedOnly.reason, identity === 'foreign-org' ? /orgId/ : identity === 'foreign-app' ? /appId/ : /app not found live/);
-      assert.deepStrictEqual(uploads.map((u) => u.name).sort(), ['Detail', 'Overview'], 'identity fallback runs all pages');
-      assert.ok(writes.some((w) => w.method === 'updateElement' && w.args[2] === '/siteMap'), 'identity fallback performs a full sitemap build');
-      assert.strictEqual(fallback.created.app, identity === 'foreign-org' ? appIds[0] : identity === 'foreign-app' ? appIds[2] : appIds[1]);
-      assert.strictEqual(snapshotStore.readSnapshot(workspaceDir).eligible, identity === 'deleted', 'only the proven fresh replacement is eligible');
-    }
-  } finally {
-    process.env.PATH = previousPath;
-    for (const dir of sdkTempDirs) fs.rmSync(dir, { recursive: true, force: true });
-    fs.rmSync(appDir, { recursive: true, force: true });
-  }
-  assert.strictEqual(fs.existsSync(appDir), false, 'the test removes its durable temporary state too');
 });
 
 // --- --preview-push: what the dry run prints of the push preview (lib/push-preview.js), and what the engine is handed ---

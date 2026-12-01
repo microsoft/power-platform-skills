@@ -29,12 +29,19 @@ function recordedEntries() {
   const fromGoldens = fs.readdirSync(path.join(SCRIPTS, 'tests', 'golden'))
     .filter((f) => /^cli-.+\.json$/.test(f))
     .map((f) => f.slice('cli-'.length, -'.json'.length));
-  // The harness requires the entries it drives in-process: require('../../build-model-app.js').
-  const harness = fs.readFileSync(path.join(SCRIPTS, 'tests', 'helpers', 'lifecycle-harness.js'), 'utf8');
-  const fromTrails = arch.scanSource(harness).requires
-    .map((r) => /^\.\.\/\.\.\/([^/]+)\.js$/.exec(r.spec))
+  // The harness requires the entries it drives in-process: require('../../verify-model-app.js'). The build it takes through one test
+  // helper beside it (require('./build-host-for-test.js'), which hands buildModelApp a default runner and requires
+  // '../../build-model-app.js' itself), so a helper the harness requires is read one hop deep for the entries it requires in turn.
+  const HELPERS = path.join(SCRIPTS, 'tests', 'helpers');
+  const harnessRequires = arch.scanSource(fs.readFileSync(path.join(HELPERS, 'lifecycle-harness.js'), 'utf8')).requires.map((r) => r.spec);
+  const viaHelpers = harnessRequires
+    .map((spec) => /^\.\/([^/]+\.js)$/.exec(spec))
     .filter(Boolean)
-    .map((m) => m[1]);
+    .flatMap((m) => arch.scanSource(fs.readFileSync(path.join(HELPERS, m[1]), 'utf8')).requires.map((r) => r.spec));
+  const fromTrails = [...new Set([...harnessRequires, ...viaHelpers]
+    .map((spec) => /^\.\.\/\.\.\/([^/]+)\.js$/.exec(spec))
+    .filter(Boolean)
+    .map((m) => m[1]))];
   return { fromGoldens, fromTrails, all: [...new Set([...fromGoldens, ...fromTrails])].filter((n) => fs.existsSync(path.join(SCRIPTS, `${n}.js`))).sort() };
 }
 

@@ -23,7 +23,7 @@ const { runSdkBuild: runSdkBuildInPlace, settleOwedPublishes } = require('../lib
 const runSdkBuild = inOwnWorkspace(runSdkBuildInPlace);
 const { validateAppSpec } = require('../lib/app-spec.js');
 const { STAGES } = require('../../engine/support/stages.js');
-const { buildModelApp: buildModelAppInPlace } = require('../build-model-app.js');
+const { buildModelApp: buildModelAppInPlace } = require('./helpers/build-host-for-test.js');
 const buildModelApp = inOwnWorkspace(buildModelAppInPlace);
 const { createFakeDataverse } = require('./helpers/fake-dataverse.js');
 

@@ -462,7 +462,7 @@ test('with the feature off the journal and the console carry nothing of command 
 // read 1 is the preflight, 2 the commands-phase recheck, 3 the read right before its own write, then 4 the read after that write, and the
 // read after every row's step is 4 for a row with nothing to write and 5 for one written.
 test('the halt, the recorded outcome and the printed line agree on what happened to a row that ends unconfirmed', async () => {
-  const { buildModelApp } = require('../build-model-app.js');
+  const { buildModelApp } = require('./helpers/build-host-for-test.js');
   const { makeTempDir } = require('./helpers/temp-dirs.js');
   const UNCHANGED = 'not written by this build (it already held the declared flags)';
   const ACKNOWLEDGED = 'written by this build: the write was accepted and read back holding the declared flags';
@@ -533,7 +533,7 @@ test('the halt, the recorded outcome and the printed line agree on what happened
 // One apply through the build's own entry (buildModelApp), counting its attempts. `retry` fails the app's create once with a 503 after the
 // row step, so the build runs a second attempt; `atRetry` runs at that moment (before the second attempt reads anything).
 async function throughBuild({ hidden = false, overrides, retry = false, atRetry, onPublish } = {}) {
-  const { buildModelApp } = require('../build-model-app.js');
+  const { buildModelApp } = require('./helpers/build-host-for-test.js');
   const { makeTempDir } = require('./helpers/temp-dirs.js');
   const rows = [commandRow(ROW, T, MD, { hidden })];
   let armed = false;

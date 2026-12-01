@@ -1,176 +1,24 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
 // One publication authority per build: the run's publication barrier (lib/publication-barrier.js) decides every send of the build,
-// the page backend's included. The build makes its page backend itself (lib/sdk-build.js pagesPhase, makeGenpageSdk), and that
-// backend gates its HTTP client only when it is handed the barrier (lib/genpage-sdk.js, `publicationBarrier`), so these tests drive
-// the real command line and the real page backend over the fake environment and look at what reached the socket.
+// the page backend's included. A page backend gates its HTTP client only when it is handed the barrier (lib/genpage-sdk.js,
+// `publicationBarrier`), so these tests drive the real page backend over the fake environment, and the engine route's hand-over of the
+// lease's backend, and look at what reached the socket. The command line's own run over the page backend is the route oracle's (build/page-new).
 require('./helpers/own-temp-folder.js');
 
 const assert = require('node:assert/strict');
 const { leaseCreates } = require('./helpers/plain-configuration-lease.js');
-const fs = require('node:fs');
-const path = require('node:path');
 const test = require('node:test');
-const childProcess = require('node:child_process');
-const { useOldRouteSeam } = require('./helpers/old-route-seam.js');
-useOldRouteSeam('on the engine host its first failure is: the build sends its page change set and the page publish through the run\'s own publication barrier, the one its other ...');
 
-// helpers/reach-cli.js replaces the HTTP client constructor the entry imports, but the build's page backend is made deeper down
-// (lib/genpage-sdk.js takes `createAzHttpClient` from lib/sdk-http-client.js when it loads) and would ask the Azure CLI for a real
-// token (lib/dataverse-auth.js readAzToken). So the constructor's export is wrapped here, BEFORE any module that destructures it is
-// loaded: a client made without a token provider of its own gets a fake one, and keeps the request it was given (the barrier's).
-const http = require('../lib/sdk-http-client.js');
-assert.ok(!require.cache[require.resolve('../lib/genpage-sdk.js')], 'the page backend must load after the token provider is replaced');
+// The page backends below are handed a real HTTP client over a fake token, so no test asks the Azure CLI for one.
+const realCreateClient = require('../lib/sdk-http-client.js').createAzHttpClient;
 const FAKE_TOKEN = 'fake-page-token-0123456789abcdef';
-const tokens = { asked: 0 };
-const realCreateClient = http.createAzHttpClient;
-http.createAzHttpClient = (orgUrl, deps = {}) => realCreateClient(orgUrl, { getToken: () => { tokens.asked += 1; return FAKE_TOKEN; }, ...deps });
 
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { runEntry } = require('./helpers/reach-cli.js');
-const { ENVIRONMENT, answerWith, makeOrg, spec } = require('./helpers/route-oracle-org.js');
+const { makeOrg } = require('./helpers/route-oracle-org.js');
 const barriers = require('../lib/publication-barrier.js');
 const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
 
 const PAGE_SOURCE = "import * as React from 'react';\nexport default function OverviewPage() { return <div>Overview</div>; }\n";
-const PAGE_SEND = (s) => (s.method === 'POST' && s.path === '/$batch' && /^(POST|PATCH) \S+\/uxagentprojects(\(| )/m.test(s.text))
-  || (s.method === 'POST' && s.path === '/PublishXml' && /<uxagentproject>[0-9a-f-]{36}<\/uxagentproject>/.test(s.text));
-
-// A page-navigated app, as a maker's app folder holds it; `dataSources` and `extra` widen it for the placement case.
-function pageAppSpec({ dataSources = [], extra = {} } = {}) {
-  return spec({
-    entities: [],
-    pages: [{ key: 'overview', name: 'Overview Page', purpose: 'A page.', dataSources, source: { kind: 'tsx', codeFile: 'OverviewPage.tsx' } }],
-    appShell: { areas: [{ label: 'Work', groups: [{ label: 'Plan', subAreas: [{ page: 'overview', title: 'Overview' }] }] }] },
-    ...extra,
-  });
-}
-
-// Runs `build-model-app.js --apply` in this process over the fake environment (helpers/route-oracle-org.js answerWith). Every
-// barrier the command line makes is watched: the transport its gateRequest wraps marks each request the barrier hands it, so a request
-// that reached the socket (`by`) names the barrier that let it through, or is -1. `onBarrier(barrier)` may change the barrier before the
-// build uses it.
-async function runPageBuild(t, appSpec, { onBarrier, argv = [] } = {}) {
-  const app = makeTempDir('page-barrier-');
-  fs.writeFileSync(path.join(app, 'OverviewPage.tsx'), PAGE_SOURCE);
-  fs.writeFileSync(path.join(app, 'app-spec.json'), JSON.stringify(appSpec, null, 2));
-  const made = [];
-  const gated = [];
-  const screened = new WeakMap();
-  const checks = [];
-  const sent = [];
-  // A start of the Azure CLI is recorded and refused, never run: the test must not take a real token from a signed-in machine.
-  const azSpawns = [];
-  for (const name of ['spawnSync', 'spawn', 'execFile', 'execFileSync', 'exec', 'execSync']) {
-    const real = childProcess[name];
-    t.mock.method(childProcess, name, function guarded(file, ...rest) {
-      const line = [file, ...(Array.isArray(rest[0]) ? rest[0] : [])].join(' ');
-      if (/get-access-token|(^|[\\/\s"])az(\.cmd|\.exe)?("|\s|$)/i.test(line)) {
-        azSpawns.push(line);
-        throw new Error('this test refuses to start the Azure CLI');
-      }
-      return real.call(this, file, ...rest);
-    });
-  }
-  const tokensBefore = tokens.asked;
-  const realCreate = barriers.createPublicationBarrier;
-  t.mock.method(barriers, 'createPublicationBarrier', (...args) => {
-    const barrier = realCreate(...args);
-    const index = made.length;
-    made.push(barrier);
-    const realGate = barrier.gateRequest;
-    barrier.gateRequest = function watchedGate(inner) {
-      gated.push(index);
-      // What the barrier sends is the request object the client made, or a copy it cut down; either is marked as it leaves the barrier.
-      return realGate.call(this, (req) => { screened.set(req, index); return inner(req); });
-    };
-    const realCheck = barrier.checkAppWrite;
-    barrier.checkAppWrite = function watchedCheck(...checkArgs) {
-      const verdict = realCheck.apply(this, checkArgs);
-      checks.push({ at: sent.length, verdict });
-      return verdict;
-    };
-    if (onBarrier) onBarrier(barrier);
-    return barrier;
-  });
-  const answer = answerWith({});
-  const shared = {};
-  const request = async (req) => {
-    const { url, method, headers, body } = req;
-    const { pathname, search } = new URL(url);
-    const text = body == null ? '' : Buffer.isBuffer(body) ? body.toString('utf8') : String(body);
-    const apiPath = decodeURIComponent(pathname + search).replace(/^\/api\/data\/v9\.\d/, '');
-    sent.push({ method, url, path: apiPath.replace(/\?.*$/, ''), text, by: screened.has(req) ? screened.get(req) : -1 });
-    const response = await answer({ url, method, headers, path: apiPath, text }, shared);
-    assert.ok(response, `${method} ${pathname}: the fake must answer every send`);
-    return { statusCode: response.status, headers: response.headers, body: response.body };
-  };
-  const cwd = process.cwd();
-  process.chdir(app);
-  let run;
-  try {
-    run = await runEntry('build-model-app.js', {
-      argv: ['--env', ENVIRONMENT, '--spec', '@app-spec.json', '--apply', '--non-interactive', ...argv],
-      request,
-      auth: { preflightAuth: async () => ({ ok: true }) },
-      requires: { './lib/entity-provision.js': { ...require('../lib/entity-provision.js'), resolveAuthoringLanguage: async () => 1033 } },
-    });
-  } finally {
-    process.chdir(cwd);
-  }
-  // No Azure CLI was started, and the clients made below the entry (the page backend's) took the fake token.
-  assert.deepEqual(azSpawns, [], 'no token command was started');
-  assert.ok(tokens.asked > tokensBefore, 'the page backend\'s client asked the fake token provider');
-  return { run, made, gated, checks, sent };
-}
-
-test('the build sends its page change set and the page publish through the run\'s own publication barrier, the one its other clients share', async (t) => {
-  const { run, made, gated, sent } = await runPageBuild(t, pageAppSpec());
-  assert.ifError(run.thrown);
-  assert.equal(run.exitCode ?? 0, 0, `${run.stderr}\n${run.processStderr}`);
-  // One barrier per run (build-model-app.js main), and both the build's socket and the page backend's are gated by it: each request
-  // below names the barrier that let it through.
-  assert.equal(made.length, 1, 'the command line makes one publication barrier');
-  assert.ok(gated.length >= 2, 'the build\'s socket and the page backend\'s are both gated');
-  const pageSends = sent.filter(PAGE_SEND);
-  assert.deepEqual(pageSends.map((s) => `${s.method} ${s.path}`), ['POST /$batch', 'POST /PublishXml'], 'the page is created and published once');
-  assert.deepEqual(pageSends.map((s) => s.by), [0, 0], 'both page sends were let through by the run\'s barrier');
-  // And no write of the run reaches the socket around it.
-  const writes = sent.filter((s) => !['GET', 'HEAD'].includes(s.method));
-  const unscreened = writes.filter((s) => s.by !== 0).map((s) => `${s.method} ${s.path}`);
-  assert.deepEqual(unscreened, [], 'every write of the run went out through the run\'s barrier');
-});
-
-// The page placement (sdk-build.js appWriters.placeViews -> genpage-sdk.js placeInApp) writes the app inside the page backend, and asks
-// the barrier's app check first (beforeAppWrite -> publishTablesBeforeApp -> checkAppWrite). Handing the backend the barrier screens its
-// requests too, but adds no second app check: the placement's write is checked once, and the screen then lets the app write through.
-test('the page placement\'s app write is checked by checkAppWrite exactly once while the barrier withholds an unrelated table', async (t) => {
-  const appSpec = pageAppSpec({
-    dataSources: ['contoso_project'],
-    extra: { appShell: { areas: [{ label: 'Work', groups: [{ label: 'Plan', subAreas: [{ entity: 'contoso_other' }, { page: 'overview', title: 'Overview' }] }] }] } },
-  });
-  appSpec.entities = [
-    { schemaName: 'contoso_project', displayName: 'Project', pluralName: 'Projects', primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' }, columns: [] },
-    { schemaName: 'contoso_other', displayName: 'Other', pluralName: 'Others', primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' }, columns: [] },
-  ];
-  const { run, checks, sent } = await runPageBuild(t, appSpec, { onBarrier: (b) => b.block('contoso_unrelated', 'a declared view') });
-  // The withheld table is the one thing the build did not finish (repair and rerun), so it ends 1 for it, and for nothing else.
-  assert.match(String(run.thrown && run.thrown.message), /did not finish what the spec asks for: table contoso_unrelated was not published: a declared view ended refused or unknown after saving[^;]*; repair and rerun$/);
-  assert.equal(run.exitCode, 1);
-  // The placement pins the default view of the page's table: an AddAppComponents naming a view, then the app's publish.
-  const isAppPublish = (s) => s.method === 'POST' && s.path === '/PublishXml' && /<appmodule>/.test(s.text);
-  const pin = sent.findLastIndex((s) => s.method === 'POST' && s.path === '/AddAppComponents' && /savedquery/.test(s.text));
-  assert.ok(pin > sent.findIndex(PAGE_SEND), 'the placement writes the app after the page is written');
-  const before = sent.slice(0, pin).findLastIndex(isAppPublish);
-  const after = sent.findIndex((s, i) => i > pin && isAppPublish(s));
-  assert.ok(before >= 0 && after > pin, 'the app was published before the placement, and the placement publishes it');
-  // `at`: how many sends reached the socket when the check was made. One check between the app's previous publish and the pin.
-  assert.deepEqual(checks.filter((c) => c.at > before && c.at <= pin).map((c) => c.verdict), [{ ok: true }], 'one app check for the placement\'s write');
-  assert.equal(checks.filter((c) => c.at > pin && c.at <= after).length, 0, 'and none again before its publish');
-  // The placement's writes went through the run's barrier's screen, which let them through unchanged.
-  const placement = sent.slice(before + 1, after + 1).filter((s) => s.method !== 'GET');
-  assert.deepEqual(placement.map((s) => `${s.method} ${s.path.replace(/\(.*$/, '')}`), ['PATCH /sitemaps', 'POST /AddAppComponents', 'POST /PublishXml']);
-  assert.deepEqual(placement.map((s) => s.by), [0, 0, 0]);
-});
 
 // The page backend over the real bundled SDK and the lifecycle fake, with and without a barrier in each state a build reaches. A barrier
 // that withholds nothing of a page — inert, a blocked or held table, a routed table, a live create pin — lets the page's change set and
@@ -346,4 +194,110 @@ test('on the engine root the page backend\'s maker is handed the lease\'s client
     assert.deepEqual(handed[0].slice(1), [w.server.origin], 'the client and the environment, nothing more');
     assert.ok(!Object.values(handed[0][0]).includes(barrier) && handed[0][0] !== barrier);
   } finally { await w.built.settle({ r: { ok: true }, thrown: null }); await w.server.close(); }
+});
+
+// The page placement (sdk-build.js appWriters.placeViews -> genpage-sdk.js placeInApp) writes the app inside the page backend, and asks
+// the barrier's app check first (beforeAppWrite -> publishTablesBeforeApp -> checkAppWrite). On the engine route the run's barrier is
+// the one host/build-write-parts.js makes, and the page backend is the lease's: the placement's write is still checked once, and the
+// screen then lets the app write through. Driven through the real command line (helpers/reach-cli.js runEntry, which takes the engine
+// route) over the fake environment, with every barrier the run makes watched.
+test('on the engine route the page placement\'s app write is checked by checkAppWrite exactly once while the barrier withholds an unrelated table', async (t) => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const { runEntry } = require('./helpers/reach-cli.js');
+  const { ENVIRONMENT, answerWith, spec } = require('./helpers/route-oracle-org.js');
+  const appSpec = spec({
+    entities: [
+      { schemaName: 'contoso_project', displayName: 'Project', pluralName: 'Projects', primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' }, columns: [] },
+      { schemaName: 'contoso_other', displayName: 'Other', pluralName: 'Others', primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' }, columns: [] },
+    ],
+    pages: [{ key: 'overview', name: 'Overview Page', purpose: 'A page.', dataSources: ['contoso_project'], source: { kind: 'tsx', codeFile: 'OverviewPage.tsx' } }],
+    appShell: { areas: [{ label: 'Work', groups: [{ label: 'Plan', subAreas: [{ entity: 'contoso_other' }, { page: 'overview', title: 'Overview' }] }] }] },
+  });
+  const app = makeTempDir('page-placement-check-');
+  fs.writeFileSync(path.join(app, 'OverviewPage.tsx'), "import * as React from 'react';\nexport default function OverviewPage() { return <div>Overview</div>; }\n");
+  fs.writeFileSync(path.join(app, 'app-spec.json'), JSON.stringify(appSpec, null, 2));
+  // Each barrier the run makes is watched: the screens it hands out note each request they let through — the transport gateRequest
+  // wraps, and publishScreen's `screen`, which the engine's dispatch facets (engine/gates/dispatch-facets.js) ask — and the socket names
+  // the barrier that let a send through (`by`, or -1). The engine host's socket is an in-memory https agent that hands `request` a new
+  // object (helpers/reach-cli.js engineRouteOver), so a send is matched to what a barrier let through by its method and URL. Each
+  // checkAppWrite verdict is kept with how many sends had reached the socket when it was asked (`at`). The run's barrier withholds a
+  // table the app does not hold, so the app check has something to look past.
+  const made = [];
+  const screened = [];
+  const checks = [];
+  const sent = [];
+  const keyOf = (method, url) => `${String(method).toUpperCase()} ${decodeURIComponent(new URL(url).href)}`;
+  const realCreate = barriers.createPublicationBarrier;
+  t.mock.method(barriers, 'createPublicationBarrier', (...args) => {
+    const barrier = realCreate(...args);
+    const index = made.length;
+    made.push(barrier);
+    const realGate = barrier.gateRequest;
+    barrier.gateRequest = function watchedGate(inner) {
+      return realGate.call(this, (req) => { screened.push({ key: keyOf(req.method, req.url), index }); return inner(req); });
+    };
+    const realScreen = barrier.publishScreen;
+    barrier.publishScreen = function watchedScreen(...screenArgs) {
+      const port = realScreen.apply(this, screenArgs);
+      return Object.freeze({ ...port, screen(req, ...rest) {
+        const verdict = port.screen(req, ...rest);
+        if (verdict && verdict.req) screened.push({ key: keyOf(verdict.req.method, verdict.req.url), index });
+        return verdict;
+      } });
+    };
+    const realCheck = barrier.checkAppWrite;
+    barrier.checkAppWrite = function watchedCheck(...checkArgs) {
+      const verdict = realCheck.apply(this, checkArgs);
+      checks.push({ at: sent.length, verdict });
+      return verdict;
+    };
+    barrier.block('contoso_unrelated', 'a declared view');
+    return barrier;
+  });
+  const answer = answerWith({});
+  const shared = {};
+  const request = async (req) => {
+    const { url, method, headers, body } = req;
+    const { pathname, search } = new URL(url);
+    const text = body == null ? '' : Buffer.isBuffer(body) ? body.toString('utf8') : String(body);
+    const apiPath = decodeURIComponent(pathname + search).replace(/^\/api\/data\/v9\.\d/, '');
+    const let_ = screened.findIndex((m) => m.key === keyOf(method, url));
+    sent.push({ method, path: apiPath.replace(/\?.*$/, ''), text, by: let_ < 0 ? -1 : screened.splice(let_, 1)[0].index });
+    const response = await answer({ url, method, headers, path: apiPath, text }, shared);
+    assert.ok(response, `${method} ${pathname}: the fake must answer every send`);
+    return { statusCode: response.status, headers: response.headers, body: response.body };
+  };
+  const cwd = process.cwd();
+  process.chdir(app);
+  let run;
+  try {
+    run = await runEntry('build-model-app.js', {
+      argv: ['--env', ENVIRONMENT, '--spec', '@app-spec.json', '--apply', '--non-interactive'],
+      request,
+      auth: { preflightAuth: async () => ({ ok: true }) },
+      requires: { './lib/entity-provision.js': { ...require('../lib/entity-provision.js'), resolveAuthoringLanguage: async () => 1033 } },
+    });
+  } finally {
+    process.chdir(cwd);
+  }
+  assert.equal(run.engineHost, true, 'the build ran on the engine host');
+  assert.equal(made.length, 1, 'the run makes one publication barrier');
+  // The withheld table is the one thing the build did not finish (repair and rerun), so it ends 1 for it, and for nothing else.
+  assert.match(String(run.thrown && run.thrown.message), /did not finish what the spec asks for: table contoso_unrelated was not published: a declared view ended refused or unknown after saving[^;]*; repair and rerun$/);
+  assert.equal(run.exitCode, 1);
+  // The placement pins the default view of the page's table: an AddAppComponents naming a view, then the app's publish.
+  const isPageSend = (s) => s.method === 'POST' && s.path === '/$batch' && /^(POST|PATCH) \S+\/uxagentprojects(\(| )/m.test(s.text);
+  const isAppPublish = (s) => s.method === 'POST' && s.path === '/PublishXml' && /<appmodule>/.test(s.text);
+  const pin = sent.findLastIndex((s) => s.method === 'POST' && s.path === '/AddAppComponents' && /savedquery/.test(s.text));
+  assert.ok(pin > sent.findIndex(isPageSend) && sent.findIndex(isPageSend) >= 0, 'the placement writes the app after the page is written');
+  const before = sent.slice(0, pin).findLastIndex(isAppPublish);
+  const after = sent.findIndex((s, i) => i > pin && isAppPublish(s));
+  assert.ok(before >= 0 && after > pin, 'the app was published before the placement, and the placement publishes it');
+  assert.deepEqual(checks.filter((c) => c.at > before && c.at <= pin).map((c) => c.verdict), [{ ok: true }], 'one app check for the placement\'s write');
+  assert.equal(checks.filter((c) => c.at > pin && c.at <= after).length, 0, 'and none again before its publish');
+  // The placement's writes went through the run's barrier's screen, which let them through unchanged.
+  const placement = sent.slice(before + 1, after + 1).filter((s) => s.method !== 'GET');
+  assert.deepEqual(placement.map((s) => `${s.method} ${s.path.replace(/\(.*$/, '')}`), ['PATCH /sitemaps', 'POST /AddAppComponents', 'POST /PublishXml']);
+  assert.deepEqual(placement.map((s) => s.by), [0, 0, 0]);
 });
