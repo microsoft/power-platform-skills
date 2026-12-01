@@ -10,6 +10,10 @@
       "scripts/lib/configuration/configuration-create-state.js",
       "scripts/lib/configuration-create-state.js",
       "scripts/host/node/ports/receipts.js"
+    ],
+    "scripts/lib/configuration-create-recovery.js": [
+      "scripts/lib/configuration/configuration-create-recovery.js",
+      "scripts/lib/configuration-create-recovery.js"
     ]
   }
 }
