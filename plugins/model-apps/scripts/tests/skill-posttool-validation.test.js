@@ -43,10 +43,6 @@ function stagePlugin() {
     path.join(root, "scripts", "lib", "modelapps-hook-utils.js")
   );
   copy(
-    path.join(PLUGIN_ROOT, "engine", "contract", "utf8-stream.js"),
-    path.join(root, "scripts", "lib", "utf8-stream.js")
-  );
-  copy(
     path.join(PLUGIN_ROOT, "scripts", "lib", "output-redaction.js"),
     path.join(root, "scripts", "lib", "output-redaction.js")
   );
@@ -56,10 +52,11 @@ function stagePlugin() {
     path.join(PLUGIN_ROOT, "engine", "support", "token-scrub.js"),
     path.join(root, "engine", "support", "token-scrub.js")
   );
-  // ...its pure rule from contract/ (the text rule, a token's spellings, masking bytes), which reads UTF-8 and base64 through the engine's support helpers...
-  fs.mkdirSync(path.join(root, "scripts", "lib", "contract"), { recursive: true });
-  for (const name of ["output-redaction.js", "token-spellings.js", "token-bytes.js"]) {
-    fs.copyFileSync(path.join(PLUGIN_ROOT, "scripts", "lib", "contract", name), path.join(root, "scripts", "lib", "contract", name));
+  // ...its pure rule from the engine's contract/ (the text rule, a token's spellings, masking bytes), which reads UTF-8 and base64 through the engine's
+  // support helpers; the hook utilities read a stream's UTF-8 from the same folder...
+  fs.mkdirSync(path.join(root, "engine", "contract"), { recursive: true });
+  for (const name of ["output-redaction.js", "token-spellings.js", "token-bytes.js", "utf8-stream.js"]) {
+    fs.copyFileSync(path.join(PLUGIN_ROOT, "engine", "contract", name), path.join(root, "engine", "contract", name));
   }
   for (const name of ["utf8.js", "base64.js", "bytes.js", "errors.js"]) {
     fs.copyFileSync(path.join(PLUGIN_ROOT, "engine", "support", name), path.join(root, "engine", "support", name));

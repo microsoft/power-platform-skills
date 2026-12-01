@@ -80,8 +80,8 @@ const { inspect, types: { isUint8Array, isArrayBufferView } } = require('node:ut
 // the scrubber of a service's answers.
 const { TOKEN_MARKER, MIN_TOKEN_PART_LENGTH, needlesOf } = require('../../engine/support/token-scrub.js');
 const { scrubStoredText } = require('../../engine/transport/stored-text-scrub.js');
-// The pure rule — how a text is read for a token (contract/output-redaction.js), what a token is spelled as (contract/token-spellings.js,
-// re-exported by the rule) and how bytes are masked (contract/token-bytes.js).
+// The pure rule — how a text is read for a token (engine/contract/output-redaction.js), what a token is spelled as (engine/contract/token-spellings.js,
+// re-exported by the rule) and how bytes are masked (engine/contract/token-bytes.js).
 const { MIN_TOKEN_LENGTH, spellingsOf, prepare, unfinishedEscape, openEscapeOf, finishEscape, redactWith, redactTokens } = require('../../engine/contract/output-redaction.js');
 const bytesRule = require('../../engine/contract/token-bytes.js');
 

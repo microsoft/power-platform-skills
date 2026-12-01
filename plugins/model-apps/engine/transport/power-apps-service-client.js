@@ -6,7 +6,7 @@
 // system that HOLDS the credential and does not trust whoever asks for a request — the SDK checks every URL before it sends one,
 // and this client checks again, on its own, so a mistake in either cannot take the token somewhere it was never meant to go.
 //
-// What the SDK sends it — absolute URLs, GETs only (its connectivity code, api/ConnectivityApi.ts of the vendored SDK):
+// What the SDK sends it — absolute URLs, GETs only (the connectivity reads of the bundled SDK, scripts/vendor/cds-maker-sdk.v2.d.ts):
 //   GET https://api.bap.microsoft.com/providers/Microsoft.BusinessAppPlatform/environments/<environmentId>?api-version=2021-04-01
 //   GET https://test.api.bap.microsoft.com/...                       the same read the SDK's classic route makes for a Test org (see below)
 //   GET https://<region>.api.powerapps.com/providers/Microsoft.PowerApps/connections?api-version=2016-11-01&$filter=environment eq '<id>'
@@ -88,7 +88,7 @@ function allowedTarget(url, urlPort) {
 }
 
 // Parsed as JSON when it is JSON, else left as the text it is (an error page): the SDK reads `error.code` and `message` of an object body
-// and a plain string otherwise (api/ConnectivityApi.ts messageOf).
+// and a plain string otherwise (how the bundled SDK's connectivity reads take a message from a failed answer).
 function parseBody(raw) {
   if (raw === undefined || raw === null || raw === '') return undefined;
   if (typeof raw !== 'string') return raw;

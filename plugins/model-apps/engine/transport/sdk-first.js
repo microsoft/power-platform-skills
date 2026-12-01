@@ -35,8 +35,8 @@ const PORTS = Object.freeze({
   loadMakerSdk: null,
 });
 
-// The codes with which the SDK's connection and connector reads (api/ConnectivityApi.ts, api/connectivityRouter.ts, api/connectivityShared.ts and
-// api/connectorProjection.ts of the vendored SDK) say "this route does not serve this cloud, token or connector". Each is an answer about the ROUTE, and
+// The codes with which the SDK's connection and connector reads (the connectivity API of the bundled SDK, declared in
+// scripts/vendor/cds-maker-sdk.v2.d.ts) say "this route does not serve this cloud, token or connector". Each is an answer about the ROUTE, and
 // leaves nothing half done (the reads write nothing):
 //   CONNECTIVITY_NOT_CONFIGURED          the org's cloud is read only through a client the host did not give — a Test org, through the Power Platform API
 //                                        (see "No Power Platform API client", below): nothing was requested
@@ -76,7 +76,7 @@ const CONNECTIVITY_REFUSALS = Object.freeze([...ROUTE_REFUSALS, TOKEN_UNAVAILABL
 //
 // Only what the SDK itself raised counts, and the check is on WHAT the error is, not on any `code` it carries: an error that is an `SdkError` of the bundle with one of the
 // SDK's refusal codes, or the one wrapped refusal below. The SDK's `ConnectionError` also keeps the HTTP response BODY of a failed request as its `cause`
-// (api/ConnectivityApi.ts `send`, errors/index.ts), so a service answering 404 or 500 with a body that says `{ "code": "CONNECTIVITY_CLOUD_UNSUPPORTED" }` has a body with a refusal's
+// (the connectivity reads' `send` and the SDK's error types), so a service answering 404 or 500 with a body that says `{ "code": "CONNECTIVITY_CLOUD_UNSUPPORTED" }` has a body with a refusal's
 // code on it — which is data from the network, and must stay a failure, not send the read to pac. (A 401 or 403 from the Power Apps host is different: the SDK answers it
 // with its own CONNECTIVITY_UNAUTHORIZED, an error it raised, whose code is the SDK's and never the body's.)
 //
@@ -95,7 +95,7 @@ function connectivityRefusal(error, ports) {
   return ROUTE_REFUSALS.includes(error.code) ? { code: error.code, message: String(error.message) } : null;
 }
 
-// The cloud an org is in, from its host, as the SDK decides it before it sends anything — `connectivityCloudOf` in api/connectivityShared.ts of the vendored SDK, which the
+// The cloud an org is in, from its host, as the SDK decides it before it sends anything — `connectivityCloudOf` in the bundled SDK, which the
 // bundle does not export. So the rule is written out here again, and pinned to the bundle by tests/connectivity-real-bundle.test.js (a table of hosts, each given to the real SDK,
 // which refuses before any request or sends one): a re-vendored SDK that changes the rule fails there, not in front of a user.
 //   <name>.crmtest.dynamics.com            Test
@@ -116,7 +116,7 @@ function connectivityCloudOf(instanceUrl, ports) {
   return publicOrg && publicOrg[1] !== '9' ? 'Public' : 'Unsupported';
 }
 
-// No Power Platform API client. The SDK picks its route from the org's cloud (api/connectivityRouter.ts): a Public org is read through the classic Power Apps API, the one
+// No Power Platform API client. The SDK picks its route from the org's cloud (its connectivity router): a Public org is read through the classic Power Apps API, the one
 // route an Azure CLI token answers and the only one this plugin gives the SDK a client for. A Test org is read only through the Power Platform API, which the SDK reaches
 // when the host gives it a `powerPlatformApiClient`, and the connector tables (`listConnectorTables`, `getConnectorTableSchema`) need that client AND a `connectorRuntimeClient`.
 // The plugin cannot build either on the Azure CLI. The Power Platform API asks for a token that carries the Connectivity.Connections.Read and Connectivity.Connectors.Read
@@ -242,7 +242,7 @@ async function sdkFirst(env, plan, deps = {}, ports) {
   return { source: 'pac', value, fallback: refused, ...(carried.length > 0 ? { warnings: carried } : {}) };
 }
 
-// The SDK's own ways to read and to attach the cleanup warnings of an error (`readCleanupWarnings` and `withCleanupWarnings`, in errors/index.ts of the vendored SDK): the module a test stands in for
+// The SDK's own ways to read and to attach the cleanup warnings of an error (`readCleanupWarnings` and `withCleanupWarnings`, exported by the bundled SDK): the module a test stands in for
 // the SDK may give them, else the bundle's. A copy is returned, so what a caller does with the list is not done to the SDK's.
 function cleanupWarningsOf(error, deps, ports) {
   const read = (deps.sdkModule && deps.sdkModule.readCleanupWarnings) || ports.loadMakerSdk().readCleanupWarnings;
