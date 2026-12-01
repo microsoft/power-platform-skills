@@ -9,8 +9,8 @@
 // route first needs it (as the module was required then before), so loading this never loads the SDK bundle.
 // scripts/lib/create-request-body.js composes both over Node and keeps the API callers had.
 
-const { normalizeGuid, canonicalJson } = require('../../../engine/contract/declared-reconcile.js');
-const { requirePorts } = require('../../../engine/support/required-ports.js');
+const { normalizeGuid, canonicalJson } = require('../contract/declared-reconcile.js');
+const { requirePorts } = require('../support/required-ports.js');
 
 /**
  * The create body readers over `ports`, checked before anything is made: { url: { parse }, throwawaySdk: () => ({ withThrowawaySdk }) }.

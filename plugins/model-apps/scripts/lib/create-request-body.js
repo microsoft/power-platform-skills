@@ -4,7 +4,7 @@
 // `url`: the parse `new URL` gave it before the split) and this folder's throwaway-sdk.js, required only when today's route first
 // asks for it, as before. What the module does, and why, is said there.
 const { nodePorts } = require('../host/node/ports.js');
-const { createRequestBodies } = require('./managed/create-request-body.js');
+const { createRequestBodies } = require('../../engine/managed/create-request-body.js');
 
 const { expectedCreateBody, captureCreateBody } = createRequestBodies({ url: nodePorts().url, throwawaySdk: () => require('./throwaway-sdk.js') });
 

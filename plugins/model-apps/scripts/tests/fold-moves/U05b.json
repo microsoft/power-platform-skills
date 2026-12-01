@@ -3,6 +3,10 @@
     [
       "scripts/lib/managed/managed-restore-report.js",
       "engine/managed/managed-restore-report.js"
+    ],
+    [
+      "scripts/lib/managed/create-request-body.js",
+      "engine/managed/create-request-body.js"
     ]
   ],
   "splits": {
