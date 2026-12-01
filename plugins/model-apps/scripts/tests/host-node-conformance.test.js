@@ -135,7 +135,7 @@ registerEntropyConformance('node entropy', async () => ({ port: createNodeEntrop
 // ({ status, data } for every HTTP answer); unreachable, it answers 503 to one read and throws a refused socket for the other, so both
 // of the readers' failure surfaces are crossed. Built directly and through nodePorts, which is how a host composes it.
 function nodeLanguagesFixture(viaPorts) {
-  return async ({ reachable }) => {
+  return async ({ reachable, fault }) => {
     const envUrl = 'https://contoso.crm.dynamics.com';
     const request = async (url, method, apiPath) => {
       assert.equal(url, envUrl);
@@ -148,7 +148,11 @@ function nodeLanguagesFixture(viaPorts) {
       if (apiPath === 'organizations?$select=languagecode&$top=1') return { status: 200, data: { value: [{ languagecode: 1033 }] } };
       return { status: 404, data: null };
     };
-    const languageReads = { load: () => require('../lib/dataverse-auth.js'), request };
+    const unavailable = () => { throw new Error('test port unavailable'); };
+    const load = fault === 'loader' ? unavailable
+      : fault === 'reader' ? () => ({ readOrgLanguageCode: unavailable, readProvisionedLanguages: unavailable })
+        : () => require('../lib/dataverse-auth.js');
+    const languageReads = { load, request };
     return { port: viaPorts ? nodePorts({ languageReads }).languages : createNodeLanguages(languageReads), envUrl };
   };
 }
