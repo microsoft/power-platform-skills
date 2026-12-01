@@ -91,7 +91,15 @@ const SHARED_CORE = [
   'features/security/role-lookup.js',
   'features/tables/status-reason-targets.js',
   'features/views/default-view-enrichment.js',
+  'ports/languages.js',
+  'ports/promotion-codec.js',
   'support/refusal.js',
+  'support/sdk-errors.js',
+  // Moved from scripts/lib for verify, teardown and sample data (scripts/tests/fold-moves/U09b.json).
+  'teardown/apply-end.js',
+  'teardown/guarded.js',
+  'transport/insert-outcome.js',
+  'transport/unanswered-create.js',
 ];
 
 test('every shared-core engine module the operations run bundles alone, scans clean and loads in the strict realm', () => {

@@ -316,7 +316,7 @@ function applyDashboardDecision({ workspaceDir, environment, appUniqueName, solu
   return { ok: true, message: `Recorded relinquish:dashboard-create:${vetoes.join(' and ')}: the build will not use, publish or add ${vetoes.length > 1 ? 'those ids' : 'that id'} again, and a later build may create dashboard ${X} if the spec still declares it.${entry.state === 'created' ? '' : ' If the earlier create completes later, a second dashboard with that name may appear.'}${EARLIER} Nothing was sent; run the build again.` };
 }
 
-// --clear-workspace (teardown-apply-end.js), checked on the workspace and again on the folder it was moved to: a dashboard record of ANY app
+// --clear-workspace (engine/teardown/apply-end.js), checked on the workspace and again on the folder it was moved to: a dashboard record of ANY app
 // (a create that may not have settled, a kept or given-up id, or a file this build cannot read) keeps the workspace, since removing it would
 // forget a create or publish that may still take effect; so does another app's build lock (`app-build.<sha256>.lock`, app-operation-lease.js),
 // as that build may be writing a record into the folder now. The teardown holds exactly one such lock, its own app's.
