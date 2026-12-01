@@ -65,7 +65,6 @@ const {
   provisionSolution,
   provisionDataModel,
   settleOwedLengths,
-  provisionSampleData,
   checkLocalizedLabelLanguages,
 } = require('./entity-provision.js');
 const { repairLookupCellLabels } = require('../../engine/features/forms/lookup-cell-labels.js');
@@ -182,7 +181,7 @@ const { resolveRoleBusinessUnit, roleBuClause } = require('../../engine/features
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
 const { BuildHalt, FORM_EVENTS, NOTES_CLASS_ID, QUICK_VIEW_CLASS_ID, SDK_COLUMN_TYPE, SUBGRID_CLASS_ID, WEB_RESOURCE_KINDS, isDeclaredBpfOn, isDeclaredDashboardOn, isDeclaredRuleOn, storeIncarnations } = require('./build-writer/common.js');
-const { provisionFieldSecurityProfiles, refuseSeedIntoUnsecuredColumns } = require('./build-writer/field-security-steps.js');
+const { provisionFieldSecurityProfiles } = require('./build-writer/field-security-steps.js');
 const { artifactIdentityQuery, chartDef, defaultViewStop, preflightViewLabels, resolveViewLabelsOrHalt, subgridLabel, subgridViewId, viewReconcileEdits } = require('./build-writer/view-defs.js');
 const { assertUnconfirmedWebResourceIdentity, checkRecordedWebResourceName, isUnconfirmedWrite, keepRowOf, writeOwnedWebResource } = require('./build-writer/web-resource-writes.js');
 const { ensureAppIcon, ensureSitemapInSolution, persistPageManifest, readPageManifest } = require('./build-writer/app-artifacts.js');
@@ -195,6 +194,7 @@ const { commandStateModeOf, commandStateTransportFor, planCommandStatesForDryRun
 const { settleHaltDebts } = require('./build-writer/halt-debts.js');
 const { resolveRoleGrantTarget, roleGrantLabel, securityPhase } = require('./build-writer/security.js');
 const { annotateLivePlan, planFor, previewItemsForPlan, previewTargetOf } = require('./build-writer/plan.js');
+const { sampleDataPhase } = require('./build-writer/sample-data.js');
 // Dashboard tile control class ids (DashboardAdapter TILE_CLASS_ID). chart and list share the grid
 // control id; ChartGridMode (Chart vs Grid) disambiguates them.
 const TILE_CLASS_ID = {
@@ -4921,21 +4921,6 @@ function publishStep(callInputs, attemptState) {
   const { publishInPhase8 } = attemptState;
   if (publishInPhase8) return publishPhase(callInputs, attemptState);
   return undefined;
-}
-
-// The sample-data phase.
-async function sampleDataPhase(callInputs, attemptState) {
-  const { spec, sdk, sampleData, provision, has, opts } = callInputs;
-  const { runner, result } = attemptState;
-
-  // 3. Sample data (opt-in): topological, $parent -> @odata.bind on the lookup nav prop.
-  {
-    if (!has('data-model')) await refuseSeedIntoUnsecuredColumns({ runner, spec, provision });
-    // The keyless inserts an earlier attempt of this invocation proved (build-model-app.js seededSamples): the whole-run retry does not send them again.
-    const seeded = opts.seededSamples instanceof Map ? { done: opts.seededSamples, environment: opts.env || '' } : null;
-    const sd = await provisionSampleData({ sdk, provision, runner, spec, dataModel: attemptState.dataModel, seeded });
-    Object.assign(result.created.records, sd.records);
-  }
 }
 
 // The web-resources phase.
