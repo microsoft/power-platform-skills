@@ -6,7 +6,7 @@
 //   entities[].columns[].dateTimeBehavior                       'UserLocal' | 'DateOnly' | 'TimeZoneIndependent' (DateTime only)
 //   entities[].columns[].isSecured                              boolean
 //   entities[].searchEnabled / changeTrackingEnabled / duplicateDetectionEnabled   table flags
-//   fieldSecurityProfiles[]                                     see lib/field-security.js
+//   fieldSecurityProfiles[]                                     see engine/features/tables/field-security.js
 //
 // This module deliberately requires nothing from lib/app-spec.js: app-spec.js is the validator that will call into it, so a require
 // in the other direction would be a cycle. The two small helpers it needs from there (a version compare, the label alias rule) are

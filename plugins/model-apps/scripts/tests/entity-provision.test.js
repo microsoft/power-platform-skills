@@ -1871,7 +1871,7 @@ test('a 429 while identifying an already-exists holder stays transient', async (
   );
 });
 
-// The read that would identify the holder is the engine's own request (lib/relationship-metadata.js), and the halt around it is the engine's error, which carries the OData error of that
+// The read that would identify the holder is the engine's own request (engine/features/tables/relationship-metadata.js), and the halt around it is the engine's error, which carries the OData error of that
 // answer (serviceFailure's `answered`): a condition the service names by its code is run again on any status, as when the SDK reads the answer; another code on a status that says no is final.
 test('a condition the service names by its code, while identifying an already-exists holder, is run again on any status — another code is final, whatever the words', async () => {
   for (const [what, status, error, transient] of [
@@ -2044,7 +2044,7 @@ test('a lookup that already belongs to another relationship halts with the deplo
   assert.deepStrictEqual(sleeps, [], 'a known lookup owner is not a lag retry');
 });
 
-const { describeRelationship } = require(path.join(__dirname, '..', 'lib', 'relationship-metadata.js'));
+const { describeRelationship } = require(path.join(__dirname, '..', '..', 'engine', 'features', 'tables', 'relationship-metadata.js'));
 
 test('the metadata projection of a self-reference is the OneToMany row, not the parent key', async () => {
   const declared = {

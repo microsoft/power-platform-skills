@@ -684,7 +684,7 @@ test('after a halt, a saved-layer read that fails is said by its checked facts w
     if (['refused', 'lost', 'bad componentstate'].includes(what)) assert.ok(TAINT.test(off[0]), `${what}: without commandStates the reason is quoted as before: ${off[0]}`);
   }
   // A read is named only by one of its three fixed labels: a label it does not know is left out, whatever it holds.
-  const { describeSavedNotPublished } = require('../lib/table-publish.js');
+  const { describeSavedNotPublished } = require('../../engine/managed/table-publish.js');
   const odd = describeSavedNotPublished({ ok: false, reason: MARKER, facts: { read: MARKER, problem: 'failed', status: 403 } }, [T], { checked: true });
   assert.strictEqual((couldNot.exec(`the build stopped before its publish phase; ${odd}`) || [])[1], 'HTTP 403; check that the signed-in account can read it, and look the error code up');
   // A read that succeeds lists what it found, the same with the feature on and off.

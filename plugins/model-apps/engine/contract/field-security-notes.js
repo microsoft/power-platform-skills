@@ -1,5 +1,5 @@
 'use strict';
-// What a teardown says of the spec's field security profiles: each is kept, by name (scripts/lib/field-security.js re-exports this for
+// What a teardown says of the spec's field security profiles: each is kept, by name (engine/features/tables/field-security.js re-exports this for
 // the command line, and the engine's teardown preview names the same profiles in the same words).
 //
 // A teardown never deletes a field security profile: users and teams can hold one beyond this app, and a profile found by name may

@@ -730,7 +730,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   the structure saved with them goes live. That does not depend on who saved the label, and the app's
   publish ships the forms the app holds, so with `--publish` the same step publishes, in ONE `PublishXml`,
   every table the build changed and every table whose forms or charts the app holds once the build has written
-  it (`preAppTables`, in `lib/table-publish.js`): the tables the reconcile published (what the SDK's own publish
+  it (`preAppTables`, in `managed/table-publish.js`): the tables the reconcile published (what the SDK's own publish
   of them covered), the tables of the charts the run wrote, the tables whose Main forms the build's own write of
   the app adds (`appPushTables`, `appWriteTables`), and the tables of the form and chart components the app's saved component
   list names on the server (`readAppFormChartTables`), whether or not the spec names the table — a form a maker
@@ -1447,7 +1447,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   Without either field, and with nothing queued, the port is a pass-through of `appWriters.publish`
   and the request trail is unchanged. An update push whose component pin answered
   `APP_PIN_OUTCOME_UNKNOWN` is settled in the same run by `reconcileUnconfirmedPin`
-  (`lib/app-pin-recovery.js`): confirmed from a read (no write), repaired by ONE more push of the same
+  (`features/app/app-pin-recovery.js`): confirmed from a read (no write), repaired by ONE more push of the same
   writer, or recorded as incomplete (`APP_PIN_UNCONFIRMED`). What the push intended is read from the
   workspace copy only when that warning appears — the SDK leaves the pushed copy as it was
   (`app-pin-recovery-build.test.js` pins it against the real bundle) — so every other push makes the
@@ -2394,7 +2394,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   still checked, and an embed on another form still fails it). Validation refuses such a spec today; this only keeps one from passing on a namesake.
   A relationship is verified by its **identity**, not its name: the answer has to state its schema name, its
   type, both its tables and, for a 1:N, its lookup column — for an N:N, its intersect table and the column each
-  table has in it — and all of them have to match (`compareRelationship`, `lib/relationship-metadata.js`; an N:N's
+  table has in it — and all of them have to match (`compareRelationship`, `features/tables/relationship-metadata.js`; an N:N's
   intersect table has to equal the spec's `intersectEntityName` when the spec names one, and any table the
   answer states will do when it names none). An answer that leaves a part out — a row without its
   lookup, an N:N row without its intersect table, an exact read that answers an empty body — does not pass: the
@@ -2609,7 +2609,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   of a relationship that is already there — and a dry run marks it `= reuse` — only when the answer states its
   schema name, its type, both its tables and, for a 1:N, its lookup column, for an N:N its intersect table and the
   column each table has in it, and each equals what the spec declares
-  (`compareRelationship` in `lib/relationship-metadata.js`, used by `relationshipExists` and the data-model
+  (`compareRelationship` in `features/tables/relationship-metadata.js`, used by `relationshipExists` and the data-model
   phase). A part the answer leaves out — a collection row without its lookup, an N:N row without its intersect
   table, a typed read that answers `{}` — is not "nothing contradicts": the relationship is unproven, and a name
   is the one thing another relationship can share (a 1:N and an N:N between the same tables derive the same one;
@@ -3082,7 +3082,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
     size rule.
 
 **Known limit — a lost answer to a field security profile create.** Field security profiles
-(`fieldSecurityProfiles[]`, `lib/field-security.js`) are created through the build's create port,
+(`fieldSecurityProfiles[]`, `features/tables/field-security.js`) are created through the build's create port,
 `ctx.creates.run({ kind, key, identity, childKeys }, execute)`. Today that port is
 `lib/creates-passthrough.js`: it mints the client ids the request asks for, calls `execute` once and
 returns what it returned; it keeps no record of the attempt, so it adds no protection of its own. A
