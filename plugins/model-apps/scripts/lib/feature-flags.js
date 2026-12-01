@@ -83,7 +83,38 @@ function describe(opts) {
   return rules.describe(opts, nodePorts());
 }
 
+// The command line (scripts/feature-flags.js runs it; see that file for the three forms). It lives here, not in the entry, so the entry is one
+// call and the binding the verify and teardown readers load (through host/engine-node-core.js) requires no command-line script: a require of the
+// entry from here would be a route from those readers to a command line (build-engine-borrowers.test.js).
+function main(argv) {
+  const arg = argv[0];
+  if (arg === '--list') {
+    // The list ends with a warning for each bad entry of the flags file, and the process exits right after it: the writes are
+    // made blocking first, or a pipe on Linux and macOS takes only what fits at once (output-redaction.js).
+    require('./output-redaction.js').makeWritesBlocking(process.stdout, process.stderr);
+    for (const { flag, enabled, source, status } of describe({})) {
+      process.stdout.write(
+        `${flag}: ${enabled ? 'enabled' : 'disabled'} (status: ${status}, source: ${source})\n`
+      );
+      process.stdout.write(`  ${FLAGS[flag].summary}\n`);
+      process.stdout.write(`  enable: ${FLAGS[flag].enableEnv} (or set "${flag}": true in feature-flags.json)\n`);
+    }
+    for (const w of validateFlags(readFlagsFile(FLAGS_PATH))) {
+      process.stderr.write(`warning: ${w}\n`);
+    }
+    process.exit(0);
+  }
+  if (!arg) {
+    process.stderr.write('Usage: node feature-flags.js <flag> | --list\n');
+    process.exit(2);
+  }
+  const on = isEnabled(arg, {});
+  process.stdout.write((on ? 'enabled' : 'disabled') + '\n');
+  process.exit(on ? 0 : 1);
+}
+
 module.exports = {
+  main,
   isEnabled,
   isDataverseOperationsEnabled,
   dataverseOperationsDisabledMessage,
@@ -98,5 +129,5 @@ module.exports = {
 };
 
 // The command line is scripts/feature-flags.js. Run by this older path — as a session that read an older skill, or the README, may still
-// call it — this file hands its arguments there, so the output and the exit code are the same.
-if (require.main === module) require('../feature-flags.js').main(process.argv.slice(2));
+// call it — this file answers the same way, so the output and the exit code are the same.
+if (require.main === module) main(process.argv.slice(2));

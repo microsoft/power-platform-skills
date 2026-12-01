@@ -347,8 +347,8 @@ test('CLI without a flag name exits 2 with usage', () => {
   assert.match(res.stderr, /Usage:/);
 });
 
-// The command line lives in scripts/feature-flags.js, a thin entry over the engine's flag rules; scripts/lib/feature-flags.js stays the Node
-// binding that code requires, and still answers when run, because a run that read an older skill or the README may call it by that path. Both
+// The command line is scripts/feature-flags.js, one call into scripts/lib/feature-flags.js — the Node binding of the engine's flag rules, which
+// code requires and which holds the command line — and the binding still answers when run itself, because a run that read an older skill or the README may call it by that path. Both
 // give exactly the bytes and exit codes the command line gave before the entry existed: a probe prints `enabled` (0) or `disabled` (1), a call
 // without a flag name prints the constant usage line (2), and --list prints three lines per known flag and exits 0.
 test('the entry scripts/feature-flags.js and the old path scripts/lib/feature-flags.js print the same bytes and exit the same way', () => {
