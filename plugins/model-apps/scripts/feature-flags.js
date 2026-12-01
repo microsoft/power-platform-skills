@@ -10,7 +10,21 @@
 // the plugin root's feature-flags.json. This file only reads the arguments, writes and exits. lib/feature-flags.js still runs this when it is
 // itself run, because a session that read an older skill or the README may call the command by that path.
 
+const fs = require('node:fs');
 const flags = require('./lib/feature-flags.js');
+const rules = require('../engine/contract/feature-flags.js');
+
+// The flags file as an object, for --list's warnings: {} when it cannot be read; an invalid one is {} too (parseFlagsText). It is
+// lib/feature-flags.js' own read, made here because that binding's exports are pinned (leaf-goldens) and do not include it.
+function readFlagsFile(flagsPath) {
+  let text;
+  try {
+    text = fs.readFileSync(flagsPath, 'utf8');
+  } catch {
+    return {};
+  }
+  return rules.parseFlagsText(text);
+}
 
 function main(argv) {
   const arg = argv[0];
@@ -25,7 +39,7 @@ function main(argv) {
       process.stdout.write(`  ${flags.FLAGS[flag].summary}\n`);
       process.stdout.write(`  enable: ${flags.FLAGS[flag].enableEnv} (or set "${flag}": true in feature-flags.json)\n`);
     }
-    for (const w of flags.validateFlags(flags.readFlagsFile(flags.FLAGS_PATH))) {
+    for (const w of flags.validateFlags(readFlagsFile(flags.FLAGS_PATH))) {
       process.stderr.write(`warning: ${w}\n`);
     }
     process.exit(0);

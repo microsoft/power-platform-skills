@@ -95,7 +95,6 @@ module.exports = {
   FLAGS,
   KNOWN_FLAGS,
   FLAGS_PATH,
-  readFlagsFile,
 };
 
 // The command line is scripts/feature-flags.js. Run by this older path — as a session that read an older skill, or the README, may still
