@@ -17,7 +17,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 
-const { selectSummaryTables } = require('../lib/ai-candidates.js');
+const { selectSummaryTables } = require('../../engine/contract/ai-candidates.js');
 const { planFor } = require('../lib/sdk-build.js');
 
 const specWith = (summaries) => ({

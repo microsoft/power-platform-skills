@@ -62,7 +62,7 @@ const {
 const { PHASES, resolvePhases } = require('./stages.js');
 const { createAttemptState } = require('../../engine/state/attempt-state.js');
 const { pagesStatingBindings, pagesMadeUnchecked, pagesLeftOutAsDeployed, bindingReads, readBindingTargets, judgeBindingTargets, unconfirmedDeployedText } = require('./page-binding-targets.js');
-const { topoOrderEntities, entityByLogical } = require('./_graph.js');
+const { topoOrderEntities, entityByLogical } = require('../../engine/contract/_graph.js');
 const {
   isDeclaredFormOn,
   formOrderForms,
@@ -74,7 +74,7 @@ const {
   selectDefaultForm,
   ordersByHand,
   plannedMainFormSequence,
-} = require('./form-order.js');
+} = require('../../engine/contract/form-order.js');
 const {
   makeRunner,
   runBestEffort,
@@ -128,11 +128,11 @@ const { hasFormPageEmbeds, pagesPhaseMissingForEmbeds } = require('../../engine/
 const { runFormPageEmbeds, requirePagesPhaseForEmbeds } = require('./form-page-embeds.js');
 const { typescriptProviderOptions } = require('../../engine/features/pages/typescript-provider.js');
 const { genPageSubArea } = require('../../engine/features/app/genpage-subarea.js');
-const { matchContainer, isEngineOwnedSection, isEngineHostSection, holdsControlOf, claimedByAuthoredName, planOrderMoves } = require('./form-container-match.js');
-const { rowOccupancy, fitsGrid, strandedRows } = require('./form-occupancy.js');
-const { TIMELINE_CONTROL_ID, FULL_BUILD, timelineInSection, controlIdTaken, timelineRepairPlan, timelineRefusal } = require('./form-timeline.js');
-const { placementOf, resolvePlacement, columnSequence, neighbourOf, findGridSection: findSubgridSection } = require('./form-subgrid-placement.js');
-const { manifestResourceName, buildManifest, serializeManifest, parseManifestBase64, reconcilePageIds } = require('./page-manifest.js');
+const { matchContainer, isEngineOwnedSection, isEngineHostSection, holdsControlOf, claimedByAuthoredName, planOrderMoves } = require('../../engine/contract/form-container-match.js');
+const { rowOccupancy, fitsGrid, strandedRows } = require('../../engine/contract/form-occupancy.js');
+const { TIMELINE_CONTROL_ID, FULL_BUILD, timelineInSection, controlIdTaken, timelineRepairPlan, timelineRefusal } = require('../../engine/contract/form-timeline.js');
+const { placementOf, resolvePlacement, columnSequence, neighbourOf, findGridSection: findSubgridSection } = require('../../engine/contract/form-subgrid-placement.js');
+const { manifestResourceName, buildManifest, serializeManifest, parseManifestBase64, reconcilePageIds } = require('../../engine/features/pages/manifest.js');
 // MEMBERSHIP authority (the app's live sitemap) + the cross-app shared-page scan. fetchSitemap is
 // fail-closed & discriminated; fetchAppsForPages is the only way to prove a generative page is not
 // shared, since a genpage has no appmodulecomponent row (grounded live probe).
@@ -142,12 +142,12 @@ const { fetchSitemap, navigationProof, fetchAppsForPages, rescanWhileUnreadable 
 const { extractNavTargets, navReferencedKeys, navMalformedRefs, resolvePageRefs, navTargetParity, strayPageRefs, describePageRefLocations, pageRefAdvice, frontierNote, PAGEREF_RULE } = require('./pageref-resolver.js');
 const { griffelStyleProblems, describeGriffelRefusal, describeGriffelWarning } = require('../../engine/features/pages/griffel-styles.js');
 const { recordedContentSha } = require('./content-hash.js');
-const { selectSummaryTables } = require('./ai-candidates.js');
+const { selectSummaryTables } = require('../../engine/contract/ai-candidates.js');
 const { AI_APP_SETTING, resolveAiFlags, encodeAiFlags, rebucketNonEnablingSkips, rebucketPendingPublish, specOptsIntoAi, featureWantValue, sameSettingValue, proofBudget } = require('../../engine/contract/ai-app-settings.js');
 const { resolveAppModuleId, proveAppOverride } = require('./ai-app-settings.js');
 const { DASHBOARD_LAUNCHER_URL, adoptLiveSitemap, chromeByTargetKey, describeSitemapNotes } = require('../../engine/features/app/sitemap-merge.js');
 const { buildPromptSpec } = require('../../engine/features/ai/prompt.js');
-const { odataLit } = require('./odata.js');
+const { odataLit } = require('../../engine/contract/odata.js');
 const { exactOne, distinctRows } = require('../../engine/support/query-completeness.js');
 const { isRestrictedSolution } = require('../../engine/features/solution/system-solutions.js');
 const { tableRefs, pinAppTables, publishAppComponents, resolveMainForms, appComponentsFor, applyAppMainForms, explainAppPushWarnings, savedPageRows,
@@ -165,7 +165,7 @@ const { isDeclaredWebResource, webResourceReads, readWebResourceDependents, plan
 const { openDashboardCreations } = require('./dashboard-creation-records.js');
 const { openPlainDashboardPublication, recoverRecordedDashboard } = require('./dashboard-plain-publication.js');
 const { ownValue } = require('../../engine/support/own-keys.js');
-const { navigationEntryKind, navigationHolds, navigationIsPagesOnly, navigationVerdict } = require('./app-navigation.js');
+const { navigationEntryKind, navigationHolds, navigationIsPagesOnly, navigationVerdict } = require('../../engine/contract/app-navigation.js');
 const { isAppTextMap, appTextKind, localizedAppText } = require('../../engine/transport/app-header-writes.js');
 // The build's retry policy (retry-policy.js): every halt below is raised with what a run again may do — RETRY.NEVER, or a policy decided from the failure it wraps — and every failure the engine
 // raises itself is made by refusal() (deterministic) or serviceFailure() (the plugin's words around a failure of the service), because the build's retry reads a failure's STRUCTURE and the
@@ -193,7 +193,7 @@ const { createConfigurationRuntime, sweepPendingConfiguration } = require('./con
 // Declared forms (forms[].reconcile "declared", lib/form-layout-reconcile.js) are dispatched only while their enable flag is on
 // (lib/declared-features.js). With it off, no form is declared here — validation refuses `reconcile` on a form — so every form
 // takes the build's own path and every spec sends the requests it always sent.
-const { declaredFeatureOn } = require('./declared-features.js');
+const { declaredFeatureOn } = require('../../engine/contract/declared-features.js');
 // isDeclaredFormOn, and the forms the build's default-form promotion and Main Form Set order may write (formOrderForms and
 // formOrderSpecOf: the spec without its declared forms), come from lib/form-order.js: verify reads the same rule.
 const { reconcileDeclaredForm, declaredHostsOf, formLayoutKey, formCatalogIntent } = require('./form-layout-reconcile.js');

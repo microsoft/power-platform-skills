@@ -55,13 +55,13 @@ const { workspaceBindingError, probeWorkspaceBindingNote, probeWorkspaceBindingE
 const { parseArgs, validateFlags, readAliasedFlag, readJsonArg, emitResult, dataverseRequest, readProvisionedLanguages, readOrgLanguageCode, preflightAuth, dataverseOrigin } = require('./lib/dataverse-auth.js');
 const { openJournal } = require('./lib/build-journal.js');
 const { assertSafeOutputDir, assertPlainFileTarget, writeFileSafe, assertWorkspaceDir } = require('./lib/safe-fs.js');
-const { diffPhases, summarizeDiff } = require('./lib/phase-diff.js');
+const { diffPhases, summarizeDiff } = require('../engine/contract/phase-diff.js');
 const { annotateContentHashes, appSourceFileErrors } = require('./lib/content-hash.js');
 const { baselinePath, confinedReader, writeBaseline, readBaseline } = require('./lib/deployed-baseline.js');
 const { runChangedOnlyApply, resolveLiveIdentity, PROTECTED_CONFIGURATION_FULL } = require('./lib/changed-only-flow.js');
 const applySnapshotStore = require('./lib/apply-snapshot-store.js');
 const { classifyOps, sitemapTargets } = require('../engine/features/app/op-diff.js');
-const { navigationHolds } = require('./lib/app-navigation.js');
+const { navigationHolds } = require('../engine/contract/app-navigation.js');
 // Unattended-mode detection lives in one module so /app-builder and /genpage cannot drift apart
 // on what "unattended" means. Re-exported from here because callers and tests already import it
 // from this file.
@@ -88,7 +88,7 @@ const { isDeclaredChart, compileChartIntent } = require('../engine/features/char
 const { isDeclaredForm, formLayoutKey } = require('./lib/form-layout-reconcile.js');
 const { captionSharingNoteOf } = require('./lib/form-caption-sharing.js');
 const { isDeclaredDashboard, dashboardKey } = require('./lib/dashboard-reconcile.js');
-const { declaredFeatureOn } = require('./lib/declared-features.js');
+const { declaredFeatureOn } = require('../engine/contract/declared-features.js');
 const { isDeclaredWebResource } = require('./lib/web-resource-reconcile.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 // The lease one apply of an app holds for the whole of its work in the workspace (lib/app-operation-lease.js).

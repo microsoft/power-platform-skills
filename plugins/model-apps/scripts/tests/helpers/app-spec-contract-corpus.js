@@ -186,7 +186,7 @@ if (require.main === module) {
   }
   const previous = fs.existsSync(CORPUS) ? readCorpus() : null;
   const { specs, cases } = buildInputs(process.argv[3], previous);
-  const api = { ...require('../../lib/app-spec.js'), ...require('../../lib/spec-lint.js') };
+  const api = { ...require('../../lib/app-spec.js'), ...require('../../../engine/contract/spec-lint.js') };
   const pluginVersion = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.plugin', 'plugin.json'), 'utf8')).version;
   for (const c of cases) c.out = runCase(api, specs[c.spec], c);
   writeCorpus({ pluginVersion, specs, cases });

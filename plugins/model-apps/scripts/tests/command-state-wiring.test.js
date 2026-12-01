@@ -5,7 +5,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { diffPhases, PHASE_SLICES, stableStringify } = require('../lib/phase-diff.js');
+const { diffPhases, PHASE_SLICES, stableStringify } = require('../../engine/contract/phase-diff.js');
 const { classifyChanges } = require('../../engine/build/changed-only/classify.js');
 const { verifySpec } = require('../lib/verify-spec.js');
 const { renderAppSpecDoc } = require('../../engine/features/app/spec-doc.js');

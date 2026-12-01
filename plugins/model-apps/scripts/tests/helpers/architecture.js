@@ -1323,7 +1323,7 @@ function builtinSocketSites(src) {
 
 // The two modules every host loads to validate and lint an App Spec: the smaller their closure, the less a
 // hosted runtime has to carry to run them.
-const CLOSURE_WATCH = ['scripts/lib/app-spec.js', 'scripts/lib/spec-lint.js'];
+const CLOSURE_WATCH = ['scripts/lib/app-spec.js', 'engine/contract/spec-lint.js'];
 
 const SIZE_BUDGET_LINES = 600;
 // A file over the budget may grow by this many lines past its baseline before the ratchet fails. A focused

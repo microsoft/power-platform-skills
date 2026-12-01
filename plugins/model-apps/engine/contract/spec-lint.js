@@ -1,5 +1,5 @@
 'use strict';
-// plugins/model-apps/scripts/lib/spec-lint.js
+// plugins/model-apps/engine/contract/spec-lint.js
 // Pure App Spec guardrail. Returns { ok, errors, warnings }. errors block the plan
 // gate; warnings teach. Bakes in the modeling lessons hit live — notably the
 // relationship schema-name vs lookup-name collision Dataverse rejects.

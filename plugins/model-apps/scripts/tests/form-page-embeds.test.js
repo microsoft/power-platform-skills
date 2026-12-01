@@ -162,7 +162,7 @@ test('the plan adds, keeps, updates in place, and refuses what it does not own',
 });
 
 test('an embed is added as its page row and five empty rows, so the section keeps fitting its grid; a place inside a row span is refused', async () => {
-  const { fitsGrid } = require('../lib/form-occupancy.js');
+  const { fitsGrid } = require('../../engine/contract/form-occupancy.js');
   // One column, `after` the first of two fields: the page's six-row span must not sit on the second field.
   let provision = fakeProvision(formArtifact([general(FIELD_ROWS())]));
   let ctx = ctxFor(provision);
@@ -531,7 +531,7 @@ test('REAL BUNDLE: the embed round-trips through the SDK — the port\'s ids per
       return { result, writes: h.writes.slice(writes).map((w) => w.method) };
     };
     const readRows = async () => (await (await h.freshSdk()).sdk.fetchArtifact('form', FORM)).tabs[0].columns[0].sections[0].rows;
-    const { fitsGrid } = require('../lib/form-occupancy.js');
+    const { fitsGrid } = require('../../engine/contract/form-occupancy.js');
 
     const first = await run([{ ...EMBED, after: 'new_name', inputData: { mode: 'compact' } }]);
     assert.deepStrictEqual(first.writes, ['patch'], 'one form write');

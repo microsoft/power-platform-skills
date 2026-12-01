@@ -794,7 +794,7 @@ test('verify fails CLOSED when the workflow read itself errors', async () => {
 // reports "nothing changed" and `--changed-only` classifies a real edit as a NO-OP and does nothing.
 // business-rules was in exactly that state, which is why these assertions cover both phases.
 
-const { diffPhases } = require('../lib/phase-diff.js');
+const { diffPhases } = require('../../engine/contract/phase-diff.js');
 const { classifyChanges } = require('../../engine/build/changed-only/classify.js');
 
 test('a flow-only edit is a real change, not a no-op', () => {

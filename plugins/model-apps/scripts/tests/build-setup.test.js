@@ -95,7 +95,7 @@ test('build, data and inline verification share setup only within one invocation
     return result;
   } };
   const entity = require('../lib/entity-provision.js');
-  const features = require('../lib/declared-features.js');
+  const features = require('../../engine/contract/declared-features.js');
   watch(features, 'declaredFeatureOn', 'feature predicate');
   const { setTimeout: nativeTimeout } = globalThis;
   t.mock.method(globalThis, 'setTimeout', function (fn, delay, ...args) {

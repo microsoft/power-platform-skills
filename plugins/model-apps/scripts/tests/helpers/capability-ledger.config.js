@@ -13,7 +13,7 @@ const readText = (relPath) => fs.readFileSync(path.join(PLUGIN, ...relPath.split
 // entry points — the validator (app-spec.js) and the linter (spec-lint.js) — and follows every `require('./<file>.js')` they make, and
 // those files make, through engine/contract, because the validator delegates whole sections (schema-feature-contract.js checks
 // `fieldSecurityProfiles`, configuration-artifacts.js the protected configuration): a section only a delegate reads is still a
-// section the validator accepts. Every validator lives in engine/contract (scripts/lib/app-spec.js and scripts/lib/spec-lint.js only
+// section the validator accepts. Every validator lives in engine/contract (scripts/lib/app-spec.js and engine/contract/spec-lint.js only
 // re-export them), so the walk need not leave it. Comments are stripped first, so a key named only in prose does not count.
 // `read(file)` answers a file of engine/contract; a test passes its own to show a key added to the validator, or to a file it
 // delegates to, is noticed. `validatorSources(read)` is the list of files the walk read.
@@ -32,7 +32,7 @@ function validatorSources(read = (file) => readText(`engine/contract/${file}`)) 
   return sources;
 }
 function validatorTopLevelKeys(read) {
-  const keys = new Set(Object.keys(require('../../lib/spec-shape.js').COLLECTIONS));
+  const keys = new Set(Object.keys(require('../../../engine/contract/spec-shape.js').COLLECTIONS));
   for (const source of validatorSources(read).values()) {
     for (const m of source.matchAll(/(?<![\w.$-])spec\.([A-Za-z_]\w*)/g)) keys.add(m[1]);
     for (const m of source.matchAll(/hasOwnProperty\.call\(spec,\s*'(\w+)'\)/g)) keys.add(m[1]);

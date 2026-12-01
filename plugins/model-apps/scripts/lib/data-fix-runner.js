@@ -38,7 +38,7 @@ const { createPrivateFile } = require('./private-folder.js');
 const { withAppBuildLease, applyWorkspaceOf } = require('./app-operation-lease.js');
 const { acquireLease, releaseLease } = require('./apply-snapshot-store.js');
 const { sha256 } = require('../../engine/support/hash.js');
-const { GUID_RE, readOnlyHttpClient, isNonEmptyString, findingOf } = require('./readonly-operations.js');
+const { GUID_RE, readOnlyHttpClient, isNonEmptyString, findingOf } = require('../../engine/support/readonly-operations.js');
 
 const MAX_ROWS = 50000;
 const OPERATIONS_DIR = '.data-fix';

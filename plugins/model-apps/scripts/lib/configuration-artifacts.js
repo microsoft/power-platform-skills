@@ -938,7 +938,7 @@ const duplicateRulePlan = {
 //   { "IsDuplicateDetectionEnabled": { "Value": true, "CanBeChanged": true, ... } }
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/entitymetadata
 async function tableDetectionEnabled(sdk, table) {
-  const { odataLit } = require('./odata.js');
+  const { odataLit } = require('../../engine/contract/odata.js');
   const answer = await sdk.dataverse.get(`/EntityDefinitions(LogicalName='${odataLit(table)}')?$select=IsDuplicateDetectionEnabled`);
   const flag = answer && answer.body && answer.body.IsDuplicateDetectionEnabled;
   if (!flag || typeof flag.Value !== 'boolean') {
@@ -952,7 +952,7 @@ async function tableDetectionEnabled(sdk, table) {
 // Published rules on a table right now (statecode 1 = Active, which is how a published rule reads).
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/duplicaterule#statecode-choicesoptions
 async function publishedRuleIds(sdk, table) {
-  const { odataLit } = require('./odata.js');
+  const { odataLit } = require('../../engine/contract/odata.js');
   const filter = encodeURIComponent(`baseentityname eq '${odataLit(table)}' and statecode eq 1`);
   const answer = await sdk.dataverse.get(`/duplicaterules?$select=duplicateruleid&$filter=${filter}`);
   const rows = answer && answer.body && Array.isArray(answer.body.value) ? answer.body.value : null;

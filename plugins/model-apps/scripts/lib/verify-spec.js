@@ -6,9 +6,9 @@
 // (neither a pass nor a failure), `unverified: ["<kind>:<name> (<reason>)"]`. A passing check may also carry a `note` that
 // qualifies what it proves (a same-named declared view present only as a distinct row, not attributed to its key: #845).
 
-const { odataLit } = require('./odata.js');
+const { odataLit } = require('../../engine/contract/odata.js');
 const { distinctRows, hasMoreOf } = require('../../engine/support/query-completeness.js');
-const { matchContainer, isEngineOwnedSection, isEngineHostSection, claimedByAuthoredName } = require('./form-container-match.js');
+const { matchContainer, isEngineOwnedSection, isEngineHostSection, claimedByAuthoredName } = require('../../engine/contract/form-container-match.js');
 const { authoredSectionNames, authoredTabNames } = require('./app-spec.js');
 const { sitemapEntityTables } = require('./app-spec.js');
 // XML_TAG / XML_ATTR are the one tag and attribute grammar for FormXML and SiteMap XML; they live with
@@ -32,8 +32,8 @@ const { extractNavTargets, strayPageRefs, describePageRefLocations } = require('
 const { AI_APP_SETTING, resolveAiFlags, specOptsIntoAi, featureWantValue, sameSettingValue, proofBudget } = require('../../engine/contract/ai-app-settings.js');
 const { resolveAppModuleId, proveAppOverride } = require('./ai-app-settings.js');
 const { declaredPrivileges, compareRolePrivileges } = require('../../engine/features/security/role-privileges.js');
-const { resolveSurfaces } = require('./surface-resolver.js');
-const { selectSummaryTables } = require('./ai-candidates.js');
+const { resolveSurfaces } = require('../../engine/contract/surface-resolver.js');
+const { selectSummaryTables } = require('../../engine/contract/ai-candidates.js');
 const { isVisualizationUnsupported } = require('./visualization-support.js');
 const { resolveLanguageCode } = require('./language-code.js');
 const { mapLimit } = require('../../engine/support/map-limit.js');
@@ -41,19 +41,19 @@ const { settleCaption } = require('./translation-labels.js');
 const { sectionGridWidth, mergeFieldOptions, fieldOptionsMap, normalizeFieldEntry, compileFormIntent, isNonFieldControl, formFieldLogicals, declaredSectionByField } = require('../../engine/features/forms/artifact-intent.js');
 // The fields an explicit layout prunes, as the destructive gate and the build's prune pass both name them.
 const { formRemovals } = require('../../engine/features/app/op-diff.js');
-const { rowOccupancy } = require('./form-occupancy.js');
-const { wantsTimeline, timelineVerifyProblem, FULL_BUILD, TIMELINE_CLASS_ID } = require('./form-timeline.js');
+const { rowOccupancy } = require('../../engine/contract/form-occupancy.js');
+const { wantsTimeline, timelineVerifyProblem, FULL_BUILD, TIMELINE_CLASS_ID } = require('../../engine/contract/form-timeline.js');
 const { isDeclaredForm, formLayoutKey, verifyDeclaredForm } = require('./form-layout-reconcile.js');
 const { isDeclaredDashboard, dashboardKey, committedDeclaration } = require('./dashboard-reconcile.js');
 const { verifyDeclaredDashboard } = require('./declared-dashboard-io.js');
 const { verifyDeclaredRule, declaredRulesByKey } = require('./declared-rule-io.js');
 const { verifyDeclaredBpf, declaredBpfsByKey } = require('./declared-bpf-io.js');
-const { declaredFeatureOn } = require('./declared-features.js');
+const { declaredFeatureOn } = require('../../engine/contract/declared-features.js');
 const { isDeclaredChart, declaredChartKey } = require('../../engine/features/charts/reconcile.js');
 const { chartContentChecks } = require('../../engine/features/charts/verify.js');
 const { childRelationshipsFor } = require('./app-spec.js');
-const { placementOf, resolvePlacement, columnSequence, neighbourOf, tokenLabel, findGridSection, AUTO_TAB_NAME } = require('./form-subgrid-placement.js');
-const { formOrderSpecOf, isDeclaredFormOn, isMainForm, selectDefaultForm, plannedMainFormSequence, displayConditionsOrder, compareServedOrder } = require('./form-order.js');
+const { placementOf, resolvePlacement, columnSequence, neighbourOf, tokenLabel, findGridSection, AUTO_TAB_NAME } = require('../../engine/contract/form-subgrid-placement.js');
+const { formOrderSpecOf, isDeclaredFormOn, isMainForm, selectDefaultForm, plannedMainFormSequence, displayConditionsOrder, compareServedOrder } = require('../../engine/contract/form-order.js');
 const { hasLabelUses, resolveViewFilterLabels, memoizeChoiceReader, describeProblem } = require('../../engine/features/views/filter-labels.js');
 const { hostsCustomControl } = require('../../engine/features/dashboards/tiles.js');
 const { formEmbedsOfPage } = require('../../engine/contract/form-page-embeds.js');

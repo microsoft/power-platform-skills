@@ -2105,7 +2105,7 @@ function boundedWait(work, ms) {
 async function defaultViewsOf(sdk, tables, warnings) {
   const wanted = dataSourcesOf(tables) || [];
   if (!wanted.length) return [];
-  const { odataLit } = require('./odata.js');
+  const { odataLit } = require('../../engine/contract/odata.js');
   const views = [];
   for (const table of [...new Set(wanted)]) {
     const rows = await sdk.queryRecords('savedquery', {
@@ -2175,7 +2175,7 @@ async function readAppUniqueName(sdk, id) {
 async function appDetails(sdk, named, savedOnly) {
   const known = new Map();
   try {
-    const { odataLit } = require('./odata.js');
+    const { odataLit } = require('../../engine/contract/odata.js');
     const { collectionRows } = require('./app-components.js');
     const filter = named.map((unique) => `uniquename eq '${odataLit(unique)}'`).join(' or ');
     const rows = await collectionRows(sdk.dataverse, `/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename&$filter=${filter}`, 'the apps that name the page');

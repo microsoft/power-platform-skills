@@ -19,7 +19,7 @@ const assert = require('node:assert');
 
 const { validateAppSpec } = require('../lib/app-spec.js');
 const { appDef } = require('../lib/sdk-build.js');
-const { navigationVerdict } = require('../lib/app-navigation.js');
+const { navigationVerdict } = require('../../engine/contract/app-navigation.js');
 
 const base = () => ({
   solution: { uniqueName: 'ZZTest', publisherPrefix: 'zzt' },

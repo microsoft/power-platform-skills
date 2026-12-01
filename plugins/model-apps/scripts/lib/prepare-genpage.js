@@ -22,7 +22,7 @@ const { genpageError, contentFieldsOf, contentFingerprint, isPlainJson } = requi
 const { pageStructure } = require('./page-structure.js');
 const { PAGE_NESTING_TOO_DEEP, PAGE_NESTING_MESSAGE, isStackOverflow } = require('../../engine/support/page-nesting.js');
 const { resolveTypescriptProvider } = require('../../engine/features/pages/typescript-provider.js');
-const { stableStringify } = require('./phase-diff.js');
+const { stableStringify } = require('../../engine/contract/phase-diff.js');
 
 // The version of the preparation's answer: a later definition of any hash below changes it, so a stored answer is never compared with one made differently.
 const PREPARE_VERSION = 'genpage-prepare/1';
