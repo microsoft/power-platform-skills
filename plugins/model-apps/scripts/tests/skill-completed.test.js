@@ -99,7 +99,7 @@ test('sanitizeEventInfo drops values outside each enum, non-booleans, unknown ph
   assert.deepEqual(sc.sanitizeEventInfo({ steps: ['views'] }), { schemaVersion: 1 });
 });
 
-test('every engine phase the build can report is an allowed step key (pinned to lib/stages.js)', () => {
+test('every engine phase the build can report is an allowed step key (pinned to engine/support/stages.js)', () => {
   for (const phase of [...PHASES, 'preflight']) assert.ok(sc.PHASES.has(phase), `${phase} is missing from the telemetry schema`);
 });
 

@@ -21,7 +21,7 @@ const dataSpec = () => org.spec({
 });
 
 // Protected configuration (`configurationIdentity: "stable-v1"`) beside the table: an environment variable whose value comes from
-// the per-environment settings file. The data stage runs the configuration phase (lib/stages.js), so the stage creates the
+// the per-environment settings file. The data stage runs the configuration phase (engine/support/stages.js), so the stage creates the
 // variable's definition and its value; it builds no theme, page or app, though the spec declares an app theme (the theme is
 // applied only with the app-shell phase, lib/sdk-build.js declaresTheme).
 const protectedDataSpec = () => ({ ...dataSpec(), app: { ...dataSpec().app, theme: require('../build/scenarios.js').specs.THEME },
