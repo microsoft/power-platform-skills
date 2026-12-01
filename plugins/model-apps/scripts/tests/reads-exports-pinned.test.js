@@ -1,4 +1,4 @@
-'use strict'; // @test area=cli layer=integration kind=golden
+'use strict'; // @test area=cli layer=entry kind=golden
 // The functions the read scripts export (to other modules, tests and the evaluation helpers) answer as they did before the scripts'
 // logic moved into the engine: the same value, or the same class, code, status and message thrown, and the same requests — for the
 // inputs their callers pass and the odd ones a caller could (helpers/reads-export-vectors.js). The golden was recorded from the
