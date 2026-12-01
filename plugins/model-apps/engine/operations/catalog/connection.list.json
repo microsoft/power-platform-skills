@@ -1,0 +1,17 @@
+{
+  "id": "connection.list",
+  "order": 200,
+  "module": "connection-list.js",
+  "policyOnly": false,
+  "variants": [],
+  "local": {
+    "connection.list": "on"
+  },
+  "hosting": {
+    "connection.list": "on"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {}
+  }
+}

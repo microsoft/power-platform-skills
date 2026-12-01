@@ -718,9 +718,9 @@ const ENGINE_GRAPH_RULES = Object.freeze({
     why: 'generative page source analysis and the module that evaluates the compiler script: pure helpers over support, used where pages are a feature',
   },
   compat: {
-    requires: ['compat'],
+    requires: ['compat', 'context'],
     requiredBy: [],
-    why: 'the older SDK surface built over the one the host hands in: it requires nothing, and only the engine root composes it',
+    why: 'the older SDK surface built over the one the host hands in: it requires only the request scope (context/request-scope.js, a leaf), so each copy of a request\'s options keeps the scope a spread drops, and only the engine root composes it',
   },
   profiles: {
     requires: ['profiles'],

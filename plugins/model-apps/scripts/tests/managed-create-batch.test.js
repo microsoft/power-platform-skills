@@ -37,7 +37,9 @@ async function harness({ respond, drive } = {}) {
   const client = createAzHttpClient(ENV, { getToken: () => 'TOK', request, sleep: async () => {}, workflowEffectGate: gate });
   const set = { store, entries: attempts.map(({ token: t, epoch }) => ({ token: t, epoch })), classify: driver(token, drive), batch: { apiBase: API9, solution: SOL } };
   const post = (text, headers = CT, url = BATCH_URL) => client.postRaw(url, text, { headers });
-  return { dir, store, ctx, attempts, token, sent, set, post, before: attemptOn(dir) };
+  // The same send through a checked run's view (managed-create-context.js run hands it): the set is the view's.
+  const via = (view) => (text, headers = CT, url = BATCH_URL) => view(client).postRaw(url, text, { headers });
+  return { dir, store, ctx, attempts, token, sent, set, post, via, before: attemptOn(dir) };
 }
 
 const outcomes = (facts) => facts.filter((f) => f.type === 'row').map((f) => [f.contentId, f.id, f.outcome, f.status]);
@@ -379,19 +381,19 @@ test('an answer is read per constituent: anything but a complete success is unkn
 
 test('a checked run keeps the children\'s acknowledgements and never receipts the API\'s PATCH as a created root', async () => {
   const h = await harness();
-  const out = await h.ctx.run({ attempts: h.attempts, classify: h.set.classify, batch: h.set.batch, acceptResult: () => true }, () => h.post(changeset([rootOp(), reqOp(), respOp()])));
+  const out = await h.ctx.run({ attempts: h.attempts, classify: h.set.classify, batch: h.set.batch, acceptResult: () => true }, (view) => h.via(view)(changeset([rootOp(), reqOp(), respOp()])));
   assert.equal(out.checked, true);
   assert.deepEqual(h.ctx.facts(h.token).map((f) => [f.id, f.mode, f.outcome]), [[API, 'update', 'acknowledged'], [NEW_REQ, 'create', 'acknowledged'], [NEW_RESP, 'create', 'acknowledged']]);
   assert.ok(!attemptOn(h.dir).acknowledgedRoot, 'an edit of a bound API is no root create');
   const failed = await harness({ respond: () => answer(412, [failedPart(2)]) });
-  const bad = await failed.ctx.run({ attempts: failed.attempts, classify: failed.set.classify, batch: failed.set.batch, acceptResult: () => true }, () => swallow(failed.post(changeset([rootOp(), reqOp(), respOp()]))));
+  const bad = await failed.ctx.run({ attempts: failed.attempts, classify: failed.set.classify, batch: failed.set.batch, acceptResult: () => true }, (view) => swallow(failed.via(view)(changeset([rootOp(), reqOp(), respOp()]))));
   assert.equal(bad.checked, false);
   assert.ok(failed.ctx.facts(failed.token).every((f) => f.outcome === 'unknown'));
   assert.ok(!attemptOn(failed.dir).acknowledgedRoot);
   // A child answered without its own key in its body, though its Location names it: nothing is acknowledged, and the
   // exact fresh read that follows cannot turn the answer into a child-create receipt or created ownership.
   const keyless = await harness({ respond: () => answer(200, [rootPart(1), reqPart(2, { customapirequestparameterid: undefined }, [...PART_HEADERS, `Location: ${API9}/customapirequestparameters(${NEW_REQ})`]), respPart(3)]) });
-  const run = await keyless.ctx.run({ attempts: keyless.attempts, classify: keyless.set.classify, batch: keyless.set.batch, acceptResult: () => true }, () => keyless.post(changeset([rootOp(), reqOp(), respOp()])));
+  const run = await keyless.ctx.run({ attempts: keyless.attempts, classify: keyless.set.classify, batch: keyless.set.batch, acceptResult: () => true }, (view) => keyless.via(view)(changeset([rootOp(), reqOp(), respOp()])));
   assert.equal(run.checked, false);
   assert.deepEqual(keyless.ctx.facts(keyless.token).map((f) => f.outcome), ['unknown', 'unknown', 'unknown']);
   const receipts = [];

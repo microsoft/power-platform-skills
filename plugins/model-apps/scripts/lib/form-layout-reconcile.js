@@ -73,7 +73,7 @@ const {
 const { runManagedFeature, publishManagedScope } = require('./managed-feature-contract.js');
 const { rootCreateAcknowledged, COMPLETION_BASE_BYTES, COMPLETION_MAX_BYTES } = require('./managed-bindings.js');
 const { readSystemFormPublication, readSystemFormRootPresence, systemFormLayerSha256 } = require('../../engine/managed/systemform-published.js');
-const { tablesPublishXml } = require('./table-publish.js');
+const { tablesPublishXml } = require('../../engine/managed/table-publish.js');
 const { postPublishXml } = require('../../engine/codec/publish-xml.js');
 const { utf8ByteLength } = require('../../engine/support/utf8.js');
 const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
@@ -2106,7 +2106,7 @@ async function publishDeclaredFormTable({ store, barrier, sdk, table, keys = [],
       // Every committed group on the table, of any family, is read by its own family's shared reader
       // (managed-layer-readers.js LAYER_READERS, the default); this helper supplies none and replaces none.
       store, barrier, scope, groups, client: sdk && sdk.dataverse, path: `declared forms of ${t}`, settle,
-      publish: () => publishTableOnce(sdk && sdk.dataverse, t),
+      publish: (facet, view) => publishTableOnce(view ? view(sdk.dataverse) : sdk && sdk.dataverse, t),
     });
   } catch (err) {
     const code = (err && err.code) || 'managed-not-settled';

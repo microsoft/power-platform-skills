@@ -233,6 +233,35 @@ test('a publish answered 204 with no effect: it may have been applied, the app i
   assert.equal(recorded(env), null);
 });
 
+// The build may settle a recorded dashboard over a SOLUTION-BOUND SDK (build-writer/call-inputs.js: `opts.provisionSdk || sdk`). That SDK
+// copies each write's options to add the solution header (engine/compat/sdk-v1-over-v2.js), and the publish's permit rides on those
+// options as the request's scope: a copy that drops it sends the publish as ordinary traffic, and the publish's own hold withholds it.
+test('a recorded publish settled over a solution-bound SDK: the same requests as before its permit rode on the request, the header kept, and confirmed', async () => {
+  const env = environment();
+  const fault = env.add('POST', isDashboardPublish, noEffect);
+  await env.build();
+  fault.lift();
+  const [id] = dashboardId(env.org);
+  assert.deepEqual([recorded(env).state, recorded(env).pub, recorded(env).mem], ['created', 'may-have-been-applied', 'done']);
+  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+  const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+  const wire = [];
+  const transport = async (req) => {
+    const where = decodeURIComponent(new URL(req.url).pathname).replace(/^\/api\/data\/v9\.\d/, '');
+    wire.push(`${req.method} ${where.replace(/\(.*$/, '(…)')}${req.method === 'POST' ? ` [${req.headers['MSCRM.SolutionUniqueName'] || 'no solution'}]` : ''}`);
+    return env.org.request(req);
+  };
+  const barrier = createPublicationBarrier();
+  const client = createAzHttpClient(env.org.origin, { getToken: () => 'bound-sdk-token-0123456789', request: barrier.gateRequest(transport), sleep: async () => {} });
+  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(makeTempDir('dash-bound-sdk-')), instanceUrl: env.org.origin, httpClient: client, solutionUniqueName: SOLUTION, languageCode: 1033 });
+  const pub = openPlainDashboardPublication({ workspaceDir: env.harness.workspaceDir, environment: env.org.origin, appUniqueName: APP, solutionUniqueName: SOLUTION, barrier, dataverse: sdk.dataverse, buildLease: {}, leaseOk: () => true, settle: NO_WAIT.publicationSettle, warn() {}, members: async (ids) => new Set(ids), add: async () => { throw new Error('a recorded member is not added again'); } });
+  await pub.recover([declared()]);
+  assert.deepEqual(pub.outcomeFor(declared()), { use: id }, 'confirmed, not withheld');
+  assert.deepEqual(wire, ['GET /systemforms(…)', 'GET /systemforms(…)', `POST /PublishXml [${SOLUTION}]`, 'GET /systemforms(…)', 'GET /systemforms(…)']);
+  assert.equal(recorded(env), null, 'the record entry is retired');
+});
+
 test('a publish with no effect, then the entry held for the maker (its declaration changed): the build stops before the app, and nothing is sent for the dashboard', async () => {
   const env = environment();
   const fault = env.add('POST', isDashboardPublish, noEffect);

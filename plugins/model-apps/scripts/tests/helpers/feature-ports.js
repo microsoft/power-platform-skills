@@ -222,7 +222,7 @@ function buildPublicationQueues() {
  *   halt(warn)             the settle of a halted build over what is still owed (settleOwedPublishes)
  */
 function buildPublishPaths({ sdk, client, publish, barrier = null, recordBinding }) {
-  const { preAppTables, publishTablesXml } = require('../../lib/table-publish.js');
+  const { preAppTables, publishTablesXml } = require('../../../engine/managed/table-publish.js');
   const { settleOwedPublishes } = require('../../lib/sdk-build.js');
   const { createFeatureSettlement } = require('../../../engine/contract/declared-reconcile.js');
   const { describeWithheldApp } = require('../../lib/publication-barrier.js');

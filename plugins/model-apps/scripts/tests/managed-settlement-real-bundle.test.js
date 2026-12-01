@@ -13,7 +13,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createManagedWire, sdkOver, clientOver, ORIGIN, UnsupportedByDouble } = require('./helpers/managed-wire.js');
 const { openManagedContext, openManagedBindings, CODES } = require('../lib/managed-bindings.js');
 const { runManagedFeature, withWorkflowEffect, publishManagedScope } = require('../lib/managed-feature-contract.js');
-const { createWorkflowEffectGate, requestBodySha256, MISMATCH, currentWorkflowEffect } = require('../lib/workflow-effect-context.js');
+const { createWorkflowEffectGate, requestBodySha256, MISMATCH } = require('../lib/workflow-effect-context.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { readSystemFormPublication, systemFormLayerSha256 } = require('../../engine/managed/systemform-published.js');
 const { BuildHalt } = require('../lib/entity-provision.js');
@@ -779,7 +779,7 @@ test('discovery, then recovery of a pending attempt, then commit, then exactly o
   const out = await publishManagedScope({
     store: ctx.store, barrier, scope: ACCOUNT, groups: [{ family: 'form', key: 'account/main' }],
     client: sdk.dataverse,
-    publish: async () => { await sdk.fetchArtifact('form', MAIN); await sdk.publishArtifact('form', MAIN); },
+    publish: async (_facet, view) => { await view(sdk).fetchArtifact('form', MAIN); await view(sdk).publishArtifact('form', MAIN); },
   });
   assert.equal(out.sent, true);
   assert.equal(wire.publishes('account').length, 1);
@@ -815,11 +815,11 @@ test('inside an effect context, reads pass and spend nothing; the one matching s
   store.markSending(token, expected(FLOW, 'bpf-v1'));
   const effect = { attemptToken: token, baseGeneration: null, family: 'bpf', key: 'account-flow', rowId: FLOW, effect: 'state', request: { method: 'PATCH', shape: 'workflow-patch' }, desiredState: 'Active' };
   wire.script((e) => e.method === 'PATCH', { statusCode: 503, body: { error: { code: '0x80040216', message: 'unavailable' } } });
-  const recorded = await withWorkflowEffect({ store, effect }, async (r) => {
-    assert.equal(currentWorkflowEffect().token, r.token);
-    for (let i = 0; i < 3; i += 1) assert.equal((await sdk.dataverse.get(`/workflows(${FLOW})?$select=statecode,statuscode`)).status, 200);
+  const recorded = await withWorkflowEffect({ store, effect }, async (r, _c, view) => {
+    assert.equal(store.readGroup('bpf', 'account-flow').effects[0].token, r.token, 'the write runs under the persisted record');
+    for (let i = 0; i < 3; i += 1) assert.equal((await view(sdk).dataverse.get(`/workflows(${FLOW})?$select=statecode,statuscode`)).status, 200);
     assert.equal(store.readGroup('bpf', 'account-flow').effects[0].state, 'definitely-unsent', 'reads do not consume the effect');
-    await errOf(sdk.updateRecord('workflow', FLOW, { statecode: 1, statuscode: 2 }));
+    await errOf(view(sdk).updateRecord('workflow', FLOW, { statecode: 1, statuscode: 2 }));
     return r;
   });
   assert.equal(sends(wire, (e) => e.method === 'PATCH'), 1, 'sent once, not retried');
@@ -845,7 +845,7 @@ test('a row with an uncertain effect is readable and not writable outside a cont
   const body = ruleBody(RULE_A, 'Hide');
   const effect = { attemptToken: token, baseGeneration: null, family: 'rule', key: 'account/hide', rowId: RULE_A, effect: 'create', request: { method: 'POST', shape: 'rule-create' }, desiredSha256: requestBodySha256(body) };
   wire.script((e) => /CreateProcess/.test(e.path), { error: 'socket hang up', code: 'ECONNRESET' });
-  const rec0 = await withWorkflowEffect({ store, effect }, async (r) => { await errOf(client.post(actionUrl('Create'), body)); return r; });
+  const rec0 = await withWorkflowEffect({ store, effect }, async (r, _c, view) => { await errOf(view(client).post(actionUrl('Create'), body)); return r; });
   assert.equal(store.readGroup('rule', 'account/hide').effects[0].state, 'unconfirmed');
   const before = wire.log.length;
   assert.equal((await client.get(`${API}/workflows(${RULE_A})?$select=name`)).status, 200, 'observation is allowed');
@@ -867,20 +867,21 @@ test('inside a context a write to another row, by another method or version, or 
   const body = ruleBody(RULE_A, 'Hide v2');
   const effect = { attemptToken: token, baseGeneration: null, family: 'rule', key: 'account/hide', rowId: RULE_A, effect: 'body', request: { method: 'POST', shape: 'rule-update' }, desiredSha256: requestBodySha256(body), expectedVersion: 'W/"7"' };
   const before = wire.log.length;
-  await withWorkflowEffect({ store, effect }, async () => {
+  await withWorkflowEffect({ store, effect }, async (_r, _c, view) => {
+    const c = view(client);
     const refusals = [
-      client.post(actionUrl('Update'), ruleBody(RULE_B, 'Hide v2'), { headers: { 'If-Match': 'W/"7"' } }),
-      client.post(actionUrl('Update'), body, { headers: { 'If-Match': 'W/"6"' } }),
-      client.post(actionUrl('Update'), body),
-      client.post(actionUrl('Create'), body, { headers: { 'If-Match': 'W/"7"' } }),
-      client.patch(`${API}/workflows(${RULE_A})`, { name: 'Hide v2' }, { headers: { 'If-Match': 'W/"7"' } }),
-      client.post(`${API}/AddSolutionComponent`, { ComponentId: RULE_A }),
+      c.post(actionUrl('Update'), ruleBody(RULE_B, 'Hide v2'), { headers: { 'If-Match': 'W/"7"' } }),
+      c.post(actionUrl('Update'), body, { headers: { 'If-Match': 'W/"6"' } }),
+      c.post(actionUrl('Update'), body),
+      c.post(actionUrl('Create'), body, { headers: { 'If-Match': 'W/"7"' } }),
+      c.patch(`${API}/workflows(${RULE_A})`, { name: 'Hide v2' }, { headers: { 'If-Match': 'W/"7"' } }),
+      c.post(`${API}/AddSolutionComponent`, { ComponentId: RULE_A }),
     ];
     for (const r of refusals) assert.equal((await errOf(r)).code, MISMATCH);
     assert.equal(wire.log.length, before, 'nothing was sent');
     assert.equal(store.readGroup('rule', 'account/hide').effects[0].state, 'definitely-unsent');
-    assert.equal((await client.post(actionUrl('Update'), body, { headers: { 'If-Match': 'W/"7"' } })).status, 200);
-    assert.equal((await errOf(client.post(actionUrl('Update'), body, { headers: { 'If-Match': 'W/"7"' } }))).code, MISMATCH, 'the effect is sent once');
+    assert.equal((await c.post(actionUrl('Update'), body, { headers: { 'If-Match': 'W/"7"' } })).status, 200);
+    assert.equal((await errOf(c.post(actionUrl('Update'), body, { headers: { 'If-Match': 'W/"7"' } }))).code, MISMATCH, 'the effect is sent once');
   });
   assert.equal(sends(wire, (e) => /UpdateProcess/.test(e.path)), 1);
   assert.equal(store.readGroup('rule', 'account/hide').effects[0].state, 'dispatching', 'a 2xx is not a proof: a fresh read confirms it');
@@ -894,7 +895,7 @@ test('a conditional write refused 412 did not start: its effect may be sent agai
   const body = ruleBody(RULE_A, 'Hide v2');
   const effect = { attemptToken: token, baseGeneration: null, family: 'rule', key: 'account/hide', rowId: RULE_A, effect: 'body', request: { method: 'POST', shape: 'rule-update' }, desiredSha256: requestBodySha256(body), expectedVersion: 'W/"7"' };
   wire.script((e) => /UpdateProcess/.test(e.path), { statusCode: 412, body: { error: { code: '0x80060882', message: 'The version of the existing record does not match' } }, unapplied: true });
-  const rec0 = await withWorkflowEffect({ store, effect }, async (r) => { await client.post(actionUrl('Update'), body, { headers: { 'If-Match': 'W/"7"' } }); return r; });
+  const rec0 = await withWorkflowEffect({ store, effect }, async (r, _c, view) => { await view(client).post(actionUrl('Update'), body, { headers: { 'If-Match': 'W/"7"' } }); return r; });
   assert.equal(store.readGroup('rule', 'account/hide').effects[0].state, 'definitely-unsent');
   const { runWithWorkflowEffect } = require('../lib/workflow-effect-context.js');
   await runWithWorkflowEffect(rec0, () => client.post(actionUrl('Update'), body, { headers: { 'If-Match': 'W/"7"' } }));
@@ -914,11 +915,12 @@ test('two managed rules and a legacy rule on one action URL: no cross-row send, 
       const effA = { attemptToken: ta, baseGeneration: null, family: 'rule', key: 'account/hide', rowId: RULE_A, effect: 'create', request: { method: 'POST', shape: 'rule-create' }, desiredSha256: requestBodySha256(a) };
       const effB = { attemptToken: tb, baseGeneration: null, family: 'rule', key: 'contact/lock', rowId: RULE_B, effect: 'create', request: { method: 'POST', shape: 'rule-create' }, desiredSha256: requestBodySha256(b) };
       wire.script((e) => /CreateProcess/.test(e.path) && e.body.Entity.workflowid === RULE_A, { statusCode: 503, body: { error: { code: '0x80040216' } } });
-      await withWorkflowEffect({ store, effect: effA }, async () => {
-        assert.equal((await errOf(client.post(actionUrl('Create'), b))).code, MISMATCH, 'B\'s body under A\'s effect');
-        await client.post(actionUrl('Create'), a);
+      await withWorkflowEffect({ store, effect: effA }, async (_r, _c, view) => {
+        const c = view(client);
+        assert.equal((await errOf(c.post(actionUrl('Create'), b))).code, MISMATCH, 'B\'s body under A\'s effect');
+        await c.post(actionUrl('Create'), a);
       });
-      await withWorkflowEffect({ store, effect: effB }, () => client.post(actionUrl('Create'), b));
+      await withWorkflowEffect({ store, effect: effB }, (_r, _c, view) => view(client).post(actionUrl('Create'), b));
       assert.equal(sends(wire, (e) => /CreateProcess/.test(e.path) && e.body.Entity.workflowid === RULE_A), 1, 'the uncertain create is not re-sent');
       assert.equal(sends(wire, (e) => /CreateProcess/.test(e.path) && e.body.Entity.workflowid === RULE_B), 1);
       const states = Object.fromEntries(store.snapshot().envelope.workflowEffects.map((e) => [e.rowId, e.state]));
@@ -948,11 +950,12 @@ test('a $batch inside a context is one write when it holds exactly one matching 
   const state = { statecode: 1, statuscode: 2 };
   const effect = { attemptToken: token, baseGeneration: null, family: 'bpf', key: 'account-flow', rowId: FLOW, effect: 'state', request: { method: 'PATCH', shape: 'workflow-patch' }, desiredState: 'Active', expectedVersion: 'W/"3"' };
   const before = wire.log.length;
-  await withWorkflowEffect({ store, effect }, async () => {
-    assert.equal((await errOf(client.post(`${API}/$batch`, batch(part('PATCH', `${API}/workflows(${FLOW})`, state, 'W/"3"'), part('PATCH', `${API}/workflows(${RULE_A})`, state, 'W/"3"')), opts))).code, MISMATCH);
-    assert.equal((await errOf(client.post(`${API}/$batch`, batch(part('PATCH', `${API}/workflows(${FLOW})`, state, 'W/"3"'), part('POST', `${API}/AddSolutionComponent`, { ComponentId: FLOW })), opts))).code, MISMATCH);
+  await withWorkflowEffect({ store, effect }, async (_r, _c, view) => {
+    const c = view(client);
+    assert.equal((await errOf(c.post(`${API}/$batch`, batch(part('PATCH', `${API}/workflows(${FLOW})`, state, 'W/"3"'), part('PATCH', `${API}/workflows(${RULE_A})`, state, 'W/"3"')), opts))).code, MISMATCH);
+    assert.equal((await errOf(c.post(`${API}/$batch`, batch(part('PATCH', `${API}/workflows(${FLOW})`, state, 'W/"3"'), part('POST', `${API}/AddSolutionComponent`, { ComponentId: FLOW })), opts))).code, MISMATCH);
     assert.equal(wire.log.length, before);
-    assert.equal((await client.post(`${API}/$batch`, batch(part('GET', `${API}/workflows(${FLOW})`), part('PATCH', `${API}/workflows(${FLOW})`, state, 'W/"3"')), opts)).status, 204);
+    assert.equal((await c.post(`${API}/$batch`, batch(part('GET', `${API}/workflows(${FLOW})`), part('PATCH', `${API}/workflows(${FLOW})`, state, 'W/"3"')), opts)).status, 204);
   });
   assert.equal(wire.log.length, before + 1);
   assert.equal(store.readGroup('bpf', 'account-flow').effects[0].state, 'dispatching');
@@ -1015,11 +1018,12 @@ test('a $batch the gate cannot read whole is refused unsent inside a context; a 
     'a change set with trailing content': `--batch_1\r\nContent-Type: multipart/mixed; boundary=cs_1\r\n\r\n--cs_1\r\nContent-Type: application/http\r\n\r\nGET ${API}/workflows(${FLOW}) HTTP/1.1\r\n\r\n--cs_1--\r\n${patch.slice('--batch_1\r\n'.length)}--batch_1--\r\n`,
   };
   const before = wire.log.length;
-  await withWorkflowEffect({ store, effect }, async () => {
-    for (const [name, body] of Object.entries(envelopes)) assert.equal((await errOf(client.post(`${API}/$batch`, body, opts))).code, MISMATCH, name);
+  await withWorkflowEffect({ store, effect }, async (_r, _c, view) => {
+    const c = view(client);
+    for (const [name, body] of Object.entries(envelopes)) assert.equal((await errOf(c.post(`${API}/$batch`, body, opts))).code, MISMATCH, name);
     assert.equal(wire.log.length, before, 'nothing was sent');
     assert.equal(store.readGroup('bpf', 'account-flow').effects[0].state, 'definitely-unsent');
-    assert.equal((await client.post(`${API}/$batch`, `${get}${get}--batch_1--\r\n`, opts)).status, 204, 'a whole batch of reads');
+    assert.equal((await c.post(`${API}/$batch`, `${get}${get}--batch_1--\r\n`, opts)).status, 204, 'a whole batch of reads');
   });
   assert.equal(wire.log.length, before + 1);
   assert.equal(store.readGroup('bpf', 'account-flow').effects[0].state, 'definitely-unsent', 'reads spend nothing');

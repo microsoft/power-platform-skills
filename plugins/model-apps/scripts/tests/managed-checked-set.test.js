@@ -2,7 +2,7 @@
 // One checked-set implementation (lib/managed-create-context.js runChecked): a managed create context's bookkeeping of a
 // set — the stopped check, the entries it hands the set, acceptResult, the root receipts, the partial-root candidates and
 // the facts it keeps — is written once, and the executor that opens the set is its argument. Today's `ctx.run` is that
-// implementation over today's executor (runWithManagedCreateSet); the engine hands its own (the run's runManagedCreateSet,
+// implementation over today's executor (withManagedCreateSetView; runWithManagedCreateSet on the ambient side); the engine hands its own (the run's runManagedCreateSet,
 // over a view). Each scenario runs three ways — today's `ctx.run`, runChecked over today's executor, runChecked over the
 // engine's real set in its strict realm (helpers/gate-pairs.js) — and must answer, keep and receipt exactly the same,
 // while the engine run never reaches today's executor.
@@ -19,12 +19,14 @@ const MCT = require('../lib/managed-create-transport.js');
 // Today's executor is trapped before the context module is loaded (it keeps the function it was loaded with): every call
 // of it is counted, so an engine run that reached it is seen.
 assert.equal(require.cache[require.resolve('../lib/managed-create-context.js')], undefined, 'the context module is loaded after the trap');
-const realSet = MCT.runWithManagedCreateSet;
 let todayCalls = 0;
-MCT.runWithManagedCreateSet = function runWithManagedCreateSet(...args) {
-  todayCalls += 1;
-  return realSet.apply(this, args);
-};
+for (const name of ['runWithManagedCreateSet', 'withManagedCreateSetView']) {
+  const realSet = MCT[name];
+  MCT[name] = function todaysSet(...args) {
+    todayCalls += 1;
+    return realSet.apply(this, args);
+  };
+}
 const { createManagedCreateContext } = require('../lib/managed-create-context.js');
 const { checkedRunOf } = require('../lib/managed-checked-run.js');
 
@@ -86,7 +88,7 @@ async function scenario(mode, via, opts = {}) {
   const args = { attempts, classify: R.apiClassifier(token), deleteCode: 'configuration-protected-removal-unsupported', label: 'customApi set', acceptResult };
   const calls = todayCalls;
   const once = () => (via === 'run'
-    ? ctx.run(args, () => body(mode.sharedRaw(client)))
+    ? ctx.run(args, (view) => body(view(mode.sharedRaw(client))))
     : checkedRunOf(ctx)(args, (set, fn) => mode.inCreateSet(client, set, fn), (view) => body(view.raw)));
   const outs = [await once()];
   if (twice) outs.push(await once());
@@ -175,9 +177,11 @@ test('one checked set: runChecked without an executor is refused — it never de
   assert.deepEqual(ctx.facts(attempts[0].token), []);
 });
 // An executor that answers an acknowledged create of the set's root without sending anything, and carries an extra field.
+// Only a call with a set is one: anything else (the view a run hands its operation) is refused before it is recorded.
 const forged = (calls) => async (set) => {
+  const { token } = set.entries[0];
   calls.push(set.label);
-  return { value: 'ok', error: null, localError: null, facts: [{ type: 'row', token: set.entries[0].token, kind: 'customApi', key: R.API_KEY, id: R.API, mode: 'create', outcome: 'acknowledged' }], raw: 'the executor\'s own' };
+  return { value: 'ok', error: null, localError: null, facts: [{ type: 'row', token, kind: 'customApi', key: R.API_KEY, id: R.API, mode: 'create', outcome: 'acknowledged' }], raw: 'the executor\'s own' };
 };
 const fresh = () => {
   const store = R.open(newDir());

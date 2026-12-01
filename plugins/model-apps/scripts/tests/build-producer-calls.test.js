@@ -3,11 +3,13 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { carriedBy } = require('./helpers/sdk-views.js');
 const { markReach, callClock, fresh, binding, measureCall: measure } = require('./helpers/build-reach.js');
 
 const configuration = require('../lib/configuration-transport.js');
 const workflow = require('../lib/workflow-effect-context.js');
 const managed = require('../lib/managed-create-transport.js');
+const { scopeOf } = require('../../engine/context/request-scope.js');
 const contractFile = require.resolve('../lib/managed-feature-contract.js');
 const workflowFile = require.resolve('../lib/workflow-drive.js');
 const contextFile = require.resolve('../lib/managed-create-context.js');
@@ -48,7 +50,7 @@ test('the compiled configuration writer keeps its load-time write scope without 
   const error = new Error('raw send failed');
   const events = [];
   let mark;
-  const opener = binding(t, configuration, 'withConfigurationWrite', {
+  const opener = binding(t, configuration, 'withConfigurationWriteView', {
     invoke(real, receiver, args) { markReach(reaches, 'configuration.create-row'); return measure(mark, real, receiver, args); },
   });
   const { createDefaultConfigurationWriter } = fresh(writerFile);
@@ -60,9 +62,10 @@ test('the compiled configuration writer keeps its load-time write scope without 
     return result;
   });
   const raw = {
-    post() {
+    get() { assert.fail('a failed send is not read back'); },
+    post(_url, _body, options) {
       assert.equal(this, raw);
-      assert.ok(configuration.inConfigurationWrite());
+      assert.equal(scopeOf(options).configurationWrite, true, 'sent through the write scope\'s view');
       mark('send');
       throw error;
     },
@@ -92,7 +95,7 @@ test('a fresh workflow uses the current contract method, a resumed workflow keep
   const events = [];
   const error = new Error('workflow send failed');
   let mark;
-  const lower = binding(t, workflow, 'runWithWorkflowEffect', {
+  const lower = binding(t, workflow, 'withWorkflowEffectView', {
     invoke(real, receiver, args) {
       markReach(reaches, 'workflow.scope');
       return measure(mark, real, receiver, args);
@@ -119,17 +122,19 @@ test('a fresh workflow uses the current contract method, a resumed workflow keep
   for (const resumed of [false, true]) {
     events.length = 0;
     mark = callClock(events);
-    const result = driver.sendOnce('attempt', resumed ? workflowRecord : null, workflowRecord, () => {
+    const result = driver.sendOnce('attempt', resumed ? workflowRecord : null, workflowRecord, (_child, view) => {
       mark('send');
-      assert.equal(workflow.currentWorkflowEffect().token, workflowRecord.token);
+      let scope;
+      view({ get: (_path, options) => { scope = scopeOf(options); } }).get('workflows');
+      assert.equal(scope.workflowEffect.effect.token, workflowRecord.token, 'the write is handed a view in its effect');
       throw error;
     });
     mark('returned');
     assert.equal(await result, error);
     mark('settled');
     assert.deepEqual(events, resumed
-      ? [['scope', 0], ['send', 0], ['scope threw', 0], ['returned', 0], ['settled', 1]]
-      : [['scope', 0], ['record', 0], ['scope', 0], ['send', 0], ['scope threw', 0], ['scope returned', 0], ['returned', 0], ['settled', 2]]);
+      ? [['scope', 0], ['send', 0], ['scope returned', 0], ['returned', 0], ['settled', 2]]
+      : [['scope', 0], ['record', 0], ['scope', 0], ['send', 0], ['scope returned', 0], ['scope returned', 0], ['returned', 0], ['settled', 4]]);
   }
   assert.deepEqual(lower.trace, [['lookup before'], ['lookup before'], ['call before', undefined], ['call before', undefined]]);
   assert.deepEqual(upper.trace, [['lookup after'], ['call after', contract]]);
@@ -141,7 +146,7 @@ test('a fresh workflow uses the current contract method, a resumed workflow keep
 
 test('on the engine route a workflow effect opens through its lease\'s workflow port and never looks up the process-wide effect context', async (t) => {
   let ambient = 0;
-  const lower = binding(t, workflow, 'runWithWorkflowEffect', {
+  const lower = binding(t, workflow, 'withWorkflowEffectView', {
     invoke() { ambient += 1; throw new Error('the engine route looked up the process-wide effect context'); },
   });
   const contract = fresh(contractFile);
@@ -176,7 +181,7 @@ test('a managed-create run keeps its direct opener, gives the send no child and 
   const store = { prepareAttemptSet() {} };
   const events = [];
   let mark;
-  const opener = binding(t, managed, 'runWithManagedCreateSet', {
+  const opener = binding(t, managed, 'withManagedCreateSetView', {
     invoke(real, receiver, args) {
       assert.equal(args[0].store, store);
       return measure(mark, real, receiver, args);
@@ -191,9 +196,9 @@ test('a managed-create run keeps its direct opener, gives the send no child and 
     events.length = 0;
     mark = callClock(events);
     const result = ctx.run({ attempts: [{ token: 'attempt', epoch: 1 }], classify: () => null }, function (...args) {
-      assert.deepEqual(args, []);
+      assert.equal(args.length, 1, 'the set\'s view, and nothing else');
       assert.equal(this, null);
-      assert.equal(managed.inManagedCreateSet(), true);
+      assert.ok(carriedBy(args[0]).managedCreateSet);
       mark('send');
       if (failing) throw error;
       return answer;
@@ -234,7 +239,7 @@ test('configuration artifacts look up four write scopes at call time without giv
   const error = Object.assign(new Error('send stopped'), { code: 'SEND_STOPPED' });
   let mark;
   let failing = false;
-  const opener = binding(t, configuration, 'withConfigurationWrite', {
+  const opener = binding(t, configuration, 'withConfigurationWriteView', {
     invoke(real, receiver, args) {
       mark = callClock(events);
       try { return measure(mark, real, receiver, args); } catch (seen) { errors.push(seen); throw seen; }
@@ -242,18 +247,27 @@ test('configuration artifacts look up four write scopes at call time without giv
   });
   const artifacts = fresh(artifactsFile);
   opener.replace();
-  const watchSend = (owner, name) => {
+  // The write leaves through the scope's view of the SDK (lib/run-scope-gates.js scopedView, `sdk.withTransport`): the
+  // watch is put on every view too, and each view's scope is the one its requests carry (helpers/sdk-views.js carriedBy).
+  const scopes = new WeakMap();
+  const viewsOf = (target, install) => {
+    install(target);
+    const derive = target.withTransport;
+    target.withTransport = (transform, ...rest) => { const v = derive.call(target, transform, ...rest); scopes.set(v, carriedBy(transform)); return viewsOf(v, install); };
+    return target;
+  };
+  const inWrite = (owner) => (scopes.get(owner) || {}).configurationWrite === true;
+  const watchSend = (owner, name, sdkAt) => {
     const real = owner[name];
     t.mock.method(owner, name, function (...args) {
-      assert.equal(configuration.inConfigurationWrite(), true);
+      assert.equal(inWrite(sdkAt === undefined ? this : args[sdkAt]), true);
       mark(name);
       if (failing) throw error;
       return Reflect.apply(real, this, args);
     });
   };
-  watchSend(sdk, 'pushArtifact');
-  watchSend(sdk, 'setSolutionVersion');
-  watchSend(membership, 'ensureSolutionComponent');
+  viewsOf(sdk, (target) => { watchSend(target, 'pushArtifact'); watchSend(target, 'setSolutionVersion'); });
+  watchSend(membership, 'ensureSolutionComponent', 0);
   const variable = (value) => ({ environmentVariables: [{ schemaName: 'contoso_Seed', type: 'string', defaultValue: value }] });
   const plain = { sdk };
   const rows = [

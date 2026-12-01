@@ -28,6 +28,8 @@ const COMPAT = 'engine/compat/sdk-v1-over-v2.js';
 // The modules the compat entry requires (the push result it hands back, in the shape the plugin reads, and its reader).
 const PUSH_RESULT = 'engine/compat/push-result.js';
 const PUSH_RESULT_READING = 'engine/compat/push-result-reading.js';
+// And the request scope (a run's write authority on a request's options), which it keeps on each copy of a request's options it makes.
+const REQUEST_SCOPE = 'engine/context/request-scope.js';
 // What lib/sdk-bundle.js does in Node, written for the realm: the v1 call shape over the v2 bundle, with the realm's URL (handed in
 // below: the v2 SDK parses every connection's instance URL with the host's WHATWG URL) as the compat entry's parser.
 const SHAPED = 'scripts/lib/sdk-bundle.bare.js';
@@ -100,6 +102,7 @@ function bareSdkRealm() {
       [COMPAT]: fs.readFileSync(path.join(PLUGIN, COMPAT), 'utf8'),
       [PUSH_RESULT]: fs.readFileSync(path.join(PLUGIN, PUSH_RESULT), 'utf8'),
       [PUSH_RESULT_READING]: fs.readFileSync(path.join(PLUGIN, PUSH_RESULT_READING), 'utf8'),
+      [REQUEST_SCOPE]: fs.readFileSync(path.join(PLUGIN, REQUEST_SCOPE), 'utf8'),
       'memory-storage.js': MEMORY_STORAGE,
       [SHAPED]: SHAPED_SDK,
     },

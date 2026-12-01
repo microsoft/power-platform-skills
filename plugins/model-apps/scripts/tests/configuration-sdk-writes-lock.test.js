@@ -10,7 +10,7 @@ require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
-const { inConfigurationWrite } = require('../lib/configuration-transport.js');
+const { watchViews } = require('./helpers/sdk-views.js');
 const { createConfigurationRuntime } = require('../lib/configuration-build.js');
 const artifacts = require('../lib/configuration-artifacts.js');
 const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
@@ -66,11 +66,16 @@ test('today\'s SDK configuration writes (version, membership, a writerless port\
       }
       const handed = noted('sdk', h.sdk);
       const calls = [];
-      const real = h.sdk[c.method];
-      h.sdk[c.method] = function (...args) {
-        calls.push({ args: guidless(args), receiver: this === handed, inScope: inConfigurationWrite(), frames: namedFrames(new Error().stack).slice(0, 4) });
-        return real.apply(this, args);
-      };
+      // The write leaves through a view of the context's SDK (lib/run-scope-gates.js scopedView): the watch is on the SDK and on
+      // each view of it; the receiver is the SDK the step was handed or a view of it, and `inScope` is the write scope that
+      // view's requests carry.
+      const scopeOf = watchViews(h.sdk, (sdk) => {
+        const real = sdk[c.method];
+        sdk[c.method] = function (...args) {
+          calls.push({ args: guidless(args), receiver: this === (sdk === h.sdk ? handed : sdk), inScope: scopeOf(this).configurationWrite === true, frames: namedFrames(new Error().stack).slice(0, 4) });
+          return real.apply(this, args);
+        };
+      });
       const mark = h.org.requests.length;
       armed = true;
       reads = [];
@@ -92,21 +97,24 @@ test('today\'s SDK configuration writes (version, membership, a writerless port\
   assert.deepEqual(seen, LOCK);
 });
 
-const FRAMES_1 = ['configuration-transport.js#withConfigurationWrite', 'configuration-artifacts.js#applyVersion', 'configuration-artifacts.js#applyUpdate', 'configuration-artifacts.js#applyConfiguration'];
+const FRAMES_1 = ['configuration-transport.js#withConfigurationWriteView', 'configuration-artifacts.js#applyVersion', 'configuration-artifacts.js#applyUpdate', 'configuration-artifacts.js#applyConfiguration'];
 const FRAMES_2 = ['membership.js#ensureSolutionComponent', 'configuration-artifacts.js#ensureIn', 'configuration-artifacts.js#applyConfiguration', 'configuration-artifacts.js#Object.runConfigurationStep'];
-const FRAMES_3 = ['configuration-transport.js#withConfigurationWrite', 'creates-passthrough.js#Object.run', 'configuration-artifacts.js#applyCreate', 'configuration-artifacts.js#applyConfiguration'];
+const FRAMES_3 = ['configuration-transport.js#withConfigurationWriteView', 'creates-passthrough.js#Object.run', 'configuration-artifacts.js#applyCreate', 'configuration-artifacts.js#applyConfiguration'];
 // Every property read on the context and on the SDK it was handed, from the write step's start to its end, in order: today's
-// route reads nothing more at the three sites (a planted extra read of `ctx.edits` or `ctx.sdk` there moves this).
+// route reads nothing more at the three sites (a planted extra read of `ctx.edits` or `ctx.sdk` there moves this). The write
+// makes the write scope's view of the handed SDK (lib/run-scope-gates.js scopedView: `withTransport`, read twice, and the
+// theme-read guard it keeps), then reads the write's member on that view, not on the handed SDK.
+const VIEW = ['sdk.withTransport', 'sdk.withTransport', 'sdk.Symbol(model-apps.app-theme-read-guarded-sdk)'];
 const READS = {
   'version': [
       'ctx.creates', 'ctx.createUnits', 'ctx.createUnits', 'ctx.sdk', 'sdk.getSolution', 'ctx.solutionUniqueName',
       'ctx.solutionUniqueName', 'ctx.connections', 'ctx.createUnits', 'ctx.createUnits', 'ctx.write', 'ctx.sdk',
-      'sdk.setSolutionVersion', 'ctx.sdk', 'sdk.getSolution', 'ctx.managed', 'ctx.bindings',
+      ...VIEW, 'ctx.sdk', 'sdk.getSolution', 'ctx.managed', 'ctx.bindings',
     ],
   'version lost': [
       'ctx.creates', 'ctx.createUnits', 'ctx.createUnits', 'ctx.sdk', 'sdk.getSolution', 'ctx.solutionUniqueName',
       'ctx.solutionUniqueName', 'ctx.connections', 'ctx.createUnits', 'ctx.createUnits', 'ctx.write', 'ctx.sdk',
-      'sdk.setSolutionVersion', 'ctx.managed', 'ctx.bindings',
+      ...VIEW, 'ctx.managed', 'ctx.bindings',
     ],
   'membership': [
       'ctx.creates', 'ctx.createUnits', 'ctx.createUnits', 'ctx.creates', 'ctx.Symbol(configuration-artifacts.default-port)',
@@ -116,8 +124,8 @@ const READS = {
       'ctx.creates', 'ctx.Symbol(configuration-artifacts.default-port)', 'ctx.creates',
       'ctx.Symbol(configuration-artifacts.default-port)', 'ctx.creates', 'ctx.Symbol(configuration-artifacts.default-port)',
       'ctx.solutionUniqueName', 'ctx.solutionUniqueName', 'ctx.connections', 'ctx.createUnits', 'ctx.createUnits', 'ctx.write',
-      'ctx.sdk', 'ctx.solutionUniqueName', 'ctx.sdk', 'ctx.solutionUniqueName', 'sdk.queryRecords', 'sdk.queryRecords',
-      'sdk.queryRecords', 'sdk.addSolutionComponent', 'ctx.sdk', 'ctx.solutionUniqueName', 'sdk.queryRecords', 'sdk.queryRecords',
+      'ctx.sdk', 'ctx.solutionUniqueName', 'ctx.sdk', ...VIEW, 'ctx.solutionUniqueName', 'sdk.queryRecords', 'sdk.queryRecords',
+      'sdk.queryRecords', 'ctx.sdk', 'ctx.solutionUniqueName', 'sdk.queryRecords', 'sdk.queryRecords',
       'sdk.queryRecords', 'ctx.managed', 'ctx.bindings',
     ],
   'membership lost': [
@@ -128,15 +136,15 @@ const READS = {
       'ctx.creates', 'ctx.Symbol(configuration-artifacts.default-port)', 'ctx.creates',
       'ctx.Symbol(configuration-artifacts.default-port)', 'ctx.creates', 'ctx.Symbol(configuration-artifacts.default-port)',
       'ctx.solutionUniqueName', 'ctx.solutionUniqueName', 'ctx.connections', 'ctx.createUnits', 'ctx.createUnits', 'ctx.write',
-      'ctx.sdk', 'ctx.solutionUniqueName', 'ctx.sdk', 'ctx.solutionUniqueName', 'sdk.queryRecords', 'sdk.queryRecords',
-      'sdk.queryRecords', 'sdk.addSolutionComponent', 'ctx.managed', 'ctx.bindings',
+      'ctx.sdk', 'ctx.solutionUniqueName', 'ctx.sdk', ...VIEW, 'ctx.solutionUniqueName', 'sdk.queryRecords', 'sdk.queryRecords',
+      'sdk.queryRecords', 'ctx.managed', 'ctx.bindings',
     ],
   'create': [
       'ctx.creates', 'ctx.createUnits', 'ctx.creates', 'ctx.creates', 'ctx.creates', 'ctx.bindings', 'ctx.managed', 'ctx.creates',
       'ctx.creates', 'ctx.creates', 'ctx.creates', 'ctx.creates', 'ctx.creates', 'ctx.sdk', 'sdk.findArtifact', 'ctx.creates',
       'ctx.creates', 'ctx.creates', 'ctx.creates', 'ctx.creates', 'ctx.creates', 'ctx.creates', 'ctx.creates', 'ctx.creates',
       'ctx.solutionUniqueName', 'ctx.solutionUniqueName', 'ctx.connections', 'ctx.createUnits', 'ctx.write', 'ctx.creates',
-      'ctx.creates', 'ctx.creates', 'ctx.bindings', 'ctx.sdk', 'sdk.createArtifact', 'ctx.bindings', 'ctx.sdk', 'sdk.pushArtifact',
+      'ctx.creates', 'ctx.creates', 'ctx.bindings', 'ctx.sdk', 'sdk.createArtifact', 'ctx.bindings', 'ctx.sdk', ...VIEW,
       'ctx.sdk', 'sdk.fetchArtifact', 'ctx.bindings', 'ctx.sdk', 'ctx.solutionUniqueName', 'sdk.queryRecords', 'sdk.queryRecords',
       'sdk.queryRecords', 'ctx.managed', 'ctx.bindings',
     ],
@@ -145,7 +153,7 @@ const READS = {
       'ctx.creates', 'ctx.creates', 'ctx.creates', 'ctx.creates', 'ctx.creates', 'ctx.sdk', 'sdk.findArtifact', 'ctx.creates',
       'ctx.creates', 'ctx.creates', 'ctx.creates', 'ctx.creates', 'ctx.creates', 'ctx.creates', 'ctx.creates', 'ctx.creates',
       'ctx.solutionUniqueName', 'ctx.solutionUniqueName', 'ctx.connections', 'ctx.createUnits', 'ctx.write', 'ctx.creates',
-      'ctx.creates', 'ctx.creates', 'ctx.bindings', 'ctx.sdk', 'sdk.createArtifact', 'ctx.bindings', 'ctx.sdk', 'sdk.pushArtifact',
+      'ctx.creates', 'ctx.creates', 'ctx.bindings', 'ctx.sdk', 'sdk.createArtifact', 'ctx.bindings', 'ctx.sdk', ...VIEW,
       'ctx.managed', 'ctx.bindings',
     ],
 };

@@ -46,6 +46,14 @@ const HOSTING_NOT_OFF = Object.freeze({
   // bare-V8 proof is engine/tests/write-ops-bare-v8.test.js.
   'solution.provision': 'on', 'app.list': 'on',
   'solution.addPage': 'on',
+  // Reads, on for a host that binds the ports each names (absent, the same CAPABILITY_UNAVAILABLE refusal before any I/O); the
+  // bare-V8 proof is engine/tests/write-ops-bare-v8.test.js.
+  'ai.preflight': 'on',
+  'page.sharedCheck': 'on',
+  'table.lookupMetadata': 'on',
+  'app.commandStates': 'on',
+  'connector.describe': 'on',
+  'connection.list': 'on',
   // The read scripts' operations: on for a host that binds their ports (absent, each is a CAPABILITY_UNAVAILABLE refusal naming it
   // before any I/O); the bare-V8 proofs are engine/tests/read-scripts-bare-v8.test.js.
   'customApi.list': 'on',

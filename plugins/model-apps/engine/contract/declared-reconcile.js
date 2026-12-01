@@ -202,9 +202,9 @@ async function createThroughPort(ctx, request, execute) {
   let pushed = null;
   let out;
   try {
-    out = await ctx.creates.run(request, async (ids) => {
+    out = await ctx.creates.run(request, async (ids, create) => {
       try {
-        pushed = await execute(ids);
+        pushed = await execute(ids, create);
       } catch (err) {
         // A local workspace edit threw before any push: nothing reached the service.
         pushed = { outcome: 'refused', code: codeOf(err) || 'LOCAL_EDIT_FAILED' };

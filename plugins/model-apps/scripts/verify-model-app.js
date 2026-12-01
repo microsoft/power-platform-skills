@@ -58,7 +58,7 @@ const { readLiveRule } = require('./lib/declared-rule-io.js');
 const { readLiveBpf } = require('./lib/declared-bpf-io.js');
 const { appUniqueName } = require('../engine/contract/app-unique-name.js');
 const { enginePluginVersion, ownVersionWords } = require('./lib/app-spec.js');
-const { readRelationshipsOf, findRelationshipHolder } = require('./lib/relationship-metadata.js');
+const { readRelationshipsOf, findRelationshipHolder } = require('../engine/features/tables/relationship-metadata.js');
 const { odataLit } = require('../engine/contract/odata.js');
 const { createNodeEngine, rethrow } = require('./host/engine-node-core.js');
 const { makeGenpageSdk } = require('./lib/genpage-sdk.js');
@@ -72,7 +72,7 @@ const { readChoiceAttributes } = require('../engine/features/tables/filter-label
 const { readStatusReasons, readAlternateKeys } = require('../engine/features/tables/status-reasons-keys.js');
 const { readTableFlags } = require('../engine/features/tables/schema-feature-contract.js');
 const { readExistingDateBehaviors } = require('../engine/features/tables/date-behavior.js');
-const { verifyFieldSecurity } = require('./lib/field-security.js');
+const { verifyFieldSecurity } = require('../engine/features/tables/field-security.js');
 const { sameDashboardLayers } = require('../engine/managed/formxml-layers.js');
 const { orgLanguageOnce } = require('../engine/read/navigation-language.js');
 // The app's id and the ids of the roles associated with it live in engine/features/app/app-roles.js: the design document reads the same relationship. Still exported from here.

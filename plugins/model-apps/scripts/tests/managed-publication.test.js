@@ -15,7 +15,7 @@ const { openManagedContext, openManagedBindings, CODES, COMPLETION_BASE_BYTES, p
 const { runManagedFeature, publishManagedScope, confirmUncertainPublication, createAttemptSendObserver, notStartedAnswer, existingRowDispatches, rowsCreatedByAttempt, withWorkflowEffect, editSwitchRequired, WORKFLOW_EFFECT_FULFILLED, PUBLICATION_UNCONFIRMED, PUBLICATION_UNVERIFIED, CREATION_RECORD_UNSETTLED, LAYER_READER_MISSING, PUBLICATION_SETTLE_DELAYS_MS } = require('../lib/managed-feature-contract.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { readSystemFormPublication, readSystemFormLayers, readSystemFormRootPresence, systemFormLayerSha256, systemFormRootLayerSha256 } = require('../../engine/managed/systemform-published.js');
-const { publishTablesXml } = require('../lib/table-publish.js');
+const { publishTablesXml } = require('../../engine/managed/table-publish.js');
 const { createWorkflowEffectGate, requestBodySha256 } = require('../lib/workflow-effect-context.js');
 const { postPublishXml } = require('../../engine/codec/publish-xml.js');
 const { environmentFingerprint } = require('../lib/page-ownership-records.js');
@@ -90,17 +90,17 @@ const readLayersOf = (sdk) => async (group) => {
 };
 const publishForms = (sdk, store, barrier, groups, extra = {}) => publishManagedScope({
   store, barrier, scope: ACCOUNT, groups, client: sdk.dataverse, path: 'managed forms of account', ...extra,
-  publish: async () => { const r = await publishTablesXml(sdk.dataverse, ['account']); if (!r.ok) throw Object.assign(new Error(r.reason), { code: 'publish-failed' }); },
+  publish: async (_facet, view = (x) => x) => { const r = await publishTablesXml(view(sdk.dataverse), ['account']); if (!r.ok) throw Object.assign(new Error(r.reason), { code: 'publish-failed' }); },
 });
 const publishDashboard = (sdk, store, barrier, family, key, id) => publishManagedScope({
   store, barrier, scope: dashScope(id), groups: [{ family, key }], client: sdk.dataverse, path: `managed dashboard ${key}`,
-  publish: async () => { await sdk.fetchArtifact('dashboard', id); await sdk.publishArtifact('dashboard', id); },
+  publish: async (_facet, view = (x) => x) => { await view(sdk).fetchArtifact('dashboard', id); await view(sdk).publishArtifact('dashboard', id); },
 });
 
-async function setup(wireOptions) {
+async function setup(wireOptions, sdkOptions = {}) {
   const wire = createManagedWire(wireOptions);
   const barrier = createPublicationBarrier();
-  const { sdk } = await sdkOver(wire, { barrier });
+  const { sdk } = await sdkOver(wire, { barrier, ...sdkOptions });
   const dir = makeTempDir('mp-');
   const { store } = context(dir, barrier);
   return { wire, barrier, sdk, dir, store };
@@ -268,10 +268,10 @@ test('a scope a sibling holds at the moment of the send is not published and con
   const groups = [{ family: 'form', key: 'account/main' }];
   const out = await publishManagedScope({
     store: s.store, barrier: s.barrier, scope: ACCOUNT, groups, client: s.sdk.dataverse, path: 'managed forms of account',
-    publish: async () => {
+    publish: async (_facet, view = (x) => x) => {
       // A sibling form starts saving on the table between the barrier's check and the send.
       s.barrier.hold('sibling', [ACCOUNT], [QUICK], 'form quick (being saved)');
-      const r = await publishTablesXml(s.sdk.dataverse, ['account']);
+      const r = await publishTablesXml(view(s.sdk.dataverse), ['account']);
       if (!r.ok) throw Object.assign(new Error(r.reason), { code: 'publish-failed' });
     },
   });
@@ -374,7 +374,7 @@ test('a publish that was sent fails closed when its settlement is not recorded: 
   c.store.notePublishOutcome = () => { throw storeWriteFailure(); };
   const refusedConnection = (s) => publishManagedScope({
     store: s.store, barrier: s.barrier, scope: ACCOUNT, groups: [MAIN_G], client: s.sdk.dataverse,
-    publish: async () => { await publishTablesXml(s.sdk.dataverse, ['account']); throw Object.assign(new Error('connection refused before the request was written'), { code: 'ECONNREFUSED', definiteNoStart: true }); },
+    publish: async (_facet, view = (x) => x) => { await publishTablesXml(view(s.sdk.dataverse), ['account']); throw Object.assign(new Error('connection refused before the request was written'), { code: 'ECONNREFUSED', definiteNoStart: true }); },
   });
   c.wire.script((e) => /PublishXml/.test(e.path), { statusCode: 503, body: {}, unapplied: true });
   assert.equal(await codeOf(refusedConnection(c)), 'ENOSPC');
@@ -418,11 +418,49 @@ test('a table publish the customization lock refused names the lock in its stop;
   }
 });
 
+// A build that provisions into a solution settles over a SOLUTION-BOUND SDK, which copies each write's options to add the
+// solution header (engine/compat/sdk-v1-over-v2.js). A managed publish's permit rides on the request (publishManagedScope
+// hands its publish a view scoped with the permit's facets), so every view the publish derives from that SDK must keep it:
+// the client view (a form table publish), the build's table publisher, and the SDK view (`withTransport`, a dashboard).
+// A view that dropped it would send the publish as ordinary traffic, and the publish's own hold would withhold it.
+test('a managed publish over a solution-bound SDK keeps its permit through each view derived from it: the requests of an unbound SDK, the solution header kept, confirmed', async () => {
+  const run = async (kind, solutionUniqueName) => {
+    const s = await setup(undefined, solutionUniqueName ? { solutionUniqueName } : {});
+    let out;
+    if (kind === 'dashboard') {
+      const good = ports(s.wire, s.sdk, { family: 'dashboard', key: 'service', id: DASH2, formxml: '<form d="2"/>' });
+      assert.equal((await runManagedFeature({ ...good, store: s.store, barrier: s.barrier })).result.committed, true);
+    } else {
+      committedForm(s, { id: MAIN, key: 'account/main', publishedXml: '<form v="1"/>', savedXml: '<form v="2"/>' });
+    }
+    const from = s.wire.log.length;
+    if (kind === 'client') out = await publishForms(s.sdk, s.store, s.barrier, [MAIN_G]);
+    if (kind === 'dashboard') out = await publishDashboard(s.sdk, s.store, s.barrier, 'dashboard', 'service', DASH2);
+    if (kind === 'table publisher') {
+      const publisher = require('../lib/managed-scope-publisher.js').createManagedTablePublisher({ store: s.store, barrier: s.barrier, client: s.sdk.dataverse, halt });
+      s.barrier.route('account', 'test');
+      await publisher.flush(['account']);
+      out = s.store.readGroup('form', 'account/main').committed.publication.state;
+    }
+    const sent = s.wire.log.slice(from);
+    const publish = sent.filter((e) => e.method === 'POST' && /^PublishXml$/.test(e.path));
+    return { out, wire: sent.map((e) => `${e.method} ${e.path}`), header: publish.map((e) => e.headers['MSCRM.SolutionUniqueName'] || null) };
+  };
+  for (const kind of ['client', 'table publisher', 'dashboard']) {
+    const unbound = await run(kind, null);
+    const bound = await run(kind, 'ContosoForms');
+    assert.deepEqual(bound.out, unbound.out, `${kind}: the same outcome`);
+    assert.deepEqual(bound.out, kind === 'table publisher' ? 'confirmed' : { sent: true, withheld: false, confirmed: [kind === 'dashboard' ? { family: 'dashboard', key: 'service' } : MAIN_G] }, `${kind}: sent and confirmed, not withheld`);
+    assert.deepEqual(bound.wire, unbound.wire, `${kind}: the same requests, in the same order`);
+    assert.deepEqual([unbound.header, bound.header], [[null], ['ContosoForms']], `${kind}: one PublishXml, the solution header kept`);
+  }
+});
+
 test('a pre-send read of the layers that fails or answers no proof withholds the table for the run: nothing is sent and no sibling publishes it', async () => {
   for (const form of [async () => { throw new Error('socket hang up'); }, async () => ({ savedSha256: H('9') })]) {
     const s = await setup();
     committedForm(s, { id: MAIN, key: 'account/main', publishedXml: '<form v="1"/>', savedXml: '<form v="2"/>' });
-    const out = codeOf(publishManagedScope({ store: s.store, barrier: s.barrier, scope: ACCOUNT, groups: [MAIN_G], client: s.sdk.dataverse, readers: { form }, publish: () => publishTablesXml(s.sdk.dataverse, ['account']) }));
+    const out = codeOf(publishManagedScope({ store: s.store, barrier: s.barrier, scope: ACCOUNT, groups: [MAIN_G], client: s.sdk.dataverse, readers: { form }, publish: (_facet, view = (x) => x) => publishTablesXml(view(s.sdk.dataverse), ['account']) }));
     assert.equal(await out, PUBLICATION_UNVERIFIED);
     assert.equal(s.wire.publishes().length, 0);
     assert.equal(s.barrier.allowScope(ACCOUNT, 'a sibling view'), false, 'the unread table is fenced');
@@ -529,7 +567,7 @@ test('a managed publish whose request names more than its own scope is refused u
   s.wire.saved.get(UNRELATED).formxml = '<form c="2"/>';
   const broad = publishManagedScope({
     store: s.store, barrier: s.barrier, scope: ACCOUNT, groups: [MAIN_G], client: s.sdk.dataverse,
-    publish: () => publishTablesXml(s.sdk.dataverse, ['account', 'contact']),
+    publish: (_facet, view = (x) => x) => publishTablesXml(view(s.sdk.dataverse), ['account', 'contact']),
   });
   assert.equal(await codeOf(broad), 'managed-publication-refused');
   assert.equal(s.wire.publishes().length, 0);
@@ -560,7 +598,7 @@ test('a managed publish whose ParameterXml has an empty target leaf or a malform
     committedForm(s, { id: MAIN, key: 'account/main', publishedXml: '<form v="1"/>', savedXml: '<form v="2"/>' });
     const out = publishManagedScope({
       store: s.store, barrier: s.barrier, scope: ACCOUNT, groups: [MAIN_G], client: s.sdk.dataverse,
-      publish: () => postPublishXml(s.sdk.dataverse, body),
+      publish: (_facet, view = (x) => x) => postPublishXml(view(s.sdk.dataverse), body),
     });
     assert.equal(await codeOf(out), 'managed-publication-refused', name);
     assert.equal(s.wire.publishes().length, 0, `${name}: nothing is sent`);
@@ -573,7 +611,7 @@ test('a managed publish whose ParameterXml has an empty target leaf or a malform
   committedForm(t, { id: MAIN, key: 'account/main', publishedXml: '<form v="1"/>', savedXml: '<form v="2"/>' });
   const table = await publishManagedScope({
     store: t.store, barrier: t.barrier, scope: ACCOUNT, groups: [MAIN_G], client: t.sdk.dataverse,
-    publish: () => postPublishXml(t.sdk.dataverse, '<importexportxml><entities><entity>account</entity></entities><nodes/><nodes /><entities></entities></importexportxml>'),
+    publish: (_facet, view = (x) => x) => postPublishXml(view(t.sdk.dataverse), '<importexportxml><entities><entity>account</entity></entities><nodes/><nodes /><entities></entities></importexportxml>'),
   });
   assert.equal(table.sent, true);
   assert.equal(t.wire.publishes().length, 1);
@@ -593,7 +631,7 @@ test('the layers of every covered group are read by its family\'s reader: a cove
   viewGroup(s);
   const read = [];
   const formOnly = { form: async (client, group) => { read.push(group.family); return readSystemFormLayers(client, group); } };
-  const missing = publishManagedScope({ store: s.store, barrier: s.barrier, scope: ACCOUNT, groups: [MAIN_G], client: s.sdk.dataverse, readers: formOnly, publish: () => publishTablesXml(s.sdk.dataverse, ['account']) });
+  const missing = publishManagedScope({ store: s.store, barrier: s.barrier, scope: ACCOUNT, groups: [MAIN_G], client: s.sdk.dataverse, readers: formOnly, publish: (_facet, view = (x) => x) => publishTablesXml(view(s.sdk.dataverse), ['account']) });
   assert.equal(await codeOf(missing), LAYER_READER_MISSING);
   assert.deepEqual(read, [], 'nothing is read for a scope that cannot be read whole');
   assert.equal(s.wire.publishes().length, 0);
@@ -609,7 +647,7 @@ test('the layers of every covered group are read by its family\'s reader: a cove
     form: async (client, group) => { calls.push(`form ${group.root.id}`); return readSystemFormLayers(client, group); },
     view: async (client, group) => { calls.push(`view ${group.root.id}`); return { savedSha256: H('7'), publishedSha256: H('7') }; },
   };
-  const out = await publishManagedScope({ store: v.store, barrier: v.barrier, scope: ACCOUNT, groups: [MAIN_G], client: v.sdk.dataverse, readers, publish: () => publishTablesXml(v.sdk.dataverse, ['account']) });
+  const out = await publishManagedScope({ store: v.store, barrier: v.barrier, scope: ACCOUNT, groups: [MAIN_G], client: v.sdk.dataverse, readers, publish: (_facet, view = (x) => x) => publishTablesXml(view(v.sdk.dataverse), ['account']) });
   assert.equal(out.sent, true);
   assert.deepEqual(calls, [`form ${MAIN}`, `view ${VIEW}`, `form ${MAIN}`], 'before the send every covered group; after it the debt');
   assert.equal(v.wire.publishes('account').length, 1);
@@ -617,7 +655,7 @@ test('the layers of every covered group are read by its family\'s reader: a cove
   // A caller-supplied reader function is not accepted: a family's reader is shared, never reimplemented per caller.
   const r = await setup();
   committedForm(r, { id: MAIN, key: 'account/main', publishedXml: '<form v="1"/>', savedXml: '<form v="2"/>' });
-  assert.equal(await codeOf(publishManagedScope({ store: r.store, barrier: r.barrier, scope: ACCOUNT, groups: [MAIN_G], readLayers: readLayersOf(r.sdk), publish: () => publishTablesXml(r.sdk.dataverse, ['account']) })), CODES.notSettled);
+  assert.equal(await codeOf(publishManagedScope({ store: r.store, barrier: r.barrier, scope: ACCOUNT, groups: [MAIN_G], readLayers: readLayersOf(r.sdk), publish: (_facet, view = (x) => x) => publishTablesXml(view(r.sdk.dataverse), ['account']) })), CODES.notSettled);
   assert.equal(r.wire.publishes().length, 0);
 });
 
@@ -643,7 +681,7 @@ test('a table\'s managed views and charts are read by the shared readers before 
     committedQuery(s, 'chart', 'account/by owner', CHART);
     return s;
   };
-  const publish = (s) => publishManagedScope({ store: s.store, barrier: s.barrier, scope: ACCOUNT, groups: [MAIN_G], client: s.sdk.dataverse, publish: () => publishTablesXml(s.sdk.dataverse, ['account']) });
+  const publish = (s) => publishManagedScope({ store: s.store, barrier: s.barrier, scope: ACCOUNT, groups: [MAIN_G], client: s.sdk.dataverse, publish: (_facet, view = (x) => x) => publishTablesXml(view(s.sdk.dataverse), ['account']) });
   const readPaths = (s) => s.wire.log.filter((e) => e.method === 'GET' && /^savedquer/i.test(e.path)).map((e) => e.path);
 
   // Saved equals published on both: the form publish is sent once, after each was read in both layers by the shared map.
@@ -1823,7 +1861,7 @@ test('workflow preflight: with the edit switch off, a state write to an adopted 
     },
     resolve: async () => {}, plan: async () => {}, apply: async () => {}, ensureMembership: async () => {},
     prove: async () => {
-      await withWorkflowEffect({ store: s.store, effect }, () => sdk.dataverse.patch(`/workflows(${MAIN})`, { statecode: 1, statuscode: 2 }));
+      await withWorkflowEffect({ store: s.store, effect }, (_r, _c, view) => view(sdk.dataverse).patch(`/workflows(${MAIN})`, { statecode: 1, statuscode: 2 }));
       return null;
     },
   }));
@@ -1905,7 +1943,7 @@ test('workflow handoff: a state effect first recorded inside recovery is refused
       },
       resolve: async () => {}, plan: async () => {}, apply: async () => {}, ensureMembership: async () => {},
       prove: async () => {
-        await proposeWith(() => sdk.dataverse.patch(`/workflows(${MAIN})`, { statecode: 1, statuscode: 2 }));
+        await proposeWith((_r, _c, view) => view(sdk.dataverse).patch(`/workflows(${MAIN})`, { statecode: 1, statuscode: 2 }));
         throw Object.assign(new Error('stopped after the write'), { code: 'probe-complete' });
       },
     }));
@@ -1991,9 +2029,9 @@ test('workflow handoff: an activation a read found already made is never sent; a
     const { sdk } = await sdkOver(s.wire, { barrier: next.barrier, workflowEffectGate: createWorkflowEffectGate({ store: next.store }) });
     for (const switchOn of [false, true]) {
       let ran = false;
-      const err = await withWorkflowEffect({ store: next.store, effect: { ...effect, expectedVersion: 'W/"3"' }, workflowConditionalEdits: switchOn, observedState: 'Draft' }, () => {
+      const err = await withWorkflowEffect({ store: next.store, effect: { ...effect, expectedVersion: 'W/"3"' }, workflowConditionalEdits: switchOn, observedState: 'Draft' }, (_r, _c, view) => {
         ran = true;
-        return sdk.dataverse.patch(`/workflows(${MAIN})`, { statecode: 1, statuscode: 2 });
+        return view(sdk.dataverse).patch(`/workflows(${MAIN})`, { statecode: 1, statuscode: 2 });
       }).then(() => null, (e) => e);
       assert.equal(err && err.code, WORKFLOW_EFFECT_FULFILLED, `${how}, switch ${switchOn}`);
       assert.equal(err.effect.token, fulfilled.token);
@@ -2205,7 +2243,7 @@ test('declaration: a replacement declaration the store refuses keeps the prepare
 // one request ships their saved layers too, so it is journaled on them, with the layers read just before it leaves.
 const carryTable = (sdk, store, barrier) => publishManagedScope({
   store, barrier, scope: ACCOUNT, groups: [], client: sdk.dataverse, path: 'table account', carry: true,
-  publish: async () => { const r = await publishTablesXml(sdk.dataverse, ['account']); if (!r.ok) throw Object.assign(new Error(r.reason), { code: 'publish-failed' }); },
+  publish: async (_facet, view = (x) => x) => { const r = await publishTablesXml(view(sdk.dataverse), ['account']); if (!r.ok) throw Object.assign(new Error(r.reason), { code: 'publish-failed' }); },
 });
 
 const caught = async (p) => { try { await p; } catch (e) { return e; } return null; };
@@ -2436,7 +2474,7 @@ test('carry: every covered shape is journaled before the send — a maker\'s pub
   let answer;
   const carryDash = (n) => publishManagedScope({
     store: n.store, barrier: n.barrier, scope: dashScope(DASH), groups: [], client: n.sdk.dataverse, path: 'dashboard ops', carry: true,
-    publish: async () => { await n.sdk.fetchArtifact('dashboard', DASH); answer = await n.sdk.publishArtifact('dashboard', DASH); return answer; },
+    publish: async (_facet, view = (x) => x) => { await view(n.sdk).fetchArtifact('dashboard', DASH); answer = await view(n.sdk).publishArtifact('dashboard', DASH); return answer; },
   });
   c.wire.script((e) => /PublishXml/.test(e.path), { statusCode: 503, body: { error: { code: '0x80040216', message: 'gateway' } }, unapplied: true });
   assert.equal(await codeOf(carryDash(c)), PUBLICATION_UNCONFIRMED);
@@ -2452,7 +2490,7 @@ test('carry: a publish() that returns a failed answer instead of throwing is nev
   // The request reached the service and applied, but the callback reports it as not shipped: the outcome is unknown.
   const out = await caught(publishManagedScope({
     store: s.store, barrier: s.barrier, scope: ACCOUNT, groups: [MAIN_G], client: s.sdk.dataverse, path: 'managed forms of account',
-    publish: async () => { await publishTablesXml(s.sdk.dataverse, ['account']); return { shipped: false, publish: { kind: 'failed', error: { statusCode: 503 } } }; },
+    publish: async (_facet, view = (x) => x) => { await publishTablesXml(view(s.sdk.dataverse), ['account']); return { shipped: false, publish: { kind: 'failed', error: { statusCode: 503 } } }; },
   }));
   assert.equal(out.code, PUBLICATION_UNCONFIRMED);
   assert.deepEqual(shapeOf(out), blockedBy(pubOf(s.store).dispatchToken));
@@ -2474,7 +2512,7 @@ test('carry: a publish() answer is judged by its publish kind, never by `shipped
   let answer;
   const sent = await publishManagedScope({
     store: d.store, barrier: d.barrier, scope: dashScope(DASH), groups: [], client: d.sdk.dataverse, path: 'dashboard ops', carry: true,
-    publish: async () => { await d.sdk.fetchArtifact('dashboard', DASH); answer = await d.sdk.publishArtifact('dashboard', DASH); return answer; },
+    publish: async (_facet, view = (x) => x) => { await view(d.sdk).fetchArtifact('dashboard', DASH); answer = await view(d.sdk).publishArtifact('dashboard', DASH); return answer; },
   });
   assert.deepEqual([answer.shipped, answer.publish.kind], [false, 'submitted'], 'the SDK\'s ordinary success answer');
   assert.deepEqual(sent, { sent: true, withheld: false, confirmed: [] });
@@ -2486,7 +2524,7 @@ test('carry: a publish() answer is judged by its publish kind, never by `shipped
     committedForm(s, { id: MAIN, key: 'account/main', publishedXml: '<form v="1"/>', savedXml: '<form v="2"/>' });
     const out = await caught(publishManagedScope({
       store: s.store, barrier: s.barrier, scope: ACCOUNT, groups: [MAIN_G], client: s.sdk.dataverse, path: 'managed forms of account',
-      publish: async () => { if (send) await publishTablesXml(s.sdk.dataverse, ['account']); return returned; },
+      publish: async (_facet, view = (x) => x) => { if (send) await publishTablesXml(view(s.sdk.dataverse), ['account']); return returned; },
     }));
     return { code: out ? out.code : null, state: pubOf(s.store).state, message: out ? out.message : '', ...(out ? { sent: out.sent } : {}) };
   };
@@ -2513,7 +2551,7 @@ test('publication refusals: a send answered but not read back names its own disp
   const waits = [];
   const send = (s, readers) => caught(publishManagedScope({
     store: s.store, barrier: s.barrier, scope: ACCOUNT, groups: [MAIN_G], client: s.sdk.dataverse, path: 'managed forms of account', ...(readers ? { readers } : {}),
-    publish: () => publishTablesXml(s.sdk.dataverse, ['account']), settle: { sleep: async (ms) => { waits.push(ms); } },
+    publish: (_facet, view = (x) => x) => publishTablesXml(view(s.sdk.dataverse), ['account']), settle: { sleep: async (ms) => { waits.push(ms); } },
   }));
   // The publish answers success but the service did not apply it: the read-back does not show the debt, nor does any
   // read after each of the bounded settle delays.
@@ -2544,7 +2582,7 @@ test('publication refusals: a send answered but not read back names its own disp
   m.wire.script((e) => /PublishXml/.test(e.path), { statusCode: 204, unapplied: true });
   const moved = await caught(publishManagedScope({
     store: m.store, barrier: m.barrier, scope: ACCOUNT, groups: [MAIN_G], client: m.sdk.dataverse, path: 'managed forms of account', settle: { sleep: async () => {} },
-    publish: async () => { const r = await publishTablesXml(m.sdk.dataverse, ['account']); m.wire.saved.get(MAIN).formxml = '<form v="3"/>'; return r; },
+    publish: async (_facet, view = (x) => x) => { const r = await publishTablesXml(view(m.sdk.dataverse), ['account']); m.wire.saved.get(MAIN).formxml = '<form v="3"/>'; return r; },
   }));
   assert.equal(moved && moved.code, PUBLICATION_UNCONFIRMED);
   assert.equal(moved.message, 'the publish was sent and the published layer does not show what it shipped');
@@ -2607,7 +2645,7 @@ async function splitPublish({ origin = 'adopted', savedXml = SAVED_SPLIT, publis
   const at = s.wire.log.length;
   const e = await caught(publishManagedScope({
     store: s.store, barrier: s.barrier, scope: ACCOUNT, groups: [MAIN_G], client: s.sdk.dataverse, path: 'managed forms of account',
-    publish: () => publishTablesXml(s.sdk.dataverse, ['account']), settle: { sleep: async () => {} },
+    publish: (_facet, view = (x) => x) => publishTablesXml(view(s.sdk.dataverse), ['account']), settle: { sleep: async () => {} },
   }));
   const token = pubOf(s.store).dispatchToken;
   return {
@@ -2872,7 +2910,7 @@ test('publication read-back: a published read that lags behind a publish is read
     committedForm(s, { id: MAIN, key: 'account/main', publishedXml: cellForm('Account name'), savedXml: cellForm('Customer name') });
     const out = await caught(publishManagedScope({
       store: s.store, barrier: s.barrier, scope: ACCOUNT, groups: [MAIN_G], client: s.sdk.dataverse, path: 'managed forms of account', settle, ...(readers ? { readers } : {}),
-      publish: () => publishTablesXml(s.sdk.dataverse, ['account']),
+      publish: (_facet, view = (x) => x) => publishTablesXml(view(s.sdk.dataverse), ['account']),
     }));
     return { s, out };
   };
@@ -3040,7 +3078,7 @@ test('absent root: a 404 read before another run sent, confirmed and acknowledge
   const { observation } = retiree.observeRetirement({ family: 'bpf', key: FLOW_KEY });
   await rowMissing(s.sdk);
   const { sdk } = await sdkOver(s.wire, { barrier: s.barrier, workflowEffectGate: createWorkflowEffectGate({ store: s.store }) });
-  await withWorkflowEffect({ store: s.store, effect }, () => sdk.dataverse.post('/workflows', body));
+  await withWorkflowEffect({ store: s.store, effect }, (_r, _c, view) => view(sdk.dataverse).post('/workflows', body));
   s.store.confirmEffect(s.store.readGroup('bpf', FLOW_KEY).effects[0].token, { observedSha256: requestBodySha256(body) });
   s.store.noteSaved(token, { proof: null, acknowledgedRoot: true });
   const before = fs.readFileSync(s.store.file, 'utf8');
@@ -3082,7 +3120,7 @@ test('absent root: a workflow create whose answer was lost stays unconfirmed, an
   const body = { workflowid: FLOW_ROW, name: 'Delayed' };
   const queued = [];
   const { sdk } = await sdkOver(losingCreates(s, queued), { barrier: s.barrier, workflowEffectGate: createWorkflowEffectGate({ store: s.store }) });
-  await assert.rejects(withWorkflowEffect({ store: s.store, effect: flowCreate(token, body) }, () => sdk.dataverse.post('/workflows', body)));
+  await assert.rejects(withWorkflowEffect({ store: s.store, effect: flowCreate(token, body) }, (_r, _c, view) => view(sdk.dataverse).post('/workflows', body)));
   assert.equal(s.store.readGroup('bpf', FLOW_KEY).effects[0].state, 'unconfirmed');
   const { observation } = s.store.observeRetirement({ family: 'bpf', key: FLOW_KEY });
   await rowMissing(sdk);
@@ -3141,14 +3179,14 @@ for (const family of ['rule', 'bpf']) {
     const row = { workflowid: FLOW_ROW, name: 'Own created workflow' };
     const body = family === 'rule' ? { Entity: row } : row;
     const address = family === 'rule' ? '/workflows(00000000-0000-0000-0000-000000000000)/Microsoft.Dynamics.CRM.CreateProcessWithWfomJson' : '/workflows';
-    await withWorkflowEffect({ store: s.store, effect: flowCreate(token, body, family) }, () => sdk.dataverse.post(address, body));
+    await withWorkflowEffect({ store: s.store, effect: flowCreate(token, body, family) }, (_r, _c, view) => view(sdk.dataverse).post(address, body));
     assert.equal(answerBody(await sdk.dataverse.get(`/workflows(${FLOW_ROW})`)).name, row.name);
     s.store.confirmEffect(s.store.readGroup(family, FLOW_KEY).effects[0].token, { observedSha256: requestBodySha256(body) });
     s.store.noteSaved(token, { proof: null, acknowledgedRoot: true });
     const activation = { attemptToken: token, family, key: FLOW_KEY, baseGeneration: null, rowId: FLOW_ROW, effect: 'state', desiredState: 'Active', expectedVersion: 'W/"1"', request: { method: 'PATCH', shape: 'workflow-patch' } };
     s.wire.script((e) => e.method === 'PATCH', { statusCode: 412, body: { error: { code: '0x80060882', message: 'Version mismatch' } }, unapplied: true });
     const answered = await withWorkflowEffect({ store: s.store, effect: activation, workflowConditionalEdits: false, observedState: 'Draft' },
-      () => sdk.dataverse.patch(`/workflows(${FLOW_ROW})`, { statecode: 1, statuscode: 2 }, { headers: { 'If-Match': 'W/"1"' } })).catch((e) => e);
+      (_r, _c, view) => view(sdk.dataverse).patch(`/workflows(${FLOW_ROW})`, { statecode: 1, statuscode: 2 }, { headers: { 'If-Match': 'W/"1"' } })).catch((e) => e);
     assert.equal(answered.statusCode ?? answered.status, 412);
     assert.deepEqual(s.store.readGroup(family, FLOW_KEY).effects.map((e) => e.state), ['confirmed', 'definitely-unsent']);
     s.wire.workflows.delete(FLOW_ROW);
@@ -3204,7 +3242,7 @@ async function lostViewPublish({ applied, views = 1, s: given, table = 'account'
   const scope = { type: 'table', table };
   const groups = LOST_VIEWS.slice(at, at + views).map((v) => owedView(s, v, table));
   s.wire.script((e) => /PublishXml/.test(e.path), { statusCode: 503, body: { error: { code: '0x80040216', message: 'gateway' } }, unapplied: !applied });
-  assert.equal(await codeOf(publishManagedScope({ store: s.store, barrier: s.barrier, scope, groups, client: s.sdk.dataverse, path: `managed views of ${table}`, publish: async () => { const r = await publishTablesXml(s.sdk.dataverse, [table]); if (!r.ok) throw Object.assign(new Error(r.reason), { code: 'publish-failed' }); } })), PUBLICATION_UNCONFIRMED);
+  assert.equal(await codeOf(publishManagedScope({ store: s.store, barrier: s.barrier, scope, groups, client: s.sdk.dataverse, path: `managed views of ${table}`, publish: async (_facet, view = (x) => x) => { const r = await publishTablesXml(view(s.sdk.dataverse), [table]); if (!r.ok) throw Object.assign(new Error(r.reason), { code: 'publish-failed' }); } })), PUBLICATION_UNCONFIRMED);
   return { s, groups, token: s.store.readGroup('view', groups[0].key).committed.publication.dispatchToken };
 }
 // A fresh process: its store, its publisher routing what the store holds, then the visit. `readers` stand in for the layer readers.
@@ -3306,7 +3344,7 @@ test('a refused publish over an unconfirmed sibling says what was sent: an earli
   e.store.markSending(flow, { ...expected(FLOW_ROW), proofSchema: 'bpf-v1' }, { observed: true, claim: 'first' });
   const body = { workflowid: FLOW_ROW, name: 'Lost create' };
   const { sdk } = await sdkOver(losingCreates(e, []), { barrier: e.barrier, workflowEffectGate: createWorkflowEffectGate({ store: e.store }) });
-  await assert.rejects(withWorkflowEffect({ store: e.store, effect: flowCreate(flow, body) }, () => sdk.dataverse.post('/workflows', body)));
+  await assert.rejects(withWorkflowEffect({ store: e.store, effect: flowCreate(flow, body) }, (_r, _c, view) => view(sdk.dataverse).post('/workflows', body)));
   const change = await publishForms(e.sdk, e.store, e.barrier, [owedView(e, LOST_VIEWS[1])]).then(() => null, (x) => x.cause || x);
   assert.equal(change.code, PUBLICATION_UNCONFIRMED);
   assert.match(change.message, /shares the publish of this scope and a change of it may have been sent and is not confirmed; no earlier publish of this scope is recorded; this publish was not sent$/);
@@ -3322,7 +3360,7 @@ test('a refusal over an earlier publish of the scope carries whether it was sent
     const note = s.store.notePublishOutcome;
     s.store.notePublishOutcome = () => { throw storeWriteFailure(); };
     s.wire.script((e) => /PublishXml/.test(e.path), { statusCode: 503, body: { error: { code: '0x80040216', message: 'gateway' } }, unapplied: true });
-    assert.equal(await codeOf(publishManagedScope({ store: s.store, barrier: s.barrier, scope: ACCOUNT, groups: [g], client: s.sdk.dataverse, path: 'managed views of account', publish: async () => { const r = await publishTablesXml(s.sdk.dataverse, ['account']); if (!r.ok) throw Object.assign(new Error(r.reason), { code: 'publish-failed' }); } })), 'ENOSPC');
+    assert.equal(await codeOf(publishManagedScope({ store: s.store, barrier: s.barrier, scope: ACCOUNT, groups: [g], client: s.sdk.dataverse, path: 'managed views of account', publish: async (_facet, view = (x) => x) => { const r = await publishTablesXml(view(s.sdk.dataverse), ['account']); if (!r.ok) throw Object.assign(new Error(r.reason), { code: 'publish-failed' }); } })), 'ENOSPC');
     s.store.notePublishOutcome = note;
     return { s, groups: [g], token: s.store.readGroup('view', g.key).committed.publication.dispatchToken };
   };

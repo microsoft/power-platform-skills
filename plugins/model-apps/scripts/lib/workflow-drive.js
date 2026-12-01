@@ -7,7 +7,7 @@
 //   - Every write runs inside `withWorkflowEffect` with its persisted effect record (lib/workflow-effect-context.js):
 //     the record is durable BEFORE the send, the gate lets exactly the matching request through once, and any other
 //     mutation inside the same call is refused unsent.
-//   - A stored record that is still `definitely-unsent` is sent under that same record (`runWithWorkflowEffect`), so
+//   - A stored record that is still `definitely-unsent` is sent under that same record (`withWorkflowEffectView`), so
 //     a retry never mints a second record for one write.
 //   - A write whose answer is lost or refused is proved by a fresh read of the row, never by sending it again. Only the
 //     effect gate's own record says a write never started: a 412 to a request that carried If-Match (the precondition
@@ -24,7 +24,7 @@
 const { normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
 const contract = require('./managed-feature-contract.js');
 const { editSwitchRequired, existingRowDispatches, WORKFLOW_EFFECT_FULFILLED } = contract;
-const { runWithWorkflowEffect } = require('./workflow-effect-context.js');
+const { withWorkflowEffectView } = require('./workflow-effect-context.js');
 const { CODES, COMPLETION_MAX_BYTES } = require('./managed-bindings.js');
 const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
 const { mayHaveWritten } = require('../../engine/support/push-facts.js');
@@ -34,7 +34,7 @@ const { BuildHalt } = require('../../engine/transport/halt.js');
 const { RETRY } = require('./retry-policy.js');
 // The state-only body of each workflow state. The effect gate accepts exactly these pairs for a state effect.
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/workflow#statecode-choicesoptions
-// The keyed store the lifecycle hands a claimed apply: frozen, each member bound to this attempt (host/build-managed-lifecycle.js).
+// The keyed store the lifecycle hands a claimed apply: frozen, each member bound to this attempt (engine/build/managed-lifecycle.js).
 const KEYED_MEMBERS = Object.freeze(['readGroup', 'noteSaved', 'recordWorkflowEffect', 'recordFulfilledEffect', 'confirmEffect', 'noteEffectOutcome']);
 // A write the lease's runner would send outside a claimed apply. The attempt and its effects are kept, and a later run does not
 // send it either (an acknowledged create waiting on its state is not resumed by an ordinary claim), so the maker verifies the
@@ -194,7 +194,7 @@ function createWorkflowDriver({ store, sdk, httpClient = null, instanceUrl = nul
   // fresh record of this driver is handed the same one.
   const port = openEffect && Object.freeze({ workflow: Object.freeze({ effect: openEffect }) });
   // On the engine route the lease's runner hands `apply` its claimed window's keyed facet (the frozen `{ store, effect }`
-  // of host/build-managed-lifecycle.js, each member bound to this attempt). While that apply runs (`within`), every effect record, note and
+  // of engine/build/managed-lifecycle.js, each member bound to this attempt). While that apply runs (`within`), every effect record, note and
   // send goes through it: a write through the captured store would break the claim's continuity, and the late activation
   // that follows it would be refused unsent. Today's route, prove and recovery are given no facet and write as they always did.
   let keyed = null;
@@ -295,18 +295,19 @@ function createWorkflowDriver({ store, sdk, httpClient = null, instanceUrl = nul
   // The edit switch is passed to the shared `withWorkflowEffect` as a boolean on every new record, with the state the
   // caller's fresh read observed (`observedState`, for an activation), so its own check (editSwitchRequired,
   // `workflow-edit-refused` before recording) backs this module's stricter gate. A stored record is replayed with
-  // `runWithWorkflowEffect`, which takes no switch: on that path assertDispatchAllowed is the check.
+  // `withWorkflowEffectView`, which takes no switch: on that path assertDispatchAllowed is the check.
   // It is called through the module object so a test can observe what each call carries.
   // With a port, the same two paths run through it: a stored record is opened by the port itself, a new one is recorded
   // by the contract handed the port (`ops`), and the write is given the port's child. Today's route reads only `port`
-  // more, a local, so its awaits, turns and requests are the ones it always made.
+  // more, a local, so its requests are the ones it always made. Today's route hands the write the view of its effect's
+  // context instead (`write(undefined, view)`): it sends through `view(sdk)` or `view(httpClient)`, never the shared ones.
   async function sendOnce(token, stored, effect, write, { observedState } = {}) {
     // On the lease's runner a write leaves only inside the window its invocation claimed: recovery and prove hold no claim, so a
     // write they would send (an activation refused 412 at the proved version) is refused before it is recorded, marked or sent.
     if (claimed && !keyed) throw unclaimedWrite(label, noun, stored || effect);
     assertDispatchAllowed(token, stored || effect, observedState);
     let started = false;
-    const dispatch = () => { started = true; return write(); };
+    const dispatch = (view) => { started = true; return write(undefined, view); };
     const viaPort = (child) => {
       if (!portChildReady(child)) throw coded('workflow-port-incomplete', `${label}: the workflow port's child has no provision.pushPrepared or raw.patchIfMatch, so nothing was sent`);
       // A port's state change addresses its row by an absolute URL (sendState): without one a create would leave and its
@@ -322,8 +323,8 @@ function createWorkflowDriver({ store, sdk, httpClient = null, instanceUrl = nul
     try {
       const via = portNow();
       const res = via ? await (stored ? via.workflow.effect(stored, viaPort) : contract.withWorkflowEffect(fresh({ ops: via }), (_record, child) => viaPort(child)))
-        : stored ? await runWithWorkflowEffect(stored, dispatch)
-          : await contract.withWorkflowEffect(fresh(), dispatch);
+        : stored ? await withWorkflowEffectView(stored, dispatch)
+          : await contract.withWorkflowEffect(fresh(), (_record, _child, view) => dispatch(view));
       if (res && res.saved === false) return res.error || coded(CODES.notSettled, 'the SDK reported the write as not saved');
       if (res && Number.isInteger(res.status) && (res.status < 200 || res.status >= 300)) return Object.assign(new Error(`HTTP ${res.status}`), { statusCode: res.status, cause: res.body });
       return null;
@@ -345,9 +346,9 @@ function createWorkflowDriver({ store, sdk, httpClient = null, instanceUrl = nul
   }
   // Through a port, the state change goes out by its child's conditional PATCH (`raw.patchIfMatch`), the one way a
   // workflow write reaches the service on that route; the plugin's client and the SDK are today's route only.
-  const sendState = (id, state, version) => (child) => (child ? child.raw.patchIfMatch(`${String(instanceUrl).replace(/\/+$/, '')}/api/data/v9.2/workflows(${id})`, STATE_BODY[state], version)
-    : version ? httpClient.patch(`${String(instanceUrl).replace(/\/+$/, '')}/api/data/v9.2/workflows(${id})`, STATE_BODY[state], { headers: { 'If-Match': version } })
-      : sdk.updateRecord('workflow', id, STATE_BODY[state]));
+  const sendState = (id, state, version) => (child, view) => (child ? child.raw.patchIfMatch(`${String(instanceUrl).replace(/\/+$/, '')}/api/data/v9.2/workflows(${id})`, STATE_BODY[state], version)
+    : version ? view(httpClient).patch(`${String(instanceUrl).replace(/\/+$/, '')}/api/data/v9.2/workflows(${id})`, STATE_BODY[state], { headers: { 'If-Match': version } })
+      : view(sdk).updateRecord('workflow', id, STATE_BODY[state]));
   // The conditional state path needs both the client (or a port) and an absolute environment URL to build the row address above.
   // Through a port the URL must also parse as an http(s) origin with a host and no credentials (portOriginGiven); today's route
   // keeps the shape check it always made.
@@ -519,7 +520,7 @@ function portOriginGiven(url) {
   return (parsed.protocol === 'https:' || parsed.protocol === 'http:') && Boolean(parsed.hostname) && !parsed.username && !parsed.password;
 }
 
-// The one read the engine route's reclaim of a refused activation is decided on (host/build-managed-lifecycle.js), made before
+// The one read the engine route's reclaim of a refused activation is decided on (engine/build/managed-lifecycle.js), made before
 // any claim and sending nothing: `readLive` is the family's (the version first, then the body), `proved(view)` its proof that
 // the body is the one this attempt created, sent to be Active. A 412 proves the row was not activated only while the row is
 // still the Draft the activation was held to, so 'draft-at-version' answers exactly that: a Draft whose ETag is the held one
