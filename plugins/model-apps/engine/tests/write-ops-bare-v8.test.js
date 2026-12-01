@@ -1,5 +1,5 @@
 'use strict'; // @test area=engine-core layer=unit kind=behaviour
-// The two write-script operations this branch adds, solution.provision and app.list, run in a bare V8 realm with no Node — the
+// The write-script operations solution.provision and app.list, and the read-script operations (ai.preflight, …), run in a bare V8 realm with no Node — the
 // engine bundled from an engine folder whose generated registry lists them (helpers/registered-engine.js), evaluated in a
 // strict realm that throws on any Node global (helpers/strict-sdk-realms.js engineRealm), over the vendored SDK core in its own
 // realm (sdkRealm) through the compat layer, as a host builds its maker client — and the HTTP requests that leave that host are
@@ -55,10 +55,13 @@ function compose(engineApi, compat, http, parseUrl, outer) {
     get: (p) => maker.dataverse.get(p),
     getAbsolute: (url) => maker.dataverse.getAbsolute(url),
     apiUrl: (p) => maker.dataverse.apiUrl(p),
+    getAiReadiness: (options) => maker.getAiReadiness(options),
   };
   const engine = engineApi.createEngine({ environment }, { profile: 'hosting', capabilities: ['environment'], diagnostics: 'safe' });
   return {
     run: (op, inputText) => engine.run({ op, input: JSON.parse(inputText) }).then((answer) => JSON.stringify(answer)),
+    // The workspace the SDK keeps what it read in, made before a run as the command line makes it: local, no request.
+    init: () => maker.initWorkspace().then(() => ''),
     waits: () => JSON.stringify(waits),
     dispose: () => maker.dispose(),
   };
@@ -87,8 +90,9 @@ function host(token) {
     realms.bridge.toInner({ sdk, storage: memoryStorage(storageTrail), org: ORG, token, hostSend, hostUrl }));
   // Nothing the run leaves may outlive it: no timer, no unmet or unexpected request, no workspace touch, nothing the engine realm
   // trapped, nothing outside the SDK core touched in its realm and no new global there (strict-sdk-realms.js settleThenJudge).
-  const judge = async () => {
-    const { problems } = await settleThenJudge({ engine: realms.realm, sdk: sdkSide, sdkMark, scheduler, api, storageTrail });
+  // `expectedStorage`: the workspace touches the host's own setup made before the operation ran (driver.init), if any.
+  const judge = async (expectedStorage = []) => {
+    const { problems } = await settleThenJudge({ engine: realms.realm, sdk: sdkSide, sdkMark, scheduler, api, storageTrail, expectedStorage });
     assert.deepEqual(problems, [], 'the run left something behind in a realm');
   };
   return { api, driver, judge };
@@ -213,3 +217,259 @@ for (const status of [429, 500]) {
     await judge();
   });
 }
+// The read operations: the same harness, compared with the read scripts' pins (read-scripts-pinned.test.js,
+// scripts/tests/golden/read-pins-*.json), which ran with the fake az token below.
+const readGolden = (script, id) => require(path.join(GOLDEN, `read-pins-${script}.json`))[id];
+const READ_PIN_TOKEN = 'dataverse-test-token';
+// The readiness gates the SDK reads, one RetrieveSetting each, in the SDK's order, and what the pins' fake answered each.
+const AI_GATES = ['FormFillBarUXEnabled', 'FormPredictEnabled', 'FormPredictSmartPasteEnabled', 'FormFillFileUploadEnabled', 'EnableNLGridSearch',
+  'NLChartVisualizationSetting', 'EnableFormInsights', 'm365copilotmodelappenabled'];
+const GATE_ANSWER = { status: 200, body: { SettingDetail: { SettingName: 'x', Value: '1', DataType: 1 } } };
+// An entity-set lookup the environment refuses: the setting reads are best-effort, so each feature is then reported from its gate.
+const NOT_FOUND = { status: 404, body: { error: { code: '0x80060888', message: 'Resource not found for the segment.' } } };
+
+for (const [pin, app, lookups] of [['fake/settings', undefined, Array(7).fill('settingdefinition')], ['fake/settings-unknown-app', 'contoso_app', ['appmodule']]]) {
+  test(`ai.preflight in a bare V8 host sends the requests the command line sends (${pin})`, async () => {
+    const { api, driver, judge } = host(READ_PIN_TOKEN);
+    const scope = app ? `,AppUniqueName='${app}'` : '';
+    for (const gate of AI_GATES) api.expect({ method: 'GET', path: `${API}/RetrieveSetting(SettingName='${gate}'${scope})`, reply: GATE_ANSWER });
+    for (const table of lookups) api.expect({ method: 'GET', path: `${API}/EntityDefinitions(LogicalName='${table}')?$select=EntitySetName`, reply: NOT_FOUND });
+    await driver.init();
+    const answer = JSON.parse(await driver.run('ai.preflight', JSON.stringify(app ? { app } : {})));
+    driver.dispose();
+    assert.equal(answer.ok, true, JSON.stringify(answer.error));
+    api.assertDone();
+    const printed = JSON.parse(readGolden('ai-preflight', pin).stdout);
+    // The safe answer keeps the engine's words of what the command line printed: each feature and whether it is enabled.
+    assert.deepEqual(answer.result.features.map(({ feature, enabled }) => ({ feature, enabled })), printed.features.map(({ feature, enabled }) => ({ feature, enabled })));
+    assert.equal(answer.result.adminActions, printed.adminActions.length);
+    assert.equal(answer.result.appError, app ? true : undefined);
+    assert.deepEqual(comparable(fromRealm(api)), comparable(readGolden('ai-preflight', pin).requests));
+    // The manifest reads and write are initWorkspace's, before the run; the operation itself touches no workspace.
+    await judge(['read manifest.json', 'read manifest.json', 'write manifest.json']);
+  });
+}
+// page.sharedCheck: the scan of every app's navigation is the page backend's (scripts/lib/genpage-sdk.js sharedWith), which is not
+// in the engine yet, so no HTTP of it can be set beside the command line's here — and the command line's pins reach no scan (the
+// page backend takes its token through its own client, which no fake answers). The proof is at the port: in the bare realm, over an
+// in-memory scan, the operation makes the same port calls and answers the same envelope as on Node for the same input, under both
+// profiles; and it leaves nothing behind in the realm.
+function composeShared(engineApi, outer) {
+  const calls = [];
+  const environment = { pageSharedWith: (pageId, appId) => { calls.push([pageId, appId]); return outer.scan(pageId, appId).then((text) => JSON.parse(text)); } };
+  const engineFor = (profile) => engineApi.createEngine({ environment }, { profile, capabilities: ['environment'], diagnostics: profile === 'local' ? 'full' : 'safe' });
+  return {
+    run: (profile, inputText) => engineFor(profile).run({ op: 'page.sharedCheck', input: JSON.parse(inputText) }).then((answer) => JSON.stringify(answer)),
+    calls: () => JSON.stringify(calls.splice(0)),
+  };
+}
+
+const SHARED_APPS = [
+  { uniqueName: 'contoso_ops', name: 'Operations', appId: '11111111-0000-4000-8000-000000000001', savedOnly: false },
+  { uniqueName: 'contoso_hr', name: '', appId: '11111111-0000-4000-8000-000000000002', savedOnly: true },
+];
+const SHARED_PAGE = '0f8fad5b-d9cb-469f-a165-70867728950e';
+const SHARED_FROM = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
+
+test('page.sharedCheck in a bare V8 host makes the port calls and answers what it answers on Node for the same input', async () => {
+  const realms = engineRealm({ root: engineDir });
+  const scan = (pageId, appId) => Promise.resolve(JSON.stringify({ pageId, appId, apps: SHARED_APPS }));
+  const driver = realms.realm.evaluate(`(${composeShared.toString()})`, { filename: 'shared-check-compose.js', owner: 'driver' })(realms.engineApi, realms.bridge.toInner({ scan }));
+  const { engine: E } = registeredEngine();
+  for (const confirmed of [[], ['contoso_ops'], ['CONTOSO_OPS', 'contoso_hr'], ['']]) {
+    const input = { pageId: SHARED_PAGE.toUpperCase(), appId: SHARED_FROM, confirmed };
+    for (const profile of ['local', 'hosting']) {
+      const nodeCalls = [];
+      const onNode = await E.createEngine({ environment: { pageSharedWith: (pageId, appId) => { nodeCalls.push([pageId, appId]); return scan(pageId, appId).then((text) => JSON.parse(text)); } } },
+        { profile, capabilities: ['environment'], diagnostics: profile === 'local' ? 'full' : 'safe' }).run({ op: 'page.sharedCheck', input });
+      const inRealm = JSON.parse(await driver.run(profile, JSON.stringify(input)));
+      assert.deepEqual(inRealm, JSON.parse(JSON.stringify(onNode)), `${profile} ${JSON.stringify(confirmed)}`);
+      assert.deepEqual(JSON.parse(driver.calls()), nodeCalls, `${profile} ${JSON.stringify(confirmed)}`);
+    }
+  }
+  await realms.realm.drain();
+  assert.deepEqual(realms.realm.leaks(), [], 'the run left something behind in the engine realm');
+});
+// page.baseCheck: local only (the maker's working tree), so the proof runs the local profile in the bare realm — the engine the
+// command line runs, with no Node under it — over an in-memory tree and page read, and sets its calls and answer beside Node's.
+function composeBase(engineApi, outer) {
+  const calls = [];
+  const plain = { isFile: () => true, isSymbolicLink: () => false, nlink: 1 };
+  const tree = JSON.parse(outer.tree);
+  const files = {
+    resolve: (p) => { calls.push(['resolve', p]); return p; },
+    join: (...parts) => { calls.push(['join', ...parts]); return parts.join('/'); },
+    dirname: (p) => { calls.push(['dirname', p]); return p.slice(0, p.lastIndexOf('/')); },
+    basename: (p) => { calls.push(['basename', p]); return p.slice(p.lastIndexOf('/') + 1); },
+    lstat: (p) => { calls.push(['lstat', p]); if (!(p in tree)) throw new Error(`ENOENT: ${p}`); return plain; },
+    readText: (p) => { calls.push(['readText', p]); return tree[p]; },
+  };
+  const environment = { pageRead: (pageId) => { calls.push(['pageRead', pageId]); return outer.page(pageId).then((text) => JSON.parse(text)); } };
+  const engine = engineApi.createEngine({ files, environment }, { profile: 'local', capabilities: ['files', 'environment'], diagnostics: 'full' });
+  return {
+    run: (inputText) => engine.run({ op: 'page.baseCheck', input: JSON.parse(inputText) }).then((answer) => JSON.stringify(answer)),
+    calls: () => JSON.stringify(calls.splice(0)),
+  };
+}
+
+test('page.baseCheck in a bare V8 host reads what it reads on Node and answers the same for the same input', async () => {
+  const realms = engineRealm({ root: engineDir });
+  const { engine: E } = registeredEngine();
+  const { pageHash } = require('../state/genpage-base.js');
+  const local = 'export default 1;\n';
+  const marker = JSON.stringify({ version: 1, pageId: SHARED_PAGE, appId: SHARED_FROM, deployedSha256: pageHash('export default 2;'), localSha256: pageHash(local), source: 'download' });
+  for (const [tree, deployed] of [
+    [{ '/w/page.tsx': local, '/w/.page.tsx.genpage-base.json': marker }, '\uFEFFexport default 2;\r\n'],
+    [{ '/w/page.tsx': local }, local],
+    [{}, local],
+  ]) {
+    const page = () => Promise.resolve(JSON.stringify({ source: deployed }));
+    const driver = realms.realm.evaluate(`(${composeBase.toString()})`, { filename: 'base-check-compose.js', owner: 'driver' })(realms.engineApi, realms.bridge.toInner({ tree: JSON.stringify(tree), page }));
+    const input = { pageId: SHARED_PAGE, appId: SHARED_FROM, file: '/w/page.tsx' };
+    const inRealm = JSON.parse(await driver.run(JSON.stringify(input)));
+    const realmCalls = JSON.parse(driver.calls());
+    // The same host on Node: the same functions, compiled here.
+    const nodeDriver = composeBase(E, { tree: JSON.stringify(tree), page });
+    const onNode = JSON.parse(await nodeDriver.run(JSON.stringify(input)));
+    assert.deepEqual(inRealm, onNode, JSON.stringify(tree));
+    assert.deepEqual(realmCalls, JSON.parse(nodeDriver.calls()), JSON.stringify(tree));
+    assert.ok(realmCalls.length > 0);
+  }
+  await realms.realm.drain();
+  assert.deepEqual(realms.realm.leaks(), [], 'the run left something behind in the engine realm');
+});
+// table.lookupMetadata: the lookup reader is the plugin's (scripts/lib/lookup-metadata.js, over the SDK's table metadata and the
+// relationship read), which is not in the engine yet, so its HTTP cannot be set beside the command line's here. The proof is at the
+// port, as page.sharedCheck's: in the bare realm, over an in-memory reader, the operation makes the same port calls and answers the
+// same envelope as on Node for the same input, under both profiles (a refused input too); and it leaves nothing behind in the realm.
+function composeLookups(engineApi, outer) {
+  const calls = [];
+  const environment = { lookupMetadata: (tables) => { calls.push(tables.slice()); return outer.read(JSON.stringify(tables)).then((text) => JSON.parse(text)); } };
+  const engineFor = (profile) => engineApi.createEngine({ environment }, { profile, capabilities: ['environment'], diagnostics: profile === 'local' ? 'full' : 'safe' });
+  return {
+    run: (profile, inputText) => engineFor(profile).run({ op: 'table.lookupMetadata', input: JSON.parse(inputText) }).then((answer) => JSON.stringify(answer)),
+    calls: () => JSON.stringify(calls.splice(0)),
+  };
+}
+
+test('table.lookupMetadata in a bare V8 host makes the port calls and answers what it answers on Node for the same input', async () => {
+  const realms = engineRealm({ root: engineDir });
+  const read = (tablesText) => Promise.resolve(JSON.stringify({ ok: true, tables: JSON.parse(tablesText).map((logicalName) => ({
+    logicalName, primaryIdAttribute: `${logicalName}id`, primaryNameAttribute: 'name',
+    lookups: [{ column: 'ownerid', readProperty: '_ownerid_value', attributeType: 'Owner', targets: ['systemuser', 'team'], paths: [], sharedPaths: [] }],
+  })) }));
+  const driver = realms.realm.evaluate(`(${composeLookups.toString()})`, { filename: 'lookup-metadata-compose.js', owner: 'driver' })(realms.engineApi, realms.bridge.toInner({ read }));
+  const { engine: E } = registeredEngine();
+  for (const tables of [['opportunity'], ['opportunity', 'account'], ['Opportunity'], []]) {
+    const input = { tables };
+    for (const profile of ['local', 'hosting']) {
+      const nodeCalls = [];
+      const onNode = await E.createEngine({ environment: { lookupMetadata: (names) => { nodeCalls.push(names.slice()); return read(JSON.stringify(names)).then((text) => JSON.parse(text)); } } },
+        { profile, capabilities: ['environment'], diagnostics: profile === 'local' ? 'full' : 'safe' }).run({ op: 'table.lookupMetadata', input });
+      const inRealm = JSON.parse(await driver.run(profile, JSON.stringify(input)));
+      assert.deepEqual(inRealm, JSON.parse(JSON.stringify(onNode)), `${profile} ${JSON.stringify(tables)}`);
+      assert.deepEqual(JSON.parse(driver.calls()), nodeCalls, `${profile} ${JSON.stringify(tables)}`);
+    }
+  }
+  await realms.realm.drain();
+  assert.deepEqual(realms.realm.leaks(), [], 'the run left something behind in the engine realm');
+});
+// connector.describe: the SDK-first read with its pac fallback is the command line's (lib/sdk-first.js and lib/pac-fallback.js, a local
+// tool), so the proof is at the port, as table.lookupMetadata's: in the bare realm, over an in-memory reader, the operation asks the
+// same normalized questions and answers the same envelope as on Node for the same input, under both profiles (a refused one too).
+function composeConnector(engineApi, outer) {
+  const calls = [];
+  const environment = { connectorAnswer: (request) => { calls.push(JSON.parse(JSON.stringify(request))); return outer.read(JSON.stringify(request)).then((text) => JSON.parse(text)); } };
+  const engineFor = (profile) => engineApi.createEngine({ environment }, { profile, capabilities: ['environment'], diagnostics: profile === 'local' ? 'full' : 'safe' });
+  return {
+    run: (profile, inputText) => engineFor(profile).run({ op: 'connector.describe', input: JSON.parse(inputText) }).then((answer) => JSON.stringify(answer)),
+    calls: () => JSON.stringify(calls.splice(0)),
+  };
+}
+
+test('connector.describe in a bare V8 host asks what it asks on Node and answers the same for the same input', async () => {
+  const realms = engineRealm({ root: engineDir });
+  const read = (requestText) => {
+    const request = JSON.parse(requestText);
+    const value = request.form === 'operations' ? { operations: [{ name: 'MyProfile_V2', summary: 'Get my profile (V2)' }] }
+      : request.form === 'operation' ? { operation: request.operation, parameters: [{ name: 'id', required: true }], response: {} }
+        : { table: request.table, columns: [{ name: 'Title', type: 'string', required: false }] };
+    return Promise.resolve(JSON.stringify(request.form === 'table' ? { source: 'pac', value } : { source: 'sdk', value }));
+  };
+  const driver = realms.realm.evaluate(`(${composeConnector.toString()})`, { filename: 'connector-compose.js', owner: 'driver' })(realms.engineApi, realms.bridge.toInner({ read }));
+  const { engine: E } = registeredEngine();
+  const connectionId = 'shared-office365users-0f8fad5b';
+  for (const input of [
+    { form: 'operations', connector: 'shared_office365users', connectionId },
+    { form: 'operation', connector: '/providers/Microsoft.PowerApps/apis/shared_office365users', connectionId, operation: 'MyProfile_V2' },
+    { form: 'table', connector: 'shared_sharepointonline', connectionId, dataset: 'https://contoso.sharepoint.com/sites/pets', table: 'Pets' },
+    { form: 'operation', connector: 'shared_office365users', connectionId },
+  ]) {
+    for (const profile of ['local', 'hosting']) {
+      const nodeCalls = [];
+      const onNode = await E.createEngine({ environment: { connectorAnswer: (request) => { nodeCalls.push(JSON.parse(JSON.stringify(request))); return read(JSON.stringify(request)).then((text) => JSON.parse(text)); } } },
+        { profile, capabilities: ['environment'], diagnostics: profile === 'local' ? 'full' : 'safe' }).run({ op: 'connector.describe', input });
+      const inRealm = JSON.parse(await driver.run(profile, JSON.stringify(input)));
+      assert.deepEqual(inRealm, JSON.parse(JSON.stringify(onNode)), `${profile} ${JSON.stringify(input)}`);
+      assert.deepEqual(JSON.parse(driver.calls()), nodeCalls, `${profile} ${JSON.stringify(input)}`);
+    }
+  }
+  await realms.realm.drain();
+  assert.deepEqual(realms.realm.leaks(), [], 'the run left something behind in the engine realm');
+});
+
+// connection.list: the connections (SDK first, pac the fallback — a local tool) and the connection references are the command line's
+// readers, so the proof is at the port: in the bare realm, over in-memory readers, the operation reads the same things in the same order
+// and answers the same envelope as on Node, under both profiles, for an SDK answer, a pac one with its reason, and no references —
+// the host's collation (compareNames) bound to the same code-unit order on both sides.
+function composeConnections(engineApi, outer) {
+  const calls = [];
+  const environment = {
+    compareNames: (a, b) => (a < b ? -1 : a > b ? 1 : 0),
+    connections: () => { calls.push('connections'); return outer.read('connections').then((text) => JSON.parse(text)); },
+    connectionReferences: () => { calls.push('connectionReferences'); return outer.read('connectionReferences').then((text) => JSON.parse(text)); },
+  };
+  const engineFor = (profile) => engineApi.createEngine({ environment }, { profile, capabilities: ['environment'], diagnostics: profile === 'local' ? 'full' : 'safe' });
+  return {
+    run: (profile) => engineFor(profile).run({ op: 'connection.list', input: {} }).then((answer) => JSON.stringify(answer)),
+    calls: () => JSON.stringify(calls.splice(0)),
+  };
+}
+
+test('connection.list in a bare V8 host reads what it reads on Node and answers the same', async () => {
+  const rows = [
+    { connectionId: 'shared-sql-1', connectorId: '/providers/Microsoft.PowerApps/apis/shared_sql', displayName: 'Sql' },
+    { connectionId: 'shared-office365users-2', connectorId: '/providers/Microsoft.PowerApps/apis/shared_office365users', displayName: 'Users' },
+  ];
+  const refs = [
+    { connectionreferencelogicalname: 'new_users', connectorid: '/providers/Microsoft.PowerApps/apis/shared_office365users', connectionid: 'shared-office365users-2' },
+    { connectionreferencelogicalname: 'new_sql', connectorid: '/providers/Microsoft.PowerApps/apis/shared_sql' },
+  ];
+  const cases = [
+    { connections: { source: 'sdk', value: rows }, connectionReferences: refs },
+    { connections: { source: 'pac', value: rows, fallback: { code: 'CONNECTIVITY_CLOUD_UNSUPPORTED', message: 'm' } }, connectionReferences: [] },
+    { connections: { source: 'sdk', value: [] }, connectionReferences: null },
+  ];
+  for (const answers of cases) {
+    const read = (what) => Promise.resolve(JSON.stringify(answers[what]));
+    const realms = engineRealm({ root: engineDir });
+    const driver = realms.realm.evaluate(`(${composeConnections.toString()})`, { filename: 'connections-compose.js', owner: 'driver' })(realms.engineApi, realms.bridge.toInner({ read }));
+    const { engine: E } = registeredEngine();
+    for (const profile of ['local', 'hosting']) {
+      const nodeCalls = [];
+      const environment = {
+        compareNames: (a, b) => (a < b ? -1 : a > b ? 1 : 0),
+        connections: () => { nodeCalls.push('connections'); return read('connections').then((text) => JSON.parse(text)); },
+        connectionReferences: () => { nodeCalls.push('connectionReferences'); return read('connectionReferences').then((text) => JSON.parse(text)); },
+      };
+      const onNode = await E.createEngine({ environment }, { profile, capabilities: ['environment'], diagnostics: profile === 'local' ? 'full' : 'safe' }).run({ op: 'connection.list', input: {} });
+      assert.equal(onNode.ok, true, JSON.stringify(onNode.error));
+      const inRealm = JSON.parse(await driver.run(profile));
+      assert.deepEqual(inRealm, JSON.parse(JSON.stringify(onNode)), `${profile} ${JSON.stringify(answers)}`);
+      assert.deepEqual(JSON.parse(driver.calls()), nodeCalls, profile);
+      assert.deepEqual(nodeCalls, ['connections', 'connectionReferences'], profile);
+    }
+    await realms.realm.drain();
+    assert.deepEqual(realms.realm.leaks(), [], 'the run left something behind in the engine realm');
+  }
+});
