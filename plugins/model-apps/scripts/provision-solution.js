@@ -51,7 +51,11 @@ function findPublisher(sdk, publisherUniqueName) {
  * @param {object} deps - { sdk } — the maker SDK client (or a test's stand-in with queryRecords and createSolution)
  */
 async function runProvisionSolution(args, deps) {
-  const { uniqueName, friendlyName, description, version, publisherUniqueName } = args;
+  // A null optional field is absent: the released script read each with `||`, so null took its default, and the engine's input
+  // refuses null. (The command line never passes null; a program calling this may.)
+  const absent = (value) => (value === null ? undefined : value);
+  const { uniqueName, friendlyName } = args;
+  const [description, version, publisherUniqueName] = [args.description, args.version, args.publisherUniqueName].map(absent);
   const { sdk } = deps;
   const engine = createNodeEngine({
     env: process.env,

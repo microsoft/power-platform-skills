@@ -173,6 +173,24 @@ test('runProvisionSolution: default publisher', async () => {
   assert.equal(createCall.opts.version, '1.0.0.0'); // default version
 });
 
+// A caller that passes null for an optional field (as for an absent one) got the defaults from the released script, which read them
+// with `||`: the default publisher, the generated description and version 1.0.0.0. The engine's input refuses null, so the entry
+// passes null as absent.
+test('runProvisionSolution: null optional fields take the defaults, as an absent one does', async () => {
+  const sdk = mockSdk({
+    solution: [{ _publisherid_value: 'default-pub' }],
+    publishers: [{ publisherid: 'default-pub', uniquename: 'defaultpub', customizationprefix: 'new' }],
+  });
+  const result = await runProvisionSolution(
+    { envUrl: 'https://test.crm.dynamics.com', uniqueName: 'NullOptions', friendlyName: 'Null Options', description: null, version: null, publisherUniqueName: null },
+    { sdk },
+  );
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.equal(result.publisherUniqueName, 'defaultpub');
+  const createCall = sdk.calls.find((c) => c.method === 'createSolution');
+  assert.equal(createCall.opts.description, 'Null Options (created by Power Platform model-apps)');
+  assert.equal(createCall.opts.version, '1.0.0.0');
+});
 test('runProvisionSolution: explicit publisher not found', async () => {
   const sdk = mockSdk({
     publishers: [],
