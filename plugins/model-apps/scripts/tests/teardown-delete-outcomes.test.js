@@ -19,7 +19,7 @@ const { answersTypedOutcomes, guardedDeletesOf, markGuardedDeletes } = require('
 const { createFakeDataverse } = require('./helpers/fake-dataverse.js');
 const {
   classifyRefusedDelete, guardedDeleteStep, guardedListing, roleDeleteVerdict, guardedRoleListing, refusalParts, keptRowsError,
-  resolveUnprovenError, stoppedLabel, survivorClearRefusal, CAUSES, ROLE_EVIDENCE_CONFLICT,
+  resolveUnprovenError, stoppedLabel, survivorClearRefusal, CAUSES,
 } = require('../../engine/teardown/delete-outcomes.js');
 const { createRunGuard, planFor, guardedFlags } = require('../../engine/teardown/run-guard.js');
 const { concreteVersion } = require('../../engine/contract/row-version.js');
@@ -266,8 +266,10 @@ test('a guarded role resolve fails closed: an unreadable business unit, role rea
   });
   for (const fail of ['businessunit', 'role', 'appmodule']) {
     await assert.rejects(guarded.resolve(sdk(fail), { name: 'Clerk' }), (e) => e && /prvDeleteSavedQuery|business unit/.test(e.message), fail);
-    // Unguarded, today's answers are unchanged: nothing found, nothing deleted.
-    assert.deepStrictEqual(await KIND_HANDLERS.role.resolve(sdk(fail), { name: 'Clerk' }), [], fail);
+    // Unguarded: an unreadable business unit or association keeps the role (no role in scope; not proved unused). An unreadable role
+    // inventory is no "no role": it stops the whole teardown on both routes (readRoleInventory), never an empty list.
+    if (fail === 'role') await assert.rejects(KIND_HANDLERS.role.resolve(sdk(fail), { name: 'Clerk' }), (e) => e.stopsTeardown === true && /role query failed .*prvDeleteSavedQuery/.test(e.message));
+    else assert.deepStrictEqual(await KIND_HANDLERS.role.resolve(sdk(fail), { name: 'Clerk' }), [], fail);
   }
   assert.deepStrictEqual(await guarded.resolve(sdk(null), { name: 'Clerk' }), { items: [{ id: ROLE_ID, name: 'Clerk' }], kept: [] });
   await assert.rejects(guarded.resolve({ queryRecords: async () => [] }, { name: 'Clerk' }), /cannot read or delete security roles/);
@@ -277,7 +279,7 @@ test('a guarded role resolve fails closed: an unreadable business unit, role rea
 // The role steps' evidence, on the REAL bundle through a fake transport: the SDK answers a page that names an `@odata.nextLink` as an
 // array with a non-enumerable `hasMore: true` (engine/support/query-completeness.js). Both routes — the guarded listing and today's
 // unguarded resolve — read it by one rule: an app association is enough to keep a role, NO association counts only on a complete
-// answer, the role inventory is read to its end, and an inventory that is not complete deletes nothing.
+// answer, the role inventory is read to its end, and an inventory that is not complete stops the whole run: nothing further is deleted.
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const ROLE_2 = '6f3c1b2a-0000-4000-8000-00000000c002';
 // Runs `use(sdk)` on a real-bundle SDK whose fake service answers `sets` (see below); a throw is answered as { threw: message }.
@@ -296,7 +298,8 @@ async function withRealSdk(sets, use) {
     const set = /\/api\/data\/v9\.\d\/(\w+)/.exec(u)[1];
     const page = /\$skiptoken=p(\d)/.exec(u);
     const n = page ? Number(page[1]) : 0;
-    return { statusCode: 200, headers: {}, body: JSON.stringify(typeof sets[set] === 'function' ? sets[set](u, n) : sets[set][n]) };
+    const { '@test.status': status = 200, ...body } = (typeof sets[set] === 'function' ? sets[set](u, n) : sets[set][n]) || {};
+    return { statusCode: status, headers: {}, body: JSON.stringify(body) };
   };
   const client = createAzHttpClient(ORIGIN, { getToken: () => 'x'.repeat(48), request, sleep: async () => {} });
   const answer = await withThrowawaySdk({ env: ORIGIN, httpClient: client, prefix: 'teardown-role-evidence-test-' }, async (make) => {
@@ -322,7 +325,7 @@ test('a role is deleted only on complete evidence, on both routes: an empty asso
   assert.deepStrictEqual((await realRoleResolve({ roles, apps: cut }, false)).answer, [], 'unguarded: the role is kept');
 });
 
-test('the role inventory is read to its end, with no hard top, on both routes; an inventory that is not complete deletes nothing', async () => {
+test('the role inventory is read to its end, with no hard top, on both routes; an inventory that is not complete stops the run on both', async () => {
   const roles = [{ value: [roleRow()], '@odata.nextLink': nextLink('roles', 1) }, { value: [roleRow({ roleid: ROLE_2 })] }];
   const guarded = await realRoleResolve({ roles, apps: [{ value: [] }] }, true);
   assert.deepStrictEqual(guarded.answer, { items: [{ id: ROLE_ID, name: 'Clerk' }, { id: ROLE_2, name: 'Clerk' }], kept: [] });
@@ -330,36 +333,40 @@ test('the role inventory is read to its end, with no hard top, on both routes; a
   assert.ok(!guarded.sent.some((s) => /\/roles\?.*\$top=/.test(s)), 'no hard top on the role query');
   const unguarded = await realRoleResolve({ roles, apps: [{ value: [] }] }, false);
   assert.deepStrictEqual(unguarded.answer, [{ id: ROLE_ID, name: 'Clerk' }, { id: ROLE_2, name: 'Clerk' }]);
-  // An SDK that stops before the end says so on the array; neither route deletes anything from such a scan.
+  // An SDK that stops before the end says so on the array; both routes stop the whole run on such a scan.
   const partial = Object.defineProperty([roleRow()], 'hasMore', { value: true, enumerable: false });
   const sdk = {
     deleteSecurityRole: async () => {},
     queryRecords: async (entity) => (entity === 'businessunit' ? [{ businessunitid: '6f3c1b2a-0000-4000-8000-00000000b0b0', parentbusinessunitid: null }] : entity === 'role' ? partial : []),
   };
-  await assert.rejects({ ...KIND_HANDLERS.role, guarded: true }.resolve(sdk, { name: 'Clerk' }), /more roles/);
-  assert.deepStrictEqual(await KIND_HANDLERS.role.resolve(sdk, { name: 'Clerk' }), []);
+  for (const handler of [{ ...KIND_HANDLERS.role, guarded: true }, KIND_HANDLERS.role]) {
+    await assert.rejects(handler.resolve(sdk, { name: 'Clerk' }), (e) => e.stopsTeardown === true && /more roles/.test(e.message));
+  }
 });
 
 // Every row of the role inventory is read whole before any is selected, and a role is judged once, by its id, on both routes: the same
 // id answered marked on one page and unmarked on another, or not as a managed role on one and a managed one on another, is evidence that
 // disagrees with itself — kept, never also listed for deletion; its association is read once; a malformed row stops both routes alike.
 const twoPages = (first, second) => [{ value: first, '@odata.nextLink': nextLink('roles', 1) }, { value: second }];
+// The kept reason names what each read said, in order — never an ownership no read showed.
+const conflictReason = (readings) => `the role query answered it with different evidence on different reads (${readings}), so whether it is this tooling's is unknown`;
 test('a role the paged inventory answers with conflicting evidence is kept on both routes, never also listed for deletion', async () => {
-  for (const [what, roles] of [
-    ['marked, then unmarked', twoPages([roleRow()], [roleRow({ description: null })])],
-    ['unmarked, then marked', twoPages([roleRow({ description: 'hand-made' })], [roleRow()])],
-    ['unmanaged, then managed', twoPages([roleRow()], [roleRow({ ismanaged: true })])],
-    ['marked, then unmarked under another casing of its id', twoPages([roleRow()], [roleRow({ roleid: ROLE_ID.toUpperCase(), description: null })])],
+  for (const [what, roles, readings] of [
+    ['marked, then unmarked', twoPages([roleRow()], [roleRow({ description: null })]), 'unmanaged with this tooling\'s marker, then unmanaged without it'],
+    ['unmarked, then marked', twoPages([roleRow({ description: 'hand-made' })], [roleRow()]), 'unmanaged without this tooling\'s marker, then unmanaged with this tooling\'s marker'],
+    ['unmanaged, then managed', twoPages([roleRow()], [roleRow({ ismanaged: true })]), 'unmanaged with this tooling\'s marker, then managed'],
+    ['marked, then unmarked under another casing of its id', twoPages([roleRow()], [roleRow({ roleid: ROLE_ID.toUpperCase(), description: null })]), 'unmanaged with this tooling\'s marker, then unmanaged without it'],
+    ['managed, then unmarked', twoPages([roleRow({ ismanaged: true })], [roleRow({ description: null })]), 'managed, then unmanaged without this tooling\'s marker'],
   ]) {
     const guarded = await realRoleResolve({ roles, apps: [{ value: [] }] }, true);
-    assert.match(String(guarded.answer.threw), /different evidence/, `guarded, ${what}: the step is unresolved`);
-    const kept = [{ id: roles[0].value[0].roleid, name: 'Clerk', reason: ROLE_EVIDENCE_CONFLICT }];
+    assert.strictEqual(guarded.answer.threw, `role ${roles[0].value[0].roleid}: ${conflictReason(readings)}`, `guarded, ${what}: the step is unresolved`);
+    const kept = [{ id: roles[0].value[0].roleid, name: 'Clerk', reason: conflictReason(readings) }];
     assert.deepStrictEqual((await realRoleResolve({ roles, apps: [{ value: [] }] }, false)).answer, { items: [], kept }, `unguarded, ${what}: the role is not deleted; it is kept, with why`);
   }
   // Two other roles beside the conflicting one: each still settles on its own evidence (the unguarded route).
   const third = '6f3c1b2a-0000-4000-8000-00000000c003';
   const mixed = twoPages([roleRow(), roleRow({ roleid: ROLE_2 })], [roleRow({ description: null }), roleRow({ roleid: third, ismanaged: true })]);
-  assert.deepStrictEqual((await realRoleResolve({ roles: mixed, apps: [{ value: [] }] }, false)).answer, { items: [{ id: ROLE_2, name: 'Clerk' }], kept: [{ id: ROLE_ID, name: 'Clerk', reason: ROLE_EVIDENCE_CONFLICT }] });
+  assert.deepStrictEqual((await realRoleResolve({ roles: mixed, apps: [{ value: [] }] }, false)).answer, { items: [{ id: ROLE_2, name: 'Clerk' }], kept: [{ id: ROLE_ID, name: 'Clerk', reason: conflictReason('unmanaged with this tooling\'s marker, then unmanaged without it') }] });
 });
 
 test('a role the paged inventory repeats is judged once, by one association read, on both routes', async () => {
@@ -382,14 +389,15 @@ test('a malformed row anywhere in the paged role inventory stops both routes the
 });
 
 // The same rule for the whole RUN, through the real planner and runner on the real bundle: persona A's inventory answers a valid role on
-// page 1 and a row that cannot be read (null) on page 2; persona B's is whole. A malformed inventory stops the teardown on both routes —
-// A's step is the survivor (unresolved), B's role is not attempted, nothing is deleted and the run is not ok — never only A's step
-// failing while the run goes on to delete B's. The deletes are recorded, not sent.
+// page 1 and, on page 2 (or at the SDK's answer), something that is not a whole inventory; persona B's is whole. Every such inventory
+// stops the teardown on both routes — A's step is the survivor (unresolved), B's role is not attempted, nothing further is deleted and
+// the run is not ok — never A's step read as "not found", or failing alone, while the run goes on to delete B's. A teardown is not
+// transactional: a role an earlier step deleted stays deleted; the promise is that nothing FURTHER is. The deletes are recorded, not sent.
 const ROLE_B = '6f3c1b2a-0000-4000-8000-00000000c0b1';
-async function realRoleRun(t, aSecond, guarded) {
+async function realRoleRun(t, { second, page2, roleAnswer } = {}, guarded = false) {
   const spec = { personas: ['A', 'B'].map((persona) => ({ persona, jobs: [{ name: 'w', privileges: [] }] })) };
   const pagesOf = {
-    A: [{ value: [roleRow({ name: 'A' })], '@odata.nextLink': `${nextLink('roles', 1)}&persona=A` }, { value: [aSecond] }],
+    A: [{ value: [roleRow({ name: 'A' })], '@odata.nextLink': `${nextLink('roles', 1)}&persona=A` }, page2 || { value: [second] }],
     B: [{ value: [roleRow({ roleid: ROLE_B, name: 'B' })] }],
   };
   const roles = (u, n) => pagesOf[/persona=(\w)|name eq '(\w)'/.exec(u).slice(1).find(Boolean)][n];
@@ -399,6 +407,8 @@ async function realRoleRun(t, aSecond, guarded) {
     if (guarded) markGuardedDeletes(sdk, true);
     const recording = new Proxy(sdk, { get(target, key) {
       if (key === 'deleteSecurityRole') return async (id) => { deletes.push(id); };
+      // An answer the SDK itself gives for A's inventory (a cut-short list, a non-list), in place of what the pages say.
+      if (key === 'queryRecords' && roleAnswer) return async (entity, o) => (entity === 'role' && /'A'/.test(o.filter) ? roleAnswer : target.queryRecords(entity, o));
       const v = Reflect.get(target, key);
       return typeof v === 'function' ? v.bind(target) : v;
     } });
@@ -408,29 +418,43 @@ async function realRoleRun(t, aSecond, guarded) {
 }
 const ROLE_A_STEP = 'security role "A"';
 
-test('a malformed role inventory stops the WHOLE teardown on both routes: no role of any persona is deleted after it', async (t) => {
+test('a role inventory not read whole stops the WHOLE teardown on both routes: nothing further is deleted, A unresolved, B not attempted', async (t) => {
   // Control (today's route): with A's second page whole, every role goes.
-  const whole = await realRoleRun(t, roleRow({ roleid: ROLE_2, name: 'A' }), false);
+  const whole = await realRoleRun(t, { second: roleRow({ roleid: ROLE_2, name: 'A' }) });
   assert.strictEqual(whole.result.ok, true, JSON.stringify(whole.result.errors));
   assert.deepStrictEqual(whole.deletes, [ROLE_ID, ROLE_2, ROLE_B]);
-  for (const guarded of [false, true]) {
-    const { result, deletes, line } = await realRoleRun(t, null, guarded);
-    assert.deepStrictEqual(deletes, [], `guarded ${guarded}: nothing is deleted — not A's valid role, not B's`);
-    assert.strictEqual(result.ok, false, `guarded ${guarded}`);
-    assert.deepStrictEqual(result.survivors, [{ step: ROLE_A_STEP, id: null, outcome: 'unresolved', cause: 'resolve-unproven' }], `guarded ${guarded}`);
-    assert.match(result.errors[0].message, /could not be read whole/, `guarded ${guarded}`);
-    const b = line(/^security role "B"/);
-    assert.deepStrictEqual([b.status, b.skip, b.label], ['skip', 'not-attempted', stoppedLabel('security role "B"', ROLE_A_STEP)], `guarded ${guarded}`);
+  const cutShort = Object.defineProperty([roleRow({ name: 'A' })], 'hasMore', { value: true, enumerable: false });
+  for (const [what, over] of [
+    ['a malformed (null) row on page 2', { second: null }],
+    ['page 2 failing', { page2: { '@test.status': 400, error: { code: '0x80040203', message: 'the page could not be read' } } }],
+    ['page 2 answering {}', { page2: {} }],
+    ['page 2 answering { value: {…} }', { page2: { value: { wrong: true } } }],
+    ['the SDK answering a list that says more roles exist', { roleAnswer: cutShort }],
+    ['the SDK answering no list', { roleAnswer: {} }],
+  ]) {
+    for (const guarded of [false, true]) {
+      const at = `${what}, guarded ${guarded}`;
+      const { result, deletes, line } = await realRoleRun(t, over, guarded);
+      assert.deepStrictEqual(deletes, [], `${at}: nothing further is deleted — not A's valid role, not B's`);
+      assert.strictEqual(result.ok, false, at);
+      assert.deepStrictEqual(result.survivors, [{ step: ROLE_A_STEP, id: null, outcome: 'unresolved', cause: 'resolve-unproven' }], at);
+      const a = line(/^security role "A"/);
+      assert.deepStrictEqual([a.skip, a.label], ['unresolved', `${ROLE_A_STEP} (kept — unresolved: ${CAUSES['resolve-unproven'].words})`], at);
+      const b = line(/^security role "B"/);
+      assert.deepStrictEqual([b.status, b.skip, b.label], ['skip', 'not-attempted', stoppedLabel('security role "B"', ROLE_A_STEP)], at);
+    }
   }
 });
 
-test('a role kept because its evidence conflicts is reported as kept, with why — never as "not found" — and the run goes on (today\'s route)', async (t) => {
-  const { result, deletes, line } = await realRoleRun(t, roleRow({ name: 'A', description: null }), false);
+test('a role kept because its evidence conflicts is reported as kept, with what each read said — never as "not found" — and the run goes on (today\'s route)', async (t) => {
+  // A's role read again on page 2 under the same id, unmarked: kept, said so, and B's role still goes.
+  const kept = conflictReason('unmanaged with this tooling\'s marker, then unmanaged without it');
+  const { result, deletes, line } = await realRoleRun(t, { second: roleRow({ name: 'A', description: null }) });
   assert.deepStrictEqual(deletes, [ROLE_B], 'the conflicting role is not deleted; B\'s is');
+  assert.strictEqual(result.ok, true, 'a deliberate keep from a complete inventory');
   const a = line(/^security role "A"/);
-  assert.deepStrictEqual([a.status, a.skip], ['skip', 'kept']);
-  assert.strictEqual(a.label, `${ROLE_A_STEP} (${ROLE_ID} "A" (kept — ${ROLE_EVIDENCE_CONFLICT}))`);
-  assert.ok(result.skipped.includes(`${ROLE_ID} "A" (kept — ${ROLE_EVIDENCE_CONFLICT})`), JSON.stringify(result.skipped));
+  assert.deepStrictEqual([a.status, a.skip, a.label], ['skip', 'kept', `${ROLE_A_STEP} (${ROLE_ID} "A" (kept — ${kept}))`]);
+  assert.ok(result.skipped.includes(`${ROLE_ID} "A" (kept — ${kept})`), JSON.stringify(result.skipped));
 });
 
 // --- words ------------------------------------------------------------------------------------------------------------------------

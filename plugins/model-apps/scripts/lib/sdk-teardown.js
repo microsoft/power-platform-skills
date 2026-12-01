@@ -64,7 +64,7 @@
 
 const { serviceCodeOf, answeredErrorOf } = require('./retry-policy.js');
 const { FOREIGN_BAR_REASON } = require('../../engine/features/commands/bar-scope.js');
-const { guardedDeleteStep, guardedListing, guardedRoleListing, settleRoleRows, ROLE_EVIDENCE_CONFLICT, roleInventoryProblem, roleUseOf, refusalParts, keptRowsError, resolveUnprovenError, stepFailedError, stoppedLabel } = require('../../engine/teardown/delete-outcomes.js');
+const { guardedDeleteStep, guardedListing, guardedRoleListing, settleRoleRows, readRoleInventory, roleUseOf, refusalParts, keptRowsError, resolveUnprovenError, stepFailedError, stoppedLabel } = require('../../engine/teardown/delete-outcomes.js');
 const runGuard = require('../../engine/teardown/run-guard.js');
 const { canBatchResetDefaultViewPublishes, recordDeferredResetPublish, settleDeferredResetPublishes, warnStoppedResetPublishes } = require('../../engine/teardown/reset-publishes.js');
 const { partialEnrichment } = require('../../engine/features/views/default-view-enrichment.js');
@@ -505,26 +505,25 @@ const KIND_HANDLERS = {
     // merely shares the persona name is left untouched.
     async resolve(sdk, target) {
       if (typeof sdk.queryRecords !== 'function' || typeof sdk.deleteSecurityRole !== 'function') { if (this.guarded === true) throw new Error('this connection cannot read or delete security roles'); return []; }
-      let rows;
+      let bu;
       try {
         // Scope to the persona's business unit (explicit, else the org root BU the SDK defaults to). This
         // is a DESTRUCTIVE op, so if the BU can't be resolved we FAIL CLOSED and delete nothing — a
         // name-only fallback could delete a same-named SDK role in another BU that belongs to another app.
-        const bu = await resolveRoleBusinessUnit((e, o) => sdk.queryRecords(e, o), target.businessUnitId, target._buCache || (target._buCache = {}));
-        if (!bu) { if (this.guarded === true) throw new Error('the business unit of the role could not be resolved'); return []; }
-        // Roles table (logical `role`, set `roles`). name is an exact-match literal — never a wildcard —
-        // so this can only ever resolve the persona's own role(s) in its BU. Read to the end (paginate, no top): what decides a delete
-        // is every matching role, and a scan the SDK says is cut short deletes nothing (roleInventoryProblem, below).
-        rows = await sdk.queryRecords('role', {
-          select: ['roleid', 'name', 'description', 'ismanaged'],
-          filter: `name eq '${odataStr(target.name)}'${roleBuClause(bu)}`,
-          paginate: true,
-        });
+        bu = await resolveRoleBusinessUnit((e, o) => sdk.queryRecords(e, o), target.businessUnitId, target._buCache || (target._buCache = {}));
       } catch (e) { if (this.guarded === true) throw e; // a guarded handler's step is unresolved (see the runner's resolve)
-        // A query failure (e.g. an old bundle without role support) means we cannot prove ownership,
-        // so delete NOTHING rather than risk removing a role we did not author.
-        return [];
+        return []; // no business unit, no role in scope: this step lists none rather than risk removing a role we did not author
       }
+      if (!bu) { if (this.guarded === true) throw new Error('the business unit of the role could not be resolved'); return []; }
+      // Roles table (logical `role`, set `roles`). name is an exact-match literal — never a wildcard —
+      // so this can only ever resolve the persona's own role(s) in its BU. Read to the end (paginate, no top): what decides a delete
+      // is every matching role. On BOTH routes an inventory not read whole — the query fails (any page), answers no list, or says it is
+      // cut short — stops the whole teardown (delete-outcomes.js readRoleInventory): never an empty list, which read as "not found".
+      const rows = await readRoleInventory(() => sdk.queryRecords('role', {
+        select: ['roleid', 'name', 'description', 'ismanaged'],
+        filter: `name eq '${odataStr(target.name)}'${roleBuClause(bu)}`,
+        paginate: true,
+      }));
       if (this.guarded === true) return guardedRoleListing({ rows, name: target.name, marker: SDK_ROLE_MARKER, appsUsing: (id) => sdk.queryRecords('appmodule', { select: ['appmoduleid'], filter: `appmoduleroles_association/any(x:x/roleid eq ${id})`, top: 1 }) }); // every row read whole, each kept one said why (engine/teardown/delete-outcomes.js)
       // Marker + unmanaged + in-BU proves WE authored this role. One more guard against cross-app data
       // loss: teardown deletes the app FIRST, so if the role is STILL associated with any app module, that
@@ -537,7 +536,6 @@ const KIND_HANDLERS = {
       // was inconsistent with this same function, where a failure to resolve the business unit already
       // returns [] and deletes nothing. Costs are asymmetric: retaining a role an operator can delete by
       // hand, versus silently stripping permissions from a DIFFERENT app that shares the persona.
-      if (roleInventoryProblem(rows)) return []; // read before anything copies the array and drops the SDK's report
       // Every row read whole before any is selected, and each role settled once by its id (delete-outcomes.js settleRoleRows, the guarded
       // route's rule too): a malformed row throws — the whole run stops, as the guarded one does — and a role the scan answered owned on
       // one page and managed or unmarked on another is not deleted: it is reported kept, with why. Its association is then read once.
@@ -560,7 +558,7 @@ const KIND_HANDLERS = {
         if (provedUnused) kept.push({ id, name: target.name });
       }
       // A role whose answers disagree is kept and said so, with why (the runner's kept line), never read as a role not found.
-      return conflicting.length ? { items: kept, kept: conflicting.map((id) => ({ id, name: target.name, reason: ROLE_EVIDENCE_CONFLICT })) } : kept;
+      return conflicting.length ? { items: kept, kept: conflicting.map(({ id, reason }) => ({ id, name: target.name, reason })) } : kept;
     },
     del: (sdk, item) => sdk.deleteSecurityRole(item.id),
     tolerateNotFound: true, // a role already deleted (e.g. by a prior teardown) is "gone"
