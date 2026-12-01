@@ -118,4 +118,6 @@ module.exports = {
   CONNECTION_REFERENCE_LOGICAL_NAME,
   resolveEntityComponentType,
   resolveConnectionReferences,
+  // The operation's environment port on this host, which engine/tests/page-write-ops-bare-v8.test.js hands to the engine in a bare V8 realm.
+  nodeEnvironment,
 };
