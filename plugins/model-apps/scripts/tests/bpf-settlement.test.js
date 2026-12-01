@@ -73,9 +73,10 @@ function failFirstSend(sdk) {
   };
 }
 
-async function settle(wire, dir, flow, { observed = false, failLocally = false, ...extra } = {}) {
+async function settle(wire, dir, flow, { observed = false, failLocally = false, around = null, ...extra } = {}) {
   const p = await processOver(wire, dir, { observed });
   if (failLocally) failFirstSend(p.sdk);
+  if (around) around(p.sdk);
   const from = wire.log.length;
   const membership = [];
   const ensureMembership = async () => { membership.push(wire.log.length); };
@@ -314,6 +315,8 @@ test('with the switch on, an additive edit of an Active flow goes Draft, writes 
     'GET workflows?$select',
     'GET workflows(<id>)?$select',
     'GET EntityDefinitions(LogicalName=\'new_ticketflow\')?$select',
+    // The build's own second read of the version: the SDK's prepared version is opaque, so the body is bracketed by two reads.
+    'GET workflows?$select',
     'GET workflows(<id>)?$select',
     'PATCH workflows(<id>)',
     'GET workflows?$select',
@@ -350,6 +353,42 @@ test('with the switch on, an additive edit of an Active flow goes Draft, writes 
   assert.ifError(next.error);
   assert.equal(next.result.noop, true);
   assert.deepEqual(writesSince(wire, next.from), []);
+});
+
+// The SDK's PushPreparation.version is opaque for every kind but a command bar: a held, possibly composite precondition that
+// two pushes sending the same If-Match can report differently. This SDK reports such a value while sending what it always sends.
+function opaqueVersions(sdk) {
+  const real = new WeakMap();
+  const prepare = sdk.preparePush.bind(sdk);
+  const push = sdk.pushPrepared.bind(sdk);
+  sdk.preparePush = async (...args) => {
+    const prep = await prepare(...args);
+    const shown = Object.freeze({ ...prep, version: prep.version ? `${prep.version};held=composite` : prep.version });
+    real.set(shown, prep);
+    return shown;
+  };
+  sdk.pushPrepared = async (prep, ...rest) => push(real.get(prep) || prep, ...rest);
+}
+
+test('an edit never compares the SDK\'s opaque prepared version: it is conditioned on the version the build read, which it reads again', async () => {
+  const { wire, dir } = await created();
+  const out = await settle(wire, dir, GROWN, { opts: SWITCH, around: opaqueVersions });
+  assert.ifError(out.error);
+  assert.deepEqual(writesSince(wire, out.from).map(ifMatchOf), ['W/"2"', 'W/"3"', 'W/"4"'], 'the body carries the version just read');
+
+  // The row moves while the SDK reads the body the edit is staged on (after its own read of the row): the build's second read of
+  // the version sees it, so the edit stops before its body is sent — only the Draft that opened it went.
+  const moved = await created();
+  let drafted = false;
+  let bumped = false;
+  moved.wire.script((e) => {
+    if (e.method === 'PATCH' && e.body && e.body.statecode === 0) drafted = true;
+    if (drafted && !bumped && e.method === 'GET' && /new_ticketflow/.test(e.path)) { bumped = true; moved.wire.row(moved.id).version += 1; }
+    return false;
+  }, null);
+  const stopped = await settle(moved.wire, moved.dir, GROWN, { opts: SWITCH });
+  assert.equal(stopped.error && stopped.error.code, 'bpf-drift');
+  assert.deepEqual(writesSince(moved.wire, stopped.from).map((e) => e.body), [{ statecode: 0, statuscode: 1 }]);
 });
 
 test('a body write the service acknowledged but did not apply is never bound and never sent again; its ids stay the catalog ids', async () => {

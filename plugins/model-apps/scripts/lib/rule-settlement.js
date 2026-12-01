@@ -583,7 +583,7 @@ async function settleDeclaredRule(input, runFeature = null) {
     if (!prep.projection) throw coded('rule-shape-unsupported', `${label}: the SDK gave no projection of the prepared rule`);
     const sent = projectRule(clone(prep.projection));
     if (sent.unsupported) throw coded('rule-shape-unsupported', `${label}: ${sent.unsupported}`);
-    return { prep, desiredSha256: body && requestBodySha256(body), sent, desiredStatus, version: prep.version || null };
+    return { prep, desiredSha256: body && requestBodySha256(body), sent, desiredStatus };
   }
 
   function expectedOf({ id, sent, desiredStatus, slots, live }) {
@@ -685,9 +685,14 @@ async function settleDeclaredRule(input, runFeature = null) {
     if (savedShaOf(staged.sent.projection, staged.desiredStatus) !== planned.expected.sentProjectionSha256) {
       throw coded('rule-drift', `${label}: the rule read back differently from the proof it was planned on; nothing more is sent`);
     }
-    if (staged.version !== live.version) throw coded('rule-drift', `${label}: the rule's version moved between two reads; nothing more is sent`);
+    // The SDK's prepared `version` is opaque for every kind but a command bar (PushPreparation.version: a held, possibly
+    // composite precondition, not necessarily the If-Match one push sends), so it is neither compared nor recorded. The build
+    // reads the row's version again instead: unchanged, the row did not move while the SDK read the body this edit is staged
+    // on, and the effect gate admits the body write only with an If-Match that is this version (workflow-effect-gate.js).
+    const still = await readVersion(id);
+    if (!still || still.version !== live.version) throw coded('rule-drift', `${label}: the rule's version moved between two reads; nothing more is sent`);
     const failure = await sendOnce(token, null, {
-      rowId: id, effect: 'body', request: { method: 'POST', shape: 'rule-update' }, desiredSha256: staged.desiredSha256, desiredState: null, expectedVersion: staged.version,
+      rowId: id, effect: 'body', request: { method: 'POST', shape: 'rule-update' }, desiredSha256: staged.desiredSha256, desiredState: null, expectedVersion: live.version,
     }, (w) => (w ? w.provision : sdk).pushPrepared(staged.prep));
     const body = effectOf(token, (e) => e.effect === 'body');
     if (body.state === 'definitely-unsent') throw coded('rule-drift', `${label}: the rule changed on the server after it was read, so the edit was refused; it is not retried`, { cause: failure });
