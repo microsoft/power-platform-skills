@@ -9,7 +9,7 @@
 // that loads them; each test file runs in its own process, so no other file sees it.
 const barrierModule = require('../lib/publication-barrier.js');
 const { useOldRouteSeam } = require('./helpers/old-route-seam.js');
-useOldRouteSeam('on the engine host its first failure is: on the engine route an undeclared dashboard builds through the real entry: one create, one publish, one solution add, ...');
+useOldRouteSeam('its today runs (todayRun) are the old host side of its comparisons with the engine route; they go with the seam');
 const barriersMade = [];
 const createBarrier = barrierModule.createPublicationBarrier;
 barrierModule.createPublicationBarrier = (...args) => {
