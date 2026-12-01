@@ -536,8 +536,10 @@ function setupSpec(spec, { prior = null, chain = null, envOptions = {}, files = 
 }
 
 // What a prior build in the set-up child does not reach (data-stage-root.test.js replaces the same edges): the language read,
-// the changed-only flow's live identity, the page backend and telemetry. Only the set-up's build runs with them; the recorded run
-// replaces nothing.
+// the changed-only flow's live identity, the entry's own page backend and telemetry. Only the set-up's build runs with them; the
+// recorded run replaces nothing. Each replaces the module only as the entry requires it (helpers/cli-harness.js loadCli): the set-up
+// builds on the engine host, whose page backend (host/engine-build-parts.js) is the real one over the in-memory socket and is
+// answered by this organisation's page requests, so the `makeGenpageSdk` stub here reaches no page the set-up writes.
 function priorStubs() {
   const lib = (name) => path.join(__dirname, '..', '..', 'lib', name);
   return {
