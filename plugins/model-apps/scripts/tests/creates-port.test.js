@@ -272,7 +272,10 @@ const importerName = (file) => {
   const rel = path.relative(SCRIPTS, file).split(path.sep).join('/');
   return rel.startsWith('lib/build-writer/') ? rel : path.basename(file);
 };
-const NEW_MODULES = ['creates-identity.js', 'creates-capabilities.js', 'creates-port.js', 'creates-catalog.js'].map((f) => path.join(SCRIPTS, 'lib', f));
+// Listed by their library paths and followed through the fold's recorded moves (helpers/fold-switch.js): a moved module stays in the
+// list under its new path, and a listed path that names no file fails the test that reads the list, so it cannot drop out unseen.
+const NEW_MODULES = ['creates-identity.js', 'creates-capabilities.js', 'creates-port.js', 'creates-catalog.js']
+  .map((f) => `scripts/lib/${f}`).map((f) => path.join(SCRIPTS, '..', fold.readMoves().get(f) || f));
 // The build command reaches the engine route only through its one lazy edge (BUILD_ROUTE_SELECTION, checked site by site); a
 // walk of today's route cuts that edge alone, and the feature-gated edges above stay as they are.
 const PLUGIN = path.join(SCRIPTS, '..');
@@ -429,7 +432,10 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   assert.match(guard, /function assertConfigurationCreatesClear\([^\r\n]*\r?\n {2}const ws = path\.resolve\(workspaceDir\);\r?\n {2}if \(holdsNoEvidence\(ws\)\) return CLEAR;/);
   assert.match(guard, /function assertTeardownClear\(dir\) \{\r?\n {2}if \(holdsNoEvidence\(path\.resolve\(dir\)\)\) return;/);
   assert.ok(graph.has(path.join(SCRIPTS, 'lib', 'creates-passthrough.js')));
-  for (const m of NEW_MODULES) assert.ok(!graph.has(m), `${path.basename(m)} is not reachable from a default build`);
+  for (const m of NEW_MODULES) {
+    assert.ok(fs.existsSync(m), `${m} is listed in NEW_MODULES but is not a file: follow its move`);
+    assert.ok(!graph.has(m), `${path.basename(m)} is not reachable from a default build`);
+  }
   const build = fs.readFileSync(path.join(SCRIPTS, 'build-model-app.js'), 'utf8');
   assert.match(build, /const creates = deps\.creates \|\| createPassthroughCreates\(\);/);
   // Control: the walk would see a new module if something required it.
