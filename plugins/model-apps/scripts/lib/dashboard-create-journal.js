@@ -32,7 +32,7 @@ const crypto = require('node:crypto');
 const { sha256 } = require('../../engine/support/hash.js');
 const { writeFileAtomic } = require('./apply-snapshot-store.js');
 const { environmentFingerprint, workspaceRoot } = require('./page-ownership-records.js');
-const { dashboardNameKey } = require('./app-spec.js');
+const { dashboardNameKey } = require('../../engine/contract/app-spec.js');
 const { withRecordLease } = require('./record-lease.js');
 
 const PREFIX = 'dashboard-publication.';

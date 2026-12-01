@@ -97,7 +97,7 @@ const { rootCreateAcknowledged: storeRootCreateAcknowledged, dashboardCreateAckn
 const contract = require('./managed-feature-contract.js');
 const { runManagedFeature, publishManagedScope, CREATION_RECORD_UNSETTLED, PUBLICATION_UNVERIFIED, PUBLICATION_REFUSED } = contract;
 const { readSystemFormPublication, readSystemFormRootPresence, systemFormRootLayerSha256 } = require('../../engine/managed/systemform-published.js');
-const { normalizeLanguageCode } = require('./app-spec.js');
+const { normalizeLanguageCode } = require('../../engine/contract/app-spec.js');
 const { LAYER_READERS } = require('../../engine/managed/layer-readers.js');
 
 const KIND = 'dashboard';

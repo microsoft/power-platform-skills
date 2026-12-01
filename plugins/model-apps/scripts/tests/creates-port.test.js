@@ -407,7 +407,11 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   // requires the writer, plan and receipt modules only inside createUnitsFor, and configuration-artifacts.js requires the plan and the
   // receipt modules only inside the create-unit helpers.
   assert.equal(command.match(/require\('\.\.?\/lib\/configuration-create-(writer|plan|state|bindings)\.js'\)/g), null, 'the build command requires none of the create modules');
-  assert.equal(fs.readFileSync(path.join(SCRIPTS, 'lib', 'configuration-create-bridge.js'), 'utf8').match(/require\(/g), null, 'the bridge requires nothing');
+  // The bridge is a library binding that holds one table and requires only the bridge's own logic, which requires nothing.
+  const bridgeRequires = [...fs.readFileSync(path.join(SCRIPTS, 'lib', 'configuration-create-bridge.js'), 'utf8').matchAll(/require\('([^']+)'\)/g)].map((m) => m[1]);
+  assert.equal(bridgeRequires.length, 1, 'the bridge binding requires only the bridge\'s own logic');
+  assert.match(bridgeRequires[0], /\/configuration-create-bridge\.js$/, 'the bridge binding requires only the bridge\'s own logic');
+  assert.equal(fs.readFileSync(path.resolve(SCRIPTS, 'lib', bridgeRequires[0]), 'utf8').match(/require\(/g), null, 'the bridge requires nothing');
   const runtime = fs.readFileSync(path.join(SCRIPTS, 'lib', 'configuration-build.js'), 'utf8');
   const unitsFactory = runtime.slice(runtime.indexOf('function createUnitsFor('), runtime.indexOf('function createDeclarationsOf('));
   for (const m of ['configuration-create-writer', 'configuration-create-state', 'configuration-create-plan']) {

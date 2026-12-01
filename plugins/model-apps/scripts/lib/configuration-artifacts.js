@@ -1736,7 +1736,7 @@ async function applyUpdate(op, ctx, result, known) {
   const updateExactly = async (edits = editsOf(ctx, withConfigurationWrite)) => {
     let entered = false;
     try {
-      const answer = await (edits ? require('./configuration-exact-edit.js').exactEditOf(edits, { pushThrough, unsentAsGate, refuseUnsent }) : exactUpdate).update({ kind, key: portKeyOf(kind, key), id }, async ({ childIds: plannedIds = {} }, push) => {
+      const answer = await (edits ? require('../../engine/features/configuration/configuration-exact-edit.js').exactEditOf(edits, { pushThrough, unsentAsGate, refuseUnsent }) : exactUpdate).update({ kind, key: portKeyOf(kind, key), id }, async ({ childIds: plannedIds = {} }, push) => {
         entered = true;
         for (const { change, child } of created) {
           const childId = plannedIds[child.slot];
@@ -1838,7 +1838,7 @@ function writeScopeOf(ctx) {
 const OWN_SCOPES = new WeakSet();
 const ownScope = (scope) => (scope === require('./configuration-transport.js').withConfigurationWrite || OWN_SCOPES.add(scope), scope);
 const editsOf = (ctx, scope) => (!OWN_SCOPES.has(scope) ? null : ctx.edits && typeof ctx.edits.run === 'function' ? ctx.edits : refuseUnsent('an edit was refused unsent: the build handed its own write scope without an edit terminal'));
-const viaChild = (ctx, scope, send) => (!OWN_SCOPES.has(scope) ? () => send(ctx) : (child) => send({ sdk: require('./configuration-child-sdk.js').childSdk(ctx.sdk, child) }));
+const viaChild = (ctx, scope, send) => (!OWN_SCOPES.has(scope) ? () => send(ctx) : (child) => send({ sdk: require('../../engine/features/configuration/configuration-child-sdk.js').childSdk(ctx.sdk, child) }));
 const pushEdit = (ctx, kind, key, id) => ctx.edits.run({ kind, key: portKeyOf(kind, key), id }, pushThrough).then((answer) => answer.result, (error) => { throw unsentAsGate(error); });
 const pushThrough = (writer, grant) => new Promise((resolve) => resolve(writer.push(grant))).catch((error) => { throw unsentAsGate(error); });
 // A terminal's refusal before any push (engine/gates/refusal-count.js record, count 0) is re-typed as the SDK bridge types one: refused.

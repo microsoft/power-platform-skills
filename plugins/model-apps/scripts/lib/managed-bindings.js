@@ -1911,7 +1911,7 @@ function openManagedBindings({ workspaceDir, environment, appUniqueName, solutio
       }
     }
     // The adopted dashboard root's draft digest, the store's own as the marker above: minted, carried or refused there.
-    const refusedDigest = a.family === 'dashboard' && require('./dashboard-retained-draft.js').settleRetainedDigest({ attempt: a, old, proposed, merged, adoptionApproved });
+    const refusedDigest = a.family === 'dashboard' && require('../../engine/managed/dashboard-retained-draft.js').settleRetainedDigest({ attempt: a, old, proposed, merged, adoptionApproved });
     if (refusedDigest) throw storeError(CODES.groupInvalid, `a managed group commit was refused before it was written: ${refusedDigest}`);
     for (const child of a.expected.children) {
       const got = merged.find((r) => r.kind === child.kind && r.key === child.key);

@@ -10,7 +10,7 @@
 // The terminal takes the id as the lowercase normalized GUID and never normalizes it itself (a braced or upper-case id is
 // refused unsent there), so it is normalized here; anything that is not a GUID is handed on as it is, for the terminal to refuse.
 
-const { normalizeGuid } = require('../../engine/contract/canonical.js');
+const { normalizeGuid } = require('../../contract/canonical.js');
 
 /**
  * @param {{run: (target: object, work: Function) => Promise<{result: *}>}} edits - the lease's edit terminal

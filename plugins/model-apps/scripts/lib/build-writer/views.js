@@ -17,7 +17,7 @@ const { planQuickFind, applyQuickFind } = require('../../../engine/features/view
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
-const { viewDef, resolveFilterValue, primaryNameOf } = require('../view-def.js');
+const { viewDef, resolveFilterValue, primaryNameOf } = require('../../../engine/features/views/view-def.js');
 const { defaultViewColumns, enrichesDefaultViews } = require('../../../engine/features/views/default-view-enrichment.js');
 const { defaultViewStop, resolveViewLabelsOrHalt } = require('./view-defs.js');
 

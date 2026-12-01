@@ -79,7 +79,7 @@ const { orgLanguageOnce } = require('../engine/read/navigation-language.js');
 const { appIdFor, appRoleIdsFor } = require('../engine/features/app/app-roles.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { createCommandStateTransport } = require('./lib/command-state-transport.js');
-const { verifyCommandStates } = require('./lib/command-state-read.js');
+const { verifyCommandStates } = require('../engine/features/commands/command-state-read.js');
 const { uniqueKeys } = require('../engine/support/unique-keys.js');
 
 // An SDK on a THROWAWAY workspace — a temporary folder `dispose()` removes — and never on the app folder's own.

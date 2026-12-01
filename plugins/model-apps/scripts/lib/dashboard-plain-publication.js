@@ -28,7 +28,7 @@
 // apart; the proof and the add are not atomic.
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/publishxml
 
-const { dashboardNameKey } = require('./app-spec.js');
+const { dashboardNameKey } = require('../../engine/contract/app-spec.js');
 const { judgeFailure, refusal, serviceFailure } = require('./retry-policy.js');
 const { settleDelays, settleSleep } = require('./managed-feature-contract.js');
 const { COMPONENT_TYPE } = require('../../engine/contract/solution-component-types.js');

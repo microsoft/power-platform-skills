@@ -292,9 +292,6 @@
       "fs",
       "path"
     ],
-    "scripts/lib/genpage-plan-semantics.js": [
-      "path"
-    ],
     "scripts/lib/genpage-sdk.js": [
       "crypto",
       "fs",
@@ -1688,9 +1685,6 @@
       "child_process",
       "fs"
     ],
-    "scripts/lib/page-binding-targets.js": [
-      "fs"
-    ],
     "scripts/lib/page-file-targets.js": [
       "fs"
     ],
@@ -1711,9 +1705,6 @@
       "fs",
       "vm",
       "zlib"
-    ],
-    "scripts/lib/persona-restore.js": [
-      "fs"
     ],
     "scripts/lib/power-apps-service-client.js": [
       "child_process",
@@ -1917,9 +1908,6 @@
       "os",
       "vm",
       "zlib"
-    ],
-    "scripts/lib/view-def.js": [
-      "fs"
     ],
     "scripts/lib/view-publication-recovery.js": [
       "async_hooks",

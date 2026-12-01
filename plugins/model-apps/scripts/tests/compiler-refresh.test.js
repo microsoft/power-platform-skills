@@ -133,3 +133,29 @@ test('the marker counts only as a line of its own, a CRLF source keeps CRLF, and
   assert.strictEqual(out.proposedSource, `${crlf}\r\n${COMPILER_REFRESH_MARKER}\r\n`);
   assert.strictEqual(parsed, 2, 'before and after');
 });
+
+// The engine half (engine/features/pages/compiler-refresh.js) refuses a host that hands in no page backend or no compiler, by name and
+// with the page not read; and, handed both, proposes in a V8 realm with nothing of Node what the library proposes on Node.
+test('compiler refresh: the engine half refuses a missing port at entry, and answers alike in a bare V8 realm', async () => {
+  const engine = require('../../engine/features/pages/compiler-refresh.js');
+  const reads = [];
+  const genpage = { read: async (id) => { reads.push(id); return { source: SOURCE }; } };
+  for (const [deps, missing] of [[undefined, ['genpage.read', 'typescript']], [null, ['genpage.read', 'typescript']], [{ genpage }, ['typescript']], [{ typescript: ts }, ['genpage.read']]]) {
+    await assert.rejects(engine.prepareCompilerRefresh({ pageId: PAGE, localSource: SOURCE }, deps), (e) => e instanceof TypeError && e.code === 'PORT_MISSING'
+      && JSON.stringify(e.ports) === JSON.stringify(missing) && e.message.startsWith('compiler-refresh prepareCompilerRefresh:'));
+  }
+  assert.deepStrictEqual(reads, []);
+  // The library binding hands `deps` on whole: given none at all (`null`), it refuses by the engine's names, not with a TypeError of its own.
+  await assert.rejects(prepareCompilerRefresh({ pageId: PAGE, localSource: SOURCE }, null), (e) => e instanceof TypeError && e.code === 'PORT_MISSING'
+    && JSON.stringify(e.ports) === '["genpage.read"]');
+  const onNode = await prepareCompilerRefresh({ pageId: PAGE, localSource: SOURCE }, { genpage });
+  const { createBareRealm, moduleTexts } = require('./helpers/bare-commonjs.js');
+  const MODULE = 'engine/features/pages/compiler-refresh.js';
+  const realm = createBareRealm({ texts: moduleTexts([MODULE]) });
+  const bare = realm.require(MODULE);
+  const inRealm = await bare.prepareCompilerRefresh({ pageId: PAGE, localSource: SOURCE }, { genpage, typescript: ts });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(inRealm)), JSON.parse(JSON.stringify(onNode)));
+  assert.equal(onNode.action, 'refresh');
+  assert.deepStrictEqual([...realm.refused], []);
+  assert.deepStrictEqual(realm.injected, []);
+});

@@ -3,7 +3,7 @@
 // Moved from lib/sdk-build.js unchanged.
 
 const { PHASES } = require('../../../engine/support/stages.js');
-const { bindingReads } = require('../page-binding-targets.js');
+const { bindingReads } = require('../../../engine/features/pages/page-binding-targets.js');
 const { makeRunner, reportPartialPush, checkLocalizedLabelLanguages } = require('../entity-provision.js');
 const { requirePagesPhaseForEmbeds } = require('../form-page-embeds.js');
 const {

@@ -38,7 +38,7 @@ const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { createAzHttpClient } = require('./lib/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { createCommandStateTransport } = require('./lib/command-state-transport.js');
-const { resolveCommandStateContext, listCommandStateRows } = require('./lib/command-state-read.js');
+const { resolveCommandStateContext, listCommandStateRows } = require('../engine/features/commands/command-state-read.js');
 const { LOCATION_BY_BAR } = require('./lib/command-state-contract.js');
 const { TABLE_NAME } = require('../engine/managed/app-components.js');
 
