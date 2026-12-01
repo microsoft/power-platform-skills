@@ -306,6 +306,69 @@ test('a matching successful receipt with a host skips inventory but still verifi
   assert.equal((await resolveGovernanceTarget(target, h.dependencies)).outcome, 'conflict');
 });
 
+test('changing environments resolves the selected destination instead of reusing or rejecting the old receipt', async () => {
+  for (const status of ['Activated', 'AlreadyActivated']) {
+    for (const scope of ['portal', 'environment']) {
+      const receipt = {
+        status, environmentId: otherId, websiteRecordId: GUID,
+        environmentUrl: 'https://old.crm.dynamics.com/',
+        websiteHostId: '55555555-5555-4555-8555-555555555555',
+        siteUrl: 'https://old.contoso.com/',
+      };
+      const websiteUrl = 'https://new.contoso.com/';
+      const h = targetHarness([{ value: scope === 'portal'
+        ? [{ id: hostId, websiteRecordId: recordId, websiteUrl }] : [] }],
+      { readReceipt: () => receipt });
+      const result = await resolveGovernanceTarget({ ...target, environmentUrl }, h.dependencies);
+      assert.equal(result.outcome, scope);
+      assert.equal(result.portalId, scope === 'portal' ? hostId : null);
+      assert.equal(result.websiteUrl, scope === 'portal' ? websiteUrl : null);
+      assert.equal(result.websiteRecordId, recordId);
+      assert.equal(h.calls.length, 1, 'a receipt from another environment must not bypass fresh inventory');
+      assert.equal(h.destinations, scope === 'environment' ? 1 : 0);
+      assert.ok(h.calls.every(({ context }) => context.environmentId === envId));
+    }
+  }
+});
+
+test('an unrelated activation receipt cannot authorize incomplete inventory or a missing destination record', async () => {
+  const receipt = { status: 'Activated', environmentId: otherId, websiteRecordId: recordId };
+  const incomplete = targetHarness([{
+    value: [{ id: hostId, websiteRecordId: recordId }], nextLink: '#?skip=10',
+  }], { readReceipt: () => receipt });
+  const result = await resolveGovernanceTarget(target, incomplete.dependencies);
+  assert.equal(result.outcome, 'unavailable');
+  assert.equal(result.continuation, 'local-only');
+  assert.equal(incomplete.calls.length, 1);
+  assert.equal(incomplete.destinations, 0);
+  const missing = targetHarness([{ value: [] }], {
+    readReceipt: () => receipt, verifyDestination: () => false,
+  });
+  assert.equal((await resolveGovernanceTarget(target, missing.dependencies)).outcome, 'conflict');
+  assert.equal(missing.calls.length, 1);
+});
+
+test('receipt applicability does not weaken malformed-receipt or same-environment conflict checks', async () => {
+  const receipt = {
+    status: 'Activated', environmentId: envId, websiteRecordId: recordId,
+    environmentUrl, siteUrl: 'https://www.contoso.com/',
+  };
+  for (const change of [
+    { environmentId: 'invalid' },
+    { environmentId: otherId, websiteRecordId: 'invalid' },
+    { websiteRecordId: otherId },
+    { environmentUrl: 'https://other.crm.dynamics.com/' },
+    { siteUrl: 'https://other.contoso.com/' },
+  ]) {
+    const h = targetHarness([], { readReceipt: () => ({ ...receipt, ...change }) });
+    const result = await resolveGovernanceTarget({
+      ...target, environmentUrl, websiteUrl: receipt.siteUrl,
+    }, h.dependencies);
+    assert.equal(result.outcome, 'conflict');
+    assert.equal(h.calls.length, 0);
+  }
+});
+
 test('legacy receipts recover host IDs from inventory and cannot authorize environment fallback after host loss', async () => {
   const receipt = { status: 'Activated', environmentId: envId, websiteRecordId: recordId };
   const h = targetHarness([{ value: [{ id: hostId, websiteRecordId: recordId }] }], { readReceipt: () => receipt });

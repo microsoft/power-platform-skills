@@ -221,11 +221,15 @@ async function resolveGovernanceTarget(options, dependencies = {}) {
   if (receipt != null && (typeof receipt !== 'object' || Array.isArray(receipt))) {
     return conflict('The activation receipt is malformed. Reconcile it with the confirmed target before retrying.');
   }
-  const activated = receipt && ['Activated', 'AlreadyActivated'].includes(receipt.status);
-  if (activated && (!validId(receipt.environmentId) || !validId(receipt.websiteRecordId) ||
-      (receipt.siteUrl != null && !canonicalWebsiteUrl(receipt.siteUrl)) ||
-      receipt.environmentId.toLowerCase() !== envId.toLowerCase() ||
-      receipt.websiteRecordId.toLowerCase() !== websiteRecordId.toLowerCase() ||
+  const successfulReceipt = receipt && ['Activated', 'AlreadyActivated'].includes(receipt.status);
+  if (successfulReceipt && (!validId(receipt.environmentId) || !validId(receipt.websiteRecordId) ||
+      (receipt.siteUrl != null && !canonicalWebsiteUrl(receipt.siteUrl)))) {
+    return conflict('The activation receipt is malformed. Reconcile it with the confirmed target before retrying.');
+  }
+  // last-activate.json is project-wide, not per environment. A successful receipt
+  // from a previous destination supplies no host, URL, or activation evidence here.
+  const activated = successfulReceipt && receipt.environmentId.toLowerCase() === envId.toLowerCase();
+  if (activated && (receipt.websiteRecordId.toLowerCase() !== websiteRecordId.toLowerCase() ||
       (options.environmentUrl && canonicalWebsiteUrl(receipt.environmentUrl) !== canonicalWebsiteUrl(options.environmentUrl)))) {
     return conflict('The activation receipt does not match the confirmed website and environment.');
   }

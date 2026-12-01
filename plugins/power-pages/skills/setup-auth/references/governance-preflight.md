@@ -62,7 +62,11 @@ node "${PLUGIN_ROOT}/scripts/check-activation-status.js" --governance --projectR
 
 Supply `--websiteUrl "<KNOWN_SITE_URL>"` when independently known. The resolver
 reads the local project identity and `docs/alm/last-activate.json`, validates any
-successful receipt, and returns one outcome. Older receipts need no new fields:
+successful receipt, and returns one outcome. A valid receipt from another
+environment is inapplicable: ignore its host, URL, and activation status, and
+resolve the confirmed destination through fresh inventory. It must not block an
+intentional environment change. Conflicting evidence for the selected environment
+still stops. Older receipts need no new fields:
 without `websiteHostId`, host resolution uses complete inventory automatically.
 When an aligned receipt supplies a host ID, the resolver verifies the destination
 website record without a mandatory inventory read. A portal-policy 404 still
