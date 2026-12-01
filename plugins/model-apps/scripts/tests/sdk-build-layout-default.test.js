@@ -6,7 +6,7 @@ const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { validateAppSpec } = require('../lib/app-spec.js');
-const { fitsGrid } = require('../lib/form-occupancy.js');
+const { fitsGrid } = require('../../engine/contract/form-occupancy.js');
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
 function jpTokens(ptr) { return ptr === '' ? [] : ptr.split('/').slice(1).map((t) => t.replace(/~1/g, '/').replace(/~0/g, '~')); }

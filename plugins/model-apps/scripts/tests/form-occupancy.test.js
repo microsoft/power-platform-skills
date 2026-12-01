@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { rowOccupancy, fitsGrid, strandedRows } = require('../lib/form-occupancy.js');
+const { rowOccupancy, fitsGrid, strandedRows } = require('../../engine/contract/form-occupancy.js');
 
 test('rowOccupancy carries row-spanning reservations into later rows', () => {
   const rows = [

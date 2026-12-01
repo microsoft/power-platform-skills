@@ -3,7 +3,7 @@
 // app-navigation-build.test.js). `forNew`, `forExisting` and `forUnknown` say what the check must answer for an app
 // that does not exist, one that does, and one whose existence could not be read, in a run that does NOT create a new
 // app's pages first; `forNewPagesFirst` and `forUnknownPagesFirst` what it must answer in a run that does (below). They
-// are written out from the rule (lib/app-navigation.js), never computed with the code under test.
+// are written out from the rule (engine/contract/app-navigation.js), never computed with the code under test.
 //
 //   refuse   the build stops before it writes anything
 //   ok       the build goes on

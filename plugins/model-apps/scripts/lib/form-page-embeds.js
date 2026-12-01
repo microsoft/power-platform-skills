@@ -19,9 +19,9 @@
 // the page's own create receipt; an embed is a reference to it, which is why deleting an embedded page is refused (page-reference-guard.js).
 // A result names keys, ids and codes only — never a value, a token or a raw error.
 const { sha256Hex: sha256 } = require('../../engine/support/sha256.js');
-const { stableStringify } = require('./phase-diff.js');
+const { stableStringify } = require('../../engine/contract/phase-diff.js');
 const { isPlainJson } = require('../../engine/features/pages/content.js');
-const { rowOccupancy, fitsGrid } = require('./form-occupancy.js');
+const { rowOccupancy, fitsGrid } = require('../../engine/contract/form-occupancy.js');
 // Which forms embed which page, and whether a run's phases leave an embed out, are read from the App Spec alone: the engine's half,
 // re-exported below unchanged. The plan, the write, the halt and the FormXML check stay here.
 const {

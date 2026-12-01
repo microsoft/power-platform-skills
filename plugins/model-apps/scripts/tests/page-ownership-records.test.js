@@ -263,7 +263,7 @@ test('a linked receipt cannot provide local ownership authority', (t) => {
 // A "pending" record is written BEFORE a create is sent. It is the only local pointer to a page whose create was cut short, and it must never be taken for what
 // a creation receipt is: a receipt authorizes an update and a delete, a pending record authorizes neither. It carries the name and the source hash of the create it stands for.
 const pendingFiles = (dir) => fs.readdirSync(dir).filter((f) => f.startsWith('page-ownership.pending.'));
-const { sha256 } = require('../lib/hash.js');
+const { sha256 } = require('../../engine/support/hash.js');
 const SRC = sha256('page source one');
 const SRC2 = sha256('page source two');
 
@@ -424,7 +424,7 @@ test('a final create outcome is kept in its pending record, which a later build 
 test('an unsupported receipt version cannot be treated as an empty ownership set', (t) => {
   const dir = workspace(t);
   const record = { schemaVersion: 1, kind: 'created', appUniqueName: APP, key: 'overview', pageId: ID, name: 'Overview' };
-  const hash = require('../lib/hash.js').sha256(JSON.stringify([APP, 'overview', ID]));
+  const hash = require('../../engine/support/hash.js').sha256(JSON.stringify([APP, 'overview', ID]));
   const file = path.join(dir, `page-ownership.created.${hash}.json`);
   const text = JSON.stringify(record) + '\n';
   fs.writeFileSync(file, text);

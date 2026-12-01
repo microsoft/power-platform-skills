@@ -145,7 +145,7 @@ test('#583 an app.aiDescription-only change -> full, and phase-diff reports app-
   const r = C.classifyChanges(cur, prior);
   assert.strictEqual(r.verdict, 'full');
   assert.ok(r.fullReasons.some((x) => /app object/.test(x)));
-  assert.deepStrictEqual(require('../lib/phase-diff.js').diffPhases(cur, prior), ['app-shell']);
+  assert.deepStrictEqual(require('../../engine/contract/phase-diff.js').diffPhases(cur, prior), ['app-shell']);
 });
 
 test('data-model change -> full build, NO debt (a full build applies it)', () => {

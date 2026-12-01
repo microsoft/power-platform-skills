@@ -41,7 +41,7 @@ on:
             - "plugins/pcf/scripts/lib/source-literals.js"
             - "plugins/pcf/scripts/lib/interaction-mode.js"
             - "plugins/pcf/engine/contract/interaction-mode.js"
-            - "plugins/pcf/scripts/lib/nearest-name.js"
+            - "plugins/pcf/engine/contract/nearest-name.js"
             - "plugins/pcf/engine/contract/utf8-stream.js"
             - "plugins/pcf/scripts/lib/cli-failure.js"
             - "plugins/pcf/engine/contract/cli-failure.js"

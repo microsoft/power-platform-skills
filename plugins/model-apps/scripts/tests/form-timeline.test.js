@@ -1,5 +1,5 @@
 'use strict';
-// The timeline's shape (lib/form-timeline.js): what the compiler writes, what a deployed timeline lacks, and
+// The timeline's shape (engine/contract/form-timeline.js): what the compiler writes, what a deployed timeline lacks, and
 // what the build and verify read it by — and verify's model of what a build does with the other cells of a
 // Notes host (notesHostInspector). Pure — the real-bundle tests prove the SDK serializes it, and that the model
 // agrees with a real build.
@@ -10,8 +10,8 @@ const {
   isTimelineControl, timelineCellIntent, timelineRowsIntent, wantsTimeline,
   timelineInSection, timelinesOf, controlIdTaken, timelineRepairPlan, timelineProblem,
   timelineRefusal, timelineVerifyProblem,
-} = require('../lib/form-timeline.js');
-const { rowOccupancy, strandedRows } = require('../lib/form-occupancy.js');
+} = require('../../engine/contract/form-timeline.js');
+const { rowOccupancy, strandedRows } = require('../../engine/contract/form-occupancy.js');
 // verify's model of what a build does with the other cells of a Notes host (see the last tests here).
 const { notesHostInspector } = require('../lib/verify-spec.js');
 

@@ -91,7 +91,7 @@ const { restoreStockMainForm } = require('../../engine/teardown/stock-main-form.
 
 // OData v4 string-literal escaping lives in ./odata.js. `odataStr` is kept as a backward-compatible
 // alias because it is part of this module's exported (and unit-tested) surface.
-const { odataLit } = require('./odata.js');
+const { odataLit } = require('../../engine/contract/odata.js');
 const { openStandaloneManagedFence } = require('./managed-standalone-fence.js');
 const odataStr = odataLit;
 
