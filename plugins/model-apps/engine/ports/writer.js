@@ -12,14 +12,17 @@
 //   stores       { pageOwnership, pagePublish, webResources, dashboardCreations, defaultViewHolds }   the workspace records the writer
 //                keeps, each the shape its engine/state (or engine/features/views) factory makes
 //
-// Every member is checked, with each method the writer calls, BEFORE the writer reads its spec or options (requireWriterPorts): a host
-// that composes the writer wrongly is refused by name, with nothing read, sent or written. The Node composition is
-// scripts/lib/sdk-build.js nodeWriterPorts; the in-memory one, scripts/tests/helpers/memory-writer-ports.js.
+// Every member is taken, with each method the writer calls, BEFORE the writer reads its spec or options (takeWriterPorts): a host
+// that composes the writer wrongly is refused by name, with nothing read, sent or written, and the writer keeps only what was taken —
+// each member, each store and each method read once, every method bound to its own port, all frozen. It never reads the host's object
+// again: a set backed by getters, or one that changes after it was read, would otherwise pass the check and then fail after the build
+// sent something, or in a cleanup (engine/support/required-ports.js takePorts). The Node composition is scripts/lib/sdk-build.js
+// nodeWriterPorts; the in-memory one, scripts/tests/helpers/memory-writer-ports.js.
 //
 // The writer's latches that outlive one attempt and end with the invocation (`run.invocation`) are not ports: they are made by the
-// entry that runs the attempts (scripts/lib/sdk-build-entry.js) and checked here too (requireWriterInvocation).
+// entry that runs the attempts (scripts/lib/sdk-build-entry.js) and taken here too (takeWriterInvocation).
 
-const { requirePorts } = require('../support/required-ports.js');
+const { takePorts } = require('../support/required-ports.js');
 const { LEASE_METHODS } = require('./leases.js');
 
 const WRITER_PORTS = Object.freeze({
@@ -45,34 +48,26 @@ const WRITER_INVOCATION = Object.freeze({
   spentAcks: Object.freeze(['has', 'add']),
 });
 
-// requirePorts reads each port once from the object it is handed; a view of getters lets a nested member (`stores.webResources`) be
-// named in the same single refusal as a top-level one. A getter that throws (no ports at all, a `stores` that is not there) reads as
-// absent, as requirePorts says.
-function viewOf(given, spec) {
-  const view = {};
-  for (const name of Object.keys(spec)) {
-    const [head, tail] = name.split('.');
-    Object.defineProperty(view, name, { enumerable: true, get: () => (tail === undefined ? given[head] : given[head][tail]) });
-  }
-  return view;
-}
-
 /**
- * Refuse a writer composed without one of its ports: a TypeError coded PORT_MISSING naming each missing member and method.
- * @param {string} where - the entry that checks, for the message
- * @param {object} ports - the WriterPorts
+ * Take the writer's ports once, or refuse a writer composed without one of them: a TypeError coded PORT_MISSING naming each missing
+ * member and method (`stores.webResources.openUnconfirmedWebResources`). A store is a group (`stores`), read once for all its stores.
+ * @param {string} where - the entry that takes them, for the message
+ * @param {object} ports - the WriterPorts as the host composed them
+ * @returns {Readonly<object>} what was read: the WriterPorts shape, each method bound to its port; the writer uses only this
  */
-function requireWriterPorts(where, ports) {
-  requirePorts(where, viewOf(ports, WRITER_PORTS), WRITER_PORTS);
+function takeWriterPorts(where, ports) {
+  return takePorts(where, ports, WRITER_PORTS);
 }
 
 /**
- * Refuse a writer handed no invocation latches (the same refusal, naming `protectedHookups.get` and so on).
+ * Take one invocation's latches once (the same refusal, naming `protectedHookups.get` and so on). What is answered holds the latches'
+ * own methods bound to them, so every attempt that takes them shares the one WeakMap and the one WeakSet.
  * @param {string} where
  * @param {{ protectedHookups: WeakMap, spentAcks: WeakSet }} invocation
+ * @returns {Readonly<{ protectedHookups: { get, set }, spentAcks: { has, add } }>}
  */
-function requireWriterInvocation(where, invocation) {
-  requirePorts(where, viewOf(invocation, WRITER_INVOCATION), WRITER_INVOCATION);
+function takeWriterInvocation(where, invocation) {
+  return takePorts(where, invocation, WRITER_INVOCATION);
 }
 
-module.exports = { WRITER_PORTS, WRITER_INVOCATION, requireWriterPorts, requireWriterInvocation };
+module.exports = { WRITER_PORTS, WRITER_INVOCATION, takeWriterPorts, takeWriterInvocation };

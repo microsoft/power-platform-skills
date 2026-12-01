@@ -10,7 +10,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { requireWriterPorts } = require('../../engine/ports/writer.js');
+const { WRITER_PORTS, takeWriterPorts, takeWriterInvocation } = require('../../engine/ports/writer.js');
+const { flippingPorts, readAgain } = require('./helpers/flipping-ports.js');
 const { registerLeasesConformance } = require('../../engine/tests/port-conformance/leases.js');
 const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
 const { nodeWriterPorts } = require('../lib/sdk-build.js');
@@ -24,9 +25,49 @@ registerLeasesConformance('node writer ports', async () => ({
 
 test('both compositions have the WriterPorts shape, and are frozen', () => {
   for (const [name, ports] of [['node', nodeWriterPorts()], ['memory', createMemoryWriterPorts().ports]]) {
-    assert.doesNotThrow(() => requireWriterPorts(name, ports), name);
+    assert.doesNotThrow(() => takeWriterPorts(name, ports), name);
     assert.ok(Object.isFrozen(ports) && Object.isFrozen(ports.stores) && Object.isFrozen(ports.leases) && Object.isFrozen(ports.files), name);
   }
+});
+
+// What the writer keeps is what it read once (engine/support/required-ports.js takePorts): a host's port set backed by getters, or one
+// that changes after it is read, would otherwise pass the check and then fail after the build sent something, or in a cleanup.
+function assertTakenOnce(takeWriter, takeInvocation, given) {
+  const { ports, reads } = flippingPorts(given);
+  const taken = takeWriter('once', ports);
+  assert.deepEqual(readAgain(reads), [], 'every member, store and method is read once');
+  for (const [name, methods] of Object.entries(WRITER_PORTS)) {
+    const [head, tail] = name.split('.');
+    const port = tail === undefined ? taken[head] : taken[head][tail];
+    assert.ok(Object.isFrozen(port), name);
+    for (const method of methods) assert.equal(typeof port[method], 'function', `${name}.${method}`);
+  }
+  assert.ok(Object.isFrozen(taken) && Object.isFrozen(taken.stores));
+  // Read again, the set the host handed in answers nothing; what was taken still answers.
+  assert.equal(ports.leases, undefined);
+  assert.equal(taken.leases.workspaceOf({ workspaceDir: '/ws' }), '/ws');
+  const hookups = new WeakMap();
+  const acks = new WeakSet();
+  const latches = flippingPorts({ protectedHookups: { get: (k) => hookups.get(k), set: (k, v) => hookups.set(k, v) }, spentAcks: { has: (k) => acks.has(k), add: (k) => acks.add(k) } });
+  const invocation = takeInvocation('once', latches.ports);
+  const ack = {};
+  invocation.spentAcks.add(ack);
+  assert.equal(invocation.spentAcks.has(ack), true);
+  assert.deepEqual(readAgain(latches.reads), []);
+}
+
+test('the writer\'s ports and latches are taken once, and taking the default-view holds store loads nothing', () => {
+  const holdsLoaded = () => Object.keys(require.cache).some((file) => /[\\/]lib[\\/]default-view-holds\.js$/.test(file));
+  assert.equal(holdsLoaded(), false);
+  assertTakenOnce(takeWriterPorts, takeWriterInvocation, nodeWriterPorts());
+  assertTakenOnce(takeWriterPorts, takeWriterInvocation, createMemoryWriterPorts().ports);
+  assert.equal(holdsLoaded(), false, 'the gated module is loaded only when a hold is asked for');
+});
+
+test('in a bare V8 context too, the writer\'s ports and latches are taken once', () => {
+  const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
+  const { exports } = loadBare({ writer: 'ports/writer.js' });
+  assertTakenOnce(exports.writer.takeWriterPorts, exports.writer.takeWriterInvocation, createMemoryWriterPorts().ports);
 });
 
 test('the Node leases and stores are the library bindings\' own, one instance per process whatever composition hands them out', () => {

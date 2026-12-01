@@ -3,7 +3,7 @@
 // Moved from lib/sdk-build.js unchanged.
 
 // The build lease an apply holds is the lease port's (engine/ports/leases.js; on the local route lib/app-operation-lease.js).
-const { requireWriterPorts, requireWriterInvocation } = require('../../../engine/ports/writer.js');
+const { takeWriterPorts, takeWriterInvocation } = require('../../../engine/ports/writer.js');
 const { assertConfigurationCreatesClear } = require('../configuration-create-guard.js');
 const { PHASES } = require('../../../engine/support/stages.js');
 const { createPublicationBarrier } = require('../publication-barrier.js');
@@ -19,11 +19,12 @@ const { runSdkBuildPhases } = require('./run.js');
 // caller holds none, or the caller's own (`opts.buildLease`, which buildModelApp hands to each attempt), borrowed and left to the caller to let go. A
 // second apply of the same app in the same workspace is refused before anything is read or written, so two builds cannot both find the app's icon,
 // the app or a page missing and both create it. A dry run reads only, and takes no lease. Exported only behind sdk-build-entry.js's prologues.
-async function runSdkBuild(spec, opts = {}, ops, bound, ports, invocation) {
+async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocation) {
   // Its ports and its invocation's latches first, before the spec or an option is read: a host that composed the writer without one is
-  // refused by name, with nothing read, sent or written (engine/ports/writer.js).
-  requireWriterPorts('runSdkBuild', ports);
-  requireWriterInvocation('runSdkBuild', invocation);
+  // refused by name, with nothing read, sent or written, and the attempt keeps only what was taken here (engine/ports/writer.js): it is
+  // `run.ports` and `callInputs.ports` for the whole attempt, and the host's own objects are never read again.
+  const ports = takeWriterPorts('runSdkBuild', givenPorts);
+  const invocation = takeWriterInvocation('runSdkBuild', givenInvocation);
   // On the engine route the body reads and sends only through what the lease hands it, so it refuses before anything is read: a command
   // rows' reader of the caller's own (the root puts the lease's client in `commandStateClient`; today's route still takes one, tests inject
   // a fake), or an apply that may work pages with no page backend (pagesPhase would make one over the environment, even to remove pages).

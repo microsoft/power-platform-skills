@@ -9,14 +9,17 @@
 //                                     them, and refuses anything the same pair did not seal for a lease that is still ready; what
 //                                     the root carries beside them (`lease.bound`) is handed to the body as its own fourth argument
 //
-// Both hand the body, after those, the writer's ports (made by `portsOf`: once per pair, and once per ambient call) and the
-// invocation's latches (made once per pair, and once per `entriesOver` for the ambient entry, which is called once per attempt).
+// Both hand the body, after those, the writer's ports (made by `portsOf` and taken at once — engine/ports/writer.js takeWriterPorts —
+// once per pair, and once for the ambient entry, at its first call) and the invocation's latches (made once per pair, and once per
+// `entriesOver` for the ambient entry, which is called once per attempt).
 //
 // Every refusal is decided before anything of the caller's is read: no getter of `spec`, `opts`, the sealed token or the
 // operations runs on a refused call, so a refused call cannot make the build read, send or decide anything. The records live
 // in a WeakMap private to one pair (not a module-wide registry): a token another invocation's pair sealed is foreign here.
 // This is pair membership plus a private composition, not a proof against a caller that makes a pair of its own: the factory
 // must be exported (CommonJS), so the claim is only that a pair's `run` takes what that pair's `seal` saw.
+
+const { takeWriterPorts } = require('../../engine/ports/writer.js');
 
 const BUILD_ENTRY_CODES = Object.freeze({ REFUSED: 'build-ops-refused' });
 
@@ -110,7 +113,9 @@ const createInvocation = () => Object.freeze({ protectedHookups: new WeakMap(), 
 function entriesOver(body, { portsOf } = {}) {
   if (typeof body !== 'function') throw new TypeError('entriesOver: the build body is required');
   if (portsOf !== undefined && typeof portsOf !== 'function') throw new TypeError('entriesOver: portsOf must be a function');
-  const portsNow = () => (portsOf === undefined ? undefined : portsOf());
+  // Taken as they are made, so every attempt of the invocation runs on what was read then: a host's set that changed between attempts
+  // would otherwise hand a retry other ports than the first attempt had (the body takes them again, from this frozen copy).
+  const portsNow = () => (portsOf === undefined ? undefined : takeWriterPorts('runSdkBuild', portsOf()));
   // The ambient entry is called once per ATTEMPT (build-model-app.js retries by calling it again), so its invocation's latches live as
   // long as this pair of entries — the lifetime the writer's module-level latches had before they were handed in. Its ports are made
   // once, at the first call, and handed every attempt after it.

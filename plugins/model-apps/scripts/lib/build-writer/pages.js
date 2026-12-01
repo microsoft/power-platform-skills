@@ -54,8 +54,8 @@ async function pagesPhase(callInputs, attemptState) {
   const { spec, opts, provision, phases, has } = callInputs;
   // The workspace, the pages lock and the page creation records come from the writer's ports (engine/ports/writer.js): the pages lock is
   // two files (one keyed without regard to case, one spelled as every earlier release spells it), each taken through the snapshot lease's
-  // exclusive create-and-reclaim and reclaimed only from a build that is provably gone.
-  const { leases, stores: { pageOwnership } } = callInputs.ports;
+  // exclusive create-and-reclaim and reclaimed only from a build that is provably gone. The diagnostics line the cleanup reports through is read here too.
+  const { leases, stores: { pageOwnership }, diagnostics: { line: reportLine } } = callInputs.ports;
   pagesRun.phases = phases;
   pagesRun.provision = provision;
   pagesRun.opts = opts;
@@ -572,7 +572,7 @@ async function pagesPhase(callInputs, attemptState) {
       const unDisposed = callInputs.bound && !ownGenpage ? await Promise.resolve().then(() => genpage.dispose()).then(() => null, (error) => ({ error })) : null;
       lease.release();
       if (unDisposed && !halted) throw unDisposed.error;
-      if (unDisposed) require('../../../engine/support/keep-primary.js').keepPrimary(halted.error, 'disposeFailure', unDisposed.error, callInputs.ports.diagnostics.line);
+      if (unDisposed) require('../../../engine/support/keep-primary.js').keepPrimary(halted.error, 'disposeFailure', unDisposed.error, reportLine);
     }
   }
 }

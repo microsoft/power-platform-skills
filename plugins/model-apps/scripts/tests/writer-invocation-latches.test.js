@@ -17,7 +17,8 @@ const sdkBuild = require('../lib/sdk-build.js');
 const { entriesOver } = require('../lib/sdk-build-entry.js');
 const { runSdkBuild: body } = require('../lib/build-writer/entry.js');
 const { settleHaltDebts } = require('../../engine/build/writer/halt-debts.js');
-const { WRITER_PORTS } = require('../../engine/ports/writer.js');
+const { WRITER_PORTS, takeWriterPorts } = require('../../engine/ports/writer.js');
+const { flippingPorts, readAgain } = require('./helpers/flipping-ports.js');
 
 const spec = Object.freeze({
   schemaVersion: 2,
@@ -76,6 +77,36 @@ test('the ambient entry is one invocation per pair of entries: its attempts shar
   assert.equal(seen[0][0], seen[1][0]);
   assert.equal(seen[0][1], seen[1][1], 'both attempts get the one invocation');
   assert.ok(Object.isFrozen(seen[0][0]) && Object.isFrozen(seen[0][1]));
+});
+
+// A host's port set backed by getters that answer only their first read (a store whose method is gone after it was checked, a
+// `leases` that changes): each entry takes it once, and the attempt runs on what was taken, past the receipt guard to its first request.
+// Before, the check read the set and discarded it, and the attempt read it again under the lease: `null.withBuild`, after the check passed.
+test('both entries take the writer\'s ports once: a port set that changes after it was read runs as the plain one', async () => {
+  for (const entry of ['ambient', 'engine']) {
+    const ws = quarantined();
+    const { ports, reads } = flippingPorts(sdkBuild.nodeWriterPorts());
+    const pair = entriesOver(body, { portsOf: () => ports });
+    const run = entry === 'ambient' ? (opts) => pair.runSdkBuild(spec, opts) : engineRun(pair.createEngineEntry());
+    // Each first attempt passes the receipt guard and stops where the same entry stops over the plain set (the engine one, on the
+    // configuration carrier its lease here does not hand it).
+    assert.equal(await codeOf(run(optsOf(ws))), { ambient: PASSED_GUARD, engine: 'configuration-carrier-missing' }[entry], entry);
+    assert.equal(await codeOf(run(optsOf(ws))), SPENT, `${entry}: the retry runs on the same ports`);
+    assert.deepEqual(readAgain(reads), [], entry);
+  }
+});
+
+// The pages phase ends in a cleanup that reports a failed disposal beside the halt (engine/support/keep-primary.js): it reports through
+// the diagnostics port the attempt took, so a host's set that changed after it was read cannot replace the halt with a missing port.
+test('the pages phase\'s cleanup reports through the port its attempt took: the halt stays the error, carrying the disposal failure', async () => {
+  const { pagesPhase } = require('../lib/build-writer/pages.js');
+  const { ports, reads } = flippingPorts(sdkBuild.nodeWriterPorts());
+  const taken = takeWriterPorts('pagesPhase', ports);
+  const disposal = new Error('the page backend could not be disposed');
+  const genpage = { enumerateEnv: async () => ({ ok: false, error: 'the page listing could not be read' }), dispose: async () => { throw disposal; } };
+  const callInputs = { spec, opts: { apply: true, workspaceDir: makeTempDir('writer-pages'), genpage }, bound: {}, ports: taken, phases: ['pages'], has: () => true };
+  await assert.rejects(pagesPhase(callInputs, { result: { created: { app: '00000000-0000-0000-0000-000000000001', pages: {} } } }), (e) => e.code === 'pages-existence-failed' && e.disposeFailure === disposal);
+  assert.deepEqual(readAgain(reads), []);
 });
 
 test('a halt\'s debts are settled once per attempt: the ledger is the attempt\'s, so the same error halting a retry is settled again', () => {

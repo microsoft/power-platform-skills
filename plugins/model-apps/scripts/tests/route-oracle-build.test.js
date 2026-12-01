@@ -107,6 +107,35 @@ test('a slow disk does not move an answer: verify replays identically when each 
   assert.match(out, new RegExp(`route oracle check: ${kit.fixtureNames(path.join(ORACLE, 'verify')).length} ok, 0 failed`));
 });
 
+// A writer store whose method answers its first read and nothing after it (a host's store backed by a getter, or one that changes): the
+// build takes its ports once, before it sends anything (engine/ports/writer.js takeWriterPorts), so the cold build replays identically and
+// the method was read once. Before, the entry checked the store and the dashboards step read it again, 44 requests into the build.
+// A run that read it other than once ends with another exit code, which the check sees (anything it wrote would be part of the run).
+const ONCE_STORE = `'use strict';
+const Module = require('node:module');
+const load = Module._load;
+Module._load = function onceStore(request, parent, ...rest) {
+  const loaded = load.call(this, request, parent, ...rest);
+  if (!/dashboard-creation-records\\.js$/.test(request) || !parent || !/[\\\\/]sdk-build\\.js$/.test(parent.filename)) return loaded;
+  const store = { ...loaded };
+  let reads = 0;
+  process.on('exit', () => { if (reads !== 1) process.exitCode = 97; });
+  Object.defineProperty(store, 'openDashboardCreations', { enumerable: true, get() {
+    reads += 1;
+    return reads === 1 ? loaded.openDashboardCreations : null;
+  } });
+  return Object.freeze(store);
+};
+`;
+test('a writer store whose method answers only its first read builds identically: the build takes its ports once', { skip }, (t) => {
+  const work = tempDir(t, 'check-once-store');
+  const preload = path.join(work, 'once-store.js');
+  fs.writeFileSync(preload, ONCE_STORE);
+  const { status, out } = runner(['--check', '--only', 'cold-representative', '--preload', preload], { work });
+  assert.equal(status, 0, out);
+  assert.match(out, /ok {3}build\/cold-representative: identical/);
+});
+
 // Each concern a later route must keep is reached by a send in some recording — a recording that lost its send would still
 // replay identically against itself, so this is what keeps a re-recording from quietly dropping a concern. Each concern is held
 // to its physical evidence (the send, the answer it was recorded against) and to how the build ended, so a re-recording that
