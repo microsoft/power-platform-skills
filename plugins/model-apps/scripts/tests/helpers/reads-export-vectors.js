@@ -4,6 +4,7 @@
 // what came back (or what was thrown: its class, code, status and message) and the requests it sent, so the script's export can be
 // held to what it did before its logic moved into the engine (scripts/tests/reads-exports-pinned.test.js).
 // `load(name)` answers the module a script name stands for: the script itself, or (when the pins are recorded) its earlier copy.
+const fs = require('node:fs');
 const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
@@ -127,6 +128,45 @@ vector('write-app-spec-doc discoverAppAccess', async (load) => outcome(async () 
     await m.discoverAppAccess(ENV, null),
   ];
 }));
+
+// plan-app-promotion.js: planFromFlags(flags, clients) — the flags its callers pass and odd ones, each file it names written fresh.
+// The source and target clients record their requests apart. Every answer and message here is fixed words, never a path.
+const TARGET = 'https://contoso-test.crm.dynamics.com';
+const promotionVector = (label, flagsOf, files = {}) => vector(`planFromFlags ${label}`, async (load) => {
+  const { makeTempDir } = require('./temp-dirs.js');
+  const { solutionZip } = require('./reads-pin-cases.js');
+  const path = require('node:path');
+  const dir = makeTempDir('reads-export-promotion-');
+  const at = (name) => path.join(dir, name);
+  for (const [name, data] of Object.entries({ 'solution.zip': solutionZip(), ...files })) fs.writeFileSync(at(name), data);
+  const source = org(() => undefined);
+  const target = org(() => undefined);
+  const result = await outcome(() => load('plan-app-promotion').planFromFlags(flagsOf(at), { source: source.client, target: target.client }));
+  return { ...result, requests: { source: source.requests, target: target.requests } };
+});
+const flagsWith = (extra) => (at) => ({ 'source-env': ENV, 'target-env': TARGET, package: at('solution.zip'), app: 'contoso_support', ...extra(at) });
+promotionVector('a package nobody answers', flagsWith(() => ({})));
+promotionVector('every switch and a mode', flagsWith((at) => ({ mode: 'managed', settings: at('settings.json'), requirements: at('requirements.json'), 'acknowledge-non-atomic-import': true, 'overwrite-unmanaged-customizations': true, 'publish-workflows': true, 'publish-app': true })),
+  { 'settings.json': '\uFEFF{"EnvironmentVariables":[{"SchemaName":"contoso_A","Value":"v"}],"ConnectionReferences":[{"LogicalName":"contoso_c","ConnectionId":"c1"}]}', 'requirements.json': '[]' });
+promotionVector('switches as strings', flagsWith(() => ({ 'acknowledge-non-atomic-import': 'yes', 'publish-app': 1 })));
+promotionVector('not a zip', flagsWith(() => ({})), { 'solution.zip': 'PK\u0003\u0004 not really a zip\n' });
+promotionVector('an empty package', flagsWith(() => ({})), { 'solution.zip': '' });
+promotionVector('a missing package', flagsWith((at) => ({ package: at('missing.zip') })));
+promotionVector('no package', flagsWith(() => ({ package: undefined })));
+promotionVector('unreadable settings', flagsWith((at) => ({ settings: at('missing.json') })));
+promotionVector('settings not JSON', flagsWith((at) => ({ settings: at('settings.json') })), { 'settings.json': '{ nope' });
+promotionVector('settings an array', flagsWith((at) => ({ settings: at('settings.json') })), { 'settings.json': '[]' });
+promotionVector('settings variables not a list', flagsWith((at) => ({ settings: at('settings.json') })), { 'settings.json': '{"EnvironmentVariables":{}}' });
+promotionVector('settings null', flagsWith((at) => ({ settings: at('settings.json') })), { 'settings.json': 'null' });
+promotionVector('unreadable requirements', flagsWith((at) => ({ requirements: at('missing.json') })));
+promotionVector('requirements not a list', flagsWith((at) => ({ requirements: at('requirements.json') })), { 'requirements.json': '{}' });
+promotionVector('a bad mode', flagsWith(() => ({ mode: 'Managed' })));
+promotionVector('no app', flagsWith(() => ({ app: undefined })));
+promotionVector('an empty app', flagsWith(() => ({ app: '' })));
+promotionVector('a number for app', flagsWith(() => ({ app: 7 })));
+promotionVector('a bad source env', flagsWith(() => ({ 'source-env': 'https://contoso.crm.dynamics.com/x' })));
+promotionVector('no target env', flagsWith(() => ({ 'target-env': undefined })));
+promotionVector('a mixed-case env', flagsWith(() => ({ 'source-env': 'https://Contoso.CRM.dynamics.com' })));
 
 async function runVectors(load) {
   const out = {};

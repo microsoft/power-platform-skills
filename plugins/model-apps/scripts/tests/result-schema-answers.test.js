@@ -252,6 +252,20 @@ const docFiles = () => {
     readText: (p) => stored[p], safeDir: () => {}, writeSafe: (p, text) => { stored[p] = text; },
   };
 };
+const promotionPorts = (plan, failure) => ({
+  files: { readBytes: () => new Uint8Array([80, 75, 3, 4]), readText: () => '{}' },
+  environment: {
+    sdkHttpClient: () => ({ get: async () => ({ status: 200, data: {} }) }),
+    promotionCodec: () => ({ encodeBase64: (bytes) => `${bytes.length}bytes`, inflateRaw: () => new Uint8Array(0), sha256: () => '' }),
+    makeSdk: (client, side) => ({ side, planPromotion: async () => { if (failure) throw failure; return plan; } }),
+  },
+});
+const promotionPlan = {
+  outcome: 'refused', importKind: 'undetermined', planDigest: 'd'.repeat(64), package: { solutionUniqueName: 'ContosoTickets' },
+  intent: { appUniqueName: 'contoso_Tickets', mode: 'managed', values: [], connections: [], settingOverrides: [], overwriteUnmanagedCustomizations: false, publishWorkflows: false, acknowledgeNonAtomicImport: false, publishApp: false },
+  problems: [{ code: 'PROMOTION_COVERAGE_GAP', phase: 'preflight', blocking: true, message: 'A table cannot be promoted.' }],
+  coverage: [{ subject: { kind: 'table', logicalName: 'contoso_ticket' }, delivery: 'refused', required: true, complete: false }], steps: [], reads: { getAttempts: 0 },
+};
 BRANCHES.push(
   {
     op: 'customApi.list',
@@ -297,6 +311,20 @@ BRANCHES.push(
     input: { specFile: 'app-spec.json', envUrl: ENV },
     ports: () => ({ files: docFiles(), environment: { readAppAccess: async () => ({ state: 'absent', appUnique: 'x' }) } }),
     shows: (r) => r.docPath === '/work/model-app-plan.md' && r.bytes > 0 && Array.isArray(r.warnings),
+  },
+  {
+    op: 'promotion.plan',
+    label: 'a plan the target refuses',
+    input: { package: 'pkg.zip', app: 'contoso_Tickets' },
+    ports: () => promotionPorts(promotionPlan),
+    shows: (r) => r.ok === false && r.plan.ready === false && (Array.isArray(r.plan.refusals) ? r.plan.refusals.length === 1 : r.plan.refusals === 1),
+  },
+  {
+    op: 'promotion.plan',
+    label: 'a plan that could not be made',
+    input: { package: 'pkg.zip', app: 'contoso_Tickets' },
+    ports: () => promotionPorts(null, Object.assign(new Error('the read failed'), { code: 'PROMOTION_READ_FAILED' })),
+    shows: (r) => r.ok === false && (r.error === true || r.error.code === 'PROMOTION_READ_FAILED'),
   },
 );
 

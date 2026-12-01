@@ -225,3 +225,111 @@ test('spec.writeDoc: writes spec.render\'s document beside the spec (or at out),
   assert.equal(failed.error.code, 'OPERATION_FAILED');
   assert.equal(failed.error.cause, thrown);
 });
+
+// --- promotion.plan --------------------------------------------------------------------------------------------------------
+// Its ports in memory: the files (a package, settings and requirements by name), each environment's client recording its requests,
+// an SDK that reads through the client it is handed (the read-only wrapper) and answers a refused plan, and the engine's pure codec.
+const { createMemoryPromotionCodec } = require('./helpers/memory-promotion-codec.js');
+
+function promotionPorts(stored, { write = false } = {}) {
+  const calls = [];
+  const record = (name, fn) => (...args) => { calls.push([name, ...args.map((a) => (typeof a === 'string' ? a : typeof a))]); return fn(...args); };
+  const client = (side) => ({
+    get: async (url) => { calls.push([`${side} GET`, url]); return { status: 200, data: {} }; },
+    post: async (url) => { calls.push([`${side} POST`, url]); return { status: 204 }; },
+  });
+  const clients = { source: client('source'), target: client('target') };
+  const files = {
+    readBytes: record('readBytes', (p) => { if (!(p in stored)) throw new Error(`ENOENT '${p}'`); return new TextEncoder().encode(stored[p]); }),
+    readText: record('readText', (p) => { if (!(p in stored)) throw new Error(`ENOENT '${p}'`); return stored[p]; }),
+  };
+  const environment = {
+    sdkHttpClient: record('sdkHttpClient', (side) => clients[side]),
+    makeSdk: record('makeSdk', (readOnly, side) => ({
+      side,
+      async planPromotion(source, input) {
+        if (write) await readOnly.post('ImportSolution', {}).catch(() => {});
+        await readOnly.get('WhoAmI');
+        return {
+          outcome: 'refused', importKind: 'undetermined', planDigest: 'd'.repeat(64), package: { solutionUniqueName: 'ContosoTickets' },
+          intent: { appUniqueName: input.appUniqueName, mode: 'managed', values: input.values, connections: input.connections, settingOverrides: [], overwriteUnmanagedCustomizations: false, publishWorkflows: false, acknowledgeNonAtomicImport: input.acknowledgeNonAtomicImport, publishApp: false },
+          problems: [{ code: 'PROMOTION_COVERAGE_GAP', phase: 'preflight', blocking: true, message: 'A table cannot be promoted by this version.' }],
+          coverage: [{ subject: { kind: 'table', logicalName: 'contoso_ticket' }, delivery: 'refused', required: true, complete: false }],
+          steps: [], reads: { getAttempts: 1 }, requirements: [],
+        };
+      },
+    })),
+    promotionCodec: record('promotionCodec', () => createMemoryPromotionCodec()),
+  };
+  return { ports: { files, environment }, calls };
+}
+const PACKAGE = { 'pkg.zip': 'PK zip bytes', 'settings.json': '\uFEFF{"EnvironmentVariables":[{"SchemaName":"contoso_A","Value":"v"}]}', 'requirements.json': '[]' };
+const promotionInput = { package: 'pkg.zip', app: 'contoso_Tickets', settings: 'settings.json', requirements: 'requirements.json', acknowledgeNonAtomicImport: true };
+
+test('promotion.plan: on in both profiles; a missing files or environment port, or one without a method, is refused naming it before any call', async () => {
+  for (const profile of ['local', 'hosting']) {
+    for (const drop of ['files', 'environment']) {
+      const { ports, calls } = promotionPorts(PACKAGE);
+      delete ports[drop];
+      const answer = await docEngine(profile, ports).run({ op: 'promotion.plan', input: promotionInput });
+      assert.equal(answer.error.code, 'CAPABILITY_UNAVAILABLE', `${profile} without ${drop}`);
+      assert.match(JSON.stringify(answer.error), new RegExp(drop));
+      assert.deepEqual(calls, [], `${profile} without ${drop}`);
+    }
+    for (const [port, method] of [['files', 'readBytes'], ['files', 'readText'], ['environment', 'makeSdk'], ['environment', 'promotionCodec'], ['environment', 'sdkHttpClient']]) {
+      const { ports, calls } = promotionPorts(PACKAGE);
+      delete ports[port][method];
+      const answer = await docEngine(profile, ports).run({ op: 'promotion.plan', input: promotionInput });
+      assert.equal(answer.error.code, 'CAPABILITY_UNAVAILABLE', `${profile} without ${method}`);
+      assert.deepEqual(calls, [], `${profile} without ${method}`);
+    }
+  }
+});
+
+test('promotion.plan: the files are read before either environment, the SDK reads through the wrapper, a write is refused unsent; a safe answer only counts', async () => {
+  for (const profile of ['local', 'hosting']) {
+    const { ports, calls } = promotionPorts(PACKAGE, { write: true });
+    const answer = await docEngine(profile, ports).run({ op: 'promotion.plan', input: promotionInput });
+    assert.equal(answer.ok, true, JSON.stringify(answer.error));
+    assert.deepEqual(calls, [['readBytes', 'pkg.zip'], ['readText', 'settings.json'], ['readText', 'requirements.json'], ['sdkHttpClient', 'source'], ['sdkHttpClient', 'target'], ['promotionCodec'], ['makeSdk', 'object', 'target'], ['makeSdk', 'object', 'source'], ['target GET', 'WhoAmI']], profile);
+    assert.equal(answer.result.ok, false);
+    assert.equal(answer.result.writeAttempts, 1);
+    assert.equal(answer.result.gets, 1);
+    if (profile === 'local') {
+      assert.equal(answer.result.plan.outcome, 'refused');
+      assert.equal(answer.result.plan.intent.values, 1, 'the settings file was read past its byte-order mark');
+      assert.equal(answer.result.plan.intent.acknowledgeNonAtomicImport, true);
+    } else {
+      assert.deepEqual(answer.result.plan, { outcome: true, ready: false, importKind: true, planDigest: true, package: true, intent: true, refusals: 1, warnings: 0, requirements: 0, coverage: true, steps: 0, reads: true });
+      assert.doesNotMatch(JSON.stringify(answer), /ContosoTickets|contoso_ticket|contoso_Tickets/);
+    }
+  }
+});
+
+test('promotion.plan: an unreadable file or an input the planner refuses is INVALID_INPUT in the plugin\'s words (the engine\'s fixed words when safe), before any environment call', async () => {
+  const cases = [
+    [{ ...promotionInput, package: 'missing.zip' }, '--package must name a readable file.'],
+    [{ ...promotionInput, settings: 'missing.json' }, '--settings must name a readable JSON file.'],
+    [{ ...promotionInput, requirements: 'settings.json' }, 'The requirements must be an array.'],
+    [{ ...promotionInput, mode: 'Managed' }, 'The mode must be managed or unmanaged.'],
+    [{ package: 'pkg.zip' }, 'The app unique name is required.'],
+  ];
+  for (const [input, message] of cases) {
+    for (const profile of ['local', 'hosting']) {
+      const { ports, calls } = promotionPorts(PACKAGE);
+      const answer = await docEngine(profile, ports).run({ op: 'promotion.plan', input });
+      assert.equal(answer.error.code, 'INVALID_INPUT', message);
+      if (profile === 'local') {
+        assert.equal(answer.error.message, message);
+        assert.deepEqual(answer.error.details, { code: 'PROMOTION_PLAN_INPUT_INVALID' });
+      } else {
+        assert.equal(answer.error.message, "invalid input for 'promotion.plan'", 'a safe answer has the engine\'s fixed words');
+        assert.doesNotMatch(JSON.stringify(answer), /--|must|required/);
+      }
+      assert.ok(calls.every(([name]) => !/GET|POST|makeSdk/.test(name)), `${message}: ${JSON.stringify(calls)}`);
+    }
+  }
+  const { ports } = promotionPorts(PACKAGE);
+  const bad = await docEngine('local', ports).run({ op: 'promotion.plan', input: { ...promotionInput, app: 7 } });
+  assert.equal(bad.error.code, 'INVALID_INPUT', 'a typed input: the command line maps a non-string app to a missing one');
+});

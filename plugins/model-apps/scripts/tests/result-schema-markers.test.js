@@ -344,6 +344,30 @@ function cases() {
       planted: () => true,
     },
     {
+      // promotion.plan: the plan is the SDK's, of the package and the two environments — every part of it planted.
+      op: 'promotion.plan',
+      label: 'a plan whose parts carry markers',
+      sources: ['plan.outcome', 'plan.importKind', 'plan.planDigest', 'plan.package', 'plan.intent', 'plan.refusals', 'plan.warnings', 'plan.requirements', 'plan.coverage', 'plan.steps', 'plan.reads'],
+      request: { op: 'promotion.plan', input: { package: 'pkg.zip', app: mark('app'), requirements: 'requirements.json' } },
+      ports: () => promotionPorts({
+        outcome: mark('outcome'), importKind: mark('kind'), planDigest: mark('digest'), package: { solutionUniqueName: mark('solution') },
+        intent: { appUniqueName: mark('app'), mode: 'managed', values: [], connections: [], settingOverrides: [], overwriteUnmanagedCustomizations: false, publishWorkflows: false, acknowledgeNonAtomicImport: false, publishApp: false },
+        problems: [{ code: 'PROMOTION_COVERAGE_GAP', phase: 'preflight', blocking: true, message: mark('refusal') }, { code: 'PROMOTION_WARNING', phase: 'preflight', blocking: false, message: mark('warning') }],
+        coverage: [{ subject: { kind: 'table', logicalName: mark('table') }, delivery: 'refused', required: true, complete: false }],
+        steps: [{ id: mark('step'), kind: 'import' }], reads: { marker: mark('reads') },
+      }),
+      planted: () => true,
+    },
+    {
+      // promotion.plan: a plan the SDK could not make answers its error's code and fixed-text problem.
+      op: 'promotion.plan',
+      label: 'a plan that could not be made, with a marked problem',
+      sources: ['error'],
+      request: { op: 'promotion.plan', input: { package: 'pkg.zip', app: 'contoso_Tickets' } },
+      ports: () => promotionPorts(null, Object.assign(new Error('the read failed'), { code: 'PROMOTION_READ_FAILED', problem: { code: 'PROMOTION_READ_FAILED', phase: 'read', blocking: true, message: mark('problem') } })),
+      planted: () => true,
+    },
+    {
       // spec.writeDoc answers what spec.render's document answers of the environment's read — here a reason the service gave — in its
       // warnings: projected before they are drawn under 'safe', so the marker is in the 'full' answer only. The document written is
       // drawn the same way, and must not carry it either.
@@ -381,6 +405,15 @@ const inspectPorts = (name, failing) => ({
       initWorkspace: async () => {},
       fetchSolution: async () => ({ summaries: [{ type: 'form', id: 'f1', name: mark('form'), entityLogicalName: 'account' }, { type: mark('kind'), id: 'g1', name: 'G' }], skipped: [mark('skipped')] }),
     }),
+  },
+});
+
+const promotionPorts = (plan, failure) => ({
+  files: { readBytes: () => new Uint8Array([80, 75, 3, 4]), readText: () => JSON.stringify([{ id: mark('requirement'), kind: 'connection', requiredBefore: 'import' }]) },
+  environment: {
+    sdkHttpClient: () => ({ get: async () => ({ status: 200, data: {} }) }),
+    promotionCodec: () => ({ encodeBase64: (bytes) => `${bytes.length}bytes`, inflateRaw: () => new Uint8Array(0), sha256: () => '' }),
+    makeSdk: (client, side) => ({ side, planPromotion: async () => { if (failure) throw failure; return plan; } }),
   },
 });
 

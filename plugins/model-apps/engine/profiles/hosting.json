@@ -23,6 +23,7 @@
     "table.list": "on",
     "solution.inspect": "on",
     "spec.writeDoc": "off",
+    "promotion.plan": "on",
     "solution.addPage": "on",
     "dataverse.request": "off"
   },

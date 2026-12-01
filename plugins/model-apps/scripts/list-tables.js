@@ -51,16 +51,13 @@ const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require
 const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
-const { createNodeEngine } = require('./host/engine-node-core.js');
+const { runReadOperation } = require('./host/read-operation.js');
 const { searchTerms, TABLE_TYPES, TYPE_CHOICES } = require('../engine/read/table-list.js');
 
 const USAGE = 'Usage: node scripts/list-tables.js --env <envUrl> [--search "<term>[,<term>...]"] [--exact] [--type custom|standard|all]';
 
 /**
- * Reads the tables through the vendored SDK: the engine's read operation table.list (engine/operations/table-list.js, its logic
- * engine/read/table-list.js) run through the engine's one pipeline — the command line's `local` profile, full diagnostics — with the
- * throwaway SDK's findTables as its port. Under 'full' a thrown error is the envelope's `cause`, the very error the SDK threw (its
- * `code` included), and it is thrown again here, inside withThrowawaySdk, so the cleanup and main see it as before.
+ * Reads the tables through the vendored SDK's findTables (engine/operations/table-list.js; its logic engine/read/table-list.js).
  * @param {string} env - a Dataverse https origin
  * @param {{ terms?: string[], exact?: boolean, type?: 'custom'|'standard'|'all' }} [args] - no terms: every table; no type: all of them
  * @param {object} [httpClient] - the SDK's HttpClient; the az-token one for `env` when omitted (a test seam)
@@ -70,20 +67,13 @@ async function readTables(env, args = {}, httpClient) {
   if (args.type !== undefined && !TABLE_TYPES.includes(args.type)) throw new Error(`type must be ${TYPE_CHOICES} (got '${args.type}')`);
   return withThrowawaySdk({ env, httpClient, clientDeps: nodeTransport(env), prefix: 'list-tables-' }, async (make) => {
     const sdk = make();
-    const engine = createNodeEngine({
-      env: process.env,
-      capabilities: ['environment'],
-      environment: { findTables: (term, options) => sdk.findTables(term, options) },
-    });
     // Terms given as one string have always been searched for a character at a time and echoed back as given; that stays this export's
     // answer, while the operation itself takes an array.
     const asString = typeof args.terms === 'string';
     const terms = asString ? Array.from({ length: args.terms.length }, (_, at) => args.terms[at]) : args.terms || [];
     const input = { terms, exact: Boolean(args.exact), ...(args.type !== undefined ? { type: args.type } : {}) };
-    const answer = await engine.run({ op: 'table.list', input });
-    if (answer.ok) return { ok: true, ...answer.result, ...(asString && 'search' in answer.result ? { search: args.terms } : {}) };
-    if ('cause' in answer.error) throw answer.error.cause;
-    throw Object.assign(new Error(answer.error.message), { code: answer.error.code });
+    const result = await runReadOperation('table.list', input, { capabilities: ['environment'], environment: { findTables: (term, options) => sdk.findTables(term, options) } });
+    return { ok: true, ...result, ...(asString && 'search' in result ? { search: args.terms } : {}) };
   });
 }
 

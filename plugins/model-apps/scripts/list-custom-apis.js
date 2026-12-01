@@ -35,7 +35,7 @@ const {
 } = require('./lib/dataverse-auth');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { nodeTransport } = require('./host/node-transport.js');
-const { createNodeEngine } = require('./host/engine-node-core.js');
+const { runReadOperation } = require('./host/read-operation.js');
 // The listing is the engine's read operation customApi.list (engine/operations/custom-api-list.js; the rules are
 // engine/read/custom-apis.js). Its pure helpers are re-exported here, where their tests have always found them.
 const {
@@ -49,15 +49,12 @@ const {
 } = require('../engine/read/custom-apis.js');
 
 /**
- * Runs customApi.list through the engine's one pipeline — the command line's `local` profile, full diagnostics — with this
- * environment's Dataverse request as its port, and answers the listed APIs. Under 'full' a thrown error is the envelope's `cause`,
- * the very error the listing (or ensureOk) threw, and it is thrown again here so main prints it as it always has.
+ * Runs customApi.list with this environment's Dataverse request as its port, and answers the listed APIs.
  * @param {string} envUrl
  * @param {string[]} entities
  */
 async function listCustomApis(envUrl, entities) {
-  const engine = createNodeEngine({
-    env: process.env,
+  const result = await runReadOperation('customApi.list', { entities }, {
     capabilities: ['environment'],
     environment: {
       async customApiQuery(path) {
@@ -71,10 +68,7 @@ async function listCustomApis(envUrl, entities) {
       compareNames: (a, b) => a.localeCompare(b),
     },
   });
-  const answer = await engine.run({ op: 'customApi.list', input: { entities } });
-  if (answer.ok) return answer.result.customApis;
-  if ('cause' in answer.error) throw answer.error.cause;
-  throw Object.assign(new Error(answer.error.message), { code: answer.error.code });
+  return result.customApis;
 }
 
 async function main() {

@@ -796,5 +796,321 @@
         "reason": "the spec does not name the app (it needs app.uniqueName, or app.name and solution.publisherPrefix)"
       }
     ]
+  },
+  "planFromFlags a package nobody answers": {
+    "value": {
+      "ok": false,
+      "applied": false,
+      "applyAvailable": false,
+      "fallbackImport": false,
+      "error": {
+        "code": "PROMOTION_VERIFICATION_UNAVAILABLE",
+        "problem": {
+          "code": "PROMOTION_VERIFICATION_UNAVAILABLE",
+          "phase": "preflight",
+          "blocking": true,
+          "message": "A required reader, condition or certified protocol is unavailable (the environment identity could not be read)."
+        }
+      },
+      "gets": 2,
+      "writeAttempts": 0
+    },
+    "requests": {
+      "source": [
+        "GET /api/data/v9.0/WhoAmI",
+        "GET /api/data/v9.0/RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default'"
+      ],
+      "target": []
+    }
+  },
+  "planFromFlags every switch and a mode": {
+    "value": {
+      "ok": false,
+      "applied": false,
+      "applyAvailable": false,
+      "fallbackImport": false,
+      "error": {
+        "code": "PROMOTION_VERIFICATION_UNAVAILABLE",
+        "problem": {
+          "code": "PROMOTION_VERIFICATION_UNAVAILABLE",
+          "phase": "preflight",
+          "blocking": true,
+          "message": "A required reader, condition or certified protocol is unavailable (the environment identity could not be read)."
+        }
+      },
+      "gets": 2,
+      "writeAttempts": 0
+    },
+    "requests": {
+      "source": [
+        "GET /api/data/v9.0/WhoAmI",
+        "GET /api/data/v9.0/RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default'"
+      ],
+      "target": []
+    }
+  },
+  "planFromFlags switches as strings": {
+    "value": {
+      "ok": false,
+      "applied": false,
+      "applyAvailable": false,
+      "fallbackImport": false,
+      "error": {
+        "code": "PROMOTION_VERIFICATION_UNAVAILABLE",
+        "problem": {
+          "code": "PROMOTION_VERIFICATION_UNAVAILABLE",
+          "phase": "preflight",
+          "blocking": true,
+          "message": "A required reader, condition or certified protocol is unavailable (the environment identity could not be read)."
+        }
+      },
+      "gets": 2,
+      "writeAttempts": 0
+    },
+    "requests": {
+      "source": [
+        "GET /api/data/v9.0/WhoAmI",
+        "GET /api/data/v9.0/RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default'"
+      ],
+      "target": []
+    }
+  },
+  "planFromFlags not a zip": {
+    "value": {
+      "ok": false,
+      "applied": false,
+      "applyAvailable": false,
+      "fallbackImport": false,
+      "error": {
+        "code": "PROMOTION_PACKAGE_UNREADABLE",
+        "problem": {
+          "code": "PROMOTION_PACKAGE_UNREADABLE",
+          "phase": "preflight",
+          "blocking": true,
+          "message": "The package is not a solution package this SDK reads safely (no end-of-central-directory record)."
+        }
+      },
+      "gets": 0,
+      "writeAttempts": 0
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags an empty package": {
+    "threw": {
+      "class": "PromotionPlanInputError",
+      "code": "PROMOTION_PLAN_INPUT_INVALID",
+      "message": "The solution package must be a non-empty file."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags a missing package": {
+    "threw": {
+      "class": "Error",
+      "code": "PROMOTION_PLAN_INPUT_INVALID",
+      "message": "--package must name a readable file."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags no package": {
+    "threw": {
+      "class": "Error",
+      "code": "PROMOTION_PLAN_INPUT_INVALID",
+      "message": "--package must name a readable file."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags unreadable settings": {
+    "threw": {
+      "class": "Error",
+      "code": "PROMOTION_PLAN_INPUT_INVALID",
+      "message": "--settings must name a readable JSON file."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags settings not JSON": {
+    "threw": {
+      "class": "Error",
+      "code": "PROMOTION_PLAN_INPUT_INVALID",
+      "message": "--settings must name a readable JSON file."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags settings an array": {
+    "threw": {
+      "class": "PromotionPlanInputError",
+      "code": "PROMOTION_PLAN_INPUT_INVALID",
+      "message": "The deployment settings must be a JSON object."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags settings variables not a list": {
+    "threw": {
+      "class": "PromotionPlanInputError",
+      "code": "PROMOTION_PLAN_INPUT_INVALID",
+      "message": "The deployment settings' EnvironmentVariables must be an array."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags settings null": {
+    "value": {
+      "ok": false,
+      "applied": false,
+      "applyAvailable": false,
+      "fallbackImport": false,
+      "error": {
+        "code": "PROMOTION_VERIFICATION_UNAVAILABLE",
+        "problem": {
+          "code": "PROMOTION_VERIFICATION_UNAVAILABLE",
+          "phase": "preflight",
+          "blocking": true,
+          "message": "A required reader, condition or certified protocol is unavailable (the environment identity could not be read)."
+        }
+      },
+      "gets": 2,
+      "writeAttempts": 0
+    },
+    "requests": {
+      "source": [
+        "GET /api/data/v9.0/WhoAmI",
+        "GET /api/data/v9.0/RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default'"
+      ],
+      "target": []
+    }
+  },
+  "planFromFlags unreadable requirements": {
+    "threw": {
+      "class": "Error",
+      "code": "PROMOTION_PLAN_INPUT_INVALID",
+      "message": "--requirements must name a readable JSON file."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags requirements not a list": {
+    "threw": {
+      "class": "PromotionPlanInputError",
+      "code": "PROMOTION_PLAN_INPUT_INVALID",
+      "message": "The requirements must be an array."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags a bad mode": {
+    "threw": {
+      "class": "PromotionPlanInputError",
+      "code": "PROMOTION_PLAN_INPUT_INVALID",
+      "message": "The mode must be managed or unmanaged."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags no app": {
+    "threw": {
+      "class": "PromotionPlanInputError",
+      "code": "PROMOTION_PLAN_INPUT_INVALID",
+      "message": "The app unique name is required."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags an empty app": {
+    "threw": {
+      "class": "PromotionPlanInputError",
+      "code": "PROMOTION_PLAN_INPUT_INVALID",
+      "message": "The app unique name is required."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags a number for app": {
+    "threw": {
+      "class": "PromotionPlanInputError",
+      "code": "PROMOTION_PLAN_INPUT_INVALID",
+      "message": "The app unique name is required."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags a bad source env": {
+    "threw": {
+      "class": "Error",
+      "message": "'https://contoso.crm.dynamics.com/x' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials)."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags no target env": {
+    "threw": {
+      "class": "Error",
+      "message": "'undefined' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials)."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags a mixed-case env": {
+    "value": {
+      "ok": false,
+      "applied": false,
+      "applyAvailable": false,
+      "fallbackImport": false,
+      "error": {
+        "code": "PROMOTION_VERIFICATION_UNAVAILABLE",
+        "problem": {
+          "code": "PROMOTION_VERIFICATION_UNAVAILABLE",
+          "phase": "preflight",
+          "blocking": true,
+          "message": "A required reader, condition or certified protocol is unavailable (the environment identity could not be read)."
+        }
+      },
+      "gets": 2,
+      "writeAttempts": 0
+    },
+    "requests": {
+      "source": [
+        "GET /api/data/v9.0/WhoAmI",
+        "GET /api/data/v9.0/RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default'"
+      ],
+      "target": []
+    }
   }
 }

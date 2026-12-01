@@ -978,8 +978,8 @@
       ]
     },
     "plan-app-promotion.js": {
-      "servedBy": ["script:plan-app-promotion.js"],
-      "profile": [],
+      "servedBy": ["op:promotion.plan", "script:plan-app-promotion.js"],
+      "profile": ["operations.promotion.plan"],
       "flags": [
         "source-env",
         "target-env",

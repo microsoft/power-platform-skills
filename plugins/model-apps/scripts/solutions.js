@@ -15,7 +15,7 @@ const { nodeTransport } = require('./host/node-transport.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { findingOf } = require('../engine/support/readonly-operations.js');
 const { INVENTORY_READ_CONCURRENCY } = require('../engine/read/solution-inventory.js');
-const { createNodeEngine } = require('./host/engine-node-core.js');
+const { runReadOperation } = require('./host/read-operation.js');
 
 const USAGE = 'Usage: node scripts/solutions.js inspect --env <envUrl> --solution <uniqueName|id> [--include-artifacts]';
 const VALUED = ['env', 'solution'];
@@ -27,31 +27,14 @@ function usageExit(message) {
   process.exit(1);
 }
 
-/**
- * Runs `inspect` with the environment's az-token client (a test seam: `httpClient`): the engine's read operation solution.inspect
- * (engine/operations/solution-inspect.js) run through the engine's one pipeline — the command line's `local` profile, full
- * diagnostics — with this client and the throwaway SDK over the read-only wrapper it is handed as its port. Under 'full' a thrown
- * error is the envelope's `cause`, the very error, and it is thrown again here, inside withThrowawaySdk, so the cleanup and main see
- * it as before.
- */
+/** Runs `inspect` (engine/operations/solution-inspect.js) with the environment's az-token client (a test seam: `httpClient`). */
 async function inspectFromFlags(flags, httpClient) {
   const env = requireDataverseOrigin(flags.env);
   const client = httpClient || createAzHttpClient(env, nodeTransport(env));
   return withThrowawaySdk({ env, httpClient: client, prefix: 'solution-inspect-' }, async (make) => {
-    const engine = createNodeEngine({
-      env: process.env,
-      capabilities: ['environment'],
-      environment: {
-        sdkHttpClient: () => client,
-        makeSdk: (readOnly) => make({ httpClient: readOnly, readConcurrency: INVENTORY_READ_CONCURRENCY }),
-      },
-    });
     // A solution that is not a string has always been answered as a missing one (SOLUTION_INSPECT_INPUT_INVALID), not refused as input.
     const input = { ...(typeof flags.solution === 'string' ? { solution: flags.solution } : {}), includeArtifacts: flags['include-artifacts'] === true };
-    const answer = await engine.run({ op: 'solution.inspect', input });
-    if (answer.ok) return answer.result;
-    if ('cause' in answer.error) throw answer.error.cause;
-    throw Object.assign(new Error(answer.error.message), { code: answer.error.code });
+    return runReadOperation('solution.inspect', input, { capabilities: ['environment'], environment: { sdkHttpClient: () => client, makeSdk: (readOnly) => make({ httpClient: readOnly, readConcurrency: INVENTORY_READ_CONCURRENCY }) } });
   });
 }
 

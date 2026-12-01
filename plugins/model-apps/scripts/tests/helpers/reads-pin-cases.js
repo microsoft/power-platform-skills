@@ -79,4 +79,4 @@ function extraReadsPinCases() {
   ];
 }
 
-module.exports = { extraReadsPinCases, ENV };
+module.exports = { extraReadsPinCases, ENV, solutionZip };
