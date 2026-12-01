@@ -58,6 +58,20 @@ test('the featureless-operation guard still stops the engine at load for an oper
   );
 });
 
+test('an operation in NO_SPEC that takes a spec stops the engine at load: the policy never judges a NO_SPEC request\'s spec', () => {
+  // A deliberate violation: solution.provision (in NO_SPEC) planted with a `spec` input. Were it to load, a spec the profile refuses
+  // would reach the operation unjudged, because decideRequest allows a NO_SPEC request without reading its features.
+  const own = fs.readFileSync(path.join(engineDir, 'operations', 'solution-provision.js'), 'utf8');
+  const planted = own.replace(/properties: \{/, "properties: {\n      spec: { type: 'object' },");
+  assert.notEqual(planted, own, 'the plant must change the input');
+  assert.throws(() => registeredEngine({ plant: { 'operations/solution-provision.js': planted } }), /NO_SPEC.*take a spec.*solution\.provision/);
+});
+
+test('a NO_SPEC operation does not read the enabledKinds hook, which only the policy of a spec would use', async () => {
+  const envelope = await engineOver('local', null).run({ op: 'app.list', input: {} }, { enabledKinds: () => {} });
+  assert.notEqual(envelope.error && envelope.error.code, 'INVALID_INPUT', JSON.stringify(envelope.error));
+});
+
 test('an existing operation answers the same with the new operations registered', async () => {
   const live = require('../index.js');
   const spec = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'samples', 'app-spec.support-desk.json'), 'utf8'));

@@ -16,8 +16,7 @@
 //   - it reads no ambient state — no `process`, clock, randomness or module-level mutable value: everything comes in through
 //     `ports` (what the host can do) and the options (policy, rollout and capability names, as data).
 //
-// State that belongs to a caller is held by the engine INSTANCE or by one run, never by the module (a hosted service runs many
-// engines in one process):
+// State that belongs to a caller is held by the engine INSTANCE or by one run, never by the module (one process hosts many engines):
 //   - `ports.tokens` (optional; see tokens.js): the instance keeps one token cache, keyed by identity + resource, so a batch reads
 //     each token once; each run sees it under the identity the host names when the run starts, and stops with IDENTITY_CHANGED
 //     rather than use a token the host says was issued to someone else;
@@ -85,9 +84,7 @@ const CAPABILITIES = Object.freeze(['files', 'environment', 'external', 'browser
 // beside them; every registered operation must be in the first, and every variant an operation declares in the second, so a profile
 // that decides the lists decides every path the engine can run.
 const KNOWN = Object.freeze({
-  operations: Object.freeze([...REQUEST_OPERATIONS, ...OPERATION_VARIANTS]),
-  features: Object.freeze(SPEC_FEATURES.map((f) => f.key)),
-  rules: RULES,
+  operations: Object.freeze([...REQUEST_OPERATIONS, ...OPERATION_VARIANTS]), features: Object.freeze(SPEC_FEATURES.map((f) => f.key)), rules: RULES,
 });
 const unlisted = OPERATIONS.map((op) => op.id).filter((id) => !REQUEST_OPERATIONS.includes(id));
 if (unlisted.length) throw new TypeError(`engine: registered operations missing from REQUEST_OPERATIONS in contract/request-policy.js: ${unlisted.join(', ')}`);
@@ -96,9 +93,11 @@ if (unlistedVariants.length) throw new TypeError(`engine: operation variants mis
 const unexplained = OPERATIONS.flatMap((op) => (op.variants || []).filter((v) => typeof v.when !== 'string' || !v.when).map((v) => v.id));
 if (unexplained.length) throw new TypeError(`engine: operation variants with no \`when\` text for describe(): ${unexplained.join(', ')}`);
 // The policy reads the features of every spec except an author's (AUTHORING_ONLY) or a request that carries none (NO_SPEC): an
-// operation that reads no features ('none') must be one of those, or the policy would refuse it on a section it never builds.
+// operation that reads no features ('none') must be one of those, and a NO_SPEC one may not take a spec, which no policy would judge.
 const featureless = OPERATIONS.filter((op) => op.features === 'none' && !AUTHORING_ONLY.includes(op.id) && !NO_SPEC.includes(op.id)).map((op) => op.id);
+const specInNoSpec = OPERATIONS.filter((op) => NO_SPEC.includes(op.id) && 'spec' in ((op.input && op.input.properties) || {})).map((op) => op.id);
 if (featureless.length) throw new TypeError(`engine: operations with features 'none' missing from AUTHORING_ONLY and NO_SPEC in contract/request-policy.js: ${featureless.join(', ')}`);
+if (specInNoSpec.length) throw new TypeError(`engine: operations in NO_SPEC (contract/request-policy.js) that take a spec: ${specInNoSpec.join(', ')}`);
 assertServiceDeclarations(OPERATIONS);
 assertContextDeclarations(OPERATIONS);
 
@@ -342,11 +341,11 @@ function createEngineWithProfile(ports, profile, options) {
     const variants = (op.variants || []).filter((v) => v.applies(input)).map((v) => v.id);
     const variant = decideVariants(profile, op.id, variants);
     if (variant) return { refusal: refuse(op, engineError(variant.code, variant.message, { details: variant.details })) };
-    // The hooks are the host's, each read once. `enabledKinds` constrains what a build may create, so an author, which builds
-    // nothing, never reads it; the list is snapshotted like the input, so the policy reads what was admitted.
+    // The hooks are the host's, each read once. `enabledKinds` constrains what a build may create, so neither an author (which
+    // builds nothing) nor a NO_SPEC request (whose policy reads no spec) reads it; it is snapshotted like the input, so the policy reads what was admitted.
     const given = hooks !== null && typeof hooks === 'object' ? hooks : {};
     const perCall = {};
-    for (const name of AUTHORING_ONLY.includes(op.id) ? [] : ['enabledKinds']) {
+    for (const name of AUTHORING_ONLY.includes(op.id) || NO_SPEC.includes(op.id) ? [] : ['enabledKinds']) {
       const value = given[name];
       if (value === undefined) continue;
       const held = snapshot(value, profile.limits);
