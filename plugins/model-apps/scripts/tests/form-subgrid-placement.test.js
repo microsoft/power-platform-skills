@@ -1,7 +1,7 @@
 'use strict';
 // Where a form's sub-grid sections go — forms[].subgrids[].tab / column / after / before.
 //
-// The rules (lib/form-subgrid-placement.js), what the spec gate and the lint say about a placement, what `--verify`
+// The rules (engine/contract/form-subgrid-placement.js), what the spec gate and the lint say about a placement, what `--verify`
 // reads off a deployed form, and how the wireframe and the plan show it. What the BUILD does with a placement —
 // where a new grid goes, how a rebuild moves an older one — is proven against the real SDK bundle in
 // form-subgrid-placement-real-bundle.test.js.

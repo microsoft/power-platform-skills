@@ -3952,7 +3952,7 @@ test('main changed-only full-fast-noop cycle uses the real flow', async () => {
       { key: 'detail', name: 'Detail', source: { kind: 'tsx', codeFile: 'detail.tsx' } },
     ],
     // A new app is created with its navigation minus the pages, and Dataverse refuses a navigation with nothing left
-    // (lib/app-navigation.js), so the first run builds an app that has an entry that is not a page beside its pages.
+    // (engine/contract/app-navigation.js), so the first run builds an app that has an entry that is not a page beside its pages.
     appShell: { areas: [{ label: 'Main', groups: [{ label: 'Pages', subAreas: [{ page: 'overview' }, { page: 'detail' }, { url: 'https://contoso.example/help', title: 'Help' }] }] }] },
   };
   const state = { orgId, app: null, creates: 0, table: null, resources: new Map(), pages: new Map(), failDownload: false, left: [] };

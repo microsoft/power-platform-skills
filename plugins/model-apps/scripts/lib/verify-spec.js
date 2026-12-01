@@ -229,7 +229,7 @@ async function verifySpec(spec, read, opts = {}) {
 
   const selectedDefaultForms = new Map();
   // The spec's Main forms the build promotes and orders, per table. A declared form (forms[].reconcile "declared") is not one of
-  // them: the build sets neither its default flag nor its order (lib/form-order.js formOrderSpecOf, the rule the build applies),
+  // them: the build sets neither its default flag nor its order (engine/contract/form-order.js formOrderSpecOf, the rule the build applies),
   // so no default-form, sibling or form-order check expects either of it; its own managed check holds its layout.
   const orderSpec = formOrderSpecOf(spec);
   const declaredMainFormsByEntity = new Map();
@@ -240,7 +240,7 @@ async function verifySpec(spec, read, opts = {}) {
     if (!declaredMainFormsByEntity.has(entity)) declaredMainFormsByEntity.set(entity, []);
     declaredMainFormsByEntity.get(entity).push(f);
   }
-  // Mirror the BUILD's choice exactly (lib/form-order.js `selectDefaultForm`, which sdk-build.js
+  // Mirror the BUILD's choice exactly (engine/contract/form-order.js `selectDefaultForm`, which sdk-build.js
   // promotes): an explicit `isDefault` or `mainFormOrder` on any table, the first-Main-form fallback
   // only on a table the spec owns. Asserting `isdefault` for a table the build deliberately never
   // promotes would make `--verify` permanently unsatisfiable for any spec that puts a Main form on
@@ -1163,7 +1163,7 @@ async function verifySpec(spec, read, opts = {}) {
     });
   }
 
-  // AB#6736948 — the Main Form Set order, for every table the build orders (lib/form-order.js). Two
+  // AB#6736948 — the Main Form Set order, for every table the build orders (engine/contract/form-order.js). Two
   // checks, because they answer different questions:
   //   form-order         what is STORED: each form's published <DisplayConditions Order>, which must
   //                      rise along the build's order. Independent of who runs verify.
@@ -1458,7 +1458,7 @@ async function verifySpec(spec, read, opts = {}) {
       add('form-identities', `${entity}.${name}`, identityProblems.length === 0, identityProblems.join('; '));
       const { tabs: deployed, outer, languages: carriedLanguages } = parseFormTopology(xml);
       // The Notes timeline, on any layout: Dynamics renders it only under the control id `notescontrol` in a
-      // tall cell (lib/form-timeline.js), so a form that carries it in the shape an older build wrote — or not at
+      // tall cell (engine/contract/form-timeline.js), so a form that carries it in the shape an older build wrote — or not at
       // all — has not got the timeline the spec asks for, however many other checks pass. The form need only
       // carry ONE timeline that renders: a maker may have moved it, or added their own, and the build never edits
       // a timeline it does not own. The engine's own host is judged by its rows as well (the build converges
@@ -3060,7 +3060,7 @@ async function verifySpec(spec, read, opts = {}) {
   // Deliberately a PURE ROLLUP over checks already computed — no extra reads, so it costs nothing
   // and cannot fail independently. A job fails when a surface it names resolves to a spec artifact
   // whose own check failed. An UNRESOLVED surface is NOT failed here: it may name an out-of-the-box
-  // artifact this spec never authors (see lib/surface-resolver.js), and spec-lint already warns at
+  // artifact this spec never authors (see engine/contract/surface-resolver.js), and spec-lint already warns at
   // authoring time — failing it here would turn a plan-time smell into a deploy-time error.
   const failedNames = new Set(checks.filter((c) => !c.present).map((c) => String(c.name).toLowerCase()));
   if (failedNames.size) {
@@ -3540,7 +3540,7 @@ function layoutAutoMatch(deployed) {
   };
 }
 
-// The declared forms (forms[].reconcile "declared") the spec holds while the declared form build is on (lib/declared-features.js),
+// The declared forms (forms[].reconcile "declared") the spec holds while the declared form build is on (engine/contract/declared-features.js),
 // by layout key (`<table>/<form type>/<name>`, lower case: formLayoutKey) — the key a committed form group is stored under.
 function declaredFormsByKey(spec) {
   const out = new Map();
@@ -3694,7 +3694,7 @@ async function verifyManagedForm(spec, f, g, read, { add, unverified, formIdenti
 }
 
 // The declared dashboards (dashboards[].reconcile "declared") the spec holds while the declared dashboard build is on
-// (lib/declared-features.js), by the key a committed dashboard group is stored under (dashboardKey: its `key`, else its name in
+// (engine/contract/declared-features.js), by the key a committed dashboard group is stored under (dashboardKey: its `key`, else its name in
 // lower case).
 function declaredDashboardsByKey(spec) {
   const out = new Map();
@@ -4016,7 +4016,7 @@ function parseFormTopology(xml) {
     //   <control id="…" classid="{E7A81278-8635-4D9E-8D4D-59480B391C5B}"><parameters>
     //     <RelationshipName>new_customer_new_ticket</RelationshipName><TargetEntityType>new_ticket</TargetEntityType>…
     // It is the only parameter verify reads — it is what says WHICH grid a section holds — so it is read up to the
-    // next tag and kept on the control for findGridSection (lib/form-subgrid-placement.js).
+    // next tag and kept on the control for findGridSection (engine/contract/form-subgrid-placement.js).
     else if (tag === 'relationshipname' && !selfClosing && cell && cell.control) {
       const end = s.indexOf('<', re.lastIndex);
       const text = (end < 0 ? s.slice(re.lastIndex) : s.slice(re.lastIndex, end)).trim();

@@ -9,7 +9,7 @@
 // The round trip is here too: the typed approval (build-model-app.js authorizationKeys), verify's check of a bound flow
 // (lib/verify-spec.js over verify-model-app.js readerFor) and the explicit managed download's restore (download-model-app.js main), each
 // over the same wire, and the whole CLI assembly (build-model-app.js buildModelApp) from the printed approval to the download.
-// The build path is behind lib/declared-features.js; each test sets it explicitly and restores it.
+// The build path is behind engine/contract/declared-features.js; each test sets it explicitly and restores it.
 
 const test = require('node:test');
 // First: the managed download's seam must be in place before anything loads the engine's operations (helpers/managed-download.js).

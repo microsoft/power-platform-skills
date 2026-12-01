@@ -9,7 +9,7 @@ const PLUGIN = path.resolve(__dirname, '..', '..', '..');
 const readText = (relPath) => fs.readFileSync(path.join(PLUGIN, ...relPath.split('/')), 'utf8');
 
 // The App Spec top-level keys the validators know, found in their source rather than listed by hand: `spec.<key>` (not
-// `x.spec.<key>`), `hasOwnProperty.call(spec, '<key>')`, and the collections lib/spec-shape.js normalises. The scan starts at the two
+// `x.spec.<key>`), `hasOwnProperty.call(spec, '<key>')`, and the collections engine/contract/spec-shape.js normalises. The scan starts at the two
 // entry points — the validator (app-spec.js) and the linter (spec-lint.js) — and follows every `require('./<file>.js')` they make, and
 // those files make, through engine/contract, because the validator delegates whole sections (schema-feature-contract.js checks
 // `fieldSecurityProfiles`, configuration-artifacts.js the protected configuration): a section only a delegate reads is still a

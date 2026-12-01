@@ -45,7 +45,7 @@
 //     exports and is not seen: an operation that newly requires such a module and calls none of its functions moves no baseline. The
 //     import-graph ratchet (architecture-baselines/import-graph.json, helpers/architecture.js) sees the new edge only through what it
 //     holds: a new cycle, a new kind of hard I/O in a module's closure, or a larger closure of one of the two modules it watches the
-//     size of (lib/app-spec.js, lib/spec-lint.js). A new edge from any other module to one that adds none of these passes it.
+//     size of (lib/app-spec.js, engine/contract/spec-lint.js). A new edge from any other module to one that adds none of these passes it.
 //     Counting such requires here was tried and dropped: the cached modules an operation requires are mostly pass-throughs whose
 //     calls are already counted where the function is defined (a re-export of engine code; the SDK factory module), so they would
 //     list modules the measurement leaves out on purpose.

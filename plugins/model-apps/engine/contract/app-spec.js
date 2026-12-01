@@ -1949,7 +1949,7 @@ function authoredTabNames(formSpec) {
 
 // The tabs, form-columns and sections a form's layout DECLARES, under the names the compiler gives them,
 // lower-cased — the vocabulary `subgrids[].tab/after/before` is written in, and what the build, verify and the
-// wireframe resolve a placement against (lib/form-subgrid-placement.js). Unlike the name sets above it keeps the
+// wireframe resolve a placement against (engine/contract/form-subgrid-placement.js). Unlike the name sets above it keeps the
 // STRUCTURE, because "right after this section" and "in this tab's second form-column" need to know which
 // column a section is in. An auto layout (no `tabs`) is its one tab, holding one section.
 function formLayoutNames(formSpec) {
@@ -3197,7 +3197,7 @@ function validateAppSpec(spec, opts = {}, facts = {}) {
   }
 
   // AB#6736948: `entities[].mainFormOrder` — the table's Main Form Set order, first to last. The first
-  // form is the one the table opens with; lib/form-order.js has the platform's model of it and what
+  // form is the one the table opens with; engine/contract/form-order.js has the platform's model of it and what
   // was measured. Every name must address exactly one Main form of the table in forms[], because the
   // build writes the order onto the forms it resolves, and a name it cannot resolve would silently
   // leave a different form first.
@@ -3566,7 +3566,7 @@ function validateAppSpec(spec, opts = {}, facts = {}) {
       for (const f of validateQuickFindSpec({ quickFind: e.quickFind }, `entities[${i}] (${e.schemaName})`)) errors.push(`${f.path}: ${f.message}`);
     });
     // Business process flows are left out: while their declared build is off, their key allow-list refuses `reconcile` (below), and
-    // once it is on they take it there. A kind whose declared build is switched on (lib/declared-features.js) takes `reconcile` and
+    // once it is on they take it there. A kind whose declared build is switched on (engine/contract/declared-features.js) takes `reconcile` and
     // is checked below instead; while it is off, the refusal and its words are exactly what they were.
     const formsDeclarable = declaredFeatureOn('forms');
     const dashboardsDeclarable = declaredFeatureOn('dashboards');
@@ -3594,7 +3594,7 @@ function validateAppSpec(spec, opts = {}, facts = {}) {
   // names a column the app does not create is authored against nothing — and the platform accepts it
   // silently (the rule just never fires), so nothing downstream would catch it.
   //
-  // A declared rule (reconcile: "declared", while its build is switched on in lib/declared-features.js) is managed whole by
+  // A declared rule (reconcile: "declared", while its build is switched on in engine/contract/declared-features.js) is managed whole by
   // lib/rule-settlement.js, which compiles and proves every action shape the SDK models. So it also takes the three shapes the
   // rules below keep closed (SetDefaultValue, ShowErrorMessage, Recommendation), the AllForms scope and conditionLogic, and must
   // carry the helper's grammar (validateDeclaredRule: a key on every condition, action and apply-action, closed key sets, literal
@@ -3713,7 +3713,7 @@ function validateAppSpec(spec, opts = {}, facts = {}) {
   // simply renders a step bound to nothing — no error at deploy time, and nothing downstream to
   // catch it. So every field is checked against the flow's own entity here.
   //
-  // A declared flow (reconcile: "declared", while its build is switched on in lib/declared-features.js) is managed whole by
+  // A declared flow (reconcile: "declared", while its build is switched on in engine/contract/declared-features.js) is managed whole by
   // lib/bpf-settlement.js: it must also carry the helper's grammar (validateDeclaredBpf: a key on every stage and step, unique in
   // its level, closed key sets), because the keys are what keep a stage's and a step's id across a rename or a retry. It may omit
   // `stages` to manage only the flow's own settings (name, description, order, status) of a flow already bound; the helper refuses
@@ -4817,7 +4817,7 @@ function roleGrantEntryLabel(g, i) {
 
 // The ONE check of which role a roleGrants[] entry names: exactly one of `role` (an existing role's display name) and `roleId` (its
 // GUID). Answers the gate's messages, [] for an entry that names one role. validateRoleGrants (the gate a build and lint-app-spec.js
-// run) reports them, and the design document repeats them word for word (lib/app-access.js roleGrantRefusals → engine/features/app/spec-doc.js and
+// run) reports them, and the design document repeats them word for word (engine/contract/app-access.js roleGrantRefusals → engine/features/app/spec-doc.js and
 // the warnings of write-app-spec-doc.js), which used to show an entry with both as a grant the build would make.
 function roleGrantIdentityErrors(g, label) {
   const describeValue = (v) => { try { return JSON.stringify(v); } catch { return Object.prototype.toString.call(v); } };

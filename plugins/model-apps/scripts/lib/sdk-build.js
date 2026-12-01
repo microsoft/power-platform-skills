@@ -191,11 +191,11 @@ const { HTTP_SEND_HISTORY } = require('./sdk-http-client.js');
 const { usesConfiguration, hasConfigurationDefinitions, configurationPlanItems } = require('../../engine/contract/configuration-artifacts.js');
 const { createConfigurationRuntime, sweepPendingConfiguration } = require('./configuration-build.js');
 // Declared forms (forms[].reconcile "declared", lib/form-layout-reconcile.js) are dispatched only while their enable flag is on
-// (lib/declared-features.js). With it off, no form is declared here — validation refuses `reconcile` on a form — so every form
+// (engine/contract/declared-features.js). With it off, no form is declared here — validation refuses `reconcile` on a form — so every form
 // takes the build's own path and every spec sends the requests it always sent.
 const { declaredFeatureOn } = require('../../engine/contract/declared-features.js');
 // isDeclaredFormOn, and the forms the build's default-form promotion and Main Form Set order may write (formOrderForms and
-// formOrderSpecOf: the spec without its declared forms), come from lib/form-order.js: verify reads the same rule.
+// formOrderSpecOf: the spec without its declared forms), come from engine/contract/form-order.js: verify reads the same rule.
 const { reconcileDeclaredForm, declaredHostsOf, formLayoutKey, formCatalogIntent } = require('./form-layout-reconcile.js');
 // Declared dashboards (dashboards[].reconcile "declared", lib/dashboard-reconcile.js) the same way: only while their flag is on. With it
 // off, validation refuses `reconcile` on a dashboard, and every dashboard takes the build's own create-or-reuse path below.
@@ -4505,7 +4505,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
     for (const sg of subs.filter((s) => sideOf(s) === 'before').reverse()) await placeGridSection(formId, def, sg, groups, ctx);
   };
 
-  // --- sub-grid placement (lib/form-subgrid-placement.js) ------------------------------------------------
+  // --- sub-grid placement (engine/contract/form-subgrid-placement.js) ------------------------------------------------
 
   const columnAtPointer = (form, pointer) => {
     const t = String(pointer || '').split('/').filter(Boolean);
@@ -4521,7 +4521,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
   };
   const tabNameAt = (form, ti) => ((form.tabs || [])[ti] || {}).name || `#${ti + 1}`;
 
-  // The section a form holds a relationship's sub-grid control in, with its pointers (lib/form-subgrid-placement.js
+  // The section a form holds a relationship's sub-grid control in, with its pointers (engine/contract/form-subgrid-placement.js
   // finds it; `engine` says the build owns it). A grid a maker put in a section of their own is found too, but it
   // is not the build's to move.
   const findGridSection = (form, relationshipName) => {
@@ -5888,7 +5888,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
     }
   };
   // A new Notes host carries the control id `notescontrol`, the one Dynamics renders a timeline under (see
-  // lib/form-timeline.js). A form that already has a control by that id — a maker's own timeline, or a host an
+  // engine/contract/form-timeline.js). A form that already has a control by that id — a maker's own timeline, or a host an
   // older build wrote that was renamed since — must not get a second one: ids are names the platform's
   // designer and scripts address, so a duplicate is not a harmless extra. Reported on the build result, not
   // dropped: the spec asked for Notes.
@@ -5914,7 +5914,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
     if (typeof opts.warn === 'function') opts.warn(`form ${def.name}: added the Notes section (timeline) the spec asks for.`);
   };
 
-  // Make the Notes section's timeline the shape Dynamics renders (lib/form-timeline.js): the control id
+  // Make the Notes section's timeline the shape Dynamics renders (engine/contract/form-timeline.js): the control id
   // `notescontrol`, a tall cell with `auto="false"`, and the empty rows that cell spans. An older build wrote
   // the timeline as a generated-id control in a one-row cell, which is published and never shown (#680) — and
   // because that host is the engine's own section, a rebuild repairs it in place: same section, same position,
@@ -6282,7 +6282,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
     return promoted;
   };
 
-  // AB#6736948 — write one table's Main Form Set order (lib/form-order.js has the platform model and
+  // AB#6736948 — write one table's Main Form Set order (engine/contract/form-order.js has the platform model and
   // the measurements behind it).
   //
   // Only forms the spec declares are ever written. Where the spec orders the table — `mainFormOrder`,
@@ -7921,7 +7921,7 @@ async function formsPhase(callInputs, attemptState) {
     // guarded to a table THIS build owns — re-pointing the default form of a system or reused table is
     // an environment-wide side effect nobody asked for — but an explicit choice is applied on any
     // table (AB#6736948: an `isDefault` on an existing table used to be dropped without a word).
-    // `lib/form-order.js` holds the rule, shared with the spec gate and verify.
+    // `engine/contract/form-order.js` holds the rule, shared with the spec gate and verify.
     const promotedEntities = new Set();
     const mainByEntity = new Map(); // entity -> { id, f } chosen for promotion
     const mainIdsByEntity = new Map(); // entity -> spec-declared Main form ids for sibling demotion
@@ -7951,7 +7951,7 @@ async function formsPhase(callInputs, attemptState) {
     );
 
     // AB#6736948 — the Main Form Set order. `isdefault` alone does not decide what a table opens with:
-    // the order does (see lib/form-order.js for the measurements), so the default form is also put
+    // the order does (see engine/contract/form-order.js for the measurements), so the default form is also put
     // first. Once per table, after every form exists and after the promotion above.
     for (const entityLogical of mainIdsByEntity.keys()) {
       await applyMainFormOrder(entityLogical, idOfForm);

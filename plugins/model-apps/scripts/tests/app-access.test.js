@@ -1,5 +1,5 @@
 'use strict';
-// lib/app-access.js: what an App Spec says about two different questions the plugin used to answer as one — who can open the APP (the roles
+// engine/contract/app-access.js: what an App Spec says about two different questions the plugin used to answer as one — who can open the APP (the roles
 // associated with it) and who can use the TABLES the spec introduces (the privileges personas[] and roleGrants[] give). Pure: the lint and the design
 // document both read the spec through it, so they cannot disagree about which tables nothing grants or which marks say an app already exists.
 const { test } = require('node:test');

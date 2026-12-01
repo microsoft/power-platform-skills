@@ -4,7 +4,7 @@
 // managed publisher owes, and the CLI's typed `publication-risk:<scopeKey>/<dispatch>` acceptance after a publish whose answer was lost.
 // Everything runs through the real engine (lib/sdk-build.js runSdkBuild), the real vendored SDK and the fake Dataverse org,
 // with the CLI's transport shape (helpers/gated-fake-client.js: the publication barrier with the send observer inside it).
-// The build path is behind lib/declared-features.js; each test that needs it switches it on and back.
+// The build path is behind engine/contract/declared-features.js; each test that needs it switches it on and back.
 
 const test = require('node:test');
 // First: the managed download's seam must be in place before anything loads the engine's operations (helpers/managed-download.js).

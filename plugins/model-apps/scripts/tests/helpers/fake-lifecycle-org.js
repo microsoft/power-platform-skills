@@ -440,7 +440,7 @@ function createLifecycleOrg(options = {}) {
     view(`${plural} Associated View`, 2, { data: { isdefault: true } });
     const cell = (column, text, classid) => `<row><cell id="${braced()}"><labels><label description="${text}" languagecode="${baseLanguage}" /></labels><control id="${column}" classid="${classid}" datafieldname="${column}" /></cell></row>`;
     // The Main form the platform makes has no form order (no `<DisplayConditions>`), so a form the build orders is served before it
-    // (lib/form-order.js). Were it to carry `Order="0"`, every build that declares a Main form for a new table would warn that the
+    // (engine/contract/form-order.js). Were it to carry `Order="0"`, every build that declares a Main form for a new table would warn that the
     // stock form may open first.
     const formxml = `<form><tabs><tab verticallayout="true" id="${braced()}" IsUserDefined="1"><labels><label description="General" languagecode="${baseLanguage}" /></labels><columns><column width="100%"><sections><section showlabel="false" showbar="false" IsUserDefined="0" id="${braced()}"><labels><label description="General" languagecode="${baseLanguage}" /></labels><rows>${cell(primary, labelText((table.Attributes.get(primary) || {}).DisplayName) || 'Name', classIds.text)}${cell('ownerid', 'Owner', classIds.lookup)}</rows></section></sections></column></columns></tab></tabs></form>`;
     insertRow('systemforms', { name: 'Information', description: 'A form for this entity.', objecttypecode: logical, type: 2, isdefault: true, formactivationstate: 1, formpresentation: 1, ismanaged: false, formidunique: randomUUID(), iscustomizable: { Value: true, CanBeChanged: true }, canbedeleted: { Value: true, CanBeChanged: true }, formxml }, { published: true });
@@ -1151,7 +1151,7 @@ function createLifecycleOrg(options = {}) {
     if (wfom) return failure(404, '0x8006088a', `Resource not found for the segment 'Microsoft.Dynamics.CRM.${wfom[1]}'.`);
     // RetrieveFilteredForms: the forms of one type a user may open, first to last — answered with ids only:
     //   { "value": [ { "@odata.type": "#Microsoft.Dynamics.CRM.systemform", "formid": "<guid>" }, … ] }
-    // The user here holds System Administrator, which may open every form, so only the order is modelled, as lib/form-order.js
+    // The user here holds System Administrator, which may open every form, so only the order is modelled, as engine/contract/form-order.js
     // records it measured: by the published `<DisplayConditions Order>`, a form with conditions but no Order after those with one, a
     // form with no conditions after every form that has them; forms that tie come in the order they were created.
     // See: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/retrievefilteredforms

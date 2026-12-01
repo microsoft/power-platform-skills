@@ -387,7 +387,7 @@ function roleSources(role) {
 
 // WHO CAN OPEN THE APP, kept apart from who can use a table. The roles associated with the app decide which users see it. A build associates the roles of the
 // personas that get the app (`appAccess` is not false), removes the association of those that opt out, and leaves every other role's as it is; the SPEC alone says
-// nothing more, and — when the environment was read (--env) — the ENVIRONMENT says what the app has. Every sentence here follows the model (lib/app-access.js
+// nothing more, and — when the environment was read (--env) — the ENVIRONMENT says what the app has. Every sentence here follows the model (engine/contract/app-access.js
 // appAccessModel): which personas get the app, which role is which, whether the app is known to be administrator-only. That claim is made only on the evidence of a
 // read — an app the environment has with no role associated with it, or one neither layer has yet — and only while no persona gets the app.
 function appAccessSection(spec, model, opts) {
