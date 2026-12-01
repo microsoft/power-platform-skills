@@ -43,7 +43,6 @@
       "scripts/lib/page-scroll.js": 1401,
       "scripts/lib/publication-barrier.js": 886,
       "scripts/lib/rule-settlement.js": 1042,
-      "scripts/lib/sdk-build.js": 11074,
       "scripts/lib/sdk-teardown.js": 1630,
       "scripts/lib/temp-workspace.js": 968,
       "scripts/lib/verify-spec.js": 4247,
