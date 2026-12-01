@@ -88,6 +88,17 @@ function safeAppAccess(spec, evidence) {
   };
 }
 
+/**
+ * The design document of a migrated spec and the gaps it calls out; with `envUrl`, labelled with it and saying what `read` — the
+ * environment's answer of which roles the app has there — holds, projected first under safe diagnostics. spec.writeDoc draws the
+ * same document, so both say the same of the same spec and the same answer.
+ */
+function renderDoc(spec, envUrl, read, safe) {
+  const options = { envUrl };
+  if (envUrl) options.appAccess = safe ? safeAppAccess(spec, read) : read;
+  return { markdown: renderAppSpecDoc(spec, options), gaps: designGaps(spec, options) };
+}
+
 module.exports = {
   id: 'spec.render',
   summary: 'Render an App Spec for review: the whole-app preview, form wireframes, or the design document.',
@@ -138,14 +149,10 @@ module.exports = {
       }
       return { view: 'form', text: renderForms(spec, input.entity) };
     }
-    const options = { envUrl: input.envUrl };
     // The run's tokens go along only when the host gave the engine a token source (the dispatcher); a CLI shim's call is unchanged.
-    if (input.envUrl) {
-      const read = await ports.environment.readAppAccess(input.envUrl, spec, ...(tokens ? [{ tokens }] : []));
-      options.appAccess = safe ? safeAppAccess(spec, read) : read;
-    }
-    const markdown = renderAppSpecDoc(spec, options);
-    return { view: 'doc', markdown, gaps: designGaps(spec, options) };
+    const read = input.envUrl ? await ports.environment.readAppAccess(input.envUrl, spec, ...(tokens ? [{ tokens }] : [])) : undefined;
+    const { markdown, gaps } = renderDoc(spec, input.envUrl, read, safe);
+    return { view: 'doc', markdown, gaps };
   },
   // The answer (result-schema.js): what the renderer drew from the spec — and, under safe diagnostics, from the projected evidence
   // only — is authored text, kept whole.
@@ -157,5 +164,6 @@ module.exports = {
   }),
   VIEWS,
   safeAppAccess,
+  renderDoc,
   SAFE_WORDS,
 };

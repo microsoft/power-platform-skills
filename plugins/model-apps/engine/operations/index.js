@@ -21,6 +21,12 @@ const OPERATIONS = Object.freeze([
   require('./app-command-states.js'),
   require('./connector-describe.js'),
   require('./connection-list.js'),
+  require('./custom-api-list.js'),
+  require('./language-list.js'),
+  require('./table-list.js'),
+  require('./solution-inspect.js'),
+  require('./spec-write-doc.js'),
+  require('./promotion-plan.js'),
   require('./solution-add-page.js'),
   require('./dataverse-request.js'),
 ]);

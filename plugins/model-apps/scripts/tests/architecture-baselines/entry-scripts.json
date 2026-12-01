@@ -31,12 +31,12 @@
       "scripts/lint-app-spec.js": 181,
       "scripts/list-command-states.js": 142,
       "scripts/list-connections.js": 479,
-      "scripts/list-custom-apis.js": 308,
+      "scripts/list-custom-apis.js": 119,
       "scripts/list-dataverse-operations.js": 117,
       "scripts/list-languages.js": 112,
-      "scripts/list-tables.js": 210,
+      "scripts/list-tables.js": 130,
       "scripts/modelapps.js": 141,
-      "scripts/plan-app-promotion.js": 104,
+      "scripts/plan-app-promotion.js": 91,
       "scripts/preview-app.js": 41,
       "scripts/preview-form.js": 50,
       "scripts/promote-intent-pages.js": 201,
@@ -49,8 +49,8 @@
       "scripts/solution-settings.js": 1645,
       "scripts/solutions.js": 78,
       "scripts/teardown-model-app.js": 299,
-      "scripts/verify-model-app.js": 947,
-      "scripts/write-app-spec-doc.js": 120,
+      "scripts/verify-model-app.js": 908,
+      "scripts/write-app-spec-doc.js": 115,
       "scripts/write-page-plan.js": 165
     }
   }

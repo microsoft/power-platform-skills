@@ -261,6 +261,22 @@ BRANCHES.push(
     (r) => r.source === 'pac' && r.columns.length === 1),
   readBranch('connection.list', 'one connection from pac after the SDK refused, and its reference', READ.connections,
     (r) => r.connectionsSource === 'pac' && r.connections[0].readyToBind === true && r.connectionReferences.length === 1),
+  readBranch('customApi.list', 'a global API and one bound to a table', READ.customApis,
+    (r) => (Array.isArray(r.customApis) ? r.customApis.length === 2 : r.customApis === 2)),
+  readBranch('language.list', 'the base language and one without a culture', READ.languages,
+    (r) => (Array.isArray(r.languages) ? r.languages.length === 2 && r.unmapped.length === 1 : r.languages === 2)),
+  readBranch('table.list', 'an exact search with a missing term', READ.tables,
+    (r) => r.count === 1 && (Array.isArray(r.missing) ? r.missing[0] === 'contoso missing' : r.missing === 1)),
+  readBranch('solution.inspect', 'an inventory with a kind it does not know', READ.solutionInspect,
+    (r) => r.ok === true && r.cost.gets === 0 && (r.inventory.unknownKinds.length === 1 || r.inventory.unknownKinds === 1)),
+  readBranch('solution.inspect', 'a read that failed', (say) => READ.solutionInspect(say, { failing: true }),
+    (r) => r.ok === false && (r.error === true || r.error.code === 'SOLUTION_READ_FAILED')),
+  readBranch('spec.writeDoc', "a document written beside the spec, the app's access unreadable", READ.specDoc,
+    (r) => r.docPath === '/work/model-app-plan.md' && r.bytes > 0 && Array.isArray(r.warnings)),
+  readBranch('promotion.plan', 'a plan the target refuses', READ.promotionPlan,
+    (r) => r.ok === false && r.plan.ready === false && (Array.isArray(r.plan.refusals) ? r.plan.refusals.length === 1 : r.plan.refusals === 1)),
+  readBranch('promotion.plan', 'a plan that could not be made', (say) => READ.promotionPlan(say, { failing: true }),
+    (r) => r.ok === false && (r.error === true || r.error.code === 'PROMOTION_READ_FAILED')),
 );
 
 async function rawAnswers(branch) {

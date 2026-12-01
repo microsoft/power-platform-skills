@@ -1239,5 +1239,274 @@
    null,
    null
   ]
+ },
+ "bodyCreatesEdges": {
+  "entranceThrows": {
+   "threw": {
+    "name": "Error",
+    "message": "entrance threw",
+    "code": "E1",
+    "keys": [
+     "code"
+    ]
+   }
+  },
+  "entranceRejects": {
+   "threw": {
+    "name": "Error",
+    "message": "entrance rejected",
+    "code": "E2",
+    "keys": [
+     "code"
+    ]
+   }
+  },
+  "entranceThrowsValue": {
+   "threw": {
+    "thrown": "plain"
+   }
+  },
+  "workThrows": {
+   "threw": {
+    "name": "Error",
+    "message": "work threw",
+    "code": "W1",
+    "keys": [
+     "code"
+    ]
+   }
+  },
+  "workRejects": {
+   "threw": {
+    "name": "Error",
+    "message": "work rejected",
+    "code": "W2",
+    "keys": [
+     "code"
+    ]
+   }
+  },
+  "workAnswers": {
+   "value": {
+    "value": "worked"
+   }
+  },
+  "replacedAfterBind": {
+   "value": {
+    "by": "first"
+   }
+  },
+  "nullContext": {
+   "threw": {
+    "name": "TypeError"
+   }
+  },
+  "undefinedContext": {
+   "threw": {
+    "name": "TypeError"
+   }
+  },
+  "of": [
+   {
+    "value": null
+   },
+   {
+    "value": null
+   }
+  ],
+  "checked": {
+   "nullWriter": {
+    "threw": {
+     "name": "Error",
+     "message": "a protected create was handed no grant or no writer: refused before its work ran",
+     "code": "continuation-refused",
+     "keys": [
+      "code"
+     ]
+    }
+   },
+   "noGrant": {
+    "threw": {
+     "name": "Error",
+     "message": "a protected create was handed no grant or no writer: refused before its work ran",
+     "code": "continuation-refused",
+     "keys": [
+      "code"
+     ]
+    }
+   },
+   "both": {
+    "value": "ran"
+   }
+  }
+ },
+ "bridgeEdges": {
+  "nullOptions": {
+   "threw": {
+    "name": "TypeError"
+   }
+  },
+  "nullClient": {
+   "threw": {
+    "name": "TypeError",
+    "message": "attachConfigurationCreateBridge: httpClient.post is required",
+    "keys": []
+   }
+  },
+  "postNotFunction": {
+   "threw": {
+    "name": "TypeError",
+    "message": "attachConfigurationCreateBridge: httpClient.post is required",
+    "keys": []
+   }
+  },
+  "zeroLanguage": {},
+  "zeroLanguageBridge": {
+   "authoringLanguageCode": 0,
+   "keys": [
+    "httpClient",
+    "apiUrl",
+    "workspaceDir",
+    "reader",
+    "environmentUrl",
+    "authoringLanguageCode",
+    "sleep"
+   ]
+  }
+ },
+ "childAndEdit": {
+  "child": [
+   {
+    "label": "no child",
+    "answer": {
+     "threw": {
+      "name": "Error",
+      "message": "a configuration write was refused unsent: the write scope handed no configuration-write child",
+      "code": "GATE_SCOPE_REFUSED",
+      "gate": {
+       "sentBefore": 0
+      }
+     }
+    }
+   },
+   {
+    "label": "child without client",
+    "answer": {
+     "threw": {
+      "name": "Error",
+      "message": "a configuration write was refused unsent: the write scope handed no configuration-write child",
+      "code": "GATE_SCOPE_REFUSED",
+      "gate": {
+       "sentBefore": 0
+      }
+     }
+    }
+   },
+   {
+    "label": "client without post",
+    "answer": {
+     "threw": {
+      "name": "Error",
+      "message": "a configuration write was refused unsent: the write scope handed no configuration-write child",
+      "code": "GATE_SCOPE_REFUSED",
+      "gate": {
+       "sentBefore": 0
+      }
+     }
+    }
+   },
+   {
+    "label": "no sdk",
+    "answer": {
+     "threw": {
+      "name": "Error",
+      "message": "a configuration write was refused unsent: the build's SDK cannot send through the configuration-write child",
+      "code": "GATE_SCOPE_REFUSED",
+      "gate": {
+       "sentBefore": 0
+      }
+     }
+    }
+   },
+   {
+    "label": "sdk cannot re-base",
+    "answer": {
+     "threw": {
+      "name": "Error",
+      "message": "a configuration write was refused unsent: the build's SDK cannot send through the configuration-write child",
+      "code": "GATE_SCOPE_REFUSED",
+      "gate": {
+       "sentBefore": 0
+      }
+     }
+    }
+   },
+   {
+    "label": "re-based",
+    "answer": {
+     "value": {
+      "keys": [
+       "get",
+       "post"
+      ],
+      "post": [
+       "post",
+       2
+      ],
+      "same": false
+     }
+    }
+   }
+  ],
+  "edit": {
+   "frozen": true,
+   "exact": {
+    "value": {
+     "result": {
+      "plan": {
+       "plan": 1
+      },
+      "pushed": [
+       "pushed",
+       "w",
+       "g"
+      ]
+     }
+    }
+   },
+   "ordinary": {
+    "threw": {
+     "name": "Error",
+     "message": "as gate: an exact edit was refused unsent: its edit terminal did not run it as one",
+     "code": "GATE_SCOPE_REFUSED",
+     "gate": "(none)"
+    }
+   },
+   "failed": {
+    "threw": {
+     "name": "Error",
+     "message": "as gate: terminal failed",
+     "code": "GATE_SCOPE_REFUSED",
+     "gate": "(none)"
+    }
+   },
+   "seen": [
+    {
+     "kind": "k",
+     "key": "a",
+     "id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+    },
+    {
+     "kind": "k",
+     "key": "b",
+     "id": "not-a-guid"
+    },
+    {
+     "kind": "k",
+     "key": "c",
+     "id": null
+    }
+   ]
+  }
  }
 }

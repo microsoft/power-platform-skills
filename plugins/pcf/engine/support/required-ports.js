@@ -69,15 +69,37 @@ function examine(where, ports, spec, take) {
   return Object.freeze(taken);
 }
 
+// An optional port (a faster host hash, say) is taken the same way, once, but only whole: when it is absent, or any method it names is
+// not a function, it is left out — as if it had not been given — and nothing is refused.
+function takeOptional(ports, name, methods) {
+  const port = ports === null || ports === undefined ? undefined : read(() => ports[name]);
+  if (port === null || (typeof port !== 'object' && typeof port !== 'function')) return undefined;
+  const own = {};
+  for (const method of methods) {
+    const fn = read(() => port[method]);
+    if (typeof fn !== 'function') return undefined;
+    own[method] = bind.call(fn, port);
+  }
+  return Object.freeze(own);
+}
+
 /**
  * @param {string} where - the function or factory that checks, for the message
  * @param {object} ports - what the caller handed in, by port name
  * @param {Record<string, string[]|null>} spec
+ * @param {Record<string, string[]>} [optional] - ports taken only when whole, never refused (see takeOptional)
  * @returns {Readonly<Record<string, Function|object>>} what was read, by port name (see the head of this file)
  * @throws {TypeError & { code: 'PORT_MISSING', ports: string[] }}
  */
-function takePorts(where, ports, spec) {
-  return examine(where, ports, spec, true);
+function takePorts(where, ports, spec, optional) {
+  const taken = examine(where, ports, spec, true);
+  if (optional === undefined) return taken;
+  const extra = {};
+  for (const [name, methods] of Object.entries(optional)) {
+    const port = takeOptional(ports, name, methods);
+    if (port !== undefined) extra[name] = port;
+  }
+  return Object.freeze({ ...taken, ...extra });
 }
 
 /**

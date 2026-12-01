@@ -342,6 +342,30 @@ function cases() {
     readCase('connector.describe', 'one operation, after a fallback', ['operation', 'parameters', 'response', 'fallback'], (say) => READ.connector(say, 'operation')),
     readCase('connector.describe', 'a table', ['table', 'columns'], (say) => READ.connector(say, 'table')),
     readCase('connection.list', 'a connection after a fallback, and its reference', ['connections', 'connectionReferences', 'connectionsFallback'], READ.connections),
+    readCase('customApi.list', 'a global API and one bound to a table', ['customApis'], READ.customApis),
+    readCase('language.list', 'the base language and one without a culture', ['baseLanguage', 'languages', 'unmapped', 'summary'], READ.languages),
+    readCase('table.list', 'an exact search with a missing term', ['search', 'tables', 'missing'], READ.tables),
+    readCase('solution.inspect', 'an inventory whose names carry markers', ['solution', 'inventory.byKind', 'inventory.artifacts', 'inventory.notExpanded', 'inventory.skipped', 'inventory.unknownKinds'], READ.solutionInspect),
+    readCase('solution.inspect', 'a read that failed with a marked message', ['error'], (say) => READ.solutionInspect(say, { failing: true })),
+    readCase('promotion.plan', 'a plan whose parts carry markers', ['plan.outcome', 'plan.importKind', 'plan.planDigest', 'plan.package', 'plan.intent', 'plan.refusals', 'plan.warnings', 'plan.requirements', 'plan.coverage', 'plan.steps', 'plan.reads'], READ.promotionPlan),
+    readCase('promotion.plan', 'a plan that could not be made, with a marked problem', ['error'], (say) => READ.promotionPlan(say, { failing: true })),
+    {
+      // spec.writeDoc answers what spec.render's document answers of the environment's read — here a reason the service gave — in its
+      // warnings: projected before they are drawn under 'safe', so the marker is in the 'full' answer only. The document written is
+      // drawn the same way, and must not carry it either.
+      op: 'spec.writeDoc',
+      label: 'an unreadable read',
+      sources: [],
+      run: async (diagnostics) => {
+        const stored = {};
+        const { input, ...ports } = READ.specDoc(mark, { stored });
+        const answer = await createEngine(ports, { profile: 'local', capabilities: [...CAPABILITIES], ...(diagnostics ? { diagnostics } : {}), services })
+          .run({ op: 'spec.writeDoc', input });
+        assert.equal(stored['/work/model-app-plan.md'].includes(MARK), diagnostics === 'full', 'the document written is drawn as the answer is');
+        return answer;
+      },
+      planted: () => true,
+    },
     // What a run cannot carry a marker in — a value the feature computes (a setting's scope, a SHA-256) or a GUID the environment
     // answers and the reader requires — is planted in a fixture of the answer's shape and projected by the engine's own safe projector.
     projectedCase('ai.preflight', ['features[].effectiveScope'], {

@@ -137,4 +137,4 @@ async function inspectSolution({ httpClient, makeSdk, solution, includeArtifacts
   };
 }
 
-module.exports = { SUPPORTED_KINDS, INVENTORY_READ_CONCURRENCY, inspectSolution };
+module.exports = { SUPPORTED_KINDS, LIMITS, INVENTORY_READ_CONCURRENCY, inspectSolution };

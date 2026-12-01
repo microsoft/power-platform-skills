@@ -1,0 +1,17 @@
+{
+  "id": "table.list",
+  "order": 230,
+  "module": "table-list.js",
+  "policyOnly": false,
+  "variants": [],
+  "local": {
+    "table.list": "on"
+  },
+  "hosting": {
+    "table.list": "on"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {}
+  }
+}

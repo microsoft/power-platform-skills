@@ -65,7 +65,7 @@ test('lib/apply-snapshot-store.js writes the snapshot, the baseline and the reco
   // host/node/records*.js is the records adapter (not wired yet): it writes the same records through the same writer, and
   // host/node/state-files.js is the file port the shared Node ports (host/node/ports.js) hand a split record family.
   const writers = scriptsMatching(/\bwriteFileAtomic\s*\(/);
-  const WRITERS = ['host/node/records-install.js', 'host/node/records-unguarded.js', 'host/node/records.js', 'host/node/state-files.js', 'lib/apply-snapshot-store.js', 'lib/configuration-create-state.js', 'lib/dashboard-create-journal.js', 'lib/dashboard-creation-records.js', 'lib/default-view-holds.js', 'lib/deployed-baseline.js', 'lib/ordinary-view-continuation.js', 'lib/page-ownership-records.js', 'lib/page-publish-records.js', 'lib/stable-view-refusal.js', 'lib/web-resource-records.js'];
+  const WRITERS = ['host/node/records-install.js', 'host/node/records-unguarded.js', 'host/node/records.js', 'host/node/state-files.js', 'lib/apply-snapshot-store.js', 'lib/dashboard-create-journal.js', 'lib/dashboard-creation-records.js', 'lib/default-view-holds.js', 'lib/deployed-baseline.js', 'lib/ordinary-view-continuation.js', 'lib/page-ownership-records.js', 'lib/page-publish-records.js', 'lib/stable-view-refusal.js', 'lib/web-resource-records.js'];
   // While the fold moves record families into engine/state (their writes go through the file port), each unit drops writers from
   // this list: relaxed, no NEW writer may appear except a Node adapter of the shared ports; the integrator's strict run holds the
   // exact list and updates it once per merge.
@@ -418,8 +418,8 @@ const OTHER_WRITERS = {
   'solution-settings.js': 'its template goes through `writeFileSafe(… leaving(text))` and both streams through its own `guardOutput`; the copy of the settings and the package it hands pac are data for another program, never altered',
   'lib/private-folder.js': 'the copy of the settings file the person gave, made private for pac: their own bytes',
   'lib/temp-workspace.js': 'the owner record of a temporary folder: a process id, a host and a time',
-  'host/node/records-install.js': 'the quarantine archive of an unreadable configuration create receipt, for the records adapter (not wired yet): copied unaltered as lib/configuration-create-state.js copies it; the marker it installs is masked by host/node/records.js onDisk first',
-  'lib/configuration-create-state.js': 'the quarantine archive of an unreadable configuration create receipt: its own bytes, which this plugin wrote through `writeFileAtomic`, copied unaltered so a person can compare them; the receipt and its markers go through `writeFileAtomic`',
+  'host/node/records-install.js': 'the quarantine archive of an unreadable configuration create receipt, for the records adapter (not wired yet): copied unaltered as host/node/ports/receipts.js copies it; the marker it installs is masked by host/node/records.js onDisk first',
+  'host/node/ports/receipts.js': 'the quarantine archive of an unreadable configuration create receipt (engine/features/configuration/configuration-create-state.js): its own bytes, which this plugin wrote through `writeFileAtomic`, copied unaltered so a person can compare them; the receipt and its markers go through `files.writeAtomic`',
   'lib/telemetry/lib/emit-dispatcher.js': 'telemetry events, in a hook process that obtains no token, limited to the approved fields',
   'lib/telemetry/lib/local-log.js': 'the local mirror of those events',
   'lib/telemetry/lib/user-config.js': 'the telemetry choice a person made',

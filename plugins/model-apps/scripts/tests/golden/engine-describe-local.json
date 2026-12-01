@@ -552,6 +552,192 @@
       }
     },
     {
+      "id": "customApi.list",
+      "summary": "List the Custom APIs a generative page can bind to: Global ones and those bound to the given tables, with their declared parameter kinds.",
+      "mutates": false,
+      "publishes": false,
+      "capabilities": [
+        "environment"
+      ],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "entities": {
+            "type": "array",
+            "description": "the page's tables (logical names) whose entity-bound APIs are listed too; none = Global APIs only"
+          }
+        }
+      }
+    },
+    {
+      "id": "language.list",
+      "summary": "List the languages the environment has provisioned, with culture code, English name and text direction, and its base language.",
+      "mutates": false,
+      "publishes": false,
+      "capabilities": [
+        "environment"
+      ],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [],
+        "properties": {}
+      }
+    },
+    {
+      "id": "table.list",
+      "summary": "List the tables of the environment, or the ones a search names (by substring, or exactly by logical name), optionally only the custom or the standard ones.",
+      "mutates": false,
+      "publishes": false,
+      "capabilities": [
+        "environment"
+      ],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "terms": {
+            "type": "array",
+            "description": "search terms; each keeps the tables whose logical, schema or display name contains it (any letter case); none = every table"
+          },
+          "exact": {
+            "type": "boolean",
+            "description": "with terms: only the tables whose logical name IS a term, and `missing` names the terms with no table"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "custom",
+              "standard",
+              "all"
+            ],
+            "description": "custom, standard or all (the default)"
+          }
+        }
+      }
+    },
+    {
+      "id": "solution.inspect",
+      "summary": "Inspect a solution, read-only: its names, version, managed state and publisher, and optionally the artifacts the SDK can read of it, by kind.",
+      "mutates": false,
+      "publishes": false,
+      "capabilities": [
+        "environment"
+      ],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "solution": {
+            "type": "string",
+            "description": "the solution's unique name or id"
+          },
+          "includeArtifacts": {
+            "type": "boolean",
+            "description": "also list the artifacts the SDK can read of it, by kind, and what it could not read"
+          }
+        }
+      }
+    },
+    {
+      "id": "spec.writeDoc",
+      "summary": "Write the design document of an App Spec file (model-app-plan.md) beside it, or to the path the caller names.",
+      "mutates": false,
+      "publishes": false,
+      "capabilities": [
+        "files"
+      ],
+      "conditionalCapabilities": [
+        {
+          "capability": "environment",
+          "when": "envUrl is given"
+        }
+      ],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [
+          "specFile"
+        ],
+        "properties": {
+          "specFile": {
+            "type": "string",
+            "description": "the App Spec file (app-spec.json), as a path the host resolves from its working folder"
+          },
+          "out": {
+            "type": "string",
+            "description": "where to write the document (default: model-app-plan.md beside the spec)"
+          },
+          "envUrl": {
+            "type": "string",
+            "description": "the environment whose app roles to read and label the document with"
+          }
+        }
+      }
+    },
+    {
+      "id": "promotion.plan",
+      "summary": "Plan promoting an app's solution package from a source environment to a target one, read-only: ready, refused (with every refusal) or unknown. Never applies it.",
+      "mutates": false,
+      "publishes": false,
+      "capabilities": [
+        "environment",
+        "files"
+      ],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "package": {
+            "type": "string",
+            "description": "the solution package (.zip) to promote, as the files port names it"
+          },
+          "app": {
+            "type": "string",
+            "description": "the unique name of the app the package carries"
+          },
+          "mode": {
+            "type": "string",
+            "description": "managed or unmanaged"
+          },
+          "settings": {
+            "type": "string",
+            "description": "a deployment settings JSON file (the solution's settings template, its values filled in)"
+          },
+          "requirements": {
+            "type": "string",
+            "description": "a JSON file holding the requirements list"
+          },
+          "acknowledgeNonAtomicImport": {
+            "type": "boolean",
+            "description": "the maker accepts that the native import is not atomic"
+          },
+          "overwriteUnmanagedCustomizations": {
+            "type": "boolean",
+            "description": "plan the import to overwrite unmanaged customizations"
+          },
+          "publishWorkflows": {
+            "type": "boolean",
+            "description": "plan the import to publish workflows"
+          },
+          "publishApp": {
+            "type": "boolean",
+            "description": "plan publishing the app"
+          }
+        }
+      }
+    },
+    {
       "id": "solution.addPage",
       "summary": "Add an app, its generative pages and their connection references to an unmanaged solution.",
       "mutates": true,
