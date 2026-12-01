@@ -67,13 +67,29 @@ async function mapBounded(items, limit, fn) {
 }
 
 /**
+ * The terms of a listing, and its type checked — the part read before any table is: scripts/list-tables.js's export runs it before it
+ * makes its SDK, as it always did. The arguments are read as they always were (terms once, then type), whatever their type: a caller's
+ * bag is used as given, and only the operation's declared input is typed.
+ * @param {{ terms?: string[], type?: 'custom'|'standard'|'all' }} args
+ * @returns {string[]} the terms, `[]` for none
+ */
+function tableTerms(args) {
+  const terms = args.terms || [];
+  if (args.type !== undefined && !TABLE_TYPES.includes(args.type)) throw new Error(`type must be ${TYPE_CHOICES} (got '${args.type}')`);
+  return terms;
+}
+
+/**
  * The listing.
  * @param {{ terms?: string[], exact?: boolean, type?: 'custom'|'standard'|'all' }} args - no terms: every table; no type: all of them
  * @param {(term: string|undefined, options: object|undefined) => Promise<object[]>} findTables
  */
 async function listTables(args, findTables) {
-  const terms = args.terms || [];
-  if (args.type !== undefined && !TABLE_TYPES.includes(args.type)) throw new Error(`type must be ${TYPE_CHOICES} (got '${args.type}')`);
+  return listTablesOf(args, tableTerms(args), findTables);
+}
+
+/** The listing for the terms `tableTerms(args)` gave. */
+async function listTablesOf(args, terms, findTables) {
   const exact = Boolean(args.exact) && terms.length > 0;
   const keyOf = (table) => String(table.logicalName).toLowerCase();
   // `custom` is the SDK's option; the other kind it has no option for.
@@ -107,4 +123,4 @@ async function listTables(args, findTables) {
   };
 }
 
-module.exports = { listTables, searchTerms, TABLE_TYPES, TYPE_CHOICES };
+module.exports = { listTables, listTablesOf, tableTerms, searchTerms, TABLE_TYPES, TYPE_CHOICES };

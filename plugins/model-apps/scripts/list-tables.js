@@ -52,7 +52,7 @@ const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { runReadOperation } = require('./host/read-operation.js');
-const { searchTerms, TABLE_TYPES, TYPE_CHOICES } = require('../engine/read/table-list.js');
+const { searchTerms, tableTerms, listTablesOf, TABLE_TYPES, TYPE_CHOICES } = require('../engine/read/table-list.js');
 
 const USAGE = 'Usage: node scripts/list-tables.js --env <envUrl> [--search "<term>[,<term>...]"] [--exact] [--type custom|standard|all]';
 
@@ -63,17 +63,12 @@ const USAGE = 'Usage: node scripts/list-tables.js --env <envUrl> [--search "<ter
  * @param {object} [httpClient] - the SDK's HttpClient; the az-token one for `env` when omitted (a test seam)
  */
 async function readTables(env, args = {}, httpClient) {
-  // Refused before the throwaway SDK is made, in the words this function has always thrown.
-  if (args.type !== undefined && !TABLE_TYPES.includes(args.type)) throw new Error(`type must be ${TYPE_CHOICES} (got '${args.type}')`);
+  // The engine's own listing, called as this function always ran it: terms and type before the throwaway SDK is made, the rest inside,
+  // so a caller's arguments of any type get the answer, or the error, they always did. The command line runs the operation (main).
+  const terms = tableTerms(args);
   return withThrowawaySdk({ env, httpClient, clientDeps: nodeTransport(env), prefix: 'list-tables-' }, async (make) => {
     const sdk = make();
-    // Terms given as one string have always been searched for a character at a time and echoed back as given; that stays this export's
-    // answer, while the operation itself takes an array.
-    const asString = typeof args.terms === 'string';
-    const terms = asString ? Array.from({ length: args.terms.length }, (_, at) => args.terms[at]) : args.terms || [];
-    const input = { terms, exact: Boolean(args.exact), ...(args.type !== undefined ? { type: args.type } : {}) };
-    const result = await runReadOperation('table.list', input, { capabilities: ['environment'], environment: { findTables: (term, options) => sdk.findTables(term, options) } });
-    return { ok: true, ...result, ...(asString && 'search' in result ? { search: args.terms } : {}) };
+    return { ok: true, ...(await listTablesOf(args, terms, (term, options) => sdk.findTables(term, options))) };
   });
 }
 
@@ -108,7 +103,11 @@ async function main() {
   let result;
   let failure;
   try {
-    result = await readTables(env, { terms, exact: flags.exact === true, type });
+    result = await withThrowawaySdk({ env, clientDeps: nodeTransport(env), prefix: 'list-tables-' }, async (make) => {
+      const sdk = make();
+      const input = { terms, exact: flags.exact === true, ...(type !== undefined ? { type } : {}) };
+      return { ok: true, ...(await runReadOperation('table.list', input, { capabilities: ['environment'], environment: { findTables: (term, options) => sdk.findTables(term, options) } })) };
+    });
   } catch (err) {
     failure = err;
   }
