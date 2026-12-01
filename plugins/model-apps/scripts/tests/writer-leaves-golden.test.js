@@ -13,10 +13,10 @@ const { decodeBase64 } = require('../../engine/support/base64.js');
 const { decodeUtf8, UTF8_MODES } = require('../../engine/support/utf8.js');
 
 const parts = () => ({
-  artifacts: require('../lib/build-writer/app-artifacts.js'),
-  identity: require('../lib/build-writer/pages-identity.js'),
-  deployment: require('../lib/build-writer/pages-deployment.js'),
-  inPlace: require('../lib/build-writer/pages-write-in-place.js'),
+  artifacts: require('../../engine/build/writer/app-artifacts.js'),
+  identity: require('../../engine/build/writer/pages-identity.js'),
+  deployment: require('../../engine/build/writer/pages-deployment.js'),
+  inPlace: require('../../engine/build/writer/pages-write-in-place.js'),
 });
 
 test('the four writer leaves answer, send and record exactly as recorded', async () => {

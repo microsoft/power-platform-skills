@@ -18,10 +18,10 @@ const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
 const { BuildHalt } = require('../../../engine/build/writer/common.js');
-const { ensureAppIcon, ensureSitemapInSolution } = require('./app-artifacts.js');
+const { ensureAppIcon, ensureSitemapInSolution } = require('../../../engine/build/writer/app-artifacts.js');
 const { appHasPageSubareas, existingAppSitemapIsWritten, pagesFirstRule } = require('./page-checks.js');
 const { appDef, applyAppHeader, refuseUnpushedAppCopy, warnAppIconNotApplied } = require('./app-header.js');
-const { assertAuthorizedSitemapRewrite, siteMapOverLive } = require('./sitemap-fence.js');
+const { assertAuthorizedSitemapRewrite, siteMapOverLive } = require('../../../engine/build/writer/sitemap-fence.js');
 
 // The app-shell phase.
 async function appShellPhase(callInputs, attemptState) {

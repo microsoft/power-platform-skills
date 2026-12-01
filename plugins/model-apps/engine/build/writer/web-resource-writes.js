@@ -2,11 +2,11 @@
 // Writing a web resource the build owns, and keeping one whose write was not confirmed. Shared by the web resources,
 // app icon and page manifest writes. Moved from lib/sdk-build.js unchanged.
 
-const { odataLit } = require('../../../engine/contract/odata.js');
-const { RETRY, retryPolicyFor, refusal, serviceFailure } = require('../../../engine/transport/retry-policy.js');
+const { odataLit } = require('../../contract/odata.js');
+const { RETRY, retryPolicyFor, refusal, serviceFailure } = require('../../transport/retry-policy.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
-const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
+const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
 
 // --- web resources whose publication the SDK could not confirm ---------------------------------------------------------------------------------------------
 // The bundled SDK reads a web resource's PUBLISHED content back after every create and every write of content it publishes, and throws

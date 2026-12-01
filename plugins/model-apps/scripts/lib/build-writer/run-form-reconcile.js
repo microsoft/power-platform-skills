@@ -13,7 +13,7 @@ const { hasUnsyncedEdits } = require('../../../engine/support/unsynced-edits.js'
 const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
 const { normalizeFormId } = require('../../../engine/features/forms/form-lookup.js');
 const { viewReconcileEdits } = require('./view-defs.js');
-const { authorizedFormRemovalEntry } = require('./sitemap-fence.js');
+const { authorizedFormRemovalEntry } = require('../../../engine/build/writer/sitemap-fence.js');
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,
 // and what a later step needs is put back on it as soon as it is declared.

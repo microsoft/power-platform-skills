@@ -1,0 +1,36 @@
+{
+  "moves": [
+    [
+      "scripts/lib/build-writer/app-artifacts.js",
+      "engine/build/writer/app-artifacts.js"
+    ],
+    [
+      "scripts/lib/build-writer/web-resource-writes.js",
+      "engine/build/writer/web-resource-writes.js"
+    ],
+    [
+      "scripts/lib/build-writer/sitemap-fence.js",
+      "engine/build/writer/sitemap-fence.js"
+    ],
+    [
+      "scripts/lib/build-writer/pages-deployment.js",
+      "engine/build/writer/pages-deployment.js"
+    ],
+    [
+      "scripts/lib/build-writer/pages-identity.js",
+      "engine/build/writer/pages-identity.js"
+    ],
+    [
+      "scripts/lib/build-writer/pages-shared-scan.js",
+      "engine/build/writer/pages-shared-scan.js"
+    ],
+    [
+      "scripts/lib/build-writer/pages-write-in-place.js",
+      "engine/build/writer/pages-write-in-place.js"
+    ],
+    [
+      "scripts/lib/build-writer/run-form-grids.js",
+      "engine/build/writer/run-form-grids.js"
+    ]
+  ]
+}

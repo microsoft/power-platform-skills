@@ -8,12 +8,12 @@ const {
   subgridSectionIntent,
   formEventsRegionIntent,
   firstColumnSectionsPointer,
-} = require('../../../engine/features/forms/artifact-intent.js');
-const { isEngineHostSection } = require('../../../engine/contract/form-container-match.js');
-const { columnSequence, neighbourOf, findGridSection: findSubgridSection } = require('../../../engine/contract/form-subgrid-placement.js');
-const { refusal } = require('../../../engine/transport/retry-policy.js');
-const { FORM_EVENTS, QUICK_VIEW_CLASS_ID, SUBGRID_CLASS_ID } = require('../../../engine/build/writer/common.js');
-const { createCancelController } = require('../../../engine/ports/cancel.js');
+} = require('../../features/forms/artifact-intent.js');
+const { isEngineHostSection } = require('../../contract/form-container-match.js');
+const { columnSequence, neighbourOf, findGridSection: findSubgridSection } = require('../../contract/form-subgrid-placement.js');
+const { refusal } = require('../../transport/retry-policy.js');
+const { FORM_EVENTS, QUICK_VIEW_CLASS_ID, SUBGRID_CLASS_ID } = require('./common.js');
+const { createCancelController } = require('../../ports/cancel.js');
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,
 // and what a later step needs is put back on it as soon as it is declared.

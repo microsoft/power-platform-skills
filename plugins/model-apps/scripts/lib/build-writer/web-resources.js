@@ -7,7 +7,7 @@ const { isDeclaredWebResource, webResourceReads, readWebResourceDependents, plan
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
 const { webResourceOpts, webResourceContentState } = require('../web-resource-content.js');
-const { keepRowOf, writeOwnedWebResource } = require('./web-resource-writes.js');
+const { keepRowOf, writeOwnedWebResource } = require('../../../engine/build/writer/web-resource-writes.js');
 
 // The web-resources phase.
 async function webResourcesPhase(callInputs, attemptState) {

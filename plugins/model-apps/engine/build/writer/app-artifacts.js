@@ -2,17 +2,17 @@
 // The app's own artifacts beside its module: the icon, the page manifest and the site map's solution membership.
 // Moved from lib/sdk-build.js unchanged.
 
-const { manifestResourceName, buildManifest, serializeManifest, parseManifestBase64 } = require('../../../engine/features/pages/manifest.js');
-const { odataLit } = require('../../../engine/contract/odata.js');
-const { decodeBase64 } = require('../../../engine/support/base64.js');
-const { decodeUtf8, UTF8_MODES } = require('../../../engine/support/utf8.js');
-const { ensureSolutionComponent } = require('../../../engine/managed/membership.js');
+const { manifestResourceName, buildManifest, serializeManifest, parseManifestBase64 } = require('../../features/pages/manifest.js');
+const { odataLit } = require('../../contract/odata.js');
+const { decodeBase64 } = require('../../support/base64.js');
+const { decodeUtf8, UTF8_MODES } = require('../../support/utf8.js');
+const { ensureSolutionComponent } = require('../../managed/membership.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
-const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
+const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
-const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
+const { appUniqueName } = require('../../contract/app-unique-name.js');
 const { assertUnconfirmedWebResourceIdentity, isGoneRow, isUnconfirmedWrite, keepRowOf, keepUnconfirmedWebResource, writeOwnedWebResource } = require('./web-resource-writes.js');
 
 // A simple, self-contained default app-tile icon (SVG) — a rounded square with the app's initial.

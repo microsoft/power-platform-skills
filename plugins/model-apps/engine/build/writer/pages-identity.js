@@ -3,8 +3,8 @@
 // pending creation records. Cut from pagesPhase (pages.js) unchanged; it awaits nothing while it runs (the async functions it declares run when the
 // phase calls them), so what the phase sends, and in what order, is the same.
 
-const { RETRY } = require('../../../engine/transport/retry-policy.js');
-const { BuildHalt } = require('../../../engine/build/writer/common.js');
+const { RETRY } = require('../../transport/retry-policy.js');
+const { BuildHalt } = require('./common.js');
 
 // `pagesRun` is the pages phase's one shared state object (pagesPhase in pages.js): what this reads from it was set before the call, and what a later part needs
 // is put back on it as soon as it is declared.

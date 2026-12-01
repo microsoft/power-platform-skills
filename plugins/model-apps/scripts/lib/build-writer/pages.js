@@ -29,8 +29,8 @@ const { RETRY, judgeFailure, retryFrom } = require('../../../engine/transport/re
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
 const { BuildHalt } = require('../../../engine/build/writer/common.js');
-const { assertUnconfirmedWebResourceIdentity, checkRecordedWebResourceName } = require('./web-resource-writes.js');
-const { readPageManifest } = require('./app-artifacts.js');
+const { assertUnconfirmedWebResourceIdentity, checkRecordedWebResourceName } = require('../../../engine/build/writer/web-resource-writes.js');
+const { readPageManifest } = require('../../../engine/build/writer/app-artifacts.js');
 const {
   appHasCrossPageNav,
   appHasPageSubareas,
@@ -40,13 +40,13 @@ const {
   scheduledByConfiguration,
 } = require('./page-checks.js');
 const { appDef, applyAppHeader } = require('./app-header.js');
-const { assertAuthorizedSitemapRewrite, siteMapOverLive } = require('./sitemap-fence.js');
+const { assertAuthorizedSitemapRewrite, siteMapOverLive } = require('../../../engine/build/writer/sitemap-fence.js');
 const { genpageCommand, detachAdvice } = require('../../../engine/build/writer/page-commands.js');
-const { setupPageIdentity } = require('./pages-identity.js');
-const { setupSharedPageScan } = require('./pages-shared-scan.js');
+const { setupPageIdentity } = require('../../../engine/build/writer/pages-identity.js');
+const { setupSharedPageScan } = require('../../../engine/build/writer/pages-shared-scan.js');
 const { setupPageCreation } = require('./pages-create.js');
-const { setupPageDeployment } = require('./pages-deployment.js');
-const { setupWritesInPlace } = require('./pages-write-in-place.js');
+const { setupPageDeployment } = require('../../../engine/build/writer/pages-deployment.js');
+const { setupWritesInPlace } = require('../../../engine/build/writer/pages-write-in-place.js');
 
 // The pages phase.
 async function pagesPhase(callInputs, attemptState) {
