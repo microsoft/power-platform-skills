@@ -2,9 +2,9 @@
 // The spellings of an access token a text may hold besides the token itself — base64 of it at each alignment, percent-encoded, HTML
 // escaped — for the redaction rule of lib/output-redaction.js (contract/output-redaction.js reads a text for each of them). Split from
 // that rule as its own responsibility; like it, nothing of Node: UTF-8 and base64 come from engine/support, which give Buffer's exact bytes.
-const { MIN_TOKEN_PART_LENGTH, needlesOf } = require('../../../engine/support/token-scrub.js');
-const { encodeUtf8 } = require('../../../engine/support/utf8.js');
-const { encodeBase64 } = require('../../../engine/support/base64.js');
+const { MIN_TOKEN_PART_LENGTH, needlesOf } = require('../support/token-scrub.js');
+const { encodeUtf8 } = require('../support/utf8.js');
+const { encodeBase64 } = require('../support/base64.js');
 
 // What is kept as a token: the floor of the Dataverse client's own scrubbing. A shorter value is a test's, and would be taken out of ordinary words.
 const MIN_TOKEN_LENGTH = 16;

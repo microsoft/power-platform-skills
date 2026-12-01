@@ -15,8 +15,8 @@ const {
   SENSITIVE_FOLDERS,
   METADATA_FOLDER,
   LEGACY_COPY_CODE,
-} = require('../../../engine/transport/sensitive-configuration.js');
-const { requirePorts } = require('../../../engine/support/required-ports.js');
+} = require('./sensitive-configuration.js');
+const { requirePorts } = require('../support/required-ports.js');
 
 const FILES_PORT = Object.freeze({ files: ['readdirEntries'] });
 

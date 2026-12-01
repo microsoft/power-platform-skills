@@ -29,7 +29,7 @@ function envTruthy(v) {
 // nobody sees, which looks like a hang rather than a configuration error.
 const NONINTERACTIVE_ENV = 'POWER_PLATFORM_SKILLS_NONINTERACTIVE';
 
-const { requirePorts } = require('../../../engine/support/required-ports.js');
+const { requirePorts } = require('../support/required-ports.js');
 
 // Resolve the mode from an explicit flag first, then the env var, then default to attended.
 // `env` is the environment to read (an object of names to values), which this module may not reach for itself: the binding passes

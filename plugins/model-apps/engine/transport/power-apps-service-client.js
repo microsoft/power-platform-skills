@@ -31,8 +31,8 @@
 // `parse` gives the URL Standard's facts, or null where parsing fails). scripts/lib/power-apps-service-client.js binds it to the Azure CLI
 // token, makeRequest and Node's URL parser, so its callers keep the one-argument factory they had.
 // The one scrubber (engine/transport/http-client.js): the Dataverse client takes the token out of what a service answers by the same rule.
-const { scrub, scrubAnswer } = require('../../../engine/transport/http-client.js');
-const { requirePorts } = require('../../../engine/support/required-ports.js');
+const { scrub, scrubAnswer } = require('./http-client.js');
+const { requirePorts } = require('../support/required-ports.js');
 
 // The two Business Application Platform hosts the SDK chooses between (Public, Test).
 const BAP_HOSTS = Object.freeze(['api.bap.microsoft.com', 'test.api.bap.microsoft.com']);

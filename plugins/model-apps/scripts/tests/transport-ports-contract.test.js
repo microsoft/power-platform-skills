@@ -70,7 +70,7 @@ const LEGACY_TREE = Object.freeze({
 });
 
 test('workspace-configuration-memory: the pure listings over memory answer what the Node binding answers over the disk', (t) => {
-  const pure = require('../lib/transport/workspace-configuration-memory.js');
+  const pure = require('../../engine/transport/workspace-configuration-memory.js');
   const bound = require('../lib/workspace-configuration-memory.js');
   const root = diskRoot(t);
   layOut(root, LEGACY_TREE);
@@ -84,7 +84,7 @@ test('workspace-configuration-memory: the pure listings over memory answer what 
 });
 
 test('throwaway-sdk: the pure lifecycle makes its folder through scratch and removes it whichever way the run ends', async () => {
-  const { withThrowawaySdk } = require('../lib/transport/throwaway-sdk.js');
+  const { withThrowawaySdk } = require('../../engine/transport/throwaway-sdk.js');
   const makerSdk = { createNodeWorkspaceStorage: (dir) => ({ dir }), createMakerSdk: (options) => ({ options }) };
   const ports = (scratch) => ({ scratch, loadMakerSdk: () => makerSdk, createAzHttpClient: () => ({ client: true }) });
 
@@ -109,7 +109,7 @@ test('throwaway-sdk: the pure lifecycle makes its folder through scratch and rem
 });
 
 test('sdk-first: the pure rule reads the org host through the url port and makes its folder through scratch', async () => {
-  const { createSdkFirst } = require('../lib/transport/sdk-first.js');
+  const { createSdkFirst } = require('../../engine/transport/sdk-first.js');
   const scratch = createMemoryScratch();
   // The whole port set is handed (a missing port is refused when the API is made); the token reads are not this read's to make.
   const unused = (name) => () => { throw new Error(`${name} is not called by a read handed its SDK and client`); };
@@ -133,7 +133,7 @@ test('sdk-first: the pure rule reads the org host through the url port and makes
 });
 
 test('power-apps-service-client: the pure client refuses what the url port cannot parse before it reads a token', async () => {
-  const { createPowerAppsServiceClient, URL_REFUSED } = require('../lib/transport/power-apps-service-client.js');
+  const { createPowerAppsServiceClient, URL_REFUSED } = require('../../engine/transport/power-apps-service-client.js');
   let tokenReads = 0;
   const client = createPowerAppsServiceClient({ getToken: () => { tokenReads += 1; return 'token'; }, tokenFailureMessage: () => 'none', request: async () => ({ statusCode: 200, body: '{}' }) },
     { url: { parse: () => null } });

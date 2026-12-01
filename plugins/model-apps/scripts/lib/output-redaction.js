@@ -82,8 +82,8 @@ const { TOKEN_MARKER, MIN_TOKEN_PART_LENGTH, needlesOf } = require('../../engine
 const { scrubStoredText } = require('../../engine/transport/stored-text-scrub.js');
 // The pure rule — how a text is read for a token (contract/output-redaction.js), what a token is spelled as (contract/token-spellings.js,
 // re-exported by the rule) and how bytes are masked (contract/token-bytes.js).
-const { MIN_TOKEN_LENGTH, spellingsOf, prepare, unfinishedEscape, openEscapeOf, finishEscape, redactWith, redactTokens } = require('./contract/output-redaction.js');
-const bytesRule = require('./contract/token-bytes.js');
+const { MIN_TOKEN_LENGTH, spellingsOf, prepare, unfinishedEscape, openEscapeOf, finishEscape, redactWith, redactTokens } = require('../../engine/contract/output-redaction.js');
+const bytesRule = require('../../engine/contract/token-bytes.js');
 
 // The rule's maskWith answers a masked copy as a plain Uint8Array; every caller here has always been handed a Buffer (a stream's write
 // and a file writer take either, but a caller may ask Buffer.isBuffer), so the copy is handed back as a Buffer over the same memory —

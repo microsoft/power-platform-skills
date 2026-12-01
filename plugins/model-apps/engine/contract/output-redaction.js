@@ -9,7 +9,7 @@
 // read) in a register the caller owns (`spelled`: one for each prepared set of tokens, and one for each escape finishEscape completes).
 // They are scratch for the read in progress, set before each use and never read across reads, so the rule is the same whichever read
 // came before; and the module holds no state, so two readers can never share it.
-const { TOKEN_MARKER, MIN_TOKEN_PART_LENGTH, needlesOf } = require('../../../engine/support/token-scrub.js');
+const { TOKEN_MARKER, MIN_TOKEN_PART_LENGTH, needlesOf } = require('../support/token-scrub.js');
 const { MIN_TOKEN_LENGTH, spellingsOf } = require('./token-spellings.js');
 
 // ---- Reading a text as it spells a token ----------------------------------------------------------------------------------------------------------------------------------------------------------

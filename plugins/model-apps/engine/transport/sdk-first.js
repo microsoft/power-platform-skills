@@ -20,9 +20,9 @@
 //   loadMakerSdk()      the module that makes the SDK and knows its errors — loaded only when it is needed: the bundle is large
 // scripts/lib/sdk-first.js binds them to Node (lib/dataverse-auth.js, lib/sdk-http-client.js, lib/temp-workspace.js, fs.rmSync,
 // lib/maker-sdk.js), so its callers keep the functions they had.
-const { disposeSdk } = require('../../../engine/transport/sdk-lifetime.js');
+const { disposeSdk } = require('./sdk-lifetime.js');
 const { TOKEN_UNAVAILABLE, PowerAppsClientError } = require('./power-apps-service-client.js');
-const { requirePorts } = require('../../../engine/support/required-ports.js');
+const { requirePorts } = require('../support/required-ports.js');
 
 // The whole port set, checked when the API is made: a port found missing inside a read would be met after the preflight's two Azure CLI
 // processes or after the throwaway folder was made — and inside the guarded block it would be handed to `plan.refusal` as if the SDK had

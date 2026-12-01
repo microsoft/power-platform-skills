@@ -43,7 +43,7 @@ function stagePlugin() {
     path.join(root, "scripts", "lib", "modelapps-hook-utils.js")
   );
   copy(
-    path.join(PLUGIN_ROOT, "scripts", "lib", "utf8-stream.js"),
+    path.join(PLUGIN_ROOT, "engine", "contract", "utf8-stream.js"),
     path.join(root, "scripts", "lib", "utf8-stream.js")
   );
   copy(

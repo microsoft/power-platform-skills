@@ -200,7 +200,7 @@ test('the scrubber is the one the Power Apps client uses — shared, exported, a
   assert.match(JSON.stringify(scrubAnswer(nested, TOKEN)), /too deeply nested to scrub/);
   // The client's logic is the pure half (lib/transport/, bound for engine/transport/), which takes the scrubber from the engine's
   // HTTP client — the module lib/sdk-http-client.js re-exports it from.
-  const source = fs.readFileSync(path.join(__dirname, '..', 'lib', 'transport', 'power-apps-service-client.js'), 'utf8');
+  const source = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'transport', 'power-apps-service-client.js'), 'utf8');
   assert.match(source, /require\('(?:\.\.\/)*(?:engine\/transport\/)?http-client\.js'\)/, 'the Power Apps client takes the scrubber from the shared module');
   assert.doesNotMatch(source, /function scrub(Answer)?\(/, 'and does not define one of its own');
 });

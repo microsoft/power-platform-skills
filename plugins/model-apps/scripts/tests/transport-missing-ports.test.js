@@ -9,13 +9,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { requirePorts, PORT_MISSING } = require('../../engine/support/required-ports.js');
-const wcm = require('../lib/transport/workspace-configuration-memory.js');
-const retryPolicy = require('../lib/transport/retry-policy.js');
-const { createPowerAppsServiceClient } = require('../lib/transport/power-apps-service-client.js');
-const { withThrowawaySdk } = require('../lib/transport/throwaway-sdk.js');
-const { createSdkFirst } = require('../lib/transport/sdk-first.js');
-const featureFlags = require('../lib/contract/feature-flags.js');
-const { resolveInteractionMode } = require('../lib/contract/interaction-mode.js');
+const wcm = require('../../engine/transport/workspace-configuration-memory.js');
+const retryPolicy = require('../../engine/transport/retry-policy.js');
+const { createPowerAppsServiceClient } = require('../../engine/transport/power-apps-service-client.js');
+const { withThrowawaySdk } = require('../../engine/transport/throwaway-sdk.js');
+const { createSdkFirst } = require('../../engine/transport/sdk-first.js');
+const featureFlags = require('../../engine/contract/feature-flags.js');
+const { resolveInteractionMode } = require('../../engine/contract/interaction-mode.js');
 const { HTTP_RETRY_AFTER } = require('../../engine/transport/http-client.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';

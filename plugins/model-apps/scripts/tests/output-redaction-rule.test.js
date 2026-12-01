@@ -7,7 +7,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const rule = { ...require('../lib/contract/output-redaction.js'), ...require('../lib/contract/token-bytes.js') };
+const rule = { ...require('../../engine/contract/output-redaction.js'), ...require('../../engine/contract/token-bytes.js') };
 const binding = require('../lib/output-redaction.js');
 const { TOKEN } = require('./helpers/synthetic-token.js');
 

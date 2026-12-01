@@ -45,12 +45,12 @@
 // An error that carries none of this — an SDK or transport error that reaches the build as it is — is read by the rule above, as it always was.
 // The platform's signature of a SQL deadlock victim, the one the HTTP client already sends requests again on (engine/transport/http-client.js): `Sql Number: 1205`.
 // Taken from the engine's policy itself, not its Node wrapper (lib/sdk-http-client.js): the policy reads nothing of a socket or a token, so neither is loaded for it. Its publish test reads a URL with the parser it is handed (the `url` port).
-const { SQL_DEADLOCK_VICTIM, HTTP_RETRY_AFTER, isPublishRequest } = require('../../../engine/transport/http-client.js');
+const { SQL_DEADLOCK_VICTIM, HTTP_RETRY_AFTER, isPublishRequest } = require('./http-client.js');
 // The policies themselves are the engine's (an engine feature raises failures that carry one); this is the same frozen object.
-const { RETRY } = require('../../../engine/support/retry.js');
+const { RETRY } = require('../support/retry.js');
 // An error that says a run again cannot change it (`refusal` makes one; `neverRetry` marks one that exists): engine/support/refusal.js, re-exported below.
-const { refusal, neverRetry } = require('../../../engine/support/refusal.js');
-const { requirePorts } = require('../../../engine/support/required-ports.js');
+const { refusal, neverRetry } = require('../support/refusal.js');
+const { requirePorts } = require('../support/required-ports.js');
 
 // The statuses a run again can ride out. 429 is the service's throttle; 502, 503 and 504 are the answers of a gateway or a service that is down or overloaded, never a verdict on the request.
 const TRANSIENT_STATUSES = Object.freeze(new Set([429, 502, 503, 504]));
@@ -153,7 +153,7 @@ function serviceFailure(message, { status, words, cause, answered } = {}) {
 const recordedAnswerOf = (error) => (Object.prototype.hasOwnProperty.call(error, RECORDED_ANSWER) ? error[RECORDED_ANSWER] : null);
 
 // A result that reports a failure by value carries the failure as a non-enumerable `cause` (withCause, engine/support/with-cause.js).
-const { withCause } = require('../../../engine/support/with-cause.js');
+const { withCause } = require('../support/with-cause.js');
 
 const isHalt = (error) => !!error && error.name === 'BuildHalt';
 const isObject = (value) => !!value && typeof value === 'object';

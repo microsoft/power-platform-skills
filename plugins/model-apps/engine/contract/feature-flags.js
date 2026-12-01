@@ -9,7 +9,7 @@
 //   readFlags(flagsPath)  the committed flags as an object — {} when the file is missing, unreadable or not JSON (fail-closed);
 //                         `flagsPath` is the caller's `opts.flagsPath`, undefined for the committed file
 // Both are checked when a decision is asked for, before anything is read: a host that forgot one must be told so, not answered OFF.
-const { requirePorts } = require('../../../engine/support/required-ports.js');
+const { requirePorts } = require('../support/required-ports.js');
 
 const PORTS = Object.freeze({ env: [], readFlags: null });
 

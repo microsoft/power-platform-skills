@@ -37,9 +37,9 @@ const path = require('node:path');
 // The committed flag file lives at the plugin root; from scripts/lib that's two up.
 const FLAGS_PATH = path.resolve(__dirname, '..', '..', 'feature-flags.json');
 
-// The catalog, the precedence and the checks are scripts/lib/contract/feature-flags.js (bound for engine/contract/), which needs no
+// The catalog, the precedence and the checks are engine/contract/feature-flags.js (bound for engine/contract/), which needs no
 // Node; this module is its Node binding — the environment is process.env and the committed file is read here — and the command line.
-const rules = require('./contract/feature-flags.js');
+const rules = require('../../engine/contract/feature-flags.js');
 const { FLAGS, KNOWN_FLAGS, envVarName, parseBool, validateFlags, dataverseOperationsDisabledMessage } = rules;
 
 function readFlagsFile(flagsPath) {
@@ -56,7 +56,7 @@ function readFlagsFile(flagsPath) {
 // The ports the rules read, made when a decision is made: process.env is read then, as it was before the split.
 const nodePorts = () => ({ env: process.env, readFlags: (flagsPath) => readFlagsFile(flagsPath || FLAGS_PATH) });
 
-/** Whether a named feature flag is enabled; see scripts/lib/contract/feature-flags.js isEnabled. */
+/** Whether a named feature flag is enabled; see engine/contract/feature-flags.js isEnabled. */
 function isEnabled(flag, opts) {
   return rules.isEnabled(flag, opts, nodePorts());
 }
@@ -78,7 +78,7 @@ function exitIfDataverseOperationsDisabled(opts = {}) {
   return exit(3);
 }
 
-/** The effective state of every known flag and where it came from; see scripts/lib/contract/feature-flags.js describe. */
+/** The effective state of every known flag and where it came from; see engine/contract/feature-flags.js describe. */
 function describe(opts) {
   return rules.describe(opts, nodePorts());
 }
