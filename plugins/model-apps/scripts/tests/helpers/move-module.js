@@ -19,31 +19,39 @@
 //                      naming the old path of any recorded move (after a merge brings in another unit's moves)
 //   node scripts/tests/helpers/move-module.js --integrate                              the integrator's step after a merge:
 //                      repoint, regenerate the generated files, fold the moves into the ratchet baselines (--lower)
-//   node scripts/tests/helpers/move-module.js --verify-move <rev>                      prove commit <rev> is a pure move:
-//                      renames listed in its fold-moves record, and changed lines that differ only in paths naming the same
-//                      file before and after. Anything else is printed and the exit code is 1 (the integrator runs it on
-//                      each unit's move commit).
+//   node scripts/tests/helpers/move-module.js --verify-move <rev> [--allow <file>]     prove commit <rev> is a pure move by
+//                      REPLAYING it: in a temporary worktree (inside the repository's git directory) at <rev>'s parent, the
+//                      batch each changed fold-moves/<unit>.json records is moved with this tool (--pcf on), and the result
+//                      is compared with <rev>'s tree. Identical: exit 0. Every difference is printed as a "hand edit" with
+//                      its hunk, exit 1. --allow names a file of repository-relative paths (one per line, # comments) whose
+//                      hand edits a reviewer accepts; they are printed as allowed. Nothing under fold-moves/ can be allowed.
+//                      A commit made with an older version of the tool shows what the versions do differently as hand
+//                      edits: intended. The integrator runs it on each unit's move commit.
 //
 // Every move is recorded in scripts/tests/fold-moves/<unit>.json ({ "moves": [[from, to], …], "pcf": [[from, to], …] }), one
 // file per unit, so the records of two units never conflict. The ratchets read their baselines through those records
 // (fold-switch.js), which is why a unit never edits a baseline. A module moved back where it came from drops its record.
 //
-// The rule: a string is changed only when it is a reference to a moved file, resolved from the file that holds it.
-// In code (.js), read token by token (comments and template literals are not code strings):
-//   - a relative string ('./x.js', '../lib/x', in require, require.resolve, path.join(__dirname, …)) that names a moved
-//     file, or, in a moved file, a relative require or a relative path with an extension, recomputed from the new places
-//     (an omitted '.js' stays omitted). A string that is not a path ('../', '..', prose) is never touched;
-//   - a run of joined segments from __dirname, of any length including one: path.join(__dirname, 'x.js'),
-//     path.join(__dirname, '..', 'lib', 'x.js');
-//   - a join on a base the file declares (const SCRIPTS = path.join(__dirname, '..')) or imports by name from a relative
-//     helper (const { SCRIPTS_DIR } = require('./helpers/production-scripts.js')), and a string of a table the file joins
-//     with that base ({ file: 'lib/x.js' }) when it names exactly one moved file from that base;
-//   - a plugin-relative path in a join or resolve call (path.join(ROOT, 'scripts/lib/x.js')).
-// Never in code: a string passed to requireDowngrade / downgradeScripts (it names a file of an OLD release), a path with
-// backslashes, a template literal, a dynamic require. Those are listed.
+// The rule: a string is changed only when, from a base the tool can PROVE for that string, it resolves to a file this batch
+// moves, and the rewritten target exists after the move. Nothing is guessed. In code (.js), read token by token (comments
+// and template literals are not code strings), the provable bases are:
+//   - the holder's own folder, for a relative require / require.resolve / import / from ('./x.js', '../lib/x'); in a moved
+//     file every relative require is recomputed from the new place (an omitted '.js' stays omitted);
+//   - __dirname, for a run of joined segments of any length: path.join(__dirname, 'x.js'), path.join(__dirname, '..', 'lib',
+//     'x.js'); in a moved file a join naming a folder that still exists after the batch is recomputed too;
+//   - a constant the file declares (const SCRIPTS = path.join(__dirname, '..')) or imports by name from a relative helper
+//     (const { SCRIPTS_DIR } = require('./helpers/production-scripts.js')), for the arguments of a join on it;
+//   - a require stand-in (id === './lib/x.js', case './lib/x.js':): the folder of the product files that write that very spec
+//     as a relative require, when they all agree on what it becomes.
+// Not proven, so never rewritten and LISTED: a bare string beside a constant (a label, a table { file: 'lib/x.js' }, an error
+// message), a relative string outside a require, a join on a constant the tool could not resolve, a backslash path, a
+// template literal, a dynamic require. A string passed to requireDowngrade / downgradeScripts names a file of an OLD release
+// and is neither rewritten nor listed.
 // Anywhere (Markdown, JSON, YAML, comments and strings of code): a plugin-relative path (scripts/lib/x.js,
-// ../scripts/lib/x.js, plugins/model-apps/scripts/lib/x.js, / or \). In Markdown only, also the short form prose uses
-// ('lib/x.js' for scripts/lib/x.js), so a move and its move back leave the text as it was.
+// ../scripts/lib/x.js, plugins/model-apps/scripts/lib/x.js; the plugin root is its only base, as the repository's own
+// scripts/ holds no file of that name), with / and, outside code, \ or \\ separators. In Markdown only, also the short form
+// prose uses ('lib/x.js' for scripts/lib/x.js), so a move and its move back leave the text as it was. A test file stays a
+// test file (*.test.js): no move turns one into product code.
 // Never touched: the ratchet baselines, the generated documents, the recordings, the vendored bundles, fold-moves/ (each is
 // regenerated or re-recorded at integration).
 // What the tool cannot rewrite is listed in the report with its file and line. A listed reference in CODE of product files
@@ -76,6 +84,7 @@ const NEVER_EVALS = ['engine/recordings/'];
 const PRODUCT = /^(?:scripts\/(?!tests\/)[^/]+\.c?js$|scripts\/(?:lib|host)\/|engine\/(?!tests\/)|hooks\/)/;
 
 const posix = (p) => p.split(path.sep).join('/');
+const isTestFile = (rel) => /\.test\.c?js$/.test(rel);
 
 function layout(pluginRoot) {
   const repoRoot = path.resolve(pluginRoot, '..', '..');
@@ -829,6 +838,10 @@ function moveBatch(L, pairs, { unit, dryRun = false, pcf = false, force = false,
     else if (path.relative(L.pluginRoot, b).startsWith('..')) problems.push(`${to} is outside the plugin`);
     else if (/^scripts\/vendor\//.test(from) || /^scripts\/vendor\//.test(to)) problems.push(`${from}: the vendored bundles do not move`);
     else if (git && !tracked(L, a)) problems.push(`${from} is not tracked by git, so git mv cannot move it: add it first`);
+    // A test file stays a test file: a "move" of a guard test to lib/evil.js would delete the guard while the record calls it a
+    // move. (Test tooling may still move between lib/ and tests/helpers/: it is no test the runner would stop running.) Not
+    // even --force crosses this line.
+    else if (isTestFile(from) !== isTestFile(to)) problems.push(`${from} -> ${to}: a test file moves only to another test file (*.test.js)`);
     moves.set(a, b);
   }
   const unstamped = path.join(L.pluginRoot, 'scripts', 'tests', 'architecture-baselines', 'unstamped-tests.json');
@@ -998,93 +1011,89 @@ function integrate(L, { run = (args) => execFileSync(process.execPath, args, { c
 
 // --- proving a commit is a pure move -------------------------------------------------------------------------------------
 
-// A line split into words that may be paths and the text between them; a run of quoted segments joined by commas, as
-// path.join takes them ('..', 'lib', 'x.js'), is read as one path first, so a run and a single string compare as one path.
-const PATHISH = /([A-Za-z0-9_.@\-/\\]+)/;
-function pathWords(line) {
-  const joined = line.replace(/(['"])([^'"\n]*)\1(?:\s*,\s*(['"])[^'"\n]*\3)+/g, (run) => {
-    const segs = [...run.matchAll(/(['"])([^'"\n]*)\1/g)].map((m) => m[2]);
-    return `'${segs.join('/')}'`;
-  });
-  return joined.split(PATHISH);
+// The unit records (fold-moves/<unit>.json, not the baseline) of one commit: unit -> { text, body }.
+function recordsAt(git, rev, movesRel) {
+  const out = new Map();
+  const listed = git(['ls-tree', '-r', '--name-only', rev, '--', `${movesRel}/`]).split('\n').filter(Boolean);
+  for (const file of listed) {
+    const rest = file.slice(movesRel.length + 1);
+    if (rest.includes('/') || !rest.endsWith('.json')) continue;
+    const text = git(['show', `${rev}:${file}`]);
+    let body = {};
+    try { body = JSON.parse(text); } catch { /* a broken record replays as none, and its text shows as a hand edit */ }
+    out.set(rest.slice(0, -'.json'.length), { text, body });
+  }
+  return out;
+}
+
+// The batch a unit's record says the commit moved: each [origin, place] of the record after the commit, from where the record
+// before it had that origin (a second hop of the same unit starts at the first hop's place), and a pair the commit dropped
+// moved back to its origin. In the record's own order, so the replayed record lists them as the tool appended them.
+function batchOf(was, is) {
+  const before = new Map(was);
+  const after = new Map(is);
+  const batch = [];
+  for (const [origin, place] of is) { const at = before.get(origin) || origin; if (at !== place) batch.push([at, place]); }
+  for (const [origin, place] of was) if (!after.has(origin) && place !== origin) batch.push([place, origin]);
+  return batch;
 }
 
 /**
- * Whether commit `rev` is a pure move: its changes are renames, the fold-moves records, and changed lines that differ from the
- * old ones only in words that are paths naming the same file before and after (a moved file at its old and its new place, or
- * a file that stayed, seen from a holder that moved). Every other change is printed, and the result is not ok. The integrator
- * runs it on each unit's move commit, so a hand edit cannot ride in a commit the tool is said to have made.
+ * Whether commit `rev` is what this tool makes of the moves it records, and nothing else: a REPLAY, not a judgement of lines.
+ * In a temporary worktree at the commit's first parent, every unit record the commit changed is turned back into its batch
+ * (batchOf) and moved with this tool (--pcf on, so a COPY_SETS row and a pcf copy are replayed as the tool writes them; the
+ * engine checks are not the question here, so they are forced). The replayed tree is then compared with the commit's tree:
+ * identical is a pure move; every other difference is a hand edit, printed with its hunk (commit side +, replay side -), and
+ * fails. The records and the baseline under fold-moves/ may differ only as the tool writes them, so they can never be allowed.
+ * A commit made with an older version of the tool shows what the versions do differently as hand edits too: that is intended,
+ * the reviewer then reads each one (or replays with the version that made it).
+ * @param {{ allow?: string[] }} options repository-relative paths whose hand edits a reviewer accepts; printed as allowed
  */
-function verifyMove(L, rev, { git = (args) => execFileSync('git', args, { cwd: L.repoRoot, encoding: 'utf8', maxBuffer: 512 * 1024 * 1024 }) } = {}) {
-  const parent = `${rev}^`;
+function verifyMove(L, rev, { allow = [], git: run = (args, cwd = L.repoRoot) => execFileSync('git', ['-c', 'core.autocrlf=false', '-c', 'core.safecrlf=false', ...args], { cwd, encoding: 'utf8', maxBuffer: 512 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] }) } = {}) {
+  const git = (args, cwd) => run(args, cwd);
+  const commit = git(['rev-parse', '--verify', `${rev}^{commit}`]).trim();
+  const parent = git(['rev-parse', '--verify', `${commit}^1`]).trim();
+  const movesRel = posix(path.relative(L.repoRoot, L.movesDir));
+  const pluginRel = posix(path.relative(L.repoRoot, L.pluginRoot));
+  const before = recordsAt(git, parent, movesRel);
+  const after = recordsAt(git, commit, movesRel);
+  const units = [...new Set([...before.keys(), ...after.keys()])].sort().filter((u) => (before.get(u) || {}).text !== (after.get(u) || {}).text);
+  const report = [`${rev} (${commit.slice(0, 12)}): replayed on its parent ${parent.slice(0, 12)}`];
   const findings = [];
-  const renames = new Map();
-  const changed = [];
-  const records = [];
-  const movesDir = `${posix(path.relative(L.repoRoot, L.movesDir))}/`;
-  // Renames are taken from the records, not from git's similarity guess: a small module whose own requires were rewritten can
-  // fall under git's rename threshold and show as a delete and an add, and git may pair two similar files the other way round.
-  // So the diff is read without rename detection, and a deleted file and an added file are one move exactly when a fold-moves
-  // record of this commit lists the pair. An emptied folder is no entry at all (git tracks files only).
-  const deleted = new Set();
-  const added = new Set();
-  for (const row of git(['diff', '--name-status', '--no-renames', parent, rev]).split('\n').filter(Boolean)) {
-    const [status, a] = row.split('\t');
-    if (a.startsWith(movesDir)) { if (status !== 'D') records.push(a); continue; }
-    if (status === 'M') changed.push([a, a]);
-    else if (status === 'D') deleted.add(a);
-    else if (status === 'A') added.add(a);
-    else findings.push(`${status} ${a}: a pure move changes only file contents and places`);
+  // The worktree goes inside the repository's own git directory: never a system temporary folder, and never a folder of the
+  // tree being compared.
+  const common = path.resolve(L.repoRoot, git(['rev-parse', '--git-common-dir']).trim());
+  const work = path.join(common, 'fold-verify', `${process.pid}-${Date.now().toString(36)}`);
+  let replayTree;
+  git(['worktree', 'add', '--detach', '--force', work, parent]);
+  try {
+    const W = layout(path.join(work, ...pluginRel.split('/')));
+    for (const unit of units) {
+      const batch = batchOf(((before.get(unit) || {}).body || {}).moves || [], ((after.get(unit) || {}).body || {}).moves || []);
+      if (!batch.length) { report.push(`${unit}: its record changed, but it records no move to replay`); continue; }
+      report.push(`${unit}: ${batch.map(([a, b]) => `${a} -> ${b}`).join(', ')}`);
+      const r = moveBatch(W, batch, { unit, pcf: true, force: true, git: true });
+      if (!r.ok) findings.push(`${unit}: the tool refuses this batch at the parent:\n${r.report.map((l) => `    ${l}`).join('\n')}`);
+    }
+    git(['add', '-A'], work);
+    replayTree = git(['write-tree'], work).trim();
+  } finally {
+    try { git(['worktree', 'remove', '--force', work]); } catch { /* removed below */ }
+    fs.rmSync(work, { recursive: true, force: true });
+    try { git(['worktree', 'prune']); } catch { /* a stale entry is pruned by the next run */ }
+    const holder = path.dirname(work);
+    if (fs.existsSync(holder) && !fs.readdirSync(holder).length) fs.rmdirSync(holder);
   }
-  // model-apps paths under 'moves', the pcf copies under 'pcf'.
-  for (const rec of records) {
-    const body = JSON.parse(git(['show', `${rev}:${rec}`]));
-    const pairs = [...(body.moves || []).map(([a, b]) => [`plugins/${L.plugin}/${a}`, `plugins/${L.plugin}/${b}`]), ...(body.pcf || []).map(([a, b]) => [`plugins/pcf/${a}`, `plugins/pcf/${b}`])];
-    for (const [a, b] of pairs) if (deleted.has(a) && added.has(b)) { renames.set(a, b); changed.push([a, b]); deleted.delete(a); added.delete(b); }
+  const allowed = new Set(allow.map((p) => p.replace(/\\/g, '/').replace(/^\.\//, '')));
+  const differ = git(['diff', '--no-renames', '--name-only', replayTree, commit]).split('\n').filter(Boolean);
+  const accepted = [];
+  for (const file of differ) {
+    const hunk = git(['diff', '--no-renames', '--no-color', replayTree, commit, '--', file]).split('\n').filter((l) => !/^(?:diff --git|index |--- |\+\+\+ )/.test(l)).join('\n');
+    if (allowed.has(file) && !file.startsWith(`${movesRel}/`)) { accepted.push(`allowed hand edit: ${file}\n${hunk}`); continue; }
+    findings.push(`hand edit: ${file}${file.startsWith(`${movesRel}/`) ? ' (fold-moves/ differs only as the tool writes it: never allowed)' : ''}\n${hunk}`);
   }
-  for (const a of deleted) findings.push(`D ${a}: a deletion no fold-moves record of this commit pairs with an added file`);
-  for (const a of added) findings.push(`A ${a}: an addition no fold-moves record of this commit pairs with a deleted file`);
-  const treeOf = (r) => new Set(git(['ls-tree', '-r', '--name-only', r]).split('\n').filter(Boolean));
-  const before = treeOf(parent);
-  const after = treeOf(rev);
-  const olds = [...renames.keys()];
-  const news = [...renames.values()];
-  // The files a word in a line of `holder` may name, in `tree`: relative to the holder, from the repository root, from the
-  // holder's plugin or either plugin of the copy pair, or, for a short or base-relative word ('lib/x.js'), a moved file that
-  // ends with it.
-  const named = (tree, holder, word, moved) => {
-    const w = word.replace(/\\+/g, '/');
-    const dir = path.posix.dirname(holder);
-    const plugin = /^plugins\/([^/]+)\//.exec(holder);
-    const roots = [...new Set([w.startsWith('.') ? path.posix.join(dir, w) : null, w, path.posix.join(dir, w), plugin ? `plugins/${plugin[1]}/${w}` : null, `plugins/${L.plugin}/${w}`, `plugins/pcf/${w}`].filter(Boolean))];
-    const out = new Set();
-    for (const r of roots) for (const c of [r, `${r}.js`, `${r}.cjs`, `${r}.json`, `${r}/index.js`]) if (tree.has(path.posix.normalize(c))) out.add(path.posix.normalize(c));
-    if (!out.size && w.includes('/') && !w.startsWith('.')) for (const m of moved) if (m.endsWith(`/${w}`) || m.endsWith(`/${w}.js`)) out.add(m);
-    return out;
-  };
-  const sameFile = (oldHolder, newHolder, a, b) => {
-    const was = named(before, oldHolder, a, olds);
-    const is = named(after, newHolder, b, news);
-    for (const o of was) if (is.has(renames.get(o) || o) && (renames.has(o) || oldHolder !== newHolder)) return true;
-    return false;
-  };
-  for (const [a, b] of changed) {
-    const oldText = git(['show', `${parent}:${a}`]);
-    const newText = git(['show', `${rev}:${b}`]);
-    if (oldText === newText) continue;
-    const oldLines = oldText.split('\n');
-    const newLines = newText.split('\n');
-    if (oldLines.length !== newLines.length) { findings.push(`${b}: ${oldLines.length} lines became ${newLines.length}; a move rewrites paths inside lines, never adds or removes one`); continue; }
-    oldLines.forEach((line, i) => {
-      if (line === newLines[i]) return;
-      const x = pathWords(line);
-      const y = pathWords(newLines[i]);
-      const pure = x.length === y.length && x.every((word, k) => word === y[k] || (k % 2 === 1 && sameFile(a, b, word, y[k])));
-      if (!pure) findings.push(`${b}:${i + 1}: not a path rewrite:\n  - ${line.trim().slice(0, 200)}\n  + ${newLines[i].trim().slice(0, 200)}`);
-    });
-  }
-  const report = [`${rev}: ${renames.size} rename(s), ${changed.length - renames.size} file(s) rewritten, ${records.length} record(s)`, ...findings];
-  report.push(findings.length ? `NOT a pure move: ${findings.length} finding(s)` : 'a pure move');
+  report.push(...accepted, ...findings);
+  report.push(findings.length ? `NOT a pure move: ${findings.length} finding(s)` : `a pure move${accepted.length ? ` (with ${accepted.length} allowed hand edit(s))` : ''}`);
   return { ok: !findings.length, report };
 }
 
@@ -1126,12 +1135,14 @@ function main(argv, { pluginRoot = arch.PLUGIN_ROOT, out = (s) => process.stdout
   const L = layout(pluginRoot);
   const flags = new Set(argv.filter((a) => /^--(?:dry-run|pcf|force|repoint|integrate|check)$/.test(a)));
   const valueOf = (name) => { const i = argv.indexOf(name); return i === -1 ? null : argv[i + 1]; };
-  const positional = argv.filter((a, i) => !a.startsWith('--') && !['--unit', '--csv', '--verify-move'].includes(argv[i - 1]));
+  const positional = argv.filter((a, i) => !a.startsWith('--') && !['--unit', '--csv', '--verify-move', '--allow'].includes(argv[i - 1]));
   let result;
   if (argv.includes('--verify-move')) {
     const rev = valueOf('--verify-move');
     if (!rev) { out('--verify-move needs a commit (e.g. --verify-move HEAD)'); return 2; }
-    result = verifyMove(L, rev);
+    const allowFile = valueOf('--allow');
+    const allow = allowFile ? fs.readFileSync(allowFile, 'utf8').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#')) : [];
+    result = verifyMove(L, rev, { allow });
   } else if (flags.has('--check')) {
     // file=dest (a note after the destination, as the inventory writes it, is dropped), a bare file (checked where it is),
     // or --csv <inventory> --unit <id> for a unit's whole batch.

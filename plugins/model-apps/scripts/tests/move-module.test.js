@@ -420,6 +420,8 @@ function gitTree(files) {
   git('commit', '-q', '-m', 'base');
   return { ...t, git };
 }
+const commitAll = (git, message) => { git('add', '-A'); git('commit', '-q', '--allow-empty', '-m', message); };
+const edit = (L, rel, fn) => { const abs = path.join(L.pluginRoot, ...rel.split('/')); fs.writeFileSync(abs, fn(fs.readFileSync(abs, 'utf8'))); };
 
 const STATE = {
   ...FILES,
@@ -440,31 +442,105 @@ test('--repoint after a move that emptied a folder rewrites nothing and exits 0,
   assert.match(read(root, 'plugins/model-apps/scripts/lib/uses-state.js'), /require\('\.\.\/\.\.\/engine\/state\/y'\)/);
 });
 
-test('--verify-move passes the tool\'s own move commit (one that empties a folder) and fails one with any other edit', () => {
+test('--verify-move replays the recorded batch on the parent: the tool\'s own commit passes, one that empties a folder included', () => {
   const { L, git } = gitTree(STATE);
   const r = mover.moveBatch(L, [['scripts/lib/state/x.js', 'engine/state/x.js'], ['scripts/lib/state/y.js', 'engine/state/y.js'], ['scripts/lib/a.js', 'engine/support/a.js']], { unit: 'U99' });
   assert.equal(r.ok, true, r.report.join('\n'));
-  git('add', '-A');
-  git('commit', '-q', '-m', 'move');
+  commitAll(git, 'move');
   const pure = mover.verifyMove(L, 'HEAD');
   assert.equal(pure.ok, true, pure.report.join('\n'));
   const lines = [];
   assert.equal(mover.main(['--verify-move', 'HEAD'], { pluginRoot: L.pluginRoot, out: (s) => lines.push(s) }), 0, lines.join('\n'));
+  assert.ok(!fs.existsSync(path.join(L.repoRoot, '.git', 'fold-verify')), 'the replay worktree is removed');
+  assert.equal(git('worktree', 'list').trim().split('\n').length, 1, 'and unregistered');
+});
 
-  // A hand edit riding in a move commit: a changed value next to a rewritten path, and a line the tool would never add.
-  git('reset', '-q', '--soft', 'HEAD~1');
-  const b = path.join(L.pluginRoot, 'scripts', 'lib', 'b.js');
-  fs.writeFileSync(b, fs.readFileSync(b, 'utf8').replace('b: a', 'b: a + 1'));
-  git('add', '-A');
-  git('commit', '-q', '-m', 'move and edit');
-  const edited = mover.verifyMove(L, 'HEAD');
-  assert.equal(edited.ok, false);
-  assert.match(edited.report.join('\n'), /scripts\/lib\/b\.js:3: not a path rewrite/);
+// The tampering cases of the review, each riding in a commit whose record says it is a move: every one is a hand edit.
+const TAMPER = {
+  'B1: the set baseline changed, and "splits" injected into the record': (L) => {
+    edit(L, 'scripts/tests/fold-moves/baseline/sets.json', (t) => t.replace('[]', '["scripts/lib/a.js"]'));
+    edit(L, 'scripts/tests/fold-moves/U99.json', (t) => t.replace('{', '{\n  "splits": { "scripts/lib/a.js": ["scripts/lib/b.js"] },'));
+  },
+  'B1b: the set baseline deleted': (L) => fs.rmSync(path.join(L.movesDir, 'baseline', 'sets.json')),
+  'B3: a require rewritten to the wrong depth': (L) => edit(L, 'scripts/tests/a.test.js', (t) => t.replace("require('../../engine/support/a.js')", "require('engine/support/a.js')")),
+  'B4: a value turned into a path': (L) => edit(L, 'scripts/lib/c.js', (t) => t.replace('module.exports = 3;', "const mode = 'support/a';\nmodule.exports = 3;")),
+  'B6: a word inside the moved file turned into a path': (L) => edit(L, 'engine/support/a.js', (t) => t.replace('{ a: s }', "{ a: s, kind: '../../scripts/lib/flag' }")),
+};
+const BASELINED = { ...FILES, 'plugins/model-apps/scripts/tests/fold-moves/baseline/sets.json': '{ "files": [] }\n' };
 
-  // A rename that no record lists.
-  git('mv', 'plugins/model-apps/scripts/lib/c.js', 'plugins/model-apps/scripts/lib/c2.js');
-  git('commit', '-q', '-m', 'stray rename');
-  assert.match(mover.verifyMove(L, 'HEAD').report.join('\n'), /D plugins\/model-apps\/scripts\/lib\/c\.js: a deletion no fold-moves record/);
+for (const [name, tamper] of Object.entries(TAMPER)) {
+  test(`--verify-move fails ${name}`, () => {
+    const { L, git } = gitTree(BASELINED);
+    assert.equal(mover.moveBatch(L, [['scripts/lib/a.js', 'engine/support/a.js']], { unit: 'U99' }).ok, true);
+    tamper(L);
+    commitAll(git, 'move and edit');
+    const r = mover.verifyMove(L, 'HEAD');
+    assert.equal(r.ok, false, r.report.join('\n'));
+    assert.match(r.report.join('\n'), /hand edit: /);
+  });
+}
+
+test('--verify-move fails an edit with no move (B2), a stray in-folder rename with an edit (B5), and a test "moved" into lib (B9)', () => {
+  const { L, git } = gitTree({ ...FILES, 'plugins/model-apps/scripts/tests/guard.test.js': "check('foo', 'bar');\n" });
+  edit(L, 'scripts/tests/guard.test.js', (t) => t.replace("check('foo', 'bar')", "check('foo/bar')"));
+  commitAll(git, 'no move');
+  const b2 = mover.verifyMove(L, 'HEAD');
+  assert.equal(b2.ok, false);
+  assert.match(b2.report.join('\n'), /hand edit: plugins\/model-apps\/scripts\/tests\/guard\.test\.js\n[^]*\+check\('foo\/bar'\)/);
+
+  assert.equal(mover.moveBatch(L, [['scripts/lib/c.js', 'scripts/lib/d.js']], { unit: 'U99' }).ok, true);
+  edit(L, 'scripts/lib/b.js', (t) => t.replace('b: a', 'b: other'));
+  commitAll(git, 'rename and edit');
+  assert.match(mover.verifyMove(L, 'HEAD').report.join('\n'), /hand edit: plugins\/model-apps\/scripts\/lib\/b\.js/);
+
+  git('mv', 'plugins/model-apps/scripts/tests/guard.test.js', 'plugins/model-apps/scripts/lib/evil.js');
+  const rec = path.join(L.movesDir, 'U98.json');
+  fs.writeFileSync(rec, `${JSON.stringify({ moves: [['scripts/tests/guard.test.js', 'scripts/lib/evil.js']] }, null, 2)}\n`);
+  commitAll(git, 'guard away');
+  const b9 = mover.verifyMove(L, 'HEAD');
+  assert.equal(b9.ok, false);
+  assert.match(b9.report.join('\n'), /refuses this batch[^]*a test file moves only to another test file/);
+});
+
+test('--verify-move passes what the tool writes: a pcf move with its COPY_SETS row, a stand-in, a __dirname folder join, a list, a second hop, other units\' records', () => {
+  const { L, git } = gitTree({
+    ...FILES,
+    'scripts/validate-plugin-copies.js': "const COPY_SETS = [\n  {\n    name: 'pcf-from-model-apps',\n    verbatim: [\n      ['scripts/lib/c.js', 'scripts/lib/c.js'],\n    ].map(([source, copy]) => ({ source, copy })),\n  },\n];\n",
+    'plugins/pcf/scripts/lib/c.js': 'module.exports = 3;\n',
+    'plugins/pcf/scripts/use-c.js': "module.exports = require('./lib/c.js');\n",
+    'plugins/model-apps/scripts/entry.js': "const a = require('./lib/a.js');\nmodule.exports = a;\n",
+    'plugins/model-apps/scripts/lib/dir.js': "const lib = path.join(__dirname, '..', 'lib');\nmodule.exports = lib;\n",
+    'plugins/model-apps/scripts/tests/held.test.js': "const LIST = ['lib/c.js', 'lib/a.js', '../engine/support/s.js'];\nconst load = (id) => (id === './lib/a.js' ? require('../lib/a.js') : null);\n",
+  });
+  const step = (pairs, unit, opts = {}) => {
+    const r = mover.moveBatch(L, pairs, { unit, ...opts });
+    assert.equal(r.ok, true, r.report.join('\n'));
+    commitAll(git, `${unit} ${pairs.map((p) => p.join('>')).join(' ')}`);
+    const v = mover.verifyMove(L, 'HEAD');
+    assert.equal(v.ok, true, v.report.join('\n'));
+  };
+  step([['scripts/lib/c.js', 'engine/support/c.js']], 'U98', { pcf: true });
+  assert.match(read(L.repoRoot, 'scripts/validate-plugin-copies.js'), /\['engine\/support\/c\.js', 'engine\/support\/c\.js'\]/);
+  step([['scripts/lib/a.js', 'engine/support/a.js'], ['scripts/lib/dir.js', 'engine/support/dir.js']], 'U99', { force: true });
+  step([['engine/support/a.js', 'engine/build/a.js']], 'U99');
+  step([['engine/build/a.js', 'scripts/lib/a.js']], 'U99');
+});
+
+test('--verify-move --allow accepts the listed hand edits and prints them, but never one under fold-moves/', () => {
+  const { root, L, git } = gitTree(BASELINED);
+  assert.equal(mover.moveBatch(L, [['scripts/lib/a.js', 'engine/support/a.js']], { unit: 'U99' }).ok, true);
+  TAMPER['B4: a value turned into a path'](L);
+  edit(L, 'scripts/tests/fold-moves/baseline/sets.json', (t) => t.replace('[]', '["x"]'));
+  commitAll(git, 'move and edits');
+  const allow = path.join(root, 'allow.txt');
+  fs.writeFileSync(allow, '# accepted by the reviewer\nplugins/model-apps/scripts/lib/c.js\n');
+  const lines = [];
+  assert.equal(mover.main(['--verify-move', 'HEAD', '--allow', allow], { pluginRoot: L.pluginRoot, out: (s) => lines.push(s) }), 1, 'the baseline edit is never allowed');
+  assert.match(lines.join('\n'), /allowed hand edit: plugins\/model-apps\/scripts\/lib\/c\.js/);
+  fs.appendFileSync(allow, 'plugins/model-apps/scripts/tests/fold-moves/baseline/sets.json\n');
+  lines.length = 0;
+  assert.equal(mover.main(['--verify-move', 'HEAD', '--allow', allow], { pluginRoot: L.pluginRoot, out: (s) => lines.push(s) }), 1);
+  assert.match(lines.join('\n'), /hand edit: plugins\/model-apps\/scripts\/tests\/fold-moves\/baseline\/sets\.json \(fold-moves\/ differs only as the tool writes it: never allowed\)/);
 });
 
 // --- the fold switch: strict reaches every check, relaxed is measured on sets, pins and budgets follow only recorded moves -----
