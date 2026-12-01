@@ -15,6 +15,7 @@
     "scripts/host/node/records-unguarded.js",
     "scripts/host/node/records.js",
     "scripts/host/node/url.js",
+    "scripts/host/teardown-apply-end.js",
     "scripts/host/teardown-apply.js",
     "scripts/host/teardown-records.js",
     "scripts/lib/app-operation-lease.js",
@@ -35,7 +36,6 @@
     "scripts/lib/rename-retry.js",
     "scripts/lib/safe-fs.js",
     "scripts/lib/sdk-teardown.js",
-    "scripts/lib/teardown-apply-end.js",
     "scripts/lib/teardown-arguments.js",
     "scripts/lib/temp-workspace.js",
     "scripts/teardown-model-app.js"

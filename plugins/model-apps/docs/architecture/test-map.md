@@ -11,21 +11,21 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-440 stamped files; 488 older files carry no stamp yet.
+447 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 28 | 1 | 0 | 32 |
-| build | 77 | 4 | 7 | 8 | 15 | 111 |
+| build | 77 | 6 | 7 | 8 | 15 | 113 |
 | cli | 3 | 9 | 1 | 0 | 0 | 13 |
 | download | 18 | 7 | 0 | 0 | 3 | 28 |
-| engine-core | 39 | 9 | 3 | 1 | 7 | 59 |
+| engine-core | 40 | 9 | 3 | 1 | 7 | 60 |
 | features | 26 | 2 | 0 | 6 | 2 | 36 |
 | gates | 15 | 0 | 1 | 1 | 9 | 26 |
 | genpage | 9 | 1 | 0 | 0 | 0 | 10 |
-| hosts | 48 | 2 | 5 | 3 | 12 | 70 |
-| support | 19 | 3 | 2 | 0 | 2 | 26 |
-| teardown | 16 | 3 | 4 | 2 | 4 | 29 |
+| hosts | 49 | 2 | 5 | 3 | 12 | 71 |
+| support | 19 | 4 | 2 | 0 | 2 | 27 |
+| teardown | 16 | 5 | 4 | 2 | 4 | 31 |
 
 ## By area
 
@@ -102,6 +102,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/stable-create-lane.test.js`
     - `scripts/tests/stable-create-runner.test.js`
   - golden
+    - `scripts/tests/configuration-registry-goldens.test.js`
+    - `scripts/tests/insert-outcome-golden.test.js`
     - `scripts/tests/temp-workspace-default-path.test.js`
   - guard
     - `scripts/tests/build-bind-reach.test.js`
@@ -268,6 +270,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/safe-errors.test.js`
     - `engine/tests/solution-provision.test.js`
     - `engine/tests/staging-publish.test.js`
+    - `engine/tests/support-sdk-errors.test.js`
     - `engine/tests/write-ops-bare-v8.test.js`
     - `scripts/tests/engine-pages-primitives.test.js`
     - `scripts/tests/engine-profile-agreement.test.js`
@@ -458,6 +461,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build-write-root.test.js`
     - `scripts/tests/engine-auth-isolation.test.js`
     - `scripts/tests/engine-route-parts.test.js`
+    - `scripts/tests/promotion-package-memory.test.js`
     - `scripts/tests/write-root-genpage.test.js`
     - `scripts/tests/write-root-node-evidence.test.js`
     - `scripts/tests/write-root-roles.test.js`
@@ -497,6 +501,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/recording-compare.test.js`
     - `scripts/tests/remove-tree.test.js`
     - `scripts/tests/schedule-replay.test.js`
+  - golden
+    - `scripts/tests/promotion-plan-golden.test.js`
   - guard
     - `scripts/tests/child-ledger-preload.test.js`
     - `scripts/tests/cli-characterization-runner.test.js`
@@ -520,6 +526,9 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/teardown-plan-composed-evidence.test.js`
     - `scripts/tests/teardown-plan-effects.test.js`
     - `scripts/tests/teardown-plan-read-policy.test.js`
+  - golden
+    - `scripts/tests/teardown-apply-end-golden.test.js`
+    - `scripts/tests/teardown-guarded-golden.test.js`
   - guard
     - `scripts/tests/teardown-plan-read-inventory.test.js`
   - pin

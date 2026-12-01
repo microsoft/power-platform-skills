@@ -253,6 +253,37 @@ test('an apply that cannot read the base language says the environment was not r
   assert.strictEqual(await over(async () => ({ status: 200, data: { value: [{ languagecode: 1031 }] } })), 1031);
 });
 
+// The same reads through the `languages` port (engine/ports/languages.js) as a host composes it (host/node/ports.js languageReads): the
+// same refusals, word for word, and the same language; the provisioned list is read through the port too. A port that lacks a read is
+// refused by name before anything is read.
+test('the authoring language read through the languages port stops and resolves as the injected readers do', async () => {
+  const { resolveAuthoringLanguage } = require('../lib/entity-provision.js');
+  const { nodePorts } = require('../host/node/ports.js');
+  const env = 'https://fabrikam.crm.dynamics.com';
+  const over = (answer, provisioned = null, languageCode) => {
+    const request = async (url, method, apiPath) => (apiPath === 'RetrieveProvisionedLanguages'
+      ? { status: 200, data: { RetrieveProvisionedLanguages: provisioned } }
+      : answer());
+    const { languages } = nodePorts({ languageReads: { load: () => require('../lib/dataverse-auth.js'), request } });
+    return resolveAuthoringLanguage({ envUrl: env, languageCode, spec: {}, warn: () => {}, languages });
+  };
+  const notFound = 'Request failed: getaddrinfo ENOTFOUND fabrikam.crm.dynamics.com';
+  await assert.rejects(over(async () => { throw new Error(notFound); }), unreadableLanguage(env, notFound));
+  await assert.rejects(over(async () => ({ status: 503, data: 'Service Unavailable' })), unreadableLanguage(env, 'HTTP 503'));
+  await assert.rejects(over(async () => ({ status: 403, data: null })), refusedLanguage(env));
+  await assert.rejects(over(async () => ({ status: 200, data: { value: [] } })), unresolvedLanguage(/base language \(organization\.languagecode was missing or not a valid LCID\)/));
+  assert.strictEqual(await over(async () => ({ status: 200, data: { value: [{ languagecode: 1031 }] } }), [1031, 1033]), 1031);
+  // The provisioned list is read through the port: a language named that the organization does not have provisioned is refused.
+  await assert.rejects(over(async () => ({ status: 200, data: { value: [{ languagecode: 1033 }] } }), [1033], 3082), /3082/);
+  assert.strictEqual(await over(async () => ({ status: 200, data: { value: [{ languagecode: 1033 }] } }), [1033, 3082], 3082), 3082);
+
+  let read = 0;
+  const halfPort = { orgLanguageCode: async () => { read += 1; return 1033; } };
+  await assert.rejects(resolveAuthoringLanguage({ envUrl: env, spec: {}, warn: () => {}, languages: halfPort }), { code: 'PORT_MISSING', ports: ['languages.provisionedLanguages'] });
+  assert.strictEqual(read, 0);
+  assert.strictEqual('languages' in nodePorts(), false, 'no languages port unless the host hands in the socket its reads are sent on');
+});
+
 // The build's halt for a workspace folder of another environment comes when its SDK opens the folder, which is made with the language, so
 // after this read. A build that cannot read the language asks for that later stop first, and reports it in place of its own.
 test('a language refusal is preceded by the stop the build would meet later, when there is one; a read that succeeds, or verify\'s hook, never asks', async () => {

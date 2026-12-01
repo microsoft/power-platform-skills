@@ -86,7 +86,7 @@ const { errMsg } = require('../../engine/support/err-msg.js');
 const { readPageOwnership, readPendingCreations, recordPageTeardown, completePageDeletions, completePendingCreations } = require('./page-ownership-records.js');
 const { danglingSitemapOf, deleteAppWithoutSitemap } = require('../../engine/features/app/app-sitemap-dangling.js');
 const { guardedDeletesOf } = require('../../engine/compat/push-result.js');
-const { guardedHandlers } = require('./sdk-teardown-guarded.js');
+const { guardedHandlers } = require('../../engine/teardown/guarded.js');
 const { restoreStockMainForm } = require('../../engine/teardown/stock-main-form.js');
 
 // OData v4 string-literal escaping lives in ./odata.js. `odataStr` is kept as a backward-compatible
@@ -1080,7 +1080,7 @@ const KIND_HANDLERS = {
   },
 };
 
-// The handlers a run with a guarded SDK uses in place of the kinds above (lib/sdk-teardown-guarded.js): each kind's own handler with
+// The handlers a run with a guarded SDK uses in place of the kinds above (engine/teardown/guarded.js): each kind's own handler with
 // `guarded: true` and a delete that holds the row first; every other kind, and every kind on an SDK that is not guarded, is the handler
 // above. Which kinds are guarded is engine/teardown/run-guard.js GUARDED_KINDS (the engine's preview plans by the same list). A literal
 // table, so the effect scan (tests/helpers/teardown-effects.js) reads it as a guarded region, as KIND_HANDLERS.
