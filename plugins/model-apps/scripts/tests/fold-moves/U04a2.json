@@ -3,6 +3,10 @@
     [
       "scripts/lib/configuration/configuration-create-state.js",
       "engine/features/configuration/configuration-create-state.js"
+    ],
+    [
+      "scripts/lib/configuration/configuration-create-recovery.js",
+      "engine/features/configuration/configuration-create-recovery.js"
     ]
   ],
   "splits": {

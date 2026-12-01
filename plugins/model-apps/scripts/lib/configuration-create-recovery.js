@@ -4,7 +4,7 @@
 // `files` and `receipts` keys, so every caller keeps the API it had. What the module does, and why, is said there.
 const { filesPort } = require('../host/node/ports/files.js');
 const { receiptsPort } = require('../host/node/ports/receipts.js');
-const { createConfigurationCreateRecovery } = require('./configuration/configuration-create-recovery.js');
+const { createConfigurationCreateRecovery } = require('../../engine/features/configuration/configuration-create-recovery.js');
 const state = require('./configuration-create-state.js');
 
 const {

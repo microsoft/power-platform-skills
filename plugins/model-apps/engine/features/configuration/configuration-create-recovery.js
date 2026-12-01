@@ -40,9 +40,9 @@
  * Nothing here echoes an observed value: an observation names each row's status, never the value that differs, so a private value a
  * port returned by mistake cannot reach a message, a log or the receipt.
  */
-const { sha256 } = require('../../../engine/support/hash.js');
-const { requirePorts } = require('../../../engine/support/required-ports.js');
-const { configurationCreateHalt: halt, isCanonicalGuid } = require('../../../engine/features/configuration/configuration-create-state.js');
+const { sha256 } = require('../../support/hash.js');
+const { requirePorts } = require('../../support/required-ports.js');
+const { configurationCreateHalt: halt, isCanonicalGuid } = require('./configuration-create-state.js');
 
 const PORT_KEYS = Object.freeze(['readRow', 'readChildren', 'readMembership', 'projectObserved']);
 const LIFECYCLES = Object.freeze(['unpublished', 'publishing', 'published']);
