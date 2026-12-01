@@ -41,7 +41,7 @@ const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { verifySpec } = require('../lib/verify-spec.js');
 const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
-const { isTransientHalt, buildModelApp: buildModelAppInPlace } = require('../build-model-app.js');
+const { isTransientHalt, buildModelApp: buildModelAppInPlace } = require('./helpers/build-host-for-test.js');
 const buildModelApp = inOwnFolder(buildModelAppInPlace);
 
 const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');

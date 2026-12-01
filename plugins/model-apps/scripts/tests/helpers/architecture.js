@@ -2031,7 +2031,7 @@ function lowerBaselines({ root = PLUGIN_ROOT, baselineDir = BASELINE_DIR } = {})
 // literal. The host is chosen from the invocation alone: no production source names a build-route variable, buildHostOf reads
 // nothing but its input and its two hosts, and isEngineApply is exactly its two-field test. Nor does the build command choose for it:
 // runBuildCommand only destructures its input before the selection, the input main builds carries no host, and no production source
-// names the old route's host (test code since the old route was removed: tests/helpers/old-route-host.js). No production source loads test code (only the suite runner, scripts/run-tests.js, loads
+// names the old route's host (test code once the old route was removed, and since deleted with its test seam). No production source loads test code (only the suite runner, scripts/run-tests.js, loads
 // its guard into the test processes it starts). A reading cannot follow every computed path; helpers/engine-edges.js is the run-time
 // counterpart that witnesses each load of a target, however it was made.
 const BUILD_ROUTE_SCANNED = ['scripts', 'engine', 'hooks'];
@@ -2121,7 +2121,7 @@ const SELECTOR_NAMES = new Set(['function', 'buildHostOf', 'input', 'engine', 'p
   'return', 'isEngineApply', 'opts', 'apply', 'true', 'const', 'if', 'throw', 'refused']);
 const ELIGIBILITY = ['function', 'isEngineApply', '(', 'opts', ')', '{', 'return', 'opts', '.', 'apply', '=', '=', '=', 'true', '&', '&', 'opts', '.', 'previewPush', '!', '=', '=', 'true', ';', '}'];
 const isText = (tok) => !!tok && (tok.type === 'string' || tok.type === 'template' || tok.type === 'template-head');
-// The old route's host, removed from the product and kept as test code (tests/helpers/old-route-host.js): no production source names it.
+// The old route's host, removed from the product and then from the tests: no production source names it.
 const OLD_HOST_NAMES = Object.freeze(['ambientBuildHost', 'makeAmbientBuild']);
 // The module loader under the names it goes by (`module`, its constructor `Module`, `require`) and the members that lead from one to
 // another (`module.constructor.prototype`, `module.parent`): a computed member of any of them (`Module['_lo' + 'ad']`) is a loader
@@ -2166,17 +2166,14 @@ function buildCommandInputFailures(tokens, importer) {
   const at = (tok, what) => failures.push(`${importer}:${tok ? tok.line : 0} ${what}`);
   const header = tokens.findIndex((tok, k) => tok.depth === 0 && spells(tokens, k, RUN_BUILD_COMMAND));
   if (header < 0) return [`${importer} has no top-level runBuildCommand(input)`];
-  // The chosen host is used only as chosen: `host.make(…)`, and the one `host.testSeam === true` that hands the test seam
-  // (tests/helpers/old-route-seam.js) the entry's own edges (one-route.json `testSeam`). The one-route baseline counts those two names
-  // only, so a renamed or new hook on the host, a second seam check, or the host handed on whole (to a function, an array, a
-  // destructure, a computed member) fails here instead.
+  // The chosen host is used only as chosen: `host.make(…)`. A hook on the host (a flag the entry branches on, as the removed test
+  // seam's `host.testSeam` was), or the host handed on whole (to a function, an array, a destructure, a computed member), would be a
+  // way to a second construction, so it fails here.
   const bodyOpen = header + RUN_BUILD_COMMAND.length - 1;
-  let seamChecks = 0;
   for (let k = bodyOpen + 1; k < closerOf(tokens, bodyOpen); k++) {
     if (!isTok(tokens[k], 'name', 'host') || isTok(tokens[k - 1], 'punct', '.') || isTok(tokens[k - 1], 'punct', '?.')) continue;
     if (spells(tokens, k - 1, ['const', 'host', '=', 'buildHostOf', '(']) || spells(tokens, k, ['host', '.', 'make', '('])) continue;
-    if (spells(tokens, k, ['host', '.', 'testSeam', '=', '=', '=', 'true'])) { seamChecks++; if (seamChecks > 1) at(tokens[k], `runBuildCommand checks host.testSeam ${seamChecks} times: once is the seam's one injection point`); continue; }
-    at(tokens[k], 'runBuildCommand uses its host other than host.make(…) and the one host.testSeam === true check');
+    at(tokens[k], 'runBuildCommand uses its host other than host.make(…)');
   }
   let j = header + RUN_BUILD_COMMAND.length;
   const prefix = () => {

@@ -1,14 +1,12 @@
 'use strict'; // @test area=build layer=entry kind=behaviour
 // The build host is chosen once per invocation, at the entrance of runBuildCommand (host/build-host-select.js buildHostOf): an omitted host
 // is the engine host for an apply without a push preview and the plan host for a plan or a preview, a given one must be the engine host by
-// identity, and the engine host is told what EngineInput says and nothing the old route seam's host is handed. This file's own builds that
-// name no host run on the old route seam (helpers/old-route-seam.js), the reason given below. The engine identity a test drives in place of the production one is a test-loader fixture
-// (helpers/build-command-harness.js `modules`), never a third host the command accepts.
+// identity, and the engine host is told what EngineInput says and nothing an earlier host was handed (a captured transport, a runner, an
+// HTTP client factory). The engine identity a test drives in place of the production one is a test-loader fixture
+// (helpers/build-command-harness.js `modules`), never a second host the command accepts.
 const { test } = require('node:test');
 const assert = require('node:assert');
 const { appFolder: folderFor, command, settle } = require('./helpers/build-command-harness.js');
-const { useOldRouteSeam, seamSelector, oldRouteHost } = require('./helpers/old-route-seam.js');
-const seamHost = oldRouteHost();
 const { engineBuildHost } = require('../host/engine-build-host.js');
 const { declaredFeatureOn } = require('../../engine/contract/declared-features.js');
 const { entriesOver, ROOT_OWNED_OPTS } = require('../lib/sdk-build-entry.js');
@@ -16,8 +14,6 @@ const { leaseCreates } = require('./helpers/plain-configuration-lease.js');
 const { engineHostOver, refusingSocket } = require('./helpers/engine-host-fixture.js');
 const { baselinePath } = require('../lib/deployed-baseline.js');
 const fs = require('node:fs');
-
-useOldRouteSeam('its controls drive the old host through the harness; on the engine route the first failure is TypeError reading make');
 
 const SPEC = {
   schemaVersion: 2,
@@ -34,9 +30,7 @@ const inputFor = (folder, extra = {}) => ({
 
 test('a host that is not the frozen engine host by identity is refused at the entrance, before the auth check', async () => {
   const lookalikes = [
-    ['a copy of the old route seam\'s host', { ...seamHost }],
-    ['the old route seam\'s host itself', seamHost],
-    ['a frozen object with its make', Object.freeze({ make: seamHost.make })],
+    ['a frozen object with the engine host\'s make', Object.freeze({ make: engineBuildHost.make })],
     ['a copy of the engine host', { ...engineBuildHost }],
     ['undefined, given', undefined], ['null', null], ['false', false], ['0', 0], ['an empty string', ''],
   ];
@@ -47,21 +41,9 @@ test('a host that is not the frozen engine host by identity is refused at the en
   }
 });
 
-test('the old route seam\'s host, chosen by the harness, makes the SDK and runs the build, and never loads the engine host', async () => {
-  for (const extra of [{}]) {
-    const folder = folderFor(SPEC);
-    let touched = 0;
-    const run = command(folder, { modules: { './host/engine-build-host.js': new Proxy({}, { get: () => { touched += 1; return undefined; } }) } });
-    const out = await run.cli.exports.runBuildCommand(inputFor(folder, extra));
-    assert.strictEqual(out.ok, true);
-    assert.deepStrictEqual(run.calls.filter((c, i, a) => a.indexOf(c) === i).slice(0, 4), ['auth', 'language', 'sdk', 'engine']);
-    assert.strictEqual(touched, 0, 'the engine host module is not read on the seam');
-  }
-});
-
-// The four modules a test replaces at the build's entry, each given as a getter that logs when the command requires it, into the same log as the
+// The three modules a test replaces at the build's entry, each given as a getter that logs when the command requires it, into the same log as the
 // sign-in and language doubles: the order in which a maker's run loads them, and how often.
-const ENTRY_LOADED = ['./lib/workspace-binding.js', './verify-model-app.js', './lib/temp-workspace.js', './lib/maker-sdk.js'];
+const ENTRY_LOADED = ['./lib/workspace-binding.js', './verify-model-app.js', './lib/maker-sdk.js'];
 function tracedEntry(log, { failing } = {}) {
   const sdk = { initWorkspace: async () => {}, findArtifact: async () => null, queryRecords: async () => [] };
   const stand = { './lib/maker-sdk.js': { createNodeWorkspaceStorage: (dir) => ({ dir }), createMakerSdk: () => { log.push('sdk'); return sdk; } } };
@@ -76,13 +58,14 @@ function tracedEntry(log, { failing } = {}) {
   return { modules, auth: () => { log.push('auth'); return { ok: true }; }, language: () => { log.push('language'); return 1033; } };
 }
 
-test('the binding, verifier and temp-workspace modules load once, with the command and before sign-in; the maker SDK loads only after the language read', async () => {
+test('the binding and verifier modules load once, with the command and before sign-in; the maker SDK loads once, after the language read, and the entry makes no SDK of its own', async () => {
   const log = [];
   const run = command(folderFor(SPEC), tracedEntry(log));
-  assert.deepStrictEqual(log, ENTRY_LOADED.slice(0, 3).map((id) => `load ${id}`), 'loaded with the command, in the order it requires them');
+  assert.deepStrictEqual(log, ENTRY_LOADED.slice(0, 2).map((id) => `load ${id}`), 'loaded with the command, in the order it requires them');
   assert.deepStrictEqual(await settle(run), { exitCode: 0 });
-  // The legacy-copy check and the SDK's construction each take the maker SDK as they reach it, after sign-in and the language read.
-  assert.deepStrictEqual(log, [...ENTRY_LOADED.slice(0, 3).map((id) => `load ${id}`), 'auth', 'language', 'load ./lib/maker-sdk.js', 'load ./lib/maker-sdk.js', 'sdk', 'sdk'],
+  // The legacy-copy check takes the maker SDK as it reaches it, after sign-in and the language read; the engine host makes the run's SDKs
+  // over its own lease, so the entry's maker SDK constructs none.
+  assert.deepStrictEqual(log, [...ENTRY_LOADED.slice(0, 2).map((id) => `load ${id}`), 'auth', 'language', 'load ./lib/maker-sdk.js'],
     'nothing loaded a second time as the host is made; the maker SDK only after sign-in and the language read');
 });
 
@@ -102,7 +85,7 @@ test('the real engine host loaded over a test socket is not the engine host: a c
   assert.deepStrictEqual({ required: fixture.log.required, parts: fixture.log.parts.length, connections: counted.connections }, { required: [], parts: 0, connections: 0 });
 });
 
-test('the engine host is made once with a frozen EngineInput: the entry pair\'s sealer, the reserved roles, the gates and the bootstrap reads, and none of what the seam\'s host is handed', async () => {
+test('the engine host is made once with a frozen EngineInput: the entry pair\'s sealer, the reserved roles, the gates and the bootstrap reads, and none of what an earlier host was handed', async () => {
   const got = [];
   const fixture = Object.freeze({ make: async (input) => { got.push(input); throw Object.assign(new Error('fixture stop'), { code: 'fixture-stop' }); } });
   const folder = folderFor(SPEC);
@@ -118,14 +101,14 @@ test('the engine host is made once with a frozen EngineInput: the entry pair\'s 
   assert.strictEqual(typeof input.bootstrap.whoAmI, 'function');
   assert.strictEqual(typeof input.bootstrap.provisionedLanguages, 'function');
   assert.strictEqual(input.throttle && typeof input.throttle, 'object');
-  for (const seamOnly of ['captured', 'transport', 'runner', 'createHttpClient', 'predicates']) assert.ok(!(seamOnly in input), seamOnly);
-  assert.deepStrictEqual(run.calls, ['auth', 'language'], 'the seam\'s SDK is never made on the engine route');
+  for (const earlier of ['captured', 'transport', 'runner', 'createHttpClient', 'predicates']) assert.ok(!(earlier in input), earlier);
+  assert.deepStrictEqual(run.calls, ['auth', 'language'], 'the entry makes no SDK of its own');
 });
 
 // The validated adopt / retire tokens and deployment bindings reach the engine as an owned snapshot: frozen arrays and frozen binding
 // entries copied as the input is made, so nothing the command still holds (its options, their Sets and Maps, the parse's error list) is
 // reachable from the engine, and a later change to any of them is not seen.
-test('the engine input carries the configuration carrier, a snapshot of the validated tokens and bindings, and nothing else new; the seam never makes it', async () => {
+test('the engine input carries the configuration carrier, a snapshot of the validated tokens and bindings, and nothing else new', async () => {
   const { readDeploymentBindings } = require('../lib/configuration-artifacts.js');
   const got = [];
   const fixture = Object.freeze({ make: async (input) => { got.push(input); throw Object.assign(new Error('fixture stop'), { code: 'fixture-stop' }); } });
@@ -165,15 +148,6 @@ test('the engine input carries the configuration carrier, a snapshot of the vali
   await assert.rejects(bare.cli.exports.runBuildCommand(inputFor(folderFor(SPEC), { host: fixture })), { code: 'fixture-stop' });
   assert.deepStrictEqual(got[0].configuration, { approvals: [], retirements: [], bindings: null });
 
-  // The seam, given the same options, never makes an engine input.
-  let made = 0;
-  const seamFolder = folderFor(SPEC);
-  const selector = seamSelector();
-  const seam = command(seamFolder, { modules: { './host/build-host-select.js': { ...selector, engineInput: (...a) => { made += 1; return selector.engineInput(...a); } } } });
-  const seamInput = inputFor(seamFolder);
-  const out = await seam.cli.exports.runBuildCommand({ ...seamInput, opts: { ...seamInput.opts, configurationApprovals: approvals, configurationBindings: bindings } });
-  assert.strictEqual(out.ok, true);
-  assert.strictEqual(made, 0);
 });
 
 test('deployment bindings without their two lookups are refused typed as the engine input is made, before the engine host is called', async () => {
@@ -275,7 +249,7 @@ const PAGE_SPEC = { ...JSON.parse(JSON.stringify(SPEC)), pages: [{ key: 'overvie
   appShell: { areas: [{ label: 'Main', groups: [{ label: 'Main', subAreas: [{ page: 'overview', title: 'Overview' }] }] }] } };
 
 // The build command over a fixture engine host whose body is the entry pair's: `fails` makes the body refuse (a halt that is not retried);
-// `modules` adds test-loader modules; the collision check is left on, as a maker's apply has it. The seam's runner only logs that it ran.
+// `modules` adds test-loader modules; the collision check is left on, as a maker's apply has it. The old two-argument runner (sdk-build.js runSdkBuild), which no route takes, only logs that it ran.
 function engineCommand(log, spec, { fails = false, work, leases, settle, end, rows, changedOnly = false, openJournal, modules = {}, host = fixtureEngineHost(log, { leases, settle, end, rows }) } = {}) {
   const realSdkBuild = require('../lib/sdk-build.js');
   const bodies = [];
@@ -288,7 +262,7 @@ function engineCommand(log, spec, { fails = false, work, leases, settle, end, ro
   const folder = folderFor(spec);
   if (spec.pages) fs.writeFileSync(require('node:path').join(folder.appDir, 'OverviewPage.tsx'), 'export default function OverviewPage() { return null; }\n');
   const run = command(folder, { openJournal, modules: {
-    './lib/sdk-build.js': { ...realSdkBuild, createEngineEntry: entriesOver(body).createEngineEntry, runSdkBuild: async () => { log.push('seam runner'); return { ok: true, dryRun: false, created: {} }; } },
+    './lib/sdk-build.js': { ...realSdkBuild, createEngineEntry: entriesOver(body).createEngineEntry, runSdkBuild: async () => { log.push('old runner'); return { ok: true, dryRun: false, created: {} }; } },
     './host/engine-build-host.js': { engineBuildHost: host },
     ...modules,
   } });
@@ -341,7 +315,7 @@ test('on the engine route the collision discovery and each attempt run in attemp
       assert.deepStrictEqual(verified, [reader], `${what}: the verify ran over that reader`);
     } else assert.deepStrictEqual(readers, [], what);
     assert.strictEqual(fs.existsSync(baselinePath(folder.workspaceDir)), !fails, `${what}: the baseline is written after the end, and only on success`);
-    assert.deepStrictEqual(run.calls.filter((c) => c === 'sdk' || c === 'engine'), [], `${what}: no SDK of the command's own, no seam runner`);
+    assert.deepStrictEqual(run.calls.filter((c) => c === 'sdk' || c === 'engine'), [], `${what}: no SDK of the command's own, no old runner`);
   }
 });
 
@@ -361,7 +335,7 @@ test('the host is read from the input once: a getter that answers another host l
     assert.strictEqual(reads, 1, `${first}: read once`);
     assert.strictEqual(made, first === 'engine' ? 1 : 0, `${first}: only the admitted host is made`);
     assert.ok(!run.calls.includes('sdk'), `${first}: no SDK of the command's own`);
-    assert.ok(!log.includes('seam runner'), `${first}: and no seam runner`);
+    assert.ok(!log.includes('old runner'), `${first}: and no old runner`);
   }
 });
 
@@ -751,8 +725,9 @@ test('over no root the build reads none of the engine route\'s end: no root-end 
     for (const hook of ['settle', 'settleHalt']) assert.ok(!read.includes(hook), `${what}: ${hook} is not read`);
     assert.ok(read.filter((k) => k === 'complete').length <= 1, `${what}: the end is looked for once, to see the build has none`);
   }
-  // The changed-only full apply (lib/changed-only-flow.js; a resolved identity and no snapshot) over the same build: over no root the flow reads the build and then its deps, one
-  // after the other and each once, as it always has, and nothing of the engine route's end on either.
+  // The changed-only full apply (lib/changed-only-flow.js; a resolved identity and no snapshot) over the same build: the flow reads the build's deps once (to hand them on
+  // with the Before that reads a fresh app's identity at the build's end) and then the build once. The deps are recorded as the build gets them, the flow's copy:
+  // over no root the build reads none of the engine route's end, so it never calls that Before and the identity is looked up once, by the flow, before the build.
   const { runChangedOnlyApply } = require('../lib/changed-only-flow.js');
   for (const [what, body, status] of outcomes) {
     const folder = folderFor(SPEC);
@@ -765,17 +740,19 @@ test('over no root the build reads none of the engine route\'s end: no root-end 
       Object.defineProperty(r, 'rootEnd', { enumerable: false, get: () => { throw new Error('a build over no root read the root end'); } });
       return r;
     };
-    const deps = new Proxy({ log: () => {}, warn: () => {}, journal: loggedJournal([], closed)(), runBuild }, { get: (o, k) => { read.push(k); return o[k]; } });
-    const flowDeps = new Proxy({ log: () => {}, warn: () => {}, buildModelApp: run.cli.exports.buildModelApp, buildDeps: deps, readContent: () => null,
-      resolveLiveIdentity: async () => ({ orgId: 'org-1', envUrl: 'https://contoso.crm.dynamics.com', appUniqueName: 'contoso_hostprobe', appId: null }) },
+    const deps = { log: () => {}, warn: () => {}, journal: loggedJournal([], closed)(), runBuild };
+    const buildModelApp = (s, o, handed) => run.cli.exports.buildModelApp(s, o, new Proxy(handed, { get: (h, k) => { read.push(k); return h[k]; } }));
+    let lookups = 0;
+    const flowDeps = new Proxy({ log: () => {}, warn: () => {}, buildModelApp, buildDeps: deps, readContent: () => null,
+      resolveLiveIdentity: async () => (lookups += 1, { orgId: 'org-1', envUrl: 'https://contoso.crm.dynamics.com', appUniqueName: 'contoso_hostprobe', appId: null }) },
       { get: (o, k) => { flowRead.push(k); return o[k]; } });
     const opts = { apply: true, maxRetries: 0, retryDelayMs: 0, checkCollisions: false, env: 'https://contoso.crm.dynamics.com', appDir: folder.appDir, workspaceDir: folder.workspaceDir };
     const settled = await runChangedOnlyApply({ spec: JSON.parse(JSON.stringify(SPEC)), opts, deps: flowDeps }).then((r) => r, (e) => e);
     assert.strictEqual(status === 'halt' ? settled.message : settled.ok, status === 'halt' ? 'refused' : status === 'complete', `changed-only, ${what}`);
     assert.deepStrictEqual(closed.map((e) => e.status), [status], `changed-only, ${what}: the journal closed as it did`);
-    const built = flowRead.indexOf('buildModelApp');
-    assert.ok(built >= 0 && flowRead.indexOf('buildDeps') === built + 1, `changed-only, ${what}: the build is read, then its deps (${flowRead.join(', ')})`);
-    assert.strictEqual(flowRead.filter((k) => k === 'buildDeps').length, 1, `changed-only, ${what}: its deps are read once`);
+    assert.deepStrictEqual(['buildDeps', 'buildModelApp'].map((k) => flowRead.filter((r) => r === k).length), [1, 1], `changed-only, ${what}: the build and its deps are read once each (${flowRead.join(', ')})`);
+    assert.ok(flowRead.indexOf('buildDeps') < flowRead.indexOf('buildModelApp'), `changed-only, ${what}: the deps are read, then the build (${flowRead.join(', ')})`);
+    assert.strictEqual(lookups, 1, `changed-only, ${what}: the end's identity read never ran`);
     for (const hook of ['settle', 'settleHalt', 'before']) assert.ok(!read.includes(hook), `changed-only, ${what}: ${hook} is not read`);
     assert.ok(read.filter((k) => k === 'complete').length <= 1, `changed-only, ${what}: the end is looked for once, to see the build has none`);
   }
@@ -1132,7 +1109,7 @@ const bootstrappedHost = (base, fromRoot) => Object.freeze({ make: async (input)
   return base.make(input);
 } });
 
-test('on the engine route the live identity is the sign-in check\'s own WhoAmI answer, headers included, and the provisioned languages are the entry\'s bootstrap read, each made at most once and shared with the root: one WhoAmI request per build, as many as today\'s route for a plain apply and never more for a changed-only one', async () => {
+test('on the engine route the live identity is the sign-in check\'s own WhoAmI answer, headers included, and the provisioned languages are the entry\'s bootstrap read, each made at most once and shared with the root: one WhoAmI request per build, plain or changed-only', async () => {
   for (const [changedOnly, existing] of [[false, true], [true, true], [true, false]]) {
     const what = `${changedOnly ? 'a changed-only' : 'a plain'} apply of ${existing ? 'an existing' : 'a new'} app`;
     // Whether the app exists is what the live identity read finds (the first app query of either route); the collision discovery finds none,
@@ -1151,23 +1128,7 @@ test('on the engine route the live identity is the sign-in check\'s own WhoAmI a
     assert.deepStrictEqual(log.filter((l) => l === 'provisioned languages'), [], `${what}: no reader needed the provisioned languages, so none was read`);
     assert.strictEqual(await bodies[0].o.provisionedLanguages(), await fromRoot[1](), `${what}: the body's provisioned languages are the root's`);
     assert.deepStrictEqual(log.filter((l) => l === 'provisioned languages'), ['provisioned languages'], `${what}: the provisioned languages are read once, on first need`);
-    const engineSends = log.filter((l) => l === 'WhoAmI').length;
-
-    const todayLog = [];
-    const todaySeen = [];
-    const folder = folderFor(SPEC);
-    let identityRead = true;
-    const sdk = { initWorkspace: async () => {}, findArtifact: async () => null, queryRecords: async (entity) => { if (entity !== 'appmodule') return []; const first = identityRead; identityRead = false; return first && existing ? app : []; } };
-    const today = command(folder, { modules: { ...signInOverRequest(todayLog, todaySeen), './lib/maker-sdk.js': { createNodeWorkspaceStorage: (dir) => ({ dir }), createMakerSdk: () => sdk } } });
-    const todayOut = await today.cli.exports.runBuildCommand(inputFor(folder, { changedOnly }));
-    assert.strictEqual(todayOut.ok, true, `${what}: ${JSON.stringify(todayLog)} ${JSON.stringify(todayOut.payload).slice(0, 600)}`);
-    assert.deepStrictEqual(todaySeen[0], ['identityOnSuccess', 'transport'], `${what}: today's sign-in check is handed what it was handed before, and nothing more`);
-    const todaySends = todayLog.filter((l) => l === 'WhoAmI').length;
-    assert.strictEqual(engineSends, 1, `${what}: the engine route sends the identity check once: ${JSON.stringify(log)}`);
-    // Today's changed-only flow reads the identity again (and once more at the end when the app was absent); the engine route answers those
-    // reads from the sign-in check's answer.
-    if (changedOnly) assert.ok(todaySends > engineSends, `${what}: today's route reads the live identity again (control): ${JSON.stringify(todayLog)}`);
-    else assert.strictEqual(engineSends, todaySends, `${what}: ${JSON.stringify(todayLog)}`);
+    assert.strictEqual(log.filter((l) => l === 'WhoAmI').length, 1, `${what}: the identity check is sent once, and the changed-only flow's identity reads are answered from it: ${JSON.stringify(log)}`);
   }
 });
 
@@ -1205,7 +1166,7 @@ const languageReaders = (spec, tile) => async (o) => {
   return { ok: true, dryRun: false, created: {} };
 };
 
-test('the provisioned languages are read only when a reader needs them, once per build on the engine route: never more reads than the seam makes for the same spec, and as many where it reads once', async () => {
+test('the provisioned languages are read only when a reader needs them, once per build on the engine route', async () => {
   const labelled = { ...SPEC, entities: [{ ...SPEC.entities[0], displayName: { 1033: 'Order', 3082: 'Pedido' }, pluralName: { 1033: 'Orders', 3082: 'Pedidos' } }] };
   const cases = [
     ['no localized label and no new tile', SPEC, {}],
@@ -1216,12 +1177,6 @@ test('the provisioned languages are read only when a reader needs them, once per
   ];
   const reads = (log) => log.filter((l) => l === 'provisioned languages').length;
   for (const [what, spec, { tile = false, languageCode }] of cases) {
-    const todayLog = [];
-    const folder = folderFor(spec);
-    const today = command(folder, { engine: (_held, o) => languageReaders(spec, tile)(o), modules: languagesOverRequest(todayLog) });
-    const todayOut = await today.cli.exports.runBuildCommand(inputFor(folder, { spec: JSON.parse(JSON.stringify(spec)), languageCode }));
-    assert.strictEqual(todayOut.ok, true, `${what}, today: ${JSON.stringify(todayOut.payload).slice(0, 400)}`);
-
     const log = [];
     const { host, server } = await realRootHost(log);
     try {
@@ -1232,10 +1187,8 @@ test('the provisioned languages are read only when a reader needs them, once per
       assert.strictEqual(out.ok, true, `${what}, engine: ${JSON.stringify(out.payload).slice(0, 400)}`);
     } finally { await server.close(); }
 
-    assert.strictEqual(reads(todayLog) > 0, Boolean(tile || languageCode || spec === labelled), `${what}: today's route reads only when a reader needs them (control)`);
-    assert.ok(reads(log) <= reads(todayLog), `${what}: the engine route reads ${reads(log)}, today's ${reads(todayLog)}`);
-    assert.ok(reads(log) <= 1, `${what}: once per build at most`);
-    if (reads(todayLog) === 1) assert.strictEqual(reads(log), 1, `${what}: as many as today's one`);
+    // Read only when a reader needs them (a localized label, a new tile, or an explicit language to check), and then once.
+    assert.strictEqual(reads(log), tile || languageCode || spec === labelled ? 1 : 0, what);
   }
 });
 

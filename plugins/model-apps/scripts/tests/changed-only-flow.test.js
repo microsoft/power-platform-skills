@@ -777,9 +777,10 @@ test('run: a build paused before its baseline write cannot bless it after anothe
     const gate = new Promise((res) => { release = res; });
     let calls = 0;
     const innerDeps = baseDeps(dir, {
-      buildModelApp: stubBuild([]),
+      // The build calls the Before it is handed at its end (the engine does, in its last lease), as stubBuild does not.
+      buildModelApp: async (s, o, d) => { await d.before(o.buildLease); return stubBuild([])(s, o, d); },
       readContent: readFor('v1'),
-      // The second lookup is the one a fresh build makes after its build, just before its baseline CAS.
+      // The second lookup is the one a fresh build makes at its build's end, just before its baseline CAS.
       resolveLiveIdentity: async () => { calls += 1; if (calls === 2) { signalPaused(); await gate; } return FRESH; },
     });
     let inner = null;
@@ -823,8 +824,8 @@ test('run: a build that fails or throws still distrusts a baseline another build
   }
 });
 
-// A writer can also land after the build returns but before the baseline write: a fresh-app build looks its identity up
-// again in between. Its refused CAS distrusts what that writer left, too.
+// A writer can also land late in the build, while a fresh-app build looks its identity up again at the build's end (the
+// Before the build calls in its last lease). The run's refused CAS distrusts what that writer left, too.
 test('run: a baseline blessed between a build and its own baseline write is distrusted', async () => {
   const FRESH = { ...LIVE, appId: null, appIdKnown: true };
   const dir = ws();
@@ -832,7 +833,7 @@ test('run: a baseline blessed between a build and its own baseline write is dist
     let calls = 0;
     // The other writer runs with this build's lease (see 'run: overlapping no-identity builds do not both pass'), which the build hands its builds.
     let held;
-    const build = async (s, o, d) => { held = o.buildLease; return stubBuild([])(s, o, d); };
+    const build = async (s, o, d) => { held = o.buildLease; await d.before(held); return stubBuild([])(s, o, d); };
     const resolve = async () => {
       calls += 1;
       if (calls === 2) {

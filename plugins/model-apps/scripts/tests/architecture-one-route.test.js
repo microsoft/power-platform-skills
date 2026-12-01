@@ -7,7 +7,6 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { tokenize } = require('./helpers/architecture.js');
 const fold = require('./helpers/fold-switch.js');
 const { measureOneRoute, readOneRoute, compareOneRoute, GONE, NO_OWN_CONSTRUCTION } = require('./helpers/one-route.js');
 
@@ -91,7 +90,9 @@ test('the scanner counts names in code (not in comments or strings), constructio
 test('a planted regression fails the list: a new name, a higher count, an unlisted script, a reader turned writer, a lost write site', () => {
   const baseline = readOneRoute();
   const measured = measureOneRoute();
-  const plant = (change) => { const m = structuredClone(measured); const b = structuredClone(baseline); change(m, b); return compareOneRoute(m, b); };
+  // Strict: while the fold is relaxed a new key passes when keys of the same name went down by as much, and the SDK constructions
+  // that moved into the host's one factory freed enough `createMakerSdk` count to carry a planted one, hiding the regression.
+  const plant = (change) => { const m = structuredClone(measured); const b = structuredClone(baseline); change(m, b); return compareOneRoute(m, b, undefined, { relaxed: false }); };
   const [writer] = Object.keys(baseline.transportOnly).filter((rel) => baseline.transportOnly[rel].mode === 'W');
   const [reader] = Object.keys(baseline.transportOnly).filter((rel) => baseline.transportOnly[rel].mode === 'R');
   const cases = [
@@ -137,36 +138,20 @@ test('the download entry makes no SDK of its own and exports no handed-SDK read:
 });
 
 // The product has one build route. No product module names the old build host, its installer, a selector between two hosts or the
-// build body's route choice (every old-route name is now removed for good, so the group is empty); the old host is not a product file
-// any more; the host choice module exports no selector; and the only host a product module imports is the engine's. The old host lives
-// on as test code (helpers/old-route-host.js), reached only by the tests listed in `seamUsers` through the one product injection point
-// counted in `testSeam` (build-model-app.js runBuildCommand hands a host that says it is the seam the entry's own edges).
-test('the product has one build route: no old host, no selector, no route choice, and the old host is a test seam', () => {
+// build body's route choice (every old-route name is now removed for good, so the group is empty); the old host is no file at all —
+// not a product module and not the test seam it lived on as — the host choice module exports no selector, and the only host a product
+// module imports is the engine's. Nothing injects a seam into the build command (`testSeam`) and no test reaches one (`seamUsers`).
+test('the product has one build route: no old host, no selector, no route choice, and no test seam onto an old one', () => {
   const { groups } = measureOneRoute();
   assert.deepEqual(groups.oldRouteNames, {}, 'a product module names the old route again');
   assert.deepEqual(Object.keys(groups.hostImporters), ['scripts/host/engine-build-host.js <- scripts/build-model-app.js']);
   assert.equal(fs.existsSync(path.join(__dirname, '..', 'host', 'ambient-build-host.js')), false, 'the old build host is a product file again');
-  assert.ok(fs.existsSync(path.join(__dirname, 'helpers', 'old-route-host.js')), 'the old build host lives on as test code');
+  // By prefix, not by name: this file's own naming of the seam's files is what `seamUsers` counts.
+  assert.deepEqual(fs.readdirSync(path.join(__dirname, 'helpers')).filter((f) => f.startsWith('old-route-')), [], 'the old build route is back as test code');
   const select = require('../host/build-host-select.js');
   assert.equal(Object.hasOwn(select, 'selectBuildHost'), false, 'the host choice exports a selector between two routes again');
-  assert.deepEqual(Object.keys(groups.testSeam).sort(), Object.keys(readOneRoute().groups.testSeam).sort());
-  for (const key of Object.keys(groups.testSeam)) assert.match(key, /^scripts\/build-model-app\.js /, `${key}: the seam's injection point is in the build command alone`);
-  // Each file-wide opt-in onto the seam says why the file cannot run on the engine route yet. Read from the code's tokens, so a call
-  // named in a comment, a string or a pattern (as this file's own checks name it) is not taken for one.
-  const isText = (t) => !!t && (t.type === 'string' || t.type === 'template');
-  let opted = 0;
-  for (const rel of Object.keys(groups.seamUsers)) {
-    const tokens = tokenize(fs.readFileSync(path.join(__dirname, '..', '..', rel), 'utf8'));
-    let calls = 0;
-    let reasoned = 0;
-    tokens.forEach((t, k) => {
-      if (t.type !== 'name' || t.value !== 'useOldRouteSeam' || tokens[k + 1]?.type !== 'punct' || tokens[k + 1].value !== '(') return;
-      calls += 1;
-      const why = tokens[k + 2];
-      if (isText(why) && String(why.value).length >= 12 && tokens[k + 3]?.type === 'punct' && tokens[k + 3].value === ')') reasoned += 1;
-    });
-    assert.equal(reasoned, calls, `${rel}: a useOldRouteSeam call names no reason`);
-    opted += calls;
-  }
-  assert.ok(opted > 0, 'no useOldRouteSeam call was read: the check above would pass on nothing');
+  assert.deepEqual(groups.testSeam, {}, 'the build command hands a seam its own edges again');
+  // The two left only name the seam: the scanner (helpers/one-route.js) lists its opt-ins and files to count them, and this file's
+  // fixture (shapedPlugin) plants them to show they are counted.
+  assert.deepEqual(Object.keys(groups.seamUsers).sort(), ['scripts/tests/architecture-one-route.test.js', 'scripts/tests/helpers/one-route.js'], 'a test reaches the old build route again');
 });

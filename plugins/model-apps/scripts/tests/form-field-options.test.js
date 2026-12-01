@@ -609,7 +609,7 @@ test('__explicitLayout reports what was COMPILED, not what was requested', () =>
 // over the same five keys. `name` is not one of them: in the map, the KEY names the field.
 
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
-const { buildModelApp } = require('../build-model-app.js');
+const { buildModelApp } = require('./helpers/build-host-for-test.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 const { runScript } = require('./helpers/run-with-fakes.js');
 

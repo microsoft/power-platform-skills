@@ -1196,7 +1196,7 @@ test('deploy: a NEW page whose makeStyles drops a Griffel shorthand HALTS before
 // "SQL Timeout Report" must not make this refusal read as one: it is raised before anything in the pages phase is written, so a run again can only repeat it — three more times, after every
 // earlier phase, with a log that blames the service. The words alone DO read as transient (the control), so it is the marker that is tested; the receipt halt carries the same one.
 test('deploy: the Griffel halt of a page whose name reads as a transient error is not retried by the build', async () => {
-  const { buildModelApp, isTransientHalt } = require('../build-model-app.js');
+  const { buildModelApp, isTransientHalt } = require('./helpers/build-host-for-test.js');
   const { appDir, spec } = onePageApp('SQL Timeout Report');
   try {
     fs.writeFileSync(path.join(appDir, 'p.tsx'), GRIFFEL_BAD, 'utf8');
@@ -1925,7 +1925,7 @@ const UNCERTAIN_CREATES = [
   { what: 'a create that arrives only after its answer was given up on, for a page named "SQL Timeouts"', name: 'SQL Timeouts', script: (f) => f.script('push', { lose: connectionError(0, 'Request failed: read ECONNRESET') }).script('fetch', new Error(TRY_AGAIN_LATER)), sends: 1, says: /the outcome of creating it is unknown/ },
 ];
 async function runUncertainBuild(scenario) {
-  const { buildModelApp } = require('../build-model-app.js');
+  const { buildModelApp } = require('./helpers/build-host-for-test.js');
   const { appDir, spec } = onePageApp(scenario.name);
   try {
     const backend = uncertainBackend(scenario.script);
@@ -1959,7 +1959,7 @@ for (const scenario of UNCERTAIN_CREATES) {
 // The marker is not a blanket: what the build rides out is still ridden out. A listing that fails BEFORE any create was sent — the snapshot the create is checked against — leaves nothing
 // to duplicate, so a transient failure there is retried, and the create is sent once, when it can be.
 test('deploy: a transient failure BEFORE the create was sent is still retried by the build, and the create is sent once', async () => {
-  const { buildModelApp } = require('../build-model-app.js');
+  const { buildModelApp } = require('./helpers/build-host-for-test.js');
   const { appDir, spec } = onePageApp('Overview');
   try {
     // The environment's page list — read before anything is created — fails once with "try again later": nothing has been sent, so there is nothing to duplicate.
@@ -1980,7 +1980,7 @@ test('deploy: a transient failure BEFORE the create was sent is still retried by
 
 // The one other place a create is left unrecorded: the page was made, and the receipt that lets a later build find it could not be written. The halt quotes the page's name too.
 test('deploy: a page that was created but whose local receipt cannot be saved halts, and the build does not retry it into a second page — whatever the page is called', async () => {
-  const { buildModelApp, isTransientHalt } = require('../build-model-app.js');
+  const { buildModelApp, isTransientHalt } = require('./helpers/build-host-for-test.js');
   const { recordPageCreation } = require('../lib/page-ownership-records.js');
   const { appDir, spec } = onePageApp('SQL Timeouts');
   try {
@@ -4190,7 +4190,7 @@ test('deploy: the halt for a token left in the resolved copy of a page called "S
 // Through the real retry loop: one run of the pages phase, never four, and a log that does not blame the service — for each way a page can be called that reads as a transient error (the control
 // is that the words alone do) and for a name that merely contains a status.
 test('deploy: the build runs once — not four times — for a halt that quotes a page called like a transient error', async () => {
-  const { buildModelApp, isTransientHalt } = require('../build-model-app.js');
+  const { buildModelApp, isTransientHalt } = require('./helpers/build-host-for-test.js');
   for (const name of [HALT_NAME, 'Please try again later', 'Concurrent Delete log', '503 Orders']) {
     const a = makeTwoPageApp({ malformed: true });
     a.spec.pages[0].name = name;
@@ -4219,7 +4219,7 @@ test('deploy: the build runs once — not four times — for a halt that quotes 
 
 // The marker is on the halts, not on the names: a failure that IS transient is run again for a page called "SQL Timeout Report" as for any other.
 test('deploy: a transient failure is still run again for a page called like one — and the create is sent once', async () => {
-  const { buildModelApp } = require('../build-model-app.js');
+  const { buildModelApp } = require('./helpers/build-host-for-test.js');
   const { appDir, spec } = onePageApp(HALT_NAME);
   try {
     const fake = new FakeSdk().script('list', new Error(TRY_AGAIN_LATER));
@@ -4239,7 +4239,7 @@ test('deploy: a transient failure is still run again for a page called like one 
 // A refused publish is the one halt that quotes the page's name AND the service's own words, and the words are what say whether a run again can help ("… try again later"). So it is judged by the
 // service's words alone: the same words that always made it a transient error still do, and the page's name no longer can.
 test('deploy: a refused publish is run again when the service says to try later — and not when only the page\'s name says so', async () => {
-  const { buildModelApp } = require('../build-model-app.js');
+  const { buildModelApp } = require('./helpers/build-host-for-test.js');
   const run = async (name, detail) => {
     const { appDir, spec } = makeTwoPageApp();
     spec.pages[0].name = name;
@@ -4322,7 +4322,7 @@ test('deploy: an unchanged rebuild records no prompt however often it runs — a
 // The build here is the real one, through its own retry loop, with the first publish of the app — after both pages are written, in the sitemap finalize — refused once with a 503. It answers what the
 // build returned, what it logged, and how many change sets the page service had received when the app's publish was refused.
 async function buildThroughTransientFailure(spec, appDir, server, genpage) {
-  const { buildModelApp } = require('../build-model-app.js');
+  const { buildModelApp } = require('./helpers/build-host-for-test.js');
   const { sdk } = mockSdk();
   const publishArtifact = sdk.publishArtifact;
   let refusedAt = null;
@@ -4400,7 +4400,7 @@ test('deploy: the automatic re-run publishes the page another writer published o
 // halt-retry-policy.test.js holds every halt the build can raise against a table; the halts of the pages phase are held here, beside the page doubles.
 const LABEL_503 = 'SQL Timeout 503 try again later';
 async function driveBuild(spec, appDir, { genpage, engine = runBuild, runOpts = {}, sdk: given, opts = {}, deps = {} } = {}) {
-  const { buildModelApp } = require('../build-model-app.js');
+  const { buildModelApp } = require('./helpers/build-host-for-test.js');
   const sdk = given || mockSdk().sdk;
   let attempts = 0;
   const lines = [];

@@ -11,7 +11,7 @@
 //     on the wire;
 //   - the sign-in check sends its WhoAmI through the engine bootstrap's request, answered by the same organisation (as
 //     lib/dataverse-auth.js preflightAuth does over the command's own transport); the provisioned languages are [1033].
-// What the old route seam would make (its SDK, its HTTP client) stays the build-command harness's double, which notes or throws.
+// What the command would make itself (its SDK, its HTTP client) stays the build-command harness's double, which notes or throws.
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert');
@@ -90,7 +90,7 @@ function engineEntryOver(t, { org = makeOrg(), answer = null } = {}) {
     const printed = { ok: null, payload: null };
     const emitResult = (ok, payload) => { printed.ok = ok; printed.payload = payload; throw Object.assign(new Error(`process.exit(${ok ? 0 : 1})`), { exitCode: ok ? 0 : 1 }); };
     // No host is named here: the selection is made from the invocation alone, as a maker's run has it (an apply takes the engine host).
-    const run = command(folder, { ...commandOptions, oldRouteSeam: false, modules: { './lib/sdk-build.js': realSdkBuild, './lib/dataverse-auth.js': { ...authModule, emitResult }, './host/engine-build-host.js': fixture.exports, ...modules } });
+    const run = command(folder, { ...commandOptions, modules: { './lib/sdk-build.js': realSdkBuild, './lib/dataverse-auth.js': { ...authModule, emitResult }, './host/engine-build-host.js': fixture.exports, ...modules } });
     return { run: Object.assign(run, { printed }), fixture };
   };
   return {
@@ -223,8 +223,7 @@ function todayInventory(t, orgOf, send) {
   return { './list-connections.js': reader.exports };
 }
 // `requires` replaces modules of the command as the engine run's `modules` do (a test's build body, say). The captured command
-// (helpers/build-command-capture.js) runs on the old route seam when the test file opted into it (helpers/old-route-seam.js), else on
-// the product's own selection.
+// (helpers/build-command-capture.js) runs on the product's own selection.
 async function todayRun(spec, { folder, orgOf, answer, argv = RESUME_ARGV, t, requires = {} }) {
   const sent = [];
   const send = async (req) => {
