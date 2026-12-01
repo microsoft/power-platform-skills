@@ -88,14 +88,7 @@ async function main() {
   // The writes' own errors are marked, so a refused write (a link at the document's folder or name) is printed and exits 1 from here as it
   // always was, even when main() is called in-process; anything else still rejects main().
   const writeErrors = new WeakSet();
-  const marking = (write) => (...args) => {
-    try {
-      return write(...args);
-    } catch (err) {
-      if (err !== null && typeof err === 'object') writeErrors.add(err);
-      throw err;
-    }
-  };
+  const marking = (write) => (...args) => { try { return write(...args); } catch (err) { if (err !== null && typeof err === 'object') writeErrors.add(err); throw err; } };
   const files = createNodeStateFiles();
   const engine = createNodeEngine({ env: process.env, environment: { readAppAccess: discoverAppAccess }, files: { ...files, safeDir: marking(files.safeDir), writeSafe: marking(files.writeSafe) } });
   const envelope = await engine.run({ op: 'spec.writeDoc', input });

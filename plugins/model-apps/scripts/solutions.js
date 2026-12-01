@@ -32,10 +32,8 @@ async function inspectFromFlags(flags, httpClient) {
   const env = requireDataverseOrigin(flags.env);
   const client = httpClient || createAzHttpClient(env, nodeTransport(env));
   return withThrowawaySdk({ env, httpClient: client, prefix: 'solution-inspect-' }, async (make) => {
-    // A solution that is not a string has always been answered as a missing one (SOLUTION_INSPECT_INPUT_INVALID), not refused as input.
-    // Each flag is read once, in the order it always was: a caller's bag can be backed by getters.
-    const solution = flags.solution;
-    const input = { ...(typeof solution === 'string' ? { solution } : {}), includeArtifacts: flags['include-artifacts'] === true };
+    // A non-string solution has always been answered as a missing one (SOLUTION_INSPECT_INPUT_INVALID); each flag is read once, in order.
+    const input = ((solution) => ({ ...(typeof solution === 'string' ? { solution } : {}), includeArtifacts: flags['include-artifacts'] === true }))(flags.solution);
     return runReadOperation('solution.inspect', input, { capabilities: ['environment'], environment: { sdkHttpClient: () => client, makeSdk: (readOnly) => make({ httpClient: readOnly, readConcurrency: INVENTORY_READ_CONCURRENCY }) } });
   });
 }
