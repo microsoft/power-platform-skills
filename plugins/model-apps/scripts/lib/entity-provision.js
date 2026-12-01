@@ -57,7 +57,7 @@ const { mapLimit } = require('../../engine/support/map-limit.js');
 const { resolveLanguageCode } = require('../../engine/features/tables/language-code.js');
 const { isVisualizationUnsupported } = require('../../engine/features/charts/visualization-support.js');
 const { statusReasonTargets } = require('../../engine/features/tables/status-reason-targets.js');
-const { pushFailed, requireSuccessfulPush, reportPartialPush, RESET_WORKSPACE } = require('./push-outcome.js');
+const { pushFailed, requireSuccessfulPush, reportPartialPush, RESET_WORKSPACE } = require('../../engine/managed/push-outcome.js');
 const { readStatusOptions, alternateKeyMatches, alternateKeyOverColumns, sameKeyColumnSet } = require('../../engine/features/tables/schema-metadata.js');
 // Choice options may be written `{ value, label }` as well as a plain or localized label; one normalizer turns every form into what
 // the SDK takes, and keeps the positional `100000000 + index` numbering for the forms that do not state a value.
@@ -1578,7 +1578,7 @@ function makeRunner({ emit, total, throttle }) {
       }
       // A build with commandStates marks an error thrown at a table publication with the checked words the halt says of it
       // (command-state-contract.js withCheckedDisplay); any other error, and every error without commandStates, is said by its own.
-      const shown = require('./command-state-contract.js').checkedDisplay(err);
+      const shown = require('../../engine/contract/command-state-contract.js').checkedDisplay(err);
       emit(outcome({ phase, status: 'error', label, n: myN, total, detail: shown.text }));
       throw new BuildHalt(`${phase} failed: ${shown.text}${operatorRemedy(err)}`, { phase, code: shown.code, recoverable, cause: err, retry: retryPolicyFor(err) });
     }

@@ -24,7 +24,7 @@
 const { odataLit } = require('../../engine/contract/odata.js');
 const { serviceCodeOf } = require('../../engine/transport/retry-policy.js');
 // pushFailed is the one rule for a push that failed by value.
-const { pushFailed } = require('./push-outcome.js');
+const { pushFailed } = require('../../engine/managed/push-outcome.js');
 // The teardown's kept-profile notes are the engine's (engine/contract/field-security-notes.js): the command line and the engine's
 // teardown preview name the same profiles in the same words.
 const { fieldSecurityTeardownNotes } = require('../../engine/contract/field-security-notes.js');

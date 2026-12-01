@@ -336,7 +336,7 @@ function describeSavedNotPublished(read, tables, { checked = false } = {}) {
     if (!names.length) return null;
     let reason = read.reason;
     if (checked) {
-      const { serviceAnswerText } = require('./command-state-contract.js');
+      const { serviceAnswerText } = require('../../engine/contract/command-state-contract.js');
       const { read: label, ...failure } = read.facts || { problem: 'unexpected' };
       const which = LAYERED.find((layer) => layer.label === label);
       reason = `${which ? `${which.label}: ` : ''}${serviceAnswerText(failure)}`;
