@@ -913,3 +913,57 @@ each('stable create: a push admitted while its create was live and still pending
     assert.equal(await w.push(V.A, 'Later'), 204, 'once the late push settled, the row is free again');
   }
 });
+
+// A view made over a SOLUTION-BOUND SDK's client (as the plain dashboard publish makes over `provision.dataverse`, which is the
+// solution-bound SDK when no provision SDK is handed in: build-writer/call-inputs.js) is ABOVE the SDK's entry, which copies a
+// request's options to add a header: the solution header on a write, `Consistency: Strong` on a metadata read, the batch's
+// boundary (engine/compat/sdk-v1-over-v2.js). Each copy keeps the request's scope, so the transport sees the run's facets and
+// the header; a copy that dropped it would send the request as ordinary traffic, and its gate would withhold or misjudge it.
+// Every SDK derived from one is the same: a child view, a view of `withoutSolution()`, and a `withTransport` view below it.
+const SDK_REALMS = {
+  node: () => ({ create: require('../lib/maker-sdk.js').createMakerSdk, storage: require('./helpers/bare-sdk.js').nodeMemoryStorage(), scope: require(RS) }),
+  bare: () => {
+    const { realm, sdk, memoryStorage } = require('./helpers/bare-sdk.js').bareSdkRealm();
+    return { create: sdk.createMakerSdk, storage: memoryStorage, scope: realm.require('engine/context/request-scope.js') };
+  },
+};
+for (const realm of Object.keys(SDK_REALMS)) {
+  test(`a solution-bound SDK keeps a request's scope through each copy of its options, for every SDK derived from it (${realm})`, async () => {
+    const R = SDK_REALMS[realm]();
+    const seen = [];
+    const at = { get: 1, delete: 1, post: 2, patch: 2, put: 2, postRaw: 2, patchRaw: 2 };
+    const httpClient = Object.fromEntries(Object.keys(at).map((m) => [m, async (url, ...rest) => {
+      const options = rest[at[m] - 1] || {};
+      const headers = options.headers || {};
+      seen.push([m, url.slice(API.length), plain(R.scope.scopeOf(options)), headers['MSCRM.SolutionUniqueName'] || headers.Consistency || headers['Content-Type'] || null]);
+      return { status: 204, headers: {}, body: undefined };
+    }]));
+    const sdk = R.create({ workspaceStorage: R.storage('/ws'), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient, solutionUniqueName: 'Contoso' });
+    const A = { permit: 'A' };
+    const view = R.scope.scopedClient(sdk.dataverse, A);
+    await view.post('/PublishXml', {});
+    await view.patch('/systemforms(1)', {});
+    await view.put('/systemforms(1)/name', {});
+    await view.patchRaw('/annotations(1)/documentbody', 'x');
+    await view.delete('/systemforms(1)');
+    await view.get('/EntityDefinitions');
+    await sdk.dataverse.getAbsolute(`${API}/EntityDefinitions`, R.scope.withRequestScope({}, A));
+    await sdk.dataverse.postBatch('--b--', 'b', R.scope.withRequestScope({}, A));
+    await R.scope.scopedClient(view, { receipt: 'B' }).post('/PublishXml', {});
+    await R.scope.scopedClient(sdk.dataverse.withoutSolution(), A).post('/PublishXml', {});
+    await sdk.withTransport((t) => R.scope.scopedClient(t, A)).dataverse.post('/PublishXml', {});
+    assert.deepEqual(seen, [
+      ['post', '/PublishXml', A, 'Contoso'],
+      ['patch', '/systemforms(1)', A, 'Contoso'],
+      ['put', '/systemforms(1)/name', A, 'Contoso'],
+      ['patchRaw', '/annotations(1)/documentbody', A, 'Contoso'],
+      ['delete', '/systemforms(1)', A, 'Contoso'],
+      ['get', '/EntityDefinitions', A, 'Strong'],
+      ['get', '/EntityDefinitions', A, 'Strong'],
+      ['postRaw', '/$batch', A, 'multipart/mixed;boundary=b'],
+      ['post', '/PublishXml', { permit: 'A', receipt: 'B' }, 'Contoso'],
+      ['post', '/PublishXml', A, null],
+      ['post', '/PublishXml', A, 'Contoso'],
+    ]);
+  });
+}
