@@ -168,6 +168,130 @@ promotionVector('a bad source env', flagsWith(() => ({ 'source-env': 'https://co
 promotionVector('no target env', flagsWith(() => ({ 'target-env': undefined })));
 promotionVector('a mixed-case env', flagsWith(() => ({ 'source-env': 'https://Contoso.CRM.dynamics.com' })));
 
+// Arguments of unusual types, for every export: a number, an object, an array, null, undefined, a frozen bag, and a bag whose values
+// are getters (how many times each is read is part of the answer, as a caller's getter can have effects).
+function counted(values) {
+  const reads = {};
+  const bag = {};
+  for (const [key, value] of Object.entries(values)) {
+    Object.defineProperty(bag, key, { enumerable: true, get() { reads[key] = (reads[key] || 0) + 1; return value; } });
+  }
+  return { bag, reads };
+}
+const withReads = (route, values, call) => async (load) => {
+  const { bag, reads } = counted(values);
+  const answer = await over(route, (l, client) => call(l, client, bag))(load);
+  return { ...answer, reads };
+};
+
+for (const [label, args] of [
+  ['terms a number', { terms: 42 }],
+  ['terms an object', { terms: { a: 1 } }],
+  ['terms an empty object', { terms: {} }],
+  ['terms true', { terms: true }],
+  ['terms null', { terms: null }],
+  ['terms a string, exact', { terms: 'account', exact: true }],
+  ['terms a number, exact', { terms: 42, exact: true }],
+  ['terms a string beyond the BMP', { terms: 'a\u{1F600}' }],
+  ['terms array-like', { terms: { length: 1, 0: 'account' } }],
+  ['terms array-like, exact', { terms: { length: 1, 0: 'account' }, exact: true }],
+  ['terms holding a number', { terms: [42] }],
+  ['terms holding null, exact', { terms: [null], exact: true }],
+  ['terms holding an array', { terms: [['account']] }],
+  ['args null', null],
+  ['args a number', 42],
+  ['args a string', 'account'],
+  ['args an array', ['account']],
+  ['exact null', { terms: ['account'], exact: null }],
+  ['exact an object', { terms: ['account'], exact: {} }],
+  ['type a number', { type: 42 }],
+  ['type an array', { type: ['custom'] }],
+  ['a frozen bag', Object.freeze({ terms: Object.freeze(['ACCOUNT', 'nope']), exact: true, type: 'all' })],
+]) vector(`readTables odd: ${label}`, over(tables, (load, client) => load('list-tables').readTables(ENV, args, client)));
+vector('readTables odd: a getter-backed bag, exact', withReads(tables, { terms: ['account', 'nope'], exact: true, type: 'standard' }, (load, client, bag) => load('list-tables').readTables(ENV, bag, client)));
+vector('readTables odd: a getter-backed bag', withReads(tables, { terms: ['a', 'T'], type: 'custom' }, (load, client, bag) => load('list-tables').readTables(ENV, bag, client)));
+vector('readTables odd: a getter-backed bag with a string', withReads(tables, { terms: 'ac', exact: false }, (load, client, bag) => load('list-tables').readTables(ENV, bag, client)));
+vector('searchTerms odd', async (load) => outcome(() => [undefined, {}, [], ['a,b'], { toString: () => 'x, y' }, true, Object.freeze(['c'])].map((s) => {
+  try { return load('list-tables').searchTerms(s); } catch (err) { return thrown(err); }
+})));
+
+for (const [label, env] of [['null', null], ['a number', 42], ['undefined', undefined], ['not a URL', 'contoso'], ['an object', {}]]) {
+  vector(`readLanguages odd env: ${label}`, over(languages, (load, client) => load('list-languages').readLanguages(env, client)));
+}
+
+for (const [label, flags] of [
+  ['flags null', null],
+  ['flags a number', 42],
+  ['flags an array', [ENV]],
+  ['solution an array', { env: ENV, solution: ['ContosoCore'] }],
+  ['solution an object', { env: ENV, solution: { name: 'ContosoCore' } }],
+  ['solution null', { env: ENV, solution: null }],
+  ['include-artifacts null', { env: ENV, solution: 'ContosoCore', 'include-artifacts': null }],
+  ['include-artifacts true', { env: ENV, solution: 'ContosoCore', 'include-artifacts': true }],
+  ['env a number', { env: 42, solution: 'ContosoCore' }],
+  ['a frozen bag', Object.freeze({ env: ENV, solution: 'ContosoCore' })],
+]) vector(`inspectFromFlags odd: ${label}`, over(solutions, (load, client) => load('solutions').inspectFromFlags(flags, client)));
+vector('inspectFromFlags odd: undefined flags', over(solutions, (load, client) => load('solutions').inspectFromFlags(undefined, client)));
+vector('inspectFromFlags odd: a getter-backed bag', withReads(solutions, { env: ENV, solution: 'ContosoCore', 'include-artifacts': true }, (load, client, bag) => load('solutions').inspectFromFlags(bag, client)));
+
+vector('list-custom-apis helpers odd', async (load) => outcome(() => {
+  const m = load('list-custom-apis');
+  const probe = (fn, inputs) => inputs.map((i) => { try { return { in: String(i.map((v) => typeof v)), out: fn(...i) ?? null }; } catch (err) { return { in: String(i.map((v) => typeof v)), ...thrown(err) }; } });
+  const odd = [[undefined], [{}], [[]], [1.5], [-1], ['x'], [true], [Object.freeze({})]];
+  return {
+    bindingTypeLabel: probe(m.bindingTypeLabel, odd),
+    mapParameterKind: probe(m.mapParameterKind, odd),
+    buildCustomApiFilter: probe(m.buildCustomApiFilter, [...odd, [null], ['account'], [[42]], [['']], [[null]], [Object.freeze(['Account'])]]),
+    parameterKindsFromRows: probe(m.parameterKindsFromRows, [...odd, [null], [[null]], [[{}]], [[{ uniquename: 'A', type: '5' }]], [Object.freeze([Object.freeze({ uniquename: 'B', type: 7 })])]]),
+    toCustomApiEntry: probe(m.toCustomApiEntry, [...odd, [null], [{ uniquename: 'contoso_C', CustomAPIRequestParameters: null, CustomAPIResponseProperties: {} }], [{ uniquename: 42, bindingtype: '1', isfunction: 'yes' }]]),
+  };
+}));
+
+vector('write-app-spec-doc designGaps odd', async (load) => outcome(() => [
+  [undefined], [42], ['spec'], [Object.freeze({ schemaVersion: 2, tables: Object.freeze([]) })], [{}, null], [{}, 42], [{ tables: null }], [{ tables: {} }], [{ personas: 'x' }], [{ tables: [null] }],
+].map((args) => { try { return load('write-app-spec-doc').designGaps(...args); } catch (err) { return thrown(err); } })));
+vector('write-app-spec-doc discoverAppAccess odd', async (load) => outcome(async () => {
+  const m = load('write-app-spec-doc');
+  const settle = async (call) => { try { return await call(); } catch (err) { return thrown(err); } };
+  return [
+    await settle(() => m.discoverAppAccess(ENV, undefined)),
+    await settle(() => m.discoverAppAccess(ENV, 42)),
+    await settle(() => m.discoverAppAccess(ENV, [])),
+    await settle(() => m.discoverAppAccess(null, {})),
+    await settle(() => m.discoverAppAccess(42, {})),
+    await settle(() => m.discoverAppAccess(undefined, {})),
+    await settle(() => m.discoverAppAccess(ENV, Object.freeze({}))),
+  ];
+}));
+
+promotionVector('odd: flags null', () => null);
+promotionVector('odd: flags a number', () => 42);
+promotionVector('odd: flags an array', () => [ENV]);
+promotionVector('odd: a frozen bag', (at) => Object.freeze(flagsWith(() => ({}))(at)));
+promotionVector('odd: a package number', flagsWith(() => ({ package: 42 })));
+promotionVector('odd: a package object', flagsWith(() => ({ package: {} })));
+promotionVector('odd: a package array', flagsWith((at) => ({ package: [at('solution.zip')] })));
+promotionVector('odd: settings a number', flagsWith(() => ({ settings: 42 })));
+promotionVector('odd: requirements null', flagsWith(() => ({ requirements: null })));
+promotionVector('odd: mode null', flagsWith(() => ({ mode: null })));
+promotionVector('odd: mode a number', flagsWith(() => ({ mode: 42 })));
+promotionVector('odd: app an object', flagsWith(() => ({ app: {} })));
+promotionVector('odd: app an array', flagsWith(() => ({ app: ['contoso_support'] })));
+promotionVector('odd: source env a number', flagsWith(() => ({ 'source-env': 42 })));
+promotionVector('odd: switches null', flagsWith(() => ({ 'publish-app': null, 'acknowledge-non-atomic-import': {} })));
+vector('planFromFlags odd: a getter-backed bag', async (load) => {
+  const { makeTempDir } = require('./temp-dirs.js');
+  const { solutionZip } = require('./reads-pin-cases.js');
+  const path = require('node:path');
+  const dir = makeTempDir('reads-export-promotion-');
+  fs.writeFileSync(path.join(dir, 'solution.zip'), solutionZip());
+  const { bag, reads } = counted({ 'source-env': ENV, 'target-env': TARGET, package: path.join(dir, 'solution.zip'), app: 'contoso_support', mode: 'managed', 'publish-app': true });
+  const source = org(() => undefined);
+  const target = org(() => undefined);
+  const result = await outcome(() => load('plan-app-promotion').planFromFlags(bag, { source: source.client, target: target.client }));
+  return { ...result, requests: { source: source.requests, target: target.requests }, reads };
+});
+
 async function runVectors(load) {
   const out = {};
   for (const [name, run] of VECTORS) out[name] = await run(load);
