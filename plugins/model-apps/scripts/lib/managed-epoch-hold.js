@@ -18,7 +18,7 @@ const HELD = new Set();
 
 // The owner continuity witness of the invocation that claimed an attempt. Held per store handle (by its `ctx`, fresh for
 // each openManagedBindings), but owned by a KEY: a fresh private object the claiming invocation mints and passes with its own
-// writes (scripts/host/build-managed-lifecycle.js), never stored. Why not the handle alone: two invocations of one group share
+// writes (engine/build/managed-lifecycle.js), never stored. Why not the handle alone: two invocations of one group share
 // the build's latched handle, so a second one's write for the same attempt would read as the first's own. For each attempt
 // claimed with a key and a real epoch: { key, at: the revision its own last write left }. A write keeps it only when it is
 // made with that key, for the attempt (spends for it), and directly follows it under the lease; every other write —
@@ -45,7 +45,7 @@ function carry(ctx, before, spenders, revision, key) {
 const witnessedAt = (ctx, token, key, revision) => { const w = (WITNESS.get(ctx) || new Map()).get(token); return !!w && w.key === key && w.at === revision; };
 
 // The claim a keyed workflow effect mark carries (managed-bindings.js markEffectDispatching): `{ token, epoch }` of the window
-// the claiming invocation sends in, handed by the lifecycle's sealed ingress (scripts/host/build-managed-lifecycle.js), never
+// the claiming invocation sends in, handed by the lifecycle's sealed ingress (engine/build/managed-lifecycle.js), never
 // read from the family, the effect or the file. Why the mark needs it: the invocation's own checks (its state-pending note,
 // the facet's lifetime) are reads made before the mark, and a rival can claim the attempt between such a read and the mark;
 // a mark written then would hold a stale dispatch token another invocation can neither send nor settle. So the mark's own

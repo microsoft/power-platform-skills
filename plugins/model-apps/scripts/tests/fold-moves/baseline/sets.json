@@ -977,16 +977,6 @@
       "fs",
       "os"
     ],
-    "scripts/lib/app-pin-recovery.js": [
-      "async_hooks",
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os",
-      "vm",
-      "zlib"
-    ],
     "scripts/lib/app-source-path.js": [
       "fs"
     ],
@@ -1009,24 +999,16 @@
       "os"
     ],
     "scripts/lib/build-writer/app-header.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
-      "https",
-      "os",
-      "vm",
-      "zlib"
+      "https"
     ],
     "scripts/lib/build-writer/app-shell.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
-      "https",
-      "os",
-      "vm",
-      "zlib"
+      "https"
     ],
     "scripts/lib/build-writer/binding-groups.js": [
       "child_process",

@@ -1,0 +1,4498 @@
+{
+ "answers": [
+  {
+   "name": "today: post https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: post https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: post https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: post https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: post https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid#x",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: post https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid#x",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: post https://contoso.crm.dynamics.com/api/data/v9.0/SavedQueries",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: post https://contoso.crm.dynamics.com/api/data/v9.0/SavedQueries",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: post https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries/",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: post https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries/",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: post https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries(a1d1e2a3-0000-4000-8000-000000000001)",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: post https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries(a1d1e2a3-0000-4000-8000-000000000001)",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: post https://contoso.crm.dynamics.com/api/data/v9.0/$batch",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: post https://contoso.crm.dynamics.com/api/data/v9.0/$batch",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: post https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: post https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: post https://fabrikam.crm.dynamics.com/api/data/v9.0/savedqueries",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: post https://fabrikam.crm.dynamics.com/api/data/v9.0/savedqueries",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: post https://user@contoso.crm.dynamics.com/api/data/v9.0/savedqueries",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: post https://user@contoso.crm.dynamics.com/api/data/v9.0/savedqueries",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: post https://contoso.crm.dynamics.com:443/api/data/v9.0/savedqueries",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: post https://contoso.crm.dynamics.com:443/api/data/v9.0/savedqueries",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: post https://CONTOSO.crm.dynamics.com/api/data/v9.0/savedqueries",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: post https://CONTOSO.crm.dynamics.com/api/data/v9.0/savedqueries",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: post https://contoso.crm.dynamics.com/api/data/v9.0/x/../savedqueries",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: post https://contoso.crm.dynamics.com/api/data/v9.0/x/../savedqueries",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: post https://contoso.crm.dynamics.com/api/data/v9.0/%73avedqueries",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: post https://contoso.crm.dynamics.com/api/data/v9.0/%73avedqueries",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: post /api/data/v9.0/savedqueries",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: post /api/data/v9.0/savedqueries",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: post savedqueries",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: post savedqueries",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: post http://[bad",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: post http://[bad",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: post ",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: post ",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: body 0",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: body 0",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: body 1",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: body 1",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: body 2",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: body 2",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: body 3",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: body 3",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: body 4",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: body 4",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: body 5",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: body 5",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: body 6",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: body 6",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: body 7",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "{A1D1E2A3-0000-4000-8000-000000000001}"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: body 7",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "{A1D1E2A3-0000-4000-8000-000000000001}"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: body 8",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: body 8",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: body 9",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: body 9",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: body 10",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: body 10",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: verb patch",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "patch",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: verb patch",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "patch",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: verb put",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "put",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: verb put",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "put",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: verb delete",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "delete",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: verb delete",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "delete",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: two writes, the push stops at the first",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: two writes, the push stops at the first",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: two writes, the push swallows the refusal",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ],
+    [
+     "refused",
+     "patch",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: two writes, the push swallows the refusal",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push wrote more than once while the create of a1d1e2a3-0000-4000-8000-000000000001 was worked out"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ],
+    [
+     "refused",
+     "patch",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: the push changes its body after the write",
+   "answer": {
+    "value": {
+     "name": "changed after the write",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: the push changes its body after the write",
+   "answer": {
+    "value": {
+     "name": "changed after the write",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: no write",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push sent no create"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ]
+   ]
+  },
+  {
+   "name": "opener: no write",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push sent no create"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ]
+   ]
+  },
+  {
+   "name": "today: the push fails before any write",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "push failed before writing"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ]
+   ]
+  },
+  {
+   "name": "opener: the push fails before any write",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "push failed before writing"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ]
+   ]
+  },
+  {
+   "name": "today: reads before the write",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "get",
+     "/EntityDefinitions(LogicalName='contoso_item')?$select=ObjectTypeCode",
+     "{\"headers\":{\"a\":1}}"
+    ],
+    [
+     "got",
+     "{\"status\":200}"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: reads before the write",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "get",
+     "/EntityDefinitions(LogicalName='contoso_item')?$select=ObjectTypeCode",
+     "{\"headers\":{\"a\":1}}"
+    ],
+    [
+     "got",
+     "{\"status\":200}"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: a row id that is no GUID",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "not-a-guid"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"not-a-guid\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "not-a-guid"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: a row id that is no GUID",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of not-a-guid"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"not-a-guid\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "not-a-guid"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: api root undefined",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: api root undefined",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: api root throw",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: api root throw",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: api root 7",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: api root 7",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: api root https://contoso.crm.dynamics.com/api/data/v9.2/",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: api root https://contoso.crm.dynamics.com/api/data/v9.2/",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: api root https://contoso.crm.dynamics.com/api/data/",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: api root https://contoso.crm.dynamics.com/api/data/",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: api root https://contoso.crm.dynamics.com/api/data/v9.0",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: api root https://contoso.crm.dynamics.com/api/data/v9.0",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: api root https://fabrikam.crm.dynamics.com/api/data/v9.0/",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: api root https://fabrikam.crm.dynamics.com/api/data/v9.0/",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: origin https://contoso.crm.dynamics.com/",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com/",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: origin https://contoso.crm.dynamics.com/",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: origin https://Contoso.crm.dynamics.com",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://Contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: origin https://Contoso.crm.dynamics.com",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: origin http://contoso.crm.dynamics.com",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "http://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: origin http://contoso.crm.dynamics.com",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: origin https://contoso.crm.dynamics.com.",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com.",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: origin https://contoso.crm.dynamics.com.",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: origin https://user@contoso.crm.dynamics.com",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://user@contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: origin https://user@contoso.crm.dynamics.com",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: origin not a url",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "not a url",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: origin not a url",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the push's first write was not one create of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "view",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Declared Items\"}"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "view",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: dashboard loaded whole",
+   "answer": {
+    "value": {
+     "formid": "a1d1e2a3-0000-4000-8000-000000000001",
+     "name": "Board"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "dashboard",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Board\"}"
+    ],
+    [
+     "updateElement",
+     "dashboard",
+     "a1d1e2a3-0000-4000-8000-000000000001",
+     "/formxml",
+     "\"<form/>\""
+    ],
+    [
+     "updateElement",
+     "dashboard",
+     "a1d1e2a3-0000-4000-8000-000000000001",
+     "/extra",
+     "{\"a\":1}"
+    ],
+    [
+     "getArtifact",
+     "dashboard",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "push",
+     "dashboard",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: dashboard loaded whole",
+   "answer": {
+    "value": {
+     "formid": "a1d1e2a3-0000-4000-8000-000000000001",
+     "name": "Board"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "dashboard",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Board\"}"
+    ],
+    [
+     "updateElement",
+     "dashboard",
+     "a1d1e2a3-0000-4000-8000-000000000001",
+     "/formxml",
+     "\"<form/>\""
+    ],
+    [
+     "updateElement",
+     "dashboard",
+     "a1d1e2a3-0000-4000-8000-000000000001",
+     "/extra",
+     "{\"a\":1}"
+    ],
+    [
+     "getArtifact",
+     "dashboard",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "dashboard",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: dashboard made at another id",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the SDK did not keep the id a1d1e2a3-0000-4000-8000-000000000001 of the draft"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "dashboard",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Board\"}"
+    ]
+   ]
+  },
+  {
+   "name": "opener: dashboard made at another id",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the SDK did not keep the id a1d1e2a3-0000-4000-8000-000000000001 of the draft"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "dashboard",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Board\"}"
+    ]
+   ]
+  },
+  {
+   "name": "today: dashboard read back differently",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the workspace copy of a1d1e2a3-0000-4000-8000-000000000001 is not the draft it was given"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "dashboard",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Board\"}"
+    ],
+    [
+     "updateElement",
+     "dashboard",
+     "a1d1e2a3-0000-4000-8000-000000000001",
+     "/formxml",
+     "\"<form/>\""
+    ],
+    [
+     "updateElement",
+     "dashboard",
+     "a1d1e2a3-0000-4000-8000-000000000001",
+     "/extra",
+     "{\"a\":1}"
+    ],
+    [
+     "getArtifact",
+     "dashboard",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ]
+   ]
+  },
+  {
+   "name": "opener: dashboard read back differently",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the workspace copy of a1d1e2a3-0000-4000-8000-000000000001 is not the draft it was given"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "dashboard",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Board\"}"
+    ],
+    [
+     "updateElement",
+     "dashboard",
+     "a1d1e2a3-0000-4000-8000-000000000001",
+     "/formxml",
+     "\"<form/>\""
+    ],
+    [
+     "updateElement",
+     "dashboard",
+     "a1d1e2a3-0000-4000-8000-000000000001",
+     "/extra",
+     "{\"a\":1}"
+    ],
+    [
+     "getArtifact",
+     "dashboard",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ]
+   ]
+  },
+  {
+   "name": "today: dashboard default already equal",
+   "answer": {
+    "value": {
+     "formid": "a1d1e2a3-0000-4000-8000-000000000001",
+     "name": "Board"
+    }
+   },
+   "log": [
+    [
+     "throwaway",
+     "https://contoso.crm.dynamics.com",
+     "create-body-",
+     "object"
+    ],
+    [
+     "make",
+     "{\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "dashboard",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Board\"}"
+    ],
+    [
+     "updateElement",
+     "dashboard",
+     "a1d1e2a3-0000-4000-8000-000000000001",
+     "/extra",
+     "{\"a\":1}"
+    ],
+    [
+     "getArtifact",
+     "dashboard",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "push",
+     "dashboard",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "opener: dashboard default already equal",
+   "answer": {
+    "value": {
+     "formid": "a1d1e2a3-0000-4000-8000-000000000001",
+     "name": "Board"
+    }
+   },
+   "log": [
+    [
+     "make"
+    ],
+    [
+     "init"
+    ],
+    [
+     "createArtifact",
+     "dashboard",
+     "{\"id\":\"a1d1e2a3-0000-4000-8000-000000000001\",\"name\":\"Board\"}"
+    ],
+    [
+     "updateElement",
+     "dashboard",
+     "a1d1e2a3-0000-4000-8000-000000000001",
+     "/extra",
+     "{\"a\":1}"
+    ],
+    [
+     "getArtifact",
+     "dashboard",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "apiUrl",
+     ""
+    ],
+    [
+     "push",
+     "dashboard",
+     "a1d1e2a3-0000-4000-8000-000000000001"
+    ],
+    [
+     "refused",
+     "post",
+     "not sent: the create body is only being worked out"
+    ]
+   ]
+  },
+  {
+   "name": "today: no connection",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the SDK exposes no connection to serialise the create with"
+    }
+   },
+   "log": []
+  },
+  {
+   "name": "today: no SDK",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the SDK exposes no connection to serialise the create with"
+    }
+   },
+   "log": []
+  },
+  {
+   "name": "opener: kind form",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "no create of a form is worked out here"
+    }
+   },
+   "log": []
+  },
+  {
+   "name": "opener: kind constructor",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "no create of a constructor is worked out here"
+    }
+   },
+   "log": []
+  },
+  {
+   "name": "opener: kind __proto__",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "no create of a __proto__ is worked out here"
+    }
+   },
+   "log": []
+  },
+  {
+   "name": "opener: bad opener 0",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the opener supplies no workspace to work the create out in"
+    }
+   },
+   "log": []
+  },
+  {
+   "name": "opener: bad opener 1",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the opener supplies no workspace to work the create out in"
+    }
+   },
+   "log": []
+  },
+  {
+   "name": "opener: bad opener 2",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the opener supplies no workspace to work the create out in"
+    }
+   },
+   "log": []
+  },
+  {
+   "name": "opener: bad opener 3",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the opener supplies no workspace to work the create out in"
+    }
+   },
+   "log": []
+  },
+  {
+   "name": "dry: answer 0",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "dry",
+     "[\"view\",\"a1d1e2a3-0000-4000-8000-000000000001\",{\"a\":1}]"
+    ]
+   ]
+  },
+  {
+   "name": "dry: answer 1",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the dry create answered no create body of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "dry",
+     "[\"view\",\"a1d1e2a3-0000-4000-8000-000000000001\",{\"a\":1}]"
+    ]
+   ]
+  },
+  {
+   "name": "dry: answer 2",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the dry create answered no create body of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "dry",
+     "[\"view\",\"a1d1e2a3-0000-4000-8000-000000000001\",{\"a\":1}]"
+    ]
+   ]
+  },
+  {
+   "name": "dry: answer 3",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the dry create answered no create body of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "dry",
+     "[\"view\",\"a1d1e2a3-0000-4000-8000-000000000001\",{\"a\":1}]"
+    ]
+   ]
+  },
+  {
+   "name": "dry: answer 4",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the dry create answered no create body of a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "dry",
+     "[\"view\",\"a1d1e2a3-0000-4000-8000-000000000001\",{\"a\":1}]"
+    ]
+   ]
+  },
+  {
+   "name": "dry: answer 5",
+   "answer": {
+    "value": {
+     "name": "Declared Items",
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "dry",
+     "[\"view\",\"a1d1e2a3-0000-4000-8000-000000000001\",{\"a\":1}]"
+    ]
+   ]
+  },
+  {
+   "name": "dry: answer 6",
+   "answer": {
+    "value": {
+     "savedqueryid": "a1d1e2a3-0000-4000-8000-000000000001"
+    }
+   },
+   "log": [
+    [
+     "dry",
+     "[\"view\",\"a1d1e2a3-0000-4000-8000-000000000001\",{\"a\":1}]"
+    ]
+   ]
+  },
+  {
+   "name": "dry: not a function",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the dry create handed is not a function"
+    }
+   },
+   "log": []
+  },
+  {
+   "name": "dry: a null fifth argument",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the dry create handed is not a function"
+    }
+   },
+   "log": []
+  },
+  {
+   "name": "dry: rejects",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "dry failed"
+    }
+   },
+   "log": []
+  },
+  {
+   "name": "dry: a row id that is no GUID",
+   "answer": {
+    "error": {
+     "name": "Error",
+     "message": "the dry create answered no create body of x"
+    }
+   },
+   "log": []
+  }
+ ]
+}

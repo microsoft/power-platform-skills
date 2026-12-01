@@ -10,8 +10,8 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 | Layer | Where | Modules | Lines |
 |---|---|---:|---:|
 | Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 49 | ~15,600 |
-| Library | `scripts/lib/**` | 220 | ~70,600 |
-| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 430 | ~92,100 |
+| Library | `scripts/lib/**` | 220 | ~70,400 |
+| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 434 | ~92,900 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
 | Vendored bundles (not authored here) | `scripts/vendor/` | 4 | n/a |
 
@@ -25,7 +25,7 @@ orchestration still lives in entry scripts rather than in the library.
 | App Spec contract: validate, lint, shape, input checks | 4 | ~330 |
 | Intent compile and pure layout rules | 5 | ~410 |
 | Build orchestration and data model | 11 | ~4,000 |
-| Declared and managed reconcile, stable creates | 40 | ~26,400 |
+| Declared and managed reconcile, stable creates | 40 | ~26,200 |
 | Verify, download, teardown and read-only operations | 6 | ~7,600 |
 | Transport: HTTP, retry, throttling, auth, compiler | 12 | ~1,500 |
 | Local state: workspace records, leases, file safety | 24 | ~4,800 |
@@ -44,7 +44,7 @@ classified.
 |---|---:|---:|---:|
 | `(root files: the facade)` | top | 13 | ~2,500 |
 | `engine/operations/` | 7 | 20 | ~2,100 |
-| `engine/build/` | 6 | 12 | ~1,700 |
+| `engine/build/` | 6 | 13 | ~2,200 |
 | `engine/read/` | 6 | 20 | ~4,900 |
 | `engine/teardown/` | 6 | 10 | ~1,800 |
 | `engine/verify/` | 6 | 1 | ~300 |
@@ -61,7 +61,7 @@ classified.
 | `engine/features/solution/` | 5 | 2 | ~200 |
 | `engine/features/tables/` | 5 | 16 | ~6,800 |
 | `engine/features/views/` | 5 | 6 | ~850 |
-| `engine/managed/` | 4 | 19 | ~4,300 |
+| `engine/managed/` | 4 | 21 | ~4,500 |
 | `engine/gates/` | 3 | 36 | ~8,200 |
 | `engine/state/` | 3 | 14 | ~2,500 |
 | `engine/transport/` | 2 | 30 | ~6,700 |
@@ -69,7 +69,7 @@ classified.
 | `engine/codec/` | 0 | 5 | ~1,500 |
 | `engine/contract/` | 0 | 71 | ~15,100 |
 | `engine/ports/` | 0 | 25 | ~4,300 |
-| `engine/support/` | 0 | 39 | ~3,800 |
+| `engine/support/` | 0 | 40 | ~3,800 |
 | `engine/compat/` | side | 3 | ~1,400 |
 | `engine/pages/` | side | 2 | ~70 |
 | `engine/profiles/` | side | 1 | ~20 |
@@ -89,12 +89,12 @@ can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeS
 - Modules that require the SDK directly: 2
   - `scripts/host/node-command-run.js`
   - `scripts/lib/sdk-bundle.js`
-- Modules whose require closure reaches the SDK: 68 of 771
+- Modules whose require closure reaches the SDK: 68 of 774
 
 ## Coupling at a glance
 
 - Require cycles: 4 strongly connected group(s), 17 modules, 22 requires inside them.
-- Modules whose require closure reaches no hard I/O built-in: 510 of 771.
+- Modules whose require closure reaches no hard I/O built-in: 513 of 774.
 
 [guardrails.md](guardrails.md) explains how these numbers are measured and kept from growing.
 

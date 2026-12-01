@@ -1,0 +1,22 @@
+{
+  "moves": [
+    [
+      "scripts/lib/managed/managed-restore-report.js",
+      "engine/managed/managed-restore-report.js"
+    ],
+    [
+      "scripts/lib/managed/create-request-body.js",
+      "engine/managed/create-request-body.js"
+    ]
+  ],
+  "splits": {
+    "scripts/lib/managed-restore-report.js": [
+      "engine/managed/managed-restore-report.js",
+      "scripts/lib/managed-restore-report.js"
+    ],
+    "scripts/lib/create-request-body.js": [
+      "engine/managed/create-request-body.js",
+      "scripts/lib/create-request-body.js"
+    ]
+  }
+}

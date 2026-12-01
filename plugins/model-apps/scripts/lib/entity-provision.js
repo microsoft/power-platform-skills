@@ -15,13 +15,20 @@ const engine = require('../../engine/features/tables/entity-provision.js');
 const realSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // What the module did with its arguments before the split, kept for every caller of this file:
-//   - the object handed on inherits the caller's own (a spread would drop what the caller's object inherits), with the bound ports on it;
+//   - the object handed on inherits the caller's own (a spread would drop what the caller's object inherits), with the bound ports and the
+//     options this file read put on it as its own data properties: defined, not assigned, so a caller's options that are frozen, sealed,
+//     without a prototype or behind getters are never written to, and each option this file reads is read once and handed on as read;
 //   - a value that is not an object is read as an object with nothing in it;
 //   - no arguments at all fail with the TypeError of the module's own first read of them (the engine refuses them by name instead), and a
 //     sample data call with no dataModel with that of its read of the data model;
 //   - each function hands back the engine's own promise, with no async wrapper of its own, so a caller's microtasks run between a
 //     run's steps as they did; a wrong call is a rejected promise, as the module's async functions made it.
-const over = (args, own) => Object.assign(Object.create(args !== null && (typeof args === 'object' || typeof args === 'function') ? args : Object.prototype), own);
+const over = (args, own) => {
+  const view = Object.create(args !== null && (typeof args === 'object' || typeof args === 'function') ? args : Object.prototype);
+  for (const [name, value] of Object.entries(own)) Object.defineProperty(view, name, { value, writable: true, enumerable: true, configurable: true });
+  return view;
+};
+const orElse = (value, fallback) => (typeof value === 'function' ? value : fallback);
 const promised = (fn) => (args) => { try { return fn(args); } catch (err) { return Promise.reject(err); } };
 // The reads that failed first before the split, in the shape that gave each TypeError its words — e.g. a parameter destructured with a
 // default is "Cannot destructure property 'sdk' of '(intermediate value)(intermediate value)(intermediate value)' as it is null.".
@@ -33,34 +40,35 @@ const entitiesOf = (dataModel) => { const { entities } = dataModel; return entit
 // The waits, clock and jitter of the lag of a table just created, and of every read the phase waits between: the caller's, else Node's.
 const provisionDataModel = promised((args) => {
   if (args === null || args === undefined) return args.owedLengths;
-  return engine.provisionDataModel(over(args, {
-    now: typeof args.now === 'function' ? args.now : Date.now,
-    sleep: typeof args.sleep === 'function' ? args.sleep : realSleep,
-    random: typeof args.random === 'function' ? args.random : Math.random,
-  }));
+  const { now, sleep, random } = args;
+  return engine.provisionDataModel(over(args, { now: orElse(now, Date.now), sleep: orElse(sleep, realSleep), random: orElse(random, Math.random) }));
 });
 
 const settleOwedLengths = promised((options) => {
   if (options === null) settleParameter(options);
-  return engine.settleOwedLengths(over(options, { sleep: options !== undefined && typeof options.sleep === 'function' ? options.sleep : realSleep }));
+  const sleep = options === undefined ? undefined : options.sleep;
+  return engine.settleOwedLengths(over(options, { sleep: orElse(sleep, realSleep) }));
 });
 
 // The warning about sample rows with no idempotency key goes to the process's stderr, as download-model-app does.
 const provisionSampleData = promised((args) => {
   if (args === null || args === undefined) sampleParameter(args);
-  if (args.dataModel === null || args.dataModel === undefined) entitiesOf(args.dataModel);
-  return engine.provisionSampleData(over(args, { writeStderr: typeof args.writeStderr === 'function' ? args.writeStderr : (text) => process.stderr.write(text) }));
+  const { dataModel, writeStderr } = args;
+  if (dataModel === null || dataModel === undefined) entitiesOf(dataModel);
+  return engine.provisionSampleData(over(args, { dataModel, writeStderr: orElse(writeStderr, (text) => process.stderr.write(text)) }));
 });
 
 // Without a `languages` port, a read the caller does not inject is dataverse-auth's; with one, the engine reads through it (and refuses
 // one that lacks a read), exactly as before.
 const resolveAuthoringLanguage = promised((args) => {
   if (args === null || args === undefined) languageParameter(args);
-  if (args.languages !== undefined) return engine.resolveAuthoringLanguage(args);
-  const { envUrl } = args;
+  const { envUrl, languages, readOrg, provisionedLanguages } = args;
+  if (languages !== undefined) return engine.resolveAuthoringLanguage(over(args, { envUrl, languages, readOrg, provisionedLanguages }));
   return engine.resolveAuthoringLanguage(over(args, {
-    readOrg: args.readOrg || ((url) => readOrgLanguageCode(url)),
-    provisionedLanguages: args.provisionedLanguages || (() => readProvisionedLanguages(envUrl)),
+    envUrl,
+    languages,
+    readOrg: readOrg || ((url) => readOrgLanguageCode(url)),
+    provisionedLanguages: provisionedLanguages || (() => readProvisionedLanguages(envUrl)),
   }));
 });
 

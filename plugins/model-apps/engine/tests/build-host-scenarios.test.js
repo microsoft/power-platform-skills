@@ -30,7 +30,7 @@ test('the build host decides, informs and ends a run as the golden recorded (hos
 });
 
 test('the build modules moved into the engine load on the hosted realm without touching the host', () => {
-  const entries = Object.fromEntries(['create-port', 'dashboard-facet', 'dry-opener', 'lease-makers', 'root-bootstrap', 'root-settle', 'row-proof', 'js-scopes', 'host-select']
+  const entries = Object.fromEntries(['create-port', 'dashboard-facet', 'dry-opener', 'lease-makers', 'root-bootstrap', 'root-settle', 'row-proof', 'js-scopes', 'host-select', 'managed-lifecycle']
     .map((name) => [name, `build/${name}.js`]));
   const hosted = createHostedRealm({ entries });
   for (const name of Object.keys(entries)) {

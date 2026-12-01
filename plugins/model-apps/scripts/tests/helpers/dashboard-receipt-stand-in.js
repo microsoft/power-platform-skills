@@ -1,6 +1,6 @@
 'use strict';
 // The receipt the engine's managed lifecycle hands a fresh declared-dashboard apply as its second argument
-// (scripts/host/build-managed-lifecycle.js: `{ prepareDashboardReceipt }`), stood in for over today's binding store and send
+// (engine/build/managed-lifecycle.js: `{ prepareDashboardReceipt }`), stood in for over today's binding store and send
 // observer, for tests that run a declared dashboard's engine-route create through the real contract (runManagedFeature):
 //   prepareDashboardReceipt({ rootId, draftSha256, bodySha256 })  records the draft note on the attempt `arg` names and answers a
 //                           one-use runReceipt;

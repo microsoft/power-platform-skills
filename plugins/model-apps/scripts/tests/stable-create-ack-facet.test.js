@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
-// A stable view's or chart's apply on the engine route (scripts/host/build-managed-lifecycle.js), through the physical port: its
+// A stable view's or chart's apply on the engine route (engine/build/managed-lifecycle.js), through the physical port: its
 // runner's `sealApply` is opened once per invocation, when its plan writes and before its attempt is prepared, with a binder of its own; the runner binds its composite create port
 // to it and creates through the paired `run`. A create of a new root is handed `{acknowledgeFailedCreate}`, which notes the root
 // acknowledged only when that same apply's own paired run saw the port answer `created` at the claim's reserved root — whatever

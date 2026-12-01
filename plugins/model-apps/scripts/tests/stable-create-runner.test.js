@@ -1,7 +1,7 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
 // A declared view's or chart's managed settle on the engine route (creates-stable-build.js settle and recoverUndeclared, called by
 // the build's views and charts phases). A view or chart has no workspace scope of its own: it settles on the bound runner of the
-// lease's PROVISION base workspace (`bound.runners('provision')`, host/build-managed-lifecycle.js), so the attempt is observed
+// lease's PROVISION base workspace (`bound.runners('provision')`, engine/build/managed-lifecycle.js), so the attempt is observed
 // (marked with a send window), windowed, committed and ended on that base's private selection, never a dashboard scope's and
 // never the ambient contract's unobserved route. The family hands the runner no owner or send observer of its own. With no
 // runner handed (today's route) the settle is today's, with the build's own send observer.
