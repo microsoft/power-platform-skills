@@ -80,3 +80,16 @@ test('the memory composition\'s stores keep their records in its own files, and 
   assert.deepEqual(one.lines(), ['a line']);
   assert.equal(path.posix.isAbsolute(one.ports.leases.workspaceOf({ appDir: '/memory/app' })), true);
 });
+
+// The writer's parts moved into engine/build/writer run with no host at all: each loads in a bare V8 context (no Node built-in, no
+// `process`, no file outside engine/), so none of them reaches past the ports it is handed.
+test('every writer part in engine/build/writer loads in a bare V8 context', () => {
+  const { loadBare, ENGINE_ROOT } = require('../../engine/tests/helpers/bare-vm.js');
+  const fs = require('node:fs');
+  const parts = fs.readdirSync(path.join(ENGINE_ROOT, 'build', 'writer')).filter((name) => name.endsWith('.js')).sort();
+  for (const moved of ['ai-features.js', 'app-settings.js', 'common.js', 'halt-debts.js', 'page-commands.js', 'run-form-cells.js', 'run-form-fields.js', 'run-form-topology.js']) {
+    assert.ok(parts.includes(moved), `${moved} lives in engine/build/writer`);
+  }
+  const { exports } = loadBare(Object.fromEntries(parts.map((name) => [name, `build/writer/${name}`])));
+  for (const name of parts) assert.ok(Object.keys(exports[name]).length > 0, `${name} exports its functions`);
+});
