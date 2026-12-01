@@ -18,6 +18,10 @@
       "scripts/lib/data-fix-runner.js",
       "scripts/lib/data-fix-core.js",
       "scripts/host/node/ports/operations.js"
+    ],
+    "scripts/lib/translation-labels.js": [
+      "scripts/lib/translation-labels.js",
+      "scripts/lib/translation-labels-core.js"
     ]
   }
 }
