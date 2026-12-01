@@ -30,25 +30,32 @@ function createMemoryFiles(tree = {}) {
   });
 }
 
-/** `scratch` over a set of folder names; `exists` and `put` are for a test to look in it. */
+/**
+ * `scratch` over a set of paths (folders and files, '/'-joined); `exists` and `put` are for a test to look in it. Paths, not one name
+ * per folder, so that removing a folder is seen to take what is inside its sub-folders too.
+ */
 function createMemoryScratch() {
-  const folders = new Map();
+  const paths = new Set();
   let next = 0;
   const port = Object.freeze({
     make(prefix) {
       next += 1;
       const dir = `/scratch/${prefix}${next}`;
-      folders.set(dir, new Set());
+      paths.add(dir);
       return dir;
     },
     remove(dir) {
-      folders.delete(dir);
+      for (const p of [...paths]) if (p === dir || p.startsWith(`${dir}/`)) paths.delete(p);
     },
   });
   return {
     port,
-    exists: (dir) => folders.has(dir),
-    put: (dir, name) => folders.get(dir).add(name),
+    exists: (p) => paths.has(p),
+    put: (dir, relative) => {
+      if (!paths.has(dir)) throw Object.assign(new Error(`ENOENT: no such file or directory, open '${dir}/${relative}'`), { code: 'ENOENT' });
+      let at = dir;
+      for (const part of relative.split('/')) paths.add((at = `${at}/${part}`));
+    },
   };
 }
 

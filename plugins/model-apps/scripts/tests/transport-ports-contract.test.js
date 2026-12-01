@@ -43,8 +43,12 @@ const IMPLEMENTATIONS = {
     },
     scratch: () => ({
       port: createNodeScratch(),
-      exists: (dir) => fs.existsSync(dir),
-      put: (dir, name) => fs.writeFileSync(path.join(dir, name), '{}'),
+      exists: (at) => fs.existsSync(at),
+      put: (dir, relative) => {
+        const at = path.join(dir, ...relative.split('/'));
+        fs.mkdirSync(path.dirname(at), { recursive: true });
+        fs.writeFileSync(at, '{}');
+      },
     }),
   }),
   memory: () => ({
