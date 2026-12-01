@@ -38,7 +38,9 @@ const { UNREACHABLE_DEADLINE_MS } = require('./node/http.js');
 // Called through the modules at each call, not destructured, so a test watching a token read sees each one and when it came.
 const auth = require('../lib/dataverse-auth.js');
 const { createPowerAppsServiceClient, TOKEN_UNAVAILABLE } = require('../lib/power-apps-service-client.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+// Called through the module at each call, not destructured, for the same reason as `auth` above: a watched barrier factory sees each
+// root's barrier, whichever test first loaded this file.
+const publicationBarrier = require('../lib/publication-barrier.js');
 const { onProcessEnd } = require('../lib/exit-cleanup.js');
 const MFC = require('../lib/managed-feature-contract.js');
 const MCT = require('../lib/managed-create-transport.js');
@@ -102,7 +104,7 @@ function writeRootOver(host) {
       throttle: input.throttle,
     });
     const dataverse = Object.freeze({ audience: 'dataverse', getToken: (origin, options) => auth.getAuthToken(origin, options) });
-    const parts = { transport, evidence, sources: Object.freeze({ dataverse }), barrier: createPublicationBarrier(), dispatch: DISPATCH, managedCreate: MANAGED_CREATE };
+    const parts = { transport, evidence, sources: Object.freeze({ dataverse }), barrier: publicationBarrier.createPublicationBarrier(), dispatch: DISPATCH, managedCreate: MANAGED_CREATE };
     if (reservesCompat(input)) {
       // ONE credential reader per invocation, shared by the compat GET and the availability check, so the check never starts a
       // second `az` beside a GET's and is cancelled by the same port.
