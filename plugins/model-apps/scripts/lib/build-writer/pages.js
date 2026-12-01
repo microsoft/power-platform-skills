@@ -39,7 +39,7 @@ const {
   judgePageBindings,
   scheduledByConfiguration,
 } = require('./page-checks.js');
-const { appDef, applyAppHeader } = require('./app-header.js');
+const { appDef, applyAppHeader } = require('../../../engine/build/writer/app-header.js');
 const { assertAuthorizedSitemapRewrite, siteMapOverLive } = require('./sitemap-fence.js');
 const { genpageCommand, detachAdvice } = require('../../../engine/build/writer/page-commands.js');
 const { setupPageIdentity } = require('./pages-identity.js');

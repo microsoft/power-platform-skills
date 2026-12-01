@@ -20,7 +20,7 @@ const { appUniqueName } = require('../../../engine/contract/app-unique-name.js')
 const { BuildHalt } = require('../../../engine/build/writer/common.js');
 const { ensureAppIcon, ensureSitemapInSolution } = require('./app-artifacts.js');
 const { appHasPageSubareas, existingAppSitemapIsWritten, pagesFirstRule } = require('./page-checks.js');
-const { appDef, applyAppHeader, refuseUnpushedAppCopy, warnAppIconNotApplied } = require('./app-header.js');
+const { appDef, applyAppHeader, refuseUnpushedAppCopy, warnAppIconNotApplied } = require('../../../engine/build/writer/app-header.js');
 const { assertAuthorizedSitemapRewrite, siteMapOverLive } = require('./sitemap-fence.js');
 
 // The app-shell phase.
