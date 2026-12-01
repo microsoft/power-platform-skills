@@ -2179,6 +2179,11 @@ function alternateKeyStep({ runner, sdk, provision, entity, logical, key, langua
   }, { recoverable: true, skipIf: (err) => (overSameColumns ? overSameColumns.state === 'declared' : isAlreadyExists(err, ALREADY_EXISTS_CODES.alternateKey)) });
 }
 
+// A count as these messages have always written it, `toLocaleString('en-US')`: digits grouped in threes with ','. Both counts are whole and
+// not negative (keyBytesAtLeast sums whole lengths; KEY_BYTES_LIMIT is 1700), where that grouping is exact; the engine may not read the
+// host's locale data, which an embedding host need not have.
+const groupedCount = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
 // What the build can tell of an alternate key over a table's name column with that column at the length the spec asks — the one wording every
 // message about such a key uses: the warning for a key made ahead of the length step and refused (alternateKeyAheadOfLength), the warning of a
 // length step that failed while keys wait for it (alignPrimaryNameLength), and the stop for such a key (createWaitingKeys). It is decided from
@@ -2195,8 +2200,8 @@ function keyRoomAtAskedLength(entity, key) {
   const column = String(entity.primaryAttribute.schemaName).toLowerCase();
   const asked = askedPrimaryNameLength(entity);
   const atLeast = keyBytesAtLeast(entity, key, asked);
-  const bytes = atLeast.toLocaleString('en-US');
-  const limit = KEY_BYTES_LIMIT.toLocaleString('en-US');
+  const bytes = groupedCount(atLeast);
+  const limit = groupedCount(KEY_BYTES_LIMIT);
   const size = `with ${column} at ${asked} characters the key's columns take at least ${bytes} bytes, and a key may hold at most ${limit}, 2 for each character of text`;
   const remedy = 'Take a column out of the key, or make its text columns shorter.';
   return {
