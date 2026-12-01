@@ -1135,8 +1135,8 @@ const HOST_NODE_SKIP_DIRS = new Set(['vendor', '_vendor-build', 'node_modules'])
 const mayRequireHostNode = (file) => file.startsWith('scripts/host/') || file.startsWith('scripts/tests/') || /^scripts\/[^/]+$/.test(file);
 
 // While the fold is in progress, a library module that is split into port-taking logic may stay at its library path as a thin
-// binding of that logic to Node, so its callers keep their API. That binding takes its ports from exactly one file,
-// scripts/host/node/ports.js (the one factory the units share), and only scripts/lib/ may do so: a hook or an engine file
+// binding of that logic to Node, so its callers keep their API. That binding takes its ports from the one factory the units share,
+// scripts/host/node/ports.js, or from one key's module of it (below), and only scripts/lib/ may do so: a hook or an engine file
 // requiring it is still reported, and so is a library module requiring any other adapter. Only while relaxed: the strict run
 // (MODEL_APPS_FOLD_STRICT=1) reports every binding, as does the build once the last unit turns the fold off. The allowance is
 // for the binding's OWN require: a route that reaches the factory THROUGH a binding (an engine test or a hook requiring a test
@@ -1144,7 +1144,44 @@ const mayRequireHostNode = (file) => file.startsWith('scripts/host/') || file.st
 // split (its source or one of its products, { "splits": … } in its fold-moves record): any other library file requiring the
 // factory is a new route to Node I/O and is reported, relaxed or not.
 const HOST_NODE_PORTS = `${HOST_NODE_DIR}/ports.js`;
-const mayBindNodePorts = (file, target, folding, splits) => folding && target === HOST_NODE_PORTS && file.startsWith('scripts/lib/') && splits.has(file);
+// Or one key's module of it, scripts/host/node/ports/<key>.js (a file directly in that folder, nothing deeper): a binding that needs one
+// port takes that module, so it reaches that adapter's I/O and no other key's.
+const HOST_NODE_PORT_KEY = new RegExp(`^${HOST_NODE_DIR}/ports/[A-Za-z0-9_-]+\\.js$`);
+const isNodePortsFactory = (target) => target === HOST_NODE_PORTS || HOST_NODE_PORT_KEY.test(target);
+const mayBindNodePorts = (file, target, folding, splits) => folding && isNodePortsFactory(target) && file.startsWith('scripts/lib/') && splits.has(file);
+
+// The factory only composes its key modules (docs/architecture/guardrails.md, "Adding a Node port key"): it may require nothing but
+// ./ports/<key>.js, and each line of its KEYS and GIVEN tables is `<key>: … require('./ports/<key>.js').<key>Port(…) …` with that
+// module present. A key written in the old shape — an adapter required or a port built in ports.js itself — is a finding, so a merge
+// that brings one fails here rather than charging the factory's every importer with that adapter. The tables are read from the text:
+//   const KEYS = Object.freeze({
+//     clock: () => require('./ports/clock.js').clockPort(),
+//   });
+// One line per key, at two spaces; a comment line or a blank line inside a table is skipped. Answers the keys the tables compose, so a
+// caller can hold what nodePorts hands out at run time to them (a key built some other way is not in a table).
+function nodePortsFactoryShape(pluginRoot) {
+  const text = fs.readFileSync(path.join(pluginRoot, HOST_NODE_PORTS), 'utf8');
+  const findings = [];
+  const keys = [];
+  for (const m of text.matchAll(/\brequire\(\s*(['"`])([^'"`]+)\1\s*\)/g)) {
+    if (!/^\.\/ports\/[A-Za-z0-9_-]+\.js$/.test(m[2])) findings.push(`${HOST_NODE_PORTS} requires ${m[2]}: the factory may require only its key modules, ./ports/<key>.js`);
+  }
+  const tables = [...text.matchAll(/^const (KEYS|GIVEN) = Object\.freeze\(\{\r?\n([\s\S]*?)^\}\);/gm)];
+  if (!tables.some(([, name]) => name === 'KEYS')) findings.push(`${HOST_NODE_PORTS} has no KEYS table`);
+  for (const [, table, body] of tables) {
+    for (const line of body.split(/\r?\n/)) {
+      if (!line.trim() || line.trim().startsWith('//')) continue;
+      const entry = /^ {2}([A-Za-z0-9_]+): (.*)$/.exec(line);
+      if (!entry) { findings.push(`${table}: "${line.trim()}" is not one line of <key>: …`); continue; }
+      const [, key, made] = entry;
+      keys.push(key);
+      if (!made.includes(`require('./ports/${key}.js').${key}Port(`)) findings.push(`${table}.${key} does not make its port with require('./ports/${key}.js').${key}Port(…)`);
+      if (!fs.existsSync(path.join(pluginRoot, HOST_NODE_DIR, 'ports', `${key}.js`))) findings.push(`${table}.${key} has no module ${HOST_NODE_DIR}/ports/${key}.js`);
+    }
+  }
+  return { keys, findings };
+}
+
 // The engine tests that still reach the Node ports through a shared test helper and a split binding, allowed by name while the
 // fold is relaxed. Why: these tests drive managed gates whose helpers record page ownership through the binding
 // scripts/lib/page-ownership-records.js, which takes its ports from scripts/host/node/ports.js; they keep the Node ports until
@@ -2109,7 +2146,7 @@ const ROUTE_VARIABLE_NAME = /BUILD_ROUTE/;
 // The loader's own members, read as members (`Module._load`, `process.mainModule`): a plain name such as an injected `_cache` option is
 // some other value.
 const LOADER_INTERNALS = new Set(['_load', '_resolveFilename', '_compile', '_extensions', '_cache', 'mainModule']);
-const ROUTE_SELECTOR = 'scripts/host/build-host-select.js';
+const ROUTE_SELECTOR = 'engine/build/host-select.js';
 const SUITE_RUNNER = 'scripts/run-tests.js';
 // buildHostOf's whole vocabulary: its input, its two hosts (engine, plan), the eligibility test, whether the run is an apply at all,
 // and the refusal. Anything else it names (process, a global, a module, a clock) would be a second input to the route.
@@ -2391,6 +2428,7 @@ module.exports = {
   engineUnitOf,
   engineUnitAllows,
   checkHostNodeImports,
+  nodePortsFactoryShape,
   HOST_NODE_FOLD_ALLOWED,
   builtinSocketSites,
   scriptsNamedIn,

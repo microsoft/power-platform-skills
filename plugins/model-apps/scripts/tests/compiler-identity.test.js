@@ -1,8 +1,9 @@
 'use strict'; // @test area=genpage layer=unit kind=behaviour
 // The vendored compiler's identity (compiler-identity): what a turn is bound to, read from the committed provenance files through the
 // host's reader. Pinned here on golden answers taken from the code before it was split, on Node and in a V8 realm with nothing of
-// Node; and its two ports — the provenance reader and the `url` port the turn request is normalized through — are refused at entry,
-// by name and with nothing read, when a host hands in neither.
+// Node; and its three ports — the provenance reader, the SDK files' keys in that provenance (named by the host, never by the engine)
+// and the `url` port the turn request is normalized through — are refused at entry, by name and with nothing read, when a host hands
+// in none of them.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -65,7 +66,7 @@ test('compiler identity: a request bound under the retired SDK is told from one 
   const request = { operation: 'update', environment: ENV, args: { source: 'x\n' } };
   const identity = { kind: 'bundled', sdkBundleSha256: 'a'.repeat(64), typescriptVersion: '5.8.3', typescriptSha256: 'b'.repeat(64) };
   const held = { requestSha256: normalizeTurnRequest({ ...request, compilerIdentity: identity }).requestSha256 };
-  for (const compiler of [lib.vendoredCompiler((f) => files[f]), engine.vendoredCompiler({ readVendorJson: (f) => files[f], url: nodePorts().url })]) {
+  for (const compiler of [lib.vendoredCompiler((f) => files[f]), engine.vendoredCompiler({ readVendorJson: (f) => files[f], sdkProvenanceKeys: lib.SDK_PROVENANCE_KEYS, url: nodePorts().url })]) {
     assert.equal(compiler.boundByRetiredSdk(held, request), true);
     assert.equal(compiler.boundByRetiredSdk({ requestSha256: 'f'.repeat(64) }, request), false);
   }
@@ -73,28 +74,32 @@ test('compiler identity: a request bound under the retired SDK is told from one 
 
 test('compiler identity: the engine half answers the goldens on Node and in a V8 realm with nothing of Node', () => {
   const url = nodePorts().url;
-  const bind = (half) => (readVendorJson) => half.vendoredCompiler({ readVendorJson, url });
+  const bind = (half) => (readVendorJson) => half.vendoredCompiler({ readVendorJson, sdkProvenanceKeys: lib.SDK_PROVENANCE_KEYS, url });
   assert.deepStrictEqual(JSON.parse(identityVectors(bind(engine), engine.retiredCompilerRecord, ENV)), GOLDEN);
   const realm = createBareRealm({ texts: moduleTexts([ENGINE]) });
   const bare = realm.require(ENGINE);
   // The engine has no URL parser by design (engine/support/url-facts.js): the host supplies the `url` port, here Node's, which
   // answers plain data.
   const vectors = realm.run(`(${identityVectors})`);
-  const binder = realm.run('(half, url) => (readVendorJson) => half.vendoredCompiler({ readVendorJson, url })');
-  assert.deepStrictEqual(JSON.parse(vectors(binder(bare, url), bare.retiredCompilerRecord, ENV)), GOLDEN);
+  const binder = realm.run('(half, url, sdkProvenanceKeys) => (readVendorJson) => half.vendoredCompiler({ readVendorJson, sdkProvenanceKeys, url })');
+  assert.deepStrictEqual(JSON.parse(vectors(binder(bare, url, { ...lib.SDK_PROVENANCE_KEYS }), bare.retiredCompilerRecord, ENV)), GOLDEN);
   assert.deepStrictEqual([...realm.refused], []);
   assert.deepStrictEqual(realm.injected, []);
 });
 
-test('compiler identity: a host that hands in no provenance reader or url port is refused by name, and nothing is read', () => {
+test('compiler identity: a host that hands in no provenance reader, SDK provenance keys or url port is refused by name, and nothing is read', () => {
   const reads = [];
   const readVendorJson = (file) => { reads.push(file); return {}; };
   const url = nodePorts().url;
+  const sdkProvenanceKeys = lib.SDK_PROVENANCE_KEYS;
   for (const [ports, missing] of [
-    [undefined, ['readVendorJson', 'url.parse']],
-    [{ url }, ['readVendorJson']],
-    [{ readVendorJson }, ['url.parse']],
-    [{ readVendorJson, url: {} }, ['url.parse']],
+    [undefined, ['readVendorJson', 'sdkProvenanceKeys', 'url.parse']],
+    [{ sdkProvenanceKeys, url }, ['readVendorJson']],
+    [{ readVendorJson, url }, ['sdkProvenanceKeys']],
+    [{ readVendorJson, sdkProvenanceKeys: {}, url }, ['sdkProvenanceKeys.core', 'sdkProvenanceKeys.node']],
+    [{ readVendorJson, sdkProvenanceKeys: { core: sdkProvenanceKeys.core, node: '' }, url }, ['sdkProvenanceKeys.node']],
+    [{ readVendorJson, sdkProvenanceKeys }, ['url.parse']],
+    [{ readVendorJson, sdkProvenanceKeys, url: {} }, ['url.parse']],
   ]) {
     assert.throws(() => engine.vendoredCompiler(ports), (error) => error instanceof TypeError && error.code === 'PORT_MISSING'
       && JSON.stringify(error.ports) === JSON.stringify(missing) && error.message.startsWith('compiler-identity vendoredCompiler:'), JSON.stringify(missing));

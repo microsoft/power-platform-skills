@@ -156,7 +156,7 @@ function fixture(t, { app = spec(), org = createLifecycleOrg(), reply, runAttemp
 // Every order below is the engine route's, pinned as it is: nothing a run does is filtered out of it. The steps only the earlier build
 // construction had are still traced (`full attempt` / `fast attempt`: the build body's two-argument entry, lib/sdk-build.js
 // runSdkBuild), and `only` keeps them in every trace it compares, so one that comes back fails the order it lands in rather than passing
-// unseen. The run's one identity is the sign-in check's WhoAmI (host/build-host-select.js engineBootstrap); a fresh app's id is read
+// unseen. The run's one identity is the sign-in check's WhoAmI (engine/build/host-select.js engineBootstrap); a fresh app's id is read
 // once more when the build ends (`new identity read`); and the root disposes its two SDKs (`dispose build SDK`) when it ends, after any
 // inline verify's page reader is disposed and before the journal closes.
 const NEVER = new Set(['full attempt', 'fast attempt']);

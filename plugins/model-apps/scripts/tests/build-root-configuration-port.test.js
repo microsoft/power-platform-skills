@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=root kind=behaviour
-// The build root's production configuration maker (scripts/host/build-lease-makers.js) over the root's own configuration input: the
+// The build root's production configuration maker (engine/build/lease-makers.js) over the root's own configuration input: the
 // port it installs per lease is the input's five entrances under the configuration column's names, and nothing it can reach is a
 // store, a view, a task, the root, another family's port or a protected context.
 
@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const { leaseCreates } = require('./helpers/plain-configuration-lease.js');
 const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
 const G = require('./helpers/gate-pairs.js');
-const { makers: { configuration } } = require('../host/build-lease-makers.js');
+const { makers: { configuration } } = require('../../engine/build/lease-makers.js');
 const { engineBuildParts } = require('../host/engine-build-parts.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { openManagedContext } = require('../lib/managed-bindings.js');

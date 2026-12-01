@@ -98,7 +98,7 @@ const { publicationRiskApproval } = require('./lib/managed-bindings.js');
 const { readVerifyManifest } = require('./lib/declared-form-io.js');
 const { emitSkillCompleted, createStepTally } = require('./lib/telemetry/skill-completed.js');
 const { createNodeEngine, rethrow } = require('./host/engine-node-core.js');
-const { buildHostOf, engineInput, engineBootstrap, settleNet } = require('./host/build-host-select.js');
+const { buildHostOf, engineInput, engineBootstrap, settleNet } = require('../engine/build/host-select.js');
 const { isTranslationExport } = require('./lib/translation-labels.js');
 const { configurationSendOnce } = require('./lib/configuration-transport.js');
 const buildSendOnce = (method, url, scope) => isTranslationExport(method, url) || configurationSendOnce(method, url, scope); // sent once, never retried
@@ -1967,7 +1967,7 @@ async function main() {
       tally: createStepTally(),
     };
   }
-  // A dry run is admitted by the engine's `app.plan`, whose implementation is still runBuildCommand (its port). Either way runBuildCommand picks the build host (host/build-host-select.js): an apply runs on the engine's; a dry run or a --preview-push on the plan host.
+  // A dry run is admitted by the engine's `app.plan`, whose implementation is still runBuildCommand (its port). Either way runBuildCommand picks the build host (engine/build/host-select.js): an apply runs on the engine's; a dry run or a --preview-push on the plan host.
   const outcome = opts.apply
     ? await withAppBuildLease({ workspaceDir, appUniqueName: appUniqueName(spec), warn: (m) => process.stderr.write(`⚠ ${m}\n`) },
       (buildLease) => runBuildCommand({ ...command, opts: { ...opts, buildLease }, stepTally: completionRun.tally }))
@@ -2051,13 +2051,13 @@ async function reportCompletion(run, result, emit = emitSkillCompleted) {
 // build's result, `ok` only when the build and its verify succeeded.
 async function runBuildCommand(input) {
   const { env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts, stepTally } = input;
-  // Chosen here, once for the whole invocation (host/build-host-select.js); only the chosen host's module is read.
+  // Chosen here, once for the whole invocation (engine/build/host-select.js); only the chosen host's module is read.
   const host = buildHostOf(input, { engine: () => require('./host/engine-build-host.js').engineBuildHost, plan: () => require('./host/build-plan-host.js').planBuildHost });
   // The engine entry pair, made once for this invocation (lib/sdk-build-entry.js): its sealer goes to the host, its runner stays here — or, for a plan or a preview, goes to the plan
   // host (host/build-plan-host.js), which reads through one session of the engine's transport with no root, gates or bootstrap reads and hands the runner back as its `runBuild`.
   const engineEntry = createEngineEntry();
   // The socket every Dataverse request of this run goes out on (host/node-transport.js): the SDK's clients, the page backend's, and the reads made through lib/dataverse-auth.js
-  // dataverseRequest. On an apply only the reads made before the root use it (host/build-host-select.js onceEach says which, and why they are allowed).
+  // dataverseRequest. On an apply only the reads made before the root use it (engine/build/host-select.js onceEach says which, and why they are allowed).
   const transport = nodeTransport(env);
   const dataverseRead = (u, method, apiPath, body, options) => dataverseRequest(u, method, apiPath, body, { ...options, ...transport });
   const boot = opts.apply ? engineBootstrap(dataverseRequest, () => readProvisionedLanguages(env, dataverseRead)) : null;
@@ -2146,7 +2146,7 @@ async function runBuildCommand(input) {
   const built = engineIn ? await host.make(engineIn) : await host.make({ route: 'plan', env, spec, workspaceDir, authoringLanguageCode, throttle, previewPush: opts.previewPush === true, seal: engineEntry.seal, run: engineEntry.run, ...(input.getToken ? { getToken: input.getToken } : {}) });
   // From here a host construction (for an apply, a root) is made: whatever throws below, the journal's open included, reaches `net`,
   // which ends it once with the outcome; a failure to end it is recorded on the error that stopped the run, never in its place.
-  const net = settleNet(built);
+  const net = settleNet(built, { report: (line) => process.stderr.write(line) });
   const { made = ENGINE_MADE, publicationBarrier, sendObserver, workflowEffectGate, managedCreateGate } = built;
   const { sdk, provisionSdk, cleanup, folderNote, previewHttpClient, commandStateClient } = made;
   if (folderNote) process.stderr.write(`⚠ ${folderNote}\n`);

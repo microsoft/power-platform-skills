@@ -50,7 +50,7 @@
 // into a comment), and nothing time- or machine-dependent is written. Same input, same bytes.
 //
 // The scan parses with the TypeScript compiler the plugin vendors (scripts/lib/typescript-compiler.js, hash-checked) and
-// resolves scopes with scripts/host/js-scopes.js, the resolver the strict scan of the bundle uses too: a tokenizer cannot
+// resolves scopes with engine/build/js-scopes.js, the resolver the strict scan of the bundle uses too: a tokenizer cannot
 // tell a regular expression from a division, and misses a load after a U+2028 line terminator or behind an escaped name.
 //
 //   node scripts/host/bundle-engine.js --out <file> [--entry <path in the engine folder>] [--root <engine folder>]
@@ -61,7 +61,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const vm = require('node:vm');
 const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
-const { analyzeScopes } = require('./js-scopes.js');
+const { analyzeScopes } = require('../../engine/build/js-scopes.js');
 
 const ENGINE_ROOT = path.resolve(__dirname, '..', '..', 'engine');
 // A specifier that names the vendored SDK. Not named after the SDK: the SDK-surface contract test reads `<name with "sdk">.<m>(`

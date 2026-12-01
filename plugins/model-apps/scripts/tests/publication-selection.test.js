@@ -155,7 +155,7 @@ async function engineBuild(dashboards, { engine = true, bound = runningCoordinat
   const permits = [];
   const producers = new Map();
   // Each selection's producer is the lease's face stood in for (helpers/dashboard-receipt-stand-in.js): its permit hands the
-  // publish one facet, as the lease's does (scripts/host/build-dashboard-facet.js), here the SDK's own fetch and publish, the
+  // publish one facet, as the lease's does (engine/build/dashboard-facet.js), here the SDK's own fetch and publish, the
   // scope working in the SDK's workspace; its `dry` answers a declared create's body (the publish is never handed it).
   const publication = Object.freeze((sel) => {
     selections.push(sel);

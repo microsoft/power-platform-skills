@@ -76,7 +76,7 @@ function command(folder, { argv = [], apply = true, auth, language, makeSdk, ope
         if (opts.request) await opts.request(env, 'GET', 'WhoAmI', null, { includeHeaders: true, ...opts.transport }).catch(() => {});
         return auth ? auth(held) : { ok: true };
       },
-      // The engine route's bootstrap sends the sign-in check's WhoAmI through this (host/build-host-select.js engineBootstrap): the same
+      // The engine route's bootstrap sends the sign-in check's WhoAmI through this (engine/build/host-select.js engineBootstrap): the same
       // fake environment answers it. Every other read through it is refused, as the client below refuses it.
       dataverseRequest: async (env, method, endpoint) => {
         if (!onEngine || method !== 'GET' || endpoint !== 'WhoAmI') throw new Error('the build-command harness sends no request');

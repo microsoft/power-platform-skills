@@ -75,7 +75,7 @@ async function serve(answer = () => 204, port = 0) {
 // publication are bound to the store's publication barrier, so a dashboard create's receipt can be taken. `selected(receipt)`:
 // the lifecycle's selected producer answers this in place of its own `receipt` (a stand-in over the real one). `fork(child,
 // workspace, url)`: the lease's fork of a registered workspace over a gate child (as the root forks it), so a dashboard scope may
-// name its declared `target` and its declared work is handed its workspace facet (build-dashboard-facet.js). `dryFor(binding)`:
+// name its declared `target` and its declared work is handed its workspace facet (engine/build/dashboard-facet.js). `dryFor(binding)`:
 // the root's dry-create opener for such a scope (absent: a dry create answering nothing). `derive(clients, bind)`: the root
 // view's derive, as the build root's puts a fork of each registered workspace under the scope (build-root-leases.js).
 // `basesOf({ view, origin })`: the lease's bases, made over the attempt's view (absent: two placeholders), handed on as `bases`.

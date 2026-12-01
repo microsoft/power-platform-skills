@@ -6,7 +6,7 @@
 // The route is the product's own selection, exactly as a maker's run has it: this preload never names a host or changes the
 // selection's input. Nothing else of the run is touched: no answer, socket, module or option is replaced.
 //
-// THE SELECTION. host/build-host-select.js buildHostOf is wrapped as the module loads, before build-model-app.js destructures it:
+// THE SELECTION. engine/build/host-select.js buildHostOf is wrapped as the module loads, before build-model-app.js destructures it:
 // the wrapper notes whether a host was named, then calls the real selection and
 // notes what it chose (or the code it threw), handing back its answer unchanged.
 //
@@ -38,7 +38,7 @@ if (!config || typeof config.events !== 'string') throw new Error('engine-route-
 require('./route-parity-clock.js').installRouteClock({ Module: require('node:module'), pluginDir: config.pluginDir, workDir: path.dirname(config.events), logical: true, epoch: require('./route-oracle-recorder.js').FIXED.time, globals: globalThis, evidence: global.__modelAppsRouteOracleEvidence || null, supply: config.supply || null });
 
 const selections = [];
-const SELECTOR = path.join(__dirname, '..', '..', 'host', 'build-host-select.js');
+const SELECTOR = path.join(__dirname, '..', '..', '..', 'engine', 'build', 'host-select.js');
 const PLAN_HOST = path.join(__dirname, '..', '..', 'host', 'build-plan-host.js');
 // THE OLD ROUTE'S CONSTRUCTION. An apply on the engine host, and a plan or a preview on the plan host, makes no az client: every send
 // goes through the engine's ports. Its constructor is counted as its module loads (before anything destructures it), each call handed

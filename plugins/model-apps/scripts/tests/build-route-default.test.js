@@ -1,12 +1,12 @@
 'use strict'; // @test area=build layer=entry kind=behaviour
-// Which build route a run takes when it names no host: host/build-host-select.js chooses from the invocation alone, at the entrance of
+// Which build route a run takes when it names no host: engine/build/host-select.js chooses from the invocation alone, at the entrance of
 // runBuildCommand (build-model-app.js). An apply without a push preview runs on the engine host; a plan and a preview on the plan host (a
 // read-only session of the engine's transport, host/build-plan-host.js); an apply asking for a push preview, which the command line cannot
 // make, is refused. Nothing in the environment chooses it. These tests drive the real selector; the entry-level
 // runs live in build-entry-switch.test.js and the command line in build-route-ignored-cli.test.js.
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { buildHostOf } = require('../host/build-host-select.js');
+const { buildHostOf } = require('../../engine/build/host-select.js');
 const { buildGraph, closureOf } = require('./helpers/architecture.js');
 
 const OPERATIONS = Object.freeze([
@@ -74,10 +74,10 @@ test('the selection reads nothing from the environment, and a build-route variab
 // Standalone verify, teardown and download choose no build route: the selector is not in what their command lines can load.
 test('standalone verify, teardown and download cannot reach the build route selector', () => {
   const graph = buildGraph();
-  assert.ok(closureOf(graph, 'scripts/build-model-app.js').has('scripts/host/build-host-select.js'), 'the build command reaches the selector (control)');
+  assert.ok(closureOf(graph, 'scripts/build-model-app.js').has('engine/build/host-select.js'), 'the build command reaches the selector (control)');
   for (const entry of ['scripts/verify-model-app.js', 'scripts/teardown-model-app.js', 'scripts/download-model-app.js']) {
     const reach = closureOf(graph, entry);
     assert.ok(reach.size > 1, `${entry} has a module graph (control)`);
-    assert.ok(!reach.has('scripts/host/build-host-select.js'), `${entry} does not load the build route selector`);
+    assert.ok(!reach.has('engine/build/host-select.js'), `${entry} does not load the build route selector`);
   }
 });

@@ -5946,7 +5946,7 @@ NODE20_BIN=/path/to/node20/bin node scripts/run-tests.js --with-sdk /path/to/sdk
   Keep `POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: "1"` on any new job that could run a
   telemetry-emitting hook or script.
 - **The build has one route, held by its recordings.** An apply (a build or a data-stage apply) runs on the engine
-  host and a plan or a preview on the plan host: `scripts/host/build-host-select.js` `buildHostOf` chooses from the
+  host and a plan or a preview on the plan host: `engine/build/host-select.js` `buildHostOf` chooses from the
   invocation alone, reads no environment variable and offers no other host. Every route-oracle recording is made on
   that choice and replayed by `node scripts/tests/record-route-oracle.js --check`; the pieces that replay rests on
   (the recorder's Node peer, its logical clock and jitter supply) and the engine's compat clients and certification
@@ -7502,8 +7502,9 @@ node scripts/tests/helpers/move-module.js --integrate   # integrator only; then 
 
 The tool rewrites a reference only from a base it can prove and lists the rest (a bare `'lib/x.js'` in a table or
 label included) for a hand edit; in product code a listed line refuses the move unless `--force`. The tiers a destination must fit, the binding a split module may leave at its library path
-(`scripts/host/node/ports.js`) and every relaxation are in `docs/architecture/guardrails.md`, "Folding the writer
-into the engine".
+(`scripts/host/node/ports.js` or one of its key modules `scripts/host/node/ports/<key>.js`) and every relaxation are
+in `docs/architecture/guardrails.md`, "Folding the writer into the engine"; how a Node port key is added is there too,
+"Adding a Node port key".
 
 ### Test stamps
 
