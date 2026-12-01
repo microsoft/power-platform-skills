@@ -78,6 +78,11 @@ function configurationWriteFacets() {
 // awaits on it can see the view live. It is that reaction's own promise (a `then` on `fn`'s), not a second reaction beside
 // the caller's await: V8 then still follows the awaits from `fn`'s work up to the caller's, so an error's async stack keeps
 // every frame it had.
+// Any other thenable is read as `await` reads it, so the view lives exactly until it settles: its `then` is read once (a
+// getter that throws ends the view and rejects the caller's promise with that error, as `await` would), and called in a
+// later job with one-shot resolve functions (a `then` that throws before settling rejects; one that returns nothing settles
+// the caller's promise only when it calls back). A native promise of this realm keeps the direct `then` above.
+const NATIVE_THEN = Promise.prototype.then;
 function withConfigurationWriteView(fn) {
   if (typeof fn !== 'function') throw new TypeError('withConfigurationWriteView: fn must be a function');
   const { facets, end } = configurationWriteFacets();
@@ -88,12 +93,27 @@ function withConfigurationWriteView(fn) {
     end();
     throw error;
   }
-  const then = answer !== null && (typeof answer === 'object' || typeof answer === 'function') ? answer.then : undefined;
+  let then;
+  try {
+    then = answer !== null && (typeof answer === 'object' || typeof answer === 'function') ? answer.then : undefined;
+  } catch (error) {
+    end();
+    return Promise.reject(error);
+  }
   if (typeof then !== 'function') {
     end();
     return answer;
   }
-  return Reflect.apply(then, answer, [(value) => { end(); return value; }, (error) => { end(); throw error; }]);
+  const ended = (value) => { end(); return value; };
+  const failed = (error) => { end(); throw error; };
+  // A native promise's own `then` cannot throw once it accepts its receiver; one borrowed by an object that is not a promise
+  // throws here, and ends the view like any other `then` that throws.
+  if (then === NATIVE_THEN) {
+    try { return Reflect.apply(then, answer, [ended, failed]); } catch (error) { end(); return Promise.reject(error); }
+  }
+  return new Promise((resolve, reject) => {
+    Promise.resolve().then(() => Reflect.apply(then, answer, [resolve, reject])).catch(reject);
+  }).then(ended, failed);
 }
 
 module.exports = { withConfigurationWrite, withConfigurationWriteView, configurationSendOnce, inConfigurationWrite, configurationWriteFacets };

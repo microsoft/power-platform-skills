@@ -1300,6 +1300,44 @@ each('configuration write: a view kept past its operation, by value, by a settle
   assert.deepEqual([await settled(kept.post(`${API}/late`, {})), sent], ['RUN_SCOPE_ENDED', []]);
 });
 
+// The callback may answer a thenable that is not a native promise. Its lifetime is that of the thenable's settlement, read
+// with promise semantics: a `then` that throws (as a getter or when called) ends the view and reaches the caller as the
+// error, and a thenable that settles later keeps the view live until it does, then hands its value on.
+each('configuration write: a callback answering a foreign thenable ends the view when it settles or throws, never before', async (realm) => {
+  const R = REALMS[realm]('configuration-transport', [HTTP, SEND_HOOKS]);
+  const CT = R.lib;
+  const call = (f) => { try { return settled(f()); } catch (e) { return settled(Promise.reject(e)); } };
+  const boom = () => Object.assign(new Error('boom'), { code: 'BOOM' });
+  for (const shape of ['getter', 'method', 'rejects']) {
+    const { client, sent } = realmClient(R, [answer(503), answer(204)]);
+    let kept;
+    const thenable = {
+      getter: () => ({ get then() { throw boom(); } }),
+      method: () => ({ then() { throw boom(); } }),
+      rejects: () => ({ then(ok, fail) { Promise.resolve().then(() => fail(boom())); } }),
+    }[shape];
+    assert.equal(await call(() => CT.withConfigurationWriteView((v) => { kept = v(client); return thenable(); })), 'BOOM', shape);
+    // Before, a throwing `then` left the view live: the kept view's PATCH went out (204, one send).
+    assert.deepEqual([await settled(kept.patch(`${API}/accounts(1)`, {})), sent], ['RUN_SCOPE_ENDED', []], shape);
+  }
+  // A deferred thenable whose `then` returns nothing: the caller waits for its value, and the view stays live until then.
+  const { client, sent } = realmClient(R, [answer(204), answer(204)]);
+  let kept;
+  let settle;
+  const handed = CT.withConfigurationWriteView((v) => { kept = v(client); return { then(ok) { settle = () => ok(7); } }; });
+  let value = 'pending';
+  Promise.resolve(handed).then((v) => { value = v; });
+  for (let i = 0; i < 20; i += 1) await Promise.resolve();
+  // Before, the caller was handed `undefined` here, ahead of the thenable's settlement.
+  assert.equal(value, 'pending');
+  assert.equal(await settled(kept.post(`${API}/while-live`, {})), 'ok');
+  settle();
+  assert.equal(await handed, 7);
+  assert.deepEqual([await settled(kept.post(`${API}/late`, {})), sent], ['RUN_SCOPE_ENDED', ['POST /while-live']]);
+  // An ordinary value is still answered synchronously.
+  assert.equal(CT.withConfigurationWriteView(() => 7), 7);
+});
+
 each('nested views compose: a theme read view re-entered through a configuration write view of it is the same operation, and counts on it', async (realm) => {
   const R = REALMS[realm]('app-theme-reads', [LIB('configuration-transport')]);
   const T = R.lib;
