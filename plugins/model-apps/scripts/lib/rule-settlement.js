@@ -48,9 +48,9 @@ const { identityFor } = require('./creates-catalog.js');
 const { CODES, rootCreateAcknowledged } = require('./managed-bindings.js');
 const { HTTP_SEND_HISTORY } = require('./sdk-http-client.js');
 const { createWorkflowDriver, createCopyGuard, answeredRefusal, causeChain, leavesOutcomeOpen, isTypedFinal, coded, completionBytesFor, completionWithin, HASH_BOUND, ACTIVE, DRAFT, workflowLifecycleRunner, activationDraftAt } = require('./workflow-drive.js');
-const { privateDraft } = require('./workflow-reclaim-workspace.js');
+const { privateDraft } = require('../../engine/features/process-flows/workflow-reclaim-workspace.js');
 const { markFreshTable, isFreshTableReadLag } = require('./retry-policy.js');
-const { businessRuleFilter } = require('./business-rule-filter.js');
+const { businessRuleFilter } = require('../../engine/features/process-flows/business-rule-filter.js');
 const { LOGICS, lc, isDeclaredRule, ruleKey, ruleShapeErrors, validateDeclaredRule } = require('../../engine/contract/rule-settlement.js');
 
 // `valueWorkflowType` in SDK terms: the platform's WorkflowAttributeType as a numeric string. Moved here from

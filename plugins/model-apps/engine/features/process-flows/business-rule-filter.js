@@ -1,7 +1,7 @@
 'use strict';
 // The workflows filter that selects a business rule's definition row (pure).
 // Kept out of sdk-build.js so verify, teardown and the settlement modules can read it without loading the build engine.
-const { odataLit } = require('../../engine/contract/odata.js');
+const { odataLit } = require('../../contract/odata.js');
 
 // A business-rule row filter that selects only the DEFINITION, never the platform's activated copy.
 //

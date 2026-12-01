@@ -52,7 +52,7 @@ const changedSource = (id) => unsent(`the local copy of dashboard ${id} changed 
 // the grant adopts, never creates again: the copy must still be, whole, that pending create draft (a synced copy with edits is the maker's) and the
 // row must read present. The adoption commit records the draft's digest (dashboard-retained-draft.js), so the next build isolates the same copy.
 // Every refusal keeps the copy, the receipt and the attempt as they are, and sends nothing.
-const retainedDraft = () => require('./dashboard-retained-draft.js');
+const retainedDraft = () => require('../../engine/managed/dashboard-retained-draft.js');
 const adoptFlag = (key) => require('./cli-failure.js').authorizeFlag(`adopt:dashboard:${key}`);
 // The scope a recovered (or carried) draft is isolated in, with that draft: { id, draftSha256 }.
 const retained = new WeakMap();

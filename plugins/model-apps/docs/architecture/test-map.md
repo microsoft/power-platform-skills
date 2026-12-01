@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-438 stamped files; 488 older files carry no stamp yet.
+434 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -20,9 +20,9 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | cli | 3 | 9 | 1 | 0 | 0 | 13 |
 | download | 18 | 7 | 0 | 0 | 3 | 28 |
 | engine-core | 39 | 9 | 3 | 1 | 7 | 59 |
-| features | 26 | 0 | 0 | 6 | 2 | 34 |
+| features | 26 | 2 | 0 | 6 | 2 | 36 |
 | gates | 15 | 0 | 1 | 1 | 9 | 26 |
-| genpage | 9 | 1 | 0 | 0 | 0 | 10 |
+| genpage | 4 | 0 | 0 | 0 | 0 | 4 |
 | hosts | 48 | 2 | 5 | 3 | 12 | 70 |
 | support | 19 | 3 | 2 | 0 | 2 | 26 |
 | teardown | 16 | 3 | 4 | 2 | 4 | 29 |
@@ -355,6 +355,10 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
   - behaviour
     - `scripts/tests/dashboard-lost-create-recovery.test.js`
     - `scripts/tests/dashboard-refused-create.test.js`
+- recorded
+  - golden
+    - `engine/tests/command-state-checked-text-golden.test.js`
+    - `engine/tests/command-state-transport-golden.test.js`
 
 ### gates
 
@@ -387,13 +391,6 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 - unit
   - behaviour
     - `engine/tests/page-typed-push.test.js`
-    - `scripts/tests/compiler-identity.test.js`
-    - `scripts/tests/page-name-taken.test.js`
-    - `scripts/tests/page-views-port.test.js`
-    - `scripts/tests/pages-hosted-bundle.test.js`
-    - `scripts/tests/workspace-manifest.test.js`
-  - golden
-    - `scripts/tests/genpage-sdk-goldens.test.js`
 - root
   - behaviour
     - `scripts/tests/command-state-run-refusals.test.js`

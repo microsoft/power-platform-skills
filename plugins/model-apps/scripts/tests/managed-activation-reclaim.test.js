@@ -292,7 +292,7 @@ test('the Draft read a reclaim is decided on answers draft-at-version only for a
   }
 });
 
-// ----- The reclaim's private workspace, measured (lib/workflow-reclaim-workspace.js, as the engine host's readers part composes it):
+// ----- The reclaim's private workspace, measured (engine/features/process-flows/workflow-reclaim-workspace.js, as the engine host's readers part composes it):
 // a refused activation's rerun on the engine route, then the same workspace over one and over two provisioned languages. Pinned
 // here: every GET each private operation sends (the deciding body read, then the replan) in order, and that the count does not
 // change with the provisioned languages or the authoring language; the draft the private SDK lays out, key by key in today's order;
