@@ -392,3 +392,9 @@ test('plan semantics: the same records and comparison in a bare V8 realm as on N
   assert.deepStrictEqual([...realm.refused], []);
   assert.deepStrictEqual(realm.injected, []);
 });
+
+// The records' fixed order, on golden answers taken from the code before the module left Node.
+test('plan semantics: the records and comparison answer the goldens', () => {
+  const { semanticsVectors } = require('./helpers/plan-semantics-vectors.js');
+  assert.deepStrictEqual(JSON.parse(semanticsVectors(semantics)), require('./fixtures/plan-semantics-goldens.json'));
+});
