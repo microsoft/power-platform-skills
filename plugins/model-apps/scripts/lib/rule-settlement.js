@@ -612,7 +612,7 @@ async function settleDeclaredRule(input, runFeature = null) {
       if (create && create.desiredSha256 !== s.desiredSha256) throw coded(CODES.pending, `${label}: the create waiting to be sent was made from another declaration; restore it to finish`);
       failure = await sendOnce(token, create, {
         rowId: id, effect: 'create', request: { method: 'POST', shape: 'rule-create' }, desiredSha256: s.desiredSha256, desiredState: null, expectedVersion: null,
-      }, (w) => (w ? w.provision : sdk).pushPrepared(s.prep));
+      }, (w, view) => (w ? w.provision : view(sdk)).pushPrepared(s.prep));
       create = effectOf(token, (e) => e.effect === 'create');
       if (!failure) writer().noteSaved(token, { proof: null, acknowledgedRoot: true, phase: 'state-pending' });
       // The documented availability answer to a create (see isAvailabilityRefusal), with a fresh read that finds no
@@ -688,7 +688,7 @@ async function settleDeclaredRule(input, runFeature = null) {
     if (!(await versionUnmoved(id, live.version))) throw coded('rule-drift', `${label}: the rule's version moved between two reads; nothing more is sent`);
     const failure = await sendOnce(token, null, {
       rowId: id, effect: 'body', request: { method: 'POST', shape: 'rule-update' }, desiredSha256: staged.desiredSha256, desiredState: null, expectedVersion: live.version,
-    }, (w) => (w ? w.provision : sdk).pushPrepared(staged.prep));
+    }, (w, view) => (w ? w.provision : view(sdk)).pushPrepared(staged.prep));
     const body = effectOf(token, (e) => e.effect === 'body');
     if (body.state === 'definitely-unsent') throw coded('rule-drift', `${label}: the rule changed on the server after it was read, so the edit was refused; it is not retried`, { cause: failure });
     live = await readLive(id);

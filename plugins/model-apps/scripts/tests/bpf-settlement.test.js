@@ -11,6 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { carryToViews } = require('./helpers/sdk-views.js');
 const { createWorkflowWire, ORIGIN } = require('./helpers/workflow-wire.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
@@ -65,12 +66,14 @@ const catalogOf = (flow = FLOW) => createIntentCatalog([{ catalogKind: 'bpf', ke
 // `failLocally`: the first `pushPrepared` throws on this side, after the effect is recorded and before any request
 // leaves (a local failure of the SDK's own send step), so the write stays definitely unsent.
 function failFirstSend(sdk) {
-  const real = sdk.pushPrepared.bind(sdk);
   let failed = false;
-  sdk.pushPrepared = async (...args) => {
-    if (!failed) { failed = true; throw Object.assign(new Error('the prepared request could not be built'), { code: 'LOCAL_SEND_FAILED' }); }
-    return real(...args);
-  };
+  carryToViews(sdk, (target) => {
+    const real = target.pushPrepared.bind(target);
+    target.pushPrepared = async (...args) => {
+      if (!failed) { failed = true; throw Object.assign(new Error('the prepared request could not be built'), { code: 'LOCAL_SEND_FAILED' }); }
+      return real(...args);
+    };
+  });
 }
 
 async function settle(wire, dir, flow, { observed = false, failLocally = false, around = null, ...extra } = {}) {
@@ -360,14 +363,16 @@ test('with the switch on, an additive edit of an Active flow goes Draft, writes 
 function opaqueVersions(sdk) {
   const real = new WeakMap();
   const prepare = sdk.preparePush.bind(sdk);
-  const push = sdk.pushPrepared.bind(sdk);
   sdk.preparePush = async (...args) => {
     const prep = await prepare(...args);
     const shown = Object.freeze({ ...prep, version: prep.version ? `${prep.version};held=composite` : prep.version });
     real.set(shown, prep);
     return shown;
   };
-  sdk.pushPrepared = async (prep, ...rest) => push(real.get(prep) || prep, ...rest);
+  carryToViews(sdk, (target) => {
+    const push = target.pushPrepared.bind(target);
+    target.pushPrepared = async (prep, ...rest) => push(real.get(prep) || prep, ...rest);
+  });
 }
 
 test('an edit never compares the SDK\'s opaque prepared version: it is conditioned on the version the build read, which it reads again', async () => {

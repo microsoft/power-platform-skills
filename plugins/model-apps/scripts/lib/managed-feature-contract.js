@@ -30,7 +30,7 @@
 //
 // Nothing calls this module until a declared form, dashboard, rule or process flow is wired to it.
 
-const { runWithWorkflowEffect } = require('./workflow-effect-context.js');
+const { withWorkflowEffectView } = require('./workflow-effect-context.js');
 const { sendWindowOf, commitThenEnd, sendPermitOf, dispatchMark } = require('./managed-send-ports.js');
 const { ambient } = require('../host/ambient-context.js');
 const { Lifetime, requestFacet, unusable, scopedView } = require('./run-scope-gates.js');
@@ -865,12 +865,12 @@ function commit(store, token, baseGeneration, proved, adoptionApproved) {
 
 /**
  * Persist `effect` (a workflowEffects record, without token and state) as definitely-unsent under its attempt, then
- * run `fn(record)` inside its transport context: the one workflow write that matches it is sent once, and any other
- * mutation inside `fn` is refused unsent (lib/workflow-effect-context.js). Reads inside `fn` pass as always.
+ * run `fn(record, undefined, view)` in its transport context: what `fn` sends through `view(sdk)` or `view(client)` is judged in it, the one
+ * matching workflow write sent once and any other mutation refused unsent (lib/workflow-effect-context.js withWorkflowEffectView).
  * `workflowConditionalEdits`: the feature's edit switch. `false` checks the effect first (editSwitchRequired, given
  * `observedState`) and refuses one that needs the switch with `workflow-edit-refused`, nothing recorded or sent;
  * `true` records it as before. A workflow feature passes it on EVERY call — its direct replay path through
- * runWithWorkflowEffect included, which makes no check of its own — so omitted leaves the check to the caller.
+ * withWorkflowEffectView included, which makes no check of its own — so omitted leaves the check to the caller.
  * `observedState`: for a state effect, the row's state from the feature's own fresh read before this dispatch; only
  * 'Draft' lets the attempt's own activation pass with the switch off.
  * A change the attempt already found made by a read (the store answers its `fulfilled` record) is refused with
@@ -894,7 +894,7 @@ async function withWorkflowEffect({ store, effect, workflowConditionalEdits, obs
     throw codedError(WORKFLOW_EFFECT_FULFILLED, `the managed ${effect.family} "${effect.key}" already found workflow ${record.rowId} ${record.desiredState} without sending the change; it is not sent`, { effect: record });
   }
   if (ops !== undefined) return ops.workflow.effect(record, (child) => fn(record, child));
-  return runWithWorkflowEffect(record, () => fn(record));
+  return withWorkflowEffectView(record, (view) => fn(record, undefined, view));
 }
 
 // A publication scope as one comparable key — `table:<logical name>` or `dashboard:<id>`, lowercased and without

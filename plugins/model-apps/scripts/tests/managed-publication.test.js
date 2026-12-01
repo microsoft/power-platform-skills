@@ -1861,7 +1861,7 @@ test('workflow preflight: with the edit switch off, a state write to an adopted 
     },
     resolve: async () => {}, plan: async () => {}, apply: async () => {}, ensureMembership: async () => {},
     prove: async () => {
-      await withWorkflowEffect({ store: s.store, effect }, () => sdk.dataverse.patch(`/workflows(${MAIN})`, { statecode: 1, statuscode: 2 }));
+      await withWorkflowEffect({ store: s.store, effect }, (_r, _c, view) => view(sdk.dataverse).patch(`/workflows(${MAIN})`, { statecode: 1, statuscode: 2 }));
       return null;
     },
   }));
@@ -1943,7 +1943,7 @@ test('workflow handoff: a state effect first recorded inside recovery is refused
       },
       resolve: async () => {}, plan: async () => {}, apply: async () => {}, ensureMembership: async () => {},
       prove: async () => {
-        await proposeWith(() => sdk.dataverse.patch(`/workflows(${MAIN})`, { statecode: 1, statuscode: 2 }));
+        await proposeWith((_r, _c, view) => view(sdk.dataverse).patch(`/workflows(${MAIN})`, { statecode: 1, statuscode: 2 }));
         throw Object.assign(new Error('stopped after the write'), { code: 'probe-complete' });
       },
     }));
@@ -2029,9 +2029,9 @@ test('workflow handoff: an activation a read found already made is never sent; a
     const { sdk } = await sdkOver(s.wire, { barrier: next.barrier, workflowEffectGate: createWorkflowEffectGate({ store: next.store }) });
     for (const switchOn of [false, true]) {
       let ran = false;
-      const err = await withWorkflowEffect({ store: next.store, effect: { ...effect, expectedVersion: 'W/"3"' }, workflowConditionalEdits: switchOn, observedState: 'Draft' }, () => {
+      const err = await withWorkflowEffect({ store: next.store, effect: { ...effect, expectedVersion: 'W/"3"' }, workflowConditionalEdits: switchOn, observedState: 'Draft' }, (_r, _c, view) => {
         ran = true;
-        return sdk.dataverse.patch(`/workflows(${MAIN})`, { statecode: 1, statuscode: 2 });
+        return view(sdk.dataverse).patch(`/workflows(${MAIN})`, { statecode: 1, statuscode: 2 });
       }).then(() => null, (e) => e);
       assert.equal(err && err.code, WORKFLOW_EFFECT_FULFILLED, `${how}, switch ${switchOn}`);
       assert.equal(err.effect.token, fulfilled.token);
@@ -3078,7 +3078,7 @@ test('absent root: a 404 read before another run sent, confirmed and acknowledge
   const { observation } = retiree.observeRetirement({ family: 'bpf', key: FLOW_KEY });
   await rowMissing(s.sdk);
   const { sdk } = await sdkOver(s.wire, { barrier: s.barrier, workflowEffectGate: createWorkflowEffectGate({ store: s.store }) });
-  await withWorkflowEffect({ store: s.store, effect }, () => sdk.dataverse.post('/workflows', body));
+  await withWorkflowEffect({ store: s.store, effect }, (_r, _c, view) => view(sdk.dataverse).post('/workflows', body));
   s.store.confirmEffect(s.store.readGroup('bpf', FLOW_KEY).effects[0].token, { observedSha256: requestBodySha256(body) });
   s.store.noteSaved(token, { proof: null, acknowledgedRoot: true });
   const before = fs.readFileSync(s.store.file, 'utf8');
@@ -3120,7 +3120,7 @@ test('absent root: a workflow create whose answer was lost stays unconfirmed, an
   const body = { workflowid: FLOW_ROW, name: 'Delayed' };
   const queued = [];
   const { sdk } = await sdkOver(losingCreates(s, queued), { barrier: s.barrier, workflowEffectGate: createWorkflowEffectGate({ store: s.store }) });
-  await assert.rejects(withWorkflowEffect({ store: s.store, effect: flowCreate(token, body) }, () => sdk.dataverse.post('/workflows', body)));
+  await assert.rejects(withWorkflowEffect({ store: s.store, effect: flowCreate(token, body) }, (_r, _c, view) => view(sdk.dataverse).post('/workflows', body)));
   assert.equal(s.store.readGroup('bpf', FLOW_KEY).effects[0].state, 'unconfirmed');
   const { observation } = s.store.observeRetirement({ family: 'bpf', key: FLOW_KEY });
   await rowMissing(sdk);
@@ -3179,14 +3179,14 @@ for (const family of ['rule', 'bpf']) {
     const row = { workflowid: FLOW_ROW, name: 'Own created workflow' };
     const body = family === 'rule' ? { Entity: row } : row;
     const address = family === 'rule' ? '/workflows(00000000-0000-0000-0000-000000000000)/Microsoft.Dynamics.CRM.CreateProcessWithWfomJson' : '/workflows';
-    await withWorkflowEffect({ store: s.store, effect: flowCreate(token, body, family) }, () => sdk.dataverse.post(address, body));
+    await withWorkflowEffect({ store: s.store, effect: flowCreate(token, body, family) }, (_r, _c, view) => view(sdk.dataverse).post(address, body));
     assert.equal(answerBody(await sdk.dataverse.get(`/workflows(${FLOW_ROW})`)).name, row.name);
     s.store.confirmEffect(s.store.readGroup(family, FLOW_KEY).effects[0].token, { observedSha256: requestBodySha256(body) });
     s.store.noteSaved(token, { proof: null, acknowledgedRoot: true });
     const activation = { attemptToken: token, family, key: FLOW_KEY, baseGeneration: null, rowId: FLOW_ROW, effect: 'state', desiredState: 'Active', expectedVersion: 'W/"1"', request: { method: 'PATCH', shape: 'workflow-patch' } };
     s.wire.script((e) => e.method === 'PATCH', { statusCode: 412, body: { error: { code: '0x80060882', message: 'Version mismatch' } }, unapplied: true });
     const answered = await withWorkflowEffect({ store: s.store, effect: activation, workflowConditionalEdits: false, observedState: 'Draft' },
-      () => sdk.dataverse.patch(`/workflows(${FLOW_ROW})`, { statecode: 1, statuscode: 2 }, { headers: { 'If-Match': 'W/"1"' } })).catch((e) => e);
+      (_r, _c, view) => view(sdk.dataverse).patch(`/workflows(${FLOW_ROW})`, { statecode: 1, statuscode: 2 }, { headers: { 'If-Match': 'W/"1"' } })).catch((e) => e);
     assert.equal(answered.statusCode ?? answered.status, 412);
     assert.deepEqual(s.store.readGroup(family, FLOW_KEY).effects.map((e) => e.state), ['confirmed', 'definitely-unsent']);
     s.wire.workflows.delete(FLOW_ROW);
@@ -3344,7 +3344,7 @@ test('a refused publish over an unconfirmed sibling says what was sent: an earli
   e.store.markSending(flow, { ...expected(FLOW_ROW), proofSchema: 'bpf-v1' }, { observed: true, claim: 'first' });
   const body = { workflowid: FLOW_ROW, name: 'Lost create' };
   const { sdk } = await sdkOver(losingCreates(e, []), { barrier: e.barrier, workflowEffectGate: createWorkflowEffectGate({ store: e.store }) });
-  await assert.rejects(withWorkflowEffect({ store: e.store, effect: flowCreate(flow, body) }, () => sdk.dataverse.post('/workflows', body)));
+  await assert.rejects(withWorkflowEffect({ store: e.store, effect: flowCreate(flow, body) }, (_r, _c, view) => view(sdk.dataverse).post('/workflows', body)));
   const change = await publishForms(e.sdk, e.store, e.barrier, [owedView(e, LOST_VIEWS[1])]).then(() => null, (x) => x.cause || x);
   assert.equal(change.code, PUBLICATION_UNCONFIRMED);
   assert.match(change.message, /shares the publish of this scope and a change of it may have been sent and is not confirmed; no earlier publish of this scope is recorded; this publish was not sent$/);

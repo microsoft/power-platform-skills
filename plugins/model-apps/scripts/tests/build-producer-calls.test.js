@@ -8,6 +8,7 @@ const { markReach, callClock, fresh, binding, measureCall: measure } = require('
 const configuration = require('../lib/configuration-transport.js');
 const workflow = require('../lib/workflow-effect-context.js');
 const managed = require('../lib/managed-create-transport.js');
+const { scopeOf } = require('../../engine/context/request-scope.js');
 const contractFile = require.resolve('../lib/managed-feature-contract.js');
 const workflowFile = require.resolve('../lib/workflow-drive.js');
 const contextFile = require.resolve('../lib/managed-create-context.js');
@@ -92,7 +93,7 @@ test('a fresh workflow uses the current contract method, a resumed workflow keep
   const events = [];
   const error = new Error('workflow send failed');
   let mark;
-  const lower = binding(t, workflow, 'runWithWorkflowEffect', {
+  const lower = binding(t, workflow, 'withWorkflowEffectView', {
     invoke(real, receiver, args) {
       markReach(reaches, 'workflow.scope');
       return measure(mark, real, receiver, args);
@@ -119,17 +120,19 @@ test('a fresh workflow uses the current contract method, a resumed workflow keep
   for (const resumed of [false, true]) {
     events.length = 0;
     mark = callClock(events);
-    const result = driver.sendOnce('attempt', resumed ? workflowRecord : null, workflowRecord, () => {
+    const result = driver.sendOnce('attempt', resumed ? workflowRecord : null, workflowRecord, (_child, view) => {
       mark('send');
-      assert.equal(workflow.currentWorkflowEffect().token, workflowRecord.token);
+      let scope;
+      view({ get: (_path, options) => { scope = scopeOf(options); } }).get('workflows');
+      assert.equal(scope.workflowEffect.effect.token, workflowRecord.token, 'the write is handed a view in its effect');
       throw error;
     });
     mark('returned');
     assert.equal(await result, error);
     mark('settled');
     assert.deepEqual(events, resumed
-      ? [['scope', 0], ['send', 0], ['scope threw', 0], ['returned', 0], ['settled', 1]]
-      : [['scope', 0], ['record', 0], ['scope', 0], ['send', 0], ['scope threw', 0], ['scope returned', 0], ['returned', 0], ['settled', 2]]);
+      ? [['scope', 0], ['send', 0], ['scope returned', 0], ['returned', 0], ['settled', 2]]
+      : [['scope', 0], ['record', 0], ['scope', 0], ['send', 0], ['scope returned', 0], ['scope returned', 0], ['returned', 0], ['settled', 4]]);
   }
   assert.deepEqual(lower.trace, [['lookup before'], ['lookup before'], ['call before', undefined], ['call before', undefined]]);
   assert.deepEqual(upper.trace, [['lookup after'], ['call after', contract]]);
@@ -141,7 +144,7 @@ test('a fresh workflow uses the current contract method, a resumed workflow keep
 
 test('on the engine route a workflow effect opens through its lease\'s workflow port and never looks up the process-wide effect context', async (t) => {
   let ambient = 0;
-  const lower = binding(t, workflow, 'runWithWorkflowEffect', {
+  const lower = binding(t, workflow, 'withWorkflowEffectView', {
     invoke() { ambient += 1; throw new Error('the engine route looked up the process-wide effect context'); },
   });
   const contract = fresh(contractFile);

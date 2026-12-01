@@ -536,6 +536,50 @@ test('dashboard create receipt over a view: a create through a solution-bound SD
   assert.deepEqual([old.notes, old.socket], [w.notes.slice(0, 2), w.socket.slice(0, 1)], 'the same requests and notes as the ambient push');
 });
 
+// A workflow write of the build (workflow-drive.js sendOnce) leaves through `view(sdk)` or `view(httpClient)` handed by
+// withWorkflowEffectView, and the build's SDK is solution-bound when the spec names a solution. Each SDK derived from that view
+// sends the effect's one matching write and has any other refused unsent, as the ambient context of the old code did through
+// the same SDK; a write sent through the view once the effect's call is over is answered unsent.
+test('workflow effect over a view: a write through a solution-bound SDK, and every SDK derived from its view, is judged in its effect, as the ambient write was', async () => {
+  const W = require(LIB('workflow-effect-context'));
+  const { createAzHttpClient } = require(LIB('sdk-http-client'));
+  const make = () => {
+    const socket = [];
+    const request = async (req) => { socket.push([req.method, req.url.slice(API.length), (req.headers || {})['MSCRM.SolutionUniqueName'] || null]); return { statusCode: 204, headers: {}, body: '' }; };
+    const httpClient = createAzHttpClient('https://contoso.crm.dynamics.com', { getToken: () => 'test-token-0123456789abcdef', request, sleep: async () => {}, workflowEffectGate: W.createWorkflowEffectGate({ store: WORKFLOW_STORE }) });
+    const sdk = require('../lib/maker-sdk.js').createMakerSdk({ workspaceStorage: require('./helpers/bare-sdk.js').nodeMemoryStorage()('/ws'), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient, solutionUniqueName: 'Contoso' });
+    return { socket, httpClient, sdk };
+  };
+  const derived = {
+    view: (v, w) => v(w.sdk).dataverse,
+    child: (v, w) => v(w.sdk).withTransport((t) => t).dataverse,
+    unbound: (v, w) => v(w.sdk).dataverse.withoutSolution(),
+    client: (v, w) => v(w.sdk.dataverse),
+    http: (v, w) => v(w.httpClient),
+  };
+  // The SDK answers the gate's refusal as a connection error; its cause is the gate's.
+  const why = (p) => Promise.resolve(p).then(() => 'ok', (e) => { while (e.cause && e.cause.code) e = e.cause; return e.code; });
+  const url = (who, c) => (c === 'http' ? `${API}/workflows(${ROW[who]})` : `/workflows(${ROW[who]})`);
+  const w = make();
+  const verdicts = [];
+  let kept = null;
+  for (const [kind, of] of Object.entries(derived)) {
+    await W.withWorkflowEffectView(effectOf('A'), async (v) => {
+      kept = of(v, w);
+      verdicts.push(await why(kept.patch(url('B', kind), ACTIVATE)), await why(kept.patch(url('A', kind), ACTIVATE)));
+    });
+  }
+  assert.deepEqual(verdicts, Object.keys(derived).flatMap(() => [W.MISMATCH, 'ok']), 'another row is refused unsent, the effect\'s own write is sent');
+  assert.deepEqual(w.socket, [['PATCH', `/workflows(${ROW.A})`, 'Contoso'], ['PATCH', `/workflows(${ROW.A})`, 'Contoso'], ['PATCH', `/workflows(${ROW.A})`, null], ['PATCH', `/workflows(${ROW.A})`, 'Contoso'], ['PATCH', `/workflows(${ROW.A})`, null]]);
+  assert.equal(await why(kept.patch(url('A', 'http'), ACTIVATE)), 'RUN_SCOPE_ENDED', 'the effect ended with its call: a later write through its view is answered unsent');
+  assert.equal(w.socket.length, 5);
+  // The old code: the same writes through the solution-bound SDK itself, inside the ambient context.
+  const old = make();
+  const was = [];
+  await W.runWithWorkflowEffect(effectOf('A'), async () => { was.push(await why(old.sdk.dataverse.patch(url('B'), ACTIVATE)), await why(old.sdk.dataverse.patch(url('A'), ACTIVATE))); });
+  assert.deepEqual([was, old.socket], [verdicts.slice(0, 2), w.socket.slice(0, 1)], 'the same verdicts and requests as the ambient write');
+});
+
 test('the ambient carrier keeps two interleaved runs apart on Node, and refuses an enter on a host without one', async () => {
   const { ambient } = require('../host/ambient-context.js');
   const store = new ambient.Store();
