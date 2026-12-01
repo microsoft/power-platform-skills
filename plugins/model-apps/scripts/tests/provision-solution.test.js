@@ -215,6 +215,24 @@ test('runProvisionSolution: invalid uniqueName (starts with digit)', async () =>
   assert.equal(sdk.calls.length, 0);
 });
 
+// The name is judged before the SDK is touched, as it always was: an SDK missing its methods is only found out when a call
+// needs one, so a bad name still answers with the name's error and a partial SDK still reads the publisher before it fails.
+test('runProvisionSolution: the name is judged before the SDK, and a partial SDK fails only at the call it lacks', async () => {
+  const bad = await runProvisionSolution({ envUrl: 'https://test.crm.dynamics.com', uniqueName: '1Bad', friendlyName: 'F' }, { sdk: {} });
+  assert.deepEqual(bad, { ok: false, error: 'uniqueName "1Bad" must start with a letter and contain only letters, digits, and underscores (no spaces or hyphens)' });
+  const reads = [];
+  const partial = {
+    queryRecords: async (table, options) => {
+      reads.push(table);
+      return table === 'publisher' ? [{ publisherid: 'p1', uniquename: 'contoso', customizationprefix: 'con' }] : [];
+    },
+  };
+  const result = await runProvisionSolution({ envUrl: 'https://test.crm.dynamics.com', uniqueName: 'Good', friendlyName: 'Good', publisherUniqueName: 'contoso' }, { sdk: partial });
+  assert.deepEqual(reads, ['publisher']);
+  assert.equal(result.ok, false);
+  assert.match(result.error, /createSolution is not a function/);
+});
+
 test('runProvisionSolution: invalid uniqueName (contains hyphen)', async () => {
   const sdk = mockSdk({});
 
