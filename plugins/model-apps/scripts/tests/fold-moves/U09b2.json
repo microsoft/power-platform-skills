@@ -11,6 +11,10 @@
     [
       "scripts/lib/translation-labels-core.js",
       "engine/verify/translation-labels.js"
+    ],
+    [
+      "scripts/lib/push-preview-core.js",
+      "engine/build/push-preview.js"
     ]
   ],
   "splits": {

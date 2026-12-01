@@ -1,5 +1,5 @@
 'use strict';
-// The read-only push preview (`build-model-app.js --preview-push`): scripts/lib/push-preview-core.js, whose header says what it previews,
+// The read-only push preview (`build-model-app.js --preview-push`): engine/build/push-preview.js, whose header says what it previews,
 // over what, and why in a throwaway folder. This is its Node binding:
 //   scratch       the `scratch` key of the Node ports (scripts/host/node/ports/scratch.js): a folder from lib/temp-workspace.js (the
 //                 plugin's own folder of the OS temp directory, with a record of whose it is), removed with fs.rmSync — both read at
@@ -8,7 +8,7 @@
 // The scratch port comes from its own key module, not from the composed factory (scripts/host/node/ports.js): the folder's access rule
 // reaches child_process, which that factory does not compose so its other importers do not reach it. The exports are as they were.
 const { scratchPort } = require('../host/node/ports/scratch.js');
-const core = require('./push-preview-core.js');
+const core = require('../../engine/build/push-preview.js');
 
 const { preparePushPreview, runPushPreview } = core.createPushPreview({
   scratch: scratchPort(),

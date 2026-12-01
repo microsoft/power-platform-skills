@@ -35,9 +35,9 @@
 // as codes, HTTP statuses and fixed words only (engine/support/readonly-operations.js findingOf): a service's or the SDK's own
 // message can quote a record value.
 
-const { disposeSdk } = require('../../engine/transport/sdk-lifetime.js');
-const { GUID_RE, READ_ONLY_WRITE_REFUSED, readOnlyHttpClient, findingOf, publicError, checkClosedObject, isNonEmptyString } = require('../../engine/support/readonly-operations.js');
-const { requirePorts } = require('../../engine/support/required-ports.js');
+const { disposeSdk } = require('../transport/sdk-lifetime.js');
+const { GUID_RE, READ_ONLY_WRITE_REFUSED, readOnlyHttpClient, findingOf, publicError, checkClosedObject, isNonEmptyString } = require('../support/readonly-operations.js');
+const { requirePorts } = require('../support/required-ports.js');
 
 // The artifact types the SDK's push (and therefore its preview) covers. `genPage` is left out on purpose: a page's
 // local copy is made by the page backend (lib/genpage-sdk.js), not by pointer edits, so a prepared page edit here
@@ -63,7 +63,7 @@ const EDIT_OPS = Object.freeze({
   move: ['op', 'from', 'to', 'options'],
 });
 // The words are the engine's (engine/contract/result-registries.js): app.plan declares them as an engine value, so a hosted plan keeps them.
-const { PUSH_PREVIEW_DISCLAIMER: DISCLAIMER } = require('../../engine/contract/result-registries.js');
+const { PUSH_PREVIEW_DISCLAIMER: DISCLAIMER } = require('../contract/result-registries.js');
 
 /**
  * Validates prepared items (closed keys, unique keys, canonical GUIDs, known edit ops) before anything is read.
