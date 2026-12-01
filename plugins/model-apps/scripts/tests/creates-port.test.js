@@ -11,6 +11,7 @@ const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
 const { intentFor, capabilityFor, allocates, kindAliasOf, DESCRIPTORS } = require('../lib/creates-capabilities.js');
 const { stableCreateIdV1 } = require('../lib/creates-identity.js');
 const { checkBuildRouteEdges, BUILD_ROUTE_SELECTION } = require('./helpers/architecture.js');
+const fold = require('./helpers/fold-switch.js');
 
 const SOL = { kind: 'solution', solution: 'contosocore' };
 const TABLE = { kind: 'table', solution: 'contosocore', table: 'contoso_order' };
@@ -297,13 +298,20 @@ function requireGraph(entry, { gated = false, cut = false } = {}) {
 // the SDK's refusal of a security role the build may not change — no stable-identity module. 449 with lib/genpage-compiler-identity.js,
 // which binds a page turn to the SDK core that compiles it (lib/genpage-sdk.js) — no stable-identity module. 450 with lib/sample-insert-outcome.js,
 // which judges the sample rows' bulk insert (sent once; an unknown outcome stops the build) — no stable-identity module.
-const TODAYS_ROUTE = { modules: 450, sha256: '36bdeaf5852bfd13ceeb85607cb742dacce07c2c8032bbbb6f8bc075c54368a6' };
+// The create modules only the gated stable-identity edge may load (lib/sdk-build.js `spec.createIdentity !== undefined`): every
+// lib/creates-*.js but the plain pass-through, which today's route wires.
+const STABLE_IDENTITY = fs.readdirSync(path.join(__dirname, '..', 'lib')).filter((n) => /^creates-.*\.js$/.test(n) && n !== 'creates-passthrough.js').map((n) => `scripts/lib/${n}`);
+const TODAYS_ROUTE = { modules: 452, sha256: '8042c7d8fbbb0858aaaf44444bd3f5687baecff66c369c3b0b40e9f247b8e28e' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');
   const graph = requireGraph(path.join(SCRIPTS, 'build-model-app.js'), { gated: true, cut: true });
   const reached = [...graph].map((f) => path.relative(PLUGIN, f).split(path.sep).join('/')).sort();
-  assert.deepEqual({ modules: reached.length, sha256: crypto.createHash('sha256').update(reached.join('\n')).digest('hex') }, TODAYS_ROUTE, 'today\'s route loads exactly the modules it did');
+  // While the fold is relaxed (helpers/fold-switch.js) every unit splits or moves modules on this route, and an exact count and hash
+  // would be one constant all of them edit. The rule the pin stands for is checked instead: no stable-identity module is reached.
+  // The integrator's strict run (MODEL_APPS_FOLD_STRICT=1) still holds the exact pin, and updates it once per merge.
+  if (fold.relaxed()) assert.deepEqual(reached.filter((f) => STABLE_IDENTITY.includes(f)), [], 'today\'s route loads no stable-identity module');
+  else assert.deepEqual({ modules: reached.length, sha256: crypto.createHash('sha256').update(reached.join('\n')).digest('hex') }, TODAYS_ROUTE, 'today\'s route loads exactly the modules it did');
   assert.ok(graph.has(path.join(SCRIPTS, 'lib', 'sdk-build.js')), 'the walk reaches the engine (control)');
   assert.ok(requireGraph(path.join(SCRIPTS, 'build-model-app.js')).has(path.join(SCRIPTS, 'lib', 'creates-port.js')), 'the gated edge is the wiring (control)');
   const engine = fs.readFileSync(path.join(SCRIPTS, 'lib', 'sdk-build.js'), 'utf8');

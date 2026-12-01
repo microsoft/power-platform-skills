@@ -10,7 +10,9 @@
 //
 // Buckets group scripts/lib by responsibility, by module name. A new module whose name matches no bucket
 // lands in "Not yet classified": add it to the right pattern below when that bucket grows, so the map
-// stays useful.
+// stays useful. Under engine/ the folder decides the bucket (the unit ENGINE_GRAPH_RULES rules, one row per
+// folder or feature kind), so a module that moves into the engine needs no edit here: the parallel fold units
+// move modules without touching this file, and its doc is regenerated once, when they are integrated.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -95,13 +97,27 @@ function measureStructure(root = arch.PLUGIN_ROOT) {
     libModules: [...buckets.values()].reduce((a, b) => a + b.modules, 0),
     libLines: [...buckets.values()].reduce((a, b) => a + b.lines, 0),
     hooks: { count: hooks.length, lines: hooks.map(lineCount).reduce((a, b) => a + b, 0) },
-    engine: { count: engine.length, lines: engine.map(lineCount).reduce((a, b) => a + b, 0) },
+    engine: { count: engine.length, lines: engine.map(lineCount).reduce((a, b) => a + b, 0), folders: engineFolders(engine.map((abs) => ({ unit: arch.engineUnitOf(rel(abs)), lines: lineCount(abs) }))) },
     vendored,
     sdk: { direct: sdkDirect, reach: sdkReach.length, sources: sources.length },
     cycles,
     clean: clean.length,
     state,
   };
+}
+
+// One row per engine unit, highest tier first, then by name; root files are one row, the facade.
+function engineFolders(files) {
+  const rows = new Map();
+  for (const { unit, lines } of files) {
+    const rule = arch.ENGINE_GRAPH_RULES[unit];
+    const name = rule && rule.root ? '(root files: the facade)' : `engine/${unit}/`;
+    const row = rows.get(name) || { name, tier: rule && rule.tier !== undefined ? rule.tier : rule && rule.root ? 99 : -1, modules: 0, lines: 0 };
+    row.modules++;
+    row.lines += lines;
+    rows.set(name, row);
+  }
+  return [...rows.values()].sort((a, b) => b.tier - a.tier || a.name.localeCompare(b.name));
 }
 
 function renderStructure(m) {
@@ -136,6 +152,17 @@ function renderStructure(m) {
   p('Buckets are assigned by module name in the generator; a module that matches none is listed as not yet');
   p('classified.');
   p();
+  if (m.engine.count) {
+    p('## Engine by folder');
+    p();
+    p('| Folder | Tier | Modules | Lines |');
+    p('|---|---:|---:|---:|');
+    for (const f of m.engine.folders) p(`| \`${f.name}\` | ${f.tier === 99 ? 'top' : f.tier < 0 ? 'side' : f.tier} | ${f.modules} | ${approx(f.lines)} |`);
+    p();
+    p('The folder decides the row: a module is counted where it lives, and its tier is the one ENGINE_GRAPH_RULES gives the');
+    p('folder (see guardrails.md).');
+    p();
+  }
   p('## The vendored SDK boundary');
   p();
   p('`scripts/vendor/cds-maker-sdk.v2.core.cjs` is the headless maker SDK\'s hosted core, which requires no module, and');

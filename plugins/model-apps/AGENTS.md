@@ -7472,6 +7472,27 @@ right collector per region) and the sovereign/unknown-cloud routing. A test also
 placeholder key enabled. Run `node scripts/validate-telemetry-ikeys.js` from the repo root after
 touching `ikey.json`.
 
+### Folding the writer into the engine
+
+While the writer's library modules move into `engine/`, the fold switch (`scripts/tests/helpers/fold-switch.js`)
+lets an improved ratchet pass without `--lower`, applies the recorded moves (`scripts/tests/fold-moves/<unit>.json`) to
+every baseline and recording, and skips the drift tests of the generated files. A unit of the fold therefore does
+**not** edit a ratchet baseline, `docs/architecture/current-structure.md`, `docs/architecture/test-map.md`,
+`engine/operations/index.js`, `engine/contract/request-operations.js`, the operation rows of `engine/profiles/*.json`,
+a recording, or another unit's moves record; it adds an operation as a file of its own under `engine/operations/`.
+It moves modules only with the move tool, from `plugins/model-apps`:
+
+```bash
+node scripts/tests/helpers/move-module.js --check scripts/lib/x.js=engine/support/x.js  # rules at the planned place
+node scripts/tests/helpers/move-module.js --unit U05 [--pcf] [--dry-run] scripts/lib/x.js engine/support/x.js
+node scripts/tests/helpers/move-module.js --repoint     # after merging another unit's moves
+node scripts/tests/helpers/move-module.js --integrate   # integrator only; then MODEL_APPS_FOLD_STRICT=1 node scripts/run-tests.js
+```
+
+The tiers a destination must fit, the binding a split module may leave at its library path
+(`scripts/host/node/ports.js`) and every relaxation are in `docs/architecture/guardrails.md`, "Folding the writer
+into the engine".
+
 ### Test stamps
 
 Line 1 of every test file names what it covers: `'use strict'; // @test area=<area> layer=<layer> kind=<kind>`.

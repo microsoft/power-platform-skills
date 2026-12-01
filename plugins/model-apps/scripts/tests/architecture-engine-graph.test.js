@@ -161,8 +161,32 @@ test('a lateral require passes only when that one require is enumerated, with it
   const files = { ...CLEAN, 'engine/state/s.js': "require('../gates/g'); require('../gates/g2');", 'engine/gates/g2.js': '' };
   const sameTier = [{ from: 'engine/state/s.js', to: 'engine/gates/g.js', why: 'fixture: the state reads the gate decision' }];
   assert.deepEqual(found(tree(files), { sameTier }), ['lateral engine/state/s.js -> engine/gates/g2.js']);
-  assert.equal(arch.ENGINE_SAME_TIER_ALLOWED.length, 0, 'the enumerated same-tier list starts empty; an entry is a reviewed edit');
+  // Each enumerated require is one that exists today and names the move that retires it.
+  for (const entry of arch.ENGINE_SAME_TIER_ALLOWED) assert.match(entry.why, /moves? to engine\//, `${entry.from} -> ${entry.to} says which move retires it`);
   assert.throws(() => arch.checkEngineGraph(tree(files), { sameTier: [{ from: 'engine/state/s.js', to: 'engine/gates/g.js' }] }), /why/);
+});
+
+test('feature kinds: a kind requires only the kinds before it in FEATURE_KINDS, and a new kind has no rule until placed', () => {
+  const kinds = arch.FEATURE_KINDS;
+  assert.ok(kinds.indexOf('tables') < kinds.indexOf('forms') && kinds.indexOf('forms') < kinds.indexOf('app'));
+  const root = tree({
+    ...CLEAN,
+    'engine/features/app/a.js': "require('../forms/f'); require('../tables/t');",
+    'engine/features/forms/f.js': "require('../app/a2');",
+    'engine/features/app/a2.js': '',
+    'engine/features/tables/t.js': '',
+    'engine/features/wizards/w.js': '',
+    'engine/managed/m.js': "require('../state/s');",
+    'engine/state/s.js': "require('../managed/m2');",
+    'engine/managed/m2.js': '',
+  });
+  assert.deepEqual(found(root), [
+    'lateral engine/features/forms/f.js -> engine/features/app/a2.js',
+    'unruled engine/features/wizards/',
+    'upward engine/state/s.js -> engine/managed/m2.js',
+  ]);
+  assert.equal(arch.engineUnitOf('engine/features/forms/x.js'), 'features/forms');
+  assert.equal(arch.engineUnitAllows('features/forms', 'managed', []), true, 'managed sits below every kind');
 });
 
 test('planted: a folder or a root file with no rule fails, and so does a require into engine/tests', () => {
