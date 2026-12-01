@@ -30,3 +30,35 @@ test('the create body each scripted push answers, and every call made to work it
   assert.strictEqual(answers.length, GOLDEN.answers.length);
   for (const [i, a] of answers.entries()) assert.deepStrictEqual(a, GOLDEN.answers[i], a.name);
 });
+
+// The same capture from the engine module alone, bundled and run in a strict realm laid out as the hosting worker's V8 (no Node
+// built-ins; `URL` there throws): its URLs are read through the url port handed it — Node's here, the parse the binding hands it —
+// and today's route reaches the scripted opener through its `throwawaySdk` port. Compared as JSON, since the realm's objects carry
+// the realm's own prototypes.
+test('the same capture, worked by the engine alone in a bare-V8 realm, is exactly as recorded and touches nothing outside it', async () => {
+  const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
+  const { parse } = require('../host/node/url.js');
+  const hosted = createHostedRealm({ entries: { crb: 'managed/create-request-body.js' }, helpers: { vectors: 'create-request-body-vectors.js' } });
+  const bodies = (withThrowawaySdk) => hosted.engine.crb.createRequestBodies({ url: { parse }, throwawaySdk: () => ({ withThrowawaySdk }) });
+  const refused = () => { throw new Error('today\'s route asked for the throwaway opener'); };
+  const { captureCreateBody, expectedCreateBody } = bodies(refused);
+  const answers = await hosted.helpers.vectors.createBodyAnswers({ expectedWith: (w) => bodies(w).expectedCreateBody, captureCreateBody, expectedCreateBody });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(answers)), GOLDEN.answers);
+  assert.deepStrictEqual(hosted.trespass(), []);
+});
+
+test('a host that hands no url parse or no throwaway opener is refused by name before anything is worked out', () => {
+  const { createRequestBodies } = require('../../engine/managed/create-request-body.js');
+  const opened = [];
+  const throwawaySdk = () => { opened.push('throwaway'); return {}; };
+  const cases = [
+    [undefined, ['url.parse', 'throwawaySdk']],
+    [{ throwawaySdk }, ['url.parse']],
+    [{ url: {}, throwawaySdk }, ['url.parse']],
+    [{ url: { parse() {} }, throwawaySdk: {} }, ['throwawaySdk']],
+  ];
+  for (const [ports, missing] of cases) {
+    assert.throws(() => createRequestBodies(ports), (e) => e instanceof TypeError && e.code === 'PORT_MISSING' && assert.deepStrictEqual([...e.ports], missing) === undefined);
+  }
+  assert.deepStrictEqual(opened, []);
+});
