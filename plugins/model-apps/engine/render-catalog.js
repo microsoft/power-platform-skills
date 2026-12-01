@@ -21,7 +21,12 @@ function renderDescription(description) {
       ...op.capabilities.map((c) => `\`${c}\``),
       ...op.conditionalCapabilities.map((c) => `\`${c.capability}\` when ${c.when}`),
     ];
-    lines.push(`| \`${op.id}\` | ${cell(op.summary)} | ${op.mutates ? 'yes' : 'no'} | ${needs.length ? cell(needs.join('; ')) : '—'} |`);
+    lines.push(`| \`${op.id}\` | ${cell(op.summary)} | ${op.mutates ? 'yes' : op.publishes ? 'files in the output folder' : 'no'} | ${needs.length ? cell(needs.join('; ')) : '—'} |`);
+  }
+  // The names the profile decides that no host can call through the engine: shown apart, so an 'on' cell never reads as callable.
+  if ((description.policyOnly || []).length) {
+    lines.push('', 'Decided by this profile but not callable through the engine (a host runs them through a writer of its own; a call is refused `OPERATION_NOT_CALLABLE`):', '');
+    for (const p of description.policyOnly) lines.push(`- \`${p.id}\` — ${p.cell}: ${cell(p.reason)}`);
   }
   for (const op of description.operations) {
     lines.push('', `## \`${op.id}\``, '', op.summary, '');

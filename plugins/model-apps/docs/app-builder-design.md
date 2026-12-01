@@ -607,8 +607,9 @@ silently **bless edits that never deployed**. The whole design is therefore **fa
 ## Core invariant (replaces the blanket partial-apply refusal)
 A partial `--apply` is allowed ONLY via `--changed-only`, and ONLY when: an identity-validated snapshot
 exists with `eligible:true` and **empty debt**; every consumed id re-resolves live by semantic identity;
-the diff is a subset of the four PROVEN-CONVERGENT shapes; no sitemap drift; and — after the apply — an
-EXACT projection verifier proves each touched artifact's deployed state equals the spec. **Every**
+the diff is a subset of the four PROVEN-CONVERGENT shapes; no sitemap drift; and — after the apply — the
+build's mandatory page verify passes for the pages it wrote (v1 fast-applies pages only; the form and sitemap
+projections below are not run by any build). **Every**
 state-changing op (full apply, fast apply, teardown) first atomically writes `eligible:false`
 (write-before-mutate) and aborts if that guard write fails. `eligible:true` is reached again ONLY via a
 verified fast run or a proven-fresh/rebaseline full build with empty debt. Anything not provably safe ⇒
@@ -688,11 +689,14 @@ ONLY after effective success (apply+verify).
   marker is only ever created or deleted, never moved or rewritten, so a concurrent reader always sees
   every other run's.
 
-## Projection/verifier framework (`engine/build/changed-only/projection.js` — deliverable #1, DONE)
-Pure, id-free, normalized projections that serve as the EXACT post-apply verifiers (static classification
-alone is not trusted): `formProjection` (placement-exact), `sitemapProjection` (GUID/env-url normalized),
-and page source-vs-deployed dual hashing. Adversarial tests: form-placement collision, page dual-hash,
-sitemap normalization (`scripts/tests/projection.test.js`).
+## Projection framework (`engine/build/changed-only/projection.js` — deliverable #1, test-only today)
+Pure, id-free, normalized projections meant for the form and sitemap fast shapes: `formProjection`
+(placement-exact) and `sitemapProjection` (GUID/env-url normalized). **No build runs them** — the v1 fast path is
+pages-only and is checked after the apply by the build's mandatory page verify, with the pages' source and deployed
+hashes recorded in the snapshot (`snapshot-index.js`). Before a build relies on `sitemapProjection`, its URL rule
+must change: it drops every URL host, not only the environment's, and lowercases case-sensitive paths. Tests:
+form-placement collision, page dual-hash, sitemap normalization, and that no product module loads the file
+(`scripts/tests/projection.test.js`).
 
 ## Phase submodes + phase-local publish
 On `--changed-only`, phases run in restricted submodes — forms `fieldReconcileOnly` (no promote/
@@ -724,7 +728,7 @@ publishes just the page. Two sdk-build seams (flag-gated, full-build path byte-i
 `result.created.app` from `opts.resolvedAppId`, and skip `:1428-1437` under the changed-only page submode.
 
 ## Sequenced deliverables
-1. ✅ Projection/verifier framework + 3 adversarial tests. 2. ✅ Content hashing + fix the shipped
+1. ✅ Projection framework + 3 adversarial tests (not wired into any build; see above). 2. ✅ Content hashing + fix the shipped
 `phase-diff` foundation (`.tsx`/`contentPath` edits visible to the diff, fail-closed). 3. ✅ Envelope —
 pure state machine (`apply-snapshot.js`) + I/O store (`apply-snapshot-store.js`) + `indexArtifacts`
 (`apply-snapshot-index.js`), wired into the live build (persist/invalidate) + teardown (tombstone/delete).

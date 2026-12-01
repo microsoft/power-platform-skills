@@ -701,6 +701,20 @@ test('app.theme: publisher known, an empty logo of this publisher is refused, an
   assert.ok(managed.warnings.some((w) => /is managed, so it is referenced, not exported/.test(w)), managed.warnings.join(''));
 });
 
+// Exporting the logo re-declares it `external`, which a build creates where it is missing: only a row that SAYS it is
+// unmanaged is this publisher's to copy. A row that leaves the flag out is unknown, as it is for a table's icon.
+test('app.theme: publisher known, a logo of this publisher whose management is not stated is refused, and left out when lossy', async (t) => {
+  themeAnswer(t, captured({ logo: { webResourceName: OWN_LOGO } }, OWN_LOGO));
+  const unstated = { ...LOGO_ROW, ismanaged: undefined };
+  const strict = await download(t, { captureTheme: true, page: true, expectRefusal: true, wrapSdk: withLogoRow(OWN_LOGO, unstated) });
+  assert.equal(strict.result.code, 'APP_THEME_LOGO_UNEXPORTABLE', JSON.stringify(strict.result));
+  assert.match(strict.result.error, /not known to be unmanaged/);
+  assert.deepEqual(filesIn(strict.directory), []);
+  const lossy = await download(t, { captureTheme: true, allowLossy: true, wrapSdk: withLogoRow(OWN_LOGO, unstated) });
+  assert.equal(lossy.result.spec.app.theme, undefined);
+  assert.ok(!(lossy.result.spec.webResources || []).some((wr) => wr.name === OWN_LOGO), 'not exported, so no build creates it');
+});
+
 test('app.theme: a spec that keeps app.theme on re-download keeps a higher floor its author set', async (t) => {
   themeAnswer(t, captured({ basePaletteColor: '#0f6cbd' }));
   const { result } = await download(t, { captureTheme: true }, '2.30.0');

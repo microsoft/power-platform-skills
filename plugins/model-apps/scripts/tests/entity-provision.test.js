@@ -1044,7 +1044,7 @@ test('provisionSampleData does NOT warn when the primary name gives a stable key
 // holds the rows named in `present`. `refuse` answers that many first POSTs with a service-protection 429 (nothing committed).
 // `sent` collects every request; `view` 'none' takes the SDK's views away (the step as it was before it had one), 'throws' makes
 // asking for one throw.
-async function seedOver(present, { entity = 'new_log', rows = ['A', 'B'], selfParents = {}, refuse = 0, sent = [], view = 'real' } = {}) {
+async function seedOver(present, { entity = 'new_log', rows = ['A', 'B'], selfParents = {}, refuse = 0, sent = [], view = 'real', fail = [] } = {}) {
   const fs = require('node:fs');
   const os = require('node:os');
   const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
@@ -1060,6 +1060,8 @@ async function seedOver(present, { entity = 'new_log', rows = ['A', 'B'], selfPa
       return answer(200, { value: present.map((name, i) => ({ new_name: name, [`${entity}id`]: `0000000${i}-0000-4000-8000-000000000000` })) });
     }
     writes.push(url);
+    // `fail`: what the first writes are answered, in order — a gateway in front of an insert that committed, say.
+    if (writes.length <= fail.length) return fail[writes.length - 1];
     if (writes.length <= refuse) return answer(429, { error: { code: '0x80072322', message: 'Number of requests exceeded the limit of 6000 over time window of 300 seconds.' } }, { 'retry-after': '1' });
     const id = () => `1111111${made++}-0000-4000-8000-000000000000`;
     const targets = JSON.parse(body).Targets;
@@ -1125,6 +1127,37 @@ test('sample rows seeded in self-reference waves end as a reuse only when no wav
   // The client waits the 429 out and sends the same create again: two attempts on the wire, one create, and the step is done.
   const refused = await seedOver(['Child', 'Grandchild'], { ...tree, refuse: 1 });
   assert.deepStrictEqual(refused, { writes: Array(2).fill(CREATE), ended: ['ok 3 record(s) -> new_org'] });
+});
+
+// A bulk insert of sample rows that got no answer saying whether it ran: a gateway's 502/503/504 or a lock's 429 in front of an insert
+// that may have committed, or a reset once the request could have left. The real SDK and the real client, so the insert is on the wire
+// once; the step stops with words a maker can act on, final for the build's automatic retry, never as a clean seed with one id.
+const GATEWAY = (status) => ({ statusCode: status, headers: {}, body: JSON.stringify({ error: { code: '0x80040216', message: 'Gateway Timeout' } }) });
+test('a sample-row insert answered by a gateway is sent once and stops the build, final, with what may have been written and how to check', async () => {
+  const { RETRY } = require('../../engine/support/retry.js');
+  const LOG_CREATE = 'https://contoso.crm.dynamics.com/api/data/v9.0/new_logs/Microsoft.Dynamics.CRM.CreateMultiple';
+  for (const failure of [GATEWAY(504), GATEWAY(502), GATEWAY(503), { error: 'socket hang up', code: 'ECONNRESET' }]) {
+    const sent = [];
+    const halt = await seedOver([], { fail: [failure], sent }).then(() => null, (err) => err);
+    const what = failure.statusCode || failure.code;
+    assert.ok(halt, `${what}: the step stops`);
+    assert.deepStrictEqual(sent.filter((s) => s.startsWith(`POST ${LOG_CREATE}`)).length, 1, `${what}: the insert was sent once`);
+    assert.strictEqual(halt.name, 'BuildHalt', `${what}`);
+    assert.strictEqual(halt.code, 'SAMPLE_DATA_OUTCOME_UNKNOWN', `${what}`);
+    assert.strictEqual(halt.retry, RETRY.NEVER, `${what}: the build's own retry does not send it again`);
+    assert.match(halt.message, /2 sample row\(s\) for new_log/, `${what}: which rows`);
+    assert.match(halt.message, /may have been written/, `${what}: what may have happened`);
+    assert.match(halt.message, /'A', 'B'/, `${what}: the names to look for`);
+    assert.match(halt.message, /new_name/, `${what}: how to check, by the key a re-run matches on`);
+  }
+});
+
+test('a sample-row insert refused by the service protection limit is still sent again, and a plain refusal keeps its own halt', async () => {
+  const LOG_CREATE = 'https://contoso.crm.dynamics.com/api/data/v9.0/new_logs/Microsoft.Dynamics.CRM.CreateMultiple';
+  assert.deepStrictEqual(await seedOver([], { refuse: 1 }), { writes: [LOG_CREATE, LOG_CREATE], ended: ['ok 2 record(s) -> new_log'] });
+  const refused = { statusCode: 400, headers: {}, body: JSON.stringify({ error: { code: '0x80040237', message: 'A record with matching key values already exists.' } }) };
+  const halt = await seedOver([], { fail: [refused] }).then(() => null, (err) => err);
+  assert.ok(halt && halt.code !== 'SAMPLE_DATA_OUTCOME_UNKNOWN', 'an answered refusal is not an unknown outcome');
 });
 
 test('the write-counting view reads other properties through, symbol-keyed too, and looks an optional verb up when it is used', async () => {

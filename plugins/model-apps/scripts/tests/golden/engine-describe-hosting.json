@@ -16,6 +16,7 @@
       "id": "spec.validate",
       "summary": "Check an App Spec against the schema and deploy rules, without touching an environment.",
       "mutates": false,
+      "publishes": false,
       "capabilities": [],
       "conditionalCapabilities": [],
       "features": "none",
@@ -46,6 +47,7 @@
       "id": "spec.lint",
       "summary": "Validate and lint an App Spec (schema errors first, then authoring advice), without touching an environment.",
       "mutates": false,
+      "publishes": false,
       "capabilities": [],
       "conditionalCapabilities": [
         {
@@ -87,6 +89,7 @@
       "id": "spec.render",
       "summary": "Render an App Spec for review: the whole-app preview, form wireframes, or the design document.",
       "mutates": false,
+      "publishes": false,
       "capabilities": [],
       "conditionalCapabilities": [
         {
@@ -138,6 +141,7 @@
       "id": "app.plan",
       "summary": "Plan a build of an App Spec (dry run): list what would be created or changed, without changing anything.",
       "mutates": false,
+      "publishes": false,
       "capabilities": [
         "files"
       ],
@@ -200,6 +204,7 @@
       "id": "app.verify",
       "summary": "Verify a deployed app against its App Spec: report what is present, missing or could not be checked.",
       "mutates": false,
+      "publishes": false,
       "capabilities": [
         "environment",
         "files"
@@ -335,6 +340,28 @@
     {
       "key": "ai",
       "summary": "AI features (Copilot, prompts)"
+    }
+  ],
+  "policyOnly": [
+    {
+      "id": "app.build",
+      "cell": "on",
+      "reason": "policy only: the engine registers no build operation, so this cell decides a build request for a host's own writer, and a call to the engine is refused OPERATION_NOT_CALLABLE. A host enables hosted builds only once it supplies what docs/architecture/hosted-operations.md lists, durable hold state included"
+    },
+    {
+      "id": "app.teardown",
+      "cell": "off",
+      "reason": "policy only, and off: a teardown deletes the app and what it owns; the apply has not been verified against a live environment through a hosted transport, and offering it is its own reviewed change"
+    },
+    {
+      "id": "data.plan",
+      "cell": "on",
+      "reason": "policy only: the engine registers no data-stage operation, so this cell decides a sample-data plan for a host's own writer, and a call to the engine is refused OPERATION_NOT_CALLABLE"
+    },
+    {
+      "id": "data.add",
+      "cell": "on",
+      "reason": "policy only: the engine registers no data-stage operation, so this cell decides a sample-data apply for a host's own writer, and a call to the engine is refused OPERATION_NOT_CALLABLE. A host enables it only once it supplies what docs/architecture/hosted-operations.md lists"
     }
   ]
 }

@@ -24,7 +24,7 @@
 // only: never an artifact body, an environment variable's value or a connection id.
 const { readOnlyHttpClient, findingOf } = require('../support/readonly-operations.js');
 
-// ArtifactType of the bundled SDK (types/common.ts): the kinds fetchSolution() can return.
+// ArtifactType of the bundled SDK (scripts/vendor/cds-maker-sdk.v2.d.ts): the kinds fetchSolution() can return.
 const SUPPORTED_KINDS = Object.freeze([
   'form', 'view', 'businessRule', 'app', 'command', 'chart', 'dashboard', 'genPage', 'bpf',
   'environmentVariable', 'connectionReference', 'fieldSecurityProfile', 'customApi', 'duplicateRule',

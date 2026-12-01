@@ -273,7 +273,13 @@ test('node http: a status outside the answer limits was read, so it is no-answer
 
 // ---- http: what is dispatched, judged by the socket (TLS) -----------------------------------------------------------------------
 const bytes = (text) => new Uint8Array(Buffer.from(text, 'utf8'));
-const within = (promise, ms, what) => Promise.race([promise, wait(ms).then(() => { throw new Error(`${what}: still pending after ${ms} ms`); })]);
+// The watchdog is cleared once the send settles: a pending timer holds the test process open for its whole bound (15 s for the 101 case)
+// after a test that already passed.
+const within = (promise, ms, what) => {
+  let timer;
+  const watchdog = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${what}: still pending after ${ms} ms`)), ms); });
+  return Promise.race([promise, watchdog]).finally(() => clearTimeout(timer));
+};
 
 // A loopback HTTPS server that records each request it read completely (method, path, body) and lets a case hold a reply.
 async function tlsServer(certificate, { onRequest }) {
@@ -806,9 +812,9 @@ test('node http: a 101 switching protocols settles at once as no-answer during t
     });
     const port = nodeHttp({ allow: { dataverse: [server.origin] }, credentials: 'host', sign: () => 'Bearer x' });
     try {
-      const started = Date.now();
-      const outcome = await within(port.send(call(`${server.origin}/x`, { method: 'POST', body: new Uint8Array([123, 125]), deadlineMs: Date.now() + 60_000, idleMs: 30_000 })), 2000, `101, closed ${close}`);
-      assert.ok(Date.now() - started < 1000);
+      // No stopwatch: how soon the server was scheduled to write its 101 is not the client's doing. The watchdog only catches a
+      // send that hangs on to its idle (30 s) or deadline (60 s) fallback, with room to spare for a slow, loaded runner.
+      const outcome = await within(port.send(call(`${server.origin}/x`, { method: 'POST', body: new Uint8Array([123, 125]), deadlineMs: Date.now() + 60_000, idleMs: 30_000 })), 15_000, `101, closed ${close}`);
       assert.deepEqual(checkHttpOutcome(outcome), []);
       assert.deepEqual({ ...outcome, headers: { ...outcome.headers } }, { kind: 'no-answer', cause: 'other', phase: 'during-body', status: 101, headers: { upgrade: ['websocket'], connection: ['Upgrade'] } });
     } finally { await server.close(); }

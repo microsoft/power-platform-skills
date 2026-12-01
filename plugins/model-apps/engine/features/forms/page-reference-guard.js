@@ -35,7 +35,7 @@
 // that only appears in some text is never taken for an element. A reference is
 //   <controlDescription forControl="{…}"><customControl name="MscrmControls.UxAgentControl" formFactor="2">
 //     <parameters><RefId type="SingleLine.Text" static="true">11111111-0000-4000-8000-000000000001</RefId>…</parameters></customControl></controlDescription>
-// (the shape the SDK writes: cds-maker-sdk adapters/formGenPageEmbed.ts). What such a control holds that is not one plain static page id — a RefId bound to a
+// (the shape the bundled SDK writes for a form control's `genPage`, a FormGenPageEmbed in scripts/vendor/cds-maker-sdk.v2.d.ts). What such a control holds that is not one plain static page id — a RefId bound to a
 // column (no `static="true"`), a value written with a character reference or a CDATA section, an empty value, no RefId at all — could name ANY page, so it is
 // UNKNOWN, and an unknown blocks every delete as a reference would: the guard never answers "safe" about a form it could not read to the end.
 //

@@ -43,6 +43,7 @@ module.exports = {
   id: 'app.read',
   summary: 'Read a deployed model-driven app back into an App Spec, and publish it with its page tree into the output folder.',
   mutates: false,
+  publishes: true,
   native: true,
   // The views its run uses (contract/native-views.js), and all it is handed: its reads, the earlier spec, the publication, the compiler,
   // and the explicit managed download's restore (a local host's only).

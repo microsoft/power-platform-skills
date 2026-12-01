@@ -3,7 +3,11 @@
 //   id                       — stable name ('area.verb'); hosts, profiles and generated tool definitions key on it;
 //   summary                  — one sentence, written for the person or agent choosing an operation;
 //   input                    — the JSON-schema-like shape of its input (input-shape.js checks it);
-//   mutates                  — whether it can change an environment or a file the caller owns;
+//   mutates                  — whether it can change an environment;
+//   publishes                — true when it writes files into a folder the caller owns (an App Spec, a page tree), replacing what
+//                              is there, through the publication the engine opens for it (native views 'staging.*'). Apart from
+//                              `mutates` so a host can tell "asks before it writes your files" from "changes the environment"; a
+//                              failed run's outcome is read from that publication's evidence, so it is not blind as a mutation is;
 //   capabilities             — the optional ports it always needs; conditionalCapabilities — those a given input adds
 //                              ({ capability, when, applies(input) }: `when` is the condition in words, for the catalogue);
 //   calls                    — the methods run() calls on a capability's port ({ capability: [method, …] }); a capability with
@@ -31,6 +35,7 @@
 
 const { checkSchema } = require('../contract/result-schema.js');
 const { viewsProblem } = require('../contract/native-views.js');
+const { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS } = require('../contract/request-policy.js');
 
 const OPERATIONS = Object.freeze([
   require('./spec-validate.js'),
@@ -58,11 +63,19 @@ function checkDescriptor(op) {
   if (op.legacy !== undefined && !(Array.isArray(op.legacy) && op.legacy.length && op.legacy.every((m) => typeof m === 'string'))) {
     throw new TypeError(`operation '${op.id}': legacy must list the legacy members it calls`);
   }
+  if (op.publishes !== undefined && !(op.publishes === true && op.native === true && (op.views || []).includes('staging.open'))) {
+    throw new TypeError(`operation '${op.id}': publishes is true only for a native operation handed the staging views it publishes through`);
+  }
   const views = viewsProblem(op);
   if (views) throw new TypeError(`operation '${op.id}': ${views}`);
 }
 
 for (const op of OPERATIONS) checkDescriptor(op);
+
+// Callable (registered here) and policy only are the two halves of the policy's request names: a name in both, or in neither, would
+// make describe() and the OPERATION_NOT_CALLABLE refusal say something the engine does not do.
+const misfiled = REQUEST_OPERATIONS.filter((id) => OPERATIONS.some((op) => op.id === id) === POLICY_ONLY_OPERATIONS.includes(id));
+if (misfiled.length) throw new TypeError(`engine: request operations neither registered nor policy only, or both, in contract/request-policy.js: ${misfiled.join(', ')}`);
 
 /** @param {string} id */
 function findOperation(id) {

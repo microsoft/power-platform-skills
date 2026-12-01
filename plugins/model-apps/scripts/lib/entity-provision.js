@@ -48,6 +48,7 @@ const { readOrgLanguageCode, readProvisionedLanguages } = require('./dataverse-a
 // The build's retry policy (see the header of retry-policy.js): every halt below says what a run again may do, decided where it is raised, and every failure this engine raises itself is made by
 // refusal() (deterministic) or serviceFailure() (the plugin's words around a failure of the service) — never a bare `new Error`, whose message the build's retry would read.
 const { RETRY, retryPolicyFor, refusal, serviceFailure, serviceCodeOf } = require('./retry-policy.js');
+const { seedSampleRows } = require('./sample-insert-outcome.js'); // one bulk insert of sample rows; one whose answer is lost stops the build, final
 // What the run's throttle budget says when it refuses a wait (the words of the build's own halt for it), for the step guard in makeRunner.
 const { waitDoesNotFit } = require('../../engine/transport/throttle-budget.js');
 const { BuildHalt } = require('./build-halt.js');
@@ -3406,12 +3407,9 @@ async function provisionSampleData({ sdk, provision, runner, spec, dataModel }) 
         try { seeder = sdk.withTransport(countingWrites(() => { writes += 1; })); } catch { seeder = sdk; }
       }
       const group = buildSeedGroup({ spec, e, records, statusReasonValues });
-      // Seeding is idempotent ONLY when a matchOn key is chosen (chooseMatchOn). Without one the SDK
-      // inserts every row, so a re-run — or a POST retried after a commit — DUPLICATES the sample data,
-      // violating the build's "full rerun is safe" contract. A fresh build is fine; warn (non-fatal, to
-      // stderr — same pattern as download-model-app) so the maker can add a single-column alternate key or
-      // unique <primary> values before relying on re-runs. This is additive: it does NOT change the seed
-      // group, the create call, or the error/halt path — only emits a warning line for a keyless group.
+      // Seeding is idempotent ONLY when a matchOn key is chosen (chooseMatchOn): without one the SDK inserts every row, so a re-run DUPLICATES the sample data, violating the
+      // build's "full rerun is safe" contract (an insert whose answer is lost is never re-sent: seedSampleRows stops the build). Warn — non-fatal, to stderr, as download-model-app
+      // does — so the maker can add a single-column alternate key or unique <primary> values. Additive: the seed group, the create call and the halt path are unchanged.
       if (!group.matchOn && group.records.length > 0) {
         process.stderr.write(`WARNING: sample rows for ${e.schemaName} have no idempotency key (no single-column alternate key, and not every row has a non-empty ${e.primaryAttribute.schemaName}) — a re-run or a retried insert will DUPLICATE these ${group.records.length} row(s). Add a single-column alternate key or give every row a unique ${e.primaryAttribute.schemaName} value.\n`);
       }
@@ -3424,8 +3422,10 @@ async function provisionSampleData({ sdk, provision, runner, spec, dataModel }) 
         return name ? `'${name}'` : `record[${i}]`;
       });
 
+      // One bulk insert of the rows at `indexes` (their primary names are the maker's words should its answer be lost).
+      const seed = (seedGroup, options, indexes) => seedSampleRows(seeder, seedGroup, options, { table: e.schemaName, matchOn: group.matchOn, names: indexes.map((i) => records[i] && records[i][e.primaryAttribute.schemaName]) });
       if (waves.length === 1) {
-        const { createdIds: made } = await seeder.seedRecordGraph([group], { entitySetFor, createdIds });
+        const { createdIds: made } = await seed(group, { entitySetFor, createdIds }, waves[0]);
         Object.assign(createdIds, made);
         result.records[e.schemaName] = made[logical];
         return;
@@ -3437,12 +3437,12 @@ async function provisionSampleData({ sdk, provision, runner, spec, dataModel }) 
       const idsByIndex = new Array(group.records.length);
       for (const wave of waves) {
         const waveGroup = { ...group, records: wave.map((i) => group.records[i]) };
-        const { createdIds: made } = await seeder.seedRecordGraph([waveGroup], {
+        const { createdIds: made } = await seed(waveGroup, {
           entitySetFor,
           // The SDK prefers ids created in the CURRENT call over these, but it publishes those only
           // after a group completes — so during bind resolution this array is what a self-bind sees.
           createdIds: { ...createdIds, [logical]: idsByIndex },
-        });
+        }, wave);
         const madeIds = made[logical] || [];
         wave.forEach((original, k) => { idsByIndex[original] = madeIds[k]; });
         // A group only ever creates its own entity, but merge anything else the SDK reports rather

@@ -64,7 +64,7 @@
 
 const { serviceCodeOf, answeredErrorOf } = require('./retry-policy.js');
 const { FOREIGN_BAR_REASON } = require('../../engine/features/commands/bar-scope.js');
-const { guardedDeleteStep, guardedListing, guardedRoleListing, refusalParts, keptRowsError, resolveUnprovenError, stepFailedError, stoppedLabel } = require('../../engine/teardown/delete-outcomes.js');
+const { guardedDeleteStep, guardedListing, guardedRoleListing, settleRoleRows, readRoleInventory, roleUseOf, refusalParts, keptRowsError, resolveUnprovenError, stepFailedError, stoppedLabel } = require('../../engine/teardown/delete-outcomes.js');
 const runGuard = require('../../engine/teardown/run-guard.js');
 const { canBatchResetDefaultViewPublishes, recordDeferredResetPublish, settleDeferredResetPublishes, warnStoppedResetPublishes } = require('../../engine/teardown/reset-publishes.js');
 const { partialEnrichment } = require('../../engine/features/views/default-view-enrichment.js');
@@ -73,7 +73,7 @@ const { resolveExistingFormId } = require('../../engine/features/forms/form-look
 const { resolveRoleBusinessUnit, roleBuClause } = require('../../engine/features/security/role-lookup.js');
 const { bpfFilter } = require('./bpf-def.js');
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
-const { SDK_ROLE_MARKER, FORM_GUID_RE } = require('../../engine/contract/app-spec.js');
+const { SDK_ROLE_MARKER } = require('../../engine/contract/app-spec.js');
 const { savedPageRows } = require('../../engine/features/app/app-components.js');
 const { isRestrictedSolution } = require('../../engine/features/solution/system-solutions.js');
 const { readSystemFormRootPresence } = require('../../engine/features/forms/systemform-published.js');
@@ -505,25 +505,25 @@ const KIND_HANDLERS = {
     // merely shares the persona name is left untouched.
     async resolve(sdk, target) {
       if (typeof sdk.queryRecords !== 'function' || typeof sdk.deleteSecurityRole !== 'function') { if (this.guarded === true) throw new Error('this connection cannot read or delete security roles'); return []; }
-      let rows;
+      let bu;
       try {
         // Scope to the persona's business unit (explicit, else the org root BU the SDK defaults to). This
         // is a DESTRUCTIVE op, so if the BU can't be resolved we FAIL CLOSED and delete nothing — a
         // name-only fallback could delete a same-named SDK role in another BU that belongs to another app.
-        const bu = await resolveRoleBusinessUnit((e, o) => sdk.queryRecords(e, o), target.businessUnitId, target._buCache || (target._buCache = {}));
-        if (!bu) { if (this.guarded === true) throw new Error('the business unit of the role could not be resolved'); return []; }
-        // Roles table (logical `role`, set `roles`). name is an exact-match literal — never a wildcard —
-        // so this can only ever resolve the persona's own role(s) in its BU.
-        rows = await sdk.queryRecords('role', {
-          select: ['roleid', 'name', 'description', 'ismanaged'],
-          filter: `name eq '${odataStr(target.name)}'${roleBuClause(bu)}`,
-          top: 50,
-        });
+        bu = await resolveRoleBusinessUnit((e, o) => sdk.queryRecords(e, o), target.businessUnitId, target._buCache || (target._buCache = {}));
       } catch (e) { if (this.guarded === true) throw e; // a guarded handler's step is unresolved (see the runner's resolve)
-        // A query failure (e.g. an old bundle without role support) means we cannot prove ownership,
-        // so delete NOTHING rather than risk removing a role we did not author.
-        return [];
+        return []; // no business unit, no role in scope: this step lists none rather than risk removing a role we did not author
       }
+      if (!bu) { if (this.guarded === true) throw new Error('the business unit of the role could not be resolved'); return []; }
+      // Roles table (logical `role`, set `roles`). name is an exact-match literal — never a wildcard —
+      // so this can only ever resolve the persona's own role(s) in its BU. Read to the end (paginate, no top): what decides a delete
+      // is every matching role. On BOTH routes an inventory not read whole — the query fails (any page), answers no list, or says it is
+      // cut short — stops the whole teardown (delete-outcomes.js readRoleInventory): never an empty list, which read as "not found".
+      const rows = await readRoleInventory(() => sdk.queryRecords('role', {
+        select: ['roleid', 'name', 'description', 'ismanaged'],
+        filter: `name eq '${odataStr(target.name)}'${roleBuClause(bu)}`,
+        paginate: true,
+      }));
       if (this.guarded === true) return guardedRoleListing({ rows, name: target.name, marker: SDK_ROLE_MARKER, appsUsing: (id) => sdk.queryRecords('appmodule', { select: ['appmoduleid'], filter: `appmoduleroles_association/any(x:x/roleid eq ${id})`, top: 1 }) }); // every row read whole, each kept one said why (engine/teardown/delete-outcomes.js)
       // Marker + unmanaged + in-BU proves WE authored this role. One more guard against cross-app data
       // loss: teardown deletes the app FIRST, so if the role is STILL associated with any app module, that
@@ -536,35 +536,29 @@ const KIND_HANDLERS = {
       // was inconsistent with this same function, where a failure to resolve the business unit already
       // returns [] and deletes nothing. Costs are asymmetric: retaining a role an operator can delete by
       // hand, versus silently stripping permissions from a DIFFERENT app that shares the persona.
-      const owned = (rows || []).filter((r) => r.ismanaged !== true && (r.description || '') === SDK_ROLE_MARKER && r.roleid);
+      // Every row read whole before any is selected, and each role settled once by its id (delete-outcomes.js settleRoleRows, the guarded
+      // route's rule too): a malformed row throws — the whole run stops, as the guarded one does — and a role the scan answered owned on
+      // one page and managed or unmarked on another is not deleted: it is reported kept, with why. Its association is then read once.
+      const { owned, conflicting } = settleRoleRows(rows, SDK_ROLE_MARKER);
       const kept = [];
-      for (const r of owned) {
-        const id = String(r.roleid);
+      for (const id of owned) {
         // Starts FALSE: a role is deletable only once the check has actually PROVED no app still
         // references it. Every path that cannot produce that proof leaves it false.
         let provedUnused = false;
-        if (FORM_GUID_RE.test(id)) {
-          try {
-            // OData `any()` over the appmodule<->role N:N (live-verified). id is a Dataverse GUID (Edm.Guid,
-            // unquoted) validated above, so interpolation is injection-safe.
-            const apps = await sdk.queryRecords('appmodule', { select: ['appmoduleid'], filter: `appmoduleroles_association/any(x:x/roleid eq ${id})`, top: 1 });
-            provedUnused = Array.isArray(apps) && apps.length === 0;
-          } catch {
-            // Unreadable association (403, transient 5xx, an old bundle): treat exactly like "still in
-            // use". We did not learn that it is unused, so we have not earned the right to delete it.
-            provedUnused = false;
-          }
-        } else {
-          // FORM_GUID_RE is an INJECTION guard on the OData filter, not an existence check. Every
-          // Dataverse `roleid` is an Edm.Guid, so an id that fails it did not come from the platform;
-          // it has no app association to protect, and `deleteSecurityRole` would reject it anyway.
-          // Treating it as a FAILED check was considered and rejected: it adds no safety on any real
-          // row while making ownership resolution depend on id formatting.
-          provedUnused = true;
+        try {
+          // OData `any()` over the appmodule<->role N:N (live-verified). id is a Dataverse GUID (Edm.Guid,
+          // unquoted) that settleRoleRows validated, so interpolation is injection-safe.
+          // Zero associations prove the role unused only on a complete answer (delete-outcomes.js roleUseOf, the guarded route's rule too).
+          provedUnused = roleUseOf(await sdk.queryRecords('appmodule', { select: ['appmoduleid'], filter: `appmoduleroles_association/any(x:x/roleid eq ${id})`, top: 1 })) === 'unused';
+        } catch {
+          // Unreadable association (403, transient 5xx, an old bundle): treat exactly like "still in
+          // use". We did not learn that it is unused, so we have not earned the right to delete it.
+          provedUnused = false;
         }
         if (provedUnused) kept.push({ id, name: target.name });
       }
-      return kept;
+      // A role whose answers disagree is kept and said so, with why (the runner's kept line), never read as a role not found.
+      return conflicting.length ? { items: kept, kept: conflicting.map(({ id, reason }) => ({ id, name: target.name, reason })) } : kept;
     },
     del: (sdk, item) => sdk.deleteSecurityRole(item.id),
     tolerateNotFound: true, // a role already deleted (e.g. by a prior teardown) is "gone"
@@ -1477,7 +1471,7 @@ async function runTeardownSteps(spec, opts, deps, deferredResetPublishes, guard,
         // in the MetadataCache". There is nothing to delete — treat it as an empty resolution. A resolver
         // marks an error `failClosed` when not being able to look is itself the failure (the dashboard
         // ownership read): its message may quote a "not found", but it must never read as nothing there. Nor a guarded step's failed find (resolveUnprovenError).
-        if (handler.guarded === true) throw guard.raise(resolveUnprovenError(step, resolveErr));
+        if (handler.guarded === true || (resolveErr && resolveErr.stopsTeardown === true)) throw guard.raise(resolveUnprovenError(step, resolveErr)); // a role inventory that cannot be read whole stops the run on either route (settleRoleRows)
         if (isNotFound(resolveErr) && !resolveErr.failClosed) { resolved = []; } else { throw resolveErr; }
       }
       if (handler.guarded === true && guardedListing(resolved) === null) throw guard.raise(resolveUnprovenError(step, resolved && typeof resolved === 'object' && resolved.readError ? new Error(String(resolved.readError)) : null)); // `{}`, null, `kept: [{}]`: no listing, never "nothing there"

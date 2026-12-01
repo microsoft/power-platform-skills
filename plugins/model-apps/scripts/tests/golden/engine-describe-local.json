@@ -16,6 +16,7 @@
       "id": "spec.validate",
       "summary": "Check an App Spec against the schema and deploy rules, without touching an environment.",
       "mutates": false,
+      "publishes": false,
       "capabilities": [],
       "conditionalCapabilities": [],
       "features": "none",
@@ -46,6 +47,7 @@
       "id": "spec.lint",
       "summary": "Validate and lint an App Spec (schema errors first, then authoring advice), without touching an environment.",
       "mutates": false,
+      "publishes": false,
       "capabilities": [],
       "conditionalCapabilities": [
         {
@@ -79,6 +81,7 @@
       "id": "spec.render",
       "summary": "Render an App Spec for review: the whole-app preview, form wireframes, or the design document.",
       "mutates": false,
+      "publishes": false,
       "capabilities": [],
       "conditionalCapabilities": [
         {
@@ -122,6 +125,7 @@
       "id": "app.plan",
       "summary": "Plan a build of an App Spec (dry run): list what would be created or changed, without changing anything.",
       "mutates": false,
+      "publishes": false,
       "capabilities": [
         "files"
       ],
@@ -176,6 +180,7 @@
       "id": "app.verify",
       "summary": "Verify a deployed app against its App Spec: report what is present, missing or could not be checked.",
       "mutates": false,
+      "publishes": false,
       "capabilities": [
         "environment",
         "files"
@@ -222,6 +227,7 @@
       "id": "app.read",
       "summary": "Read a deployed model-driven app back into an App Spec, and publish it with its page tree into the output folder.",
       "mutates": false,
+      "publishes": true,
       "capabilities": [],
       "conditionalCapabilities": [],
       "features": "spec",
@@ -263,6 +269,7 @@
       "id": "app.teardown.plan",
       "summary": "Preview a teardown: list what removing an App Spec's app would delete, reading the environment and changing nothing.",
       "mutates": false,
+      "publishes": false,
       "capabilities": [],
       "conditionalCapabilities": [],
       "features": "spec",
@@ -437,6 +444,28 @@
     {
       "key": "commands.managed",
       "summary": "managed command bars (keyed commands)"
+    }
+  ],
+  "policyOnly": [
+    {
+      "id": "app.build",
+      "cell": "on",
+      "reason": "policy only: the command line's build (scripts/build-model-app.js) runs it, not an engine operation; a call to the engine is refused OPERATION_NOT_CALLABLE"
+    },
+    {
+      "id": "app.teardown",
+      "cell": "on",
+      "reason": "policy only: the command line's teardown (scripts/teardown-model-app.js --apply) runs it, not an engine operation; a call to the engine is refused OPERATION_NOT_CALLABLE"
+    },
+    {
+      "id": "data.plan",
+      "cell": "on",
+      "reason": "policy only: the command line's build runs it (--stage data, as a dry run), not an engine operation; a call to the engine is refused OPERATION_NOT_CALLABLE"
+    },
+    {
+      "id": "data.add",
+      "cell": "on",
+      "reason": "policy only: the command line's build runs it (--stage data), not an engine operation; a call to the engine is refused OPERATION_NOT_CALLABLE"
     }
   ]
 }
