@@ -145,6 +145,9 @@
     "scripts/host/node/ports/operations.js": [
       "fs"
     ],
+    "scripts/host/node/ports/receipts.js": [
+      "fs"
+    ],
     "scripts/host/node/promotion-codec.js": [
       "crypto",
       "zlib"
@@ -241,14 +244,6 @@
     ],
     "scripts/lib/configuration-create-plan.js": [
       "crypto"
-    ],
-    "scripts/lib/configuration-create-recovery.js": [
-      "path"
-    ],
-    "scripts/lib/configuration-create-state.js": [
-      "crypto",
-      "fs",
-      "path"
     ],
     "scripts/lib/configuration-protected.js": [
       "crypto"
@@ -863,6 +858,10 @@
     ],
     "scripts/host/node/ports/operations.js": [
       "child_process",
+      "fs",
+      "os"
+    ],
+    "scripts/host/node/ports/receipts.js": [
       "fs",
       "os"
     ],
@@ -2137,10 +2136,6 @@
     ],
     "scripts/lib/configuration-create-guard.js": [
       "node:fs"
-    ],
-    "scripts/lib/configuration-create-state.js": [
-      "node:fs",
-      "process.true"
     ],
     "scripts/lib/dashboard-create-journal.js": [
       "node:fs"
