@@ -1,7 +1,8 @@
 'use strict';
-// In-memory ports a WRITE needs, written so they load in a bare V8 context (helpers/bare-vm.js): they require only engine
+// In-memory ports a WRITE needs, written so they load in a hosted realm (helpers/hosted-realm.js: the hosting worker's globals and
+// nothing of Node's): they require only engine
 // modules by relative path and use no Node global — no Buffer, no TextEncoder, no setImmediate, no Date.now, no Math.random.
-// A hosted proof builds them INSIDE the bare context, so the engine and its ports share one realm and nothing in the proof
+// A hosted proof builds them INSIDE that realm, so the engine and its ports share one realm and nothing in the proof
 // leans on Node to work.
 //
 // helpers/memory-host.js is the strict reference host for every port (event log, misuse log, every injection the conformance
@@ -48,6 +49,8 @@ function createHostedClock({ start = 1_700_000_000_000, flush = microtaskFlush }
   // Every timer due by the target fires, earliest first (ties in arming order), with the clock set to ITS time, and the job
   // queue flushed after each — so work a timer starts can arm the next timer before time moves on, as on a real clock.
   async function advance(ms) {
+    // Time never runs backwards: a negative or non-finite step would move `now` behind timers already armed.
+    if (!(typeof ms === 'number' && Number.isFinite(ms) && ms >= 0)) throw new TypeError('hosted clock: advance(ms) needs a finite number of milliseconds, 0 or more');
     const target = now + ms;
     await flush();
     for (;;) {
@@ -307,6 +310,9 @@ function createHostedRecords({ clock, listMax = 1000, waitMs = 1000, families: g
   function view(namespace) {
     if (!/^[a-z][a-z0-9-]*$/.test(namespace)) throw new TypeError('hosted records: a namespace is a lower-case word');
     const at = (name) => `${namespace}/${name}`;
+    // The store's own name checks, applied to the name the CALLER gave, before it is prefixed: '' (or a non-text name) would
+    // otherwise become '<namespace>/' and pass as a name, and a non-text prefix would be coerced into one.
+    const named = (method, name, go) => (validName(name) ? go() : misuse(`${method}: name is non-empty text`));
     const viewFamilies = Object.freeze({ record: families.record });
     const leaseRefused = (name, options) => {
       const taken = takeLeaseOptions(options);
@@ -325,26 +331,28 @@ function createHostedRecords({ clock, listMax = 1000, waitMs = 1000, families: g
       coordination: port.coordination,
       writes: port.writes,
       families: viewFamilies,
-      read: (name) => port.read(at(name)),
-      probe: (name) => port.probe(at(name)),
-      list: (prefix) => port.list(at(prefix)).then((answer) => (answer.entries
+      read: (name) => named('read', name, () => port.read(at(name))),
+      probe: (name) => named('probe', name, () => port.probe(at(name))),
+      list: (prefix) => (typeof prefix !== 'string' ? misuse('list: prefix is text') : port.list(at(prefix)).then((answer) => (answer.entries
         ? { ...answer, entries: answer.entries.map((entry) => ({ ...entry, name: entry.name.slice(namespace.length + 1) })) }
-        : answer)),
-      withLease: (name, options, fn) => { const refused = leaseRefused(name, options); return refused ? misuse(`withLease: ${refused}`) : port.withLease(at(name), options, fn); },
-      write: (name, bytes, options) => { const refused = writeRefused(name, options); return refused ? misuse(`write: ${refused}`) : port.write(at(name), bytes, options); },
-      remove: (name, options) => { const refused = writeRefused(name, options); return refused ? misuse(`remove: ${refused}`) : port.remove(at(name), options); },
+        : answer))),
+      withLease: (name, options, fn) => named('withLease', name, () => { const refused = leaseRefused(name, options); return refused ? misuse(`withLease: ${refused}`) : port.withLease(at(name), options, fn); }),
+      write: (name, bytes, options) => named('write', name, () => { const refused = writeRefused(name, options); return refused ? misuse(`write: ${refused}`) : port.write(at(name), bytes, options); }),
+      remove: (name, options) => named('remove', name, () => { const refused = writeRefused(name, options); return refused ? misuse(`remove: ${refused}`) : port.remove(at(name), options); }),
     });
+  }
+  function plantLease(name, family, holder, { until } = {}) {
+    const at = clock.now();
+    for (const lockName of lockNames(family, name)) locks.set(lockName, { planted: { holder, at, until } });
   }
   return {
     port,
     view,
     names: () => [...store.keys()].sort(),
-    plantLease(name, family, holder, { until } = {}) {
-      const at = clock.now();
-      for (const lockName of lockNames(family, name)) locks.set(lockName, { planted: { holder, at, until } });
-    },
-    // A hosted term: another writer's lease that ends when the clock reaches `until`.
-    plantTerm(name, family, until) { this.plantLease(name, family, 'live', { until }); },
+    plantLease,
+    // A hosted term: another writer's lease that ends when the clock reaches `until`. Not through `this`: a membrane may call
+    // it with a copy as its receiver.
+    plantTerm(name, family, until) { plantLease(name, family, 'live', { until }); },
     releasePlanted(name, family) {
       for (const lockName of lockNames(family, name)) if (locks.get(lockName) && locks.get(lockName).planted) locks.delete(lockName);
       released();
@@ -361,7 +369,12 @@ function createHostedRecords({ clock, listMax = 1000, waitMs = 1000, families: g
       const taken = misuses.splice(0);
       const problems = [];
       if (taken.length !== expected) problems.push(`misuse: ${taken.length} (expected ${expected}): ${taken.join('; ')}`);
-      for (const [lockName, lock] of locks) if (lock.lease) problems.push(`a lease still held: ${lockName}`);
+      for (const [lockName, lock] of locks) {
+        if (lock.lease) problems.push(`a lease still held: ${lockName}`);
+        // A planted holder the proof never let go: a term whose end the clock has not reached, or a plain planted holder (a
+        // proof plants one to show the engine waits on it, and releases it, or the term runs out, before it ends).
+        else if (lock.planted && !(lock.planted.until !== undefined && holderOf(lock.planted) === 'dead')) problems.push(`a planted holder still holds: ${lockName}`);
+      }
       if (problems.length) throw new Error(`hosted records: ${problems.join('\n')}`);
     },
   };

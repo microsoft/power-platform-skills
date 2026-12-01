@@ -29,7 +29,8 @@ function compose(parts) {
   const seen = [];
   const where = (url) => String(url).replace(/^.*\/api\/data\/v9\.\d\//, '');
   const strict = {};
-  for (const method of ['get', 'post', 'patch', 'put', 'delete']) {
+  // Every verb the client has, the raw ones a change set or a binary patch uses included: a write must carry its run too.
+  for (const method of ['get', 'post', 'patch', 'put', 'delete', 'postRaw', 'patchRaw'].filter((m) => typeof client[m] === 'function')) {
     strict[method] = (url, ...rest) => {
       const options = method === 'get' || method === 'delete' ? rest[0] : rest[1];
       const facets = scope.scopeOf(options);
@@ -50,6 +51,12 @@ function compose(parts) {
       const views = { A: viewOf('A'), B: viewOf('B') };
       // Both reads start before either answers: the two runs' requests alternate at the transport.
       const out = await Promise.all([settle(views.A.getRecord('account', a, ['name'])), settle(views.B.getRecord('account', b, ['name']))]);
+      return out.join(',');
+    },
+    writes: async () => {
+      const views = { A: viewOf('A'), B: viewOf('B') };
+      // Both creates start before either answers, as the reads do above.
+      const out = await Promise.all([settle(views.A.createRecord('account', { name: 'A' })), settle(views.B.createRecord('account', { name: 'B' }))]);
       return out.join(',');
     },
     unscoped: (id) => settle(maker.getRecord('account', id, ['name'])),
@@ -101,5 +108,21 @@ test('run scope: a request with no scope fails loudly at the reader and is never
   assert.equal(driver.seen(), "get EntityDefinitions(LogicalName='account')?$select=EntitySetName -");
   assert.equal(await driver.copied(), 'A|', 'the stamped options read run A; their spread reads no scope');
   await driver.dispose();
+  api.assertDone();
+});
+
+test('run scope: interleaved WRITES carry their own run too — the create each view sends, and the lookup the SDK sends before it', async () => {
+  const { api, driver } = world();
+  entitySet(api);
+  entitySet(api);
+  for (const id of [IDS.A, IDS.B]) api.expect({ method: 'POST', path: '/api/data/v9.0/accounts', anyBody: true, reply: { status: 204, headers: { 'OData-Version': '4.0', 'OData-EntityId': `${ORG}/api/data/v9.0/accounts(${id})` } } });
+  assert.equal(await driver.writes(), 'ok,ok');
+  await driver.dispose();
+  assert.deepEqual(driver.seen().split('\n').sort(), [
+    "get EntityDefinitions(LogicalName='account')?$select=EntitySetName A",
+    "get EntityDefinitions(LogicalName='account')?$select=EntitySetName B",
+    'post accounts A',
+    'post accounts B',
+  ]);
   api.assertDone();
 });
