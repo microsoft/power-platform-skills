@@ -17,6 +17,8 @@ const { registerClockConformance } = require('./port-conformance/clock.js');
 const { registerEntropyConformance } = require('./port-conformance/entropy.js');
 const { registerLanguagesConformance } = require('./port-conformance/languages.js');
 const { createMemoryLanguages } = require('./helpers/memory-languages.js');
+const { registerSdkErrorsConformance } = require('./port-conformance/sdk-errors.js');
+const { sdkErrorsOf } = require('../support/sdk-errors.js');
 const { registerCancelConformance } = require('./port-conformance/cancel.js');
 const { registerSourcesConformance, SOURCE_FILES } = require('./port-conformance/sources.js');
 const { registerStagingConformance } = require('./port-conformance/staging.js');
@@ -438,6 +440,13 @@ registerLanguagesConformance('memory languages', async ({ reachable }) => ({
   port: createMemoryLanguages({ [ORIGIN]: reachable ? { base: 1033, provisioned: [1033, 3082] } : { unreachable: 'HTTP 503' } }).port,
   envUrl: ORIGIN,
 }));
+// engine/support/sdk-errors.js over a core of the test's own, whose class is shaped as the SDK's (code first, then message).
+registerSdkErrorsConformance('engine sdkErrors over a test core', async () => {
+  class SdkError extends Error {
+    constructor(code, message) { super(message); this.code = code; this.name = 'SdkError'; }
+  }
+  return { port: sdkErrorsOf(() => ({ SdkError })) };
+});
 registerCancelConformance('memory host', async () => {
   const host = createMemoryHost();
   return { signal: host.ports.cancel, cancel: host.cancel };

@@ -18,6 +18,7 @@ const { registerHttpConformance, BIG_BODY } = require('../../engine/tests/port-c
 const { registerClockConformance } = require('../../engine/tests/port-conformance/clock.js');
 const { registerEntropyConformance } = require('../../engine/tests/port-conformance/entropy.js');
 const { registerLanguagesConformance } = require('../../engine/tests/port-conformance/languages.js');
+const { registerSdkErrorsConformance } = require('../../engine/tests/port-conformance/sdk-errors.js');
 const { registerCancelConformance } = require('../../engine/tests/port-conformance/cancel.js');
 const { checkHttpOutcome } = require('../../engine/ports/http.js');
 const { checkUrl } = require('../../engine/ports/url.js');
@@ -28,6 +29,7 @@ const { makeTestCertificate } = require('./helpers/test-certificate.js');
 const { createNodeClock } = require('../host/node/clock.js');
 const { createNodeEntropy } = require('../host/node/entropy.js');
 const { createNodeLanguages } = require('../host/node/languages.js');
+const { nodeSdkErrors } = require('../host/node/sdk-errors.js');
 const { nodePorts } = require('../host/node/ports.js');
 const { createNodeCancel, cancelFromAbortSignal } = require('../host/node/cancel.js');
 const { createNodeUrl } = require('../host/node/url.js');
@@ -150,6 +152,23 @@ function nodeLanguagesFixture(viaPorts) {
 }
 registerLanguagesConformance('node languages', nodeLanguagesFixture(false));
 registerLanguagesConformance('node languages (through nodePorts)', nodeLanguagesFixture(true));
+
+// The Node sdkErrors port over the vendored bundle lib/maker-sdk.js loads: the class every SDK the plugin makes throws.
+registerSdkErrorsConformance('node sdkErrors (the vendored bundle)', async () => ({ port: nodeSdkErrors(() => require('../lib/maker-sdk.js')) }));
+
+test('node sdkErrors: the bundle is loaded at the first error made or classified, each time, and is the class lib/maker-sdk.js exports', () => {
+  const makerSdk = require('../lib/maker-sdk.js');
+  let loads = 0;
+  const port = nodeSdkErrors(() => { loads += 1; return makerSdk; });
+  assert.equal(loads, 0, 'nothing is loaded until an error is made or classified');
+  const made = port.make('X_CODE', 'x');
+  assert.ok(made instanceof makerSdk.SdkError);
+  assert.equal(port.isSdkError(new makerSdk.SdkError('Y', 'y')), true);
+  assert.equal(loads, 2);
+  assert.throws(() => nodeSdkErrors(), TypeError);
+  // A core without the class is the host's mistake, refused by name at the call, not an instanceof against undefined.
+  assert.throws(() => nodeSdkErrors(() => ({})).isSdkError(made), { code: 'PORT_MISSING', ports: ['core.SdkError'] });
+});
 registerCancelConformance('node cancel', async () => createNodeCancel());
 registerCancelConformance('node cancel (from an AbortSignal)', async () => {
   const controller = new AbortController();
