@@ -30,4 +30,4 @@ function assertGolden(name, actual) {
   );
 }
 
-module.exports = { assertGolden, normalizeEol, GOLDEN_DIR, UPDATE };
+module.exports = { assertGolden, GOLDEN_DIR, UPDATE };

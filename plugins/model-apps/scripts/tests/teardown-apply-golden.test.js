@@ -7,7 +7,9 @@
 // UPDATE_GOLDENS=1. The comparison ignores how git checked the golden out (LF or CRLF).
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { assertGolden, normalizeEol, GOLDEN_DIR } = require('./helpers/golden.js');
+const { assertGolden, GOLDEN_DIR } = require('./helpers/golden.js');
+const { readGoldenText } = require('./helpers/golden-text.js');
+const { makeTempDir } = require('./helpers/temp-dirs.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const { applyVectors, portedVectors, vectorText } = require('../../engine/tests/helpers/teardown-apply-vectors.js');
@@ -34,12 +36,13 @@ test('teardown apply vectors match the golden (Node, the command line binding)',
 });
 
 test('the golden compares the same under a CRLF checkout', () => {
-  // Whichever way this checkout wrote the file, both spellings of it compare equal to the LF text the test makes.
-  const lf = fs.readFileSync(path.join(GOLDEN_DIR, NAME), 'utf8').replace(/\r\n/g, '\n');
-  const crlf = lf.replace(/\n/g, '\r\n');
-  assert.notEqual(crlf, lf);
-  assert.equal(normalizeEol(crlf), lf);
-  assert.equal(normalizeEol(lf), lf);
+  // A Windows checkout may write the committed LF golden with CRLF: the shared reader gives the same text for both.
+  const lf = readGoldenText(path.join(GOLDEN_DIR, NAME));
+  const crlfFile = path.join(makeTempDir('golden-crlf-'), NAME);
+  fs.writeFileSync(crlfFile, lf.replace(/\n/g, '\r\n'));
+  assert.notEqual(fs.readFileSync(crlfFile, 'utf8'), lf);
+  assert.equal(readGoldenText(crlfFile), lf);
+  assert.ok(!lf.includes('\r\n'));
 });
 
 test('teardown apply vectors match the golden (Node, the engine module over ports)', async () => {

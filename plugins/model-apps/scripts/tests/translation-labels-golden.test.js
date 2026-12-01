@@ -11,7 +11,9 @@ const test = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const { assertGolden, normalizeEol, GOLDEN_DIR } = require('./helpers/golden.js');
+const { assertGolden, GOLDEN_DIR } = require('./helpers/golden.js');
+const { readGoldenText } = require('./helpers/golden-text.js');
+const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { translationLabelCases } = require('./helpers/translation-label-cases.js');
 const { translationLabelVectors } = require('../../engine/tests/helpers/translation-label-vectors.js');
 const { flippingPorts, readAgain } = require('./helpers/flipping-ports.js');
@@ -27,11 +29,13 @@ test('the translation export reasons, requests, captions and send-once rule matc
 });
 
 test('the golden compares the same under a CRLF checkout', () => {
-  const lf = fs.readFileSync(path.join(GOLDEN_DIR, NAME), 'utf8').replace(/\r\n/g, '\n');
-  const crlf = lf.replace(/\n/g, '\r\n');
-  assert.notEqual(crlf, lf);
-  assert.equal(normalizeEol(crlf), lf);
-  assert.equal(normalizeEol(lf), lf);
+  // A Windows checkout may write the committed LF golden with CRLF: the shared reader gives the same text for both.
+  const lf = readGoldenText(path.join(GOLDEN_DIR, NAME));
+  const crlfFile = path.join(makeTempDir('golden-crlf-'), NAME);
+  fs.writeFileSync(crlfFile, lf.replace(/\n/g, '\r\n'));
+  assert.notEqual(fs.readFileSync(crlfFile, 'utf8'), lf);
+  assert.equal(readGoldenText(crlfFile), lf);
+  assert.ok(!lf.includes('\r\n'));
 });
 
 // The engine module over plain ports (engine/tests/helpers/translation-label-vectors.js): a url port that answers from the cases' table of

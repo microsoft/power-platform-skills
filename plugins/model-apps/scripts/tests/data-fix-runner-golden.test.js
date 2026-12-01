@@ -14,7 +14,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const assert = require('node:assert/strict');
-const { assertGolden, normalizeEol, GOLDEN_DIR } = require('./helpers/golden.js');
+const { assertGolden, GOLDEN_DIR } = require('./helpers/golden.js');
+const { readGoldenText } = require('./helpers/golden-text.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
 const runner = require('../lib/data-fix-runner.js');
@@ -294,11 +295,13 @@ test('the data fix decisions, requests, words and persisted files match the gold
 });
 
 test('the golden compares the same under a CRLF checkout', () => {
-  const lf = fs.readFileSync(path.join(GOLDEN_DIR, NAME), 'utf8').replace(/\r\n/g, '\n');
-  const crlf = lf.replace(/\n/g, '\r\n');
-  assert.notEqual(crlf, lf);
-  assert.equal(normalizeEol(crlf), lf);
-  assert.equal(normalizeEol(lf), lf);
+  // A Windows checkout may write the committed LF golden with CRLF: the shared reader gives the same text for both.
+  const lf = readGoldenText(path.join(GOLDEN_DIR, NAME));
+  const crlfFile = path.join(makeTempDir('golden-crlf-'), NAME);
+  fs.writeFileSync(crlfFile, lf.replace(/\n/g, '\r\n'));
+  assert.notEqual(fs.readFileSync(crlfFile, 'utf8'), lf);
+  assert.equal(readGoldenText(crlfFile), lf);
+  assert.ok(!lf.includes('\r\n'));
 });
 
 // The engine module over plain-ECMAScript ports and a stand-in SDK (engine/tests/helpers/data-fix-port-vectors.js): what it decides,

@@ -9,7 +9,9 @@ const test = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const { assertGolden, normalizeEol, GOLDEN_DIR } = require('./helpers/golden.js');
+const { assertGolden, GOLDEN_DIR } = require('./helpers/golden.js');
+const { readGoldenText } = require('./helpers/golden-text.js');
+const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { pushPreviewCases, pushPreviewVectors } = require('../../engine/tests/helpers/push-preview-vectors.js');
 
 const NAME = 'push-preview-vectors.json';
@@ -50,11 +52,13 @@ test('the push preview findings, projections, SDK calls and throwaway folder mat
 });
 
 test('the golden compares the same under a CRLF checkout', () => {
-  const lf = fs.readFileSync(path.join(GOLDEN_DIR, NAME), 'utf8').replace(/\r\n/g, '\n');
-  const crlf = lf.replace(/\n/g, '\r\n');
-  assert.notEqual(crlf, lf);
-  assert.equal(normalizeEol(crlf), lf);
-  assert.equal(normalizeEol(lf), lf);
+  // A Windows checkout may write the committed LF golden with CRLF: the shared reader gives the same text for both.
+  const lf = readGoldenText(path.join(GOLDEN_DIR, NAME));
+  const crlfFile = path.join(makeTempDir('golden-crlf-'), NAME);
+  fs.writeFileSync(crlfFile, lf.replace(/\n/g, '\r\n'));
+  assert.notEqual(fs.readFileSync(crlfFile, 'utf8'), lf);
+  assert.equal(readGoldenText(crlfFile), lf);
+  assert.ok(!lf.includes('\r\n'));
 });
 
 // The engine module over plain ports (engine/tests/helpers/push-preview-vectors.js): a scratch port that traces as the Node hooks above
