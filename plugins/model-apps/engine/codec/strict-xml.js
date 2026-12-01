@@ -3,7 +3,7 @@
 // elements a document holds, when a generative page is DELETED because an element of an app's sitemap names it (sitemap-pages.js, navigationGenPageIds).
 // It also reads the two FormXML documents verify compares to prove a dashboard's tiles are the published ones (formxml-layers.js): there, a document it
 // does not read is a difference, never the same document. And it reads the workbook of a translation export, from which verify settles a form's captions
-// (translation-labels.js), with the two options a caller that does not trust a document's shape needs (`maxDepth`, `elementOnly`: see readXmlElements).
+// (engine/verify/translation-labels.js), with the two options a caller that does not trust a document's shape needs (`maxDepth`, `elementOnly`: see readXmlElements).
 //
 // WHY NOT REGULAR EXPRESSIONS. The navigation used to be read by three passes over the text, each taking one kind of construct out of it (comments, then
 // CDATA sections, then processing instructions) before the elements were matched. XML has no such order: a delimiter is data wherever the construct that
@@ -154,7 +154,7 @@ function position(xml, at) {
  *   readXmlElements('<labels><label languagecode="3082" /></labels>', (name) => name === 'label', { spans: true })
  *     → { ok: true, elements: [ { name: 'label', path: 'labels', attrs: { languagecode: '3082' }, start: 8, end: 37 } ] }
  *
- * Two more options are for a caller that reads a document it does not trust to be the shape it expects (lib/translation-labels.js reads a translation export
+ * Two more options are for a caller that reads a document it does not trust to be the shape it expects (engine/verify/translation-labels.js reads a translation export
  * with them); without them nothing changes:
  *   - `maxDepth`: the deepest an element may be (the root is at depth 1). Each element answered carries its `path`, the names of its ancestors, so a document
  *     nested deep and asked for at every level costs the SQUARE of its depth: some 140 KB of `<a><a>…` exhaust the heap of the process that reads them. A

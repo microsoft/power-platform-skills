@@ -439,7 +439,7 @@ const REACH = [
     witness: { scope: { at: 'sdk.findColumns', by: ['scripts/verify-model-app.js#findColumns', 'scripts/lib/verify-spec.js#'] } },
     send: /^GET \/EntityDefinitions\(LogicalName='contoso_project'\)\/Attributes\b/, outcome: 200 },
   { id: 'verify.translation.inline', scenario: 'verify/build-captions-inline', witness: { wire: true }, send: /^POST \/solutions\/Microsoft\.Dynamics\.CRM\.ExportTranslation$/, outcome: 200, body: /^\{"SolutionName":"ContosoOracleBuild"\}$/ },
-  { id: 'verify.translation.export', producer: 'scripts/lib/translation-labels.js:383', code: /client\.post\(EXPORT_ACTION, \{ SolutionName: name \}\)/, scenario: 'verify/captions-exported', witness: { frames: ['scripts/lib/translation-labels.js#readTranslationLabels', 'scripts/verify-model-app.js#translationLabels'] }, send: /^POST \/solutions\/Microsoft\.Dynamics\.CRM\.ExportTranslation$/, outcome: 200, body: /^\{"SolutionName":"ContosoOracleBuild"\}$/ },
+  { id: 'verify.translation.export', producer: 'engine/verify/translation-labels.js:386', code: /client\.post\(EXPORT_ACTION, \{ SolutionName: name \}\)/, scenario: 'verify/captions-exported', witness: { frames: ['engine/verify/translation-labels.js#readTranslationLabels', 'scripts/verify-model-app.js#translationLabels'] }, send: /^POST \/solutions\/Microsoft\.Dynamics\.CRM\.ExportTranslation$/, outcome: 200, body: /^\{"SolutionName":"ContosoOracleBuild"\}$/ },
   // Producers whose one trace is their own words. The whole-build retry prints and waits, then runs every phase again and
   // re-sends the read that failed; an unproved workflow effect whose declaration is gone stops the build with nothing read or
   // written for the rule, and a legacy (unreconciled) rule over that effect is skipped by the phase before any request.
@@ -490,6 +490,10 @@ test('a reach marker that names the wrong producer or witness fails', { skip }, 
   assert.throws(() => proveMarker({ ...formEdit, witness: { scope: { ...formEdit.witness.scope, by: ['scripts/lib/form-layout-reconcile.js#sendCreate'] } } }), /0 witnessed sends/);
   // The change set's membership is the new child's, not the API's: an edit with no new child adds no member.
   assert.throws(() => proveMarker({ ...marker('configuration.protected.bound-batch-membership'), scenario: 'build/custom-api-described' }), /0 witnessed sends/);
+  // A part moved out of a split (engine/verify/translation-labels.js, cut from lib/translation-labels.js) matches its folded frame by
+  // its function, not by its file alone.
+  const exported = marker('verify.translation.export');
+  assert.throws(() => proveMarker({ ...exported, witness: { frames: ['engine/verify/translation-labels.js#parseTranslationWorkbook', exported.witness.frames[1]] } }), /0 witnessed sends/);
   assert.throws(() => reach.reachId('C.configuration-create-writer.flat-rule-and-condition'), /is not <family>/);
   // A changed page is the backend's update, not a second create; the build's own page list is not the verify's existence read.
   assert.throws(() => proveMarker({ ...marker('page.backend.create'), scenario: 'build/page-changed' }), /0 witnessed sends/);

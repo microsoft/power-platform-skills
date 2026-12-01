@@ -55,12 +55,14 @@ function pushCodePoint(units, codePoint) {
 // The decoder every mode shares: from `start`, each error refused (null) or replaced with one U+FFFD.
 function decodeFrom(bytes, length, start, replace) {
   let i = start;
-  // Code units are collected in chunks and joined, so a large page does not build one string a character at a time, and String.fromCharCode is never handed
-  // more arguments than an engine's call can take.
-  const chunks = [];
+  // Code units are collected in chunks of 8192, so a large page does not build one string a character at a time, and String.fromCharCode is never handed
+  // more arguments than an engine's call can take. Each chunk is appended to the text as it is made, not kept in a list joined at the end: a list holds
+  // every chunk as a string of its own besides the text joined from them. The text is still built in JavaScript, so a large input needs about twice its
+  // size while it is made; a host with a native decoder hands that in instead (scripts/host/node/ports/utf8.js).
+  let text = '';
   let units = [];
   const flush = () => {
-    if (units.length) chunks.push(String.fromCharCode.apply(null, units));
+    if (units.length) text += String.fromCharCode.apply(null, units);
     units = [];
   };
   while (i < length) {
@@ -116,7 +118,7 @@ function decodeFrom(bytes, length, start, replace) {
     if (units.length >= 8192) flush();
   }
   flush();
-  return chunks.join('');
+  return text;
 }
 
 function hasBom(bytes, length) {

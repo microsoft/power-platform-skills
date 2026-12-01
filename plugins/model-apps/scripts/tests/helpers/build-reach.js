@@ -88,12 +88,21 @@ const fileOf = (frame) => frame.split('#')[0];
 // engine/features/app/genpage-sdk.js). So the marker's path is folded the same way before it is compared; the function after '#'
 // is still compared exactly, and the producer's own source line still pins the file the marker names (exchangeOf).
 const fold = require('./fold-switch.js');
+// The same holds for a split recorded in scripts/tests/fold-moves/*.json: a binding left at its path and the port-taking part moved
+// into engine/ (e.g. lib/translation-labels.js and engine/verify/translation-labels.js, U09b2.json) both read as
+// '<split:scripts/lib/translation-labels.js>', so a marker that names the part matches the folded frame.
+const foldedSplitOf = (file) => {
+  const now = fold.readMoves().get(file) || file;
+  const splits = fold.readSplits();
+  return splits.has(now) ? `<split:${splits.get(now)}>` : null;
+};
 const sameFile = (recorded, wanted) => {
   if (recorded === wanted) return true;
   if (!fold.relaxed()) return false;
   if (recorded === fold.foldPath(wanted)) return true;
   const origin = fold.foldSplitOrigin(wanted, true);
-  return origin !== null && (recorded === origin || recorded === `<split:${origin}>`);
+  if (origin !== null && (recorded === origin || recorded === `<split:${origin}>`)) return true;
+  return recorded.startsWith('<split:') && recorded === foldedSplitOf(wanted);
 };
 // A scope's `at` naming a file ('scripts/lib/x.js#fn'), with that file folded as the recording's is; an `at` naming no file
 // ('sdk.createWebResource') as it is.

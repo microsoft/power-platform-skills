@@ -1,5 +1,5 @@
 'use strict';
-// A small fake of the Dataverse surface a data fix (lib/data-fix-runner.js) talks to, shared by
+// A small fake of the Dataverse surface a data fix (engine/data/fix-runner.js) talks to, shared by
 // tests/data-fix-runner.test.js and the CLI preload helpers/data-fix-org-preload.js. The shared lifecycle fake does not
 // model the narrow metadata reads a data fix makes (the table's `IsOptimisticConcurrencyEnabled`, the per-kind
 // attribute casts) nor `$batch` of one change set per row with `odata.continue-on-error`, so this serves exactly those:

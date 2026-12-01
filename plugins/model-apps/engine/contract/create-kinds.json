@@ -82,7 +82,7 @@
       "sites": [{ "file": "scripts/lib/sdk-build.js", "call": "createPersonaRole", "count": 1 }] },
 
     { "kind": "preview", "path": "push preview (local workspace only)", "idSource": "local", "uniqueKey": null, "unknownOutcomeToday": "nothing is sent", "recoveryClass": "not-sent",
-      "sites": [{ "file": "scripts/lib/push-preview.js", "call": "createArtifact", "count": 1 }] },
+      "sites": [{ "file": "engine/build/push-preview.js", "call": "createArtifact", "count": 1 }] },
 
     { "kind": "sampleData", "path": "sample-data rows of a provisioned table", "idSource": "server-minted", "uniqueKey": null, "unknownOutcomeToday": "the bulk insert is sent once and an unanswered one stops the build with recovery words (SAMPLE_DATA_OUTCOME_UNKNOWN); a re-run is idempotent only when the seed group has a matchOn alternate key, without one it duplicates the rows (the call site warns)", "recoveryClass": "hold-only",
       "sites": [{ "file": "engine/transport/insert-outcome.js", "call": "seedRecordGraph", "count": 1 }] },
@@ -101,7 +101,7 @@
     { "kind": "appTheme", "path": "app theme", "idSource": "server-minted", "uniqueKey": null, "unknownOutcomeToday": "the next run sets the theme again; whether a lost first write leaves a second theme row is not verified", "recoveryClass": "hold-only",
       "sites": [{ "file": "engine/features/app/app-theme.js", "call": "setAppTheme", "count": 2 }] },
     { "kind": "create body", "path": "dry SDK that refuses every send", "idSource": "local", "uniqueKey": null, "unknownOutcomeToday": "nothing is sent", "recoveryClass": "not-sent",
-      "sites": [{ "file": "scripts/lib/create-request-body.js", "call": "createArtifact", "count": 2 }] },
+      "sites": [{ "file": "engine/managed/create-request-body.js", "call": "createArtifact", "count": 2 }] },
     { "kind": "reclaim replan", "path": "private in-memory SDK of an engine-route activation reclaim (its client sends GETs only; the push is prepared, never sent)", "idSource": "local", "uniqueKey": null, "unknownOutcomeToday": "nothing is sent", "recoveryClass": "not-sent",
       "sites": [{ "file": "engine/features/process-flows/workflow-reclaim-workspace.js", "call": "createArtifact", "count": 1 }] },
     { "kind": "view create proof", "path": "private in-memory SDK that lays a kept ordinary view create out again at its recorded id, only to compare it and preview the create (its client sends GETs only; nothing is pushed)", "idSource": "local", "uniqueKey": null, "unknownOutcomeToday": "nothing is sent", "recoveryClass": "not-sent",

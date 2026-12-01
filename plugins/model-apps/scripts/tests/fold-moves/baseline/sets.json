@@ -142,6 +142,9 @@
     "scripts/host/node/ports/entropy.js": [
       "crypto"
     ],
+    "scripts/host/node/ports/operations.js": [
+      "fs"
+    ],
     "scripts/host/node/promotion-codec.js": [
       "crypto",
       "zlib"
@@ -268,10 +271,6 @@
       "crypto",
       "fs"
     ],
-    "scripts/lib/data-fix-runner.js": [
-      "fs",
-      "path"
-    ],
     "scripts/lib/dataverse-auth.js": [
       "fs",
       "http",
@@ -354,9 +353,6 @@
       "child_process",
       "fs",
       "path"
-    ],
-    "scripts/lib/push-preview.js": [
-      "fs"
     ],
     "scripts/lib/safe-fs.js": [
       "crypto",
@@ -862,6 +858,11 @@
       "os"
     ],
     "scripts/host/node/ports/locks.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/host/node/ports/operations.js": [
+      "child_process",
       "fs",
       "os"
     ],
@@ -2147,10 +2148,6 @@
     "scripts/lib/dashboard-recovery-workspace.js": [
       "node:fs"
     ],
-    "scripts/lib/data-fix-runner.js": [
-      "node:fs",
-      "process.true"
-    ],
     "scripts/lib/dataverse-auth.js": [
       "node:fs",
       "process.true"
@@ -2210,9 +2207,6 @@
     "scripts/lib/process-runner.js": [
       "node:fs",
       "process.true"
-    ],
-    "scripts/lib/push-preview.js": [
-      "node:fs"
     ],
     "scripts/lib/rename-retry.js": [
       "process.true"

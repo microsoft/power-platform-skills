@@ -146,6 +146,9 @@ test('every production file that makes an SDK instance also ends it', () => {
     }
   };
   walk(root);
+  // Creation sites move into engine/ as modules are folded there (push-preview did); walking only scripts/ would
+  // drop them from the census exactly when they move.
+  walk(path.join(root, '..', 'engine'));
   // Comments name the call too (`createMakerSdk({ typescript })`); only code counts.
   const code = (file) => fs.readFileSync(file, 'utf8').split(/\r?\n/).filter((line) => !/^\s*(\/\/|\*)/.test(line)).join('\n');
   // lib/maker-sdk.js is the factory itself (its `createMakerSdk(` calls are the bundle's): it makes no instance it keeps.
