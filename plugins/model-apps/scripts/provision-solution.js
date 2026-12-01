@@ -20,117 +20,39 @@ const { parseArgs, validateFlags, emitResult } = require('./lib/dataverse-auth')
 const { createAzHttpClient } = require('./lib/sdk-http-client');
 const { nodeTransport } = require('./host/node-transport');
 const { odataLit } = require('./lib/odata.js');
+const { runDirect } = require('../engine/direct-run.js');
+const provisionOperation = require('../engine/operations/solution-provision.js');
+const { findPublisher: findPublisherWith } = require('../engine/features/solution/provision.js');
 const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 
 /**
- * Finds the publisher to use for the solution:
- * - If publisherUniqueName is provided, looks up by uniquename
- * - Otherwise, resolves the environment's default publisher via the **Default solution's**
- *   publisher (the organization record does not expose a usable default-publisher value on
- *   every API version)
+ * Finds the publisher to use for the solution (engine/features/solution/provision.js): the one named, else the environment's
+ * default publisher (the Default solution's), else any customizable one.
  * @param {object} sdk - SDK client with queryRecords
  * @param {string|null} publisherUniqueName - Explicit publisher uniquename or null for default
  * @returns {Promise<{publisherid: string, uniquename: string, customizationprefix: string}|null>}
  */
-async function findPublisher(sdk, publisherUniqueName) {
-  // Explicit publisher requested → resolve by uniquename.
-  if (publisherUniqueName) {
-    const rows = await sdk.queryRecords('publisher', {
-      select: ['publisherid', 'uniquename', 'customizationprefix'],
-      filter: `uniquename eq '${odataLit(publisherUniqueName)}'`,
-      top: 1,
-    });
-    return rows && rows.length > 0 ? rows[0] : null;
-  }
-
-  // No publisher specified → resolve the env's default publisher via the
-  // **Default solution's** publisher. This is authoritative and portable: the
-  // `Default` solution always exists and its publisher IS the environment's
-  // default publisher. (The organization record does NOT expose a usable
-  // `_defaultpublisherid_value` in every API version — it 400s on some envs —
-  // so we resolve through the Default solution instead.)
-  try {
-    const solRows = await sdk.queryRecords('solution', {
-      select: ['_publisherid_value'],
-      filter: "uniquename eq 'Default'",
-      top: 1,
-    });
-    const defaultPublisherId = solRows && solRows.length > 0 ? solRows[0]._publisherid_value : null;
-    if (defaultPublisherId) {
-      const pubRows = await sdk.queryRecords('publisher', {
-        select: ['publisherid', 'uniquename', 'customizationprefix'],
-        filter: `publisherid eq ${defaultPublisherId}`,
-        top: 1,
-      });
-      if (pubRows && pubRows.length > 0) {
-        return pubRows[0];
-      }
-    }
-  } catch {
-    // Fall through to the broad fallback below if the Default-solution probe fails.
-  }
-
-  // Last-resort fallback — any non-readonly publisher. Used only if the Default-solution
-  // publisher probe above didn't return anything (rare).
-  const fallbackRows = await sdk.queryRecords('publisher', {
-    select: ['publisherid', 'uniquename', 'customizationprefix'],
-    filter: 'isreadonly eq false',
-    top: 1,
-  });
-  return fallbackRows && fallbackRows.length > 0 ? fallbackRows[0] : null;
+function findPublisher(sdk, publisherUniqueName) {
+  return findPublisherWith((table, options) => sdk.queryRecords(table, options), publisherUniqueName);
 }
 
 /**
- * Core logic for provisioning a solution. Exported for testability.
+ * Runs the engine operation solution.provision with the SDK as its environment port, and answers as this script always has:
+ * { ok: true, solutionId, uniqueName, friendlyName, publisherUniqueName, publisherPrefix } or { ok: false, error }. Never throws
+ * for a failed request: its message is the error.
  * @param {object} args - { envUrl, uniqueName, friendlyName, description?, version?, publisherUniqueName? }
- * @param {object} deps - { sdk } — dependency injection for tests
- * @returns {Promise<{ok: boolean, solutionId?: string, uniqueName?: string, friendlyName?: string, publisherUniqueName?: string, publisherPrefix?: string, error?: string}>}
+ * @param {object} deps - { sdk } — the maker SDK client (or a test's stand-in with queryRecords and createSolution)
  */
 async function runProvisionSolution(args, deps) {
-  const { envUrl, uniqueName, friendlyName, description, version, publisherUniqueName } = args;
-  const { sdk } = deps;
-
-  // Validate uniqueName (letters, digits, underscores; must start with a letter)
-  if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(uniqueName)) {
-    return {
-      ok: false,
-      error: `uniqueName "${uniqueName}" must start with a letter and contain only letters, digits, and underscores (no spaces or hyphens)`,
-    };
-  }
-
-  try {
-    // Resolve publisher
-    const publisher = await findPublisher(sdk, publisherUniqueName || null);
-    if (!publisher) {
-      const msg = publisherUniqueName
-        ? `No publisher '${publisherUniqueName}' found. Specify a valid --publisher.`
-        : 'No publisher found in this environment. Specify --publisher <uniqueName>.';
-      return { ok: false, error: msg };
-    }
-
-    // Create solution via SDK
-    const result = await sdk.createSolution({
-      uniqueName,
-      friendlyName,
-      description: description || `${friendlyName} (created by Power Platform model-apps)`,
-      version: version || '1.0.0.0',
-      publisherId: publisher.publisherid,
-    });
-
-    return {
-      ok: true,
-      solutionId: result.id,
-      uniqueName,
-      friendlyName,
-      publisherUniqueName: publisher.uniquename,
-      publisherPrefix: publisher.customizationprefix,
-    };
-  } catch (e) {
-    return { ok: false, error: e.message };
-  }
+  const { uniqueName, friendlyName, description, version, publisherUniqueName } = args;
+  const input = { uniqueName, friendlyName, description, version, publisherUniqueName };
+  const answer = await runDirect(provisionOperation, { input, ports: { environment: deps.sdk } });
+  if (answer.ok) return { ok: true, ...answer.result };
+  // A thrown error's own `message` (the script answered `e.message`, whatever was thrown); a refusal's text otherwise.
+  const { error } = answer;
+  return { ok: false, error: 'cause' in error ? error.cause.message : error.message };
 }
-
 async function main() {
   const argv = process.argv.slice(2);
   const { positional, flags } = parseArgs(argv);

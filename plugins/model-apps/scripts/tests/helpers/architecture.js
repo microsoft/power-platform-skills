@@ -738,6 +738,9 @@ const ENGINE_GRAPH_RULES = Object.freeze({
     requires: ['compat', 'contract', 'gates', 'ports', 'read', 'transport', 'support', 'errors.js', 'tokens.js'],
     why: 'the views a native operation is handed: the host\'s invocation ports composed once and judged against its admission needs, then the session root, run transport, staging publication and page compiler over them; and the settlement of a native answer against them (a session fault as an engine error, a success read once through the support copy), which create-with-profile.js, already over both, delivers',
   },
+  // An operation that is not yet in the generated registry is run by its entry script through this runner: it refuses a missing
+  // port before any call and maps a throw to the engine error types, so it requires only those and the support copy.
+  'direct-run.js': { root: true, requires: ['errors.js', 'support'], why: 'runs one operation directly over the ports its caller supplies: a missing port is refused by name before any call, and a throw becomes an engine error' },
   'services.js': { root: true, requires: ['errors.js', 'contract', 'ports'], why: 'the engine services: read once through the URL port checker, the plugin version checked by the contract rule, and refused by name with the engine error types' },
   'bindings.js': { root: true, requires: ['policy.js', 'services.js'], why: 'what an admitted operation is handed: its pinned port bindings (the capabilities the policy says it needs) and the frozen context of the views it declares' },
   'policy.js': { root: true, requires: ['errors.js', 'contract', 'support'], why: 'the admission policy: the request policy the contract decides, the depth bound of the support copy, and the engine error types' },
