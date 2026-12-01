@@ -1906,7 +1906,7 @@ async function verifySpec(spec, read, opts = {}) {
           checks = await read.commandStates(spec);
         } catch (error) {
           // Said as the feature says a failed read (lib/command-state-read.js readFailureText): a status and a code, never the service's text.
-          const { readFailureText } = require('./command-state-read.js');
+          const { readFailureText } = require('../../engine/features/commands/command-state-read.js');
           checks = normalizeCommandStates(spec).map((s) => ({ name: label(s), present: false, detail: `could not be read: ${readFailureText(error)}` }));
         }
       }
