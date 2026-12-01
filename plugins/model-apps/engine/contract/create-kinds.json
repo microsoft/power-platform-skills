@@ -82,7 +82,7 @@
       "sites": [{ "file": "scripts/lib/sdk-build.js", "call": "createPersonaRole", "count": 1 }] },
 
     { "kind": "preview", "path": "push preview (local workspace only)", "idSource": "local", "uniqueKey": null, "unknownOutcomeToday": "nothing is sent", "recoveryClass": "not-sent",
-      "sites": [{ "file": "scripts/lib/push-preview.js", "call": "createArtifact", "count": 1 }] },
+      "sites": [{ "file": "scripts/lib/push-preview-core.js", "call": "createArtifact", "count": 1 }] },
 
     { "kind": "sampleData", "path": "sample-data rows of a provisioned table", "idSource": "server-minted", "uniqueKey": null, "unknownOutcomeToday": "the bulk insert is sent once and an unanswered one stops the build with recovery words (SAMPLE_DATA_OUTCOME_UNKNOWN); a re-run is idempotent only when the seed group has a matchOn alternate key, without one it duplicates the rows (the call site warns)", "recoveryClass": "hold-only",
       "sites": [{ "file": "engine/transport/insert-outcome.js", "call": "seedRecordGraph", "count": 1 }] },
