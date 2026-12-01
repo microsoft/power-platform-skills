@@ -7,14 +7,17 @@
 // processes, sockets, compression, a VM) would then be counted in every one of them (tests/architecture-baselines/import-graph.json,
 // hardIoKinds). Only the build's hosts require this file.
 //
-// lib/maker-sdk.js is read at the CALL, not at load: tests watch or replace `createMakerSdk` and `createNodeWorkspaceStorage` on that
+// This file requires nothing: each host hands in `load`, its own `() => require('../lib/maker-sdk.js')`. The SDK bundle's built-ins
+// (child processes, sockets, compression, a VM) are then counted in the hosts that already reach them, not in a new file of their own
+// (tests/architecture-baselines/import-graph.json, hardIoKinds, where a file the baseline does not list may bring none).
+//
+// `load` is called at each CALL, not at load: tests watch or replace `createMakerSdk` and `createNodeWorkspaceStorage` on that
 // module object (tests/engine-build-parts.test.js watchedFactories, tests/helpers/plan-host-maker-sdk.js,
 // tests/helpers/workflow-reclaim-cut.js), and a reference taken at load would keep whatever was there when this file was first required.
-const makerModule = () => require('../../lib/maker-sdk.js');
-
-// `load`: where the factories are read from at each call — lib/maker-sdk.js in production. A test that pins another bundle's SDK hands its
-// module here (tests/helpers/engine-host-fixture.js basesOver), so the hosts are tested over the very port they make SDKs through.
-function nodeMakerPorts(load = makerModule) {
+// A test that pins another bundle's SDK replaces this port with one over its module (tests/helpers/engine-host-fixture.js basesOver),
+// so the hosts are tested over the very port they make SDKs through.
+function nodeMakerPorts(load) {
+  if (typeof load !== 'function') throw new TypeError('nodeMakerPorts: hand in the loader of lib/maker-sdk.js');
   return Object.freeze({
     sdk: (options) => load().createMakerSdk(options),
     workspaceStorage: (dir) => load().createNodeWorkspaceStorage(dir),

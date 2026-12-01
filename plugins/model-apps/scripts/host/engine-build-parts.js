@@ -25,9 +25,9 @@ const { classifierFor, acceptValueResult } = require('../lib/configuration-value
 // Called through the module at each call, not destructured, so a test watching the throwaway opener sees each one.
 const throwaway = require('../lib/throwaway-sdk.js');
 // The reclaim workspace's factories, called through their modules at each call for the same reason; its SDK is made through the
-// host's one factory (node/maker-ports.js), which reads lib/maker-sdk.js at each call too. `maker` is kept for its error class only.
+// host's one factory (node/maker-ports.js), which reads lib/maker-sdk.js at each call too, through the loader handed in here. `maker` is that module object, also kept for its error class.
 const maker = require('../lib/maker-sdk.js');
-const makerPorts = require('./node/maker-ports.js').nodeMakerPorts();
+const makerPorts = require('./node/maker-ports.js').nodeMakerPorts(() => maker);
 const memoryStorage = require('../../engine/support/memory-storage.js');
 const lifetime = require('../../engine/transport/sdk-lifetime.js');
 const { reclaimWorkspaceOver } = require('../lib/workflow-reclaim-workspace.js');
