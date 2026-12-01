@@ -4,8 +4,8 @@
 // The engine half of the table provisioning, not its library binding (lib/entity-provision.js): the binding's one addition to this call
 // is Node's Date.now, setTimeout and Math.random for the waits after a table is made, and this phase hands the writer's lag port
 // instead, which on the local route is those same three, each looked up when called (sdk-build.js nodeWriterPorts).
-const { provisionDataModel } = require('../../../engine/features/tables/entity-provision.js');
-const { takePorts } = require('../../../engine/support/required-ports.js');
+const { provisionDataModel } = require('../../features/tables/entity-provision.js');
+const { takePorts } = require('../../support/required-ports.js');
 
 // The data-model phase: the tables, columns and relationships.
 async function dataModelPhase(callInputs, attemptState) {

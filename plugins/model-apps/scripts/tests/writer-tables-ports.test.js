@@ -78,7 +78,7 @@ test('sample data: with no diagnostics port the phase is refused by name, before
 // The data-model phase waits for a table just made with the writer's `lag` port (engine/ports/writer.js): its clock, its plain timer and
 // its jitter reach the table provisioning as `now`, `sleep` and `random`, not Date.now, setTimeout and Math.random read ambiently. A caller
 // that hands the phase no `lag` port is refused by name before the phase sends anything.
-const { dataModelPhase } = require('../lib/build-writer/data-model.js');
+const { dataModelPhase } = require('../../engine/build/writer/data-model.js');
 const { environment, serviceError, ticketSpec } = require('../../engine/tests/helpers/entity-provision-vectors.js');
 
 // The columns' change set refused once with the lag of the table just made (as entity-provision-vectors.js's lagBatch, but once): the
