@@ -2,12 +2,12 @@
 // The handlers a teardown uses on an SDK whose remote deletes are GUARDED (engine/compat/push-result.js guardedDeletesOf), in place of
 // their kinds' own (lib/sdk-teardown.js KIND_HANDLERS, teardownHandlers). The runner calls each only through its run guard, as it calls
 // every handler. Made with lib/sdk-teardown.js's own "not found" test, handed in, so this module requires nothing of it.
-const { FOREIGN_BAR_REASON } = require('../../engine/features/commands/bar-scope.js');
-const { FORM_GUID_RE } = require('../../engine/contract/app-spec.js');
-const { errMsg } = require('../../engine/support/err-msg.js');
-const { restoreStockMainForm } = require('../../engine/teardown/stock-main-form.js');
-const { collectionRows } = require('../../engine/features/app/app-components.js');
-const { hasMoreOf } = require('../../engine/support/query-completeness.js');
+const { FOREIGN_BAR_REASON } = require('../features/commands/bar-scope.js');
+const { FORM_GUID_RE } = require('../contract/app-spec.js');
+const { errMsg } = require('../support/err-msg.js');
+const { restoreStockMainForm } = require('./stock-main-form.js');
+const { collectionRows } = require('../features/app/app-components.js');
+const { hasMoreOf } = require('../support/query-completeness.js');
 
 /** @param {{ isNotFound: (err: unknown) => boolean, isLastMainFormRefusal: (err: unknown) => boolean }} helpers */
 function guardedHandlers({ isNotFound, isLastMainFormRefusal }) {

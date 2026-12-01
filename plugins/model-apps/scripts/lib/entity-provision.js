@@ -48,7 +48,7 @@ const { readOrgLanguageCode, readProvisionedLanguages } = require('./dataverse-a
 // The build's retry policy (see the header of retry-policy.js): every halt below says what a run again may do, decided where it is raised, and every failure this engine raises itself is made by
 // refusal() (deterministic) or serviceFailure() (the plugin's words around a failure of the service) — never a bare `new Error`, whose message the build's retry would read.
 const { RETRY, retryPolicyFor, refusal, serviceFailure, serviceCodeOf } = require('../../engine/transport/retry-policy.js');
-const { sampleInsertStep, reuseSeededThisRun, isBulkInsertUrl } = require('./sample-insert-outcome.js'); // a sample insert is sent again only on proof the first did not run
+const { sampleInsertStep, reuseSeededThisRun, isBulkInsertUrl } = require('../../engine/transport/insert-outcome.js'); // a sample insert is sent again only on proof the first did not run
 // What the run's throttle budget says when it refuses a wait (the words of the build's own halt for it), for the step guard in makeRunner.
 const { waitDoesNotFit } = require('../../engine/transport/throttle-budget.js');
 const { BuildHalt } = require('../../engine/transport/halt.js');
@@ -1691,10 +1691,11 @@ async function provisionSolution({ sdk, provision, runner, solution }) {
 // checked against the provisioned set here, so the halt happens once — before the SDK exists and
 // long before any label is written.
 //
-// `readOrg(url, failed)` / `provisionedLanguages` are injected for tests; a read `failed(why)` and `refusedFirst`: see resolveLanguageCode.
-async function resolveAuthoringLanguage({ envUrl, languageCode, spec, warn, readOrg, provisionedLanguages, refusedFirst }) {
-  const readOrgLcid = readOrg || ((url) => readOrgLanguageCode(url));
-  const probe = provisionedLanguages || (() => readProvisionedLanguages(envUrl));
+// `readOrg(url, failed)` / `provisionedLanguages` are injected for tests; a read `failed(why)` and `refusedFirst`: see resolveLanguageCode. `languages` is the port of both reads (engine/ports/languages.js; on Node, host/node/languages.js): what an injected reader does not cover is read through it (a `languages` lacking a read is refused by name before anything is read), and only without either does the default send on dataverse-auth's own socket.
+async function resolveAuthoringLanguage({ envUrl, languageCode, spec, warn, readOrg, provisionedLanguages, languages, refusedFirst }) {
+  if (languages !== undefined) require('../../engine/support/required-ports.js').requirePorts('resolveAuthoringLanguage', { languages }, { languages: ['orgLanguageCode', 'provisionedLanguages'] });
+  const readOrgLcid = readOrg || (languages ? (url, failed) => languages.orgLanguageCode(url, failed) : (url) => readOrgLanguageCode(url));
+  const probe = provisionedLanguages || (languages ? () => languages.provisionedLanguages(envUrl) : () => readProvisionedLanguages(envUrl));
   return await resolveLanguageCode({
     // resolveLanguageCode only needs `.queryRecords('organization', …)`; adapt the transport read to
     // that shape rather than duplicating the precedence ladder, so the two paths cannot drift.

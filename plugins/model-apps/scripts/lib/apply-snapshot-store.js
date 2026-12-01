@@ -654,7 +654,7 @@ function releaseTombstone(workspaceDir, teardownId, deps = {}) {
       writeSnapshotAtomic(workspaceDir, disk);
       if (deps.keep) return { ok: true, deleted: false, kept: true, left: others.length > 0 };
       // `others`: the entries that kept it, and `staleMs` how long after its last beat one stops counting — for a caller that names
-      // them (lib/teardown-apply-end.js keptSnapshot).
+      // them (engine/teardown/apply-end.js keptSnapshot).
       return { ok: true, deleted: false, left: true, reason: `${others.length} other teardown(s) of this workspace are still running`, others: others.map((t) => ({ pid: t.pid })), staleMs: TEARDOWN_STALE_MS };
     }
     fs.rmSync(snapshotPath(workspaceDir), { force: true });

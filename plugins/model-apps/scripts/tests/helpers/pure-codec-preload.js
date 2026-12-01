@@ -5,7 +5,7 @@
 //   - scripts/lib/zip-read.js reads through PURE_CODEC (the codec port, as a bare host supplies it);
 //   - `zlib.inflateRawSync` itself answers from engine/codec/inflate.js, with Node's contract (`maxOutputLength`, `info`, and
 //     the same errors and codes), for the inflating that does not go through the port: the vendored SDK's promotion codec
-//     (lib/promotion-plan.js NODE_CODEC), which the SDK holds privately.
+//     (scripts/host/node/promotion-codec.js NODE_CODEC), which the SDK holds privately.
 // With ZIP_CODEC_RECORD_DIR set, each distinct read of lib/zip-read.js is written there — the archive, the name and limits
 // asked, and the answer — so the test can ask the same of zlib and of a bare JavaScript context; and how often each of the two
 // was used is written there when the process exits, so the test knows the run went through them at all.

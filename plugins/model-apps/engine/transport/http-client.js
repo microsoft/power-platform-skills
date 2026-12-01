@@ -1000,7 +1000,7 @@ function createHttpClient(orgUrl, deps, options) {
         // reads as a deadlock victim to isSqlDeadlockVictim — and the one deadlock body on record is another request's, a live capture (lib/retry-policy.js):
         //   {"error":{"code":"0x80044150","message":" Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205"}}
         // Neither it nor Microsoft Learn (web-service-error-codes; bulk-operations) fixes where this action's answer puts the trailer, so no 500 is proof that its
-        // rows rolled back, and a second send writes every row again. The 500 goes up as it came, and the build stops on it as an unknown outcome (lib/sample-insert-outcome.js).
+        // rows rolled back, and a second send writes every row again. The 500 goes up as it came, and the build stops on it as an unknown outcome (transport/insert-outcome.js).
         if (throttle && res.statusCode === 429) {
           if (await waitOutThrottle({ res, attempt, method: method_, url })) continue;
           return deliver(res, history);

@@ -6,7 +6,7 @@
 // Guarded regions — where an effectful call may stand:
 //   - the argument list of `guard.effect(…)`;
 //   - the `KIND_HANDLERS = { … }` table and the `GUARDED_HANDLERS = { … }` table (the handlers a guarded SDK's run uses in their place,
-//     made by lib/sdk-teardown-guarded.js, through `teardownHandlers` into the run guard): their resolvers and deleters are called only as `handler.resolve(…)`, `handler.del(…)` and
+//     made by engine/teardown/guarded.js, through `teardownHandlers` into the run guard): their resolvers and deleters are called only as `handler.resolve(…)`, `handler.del(…)` and
 //     `handler.confirmAbsent(…)`, and each such call is itself a site below, so it must stand inside `guard.effect(…)`;
 //   - the body of a CONTAINED top-level function: one this module does not export and that is named only inside guarded regions
 //     (a greatest fixpoint — a helper only a handler or another contained helper calls is contained too).
@@ -29,7 +29,7 @@ const EFFECT_MODULES = [
   '../../engine/features/forms/form-lookup.js', '../../engine/features/forms/systemform-published.js', '../../engine/features/security/role-lookup.js',
   // The guarded handlers' bodies: named only inside the GUARDED_HANDLERS table, and called only as handlers are; and the main
   // form's stock-default restore, which writes, named only inside the handler tables.
-  './sdk-teardown-guarded.js', '../../engine/teardown/stock-main-form.js',
+  '../../engine/teardown/guarded.js', '../../engine/teardown/stock-main-form.js',
 ];
 
 // The entries are require specifiers as lib/sdk-teardown.js writes them, matched as text, so an entry left at a module's old

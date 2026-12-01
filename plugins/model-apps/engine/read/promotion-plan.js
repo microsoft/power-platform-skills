@@ -11,9 +11,14 @@
 //
 // Confidential inputs stay out of the result: environment-variable values and connection ids are counted, never echoed;
 // the package's bytes are hashed by the SDK and never printed.
-const zlib = require('node:zlib');
-const crypto = require('node:crypto');
-const { readOnlyHttpClient, isNonEmptyString } = require('../../engine/support/readonly-operations.js');
+//
+// Pure: the codec the SDK inflates and hashes the package with is the host's (engine/ports/promotion-codec.js), handed in with the
+// input — Node's zlib, crypto and native base64 from scripts/plan-app-promotion.js (scripts/host/node/promotion-codec.js) — and the
+// package's bytes are any Uint8Array (a Buffer is one), encoded by that codec: a package is megabytes, and the host's encoder keeps
+// its work off the JS heap (a pure encoder here would hold many times the package before the first request).
+const { readOnlyHttpClient, isNonEmptyString } = require('../support/readonly-operations.js');
+const { requirePorts } = require('../support/required-ports.js');
+const { isBytes } = require('../support/bytes.js');
 
 class PromotionPlanInputError extends Error {
   constructor(message) {
@@ -24,14 +29,6 @@ class PromotionPlanInputError extends Error {
     this.publicMessage = message;
   }
 }
-
-// The host codec the SDK asks for (types/promotion.ts PromotionCodec): raw DEFLATE that stops at the SDK's bound, and
-// SHA-256 as 64 lowercase hex. `maxOutputLength` makes zlib refuse past the bound rather than allocate it.
-// See: https://nodejs.org/api/zlib.html#class-options
-const NODE_CODEC = Object.freeze({
-  inflateRaw: (input, maxOutputBytes) => new Uint8Array(zlib.inflateRawSync(input, { maxOutputLength: Math.max(1, maxOutputBytes) })),
-  sha256: (input) => crypto.createHash('sha256').update(input).digest('hex'),
-});
 
 // A Power Platform deployment settings file (the shape `pac solution create-settings` writes), e.g.
 //   { "EnvironmentVariables": [ { "SchemaName": "contoso_ApiBase", "Value": "https://api.contoso.com" } ],
@@ -58,16 +55,19 @@ function deploymentSettingsOf(settings) {
 /**
  * The SDK's PlanPromotionInput from the maker's choices. Every switch is explicit: `acknowledgeNonAtomicImport` is
  * true ONLY when the maker granted it (the SDK refuses a ready plan without it, which is the point — the native import
- * is not a compare-and-swap).
+ * is not a compare-and-swap). `codec` is the host codec (engine/ports/promotion-codec.js), refused by name (PORT_MISSING) before
+ * anything else is read. It encodes the package; the SDK is handed its inflateRaw and sha256 only, the codec the SDK's types
+ * name (types/promotion.ts PromotionCodec).
  */
-function promotionInputOf({ packageBytes, appUniqueName, mode, settings, requirements, overwriteUnmanagedCustomizations, publishWorkflows, acknowledgeNonAtomicImport, publishApp, limits }) {
-  if (!Buffer.isBuffer(packageBytes) || packageBytes.length === 0) throw new PromotionPlanInputError('The solution package must be a non-empty file.');
+function promotionInputOf({ packageBytes, appUniqueName, mode, settings, requirements, overwriteUnmanagedCustomizations, publishWorkflows, acknowledgeNonAtomicImport, publishApp, limits, codec }) {
+  requirePorts('promotionInputOf', { codec }, { codec: ['inflateRaw', 'sha256', 'encodeBase64'] });
+  if (!isBytes(packageBytes) || packageBytes.length === 0) throw new PromotionPlanInputError('The solution package must be a non-empty file.');
   if (!isNonEmptyString(appUniqueName)) throw new PromotionPlanInputError('The app unique name is required.');
   if (mode !== undefined && mode !== 'managed' && mode !== 'unmanaged') throw new PromotionPlanInputError('The mode must be managed or unmanaged.');
   if (requirements !== undefined && !Array.isArray(requirements)) throw new PromotionPlanInputError('The requirements must be an array.');
   const { values, connections } = deploymentSettingsOf(settings);
   return {
-    packageBase64: packageBytes.toString('base64'),
+    packageBase64: codec.encodeBase64(packageBytes),
     appUniqueName,
     ...(mode ? { mode } : {}),
     values,
@@ -77,7 +77,7 @@ function promotionInputOf({ packageBytes, appUniqueName, mode, settings, require
     publishWorkflows: publishWorkflows === true,
     acknowledgeNonAtomicImport: acknowledgeNonAtomicImport === true,
     publishApp: publishApp === true,
-    codec: NODE_CODEC,
+    codec: Object.freeze({ inflateRaw: codec.inflateRaw.bind(codec), sha256: codec.sha256.bind(codec) }),
     ...(limits ? { limits } : {}),
   };
 }
@@ -151,4 +151,4 @@ async function planAppPromotion({ sourceHttpClient, targetHttpClient, makeSdk, i
   return { ok: described.ready && t.writeAttempts === 0, ...common, plan: described, ...t };
 }
 
-module.exports = { NODE_CODEC, PromotionPlanInputError, deploymentSettingsOf, promotionInputOf, describePlan, planAppPromotion };
+module.exports = { PromotionPlanInputError, deploymentSettingsOf, promotionInputOf, describePlan, planAppPromotion };
