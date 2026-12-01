@@ -23,7 +23,7 @@ const PHASE_FLAGS = ['stage', 'only', 'skip', 'from', 'to'];
 // two answers). Moving the mapping into one function both call is the next step, not this one.
 function planOptions(argv, flags, spec, specPath, env, workspaceDir, UsageError) {
   const { authorizationKeys, envTruthy, parseLanguageCode } = require('../build-model-app.js');
-  const { stagePhasesOrResolve } = require('../lib/stages.js');
+  const { stagePhasesOrResolve } = require('../../engine/support/stages.js');
   const list = (v) => (typeof v === 'string' ? v.split(',').map((s) => s.trim()).filter(Boolean) : undefined);
   const authorization = authorizationKeys(argv, spec);
   if (authorization.error) throw new UsageError(authorization.error);

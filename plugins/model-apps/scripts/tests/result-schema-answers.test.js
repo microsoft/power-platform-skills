@@ -22,6 +22,7 @@ const { createEngine, CAPABILITIES, CODES } = require('../../engine/index.js');
 const { OPERATIONS } = require('../../engine/operations/registry.js');
 const { undeclared } = require('../../engine/contract/result-schema.js');
 const { snapshot, copy } = require('../../engine/snapshot.js');
+const { readServices } = require('../../engine/services.js');
 const PROFILES = require('../../engine/profiles/index.js');
 const { runSdkBuild, appUniqueName } = require('../lib/sdk-build.js');
 const { facts, pluginVersion } = require('../lib/app-spec.js');
@@ -200,6 +201,34 @@ BRANCHES.push(
     shows: (r) => r.search === 'alp' && r.count === 1 && r.apps[0].published === false,
   },
 );
+// solution.addPage and dataverse.request have one answer each, made in the operation over the environment port's `request`: an app, a
+// page and a connection reference added; a request answered with its headers. dataverse.request reads the URL with the engine's url
+// service, so its run is handed the facts the engine hands it (engine/services.js).
+const PAGE_ENV = {
+  request: async ({ method, path }) => {
+    if (method === 'POST') return { status: 204, data: null };
+    if (path.startsWith('connectionreferences')) return { status: 200, data: { value: [{ connectionreferenceid: '33333333-3333-4333-8333-333333333333' }] } };
+    return { status: 200, data: { ObjectTypeCode: 10123 } };
+  },
+  ensureOk: () => {},
+};
+BRANCHES.push(
+  {
+    op: 'solution.addPage',
+    label: 'an app, a page and a connection reference added',
+    input: { solutionUniqueName: 'ContosoCore', appId: '11111111-1111-4111-8111-111111111111', pageIds: ['22222222-2222-4222-8222-222222222222'], connectionRefs: ['cto_sharepoint'] },
+    ports: () => ({ environment: { ...PAGE_ENV } }),
+    shows: (r) => r.added.map((a) => a.type).join() === 'appmodule,uxagentproject,connectionreference' && r.added[2].logicalName === 'cto_sharepoint',
+  },
+  {
+    op: 'dataverse.request',
+    label: 'a request answered with its headers',
+    input: { env: ENV, method: 'GET', path: 'WhoAmI', includeHeaders: true },
+    ports: () => ({ environment: { origin: () => ENV, request: async () => ({ status: 200, data: { UserId: 'u1' }, headers: { 'odata-version': '4.0' } }) } }),
+    facts: readServices(services).facts,
+    shows: (r) => r.status === 200 && r.data.UserId === 'u1' && r.headers['odata-version'] === '4.0',
+  },
+);
 
 async function rawAnswers(branch) {
   const op = OPERATIONS.find((o) => o.id === branch.op);
@@ -212,7 +241,7 @@ async function rawAnswers(branch) {
   const admitted = snapshot(branch.input, PROFILES.local.limits);
   assert.ok('value' in admitted, `${branch.op} (${branch.label}): the input is admitted`);
   const failure = (code, message) => { throw new Error(`${branch.op} (${branch.label}): the operation failed with ${code}: ${message}`); };
-  const safe = await op.run({ input: admitted.value, ports: branch.ports(), warn: () => {}, failure, CODES, call: {}, copy, facts, safe: true });
+  const safe = await op.run({ input: admitted.value, ports: branch.ports(), warn: () => {}, failure, CODES, call: {}, copy, facts: branch.facts || facts, safe: true });
   return { op, answers: { full: full.result, safe } };
 }
 

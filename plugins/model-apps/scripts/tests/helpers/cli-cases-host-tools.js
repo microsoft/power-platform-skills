@@ -1,6 +1,7 @@
 'use strict';
 // Characterization cases for the scripts a host or a developer runs around the build: the interaction-mode probe, the version notice,
-// the eval fixture capture, the engine's own entry point (modelapps.js), the test runner's usage error, and the command-line contract
+// the eval fixture capture, the engine's own entry point (modelapps.js), the test runner's usage error, the feature-flag command line,
+// and the command-line contract
 // of the four App Spec tools whose offline output engine-facade-goldens.test.js already pins. None reaches an environment.
 //
 // Not recorded at all, by design:
@@ -69,6 +70,22 @@ function captureFixture() {
 function runTests() {
   // The runner's only offline outcome: anything else runs the whole plugin suite.
   return contract('run-tests.js', [['with-sdk-without-path', ['--with-sdk']]]);
+}
+
+// The feature-flag command line the skills gate on by its exit code. It reads the plugin's committed feature-flags.json and the
+// environment; the host's GENPAGE_ENABLE_ variables are cleared for every case, so a case that wants an override sets its own.
+function featureFlags() {
+  const env = (name, value) => ({ env: { [name]: value } });
+  return contract('feature-flags.js', [
+    ['no-args', []],
+    ['list', ['--list']],
+    ['enabled-flag', ['custom-telemetry']],
+    ['disabled-flag', ['dataverse-operations']],
+    ['unknown-flag', ['no-such-flag']],
+    ['env-enables', ['dataverse-operations'], env('GENPAGE_ENABLE_DATAVERSE_OPERATIONS', '1')],
+    ['env-disables', ['custom-telemetry'], env('GENPAGE_ENABLE_CUSTOM_TELEMETRY', '0')],
+    ['list-with-env', ['--list'], env('GENPAGE_ENABLE_DATAVERSE_OPERATIONS', 'true')],
+  ]);
 }
 
 function modelapps() {
@@ -142,5 +159,5 @@ function specTools() {
   ];
 }
 
-const FAMILIES = { resolveInteractionMode, checkVersion, captureFixture, runTests, modelapps, specTools };
+const FAMILIES = { resolveInteractionMode, checkVersion, captureFixture, runTests, featureFlags, modelapps, specTools };
 module.exports = { ...FAMILIES, all: () => Object.values(FAMILIES).flatMap((f) => f()) };

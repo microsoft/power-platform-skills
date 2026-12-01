@@ -2,7 +2,7 @@
 // One attempt's phases: the prologue, the run's shared state, the steps, and what is settled after them.
 // Moved from lib/sdk-build.js unchanged.
 
-const { PHASES } = require('../stages.js');
+const { PHASES } = require('../../../engine/support/stages.js');
 const { bindingReads } = require('../../../engine/features/pages/page-binding-targets.js');
 const { makeRunner, reportPartialPush, checkLocalizedLabelLanguages } = require('../entity-provision.js');
 const { requirePagesPhaseForEmbeds } = require('../form-page-embeds.js');
@@ -16,7 +16,7 @@ const {
   proofBudget,
 } = require('../../../engine/contract/ai-app-settings.js');
 const { resolveAppModuleId, proveAppOverride } = require('../ai-app-settings.js');
-const { noteAppPublishLock } = require('../app-publication-policy.js');
+const { noteAppPublishLock } = require('../../../engine/features/app/app-publication-policy.js');
 const { openUnconfirmedWebResources } = require('../web-resource-records.js');
 const { RETRY, refusal } = require('../retry-policy.js');
 const { describeWithheld } = require('../publication-barrier.js');

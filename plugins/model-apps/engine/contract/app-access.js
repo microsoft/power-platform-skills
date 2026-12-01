@@ -16,7 +16,7 @@
 //
 // PURE: no I/O. The lint (spec-lint.js), the design document (app-spec-doc.js) and its warnings (write-app-spec-doc.js) all read the spec through here,
 // so they cannot disagree about which tables nothing grants, or which marks say an app already exists. The environment's side — the roles an app
-// has — is read by lib/app-roles.js and arrives here as `appAccess`.
+// has — is read by features/app/app-roles.js and arrives here as `appAccess`.
 const { canonicalPersonaName, roleGrantEntryLabel, roleGrantIdentityErrors } = require('./app-spec.js');
 
 // Every collection read here is shape-guarded: the lint and the document run on specs still being typed, and a crash kills the authoring flow.
@@ -209,7 +209,7 @@ function uncoveredTablesCallout(names) {
 // --- what the environment says ----------------------------------------------------------------------------------------------------------------
 
 /**
- * What a read of the environment (lib/app-roles.js `appRolesOf`) means for this spec — ONE model, from which the document and its warnings take every sentence, so
+ * What a read of the environment (features/app/app-roles.js `appRolesOf`) means for this spec — ONE model, from which the document and its warnings take every sentence, so
  * that what they say of who gets the app, of which role is which and of whether the app is administrator-only cannot differ.
  *   { state: 'unread', personas }                          the environment was not asked (no --env), or the answer is not one this knows
  *   { state: 'absent', appUnique, personas }               neither layer has the app: a build creates it

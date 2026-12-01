@@ -1,0 +1,19 @@
+{
+  "id": "dataverse.request",
+  "order": 310,
+  "module": "dataverse-request.js",
+  "policyOnly": false,
+  "variants": [],
+  "local": {
+    "dataverse.request": "on"
+  },
+  "hosting": {
+    "dataverse.request": "off"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {
+      "dataverse.request": "a general Web API request tool: on once an independent probe of its target, method and redaction guards passes"
+    }
+  }
+}

@@ -818,7 +818,7 @@ const ids = (engine) => engine.describe().operations.map((o) => o.id);
 
 test('a hosted engine that does not bind the legacy delegates is not offered an operation that needs them, and refuses it before any port', async () => {
   const hosted = createEngine(untouchable(), { profile: 'hosting', capabilities: ['files', 'environment'], services: SERVICES });
-  assert.deepEqual(ids(hosted), ['spec.validate', 'spec.lint', 'spec.render', 'app.verify', 'solution.provision', 'app.list'], 'only what this host can run is offered: verification, provisioning a solution and listing apps need no delegate');
+  assert.deepEqual(ids(hosted), ['spec.validate', 'spec.lint', 'spec.render', 'app.verify', 'solution.provision', 'app.list', 'solution.addPage'], 'only what this host can run is offered: verification, provisioning a solution, listing apps and adding a page to a solution need no delegate');
   for (const request of [plan(spec())]) {
     const envelope = await hosted.run(request);
     assert.equal(envelope.ok, false, request.op);

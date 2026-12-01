@@ -84,7 +84,7 @@
   "transportOnly": {
     "scripts/add-page-to-solution.js": {
       "mode": "W",
-      "site": "dataverseRequest(envUrl, 'POST', 'AddSolutionComponent'",
+      "site": "dataverseRequest(envUrl, method, path, body, { ...nodeTransport(envUrl), ...opts })",
       "reachesWriteRoot": false
     },
     "scripts/ai-preflight.js": {
@@ -117,7 +117,7 @@
     },
     "scripts/dataverse-request.js": {
       "mode": "W",
-      "site": "dataverseRequest(envUrl, method, apiPath, body",
+      "site": "dataverseRequest(envUrl, method, path, body, { ...socketForBody(method, body, nodeTransport(envUrl)), ...opts })",
       "reachesWriteRoot": false
     },
     "scripts/genpage-base.js": {

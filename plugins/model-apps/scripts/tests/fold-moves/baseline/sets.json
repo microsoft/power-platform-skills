@@ -301,10 +301,6 @@
       "path",
       "util"
     ],
-    "scripts/lib/hash.js": [
-      "crypto",
-      "util"
-    ],
     "scripts/lib/managed-bindings.js": [
       "crypto",
       "fs",
@@ -349,9 +345,6 @@
     ],
     "scripts/lib/page-file-targets.js": [
       "fs",
-      "path"
-    ],
-    "scripts/lib/page-plan.js": [
       "path"
     ],
     "scripts/lib/private-folder.js": [
@@ -674,6 +667,9 @@
       "os",
       "vm",
       "zlib"
+    ],
+    "scripts/feature-flags.js": [
+      "fs"
     ],
     "scripts/generate-page-manifest.js": [
       "fs"
@@ -998,9 +994,6 @@
       "vm",
       "zlib"
     ],
-    "scripts/lib/app-sitemap-dangling.js": [
-      "fs"
-    ],
     "scripts/lib/app-source-path.js": [
       "fs"
     ],
@@ -1312,20 +1305,11 @@
       "https",
       "os"
     ],
-    "scripts/lib/command-state-contract.js": [
-      "fs"
-    ],
-    "scripts/lib/command-state-read.js": [
-      "fs"
-    ],
     "scripts/lib/command-state-run.js": [
       "child_process",
       "fs",
       "http",
       "https"
-    ],
-    "scripts/lib/command-state-transport.js": [
-      "fs"
     ],
     "scripts/lib/compiler-refresh.js": [
       "fs",
@@ -1595,9 +1579,6 @@
       "vm",
       "zlib"
     ],
-    "scripts/lib/language-code.js": [
-      "fs"
-    ],
     "scripts/lib/lookup-metadata.js": [
       "async_hooks",
       "child_process",
@@ -1734,9 +1715,6 @@
     "scripts/lib/persona-restore.js": [
       "fs"
     ],
-    "scripts/lib/persona-role-spec.js": [
-      "fs"
-    ],
     "scripts/lib/power-apps-service-client.js": [
       "child_process",
       "fs",
@@ -1841,12 +1819,6 @@
     "scripts/lib/standalone-page-lease.js": [
       "fs",
       "os"
-    ],
-    "scripts/lib/status-reasons-keys.js": [
-      "fs"
-    ],
-    "scripts/lib/table-publish.js": [
-      "fs"
     ],
     "scripts/lib/telemetry/lib/agent-info.js": [
       "child_process",

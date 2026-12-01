@@ -1723,6 +1723,12 @@ async function runEntry({ header, mode, workDir, scenarioModule, preloads = [], 
   // The route preload is the last, outermost loader hook, so a passive witness among `preloads` still observes the selector itself.
   const args = ['--require', recorder, ...[...preloads, ...routePreloads].flatMap((p) => ['--require', p]), path.join(pluginDir, ...header.source.entry.split('/')), ...header.inputs.argv];
   const exit = await spawnChild(args, { cwd, env, dirs });
+  // The recorder opens the events file as the child starts, so a child with none died before that (a module that failed to load, or
+  // a process Windows could not start): say how it ended and what it printed, not only that the file is missing.
+  if (!fs.existsSync(dirs.events)) {
+    const stderr = fs.existsSync(dirs.stderr) ? fs.readFileSync(dirs.stderr, 'utf8').slice(-2000) : '';
+    throw new Error(`the child wrote no events (status ${exit.status}, signal ${exit.signal}); its stderr: ${stderr || '(empty)'}`);
+  }
   const events = fs.readFileSync(dirs.events, 'utf8').split('\n').filter(Boolean).flatMap((line) => {
     try { return [JSON.parse(line)]; } catch { return []; } // a line cut short by a kill is not an event
   });

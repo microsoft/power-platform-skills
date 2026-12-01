@@ -12,7 +12,7 @@
 // Both go through the raw client the build already uses for table metadata (`provision.dataverse`): the SDK's artifact publish names a table only through
 // a form, view or chart it holds in its workspace, and a table the build did not change has none.
 const { collectionRows, readAppComponentInventory, TABLE_NAME } = require('../../engine/features/app/app-components.js');
-const { sitemapEntityTables } = require('./app-spec.js');
+const { sitemapEntityTables } = require('../../engine/contract/app-spec.js');
 const { odataLit } = require('../../engine/contract/odata.js');
 const { postPublishXml } = require('../../engine/codec/publish-xml.js');
 

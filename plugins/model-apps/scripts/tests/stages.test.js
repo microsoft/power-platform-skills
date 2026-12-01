@@ -2,7 +2,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
-const { PHASES, STAGES, phasesForStage, stagePhasesOrResolve } = require(path.join(__dirname, '..', 'lib', 'stages.js'));
+const { PHASES, STAGES, phasesForStage, stagePhasesOrResolve } = require(path.join(__dirname, '..', '..', 'engine', 'support', 'stages.js'));
 const { resolvePhases } = require(path.join(__dirname, '..', 'lib', 'sdk-build.js'));
 
 test('PHASES is the canonical 16-phase ordered list', () => {

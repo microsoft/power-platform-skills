@@ -433,6 +433,18 @@ function tokenize(source) {
       token('identifier', start, startLine, startColumn);
       continue;
     }
+    // A class private name (ES2022), e.g. `#ended = false;`, `this.#facet`, `#facet in view`.
+    // It is read as the public name it spells, so `this.#run(x)` is analyzed exactly as
+    // `this.run(x)` already is: a private field holding a child_process method is still
+    // caught where that method is referenced. A '#' not followed by a name stays unsupported.
+    if (char === '#' && isIdentifierStart(source[index + 1] || '')) {
+      advance();
+      while (isIdentifierPart(source[index] || '')) advance();
+      token('identifier', start, startLine, startColumn, {
+        raw: source.slice(start + 1, index),
+      });
+      continue;
+    }
     if (/[0-9]/.test(char)) {
       advance();
       while (/[A-Za-z0-9_.]/.test(source[index] || '')) advance();

@@ -7,7 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { BUILD_STEPS, driveBuildSteps } = require('../lib/sdk-build.js');
-const { PHASES } = require('../lib/stages.js');
+const { PHASES } = require('../../engine/support/stages.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { mapLimit } = require('../../engine/support/map-limit.js');
 
@@ -180,11 +180,11 @@ test('two attempts of one retrying build: the caller shares its own objects with
 // the HTTP client the policy reads its answers through.
 test('requiring the phase list loads neither the retry policy nor the HTTP client', () => {
   const { execFileSync } = require('node:child_process');
-  const probe = `require(${JSON.stringify(path.join(__dirname, '..', 'lib', 'stages.js'))});`
+  const probe = `require(${JSON.stringify(path.join(__dirname, '..', '..', 'engine', 'support', 'stages.js'))});`
     + "console.log(JSON.stringify(Object.keys(require.cache).map((k) => require('path').basename(k))));";
   const loaded = JSON.parse(execFileSync(process.execPath, ['-e', probe], { encoding: 'utf8' }));
   assert.ok(loaded.includes('stages.js'));
   assert.deepEqual(loaded.filter((name) => ['retry-policy.js', 'sdk-http-client.js', 'http-client.js'].includes(name)), []);
-  const { resolvePhases } = require('../lib/stages.js');
+  const { resolvePhases } = require('../../engine/support/stages.js');
   assert.throws(() => resolvePhases({ only: ['nope'] }), (err) => err.transient === false && /unknown phase\(s\): nope/.test(err.message));
 });

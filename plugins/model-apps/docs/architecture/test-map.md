@@ -11,19 +11,19 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-424 stamped files; 488 older files carry no stamp yet.
+432 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 28 | 1 | 0 | 32 |
 | build | 77 | 4 | 7 | 8 | 15 | 111 |
-| cli | 2 | 8 | 1 | 0 | 0 | 11 |
+| cli | 3 | 9 | 1 | 0 | 0 | 13 |
 | download | 18 | 7 | 0 | 0 | 3 | 28 |
-| engine-core | 35 | 8 | 3 | 1 | 7 | 54 |
+| engine-core | 39 | 9 | 3 | 1 | 7 | 59 |
 | features | 26 | 0 | 0 | 6 | 2 | 34 |
 | gates | 15 | 0 | 1 | 1 | 9 | 26 |
 | genpage | 4 | 0 | 0 | 0 | 0 | 4 |
-| hosts | 47 | 2 | 5 | 3 | 12 | 69 |
+| hosts | 48 | 2 | 5 | 3 | 12 | 70 |
 | support | 19 | 3 | 2 | 0 | 2 | 26 |
 | teardown | 16 | 3 | 4 | 2 | 4 | 29 |
 
@@ -197,6 +197,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
   - behaviour
     - `scripts/tests/dashboard-decision-cli.test.js`
     - `scripts/tests/engine-dispatcher.test.js`
+    - `scripts/tests/page-write-pin-preload.test.js`
   - golden
     - `scripts/tests/cli-crash-stderr.test.js`
     - `scripts/tests/cli-goldens-env-reads.test.js`
@@ -204,6 +205,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/cli-goldens-env-writes-pages.test.js`
     - `scripts/tests/cli-goldens-page-files.test.js`
     - `scripts/tests/engine-cli-parity.test.js`
+    - `scripts/tests/page-write-scripts-pinned.test.js`
     - `scripts/tests/write-scripts-pinned.test.js`
 - recorded
   - golden
@@ -255,7 +257,10 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/admission.test.js`
     - `engine/tests/app-list.test.js`
     - `engine/tests/app-read-op.test.js`
+    - `engine/tests/dataverse-request-guards.test.js`
     - `engine/tests/engine-services.test.js`
+    - `engine/tests/environment-port-conformance.test.js`
+    - `engine/tests/page-write-ops-bare-v8.test.js`
     - `engine/tests/plan-options.test.js`
     - `engine/tests/push-facts.test.js`
     - `engine/tests/redaction-scope.test.js`
@@ -267,6 +272,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/engine-pages-primitives.test.js`
     - `scripts/tests/engine-profile-agreement.test.js`
     - `scripts/tests/engine-profiles.test.js`
+    - `scripts/tests/leaf-ports.test.js`
     - `scripts/tests/managed-epoch-hold.test.js`
     - `scripts/tests/managed-invocation-key.test.js`
     - `scripts/tests/publication-permit-callbacks.test.js`
@@ -275,6 +281,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/sdk-code-enumeration.test.js`
   - golden
     - `scripts/tests/empty-elements-linear.test.js`
+    - `scripts/tests/leaf-goldens.test.js`
     - `scripts/tests/publish-readers-linear.test.js`
     - `scripts/tests/zip-read-codec.test.js`
     - `scripts/tests/zip-read-corpus.test.js`
@@ -403,6 +410,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/bare-context.test.js`
     - `scripts/tests/build-plan-host.test.js`
     - `scripts/tests/build-write-parts.test.js`
+    - `scripts/tests/environment-port-conformance.test.js`
     - `scripts/tests/host-node-conformance.test.js`
     - `scripts/tests/host-node-records-reader.test.js`
     - `scripts/tests/host-node-records.test.js`

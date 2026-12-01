@@ -6,7 +6,7 @@
 const { FORM_TYPE_CODE, labelText } = require('../../../engine/contract/app-spec.js');
 const { entityByLogical } = require('../../../engine/contract/_graph.js');
 const { RESET_WORKSPACE, localizedLabelLcidsInSpec } = require('../entity-provision.js');
-const { hasLabelUses, viewsForLabels, makeChoiceReader, makeGlobalChoiceReader, resolveViewFilterLabels, checkViewFilterLabelsBeforeBuild, describeProblems } = require('../../../engine/features/views/filter-labels.js');
+const { hasLabelUses, viewsForLabels, makeChoiceReader, makeGlobalChoiceReader, resolveViewFilterLabels, checkViewFilterLabelsBeforeBuild, describeProblems } = require('../../../engine/features/tables/filter-labels.js');
 const { odataLit } = require('../../../engine/contract/odata.js');
 const { RETRY, isTransientStatus, refusal, withCause, unsentDefaultView } = require('../retry-policy.js');
 const { BuildHalt } = require('./common.js');
@@ -124,7 +124,7 @@ function viewLabelHalt(blocking, { beforeAnyWrite }) {
 }
 
 // The build's pre-flight (ADO 6691114): before the first write of an apply that writes the data model, stop on a
-// view-filter label the environment already shows to be wrong (engine/features/views/filter-labels.js
+// view-filter label the environment already shows to be wrong (engine/features/tables/filter-labels.js
 // `checkViewFilterLabelsBeforeBuild`). Without it the first sign was Dataverse rejecting the saved view — after
 // the tables and columns had been written, which left a half-built app for a typo in a filter.
 //
@@ -157,7 +157,7 @@ async function preflightViewLabels(spec, provision, say) {
 }
 
 // The views phase's gate (ADO 6691114): the FINAL resolution of every option label a view filters on, against the
-// ENVIRONMENT as the build left it (engine/features/views/filter-labels.js), halting — before any view is written — on one
+// ENVIRONMENT as the build left it (engine/features/tables/filter-labels.js), halting — before any view is written — on one
 // that names nothing. The alternative is a filter whose value is the label's own text: Dataverse rejects it, or
 // stores it and matches nothing, so a build that "succeeds" would ship it. A fresh reader, not the pre-flight's:
 // the data model has been written since, and what the build created is what this reads. `prior` is what the
