@@ -1,0 +1,19 @@
+{
+  "id": "app.teardown.plan",
+  "order": 80,
+  "module": "app-teardown-plan.js",
+  "policyOnly": false,
+  "variants": [],
+  "local": {
+    "app.teardown.plan": "on"
+  },
+  "hosting": {
+    "app.teardown.plan": "off"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {
+      "app.teardown.plan": "a teardown preview reads the page-ownership records a build keeps in its workspace, which a hosted engine does not have yet"
+    }
+  }
+}

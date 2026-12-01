@@ -5,6 +5,8 @@
 // answers it, or null to let the organisation answer.
 const path = require('node:path');
 const { fork } = require('node:child_process');
+const { childConfigDir } = require('./temp-dirs.js');
+const { track, waitForDetached } = require('./detached-children.js');
 
 const CHILD = path.join(__dirname, 'ordinary-view-process.js');
 // A body the organisation answers as bytes crosses the channel as base64.
@@ -13,9 +15,14 @@ const sendable = (res) => (res && Buffer.isBuffer(res.body) ? { ...res, body: un
 function inProcess(job, { orgOf, answer = null }) {
   return new Promise((resolve, reject) => {
     const env = { ...process.env };
-    // The child is a command, not a test file: node:test must not take over its output.
+    // The child is a command, not a test file: node:test must not take over its output. Without the mark, a build reports its run, so
+    // the telemetry sender it starts is given a config folder this test file removes, never the real home (temp-dirs.js childConfigDir),
+    // and is waited for before the run answers: a sender still running at the file's end would make that folder again after its removal.
     delete env.NODE_TEST_CONTEXT;
-    const child = fork(CHILD, [], { env, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+    env.POWER_PLATFORM_SKILLS_CONFIG_DIR = childConfigDir();
+    const pids = path.join(env.POWER_PLATFORM_SKILLS_CONFIG_DIR, 'detached.pids');
+    const tracked = track(env, pids);
+    const child = fork(CHILD, [], { env: tracked.env, execArgv: [...process.execArgv, ...tracked.args], stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
     let log = '';
     let out = null;
     child.stdout.on('data', (d) => { log += d; });
@@ -30,7 +37,8 @@ function inProcess(job, { orgOf, answer = null }) {
         reject(error);
       }
     });
-    child.on('exit', (code) => {
+    child.on('exit', async (code) => {
+      await waitForDetached(pids);
       if (!out) return reject(new Error(`the ${job.kind} process ended (${code}) without its result:\n${log.slice(-3000)}`));
       if (out.thrown) return reject(new Error(`the ${job.kind} process threw:\n${out.thrown}`));
       return resolve({ ...out, log });

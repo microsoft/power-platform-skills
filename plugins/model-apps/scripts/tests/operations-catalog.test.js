@@ -1,0 +1,63 @@
+'use strict'; // @test area=architecture layer=unit kind=guard
+// The operation catalogue (engine/operations/catalog/<id>.json, helpers/operations-catalog.js): the registry's list, the policy's two
+// operation lists and the profiles' operation rows are generated from one file per operation, so parallel units do not edit one list.
+// The drift check is skipped while the fold is in progress (helpers/fold-switch.js): the integrator regenerates once per merge.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { makeTempDir } = require('./helpers/temp-dirs.js');
+const catalog = require('./helpers/operations-catalog.js');
+const fold = require('./helpers/fold-switch.js');
+const { OPERATIONS } = require('../../engine/operations/registry.js');
+const { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, OPERATION_VARIANTS } = require('../../engine/contract/request-policy.js');
+
+test('the generated operation files are what the catalogue gives', { skip: fold.driftSkip() }, () => {
+  assert.deepEqual(catalog.stale(), [], 'run `node scripts/tests/helpers/operations-catalog.js --write` from plugins/model-apps');
+});
+
+test('the catalogue is the registry, the policy lists and the variants the engine loads', () => {
+  const entries = catalog.readCatalog();
+  assert.deepEqual(entries.map((e) => e.id), [...REQUEST_OPERATIONS]);
+  assert.deepEqual(entries.filter((e) => e.policyOnly).map((e) => e.id), [...POLICY_ONLY_OPERATIONS]);
+  assert.deepEqual(entries.filter((e) => e.module).map((e) => e.id), OPERATIONS.map((op) => op.id));
+  assert.deepEqual(entries.flatMap((e) => e.variants).sort(), [...OPERATION_VARIANTS].sort());
+});
+
+// A plugin-shaped folder with two operations: one registered, one policy only.
+function plant() {
+  const root = makeTempDir('operations-catalog-');
+  const write = (rel, text) => { fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }); fs.writeFileSync(path.join(root, rel), text); };
+  const entry = (id, order, module, extra = {}) => JSON.stringify({ id, order, module, policyOnly: module === null, variants: [], local: { [id]: 'on' }, hosting: { [id]: 'off' }, reasons: { local: {}, hosting: {} }, ...extra });
+  write('engine/operations/a-run.js', 'module.exports = {};\n');
+  write('engine/operations/catalog/a.run.json', entry('a.run', 10, 'a-run.js', { reasons: { local: {}, hosting: { 'a.run': 'new reason' } } }));
+  write('engine/operations/catalog/b.only.json', entry('b.only', 20, null));
+  const profile = (cell) => `${JSON.stringify({ name: 'p', operations: { 'b.only': cell }, features: {}, reasons: { feature: 'x', 'b.only': 'kept', rule: 'y' } }, null, 2)}\n`;
+  write('engine/profiles/local.json', profile('on'));
+  write('engine/profiles/hosting.json', profile('off'));
+  return root;
+}
+
+test('generating writes the index, the policy lists and the profile rows, keeping every other part of a profile in place', () => {
+  const root = plant();
+  catalog.write(root);
+  const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
+  assert.match(read('engine/operations/index.js'), /const OPERATIONS = Object\.freeze\(\[\n {2}require\('\.\/a-run\.js'\),\n\]\);\nmodule\.exports = \{ OPERATIONS \};/);
+  assert.match(read('engine/contract/request-operations.js'), /REQUEST_OPERATIONS = Object\.freeze\(\['a\.run', 'b\.only'\]\);\nconst POLICY_ONLY_OPERATIONS = Object\.freeze\(\['b\.only'\]\);/);
+  const hosting = JSON.parse(read('engine/profiles/hosting.json'));
+  assert.deepEqual(hosting.operations, { 'a.run': 'off', 'b.only': 'off' });
+  // b.only's reason is dropped (its catalogue file gives none); a.run's new one goes after the last operation reason, before the rule.
+  assert.deepEqual(Object.keys(hosting.reasons), ['feature', 'a.run', 'rule']);
+  assert.deepEqual(catalog.stale(root), []);
+});
+
+test('a declaration whose module and policyOnly disagree, or that lacks a profile cell, is refused before anything is written', () => {
+  const root = plant();
+  const file = path.join(root, 'engine/operations/catalog/b.only.json');
+  const entry = JSON.parse(fs.readFileSync(file, 'utf8'));
+  fs.writeFileSync(file, JSON.stringify({ ...entry, policyOnly: false }));
+  assert.throws(() => catalog.write(root), /policyOnly is true exactly when module is null/);
+  fs.writeFileSync(file, JSON.stringify({ ...entry, hosting: {} }));
+  assert.throws(() => catalog.write(root), /hosting\.b\.only has no cell/);
+  assert.equal(fs.existsSync(path.join(root, 'engine/operations/index.js')), false);
+});
