@@ -1,0 +1,9 @@
+{
+  "splits": {
+    "scripts/lib/configuration-create-state.js": [
+      "scripts/lib/configuration/configuration-create-state.js",
+      "scripts/lib/configuration-create-state.js",
+      "scripts/host/node/ports/receipts.js"
+    ]
+  }
+}
