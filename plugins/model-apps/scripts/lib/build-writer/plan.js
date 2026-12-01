@@ -34,7 +34,7 @@ const {
   localizedLabelLcidsInSpec,
   lookupsWithDefaultLabel,
   relationshipsInCreateOrder,
-} = require('../entity-provision.js');
+} = require('../../../engine/features/tables/entity-provision.js');
 const { hasLabelUses, checkViewFilterLabelsBeforeBuild, describeProblem } = require('../../../engine/features/tables/filter-labels.js');
 // Pure App Spec -> canonical SDK intent compiler (new form topology + generic-surface intents).
 const { compileFormIntent } = require('../../../engine/features/forms/artifact-intent.js');
