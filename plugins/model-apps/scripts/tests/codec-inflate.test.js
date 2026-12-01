@@ -12,7 +12,7 @@ const assert = require('node:assert/strict');
 const zlib = require('node:zlib');
 const { inflateRaw, InflateError } = require('../../engine/codec/inflate.js');
 const { lcg, stream, fixedBlock, dynamicBlock, storedBlock } = require('./helpers/archive-corpus.js');
-const { promotionInputOf } = require('../lib/promotion-plan.js');
+const { NODE_CODEC: NODE_PROMOTION_CODEC } = require('../host/node/promotion-codec.js');
 
 const viaZlib = (bytes, max) => {
   try {
@@ -34,8 +34,7 @@ const viaPure = (bytes, max, granule) => {
 const describe = (r) => (r.ok ? `${r.data.length} bytes, ${r.consumed} taken` : r.reason);
 const same = (a, b) => a.ok === b.ok && (a.ok ? a.data.equals(b.data) && a.consumed === b.consumed : a.reason === b.reason);
 
-// The promotion codec the vendored SDK is given (lib/promotion-plan.js), and the one a host without zlib would give it.
-const NODE_PROMOTION_CODEC = promotionInputOf({ packageBytes: Buffer.from('z'), appUniqueName: 'a' }).codec;
+// The promotion codec the vendored SDK is given (scripts/host/node/promotion-codec.js), and the one a host without zlib would give it.
 const PURE_PROMOTION_CODEC = { inflateRaw: (input, maxOutputBytes) => inflateRaw(input, { maxOutput: Math.max(1, maxOutputBytes) }).data };
 const promotionAnswer = (codec, input, max) => {
   try { return Buffer.from(codec.inflateRaw(input, max)).toString('base64'); } catch { return 'refused'; }

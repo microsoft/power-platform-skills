@@ -32,7 +32,7 @@ const { openManagedContext } = require('../lib/managed-bindings.js');
 const { createIntentCatalog } = require('../lib/creates-catalog.js');
 const { compileFormIntent } = require('../../engine/features/forms/artifact-intent.js');
 const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
-const { sha256 } = require('../lib/hash.js');
+const { sha256 } = require('../../engine/support/hash.js');
 const { environmentFingerprint } = require('../lib/page-ownership-records.js');
 const { dashboardNameKey } = require('../lib/app-spec.js');
 

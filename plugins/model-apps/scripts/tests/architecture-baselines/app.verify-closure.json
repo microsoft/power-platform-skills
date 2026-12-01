@@ -2,24 +2,24 @@
   "description": "Modules outside engine/ that the verification (verify-model-app.js verifyDeployment and readerFor, scripts/lib/verify-spec.js verifySpec, including the inline verification of a build) still runs, measured by scripts/tests/helpers/op-closure-driver.js under the op-closure.js hook; constants are modules its entry files or an executed module take a non-function value from. Both lists may only shrink: app.verify is moving into the engine, where there is no Node.",
   "lower": "node scripts/tests/helpers/op-closure-baseline.js --lower",
   "executed": [
+    "scripts/host/node/http-headers.js",
+    "scripts/host/node/http.js",
     "scripts/host/standalone-read.js",
-    "scripts/lib/app-roles.js",
     "scripts/lib/declared-form-io.js",
     "scripts/lib/deployed-baseline.js",
-    "scripts/lib/hash.js",
     "scripts/lib/managed-bindings.js",
     "scripts/lib/page-ownership-records.js",
     "scripts/lib/process-owner.js",
+    "scripts/lib/publication-pin-screen.js",
     "scripts/lib/relationship-metadata.js",
     "scripts/lib/safe-fs.js",
-    "scripts/lib/status-reasons-keys.js",
     "scripts/lib/temp-workspace.js",
     "scripts/lib/verify-spec.js",
-    "scripts/lib/view-def.js",
     "scripts/lib/web-resource-content.js",
     "scripts/verify-model-app.js"
   ],
   "constants": [
+    "scripts/host/node/http-headers.js",
     "scripts/lib/managed-bindings.js"
   ]
 }

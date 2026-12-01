@@ -3,7 +3,7 @@
 // Moved from runSdkBuildPhases unchanged; its closure variables are read from and put on `run`.
 
 const { markFreshTable, isFreshTableReadLag } = require('../retry-policy.js');
-const { declaredViewKey } = require('../../../engine/features/views/reconcile.js');
+const { declaredViewKey } = require('../../../engine/managed/view-reconcile.js');
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,
 // and what a later step needs is put back on it as soon as it is declared.

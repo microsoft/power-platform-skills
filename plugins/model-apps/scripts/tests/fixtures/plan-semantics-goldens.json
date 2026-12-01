@@ -1,0 +1,1929 @@
+{
+ "record": {
+  "assumptions": [
+   {
+    "key": "A1",
+    "id": "A1",
+    "title": "t A1",
+    "decision": "x A1"
+   },
+   {
+    "key": "A2",
+    "id": "A2",
+    "title": "t A2",
+    "decision": "x A2"
+   },
+   {
+    "key": "A3",
+    "id": "A3",
+    "title": "t A3",
+    "decision": "x A3"
+   },
+   {
+    "key": "A10",
+    "id": "A10",
+    "title": "t A10",
+    "decision": "x A10"
+   }
+  ],
+  "pages": {
+   "A.tsx": {
+    "semantics": [
+     {
+      "key": "F1",
+      "id": "F1",
+      "kind": "filter",
+      "definition": "d F1",
+      "source": "A1",
+      "quote": null
+     },
+     {
+      "key": "R1",
+      "id": "R1",
+      "kind": "relationship",
+      "definition": "d R1",
+      "source": "A1",
+      "quote": null
+     },
+     {
+      "key": "F2",
+      "id": "F2",
+      "kind": "filter",
+      "definition": "d F2",
+      "source": "A1",
+      "quote": null
+     },
+     {
+      "key": "R2",
+      "id": "R2",
+      "kind": "relationship",
+      "definition": "d R2",
+      "source": "A1",
+      "quote": null
+     },
+     {
+      "key": "F3",
+      "id": "F3",
+      "kind": "filter",
+      "definition": "d F3",
+      "source": "A1",
+      "quote": null
+     },
+     {
+      "key": "R3",
+      "id": "R3",
+      "kind": "relationship",
+      "definition": "d R3",
+      "source": "A1",
+      "quote": null
+     },
+     {
+      "key": "F10",
+      "id": "F10",
+      "kind": "filter",
+      "definition": "d F10",
+      "source": "A1",
+      "quote": null
+     },
+     {
+      "key": "R10",
+      "id": "R10",
+      "kind": "relationship",
+      "definition": "d R10",
+      "source": "A1",
+      "quote": null
+     }
+    ],
+    "lookups": {
+     "rows": [
+      {
+       "table": "contact",
+       "column": "ownerid",
+       "readProperty": "_ownerid_value",
+       "targets": [
+        "account",
+        "contact",
+        "t22"
+       ],
+       "usedBy": [
+        "F1",
+        "R1",
+        "R2"
+       ],
+       "state": "observed"
+      },
+      {
+       "table": "contact",
+       "column": "parentid",
+       "readProperty": "_parentid_value",
+       "targets": [
+        "account",
+        "contact",
+        "t20"
+       ],
+       "usedBy": [
+        "F1",
+        "R1",
+        "R2"
+       ],
+       "state": "observed"
+      },
+      {
+       "table": "cr1_order",
+       "column": "cr1_regarding",
+       "readProperty": "_cr1_regarding_value",
+       "targets": [
+        "account",
+        "contact",
+        "t33"
+       ],
+       "usedBy": [
+        "F1",
+        "R1",
+        "R2"
+       ],
+       "state": "observed"
+      },
+      {
+       "table": "cr1_order",
+       "column": "customerid",
+       "readProperty": "_customerid_value",
+       "targets": [
+        "account",
+        "contact",
+        "t31"
+       ],
+       "usedBy": [
+        "F1",
+        "R1",
+        "R2"
+       ],
+       "state": "observed"
+      },
+      {
+       "table": "cr2_order",
+       "column": "cr1_regarding",
+       "readProperty": "_cr1_regarding_value",
+       "targets": [
+        "account",
+        "contact",
+        "t13"
+       ],
+       "usedBy": [
+        "F1",
+        "R1",
+        "R2"
+       ],
+       "state": "observed"
+      },
+      {
+       "table": "cr2_order",
+       "column": "customerid",
+       "readProperty": "_customerid_value",
+       "targets": [
+        "account",
+        "contact",
+        "t11"
+       ],
+       "usedBy": [
+        "F1",
+        "R1",
+        "R2"
+       ],
+       "state": "observed"
+      },
+      {
+       "table": "cr9_ticket",
+       "column": "cr1_regarding",
+       "readProperty": "_cr1_regarding_value",
+       "targets": [
+        "account",
+        "contact",
+        "t53"
+       ],
+       "usedBy": [
+        "F1",
+        "R1",
+        "R2"
+       ],
+       "state": "observed"
+      },
+      {
+       "table": "cr9_ticket",
+       "column": "customerid",
+       "readProperty": "_customerid_value",
+       "targets": [
+        "account",
+        "contact",
+        "t51"
+       ],
+       "usedBy": [
+        "F1",
+        "R1",
+        "R2"
+       ],
+       "state": "observed"
+      },
+      {
+       "table": "invoice",
+       "column": "ownerid",
+       "readProperty": "_ownerid_value",
+       "targets": [
+        "account",
+        "contact",
+        "t42"
+       ],
+       "usedBy": [
+        "F1",
+        "R1",
+        "R2"
+       ],
+       "state": "observed"
+      },
+      {
+       "table": "invoice",
+       "column": "parentid",
+       "readProperty": "_parentid_value",
+       "targets": [
+        "account",
+        "contact",
+        "t40"
+       ],
+       "usedBy": [
+        "F1",
+        "R1",
+        "R2"
+       ],
+       "state": "observed"
+      },
+      {
+       "table": "opportunity",
+       "column": "ownerid",
+       "readProperty": "_ownerid_value",
+       "targets": [
+        "account",
+        "contact",
+        "t2"
+       ],
+       "usedBy": [
+        "F1",
+        "R1",
+        "R2"
+       ],
+       "state": "observed"
+      },
+      {
+       "table": "opportunity",
+       "column": "parentid",
+       "readProperty": "_parentid_value",
+       "targets": [
+        "account",
+        "contact",
+        "t0"
+       ],
+       "usedBy": [
+        "F1",
+        "R1",
+        "R2"
+       ],
+       "state": "observed"
+      }
+     ],
+     "paths": [
+      {
+       "table": "contact",
+       "column": "ownerid",
+       "target": "account",
+       "navigationProperty": "ownerid_account",
+       "referencedKey": "accountid"
+      },
+      {
+       "table": "contact",
+       "column": "ownerid",
+       "target": "contact",
+       "navigationProperty": "ownerid_contact",
+       "referencedKey": "contactid"
+      },
+      {
+       "table": "contact",
+       "column": "ownerid",
+       "target": "cr1_site",
+       "navigationProperty": "ownerid_cr1_site",
+       "referencedKey": "cr1_siteid"
+      },
+      {
+       "table": "contact",
+       "column": "ownerid",
+       "target": "lead",
+       "navigationProperty": "ownerid_lead",
+       "referencedKey": "leadid"
+      },
+      {
+       "table": "contact",
+       "column": "parentid",
+       "target": "account",
+       "navigationProperty": "parentid_account",
+       "referencedKey": "accountid"
+      },
+      {
+       "table": "contact",
+       "column": "parentid",
+       "target": "contact",
+       "navigationProperty": "parentid_contact",
+       "referencedKey": "contactid"
+      },
+      {
+       "table": "contact",
+       "column": "parentid",
+       "target": "cr1_site",
+       "navigationProperty": "parentid_cr1_site",
+       "referencedKey": "cr1_siteid"
+      },
+      {
+       "table": "contact",
+       "column": "parentid",
+       "target": "lead",
+       "navigationProperty": "parentid_lead",
+       "referencedKey": "leadid"
+      },
+      {
+       "table": "cr1_order",
+       "column": "cr1_regarding",
+       "target": "account",
+       "navigationProperty": "cr1_regarding_account",
+       "referencedKey": "accountid"
+      },
+      {
+       "table": "cr1_order",
+       "column": "cr1_regarding",
+       "target": "contact",
+       "navigationProperty": "cr1_regarding_contact",
+       "referencedKey": "contactid"
+      },
+      {
+       "table": "cr1_order",
+       "column": "cr1_regarding",
+       "target": "cr1_site",
+       "navigationProperty": "cr1_regarding_cr1_site",
+       "referencedKey": "cr1_siteid"
+      },
+      {
+       "table": "cr1_order",
+       "column": "cr1_regarding",
+       "target": "lead",
+       "navigationProperty": "cr1_regarding_lead",
+       "referencedKey": "leadid"
+      },
+      {
+       "table": "cr1_order",
+       "column": "customerid",
+       "target": "account",
+       "navigationProperty": "customerid_account",
+       "referencedKey": "accountid"
+      },
+      {
+       "table": "cr1_order",
+       "column": "customerid",
+       "target": "contact",
+       "navigationProperty": "customerid_contact",
+       "referencedKey": "contactid"
+      },
+      {
+       "table": "cr1_order",
+       "column": "customerid",
+       "target": "cr1_site",
+       "navigationProperty": "customerid_cr1_site",
+       "referencedKey": "cr1_siteid"
+      },
+      {
+       "table": "cr1_order",
+       "column": "customerid",
+       "target": "lead",
+       "navigationProperty": "customerid_lead",
+       "referencedKey": "leadid"
+      },
+      {
+       "table": "cr2_order",
+       "column": "cr1_regarding",
+       "target": "account",
+       "navigationProperty": "cr1_regarding_account",
+       "referencedKey": "accountid"
+      },
+      {
+       "table": "cr2_order",
+       "column": "cr1_regarding",
+       "target": "contact",
+       "navigationProperty": "cr1_regarding_contact",
+       "referencedKey": "contactid"
+      },
+      {
+       "table": "cr2_order",
+       "column": "cr1_regarding",
+       "target": "cr1_site",
+       "navigationProperty": "cr1_regarding_cr1_site",
+       "referencedKey": "cr1_siteid"
+      },
+      {
+       "table": "cr2_order",
+       "column": "cr1_regarding",
+       "target": "lead",
+       "navigationProperty": "cr1_regarding_lead",
+       "referencedKey": "leadid"
+      },
+      {
+       "table": "cr2_order",
+       "column": "customerid",
+       "target": "account",
+       "navigationProperty": "customerid_account",
+       "referencedKey": "accountid"
+      },
+      {
+       "table": "cr2_order",
+       "column": "customerid",
+       "target": "contact",
+       "navigationProperty": "customerid_contact",
+       "referencedKey": "contactid"
+      },
+      {
+       "table": "cr2_order",
+       "column": "customerid",
+       "target": "cr1_site",
+       "navigationProperty": "customerid_cr1_site",
+       "referencedKey": "cr1_siteid"
+      },
+      {
+       "table": "cr2_order",
+       "column": "customerid",
+       "target": "lead",
+       "navigationProperty": "customerid_lead",
+       "referencedKey": "leadid"
+      },
+      {
+       "table": "cr9_ticket",
+       "column": "cr1_regarding",
+       "target": "account",
+       "navigationProperty": "cr1_regarding_account",
+       "referencedKey": "accountid"
+      },
+      {
+       "table": "cr9_ticket",
+       "column": "cr1_regarding",
+       "target": "contact",
+       "navigationProperty": "cr1_regarding_contact",
+       "referencedKey": "contactid"
+      },
+      {
+       "table": "cr9_ticket",
+       "column": "cr1_regarding",
+       "target": "cr1_site",
+       "navigationProperty": "cr1_regarding_cr1_site",
+       "referencedKey": "cr1_siteid"
+      },
+      {
+       "table": "cr9_ticket",
+       "column": "cr1_regarding",
+       "target": "lead",
+       "navigationProperty": "cr1_regarding_lead",
+       "referencedKey": "leadid"
+      },
+      {
+       "table": "cr9_ticket",
+       "column": "customerid",
+       "target": "account",
+       "navigationProperty": "customerid_account",
+       "referencedKey": "accountid"
+      },
+      {
+       "table": "cr9_ticket",
+       "column": "customerid",
+       "target": "contact",
+       "navigationProperty": "customerid_contact",
+       "referencedKey": "contactid"
+      },
+      {
+       "table": "cr9_ticket",
+       "column": "customerid",
+       "target": "cr1_site",
+       "navigationProperty": "customerid_cr1_site",
+       "referencedKey": "cr1_siteid"
+      },
+      {
+       "table": "cr9_ticket",
+       "column": "customerid",
+       "target": "lead",
+       "navigationProperty": "customerid_lead",
+       "referencedKey": "leadid"
+      },
+      {
+       "table": "invoice",
+       "column": "ownerid",
+       "target": "account",
+       "navigationProperty": "ownerid_account",
+       "referencedKey": "accountid"
+      },
+      {
+       "table": "invoice",
+       "column": "ownerid",
+       "target": "contact",
+       "navigationProperty": "ownerid_contact",
+       "referencedKey": "contactid"
+      },
+      {
+       "table": "invoice",
+       "column": "ownerid",
+       "target": "cr1_site",
+       "navigationProperty": "ownerid_cr1_site",
+       "referencedKey": "cr1_siteid"
+      },
+      {
+       "table": "invoice",
+       "column": "ownerid",
+       "target": "lead",
+       "navigationProperty": "ownerid_lead",
+       "referencedKey": "leadid"
+      },
+      {
+       "table": "invoice",
+       "column": "parentid",
+       "target": "account",
+       "navigationProperty": "parentid_account",
+       "referencedKey": "accountid"
+      },
+      {
+       "table": "invoice",
+       "column": "parentid",
+       "target": "contact",
+       "navigationProperty": "parentid_contact",
+       "referencedKey": "contactid"
+      },
+      {
+       "table": "invoice",
+       "column": "parentid",
+       "target": "cr1_site",
+       "navigationProperty": "parentid_cr1_site",
+       "referencedKey": "cr1_siteid"
+      },
+      {
+       "table": "invoice",
+       "column": "parentid",
+       "target": "lead",
+       "navigationProperty": "parentid_lead",
+       "referencedKey": "leadid"
+      },
+      {
+       "table": "opportunity",
+       "column": "ownerid",
+       "target": "account",
+       "navigationProperty": "ownerid_account",
+       "referencedKey": "accountid"
+      },
+      {
+       "table": "opportunity",
+       "column": "ownerid",
+       "target": "contact",
+       "navigationProperty": "ownerid_contact",
+       "referencedKey": "contactid"
+      },
+      {
+       "table": "opportunity",
+       "column": "ownerid",
+       "target": "cr1_site",
+       "navigationProperty": "ownerid_cr1_site",
+       "referencedKey": "cr1_siteid"
+      },
+      {
+       "table": "opportunity",
+       "column": "ownerid",
+       "target": "lead",
+       "navigationProperty": "ownerid_lead",
+       "referencedKey": "leadid"
+      },
+      {
+       "table": "opportunity",
+       "column": "parentid",
+       "target": "account",
+       "navigationProperty": "parentid_account",
+       "referencedKey": "accountid"
+      },
+      {
+       "table": "opportunity",
+       "column": "parentid",
+       "target": "contact",
+       "navigationProperty": "parentid_contact",
+       "referencedKey": "contactid"
+      },
+      {
+       "table": "opportunity",
+       "column": "parentid",
+       "target": "cr1_site",
+       "navigationProperty": "parentid_cr1_site",
+       "referencedKey": "cr1_siteid"
+      },
+      {
+       "table": "opportunity",
+       "column": "parentid",
+       "target": "lead",
+       "navigationProperty": "parentid_lead",
+       "referencedKey": "leadid"
+      }
+     ],
+     "strategy": "x"
+    }
+   },
+   "a.tsx": {
+    "semantics": "None.",
+    "lookups": "None."
+   },
+   "pages/b.tsx": {
+    "semantics": [
+     {
+      "key": "F1",
+      "id": "F1",
+      "kind": "filter",
+      "definition": "d F1",
+      "source": "A1",
+      "quote": null
+     },
+     {
+      "key": "R1",
+      "id": "R1",
+      "kind": "relationship",
+      "definition": "d R1",
+      "source": "A1",
+      "quote": null
+     },
+     {
+      "key": "F2",
+      "id": "F2",
+      "kind": "filter",
+      "definition": "d F2",
+      "source": "A1",
+      "quote": null
+     },
+     {
+      "key": "R2",
+      "id": "R2",
+      "kind": "relationship",
+      "definition": "d R2",
+      "source": "A1",
+      "quote": null
+     },
+     {
+      "key": "F3",
+      "id": "F3",
+      "kind": "filter",
+      "definition": "d F3",
+      "source": "A1",
+      "quote": null
+     },
+     {
+      "key": "R3",
+      "id": "R3",
+      "kind": "relationship",
+      "definition": "d R3",
+      "source": "A1",
+      "quote": null
+     },
+     {
+      "key": "F10",
+      "id": "F10",
+      "kind": "filter",
+      "definition": "d F10",
+      "source": "A1",
+      "quote": null
+     },
+     {
+      "key": "R10",
+      "id": "R10",
+      "kind": "relationship",
+      "definition": "d R10",
+      "source": "A1",
+      "quote": null
+     }
+    ],
+    "lookups": {
+     "rows": [
+      {
+       "table": "contact",
+       "column": "ownerid",
+       "readProperty": "_ownerid_value",
+       "targets": [
+        "account",
+        "contact",
+        "t22"
+       ],
+       "usedBy": [
+        "F1",
+        "R1",
+        "R2"
+       ],
+       "state": "observed"
+      },
+      {
+       "table": "contact",
+       "column": "parentid",
+       "readProperty": "_parentid_value",
+       "targets": [
+        "account",
+        "contact",
+        "t20"
+       ],
+       "usedBy": [
+        "F1",
+        "R1",
+        "R2"
+       ],
+       "state": "observed"
+      },
+      {
+       "table": "cr1_order",
+       "column": "cr1_regarding",
+       "readProperty": "_cr1_regarding_value",
+       "targets": [
+        "account",
+        "contact",
+        "t33"
+       ],
+       "usedBy": [
+        "F1",
+        "R1",
+        "R2"
+       ],
+       "state": "observed"
+      },
+      {
+       "table": "cr1_order",
+       "column": "customerid",
+       "readProperty": "_customerid_value",
+       "targets": [
+        "account",
+        "contact",
+        "t31"
+       ],
+       "usedBy": [
+        "F1",
+        "R1",
+        "R2"
+       ],
+       "state": "observed"
+      },
+      {
+       "table": "cr2_order",
+       "column": "cr1_regarding",
+       "readProperty": "_cr1_regarding_value",
+       "targets": [
+        "account",
+        "contact",
+        "t13"
+       ],
+       "usedBy": [
+        "F1",
+        "R1",
+        "R2"
+       ],
+       "state": "observed"
+      },
+      {
+       "table": "cr2_order",
+       "column": "customerid",
+       "readProperty": "_customerid_value",
+       "targets": [
+        "account",
+        "contact",
+        "t11"
+       ],
+       "usedBy": [
+        "F1",
+        "R1",
+        "R2"
+       ],
+       "state": "observed"
+      },
+      {
+       "table": "cr9_ticket",
+       "column": "cr1_regarding",
+       "readProperty": "_cr1_regarding_value",
+       "targets": [
+        "account",
+        "contact",
+        "t53"
+       ],
+       "usedBy": [
+        "F1",
+        "R1",
+        "R2"
+       ],
+       "state": "observed"
+      },
+      {
+       "table": "cr9_ticket",
+       "column": "customerid",
+       "readProperty": "_customerid_value",
+       "targets": [
+        "account",
+        "contact",
+        "t51"
+       ],
+       "usedBy": [
+        "F1",
+        "R1",
+        "R2"
+       ],
+       "state": "observed"
+      },
+      {
+       "table": "invoice",
+       "column": "ownerid",
+       "readProperty": "_ownerid_value",
+       "targets": [
+        "account",
+        "contact",
+        "t42"
+       ],
+       "usedBy": [
+        "F1",
+        "R1",
+        "R2"
+       ],
+       "state": "observed"
+      },
+      {
+       "table": "invoice",
+       "column": "parentid",
+       "readProperty": "_parentid_value",
+       "targets": [
+        "account",
+        "contact",
+        "t40"
+       ],
+       "usedBy": [
+        "F1",
+        "R1",
+        "R2"
+       ],
+       "state": "observed"
+      },
+      {
+       "table": "opportunity",
+       "column": "ownerid",
+       "readProperty": "_ownerid_value",
+       "targets": [
+        "account",
+        "contact",
+        "t2"
+       ],
+       "usedBy": [
+        "F1",
+        "R1",
+        "R2"
+       ],
+       "state": "observed"
+      },
+      {
+       "table": "opportunity",
+       "column": "parentid",
+       "readProperty": "_parentid_value",
+       "targets": [
+        "account",
+        "contact",
+        "t0"
+       ],
+       "usedBy": [
+        "F1",
+        "R1",
+        "R2"
+       ],
+       "state": "observed"
+      }
+     ],
+     "paths": [
+      {
+       "table": "contact",
+       "column": "ownerid",
+       "target": "account",
+       "navigationProperty": "ownerid_account",
+       "referencedKey": "accountid"
+      },
+      {
+       "table": "contact",
+       "column": "ownerid",
+       "target": "contact",
+       "navigationProperty": "ownerid_contact",
+       "referencedKey": "contactid"
+      },
+      {
+       "table": "contact",
+       "column": "ownerid",
+       "target": "cr1_site",
+       "navigationProperty": "ownerid_cr1_site",
+       "referencedKey": "cr1_siteid"
+      },
+      {
+       "table": "contact",
+       "column": "ownerid",
+       "target": "lead",
+       "navigationProperty": "ownerid_lead",
+       "referencedKey": "leadid"
+      },
+      {
+       "table": "contact",
+       "column": "parentid",
+       "target": "account",
+       "navigationProperty": "parentid_account",
+       "referencedKey": "accountid"
+      },
+      {
+       "table": "contact",
+       "column": "parentid",
+       "target": "contact",
+       "navigationProperty": "parentid_contact",
+       "referencedKey": "contactid"
+      },
+      {
+       "table": "contact",
+       "column": "parentid",
+       "target": "cr1_site",
+       "navigationProperty": "parentid_cr1_site",
+       "referencedKey": "cr1_siteid"
+      },
+      {
+       "table": "contact",
+       "column": "parentid",
+       "target": "lead",
+       "navigationProperty": "parentid_lead",
+       "referencedKey": "leadid"
+      },
+      {
+       "table": "cr1_order",
+       "column": "cr1_regarding",
+       "target": "account",
+       "navigationProperty": "cr1_regarding_account",
+       "referencedKey": "accountid"
+      },
+      {
+       "table": "cr1_order",
+       "column": "cr1_regarding",
+       "target": "contact",
+       "navigationProperty": "cr1_regarding_contact",
+       "referencedKey": "contactid"
+      },
+      {
+       "table": "cr1_order",
+       "column": "cr1_regarding",
+       "target": "cr1_site",
+       "navigationProperty": "cr1_regarding_cr1_site",
+       "referencedKey": "cr1_siteid"
+      },
+      {
+       "table": "cr1_order",
+       "column": "cr1_regarding",
+       "target": "lead",
+       "navigationProperty": "cr1_regarding_lead",
+       "referencedKey": "leadid"
+      },
+      {
+       "table": "cr1_order",
+       "column": "customerid",
+       "target": "account",
+       "navigationProperty": "customerid_account",
+       "referencedKey": "accountid"
+      },
+      {
+       "table": "cr1_order",
+       "column": "customerid",
+       "target": "contact",
+       "navigationProperty": "customerid_contact",
+       "referencedKey": "contactid"
+      },
+      {
+       "table": "cr1_order",
+       "column": "customerid",
+       "target": "cr1_site",
+       "navigationProperty": "customerid_cr1_site",
+       "referencedKey": "cr1_siteid"
+      },
+      {
+       "table": "cr1_order",
+       "column": "customerid",
+       "target": "lead",
+       "navigationProperty": "customerid_lead",
+       "referencedKey": "leadid"
+      },
+      {
+       "table": "cr2_order",
+       "column": "cr1_regarding",
+       "target": "account",
+       "navigationProperty": "cr1_regarding_account",
+       "referencedKey": "accountid"
+      },
+      {
+       "table": "cr2_order",
+       "column": "cr1_regarding",
+       "target": "contact",
+       "navigationProperty": "cr1_regarding_contact",
+       "referencedKey": "contactid"
+      },
+      {
+       "table": "cr2_order",
+       "column": "cr1_regarding",
+       "target": "cr1_site",
+       "navigationProperty": "cr1_regarding_cr1_site",
+       "referencedKey": "cr1_siteid"
+      },
+      {
+       "table": "cr2_order",
+       "column": "cr1_regarding",
+       "target": "lead",
+       "navigationProperty": "cr1_regarding_lead",
+       "referencedKey": "leadid"
+      },
+      {
+       "table": "cr2_order",
+       "column": "customerid",
+       "target": "account",
+       "navigationProperty": "customerid_account",
+       "referencedKey": "accountid"
+      },
+      {
+       "table": "cr2_order",
+       "column": "customerid",
+       "target": "contact",
+       "navigationProperty": "customerid_contact",
+       "referencedKey": "contactid"
+      },
+      {
+       "table": "cr2_order",
+       "column": "customerid",
+       "target": "cr1_site",
+       "navigationProperty": "customerid_cr1_site",
+       "referencedKey": "cr1_siteid"
+      },
+      {
+       "table": "cr2_order",
+       "column": "customerid",
+       "target": "lead",
+       "navigationProperty": "customerid_lead",
+       "referencedKey": "leadid"
+      },
+      {
+       "table": "cr9_ticket",
+       "column": "cr1_regarding",
+       "target": "account",
+       "navigationProperty": "cr1_regarding_account",
+       "referencedKey": "accountid"
+      },
+      {
+       "table": "cr9_ticket",
+       "column": "cr1_regarding",
+       "target": "contact",
+       "navigationProperty": "cr1_regarding_contact",
+       "referencedKey": "contactid"
+      },
+      {
+       "table": "cr9_ticket",
+       "column": "cr1_regarding",
+       "target": "cr1_site",
+       "navigationProperty": "cr1_regarding_cr1_site",
+       "referencedKey": "cr1_siteid"
+      },
+      {
+       "table": "cr9_ticket",
+       "column": "cr1_regarding",
+       "target": "lead",
+       "navigationProperty": "cr1_regarding_lead",
+       "referencedKey": "leadid"
+      },
+      {
+       "table": "cr9_ticket",
+       "column": "customerid",
+       "target": "account",
+       "navigationProperty": "customerid_account",
+       "referencedKey": "accountid"
+      },
+      {
+       "table": "cr9_ticket",
+       "column": "customerid",
+       "target": "contact",
+       "navigationProperty": "customerid_contact",
+       "referencedKey": "contactid"
+      },
+      {
+       "table": "cr9_ticket",
+       "column": "customerid",
+       "target": "cr1_site",
+       "navigationProperty": "customerid_cr1_site",
+       "referencedKey": "cr1_siteid"
+      },
+      {
+       "table": "cr9_ticket",
+       "column": "customerid",
+       "target": "lead",
+       "navigationProperty": "customerid_lead",
+       "referencedKey": "leadid"
+      },
+      {
+       "table": "invoice",
+       "column": "ownerid",
+       "target": "account",
+       "navigationProperty": "ownerid_account",
+       "referencedKey": "accountid"
+      },
+      {
+       "table": "invoice",
+       "column": "ownerid",
+       "target": "contact",
+       "navigationProperty": "ownerid_contact",
+       "referencedKey": "contactid"
+      },
+      {
+       "table": "invoice",
+       "column": "ownerid",
+       "target": "cr1_site",
+       "navigationProperty": "ownerid_cr1_site",
+       "referencedKey": "cr1_siteid"
+      },
+      {
+       "table": "invoice",
+       "column": "ownerid",
+       "target": "lead",
+       "navigationProperty": "ownerid_lead",
+       "referencedKey": "leadid"
+      },
+      {
+       "table": "invoice",
+       "column": "parentid",
+       "target": "account",
+       "navigationProperty": "parentid_account",
+       "referencedKey": "accountid"
+      },
+      {
+       "table": "invoice",
+       "column": "parentid",
+       "target": "contact",
+       "navigationProperty": "parentid_contact",
+       "referencedKey": "contactid"
+      },
+      {
+       "table": "invoice",
+       "column": "parentid",
+       "target": "cr1_site",
+       "navigationProperty": "parentid_cr1_site",
+       "referencedKey": "cr1_siteid"
+      },
+      {
+       "table": "invoice",
+       "column": "parentid",
+       "target": "lead",
+       "navigationProperty": "parentid_lead",
+       "referencedKey": "leadid"
+      },
+      {
+       "table": "opportunity",
+       "column": "ownerid",
+       "target": "account",
+       "navigationProperty": "ownerid_account",
+       "referencedKey": "accountid"
+      },
+      {
+       "table": "opportunity",
+       "column": "ownerid",
+       "target": "contact",
+       "navigationProperty": "ownerid_contact",
+       "referencedKey": "contactid"
+      },
+      {
+       "table": "opportunity",
+       "column": "ownerid",
+       "target": "cr1_site",
+       "navigationProperty": "ownerid_cr1_site",
+       "referencedKey": "cr1_siteid"
+      },
+      {
+       "table": "opportunity",
+       "column": "ownerid",
+       "target": "lead",
+       "navigationProperty": "ownerid_lead",
+       "referencedKey": "leadid"
+      },
+      {
+       "table": "opportunity",
+       "column": "parentid",
+       "target": "account",
+       "navigationProperty": "parentid_account",
+       "referencedKey": "accountid"
+      },
+      {
+       "table": "opportunity",
+       "column": "parentid",
+       "target": "contact",
+       "navigationProperty": "parentid_contact",
+       "referencedKey": "contactid"
+      },
+      {
+       "table": "opportunity",
+       "column": "parentid",
+       "target": "cr1_site",
+       "navigationProperty": "parentid_cr1_site",
+       "referencedKey": "cr1_siteid"
+      },
+      {
+       "table": "opportunity",
+       "column": "parentid",
+       "target": "lead",
+       "navigationProperty": "parentid_lead",
+       "referencedKey": "leadid"
+      }
+     ],
+     "strategy": "per-target"
+    }
+   }
+  }
+ },
+ "none": {
+  "assumptions": null,
+  "pages": {
+   "A.tsx": {
+    "semantics": [
+     {
+      "key": "F1",
+      "id": "F1",
+      "kind": "filter",
+      "definition": "d F1",
+      "source": "A1",
+      "quote": null
+     },
+     {
+      "key": "R1",
+      "id": "R1",
+      "kind": "relationship",
+      "definition": "d R1",
+      "source": "A1",
+      "quote": null
+     },
+     {
+      "key": "F2",
+      "id": "F2",
+      "kind": "filter",
+      "definition": "d F2",
+      "source": "A1",
+      "quote": null
+     },
+     {
+      "key": "R2",
+      "id": "R2",
+      "kind": "relationship",
+      "definition": "d R2",
+      "source": "A1",
+      "quote": null
+     },
+     {
+      "key": "F3",
+      "id": "F3",
+      "kind": "filter",
+      "definition": "d F3",
+      "source": "A1",
+      "quote": null
+     },
+     {
+      "key": "R3",
+      "id": "R3",
+      "kind": "relationship",
+      "definition": "d R3",
+      "source": "A1",
+      "quote": null
+     },
+     {
+      "key": "F10",
+      "id": "F10",
+      "kind": "filter",
+      "definition": "d F10",
+      "source": "A1",
+      "quote": null
+     },
+     {
+      "key": "R10",
+      "id": "R10",
+      "kind": "relationship",
+      "definition": "d R10",
+      "source": "A1",
+      "quote": null
+     }
+    ],
+    "lookups": null
+   },
+   "a.tsx": {
+    "semantics": "None.",
+    "lookups": "None."
+   },
+   "pages/b.tsx": {
+    "semantics": [
+     {
+      "key": "F1",
+      "id": "F1",
+      "kind": "filter",
+      "definition": "d F1",
+      "source": "A1",
+      "quote": null
+     },
+     {
+      "key": "R1",
+      "id": "R1",
+      "kind": "relationship",
+      "definition": "d R1",
+      "source": "A1",
+      "quote": null
+     },
+     {
+      "key": "F2",
+      "id": "F2",
+      "kind": "filter",
+      "definition": "d F2",
+      "source": "A1",
+      "quote": null
+     },
+     {
+      "key": "R2",
+      "id": "R2",
+      "kind": "relationship",
+      "definition": "d R2",
+      "source": "A1",
+      "quote": null
+     },
+     {
+      "key": "F3",
+      "id": "F3",
+      "kind": "filter",
+      "definition": "d F3",
+      "source": "A1",
+      "quote": null
+     },
+     {
+      "key": "R3",
+      "id": "R3",
+      "kind": "relationship",
+      "definition": "d R3",
+      "source": "A1",
+      "quote": null
+     },
+     {
+      "key": "F10",
+      "id": "F10",
+      "kind": "filter",
+      "definition": "d F10",
+      "source": "A1",
+      "quote": null
+     },
+     {
+      "key": "R10",
+      "id": "R10",
+      "kind": "relationship",
+      "definition": "d R10",
+      "source": "A1",
+      "quote": null
+     }
+    ],
+    "lookups": {
+     "rows": [
+      {
+       "table": "contact",
+       "column": "ownerid",
+       "readProperty": "_ownerid_value",
+       "targets": [
+        "account",
+        "contact",
+        "t22"
+       ],
+       "usedBy": [
+        "F1",
+        "R1",
+        "R2"
+       ],
+       "state": "observed"
+      },
+      {
+       "table": "contact",
+       "column": "parentid",
+       "readProperty": "_parentid_value",
+       "targets": [
+        "account",
+        "contact",
+        "t20"
+       ],
+       "usedBy": [
+        "F1",
+        "R1",
+        "R2"
+       ],
+       "state": "observed"
+      },
+      {
+       "table": "cr1_order",
+       "column": "cr1_regarding",
+       "readProperty": "_cr1_regarding_value",
+       "targets": [
+        "account",
+        "contact",
+        "t33"
+       ],
+       "usedBy": [
+        "F1",
+        "R1",
+        "R2"
+       ],
+       "state": "observed"
+      },
+      {
+       "table": "cr1_order",
+       "column": "customerid",
+       "readProperty": "_customerid_value",
+       "targets": [
+        "account",
+        "contact",
+        "t31"
+       ],
+       "usedBy": [
+        "F1",
+        "R1",
+        "R2"
+       ],
+       "state": "observed"
+      },
+      {
+       "table": "cr2_order",
+       "column": "cr1_regarding",
+       "readProperty": "_cr1_regarding_value",
+       "targets": [
+        "account",
+        "contact",
+        "t13"
+       ],
+       "usedBy": [
+        "F1",
+        "R1",
+        "R2"
+       ],
+       "state": "observed"
+      },
+      {
+       "table": "cr2_order",
+       "column": "customerid",
+       "readProperty": "_customerid_value",
+       "targets": [
+        "account",
+        "contact",
+        "t11"
+       ],
+       "usedBy": [
+        "F1",
+        "R1",
+        "R2"
+       ],
+       "state": "observed"
+      },
+      {
+       "table": "cr9_ticket",
+       "column": "cr1_regarding",
+       "readProperty": "_cr1_regarding_value",
+       "targets": [
+        "account",
+        "contact",
+        "t53"
+       ],
+       "usedBy": [
+        "F1",
+        "R1",
+        "R2"
+       ],
+       "state": "observed"
+      },
+      {
+       "table": "cr9_ticket",
+       "column": "customerid",
+       "readProperty": "_customerid_value",
+       "targets": [
+        "account",
+        "contact",
+        "t51"
+       ],
+       "usedBy": [
+        "F1",
+        "R1",
+        "R2"
+       ],
+       "state": "observed"
+      },
+      {
+       "table": "invoice",
+       "column": "ownerid",
+       "readProperty": "_ownerid_value",
+       "targets": [
+        "account",
+        "contact",
+        "t42"
+       ],
+       "usedBy": [
+        "F1",
+        "R1",
+        "R2"
+       ],
+       "state": "observed"
+      },
+      {
+       "table": "invoice",
+       "column": "parentid",
+       "readProperty": "_parentid_value",
+       "targets": [
+        "account",
+        "contact",
+        "t40"
+       ],
+       "usedBy": [
+        "F1",
+        "R1",
+        "R2"
+       ],
+       "state": "observed"
+      },
+      {
+       "table": "opportunity",
+       "column": "ownerid",
+       "readProperty": "_ownerid_value",
+       "targets": [
+        "account",
+        "contact",
+        "t2"
+       ],
+       "usedBy": [
+        "F1",
+        "R1",
+        "R2"
+       ],
+       "state": "observed"
+      },
+      {
+       "table": "opportunity",
+       "column": "parentid",
+       "readProperty": "_parentid_value",
+       "targets": [
+        "account",
+        "contact",
+        "t0"
+       ],
+       "usedBy": [
+        "F1",
+        "R1",
+        "R2"
+       ],
+       "state": "observed"
+      }
+     ],
+     "paths": [
+      {
+       "table": "contact",
+       "column": "ownerid",
+       "target": "account",
+       "navigationProperty": "ownerid_account",
+       "referencedKey": "accountid"
+      },
+      {
+       "table": "contact",
+       "column": "ownerid",
+       "target": "contact",
+       "navigationProperty": "ownerid_contact",
+       "referencedKey": "contactid"
+      },
+      {
+       "table": "contact",
+       "column": "ownerid",
+       "target": "cr1_site",
+       "navigationProperty": "ownerid_cr1_site",
+       "referencedKey": "cr1_siteid"
+      },
+      {
+       "table": "contact",
+       "column": "ownerid",
+       "target": "lead",
+       "navigationProperty": "ownerid_lead",
+       "referencedKey": "leadid"
+      },
+      {
+       "table": "contact",
+       "column": "parentid",
+       "target": "account",
+       "navigationProperty": "parentid_account",
+       "referencedKey": "accountid"
+      },
+      {
+       "table": "contact",
+       "column": "parentid",
+       "target": "contact",
+       "navigationProperty": "parentid_contact",
+       "referencedKey": "contactid"
+      },
+      {
+       "table": "contact",
+       "column": "parentid",
+       "target": "cr1_site",
+       "navigationProperty": "parentid_cr1_site",
+       "referencedKey": "cr1_siteid"
+      },
+      {
+       "table": "contact",
+       "column": "parentid",
+       "target": "lead",
+       "navigationProperty": "parentid_lead",
+       "referencedKey": "leadid"
+      },
+      {
+       "table": "cr1_order",
+       "column": "cr1_regarding",
+       "target": "account",
+       "navigationProperty": "cr1_regarding_account",
+       "referencedKey": "accountid"
+      },
+      {
+       "table": "cr1_order",
+       "column": "cr1_regarding",
+       "target": "contact",
+       "navigationProperty": "cr1_regarding_contact",
+       "referencedKey": "contactid"
+      },
+      {
+       "table": "cr1_order",
+       "column": "cr1_regarding",
+       "target": "cr1_site",
+       "navigationProperty": "cr1_regarding_cr1_site",
+       "referencedKey": "cr1_siteid"
+      },
+      {
+       "table": "cr1_order",
+       "column": "cr1_regarding",
+       "target": "lead",
+       "navigationProperty": "cr1_regarding_lead",
+       "referencedKey": "leadid"
+      },
+      {
+       "table": "cr1_order",
+       "column": "customerid",
+       "target": "account",
+       "navigationProperty": "customerid_account",
+       "referencedKey": "accountid"
+      },
+      {
+       "table": "cr1_order",
+       "column": "customerid",
+       "target": "contact",
+       "navigationProperty": "customerid_contact",
+       "referencedKey": "contactid"
+      },
+      {
+       "table": "cr1_order",
+       "column": "customerid",
+       "target": "cr1_site",
+       "navigationProperty": "customerid_cr1_site",
+       "referencedKey": "cr1_siteid"
+      },
+      {
+       "table": "cr1_order",
+       "column": "customerid",
+       "target": "lead",
+       "navigationProperty": "customerid_lead",
+       "referencedKey": "leadid"
+      },
+      {
+       "table": "cr2_order",
+       "column": "cr1_regarding",
+       "target": "account",
+       "navigationProperty": "cr1_regarding_account",
+       "referencedKey": "accountid"
+      },
+      {
+       "table": "cr2_order",
+       "column": "cr1_regarding",
+       "target": "contact",
+       "navigationProperty": "cr1_regarding_contact",
+       "referencedKey": "contactid"
+      },
+      {
+       "table": "cr2_order",
+       "column": "cr1_regarding",
+       "target": "cr1_site",
+       "navigationProperty": "cr1_regarding_cr1_site",
+       "referencedKey": "cr1_siteid"
+      },
+      {
+       "table": "cr2_order",
+       "column": "cr1_regarding",
+       "target": "lead",
+       "navigationProperty": "cr1_regarding_lead",
+       "referencedKey": "leadid"
+      },
+      {
+       "table": "cr2_order",
+       "column": "customerid",
+       "target": "account",
+       "navigationProperty": "customerid_account",
+       "referencedKey": "accountid"
+      },
+      {
+       "table": "cr2_order",
+       "column": "customerid",
+       "target": "contact",
+       "navigationProperty": "customerid_contact",
+       "referencedKey": "contactid"
+      },
+      {
+       "table": "cr2_order",
+       "column": "customerid",
+       "target": "cr1_site",
+       "navigationProperty": "customerid_cr1_site",
+       "referencedKey": "cr1_siteid"
+      },
+      {
+       "table": "cr2_order",
+       "column": "customerid",
+       "target": "lead",
+       "navigationProperty": "customerid_lead",
+       "referencedKey": "leadid"
+      },
+      {
+       "table": "cr9_ticket",
+       "column": "cr1_regarding",
+       "target": "account",
+       "navigationProperty": "cr1_regarding_account",
+       "referencedKey": "accountid"
+      },
+      {
+       "table": "cr9_ticket",
+       "column": "cr1_regarding",
+       "target": "contact",
+       "navigationProperty": "cr1_regarding_contact",
+       "referencedKey": "contactid"
+      },
+      {
+       "table": "cr9_ticket",
+       "column": "cr1_regarding",
+       "target": "cr1_site",
+       "navigationProperty": "cr1_regarding_cr1_site",
+       "referencedKey": "cr1_siteid"
+      },
+      {
+       "table": "cr9_ticket",
+       "column": "cr1_regarding",
+       "target": "lead",
+       "navigationProperty": "cr1_regarding_lead",
+       "referencedKey": "leadid"
+      },
+      {
+       "table": "cr9_ticket",
+       "column": "customerid",
+       "target": "account",
+       "navigationProperty": "customerid_account",
+       "referencedKey": "accountid"
+      },
+      {
+       "table": "cr9_ticket",
+       "column": "customerid",
+       "target": "contact",
+       "navigationProperty": "customerid_contact",
+       "referencedKey": "contactid"
+      },
+      {
+       "table": "cr9_ticket",
+       "column": "customerid",
+       "target": "cr1_site",
+       "navigationProperty": "customerid_cr1_site",
+       "referencedKey": "cr1_siteid"
+      },
+      {
+       "table": "cr9_ticket",
+       "column": "customerid",
+       "target": "lead",
+       "navigationProperty": "customerid_lead",
+       "referencedKey": "leadid"
+      },
+      {
+       "table": "invoice",
+       "column": "ownerid",
+       "target": "account",
+       "navigationProperty": "ownerid_account",
+       "referencedKey": "accountid"
+      },
+      {
+       "table": "invoice",
+       "column": "ownerid",
+       "target": "contact",
+       "navigationProperty": "ownerid_contact",
+       "referencedKey": "contactid"
+      },
+      {
+       "table": "invoice",
+       "column": "ownerid",
+       "target": "cr1_site",
+       "navigationProperty": "ownerid_cr1_site",
+       "referencedKey": "cr1_siteid"
+      },
+      {
+       "table": "invoice",
+       "column": "ownerid",
+       "target": "lead",
+       "navigationProperty": "ownerid_lead",
+       "referencedKey": "leadid"
+      },
+      {
+       "table": "invoice",
+       "column": "parentid",
+       "target": "account",
+       "navigationProperty": "parentid_account",
+       "referencedKey": "accountid"
+      },
+      {
+       "table": "invoice",
+       "column": "parentid",
+       "target": "contact",
+       "navigationProperty": "parentid_contact",
+       "referencedKey": "contactid"
+      },
+      {
+       "table": "invoice",
+       "column": "parentid",
+       "target": "cr1_site",
+       "navigationProperty": "parentid_cr1_site",
+       "referencedKey": "cr1_siteid"
+      },
+      {
+       "table": "invoice",
+       "column": "parentid",
+       "target": "lead",
+       "navigationProperty": "parentid_lead",
+       "referencedKey": "leadid"
+      },
+      {
+       "table": "opportunity",
+       "column": "ownerid",
+       "target": "account",
+       "navigationProperty": "ownerid_account",
+       "referencedKey": "accountid"
+      },
+      {
+       "table": "opportunity",
+       "column": "ownerid",
+       "target": "contact",
+       "navigationProperty": "ownerid_contact",
+       "referencedKey": "contactid"
+      },
+      {
+       "table": "opportunity",
+       "column": "ownerid",
+       "target": "cr1_site",
+       "navigationProperty": "ownerid_cr1_site",
+       "referencedKey": "cr1_siteid"
+      },
+      {
+       "table": "opportunity",
+       "column": "ownerid",
+       "target": "lead",
+       "navigationProperty": "ownerid_lead",
+       "referencedKey": "leadid"
+      },
+      {
+       "table": "opportunity",
+       "column": "parentid",
+       "target": "account",
+       "navigationProperty": "parentid_account",
+       "referencedKey": "accountid"
+      },
+      {
+       "table": "opportunity",
+       "column": "parentid",
+       "target": "contact",
+       "navigationProperty": "parentid_contact",
+       "referencedKey": "contactid"
+      },
+      {
+       "table": "opportunity",
+       "column": "parentid",
+       "target": "cr1_site",
+       "navigationProperty": "parentid_cr1_site",
+       "referencedKey": "cr1_siteid"
+      },
+      {
+       "table": "opportunity",
+       "column": "parentid",
+       "target": "lead",
+       "navigationProperty": "parentid_lead",
+       "referencedKey": "leadid"
+      }
+     ],
+     "strategy": "per-target"
+    }
+   }
+  }
+ },
+ "same": [],
+ "changed": [
+  "Assumptions: approved recorded, written \"No assumptions.\"",
+  "A.tsx Lookup metadata: opportunity.ownerid was approved but is not written",
+  "A.tsx Lookup metadata: opportunity.parentid was approved but is not written"
+ ]
+}

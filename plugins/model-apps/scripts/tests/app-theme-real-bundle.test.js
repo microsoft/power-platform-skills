@@ -11,9 +11,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { planAppTheme, applyAppTheme, verifyAppTheme, downloadAppTheme, createAppThemeRun } = require('../../engine/features/app/app-theme.js');
 const { ambientThemeReads } = require('../lib/app-theme-reads.js');
-const { createAppPublication } = require('../lib/app-publication-policy.js');
+const { createAppPublication } = require('../../engine/features/app/app-publication-policy.js');
 const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
-const { applyAppMainForms } = require('../../engine/features/app/app-components.js');
+const { applyAppMainForms } = require('../../engine/managed/app-components.js');
 const { APP, FORM_A, FORM_B, META } = require('./helpers/app-membership-sdk.js');
 const { SITEMAP } = require('./helpers/app-pin-server.js');
 const { appThemeServer, SENTINEL, SOLUTION, THEME_DEF, APPSETTING_TYPE } = require('./helpers/app-theme-server.js');
@@ -515,7 +515,7 @@ test('REAL BUNDLE ENGINE: a theme the app does not resolve after its accepted pu
 // on a listing the service refused (recoverable), and from then on the key read fails. The retry must not read the key
 // again — with a fresh run state it would, and the retry would halt as APP_THEME_IDENTITY_UNPROVEN.
 test('REAL BUNDLE ENGINE: a whole-build retry with the same SDK keeps the theme\'s proven key; it is not read again', async (t) => {
-  const { buildModelApp: buildInPlace } = require('../build-model-app.js');
+  const { buildModelApp: buildInPlace } = require('./helpers/build-host-for-test.js');
   const { inOwnWorkspace } = require('./helpers/own-app-folder.js');
   const { fakeGenpage } = require('./helpers/fake-genpage.js');
   const { ConnectionError } = require('../lib/maker-sdk.js');

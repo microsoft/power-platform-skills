@@ -312,8 +312,8 @@
   },
   "scripts": {
     "add-page-to-solution.js": {
-      "servedBy": ["script:add-page-to-solution.js"],
-      "profile": [],
+      "servedBy": ["op:solution.addPage", "script:add-page-to-solution.js"],
+      "profile": ["operations.solution.addPage"],
       "flags": ["page-ids", "connection-refs"],
       "tests": ["scripts/tests/add-page-to-solution.test.js", "scripts/tests/golden/cli-add-page-to-solution.json"],
       "passedBy": {
@@ -576,8 +576,8 @@
       "untestedFlags": ["apply --app", "apply --max-throttle-wait-ms", "revert --app", "revert --max-throttle-wait-ms", "revert --workspace"]
     },
     "dataverse-request.js": {
-      "servedBy": ["script:dataverse-request.js"],
-      "profile": [],
+      "servedBy": ["op:dataverse.request", "script:dataverse-request.js"],
+      "profile": ["operations.dataverse.request"],
       "flags": ["body", "include-headers", "timeout"],
       "tests": ["scripts/tests/dataverse-request.test.js", "scripts/tests/golden/cli-dataverse-request.json"],
       "passedBy": {
@@ -616,6 +616,17 @@
         "--include-capabilities": "scripts/tests/download-page-keys.test.js",
         "--include-managed": "scripts/tests/golden/cli-download-model-app.json",
         "--managed-manifest": "scripts/tests/golden/cli-download-model-app.json"
+      },
+      "untestedFlags": []
+    },
+    "feature-flags.js": {
+      "servedBy": ["script:feature-flags.js"],
+      "profile": [],
+      "sourceFlags": ["list"],
+      "notFlags": [],
+      "tests": ["scripts/tests/feature-flags.test.js"],
+      "passedBy": {
+        "--list": "scripts/tests/feature-flags.test.js"
       },
       "untestedFlags": []
     },

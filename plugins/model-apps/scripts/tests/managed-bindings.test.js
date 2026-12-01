@@ -2297,7 +2297,7 @@ test('created dashboard root: the store mints its create evidence from the ackno
 // possibly sent (`possible: 1`, the release's own uncounted send), so neither a count, a not-started answer to the new send nor
 // any reader — the release's own included — ever takes the attempt for one proved unsent or retires it as such.
 const { skipWithoutDowngrade, requireDowngrade } = require('./helpers/downgrade-release.js');
-const { fingerprint } = require('../lib/managed-activation-reclaim.js');
+const { fingerprint } = require('../../engine/managed/managed-activation-reclaim.js');
 const UNWINDOWED = { rule: [RULE, 'business-rule', 'rule-v1'], bpf: [BPF, 'bpf', 'bpf-v1'] };
 const RELEASED_SKIP = skipWithoutDowngrade();
 const released = (dir) => requireDowngrade('lib/managed-bindings.js').openManagedBindings({ workspaceDir: dir, environment: ENV, appUniqueName: APP, solutionUniqueName: SOL });

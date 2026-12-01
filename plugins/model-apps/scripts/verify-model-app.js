@@ -59,7 +59,7 @@ const { readLiveBpf } = require('./lib/declared-bpf-io.js');
 const { appUniqueName } = require('../engine/contract/app-unique-name.js');
 const { enginePluginVersion, ownVersionWords } = require('./lib/app-spec.js');
 const { readRelationshipsOf, findRelationshipHolder } = require('./lib/relationship-metadata.js');
-const { odataLit } = require('./lib/odata.js');
+const { odataLit } = require('../engine/contract/odata.js');
 const { createNodeEngine, rethrow } = require('./host/engine-node-core.js');
 const { makeGenpageSdk } = require('./lib/genpage-sdk.js');
 const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
@@ -67,19 +67,19 @@ const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');
 const { mapLimit } = require('../engine/support/map-limit.js');
 const { assertSafeOutputDir } = require('./lib/safe-fs.js');
 const { depthFromMask } = require('../engine/features/security/role-privileges.js');
-const { appEntityComponentsFor, appMainFormsFor, appComponentRows } = require('../engine/features/app/app-components.js');
-const { readChoiceAttributes } = require('../engine/features/views/filter-labels.js');
-const { readStatusReasons, readAlternateKeys } = require('./lib/status-reasons-keys.js');
+const { appEntityComponentsFor, appMainFormsFor, appComponentRows } = require('../engine/managed/app-components.js');
+const { readChoiceAttributes } = require('../engine/features/tables/filter-labels.js');
+const { readStatusReasons, readAlternateKeys } = require('../engine/features/tables/status-reasons-keys.js');
 const { readTableFlags } = require('../engine/features/tables/schema-feature-contract.js');
 const { readExistingDateBehaviors } = require('../engine/features/tables/date-behavior.js');
 const { verifyFieldSecurity } = require('./lib/field-security.js');
-const { sameDashboardLayers } = require('../engine/features/forms/formxml-layers.js');
+const { sameDashboardLayers } = require('../engine/managed/formxml-layers.js');
 const { orgLanguageOnce } = require('../engine/read/navigation-language.js');
-// The app's id and the ids of the roles associated with it live in lib/app-roles.js: the design document reads the same relationship. Still exported from here.
-const { appIdFor, appRoleIdsFor } = require('./lib/app-roles.js');
+// The app's id and the ids of the roles associated with it live in engine/features/app/app-roles.js: the design document reads the same relationship. Still exported from here.
+const { appIdFor, appRoleIdsFor } = require('../engine/features/app/app-roles.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { createCommandStateTransport } = require('./lib/command-state-transport.js');
-const { verifyCommandStates } = require('./lib/command-state-read.js');
+const { verifyCommandStates } = require('../engine/features/commands/command-state-read.js');
 const { uniqueKeys } = require('../engine/support/unique-keys.js');
 
 // An SDK on a THROWAWAY workspace — a temporary folder `dispose()` removes — and never on the app folder's own.
@@ -272,7 +272,7 @@ function readerFor(sdk, appUnique, opts) {
     columnVisualization: async (logical, columnLogical) => sdk.getColumnVisualization(String(logical).toLowerCase(), String(columnLogical).toLowerCase()),
     // choiceAttributes(entity, { languageCode }): the table's choice columns with every option and every
     // language of its labels — what the build resolves a view filter's option LABEL against, so verify expects
-    // the value the build wrote (engine/features/views/filter-labels.js). Raw client like the relationship reads below, for
+    // the value the build wrote (engine/features/tables/filter-labels.js). Raw client like the relationship reads below, for
     // the reason that module gives. It never throws: a read that fails answers { state: 'error' }, which verify
     // reports as a label it could not resolve.
     choiceAttributes: (logical, o) => readChoiceAttributes(sdk.dataverse, logical, o || {}),
@@ -315,7 +315,7 @@ function readerFor(sdk, appUnique, opts) {
       return row && row.webresourceid ? { id: row.webresourceid, content: row.content } : null;
     },
     // statusReasons(entity) / alternateKeys(entity): the table's status reasons, with their states, and its alternate keys, with their
-    // columns — one narrow read each, made only for a table that declares any (lib/status-reasons-keys.js). They never throw: a read that
+    // columns — one narrow read each, made only for a table that declares any (engine/features/tables/status-reasons-keys.js). They never throw: a read that
     // fails answers { state: 'error', why }, which verify reports on the checks it was for.
     statusReasons: (logical) => readStatusReasons(sdk.dataverse, logical),
     alternateKeys: (logical) => readAlternateKeys(sdk.dataverse, logical),
@@ -442,7 +442,7 @@ function readerFor(sdk, appUnique, opts) {
     // a throwaway workspace (opts.isolatedReader — isolatedReaderFor), never the build's, whose copy may hold
     // unpushed edits or be written by another process mid-read. Callers without one (tests) read through `sdk`.
     //
-    // "IS the published dashboard" is decided in the languages the published read carries (engine/features/forms/formxml-layers.js,
+    // "IS the published dashboard" is decided in the languages the published read carries (engine/managed/formxml-layers.js,
     // sameFormXmlAcrossLayers), not by the two texts alone: the two reads do not carry the same languages. Live, in an
     // organization with Spanish provisioned beside its base language, the draft read held a 3082 label in every cell
     // that the published read did not, on a dashboard nothing had written since its publish, so every dashboard there

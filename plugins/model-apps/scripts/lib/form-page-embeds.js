@@ -19,9 +19,9 @@
 // the page's own create receipt; an embed is a reference to it, which is why deleting an embedded page is refused (page-reference-guard.js).
 // A result names keys, ids and codes only — never a value, a token or a raw error.
 const { sha256Hex: sha256 } = require('../../engine/support/sha256.js');
-const { stableStringify } = require('./phase-diff.js');
+const { stableStringify } = require('../../engine/contract/phase-diff.js');
 const { isPlainJson } = require('../../engine/features/pages/content.js');
-const { rowOccupancy, fitsGrid } = require('./form-occupancy.js');
+const { rowOccupancy, fitsGrid } = require('../../engine/contract/form-occupancy.js');
 // Which forms embed which page, and whether a run's phases leave an embed out, are read from the App Spec alone: the engine's half,
 // re-exported below unchanged. The plan, the write, the halt and the FormXML check stay here.
 const {
@@ -327,7 +327,7 @@ function withEmbeds(error, result) {
 function requireEmbedsApplied(result, phase = 'pages') {
   const missing = [...((result && result.refused) || []).map((r) => ({ ...r, outcome: 'refused' })), ...((result && result.unknown) || []).map((u) => ({ ...u, outcome: 'unknown' }))];
   if (!missing.length) return result;
-  const { BuildHalt } = require('./build-halt.js');
+  const { BuildHalt } = require('../../engine/transport/halt.js');
   const { RETRY } = require('./retry-policy.js');
   const words = missing.map((m) => `${m.key} (${m.outcome}: ${m.reason})`).join(', ');
   const halt = new BuildHalt(`the generative pages requested on forms were not all embedded: ${words}`, { phase, code: 'form-page-embeds-incomplete', recoverable: false, retry: RETRY.NEVER });
@@ -350,7 +350,7 @@ function pageIdFrom(keyToId, ref) {
 function requirePagesPhaseForEmbeds(spec, phases) {
   const missing = pagesPhaseMissingForEmbeds(spec, phases);
   if (!missing) return undefined;
-  const { BuildHalt } = require('./build-halt.js');
+  const { BuildHalt } = require('../../engine/transport/halt.js');
   const { RETRY } = require('./retry-policy.js');
   const halt = new BuildHalt(`${missing.why}. The build stopped before writing anything; run it with the pages phase (a full build).`,
     { phase: 'preflight', code: 'form-page-embeds-incomplete', recoverable: false, retry: RETRY.NEVER });

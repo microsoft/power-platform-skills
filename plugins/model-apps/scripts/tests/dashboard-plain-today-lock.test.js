@@ -19,7 +19,7 @@ const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { createMakerSdk } = require('../lib/maker-sdk.js');
 const { runSdkBuild } = require('../lib/sdk-build.js');
-const { buildModelApp } = require('../build-model-app.js');
+const { buildModelApp } = require('./helpers/build-host-for-test.js');
 const fold = require('./helpers/fold-switch.js');
 
 const PLUGIN = path.resolve(__dirname, '..', '..');
@@ -117,16 +117,16 @@ async function todays() {
 // solution table's second lookup is no longer sent (wire 6f633dc06616e860, 19 requests → 18) and turns fell from 647. Modules
 // 0b0c0d2da93d8584 (was 91b7246c2b14c87d) since the standalone verify moved to the neutral client: host/ambient-ports.js left the
 // loaded set and host/standalone-read.js joined it; reads, turns and requests are unchanged. Modules c69faeedb5c36203 since the build
-// has one route: host/ambient-build-host.js left the loaded set (it is the test seam tests/helpers/old-route-host.js now); the rest is unchanged. Modules
+// has one route: host/ambient-build-host.js left the loaded set (it became a test seam, since removed); the rest is unchanged. Modules
 // 4e6ac13256d4935d since the default views' enrichment moved to engine/features/views/default-view-enrich-step.js, which joined the loaded set; reads, turns and requests are unchanged. Modules
 // dda4089c15049f11 since a page turn binds the SDK core that compiles it: lib/genpage-compiler-identity.js joined the loaded set; the rest is unchanged.
-// Modules d2aa9f961bab290a since the sample rows' bulk insert is judged by lib/sample-insert-outcome.js (sent once, an unknown
+// Modules d2aa9f961bab290a since the sample rows' bulk insert is judged by engine/transport/insert-outcome.js (sent once, an unknown
 // outcome a stop), which joined the loaded set; reads, turns and requests are unchanged.
 // Reads a9076b0a34852fcf, turns 755 (from 639) and modules 089bdc7796dec696 on the newer SDK, whose pushes answer a typed outcome: the
 // build then vetoes a final push of unknown outcome and holds the default views a lost write left (lib/final-outcome-veto.js and
 // lib/default-view-holds.js join the loaded set and read opts.env and opts.workspaceDir); the requests are unchanged.
 // Modules a505c03ceaebcc37 once both of those met: the newer SDK's set with lib/genpage-compiler-identity.js and
-// lib/sample-insert-outcome.js, and lib/unanswered-create.js, which the readers of a create sent once moved to from lib/retry-policy.js;
+// engine/transport/insert-outcome.js, and engine/transport/unanswered-create.js, which the readers of a create sent once moved to from lib/retry-policy.js;
 // reads, turns and requests are unchanged.
 // Modules 01e1a019433115f5 since the shared Node ports (host/node/ports.js) hand out the workspace file and lock ports:
 // host/node/state-files.js and host/node/state-locks.js joined the loaded set; reads, turns and requests are unchanged.

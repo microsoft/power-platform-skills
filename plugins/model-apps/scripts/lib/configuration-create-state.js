@@ -76,12 +76,12 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { sha256 } = require('./hash.js');
+const { sha256 } = require('../../engine/support/hash.js');
 const { writeFileAtomic, invalidateSnapshot } = require('./apply-snapshot-store.js');
 const { withRecordLease } = require('./record-lease.js');
 const { environmentFingerprint, workspaceRoot } = require('./page-ownership-records.js');
 const { assertPlainFileTarget, unlinkWithRetry } = require('./safe-fs.js');
-const { GUID_RE } = require('./creates-identity.js');
+const { GUID_RE } = require('../../engine/contract/creates-identity.js');
 const { RETRY } = require('./retry-policy.js');
 
 const STATE_FILE = 'configuration-create-state.v1.json';

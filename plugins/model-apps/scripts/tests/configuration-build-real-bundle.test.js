@@ -27,9 +27,9 @@ const { attachConfigurationCreateBridge } = require('../lib/configuration-create
 const { configurationSendOnce } = require('../lib/configuration-transport.js');
 const { readDeploymentBindings, configurationContext, runConfigurationStep } = require('../lib/configuration-artifacts.js');
 const { openManagedBindings } = require('../lib/managed-bindings.js');
-const { buildModelApp, isTransientHalt, authorizationKeys } = require('../build-model-app.js');
+const { buildModelApp, isTransientHalt, authorizationKeys } = require('./helpers/build-host-for-test.js');
 const { runSdkBuild } = require('../lib/sdk-build.js');
-const { STAGES } = require('../lib/stages.js');
+const { STAGES } = require('../../engine/support/stages.js');
 const { RETRY } = require('../lib/retry-policy.js');
 
 const SP = '/providers/Microsoft.PowerApps/apis/shared_sharepointonline';
@@ -1012,7 +1012,7 @@ test('a build without the opt-in and without stored configuration rows never eng
   assert.deepEqual(out.org.unexpected, []);
 
   // Its changed-only apply over an eligible snapshot that says nothing changed is still the flow's no-op: no engine, no request, no
-  // protected module. A configuration item changed since that snapshot is a full build, never that no-op (lib/phase-diff.js).
+  // protected module. A configuration item changed since that snapshot is a full build, never that no-op (engine/contract/phase-diff.js).
   seedEligibleSnapshot(out.appDir, spec, liveIdentityOf(out.org));
   const mark = out.org.requests.length;
   const calls = { n: 0 };

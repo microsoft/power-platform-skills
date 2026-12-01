@@ -35,7 +35,7 @@ const {
   lookupsWithDefaultLabel,
   relationshipsInCreateOrder,
 } = require('../entity-provision.js');
-const { hasLabelUses, checkViewFilterLabelsBeforeBuild, describeProblem } = require('../../../engine/features/views/filter-labels.js');
+const { hasLabelUses, checkViewFilterLabelsBeforeBuild, describeProblem } = require('../../../engine/features/tables/filter-labels.js');
 // Pure App Spec -> canonical SDK intent compiler (new form topology + generic-surface intents).
 const { compileFormIntent } = require('../../../engine/features/forms/artifact-intent.js');
 const { hasFormPageEmbeds } = require('../../../engine/contract/form-page-embeds.js');
@@ -43,14 +43,14 @@ const { selectSummaryTables } = require('../../../engine/contract/ai-candidates.
 const { specOptsIntoAi } = require('../../../engine/contract/ai-app-settings.js');
 const { uniqueKeys } = require('../../../engine/support/unique-keys.js');
 const { declaredTableFlags } = require('../../../engine/features/tables/schema-feature-contract.js');
-const { isDeclaredView } = require('../../../engine/features/views/reconcile.js');
-const { isDeclaredChart } = require('../../../engine/features/charts/reconcile.js');
+const { isDeclaredView } = require('../../../engine/managed/view-reconcile.js');
+const { isDeclaredChart } = require('../../../engine/managed/chart-reconcile.js');
 // The configuration kinds (environment variables, connection references, Custom APIs, duplicate rules) and the solution's version:
 // the helper plans, applies and reads them back; the runtime closes over what only the build has (its create port, BuildHalt and
 // retry policy, the --authorize keys) so this file calls three methods and keeps no configuration state of its own.
 const { configurationPlanItems } = require('../../../engine/contract/configuration-artifacts.js');
 const { commandsByEntity } = require('../../../engine/features/commands/commands-by-entity.js');
-const { viewDef } = require('../view-def.js');
+const { viewDef } = require('../../../engine/features/views/view-def.js');
 const { enrichesDefaultViews } = require('../../../engine/features/views/default-view-enrichment.js');
 const { resolveExistingFormId } = require('../../../engine/features/forms/form-lookup.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
@@ -290,7 +290,7 @@ function keepLiveId(item, present) {
 // (its description is a direct column write); a command bar's edits are made only while it runs; a
 // view the build would create needs the live label resolution, and a form is created through its shell.
 // A DECLARED view or chart (`reconcile: "declared"`) is null too, reused or new: the build plans it with its
-// own reconciler (engine/features/views/reconcile.js, engine/features/charts/reconcile.js), which replaces the filter and sort, sets
+// own reconciler (engine/managed/view-reconcile.js, engine/managed/chart-reconcile.js), which replaces the filter and sort, sets
 // the column widths and the title, and may refuse it. viewReconcileEdits and chartDef state none of that, so
 // a declared filter edit would preview as noChange while the apply writes it.
 function previewTargetOf(item, spec) {
@@ -393,7 +393,7 @@ async function annotateLivePlan(plan, { spec, provision, warn } = {}) {
 
   // ADO 6691114: a view the build would CREATE writes its filter labels as option values, so say now when
   // one cannot be resolved — the apply would halt on it. A dry run writes nothing, so it is asked exactly what the
-  // build's pre-flight is asked (engine/features/views/filter-labels.js `checkViewFilterLabelsBeforeBuild`): only a DEFINITE
+  // build's pre-flight is asked (engine/features/tables/filter-labels.js `checkViewFilterLabelsBeforeBuild`): only a DEFINITE
   // answer is reported, and a label that depends on something the build is about to create (a status reason it
   // inserts, a table it makes) is not. It only HALTS for a view that is `create`: an existing view's filters are
   // never reapplied, so for one the apply only says (see below). One reader, one read per table. The reader writes

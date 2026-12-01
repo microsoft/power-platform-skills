@@ -5,14 +5,14 @@
 const { isDeclaredFormOn } = require('../../../engine/contract/form-order.js');
 const { refusal } = require('../retry-policy.js');
 // Declared forms (forms[].reconcile "declared", lib/form-layout-reconcile.js) are dispatched only while their enable flag is on
-// (lib/declared-features.js). With it off, no form is declared here — validation refuses `reconcile` on a form — so every form
+// (engine/contract/declared-features.js). With it off, no form is declared here — validation refuses `reconcile` on a form — so every form
 // takes the build's own path and every spec sends the requests it always sent.
 const { declaredFeatureOn } = require('../../../engine/contract/declared-features.js');
 // isDeclaredFormOn, and the forms the build's default-form promotion and Main Form Set order may write (formOrderForms and
-// formOrderSpecOf: the spec without its declared forms), come from lib/form-order.js: verify reads the same rule.
+// formOrderSpecOf: the spec without its declared forms), come from engine/contract/form-order.js: verify reads the same rule.
 const { formLayoutKey } = require('../form-layout-reconcile.js');
 const { boundRunner } = require('../dashboard-recovery-workspace.js');
-const { readSystemFormRootPresence } = require('../../../engine/features/forms/systemform-published.js');
+const { readSystemFormRootPresence } = require('../../../engine/managed/systemform-published.js');
 const { createTablePublication } = require('./publication.js');
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,

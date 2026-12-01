@@ -5,7 +5,7 @@
 // it now fails, for a legacy chart as for a declared one, because verify reports what is deployed, not what a rebuild would repair.
 //
 // The expectation is the build's own:
-//   - a declared chart (`reconcile: "declared"`): the intent engine/features/charts/reconcile.js compileChartIntent compiles — chart type, one Choice
+//   - a declared chart (`reconcile: "declared"`): the intent engine/managed/chart-reconcile.js compileChartIntent compiles — chart type, one Choice
 //     category on the chart's table, one count/countcolumn measure of the table's primary id, and the description and title only where the spec
 //     sets them to non-blank text;
 //   - a legacy chart: what sdk-build.js chartDef sends — chart type, group-by and `measure || 'count'` of the primary id, and the description

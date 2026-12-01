@@ -105,7 +105,7 @@ function harness({ rows = [commandRow(ROW, T, MD)], publishStatus = 204, onPubli
 async function buildWithJournal(h, spec, approvals, engineOptions = {}) {
   const fs = require('node:fs');
   const path = require('node:path');
-  const { buildModelApp } = require('../../build-model-app.js');
+  const { buildModelApp } = require('./build-host-for-test.js');
   const { openJournal } = require('../../lib/build-journal.js');
   const { makeTempDir } = require('./temp-dirs.js');
   const engine = require('../../lib/sdk-build.js').runSdkBuild;

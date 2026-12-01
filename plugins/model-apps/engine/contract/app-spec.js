@@ -1949,7 +1949,7 @@ function authoredTabNames(formSpec) {
 
 // The tabs, form-columns and sections a form's layout DECLARES, under the names the compiler gives them,
 // lower-cased — the vocabulary `subgrids[].tab/after/before` is written in, and what the build, verify and the
-// wireframe resolve a placement against (lib/form-subgrid-placement.js). Unlike the name sets above it keeps the
+// wireframe resolve a placement against (engine/contract/form-subgrid-placement.js). Unlike the name sets above it keeps the
 // STRUCTURE, because "right after this section" and "in this tab's second form-column" need to know which
 // column a section is in. An auto layout (no `tabs`) is its one tab, holding one section.
 function formLayoutNames(formSpec) {
@@ -2212,7 +2212,7 @@ function sitemapEntityTables(spec) {
 
 // Closed values. "exact" with no Main form listed would mean "every form" (an app with no Main form offers them all), so
 // it needs at least one table with a non-empty list; the build refuses the same before any read
-// (APP_MAIN_FORMS_EXACT_INVALID, engine/features/app/app-components.js). pinDeclaredArtifacts only adds, so true is its one value.
+// (APP_MAIN_FORMS_EXACT_INVALID, engine/managed/app-components.js). pinDeclaredArtifacts only adds, so true is its one value.
 function validateAppMembershipUpdate(app, errors) {
   if (app.mainFormsOnUpdate !== undefined) {
     if (app.mainFormsOnUpdate !== 'addOnly' && app.mainFormsOnUpdate !== 'exact') {
@@ -2817,7 +2817,7 @@ function validateAppSpec(spec, opts = {}, facts = {}) {
   // What DOES protect the reported harm today is the destructive preflight: the failure mode in
   // #584 (an old compiler reducing a columns-only form to an empty field set) surfaces as a plan to
   // remove every non-primary field, which requires authorization before it can be written.
-  // createIdentity (lib/creates-identity.js readCreateIdentityMode): absent, or exactly "stable-v1" (stable create ids for the
+  // createIdentity (creates-identity.js readCreateIdentityMode): absent, or exactly "stable-v1" (stable create ids for the
   // declared views and charts). Any other value is refused here and never read as absent: a typo must not fall back to fresh ids
   // on the build that was meant to keep them.
   if (Object.prototype.hasOwnProperty.call(spec, 'createIdentity') && spec.createIdentity !== CREATE_IDENTITY_STABLE) {
@@ -3197,7 +3197,7 @@ function validateAppSpec(spec, opts = {}, facts = {}) {
   }
 
   // AB#6736948: `entities[].mainFormOrder` — the table's Main Form Set order, first to last. The first
-  // form is the one the table opens with; lib/form-order.js has the platform's model of it and what
+  // form is the one the table opens with; engine/contract/form-order.js has the platform's model of it and what
   // was measured. Every name must address exactly one Main form of the table in forms[], because the
   // build writes the order onto the forms it resolves, and a name it cannot resolve would silently
   // leave a different form first.
@@ -3410,7 +3410,7 @@ function validateAppSpec(spec, opts = {}, facts = {}) {
       else if (!isDeclaredChart(ch)) warnings.push(`chart '${ch.name || ch.entity}': title is written only on a chart with reconcile: "declared"; this chart ignores it`);
     }
     // The checks below are the legacy chart's; a declared chart also owns its measure, which must be one the reconcile
-    // can compare (engine/features/charts/reconcile.js). Its other intent errors repeat the checks below, so only that one is added.
+    // can compare (engine/managed/chart-reconcile.js). Its other intent errors repeat the checks below, so only that one is added.
     if (isDeclaredChart(ch)) for (const m of compileChartIntent(ch).errors) if (/^measure /.test(m)) errors.push(`chart '${ch.name || ch.entity}': ${m}`);
     if (!ch || badEntityRef(ch.entity, `chart '${(ch && (ch.name || ch.entity)) || '(unnamed)'}'`)) continue;
     if (!ch.entity || !entityByLower.has(String(ch.entity).toLowerCase())) {
@@ -3486,7 +3486,7 @@ function validateAppSpec(spec, opts = {}, facts = {}) {
     }
   }
   // Two declared views (or two declared charts) on one table whose reconcile keys are equal would share one approval. The key is
-  // `<table>/<name>` (engine/features/views/reconcile.js, engine/features/charts/reconcile.js), and `--authorize adopt:view:<key>` / `overwrite:view:<key>`
+  // `<table>/<name>` (engine/managed/view-reconcile.js, engine/managed/chart-reconcile.js), and `--authorize adopt:view:<key>` / `overwrite:view:<key>`
   // (build-model-app.js authorizationKeys) names that key, not a row: one approval would adopt or replace the workspace copies of
   // both, discarding each one's unsent edits. A view's viewId pin picks the row it reconciles but is not part of the key, so it
   // cannot tell the two approvals apart. Refused here, before any build work: each declared artifact of a family needs its own name.
@@ -3566,7 +3566,7 @@ function validateAppSpec(spec, opts = {}, facts = {}) {
       for (const f of validateQuickFindSpec({ quickFind: e.quickFind }, `entities[${i}] (${e.schemaName})`)) errors.push(`${f.path}: ${f.message}`);
     });
     // Business process flows are left out: while their declared build is off, their key allow-list refuses `reconcile` (below), and
-    // once it is on they take it there. A kind whose declared build is switched on (lib/declared-features.js) takes `reconcile` and
+    // once it is on they take it there. A kind whose declared build is switched on (engine/contract/declared-features.js) takes `reconcile` and
     // is checked below instead; while it is off, the refusal and its words are exactly what they were.
     const formsDeclarable = declaredFeatureOn('forms');
     const dashboardsDeclarable = declaredFeatureOn('dashboards');
@@ -3594,7 +3594,7 @@ function validateAppSpec(spec, opts = {}, facts = {}) {
   // names a column the app does not create is authored against nothing — and the platform accepts it
   // silently (the rule just never fires), so nothing downstream would catch it.
   //
-  // A declared rule (reconcile: "declared", while its build is switched on in lib/declared-features.js) is managed whole by
+  // A declared rule (reconcile: "declared", while its build is switched on in engine/contract/declared-features.js) is managed whole by
   // lib/rule-settlement.js, which compiles and proves every action shape the SDK models. So it also takes the three shapes the
   // rules below keep closed (SetDefaultValue, ShowErrorMessage, Recommendation), the AllForms scope and conditionLogic, and must
   // carry the helper's grammar (validateDeclaredRule: a key on every condition, action and apply-action, closed key sets, literal
@@ -3713,7 +3713,7 @@ function validateAppSpec(spec, opts = {}, facts = {}) {
   // simply renders a step bound to nothing — no error at deploy time, and nothing downstream to
   // catch it. So every field is checked against the flow's own entity here.
   //
-  // A declared flow (reconcile: "declared", while its build is switched on in lib/declared-features.js) is managed whole by
+  // A declared flow (reconcile: "declared", while its build is switched on in engine/contract/declared-features.js) is managed whole by
   // lib/bpf-settlement.js: it must also carry the helper's grammar (validateDeclaredBpf: a key on every stage and step, unique in
   // its level, closed key sets), because the keys are what keep a stage's and a step's id across a rename or a retry. It may omit
   // `stages` to manage only the flow's own settings (name, description, order, status) of a flow already bound; the helper refuses
@@ -4817,7 +4817,7 @@ function roleGrantEntryLabel(g, i) {
 
 // The ONE check of which role a roleGrants[] entry names: exactly one of `role` (an existing role's display name) and `roleId` (its
 // GUID). Answers the gate's messages, [] for an entry that names one role. validateRoleGrants (the gate a build and lint-app-spec.js
-// run) reports them, and the design document repeats them word for word (lib/app-access.js roleGrantRefusals → engine/features/app/spec-doc.js and
+// run) reports them, and the design document repeats them word for word (engine/contract/app-access.js roleGrantRefusals → engine/features/app/spec-doc.js and
 // the warnings of write-app-spec-doc.js), which used to show an entry with both as a grant the build would make.
 function roleGrantIdentityErrors(g, label) {
   const describeValue = (v) => { try { return JSON.stringify(v); } catch { return Object.prototype.toString.call(v); } };

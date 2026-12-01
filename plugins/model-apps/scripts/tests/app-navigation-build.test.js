@@ -1,5 +1,5 @@
 'use strict';
-// The navigation check in the build, the dry run and the writes (lib/app-navigation.js, sdk-build.js).
+// The navigation check in the build, the dry run and the writes (engine/contract/app-navigation.js, sdk-build.js).
 //
 // A new app is created with its navigation MINUS the pages, and Dataverse refuses to CREATE a sitemap with no non-empty
 // area holding a non-empty group (HTTP 400). It accepts the same navigation when the sitemap of an app that already
@@ -29,8 +29,8 @@ const fs = require('node:fs');
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { runSdkBuild: runSdkBuildInPlace, existingAppSitemapIsWritten, pagesFirstRule, planFor, PHASES, BuildHalt } = require('../lib/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
-const { STAGES } = require('../lib/stages.js');
-const { buildModelApp: buildModelAppInPlace, isTransientHalt, discoverOpDiffState } = require('../build-model-app.js');
+const { STAGES } = require('../../engine/support/stages.js');
+const { buildModelApp: buildModelAppInPlace, isTransientHalt, discoverOpDiffState } = require('./helpers/build-host-for-test.js');
 const buildModelApp = inOwnFolder(buildModelAppInPlace);
 const { SHAPES, specFor } = require('./helpers/navigation-shapes.js');
 const { writesIn, environment, pagesEnvironment, pageBackend, appFolder } = require('./helpers/navigation-fakes.js');

@@ -5,11 +5,11 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { diffPhases, PHASE_SLICES, stableStringify } = require('../lib/phase-diff.js');
+const { diffPhases, PHASE_SLICES, stableStringify } = require('../../engine/contract/phase-diff.js');
 const { classifyChanges } = require('../../engine/build/changed-only/classify.js');
 const { verifySpec } = require('../lib/verify-spec.js');
 const { renderAppSpecDoc } = require('../../engine/features/app/spec-doc.js');
-const { buildModelApp, authorizationKeys } = require('../build-model-app.js');
+const { buildModelApp, authorizationKeys } = require('./helpers/build-host-for-test.js');
 const { commandStateApprovalKey, commandTablePublishApprovalKey } = require('../lib/command-state-contract.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 
@@ -74,7 +74,7 @@ test('verify checks each declared entry; a reader that cannot read command rows,
 });
 
 test('a verify of exactly --stage data reports each entry phase-skipped and reads no row; a full or unrestricted verify still checks them', async () => {
-  const { STAGES, PHASES } = require('../lib/stages.js');
+  const { STAGES, PHASES } = require('../../engine/support/stages.js');
   const base = { findTable: async () => ({ logicalName: 'new_x' }), findColumns: async () => [], queryRecords: async () => [], sitemapXml: async () => '<SiteMap/>' };
   const s = { ...spec([state(ROW), state(ROW2, { disabled: true })]), appShell: { areas: [] } };
   const kind = (r) => r.checks.filter((c) => c.kind === 'command-state').map((c) => [c.name, c.present]);
@@ -184,15 +184,13 @@ test('the build\'s inline verify reads command rows with the client makeSdk made
   assert.strictEqual(checks.length, 1);
   assert.strictEqual(checks[0].present, true, JSON.stringify(checks[0]));
   // The build's verify hands the reader the whole makeSdk result, not a list of its fields, and builds no reader any other way.
-  // The old build host, kept as the test seam, makes the SDKs and hands back what makeSdk returned whole; the command takes it from the host's result.
+  // The plan host hands back its SDKs whole as `made`, and the engine route's verify is handed the post lease whole; either way the command
+  // takes the reader's input from the host and builds the reader only inside inlineVerifyReader.
   const source = fs.readFileSync(path.join(__dirname, '..', 'build-model-app.js'), 'utf8');
   const hostDir = path.join(__dirname, '..', 'host');
-  const host = fs.readFileSync(path.join(__dirname, 'helpers', 'old-route-host.js'), 'utf8');
-  assert.strictEqual(host.split('makeSdk(').length - 1, 2, 'the host defines makeSdk and calls it once');
-  assert.match(host, /const made = await makeSdk\(/);
-  assert.match(host, /runBuild: captured\.runner, made, /, 'the host hands back makeSdk\'s result as it is');
   assert.match(source, /const \{ made = ENGINE_MADE, [^}]*\} = built;/, 'the command takes `made` from the host\'s result');
   assert.match(source, /verifySpec\(s, inlineVerifyReader\(made, s, /);
+  assert.match(source, /verifySpec\(s, isolateOnly\(inlineVerifyReader\(lease, s, /);
   assert.strictEqual(source.split('readerFor(').length - 1, 1, 'readerFor is called only inside inlineVerifyReader');
   for (const file of fs.readdirSync(hostDir).filter((name) => name.endsWith('.js'))) {
     assert.doesNotMatch(fs.readFileSync(path.join(hostDir, file), 'utf8'), /(?<![\w$])readerFor\(/, `host/${file} builds no verify reader of its own`);

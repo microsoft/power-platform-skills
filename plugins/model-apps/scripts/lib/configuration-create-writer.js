@@ -31,7 +31,7 @@ const P = require('./configuration-create-plan.js');
 const B = require('./configuration-create-bindings.js');
 const S = require('./configuration-create-state.js');
 const { withConfigurationWriteView } = require('./configuration-transport.js');
-const { isRestrictedSolution } = require('../../engine/features/solution/system-solutions.js');
+const { isRestrictedSolution } = require('../../engine/managed/system-solutions.js');
 const { canonicalJson, normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
 
 const KIND_TABLE = P.CONFIGURATION_CREATE_KIND_TABLE;

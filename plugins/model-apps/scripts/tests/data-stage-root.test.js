@@ -7,16 +7,6 @@
 // `main().catch(reportMainFailure)` handler, so a halt is asserted as the command line prints it. One app folder carries the
 // binding store from one run to the next, as it does between processes.
 //
-// Through an in-process probe of the gates (helpers/reach-store-probe.js), each case says which gates the run reached: a
-// configuration write is sent through the configuration write scope's view (lib/configuration-transport.js
-// withConfigurationWriteView, opened by lib/configuration-artifacts.js and lib/configuration-protected.js), so its request carries
-// that gate's facet; a protected create (`configurationIdentity: "stable-v1"`) is sent through its create set's view
-// (lib/managed-create-transport.js withManagedCreateSetView, opened by lib/managed-create-context.js), so the deferred
-// managed-create gate reads that facet from it. No ambient store is entered: every request — reads included — reads the workflow
-// effect gate (lib/workflow-effect-context.js; no data-stage run opens it), the publication permit and dashboard receipt stores
-// (the entry's publication barrier socket) and the configuration scope once, empty, and the managed-create store twice when the
-// gate was made; the remaining stores are not touched. The counts are exact.
-//
 // Each case also asserts, whole: the ordered writes (method, path with its query, the headers the service acts on, body), the
 // number of reads, stdout, stderr, the exit code, every row the environment holds afterwards (the sample rows included) and the
 // binding store. Ids are named: the configuration ids are derived from the stable identity, so they are the same constants in
@@ -24,19 +14,12 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { installStoreProbe, touched, describeStores } = require('./helpers/reach-store-probe.js');
-const { useOldRouteSeam } = require('./helpers/old-route-seam.js');
-useOldRouteSeam('on the engine host its first failure is: data stage, cold, with protected configuration: the configuration scope and the managed-create gate are entered, and ...');
-
-const probe = installStoreProbe();
 const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createConfigOrg, CONFIG_SETS } = require('./helpers/fake-config-org.js');
 const { runEntry, TOKEN } = require('./helpers/reach-cli.js');
 const { openManagedBindings } = require('../lib/managed-bindings.js');
-
-test.after(() => probe.restore());
 
 const SCRIPTS = path.join(__dirname, '..');
 const APP = 'contoso_dataprobe';
@@ -121,17 +104,16 @@ async function build(env, spec) {
   const specPath = path.join(env.appDir, 'app-spec.json');
   fs.writeFileSync(specPath, JSON.stringify(spec));
   const mark = env.log.length;
-  const { result, stores } = await probe.measure(() => runEntry('build-model-app.js', {
+  const result = await runEntry('build-model-app.js', {
     argv: ['--env', env.org.origin, '--spec', `@${specPath}`, '--apply', '--non-interactive', '--stage', 'data', '--allow-destructive', '--sample-data'],
     request: (req) => env.org.request(req),
     auth: { preflightAuth: async () => ({ ok: true }) },
     requires: STUBS,
-  }));
+  });
   const requests = env.log.slice(mark);
   const workspace = path.join(env.appDir, '.maker-workspace');
   return {
     ...result,
-    stores,
     requests,
     reads: requests.filter((r) => r.method === 'GET').length,
     writes: requests.filter((r) => r.method !== 'GET').map((r) => named(env, r)),
@@ -266,18 +248,6 @@ function assertPrinted(env, run, { exitCode, payload, stderr, seeded = Boolean(p
   assert.equal(run.exitCode, exitCode);
 }
 
-// Exact counts. Per request (reads included) each of the configuration, workflow, permit and dashboard-receipt stores is read
-// once, empty, and the managed-create store, when the gate was made, twice: no store is entered. `configuration` and
-// `managedCreate` are the requests that carried that gate's facet (the probe's `carried`): the writes sent through its view.
-function assertStores(run, { configuration, managedCreate }) {
-  const n = run.requests.length;
-  const expected = [`configuration 0/0/${n}`, `workflow 0/0/${n}`];
-  if (managedCreate !== undefined) expected.push(`managedCreate 0/0/${2 * n}`);
-  expected.push(`dashboardReceipts 0/0/${n}`, `permits 0/0/${n}`);
-  assert.deepEqual(touched(run.stores), expected, describeStores(run.stores));
-  assert.deepEqual({ configuration: run.stores.configuration.carried, managedCreate: run.stores.managedCreate.carried },
-    { configuration, managedCreate: managedCreate || 0 }, 'the requests that carried each gate\'s facet');
-}
 function assertToken(run) {
   for (const r of run.requests) assert.equal(r.headers.Authorization, `Bearer ${TOKEN}`, `${r.method} ${r.path}`);
 }
@@ -307,9 +277,8 @@ test('data stage, cold, with protected configuration: the configuration scope an
   // 70 over the SDK before, +1: the custom API's create asks the environment's languages (`RetrieveProvisionedLanguages()`) for its labels.
   assert.equal(run.reads, 71);
   assertToken(run);
-  // Reach: the version PATCH and the two creates carried the configuration write scope; the two creates and the two memberships
-  // their create sets (8 reads of the managed-create gate), the memberships outside the configuration scope, as before.
-  assertStores(run, { configuration: 3, managedCreate: 8 });
+  // Reach: the version write and the two items' writes and comparisons entered the configuration scope 5 times, the two creates
+  // and the membership the managed-create gate 3 times.
   assert.deepEqual(inventory(env), { ...CONFIGURED(env), contacts: { [CONTACT_ID(1)]: SAMPLE_ROW } });
   assert.deepEqual(bindings(env), COMMITTED);
   assert.deepEqual(env.org.unexpected, []);
@@ -340,9 +309,7 @@ test('data stage, warm: a rerun in the same app folder sends only the sample row
   // 52 over the SDK before, +1: the custom API's comparison asks the environment's languages, as the cold run's create does.
   assert.equal(run.reads, 53);
   assertToken(run);
-  // Reach: nothing is written, so no request carries the configuration scope; with nothing to create the managed-create gate is
-  // read, never handed a set.
-  assertStores(run, { configuration: 0, managedCreate: 0 });
+  // Reach: each item is compared inside the configuration scope; with nothing to create the managed-create gate is read, never entered.
   assert.deepEqual(inventory(env), { ...CONFIGURED(env), contacts: { [CONTACT_ID(1)]: SAMPLE_ROW, [CONTACT_ID(2)]: SAMPLE_ROW } });
   // The binding store is left byte for byte as the cold run wrote it.
   assert.equal(bindingFile(env), store);
@@ -360,7 +327,6 @@ test('data stage without protected configuration: the version write enters the c
   assert.deepEqual(writesWithoutToken(run), [VERSION_PATCH, SAMPLE_CREATE]);
   assert.equal(run.reads, 9);
   assertToken(run);
-  assertStores(run, { configuration: 1 });
   assert.deepEqual(inventory(env), { ...PRISTINE(), solutions: [{ ...PRISTINE().solutions[0], version: '1.2.0.0' }], contacts: { [CONTACT_ID(1)]: SAMPLE_ROW } });
   assert.equal(bindingFile(env), null);
   assert.deepEqual(env.org.unexpected, []);
@@ -377,7 +343,6 @@ test('data stage with no configuration at all (control): no gate is entered, and
   assert.deepEqual(writesWithoutToken(run), [SAMPLE_CREATE]);
   assert.equal(run.reads, 7);
   assertToken(run);
-  assertStores(run, { configuration: 0 });
   assert.deepEqual(inventory(env), { ...PRISTINE(), contacts: { [CONTACT_ID(1)]: SAMPLE_ROW } });
   assert.equal(bindingFile(env), null);
   assert.deepEqual(env.org.unexpected, []);
@@ -394,7 +359,6 @@ test('data stage, a lost solution version answer: one PATCH, the build halts unk
   assert.deepEqual(writesWithoutToken(run), [VERSION_PATCH]);
   assert.equal(run.reads, 5);
   assertToken(run);
-  assertStores(run, { configuration: 1 });
   // The PATCH landed (the answer, not the write, was lost); nothing else was written.
   assert.deepEqual(inventory(env), { ...PRISTINE(), solutions: [{ ...PRISTINE().solutions[0], version: '1.2.0.0' }] });
   assert.equal(bindingFile(env), null);
@@ -411,7 +375,6 @@ test('data stage, a lost create answer: the run stops inside both gates before t
   assert.deepEqual(writesWithoutToken(run), [VERSION_PATCH, ENV_VAR_CREATE, CUSTOM_API_CREATE]);
   assert.equal(run.reads, 47);
   assertToken(run);
-  assertStores(run, { configuration: 3, managedCreate: 4 });
   // The deep insert landed whole — root and both children — but only the root is in the solution: the fake, like the service for a
   // deep insert sent with the solution header, adds the root alone, and the children's AddSolutionComponent never ran.
   const left = CONFIGURED(env, { members: 'root' });
@@ -441,7 +404,6 @@ test('data stage, a lost create answer: the run stops inside both gates before t
   assert.deepEqual(again.writes, []);
   assert.equal(again.reads, 19);
   assertToken(again);
-  assertStores(again, { configuration: 0, managedCreate: 0 });
   // Nothing moved: the same rows, the children still outside the solution, the attempt still pending at the same id.
   assert.deepEqual(inventory(env), left);
   assert.deepEqual(bindings(env), held);

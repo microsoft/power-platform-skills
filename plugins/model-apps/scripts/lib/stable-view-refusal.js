@@ -15,7 +15,7 @@
 // It also holds the stable create's advice and resume reader (moved here from creates-stable-build.js, which loads this module lazily).
 const fs = require('node:fs');
 const path = require('node:path');
-const { sha256 } = require('./hash.js');
+const { sha256 } = require('../../engine/support/hash.js');
 const { canonicalJson, normalizeGuid } = require('../../engine/contract/canonical.js');
 
 const PREFIX = 'stable-view-refused.';
@@ -204,7 +204,7 @@ function refusedStop({ store, barrier = null, scope = null, kind, key, label, id
     // proved unsent, so the hold is placed again in the same turn as the pending change it is: no publish can pass between the two.
     if (barrier && scope) {
       barrier.release(token);
-      barrier.hold(token, require('./publication-withheld-text.js').withPendingOwner([scope], { family: kind, key }), [normalizeGuid(id)], label);
+      barrier.hold(token, require('../../engine/support/publication-withheld-text.js').withPendingOwner([scope], { family: kind, key }), [normalizeGuid(id)], label);
     }
     return { key: label, code: 'view-create-rate-limited', definite: true, message: `${said} Wait before running the build again.` };
   }
@@ -244,7 +244,7 @@ async function acceptRefusal({ store, sdk, kind, key, label, fam, committed, pen
   }
   if (!held) return null;
   const { intentSha256 } = require('../../engine/contract/declared-reconcile.js');
-  const local = await require('./creates-local.js').readLocalCreateState(sdk, kind, held.viewId);
+  const local = await require('../../engine/managed/creates-local.js').readLocalCreateState(sdk, kind, held.viewId);
   const draft = local.state === 'pending' && intentSha256(local.draft) === held.draftSha256;
   const body = draft ? await require('./create-request-body.js').expectedCreateBody(sdk, { kind, collection: fam.collection, idField: fam.idField, load: 'create' }, held.viewId, local.draft) : null;
   if (!body || intentSha256(body) !== held.bodySha256) {
@@ -277,7 +277,7 @@ function keptRefusedDraft(sdk, heldByKey, kind, id) {
   return held ? rereadKept(sdk, held, kind, id) : null;
 }
 async function rereadKept(sdk, held, kind, id) {
-  const local = await require('./creates-local.js').readLocalCreateState(sdk, kind, id);
+  const local = await require('../../engine/managed/creates-local.js').readLocalCreateState(sdk, kind, id);
   if (local.state !== 'pending' || require('../../engine/contract/declared-reconcile.js').intentSha256(local.draft) !== held.draftSha256) {
     throw Object.assign(new Error(`${kind} ${id}: the local draft changed since its rate-limited create was checked, so it was not sent; the local copy was kept as it is`), { code: 'create-local-draft-changed' });
   }

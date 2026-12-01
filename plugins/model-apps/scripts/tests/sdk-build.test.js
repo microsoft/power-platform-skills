@@ -4596,7 +4596,7 @@ async function assertPlacementSettled(spec, sdk, calls) {
   assert.deepStrictEqual(placementWrites(calls.slice(start)), [], 'the second apply issues no layout mutations');
 }
 function assertPlacementFits(form) {
-  const { rowOccupancy } = require('../lib/form-occupancy.js');
+  const { rowOccupancy } = require('../../engine/contract/form-occupancy.js');
   for (const tab of form.tabs) for (const column of tab.columns) for (const section of column.sections) {
     assert.ok(rowOccupancy(section.rows).every((row) => row.used <= section.columns),
       `${section.name} must not overflow: ${JSON.stringify(rowOccupancy(section.rows))}`);
@@ -4661,7 +4661,7 @@ test('after chain: a final adjacency check warns when an unvalidated conflicting
 });
 
 test('after placement: a full two-column row splits without losing flat adjacency on either apply', async () => {
-  const { rowOccupancy } = require('../lib/form-occupancy.js');
+  const { rowOccupancy } = require('../../engine/contract/form-occupancy.js');
   const spec = placementSpec();
   // The unlisted field is deliberately kept by prune:false: [count|name] [code] must become
   // [count|code] [name], not the old overflowing [count|code|name].

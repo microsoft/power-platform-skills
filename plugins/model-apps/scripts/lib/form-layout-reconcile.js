@@ -48,8 +48,8 @@
 // table through managed-feature-contract.js publishManagedScope — the only way this helper publishes —
 // once the table's forms have settled, a no-op included.
 
-const { slotGrid } = require('./form-occupancy.js');
-const { placementOf } = require('./form-subgrid-placement.js');
+const { slotGrid } = require('../../engine/contract/form-occupancy.js');
+const { placementOf } = require('../../engine/contract/form-subgrid-placement.js');
 const {
   fieldCellIntent,
   isNonFieldControl,
@@ -59,7 +59,7 @@ const {
   formEventsRegionIntent,
   sectionGridWidth,
 } = require('../../engine/features/forms/artifact-intent.js');
-const { formColumnsOf } = require('./app-spec.js');
+const { formColumnsOf } = require('../../engine/contract/app-spec.js');
 const {
   TIMELINE_CLASS_ID,
   TIMELINE_CONTROL_ID,
@@ -69,12 +69,13 @@ const {
   timelineProblem,
   timelineRefusal,
   controlIdTaken,
-} = require('./form-timeline.js');
+} = require('../../engine/contract/form-timeline.js');
 const { runManagedFeature, publishManagedScope } = require('./managed-feature-contract.js');
 const { rootCreateAcknowledged, COMPLETION_BASE_BYTES, COMPLETION_MAX_BYTES } = require('./managed-bindings.js');
-const { readSystemFormPublication, readSystemFormRootPresence, systemFormLayerSha256 } = require('../../engine/features/forms/systemform-published.js');
+const { readSystemFormPublication, readSystemFormRootPresence, systemFormLayerSha256 } = require('../../engine/managed/systemform-published.js');
 const { tablesPublishXml } = require('./table-publish.js');
 const { postPublishXml } = require('../../engine/codec/publish-xml.js');
+const { utf8ByteLength } = require('../../engine/support/utf8.js');
 const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
 const { rateLimitedCreate } = require('../../engine/transport/answer-evidence.js'); const { answerBeneath } = require('../../engine/support/push-facts.js');
 const {
@@ -1483,7 +1484,7 @@ function completionBytesOf({ key, formId, children, tabs, declaration, newChildr
     acknowledgedChildCreates: newChildren || [],
   };
   const text = JSON.stringify(completion, null, 2);
-  const bytes = Buffer.byteLength(text, 'utf8') + text.split('\n').length * 2 * COMPLETION_NESTING;
+  const bytes = utf8ByteLength(text) + text.split('\n').length * 2 * COMPLETION_NESTING;
   if (bytes > COMPLETION_MAX_BYTES) {
     throw codeError('managed-binding-store-full', `the form's binding would need about ${bytes} bytes of the managed binding store when it is committed, more than one form may reserve (${COMPLETION_MAX_BYTES}); nothing was sent. Put fewer fields on the form, or split it into more forms`);
   }

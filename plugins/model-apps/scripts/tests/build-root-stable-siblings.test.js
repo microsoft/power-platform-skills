@@ -18,7 +18,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createMakerSdk } = require('../lib/sdk-bundle.js');
 const { runSdkBuild } = require('../lib/sdk-build.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { buildModelApp } = require('../build-model-app.js');
+const { buildModelApp } = require('./helpers/build-host-for-test.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 const { gatedClient } = require('./helpers/gated-fake-client.js');
 
@@ -157,7 +157,7 @@ for (const [name, spec] of Object.entries(FIXTURES)) {
 }
 
 // The engine route (a sealed build root with a managed store): the same fixtures' stable creates take the coordinator's lane
-// (lib/stable-create-lane.js), one whole worker at a time, while each phase's fan-out keeps the default concurrency. Two in flight at
+// (engine/managed/stable-create-lane.js), one whole worker at a time, while each phase's fan-out keeps the default concurrency. Two in flight at
 // once had both stopped at the membership handoff with nothing joined. The engine's parts are loaded here, never by the locks above.
 const engine = () => {
   const { createEngineEntry, openBuildBindingGroups } = require('../lib/sdk-build.js');

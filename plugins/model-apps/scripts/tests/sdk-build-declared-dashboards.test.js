@@ -6,7 +6,7 @@
 // layers (helpers/managed-wire.js), with the CLI's transport shape: the publication barrier with the send observer inside it.
 // The round trip is covered too: the CLI's approval parsing (authorizationKeys), verify's managed-dashboard check through
 // lib/declared-dashboard-io.js, and the managed download that restores a certified dashboard's original declaration.
-// The build path is behind lib/declared-features.js (on in this release); each test sets it explicitly and restores it.
+// The build path is behind engine/contract/declared-features.js (on in this release); each test sets it explicitly and restores it.
 
 const test = require('node:test');
 // First: the managed download's seam must be in place before anything loads the engine's operations (helpers/managed-download.js).
@@ -17,14 +17,14 @@ const { validateAppSpec } = require('../lib/app-spec.js');
 const { openManagedBindings } = require('../lib/managed-bindings.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
-const { DECLARED_FEATURES } = require('../lib/declared-features.js');
+const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
-const { buildModelApp, authorizationKeys } = require('../build-model-app.js');
+const { buildModelApp, authorizationKeys } = require('./helpers/build-host-for-test.js');
 const { readerFor, isolatedReaderFor } = require('../verify-model-app.js');
 const { verifySpec } = require('../lib/verify-spec.js');
-const { readSystemFormRootPresence } = require('../../engine/features/forms/systemform-published.js');
+const { readSystemFormRootPresence } = require('../../engine/managed/systemform-published.js');
 const { readVerifyManifest } = require('../lib/declared-form-io.js');
 const { storeFileName } = require('../lib/managed-bindings.js');
 const { environmentFingerprint } = require('../lib/page-ownership-records.js');

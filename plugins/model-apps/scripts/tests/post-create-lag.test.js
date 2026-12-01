@@ -20,7 +20,7 @@ const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
 const { makeRunner, provisionDataModel, provisionSolution, BuildHalt } = require('../lib/entity-provision.js');
 const { serviceCodeOf, retryPolicyFor } = require('../lib/retry-policy.js');
-const { isTransientHalt, buildModelApp } = require('../build-model-app.js');
+const { isTransientHalt, buildModelApp } = require('./helpers/build-host-for-test.js');
 const { appFolder, command, settle } = require('./helpers/build-command-harness.js');
 
 const SOLUTION = 'ContosoLag';

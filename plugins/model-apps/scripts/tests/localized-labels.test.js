@@ -340,7 +340,7 @@ test('a surface named in EITHER language resolves', () => {
   // `surfaces[]` is the machine-readable claim that a job is satisfied by these screens. On a
   // bilingual spec, naming the Spanish label is as legitimate as naming the English one — matching
   // only the resolved language would report a real surface as unresolved.
-  const { resolveSurfaces } = require('../lib/surface-resolver.js');
+  const { resolveSurfaces } = require('../../engine/contract/surface-resolver.js');
   const mk = (surface) => {
     const s = base();
     s.entities[0].displayName = ES;
@@ -956,7 +956,7 @@ test('an INCONCLUSIVE existence probe HALTS a localized table rather than fallin
   // The halt must name a REAL phase. `stages.js` is the single source of truth for the 16 phase
   // names, and a halt tagged with one that is not in it makes the error report and the logs
   // disagree with every other halt in the file — which both use `data-model`.
-  const { PHASES } = require('../lib/stages.js');
+  const { PHASES } = require('../../engine/support/stages.js');
   let halted;
   await provisionDataModel(args({ 1033: 'Table', 3082: 'Tabla' })).catch((e) => { halted = e; });
   assert.ok(PHASES.includes(halted.phase), `phase '${halted.phase}' is not one of ${JSON.stringify(PHASES)}`);

@@ -1,0 +1,1243 @@
+{
+ "bodyCreates": {
+  "family": [
+   {
+    "threw": {
+     "name": "Error",
+     "message": "the protected operation's push was not known done (undefined)",
+     "code": "create-outcome-unknown",
+     "settled": "undefined",
+     "keys": [
+      "code",
+      "settled"
+     ],
+     "symbols": []
+    }
+   },
+   {
+    "threw": {
+     "name": "Error",
+     "message": "the protected operation's push was not known done (undefined)",
+     "code": "create-outcome-unknown",
+     "settled": "undefined",
+     "keys": [
+      "code",
+      "settled"
+     ],
+     "symbols": []
+    }
+   },
+   {
+    "threw": {
+     "name": "Error",
+     "message": "the protected operation's push was not known done (undefined)",
+     "code": "create-outcome-unknown",
+     "settled": "undefined",
+     "keys": [
+      "code",
+      "settled"
+     ],
+     "symbols": []
+    }
+   },
+   {
+    "threw": {
+     "name": "Error",
+     "message": "the protected operation's push was not known done (undefined)",
+     "code": "create-outcome-unknown",
+     "settled": "undefined",
+     "keys": [
+      "code",
+      "settled"
+     ],
+     "symbols": []
+    }
+   },
+   {
+    "threw": {
+     "name": "Error",
+     "message": "the protected operation's push was not known done (undefined)",
+     "code": "create-outcome-unknown",
+     "settled": "undefined",
+     "keys": [
+      "code",
+      "settled"
+     ],
+     "symbols": []
+    }
+   },
+   {
+    "threw": {
+     "name": "Error",
+     "message": "the protected operation's push was not known done (done)",
+     "code": "create-outcome-unknown",
+     "settled": "done",
+     "keys": [
+      "code",
+      "settled"
+     ],
+     "symbols": []
+    }
+   },
+   {
+    "threw": {
+     "name": "Error",
+     "message": "the protected operation's push was not known done (done)",
+     "code": "create-outcome-unknown",
+     "settled": "done",
+     "keys": [
+      "code",
+      "settled"
+     ],
+     "symbols": []
+    }
+   },
+   {
+    "threw": {
+     "name": "Error",
+     "message": "the protected operation's push was not known done (done)",
+     "code": "create-outcome-unknown",
+     "settled": "done",
+     "keys": [
+      "code",
+      "settled"
+     ],
+     "symbols": []
+    }
+   },
+   {
+    "same": true,
+    "value": {
+     "outcome": "created",
+     "id": "a",
+     "childIds": {
+      "k": "c"
+     }
+    }
+   },
+   {
+    "threw": {
+     "name": "Error",
+     "message": "the protected operation's push was not known done (nothing)",
+     "code": "create-outcome-unknown",
+     "settled": "nothing",
+     "keys": [
+      "code",
+      "settled"
+     ],
+     "symbols": []
+    }
+   },
+   {
+    "threw": {
+     "name": "Error",
+     "message": "the protected operation's push was not known done (unknown)",
+     "code": "create-outcome-unknown",
+     "settled": "unknown",
+     "keys": [
+      "code",
+      "settled"
+     ],
+     "symbols": []
+    }
+   },
+   {
+    "threw": {
+     "name": "Error",
+     "message": "the protected operation's push was not known done (DONE)",
+     "code": "create-outcome-unknown",
+     "settled": "DONE",
+     "keys": [
+      "code",
+      "settled"
+     ],
+     "symbols": []
+    }
+   },
+   {
+    "threw": {
+     "name": "Error",
+     "message": "the protected operation's push was not known done (undefined)",
+     "code": "create-outcome-unknown",
+     "settled": "undefined",
+     "keys": [
+      "code",
+      "settled"
+     ],
+     "symbols": []
+    }
+   }
+  ],
+  "unboundBefore": null,
+  "bind": {},
+  "adapter": {
+   "frozen": true,
+   "keys": [
+    "run"
+   ],
+   "same": true
+  },
+  "created": {
+   "value": {
+    "outcome": "created",
+    "id": "row"
+   }
+  },
+  "unknown": {
+   "threw": {
+    "name": "Error",
+    "message": "the protected operation's push was not known done (unknown)",
+    "code": "create-outcome-unknown",
+    "settled": "unknown",
+    "keys": [
+     "code",
+     "settled"
+    ],
+    "symbols": []
+   }
+  },
+  "nullResult": {
+   "threw": {
+    "name": "Error",
+    "message": "the protected operation's push was not known done (done)",
+    "code": "create-outcome-unknown",
+    "settled": "done",
+    "keys": [
+     "code",
+     "settled"
+    ],
+    "symbols": []
+   }
+  },
+  "log": [
+   {
+    "self": true,
+    "args": 2,
+    "desc": {
+     "kind": "customapi",
+     "key": "k1"
+    },
+    "work": "function",
+    "tries": [
+     {
+      "label": "no grant",
+      "answer": {
+       "threw": {
+        "name": "Error",
+        "message": "a protected create was handed no grant or no writer: refused before its work ran",
+        "code": "continuation-refused",
+        "settled": "(none)",
+        "keys": [
+         "code"
+        ],
+        "symbols": [
+         {
+          "key": "Symbol(power-platform-skills.gate-refusal)",
+          "forKey": "power-platform-skills.gate-refusal",
+          "enumerable": false,
+          "writable": false,
+          "value": {
+           "sentBefore": 0
+          },
+          "frozen": true
+         }
+        ]
+       }
+      }
+     },
+     {
+      "label": "string grant",
+      "answer": {
+       "threw": {
+        "name": "Error",
+        "message": "a protected create was handed no grant or no writer: refused before its work ran",
+        "code": "continuation-refused",
+        "settled": "(none)",
+        "keys": [
+         "code"
+        ],
+        "symbols": [
+         {
+          "key": "Symbol(power-platform-skills.gate-refusal)",
+          "forKey": "power-platform-skills.gate-refusal",
+          "enumerable": false,
+          "writable": false,
+          "value": {
+           "sentBefore": 0
+          },
+          "frozen": true
+         }
+        ]
+       }
+      }
+     },
+     {
+      "label": "no writer",
+      "answer": {
+       "threw": {
+        "name": "Error",
+        "message": "a protected create was handed no grant or no writer: refused before its work ran",
+        "code": "continuation-refused",
+        "settled": "(none)",
+        "keys": [
+         "code"
+        ],
+        "symbols": [
+         {
+          "key": "Symbol(power-platform-skills.gate-refusal)",
+          "forKey": "power-platform-skills.gate-refusal",
+          "enumerable": false,
+          "writable": false,
+          "value": {
+           "sentBefore": 0
+          },
+          "frozen": true
+         }
+        ]
+       }
+      }
+     },
+     {
+      "label": "push not callable",
+      "answer": {
+       "threw": {
+        "name": "Error",
+        "message": "a protected create was handed no grant or no writer: refused before its work ran",
+        "code": "continuation-refused",
+        "settled": "(none)",
+        "keys": [
+         "code"
+        ],
+        "symbols": [
+         {
+          "key": "Symbol(power-platform-skills.gate-refusal)",
+          "forKey": "power-platform-skills.gate-refusal",
+          "enumerable": false,
+          "writable": false,
+          "value": {
+           "sentBefore": 0
+          },
+          "frozen": true
+         }
+        ]
+       }
+      }
+     },
+     {
+      "label": "push getter",
+      "answer": {
+       "threw": {
+        "name": "Error",
+        "message": "a protected create was handed no grant or no writer: refused before its work ran",
+        "code": "continuation-refused",
+        "settled": "(none)",
+        "keys": [
+         "code"
+        ],
+        "symbols": [
+         {
+          "key": "Symbol(power-platform-skills.gate-refusal)",
+          "forKey": "power-platform-skills.gate-refusal",
+          "enumerable": false,
+          "writable": false,
+          "value": {
+           "sentBefore": 0
+          },
+          "frozen": true
+         }
+        ]
+       }
+      }
+     },
+     {
+      "label": "inherited push",
+      "answer": {
+       "threw": {
+        "name": "Error",
+        "message": "a protected create was handed no grant or no writer: refused before its work ran",
+        "code": "continuation-refused",
+        "settled": "(none)",
+        "keys": [
+         "code"
+        ],
+        "symbols": [
+         {
+          "key": "Symbol(power-platform-skills.gate-refusal)",
+          "forKey": "power-platform-skills.gate-refusal",
+          "enumerable": false,
+          "writable": false,
+          "value": {
+           "sentBefore": 0
+          },
+          "frozen": true
+         }
+        ]
+       }
+      }
+     },
+     {
+      "label": "ok",
+      "answer": {
+       "value": {
+        "ids": [
+         "i1",
+         "i2"
+        ],
+        "grant": true,
+        "writer": true,
+        "args": 3
+       }
+      }
+     }
+    ]
+   },
+   {
+    "self": true,
+    "args": 2,
+    "desc": {
+     "kind": "customapi",
+     "key": "k2"
+    },
+    "work": "function",
+    "tries": [
+     {
+      "label": "no grant",
+      "answer": {
+       "threw": {
+        "name": "Error",
+        "message": "a protected create was handed no grant or no writer: refused before its work ran",
+        "code": "continuation-refused",
+        "settled": "(none)",
+        "keys": [
+         "code"
+        ],
+        "symbols": [
+         {
+          "key": "Symbol(power-platform-skills.gate-refusal)",
+          "forKey": "power-platform-skills.gate-refusal",
+          "enumerable": false,
+          "writable": false,
+          "value": {
+           "sentBefore": 0
+          },
+          "frozen": true
+         }
+        ]
+       }
+      }
+     },
+     {
+      "label": "string grant",
+      "answer": {
+       "threw": {
+        "name": "Error",
+        "message": "a protected create was handed no grant or no writer: refused before its work ran",
+        "code": "continuation-refused",
+        "settled": "(none)",
+        "keys": [
+         "code"
+        ],
+        "symbols": [
+         {
+          "key": "Symbol(power-platform-skills.gate-refusal)",
+          "forKey": "power-platform-skills.gate-refusal",
+          "enumerable": false,
+          "writable": false,
+          "value": {
+           "sentBefore": 0
+          },
+          "frozen": true
+         }
+        ]
+       }
+      }
+     },
+     {
+      "label": "no writer",
+      "answer": {
+       "threw": {
+        "name": "Error",
+        "message": "a protected create was handed no grant or no writer: refused before its work ran",
+        "code": "continuation-refused",
+        "settled": "(none)",
+        "keys": [
+         "code"
+        ],
+        "symbols": [
+         {
+          "key": "Symbol(power-platform-skills.gate-refusal)",
+          "forKey": "power-platform-skills.gate-refusal",
+          "enumerable": false,
+          "writable": false,
+          "value": {
+           "sentBefore": 0
+          },
+          "frozen": true
+         }
+        ]
+       }
+      }
+     },
+     {
+      "label": "push not callable",
+      "answer": {
+       "threw": {
+        "name": "Error",
+        "message": "a protected create was handed no grant or no writer: refused before its work ran",
+        "code": "continuation-refused",
+        "settled": "(none)",
+        "keys": [
+         "code"
+        ],
+        "symbols": [
+         {
+          "key": "Symbol(power-platform-skills.gate-refusal)",
+          "forKey": "power-platform-skills.gate-refusal",
+          "enumerable": false,
+          "writable": false,
+          "value": {
+           "sentBefore": 0
+          },
+          "frozen": true
+         }
+        ]
+       }
+      }
+     },
+     {
+      "label": "push getter",
+      "answer": {
+       "threw": {
+        "name": "Error",
+        "message": "a protected create was handed no grant or no writer: refused before its work ran",
+        "code": "continuation-refused",
+        "settled": "(none)",
+        "keys": [
+         "code"
+        ],
+        "symbols": [
+         {
+          "key": "Symbol(power-platform-skills.gate-refusal)",
+          "forKey": "power-platform-skills.gate-refusal",
+          "enumerable": false,
+          "writable": false,
+          "value": {
+           "sentBefore": 0
+          },
+          "frozen": true
+         }
+        ]
+       }
+      }
+     },
+     {
+      "label": "inherited push",
+      "answer": {
+       "threw": {
+        "name": "Error",
+        "message": "a protected create was handed no grant or no writer: refused before its work ran",
+        "code": "continuation-refused",
+        "settled": "(none)",
+        "keys": [
+         "code"
+        ],
+        "symbols": [
+         {
+          "key": "Symbol(power-platform-skills.gate-refusal)",
+          "forKey": "power-platform-skills.gate-refusal",
+          "enumerable": false,
+          "writable": false,
+          "value": {
+           "sentBefore": 0
+          },
+          "frozen": true
+         }
+        ]
+       }
+      }
+     },
+     {
+      "label": "ok",
+      "answer": {
+       "value": {
+        "ids": [
+         "i1",
+         "i2"
+        ],
+        "grant": true,
+        "writer": true,
+        "args": 3
+       }
+      }
+     }
+    ]
+   },
+   {
+    "self": true,
+    "args": 2,
+    "desc": {
+     "kind": "customapi",
+     "key": "k3"
+    },
+    "work": "function",
+    "tries": [
+     {
+      "label": "no grant",
+      "answer": {
+       "threw": {
+        "name": "Error",
+        "message": "a protected create was handed no grant or no writer: refused before its work ran",
+        "code": "continuation-refused",
+        "settled": "(none)",
+        "keys": [
+         "code"
+        ],
+        "symbols": [
+         {
+          "key": "Symbol(power-platform-skills.gate-refusal)",
+          "forKey": "power-platform-skills.gate-refusal",
+          "enumerable": false,
+          "writable": false,
+          "value": {
+           "sentBefore": 0
+          },
+          "frozen": true
+         }
+        ]
+       }
+      }
+     },
+     {
+      "label": "string grant",
+      "answer": {
+       "threw": {
+        "name": "Error",
+        "message": "a protected create was handed no grant or no writer: refused before its work ran",
+        "code": "continuation-refused",
+        "settled": "(none)",
+        "keys": [
+         "code"
+        ],
+        "symbols": [
+         {
+          "key": "Symbol(power-platform-skills.gate-refusal)",
+          "forKey": "power-platform-skills.gate-refusal",
+          "enumerable": false,
+          "writable": false,
+          "value": {
+           "sentBefore": 0
+          },
+          "frozen": true
+         }
+        ]
+       }
+      }
+     },
+     {
+      "label": "no writer",
+      "answer": {
+       "threw": {
+        "name": "Error",
+        "message": "a protected create was handed no grant or no writer: refused before its work ran",
+        "code": "continuation-refused",
+        "settled": "(none)",
+        "keys": [
+         "code"
+        ],
+        "symbols": [
+         {
+          "key": "Symbol(power-platform-skills.gate-refusal)",
+          "forKey": "power-platform-skills.gate-refusal",
+          "enumerable": false,
+          "writable": false,
+          "value": {
+           "sentBefore": 0
+          },
+          "frozen": true
+         }
+        ]
+       }
+      }
+     },
+     {
+      "label": "push not callable",
+      "answer": {
+       "threw": {
+        "name": "Error",
+        "message": "a protected create was handed no grant or no writer: refused before its work ran",
+        "code": "continuation-refused",
+        "settled": "(none)",
+        "keys": [
+         "code"
+        ],
+        "symbols": [
+         {
+          "key": "Symbol(power-platform-skills.gate-refusal)",
+          "forKey": "power-platform-skills.gate-refusal",
+          "enumerable": false,
+          "writable": false,
+          "value": {
+           "sentBefore": 0
+          },
+          "frozen": true
+         }
+        ]
+       }
+      }
+     },
+     {
+      "label": "push getter",
+      "answer": {
+       "threw": {
+        "name": "Error",
+        "message": "a protected create was handed no grant or no writer: refused before its work ran",
+        "code": "continuation-refused",
+        "settled": "(none)",
+        "keys": [
+         "code"
+        ],
+        "symbols": [
+         {
+          "key": "Symbol(power-platform-skills.gate-refusal)",
+          "forKey": "power-platform-skills.gate-refusal",
+          "enumerable": false,
+          "writable": false,
+          "value": {
+           "sentBefore": 0
+          },
+          "frozen": true
+         }
+        ]
+       }
+      }
+     },
+     {
+      "label": "inherited push",
+      "answer": {
+       "threw": {
+        "name": "Error",
+        "message": "a protected create was handed no grant or no writer: refused before its work ran",
+        "code": "continuation-refused",
+        "settled": "(none)",
+        "keys": [
+         "code"
+        ],
+        "symbols": [
+         {
+          "key": "Symbol(power-platform-skills.gate-refusal)",
+          "forKey": "power-platform-skills.gate-refusal",
+          "enumerable": false,
+          "writable": false,
+          "value": {
+           "sentBefore": 0
+          },
+          "frozen": true
+         }
+        ]
+       }
+      }
+     },
+     {
+      "label": "ok",
+      "answer": {
+       "value": {
+        "ids": [
+         "i1",
+         "i2"
+        ],
+        "grant": true,
+        "writer": true,
+        "args": 3
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "rebind": {
+   "threw": {
+    "name": "TypeError",
+    "message": "a configuration context's protected creation adapter is bound once",
+    "code": "(none)",
+    "settled": "(none)",
+    "keys": [],
+    "symbols": []
+   }
+  },
+  "unentranced": [
+   {
+    "label": "undefined",
+    "bound": {},
+    "frozen": true,
+    "answer": {
+     "threw": {
+      "name": "Error",
+      "message": "a protected create was refused unsent: the build body was handed no creation entrance",
+      "code": "continuation-refused",
+      "settled": "(none)",
+      "keys": [
+       "code"
+      ],
+      "symbols": [
+       {
+        "key": "Symbol(power-platform-skills.gate-refusal)",
+        "forKey": "power-platform-skills.gate-refusal",
+        "enumerable": false,
+        "writable": false,
+        "value": {
+         "sentBefore": 0
+        },
+        "frozen": true
+       }
+      ]
+     }
+    }
+   },
+   {
+    "label": "null",
+    "bound": {},
+    "frozen": true,
+    "answer": {
+     "threw": {
+      "name": "Error",
+      "message": "a protected create was refused unsent: the build body was handed no creation entrance",
+      "code": "continuation-refused",
+      "settled": "(none)",
+      "keys": [
+       "code"
+      ],
+      "symbols": [
+       {
+        "key": "Symbol(power-platform-skills.gate-refusal)",
+        "forKey": "power-platform-skills.gate-refusal",
+        "enumerable": false,
+        "writable": false,
+        "value": {
+         "sentBefore": 0
+        },
+        "frozen": true
+       }
+      ]
+     }
+    }
+   },
+   {
+    "label": "no run",
+    "bound": {},
+    "frozen": true,
+    "answer": {
+     "threw": {
+      "name": "Error",
+      "message": "a protected create was refused unsent: the build body was handed no creation entrance",
+      "code": "continuation-refused",
+      "settled": "(none)",
+      "keys": [
+       "code"
+      ],
+      "symbols": [
+       {
+        "key": "Symbol(power-platform-skills.gate-refusal)",
+        "forKey": "power-platform-skills.gate-refusal",
+        "enumerable": false,
+        "writable": false,
+        "value": {
+         "sentBefore": 0
+        },
+        "frozen": true
+       }
+      ]
+     }
+    }
+   },
+   {
+    "label": "run not callable",
+    "bound": {},
+    "frozen": true,
+    "answer": {
+     "threw": {
+      "name": "Error",
+      "message": "a protected create was refused unsent: the build body was handed no creation entrance",
+      "code": "continuation-refused",
+      "settled": "(none)",
+      "keys": [
+       "code"
+      ],
+      "symbols": [
+       {
+        "key": "Symbol(power-platform-skills.gate-refusal)",
+        "forKey": "power-platform-skills.gate-refusal",
+        "enumerable": false,
+        "writable": false,
+        "value": {
+         "sentBefore": 0
+        },
+        "frozen": true
+       }
+      ]
+     }
+    }
+   },
+   {
+    "label": "run getter",
+    "bound": {},
+    "frozen": true,
+    "answer": {
+     "threw": {
+      "name": "Error",
+      "message": "a protected create was refused unsent: the build body was handed no creation entrance",
+      "code": "continuation-refused",
+      "settled": "(none)",
+      "keys": [
+       "code"
+      ],
+      "symbols": [
+       {
+        "key": "Symbol(power-platform-skills.gate-refusal)",
+        "forKey": "power-platform-skills.gate-refusal",
+        "enumerable": false,
+        "writable": false,
+        "value": {
+         "sentBefore": 0
+        },
+        "frozen": true
+       }
+      ]
+     }
+    }
+   },
+   {
+    "label": "inherited run",
+    "bound": {},
+    "frozen": true,
+    "answer": {
+     "threw": {
+      "name": "Error",
+      "message": "a protected create was refused unsent: the build body was handed no creation entrance",
+      "code": "continuation-refused",
+      "settled": "(none)",
+      "keys": [
+       "code"
+      ],
+      "symbols": [
+       {
+        "key": "Symbol(power-platform-skills.gate-refusal)",
+        "forKey": "power-platform-skills.gate-refusal",
+        "enumerable": false,
+        "writable": false,
+        "value": {
+         "sentBefore": 0
+        },
+        "frozen": true
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "getterRuns": 0,
+  "other": [
+   null,
+   null
+  ]
+ },
+ "bridge": {
+  "refused": [
+   {
+    "label": "no args",
+    "answer": {
+     "threw": {
+      "name": "TypeError",
+      "message": "attachConfigurationCreateBridge: sdk must be an object",
+      "keys": []
+     }
+    }
+   },
+   {
+    "label": "null sdk",
+    "answer": {
+     "threw": {
+      "name": "TypeError",
+      "message": "attachConfigurationCreateBridge: sdk must be an object",
+      "keys": []
+     }
+    }
+   },
+   {
+    "label": "number sdk",
+    "answer": {
+     "threw": {
+      "name": "TypeError",
+      "message": "attachConfigurationCreateBridge: sdk must be an object",
+      "keys": []
+     }
+    }
+   },
+   {
+    "label": "function sdk",
+    "answer": {
+     "threw": {
+      "name": "TypeError",
+      "message": "attachConfigurationCreateBridge: sdk must be an object",
+      "keys": []
+     }
+    }
+   },
+   {
+    "label": "no options",
+    "answer": {
+     "threw": {
+      "name": "TypeError",
+      "message": "attachConfigurationCreateBridge: httpClient.post is required",
+      "keys": []
+     }
+    }
+   },
+   {
+    "label": "no client",
+    "answer": {
+     "threw": {
+      "name": "TypeError",
+      "message": "attachConfigurationCreateBridge: httpClient.post is required",
+      "keys": []
+     }
+    }
+   },
+   {
+    "label": "client without post",
+    "answer": {
+     "threw": {
+      "name": "TypeError",
+      "message": "attachConfigurationCreateBridge: httpClient.post is required",
+      "keys": []
+     }
+    }
+   },
+   {
+    "label": "no apiUrl",
+    "answer": {
+     "threw": {
+      "name": "TypeError",
+      "message": "attachConfigurationCreateBridge: apiUrl is required",
+      "keys": []
+     }
+    }
+   },
+   {
+    "label": "apiUrl string",
+    "answer": {
+     "threw": {
+      "name": "TypeError",
+      "message": "attachConfigurationCreateBridge: apiUrl is required",
+      "keys": []
+     }
+    }
+   }
+  ],
+  "attached": [
+   {
+    "label": "minimal",
+    "attached": {},
+    "bridge": {
+     "frozen": true,
+     "keys": [
+      "httpClient",
+      "apiUrl",
+      "workspaceDir",
+      "reader",
+      "environmentUrl",
+      "authoringLanguageCode",
+      "sleep"
+     ],
+     "httpClient": true,
+     "apiUrl": true,
+     "url": "https://contoso.example/api/data/v9.2/customapis",
+     "workspaceDir": null,
+     "reader": null,
+     "environmentUrl": null,
+     "authoringLanguageCode": null,
+     "sleep": null
+    },
+    "sdkKeys": []
+   },
+   {
+    "label": "full",
+    "attached": {},
+    "bridge": {
+     "frozen": true,
+     "keys": [
+      "httpClient",
+      "apiUrl",
+      "workspaceDir",
+      "reader",
+      "environmentUrl",
+      "authoringLanguageCode",
+      "sleep"
+     ],
+     "httpClient": true,
+     "apiUrl": true,
+     "url": "https://contoso.example/api/data/v9.2/customapis",
+     "workspaceDir": "C:\\work\\app",
+     "reader": true,
+     "environmentUrl": "https://contoso.crm.dynamics.com",
+     "authoringLanguageCode": 1033,
+     "sleep": true
+    },
+    "sdkKeys": []
+   },
+   {
+    "label": "blank strings",
+    "attached": {},
+    "bridge": {
+     "frozen": true,
+     "keys": [
+      "httpClient",
+      "apiUrl",
+      "workspaceDir",
+      "reader",
+      "environmentUrl",
+      "authoringLanguageCode",
+      "sleep"
+     ],
+     "httpClient": true,
+     "apiUrl": true,
+     "url": "https://contoso.example/api/data/v9.2/customapis",
+     "workspaceDir": null,
+     "reader": null,
+     "environmentUrl": null,
+     "authoringLanguageCode": null,
+     "sleep": null
+    },
+    "sdkKeys": []
+   },
+   {
+    "label": "wrong types",
+    "attached": {},
+    "bridge": {
+     "frozen": true,
+     "keys": [
+      "httpClient",
+      "apiUrl",
+      "workspaceDir",
+      "reader",
+      "environmentUrl",
+      "authoringLanguageCode",
+      "sleep"
+     ],
+     "httpClient": true,
+     "apiUrl": true,
+     "url": "https://contoso.example/api/data/v9.2/customapis",
+     "workspaceDir": null,
+     "reader": null,
+     "environmentUrl": null,
+     "authoringLanguageCode": null,
+     "sleep": null
+    },
+    "sdkKeys": []
+   },
+   {
+    "label": "unsafe language",
+    "attached": {},
+    "bridge": {
+     "frozen": true,
+     "keys": [
+      "httpClient",
+      "apiUrl",
+      "workspaceDir",
+      "reader",
+      "environmentUrl",
+      "authoringLanguageCode",
+      "sleep"
+     ],
+     "httpClient": true,
+     "apiUrl": true,
+     "url": "https://contoso.example/api/data/v9.2/customapis",
+     "workspaceDir": null,
+     "reader": null,
+     "environmentUrl": null,
+     "authoringLanguageCode": null,
+     "sleep": null
+    },
+    "sdkKeys": []
+   },
+   {
+    "label": "huge language",
+    "attached": {},
+    "bridge": {
+     "frozen": true,
+     "keys": [
+      "httpClient",
+      "apiUrl",
+      "workspaceDir",
+      "reader",
+      "environmentUrl",
+      "authoringLanguageCode",
+      "sleep"
+     ],
+     "httpClient": true,
+     "apiUrl": true,
+     "url": "https://contoso.example/api/data/v9.2/customapis",
+     "workspaceDir": null,
+     "reader": null,
+     "environmentUrl": null,
+     "authoringLanguageCode": null,
+     "sleep": null
+    },
+    "sdkKeys": []
+   },
+   {
+    "label": "negative language",
+    "attached": {},
+    "bridge": {
+     "frozen": true,
+     "keys": [
+      "httpClient",
+      "apiUrl",
+      "workspaceDir",
+      "reader",
+      "environmentUrl",
+      "authoringLanguageCode",
+      "sleep"
+     ],
+     "httpClient": true,
+     "apiUrl": true,
+     "url": "https://contoso.example/api/data/v9.2/customapis",
+     "workspaceDir": null,
+     "reader": null,
+     "environmentUrl": null,
+     "authoringLanguageCode": -1,
+     "sleep": null
+    },
+    "sdkKeys": []
+   }
+  ],
+  "replaced": {
+   "frozen": true,
+   "keys": [
+    "httpClient",
+    "apiUrl",
+    "workspaceDir",
+    "reader",
+    "environmentUrl",
+    "authoringLanguageCode",
+    "sleep"
+   ],
+   "httpClient": true,
+   "apiUrl": true,
+   "url": "https://contoso.example/api/data/v9.2/customapis",
+   "workspaceDir": "second",
+   "reader": null,
+   "environmentUrl": null,
+   "authoringLanguageCode": null,
+   "sleep": null
+  },
+  "same": true,
+  "unattached": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ }
+}

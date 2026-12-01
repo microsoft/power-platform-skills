@@ -5,18 +5,18 @@
 const { BUSINESS_RULE_VALUELESS_OPERATORS } = require('../../../engine/contract/app-spec.js');
 const { requireSuccessfulPush, errorCodeChain } = require('../entity-provision.js');
 const { mayHaveWritten } = require('../../../engine/support/push-facts.js');
-const { ensureSolutionComponent } = require('../../../engine/features/solution/membership.js');
+const { ensureSolutionComponent } = require('../../../engine/managed/membership.js');
 const { refusal } = require('../retry-policy.js');
 const { HTTP_SEND_HISTORY } = require('../sdk-http-client.js');
 // Declared forms (forms[].reconcile "declared", lib/form-layout-reconcile.js) are dispatched only while their enable flag is on
-// (lib/declared-features.js). With it off, no form is declared here — validation refuses `reconcile` on a form — so every form
+// (engine/contract/declared-features.js). With it off, no form is declared here — validation refuses `reconcile` on a form — so every form
 // takes the build's own path and every spec sends the requests it always sent.
 const { declaredFeatureOn } = require('../../../engine/contract/declared-features.js');
 const { boundRunner } = require('../dashboard-recovery-workspace.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
-const { businessRuleFilter } = require('../business-rule-filter.js');
+const { businessRuleFilter } = require('../../../engine/features/process-flows/business-rule-filter.js');
 const { BuildHalt, isDeclaredRuleOn, storeIncarnations } = require('./common.js');
 
 // The ONLY supported way to author a business rule: the bound member the modern business-rule

@@ -5,7 +5,7 @@
 const { entityTablesOfSiteMap } = require('../genpage-sdk.js');
 const { tableRefs, publishAppComponents, declaredAppPins } = require('../app-components.js');
 const { reconcileUnconfirmedPin } = require('../app-pin-recovery.js');
-const { createAppPublication } = require('../app-publication-policy.js');
+const { createAppPublication } = require('../../../engine/features/app/app-publication-policy.js');
 const {
   appWriteTables,
   appPushTables,
@@ -14,7 +14,7 @@ const {
   describePreAppRefusal,
   describeUnreadAppComponents,
 } = require('../table-publish.js');
-const { createSolutionMembership, ensureSolutionComponent } = require('../../../engine/features/solution/membership.js');
+const { createSolutionMembership, ensureSolutionComponent } = require('../../../engine/managed/membership.js');
 const { RETRY } = require('../retry-policy.js');
 const { describeWithheldApp } = require('../publication-barrier.js');
 const { serviceAnswerText } = require('../command-state-contract.js');

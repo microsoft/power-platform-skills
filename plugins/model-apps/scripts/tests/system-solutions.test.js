@@ -4,7 +4,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
-const { RESTRICTED_SOLUTION_UNIQUENAMES, isRestrictedSolution } = require(path.join(__dirname, '..', '..', 'engine', 'features', 'solution', 'system-solutions.js'));
+const { RESTRICTED_SOLUTION_UNIQUENAMES, isRestrictedSolution } = require(path.join(__dirname, '..', '..', 'engine', 'managed', 'system-solutions.js'));
 
 test('RESTRICTED_SOLUTION_UNIQUENAMES holds the built-in system solutions (lower-cased)', () => {
   assert.ok(RESTRICTED_SOLUTION_UNIQUENAMES.has('default'));

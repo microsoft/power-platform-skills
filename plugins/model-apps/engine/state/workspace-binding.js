@@ -405,7 +405,7 @@ async function probeWorkspaceBindingNote(createMakerSdk, storage, { env, workspa
 
 // The halt an --apply meets when its SDK opens the app folder's workspace (workspaceBindingError), asked of the folder before then: null
 // when the folder is fine for this run, holds no workspace yet, or cannot be asked. Asked only by a build that stops before it opens the
-// folder — at the base-language read, which the SDK is made with (lib/language-code.js refusedFirst) — so that a folder of another
+// folder — at the base-language read, which the SDK is made with (engine/features/tables/language-code.js refusedFirst) — so that a folder of another
 // environment is still the stop it reports. Over the read-only view of the folder and an HTTP client that refuses every request, so
 // asking writes nothing and sends nothing. The two makers are lib/maker-sdk.js's.
 async function probeWorkspaceBindingError({ createMakerSdk, createNodeWorkspaceStorage }, { env, workspaceDir }) {

@@ -427,7 +427,7 @@ const REACH = [
   { id: 'dashboard.settle.receipted-create', scenario: 'build/dashboard-declared-published', witness: { wire: true }, send: /^POST \/systemforms\?/, outcome: 201 },
   { id: 'dashboard.settle.unsent-copy-refused', producer: 'scripts/lib/dashboard-reconcile.js:1021', code: /throw stop\('create-completion-required'/, scenario: 'build/dashboard-declared-unacknowledged-rerun', witness: { halt: 'create-completion-required', scope: { at: 'scripts/lib/dashboard-reconcile.js#settleDeclaredDashboard' } }, absent: [/^POST \/systemforms/, /^PATCH \/systemforms/] },
   { id: 'publish.managed-scope.table', producer: 'scripts/lib/managed-scope-publisher.js:116', code: /publishTablesXml\(client, \[table\]/, scenario: 'build/form-declared-published', witness: { scope: { at: 'scripts/lib/managed-scope-publisher.js#createManagedTablePublisher.flush' } }, send: /^POST \/PublishXml$/, count: 2, outcome: 204, body: /<entities><entity>contoso_project<\/entity><\/entities>/ },
-  { id: 'form.declared.layout-edit', producer: 'scripts/lib/form-layout-reconcile.js:1926', code: /return pushChecked\(sdk, ARTIFACT, formId\)/, scenario: 'build/form-declared-edited', witness: { scope: { at: 'sdk.pushArtifact', by: ['scripts/lib/form-layout-reconcile.js#sendUpdate', 'scripts/lib/form-layout-reconcile.js#reconcileDeclaredForm'] } }, send: /^PATCH \/systemforms\([0-9a-f-]{36}\)\?/, outcome: 200, ifMatch: true, body: /datafieldname=\\"contoso_note\\"/, absent: [/^POST \/systemforms/] },
+  { id: 'form.declared.layout-edit', producer: 'scripts/lib/form-layout-reconcile.js:1927', code: /return pushChecked\(sdk, ARTIFACT, formId\)/, scenario: 'build/form-declared-edited', witness: { scope: { at: 'sdk.pushArtifact', by: ['scripts/lib/form-layout-reconcile.js#sendUpdate', 'scripts/lib/form-layout-reconcile.js#reconcileDeclaredForm'] } }, send: /^PATCH \/systemforms\([0-9a-f-]{36}\)\?/, outcome: 200, ifMatch: true, body: /datafieldname=\\"contoso_note\\"/, absent: [/^POST \/systemforms/] },
   { id: 'configuration.data-stage.definition-create', scenario: 'data/stage-protected-configuration', witness: { wire: true }, send: /^POST \/environmentvariabledefinitions\?/, outcome: 201 },
   { id: 'configuration.data-stage.value-create', scenario: 'data/stage-protected-configuration', witness: { wire: true }, send: /^POST \/environmentvariablevalues\?/, outcome: 201, body: /"value":"https:\/\/value\.contoso\.example"/, absent: DATA_STAGE_ABSENT },
   { id: 'page.backend.create', producer: 'scripts/lib/genpage-sdk.js:1057', code: /^    async create\(args = \{\}\) \{$/, scenario: 'build/page-new', witness: { scope: { at: 'scripts/lib/genpage-sdk.js#makeGenpageSdk.create', by: ['scripts/lib/build-writer/pages-create.js#createPage', 'scripts/lib/build-writer/pages.js#pagesPhase'] } }, send: /^POST \/\$batch$/, outcome: 200, body: /^POST https:\/\/contoso\.crm\.dynamics\.com\/api\/data\/v9\.0\/uxagentprojects /m },
@@ -443,7 +443,7 @@ const REACH = [
   // Producers whose one trace is their own words. The whole-build retry prints and waits, then runs every phase again and
   // re-sends the read that failed; an unproved workflow effect whose declaration is gone stops the build with nothing read or
   // written for the rule, and a legacy (unreconciled) rule over that effect is skipped by the phase before any request.
-  { id: 'build.attempt.transient-retry', producer: 'scripts/build-model-app.js:1012', code: /retrying \(attempt \$\{retriesUsed\}\/\$\{maxRetries\}\)/, scenario: 'build/whole-build-retry', witness: { printed: { words: ' — retrying (attempt ', text: /^\n⟳ transient error in views — retrying \(attempt 1\/3\) after \d+ms/, cause: VIEW_LOOKUP, causeOutcome: 503 } }, send: VIEW_LOOKUP, outcome: 200 },
+  { id: 'build.attempt.transient-retry', producer: 'scripts/build-model-app.js:1002', code: /retrying \(attempt \$\{retriesUsed\}\/\$\{maxRetries\}\)/, scenario: 'build/whole-build-retry', witness: { printed: { words: ' — retrying (attempt ', text: /^\n⟳ transient error in views — retrying \(attempt 1\/3\) after \d+ms/, cause: VIEW_LOOKUP, causeOutcome: 503 } }, send: VIEW_LOOKUP, outcome: 200 },
   { id: 'workflow.undeclared.pending-stop', producer: 'scripts/lib/build-writer/run-artifacts.js:404', code: /is still waiting to be proved, and the spec no longer declares it/, scenario: 'build/workflow-rule-undeclared-pending', witness: { printed: { words: 'is still waiting to be proved, and the spec no longer declares it, so this run did not finish it', text: /declared business rule "contoso_project\/Hide notes when closed"/ } }, absent: [/^\w+ \/workflows/] },
   { id: 'workflow.legacy.fenced-skip', producer: 'scripts/lib/build-writer/business-rules.js:408', code: /runner\.skip\('business-rules'/, scenario: 'build/workflow-rule-legacy-fenced', witness: { printed: { words: '(not read, created or changed: declared rule "', text: /business rule "Hide notes when closed" on contoso_project \(not read, created or changed: declared rule "contoso_project\/Hide notes when closed"/ } }, absent: [/^\w+ \/workflows/] },
 ];
@@ -498,7 +498,7 @@ test('a reach marker that names the wrong producer or witness fails', { skip }, 
   // caused by the view read's last 503 (not a write's), the undeclared stop is not the legacy phase's skip, and the legacy skip
   // is the rule's, not the flow's.
   const retry = marker('build.attempt.transient-retry');
-  assert.throws(() => proveMarker({ ...retry, producer: 'scripts/build-model-app.js:1011', code: /./ }), /does not print/);
+  assert.throws(() => proveMarker({ ...retry, producer: 'scripts/build-model-app.js:1001', code: /./ }), /does not print/);
   assert.throws(() => proveMarker({ ...retry, witness: { printed: { ...retry.witness.printed, cause: /^POST \/savedqueries/ } } }), /last answer before it is not of/);
   assert.throws(() => proveMarker({ ...retry, witness: { printed: { ...retry.witness.printed, causeOutcome: 500 } } }), /answered 503, not 500/);
   assert.throws(() => proveMarker({ ...retry, scenario: 'build/cold-representative' }), /0 stderr writes hold/);
@@ -1072,4 +1072,50 @@ test('recording twice gives the committed bytes', { skip }, (t) => {
       }
     }
   }
+});
+
+// The recorder runs the build command line only on the product's own selection: no recording, new or committed, is given a build route
+// of its own. buildRoutePreloads refuses any other route for the build entry and any route at all for another entry, and sourceOf refuses
+// to record from a scenario module that does not name the product route, before anything runs — without it the header would carry no
+// source.route, buildRouteOf would answer undefined, and the recording could not be replayed.
+test('the recorder hands every committed recording the product\'s own route and refuses any other', { skip }, () => {
+  const { buildRoutePreloads } = require('./helpers/route-oracle-recorder.js');
+  const { buildRouteOf } = require('./record-route-oracle.js');
+  const BUILD = 'scripts/build-model-app.js';
+  const root = require('./helpers/recordings-dir.js').recordingsDir('route-oracle');
+  const count = { product: 0, none: 0 };
+  for (const operation of fs.readdirSync(root).filter((name) => fs.statSync(path.join(root, name)).isDirectory())) {
+    for (const file of fs.readdirSync(path.join(root, operation)).filter((name) => name.endsWith('.jsonl'))) {
+      const text = fs.readFileSync(path.join(root, operation, file), 'utf8');
+      const header = JSON.parse(text.slice(0, text.indexOf('\n')));
+      const { entry } = header.source;
+      assert.deepEqual(buildRoutePreloads(entry, buildRouteOf(header)), [], `${operation}/${file} (${entry}): replayed with nothing injected`);
+      count[entry === BUILD ? 'product' : 'none'] += 1;
+      if (entry !== BUILD) assert.throws(() => buildRoutePreloads(entry, null), /chooses no build host/, `${operation}/${file}: no route is named for it`);
+    }
+  }
+  // At least the 120 recordings (103 of the build command line: build, data, inline-verify and plan; 17 others) there were when the old
+  // route's seam was removed: a recording deleted without a replacement shows here.
+  assert.ok(count.product >= 103 && count.product + count.none >= 120, JSON.stringify(count));
+  assert.deepEqual(buildRoutePreloads(BUILD, null), [], 'null: the product\'s own choice, nothing injected');
+  for (const value of [undefined, 'engine', 'seam', 'ambient', '', true]) {
+    assert.throws(() => buildRoutePreloads(BUILD, value), /a build runs only on the product's own selection/, JSON.stringify(value));
+  }
+  assert.deepEqual(buildRoutePreloads('scripts/verify-model-app.js', undefined), [], 'another entry, named no route: nothing');
+});
+
+test('a new recording is made only on the product route: a scenario module that does not name it is refused before anything runs', () => {
+  const { sourceOf, SCENARIOS } = require('./record-route-oracle.js');
+  for (const mod of [{ entry: 'scripts/build-model-app.js' }, { entry: 'scripts/build-model-app.js', route: 'ambient' }, { entry: 'scripts/verify-model-app.js', route: '' }]) {
+    assert.throws(() => sourceOf(mod, {}, 'x'), /records only on the product route/, JSON.stringify(mod));
+  }
+  let scenarios = 0;
+  for (const operation of fs.readdirSync(SCENARIOS).filter((name) => fs.existsSync(path.join(SCENARIOS, name, 'scenarios.js')))) {
+    const mod = require(path.join(SCENARIOS, operation, 'scenarios.js'));
+    for (const scenario of Object.values(mod.scenarios)) {
+      assert.equal(sourceOf(mod, scenario, 'x').route, 'product', operation);
+      scenarios += 1;
+    }
+  }
+  assert.ok(scenarios >= 120, `${scenarios} committed scenarios record on the product route`);
 });

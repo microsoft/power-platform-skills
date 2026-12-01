@@ -3,7 +3,7 @@
 // logo (classifyThemeLogo), the sitemap entries a spec cannot hold, and the app's solution and publisher prefix, recovered from
 // the app's components when the app does not name them.
 const { withDescription } = require('../features/app/hydrate-spec.js');
-const { isRestrictedSolution } = require('../features/solution/system-solutions.js');
+const { isRestrictedSolution } = require('../managed/system-solutions.js');
 const { compareText } = require('../contract/compare-text.js');
 const { rowsByIds } = require('./download-basics.js');
 

@@ -1,5 +1,5 @@
 'use strict'; // @test area=engine-core layer=root kind=behaviour
-// The activation-only reclaim's claim (lib/managed-activation-reclaim.js, managed-bindings.js markSending `claim: 'reclaim'`):
+// The activation-only reclaim's claim (engine/managed/managed-activation-reclaim.js, managed-bindings.js markSending `claim: 'reclaim'`):
 // a business rule's or process flow's create acknowledged, its activation PATCH answered 412 and noted definitely unsent. A
 // later invocation may claim that one activation again, only against the store exactly as it read it (digest AND revision)
 // and only while the attempt still has that shape; the claim moves the epoch and arms only the new invocation's witness.
@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { openManagedBindings, CODES } = require('../lib/managed-bindings.js');
-const { fingerprint } = require('../lib/managed-activation-reclaim.js');
+const { fingerprint } = require('../../engine/managed/managed-activation-reclaim.js');
 const R = require('./helpers/managed-rows.js');
 const { chain, engineBuild, todayBuild, REFUSED_412, isActivation, asOf } = require('./helpers/workflow-reclaim-cut.js');
 const { createWorkflowWire, ORIGIN } = require('./helpers/workflow-wire.js');
@@ -292,7 +292,7 @@ test('the Draft read a reclaim is decided on answers draft-at-version only for a
   }
 });
 
-// ----- The reclaim's private workspace, measured (lib/workflow-reclaim-workspace.js, as the engine host's readers part composes it):
+// ----- The reclaim's private workspace, measured (engine/features/process-flows/workflow-reclaim-workspace.js, as the engine host's readers part composes it):
 // a refused activation's rerun on the engine route, then the same workspace over one and over two provisioned languages. Pinned
 // here: every GET each private operation sends (the deciding body read, then the replan) in order, and that the count does not
 // change with the provisioned languages or the authoring language; the draft the private SDK lays out, key by key in today's order;

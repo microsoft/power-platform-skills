@@ -3,31 +3,22 @@
   "lower": "node scripts/tests/helpers/op-closure-baseline.js --lower",
   "executed": [
     "scripts/build-model-app.js",
-    "scripts/lib/app-operation-lease.js",
     "scripts/lib/app-source-path.js",
     "scripts/lib/app-spec.js",
+    "scripts/lib/build-writer/binding-groups.js",
     "scripts/lib/command-state-run.js",
     "scripts/lib/content-hash.js",
     "scripts/lib/contract-host.js",
     "scripts/lib/creates-passthrough.js",
-    "scripts/lib/default-view-holds.js",
-    "scripts/lib/entity-provision.js",
-    "scripts/lib/final-outcome-veto.js",
-    "scripts/lib/publication-barrier.js",
-    "scripts/lib/safe-fs.js",
-    "scripts/lib/sdk-build.js"
+    "scripts/lib/publication-barrier.js"
   ],
   "constants": [
     "scripts/host/ambient-context.js",
     "scripts/host/engine-build-deps.js",
     "scripts/lib/changed-only-flow.js",
-    "scripts/lib/command-state-read.js",
     "scripts/lib/command-state-run.js",
-    "scripts/lib/entity-provision.js",
     "scripts/lib/managed-bindings.js",
-    "scripts/lib/push-outcome.js",
     "scripts/lib/retry-policy.js",
-    "scripts/lib/sdk-http-client.js",
-    "scripts/lib/stages.js"
+    "scripts/lib/sdk-http-client.js"
   ]
 }

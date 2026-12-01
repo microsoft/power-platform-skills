@@ -33,11 +33,11 @@ const {
   PRIMARY_NAME_MAX_LENGTH,
 } = require('../../engine/contract/app-spec.js');
 const { readColumnLabels, makeTableLabelReader, lookupKey, labelsByLcid } = require('../../engine/features/tables/lookup-labels.js');
-const { topoOrderEntities, entityByLogical } = require('./_graph.js');
+const { topoOrderEntities, entityByLogical } = require('../../engine/contract/_graph.js');
 const { ownValue } = require('../../engine/support/own-keys.js');
 // OData string-literal escaping for spec-controlled values interpolated into $filter (a solution
 // uniquename / publisher prefix with a `'` would otherwise break the query or inject a clause).
-const { odataLit } = require('./odata.js');
+const { odataLit } = require('../../engine/contract/odata.js');
 // The one PublishXml that publishes tables by name (also the pre-app publish of sdk-build.js).
 const { publishTablesXml } = require('./table-publish.js');
 const { unreadableAnswer } = require('../../engine/transport/collection-answers.js');
@@ -47,15 +47,15 @@ const { readRelationshipsOf, findRelationshipHolder, compareRelationship, descri
 const { readOrgLanguageCode, readProvisionedLanguages } = require('./dataverse-auth.js');
 // The build's retry policy (see the header of retry-policy.js): every halt below says what a run again may do, decided where it is raised, and every failure this engine raises itself is made by
 // refusal() (deterministic) or serviceFailure() (the plugin's words around a failure of the service) — never a bare `new Error`, whose message the build's retry would read.
-const { RETRY, retryPolicyFor, refusal, serviceFailure, serviceCodeOf } = require('./retry-policy.js');
-const { sampleInsertStep, reuseSeededThisRun, isBulkInsertUrl } = require('./sample-insert-outcome.js'); // a sample insert is sent again only on proof the first did not run
+const { RETRY, retryPolicyFor, refusal, serviceFailure, serviceCodeOf } = require('../../engine/transport/retry-policy.js');
+const { sampleInsertStep, reuseSeededThisRun, isBulkInsertUrl } = require('../../engine/transport/insert-outcome.js'); // a sample insert is sent again only on proof the first did not run
 // What the run's throttle budget says when it refuses a wait (the words of the build's own halt for it), for the step guard in makeRunner.
 const { waitDoesNotFit } = require('../../engine/transport/throttle-budget.js');
-const { BuildHalt } = require('./build-halt.js');
+const { BuildHalt } = require('../../engine/transport/halt.js');
 const { mapLimit } = require('../../engine/support/map-limit.js');
 // Moved out of this module unchanged and re-exported below, so that verify and the modules that push can take them without loading this one.
-const { resolveLanguageCode } = require('./language-code.js');
-const { isVisualizationUnsupported } = require('./visualization-support.js');
+const { resolveLanguageCode } = require('../../engine/features/tables/language-code.js');
+const { isVisualizationUnsupported } = require('../../engine/features/charts/visualization-support.js');
 const { statusReasonTargets } = require('../../engine/features/tables/status-reason-targets.js');
 const { pushFailed, requireSuccessfulPush, reportPartialPush, RESET_WORKSPACE } = require('./push-outcome.js');
 const { readStatusOptions, alternateKeyMatches, alternateKeyOverColumns, sameKeyColumnSet } = require('../../engine/features/tables/schema-metadata.js');
@@ -112,7 +112,7 @@ function entityHasLocalizedLabels(entity) {
 // Spanish, gets a green build, and the Spanish is simply gone — "a successful build with the request
 // gone and nothing reporting the loss", which is the failure this whole feature exists to end.
 //
-// Distinct from `checkProvisioned` (lib/language-code.js), which guards the single build-wide authoring language: that
+// Distinct from `checkProvisioned` (engine/features/tables/language-code.js), which guards the single build-wide authoring language: that
 // one can also fail LOUDLY later (a DateTime/Memo column is rejected outright), whereas a dropped
 // localized label has no downstream symptom at all.
 //
@@ -1691,10 +1691,11 @@ async function provisionSolution({ sdk, provision, runner, solution }) {
 // checked against the provisioned set here, so the halt happens once — before the SDK exists and
 // long before any label is written.
 //
-// `readOrg(url, failed)` / `provisionedLanguages` are injected for tests; a read `failed(why)` and `refusedFirst`: see resolveLanguageCode.
-async function resolveAuthoringLanguage({ envUrl, languageCode, spec, warn, readOrg, provisionedLanguages, refusedFirst }) {
-  const readOrgLcid = readOrg || ((url) => readOrgLanguageCode(url));
-  const probe = provisionedLanguages || (() => readProvisionedLanguages(envUrl));
+// `readOrg(url, failed)` / `provisionedLanguages` are injected for tests; a read `failed(why)` and `refusedFirst`: see resolveLanguageCode. `languages` is the port of both reads (engine/ports/languages.js; on Node, host/node/languages.js): what an injected reader does not cover is read through it (a `languages` lacking a read is refused by name before anything is read), and only without either does the default send on dataverse-auth's own socket.
+async function resolveAuthoringLanguage({ envUrl, languageCode, spec, warn, readOrg, provisionedLanguages, languages, refusedFirst }) {
+  if (languages !== undefined) require('../../engine/support/required-ports.js').requirePorts('resolveAuthoringLanguage', { languages }, { languages: ['orgLanguageCode', 'provisionedLanguages'] });
+  const readOrgLcid = readOrg || (languages ? (url, failed) => languages.orgLanguageCode(url, failed) : (url) => readOrgLanguageCode(url));
+  const probe = provisionedLanguages || (languages ? () => languages.provisionedLanguages(envUrl) : () => readProvisionedLanguages(envUrl));
   return await resolveLanguageCode({
     // resolveLanguageCode only needs `.queryRecords('organization', …)`; adapt the transport read to
     // that shape rather than duplicating the precedence ladder, so the two paths cannot drift.

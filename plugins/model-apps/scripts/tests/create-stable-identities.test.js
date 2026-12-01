@@ -12,24 +12,22 @@ const path = require('node:path');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
 const { runSdkBuild } = require('../lib/sdk-build.js');
 const { validateAppSpec, CREATE_IDENTITY_STABLE } = require('../lib/app-spec.js');
-const { lintAppSpec } = require('../lib/spec-lint.js');
-const { ACTIVATION_VALUE } = require('../lib/creates-identity.js');
+const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
+const { ACTIVATION_VALUE } = require('../../engine/contract/creates-identity.js');
 const { createStableCreates, stableViewIdentityFor } = require('../lib/creates-stable-build.js');
 const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
 const { openManagedBindings, openManagedContext, readManagedManifest, PREFIX } = require('../lib/managed-bindings.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
-const { buildModelApp, authorizationKeys } = require('../build-model-app.js');
+const { buildModelApp, authorizationKeys } = require('./helpers/build-host-for-test.js');
 const { shellTokens } = require('./helpers/shell-tokens.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 const { gatedClient } = require('./helpers/gated-fake-client.js');
 const { seedManagedDebt } = require('./helpers/managed-debt.js');
 const { verifySpec } = require('../lib/verify-spec.js');
-const { appComponentsFor, declaredAppPins } = require('../../engine/features/app/app-components.js');
+const { appComponentsFor, declaredAppPins } = require('../../engine/managed/app-components.js');
 const { compileViewIntent } = require('../../engine/contract/view-reconcile.js');
 const { indexArtifacts } = require('../../engine/build/changed-only/snapshot-index.js');
-const { useOldRouteSeam } = require('./helpers/old-route-seam.js');
-useOldRouteSeam('its today runs (todayRun) are the old host side of its comparisons with the engine route; they go with the seam');
 
 const dirs = [];
 test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });
@@ -1082,7 +1080,7 @@ test('the documented recovery keeps the store: no advice to move, delete or rese
 });
 
 // --- the build's own unacknowledged local create ---------------------------------------------------------------------------------
-const { readLocalCreateState } = require('../lib/creates-local.js');
+const { readLocalCreateState } = require('../../engine/managed/creates-local.js');
 const { execFileSync } = require('node:child_process');
 const normalize = (g) => String(g || '').replace(/[{}]/g, '').toLowerCase();
 const { withAppBuildLease } = require('../lib/app-operation-lease.js');

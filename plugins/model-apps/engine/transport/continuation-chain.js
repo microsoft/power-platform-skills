@@ -8,7 +8,7 @@
 // (context/scope-lineage.js bindView), so a ticket cannot name a chain; what can is the call the pager runs in. The session root
 // (gates/session-root.js) opens one child scope of the gate run per logical call — one facade member call (the SDK's own pager runs
 // inside it: queryRecords with `paginate`, collectPages) or one chain a raw pager declared (`dataverse.chain()`, which
-// features/app/app-components.js collectionRows asks for) — and the scope's `readCall` facet is a token made for that call alone. Every
+// managed/app-components.js collectionRows asks for) — and the scope's `readCall` facet is a token made for that call alone. Every
 // request of the call carries that token in its ticket's facets, so it is the CALLER's identity, the same on every page and on the
 // client's retries beneath a page, and different for any other call — two calls never share issues, even of one identical link.
 //

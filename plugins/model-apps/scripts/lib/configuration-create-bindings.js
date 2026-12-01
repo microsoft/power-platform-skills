@@ -29,8 +29,8 @@
 
 const crypto = require('crypto');
 const { canonicalJson, normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
-const { odataLit } = require('./odata.js');
-const { isRestrictedSolution } = require('../../engine/features/solution/system-solutions.js');
+const { odataLit } = require('../../engine/contract/odata.js');
+const { isRestrictedSolution } = require('../../engine/managed/system-solutions.js');
 const { apiPath, headerValue } = require('./workflow-effect-context.js');
 const { sentProjection } = require('./managed-create-transport.js');
 const { CODES, acceptSaved } = require('./managed-create-context.js');

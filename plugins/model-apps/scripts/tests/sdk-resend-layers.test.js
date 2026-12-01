@@ -409,7 +409,7 @@ test('a publish the lock refuses is sent ONCE by the SDK and the client alike, a
 test('a publish the plugin sends itself (publishTablesXml, publishAppComponents) is re-sent for a deadlock by the client alone — 1 s, 2 s, 4 s, four sends at most — and sent once when the lock refuses it', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const { publishTablesXml } = require('../lib/table-publish.js');
-  const { publishAppComponents } = require('../../engine/features/app/app-components.js');
+  const { publishAppComponents } = require('../../engine/managed/app-components.js');
   for (const [what, answers, sends, waits, ok] of [
     ['one deadlock', ['deadlock', 'ok'], 2, [1000], true],
     ['a deadlock that never clears', ['deadlock'], 4, [1000, 2000, 4000], false],
@@ -435,7 +435,7 @@ test('a publish the plugin sends itself (publishTablesXml, publishAppComponents)
 // --- the SDK's kind check on a form or dashboard delete ----------------------------------------------
 
 // The SDK deletes a form or dashboard only on the version its session fetched (an unfetched one is refused with
-// ARTIFACT_DELETE_NO_ETAG, nothing sent), so the teardown fetches each row first (lib/sdk-teardown-guarded.js holdThenDelete).
+// ARTIFACT_DELETE_NO_ETAG, nothing sent), so the teardown fetches each row first (engine/teardown/guarded.js holdThenDelete).
 // That fetch reads the row with its type, and the SDK refuses a row of another kind there, before any delete:
 //   GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=…,type,…
 // `typeOrg` answers every by-id read of the row with `type` and a version token, and counts the DELETEs.

@@ -43,17 +43,18 @@ const row = (flags = {}) => ({ ...NONE, ...flags });
 // The operation-closure driver: plan, build (inline verify and the data phase inside it), data plan and add, verify,
 // teardown plan and apply over the lifecycle org, and last the teardown's apply on the engine route over an org of its
 // own. Its build and plan go through build-model-app.js runBuildCommand, the
-// command line's own composition (makeSdk for the build, the plan host for the plan), with a spec that has no stable creates and no protected configuration, so
-// the stores are read, always empty, and nothing enters them. Its verify, data and teardown drives touch no store (the teardown
+// command line's own composition (the engine host for the build, the plan host for the plan), with a spec that has no stable creates and no protected
+// configuration, so neither reads the configuration, workflow or dashboard-receipt stores and nothing enters one. Its verify, data and teardown drives touch no store (the teardown
 // plan through the registered operation, dispatched natively over the Node host's ports). The build's publish of the plain dashboard it
 // created (lib/dashboard-plain-publication.js) carries its permit on the request (a scoped view), so it enters no permit store either.
 const OP_DRIVER_REACH = {
   // The plan runs on the plan host (host/build-plan-host.js): no root and no gates, so it reads none of the configuration, workflow
   // or dashboard-receipt stores the older route read (always empty there); the publication barrier is still read, empty.
   'app.plan': row({ P: 'e' }),
-  'app.build': row({ C: 'e', W: 'e', D: 'e', P: 'e' }),
-  'app.build>app.verify': row({ C: 'e', W: 'e', D: 'e', P: 'e' }),
-  'app.build>data.add.phase': row({ C: 'e', W: 'e', D: 'e', P: 'e' }),
+  // The build applies on the engine host, which reads none of those stores either (the older route read them, always empty).
+  'app.build': row({ P: 'e' }),
+  'app.build>app.verify': row({ P: 'e' }),
+  'app.build>data.add.phase': row({ P: 'e' }),
   'app.verify': row(),
   // The data phase runs only inside a build here (the row above); on its own it never touched a store.
   'data.add.phase': row(),
@@ -111,10 +112,11 @@ const RETRIED_WRITES_REACH = {
 };
 
 // Store instances per drive process. The module-level stores are made once per process; the create run (R) is made per
-// stable build and the dashboard receipt (D) per managed feature contract, so theirs follow what the drive ran: the op driver's one D
-// is its build's — its plan runs on the plan host (host/build-plan-host.js), which makes no managed feature contract.
+// stable build and the dashboard receipt (D) per managed feature contract, so theirs follow what the drive ran. The op driver's build
+// applies on the engine host, which makes no managed feature contract (its plan runs on the plan host, host/build-plan-host.js, which
+// makes none either) and reads the app's theme through the theme read store (T) once.
 const INSTANCES = {
-  op: { C: 1, D: 1, M: 1, P: 1, W: 1 },
+  op: { C: 1, M: 1, P: 1, T: 1, W: 1 },
   read: { C: 1, M: 1, P: 1, W: 1 },
   'command-line': { C: 1, M: 1, P: 1, R: 1, W: 1 },
   'stale-create': { M: 1, W: 1 },

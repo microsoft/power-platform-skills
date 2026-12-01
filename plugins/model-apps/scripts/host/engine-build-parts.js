@@ -9,10 +9,13 @@ const { sdkFirst, connectivity, connectivityRouteRefusal } = require('../lib/sdk
 const { TOKEN_UNAVAILABLE } = require('../lib/power-apps-service-client.js');
 const { connectionRowFromSdk, listConnectionsWithPac } = require('../list-connections.js');
 const { fallbackUnlessCancelled } = require('../../engine/gates/build-ports.js');
-const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
+// Called through the module at each call, not destructured: a reference taken at load would keep whatever `makeGenpageSdk` was when
+// this file was first required, so a test that replaces it on the module (tests/build-command-order.test.js) would see its calls only
+// if it happened to load this file, and every later test would keep the first test's replacement.
+const genpage = require('../lib/genpage-sdk.js');
 const { isolatedReaderFor } = require('../verify-model-app.js');
 const { postPlannedVariableValue, DELETE_CODE, NOT_FOUND_CODE, readDefaultConfigurationRow: defaultRowRead } = require('../lib/configuration-create-bindings.js');
-const { readLocalCreateState: localCreateState } = require('../lib/creates-local.js');
+const { readLocalCreateState: localCreateState } = require('../../engine/managed/creates-local.js');
 const { intentSha256 } = require('../../engine/contract/declared-reconcile.js');
 const { EDIT_CODES } = require('../../engine/gates/edit-writer.js');
 // Called through the modules at each call, not destructured, so a test watching either export sees each call and what it was handed.
@@ -21,11 +24,13 @@ const configurationProtected = require('../lib/configuration-protected.js');
 const { classifierFor, acceptValueResult } = require('../lib/configuration-value-entrance.js');
 // Called through the module at each call, not destructured, so a test watching the throwaway opener sees each one.
 const throwaway = require('../lib/throwaway-sdk.js');
-// The reclaim workspace's factories, called through their modules at each call for the same reason.
+// The reclaim workspace's factories, called through their modules at each call for the same reason; its SDK is made through the
+// host's one factory (node/maker-ports.js), which reads lib/maker-sdk.js at each call too, through the loader handed in here. `maker` is that module object, also kept for its error class.
 const maker = require('../lib/maker-sdk.js');
+const makerPorts = require('./node/maker-ports.js').nodeMakerPorts(() => maker);
 const memoryStorage = require('../../engine/support/memory-storage.js');
 const lifetime = require('../../engine/transport/sdk-lifetime.js');
-const { reclaimWorkspaceOver } = require('../lib/workflow-reclaim-workspace.js');
+const { reclaimWorkspaceOver } = require('../../engine/features/process-flows/workflow-reclaim-workspace.js');
 const { captureCreateBody } = require('../lib/create-request-body.js');
 const { runManagedFeature } = require('../lib/managed-feature-contract.js');
 const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
@@ -184,12 +189,12 @@ async function localDraft(local, kind, id, artifact) {
 
 const READERS = Object.freeze({
   isolatedReader: (dataverseGet, env) => isolatedReaderFor(env, { httpClient: clientOf(dataverseGet, 'isolated reader') }),
-  genpage: async (pageClient, env) => makeGenpageSdk(env, { httpClient: clientOf(pageClient, 'page backend') }),
+  genpage: async (pageClient, env) => genpage.makeGenpageSdk(env, { httpClient: clientOf(pageClient, 'page backend') }),
   dryCreate: dryCreateOver,
   exactRow,
   localDraft,
   workflowReclaim: (client, env, language) => reclaimWorkspaceOver(clientOf(client, 'workflow reclaim reader'), env, language, {
-    createMakerSdk: (options) => maker.createMakerSdk(options),
+    createMakerSdk: makerPorts.sdk,
     createMemoryStorage: (limits) => memoryStorage.createMemoryStorage(limits),
     disposeSdk: (sdk) => lifetime.disposeSdk(sdk),
   }),

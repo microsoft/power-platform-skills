@@ -73,7 +73,7 @@ test('REAL BUNDLE: genpage.js add-to-app titles the entry in the same language �
   assert.deepStrictEqual(titlesOf(app.state.publishedXml, OTHER), [['1031', 'Uebersicht']]);
 });
 
-// A create that places its page reads the base language before it writes anything — the titles its name is checked against are read in it (lib/page-name-taken.js) —
+// A create that places its page reads the base language before it writes anything — the titles its name is checked against are read in it (engine/features/pages/page-name-taken.js) —
 // so languages that cannot be read stop it with nothing made, and the same command, run again once they can be read, makes the page and titles its entry in German.
 test('REAL BUNDLE: a create the upload could not place because the environment\'s languages could not be read writes nothing, and running it again creates the page and titles the entry in German', async () => {
   const { server, app, makeBackend } = germanEnvironment();

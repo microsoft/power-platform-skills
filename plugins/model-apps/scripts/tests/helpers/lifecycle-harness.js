@@ -10,7 +10,7 @@ const { performance } = require('node:perf_hooks');
 const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
 const { createPublicationBarrier } = require('../../lib/publication-barrier.js');
 const { createMakerSdk: createVendoredMakerSdk, createNodeWorkspaceStorage } = require('../../lib/maker-sdk.js');
-const { buildModelApp } = require('../../build-model-app.js');
+const { buildModelApp } = require('./build-host-for-test.js');
 const { verifySpec } = require('../../lib/verify-spec.js');
 const { readerFor } = require('../../verify-model-app.js');
 const { appUniqueName, protectedConfigurationInPlay } = require('../../lib/sdk-build.js');
@@ -20,7 +20,7 @@ const { configurationSendOnce } = require('../../lib/configuration-transport.js'
 const { usesConfiguration } = require('../../lib/configuration-artifacts.js');
 const { connectionRowFromSdk } = require('../../list-connections.js');
 const { makeGenpageSdk } = require('../../lib/genpage-sdk.js');
-const { PHASES } = require('../../lib/stages.js');
+const { PHASES } = require('../../../engine/support/stages.js');
 const download = require('../../download-model-app.js');
 const { teardownModelApp } = require('../../teardown-model-app.js');
 
@@ -191,8 +191,8 @@ function createLifecycleHarness(org, root, { createMakerSdk = createVendoredMake
     if (sendObserver && !gated) throw new Error('lifecycle-harness: a send observer sits inside the publication barrier; pass gated: true with it');
     const publicationBarrier = gated ? createPublicationBarrier() : undefined;
     const managedCreateGate = apply && protectedConfigurationInPlay(spec, { apply: true, env: org.origin, workspaceDir: workspace, appDir: appFolder }) ? createDeferredManagedCreateGate() : null;
-    // `workflowGate`: the workflow effect gate of declared business rules and process flows, as the command line makes it for a spec
-    // that declares one (helpers/old-route-host.js): a deferred gate the build binds to its binding store, sharing the client's one
+    // `workflowGate`: the workflow effect gate of declared business rules and process flows, as the old build construction made it for a spec
+    // that declares one: a deferred gate the build binds to its binding store, sharing the client's one
     // gate slot with the managed-create gate. Off by default, so no other build changes; without it such a build refuses to send them.
     const workflowEffectGate = workflowGate ? createDeferredWorkflowGate() : null;
     const writeGates = managedCreateGate || workflowEffectGate ? { workflowEffectGate: composeWriteGates(workflowEffectGate, managedCreateGate) } : {};

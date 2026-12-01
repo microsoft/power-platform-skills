@@ -1,4 +1,4 @@
-// plugins/model-apps/scripts/lib/surface-resolver.js
+// plugins/model-apps/engine/contract/surface-resolver.js
 // PURE: resolve each `personas[].jobs[].surfaces[]` entry to the App Spec artifact that satisfies it.
 //
 // WHY this exists. `surfaces[]` is the only machine-readable claim in the spec that says *this job is

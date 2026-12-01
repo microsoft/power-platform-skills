@@ -13,7 +13,7 @@ const {
   viewCreateArtifact,
   planViewReconcile,
   applyViewReconcile,
-} = require('../../engine/features/views/reconcile.js');
+} = require('../../engine/managed/view-reconcile.js');
 
 const VID = '22222222-0000-4000-8000-000000000001';
 const LAYOUT = '<grid name="resultset" object="2" jump="fullname" select="1" icon="1" preview="1"><row name="result" id="contactid"><cell name="fullname" width="300" disableSorting="1" /><cell name="emailaddress1" width="150" /></row></grid>';

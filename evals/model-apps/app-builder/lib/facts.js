@@ -13,17 +13,17 @@ function pluginLib2(name) { return require(path.join(__dirname, '..', '..', '..'
 function pluginEngine(rel) { return require(path.join(__dirname, '..', '..', '..', '..', 'plugins', 'model-apps', 'engine', ...rel.split('/'))); }
 
 const { migrateAppSpec, validateAppSpec, lookupColumnsFor, normalizePageSource, SDK_ROLE_MARKER, FORM_TYPE_CODE, formLayoutNames, subgridRelationshipName, choiceValueMap } = pluginLib('app-spec.js');
-const { lintAppSpec } = pluginLib('spec-lint.js');
-const { isDeclaredView, compileViewIntent } = pluginEngine('features/views/reconcile.js');
+const { lintAppSpec } = pluginEngine('contract/spec-lint.js');
+const { isDeclaredView, compileViewIntent } = pluginEngine('managed/view-reconcile.js');
 const { planFor, PHASES, appDef, viewDef, chartDef, compileFormIntent, formFieldLogicals, defaultViewColumns, enrichesDefaultViews, subgridLabel, personaRoleSpecFor, businessRuleDef, bpfDef, dashboardTileOpts, dashboardComponent } = pluginLib('sdk-build.js');
 const { compileRuleIntent, isDeclaredRule } = pluginLib('rule-settlement.js');
 const { subgridSectionIntent, isNonFieldControl } = pluginEngine('features/forms/artifact-intent.js');
-const { SUBGRID_CLASS_ID, splitSubgrids, columnItems } = pluginLib('form-subgrid-placement.js');
-const { TIMELINE_CLASS_ID, wantsTimeline } = pluginLib('form-timeline.js');
+const { SUBGRID_CLASS_ID, splitSubgrids, columnItems } = pluginEngine('contract/form-subgrid-placement.js');
+const { TIMELINE_CLASS_ID, wantsTimeline } = pluginEngine('contract/form-timeline.js');
 const { decodeXmlEntities } = pluginEngine('features/app/sitemap-pages.js');
 const { schemaFacts } = pluginEngine('features/tables/schema-facts.js');
 const { verifySpec } = pluginLib('verify-spec.js');
-const { formOrderSpecOf, isMainForm, plannedMainFormSequence } = pluginLib('form-order.js');
+const { formOrderSpecOf, isMainForm, plannedMainFormSequence } = pluginEngine('contract/form-order.js');
 // Round-trip (edit/download) + teardown oracles: both plugin primitives are PURE — planTeardown does
 // no I/O, and hydrateSpec takes an injected `read`, so we can grade the compared hydration subset
 // and the reverse-of-build teardown plan offline. This does not execute a rebuild. See EVAL_GUIDE.md.
@@ -587,7 +587,7 @@ function makeAllPresentReader(spec, formEvidence = null) {
 
   // A table's Main form order is part of the spec too (AB#6736948), so each Main form resolves to its
   // OWN id (`form:<name>`) and its formxml carries the <DisplayConditions Order> the build writes, in
-  // the build's order (lib/form-order.js). Every other lookup keeps the shared 'x' — dashboards resolve
+  // the build's order (engine/contract/form-order.js). Every other lookup keeps the shared 'x' — dashboards resolve
   // through it in the sitemap above. A Main form is named as verify names it: its `name`, else
   // "<entity> form".
   const mainFormName = (f) => f.name || `${f.entity} form`;
@@ -671,7 +671,7 @@ function makeAllPresentReader(spec, formEvidence = null) {
 
 function requiredVerifyChecks(spec, reader) {
   // Verify expects a form order only of the Main forms the build orders, which leaves out a declared form (the shared rule,
-  // formOrderSpecOf in lib/form-order.js), so a table whose only Main form is declared owes no form-order check.
+  // formOrderSpecOf in engine/contract/form-order.js), so a table whose only Main form is declared owes no form-order check.
   const orderSpec = formOrderSpecOf(spec);
   const mains = [...new Set((orderSpec.forms || []).filter(isMainForm).map((f) => lc(f.entity)))];
   const ordered = mains.filter((entity) => plannedMainFormSequence(orderSpec, entity));

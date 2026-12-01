@@ -45,7 +45,7 @@ const UNROUTABLE_CLOUD = "Unrecognized";
 // Keep in step with shared/telemetry/README.md. Adding a key or a value needs the privacy review that
 // file describes, plus its disclosure and the tests in scripts/tests/skill-completed.test.js.
 const OPERATIONS = new Set(["app-build", "page-upload", "control-push"]);
-// The app build's engine phases (scripts/lib/stages.js PHASES, pinned by a test) and the two the build
+// The app build's engine phases (engine/support/stages.js PHASES, pinned by a test) and the two the build
 // reports outside them: `preflight` (checks before any write) and `push` (the pcf deploy).
 const PHASES = new Set([
   "preflight", "solution", "data-model", "sample-data", "web-resources", "views", "charts", "forms",

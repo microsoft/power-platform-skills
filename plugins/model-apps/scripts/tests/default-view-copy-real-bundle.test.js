@@ -19,7 +19,7 @@ const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundl
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
-const { buildModelApp: buildModelAppInPlace } = require('../build-model-app.js');
+const { buildModelApp: buildModelAppInPlace } = require('./helpers/build-host-for-test.js');
 const { createFakeDataverse } = require('./helpers/fake-dataverse.js');
 
 const buildModelApp = inOwnFolder(buildModelAppInPlace);

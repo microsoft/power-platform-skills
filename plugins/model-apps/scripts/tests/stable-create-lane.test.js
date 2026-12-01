@@ -1,11 +1,11 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
-// The lane that serializes an engine build's stable creates (lib/stable-create-lane.js), on its own: FIFO with one holder, the work
+// The lane that serializes an engine build's stable creates (engine/managed/stable-create-lane.js), on its own: FIFO with one holder, the work
 // called only when it reaches the head, the first failure kept and every item queued before it refused unstarted, no retry, and two
 // lanes independent. The real build's use of it is pinned in build-root-stable-siblings.test.js.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createStableCreateLane } = require('../lib/stable-create-lane.js');
+const { createStableCreateLane } = require('../../engine/managed/stable-create-lane.js');
 
 const gate = () => {
   let open;

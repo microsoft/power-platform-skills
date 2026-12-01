@@ -71,12 +71,12 @@ const { partialEnrichment } = require('../../engine/features/views/default-view-
 const { dashboardsInSolution, findDashboardsByName, findPinnedDashboard } = require('../../engine/features/dashboards/dashboard-lookup.js');
 const { resolveExistingFormId } = require('../../engine/features/forms/form-lookup.js');
 const { resolveRoleBusinessUnit, roleBuClause } = require('../../engine/features/security/role-lookup.js');
-const { bpfFilter } = require('./bpf-def.js');
+const { bpfFilter } = require('../../engine/features/process-flows/bpf-def.js');
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { SDK_ROLE_MARKER } = require('../../engine/contract/app-spec.js');
-const { savedPageRows } = require('../../engine/features/app/app-components.js');
-const { isRestrictedSolution } = require('../../engine/features/solution/system-solutions.js');
-const { readSystemFormRootPresence } = require('../../engine/features/forms/systemform-published.js');
+const { savedPageRows } = require('../../engine/managed/app-components.js');
+const { isRestrictedSolution } = require('../../engine/managed/system-solutions.js');
+const { readSystemFormRootPresence } = require('../../engine/managed/systemform-published.js');
 const { unreadableAnswer } = require('../../engine/transport/collection-answers.js');
 const { assertPageDeletionSafe, pageDeletionReferences } = require('../../engine/features/forms/page-reference-guard.js');
 const { resolvePageCandidates, dryRunFormBlockers, previewLines } = require('../../engine/teardown/page-preview.js');
@@ -84,14 +84,14 @@ const { ownedPageReaders, presentFailure } = require('../../engine/teardown/prev
 const { planTeardown, HELD_BY } = require('../../engine/teardown/plan.js');
 const { errMsg } = require('../../engine/support/err-msg.js');
 const { readPageOwnership, readPendingCreations, recordPageTeardown, completePageDeletions, completePendingCreations } = require('./page-ownership-records.js');
-const { danglingSitemapOf, deleteAppWithoutSitemap } = require('./app-sitemap-dangling.js');
+const { danglingSitemapOf, deleteAppWithoutSitemap } = require('../../engine/features/app/app-sitemap-dangling.js');
 const { guardedDeletesOf } = require('../../engine/compat/push-result.js');
-const { guardedHandlers } = require('./sdk-teardown-guarded.js');
+const { guardedHandlers } = require('../../engine/teardown/guarded.js');
 const { restoreStockMainForm } = require('../../engine/teardown/stock-main-form.js');
 
 // OData v4 string-literal escaping lives in ./odata.js. `odataStr` is kept as a backward-compatible
 // alias because it is part of this module's exported (and unit-tested) surface.
-const { odataLit } = require('./odata.js');
+const { odataLit } = require('../../engine/contract/odata.js');
 const { openStandaloneManagedFence } = require('./managed-standalone-fence.js');
 const odataStr = odataLit;
 
@@ -1080,7 +1080,7 @@ const KIND_HANDLERS = {
   },
 };
 
-// The handlers a run with a guarded SDK uses in place of the kinds above (lib/sdk-teardown-guarded.js): each kind's own handler with
+// The handlers a run with a guarded SDK uses in place of the kinds above (engine/teardown/guarded.js): each kind's own handler with
 // `guarded: true` and a delete that holds the row first; every other kind, and every kind on an SDK that is not guarded, is the handler
 // above. Which kinds are guarded is engine/teardown/run-guard.js GUARDED_KINDS (the engine's preview plans by the same list). A literal
 // table, so the effect scan (tests/helpers/teardown-effects.js) reads it as a guarded region, as KIND_HANDLERS.
@@ -1411,7 +1411,7 @@ async function runTeardownSteps(spec, opts, deps, deferredResetPublishes, guard,
       let removed = false;
       if (tablesGone.has(d.entity)) {
         try {
-          // Both layers of the row, each answered 404 with the missing-row code (engine/features/forms/systemform-published.js); any other answer, or a read that cannot be made, proves nothing.
+          // Both layers of the row, each answered 404 with the missing-row code (engine/managed/systemform-published.js); any other answer, or a read that cannot be made, proves nothing.
           removed = (await guard.effect('read', () => readSystemFormRootPresence(sdk.dataverse, d.id))) === 'absent'; // nothing is read after a stop: proves nothing
         } catch {
           removed = false;

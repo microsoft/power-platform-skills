@@ -1,5 +1,5 @@
 'use strict';
-// The pure App Spec contract half of engine/features/views/filter-labels.js, which re-exports these names.
+// The pure App Spec contract half of engine/features/tables/filter-labels.js, which re-exports these names.
 const { choiceValueMap, labelText, lookupColumnsFor } = require('./app-spec.js');
 const { isChoiceOptionObject } = require('./schema-feature-contract.js');
 const { isDeclaredView } = require('./view-reconcile.js');
@@ -121,7 +121,7 @@ function labelLintWarnings(spec, view) {
   return out;
 }
 
-// The views whose filter labels the build resolves, and lint checks. A declared view (engine/features/views/reconcile.js) can also filter on a table it
+// The views whose filter labels the build resolves, and lint checks. A declared view (engine/managed/view-reconcile.js) can also filter on a table it
 // joins — a join's own `filters`, or a filter whose `relatedEntity` names a join — and such a label is an option of the
 // JOINED table, so each of those groups is read as a view of that table; the view's other filters stay on its own table.
 // Any other view is handed on as it is, so a spec without a declared join reads exactly what it read before.

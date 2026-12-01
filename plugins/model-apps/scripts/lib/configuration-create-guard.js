@@ -80,7 +80,7 @@ function createDeclarationsOf(spec) {
 //   { logicalName: 'contoso_c1', connectorId: '/providers/.../shared_x' } -> { kind: 'connection-reference', key: 'contoso_c1', name: 'contoso_c1' }
 function pageBindingDeclarationsOf(spec) {
   if (!Array.isArray(spec.pages) || !spec.pages.length) return [];
-  const { pagesStatingBindings, isBuiltInOperation } = require('./page-binding-targets.js');
+  const { pagesStatingBindings, isBuiltInOperation } = require('../../engine/features/pages/page-binding-targets.js');
   const { PAGE_BINDINGS } = require('./page-bindings.js');
   const refsOf = (page, list, kind) => (Array.isArray(page[list]) ? page[list] : [])
     .filter((entry) => !(list === 'actionBindings' && isBuiltInOperation(entry)))

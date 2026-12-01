@@ -400,7 +400,7 @@ async function realRoleRun(t, { second, page2, roleAnswer } = {}, guarded = fals
     B: [{ value: [roleRow({ roleid: ROLE_B, name: 'B' })] }],
   };
   const deletes = [];
-  // The exact read of one role's id that proves a guarded delete (sdk-teardown-guarded.js role.confirmAbsent). The deletes are recorded,
+  // The exact read of one role's id that proves a guarded delete (engine/teardown/guarded.js role.confirmAbsent). The deletes are recorded,
   // not sent, so a recorded one reads as gone and any other as there.
   const exact = (u) => /roleid eq ([0-9a-f-]{36})/.exec(u);
   const roles = (u, n) => (exact(u) ? { value: deletes.includes(exact(u)[1]) ? [] : [{ roleid: exact(u)[1] }] }

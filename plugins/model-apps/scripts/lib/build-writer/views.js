@@ -12,12 +12,12 @@ const { enrichTableDefaultViews } = require('../../../engine/features/views/defa
 const { typedOutcomesOf } = require('../../../engine/compat/push-result.js');
 const { markFreshTable } = require('../retry-policy.js');
 const { approvalKey } = require('../../../engine/contract/declared-reconcile.js');
-const { isDeclaredView, declaredViewKey } = require('../../../engine/features/views/reconcile.js');
+const { isDeclaredView, declaredViewKey } = require('../../../engine/managed/view-reconcile.js');
 const { planQuickFind, applyQuickFind } = require('../../../engine/features/views/quick-find.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
-const { viewDef, resolveFilterValue, primaryNameOf } = require('../view-def.js');
+const { viewDef, resolveFilterValue, primaryNameOf } = require('../../../engine/features/views/view-def.js');
 const { defaultViewColumns, enrichesDefaultViews } = require('../../../engine/features/views/default-view-enrichment.js');
 const { defaultViewStop, resolveViewLabelsOrHalt } = require('./view-defs.js');
 
@@ -43,7 +43,7 @@ async function viewsPhase(callInputs, attemptState) {
   const { spec, provision, concurrency, bound } = callInputs;
   const { runner, result, sayViewLabel, preflightResolved, buildArtifact } = attemptState;
 
-  // 4. Views (independent -> parallel; a sealed engine build's stable creates take one at a time: lib/stable-create-lane.js).
+  // 4. Views (independent -> parallel; a sealed engine build's stable creates take one at a time: engine/managed/stable-create-lane.js).
   {
     const labelResolution = await resolveViewLabelsOrHalt(spec, provision, sayViewLabel, preflightResolved);
     // A declared view's filter values resolve through the same labels (a joined filter's on its joined table).

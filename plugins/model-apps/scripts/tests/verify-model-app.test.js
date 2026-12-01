@@ -368,7 +368,7 @@ function loadVerifyCli({ parseResult, verifyResult = { ok: true, checks: [], mis
     if (id === '../engine/contract/app-unique-name.js') {
       return { appUniqueName: () => 'new_supportdesk' };
     }
-    if (id === './lib/odata.js') {
+    if (id === '../engine/contract/odata.js') {
       return { odataLit: (value) => String(value).replace(/'/g, "''") };
     }
     if (id === './lib/genpage-sdk.js') {
@@ -1906,7 +1906,7 @@ test('readerFor REAL BUNDLE: the tiles of a published dashboard whose saved read
 // Live, the published read of such a user carries both languages, the user's own first, and words one caption another way than the saved
 // layer does — while the published row and the saved layer are at the very same version (`@odata.etag`) and nothing has written either.
 // A read is the platform's projection for its reader, so the two texts cannot say whether the saved layer is the published row; the version
-// can, and verify takes it for that (engine/features/forms/formxml-layers.js) — for the captions alone: the tiles must still be the same. The reads are the live
+// can, and verify takes it for that (engine/managed/formxml-layers.js) — for the captions alone: the tiles must still be the same. The reads are the live
 // ones (helpers/dashboard-two-language-reads.js), the published row's version and the saved layer's the same token, or not.
 const { BASE_LANGUAGE_USER, SECOND_LANGUAGE_USER, ROW_VERSION, MOVED_VERSION, cellOf, swapFirstTwoCells } = dashboardReads;
 const AT_ROW_VERSION = { publishedVersion: ROW_VERSION, version: ROW_VERSION };

@@ -30,7 +30,7 @@ const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
 const { mayHaveWritten } = require('../../engine/support/push-facts.js');
 
 const { ACTIVE, DRAFT } = require('../../engine/contract/workflow-states.js');
-const { BuildHalt } = require('./build-halt.js');
+const { BuildHalt } = require('../../engine/transport/halt.js');
 const { RETRY } = require('./retry-policy.js');
 // The state-only body of each workflow state. The effect gate accepts exactly these pairs for a state effect.
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/workflow#statecode-choicesoptions

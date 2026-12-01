@@ -35,33 +35,33 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
-const { sha256 } = require('./lib/hash.js');
+const { sha256 } = require('../engine/support/hash.js');
 const { validateAppSpec, migrateAppSpec, normalizePageSource, normalizeLanguageCode, specDeclaresAttribute } = require('./lib/app-spec.js');
-const { runSdkBuild, createEngineEntry, openBuildBindingGroups, protectedConfigurationInPlay, planFor, appUniqueName, compileFormIntent, resolveExistingFormId, normalizeFormId, settleOwedPublishes, collectOwedPublishes, settleOwedLengths } = require('./lib/sdk-build.js');
+const { createEngineEntry, openBuildBindingGroups, protectedConfigurationInPlay, planFor, appUniqueName, compileFormIntent, resolveExistingFormId, normalizeFormId, settleOwedPublishes, collectOwedPublishes, settleOwedLengths } = require('./lib/sdk-build.js');
 const { authorizeFlag } = require('./lib/cli-failure.js');
 const { specTables } = require('./lib/table-publish.js');
-const { stagePhasesOrResolve, PHASES, STAGES } = require('./lib/stages.js');
+const { stagePhasesOrResolve, PHASES, STAGES } = require('../engine/support/stages.js');
 // #455: resolves the authoring LCID over the transport hatch, BEFORE constructing the SDK that
 // bakes it into the App/Form/Dashboard adapters.
 const { resolveAuthoringLanguage, BuildHalt, findExistingTable, entityHasLocalizedLabels } = require('./lib/entity-provision.js');
-const { createAzHttpClient, SQL_DEADLOCK_VICTIM } = require('./lib/sdk-http-client.js');
+const { SQL_DEADLOCK_VICTIM } = require('./lib/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { createPublicationBarrier, describeWithheld } = require('./lib/publication-barrier.js');
 const { commandStateAuthorizationKeys } = require('./lib/command-state-contract.js');
 const { commandStateMode, createCommandStatePublicationObserver } = require('./lib/command-state-run.js');
 const { RETRY, judgeFailure, retryPolicyFor, throttleAskOf, publishLockRefusalOf, causeChain } = require('./lib/retry-policy.js');
 const { makeThrottleBudget, waitDoesNotFit } = require('../engine/transport/throttle-budget.js');
-const { workspaceBindingError, probeWorkspaceBindingNote, probeWorkspaceBindingError } = require('./lib/workspace-binding.js');
+const { workspaceBindingError, probeWorkspaceBindingError } = require('./lib/workspace-binding.js');
 const { parseArgs, validateFlags, readAliasedFlag, readJsonArg, emitResult, dataverseRequest, readProvisionedLanguages, readOrgLanguageCode, preflightAuth, dataverseOrigin } = require('./lib/dataverse-auth.js');
 const { openJournal } = require('./lib/build-journal.js');
 const { assertSafeOutputDir, assertPlainFileTarget, writeFileSafe, assertWorkspaceDir } = require('./lib/safe-fs.js');
-const { diffPhases, summarizeDiff } = require('./lib/phase-diff.js');
+const { diffPhases, summarizeDiff } = require('../engine/contract/phase-diff.js');
 const { annotateContentHashes, appSourceFileErrors } = require('./lib/content-hash.js');
 const { baselinePath, confinedReader, writeBaseline, readBaseline } = require('./lib/deployed-baseline.js');
 const { runChangedOnlyApply, resolveLiveIdentity, PROTECTED_CONFIGURATION_FULL } = require('./lib/changed-only-flow.js');
 const applySnapshotStore = require('./lib/apply-snapshot-store.js');
 const { classifyOps, sitemapTargets } = require('../engine/features/app/op-diff.js');
-const { navigationHolds } = require('./lib/app-navigation.js');
+const { navigationHolds } = require('../engine/contract/app-navigation.js');
 // Unattended-mode detection lives in one module so /app-builder and /genpage cannot drift apart
 // on what "unattended" means. Re-exported from here because callers and tests already import it
 // from this file.
@@ -71,10 +71,9 @@ const { envTruthy } = require('./lib/interaction-mode.js');
 // `verify-model-app.js` pass. Reuses the read-only reconcile core + the SDK reader (DRY — same code the
 // standalone verifier runs). The sibling CLI is safe to require (it has a `require.main` guard).
 const { verifySpec } = require('./lib/verify-spec.js');
-const { readerFor, isolatedReaderFor } = require('./verify-model-app.js');
+const { readerFor } = require('./verify-model-app.js');
 const { makeGenpageSdk } = require('./lib/genpage-sdk.js');
 const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js'); const { finalOutcomesOf } = require('../engine/support/push-facts.js');
-const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');
 const { engineBuildDeps, ENGINE_MADE } = require('./host/engine-build-deps.js');
 const { createPassthroughCreates } = require('./lib/creates-passthrough.js');
 // The configuration kinds (lib/configuration-artifacts.js): the --authorize tokens they claim, the --deployment-settings bindings, the
@@ -82,13 +81,13 @@ const { createPassthroughCreates } = require('./lib/creates-passthrough.js');
 // against, read as list-connections.js reads it (the SDK first, pac when the SDK's route is refused).
 const { configurationAuthorizationKeys, readDeploymentBindings } = require('./lib/configuration-artifacts.js');
 const { readConnections } = require('./list-connections.js');
-const { isDeclaredView, compileViewIntent } = require('../engine/features/views/reconcile.js');
+const { isDeclaredView, compileViewIntent } = require('../engine/managed/view-reconcile.js');
 const { approvalKey } = require('../engine/contract/declared-reconcile.js');
-const { isDeclaredChart, compileChartIntent } = require('../engine/features/charts/reconcile.js');
+const { isDeclaredChart, compileChartIntent } = require('../engine/managed/chart-reconcile.js');
 const { isDeclaredForm, formLayoutKey } = require('./lib/form-layout-reconcile.js');
 const { captionSharingNoteOf } = require('./lib/form-caption-sharing.js');
 const { isDeclaredDashboard, dashboardKey } = require('./lib/dashboard-reconcile.js');
-const { declaredFeatureOn } = require('./lib/declared-features.js');
+const { declaredFeatureOn } = require('../engine/contract/declared-features.js');
 const { isDeclaredWebResource } = require('./lib/web-resource-reconcile.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 // The lease one apply of an app holds for the whole of its work in the workspace (lib/app-operation-lease.js).
@@ -114,15 +113,6 @@ async function assertLegacyConfigurationCopiesClean(workspaceDir) {
   const refuse = (code, message) => new SdkError(code, message);
   for (const { folder, id } of legacyConfigurationArtifacts(storage)) await checkLegacyConfigurationPair(storage, folder, id, { refuse });
 }
-
-// The product's one test-seam injection point: no product host says `testSeam: true` (host/build-host-select.js); only the earlier build construction,
-// kept as test code (tests/helpers/old-route-host.js), does, and is handed this entry's requires here. architecture-one-route.test.js keeps it from growing.
-const seamEdges = ({ transport, spec, env, workspaceDir, opts }) => Object.freeze({
-  sendOnce: buildSendOnce, createHttpClient: createAzHttpClient, nodeTransport: transport, runner: runSdkBuild,
-  makerSdk: () => require('./lib/maker-sdk.js'), tempWorkspace: () => ({ makeTempWorkspace, sdkWorkspace }),
-  workspaceBinding: () => ({ workspaceBindingError, probeWorkspaceBindingNote }), verifySpec: () => ({ isolatedReaderFor }),
-  predicates: gatePredicates({ spec, env, workspaceDir, opts }),
-});
 
 // Whether this invocation's build needs the workflow effect gate (a rule or a business process flow is declared) and the managed-create
 // gate (protected configuration is in play on an apply). The engine host is told them (engineInput).
@@ -233,7 +223,7 @@ async function discoverOpDiffState(spec, provision) {
     forms.push({ formId: id, label: `form "${f.name || f.entity}" (${String(f.entity).toLowerCase()})`, deployedForm: await provision.getArtifact('form', id) || {}, def });
   }
   // Sitemap removals only make sense when the app already exists (a fresh app has no deployed sitemap) and the build will write a navigation. A spec
-  // whose appShell has no `areas` array is refused by the navigation check before anything is written (lib/app-navigation.js: `appDef` has nothing to
+  // whose appShell has no `areas` array is refused by the navigation check before anything is written (engine/contract/app-navigation.js: `appDef` has nothing to
   // build a sitemap from), so listing every live entry as dropped would ask the maker to authorize a removal the build is then going to refuse.
   let sitemap = null;
   if (navigationHolds(spec).declared && collision.appExists) {
@@ -803,9 +793,9 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
   // retried automatically on --apply: the build is idempotent, so a retry reuses everything already
   // created. Non-transient halts (e.g. a bad spec / genuine 400) are NOT retried.
   const maxRetries = opts.maxRetries != null ? opts.maxRetries : (opts.apply ? 3 : 0);
-  // Injectable apply seam: production defaults to runSdkBuild; tests inject a stub to drive verify
-  // without a live SDK.
-  const runBuild = deps.runBuild || runSdkBuild;
+  // The runner is always handed in (runBuildCommand gives the host's `built.runBuild`); with no default, no caller reaches the old two-argument
+  // entry (lib/sdk-build.js runSdkBuild) by leaving it out. A test that drives this directly takes its runner from tests/helpers/build-host-for-test.js.
+  const runBuild = typeof deps.runBuild === 'function' ? deps.runBuild : (() => { throw new TypeError('buildModelApp: deps.runBuild is the build runner the host hands in'); })();
   // The create port feature creates go through (a field security profile today). A plain pass-through: it gives no fence, so a
   // whole-build retry after a lost answer to a create can create a second row of the same name, as for every other create.
   const creates = deps.creates || createPassthroughCreates();
@@ -830,7 +820,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
   // the invocation, because the retry runs the whole build again: the next attempt finds the table and reuses it, and only this set remembers that this build made it. It decides whether the platform's
   // metadata-cache lag on a table's default views is the lag of a table just created (retry-policy.js, markFreshTable): the server's answers, and the build's own stop before a default view whose copy
   // names no table is sent (the SDK's enrichDefaultViews, answered by sdk-build.js defaultViewStop), which that lag causes when it reaches the view's read. The retry loop below bounds the invocation, so the set adds no retries of its own.
-  const createdTables = new Set(), seededSamples = new Map(); // seededSamples: the keyless sample inserts an attempt of THIS invocation proved ran, which a later attempt does not send again (lib/sample-insert-outcome.js)
+  const createdTables = new Set(), seededSamples = new Map(); // seededSamples: the keyless sample inserts an attempt of THIS invocation proved ran, which a later attempt does not send again (engine/transport/insert-outcome.js)
   // The ONE retry allowance of this invocation (`maxRetries`), spent by the whole-build retry below and by a read of a table this
   // invocation created that met the table's metadata-cache lag (#796). Such a read is read again where it failed (sdk-build.js
   // readFresh), not by running the whole build again: a whole-build retry resends every save and publish an earlier attempt already
@@ -1380,7 +1370,7 @@ const readLanguageFlag = (flags) => readAliasedFlag(flags, 'language-code', 'lan
 //   tableFlags:<table>                  turning duplicate detection off, which unpublishes the table's duplicate rules
 // and to ONE approval a declared view, chart or Quick Find view asks for, named by the artifact's family and id:
 //   adopt:view:<table>/<name>           taking over an existing view of that name the spec (reconcile: "declared") has not managed
-//   adopt:chart:<table>/<name>          the same for a declared chart (engine/features/views/reconcile.js, engine/features/charts/reconcile.js)
+//   adopt:chart:<table>/<name>          the same for a declared chart (engine/managed/view-reconcile.js, engine/managed/chart-reconcile.js)
 //   overwrite:view:<table>/<name>       replacing the changes made on the server since the build last wrote it, or a local copy
 //   overwrite:chart:<table>/<name>      that differs from the server's (sdk-build.js, refuseUnsentCopy)
 //   overwrite:quickfind:<table>         replacing a local copy of a table's Quick Find view (entities[].quickFind) that differs
@@ -1480,7 +1470,7 @@ function authorizationKeys(argv, spec) {
   // with the table in lower case (a spec whose declared artifact does not compile fails validation before any key is used); a Quick
   // Find view's (entities[].quickFind, engine/features/views/quick-find.js) is its table, in lower case.
   // A declared form's (forms[].reconcile "declared", lib/form-layout-reconcile.js) is its layout key, `<table>/<form type>/<name>`,
-  // all in lower case (formLayoutKey); only while the declared form build is on (lib/declared-features.js), as validation allows it.
+  // all in lower case (formLayoutKey); only while the declared form build is on (engine/contract/declared-features.js), as validation allows it.
   const declared = { view: new Set(), chart: new Set(), quickfind: new Set(), form: new Set() };
   if (declaredFeatureOn('forms')) {
     for (const f of (spec && Array.isArray(spec.forms) ? spec.forms : [])) if (isDeclaredForm(f)) declared.form.add(formLayoutKey(f));
@@ -2065,12 +2055,12 @@ async function runBuildCommand(input) {
   const host = buildHostOf(input, { engine: () => require('./host/engine-build-host.js').engineBuildHost, plan: () => require('./host/build-plan-host.js').planBuildHost });
   // The engine entry pair, made once for this invocation (lib/sdk-build-entry.js): its sealer goes to the host, its runner stays here — or, for a plan or a preview, goes to the plan
   // host (host/build-plan-host.js), which reads through one session of the engine's transport with no root, gates or bootstrap reads and hands the runner back as its `runBuild`.
-  const engineEntry = host.testSeam === true ? null : createEngineEntry();
+  const engineEntry = createEngineEntry();
   // The socket every Dataverse request of this run goes out on (host/node-transport.js): the SDK's clients, the page backend's, and the reads made through lib/dataverse-auth.js
   // dataverseRequest. On an apply only the reads made before the root use it (host/build-host-select.js onceEach says which, and why they are allowed).
   const transport = nodeTransport(env);
   const dataverseRead = (u, method, apiPath, body, options) => dataverseRequest(u, method, apiPath, body, { ...options, ...transport });
-  const boot = engineEntry && opts.apply ? engineBootstrap(dataverseRequest, () => readProvisionedLanguages(env, dataverseRead)) : null;
+  const boot = opts.apply ? engineBootstrap(dataverseRequest, () => readProvisionedLanguages(env, dataverseRead)) : null;
   // #455: the App, Form and Dashboard adapters bake the authoring LCID in at CONSTRUCTION, so it
   // has to be resolved before the SDK exists — which is why this reads over the transport hatch
   // rather than through `provision.queryRecords`. Resolving here also means the provisioned-language
@@ -2153,9 +2143,7 @@ async function runBuildCommand(input) {
   // `throttle`) and the build's own retry loop (`deps.throttle`). A wait of more than a few seconds is announced on stderr — stdout carries the JSON result.
   const throttle = makeThrottleBudget({ warn: (m) => process.stderr.write(`⚠ ${m}\n`) });
   const engineIn = boot ? engineInput({ env, spec, workspaceDir, authoringLanguageCode, throttle, opts, seal: engineEntry.seal, gates: gatePredicates({ spec, env, workspaceDir, opts }), bootstrap: boot.bootstrap }) : null;
-  const built = engineIn ? await host.make(engineIn) : engineEntry ? await host.make({ route: 'plan', env, spec, workspaceDir, authoringLanguageCode, throttle, previewPush: opts.previewPush === true, seal: engineEntry.seal, run: engineEntry.run, ...(input.getToken ? { getToken: input.getToken } : {}) }) : await host.make({
-    env, spec, workspaceDir, authoringLanguageCode, throttle, persistent: opts.apply, previewPush: opts.previewPush === true && !opts.apply,
-    captured: seamEdges({ transport, spec, env, workspaceDir, opts }) });
+  const built = engineIn ? await host.make(engineIn) : await host.make({ route: 'plan', env, spec, workspaceDir, authoringLanguageCode, throttle, previewPush: opts.previewPush === true, seal: engineEntry.seal, run: engineEntry.run, ...(input.getToken ? { getToken: input.getToken } : {}) });
   // From here a host construction (for an apply, a root) is made: whatever throws below, the journal's open included, reaches `net`,
   // which ends it once with the outcome; a failure to end it is recorded on the error that stopped the run, never in its place.
   const net = settleNet(built);
@@ -2249,7 +2237,7 @@ async function runBuildCommand(input) {
       const gate = validateForBuild(spec, opts);
       if (!gate.ok) r = { ok: false, errors: gate.errors };
       else r = await runChangedOnlyApply({
-        spec, opts, engineRoute: Boolean(engineIn),
+        spec, opts,
         deps: {
           ...deps,
           buildModelApp,

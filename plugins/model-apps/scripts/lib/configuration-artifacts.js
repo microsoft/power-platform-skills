@@ -938,7 +938,7 @@ const duplicateRulePlan = {
 //   { "IsDuplicateDetectionEnabled": { "Value": true, "CanBeChanged": true, ... } }
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/entitymetadata
 async function tableDetectionEnabled(sdk, table) {
-  const { odataLit } = require('./odata.js');
+  const { odataLit } = require('../../engine/contract/odata.js');
   const answer = await sdk.dataverse.get(`/EntityDefinitions(LogicalName='${odataLit(table)}')?$select=IsDuplicateDetectionEnabled`);
   const flag = answer && answer.body && answer.body.IsDuplicateDetectionEnabled;
   if (!flag || typeof flag.Value !== 'boolean') {
@@ -952,7 +952,7 @@ async function tableDetectionEnabled(sdk, table) {
 // Published rules on a table right now (statecode 1 = Active, which is how a published rule reads).
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/duplicaterule#statecode-choicesoptions
 async function publishedRuleIds(sdk, table) {
-  const { odataLit } = require('./odata.js');
+  const { odataLit } = require('../../engine/contract/odata.js');
   const filter = encodeURIComponent(`baseentityname eq '${odataLit(table)}' and statecode eq 1`);
   const answer = await sdk.dataverse.get(`/duplicaterules?$select=duplicateruleid&$filter=${filter}`);
   const rows = answer && answer.body && Array.isArray(answer.body.value) ? answer.body.value : null;
@@ -1736,7 +1736,7 @@ async function applyUpdate(op, ctx, result, known) {
   const updateExactly = async (edits = editsOf(ctx, withConfigurationWrite)) => {
     let entered = false;
     try {
-      const answer = await (edits ? require('./configuration-exact-edit.js').exactEditOf(edits, { pushThrough, unsentAsGate, refuseUnsent }) : exactUpdate).update({ kind, key: portKeyOf(kind, key), id }, async ({ childIds: plannedIds = {} }, push, view) => {
+      const answer = await (edits ? require('../../engine/features/configuration/configuration-exact-edit.js').exactEditOf(edits, { pushThrough, unsentAsGate, refuseUnsent }) : exactUpdate).update({ kind, key: portKeyOf(kind, key), id }, async ({ childIds: plannedIds = {} }, push, view) => {
         entered = true;
         for (const { change, child } of created) {
           const childId = plannedIds[child.slot];
@@ -1837,7 +1837,7 @@ const OWN_SCOPES = new WeakSet();
 const ownScope = (scope, T = require('./configuration-transport.js')) => (scope === T.withConfigurationWriteView || OWN_SCOPES.add(scope), scope);
 const editsOf = (ctx, scope) => (!OWN_SCOPES.has(scope) ? null : ctx.edits && typeof ctx.edits.run === 'function' ? ctx.edits : refuseUnsent('an edit was refused unsent: the build handed its own write scope without an edit terminal'));
 // Today's scope hands its view: the write leaves through it, over the view of the protected create set it runs in when there is one (`outer`, managed-create-context.js run), so it carries both; `viewed` is the same for an update's one push, which under the build's own scope stays on the context's SDK.
-const viaChild = (ctx, scope, send, outer) => (!OWN_SCOPES.has(scope) ? (write) => send({ sdk: write(outer ? outer(ctx.sdk) : ctx.sdk) }) : (child) => send({ sdk: require('./configuration-child-sdk.js').childSdk(ctx.sdk, child) }));
+const viaChild = (ctx, scope, send, outer) => (!OWN_SCOPES.has(scope) ? (write) => send({ sdk: write(outer ? outer(ctx.sdk) : ctx.sdk) }) : (child) => send({ sdk: require('../../engine/features/configuration/configuration-child-sdk.js').childSdk(ctx.sdk, child) }));
 const viewed = (ctx, scope, send, outer) => (!OWN_SCOPES.has(scope) ? viaChild(ctx, scope, (via) => send(via.sdk), outer) : () => send(ctx.sdk));
 const pushEdit = (ctx, kind, key, id) => ctx.edits.run({ kind, key: portKeyOf(kind, key), id }, pushThrough).then((answer) => answer.result, (error) => { throw unsentAsGate(error); });
 const pushThrough = (writer, grant) => new Promise((resolve) => resolve(writer.push(grant))).catch((error) => { throw unsentAsGate(error); });
@@ -1852,10 +1852,10 @@ function refuseUnsent(message, GATE_REFUSAL = Symbol.for('power-platform-skills.
 // Put a reused item into the build's solution, and prove at the end that every item is in it. A create carries
 // the solution header, so its row should be in the solution already; an item the build found (made earlier, by
 // another build, or by hand) may not be, and a solution export would then leave it behind. The add is asserted only
-// when the solution's membership does not already prove it (engine/features/solution/membership.js). `prove` reads the
+// when the solution's membership does not already prove it (engine/managed/membership.js). `prove` reads the
 // membership afresh once at the end: an add the platform answered is not proof, and neither is a create header.
 function membershipOf(ctx) {
-  const { isRestrictedSolution } = require('../../engine/features/solution/system-solutions.js');
+  const { isRestrictedSolution } = require('../../engine/managed/system-solutions.js');
   const active = !!ctx.solutionUniqueName && !isRestrictedSolution(ctx.solutionUniqueName);
   const memberships = new Map();
   const types = new Map();
@@ -1880,7 +1880,7 @@ function membershipOf(ctx) {
   // `cache` holds one membership read per kind: the step's own (`memberships`), or a fresh one (`unit`).
   const ensureIn = async (cache, op) => {
     if (!applies(op)) return null;
-    const { createSolutionMembership, ensureSolutionComponent } = require('../../engine/features/solution/membership.js');
+    const { createSolutionMembership, ensureSolutionComponent } = require('../../engine/managed/membership.js');
     const withConfigurationWrite = writeScopeOf(ctx);
     let componentType;
     try {
@@ -1916,7 +1916,7 @@ function membershipOf(ctx) {
     async prove(items) {
       const wanted = items.filter((item) => applies(item));
       if (!wanted.length) return [];
-      const { readSolutionMembers } = require('../../engine/features/solution/membership.js');
+      const { readSolutionMembers } = require('../../engine/managed/membership.js');
       const typed = [];
       for (const item of wanted) {
         try { typed.push({ item, type: await typeOf(item.kind) }); } catch { typed.push({ item, type: null }); }
@@ -2639,7 +2639,7 @@ function canonicalConfigurationJson(value) {
   return walk(value, '');
 }
 
-const intentSha256 = (value) => require('./hash.js').sha256(Buffer.from(canonicalConfigurationJson(value), 'utf8'));
+const intentSha256 = (value) => require('../../engine/support/hash.js').sha256(Buffer.from(canonicalConfigurationJson(value), 'utf8'));
 
 const CHILD_KINDS = Object.freeze({
   environmentVariable: () => 'environmentVariableValue',

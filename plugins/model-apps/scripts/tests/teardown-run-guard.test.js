@@ -16,7 +16,7 @@ const runGuard = require('../../engine/teardown/run-guard.js');
 const { CAUSES } = require('../../engine/teardown/delete-outcomes.js');
 const records = require('../lib/page-ownership-records.js');
 const { widgetSpec, APP, widgetWorld, ENV } = require('./helpers/teardown-world.js');
-const { unguardedEffects } = require('./helpers/teardown-effects.js');
+const { unguardedEffects, missingEffectModules } = require('./helpers/teardown-effects.js');
 
 const sdkError = (code, message, status) => Object.assign(new Error(message), code ? { code } : {}, status ? { statusCode: status } : {});
 const conflict = () => sdkError('VERSION_CONFLICT', 'Version conflict for savedquery/v-1: local=W/"7", server=W/"9". Re-fetch and reapply changes.', 412);
@@ -276,6 +276,14 @@ test('the scan sees a raw send, read or write planted outside the guard, and a h
   // The same helper called only inside the guard is contained.
   assert.deepStrictEqual(plant("await guard.effect('delete', () => sneak(sdk));", '\nfunction sneak(sdk) { return sdk.deleteRecord(\'x\', \'y\'); }\n'), []);
   assert.deepStrictEqual(plant("await someOtherModule.remove(sdk, 'x');"), ['remove(sdk, …)']);
+  // An app delete that bypasses its sitemap proof: imported from an effect module that now lives in engine/, so a stale
+  // EFFECT_MODULES entry for its old path would leave it unseen.
+  assert.deepStrictEqual(plant("await deleteAppWithoutSitemap(dv, 'x');"), ['deleteAppWithoutSitemap']);
+});
+
+test('every effect module the scan lists exists, and one left at a moved module\'s old path is named: the scan never silently loses it', () => {
+  assert.deepStrictEqual(missingEffectModules(), []);
+  assert.deepStrictEqual(missingEffectModules(['./app-sitemap-dangling.js', '../../engine/features/app/app-sitemap-dangling.js']), ['./app-sitemap-dangling.js']);
 });
 
 // --- today: a pass-through ---------------------------------------------------------------------------------------------------------------

@@ -22,7 +22,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
-const { sha256 } = require('./hash.js');
+const { sha256 } = require('../../engine/support/hash.js');
 const { canonicalJson, normalizeGuid } = require('../../engine/contract/canonical.js');
 const { writeFileAtomic } = require('./apply-snapshot-store.js');
 const { environmentFingerprint, workspaceRoot } = require('./page-ownership-records.js');
@@ -178,7 +178,7 @@ function forBuild({ dir, env, app, solution, sdk, prove }) {
   // What the workspace holds at the id. A listed view whose file is gone, with no synced baseline to differ from, diffs empty, which
   // readLocalCreateState reads as "synced, unchanged": the file itself decides.
   const localOf = async (id) => {
-    const state = await require('./creates-local.js').readLocalCreateState(sdk, 'view', id); // only a reopened create reads it
+    const state = await require('../../engine/managed/creates-local.js').readLocalCreateState(sdk, 'view', id); // only a reopened create reads it
     let file = false;
     try { file = fs.lstatSync(path.join(workspaceRoot(dir), 'views', `${id}.json`)).isFile(); } catch { /* not there */ }
     return state.state === 'synced' && !file ? { state: 'gone' } : state;

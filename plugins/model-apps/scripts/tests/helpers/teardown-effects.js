@@ -6,7 +6,7 @@
 // Guarded regions — where an effectful call may stand:
 //   - the argument list of `guard.effect(…)`;
 //   - the `KIND_HANDLERS = { … }` table and the `GUARDED_HANDLERS = { … }` table (the handlers a guarded SDK's run uses in their place,
-//     made by lib/sdk-teardown-guarded.js, through `teardownHandlers` into the run guard): their resolvers and deleters are called only as `handler.resolve(…)`, `handler.del(…)` and
+//     made by engine/teardown/guarded.js, through `teardownHandlers` into the run guard): their resolvers and deleters are called only as `handler.resolve(…)`, `handler.del(…)` and
 //     `handler.confirmAbsent(…)`, and each such call is itself a site below, so it must stand inside `guard.effect(…)`;
 //   - the body of a CONTAINED top-level function: one this module does not export and that is named only inside guarded regions
 //     (a greatest fixpoint — a helper only a handler or another contained helper calls is contained too).
@@ -17,18 +17,31 @@
 //     writes the environment or the workspace), unless it is on the reasoned PURE allow-list;
 //   - a call of a function defined elsewhere that is handed the SDK (`f(sdk, …)`), as it may send with it, unless it is on PURE.
 // Read from tokens (scripts/tests/helpers/architecture.js tokenize), so a name in a comment or a string is not a site.
+const fs = require('node:fs');
+const path = require('node:path');
 const { tokenize } = require('./architecture.js');
 
 // The modules lib/sdk-teardown.js imports whose functions read or write the environment or the workspace.
 const EFFECT_MODULES = [
-  './page-ownership-records.js', '../../engine/features/forms/page-reference-guard.js', './app-sitemap-dangling.js', './managed-standalone-fence.js',
+  './page-ownership-records.js', '../../engine/features/forms/page-reference-guard.js', '../../engine/features/app/app-sitemap-dangling.js', './managed-standalone-fence.js',
   '../../engine/teardown/reset-publishes.js', '../../engine/teardown/page-preview.js',
-  '../../engine/features/app/app-components.js', '../../engine/features/app/sitemap-pages.js', '../../engine/features/dashboards/dashboard-lookup.js',
-  '../../engine/features/forms/form-lookup.js', '../../engine/features/forms/systemform-published.js', '../../engine/features/security/role-lookup.js',
+  '../../engine/managed/app-components.js', '../../engine/features/app/sitemap-pages.js', '../../engine/features/dashboards/dashboard-lookup.js',
+  '../../engine/features/forms/form-lookup.js', '../../engine/managed/systemform-published.js', '../../engine/features/security/role-lookup.js',
   // The guarded handlers' bodies: named only inside the GUARDED_HANDLERS table, and called only as handlers are; and the main
   // form's stock-default restore, which writes, named only inside the handler tables.
-  './sdk-teardown-guarded.js', '../../engine/teardown/stock-main-form.js',
+  '../../engine/teardown/guarded.js', '../../engine/teardown/stock-main-form.js',
 ];
+
+// The entries are require specifiers as lib/sdk-teardown.js writes them, matched as text, so an entry left at a module's old
+// path after a move matches nothing and silently takes that module's functions out of the scan (the move tool rewrites
+// `require` lines, and only lists a string like these). Every entry must name a file that exists, or loading this helper throws.
+const RUNNER_DIR = path.join(__dirname, '..', '..', 'lib');
+function missingEffectModules(list = EFFECT_MODULES) {
+  return list.filter((mod) => !fs.existsSync(path.resolve(RUNNER_DIR, mod)));
+}
+const missing = missingEffectModules();
+if (missing.length) throw new Error(`teardown-effects.js: EFFECT_MODULES names ${missing.join(', ')}, which lib/sdk-teardown.js cannot import (moved or removed?): point each entry at the module's current path`);
+
 // Names imported from an effect module, or handed the SDK, that are pure: each takes data and returns data, sending, reading and writing nothing.
 const PURE = new Map([
   ['formText', 'renders a form\'s XML to text for the reference search; no I/O'],
@@ -156,4 +169,4 @@ function unguardedEffects(src) {
   return found;
 }
 
-module.exports = { unguardedEffects, EFFECT_MODULES, PURE };
+module.exports = { unguardedEffects, missingEffectModules, EFFECT_MODULES, PURE };

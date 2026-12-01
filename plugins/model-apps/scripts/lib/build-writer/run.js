@@ -2,8 +2,8 @@
 // One attempt's phases: the prologue, the run's shared state, the steps, and what is settled after them.
 // Moved from lib/sdk-build.js unchanged.
 
-const { PHASES } = require('../stages.js');
-const { bindingReads } = require('../page-binding-targets.js');
+const { PHASES } = require('../../../engine/support/stages.js');
+const { bindingReads } = require('../../../engine/features/pages/page-binding-targets.js');
 const { makeRunner, reportPartialPush, checkLocalizedLabelLanguages } = require('../entity-provision.js');
 const { requirePagesPhaseForEmbeds } = require('../form-page-embeds.js');
 const {
@@ -16,7 +16,7 @@ const {
   proofBudget,
 } = require('../../../engine/contract/ai-app-settings.js');
 const { resolveAppModuleId, proveAppOverride } = require('../ai-app-settings.js');
-const { noteAppPublishLock } = require('../app-publication-policy.js');
+const { noteAppPublishLock } = require('../../../engine/features/app/app-publication-policy.js');
 const { openUnconfirmedWebResources } = require('../web-resource-records.js');
 const { RETRY, refusal } = require('../retry-policy.js');
 const { describeWithheld } = require('../publication-barrier.js');
@@ -28,7 +28,7 @@ const { createCommandStateRun } = require('../command-state-run.js');
 const { usesConfiguration } = require('../../../engine/contract/configuration-artifacts.js');
 const { createConfigurationRuntime, sweepPendingConfiguration } = require('../configuration-build.js');
 const { dashboardKey: declaredDashboardKey } = require('../dashboard-reconcile.js');
-const { readSystemFormRootPresence } = require('../../../engine/features/forms/systemform-published.js');
+const { readSystemFormRootPresence } = require('../../../engine/managed/systemform-published.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
@@ -304,7 +304,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
     : settleFeatureResult;
   run.settleStableResult = settleStableResult;
   // A stable lookup stops (create-completion-required, create-identity-*) before any read when the workspace copy at the id holds an
-  // edit the server has not seen, or an earlier attempt must be completed first (lib/creates-local.js assertCleanContinuation). That
+  // edit the server has not seen, or an earlier attempt must be completed first (engine/managed/creates-local.js assertCleanContinuation). That
   // stop is the item's refusal, reported under its code like every other plan refusal: nothing was fetched over, written or sent.
   const planStable = async (key, plan) => {
     try {

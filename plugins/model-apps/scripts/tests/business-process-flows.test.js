@@ -26,7 +26,7 @@ const { bpfDef, bpfFilter, runSdkBuild: runSdkBuildInPlace, planFor, PHASES } = 
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { verifySpec } = require('../lib/verify-spec.js');
 const { planTeardown, KIND_HANDLERS } = require('../lib/sdk-teardown.js');
-const { PHASES: STAGE_PHASES, STAGES } = require('../lib/stages.js');
+const { PHASES: STAGE_PHASES, STAGES } = require('../../engine/support/stages.js');
 
 const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
 const BUNDLE_TEXT = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.core.cjs');
@@ -284,7 +284,7 @@ test('every BPF query in build, verify, teardown and the BPF settlement goes thr
   // on every activated rule. Enforce the same discipline here by construction rather than by review:
   // the filter is defined once, in bpf-def.js, and no module that queries flows hand-rolls it.
   const read = (file) => fs.readFileSync(path.join(__dirname, '..', 'lib', file), 'utf8');
-  const central = read('bpf-def.js');
+  const central = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'features', 'process-flows', 'bpf-def.js'), 'utf8');
   assert.strictEqual([...central.matchAll(/category eq 4/g)].length, 1, 'bpf-def.js defines the filter exactly once');
   assert.match(central, /^function bpfFilter\(/m, 'the one definition is bpfFilter');
   for (const file of ['sdk-build.js', 'verify-spec.js', 'sdk-teardown.js', 'bpf-settlement.js']) {
@@ -795,7 +795,7 @@ test('verify fails CLOSED when the workflow read itself errors', async () => {
 // reports "nothing changed" and `--changed-only` classifies a real edit as a NO-OP and does nothing.
 // business-rules was in exactly that state, which is why these assertions cover both phases.
 
-const { diffPhases } = require('../lib/phase-diff.js');
+const { diffPhases } = require('../../engine/contract/phase-diff.js');
 const { classifyChanges } = require('../../engine/build/changed-only/classify.js');
 
 test('a flow-only edit is a real change, not a no-op', () => {

@@ -8,7 +8,7 @@
 //
 // The SDK stores the theme as a content-named web resource version plus the app's theme setting row (appsetting), and
 // can publish the app itself. The build never lets it publish the APP: setAppTheme is always called with publish:false,
-// and the app's publication is queued on the build's publication port (lib/app-publication-policy.js), which publishes
+// and the app's publication is queued on the build's publication port (app-publication-policy.js), which publishes
 // through the same SDK writer as every other app publish — so an exact Main-form obligation of the app can withhold it,
 // and nothing here can go around that. publish:false does not stop the SDK publishing the new VERSION web resource
 // itself: a version is immutable and must be readable before any app names it, so a first set sends, in order,

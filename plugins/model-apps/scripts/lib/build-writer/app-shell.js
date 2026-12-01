@@ -7,7 +7,7 @@ const { requireSuccessfulPush, reportPartialPush } = require('../entity-provisio
 // shared, since a genpage has no appmodulecomponent row (grounded live probe).
 const { fetchSitemap } = require('../../../engine/features/app/sitemap-pages.js');
 const { tableRefs, pinAppTables, explainAppPushWarnings } = require('../app-components.js');
-const { noteAppPublishLock } = require('../app-publication-policy.js');
+const { noteAppPublishLock } = require('../../../engine/features/app/app-publication-policy.js');
 const { appWriteTables } = require('../table-publish.js');
 const { navigationIsPagesOnly } = require('../../../engine/contract/app-navigation.js');
 const { RETRY, retryFrom, refusal } = require('../retry-policy.js');

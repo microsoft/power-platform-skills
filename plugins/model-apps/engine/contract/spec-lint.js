@@ -1,5 +1,5 @@
 'use strict';
-// plugins/model-apps/scripts/lib/spec-lint.js
+// plugins/model-apps/engine/contract/spec-lint.js
 // Pure App Spec guardrail. Returns { ok, errors, warnings }. errors block the plan
 // gate; warnings teach. Bakes in the modeling lessons hit live — notably the
 // relationship schema-name vs lookup-name collision Dataverse rejects.
@@ -480,7 +480,7 @@ function lintAppSpec(spec) {
       if (lc(v.name) === `active ${lc(plural)}` || lc(v.name) === `inactive ${lc(plural)}`) {
         // A declared view (reconcile: "declared") is not merged: it replaces the stock view's columns, filters and sort. But the
         // stock view exists on every table, new ones included, and this spec did not create it, so every edit is an adoption
-        // the build refuses until the maker names it (engine/features/views/reconcile.js, view-adoption-not-authorized).
+        // the build refuses until the maker names it (engine/managed/view-reconcile.js, view-adoption-not-authorized).
         if (v.reconcile === 'declared') W(`View '${v.name}' has the same name as ${ve.schemaName}'s stock default view, which exists on every table, new ones included — as a declared view, a build changes it only with ${authorizeFlag(`adopt:view:${lc(v.entity)}/${v.name}`)}. Use a distinct name to author a separate view.`);
         else W(`View '${v.name}' has the same name as ${ve.schemaName}'s stock default view — it will MERGE onto that default (columns are unioned and the stock "Created On" is kept, but its filters/sort are ignored). Use a distinct name to author a separate view.`);
       }
@@ -640,7 +640,7 @@ function lintAppSpec(spec) {
   if (!personas.length) {
     // Says what the spec authors, and who can open the app only as a condition: no personas[] is also how an extension of an app that already has roles
     // is written on purpose (a persona's role is converged to the declared privileges, so it is not how to add one table to somebody else's role), and
-    // a spec cannot tell the lint whether the app is new. See lib/app-access.js.
+    // a spec cannot tell the lint whether the app is new. See app-access.js.
     W(noPersonasWarning(spec));
   } else if (!jobs.length) {
     W('personas[] declares no jobs — a persona with no jobs-to-be-done neither documents the app nor sizes its security role.');
@@ -657,7 +657,7 @@ function lintAppSpec(spec) {
   // A surface that names nothing this spec builds is the NEXT failure after "no surfaces at all":
   // the job claims coverage that does not exist. Only a warning, because a surface may legitimately
   // name an out-of-the-box artifact this spec never authors (the same reason app-spec.js validates
-  // surfaces as shape-only) — see lib/surface-resolver.js.
+  // surfaces as shape-only) — see surface-resolver.js.
   for (const u of resolveSurfaces(spec).unresolved) W(unresolvedSurfaceMessage(u));
   if (!(Array.isArray(spec.pages) && spec.pages.length)) {
     W('no pages[] — per the genpage-first policy, non-record surfaces (overview/landing, dashboard, analytics, guided or wizard flows) should be generative pages. If this app is genuinely record-CRUD only, ignore this.');

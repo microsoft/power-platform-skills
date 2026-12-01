@@ -18,11 +18,11 @@ const { recordingsSkip } = require('./helpers/recordings-dir.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { planAppTheme, applyAppTheme, createAppThemeRun } = require('../../engine/features/app/app-theme.js');
 const { ambientThemeReads } = require('../lib/app-theme-reads.js');
-const { createAppPublication } = require('../lib/app-publication-policy.js');
+const { createAppPublication } = require('../../engine/features/app/app-publication-policy.js');
 const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
 const { APP } = require('./helpers/app-membership-sdk.js');
 const { appThemeServer, SOLUTION } = require('./helpers/app-theme-server.js');
-const { buildModelApp } = require('../build-model-app.js');
+const { buildModelApp } = require('./helpers/build-host-for-test.js');
 const { ConnectionError } = require('../lib/maker-sdk.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { openManagedBindings } = require('../lib/managed-bindings.js');
@@ -163,7 +163,7 @@ test('a reply from an old build attempt settles only its own write, without a re
   assert.deepEqual({ shared, remade }, SHARED_ACROSS_ATTEMPTS);
 });
 // Filled from the loop as it is (build-model-app.js ~:1011–1170): the per-run state every attempt borrows. `seededSamples` is the keyless
-// sample inserts this invocation proved it ran: shared so a retried attempt does not insert those rows again (sample-insert-outcome.js).
+// sample inserts this invocation proved it ran: shared so a retried attempt does not insert those rows again (engine/transport/insert-outcome.js).
 const SHARED_ACROSS_ATTEMPTS = { shared: ['buildLease', 'createdTables', 'creates', 'owedLengths', 'publicationBarrier', 'seededSamples', 'throttle'], remade: [] };
 
 // Legacy PATCH with an unproved workflow effect.

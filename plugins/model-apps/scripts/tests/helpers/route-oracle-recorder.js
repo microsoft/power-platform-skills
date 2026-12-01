@@ -1560,22 +1560,18 @@ function runFolders(workDir) {
   return { ...dirs, events: at('events.jsonl'), config: at('child.json'), stdout: at('stdout.txt'), stderr: at('stderr.txt') };
 }
 
-// The test-only preload that puts the build command line's child on the old route seam (helpers/old-route-seam-preload.js), given only
-// when a caller asks for it ('seam') or a recording's header names no route of its own (record-route-oracle.js buildRouteOf: no committed
-// recording does; each was made on the product route and is replayed with nothing injected, `null`). An entry other than the build
-// command line chooses no build host and is given nothing; naming one for it is refused, so the seam can never leak into what a verify,
-// teardown or download recording records.
+// The preloads that choose the build command line's host: none. The build has one route, the product's own selection (`null`: every
+// committed build recording was made on it and is replayed with nothing injected, record-route-oracle.js buildRouteOf), so a build run
+// that names no route, or any other, is refused rather than run on a host the product no longer has. An entry other than the build
+// command line chooses no build host, and naming one for it is refused too.
 const BUILD_ENTRY = 'scripts/build-model-app.js';
-const { SEAM_PRELOAD } = require('./old-route-seam.js');
-function buildRoutePreloads(entry, buildRoute, pluginDir = PLUGIN_DIR) {
+function buildRoutePreloads(entry, buildRoute) {
   if (entry !== BUILD_ENTRY) {
     if (buildRoute !== undefined) throw new Error(`${entry} chooses no build host, so it is given none (asked for ${JSON.stringify(buildRoute)})`);
     return [];
   }
-  const route = buildRoute === undefined ? 'seam' : buildRoute;
-  if (route === null) return [];
-  if (route !== 'seam') throw new Error(`a build route is 'seam' (the old route seam) or null (the product's own selection), not ${JSON.stringify(route)}`);
-  return [pluginDir === PLUGIN_DIR ? SEAM_PRELOAD : path.join(pluginDir, path.relative(PLUGIN_DIR, SEAM_PRELOAD))];
+  if (buildRoute !== null) throw new Error(`a build runs only on the product's own selection (null), not ${JSON.stringify(buildRoute)}`);
+  return [];
 }
 
 // The child's environment: nothing of the caller's but what Windows needs to start a process, a PATH that holds only the fake
@@ -1669,8 +1665,8 @@ async function seedInputs({ scenarioModule, scenario, workDir, seed }) {
   const dirs = runFolders(workDir);
   const config = { mode: 'setup', events: dirs.events, runDir: dirs.run, pluginDir: PLUGIN_DIR, seed, scenarioModule, scenario, setupArgs: { runDir: dirs.run, environment: ENVIRONMENT } };
   fs.writeFileSync(dirs.config, JSON.stringify(config));
-  // A set-up's prior build (helpers/route-oracle-org.js) runs in this process through helpers/reach-cli.js on the old route seam: every
-  // recording starts from a state that construction left (route-oracle-org.js setupSpec says why it cannot move to the engine host yet).
+  // A set-up's prior build (helpers/route-oracle-org.js) runs in this process through helpers/reach-cli.js on the engine host, as a
+  // maker's apply does, over an in-memory socket answered by the scenario's environment (reach-cli.js engineRouteOver).
   const env = childEnv(dirs, { configPath: '' }, { [CHILD_ENV]: dirs.config });
   const { status } = await spawnChild(['--require', RECORDER, '-e', SETUP_CODE], { cwd: dirs.run, env, dirs });
   if (status !== 0) throw new Error(`the set-up of ${scenario} failed (${status}): ${fs.readFileSync(dirs.stderr, 'utf8')}`);
@@ -1697,7 +1693,7 @@ async function seedInputs({ scenarioModule, scenario, workDir, seed }) {
  * the build command line's child is given (buildRoutePreloads).
  */
 async function runEntry({ header, mode, workDir, scenarioModule, preloads = [], deny = [], pluginDir = PLUGIN_DIR, evidence = false, supply = null, buildRoute }) {
-  const routePreloads = buildRoutePreloads(header.source.entry, buildRoute, pluginDir);
+  const routePreloads = buildRoutePreloads(header.source.entry, buildRoute);
   const dirs = runFolders(workDir);
   writeInputs(dirs, header.inputs.files);
   const { installFakePac } = require('./fake-pac.js');
@@ -1731,6 +1727,12 @@ async function runEntry({ header, mode, workDir, scenarioModule, preloads = [], 
   // The route preload is the last, outermost loader hook, so a passive witness among `preloads` still observes the selector itself.
   const args = ['--require', recorder, ...[...preloads, ...routePreloads].flatMap((p) => ['--require', p]), path.join(pluginDir, ...header.source.entry.split('/')), ...header.inputs.argv];
   const exit = await spawnChild(args, { cwd, env, dirs });
+  // The recorder opens the events file as the child starts, so a child with none died before that (a module that failed to load, or
+  // a process Windows could not start): say how it ended and what it printed, not only that the file is missing.
+  if (!fs.existsSync(dirs.events)) {
+    const stderr = fs.existsSync(dirs.stderr) ? fs.readFileSync(dirs.stderr, 'utf8').slice(-2000) : '';
+    throw new Error(`the child wrote no events (status ${exit.status}, signal ${exit.signal}); its stderr: ${stderr || '(empty)'}`);
+  }
   const events = fs.readFileSync(dirs.events, 'utf8').split('\n').filter(Boolean).flatMap((line) => {
     try { return [JSON.parse(line)]; } catch { return []; } // a line cut short by a kill is not an event
   });
@@ -2005,6 +2007,6 @@ function diffLines(expected, actual, { limit = 60 } = {}) {
 
 module.exports = {
   SCHEMA, RECORDER_VERSION, ENVIRONMENT, CHILD_ENV, FAKE_TOKEN, ID_PREFIX, FIXED, FORBIDDEN_HEADERS, UNEXPECTED_ANSWER, STATUS_CONTROL_C_EXIT, RUN_LIMIT_MS, PLUGIN_DIR, SCOPE, GONE_PID,
-  sha256, bodyOf, headerList, policyOf, digestOf, digestValue, seedInputs, writeInputs, runEntry, buildRoutePreloads, SEAM_PRELOAD, oracleLines, diffLines, foldProvenance, listTree, canonicalOrder, rootsOf,
+  sha256, bodyOf, headerList, policyOf, digestOf, digestValue, seedInputs, writeInputs, runEntry, buildRoutePreloads, oracleLines, diffLines, foldProvenance, listTree, canonicalOrder, rootsOf,
   BOUNDARY_MODULES, installBoundary, STORE_NOTES, installStoreNotes, installSpawns,
 };

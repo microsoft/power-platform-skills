@@ -120,7 +120,7 @@ test('AB#6689110 follow-up: a spec with NO `ai` block is not checked for row sum
   // A descriptive column is what makes the entity an auto-candidate — without one this test would
   // pass against the broken code too, which is the trap the original fixture fell into.
   s.entities[0].columns = [{ schemaName: 'contoso_notes', displayName: 'Notes', type: 'Memo' }];
-  const { selectSummaryTables } = require('../lib/ai-candidates.js');
+  const { selectSummaryTables } = require('../../engine/contract/ai-candidates.js');
   assert.deepStrictEqual(selectSummaryTables(s), ['contoso_workitem'],
     'precondition: the candidate selector DOES return this table — the gate is the only thing stopping it');
 
@@ -158,7 +158,7 @@ test('AB#6689110 follow-up: build, verify and teardown share ONE ai opt-in predi
   // …and plans nothing when the spec opts out entirely.
   assert.deepStrictEqual(planTeardown({ ...spec, ai: undefined }).filter((s) => s.kind === 'aiSummary'), []);
 });
-const selectSummaryTablesFor = (s) => require('../lib/ai-candidates.js').selectSummaryTables(s).map((x) => String(x).toLowerCase());
+const selectSummaryTablesFor = (s) => require('../../engine/contract/ai-candidates.js').selectSummaryTables(s).map((x) => String(x).toLowerCase());
 
 // --- AB#6688906: an SVG in the legacy raster `icon` slot -----------------------------------------
 

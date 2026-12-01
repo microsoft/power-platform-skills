@@ -1,4 +1,4 @@
-// plugins/model-apps/scripts/lib/spec-shape.js
+// plugins/model-apps/engine/contract/spec-shape.js
 // Shared structural normalization for an App Spec, used by BOTH validateAppSpec (app-spec.js) and
 // lintAppSpec (spec-lint.js).
 //
@@ -41,7 +41,7 @@ const COLLECTIONS = {
   relationships: {},
   globalChoices: {},
   webResources: {},
-  // `linkEntities` (and each join's `filters`) are read by a declared view (engine/features/views/reconcile.js).
+  // `linkEntities` (and each join's `filters`) are read by a declared view (engine/managed/view-reconcile.js).
   views: { children: { filters: {}, columns: { scalar: true }, linkEntities: { children: { filters: {} } } } },
   charts: {},
   // A form's generative-page embeds (forms[].genPages) are a list of objects. Each entry's own keys are not listed: an entry's `inputData` is a

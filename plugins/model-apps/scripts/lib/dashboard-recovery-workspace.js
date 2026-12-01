@@ -23,7 +23,7 @@ const { disposeSdk } = require('../../engine/transport/sdk-lifetime.js');
 const { canonicalJson, withWriteReceipt } = require('../../engine/contract/declared-reconcile.js');
 // Loaded lazily, by the one accessor below: only a declared dashboard's retained create copy is read through it, and a
 // default build must not load the stable-identity modules creates-local.js depends on (creates-port.test.js).
-const createsLocal = () => require('./creates-local.js');
+const createsLocal = () => require('../../engine/managed/creates-local.js');
 
 const KIND = 'dashboard';
 // The bound runner of each scope opened over a coordinator (runnerOf below).
@@ -52,7 +52,7 @@ const changedSource = (id) => unsent(`the local copy of dashboard ${id} changed 
 // the grant adopts, never creates again: the copy must still be, whole, that pending create draft (a synced copy with edits is the maker's) and the
 // row must read present. The adoption commit records the draft's digest (dashboard-retained-draft.js), so the next build isolates the same copy.
 // Every refusal keeps the copy, the receipt and the attempt as they are, and sends nothing.
-const retainedDraft = () => require('./dashboard-retained-draft.js');
+const retainedDraft = () => require('../../engine/managed/dashboard-retained-draft.js');
 const adoptFlag = (key) => require('./cli-failure.js').authorizeFlag(`adopt:dashboard:${key}`);
 // The scope a recovered (or carried) draft is isolated in, with that draft: { id, draftSha256 }.
 const retained = new WeakMap();
