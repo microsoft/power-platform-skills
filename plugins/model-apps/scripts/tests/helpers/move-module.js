@@ -217,34 +217,46 @@ function declaredBases(text, abs, tokens = tokensOf(text), depth = 0) {
 }
 
 /**
- * The edits of a JavaScript file. A string is rewritten only when, resolved from the file that holds it, it names a moved file:
+ * The edits of a JavaScript file. A string is changed only when, from a base the tool can prove for that string, it resolves
+ * to a file this batch moves (or the file holding it moves), and the rewritten target exists after the move:
+ *   - a relative require (require, require.resolve, import, from): its base is the holder's own folder;
  *   - a run joined to __dirname (path.join(__dirname, '..', 'lib', 'x.js'), path.resolve(__dirname, 'x.js')); in a moved file
- *     such a run is recomputed from the new place whatever it names, a folder included, since it is a path by construction;
- *   - a run joined to a constant the file declares (declaredBases), or, when the constant is not one it can read, a run that
- *     names a moved module whole from the plugin root (path.join(PLUGIN_ROOT, 'scripts', 'lib', 'x.js'));
- *   - a relative string ('./x.js', '../lib/x'): one that names a moved file anywhere; in a moved file also a require of any
- *     file, or a relative string with an extension. A '../' with no name after it, or a string with white space, is not a path;
- *   - a bare string that names a moved file from a constant the file declares ('lib/sdk-build.js' beside SCRIPTS).
- * Never: an argument of a call into another tree (FOREIGN_CALLS), a string with a backslash, a template literal. Those are left
- * to the residue scan, which lists them. Returns [start, end, replacement] edits.
+ *     such a run is recomputed from the new place whatever it names, a folder that still exists after the move included;
+ *   - a run joined to a constant the file declares and the tool resolved (declaredBases: const SCRIPTS = path.join(__dirname,
+ *     '..'), or an UPPER_CASE constant imported from a relative helper), as that join's own arguments;
+ *   - a require stand-in keyed by the spec a product file writes (if (id === './lib/x.js'), case './lib/x.js':): its base is
+ *     that product file's folder, proven by the product file writing exactly that spec for the moved module — and only when
+ *     every product file writing it writes it for one change.
+ * Anything else that could name a moved file — a relative string outside a require, a bare 'lib/x.js' beside a declared
+ * constant (a label, a table, a message), a join on a constant the tool could not resolve — is never guessed at: it is
+ * returned in `unproven` (its offsets) for the residue list. Never touched: an argument of a call into another tree
+ * (FOREIGN_CALLS), a string with a backslash, a template literal. Returns [start, end, replacement] edits.
  */
-function codeEdits(text, oldAbs, newAbs, moves, { rooted = new Map(), consumers = new Map(), tokens = tokensOf(text), bases = declaredBases(text, oldAbs, tokens) } = {}) {
+function codeEdits(text, oldAbs, newAbs, moves, { consumers = new Map(), tokens = tokensOf(text), bases = declaredBases(text, oldAbs, tokens), unproven = [] } = {}) {
   const edits = [];
   if (!tokens) return edits;
   const oldDir = path.dirname(oldAbs);
   const newDir = path.dirname(newAbs);
   const fileMoved = oldAbs !== newAbs;
   const named = [...bases].filter(([n]) => n !== '__dirname');
-  // A string that names a moved file from a constant the file declares, written back in the same form from that constant
-  // ('lib/a.js' <-> '../engine/build/a.js' beside SCRIPTS). Two constants that read it as two different moved files: which one
-  // the file means is not the tool's guess, so it stays and the residue scan lists it.
-  const fromBases = (v, own) => {
-    const hits = new Map();
+  // After the batch: a moved file is at its destination, a file nothing moves is where it is, a folder exists while one of its
+  // files stays (a move removes the folder it empties).
+  const movedAway = (abs) => moves.has(abs) && moves.get(abs) !== abs;
+  const fileAfter = (abs) => [...moves.values()].includes(abs) || (isFile(abs) && !movedAway(abs));
+  const dirAfter = (abs) => [...moves.values()].some((to) => to.startsWith(abs + path.sep)) || (isDir(abs) && walk(abs, () => false).some((f) => !movedAway(path.resolve(f))));
+  // A string that may name a moved file but is in no position the tool can prove: listed, never rewritten.
+  const suspect = (tok) => {
+    const v = tok.value;
+    if (/^\.\.?\//.test(v)) {
+      const hit = resolveSpec(oldDir, v);
+      if (hit && (moves.has(hit.target) || (fileMoved && /\.[A-Za-z0-9]+$/.test(v)))) unproven.push(tok.start);
+      return;
+    }
+    if (!/^[A-Za-z0-9_@-][^\s]*\/[^\s]*[^\s/]$/.test(v)) return;
     for (const [, base] of named) {
       const hit = resolveSpec(base, v);
-      if (hit && moves.has(hit.target)) hits.set(hit.target, posix(path.relative(base, unstripped(placeOf(moves, hit.target), hit.strip))));
+      if (hit && moves.has(hit.target)) { unproven.push(tok.start); return; }
     }
-    if (hits.size === 1) own([...hits.values()][0]);
   };
   // The new path in the form the old one was written: one string ('../lib/x.js'), or a run of segments ('..', 'lib', 'x.js')
   // with the original separator, so a move and its move back give the same bytes.
@@ -274,56 +286,54 @@ function codeEdits(text, oldAbs, newAbs, moves, { rooted = new Map(), consumers 
     if (baseName === '__dirname') {
       const hit = resolveSpec(oldDir, segs.join('/'));
       const dir = path.resolve(oldDir, ...segs);
-      if (hit && (fileMoved || moves.has(hit.target))) push(posix(path.relative(newDir, unstripped(placeOf(moves, hit.target), hit.strip))));
-      else if (!hit && fileMoved && isDir(dir)) push(posix(path.relative(newDir, dir)));
+      if (hit && (fileMoved || moves.has(hit.target))) {
+        const target = placeOf(moves, hit.target);
+        if (fileAfter(target)) push(posix(path.relative(newDir, unstripped(target, hit.strip))));
+        else unproven.push(t.start);
+      } else if (!hit && fileMoved && isDir(dir)) {
+        if (dirAfter(dir)) push(posix(path.relative(newDir, dir)));
+        else unproven.push(t.start);
+      }
       continue;
     }
     if (baseName) {
       const base = bases.get(baseName);
-      if (base) {
-        const hit = resolveSpec(base, segs.join('/'));
-        if (hit && moves.has(hit.target)) push(posix(path.relative(base, unstripped(placeOf(moves, hit.target), hit.strip))));
-      } else {
-        const whole = rooted.get(segs.join('/'));
-        if (whole && (run.length > 1 || segs[0].includes('/'))) push(whole);
-      }
+      const hit = base ? resolveSpec(base, segs.join('/')) : null;
+      if (hit && moves.has(hit.target)) push(posix(path.relative(base, unstripped(placeOf(moves, hit.target), hit.strip))));
+      else if (!base) run.forEach(suspect);
       continue;
     }
-    // A run of strings that is not a join's arguments is a run of segments (['lib', 'a.js'], which only a person can read) unless
-    // every string holds a '/': then it is a list of paths (['lib/a.js', '../engine/x.js']), each read on its own.
-    const items = run.length === 1 ? run : segs.every((s) => s.includes('/')) ? run : [];
-    for (const one of items) {
+    // A run of strings that is not a join's arguments is either segments (['lib', 'a.js']) or a list (['lib/a.js', '../x.js']):
+    // each string is read on its own, and only a relative require or a require stand-in is ever rewritten.
+    run.forEach((one, i) => {
       const v = one.value;
       const own = (spec) => { const next = `${one.quote}${spec}${one.quote}`; if (next !== text.slice(one.start, one.end)) edits.push([one.start, one.end, next]); };
-      if (/^\.\.?\//.test(v)) {
-        if (!/^(?:\.\.?\/)+\S*[^\s./]\S*$/.test(v)) continue;
+      const loads = run.length === 1 && (callee === 'require' || callee === 'require.resolve' || callee === 'import' || (prev && prev.type === 'name' && prev.value === 'from'));
+      if (loads && /^\.\.?\//.test(v)) {
         const hit = resolveSpec(oldDir, v);
-        if (!hit) {
-          // A stand-in for require keyed by the spec a product file writes (if (id === './lib/x.js') return …): the string is
-          // that file's spec, not a path from here, so it follows the file's own rewrite — when every product file that writes
-          // it writes it for one change. A spec also written for a module nothing moves, or for two places, stays.
-          const next = compared(tokens, at) && consumers.get(v);
-          if (next) { if (next.size === 1) own([...next][0]); continue; }
-          // Not a path from here: maybe one from a constant the file declares (['../engine/x.js'] beside SCRIPTS).
-          fromBases(v, own);
-          continue;
-        }
-        const loads = callee === 'require' || callee === 'require.resolve' || callee === 'import' || (prev && prev.type === 'name' && prev.value === 'from');
-        if (moves.has(hit.target) || (fileMoved && (loads || /\.[A-Za-z0-9]+$/.test(v)))) own(relativeSpec(newDir, placeOf(moves, hit.target), hit.strip));
-        continue;
+        if (hit && (moves.has(hit.target) || fileMoved)) own(relativeSpec(newDir, placeOf(moves, hit.target), hit.strip));
+        return;
       }
-      if (/^[A-Za-z0-9_@-]\S*\/\S*[^\s/]$/.test(v)) fromBases(v, own);
-    }
+      if (/^\.\.?\//.test(v) && !resolveSpec(oldDir, v) && compared(tokens, at + 2 * i)) {
+        // The spec a product file writes, not a path from here: it follows that file's own rewrite when all agree.
+        const next = consumers.get(v);
+        if (next && next.size === 1) { own([...next][0]); return; }
+        if (next && next.size > 1 && [...next].some((s) => s !== v)) unproven.push(one.start);
+        return;
+      }
+      suspect(one);
+    });
   }
   return edits;
 }
 
-// A string compared for equality (id === './x.js', './x.js' === id, case './x.js':): how a require stand-in tells modules apart.
+// A string compared for equality (id === './x.js', id !== './x.js', './x.js' === id, './x.js' !== id, case './x.js':): how a
+// require stand-in tells modules apart. `k` is the string's own token.
 function compared(tokens, k) {
   const v = (i) => (tokens[i] ? tokens[i].value : '');
   if (v(k - 1) === 'case') return true;
   if (v(k - 1) === '=' && v(k - 2) === '=' && (v(k - 3) === '=' || v(k - 3) === '!')) return true;
-  return v(k + 1) === '=' && v(k + 2) === '=' && v(k + 3) === '=';
+  return (v(k + 1) === '=' || v(k + 1) === '!') && v(k + 2) === '=' && v(k + 3) === '=';
 }
 
 // Every relative require spec a product file writes, with what it becomes after the moves: spec -> Set of new specs. A spec that
@@ -353,11 +363,11 @@ function consumerSpecs(L, files, moves) {
 // A plugin-relative path written in the text, bounded so 'scripts/lib/a.js' is not part of 'scripts/lib/a.json' or of
 // plugins/pcf/scripts/lib/a.js (pcf's own copy). Before it: a non-path character, or a '/' that follows 'model-apps', '.'
 // or '..' (plugins/model-apps/scripts/…, ./scripts/…, ../scripts/…).
-function pathEdits(text, pairs, { short = false, plugin = 'model-apps' } = {}) {
+function pathEdits(text, pairs, { short = false, plugin = 'model-apps', seps = ['/', '\\\\', '\\'] } = {}) {
   const lead = new RegExp(`(?:^|[^A-Za-z0-9_-])(?:${plugin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}|\\.\\.?)$`);
   const edits = [];
   for (const [from, to] of pairs) {
-    for (const sep of ['/', '\\\\', '\\']) {
+    for (const sep of seps) {
       const a = from.split('/').join(sep);
       const b = to.split('/').join(sep);
       let at = text.indexOf(a);
@@ -366,8 +376,10 @@ function pathEdits(text, pairs, { short = false, plugin = 'model-apps' } = {}) {
         const after = text.slice(at + a.length, at + a.length + 2);
         const okAfter = !after || !/^[A-Za-z0-9_\\/-]/.test(after) && !/^\.[A-Za-z0-9]/.test(after);
         let okBefore = !before || !/[A-Za-z0-9_.\\/-]/.test(before);
-        if (!okBefore && !short && (before === '/' || before === '\\')) {
-          okBefore = lead.test(text.slice(Math.max(0, at - plugin.length - 2), at - 1));
+        // The separator before is the one this form is written with ('\\\\' is two characters), so the word before it is read
+        // past the whole separator: plugins\\\\model-apps\\\\scripts\\\\lib\\\\a.js, ..\\\\scripts\\\\lib\\\\a.js.
+        if (!okBefore && !short && text.slice(at - sep.length, at) === sep) {
+          okBefore = lead.test(text.slice(Math.max(0, at - sep.length - plugin.length - 1), at - sep.length));
         }
         if (okBefore && okAfter) edits.push([at, at + a.length, b]);
         at = text.indexOf(a, at + a.length);
@@ -478,6 +490,9 @@ function planRewrites(L, moves) {
   // A file outside the plugin (none today) has no plugin-relative path to rewrite.
   const pairs = [...moves].map(([a, b]) => [relOf(L, a), relOf(L, b)]).filter(([a]) => !a.startsWith('..'));
   const rooted = new Map(pairs);
+  // A plugin-relative path (scripts/lib/x.js) is proven when the plugin root is the only base it names a file from: the repository
+  // root has a scripts/ folder of its own, so a path that also names a file there is left to the residue list.
+  const rootPairs = pairs.filter(([a]) => !fs.existsSync(path.join(L.repoRoot, a)));
   // Markdown names modules in a short form too: 'lib/stages.js' for scripts/lib/stages.js, 'support/refusal.js' for
   // engine/support/refusal.js. In prose a short form becomes the new place's short form, so a move back restores the text
   // exactly. Never in code: there a short path is a path from some directory, which codeEdits resolves or the residue lists.
@@ -489,11 +504,21 @@ function planRewrites(L, moves) {
     const before = fs.readFileSync(abs, 'utf8');
     const to = placeOf(moves, abs);
     const js = /\.(?:c?js|mjs|ts)$/.test(abs);
-    const edits = js ? codeEdits(before, path.resolve(abs), to, moves, { rooted, consumers }) : [];
-    const textEdits = [...pathEdits(before, pairs, { plugin: L.plugin }), ...(/\.md$/i.test(abs) ? pathEdits(before, shortPairs, { short: true, plugin: L.plugin }) : [])];
+    const unproven = [];
+    const edits = js ? codeEdits(before, path.resolve(abs), to, moves, { consumers, unproven }) : [];
+    // In code a backslash path is never rewritten (its escaping is the code's own business): it is left to the residue list.
+    const textEdits = [...pathEdits(before, rootPairs, { plugin: L.plugin, seps: js ? ['/'] : undefined }), ...(/\.md$/i.test(abs) ? pathEdits(before, shortPairs, { short: true, plugin: L.plugin }) : [])];
     const after = edits.length || textEdits.length ? applyEdits(before, [...edits, ...textEdits]) : before;
     const rel = abs.startsWith(L.pluginRoot + path.sep) ? relOf(L, abs) : posix(path.relative(L.repoRoot, abs));
     const stale = pairs.length ? residue(after, rel, pairs, rooted, L.plugin, { js }) : [];
+    // A string codeEdits could not prove is listed by its line, unless a plugin-relative rewrite (scripts/lib/x.js) took it.
+    const lines = before.split('\n');
+    for (const s of unproven) {
+      if (textEdits.some(([a]) => a >= s && a <= before.indexOf(before[s], s + 1))) continue;
+      const line = before.slice(0, s).split('\n').length;
+      if (stale.some((r) => r.line === line)) continue;
+      stale.push({ file: rel, line, module: '(unproven)', text: lines[line - 1].trim().slice(0, 160), code: true, unproven: true });
+    }
     left.push(...stale.map((r) => ({ ...r, product: PRODUCT.test(rel) })));
     if (after !== before || to !== path.resolve(abs)) files.push({ abs, to, before, after });
   }

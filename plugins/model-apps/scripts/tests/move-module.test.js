@@ -68,7 +68,7 @@ test('a move rewrites requires, joined segments and written paths, lists what it
   const t = read(root, 'plugins/model-apps/scripts/tests/a.test.js');
   assert.match(t, /require\('\.\.\/\.\.\/engine\/support\/a\.js'\)/);
   assert.match(t, /path\.join\(__dirname, '\.\.', '\.\.', 'engine', 'support', 'a\.js'\)/);
-  assert.match(t, /path\.join\(ROOT, 'engine', 'support', 'a\.js'\)/, 'a run that names the module whole from the root');
+  assert.match(t, /path\.join\(ROOT, 'scripts', 'lib', 'a\.js'\)/, 'a join on a constant the tool could not resolve is not guessed at');
   assert.match(t, /lib\('lib', 'a\.js'\)/, 'a run naming part of it is not guessed at');
   assert.match(t, /'scripts\/lib\/a\.json'/, 'a longer path is not the moved one');
   assert.equal(read(root, 'plugins/model-apps/docs/notes.md'), 'See engine/support/a.js (support/a.js), [a](../engine/support/a.js), plugins/model-apps/engine/support/a.js and plugins/pcf/scripts/lib/a.js; not telemetry/lib/a.js.\n');
@@ -78,7 +78,7 @@ test('a move rewrites requires, joined segments and written paths, lists what it
   const left = there.residue.map((r) => `${r.file}:${r.line}`).sort();
   // telemetry/lib/a.js is another module, but the scan cannot tell; it lists the line for a person to read, and changes nothing.
   // plugins/pcf/scripts/lib/a.js in the notes is pcf's own path (followed by --pcf), not a reference left behind here.
-  assert.deepEqual(left, ['scripts/tests/a.test.js:4']);
+  assert.deepEqual(left, ['scripts/tests/a.test.js:3', 'scripts/tests/a.test.js:4']);
   assert.deepEqual(JSON.parse(read(root, 'plugins/model-apps/scripts/tests/fold-moves/U99.json')).moves, [['scripts/lib/a.js', 'engine/support/a.js']]);
 
   const back = mover.moveBatch(L, [['engine/support/a.js', 'scripts/lib/a.js']], { unit: 'U99', git: false });
@@ -214,13 +214,13 @@ test('a string that names no moved file is never touched: requireDowngrade, \'..
   assert.equal(lines[2], "const up = '../';");
   assert.equal(lines[3], "const parts = ['lib', 'a.js'];");
   assert.equal(lines[4], "const message = 'see lib/a.js for the rule';");
-  assert.equal(lines[5], "const table = [{ file: '../engine/build/a.js' }];", 'a SCRIPTS-relative table (the halt-retry-policy form) is rewritten');
+  assert.equal(lines[5], "const table = [{ file: 'lib/a.js' }];", 'a bare string beside a declared constant is a label as often as a path: listed, not rewritten');
   assert.equal(lines[6], "const sibling = path.join(__dirname, 'local.js');", 'a single-segment join to a file that did not move');
   // The array and the prose may name a.js, but the tool cannot know: listed for a person to read (in a test, so the move goes on).
-  assert.deepEqual(r.residue.filter((x) => x.file === 'scripts/tests/held.test.js').map((x) => x.line), [4, 5], 'the downgrade is no reference left behind');
+  assert.deepEqual(r.residue.filter((x) => x.file === 'scripts/tests/held.test.js').map((x) => x.line), [4, 5, 6], 'the downgrade is no reference left behind');
 });
 
-test('a list of SCRIPTS-relative paths and a stand-in keyed by the spec a product file writes follow the move, and back', () => {
+test('a stand-in keyed by the spec a product file writes follows the move, a list of SCRIPTS-relative paths is listed, and back', () => {
   // The two forms a real three-module move left broken: halt-retry-policy's ENGINE_FILES list (several paths, each its own
   // string, read beside SCRIPTS) and teardown-model-app's require stand-in (`id === './lib/x.js'`, the spec written by the
   // entry it loads, not a path from the test). A spec no consumer of a moved module writes ('./c.js') stays as it is.
@@ -242,13 +242,89 @@ test('a list of SCRIPTS-relative paths and a stand-in keyed by the spec a produc
   const r = mover.moveBatch(L, [['scripts/lib/a.js', 'engine/build/a.js']], { unit: 'U99', git: false });
   assert.equal(r.ok, true, r.report.join('\n'));
   const lines = read(root, 'plugins/model-apps/scripts/tests/held.test.js').split('\n');
-  assert.equal(lines[1], "const LIST = ['lib/c.js', '../engine/build/a.js', '../engine/support/s.js'];");
+  assert.equal(lines[1], "const LIST = ['lib/c.js', 'lib/a.js', '../engine/support/s.js'];", 'a list is not a provable base: a person edits it');
   assert.equal(lines[2], "const load = (id) => { if (id === '../engine/build/a.js') return require('../../engine/build/a.js'); if (id === './c.js') return 3; return null; };");
   assert.equal(read(root, 'plugins/model-apps/scripts/entry.js').split('\n')[0], "const a = require('../engine/build/a.js');");
-  assert.deepEqual(r.residue.filter((x) => x.file === 'scripts/tests/held.test.js'), [], 'nothing of the holder is left to a person');
+  assert.deepEqual(r.residue.filter((x) => x.file === 'scripts/tests/held.test.js').map((x) => x.line), [2], 'the list is left to a person, the stand-in is not');
   const back = mover.moveBatch(L, [['engine/build/a.js', 'scripts/lib/a.js']], { unit: 'U99', git: false });
   assert.equal(back.ok, true, back.report.join('\n'));
   assert.deepEqual(snapshot(root), before, 'the move back restores every byte');
+});
+
+test('a bare string beside an imported or declared base is never guessed at: the output-token-writers tables and an error message stay, listed', () => {
+  // The delta review's input: the test imports SCRIPTS_DIR from a helper, keeps writers as 'lib/x.js' labels it re-keys itself,
+  // and compares an error message to 'lib/a.js'. None of them is a path the tool can prove, so none is rewritten.
+  const holder = [
+    "const { SCRIPTS_DIR } = require('./helpers/production-scripts.js');",
+    "const OTHER = path.join(__dirname, '..', '..', 'engine');",
+    "const WRITERS = ['host/node/records.js', 'lib/a.js', 'lib/c.js'];",
+    "const GUARDED_WRITERS = { 'lib/a.js': /write/ };",
+    "assert.equal(err.msg, 'lib/a.js');",
+    "const label = '../lib/a.js';",
+    "const loaded = require('../lib/a.js');",
+    '',
+  ].join('\n');
+  const files = {
+    ...FILES,
+    'plugins/model-apps/scripts/tests/helpers/production-scripts.js': "const SCRIPTS_DIR = path.join(__dirname, '..', '..');\nmodule.exports = { SCRIPTS_DIR };\n",
+    'plugins/model-apps/scripts/tests/writers.test.js': holder,
+  };
+  const { root, L } = tree(files);
+  const r = mover.moveBatch(L, [['scripts/lib/a.js', 'engine/state/a.js']], { unit: 'U99', git: false });
+  assert.equal(r.ok, true, r.report.join('\n'));
+  const lines = read(root, 'plugins/model-apps/scripts/tests/writers.test.js').split('\n');
+  assert.deepEqual(lines.slice(0, 6), holder.split('\n').slice(0, 6), 'labels, tables, messages and a relative string outside a require stay as written');
+  assert.equal(lines[6], "const loaded = require('../../engine/state/a.js');", 'a relative require is proven from its own folder');
+  assert.deepEqual(r.residue.filter((x) => x.file === 'scripts/tests/writers.test.js').map((x) => x.line), [3, 4, 5, 6], 'each is listed for a person');
+
+  // The same label in product code is no reference the tool can prove either: it stops the move unless --force.
+  const product = tree({ ...FILES, 'plugins/model-apps/scripts/lib/table.js': "const SCRIPTS = path.join(__dirname, '..');\nmodule.exports = [{ file: 'lib/a.js' }];\n" });
+  const refused = mover.moveBatch(product.L, [['scripts/lib/a.js', 'engine/state/a.js']], { unit: 'U99', git: false });
+  assert.equal(refused.ok, false);
+  assert.match(refused.report.join('\n'), /scripts\/lib\/table\.js:2/);
+});
+
+test('a rewrite whose target would not exist after the move is not made: a folder the batch empties is listed', () => {
+  const { root, L } = tree({
+    ...FILES,
+    'plugins/model-apps/scripts/lib/state/x.js': "const here = path.join(__dirname, '..', 'state');\nconst lib = path.join(__dirname, '..');\nmodule.exports = { here, lib };\n",
+  });
+  const r = mover.moveBatch(L, [['scripts/lib/state/x.js', 'engine/state/x.js']], { unit: 'U99', git: false, force: true });
+  assert.equal(r.ok, true, r.report.join('\n'));
+  const lines = read(root, 'plugins/model-apps/engine/state/x.js').split('\n');
+  assert.equal(lines[0], "const here = path.join(__dirname, '..', 'state');", 'scripts/lib/state is gone after the move: no path is made up for it');
+  assert.equal(lines[1], "const lib = path.join(__dirname, '..', '..', 'scripts', 'lib');", 'a folder that still exists is recomputed from the new place');
+  assert.deepEqual(r.residue.filter((x) => x.file === 'scripts/lib/state/x.js').map((x) => x.line), [1], 'listed under the path it was planned at');
+});
+
+test('backslash paths: a doubled separator is read past its whole width in text, and never rewritten in code; a stand-in on the right of !== follows', () => {
+  const { root, L } = tree({
+    ...FILES,
+    'plugins/model-apps/docs/win.json': '{"a":"plugins\\\\model-apps\\\\scripts\\\\lib\\\\a.js","b":"..\\\\scripts\\\\lib\\\\a.js"}\n',
+    'plugins/model-apps/scripts/tests/win.test.js': "const p = 'scripts\\\\lib\\\\a.js';\nconst stand = (id) => ('./lib/a.js' !== id ? null : require('../lib/a.js'));\n",
+    'plugins/model-apps/scripts/entry.js': "module.exports = require('./lib/a.js');\n",
+  });
+  const r = mover.moveBatch(L, [['scripts/lib/a.js', 'engine/support/a.js']], { unit: 'U99', git: false });
+  assert.equal(r.ok, true, r.report.join('\n'));
+  assert.equal(read(root, 'plugins/model-apps/docs/win.json'), '{"a":"plugins\\\\model-apps\\\\engine\\\\support\\\\a.js","b":"..\\\\engine\\\\support\\\\a.js"}\n');
+  const t = read(root, 'plugins/model-apps/scripts/tests/win.test.js').split('\n');
+  assert.equal(t[0], "const p = 'scripts\\\\lib\\\\a.js';", 'a backslash path in code is its own escaping: listed, not rewritten');
+  assert.equal(t[1], "const stand = (id) => ('../engine/support/a.js' !== id ? null : require('../../engine/support/a.js'));");
+  assert.deepEqual(r.residue.filter((x) => x.file === 'scripts/tests/win.test.js').map((x) => x.line), [1]);
+});
+
+test('on the real tree, moving apply-snapshot-store leaves the output-token-writers tables as written and lists them', () => {
+  const L = mover.layout(path.join(__dirname, '..', '..'));
+  const abs = (rel) => path.resolve(L.pluginRoot, rel);
+  const plan = mover.planRewrites(L, new Map([[abs('scripts/lib/apply-snapshot-store.js'), abs('engine/state/apply-snapshot-store.js')]]));
+  const file = plan.files.find((f) => f.abs === abs('scripts/tests/output-token-writers.test.js'));
+  assert.ok(file, 'its require is rewritten');
+  const before = file.before.split('\n');
+  const after = file.after.split('\n');
+  const changed = before.map((line, i) => (line === after[i] ? null : after[i].trim())).filter(Boolean);
+  assert.deepEqual(changed, ["const { writeFileAtomic } = require('../../engine/state/apply-snapshot-store.js');"]);
+  const listed = plan.residue.filter((x) => x.file === 'scripts/tests/output-token-writers.test.js').map((x) => before[x.line - 1]);
+  assert.ok(listed.some((line) => /const WRITERS = /.test(line)) && listed.some((line) => /'lib\/apply-snapshot-store\.js': \//.test(line)), 'both tables are listed');
 });
 
 test('a reference the tool cannot resolve in product code refuses the move unless --force, and nothing changes', () => {
