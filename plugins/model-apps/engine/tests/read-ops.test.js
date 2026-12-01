@@ -40,6 +40,7 @@ const READ_OPS = [
   ['table.lookupMetadata', { tables: ['opportunity'] }, ['lookupMetadata']],
   ['app.commandStates', { app: 'contoso_Support' }, ['commandStateGet', 'apiUrl']],
   ['connector.describe', { form: 'operations', connector: 'shared_office365users', connectionId: 'shared-office365users-0f8fad5b' }, ['connectorAnswer']],
+  ['connection.list', {}, ['compareNames', 'connectionReferences', 'connections']],
 ];
 
 test('each read operation is registered, and both profiles list it on', () => {
@@ -365,4 +366,49 @@ test('connector.describe: a failed read is OPERATION_FAILED carrying the thrown 
   const answer = await engineOver('local', port).run({ op: 'connector.describe', input: { form: 'operations', connector: 'shared_sql', connectionId: CONNECTION } });
   assert.equal(answer.error.code, 'OPERATION_FAILED');
   assert.equal(answer.error.cause, thrown);
+});
+
+// connection.list: the connections (SDK first, pac when the SDK's route refuses) and the connection references are the port's two
+// reads; the operation reads them in that order and orders the connections bound by a reference first.
+const SDK_ROWS = [
+  { connectionId: 'shared-office365users-2', connectorId: '/providers/Microsoft.PowerApps/apis/shared_office365users', displayName: 'Users' },
+  { connectionId: 'shared-sql-1', connectorId: '/providers/Microsoft.PowerApps/apis/shared_sql', displayName: 'Sql' },
+];
+const REF_ROWS = [
+  { connectionreferencelogicalname: 'new_sql', connectorid: '/providers/Microsoft.PowerApps/apis/shared_sql', connectionid: 'shared-sql-1' },
+  { connectionreferencelogicalname: '', connectorid: 'x' },
+  { connectionreferencelogicalname: 'new_users', connectorid: '/providers/Microsoft.PowerApps/apis/shared_office365users' },
+];
+// The host's collation is a synchronous port method (the command line binds String#localeCompare).
+const withCollation = (memory) => Object.assign(memory, { port: Object.assign(memory.port, { compareNames: (a, b) => a.localeCompare(b) }) });
+test('connection.list reads the connections then the references, bound connections first in the host\'s order; safe, only counts and the source', async () => {
+  const fallback = { code: 'CONNECTIVITY_CLOUD_UNSUPPORTED', message: 'test cloud' };
+  const answer = (fallbackOf) => (method) => (method === 'connections' ? { source: fallbackOf ? 'pac' : 'sdk', value: SDK_ROWS, ...(fallbackOf ? { fallback: fallbackOf } : {}) } : REF_ROWS);
+  const { port, calls } = withCollation(memoryPort(['connectionReferences', 'connections'], answer(fallback)));
+  const full = await engineOver('local', port).run({ op: 'connection.list', input: {} });
+  assert.equal(JSON.stringify(full.result), JSON.stringify({
+    connections: [
+      { ...SDK_ROWS[1], readyToBind: true, connectionReferences: ['new_sql'] },
+      { ...SDK_ROWS[0], readyToBind: false, connectionReferences: ['new_users'] },
+    ],
+    connectionReferences: [
+      { logicalName: 'new_sql', connectorId: '/providers/Microsoft.PowerApps/apis/shared_sql', connectionId: 'shared-sql-1' },
+      { logicalName: 'new_users', connectorId: '/providers/Microsoft.PowerApps/apis/shared_office365users', connectionId: null },
+    ],
+    connectionsSource: 'pac',
+    connectionsFallback: fallback,
+  }));
+  assert.deepEqual(calls, [['connections'], ['connectionReferences']]);
+  const safe = await engineOver('hosting', withCollation(memoryPort(['connectionReferences', 'connections'], answer(null))).port).run({ op: 'connection.list', input: {} });
+  assert.equal(safe.ok, true, JSON.stringify(safe.error));
+  assert.deepEqual(safe.result, { connections: 2, connectionReferences: 2, connectionsSource: 'sdk' });
+});
+
+test('connection.list: a failed read is OPERATION_FAILED carrying the thrown error, and nothing after it is read', async () => {
+  const thrown = Object.assign(new Error('pac connection list failed (exit 1)'), { fallback: { code: 'CONNECTIVITY_NOT_CONFIGURED', message: 'm' } });
+  const { port, calls } = withCollation(memoryPort(['connectionReferences', 'connections'], () => { throw thrown; }));
+  const answer = await engineOver('local', port).run({ op: 'connection.list', input: {} });
+  assert.equal(answer.error.code, 'OPERATION_FAILED');
+  assert.equal(answer.error.cause, thrown);
+  assert.deepEqual(calls, [['connections']]);
 });

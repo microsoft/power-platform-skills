@@ -19,6 +19,7 @@ const OPERATIONS = Object.freeze([
   require('./table-lookup-metadata.js'),
   require('./app-command-states.js'),
   require('./connector-describe.js'),
+  require('./connection-list.js'),
   require('./solution-add-page.js'),
   require('./dataverse-request.js'),
 ]);

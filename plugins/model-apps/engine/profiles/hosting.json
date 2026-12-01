@@ -24,6 +24,7 @@
     "table.lookupMetadata": "on",
     "app.commandStates": "on",
     "connector.describe": "on",
+    "connection.list": "on",
     "solution.addPage": "on",
     "dataverse.request": "off"
   },

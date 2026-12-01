@@ -478,3 +478,59 @@ test('connector.describe in a bare V8 host asks what it asks on Node and answers
   await realms.realm.drain();
   assert.deepEqual(realms.realm.leaks(), [], 'the run left something behind in the engine realm');
 });
+
+// connection.list: the connections (SDK first, pac the fallback — a local tool) and the connection references are the command line's
+// readers, so the proof is at the port: in the bare realm, over in-memory readers, the operation reads the same things in the same order
+// and answers the same envelope as on Node, under both profiles, for an SDK answer, a pac one with its reason, and no references —
+// the host's collation (compareNames) bound to the same code-unit order on both sides.
+function composeConnections(engineApi, outer) {
+  const calls = [];
+  const environment = {
+    compareNames: (a, b) => (a < b ? -1 : a > b ? 1 : 0),
+    connections: () => { calls.push('connections'); return outer.read('connections').then((text) => JSON.parse(text)); },
+    connectionReferences: () => { calls.push('connectionReferences'); return outer.read('connectionReferences').then((text) => JSON.parse(text)); },
+  };
+  const engineFor = (profile) => engineApi.createEngine({ environment }, { profile, capabilities: ['environment'], diagnostics: profile === 'local' ? 'full' : 'safe' });
+  return {
+    run: (profile) => engineFor(profile).run({ op: 'connection.list', input: {} }).then((answer) => JSON.stringify(answer)),
+    calls: () => JSON.stringify(calls.splice(0)),
+  };
+}
+
+test('connection.list in a bare V8 host reads what it reads on Node and answers the same', async () => {
+  const rows = [
+    { connectionId: 'shared-sql-1', connectorId: '/providers/Microsoft.PowerApps/apis/shared_sql', displayName: 'Sql' },
+    { connectionId: 'shared-office365users-2', connectorId: '/providers/Microsoft.PowerApps/apis/shared_office365users', displayName: 'Users' },
+  ];
+  const refs = [
+    { connectionreferencelogicalname: 'new_users', connectorid: '/providers/Microsoft.PowerApps/apis/shared_office365users', connectionid: 'shared-office365users-2' },
+    { connectionreferencelogicalname: 'new_sql', connectorid: '/providers/Microsoft.PowerApps/apis/shared_sql' },
+  ];
+  const cases = [
+    { connections: { source: 'sdk', value: rows }, connectionReferences: refs },
+    { connections: { source: 'pac', value: rows, fallback: { code: 'CONNECTIVITY_CLOUD_UNSUPPORTED', message: 'm' } }, connectionReferences: [] },
+    { connections: { source: 'sdk', value: [] }, connectionReferences: null },
+  ];
+  for (const answers of cases) {
+    const read = (what) => Promise.resolve(JSON.stringify(answers[what]));
+    const realms = engineRealm({ root: engineDir });
+    const driver = realms.realm.evaluate(`(${composeConnections.toString()})`, { filename: 'connections-compose.js', owner: 'driver' })(realms.engineApi, realms.bridge.toInner({ read }));
+    const { engine: E } = registeredEngine();
+    for (const profile of ['local', 'hosting']) {
+      const nodeCalls = [];
+      const environment = {
+        compareNames: (a, b) => (a < b ? -1 : a > b ? 1 : 0),
+        connections: () => { nodeCalls.push('connections'); return read('connections').then((text) => JSON.parse(text)); },
+        connectionReferences: () => { nodeCalls.push('connectionReferences'); return read('connectionReferences').then((text) => JSON.parse(text)); },
+      };
+      const onNode = await E.createEngine({ environment }, { profile, capabilities: ['environment'], diagnostics: profile === 'local' ? 'full' : 'safe' }).run({ op: 'connection.list', input: {} });
+      assert.equal(onNode.ok, true, JSON.stringify(onNode.error));
+      const inRealm = JSON.parse(await driver.run(profile));
+      assert.deepEqual(inRealm, JSON.parse(JSON.stringify(onNode)), `${profile} ${JSON.stringify(answers)}`);
+      assert.deepEqual(JSON.parse(driver.calls()), nodeCalls, profile);
+      assert.deepEqual(nodeCalls, ['connections', 'connectionReferences'], profile);
+    }
+    await realms.realm.drain();
+    assert.deepEqual(realms.realm.leaks(), [], 'the run left something behind in the engine realm');
+  }
+});
