@@ -62,7 +62,7 @@
 // nothing is persisted: a rerun finds the row by its derived id the same way, and an observed row is unbound the same way.
 
 const { ambient } = require('../host/ambient-context.js');
-const { openPins, releasePins, trackPush, fenceAfter } = require('./create-pin-scope.js');
+const { openPins, releasePins, trackPush, fenceLate } = require('./create-pin-scope.js');
 const { createCompositePortForSpec, markPreSend } = require('./creates-port.js');
 const { createStop } = require('./creates-identity.js');
 const { assertCleanContinuation, readLocalCreateState } = require('./creates-local.js');
@@ -211,14 +211,15 @@ function createStableCreates({ spec, sdk, store = null, barrier = null, basePort
   // its own run ends — after its push and every retry the push awaits — whatever another create running alongside does. The
   // build runs creates in parallel (the engine's concurrency, and charts through mapLimit), so a pin shared across creates
   // would let one create's end release another's pin while that one's push was still to dispatch.
-  // `enter(own, work)` carries the scope (`run`: the ambient store; `runScoped`: nothing, `bind` hands it to `execute`).
-  async function runCreate(request, execute, enter, bind) {
+  // `enter(own, work)` carries the scope (`run`: the ambient store; `runScoped`: nothing, `bind` hands it, `fence` ends its late pushes: fenceLate).
+  async function runCreate(request, execute, enter, bind, fence = false) {
     const own = openPins();
     const target = !request || !protects(request.kind, request.key) ? basePort : composite;
     let out;
     try {
       out = await enter(own, () => target.run(request, bind(own)));
     } finally {
+      if (fence) fenceLate(own, barrier, FAMILY);
       releasePins(own, draftRefusals);
     }
     if (target === composite && out && out.outcome === 'created') acknowledged.add(`${request.kind}\0${request.key}`);
@@ -228,9 +229,9 @@ function createStableCreates({ spec, sdk, store = null, barrier = null, basePort
     run: (request, execute) => runCreate(request, execute, (own, work) => createRuns.run(own, work), () => execute),
     // `run`'s explicit form, nothing ambient: `execute(ids, create)` gets this create's own `materialised` and `push`.
     // A handed `push` kept past its create (its pins released) is refused before `fn` runs: it would send outside the pin it was for.
-    // A push admitted while the create was live and still in flight when it ends is fenced (create-pin-scope.js fenceAfter): its create is
+    // A push admitted while the create was live and still in flight when it ends is fenced (create-pin-scope.js fenceLate): its create is
     // answered unsent from then on, never sent after the pin it was admitted under was released.
-    runScoped: (request, execute) => runCreate(request, execute, (own, work) => fenceAfter(own, work, barrier, FAMILY), (own) => (ids) => execute(ids, Object.freeze({ materialised: (a) => materialised(a, own), push: (k, i, fn) => (own.ended ? Promise.reject(coded('RUN_SCOPE_ENDED', `${k} ${i}: the push was not sent: the create it was handed to has ended`)) : trackPush(own, k, i, port.push(k, i, fn, own))) }))),
+    runScoped: (request, execute) => runCreate(request, execute, (own, work) => work(), (own) => (ids) => execute(ids, Object.freeze({ materialised: (a) => materialised(a, own), push: (k, i, fn) => (own.ended ? Promise.reject(coded('RUN_SCOPE_ENDED', `${k} ${i}: the push was not sent: the create it was handed to has ended`)) : trackPush(own, k, i, port.push(k, i, fn, own))) })), true),
     materialised: (args) => materialised(args),
     // The push of a view create an apply witnesses (`witnesses`): run in the send observer's receipt scope as a view refusal witness
     // (managed-feature-contract.js withDashboardCreateReceipt, kind 'view'), so a service protection 429 to its own pinned create is
@@ -528,7 +529,7 @@ function createStableCreates({ spec, sdk, store = null, barrier = null, basePort
       // only that run's answer `created` at the reserved root (`hit`), never the build-wide `acknowledged`, is the apply's evidence.
       ...(runFeature ? { sealApply: (bind) => {
         const seen = {};
-        const run = bind({ run: port.run, protects, witnessed: (hashes) => { seen.hashes = hashes; } });
+        const run = bind({ run: port.runScoped, protects, witnessed: (hashes) => { seen.hashes = hashes; } });
         return (arg, caps) => apply(arg, caps, run, seen);
       } } : {}),
       apply: apply = async ({ token, plan: planned, sendEpoch }, caps, run, seen = null) => {

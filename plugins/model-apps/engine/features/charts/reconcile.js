@@ -264,7 +264,7 @@ async function applyChartCreate(plan, sdk, ctx, result) {
     result.refused.push(refusal(plan.key, 'chart-create-artifact-missing', 'the build did not pass the chart definition to create; nothing was written'));
     return result;
   }
-  const created = await createThroughPort(ctx, { kind: 'chart', key: plan.key, identity: [plan.intent.entity, plan.intent.name], childKeys: [] }, async ({ id }) => {
+  const created = await createThroughPort(ctx, { kind: 'chart', key: plan.key, identity: [plan.intent.entity, plan.intent.name], childKeys: [] }, async ({ id }, create) => {
     const art = await sdk.createArtifact('chart', { ...plan.createArtifact, id });
     // The chart must be stored under the id this create was given: the result, the binding and the
     // solution bookkeeping all name that id, so a create that does not keep it is refused.
@@ -273,7 +273,9 @@ async function applyChartCreate(plan, sdk, ctx, result) {
     // (see applyViewCreate).
     const port = ctx.managedPort;
     if (port) return createOnPort(port, { kind: 'chart', key: plan.key, id }, art);
-    if (ctx.creates && typeof ctx.creates.materialised === 'function') await ctx.creates.materialised({ kind: 'chart', id, artifact: art });
+    // The create's own `materialised` when a scoped port handed one (see applyViewCreate).
+    const own = create || ctx.creates;
+    if (own && typeof own.materialised === 'function') await own.materialised({ kind: 'chart', id, artifact: art });
     return pushChecked(sdk, 'chart', id);
   });
   const id = created.id ? normalizeGuid(created.id) || String(created.id) : null;

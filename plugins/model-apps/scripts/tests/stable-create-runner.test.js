@@ -117,8 +117,13 @@ function standIn(membership) {
 const stableModule = require('../lib/creates-stable-build.js');
 let made = null;
 let handedPort = null;
+// The adapter runs each create scoped (runScoped): its own `materialised` is handed to that create's work, never found in an
+// ambient store, so the stand-in port pins through the one its row's create was handed (`scopes`, by the row id).
+const scopes = new Map();
 stableModule.createStableCreates = (args, runFeature, ...rest) => {
   made = { sdk: args.sdk, stable: createStableCreates(args, runFeature, ...(runFeature && handedPort ? [handedPort] : rest)) };
+  const runScoped = made.stable.port.runScoped;
+  made.stable.port.runScoped = (request, execute) => runScoped(request, (ids, create) => { scopes.set(String(ids.id).toLowerCase(), create); return execute(ids, create); });
   return made.stable;
 };
 function creationPort() {
@@ -126,7 +131,7 @@ function creationPort() {
   const port = {
     run: async (target, work) => {
       runs.push(`${target.kind} ${target.key}`);
-      return work(Object.freeze({ materialised: (a) => made.stable.port.materialised(a), pushArtifact: (kind, id) => made.sdk.pushArtifact(kind, id) }));
+      return work(Object.freeze({ materialised: (a) => scopes.get(String(a.id).toLowerCase()).materialised(a), pushArtifact: (kind, id) => made.sdk.pushArtifact(kind, id) }));
     },
   };
   return { port, runs };

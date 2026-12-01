@@ -430,7 +430,7 @@ function stableWorld(realm) {
   const stable = S.createStableCreates({ spec: {}, sdk, store, barrier, basePort: { run: (request, execute) => execute({ id: null, childIds: {} }) } });
   const draft = (id, name) => { const a = { id, name }; drafts.set(id, a); return a; };
   const push = async (id, name) => (await gated({ method: 'POST', url: `${API}/savedqueries`, headers: {}, body: JSON.stringify({ name, savedqueryid: id }) })).statusCode;
-  return { stable, draft, push, socket };
+  return { stable, draft, push, socket, gated };
 }
 
 each('stable create runs: each create pins in its own scope through runScoped, the explicit scope wins over an ambient one, and a create that throws ends its pins', async (realm) => {
@@ -469,6 +469,26 @@ each('stable create runs: each create pins in its own scope through runScoped, t
     seen.push(await w.push(V.B, 'Other B'), await w.push(V.A, 'Other A'));
   });
   assert.deepEqual(seen, [204, 409]);
+});
+
+// The build hands the stable port's scoped run to the view and chart reconcilers (build-writer/run-form-retirement.js stableCtx), and the
+// declared reconcile passes each create's own `{ materialised, push }` on to the reconciler's work (declared-reconcile.js
+// createThroughPort). The push leaves through the build's provision SDK, which is solution-bound when the spec names a solution: a
+// request derived from the SDK's (its MSCRM.SolutionUniqueName header added) is still held to the pin of the create it was handed by.
+test('stable create runs: the declared reconcile hands each create its own pin scope, and a push through a solution-bound SDK is held to that pin', async () => {
+  const { createThroughPort } = require('../../engine/contract/declared-reconcile.js');
+  const w = stableWorld('node');
+  const ctx = { creates: { ...w.stable.port, run: w.stable.port.runScoped } };
+  const bound = async (id, name) => (await w.gated({ method: 'POST', url: `${API}/savedqueries`, headers: { 'MSCRM.SolutionUniqueName': 'contoso_solution' }, body: JSON.stringify({ name, savedqueryid: id }) })).statusCode;
+  let codes = null;
+  await createThroughPort(ctx, { kind: 'view', key: 'A' }, async (ids, create) => {
+    await create.materialised({ kind: 'view', id: V.A, artifact: w.draft(V.A, 'Declared A') });
+    codes = [await create.push('view', V.A, () => bound(V.A, 'Edited A')), await create.push('view', V.A, () => bound(V.A, 'Declared A'))];
+    return { outcome: 'saved' };
+  });
+  assert.deepEqual(codes, [409, 204], 'the edited body is refused unsent, the pinned draft is sent');
+  assert.deepEqual(w.socket, ['Declared A']);
+  assert.equal(await bound(V.A, 'Later'), 204, 'the pin ended with its create');
 });
 
 test('the ambient carrier keeps two interleaved runs apart on Node, and refuses an enter on a host without one', async () => {

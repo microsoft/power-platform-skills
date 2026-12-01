@@ -47,32 +47,29 @@ function trackPush(own, kind, id, sent) {
   return sent;
 }
 
-// Runs a scoped create's `work`, then, as it ends and before its pins are released (port.runScoped's `finally`), fences the
+// As a scoped create ends and before its pins are released (port.runScoped's `finally`, creates-stable-build.js runCreate), fences the
 // pushes it admitted that are still in flight. Such a push would otherwise reach the transport after its create, with the pin
 // it was admitted under gone. So each such push's row gets a pin whose body check matches nothing — its create, and every
 // other write of the row, is answered 409 unsent at the barrier (publication-barrier.js pinCreate) — released once every push
 // the create admitted has settled. Not drained instead: a caller may wait for the create before it lets the push go on. A
 // row that cannot be pinned (no barrier, a family or id the barrier does not take) had no pin to outlive either. The
 // ambient route (port.run) is not fenced: it keeps its behaviour.
-// `family`: kind -> { collection, idField } (creates-stable-build.js FAMILY).
-async function fenceAfter(own, work, barrier, family) {
-  try {
-    return await work();
-  } finally {
-    const late = own.flying ? [...own.flying] : [];
-    if (late.length && barrier && typeof barrier.pinCreate === 'function') {
-      const fences = [];
-      for (const { kind, id } of late) {
-        if (!family[kind]) continue;
-        try {
-          fences.push(barrier.pinCreate({ collection: family[kind].collection, idField: family[kind].idField, id, matches: () => false }));
-        } catch {
-          // pinCreate refuses an id it cannot read as a row id: such a push names no row a pin could have held.
-        }
+// `family`: kind -> { collection, idField } (creates-stable-build.js FAMILY). Synchronous, in the create's own `finally`: the scoped route
+// makes no promise more than the ambient one did (the build's turn locks count them).
+function fenceLate(own, barrier, family) {
+  const late = own.flying ? [...own.flying] : [];
+  if (late.length && barrier && typeof barrier.pinCreate === 'function') {
+    const fences = [];
+    for (const { kind, id } of late) {
+      if (!family[kind]) continue;
+      try {
+        fences.push(barrier.pinCreate({ collection: family[kind].collection, idField: family[kind].idField, id, matches: () => false }));
+      } catch {
+        // pinCreate refuses an id it cannot read as a row id: such a push names no row a pin could have held.
       }
-      own.fences = fences;
     }
+    own.fences = fences;
   }
 }
 
-module.exports = { openPins, releasePins, trackPush, fenceAfter };
+module.exports = { openPins, releasePins, trackPush, fenceLate };
