@@ -87,13 +87,14 @@ const COMMAND_LINE_REACH = {
   // The apply runs on the engine route: its root screens every publish against the managed debt it was handed, and reads no ambient
   // gate store (the older route's publication barrier read the permit's store, empty, at each send).
   'app.teardown (command line)': row(),
-  // A gated build of protected configuration: the configuration write and the managed create set are entered and
-  // screen their sends; the barrier is read, empty (no stable creates, so no permit).
-  'app.build gated, protected configuration': row({ C: 'EAeX', M: 'EAeX', P: 'e' }),
+  // A gated build of protected configuration: the configuration write and the managed create set ride on each request they
+  // screen (configuration-transport.js withConfigurationWriteView, managed-create-transport.js withManagedCreateSetView hand
+  // scoped views), so their stores are only read, empty, at each send; the barrier is read, empty (no stable creates, so no permit).
+  'app.build gated, protected configuration': row({ C: 'e', M: 'e', P: 'e' }),
   'app.download --include-managed, protected configuration': row(),
-  // create-connection-reference.js: the standalone connection reference create, a configuration write sent once; its
-  // reads before the write enters the store find it empty.
-  'connection-reference.create (command line)': row({ C: 'EAeX' }),
+  // create-connection-reference.js: the standalone connection reference create, a configuration write sent once through the
+  // write scope's view, so the store is only read, empty, at each send.
+  'connection-reference.create (command line)': row({ C: 'e' }),
 };
 const STALE_CREATE_REACH = {
   'managed create, 503': row({ M: 'EAX' }),

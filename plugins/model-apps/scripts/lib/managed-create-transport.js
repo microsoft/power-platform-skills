@@ -36,7 +36,7 @@
 const crypto = require('node:crypto');
 const { ambient } = require('../host/ambient-context.js');
 const { Lifetime, gateFacet, missingScope, liveAfterMark, liveAtLeave } = require('./run-scope-gates.js');
-const { MISMATCH, CREATE_SET_FACET, openCreateSet, closeCreateSet, createSetFacets } = require('./managed-create-set-scope.js');
+const { MISMATCH, CREATE_SET_FACET, openCreateSet, closeCreateSet, createSetFacets, createSetView } = require('./managed-create-set-scope.js');
 const { canonicalJson, normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
 const { apiPath } = require('./workflow-effect-context.js');
 const { MAX_BATCH_PARTS, ROLES: BATCH_ROLES, batchConfig, parseCustomApiChangeset, constituentFault, readChangesetAnswer } = require('./managed-create-batch.js');
@@ -554,6 +554,9 @@ async function runWithManagedCreateSet(set, fn) {
 // The scope's lifecycle (open, close, a run's facet) is in managed-create-set-scope.js.
 const managedCreateSetFacets = (set) => createSetFacets(set, batchConfig);
 
+// runWithManagedCreateSet over a view (managed-create-set-scope.js createSetView): `fn(view)` runs in the set.
+const withManagedCreateSetView = (set, fn) => createSetView(set, fn, batchConfig);
+
 /** Is the caller inside a protected create-set scope? */
 function inManagedCreateSet() {
   return Boolean(als.getStore());
@@ -635,6 +638,7 @@ module.exports = {
   createDeferredManagedCreateGate,
   runWithManagedCreateSet,
   managedCreateSetFacets,
+  withManagedCreateSetView,
   composeWriteGates,
   inManagedCreateSet,
   sentProjection,

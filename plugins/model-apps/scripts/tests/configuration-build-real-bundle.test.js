@@ -88,7 +88,7 @@ async function harness({ lose, ...orgOptions } = {}) {
     }
     return answer;
   };
-  const httpClient = createAzHttpClient(org.origin, { getToken: () => 'test-token-0123456789abcdef', request, sleep: async () => {}, sendOnce: (m, u) => configurationSendOnce(m, u) });
+  const httpClient = createAzHttpClient(org.origin, { getToken: () => 'test-token-0123456789abcdef', request, sleep: async () => {}, sendOnce: (m, u, s) => configurationSendOnce(m, u, s) });
   const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(makeTempDir('config-build-sdk-')), instanceUrl: org.origin, httpClient, solutionUniqueName: 'ContosoSol' });
   await sdk.initWorkspace();
   // The create bridge build-model-app.js makeSdk attaches for an apply; the build's own workspace (one per harness, as the app
@@ -1223,7 +1223,7 @@ function succeeded(out, what) {
 // capability (lib/configuration-artifacts.js runConfigurationStep over a plain configurationContext), which creates each row by
 // name at an id the service picks.
 async function madeByEarlierVersion(org, spec) {
-  const httpClient = createAzHttpClient(org.origin, { getToken: () => 'test-token-0123456789abcdef', request: (req) => org.request(req), sleep: async () => {}, sendOnce: (m, u) => configurationSendOnce(m, u) });
+  const httpClient = createAzHttpClient(org.origin, { getToken: () => 'test-token-0123456789abcdef', request: (req) => org.request(req), sleep: async () => {}, sendOnce: (m, u, s) => configurationSendOnce(m, u, s) });
   const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(makeTempDir('config-build-sdk-')), instanceUrl: org.origin, httpClient, solutionUniqueName: 'ContosoSol' });
   await sdk.initWorkspace();
   const step = await runConfigurationStep(spec, configurationContext({ sdk, solutionUniqueName: 'ContosoSol' }), 'data-model');

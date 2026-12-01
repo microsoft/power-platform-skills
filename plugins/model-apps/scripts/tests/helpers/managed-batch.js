@@ -7,6 +7,7 @@ const assert = require('node:assert/strict');
 const { apiPath } = require('../../lib/workflow-effect-context.js');
 const { createDeferredManagedCreateGate, sentProjection } = require('../../lib/managed-create-transport.js');
 const { createManagedCreateContext } = require('../../lib/managed-create-context.js');
+const { carriedBy } = require('./sdk-views.js');
 const { ENV, SOL, H, API, REQ, API_KEY, REQ_KEY, URL_API, URL_MEMBER, open, apiBody, apiClassifier } = require('./managed-rows.js');
 
 const API9 = `${ENV}/api/data/v9.0`;
@@ -125,9 +126,9 @@ async function boundEdit(dir) {
   const created = first.begin([planOf(rowsOf('create'))]);
   const gate = createDeferredManagedCreateGate();
   gate.bind(firstStore);
-  await first.run({ attempts: created, classify: apiClassifier(created[0].token), acceptResult: () => true }, async () => {
+  await first.run({ attempts: created, classify: apiClassifier(created[0].token), acceptResult: () => true }, async (view) => {
     for (const req of [{ url: URL_API, body: apiBody() }, { url: URL_MEMBER, body: { ComponentId: API } }, { url: URL_MEMBER, body: { ComponentId: REQ } }]) {
-      const h = gate.screen({ method: 'POST', url: req.url, body: JSON.stringify(req.body) });
+      const h = gate.screen({ method: 'POST', url: req.url, body: JSON.stringify(req.body), scope: carriedBy(view) });
       h.dispatching();
       h.answered({ statusCode: 204, headers: {} });
     }

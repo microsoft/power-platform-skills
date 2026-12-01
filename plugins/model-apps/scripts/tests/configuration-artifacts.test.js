@@ -31,6 +31,9 @@ function stubSdk({ remotes = {}, get = {}, solution, fail = {} } = {}) {
   for (const [k, remote] of Object.entries(remotes)) byId.set(remote.id, { k, remote });
   const sdk = {
     calls,
+    // A write leaves through a view of the SDK (configuration-transport.js withConfigurationWriteView); this stand-in has no
+    // transport of its own, so its view is itself and records the same calls.
+    withTransport: () => sdk,
     async findArtifact(kind, identity) {
       calls.push(['findArtifact', kind, identity]);
       if (fail.findArtifact) throw fail.findArtifact;

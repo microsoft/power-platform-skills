@@ -580,6 +580,52 @@ test('workflow effect over a view: a write through a solution-bound SDK, and eve
   assert.deepEqual([was, old.socket], [verdicts.slice(0, 2), w.socket.slice(0, 1)], 'the same verdicts and requests as the ambient write');
 });
 
+test('configuration write and managed create set over views: a write through a solution-bound SDK, and every SDK derived from their views, is sent once and screened in its set, as the ambient write was', async () => {
+  const M = require(LIB('managed-create-transport'));
+  const CT = require(LIB('configuration-transport'));
+  const { createAzHttpClient } = require(LIB('sdk-http-client'));
+  const make = () => {
+    const socket = [];
+    const request = async (req) => { socket.push([req.method, req.url.slice(API.length), (req.headers || {})['MSCRM.SolutionUniqueName'] || null]); return { statusCode: 503, headers: {}, body: '' }; };
+    const gate = M.createDeferredManagedCreateGate();
+    gate.bind(SET_STORE);
+    const httpClient = createAzHttpClient('https://contoso.crm.dynamics.com', { getToken: () => 'test-token-0123456789abcdef', request, sleep: async () => {}, sendOnce: CT.configurationSendOnce, workflowEffectGate: gate });
+    const sdk = require('../lib/maker-sdk.js').createMakerSdk({ workspaceStorage: require('./helpers/bare-sdk.js').nodeMemoryStorage()('/ws'), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient, solutionUniqueName: 'Contoso' });
+    return { socket, httpClient, sdk };
+  };
+  const derived = {
+    view: (v, w) => v(w.sdk).dataverse,
+    child: (v, w) => v(w.sdk).withTransport((t) => t).dataverse,
+    unbound: (v, w) => v(w.sdk).dataverse.withoutSolution(),
+    client: (v, w) => v(w.sdk.dataverse),
+    http: (v, w) => v(w.httpClient),
+  };
+  const why = (p) => Promise.resolve(p).then(() => 'ok', (e) => { while (e.cause && e.cause.code) e = e.cause; return e.code || e.statusCode || e.status || 'failed'; });
+  const url = (c) => (c === 'http' ? `${API}/systemforms` : '/systemforms');
+  // Per kind: a PATCH in the send-once scope alone, then a DELETE in a create set with the scope nested either way round
+  // (configuration-protected.js completeValueOnce opens the scope outside the set; an artifact push opens it inside).
+  const w = make();
+  const verdicts = [];
+  for (const [kind, of] of Object.entries(derived)) {
+    await CT.withConfigurationWriteView(async (c) => { verdicts.push(await why(of(c, w).patch(url(kind), {}))); });
+    await M.withManagedCreateSetView(setOf('A'), (m) => CT.withConfigurationWriteView(async (c) => { verdicts.push(await why(of((t) => c(m(t)), w).delete(url(kind)))); }));
+    await CT.withConfigurationWriteView((c) => M.withManagedCreateSetView(setOf('B'), async (m) => { verdicts.push(await why(of((t) => m(c(t)), w).delete(url(kind)))); }));
+  }
+  assert.deepEqual(w.socket, [['PATCH', '/systemforms', 'Contoso'], ['PATCH', '/systemforms', 'Contoso'], ['PATCH', '/systemforms', null], ['PATCH', '/systemforms', 'Contoso'], ['PATCH', '/systemforms', null]], 'each write sent once, no DELETE sent');
+  assert.deepEqual(verdicts.filter((v, i) => i % 3 !== 0), Object.keys(derived).flatMap(() => ['refused-A', 'refused-B']), 'each DELETE refused unsent in its own set');
+  // The old code: the same requests through the solution-bound SDK itself, inside the ambient scopes.
+  const old = make();
+  const was = [];
+  await CT.withConfigurationWrite(async () => { was.push(await why(old.sdk.dataverse.patch('/systemforms', {}))); });
+  await M.runWithManagedCreateSet(setOf('A'), () => CT.withConfigurationWrite(async () => { was.push(await why(old.sdk.dataverse.delete('/systemforms'))); }));
+  await CT.withConfigurationWrite(() => M.runWithManagedCreateSet(setOf('B'), async () => { was.push(await why(old.sdk.dataverse.delete('/systemforms'))); }));
+  assert.deepEqual([was, old.socket], [verdicts.slice(0, 3), w.socket.slice(0, 1)], 'the same verdicts and requests as the ambient writes');
+  // Without the scope the same PATCH is retried: the view, not the client, made it send once.
+  const bare = make();
+  await why(bare.sdk.dataverse.patch('/systemforms', {}));
+  assert.ok(bare.socket.length > 1);
+});
+
 test('the ambient carrier keeps two interleaved runs apart on Node, and refuses an enter on a host without one', async () => {
   const { ambient } = require('../host/ambient-context.js');
   const store = new ambient.Store();

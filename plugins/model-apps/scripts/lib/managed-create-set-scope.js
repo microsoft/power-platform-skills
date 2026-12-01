@@ -5,7 +5,7 @@
 // The batch option's parser is handed in (`parseBatch`, managed-create-batch.js batchConfig): that module requires the
 // transport, so requiring it here would close a require cycle through this module.
 
-const { Lifetime } = require('./run-scope-gates.js');
+const { Lifetime, scopedView } = require('./run-scope-gates.js');
 
 const MISMATCH = 'managed-create-request-mismatch';
 const CREATE_SET_FACET = 'managedCreateSet';
@@ -42,4 +42,22 @@ function createSetFacets(set, parseBatch) {
   return Object.freeze({ facets: Object.freeze({ [CREATE_SET_FACET]: scope }), end: () => { Lifetime.end(scope); return closeCreateSet(scope); } });
 }
 
-module.exports = { MISMATCH, CREATE_SET_FACET, openCreateSet, closeCreateSet, createSetFacets };
+// runWithManagedCreateSet over a view (managed-create-transport.js withManagedCreateSetView): `fn(view)` runs in the set, and
+// `view(target)` (run-scope-gates.js scopedView: a client, or an SDK whose every derived SDK keeps it; a view of another run's
+// view keeps that run's scope too) sends inside it. Answers as runWithManagedCreateSet does; the set closes when `fn` settles,
+// so a request sent later through the view is refused unsent.
+async function createSetView(set, fn, parseBatch) {
+  if (typeof fn !== 'function') openCreateSet(set, 'withManagedCreateSetView', false, parseBatch);
+  const run = createSetFacets(set, parseBatch);
+  let value;
+  let error = null;
+  try {
+    // No receiver, as the ambient set's `als.run` gives none.
+    value = await Reflect.apply(fn, null, [(target) => scopedView(target, run.facets)]);
+  } catch (e) {
+    error = e;
+  }
+  return { value, error, ...run.end() };
+}
+
+module.exports = { MISMATCH, CREATE_SET_FACET, openCreateSet, closeCreateSet, createSetFacets, createSetView };

@@ -416,7 +416,7 @@ test('a direct build of a connection reference and variables keeps the connectio
     if (String(req.method).toUpperCase() !== 'GET' && /\/(environmentvariable|connectionreference)/i.test(String(req.url))) atSend.push(...canariesIn([sdkDir]));
     return org.request(req);
   };
-  const httpClient = createAzHttpClient(org.origin, { getToken: () => 'test-token-0123456789abcdef', request, sleep: async () => {}, sendOnce: (m, u) => configurationSendOnce(m, u) });
+  const httpClient = createAzHttpClient(org.origin, { getToken: () => 'test-token-0123456789abcdef', request, sleep: async () => {}, sendOnce: (m, u, s) => configurationSendOnce(m, u, s) });
   const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(sdkDir), instanceUrl: org.origin, httpClient, solutionUniqueName: SOLUTION });
   await sdk.initWorkspace();
   // The create bridge build-model-app.js makeSdk attaches: new rows are flat POSTs, their receipts in the build's workspace.

@@ -36,7 +36,7 @@
 
 const engine = require('../../engine/context/configuration-scope.js');
 const { ambient } = require('../host/ambient-context.js');
-const { gateFacet, missingScope } = require('./run-scope-gates.js');
+const { gateFacet, missingScope, scopedView } = require('./run-scope-gates.js');
 
 const scope = new ambient.Store();
 
@@ -65,4 +65,13 @@ const inConfigurationWrite = () => engine.inConfigurationScope(scope.getStore())
 // lib/run-scope-gates.js has one shape.
 const configurationWriteFacets = () => Object.freeze({ facets: engine.CONFIGURATION_WRITE, end: () => {} });
 
-module.exports = { withConfigurationWrite, configurationSendOnce, inConfigurationWrite, configurationWriteFacets };
+// withConfigurationWrite over a view: `fn(view)` runs once and its answer or throw is forwarded as it is, in the same turn;
+// `view(target)` (lib/run-scope-gates.js scopedView: a client, or an SDK whose every derived SDK keeps it) sends each write
+// once. A view of another run's view (a protected create set's) carries both scopes, as the nested ambient scopes did.
+function withConfigurationWriteView(fn) {
+  if (typeof fn !== 'function') throw new TypeError('withConfigurationWriteView: fn must be a function');
+  const { facets } = configurationWriteFacets();
+  return fn((target) => scopedView(target, facets));
+}
+
+module.exports = { withConfigurationWrite, withConfigurationWriteView, configurationSendOnce, inConfigurationWrite, configurationWriteFacets };

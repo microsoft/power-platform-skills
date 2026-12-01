@@ -1471,7 +1471,7 @@ async function applyCreate(op, ctx, result, known) {
   let given = null;
   let answer;
   try {
-    answer = await creates.run({ kind, key: portKeyOf(kind, key), identity: op.detail.identity || op.target, childKeys: op.detail.childKeys }, async ({ id, childIds = {} }, grant, writer) => {
+    answer = await creates.run({ kind, key: portKeyOf(kind, key), identity: op.detail.identity || op.target, childKeys: op.detail.childKeys }, async ({ id, childIds = {} }, grant, writer, view) => {
       sent = true;
       given = { id, childIds: { ...childIds } };
       handle.ids = given;
@@ -1483,7 +1483,7 @@ async function applyCreate(op, ctx, result, known) {
       }
       let pushed;
       try {
-        pushed = await (writer ? pushThrough(writer, grant) : withConfigurationWrite(viaChild(ctx, withConfigurationWrite, (ctx) => ctx.sdk.pushArtifact(kind, id))));
+        pushed = await (writer ? pushThrough(writer, grant) : withConfigurationWrite(viaChild(ctx, withConfigurationWrite, (ctx) => ctx.sdk.pushArtifact(kind, id), view)));
       } catch (error) {
         throw tagged(kind, key, codeOf(error), outcomeOf(error, singleWrite));
       }
@@ -1684,7 +1684,7 @@ async function applyUpdate(op, ctx, result, known) {
   let stop = null;
 
   // The write itself: every change into the workspace copy, then one push.
-  const write = async (push) => {
+  const write = async (push, view) => {
     try {
       for (const change of changes) await ctx.sdk.updateElement(kind, id, change.pointer, change.value);
     } catch (error) {
@@ -1692,7 +1692,7 @@ async function applyUpdate(op, ctx, result, known) {
     }
     let pushed;
     try {
-      pushed = await (push ? push() : !exactUpdate && editsOf(ctx, withConfigurationWrite) ? pushEdit(ctx, kind, key, id) : withConfigurationWrite(() => ctx.sdk.pushArtifact(kind, id)));
+      pushed = await (push ? push() : !exactUpdate && editsOf(ctx, withConfigurationWrite) ? pushEdit(ctx, kind, key, id) : withConfigurationWrite(viewed(ctx, withConfigurationWrite, (sdk) => sdk.pushArtifact(kind, id), view)));
     } catch (error) {
       throw tagged(kind, key, codeOf(error), outcomeOf(error, op.detail.singleWrite));
     }
@@ -1705,18 +1705,18 @@ async function applyUpdate(op, ctx, result, known) {
   // Every new child is created through the port, one record per child, nested so that the one push runs inside
   // all of them: each record holds its id before the push, and each learns how the push ended. Its port key is
   // `<root port key>|<slot>` and its identity names the parent's id, so a later run finds the same child.
-  const level = async (index) => {
-    if (index === created.length) return write();
+  const level = async (index, view) => {
+    if (index === created.length) return write(undefined, view);
     const { change, child } = created[index];
     let entered = false;
     let answer;
     try {
-      answer = await creates.run({ kind: child.kind, key: child.key, identity: { ...child.identity, parentId: id }, childKeys: [] }, async ({ id: childId }) => {
+      answer = await creates.run({ kind: child.kind, key: child.key, identity: { ...child.identity, parentId: id }, childKeys: [] }, async ({ id: childId }, _grant, _writer, inner) => {
         entered = true;
         placeChild(change, child, childId);
         childIds[child.slot] = childId;
         handle.ids = { id, childIds: { ...childIds } };
-        return level(index + 1);
+        return level(index + 1, inner);
       });
     } catch (error) {
       if (error && error[TAGGED]) throw error;
@@ -1736,7 +1736,7 @@ async function applyUpdate(op, ctx, result, known) {
   const updateExactly = async (edits = editsOf(ctx, withConfigurationWrite)) => {
     let entered = false;
     try {
-      const answer = await (edits ? require('./configuration-exact-edit.js').exactEditOf(edits, { pushThrough, unsentAsGate, refuseUnsent }) : exactUpdate).update({ kind, key: portKeyOf(kind, key), id }, async ({ childIds: plannedIds = {} }, push) => {
+      const answer = await (edits ? require('./configuration-exact-edit.js').exactEditOf(edits, { pushThrough, unsentAsGate, refuseUnsent }) : exactUpdate).update({ kind, key: portKeyOf(kind, key), id }, async ({ childIds: plannedIds = {} }, push, view) => {
         entered = true;
         for (const { change, child } of created) {
           const childId = plannedIds[child.slot];
@@ -1745,7 +1745,7 @@ async function applyUpdate(op, ctx, result, known) {
           childIds[child.slot] = childId;
         }
         handle.ids = { id, childIds: { ...childIds } };
-        return write(edits && push);
+        return write(edits && push, view);
       });
       return answer.result;
     } catch (error) {
@@ -1827,18 +1827,18 @@ function childMembershipItems(kind, key, entry, remote, childIds) {
   return [];
 }
 
-// The scope every configuration write runs in: the build's own when it hands one on the context (`ctx.write`), else
-// the ambient one. Read at the write, not at load, so a scope bound after this module loaded is the one used; the
-// caller calls it bare, as the ambient scope has always been called, so a scope must not depend on a receiver.
-function writeScopeOf(ctx) {
-  return typeof ctx.write === 'function' ? ownScope(ctx.write) : require('./configuration-transport.js').withConfigurationWrite;
+// The scope every configuration write runs in, read at the write (a scope bound after load is the one used) and called bare (so a scope must not depend on a receiver): the build's own (`ctx.write`), else today's, which hands its view (configuration-transport.js withConfigurationWriteView); the ambient scope handed as the build's own is today's.
+function writeScopeOf(ctx, T = require('./configuration-transport.js')) {
+  return typeof ctx.write === 'function' && ctx.write !== T.withConfigurationWrite ? ownScope(ctx.write) : T.withConfigurationWriteView;
 }
 // With its own scope a build must hand an edit terminal (`ctx.edits`, engine/gates/edit-writer.js); without one an edit is refused before
 // anything is sent, never pushed without its row's existence proof. OWN_SCOPES knows the build's scope, never the ambient one (handed as its own, a build keeps today's route): today's route looks up nothing more. Under it an SDK write leaves through the child the scope hands (configuration-child-sdk.js), on a context-like `{ sdk }`.
 const OWN_SCOPES = new WeakSet();
-const ownScope = (scope) => (scope === require('./configuration-transport.js').withConfigurationWrite || OWN_SCOPES.add(scope), scope);
+const ownScope = (scope, T = require('./configuration-transport.js')) => (scope === T.withConfigurationWriteView || OWN_SCOPES.add(scope), scope);
 const editsOf = (ctx, scope) => (!OWN_SCOPES.has(scope) ? null : ctx.edits && typeof ctx.edits.run === 'function' ? ctx.edits : refuseUnsent('an edit was refused unsent: the build handed its own write scope without an edit terminal'));
-const viaChild = (ctx, scope, send) => (!OWN_SCOPES.has(scope) ? () => send(ctx) : (child) => send({ sdk: require('./configuration-child-sdk.js').childSdk(ctx.sdk, child) }));
+// Today's scope hands its view: the write leaves through it, over the view of the protected create set it runs in when there is one (`outer`, managed-create-context.js run), so it carries both; `viewed` is the same for an update's one push, which under the build's own scope stays on the context's SDK.
+const viaChild = (ctx, scope, send, outer) => (!OWN_SCOPES.has(scope) ? (write) => send({ sdk: write(outer ? outer(ctx.sdk) : ctx.sdk) }) : (child) => send({ sdk: require('./configuration-child-sdk.js').childSdk(ctx.sdk, child) }));
+const viewed = (ctx, scope, send, outer) => (!OWN_SCOPES.has(scope) ? viaChild(ctx, scope, (via) => send(via.sdk), outer) : () => send(ctx.sdk));
 const pushEdit = (ctx, kind, key, id) => ctx.edits.run({ kind, key: portKeyOf(kind, key), id }, pushThrough).then((answer) => answer.result, (error) => { throw unsentAsGate(error); });
 const pushThrough = (writer, grant) => new Promise((resolve) => resolve(writer.push(grant))).catch((error) => { throw unsentAsGate(error); });
 // A terminal's refusal before any push (engine/gates/refusal-count.js record, count 0) is re-typed as the SDK bridge types one: refused.

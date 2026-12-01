@@ -6,7 +6,7 @@
 //   prepare the unit (lib/configuration-create-state.js prepareCreateUnit: a durable receipt BEFORE anything is sent)
 //   for each new row, in the compiled order (a root before its children):
 //     seal the row as dispatched (saved and read back BEFORE the socket call: from here on it is "possibly sent")
-//     POST /<entity set>   the compiled body, byte for byte, inside withConfigurationWrite (no HTTP retry of any kind)
+//     POST /<entity set>   the compiled body, byte for byte, through withConfigurationWriteView's view (no HTTP retry of any kind)
 //     accept only a direct acknowledgment of THAT id (classifyCreateAcknowledgment)
 //     GET the exact row and compare its public projection with what was sent; then mark the row verified
 //   observe the whole root graph again (new rows, preserved rows, parent links, no unexpected child; a rule reads unpublished)
@@ -30,7 +30,7 @@
 const P = require('./configuration-create-plan.js');
 const B = require('./configuration-create-bindings.js');
 const S = require('./configuration-create-state.js');
-const { withConfigurationWrite } = require('./configuration-transport.js');
+const { withConfigurationWriteView } = require('./configuration-transport.js');
 const { isRestrictedSolution } = require('../../engine/features/solution/system-solutions.js');
 const { canonicalJson, normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
 
@@ -165,8 +165,11 @@ function createDefaultConfigurationWriter({ bridge, dataverse, workspaceDir, con
   async function sendCompiledRow(request, solution) {
     const headers = {};
     if (request.solutionHeader === true && nonEmpty(solution) && !isRestrictedSolution(solution)) headers['MSCRM.SolutionUniqueName'] = solution;
-    return withConfigurationWrite(() => bridge.httpClient.post(bridge.apiUrl(request.path), request.body, { headers }));
+    return withConfigurationWriteView((view) => view(poster(bridge.httpClient)).post(bridge.apiUrl(request.path), request.body, { headers }));
   }
+  // The bridge's raw client may post and nothing else (configuration-build.js leaseCreateBridge), and a view is made of a client
+  // that reads (request-scope.js scopedClient): it is lent a read that is never called, since only a POST is sent here.
+  const poster = (client) => ({ get: () => { throw new TypeError('the configuration create writer only posts'); }, post: (...args) => client.post(...args) });
 
   const ids = (unit, stateHandle) => ({ unitId: stateHandle ? stateHandle.unitId : undefined, rootId: unit.root.id, rootKind: unit.root.kind });
   const halt = (code, unit, stateHandle, details) => S.configurationCreateHalt(code, { ...ids(unit, stateHandle), ...details });
