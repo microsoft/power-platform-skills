@@ -11,7 +11,7 @@ const { createAzHttpClient } = require('./lib/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { findingOf, publicError } = require('../engine/support/readonly-operations.js');
-const { planAppPromotion } = require('./lib/promotion-plan.js');
+const { planAppPromotion } = require('../engine/read/promotion-plan.js');
 
 const USAGE = 'Usage: node scripts/plan-app-promotion.js --source-env <envUrl> --target-env <envUrl> --package <solution.zip> --app <appUniqueName>\n'
   + '         [--settings <deployment-settings.json>] [--requirements <requirements.json>] [--mode managed|unmanaged]\n'

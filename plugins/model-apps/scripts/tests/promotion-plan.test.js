@@ -12,7 +12,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const pp = require('../lib/promotion-plan.js');
+const pp = require('../../engine/read/promotion-plan.js');
 const { planFromFlags } = require('../plan-app-promotion.js');
 const { NODE_CODEC } = require('../host/node/promotion-codec.js');
 

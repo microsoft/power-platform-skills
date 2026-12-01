@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { promotionPlanVectors } = require('../../engine/tests/helpers/promotion-plan-vectors.js');
-const pp = require('../lib/promotion-plan.js');
+const pp = require('../../engine/read/promotion-plan.js');
 
 const GOLDEN = path.join(__dirname, 'golden', 'promotion-plan-vectors.json');
 const text = (vectors) => `${JSON.stringify(vectors, null, 1)}\n`;

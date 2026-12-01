@@ -15,6 +15,10 @@
     [
       "scripts/lib/teardown-apply-end.js",
       "engine/teardown/apply-end.js"
+    ],
+    [
+      "scripts/lib/promotion-plan.js",
+      "engine/read/promotion-plan.js"
     ]
   ],
   "splits": {

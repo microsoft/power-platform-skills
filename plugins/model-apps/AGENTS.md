@@ -3132,7 +3132,7 @@ before.
 - **`solutions.js inspect`** (`engine/read/solution-inventory.js`): what the SDK can read of a solution, by kind,
   with the tables it did not expand and the components it skipped or could not read. Not everything the
   solution owns, and not a portable set of components.
-- **`plan-app-promotion.js`** (`lib/promotion-plan.js`): reads both environments and the package and
+- **`plan-app-promotion.js`** (`read/promotion-plan.js`): reads both environments and the package and
   lists what cannot be promoted and what the target needs. There is no apply step and it never falls
   back to an import. **Known limit:** no committed test plans a valid package end to end; the tests
   cover refusals, malformed input and error reporting.

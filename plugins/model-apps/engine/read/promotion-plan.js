@@ -15,10 +15,10 @@
 // Pure: the codec the SDK inflates and hashes the package with is the host's (engine/ports/promotion-codec.js), handed in with the
 // input — Node's zlib and crypto from scripts/plan-app-promotion.js (scripts/host/node/promotion-codec.js) — and the package's
 // bytes are any Uint8Array (a Buffer is one), encoded here with no Buffer.
-const { readOnlyHttpClient, isNonEmptyString } = require('../../engine/support/readonly-operations.js');
-const { requirePorts } = require('../../engine/support/required-ports.js');
-const { isBytes } = require('../../engine/support/bytes.js');
-const { encodeBase64 } = require('../../engine/support/base64.js');
+const { readOnlyHttpClient, isNonEmptyString } = require('../support/readonly-operations.js');
+const { requirePorts } = require('../support/required-ports.js');
+const { isBytes } = require('../support/bytes.js');
+const { encodeBase64 } = require('../support/base64.js');
 
 class PromotionPlanInputError extends Error {
   constructor(message) {
