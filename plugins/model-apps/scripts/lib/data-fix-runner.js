@@ -6,7 +6,7 @@
 const { filesPort } = require('../host/node/ports/files.js');
 const { clockPort } = require('../host/node/ports/clock.js');
 const { operationsPort } = require('../host/node/ports/operations.js');
-const { MAX_ROWS, OPERATIONS_DIR, OPERATION_SUCCESS, DataFixRunnerError, canonical, checkRequest, readIdentity, createDataFixRunner } = require('./data-fix-core.js');
+const { MAX_ROWS, OPERATIONS_DIR, OPERATION_SUCCESS, DataFixRunnerError, canonical, checkRequest, readIdentity, createDataFixRunner } = require('../../engine/data/fix-runner.js');
 
 const { planDataFix, approvePlan, applyApprovedPlan, resumeRemaining, revertApplied } = createDataFixRunner({ files: filesPort(), clock: clockPort(), operations: operationsPort() });
 

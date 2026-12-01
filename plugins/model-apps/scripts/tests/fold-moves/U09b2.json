@@ -3,6 +3,10 @@
     [
       "scripts/lib/teardown-apply.js",
       "engine/teardown/apply.js"
+    ],
+    [
+      "scripts/lib/data-fix-core.js",
+      "engine/data/fix-runner.js"
     ]
   ],
   "splits": {
