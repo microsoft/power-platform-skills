@@ -2,7 +2,6 @@
 // One attempt's phases: the prologue, the run's shared state, the steps, and what is settled after them.
 // Moved from lib/sdk-build.js unchanged.
 
-const { authorizeFlag } = require('../cli-failure.js');
 // The pages lock: two files (one keyed without regard to case, one spelled as every earlier release spells it), each taken through the snapshot
 // lease's exclusive create-and-reclaim and reclaimed only from a build that is provably gone; and the build lease an apply holds outside it
 // (lib/app-operation-lease.js).
@@ -10,22 +9,8 @@ const { applyWorkspaceOf } = require('../app-operation-lease.js');
 const { PHASES } = require('../stages.js');
 const { createAttemptState } = require('../attempt-state.js');
 const { bindingReads } = require('../page-binding-targets.js');
-const {
-  isDeclaredFormOn,
-  isMainForm,
-  declaredMainForms,
-  listedMainForms,
-  ordersByHand,
-  plannedMainFormSequence,
-} = require('../form-order.js');
-const {
-  makeRunner,
-  runBestEffort,
-  requireSuccessfulPush,
-  reportPartialPush,
-  RESET_WORKSPACE,
-  checkLocalizedLabelLanguages,
-} = require('../entity-provision.js');
+const { isDeclaredFormOn, isMainForm, declaredMainForms, listedMainForms, ordersByHand, plannedMainFormSequence } = require('../form-order.js');
+const { makeRunner, runBestEffort, requireSuccessfulPush, reportPartialPush, checkLocalizedLabelLanguages } = require('../entity-provision.js');
 const { repairLookupCellLabels } = require('../../../engine/features/forms/lookup-cell-labels.js');
 // Pure App Spec -> canonical SDK intent compiler (new form topology + generic-surface intents).
 const {
@@ -47,29 +32,45 @@ const {
 } = require('../../../engine/features/forms/artifact-intent.js');
 const { entityTablesOfSiteMap } = require('../genpage-sdk.js');
 const { requirePagesPhaseForEmbeds } = require('../form-page-embeds.js');
-const { matchContainer, isEngineOwnedSection, isEngineHostSection, holdsControlOf, claimedByAuthoredName, planOrderMoves } = require('../form-container-match.js');
+const {
+  matchContainer,
+  isEngineOwnedSection,
+  isEngineHostSection,
+  holdsControlOf,
+  claimedByAuthoredName,
+  planOrderMoves,
+} = require('../form-container-match.js');
 const { rowOccupancy, fitsGrid, strandedRows } = require('../form-occupancy.js');
 const { TIMELINE_CONTROL_ID, FULL_BUILD, timelineInSection, controlIdTaken, timelineRepairPlan, timelineRefusal } = require('../form-timeline.js');
 const { columnSequence, neighbourOf, findGridSection: findSubgridSection } = require('../form-subgrid-placement.js');
-const { AI_APP_SETTING, resolveAiFlags, encodeAiFlags, rebucketPendingPublish, featureWantValue, sameSettingValue, proofBudget } = require('../../../engine/contract/ai-app-settings.js');
+const {
+  AI_APP_SETTING,
+  resolveAiFlags,
+  encodeAiFlags,
+  rebucketPendingPublish,
+  featureWantValue,
+  sameSettingValue,
+  proofBudget,
+} = require('../../../engine/contract/ai-app-settings.js');
 const { resolveAppModuleId, proveAppOverride } = require('../ai-app-settings.js');
 const { odataLit } = require('../odata.js');
-const {
-  tableRefs,
-  publishAppComponents,
-  resolveMainForms,
-  declaredAppPins,
-} = require('../app-components.js');
+const { tableRefs, publishAppComponents, resolveMainForms, declaredAppPins } = require('../app-components.js');
 const { reconcileUnconfirmedPin } = require('../app-pin-recovery.js');
 const { createAppPublication, noteAppPublishLock } = require('../app-publication-policy.js');
-const { appWriteTables, appPushTables, preAppTables, readAppFormChartTables, describePreAppRefusal, describeUnreadAppComponents } = require('../table-publish.js');
+const {
+  appWriteTables,
+  appPushTables,
+  preAppTables,
+  readAppFormChartTables,
+  describePreAppRefusal,
+  describeUnreadAppComponents,
+} = require('../table-publish.js');
 const { hasUnsyncedEdits } = require('../../../engine/support/unsynced-edits.js');
 const { createSolutionMembership, ensureSolutionComponent } = require('../../../engine/features/solution/membership.js');
 const { openUnconfirmedWebResources } = require('../web-resource-records.js');
-const { RETRY, refusal, markFreshTable, isFreshTableReadLag, freshTableLagAnswer } = require('../retry-policy.js');
+const { RETRY, refusal, markFreshTable, isFreshTableReadLag } = require('../retry-policy.js');
 const { describeWithheld, describeWithheldApp } = require('../publication-barrier.js');
-const { createFeatureSettlement, refusal: featureRefusal, isAuthorized, approvalKey } = require('../../../engine/contract/declared-reconcile.js');
-const { createPassthroughCreates } = require('../creates-passthrough.js');
+const { createFeatureSettlement, refusal: featureRefusal, approvalKey } = require('../../../engine/contract/declared-reconcile.js');
 const { declaredViewKey, planViewReconcile, applyViewReconcile } = require('../../../engine/features/views/reconcile.js');
 const { attemptProvenUnsent } = require('../managed-bindings.js');
 const { createCommandStateRun } = require('../command-state-run.js');
@@ -89,7 +90,6 @@ const { formLayoutKey } = require('../form-layout-reconcile.js');
 const { boundRunner } = require('../dashboard-recovery-workspace.js');
 const { dashboardKey: declaredDashboardKey } = require('../dashboard-reconcile.js');
 const { readSystemFormRootPresence } = require('../../../engine/features/forms/systemform-published.js');
-const { captionSharingNoteOf, attachFormCaptionSharing } = require('../form-caption-sharing.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
@@ -97,17 +97,23 @@ const { resolveExistingFormId, normalizeFormId } = require('../../../engine/feat
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
-const { BuildHalt, FORM_EVENTS, NOTES_CLASS_ID, QUICK_VIEW_CLASS_ID, SUBGRID_CLASS_ID, isDeclaredBpfOn, isDeclaredDashboardOn, isDeclaredRuleOn } = require('./common.js');
+const { BuildHalt, FORM_EVENTS, NOTES_CLASS_ID, QUICK_VIEW_CLASS_ID, SUBGRID_CLASS_ID, isDeclaredDashboardOn } = require('./common.js');
 const { preflightViewLabels, viewReconcileEdits } = require('./view-defs.js');
-const { checkEmbedsPhaseInPlan, checkNavigationBeforeWriting, checkNavigationInPlan, checkPageBindingsBeforeWriting, checkPageBindingsInPlan } = require('./page-checks.js');
+const {
+  checkEmbedsPhaseInPlan,
+  checkNavigationBeforeWriting,
+  checkNavigationInPlan,
+  checkPageBindingsBeforeWriting,
+  checkPageBindingsInPlan,
+} = require('./page-checks.js');
 const { pushAppHeader } = require('./app-header.js');
 const { authorizedFormRemovalEntry } = require('./sitemap-fence.js');
 const { createTablePublication, reconciledPublishHalt } = require('./publication.js');
-const { openBuildBindingGroups } = require('./binding-groups.js');
 const { commandStateModeOf, commandStateTransportFor, planCommandStatesForDryRun } = require('./command-states.js');
 const { annotateLivePlan, planFor, previewItemsForPlan } = require('./plan.js');
 const { BUILD_STEPS, driveBuildSteps } = require('./steps.js');
 const { createCallInputs } = require('./call-inputs.js');
+const { setupFeatureState } = require('./run-feature-state.js');
 
 // One workflow row read by its EXACT id, through the plugin's client (the one every state change of a declared workflow goes through):
 //   GET <envUrl>/api/data/v9.2/workflows(<id>)?$select=workflowid
@@ -139,10 +145,11 @@ async function readWorkflowRowPresence(provision, instanceUrl, id) {
   return { state: 'unreadable', id, status, why: `HTTP ${status}${answered && typeof answered.message === 'string' ? `: ${answered.message}` : ' with no row the build can read'}` };
 }
 
-const protectedHookups = new WeakMap(); // the protected configuration hookup of each gate (one per invocation), kept across whole-build retries
 async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
+  const run = { spec, opts, owed, ops, bound };
   const callInputs = createCallInputs(spec, opts, bound, owed.barrier);
   const { sdk, apply, sampleData, publish, emit, provision, phases, has, concurrency } = callInputs;
+  run.provision = provision;
   const plan = planFor(spec, { sampleData, publish, phases });
 
   if (!apply) {
@@ -233,6 +240,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
 
   // Capture the attempt's checkpoint before best-effort preflight reads can swallow a refused throttle wait as unchecked metadata. The same runner then stops before any mutation, without counting refusals from earlier attempts.
   const runner = makeRunner({ emit, total: plan.length, throttle: opts.throttle });
+  run.runner = runner;
   // A navigation Dataverse will refuse stops the build here, before anything is written, rather than at the app step
   // after the solution, tables, columns, views and forms have been (app-navigation.js). Only a run that has the app step.
   // A spec that embeds pages on forms, run with the forms phase but not the pages phase, would save every form and end without one embed it asks for
@@ -250,269 +258,8 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
   const checkLabelLanguagesEarly = has('data-model');
   if (checkLabelLanguagesEarly) await checkLocalizedLabelLanguages(spec, opts.provisionedLanguages);
   runner.stopIfRefused('preflight');
-
-  const createdFormsThisRun = new Set();
-  // The maps keyed by a name a maker writes freely — a dashboard's, a page's key, a persona's (its role's), a business process flow's — are
-  // null-prototype objects (engine/support/own-keys.js): any such name can be `__proto__`, `constructor`, `toString`, … and must be stored and read as an
-  // entry like any other. On a plain object a dashboard called `__proto__` was never stored, and a page keyed `constructor` that was not built
-  // yet read the Object function as its id. JSON.stringify writes them exactly as it writes a plain object with the same entries. The other maps
-  // are keyed by Dataverse logical names (a table's, a web resource's: the publisher prefix and `_`, or a system component's), by GUIDs or by
-  // `entity|name` pairs, none of which can be such a member.
-  const result = { ok: true, created: { entities: {}, relationships: {}, records: {}, webResources: {}, views: {}, charts: {}, forms: {}, formIds: {}, businessRules: {}, businessProcessFlows: {}, bpfBackingTables: {}, commands: {}, dashboards: Object.create(null), pages: Object.create(null), pageDeployedShas: Object.create(null), pageSourceShas: Object.create(null), ai: { appFeatures: null, summaries: {} }, roles: Object.create(null), roleGrants: {}, bpfRoleGrants: Object.create(null), app: null }, skipped: { businessRules: [], aiSummaries: [], layout: [], unauthorizedRemovals: [] } };
-  // A declared view, chart, command bar or Quick Find that ended refused or unknown is required work this run did not finish. It joins
-  // the run's incomplete list (markIncomplete, below: called only once the phases run, after it is initialised) with its code and
-  // what unlocks it, so every later artifact and phase still runs and the run then ends with the one halt that list makes.
-  // The settlement reports a refusal as `${artifactLabel}: ${code} — ${message}`, and the declared view and chart call sites below
-  // label their artifact `view <key>` / `chart <key>`. The remedy names the approval in general; the CLI flag that gives it is
-  // named too, so the maker can act on the line as printed: --authorize adopt:/overwrite:view:<key> (or chart:<key>) for an adoption
-  // or a drift — typed by family, because a view and a chart may share a <key> (build-model-app.js authorizationKeys,
-  // reconcile-common.js approvalKey); adopt:/overwrite:webresource:<name> for a declared web resource, labelled `web resource <name>`;
-  // and --allow-destructive (featureCtx.authorizedDestructive) for a removal, an emptied Quick Find or an emptied web resource.
-  const cliApproval = (label, code) => {
-    if (/-(?:removal|empty|clear)-not-authorized$/.test(code)) return '--allow-destructive';
-    // A declared form's halt is labelled `declared form "<table>/<type>/<name>"` (form-layout-reconcile.js), and its approvals
-    // are typed by family (form:<key>): a first binding of a form this run did not create needs the adoption one
-    // (managed-adoption-required, form-layout-adoption-not-authorized), a saved layout that drifted the overwrite one.
-    // A declared dashboard's the same way: `declared dashboard "<key>"` for the dashboard (dashboard-adoption-not-authorized,
-    // dashboard-drift) and `declared dashboard "<key>/<tile>"` for one tile's drift (dashboard-tile-drift), whose overwrite
-    // approval is that tile's own (lib/dashboard-reconcile.js asks for dashboard:<key>/<tile>).
-    // A declared business rule's or process flow's halt carries a finding labelled `declared rule "<table>/<name>"` /
-    // `declared bpf "<table>/<name>"` (declaredWorkflowStop). Those families are managed whole and have no overwrite: every
-    // stop an approval settles is a complete read-only adoption (adopt:rule:<table>/<name>, adopt:bpf:<table>/<name>) — a
-    // match this build did not create (managed-adoption-required, create-ownership-required) or one changed outside the spec
-    // (rule-drift, bpf-drift), which only a re-adoption whose declaration names the whole current body records again.
-    const formAt = label.indexOf(`: ${code} — `);
-    const form = formAt > 0 ? /^declared (form|dashboard|rule|bpf) "(.+)"$/.exec(label.slice(0, formAt)) : null;
-    if (form) {
-      const wholeWorkflow = form[1] === 'rule' || form[1] === 'bpf';
-      const formVerb = wholeWorkflow
-        ? (code === 'managed-adoption-required' || code === 'create-ownership-required' || /-drift$/.test(code) ? 'adopt' : '')
-        : code === 'managed-adoption-required' || /-adoption-not-authorized$/.test(code) ? 'adopt' : /-drift$/.test(code) ? 'overwrite' : '';
-      // A form name may hold spaces (`contoso_item/main/declared item`), so authorizeFlag quotes the printed key for the shell then.
-      return formVerb ? authorizeFlag(`${formVerb}:${approvalKey(form[1], form[2])}`) : '';
-    }
-    const verb = /-adoption-not-authorized$/.test(code) ? 'adopt' : /-drift$/.test(code) ? 'overwrite' : '';
-    const at = verb ? label.indexOf(`: ${code} — `) : -1;
-    const m = at > 0 ? /^(view|chart|web resource) (.+)$/.exec(label.slice(0, at)) : null;
-    if (!m) return '';
-    return authorizeFlag(m[1] === 'web resource' ? `${verb}:webresource:${m[2]}` : `${verb}:${approvalKey(m[1], m[2])}`);
-  };
-  const featureIncomplete = (phase, label, detail = {}) => {
-    const flag = cliApproval(label, String(detail.code || ''));
-    const remedy = detail.remedy && flag ? `${detail.remedy}: ${flag}` : detail.remedy;
-    markIncomplete({ ...detail, phase, code: detail.code || 'feature-incomplete', message: remedy ? `${label} (${remedy})` : label });
-    runner.emit({ phase, status: 'error', label, n: 0, total: runner.total, detail: detail.remedy || (detail.unknownOutcome ? 'outcome unknown' : '') });
-  };
-  // What settlement scheduled for publication, drained by commitSettledPublishes.
-  const settledPublishes = [];
-  // The managed-artifacts store (bindings of declared artifacts), when the build has one.
-  const managedArtifacts = opts.managedArtifacts || null;
-  // The creation port: the build's own create port (opts.creates; the plain pass-through of lib/creates-passthrough.js when the
-  // caller brings none): fresh ids for this call, execute exactly once, nothing kept between calls. That port answers 'created'
-  // whenever execute returned, but a declared artifact's execute answers the checked push ({ outcome: 'saved'|'refused'|'unknown',
-  // code }, pushChecked), so a 'created' is read through that answer: only a saved push made the row.
-  const basePort = opts.creates || createPassthroughCreates();
-  const createPort = {
-    async run(request, execute) {
-      let checked;
-      const out = await basePort.run(request, async (ids) => {
-        checked = await execute(ids);
-        return checked;
-      });
-      if (!out || out.outcome !== 'created') return out;
-      const outcome = checked && checked.outcome === 'saved' ? 'created' : checked && checked.outcome === 'refused' ? 'refused' : 'unknown';
-      return { ...out, outcome };
-    },
-  };
-  const featureCtx = {
-    sdk: provision,
-    appUniqueName: appUniqueName(spec),
-    environmentFingerprint: opts.environmentFingerprint,
-    managed: managedArtifacts ? { lookup: (kind, key) => managedArtifacts.lookup(kind, key) } : undefined,
-    creates: createPort,
-    authorizedAdoption: opts.authorizedAdoption,
-    authorizedOverwrite: opts.authorizedOverwrite,
-    authorizedDestructive: opts.allowDestructive === true,
-    warn: opts.warn,
-  };
-  // Blocks the barrier first, then reports, then records bindings even if reporting threw, then schedules a clean
-  // result's publication (createFeatureSettlement, engine/contract/declared-reconcile.js).
-  // A declared edit the apply step made but could not settle (a push the SDK refused, or one whose outcome is unknown) stays in the
-  // workspace copy, and the CLI's workspace is durable. Reset that copy to the server's (as discardUnrecordedEdits does for the app) so
-  // the next run does not find it there. This discards nothing but this run's own edit: the apply step ran only because
-  // refuseUnsentCopy (below) proved the copy equal to the server's just before it, or the maker approved replacing it. Only when the
-  // apply step added the failure — a refusal at plan time made no edit — and best-effort: a reset that fails leaves the edit in the
-  // copy, and the next run's refuseUnsentCopy refuses the item for it rather than plan over it.
-  const resetUnsettledCopy = async (kind, id, plan, r) => {
-    if (!id || typeof provision.fetchArtifact !== 'function') return;
-    const planned = (plan.refused || []).length + (plan.unknown || []).length;
-    if ((r.refused || []).length + (r.unknown || []).length <= planned) return;
-    try {
-      await provision.fetchArtifact(kind, id, { overwrite: true });
-    } catch { /* see above */ }
-  };
-  // A declared view, chart or Quick Find view is planned over the SDK's workspace copy, and a plain fetch keeps a local edit while the
-  // server has not moved (engine/support/unsynced-edits.js). A copy that differs from the SDK's snapshot of the server's would therefore be
-  // planned as if the server held it: an earlier run's unsent Quick Find list reads as "already stored", "no change", success with
-  // nothing written. And the build cannot tell whose the difference is — an earlier run's edit that was never sent, or a maker's own
-  // (a description the spec does not declare): a diff says that something changed, never who changed it. So the build does not repair
-  // it. It refuses the item before any write, keeps the copy exactly as it is, and names the two ways on: put what should stay into
-  // the spec and refresh the copy, or approve replacing the local copy with the server's (--authorize overwrite:<approval>, the same
-  // approval that lets the spec replace a change made on the server). A comparison that cannot be made — an SDK without diffArtifact,
-  // a diff that throws, an answer with no list of changes — is no proof of a clean copy, so it is refused the same way. A clean copy
-  // proceeds exactly as before, at the cost of one local diff and no request.
-  // The refusal goes first among the plan's reasons: a plan made over a copy that is not the server's may refuse for what the copy holds.
-  // what names the artifact in the refusal: 'view', 'chart' or 'Quick Find view'. approval is the artifact's own family-typed key
-  // (reconcile-common.js approvalKey: view:<table>/<name>, chart:<table>/<name>, quickfind:<table>), the only overwrite approval
-  // that may replace this copy: a view named "quickFind" and its table's Quick Find view share a plan key, never an approval.
-  const refuseUnsentCopy = async (kind, what, approval, id, plan, replan) => {
-    if (!id) return plan;
-    let state = 'unproven';
-    if (typeof provision.diffArtifact === 'function') {
-      try {
-        const diff = await provision.diffArtifact(kind, id);
-        if (diff && Array.isArray(diff.changes)) state = diff.changes.length === 0 ? 'clean' : 'changed';
-      } catch { /* unproven: see above */ }
-    }
-    if (state === 'clean') return plan;
-    if (isAuthorized(featureCtx.authorizedOverwrite, approval)) {
-      try {
-        await provision.fetchArtifact(kind, id, { overwrite: true });
-      } catch {
-        plan.unknown.unshift(featureRefusal(plan.key, 'workspace-copy-unsent-edits', `the local copy of the ${what} ${id} could not be replaced with the server's as approved, because the server's copy could not be read; the local copy was kept and nothing was written. Re-run`));
-        return plan;
-      }
-      return replan();
-    }
-    const found = state === 'changed'
-      ? `the local copy of the ${what} ${id} in the workspace differs from the server's (an edit an earlier run did not send, or one made by hand)`
-      : `the local copy of the ${what} ${id} in the workspace could not be compared with the server's`;
-    plan.refused.unshift(featureRefusal(plan.key, 'workspace-copy-unsent-edits', `${found}, so it was not planned over and nothing was written; the local copy was kept. Put any change you want to keep into the spec, then refresh the local copy: ${RESET_WORKSPACE}. Or approve replacing the local copy with the server's (this also lets the spec replace any change made on the server): ${authorizeFlag(`overwrite:${approval}`)}`));
-    return plan;
-  };
-  // A stable view or chart (createIdentity, settled through the binding store: `stable.settle`) whose row already holds exactly what
-  // the spec declares, with no binding, no pin and no adoption approval (the planner's noChange without bindUnchanged,
-  // reconcile-common.js bindsUnchanged): nothing is written and the row is NOT bound, because a row found is never taken over
-  // silently. That is a clean result, so the build would end without a word — and the maker would read a success for a row this spec
-  // does not manage, whose next declared change stops for adoption. So it is said, as a warning that names the row and the one
-  // approval that binds it; the result itself is unchanged (no write, no binding, no stop). Only where a store can record the
-  // binding: a declared view without createIdentity has no binding store in the CLI, so the approval would bind nothing there.
-  // `id` is the row the plan read; plan.key is the family's key (reconcile-common.js approvalKey types it: view:<table>/<name>).
-  const warnUnadopted = (kind, id, plan, r) => {
-    if (typeof opts.warn !== 'function' || !plan || plan.action !== 'noChange' || plan.bindUnchanged || !id) return;
-    if ((r.refused || []).length || (r.unknown || []).length || (r.managedBindings || []).length) return;
-    opts.warn(`${kind} ${plan.key}: ${kind}-not-adopted — the ${kind} ${id} already holds what the spec declares, so nothing was written, but it is not managed by this spec: it was not bound, and a later change to its declaration stops until it is adopted. To manage it, run the build again with ${authorizeFlag(`adopt:${approvalKey(kind, plan.key)}`)}`);
-  };
-  const settleFeatureResult = createFeatureSettlement({ barrier: owed.barrier, markIncomplete: featureIncomplete, settled: settledPublishes, recordBinding: managedArtifacts ? (b) => managedArtifacts.recordApplied(b) : undefined });
-  // #changed-only (pages-only fast apply): seed the LIVE app id (discovered by unique name upstream) so the
-  // pages phase's `pages-requires-app` guard passes WITHOUT running the app-shell phase in this invocation.
-  // The full-build path never sets opts.changedOnly, so result.created.app stays null and app-shell
-  // creates/updates it exactly as before — this branch is a no-op (byte-identical) on the normal path.
-  if (opts.changedOnly && opts.changedOnly.resolvedAppId) result.created.app = opts.changedOnly.resolvedAppId;
-  const sol = spec.solution;
-  // The managed binding store: the handle the CLI opened (opts.bindingGroups) is reused, never a second writer; a direct call opens
-  // its own (openBuildBindingGroups).
-  const bindingGroups = opts.bindingGroups || openBuildBindingGroups(spec, { ...opts, barrier: owed.barrier });
-  // The client's workflow effect gate (the engine lease's workflow port, which binds only the store its owner latched; the test
-  // seam's old host hands lib/deferred-workflow-gate.js) is bound to this store when the spec declares one, or the store already holds a workflow effect: an earlier run's
-  // write whose outcome is still being proved keeps its row screened even after its declaration left the spec. Otherwise it stays
-  // unbound and passes every request, so a build with neither sends what it always sent; a port that cannot bind stops it here, typed.
-  const workflowStore = bindingGroups && bindingGroups.store;
-  if ((ops ? ops.workflow : opts.workflowEffectGate) && workflowStore
-    && ((spec.businessRules || []).some(isDeclaredRuleOn) || (spec.businessProcessFlows || []).some(isDeclaredBpfOn)
-      || (workflowStore.snapshot().envelope.workflowEffects || []).length > 0)) {
-    if (ops) require('../workflow-drive.js').bindWorkflowPort(ops.workflow); else opts.workflowEffectGate.bind(workflowStore);
-  }
-  // Protected configuration's deferred managed-create gate (lib/managed-create-transport.js), made only while protected configuration is
-  // in play (protectedConfigurationInPlay) and installed on the shared HTTP client with the workflow gate. It is bound here, once, to the
-  // store every attempt shares, and the hookup is made over both before the build's first service change: its debt sweep, preflight and
-  // opt-in-removed stop run ahead of every write. Without a store nothing is bound and no hookup is made (create-identity-unverified).
-  // A hookup the caller handed over (opts.protectedConfiguration) is used as it is. The hookup factory lives with the managed create
-  // context (lib/managed-create-context.js); the latch that keeps one hookup per gate across a whole-build retry (protectedHookups) stays
-  // here, ahead of every lookup. The caller's options are copied first and every module is looked up after them, and only past the latch:
-  // a retry over the same gate and store looks up and reads nothing, a new gate looks the context module up again (none is kept across
-  // gates), and a build without that gate loads none of these modules.
-  let configurationOpts = opts;
-  if (opts.managedCreateGate && workflowStore && !opts.protectedConfiguration) {
-    opts.managedCreateGate.bind(workflowStore);
-    const { ...given } = opts;
-    const hookupArgs = [opts.managedCreateGate, workflowStore, { env: opts.env, approvals: opts.configurationApprovals, retirements: opts.configurationRetirements }];
-    const made = protectedHookups.get(opts.managedCreateGate);
-    const hookup = made && made.store === workflowStore ? made : require('../managed-create-context.js').protectedConfigurationFor(...hookupArgs, () => { const { NOT_FOUND_CODE } = require('../configuration-create-bindings.js'); const { createProtectedConfiguration } = require('../configuration-protected.js'); return { notFoundCode: NOT_FOUND_CODE, createProtectedConfiguration }; });
-    protectedHookups.set(opts.managedCreateGate, hookup);
-    configurationOpts = { ...given, protectedConfiguration: hookup };
-  }
-  // A declared artifact that did not settle stops the build. Its result's own findings decide — never the SDK error
-  // behind them: rethrown, a 5xx answer would make the runner judge an unsettled create as transient and retry it, and a
-  // create that may have stored a row must be inspected first. RETRY.NEVER marks the halt `transient: false`, which
-  // retryPolicyFor reads through the runner's wrapping halt. The halt says each finding and, for one an approval
-  // settles, the exact flag (cliApproval), so the maker reads what to do from the halt itself. A stop with no findings (one the managed
-  // settlement raised itself, e.g. create-completion-required at a local draft or a pending attempt) says its cause's own message, which
-  // is where what to do is written. The halt points to an approval only when it named one: most such stops have none. A finding may carry
-  // its own `label` (a declared dashboard's tile, `declared dashboard "<key>/<tile>"`), which names the approval it needs.
-  // A sole `definite` finding (a proved service protection refusal, stable-view-refusal.js refusedStop) is the whole message: no footer.
-  const managedStop = (phase, label, stopCode, { cause, findings = [] } = {}) => {
-    const items = findings.filter((x) => x && x.code).map((x) => {
-      const flag = cliApproval(`${x.label || label}: ${x.code} — `, x.code);
-      return { text: `${x.code} — ${x.message}${flag ? ` (approve with ${flag})` : ''}`, ordered: x.orderedSteps === true };
-    });
-    if (!items.length && cause && typeof cause.message === 'string' && cause.message) items.push({ text: `${stopCode} — ${cause.message}`, ordered: cause.orderedSteps === true });
-    const said = items.map((i) => i.text);
-    // An item flagged `orderedSteps` (a pending create's advice, lib/creates-stable-build.js pendingAdvice) lists steps in an order, and
-    // its last step mentions an approval only for a later run that "asks for it": giving that approval now does not clear the stop
-    // (create-completion-required). So its prose never counts as an approval to give, whatever flags it names, and the footer sends the
-    // maker through the steps. The flag is data on the finding or cause, not a pattern in its text, so rewording the advice cannot flip it.
-    const approvalNamed = items.some((i) => !i.ordered && /--authorize \S|--allow-destructive/.test(i.text));
-    // The one stop a run again may clear by itself: an identity read of a table this invocation created that met the
-    // table's metadata-cache lag (retry-policy.js isFreshTableReadLag, #796; the settlement marks it, nothing was sent).
-    // The settlement has already read it again in place for as long as the build's one retry allowance lasted, so the stop
-    // quotes the service's answer (freshTableLagAnswer): wrapped in the settlement's own words it would otherwise reach the
-    // maker only through the cause chain, which the CLI does not print. Every other stop stays RETRY.NEVER.
-    const freshLag = isFreshTableReadLag(cause);
-    const next = approvalNamed ? 'Fix the cause (or give the approval named above) and run the build again'
-      : items.some((i) => i.ordered) ? 'Follow the steps above, then run the build again'
-        : 'Do what the message above says, then run the build again';
-    const lagAnswer = freshLag ? freshTableLagAnswer(cause) : null;
-    const tail = freshLag
-      ? `The table was created moments ago and is still not readable${lagAnswer ? ` (the service answered ${lagAnswer})` : ''}; run the build again in a minute.`
-      : `${next}; it is not retried automatically.`;
-    const footer = findings.length === 1 && findings[0].definite === true ? ''
-      : ` — this declared artifact did not settle, and nothing more was written for it. ${tail}`;
-    const err = new BuildHalt(`${label}: ${said.length ? said.join('; ') : stopCode}${footer}`, { phase, code: stopCode, recoverable: false, retry: freshLag ? RETRY.SERVICE : RETRY.NEVER, cause });
-    Object.defineProperty(err, 'findings', { value: findings, enumerable: false, configurable: true });
-    // A caption-sharing observation (lib/form-caption-sharing.js) rides on the stop's error, or an error it wraps, as a non-enumerable
-    // `formCaptionSharingNote`: display-only text that may quote maker names and captions. It is carried up onto this halt, the same
-    // way, and is NEVER part of its message: the message is what the build journal persists (build-log.jsonl, build-status.json) and
-    // what the approval discovery above reads, so the note can neither name an approval nor reach a file. The CLI prints it after the
-    // message (build-model-app.js haltDisplay). It is found by that property only, never by parsing a message.
-    return attachFormCaptionSharing(err, captionSharingNoteOf(cause));
-  };
-  // A stored dashboard group whose last change is saved and whose publish is owed (state 'owed', no dispatch token: definitely
-  // not sent) is ordinary debt to the store (managed-bindings.js classifyPersisted: eligible), and holds nothing, because the
-  // run that settles that dashboard pays it, through its managed coverage and proof (publishDeclaredDashboard). A run that
-  // does NOT settle it (the spec no longer declares it, declares it with the build path off, or the dashboards phase is not
-  // run) has no such payer, and nothing else would stop an app write or app publish that adds or holds that dashboard, or a
-  // plain publish naming it, from going ahead past a saved layer nothing proved (a later maker draft included). So this run
-  // blocks its scope for the whole run: checkAppWrite refuses an app that adds or holds it, a publish naming it is not sent,
-  // and the run ends incomplete naming it. Nothing is paid, discarded or marked: the store keeps the debt exactly as it was,
-  // and the run that declares the dashboard again and runs its phase pays it through its proof, as it always did.
-  // The one way out other than paying: a REMOVED declaration (the spec does not declare it with the build path on) whose
-  // dashboard the maker deleted. Declaring it again cannot help there (its bound row is gone: dashboard-bound-row-missing),
-  // so without this the fence would hold every later run for good. Before the fence, such a group with an owed,
-  // definitely-unsent publish (or no publish to settle) has its root read fresh in BOTH layers by its id
-  // (readSystemFormRootPresence). Only 'absent', the missing-row 404 (0x80040217) in both layers, is evidence: a row in
-  // either layer, a 403, a timeout, a malformed answer or any read that fails keeps the fence (and keeps the group). On
-  // that evidence the store retires the group in one change checked against what it observed before the reads
-  // (retireAbsentGroup: the same observation, generation and root, no attempt, no publish that may have been sent; it
-  // refuses with nothing written otherwise), which records that the root was proved gone and the group retired, NOT that
-  // its content was published or its debt paid. A retirement that cannot be confirmed (a refusal, a failed store write, a
-  // group that moved after this run read the store) stops this invocation before its first service write, incomplete and
-  // naming the dashboard; the next invocation rereads the file. A retired group installs no fence; a block this
-  // invocation already holds on the scope (a caller's barrier) is never cleared, so that invocation stays stopped and the
-  // next proceeds from the file. A group with a pending attempt, or a publish that may have been sent, is not read here:
-  // the store holds those (openManagedContext).
-  // The keys of the dashboard and form retirements this invocation could not confirm (haltOnUnconfirmedRetirements).
-  const unconfirmedRetirements = [];
+  setupFeatureState(run);
+  const { createdFormsThisRun, result, featureIncomplete, settledPublishes, managedArtifacts, createPort, featureCtx, resetUnsettledCopy, refuseUnsentCopy, warnUnadopted, settleFeatureResult, sol, bindingGroups, managedStop, unconfirmedRetirements } = run;
   if (bindingGroups && bindingGroups.store) {
     const store = bindingGroups.store;
     const declaredOn = new Set((spec.dashboards || []).filter(isDeclaredDashboardOn).map(declaredDashboardKey));
@@ -782,12 +529,12 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
   // The configuration kinds' runtime (lib/configuration-build.js), or null for a spec that uses none of them; built before the first write. An engine body
   // (`ops` given) first takes its lease's carried view and write scope once, used or not (carriedConfiguration; null on a plain lease); today's call is exact.
   let cv, scope; if (ops !== undefined) { const { carriedConfiguration } = require('../configuration-build.js'); ({ view: cv, scope } = carriedConfiguration(bound, ops)); }
-  const configurationRun = usesConfiguration(spec) ? (ops === undefined ? createConfigurationRuntime({ spec, sdk, provision, opts: configurationOpts, appUniqueName: appUniqueName(spec) }) : createConfigurationRuntime({ spec, sdk, provision, opts: configurationOpts, appUniqueName: appUniqueName(spec) }, cv, scope)) : null;
+  const configurationRun = usesConfiguration(spec) ? (ops === undefined ? createConfigurationRuntime({ spec, sdk, provision, opts: run.configurationOpts, appUniqueName: appUniqueName(spec) }) : createConfigurationRuntime({ spec, sdk, provision, opts: run.configurationOpts, appUniqueName: appUniqueName(spec) }, cv, scope)) : null;
   // Protected configuration ("stable-v1") is checked whole and read-only before the first write (preflight; a no-op without the opt-in). The store's
   // debt is read first either way: an App Spec with no runtime still stops on an attempt an earlier build left unfinished (sweepPendingConfiguration),
   // on an engine body through its lease's view alone (none on a plain lease), never the options' hookup.
   if (configurationRun) await configurationRun.preflight();
-  else sweepPendingConfiguration(spec, cv === undefined ? configurationOpts : { warn: opts.warn, protectedConfiguration: cv });
+  else sweepPendingConfiguration(spec, cv === undefined ? run.configurationOpts : { warn: opts.warn, protectedConfiguration: cv });
   // commandStates (lib/command-state-run.js), before the first write too: every declared row read and judged and every approval present, or
   // the build stops having written nothing. Only a full apply with --publish gets here with a run (commandStateModeOf, above).
   const commandStateRun = commandStateModeOfRun.mode === 'apply'
@@ -1257,6 +1004,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
   // the maker re-runs once the cause is cleared.
   const incomplete = [];
   const markIncomplete = (entry) => { incomplete.push(entry); };
+  run.markIncomplete = markIncomplete;
 
   // app.theme (Preview): the app's theme, set once per build on the header-less `provision` SDK (made with `themeReads` by
   // build-model-app.js), through engine/features/app/app-theme.js — required only here, so a spec without a theme never loads it.
