@@ -10,7 +10,7 @@ const { createMemoryStatePorts } = require('./helpers/memory-state-ports.js');
 const { createMemoryReceipts } = require('./helpers/memory-receipts.js');
 const { nodePorts } = require('../host/node/ports.js');
 const { receiptsPort } = require('../host/node/ports/receipts.js');
-const { createConfigurationCreateState } = require('../lib/configuration/configuration-create-state.js');
+const { createConfigurationCreateState } = require('../../engine/features/configuration/configuration-create-state.js');
 
 receiptsContract(test, 'node receipts', () => ({ files: nodePorts().files, receipts: receiptsPort(), root: makeTempDir('receipts-port-') }));
 receiptsContract(test, 'memory receipts', () => {

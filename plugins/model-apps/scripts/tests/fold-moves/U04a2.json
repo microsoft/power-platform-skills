@@ -1,4 +1,10 @@
 {
+  "moves": [
+    [
+      "scripts/lib/configuration/configuration-create-state.js",
+      "engine/features/configuration/configuration-create-state.js"
+    ]
+  ],
   "splits": {
     "scripts/lib/configuration-create-state.js": [
       "scripts/lib/configuration/configuration-create-state.js",

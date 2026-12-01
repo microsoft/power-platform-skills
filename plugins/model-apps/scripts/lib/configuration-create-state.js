@@ -7,7 +7,7 @@ const { receiptsPort } = require('../host/node/ports/receipts.js');
 const {
   STATE_FILE, QUARANTINE_FILE_PREFIX, ARCHIVE_FILE_PREFIX, LIMITS, ROW_KINDS, ROOT_KINDS, FIELD_TYPES, CONFIGURATION_CREATE_STOP_CODES,
   configurationCreateHalt, isCanonicalGuid, createConfigurationCreateState,
-} = require('./configuration/configuration-create-state.js');
+} = require('../../engine/features/configuration/configuration-create-state.js');
 
 // The lease helpers are taken HERE, when this module loads, as the module took them before it was split (lib/record-lease.js says why).
 const node = nodePorts({ leaseHelpersNow: true });

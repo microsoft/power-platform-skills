@@ -69,7 +69,7 @@ function nodeAnswers(S) {
 // The same scenarios over the engine half, every port in memory. A planted write failure is the memory files' interrupted publish,
 // which fails with EIO as the Node host's planted rename does.
 function memoryAnswers() {
-  const { createConfigurationCreateState, ...constants } = require('../lib/configuration/configuration-create-state.js');
+  const { createConfigurationCreateState, ...constants } = require('../../engine/features/configuration/configuration-create-state.js');
   const mem = createMemoryStatePorts('/memory');
   const { files } = mem;
   const entropy = V.entropySequence();

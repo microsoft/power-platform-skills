@@ -73,15 +73,15 @@
  * it), and only safe fields: canonical GUID unit/root ids, a known kind tag, and bounded text. `reason` and `nextStep` must be
  * code-controlled sentences; never pass a server body, a raw error message or any private input.
  */
-const { sha256 } = require('../../../engine/support/hash.js');
-const { GUID_RE } = require('../../../engine/contract/creates-identity.js');
-const { RETRY } = require('../../../engine/transport/retry-policy.js');
-const { UTF8_MODES, decodeUtf8, encodeUtf8, utf8ByteLength } = require('../../../engine/support/utf8.js');
-const { isBytes, bytesEqual } = require('../../../engine/support/bytes.js');
-const { encodeHex, decodeHex } = require('../../../engine/support/hex.js');
-const { requirePorts } = require('../../../engine/support/required-ports.js');
-const { createRecordLease } = require('../../../engine/state/record-lease.js');
-const { createPageOwnershipRecords } = require('../../../engine/state/page-ownership-records.js');
+const { sha256 } = require('../../support/hash.js');
+const { GUID_RE } = require('../../contract/creates-identity.js');
+const { RETRY } = require('../../transport/retry-policy.js');
+const { UTF8_MODES, decodeUtf8, encodeUtf8, utf8ByteLength } = require('../../support/utf8.js');
+const { isBytes, bytesEqual } = require('../../support/bytes.js');
+const { encodeHex, decodeHex } = require('../../support/hex.js');
+const { requirePorts } = require('../../support/required-ports.js');
+const { createRecordLease } = require('../../state/record-lease.js');
+const { createPageOwnershipRecords } = require('../../state/page-ownership-records.js');
 
 const STATE_FILE = 'configuration-create-state.v1.json';
 const FILE_PREFIX = 'configuration-create-state.';
