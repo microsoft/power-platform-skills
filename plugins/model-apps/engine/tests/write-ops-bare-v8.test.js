@@ -20,7 +20,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { registeredEngine } = require('./helpers/registered-engine.js');
-const { engineRealm, sdkRealm, ORG, memoryStorage, disposeSdkRealm } = require('./helpers/strict-sdk-realms.js');
+const { engineRealm, sdkRealm, ORG, memoryStorage, disposeSdkRealm, settleThenJudge } = require('./helpers/strict-sdk-realms.js');
+const { createAzHttpClient } = require('../../scripts/lib/sdk-http-client.js');
 const { createStrictWebApi } = require('./helpers/strict-web-api.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
 
@@ -31,16 +32,18 @@ test.after(disposeSdkRealm);
 // Evaluated in the engine realm: the host's HTTP client — the engine's own (transport/http-client.js), as the command line's
 // az client is (scripts/lib/sdk-http-client.js), stamping the same Authorization, Accept, OData and Content-Type headers —
 // over the host's byte transport, which only the fake answers; the maker client over it; the environment port made of that;
-// and the engine run under the hosting profile with safe diagnostics. Only text crosses the bridge.
+// and the engine run under the hosting profile with safe diagnostics. Only text crosses the bridge. Each backoff wait the client asks
+// for is recorded (and elapses at once), with a fixed draw for its jitter, so the waits can be set beside the command line's.
 function compose(engineApi, compat, http, parseUrl, outer) {
   const { sdk, storage, org, token, hostSend, hostUrl } = outer;
   const url = { parse: (text, base) => JSON.parse(hostUrl(String(text), base === undefined ? undefined : String(base))) };
+  const waits = [];
   const client = http.createHttpClient(org, {
     request: (opts) => hostSend(JSON.stringify({ method: opts.method, url: opts.url, headers: opts.headers, body: opts.body === undefined || opts.body === null ? null : String(opts.body) })).then((text) => JSON.parse(text)),
     getToken: () => token,
     now: () => 0,
-    random: () => 0,
-    sleep: () => Promise.resolve(),
+    random: () => JITTER_DRAW,
+    sleep: (ms) => { waits.push(ms); return Promise.resolve(); },
     parseDate: () => NaN,
     dataverseOrigin: (text) => (String(text).replace(/\/+$/, '').toLowerCase() === org ? org : null),
     url,
@@ -56,13 +59,16 @@ function compose(engineApi, compat, http, parseUrl, outer) {
   const engine = engineApi.createEngine({ environment }, { profile: 'hosting', capabilities: ['environment'], diagnostics: 'safe' });
   return {
     run: (op, inputText) => engine.run({ op, input: JSON.parse(inputText) }).then((answer) => JSON.stringify(answer)),
+    waits: () => JSON.stringify(waits),
     dispose: () => maker.dispose(),
   };
 }
 
 function host(token) {
   const realms = engineRealm({ root: engineDir, more: { http: 'transport/http-client.js' } });
-  const { sdk } = sdkRealm();
+  const { sdk, realm: sdkSide, scheduler } = sdkRealm();
+  const sdkMark = sdkSide.events.length;
+  const storageTrail = [];
   const api = createStrictWebApi({ origin: ORG });
   // The host's byte transport, as text: the request the engine's client built, sent to the fake's byte face exactly as given,
   // and its answer in the shape the client takes (lib/dataverse-auth.js makeRequest: { statusCode, headers, body }).
@@ -74,12 +80,18 @@ function host(token) {
         : { error: `no answer (${r.cause})`, code: 'ECONNRESET' }));
   };
   const hostUrl = (text, base) => JSON.stringify(nodeUrlFacts(text, base));
-  const made = realms.realm.evaluate(`(${compose.toString()})`, { filename: 'write-ops-compose.js', owner: 'driver' });
+  const made = realms.realm.evaluate(`(${compose.toString().replace('JITTER_DRAW', String(JITTER_DRAW))})`, { filename: 'write-ops-compose.js', owner: 'driver' });
   // The engine's own objects are handed over as they are (through the bridge they would come back as the host's, and the engine
   // would refuse a request made of them as not plain data); only the SDK realm's and the host's go through the bridge.
   const driver = made(realms.engineApi, realms.compat, realms.http, realms.parseUrl,
-    realms.bridge.toInner({ sdk, storage: memoryStorage([]), org: ORG, token, hostSend, hostUrl }));
-  return { api, driver, realm: realms.realm };
+    realms.bridge.toInner({ sdk, storage: memoryStorage(storageTrail), org: ORG, token, hostSend, hostUrl }));
+  // Nothing the run leaves may outlive it: no timer, no unmet or unexpected request, no workspace touch, nothing the engine realm
+  // trapped, nothing outside the SDK core touched in its realm and no new global there (strict-sdk-realms.js settleThenJudge).
+  const judge = async () => {
+    const { problems } = await settleThenJudge({ engine: realms.realm, sdk: sdkSide, sdkMark, scheduler, api, storageTrail });
+    assert.deepEqual(problems, [], 'the run left something behind in a realm');
+  };
+  return { api, driver, judge };
 }
 
 // A request as the Node recorder writes it, less `via`; GUIDs renamed in order of first appearance.
@@ -108,9 +120,11 @@ const PUBLISHER = '7d0c0000-0000-4000-8000-0000000000b1';
 const API = '/api/data/v9.0';
 // The fake az tokens the two recordings ran with (write-scripts-pinned.test.js: WRITE_PIN_AZ_TOKEN for provision-solution).
 const PIN_TOKEN = 'test-token-0123456789abcdef';
+// The jitter draw both clients are given, so a backoff's random part is the same number on both sides.
+const JITTER_DRAW = 0.5;
 
 test('solution.provision in a bare V8 host sends the requests the command line sends for the same input (org/create)', async () => {
-  const { api, driver } = host(PIN_TOKEN);
+  const { api, driver, judge } = host(PIN_TOKEN);
   api.expect({ method: 'GET', path: `${API}/EntityDefinitions(LogicalName='solution')`, anyQuery: true, reply: { status: 200, body: { EntitySetName: 'solutions' } } });
   api.expect({ method: 'GET', path: `${API}/solutions`, anyQuery: true, reply: { status: 200, body: { value: [] } } });
   api.expect({ method: 'GET', path: `${API}/EntityDefinitions(LogicalName='publisher')`, anyQuery: true, reply: { status: 200, body: { EntitySetName: 'publishers' } } });
@@ -122,20 +136,22 @@ test('solution.provision in a bare V8 host sends the requests the command line s
   api.assertDone();
   assert.deepEqual(answer.result, { solutionId: true, uniqueName: 'ContosoCore', friendlyName: 'Contoso Core', publisherUniqueName: true, publisherPrefix: true });
   assert.deepEqual(comparable(fromRealm(api)), comparable(golden('provision-solution', 'org/create')));
+  await judge();
 });
 
 test('solution.provision in a bare V8 host refuses an invalid name before any request', async () => {
-  const { api, driver } = host('test-token');
+  const { api, driver, judge } = host('test-token');
   const answer = JSON.parse(await driver.run('solution.provision', JSON.stringify({ uniqueName: '1Bad', friendlyName: 'Bad' })));
   driver.dispose();
   api.assertDone();
   assert.equal(answer.error.code, 'INVALID_INPUT');
   assert.deepEqual(answer.error.details.findings.map((f) => f.path), [['uniqueName']], JSON.stringify(answer.error));
   assert.deepEqual(api.sent, []);
+  await judge();
 });
 
 test('app.list in a bare V8 host sends the requests the command line sends (fake/list)', async () => {
-  const { api, driver } = host('test-token');
+  const { api, driver, judge } = host('test-token');
   api.expect({
     method: 'GET', path: `${API}/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate`,
     reply: { status: 200, body: { value: [
@@ -150,4 +166,50 @@ test('app.list in a bare V8 host sends the requests the command line sends (fake
   api.assertDone();
   assert.deepEqual(answer.result, { count: 2, apps: 2 });
   assert.deepEqual(comparable(fromRealm(api)), comparable(golden('apps', 'fake/list')));
+  await judge();
 });
+
+// A refused read is retried by the client: the realm must resend what the command line resent (each attempt, in order), and wait
+// what it waited. The requests are the Node pin's (fake/list-refused-<status>, answered as fake-apps-org-preload.js answers it:
+// that status and `{ error: { message } }`, no Retry-After). The waits are the command line's own client
+// (scripts/lib/sdk-http-client.js createAzHttpClient) asked the same question with the same draw, since the pin records no wait.
+const LIST_URL = `${ORG}${API}/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate`;
+const REFUSED = { 429: 'Number of requests exceeded the limit.', 500: 'Internal error.' };
+
+async function nodeWaits(status) {
+  const waits = [];
+  let sent = 0;
+  const client = createAzHttpClient(ORG, {
+    getToken: () => 'test-token',
+    request: async () => { sent += 1; return { statusCode: status, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { message: REFUSED[status] } }) }; },
+    sleep: async (ms) => { waits.push(ms); },
+    random: () => JITTER_DRAW,
+    now: () => 0,
+  });
+  // The client answers a refusal it gave up on rather than throwing it; either way the read did not succeed.
+  const answer = await client.get(LIST_URL).catch((error) => ({ ok: false, error }));
+  assert.notEqual(answer.ok, true);
+  return { waits, sent };
+}
+
+for (const status of [429, 500]) {
+  test(`app.list in a bare V8 host resends a refused read as the command line does, and waits as long (fake/list-refused-${status})`, async () => {
+    const pinned = golden('apps', `fake/list-refused-${status}`);
+    const { api, driver, judge } = host('test-token');
+    for (let i = 0; i < pinned.length; i += 1) {
+      api.expect({ method: 'GET', path: LIST_URL.slice(ORG.length), reply: { status, body: { error: { message: REFUSED[status] } } } });
+    }
+    const answer = JSON.parse(await driver.run('app.list', '{}'));
+    const waits = JSON.parse(driver.waits());
+    driver.dispose();
+    assert.equal(answer.ok, false);
+    assert.equal(answer.error.code, 'OPERATION_FAILED', JSON.stringify(answer.error));
+    api.assertDone();
+    assert.deepEqual(comparable(fromRealm(api)), comparable(pinned), 'the same attempts, in the same order, with the same headers');
+    const onNode = await nodeWaits(status);
+    assert.equal(onNode.sent, pinned.length, 'the command line client gives up after as many attempts as the pin recorded');
+    assert.ok(waits.length > 0 && waits.length === pinned.length - 1, `one wait between attempts: ${JSON.stringify(waits)}`);
+    assert.deepEqual(waits, onNode.waits, 'the same backoff waits, in order');
+    await judge();
+  });
+}
