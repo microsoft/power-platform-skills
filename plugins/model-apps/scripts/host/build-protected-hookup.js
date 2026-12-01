@@ -30,7 +30,7 @@ function ownValue(given, name) {
   return d && 'value' in d ? d.value : undefined;
 }
 
-// The carrier's deployment bindings as the configuration code looks them up. build-host-select.js hands each of the two lookups over
+// The carrier's deployment bindings as the configuration code looks them up. engine/build/host-select.js hands each of the two lookups over
 // as frozen entries keyed by lower-case name, e.g.
 //   { environmentVariables: [['contoso_apibase', { value: 'https://value.contoso.example' }]],
 //     connectionReferences: [['contoso_sp', { connectionId: '<connection id>' }]] }
@@ -69,7 +69,7 @@ function lookupsOf(bindings, notComposed) {
  *   managed      the input's protected eligibility, read once by the root
  *   kit          whether the root's write root was made with the managed create content kit
  *   input        the engine input: `env`, and `configuration` = frozen { approvals, retirements, bindings } (the maker's validated
- *                row approvals, retirements and bindings; build-host-select.js carries it)
+ *                row approvals, retirements and bindings; engine/build/host-select.js carries it)
  *   make         the terminal part's `protectedConfigurationFor(gate, store, { env, approvals, retirements })`
  *   notComposed  the root's own refusal maker
  * Answers { bind(store), gate, hookup(), claimValue(token, asked), select(args, leaseBindings) }: `bind` is the latch's (once, after the gate accepted an object

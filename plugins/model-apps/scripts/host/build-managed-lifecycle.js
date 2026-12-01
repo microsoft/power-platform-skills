@@ -392,7 +392,7 @@ function createManagedLifecycle({ publication, takeOwner, workspaces, ordinary, 
             throw refused('a receipt is prepared once, with exactly its own reserved root and its draft\'s and body\'s hashes');
           }
           cell.prepared = true;
-          // The descriptor claims its root as its own frozen field: the selected receipt pushes that row only (build-dashboard-facet.js).
+          // The descriptor claims its root as its own frozen field: the selected receipt pushes that row only (engine/build/dashboard-facet.js).
           Object.freeze(Object.defineProperty(own.desk.descriptor, 'rootId', { value: reserved, enumerable: true }));
           latched.noteDashboardCreateDraft(own.token, { sendEpoch: own.epoch, rootId: reserved, draftSha256, bodySha256 }, key);
           const mine = (t, o) => { check(); if (t !== own.token || !isObject(o) || o.sendEpoch !== own.epoch || o.bodySha256 !== bodySha256) throw refused('a receipt notes only its own create'); return o; };

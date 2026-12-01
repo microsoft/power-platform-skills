@@ -55,7 +55,7 @@ async function engineCreate({ dry = (b) => b, status = () => null, note = {}, be
     const r = await wire.request({ method: entry.method, url: `${real.origin}${entry.path}`, body: entry.body || null, headers: {} });
     return { status: r.statusCode, headers: { ...(r.body ? { 'Content-Type': 'application/json' } : {}), ...(r.headers || {}) }, body: r.body || '' };
   };
-  // The root's dry create for the scope's declared row over the workspace it registered (build-dry-opener.js dryFor, the
+  // The root's dry create for the scope's declared row over the workspace it registered (engine/build/dry-opener.js dryFor, the
   // recipe stood in for by the push's own body worked out over that workspace).
   const dryFor = ({ kinds, sdk, id }) => async (kind, i, artifact) => {
     ev.push('dry');

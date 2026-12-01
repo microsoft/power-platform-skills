@@ -1,7 +1,7 @@
 'use strict'; // @test area=build layer=root kind=behaviour
-// The build root's dry create (host/build-dry-opener.js) at the real root over a loopback Dataverse: the JSON body the push of a
+// The build root's dry create (engine/build/dry-opener.js) at the real root over a loopback Dataverse: the JSON body the push of a
 // view or chart would send, worked out over a throwaway workspace of the lease's own and never sent. A view's or chart's is reached
-// only through the lease's creation port (host/build-create-port.js), whose pin works it out after the draft check. Pinned here: who
+// only through the lease's creation port (engine/build/create-port.js), whose pin works it out after the draft check. Pinned here: who
 // is handed that port and for which kinds; its refusals, each before the draft is read, a workspace is made or a GET is sent; its lifetime (a task
 // of the lease, cleaned up once whichever way it ends, refused once its lease is not the one being worked); and its cost — its
 // metadata read is an ordinary read of the lease, and the create it works out reaches no socket, attempt or barrier.
@@ -20,7 +20,7 @@ const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { makeBuildBases } = require('../host/build-root-bases.js');
 const { engineBuildParts } = require('../host/engine-build-parts.js');
-const { createDryOpener } = require('../host/build-dry-opener.js');
+const { createDryOpener } = require('../../engine/build/dry-opener.js');
 const { createBuildHostForTest } = require('../../engine/tests/helpers/build-host-for-test.js');
 const { makeTestCertificate } = require('./helpers/test-certificate.js');
 const { evidencedBuildRoot, loopbackAgent } = require('./helpers/write-root-probe.js');

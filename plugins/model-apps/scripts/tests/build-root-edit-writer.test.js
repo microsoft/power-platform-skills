@@ -12,7 +12,7 @@ const { createEditTerminals } = require('../../engine/gates/edit-writer.js');
 const { leaseParent, isLeaseParent } = require('../../engine/gates/build-operations.js');
 const { evidencedRoot, serve } = require('./helpers/write-root-probe.js');
 const { createTerminalOpener } = require('../host/build-lease-ports.js');
-const { createRowProof } = require('../host/build-row-proof.js');
+const { createRowProof } = require('../../engine/build/row-proof.js');
 
 const TOKEN = 'eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.build-root-edit-writer';
 const sources = () => ({ dataverse: { audience: 'dataverse', getToken: () => TOKEN } });
@@ -33,7 +33,7 @@ async function org() {
 }
 
 // A lease double over one root: its push and its row read are real sends; `seen` preseeds rows read before, and every later read
-// is recorded by the root's own row proof (build-row-proof.js), over a real exact GET. `calls`
+// is recorded by the root's own row proof (engine/build/row-proof.js), over a real exact GET. `calls`
 // keeps each push's arguments and `children` each set's child in the order the sets opened. A `strict` push refuses, unsent, a
 // push whose parent is neither a parent token of this lease nor a live set's child, as the build root's lease does: with no
 // parent, or another's, it cannot tell under which scope to send. `authority` lets two leases share one authority, as a root's do.

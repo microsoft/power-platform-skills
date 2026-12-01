@@ -16,8 +16,8 @@
 //     its draft is read, a workspace is made or a GET is sent. The capability is still handed: absence is never signalled by
 //     leaving it out (create-request-body.js reads an absent dry create as the ambient route).
 
-const { normalizeGuid } = require('../../engine/contract/reconcile-common.js');
-const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
+const { normalizeGuid } = require('../contract/reconcile-common.js');
+const { TERMINAL_CODES } = require('../gates/build-ports.js');
 
 const DRY_KINDS = Object.freeze(['view', 'chart', 'dashboard']);
 // The families a create pin holds (create-run.js createMaterialisedHook `families`): the collection and key the pinned create POST

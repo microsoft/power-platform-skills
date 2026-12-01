@@ -150,7 +150,7 @@ test('the root\'s claim stays the one of the context checked when the hookup was
 });
 
 test('the hookup is made over the approvals and retirements the command\'s own engine input carries', () => {
-  const { engineInput } = require('../host/build-host-select.js');
+  const { engineInput } = require('../../engine/build/host-select.js');
   const approvals = new Set(['adopt:envvar:contoso_url']);
   const retirements = new Set(['retire:envvar:contoso_old']);
   const input = engineInput({
@@ -285,7 +285,7 @@ test('the root binds a protected build\'s accepted store to its run at the latch
   } finally { await refused.built.settle({ r: { ok: true }, thrown: null }); await refused.server.close(); }
 });
 test('a lease\'s port is handed the deployment bindings as the two lookups the configuration code reads: each list of entries rebuilt into a Map, none kept as none, and a malformed list refused not-composed with no port made', () => {
-  const { engineInput } = require('../host/build-host-select.js');
+  const { engineInput } = require('../../engine/build/host-select.js');
   const { readDeploymentBindings } = require('../lib/configuration-artifacts.js');
   const carrierOf = (configurationBindings) => engineInput({
     env: ENV, spec: {}, workspaceDir: makeTempDir('root-hookup-bindings-'), authoringLanguageCode: 1033, throttle: null, seal: () => {}, bootstrap: {},

@@ -1,5 +1,5 @@
 'use strict';
-// The plan host: how the build command makes the SDKs of a dry run and of a `--preview-push` (host/build-host-select.js picks it for
+// The plan host: how the build command makes the SDKs of a dry run and of a `--preview-push` (engine/build/host-select.js picks it for
 // an unnamed run without --apply). A plan sends reads only, so it needs no write root, no lease of the build lock and no gate. What it
 // does need is what an apply's root gives every request: the engine's run transport (engine/transport/run-transport.js) over the
 // command line's evidenced port (host/node-transport.js `evidencedEngineHttp`), with the token read the same way as an apply's

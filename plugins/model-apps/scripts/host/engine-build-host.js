@@ -11,7 +11,7 @@ const refused = (why) => Object.assign(new Error(`the build was not run: ${why}.
 // The parts need the environment as they are made, before the root admits its input; this is the host's only look at the input, and
 // everything else is the root's to admit (route, apply, preview, roles, bootstrap, the Dataverse origin). It is taken from the own
 // data descriptor of `env`, never `input.env`: no getter, Proxy trap or string coercion runs, and a slot that is non-writable and
-// non-configurable (host/build-host-select.js engineInput freezes it) holds the same string when the root's write parts read it again.
+// non-configurable (engine/build/host-select.js engineInput freezes it) holds the same string when the root's write parts read it again.
 // Util's isProxy answers without invoking any trap.
 function environmentOf(input) {
   if (input === null || typeof input !== 'object' || isProxy(input)) throw refused('the engine build host was handed no engine input');

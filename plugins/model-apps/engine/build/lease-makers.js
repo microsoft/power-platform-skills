@@ -41,7 +41,7 @@ function configuration(input) {
 
 // The managed port projects the two functions the root handed it, as they are: the lease's never-admitted checked set (`runSet`,
 // build-create-drivers.js: only the lease's selected configuration port opens an ordinary set) and its view and
-// chart creation port (`runCreate`, build-create-port.js), which pins each create's draft and pushes it through the create's own
+// chart creation port (`runCreate`, create-port.js), which pins each create's draft and pushes it through the create's own
 // child. Nothing else reaches the maker: no dry create, SDK or opener, so no create can be worked out or sent beside the port's.
 function managed(input) {
   const { runSet, runCreate } = input;

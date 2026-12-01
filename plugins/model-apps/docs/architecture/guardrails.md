@@ -566,7 +566,7 @@ tolerates but JavaScript does not (a type annotation) is refused with its file a
 
 - **Check (a)** (`engine/tests/strict-bundle.test.js`) has a static half and a run-time half.
   - The static half scans the bundle with the vendored TypeScript parser and a scope resolver
-    (`scripts/host/js-scopes.js`, used from `engine/tests/helpers/strict-realm.js`). It reports:
+    (`engine/build/js-scopes.js`, used from `engine/tests/helpers/strict-realm.js`). It reports:
     - every free name outside the allow-list, including guarded host probes;
     - a write to any global;
     - top-level `this` and sloppy mode;
@@ -1111,7 +1111,7 @@ The dashboard create receipt and the publish permit have an explicit form
 (`scripts/host/teardown-apply.js`) both write through `engine/gates/write-root.js`, whose gate run engages the
 facets. The in-process barrier (`scripts/lib/publication-barrier.js` and the attempt send observer) stays beside it
 for what does not apply: a plan, a preview, and the scripts that make no write root. A build's apply has no other path:
-it runs on the engine host alone (`scripts/host/build-host-select.js`).
+it runs on the engine host alone (`engine/build/host-select.js`).
 
 Because a caller sends through the facets, `engine/tests/gate-dispatch.test.js` must list no known gap. A gap
 there would be a test named `known gap: …`, asserting a wrong result, its comment stating the right one. The

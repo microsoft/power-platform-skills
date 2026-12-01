@@ -51,7 +51,7 @@ function runCommand(spec, { org, appDir, apply = true, argv = ['--stage', 'data'
   // On the engine route (the product's route for an apply) the root's parts send on a socket of their own, not through the client
   // below: that socket is answered by the same org (helpers/engine-answer.js), and the SDKs are made by the engine host's bases part,
   // which is loaded over the same watched maker-SDK module. The sign-in check is a double, so the WhoAmI it sends for the bootstrap's
-  // identity (host/build-host-select.js engineBootstrap) is answered here, never by the org: a run's requests are what the build sent.
+  // identity (engine/build/host-select.js engineBootstrap) is answered here, never by the org: a run's requests are what the build sent.
   // The engine's connections part reads the connections through its socket, starting with the SDK's organisation lookup
   //   GET <origin>/api/data/v9.0/RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default'
   // which the strict org does not model. That read is refused here, as `readConnections` below fails on the command's own read: the

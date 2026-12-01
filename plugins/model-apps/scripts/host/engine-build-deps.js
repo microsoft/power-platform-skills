@@ -147,7 +147,7 @@ function engineBuildDeps(built, run, { opts, bootstrap = {}, discoverOpDiffState
         if (typeof due.warn === 'function') due.warn(`the build stopped and did not settle what it still owed (${(error && error.message) || error}): the build is idempotent, so the next run settles it`);
       } finally { say(); }
     },
-    // The run's one completion path (build-host-select.js settleNet): the journal the build closes is held until the root has ended.
+    // The run's one completion path (engine/build/root-settle.js settleNet): the journal the build closes is held until the root has ended.
     journal, complete,
   });
 }

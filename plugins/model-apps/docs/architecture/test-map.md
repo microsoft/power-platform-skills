@@ -11,19 +11,19 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-453 stamped files; 488 older files carry no stamp yet.
+454 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 1 | 0 | 33 |
-| build | 77 | 9 | 7 | 8 | 15 | 116 |
+| build | 79 | 9 | 7 | 8 | 15 | 118 |
 | cli | 3 | 9 | 1 | 0 | 0 | 13 |
 | download | 18 | 7 | 0 | 0 | 3 | 28 |
 | engine-core | 41 | 9 | 3 | 1 | 7 | 61 |
 | features | 26 | 2 | 0 | 6 | 2 | 36 |
 | gates | 15 | 0 | 1 | 1 | 9 | 26 |
 | genpage | 9 | 1 | 0 | 0 | 0 | 10 |
-| hosts | 50 | 2 | 5 | 3 | 12 | 72 |
+| hosts | 49 | 2 | 5 | 3 | 12 | 71 |
 | support | 19 | 4 | 2 | 0 | 2 | 27 |
 | teardown | 16 | 5 | 4 | 2 | 4 | 31 |
 
@@ -78,6 +78,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 
 - unit
   - behaviour
+    - `engine/tests/keep-primary.test.js`
     - `scripts/tests/app-spec-contract-purity.test.js`
     - `scripts/tests/build-create-drivers-sets.test.js`
     - `scripts/tests/build-create-drivers.test.js`
@@ -115,6 +116,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build-step-decisions.test.js`
 - root
   - behaviour
+    - `engine/tests/build-host-scenarios.test.js`
     - `scripts/tests/build-root-availability.test.js`
     - `scripts/tests/build-root-barrier.test.js`
     - `scripts/tests/build-root-bootstrap.test.js`
@@ -431,7 +433,6 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build-write-parts.test.js`
     - `scripts/tests/environment-port-conformance.test.js`
     - `scripts/tests/host-node-conformance.test.js`
-    - `scripts/tests/host-node-ports-factory.test.js`
     - `scripts/tests/host-node-records-reader.test.js`
     - `scripts/tests/host-node-records.test.js`
     - `scripts/tests/host-node-sources.test.js`

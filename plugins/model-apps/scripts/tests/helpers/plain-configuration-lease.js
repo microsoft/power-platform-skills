@@ -1,7 +1,7 @@
 'use strict';
 // What a build root's plain lease always hands the engine body for configuration, for engine-route tests about another family:
 // the carrier's answer on a plain lease (scripts/host/build-root-leases.js `configurationView`, literal null) and the shape of
-// the configuration maker's port (scripts/host/build-lease-makers.js). The body asks the carrier once per run whether or not the
+// the configuration maker's port (engine/build/lease-makers.js). The body asks the carrier once per run whether or not the
 // App Spec uses configuration, and refuses to run without both, so such a test seals them beside its own operations. Every
 // entrance throws: a test that reaches a configuration write through this stand-in fails loudly instead of passing unnoticed.
 
