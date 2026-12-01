@@ -84,10 +84,20 @@ const fileOf = (frame) => frame.split('#')[0];
 // split recorded in fold-moves/U03.json), so both spellings of the origin are the same file. The function must still be the same. The
 // integrator's strict run (MODEL_APPS_FOLD_STRICT=1) compares exactly, against recordings made after the cut.
 const fold = require('./fold-switch.js');
+// The same holds for a split recorded in scripts/tests/fold-moves/*.json: a binding left at its path and the port-taking part moved
+// into engine/ (e.g. lib/translation-labels.js and engine/verify/translation-labels.js, U09b2.json) both read as
+// '<split:scripts/lib/translation-labels.js>', so a marker that names the part matches the folded frame.
+const foldedSplitOf = (file) => {
+  const now = fold.readMoves().get(file) || file;
+  const splits = fold.readSplits();
+  return splits.has(now) ? `<split:${splits.get(now)}>` : null;
+};
 const sameFile = (recorded, wanted) => {
   if (recorded === wanted) return true;
-  const origin = fold.relaxed() ? fold.foldSplitOrigin(wanted, true) : null;
-  return origin !== null && (recorded === origin || recorded === `<split:${origin}>`);
+  if (!fold.relaxed()) return false;
+  const origin = fold.foldSplitOrigin(wanted, true);
+  if (origin !== null && (recorded === origin || recorded === `<split:${origin}>`)) return true;
+  return recorded.startsWith('<split:') && recorded === foldedSplitOf(wanted);
 };
 const sameFrame = (recorded, wanted) => recorded === wanted
   || (recorded.slice(recorded.indexOf('#')) === wanted.slice(wanted.indexOf('#')) && sameFile(fileOf(recorded), fileOf(wanted)));

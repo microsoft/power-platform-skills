@@ -29,3 +29,36 @@ test('the golden compares the same under a CRLF checkout', () => {
   assert.equal(normalizeEol(crlf), lf);
   assert.equal(normalizeEol(lf), lf);
 });
+
+// The engine module over plain ports (engine/tests/helpers/translation-label-vectors.js): a url port that answers from the cases' table of
+// Node's facts, and the engine's own inflate as the archive codec — the same golden, in Node and INSIDE a hosted realm (the hosting worker's
+// globals only), where neither Buffer, TextDecoder, URL nor zlib is there to be reached for.
+test('the translation export over plain ports matches the golden (Node, the engine module and its pure codec)', async () => {
+  const { translationLabelPortVectors } = require('../../engine/tests/helpers/translation-label-vectors.js');
+  const { PURE_CODEC } = require('../../engine/codec/zip-read.js');
+  assertGolden(NAME, vectorText(await translationLabelPortVectors(require('../../engine/verify/translation-labels.js'), PURE_CODEC, translationLabelCases())));
+});
+
+test('the translation export over plain ports matches the golden (bare V8)', async () => {
+  const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
+  const { createRealmCopy } = require('../../engine/tests/helpers/realm-copy.js');
+  const hosted = createHostedRealm({ entries: { subject: 'verify/translation-labels.js', zip: 'codec/zip-read.js' }, helpers: { vectors: 'translation-label-vectors.js' } });
+  const copy = createRealmCopy({ realm: hosted.realm });
+  const run = copy.toHost(hosted.helpers.vectors.translationLabelPortVectors);
+  const vectors = await run(copy.toHost(hosted.engine.subject), copy.toHost(hosted.engine.zip).PURE_CODEC, translationLabelCases());
+  assertGolden(NAME, vectorText(vectors));
+  assert.deepEqual(hosted.trespass(), [], 'the module reached for nothing the hosting worker lacks');
+});
+
+test('a host that hands the translation export too few ports is refused by name, before anything is asked', () => {
+  const { createTranslationLabels } = require('../../engine/verify/translation-labels.js');
+  const calls = [];
+  const url = { parse: () => { calls.push('url.parse'); return null; } };
+  const codec = { inflateRaw: () => { calls.push('codec.inflateRaw'); } };
+  for (const [ports, missing] of [[undefined, ['url.parse', 'codec.inflateRaw']], [{}, ['url.parse', 'codec.inflateRaw']], [{ url }, ['codec.inflateRaw']], [{ codec }, ['url.parse']], [{ url: {}, codec }, ['url.parse']], [{ url, codec: { inflateRaw: 'x' } }, ['codec.inflateRaw']]]) {
+    assert.throws(() => createTranslationLabels(ports), (err) => err.code === 'PORT_MISSING' && /createTranslationLabels/.test(err.message) && JSON.stringify(err.ports) === JSON.stringify(missing));
+  }
+  const made = createTranslationLabels({ url, codec });
+  assert.deepEqual(Object.keys(made).sort(), ['isTranslationExport', 'readTranslationLabels']);
+  assert.deepEqual(calls, [], 'checking and making ask nothing');
+});
