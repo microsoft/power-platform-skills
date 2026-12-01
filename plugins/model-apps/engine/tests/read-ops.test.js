@@ -33,6 +33,7 @@ const APP = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
 const READ_OPS = [
   ['ai.preflight', {}, ['getAiReadiness', 'queryRecords']],
   ['page.sharedCheck', { pageId: PAGE, appId: APP, confirmed: [] }, ['pageSharedWith']],
+  ['table.lookupMetadata', { tables: ['opportunity'] }, ['lookupMetadata']],
 ];
 
 test('each read operation is registered, and both profiles list it on', () => {
@@ -233,4 +234,39 @@ test('page.baseCheck: an unreadable local file is INVALID_INPUT naming file befo
   const present = await baseEngine('local', { files: memoryFiles({ '/work/page.tsx': 'x' }).files, environment }).run({ op: 'page.baseCheck', input: BASE_INPUT });
   assert.equal(present.ok, true, JSON.stringify(present.error));
   assert.deepEqual(present.result, { comparison: { marker: 'absent', deployed: 'unknown', local: 'no-base' }, deployedSha256: null, localSha256: pageHash('x'), contentSame: false, downloadError: 'the page could not be read' });
+});
+// table.lookupMetadata: the plugin's lookup reader is the port; the operation holds the names to the rule and answers the tables read.
+const LOOKUP_TABLE = { logicalName: 'opportunity', primaryIdAttribute: 'opportunityid', primaryNameAttribute: 'name', lookups: [
+  { column: 'customerid', readProperty: '_customerid_value', attributeType: 'Customer', targets: ['account', 'contact'], paths: [], sharedPaths: [] },
+] };
+
+test('table.lookupMetadata answers the tables the reader read, and under the safe envelope only counts them', async () => {
+  const { port, calls } = memoryPort(['lookupMetadata'], () => ({ ok: true, tables: [LOOKUP_TABLE] }));
+  const answer = await engineOver('local', port).run({ op: 'table.lookupMetadata', input: { tables: ['opportunity', 'account'] } });
+  assert.deepEqual(answer.result, { tables: [LOOKUP_TABLE] });
+  assert.deepEqual(calls, [['lookupMetadata', ['opportunity', 'account']]]);
+  const safe = await engineOver('hosting', memoryPort(['lookupMetadata'], () => ({ ok: true, tables: [LOOKUP_TABLE] })).port).run({ op: 'table.lookupMetadata', input: { tables: ['opportunity'] } });
+  assert.equal(safe.ok, true, JSON.stringify(safe.error));
+  assert.deepEqual(safe.result, { tables: 1 });
+});
+
+test('table.lookupMetadata refuses no table, or a name that is not a table logical name, naming the field, before the read', async () => {
+  for (const tables of [[], ['Opportunity'], ['opportunity', 'bad-name'], [7]]) {
+    for (const profile of ['local', 'hosting']) {
+      const { port, calls } = memoryPort(['lookupMetadata'], () => ({ ok: true, tables: [] }));
+      const answer = await engineOver(profile, port).run({ op: 'table.lookupMetadata', input: { tables } });
+      assert.equal(answer.error.code, 'INVALID_INPUT', `${profile} ${JSON.stringify(tables)}`);
+      const named = profile === 'local' ? answer.error.details.field : answer.error.details.findings.map((f) => f.path[0]).join();
+      assert.equal(named, 'tables', `${profile} ${JSON.stringify(tables)}`);
+      assert.deepEqual(calls, [], `${profile} ${JSON.stringify(tables)}`);
+    }
+  }
+});
+
+test('table.lookupMetadata: a failed or incomplete read is OPERATION_FAILED carrying the thrown error and its code, whole under full diagnostics', async () => {
+  const thrown = Object.assign(new Error('opportunity: the environment has no table with this logical name'), { code: 'LOOKUP_TABLE_NOT_FOUND' });
+  const { port } = memoryPort(['lookupMetadata'], () => { throw thrown; });
+  const answer = await engineOver('local', port).run({ op: 'table.lookupMetadata', input: { tables: ['opportunity'] } });
+  assert.equal(answer.error.code, 'OPERATION_FAILED');
+  assert.equal(answer.error.cause, thrown);
 });

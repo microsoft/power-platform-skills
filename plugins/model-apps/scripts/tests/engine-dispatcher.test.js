@@ -78,7 +78,7 @@ test('--batch runs several operations in one process and answers each in order, 
 test('--describe prints the catalogue the local profile allows', (t) => {
   const description = JSON.parse(run('modelapps.js', ['--describe'], workdir(t)).stdout);
   assert.strictEqual(description.profile.name, 'local');
-  assert.deepStrictEqual(description.operations.map((o) => o.id), ['spec.validate', 'spec.lint', 'spec.render', 'app.plan', 'app.verify', 'app.read', 'app.teardown.plan', 'solution.provision', 'app.list', 'ai.preflight', 'page.sharedCheck', 'page.baseCheck', 'solution.addPage', 'dataverse.request']);
+  assert.deepStrictEqual(description.operations.map((o) => o.id), ['spec.validate', 'spec.lint', 'spec.render', 'app.plan', 'app.verify', 'app.read', 'app.teardown.plan', 'solution.provision', 'app.list', 'ai.preflight', 'page.sharedCheck', 'page.baseCheck', 'table.lookupMetadata', 'solution.addPage', 'dataverse.request']);
   for (const id of ['app.read', 'app.teardown.plan']) assert.strictEqual(description.operations.find((o) => o.id === id).native, true, id);
   // The dispatcher names each native operation it refuses, and the host module holds the command that runs each today: the two agree.
   assert.deepStrictEqual(Object.keys(require('../host/engine-node-host.js').NATIVE_COMMANDS), description.operations.filter((o) => o.native).map((o) => o.id));

@@ -338,3 +338,39 @@ test('page.baseCheck in a bare V8 host reads what it reads on Node and answers t
   await realms.realm.drain();
   assert.deepEqual(realms.realm.leaks(), [], 'the run left something behind in the engine realm');
 });
+// table.lookupMetadata: the lookup reader is the plugin's (scripts/lib/lookup-metadata.js, over the SDK's table metadata and the
+// relationship read), which is not in the engine yet, so its HTTP cannot be set beside the command line's here. The proof is at the
+// port, as page.sharedCheck's: in the bare realm, over an in-memory reader, the operation makes the same port calls and answers the
+// same envelope as on Node for the same input, under both profiles (a refused input too); and it leaves nothing behind in the realm.
+function composeLookups(engineApi, outer) {
+  const calls = [];
+  const environment = { lookupMetadata: (tables) => { calls.push(tables.slice()); return outer.read(JSON.stringify(tables)).then((text) => JSON.parse(text)); } };
+  const engineFor = (profile) => engineApi.createEngine({ environment }, { profile, capabilities: ['environment'], diagnostics: profile === 'local' ? 'full' : 'safe' });
+  return {
+    run: (profile, inputText) => engineFor(profile).run({ op: 'table.lookupMetadata', input: JSON.parse(inputText) }).then((answer) => JSON.stringify(answer)),
+    calls: () => JSON.stringify(calls.splice(0)),
+  };
+}
+
+test('table.lookupMetadata in a bare V8 host makes the port calls and answers what it answers on Node for the same input', async () => {
+  const realms = engineRealm({ root: engineDir });
+  const read = (tablesText) => Promise.resolve(JSON.stringify({ ok: true, tables: JSON.parse(tablesText).map((logicalName) => ({
+    logicalName, primaryIdAttribute: `${logicalName}id`, primaryNameAttribute: 'name',
+    lookups: [{ column: 'ownerid', readProperty: '_ownerid_value', attributeType: 'Owner', targets: ['systemuser', 'team'], paths: [], sharedPaths: [] }],
+  })) }));
+  const driver = realms.realm.evaluate(`(${composeLookups.toString()})`, { filename: 'lookup-metadata-compose.js', owner: 'driver' })(realms.engineApi, realms.bridge.toInner({ read }));
+  const { engine: E } = registeredEngine();
+  for (const tables of [['opportunity'], ['opportunity', 'account'], ['Opportunity'], []]) {
+    const input = { tables };
+    for (const profile of ['local', 'hosting']) {
+      const nodeCalls = [];
+      const onNode = await E.createEngine({ environment: { lookupMetadata: (names) => { nodeCalls.push(names.slice()); return read(JSON.stringify(names)).then((text) => JSON.parse(text)); } } },
+        { profile, capabilities: ['environment'], diagnostics: profile === 'local' ? 'full' : 'safe' }).run({ op: 'table.lookupMetadata', input });
+      const inRealm = JSON.parse(await driver.run(profile, JSON.stringify(input)));
+      assert.deepEqual(inRealm, JSON.parse(JSON.stringify(onNode)), `${profile} ${JSON.stringify(tables)}`);
+      assert.deepEqual(JSON.parse(driver.calls()), nodeCalls, `${profile} ${JSON.stringify(tables)}`);
+    }
+  }
+  await realms.realm.drain();
+  assert.deepEqual(realms.realm.leaks(), [], 'the run left something behind in the engine realm');
+});

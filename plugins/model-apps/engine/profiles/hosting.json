@@ -21,6 +21,7 @@
     "ai.preflight": "on",
     "page.sharedCheck": "on",
     "page.baseCheck": "off",
+    "table.lookupMetadata": "on",
     "solution.addPage": "on",
     "dataverse.request": "off"
   },

@@ -30,26 +30,16 @@ const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { readLookupMetadata } = require('./lib/lookup-metadata.js');
+// The read is the engine operation table.lookupMetadata (engine/operations/table-lookup-metadata.js): this script builds the SDK the
+// plugin's reader reads through, binds that reader as the operation's port, runs it on the engine's one pipeline and prints its answer.
+// tableNames stays exported from here for the callers that require it by this path.
+const { tableNames, TABLE_LOGICAL_NAME } = require('../engine/features/tables/lookup-tables.js');
+const { createNodeEngine } = require('./host/engine-node-core.js');
 
 const USAGE = "Usage: node scripts/get-lookup-metadata.js --env <envUrl> --tables '<table1>,<table2>'";
 
 /**
- * The names of a --tables value: its comma-separated pieces, trimmed and lower-cased, the empty ones dropped and a name given twice kept
- * once, in the order first met.
- * @param {string} text
- * @returns {string[]}
- */
-function tableNames(text) {
-  const names = [];
-  for (const piece of String(text).split(',')) {
-    const name = piece.trim().toLowerCase();
-    if (name && !names.includes(name)) names.push(name);
-  }
-  return names;
-}
-
-/**
- * Reads the lookups of `tables` through the vendored SDK.
+ * Reads the lookups of `tables` through the vendored SDK, as the engine operation table.lookupMetadata.
  * @param {string} env - a Dataverse https origin
  * @param {{ tables: string[] }} args
  * @param {object} [httpClient] - the SDK's HttpClient; the az-token one for `env` when omitted (a test seam)
@@ -59,7 +49,17 @@ async function readLookups(env, { tables }, httpClient) {
     const sdk = make();
     // fetchEntityMetadata keeps what it read in the SDK's workspace, which must exist first: a local folder, no request.
     await sdk.initWorkspace();
-    return readLookupMetadata(sdk, tables);
+    // The local profile with full diagnostics: a failed read comes back as the envelope's cause, the thrown value itself, and is
+    // rethrown, so its code and words print as they always did; the host gives the engine no token source, so no redaction scope
+    // rewrites the answer (engine-node-core.js).
+    const engine = createNodeEngine({
+      env: process.env,
+      capabilities: ['environment'],
+      environment: { lookupMetadata: (names) => readLookupMetadata(sdk, names) },
+    });
+    const answer = await engine.run({ op: 'table.lookupMetadata', input: { tables } });
+    if (!answer.ok) throw 'cause' in answer.error ? answer.error.cause : Object.assign(new Error(answer.error.message), { code: answer.error.code });
+    return { ok: true, ...answer.result };
   });
 }
 
@@ -85,7 +85,7 @@ async function main() {
   }
   const tables = tableNames(flags.tables);
   if (!tables.length) usageError(`--tables '${flags.tables}' names no table`);
-  const invalid = tables.find((name) => !/^[a-z_][a-z0-9_]*$/.test(name));
+  const invalid = tables.find((name) => !TABLE_LOGICAL_NAME.test(name));
   if (invalid) usageError(`--tables: '${invalid}' is not a table logical name`);
 
   // emitResult() ends the process, so the read's outcome is settled first and emitted outside the try: an exit inside it would be caught
