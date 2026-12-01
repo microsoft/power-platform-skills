@@ -95,7 +95,7 @@ can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeS
 ## Coupling at a glance
 
 - Require cycles: 4 strongly connected group(s), 17 modules, 22 requires inside them.
-- Modules whose require closure reaches no hard I/O built-in: 547 of 796.
+- Modules whose require closure reaches no hard I/O built-in: 549 of 796.
 
 [guardrails.md](guardrails.md) explains how these numbers are measured and kept from growing.
 
