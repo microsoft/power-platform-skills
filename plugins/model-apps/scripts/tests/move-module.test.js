@@ -252,7 +252,7 @@ test('a stand-in keyed by the spec a product file writes follows the move, a lis
 });
 
 test('a bare string beside an imported or declared base is never guessed at: the output-token-writers tables and an error message stay, listed', () => {
-  // The delta review's input: the test imports SCRIPTS_DIR from a helper, keeps writers as 'lib/x.js' labels it re-keys itself,
+  // The shape that broke: the test imports SCRIPTS_DIR from a helper, keeps writers as 'lib/x.js' labels it re-keys itself,
   // and compares an error message to 'lib/a.js'. None of them is a path the tool can prove, so none is rewritten.
   const holder = [
     "const { SCRIPTS_DIR } = require('./helpers/production-scripts.js');",
@@ -455,16 +455,16 @@ test('--verify-move replays the recorded batch on the parent: the tool\'s own co
   assert.equal(git('worktree', 'list').trim().split('\n').length, 1, 'and unregistered');
 });
 
-// The tampering cases of the review, each riding in a commit whose record says it is a move: every one is a hand edit.
+// Tampering cases, each riding in a commit whose record says it is a move: every one is a hand edit.
 const TAMPER = {
-  'B1: the set baseline changed, and "splits" injected into the record': (L) => {
+  'the set baseline changed, and "splits" injected into the record': (L) => {
     edit(L, 'scripts/tests/fold-moves/baseline/sets.json', (t) => t.replace('[]', '["scripts/lib/a.js"]'));
     edit(L, 'scripts/tests/fold-moves/U99.json', (t) => t.replace('{', '{\n  "splits": { "scripts/lib/a.js": ["scripts/lib/b.js"] },'));
   },
-  'B1b: the set baseline deleted': (L) => fs.rmSync(path.join(L.movesDir, 'baseline', 'sets.json')),
-  'B3: a require rewritten to the wrong depth': (L) => edit(L, 'scripts/tests/a.test.js', (t) => t.replace("require('../../engine/support/a.js')", "require('engine/support/a.js')")),
-  'B4: a value turned into a path': (L) => edit(L, 'scripts/lib/c.js', (t) => t.replace('module.exports = 3;', "const mode = 'support/a';\nmodule.exports = 3;")),
-  'B6: a word inside the moved file turned into a path': (L) => edit(L, 'engine/support/a.js', (t) => t.replace('{ a: s }', "{ a: s, kind: '../../scripts/lib/flag' }")),
+  'the set baseline deleted': (L) => fs.rmSync(path.join(L.movesDir, 'baseline', 'sets.json')),
+  'a require rewritten to the wrong depth': (L) => edit(L, 'scripts/tests/a.test.js', (t) => t.replace("require('../../engine/support/a.js')", "require('engine/support/a.js')")),
+  'a value turned into a path': (L) => edit(L, 'scripts/lib/c.js', (t) => t.replace('module.exports = 3;', "const mode = 'support/a';\nmodule.exports = 3;")),
+  'a word inside the moved file turned into a path': (L) => edit(L, 'engine/support/a.js', (t) => t.replace('{ a: s }', "{ a: s, kind: '../../scripts/lib/flag' }")),
 };
 const BASELINED = { ...FILES, 'plugins/model-apps/scripts/tests/fold-moves/baseline/sets.json': '{ "files": [] }\n' };
 
@@ -480,13 +480,13 @@ for (const [name, tamper] of Object.entries(TAMPER)) {
   });
 }
 
-test('--verify-move fails an edit with no move (B2), a stray in-folder rename with an edit (B5), and a test "moved" into lib (B9)', () => {
+test('--verify-move fails an edit with no move, a stray in-folder rename with an edit, and a test "moved" into lib', () => {
   const { L, git } = gitTree({ ...FILES, 'plugins/model-apps/scripts/tests/guard.test.js': "check('foo', 'bar');\n" });
   edit(L, 'scripts/tests/guard.test.js', (t) => t.replace("check('foo', 'bar')", "check('foo/bar')"));
   commitAll(git, 'no move');
-  const b2 = mover.verifyMove(L, 'HEAD');
-  assert.equal(b2.ok, false);
-  assert.match(b2.report.join('\n'), /hand edit: plugins\/model-apps\/scripts\/tests\/guard\.test\.js\n[^]*\+check\('foo\/bar'\)/);
+  const noMove = mover.verifyMove(L, 'HEAD');
+  assert.equal(noMove.ok, false);
+  assert.match(noMove.report.join('\n'), /hand edit: plugins\/model-apps\/scripts\/tests\/guard\.test\.js\n[^]*\+check\('foo\/bar'\)/);
 
   assert.equal(mover.moveBatch(L, [['scripts/lib/c.js', 'scripts/lib/d.js']], { unit: 'U99' }).ok, true);
   edit(L, 'scripts/lib/b.js', (t) => t.replace('b: a', 'b: other'));
@@ -497,9 +497,9 @@ test('--verify-move fails an edit with no move (B2), a stray in-folder rename wi
   const rec = path.join(L.movesDir, 'U98.json');
   fs.writeFileSync(rec, `${JSON.stringify({ moves: [['scripts/tests/guard.test.js', 'scripts/lib/evil.js']] }, null, 2)}\n`);
   commitAll(git, 'guard away');
-  const b9 = mover.verifyMove(L, 'HEAD');
-  assert.equal(b9.ok, false);
-  assert.match(b9.report.join('\n'), /refuses this batch[^]*a test file moves only to another test file/);
+  const intoLib = mover.verifyMove(L, 'HEAD');
+  assert.equal(intoLib.ok, false);
+  assert.match(intoLib.report.join('\n'), /refuses this batch[^]*a test file moves only to another test file/);
 });
 
 test('--verify-move passes what the tool writes: a pcf move with its COPY_SETS row, a stand-in, a __dirname folder join, a list, a second hop, other units\' records', () => {
@@ -529,11 +529,11 @@ test('--verify-move passes what the tool writes: a pcf move with its COPY_SETS r
 test('--verify-move --allow accepts the listed hand edits and prints them, but never one under fold-moves/', () => {
   const { root, L, git } = gitTree(BASELINED);
   assert.equal(mover.moveBatch(L, [['scripts/lib/a.js', 'engine/support/a.js']], { unit: 'U99' }).ok, true);
-  TAMPER['B4: a value turned into a path'](L);
+  TAMPER['a value turned into a path'](L);
   edit(L, 'scripts/tests/fold-moves/baseline/sets.json', (t) => t.replace('[]', '["x"]'));
   commitAll(git, 'move and edits');
   const allow = path.join(root, 'allow.txt');
-  fs.writeFileSync(allow, '# accepted by the reviewer\nplugins/model-apps/scripts/lib/c.js\n');
+  fs.writeFileSync(allow, '# accepted after reading\nplugins/model-apps/scripts/lib/c.js\n');
   const lines = [];
   assert.equal(mover.main(['--verify-move', 'HEAD', '--allow', allow], { pluginRoot: L.pluginRoot, out: (s) => lines.push(s) }), 1, 'the baseline edit is never allowed');
   assert.match(lines.join('\n'), /allowed hand edit: plugins\/model-apps\/scripts\/lib\/c\.js/);

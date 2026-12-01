@@ -7489,11 +7489,12 @@ It moves modules only with the move tool, from `plugins/model-apps`:
 node scripts/tests/helpers/move-module.js --check scripts/lib/x.js=engine/support/x.js  # rules at the planned place
 node scripts/tests/helpers/move-module.js --unit U05 [--pcf] [--dry-run] scripts/lib/x.js engine/support/x.js
 node scripts/tests/helpers/move-module.js --repoint     # after merging another unit's moves
-node scripts/tests/helpers/move-module.js --verify-move <commit>  # is the commit a pure move? (integrator, per unit)
+node scripts/tests/helpers/move-module.js --verify-move <commit> [--allow <file>]  # replay: is it a pure move? (integrator)
 node scripts/tests/helpers/move-module.js --integrate   # integrator only; then MODEL_APPS_FOLD_STRICT=1 node scripts/run-tests.js
 ```
 
-The tiers a destination must fit, the binding a split module may leave at its library path
+The tool rewrites a reference only from a base it can prove and lists the rest (a bare `'lib/x.js'` in a table or
+label included) for a hand edit; in product code a listed line refuses the move unless `--force`. The tiers a destination must fit, the binding a split module may leave at its library path
 (`scripts/host/node/ports.js`) and every relaxation are in `docs/architecture/guardrails.md`, "Folding the writer
 into the engine".
 
