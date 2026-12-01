@@ -7,6 +7,9 @@ const { nodePorts } = require('../host/node/ports.js');
 const { createBuildJournal } = require('../../engine/state/build-journal.js');
 
 const warn = (text) => process.stderr.write(text);
+// The spread reads every key of the set, so this binding loads every composed adapter when it loads, as it did before the factory
+// made its keys lazily: accepted, because the set is handed to the journal's logic whole and narrowing it to the keys that logic
+// reads is a change of its own, with its own proof.
 const nodeJournal = createBuildJournal({ ...nodePorts(), warn });
 
 // `deps.fs` (tests): a caller's own fs. Read as before the split — any value that is not truthy is "none" — and, when given, the

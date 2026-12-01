@@ -10,7 +10,7 @@ const { appFolder, command } = require('./helpers/build-command-harness.js');
 const { secureBuildRoot, ORG } = require('./helpers/secure-build-root.js');
 const { entriesOver } = require('../lib/sdk-build-entry.js');
 const { engineBuildDeps } = require('../host/engine-build-deps.js');
-const { settleNet } = require('../host/build-host-select.js');
+const { settleNet } = require('../../engine/build/host-select.js');
 const { BuildHalt } = require('../lib/sdk-build.js');
 const { RETRY } = require('../lib/retry-policy.js');
 const { createPublicationBarrier, describeWithheld } = require('../lib/publication-barrier.js');
@@ -34,7 +34,7 @@ async function invocation(folder, body, barrier) {
   const pair = entriesOver(async (spec, o) => body(spec, o)).createEngineEntry();
   const r = await secureBuildRoot({ managed: false, barrier, seal: pair.seal });
   const warned = [];
-  const net = settleNet(r.built);
+  const net = settleNet(r.built, { report: require('../host/keep-primary.js').reportToStderr });
   try {
     const deps = {
       log: () => {}, warn: (m) => warned.push(m),

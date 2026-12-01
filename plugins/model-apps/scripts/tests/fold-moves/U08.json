@@ -1,0 +1,40 @@
+{
+  "moves": [
+    [
+      "scripts/host/build-create-port.js",
+      "engine/build/create-port.js"
+    ],
+    [
+      "scripts/host/build-dashboard-facet.js",
+      "engine/build/dashboard-facet.js"
+    ],
+    [
+      "scripts/host/build-dry-opener.js",
+      "engine/build/dry-opener.js"
+    ],
+    [
+      "scripts/host/build-lease-makers.js",
+      "engine/build/lease-makers.js"
+    ],
+    [
+      "scripts/host/build-root-bootstrap.js",
+      "engine/build/root-bootstrap.js"
+    ],
+    [
+      "scripts/host/build-root-settle.js",
+      "engine/build/root-settle.js"
+    ],
+    [
+      "scripts/host/build-row-proof.js",
+      "engine/build/row-proof.js"
+    ],
+    [
+      "scripts/host/js-scopes.js",
+      "engine/build/js-scopes.js"
+    ],
+    [
+      "scripts/host/build-host-select.js",
+      "engine/build/host-select.js"
+    ]
+  ]
+}

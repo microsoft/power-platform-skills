@@ -3,7 +3,7 @@
 // the root does with each composed part. Nothing leaves the machine: the write root is pinned to a 127.0.0.1 origin.
 
 const { makeBuildBases } = require('../../host/build-root-bases.js');
-const { makers: PRODUCTION } = require('../../host/build-lease-makers.js');
+const { makers: PRODUCTION } = require('../../../engine/build/lease-makers.js');
 const { createBuildHostForTest } = require('../../../engine/tests/helpers/build-host-for-test.js');
 const { makeTempDir } = require('./temp-dirs.js');
 const { evidencedBuildRoot, serve } = require('./write-root-probe.js');

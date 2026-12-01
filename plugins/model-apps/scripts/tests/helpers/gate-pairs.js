@@ -38,7 +38,7 @@
 // one. As a net under that, every real AsyncLocalStorage call while an explicit side runs is counted (`lookups`,
 // countingProcessStores): a pair requires none. The class of escape — lazy require, `require.cache`, `module.require`,
 // `process.mainModule`, `process.getBuiltinModule(…)` — is closed by construction, not route by route.
-// WHAT IT RELIES ON: the bundler's and the scan's parse (the vendored TypeScript parser, scripts/host/js-scopes.js), a
+// WHAT IT RELIES ON: the bundler's and the scan's parse (the vendored TypeScript parser, engine/build/js-scopes.js), a
 // vm context's separate global object, and the bridge's membrane; the scan reads names, so a member reached by a name
 // computed at run time is the realm's and the bridge's to refuse, on the paths a pair drives. A vm context is not a
 // security boundary against hostile code (a V8 bug is out of scope): this is a check of this repository's own code.

@@ -55,7 +55,7 @@ function dashboardOf(ctx, { edit = false, body, member = true }) {
 const receiptOf = (ctx) => { const a = ctx.real.snapshot().envelope.attempts.find((x) => x.key === KEY); return a ? a.dashboardCreate || null : null; };
 const attemptOf = (ctx) => ctx.real.snapshot().envelope.attempts.find((x) => x.key === KEY);
 // The dashboard workspace's fork over a gate child, as the lease's `forkOf` hands it: its push sends `form` over that child's
-// Dataverse client. Declared work is handed its receipt facet `{pushArtifact}`, never the child (build-dashboard-facet.js).
+// Dataverse client. Declared work is handed its receipt facet `{pushArtifact}`, never the child (engine/build/dashboard-facet.js).
 const forkWith = (form, pushes = []) => (child, ws, url) => (ws === BASES.provision ? Object.freeze({ pushArtifact: (kind, id) => { pushes.push(`${kind} ${id}`); return child.dataverse.post(url('systemforms'), form); } }) : null);
 const FACET = Object.freeze({ receipts: true, fork: forkWith(D.FORM) });
 const push = (f) => f.pushArtifact('dashboard', ROOT);

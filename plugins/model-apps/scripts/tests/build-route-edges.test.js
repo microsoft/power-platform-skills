@@ -20,7 +20,7 @@ const { checkBuildRouteEdges } = require('./helpers/architecture.js');
 const { PLUGIN, TARGETS, edgeProblems } = require('./helpers/engine-edges.js');
 
 const ENTRY = 'scripts/build-model-app.js';
-const SELECTOR = 'scripts/host/build-host-select.js';
+const SELECTOR = 'engine/build/host-select.js';
 const COPIED = [ENTRY, SELECTOR, TARGETS.host, TARGETS.parts, TARGETS.root];
 const SEL = '  const host = buildHostOf(input, {';
 
@@ -86,7 +86,7 @@ const STATIC_PLANTS = [
   ['an eager require of the host', { [ENTRY]: (text) => once(text, '#!/usr/bin/env node', "#!/usr/bin/env node\nconst eager = require('./host/engine-build-host.js');") }, /scripts\/build-model-app\.js:\d+ requires scripts\/host\/engine-build-host\.js .* outside its one sanctioned site/],
   ['a read of a build-route variable', { 'scripts/plant.js': 'module.exports = () => process.env.POWER_PLATFORM_SKILLS_MODEL_APPS_BUILD_ROUTE;\n' }, /scripts\/plant\.js:1 .*build-route variable/],
   ['a build-route variable by its quoted name', { 'scripts/plant.js': "module.exports = () => process.env['POWER_PLATFORM_SKILLS_MODEL_APPS_BUILD_ROUTE'];\n" }, /scripts\/plant\.js:1 .*build-route variable/],
-  ['a knob read by the selector', { [SELECTOR]: (text) => once(text, "  if (Object.prototype.hasOwnProperty.call(input, 'host'))", "  if (process.env.LEGACY) return plan();\n  if (Object.prototype.hasOwnProperty.call(input, 'host'))") }, /build-host-select\.js:\d+ buildHostOf reads process/],
+  ['a knob read by the selector', { [SELECTOR]: (text) => once(text, "  if (Object.prototype.hasOwnProperty.call(input, 'host'))", "  if (process.env.LEGACY) return plan();\n  if (Object.prototype.hasOwnProperty.call(input, 'host'))") }, /engine\/build\/host-select\.js:\d+ buildHostOf reads process/],
   ['a widened eligibility', { [SELECTOR]: (text) => once(text, 'opts.previewPush !== true;', 'opts.previewPush !== true && !opts.legacy;') }, /isEngineApply is not exactly/],
   ['a production import of a test helper', { 'scripts/plant.js': "module.exports = () => require('./tests/helpers/test-helper.js');\n" }, /scripts\/plant\.js:1 .*test code/],
   ['a host handed to the selection by the build command itself', { [ENTRY]: (text) => once(text, SEL, `  if (process.env.LEGACY_BUILD) input = { ...input, host: legacyHost };\n${SEL}`) }, /build-model-app\.js:\d+ runBuildCommand does more than read its input before the host is chosen/],

@@ -120,7 +120,10 @@ test('apps.js, list-tables.js and list-languages.js make their SDK through the h
     assert.ok(users.includes(file), `${file} uses withThrowawaySdk`);
     assert.ok(!ownFolders.includes(file), `${file} makes no workspace folder of its own`);
   }
-  assert.ok(ownFolders.includes('lib/throwaway-sdk.js'), 'the one place that does is the helper');
+  // The binding takes its folder from the scratch key (ports/scratch.js), so the one place that writes the folder lifecycle out is that
+  // key's adapter, not the binding itself.
+  assert.ok(ownFolders.includes('host/node/scratch.js'), 'the one place that does is the scratch adapter');
+  assert.ok(!ownFolders.includes('lib/throwaway-sdk.js'), 'the binding takes the scratch port and makes no folder itself');
 });
 
 test('with nothing replaced it makes the real SDK through lib/maker-sdk.js and the az-token client for the origin: an origin that is not Dataverse\u2019s is refused, and the folder is gone', async () => {

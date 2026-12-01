@@ -24,7 +24,7 @@
 //     finds it gone.
 //   - All of it ends with the lease: once the lease is not ready every record is dropped and nothing is recorded again.
 
-const { normalizeGuid } = require('../../engine/contract/reconcile-common.js');
+const { normalizeGuid } = require('../contract/reconcile-common.js');
 
 const ROW_PROOF_CODES = Object.freeze({ ABSENT: 'target-absent' });
 const STATES = Object.freeze(['present', 'absent', 'unknown']);
