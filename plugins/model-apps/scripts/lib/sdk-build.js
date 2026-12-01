@@ -56,7 +56,7 @@ const { reportToStderr } = require('../host/keep-primary.js');
 const appOperationLease = require('./app-operation-lease.js');
 
 // The writer's ports on the local route (engine/ports/writer.js says what each is): the ONE place they are composed for Node. Called once
-// for each engine entry pair and once for each ambient call (sdk-build-entry.js entriesOver).
+// for each engine entry pair and once for the ambient entry, at its first call (sdk-build-entry.js entriesOver).
 //
 // `leases` and `stores` are the library bindings' own functions and exported objects, never copies: a build lease is recognised by
 // identity in lib/app-operation-lease.js's private capability map, and each store binding is made once per process over the Node ports,

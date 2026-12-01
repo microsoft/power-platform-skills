@@ -94,7 +94,8 @@ test('a writer composed without a port, or without its invocation, is refused by
   const reads = [];
   const trap = (name) => new Proxy({}, { get: (t, k) => { reads.push(`${name}.${String(k)}`); return undefined; }, has: (t, k) => { reads.push(`${name} has ${String(k)}`); return false; } });
   const full = sdkBuild.nodeWriterPorts();
-  for (const missing of Object.keys(WRITER_PORTS)) {
+  assert.deepEqual(Object.keys(full).sort(), [...new Set(Object.keys(WRITER_PORTS).map((k) => k.split('.')[0]))].sort(), 'the Node composition makes every member');
+  for (const missing of Object.keys(full)) {
     const { [missing]: _, ...partial } = full;
     const { runSdkBuild } = entriesOver(body, { portsOf: () => Object.freeze(partial) });
     await assert.rejects(runSdkBuild(trap('spec'), trap('opts')), (e) => e.code === 'PORT_MISSING' && e.message.includes(missing), missing);

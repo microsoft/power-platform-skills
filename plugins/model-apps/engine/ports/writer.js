@@ -20,6 +20,7 @@
 // entry that runs the attempts (scripts/lib/sdk-build-entry.js) and checked here too (requireWriterInvocation).
 
 const { requirePorts } = require('../support/required-ports.js');
+const { LEASE_METHODS } = require('./leases.js');
 
 const WRITER_PORTS = Object.freeze({
   clock: Object.freeze(['now', 'sleep']),
@@ -28,7 +29,13 @@ const WRITER_PORTS = Object.freeze({
   hash: Object.freeze(['sha256Hex']),
   files: Object.freeze(['join', 'resolve', 'readBytes', 'appSource']),
   diagnostics: Object.freeze(['line']),
-  leases: Object.freeze(['workspaceOf', 'withBuild', 'acquirePages', 'isBuildActive']),
+  leases: LEASE_METHODS,
+  // Each store with the methods the writer calls on it (not every method its factory makes): a host's store may make more.
+  'stores.pageOwnership': Object.freeze(['readPageOwnership', 'recordPageCreation', 'recordPagePending', 'recordPageVerdict', 'readPendingCreations', 'completePendingCreations', 'creationIds']),
+  'stores.pagePublish': Object.freeze(['readPublishedPages', 'writePublishedPages', 'sameFileVersions']),
+  'stores.webResources': Object.freeze(['openUnconfirmedWebResources']),
+  'stores.dashboardCreations': Object.freeze(['openDashboardCreations']),
+  'stores.defaultViewHolds': Object.freeze(['defaultViewHolds', 'holdPersistedDefaultViews']),
 });
 
 // One invocation's latches: the protected configuration hookup of each managed create gate, kept across whole-build retries, and the

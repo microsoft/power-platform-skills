@@ -24,6 +24,8 @@ const { createMemoryPromotionCodec } = require('./helpers/memory-promotion-codec
 const { registerCancelConformance } = require('./port-conformance/cancel.js');
 const { registerSourcesConformance, SOURCE_FILES } = require('./port-conformance/sources.js');
 const { registerStagingConformance } = require('./port-conformance/staging.js');
+const { registerLeasesConformance } = require('./port-conformance/leases.js');
+const { createMemoryLeases } = require('./helpers/memory-leases.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const REFUSED = 'https://fabrikam.crm.dynamics.com/conformance/refused';
@@ -438,6 +440,8 @@ registerClockConformance('memory host', async () => {
   return { port: host.ports.clock, elapse: (ms) => host.time.advance(ms), pendingTimers: host.time.pending };
 });
 registerEntropyConformance('memory host', async () => ({ port: createMemoryHost().ports.entropy }));
+let leaseFolders = 0;
+registerLeasesConformance('memory leases', async () => ({ port: createMemoryLeases(), workspace: () => `/work/ws${++leaseFolders}`, appDir: () => `/work/app${++leaseFolders}` }));
 registerLanguagesConformance('memory languages', async ({ reachable, fault }) => ({
   port: createMemoryLanguages({ [ORIGIN]: reachable ? { base: 1033, provisioned: [1033, 3082] } : fault ? { fault: new Error('test port unavailable') } : { unreachable: 'HTTP 503' } }).port,
   envUrl: ORIGIN,
