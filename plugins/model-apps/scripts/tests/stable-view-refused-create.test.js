@@ -274,8 +274,8 @@ test('a declared view create whose answer does not prove it refused stops on eit
 // window of the view it refused, never on its sibling's. Today's route builds a table's views at once and counts every write on every window
 // open when it leaves (managed-feature-contract.js), so a sibling's create sent while the refused view's sends are still going would keep that
 // attempt possibly sent. The SDK no longer lets one leave then: before a create, the build reads what the workspace holds at its id
-// (lib/creates-local.js readLocalCreateState), and the SDK's listArtifacts dirty-checks each listed view under that view's own artifact lock
-// (its ArtifactQuery.withDirtyFlags, authoring/artifactQuery.ts:72 at SDK commit df16502d6cb8), the lock a push holds through all of its sends
+// (lib/creates-local.js readLocalCreateState), and the SDK's listArtifacts checks each listed view for unsaved edits under that view's own
+// artifact lock, so a listing never reads a view part way through its push. That is the lock a push holds through all of its sends
 // and retries. The sibling's create therefore waits for the refused view's push to settle, nothing of it is counted there, and the refusal is
 // proved on both routes. The engine's views each count only their own lineage's sends, so it was proved there before as well.
 test('a refused declared view create beside another credits only its own attempt on either route: a healthy sibling is created, a refused one keeps its own notes', async () => {
@@ -310,12 +310,16 @@ test('a refused declared view create beside another credits only its own attempt
       assert.deepStrictEqual([sends('Open Projects').length, sends('All Projects').length, store.attempts.map((a) => a.key)], [6, 1, [KEY]], `${at}: ${run.stderr.slice(-2500)}`);
       assert.ok(store.groups.some((g) => g.family === 'view' && g.key === 'contoso_project/All Projects' && g.records[0].origin === 'created'), `${at}: the sibling bound as created`);
       if (route === 'today') assert.ok(sent.findIndex((b) => b.name === 'All Projects') > sent.map((b) => b.name).lastIndexOf('Open Projects'), `${at}: the sibling's create left after the refused view's last: ${sent.map((b) => b.name)}`);
-      // Proved on both routes: the definite line, and the refusal recorded beside the store. Today's window still counts the two writes
-      // the sibling sends once the lock is released, before that window closes (the engine counts only its own lineage's sends). Those
-      // two are accepted, not a leak: the newer SDK lists the workspace's views under each view's own read lock
-      // (ArtifactQuery.withDirtyFlags, reached through creates-local.js listArtifacts), so the sibling's create waits for the refused
-      // view's window and lands inside it. What the test holds is the verdict, "proved"; the count is today's route's timing.
-      assert.deepStrictEqual([run.stderr.includes(DEFINITE(id)), store.attempts[0].sendWindow.possible, companion(folder).length], [true, route === 'engine' ? 0 : 2, 1], `${at}: proved: ${run.stderr.slice(-2500)}`);
+      // Proved on both routes: the definite line, and the refusal recorded beside the store. Today's window can still count the
+      // sibling's writes sent once the lock is released, before that window closes (the engine counts only its own lineage's sends).
+      // Those are accepted, not a leak: the newer SDK lists the workspace's views under each view's own read lock (reached through
+      // creates-local.js listArtifacts), so the sibling's create waits for the refused view's window and can land inside it. How
+      // many of the sibling's two writes land there is timing (2 when the file runs alone), so the test holds the verdict,
+      // "proved", and on today's route only that no more than the sibling's two writes were counted.
+      const possible = store.attempts[0].sendWindow.possible;
+      assert.deepStrictEqual([run.stderr.includes(DEFINITE(id)), companion(folder).length], [true, 1], `${at}: proved: ${run.stderr.slice(-2500)}`);
+      if (route === 'engine') assert.equal(possible, 0, `${at}: the engine counts only its own lineage's sends`);
+      else assert.ok(Number.isInteger(possible) && possible >= 0 && possible <= 2, `${at}: at most the sibling's two writes counted: ${possible}`);
       // The stop never says both that no attempt created the row and that the create may have reached the server.
       assert.doesNotMatch(`${run.stderr}\n${run.log}`, /may still have reached the server/, `${at}: ${run.stderr.slice(-2500)}`);
     }
