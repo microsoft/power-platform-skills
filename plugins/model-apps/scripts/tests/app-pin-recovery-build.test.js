@@ -4,7 +4,7 @@
 // answers can be lost (helpers/app-pin-server.js). The SDK's guarded pin of an existing app's components is one `$batch`
 // change set; when its answer is lost the SDK says APP_PIN_OUTCOME_UNKNOWN and re-sends nothing. The build then reads
 // the app's components and either finds every intended one (no second push), makes exactly one repair push, or stops
-// incomplete — never a third change set and never a warning only (lib/app-pin-recovery.js, sdk-build.js appWriters.push).
+// incomplete — never a third change set and never a warning only (engine/features/app/app-pin-recovery.js, sdk-build.js appWriters.push).
 // The same harness drives "mainFormsOnUpdate": "exact" on the existing app: refused without the removal's authority,
 // and with it the other Main form leaves the app and the publish is proven from the published layer — including the
 // publish the pages phase's default-view placement makes with the page backend's own SDK.
