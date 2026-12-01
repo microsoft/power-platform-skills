@@ -111,8 +111,8 @@ function describeVectors(pp) {
   return Object.entries(cases).map(([name, p]) => ({ case: name, ...attempt(() => pp.describePlan(p)) }));
 }
 
-async function planVectors(pp, { bytesOf, codec }) {
-  const scripts = {
+async function planVectors(pp, { bytesOf, codec }, only) {
+  const scripts = only || {
     refused: { answer: () => plan('refused') },
     ready: { answer: () => plan('ready') },
     'ready after a refused write': { write: true, answer: () => plan('ready') },
@@ -136,10 +136,12 @@ async function planVectors(pp, { bytesOf, codec }) {
       return {
         async planPromotion(source, input) {
           calls.push(['planPromotion', source !== null && typeof source === 'object', inputData(input)]);
+          if (script.sourceWrite) await source.sendThrough('https://contoso-dev.crm.dynamics.com/api/data/v9.2/solutions(00000000-0000-0000-0000-000000000001)').catch((e) => calls.push(['source write refused', e && e.message]));
           if (script.write) await client.post('https://contoso-test.crm.dynamics.com/api/data/v9.2/ImportSolution', {}).catch((e) => calls.push(['write refused', e && e.message]));
           await client.get('https://contoso-test.crm.dynamics.com/api/data/v9.2/WhoAmI');
           return script.answer();
         },
+        sendThrough: (url) => client.post(url, {}),
       };
     };
     const input = { packageBytes: bytesOf('PK\u0003\u0004zip'), appUniqueName: 'contoso_Tickets', codec, ...(script.input || {}) };
@@ -154,12 +156,24 @@ async function planVectors(pp, { bytesOf, codec }) {
   return out;
 }
 
+// Edges recorded after the first golden, from the same unchanged module: a value that is only whitespace (kept, unlike a blank
+// connection id), and a write the SOURCE side attempts while planning.
+async function edgeVectors(pp, options) {
+  const settings = { EnvironmentVariables: [{ SchemaName: 'contoso_Space', Value: '   ' }, { SchemaName: 'contoso_Tab', Value: '\t' }, { SchemaName: '   ', Value: 'v' }],
+    ConnectionReferences: [{ LogicalName: 'contoso_space', ConnectionId: '   ' }, { LogicalName: 'contoso_ok', ConnectionId: ' c3 ' }] };
+  return {
+    settings: [{ case: 'whitespace values and ids', ...attempt(() => pp.deploymentSettingsOf(settings)) }],
+    plan: await planVectors(pp, options, { 'ready after a refused source write': { sourceWrite: true, answer: () => plan('ready') } }),
+  };
+}
+
 async function promotionPlanVectors(pp, options) {
   return {
     settings: settingsVectors(pp),
     input: inputVectors(pp, options),
     describe: describeVectors(pp),
     plan: await planVectors(pp, options),
+    edges: await edgeVectors(pp, options),
   };
 }
 
