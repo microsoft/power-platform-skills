@@ -112,7 +112,7 @@ function entityHasLocalizedLabels(entity) {
 // Spanish, gets a green build, and the Spanish is simply gone — "a successful build with the request
 // gone and nothing reporting the loss", which is the failure this whole feature exists to end.
 //
-// Distinct from `checkProvisioned` (lib/language-code.js), which guards the single build-wide authoring language: that
+// Distinct from `checkProvisioned` (engine/features/tables/language-code.js), which guards the single build-wide authoring language: that
 // one can also fail LOUDLY later (a DateTime/Memo column is rejected outright), whereas a dropped
 // localized label has no downstream symptom at all.
 //

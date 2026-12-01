@@ -99,6 +99,6 @@ test('the configuration-create codes are every code the configuration create gua
 });
 
 test('the app-access states are the ones the roles read answers', () => {
-  const src = read('app-roles.js');
+  const src = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'features', 'app', 'app-roles.js'), 'utf8');
   assert.deepEqual(sorted([...src.matchAll(/\bstate:\s*'([a-z-]+)'/g)].map((m) => m[1])), sorted(R.APP_ACCESS_STATES));
 });

@@ -75,7 +75,7 @@ const { readExistingDateBehaviors } = require('../engine/features/tables/date-be
 const { verifyFieldSecurity } = require('./lib/field-security.js');
 const { sameDashboardLayers } = require('../engine/features/forms/formxml-layers.js');
 const { orgLanguageOnce } = require('../engine/read/navigation-language.js');
-// The app's id and the ids of the roles associated with it live in lib/app-roles.js: the design document reads the same relationship. Still exported from here.
+// The app's id and the ids of the roles associated with it live in engine/features/app/app-roles.js: the design document reads the same relationship. Still exported from here.
 const { appIdFor, appRoleIdsFor } = require('../engine/features/app/app-roles.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { createCommandStateTransport } = require('./lib/command-state-transport.js');
@@ -315,7 +315,7 @@ function readerFor(sdk, appUnique, opts) {
       return row && row.webresourceid ? { id: row.webresourceid, content: row.content } : null;
     },
     // statusReasons(entity) / alternateKeys(entity): the table's status reasons, with their states, and its alternate keys, with their
-    // columns — one narrow read each, made only for a table that declares any (lib/status-reasons-keys.js). They never throw: a read that
+    // columns — one narrow read each, made only for a table that declares any (engine/features/tables/status-reasons-keys.js). They never throw: a read that
     // fails answers { state: 'error', why }, which verify reports on the checks it was for.
     statusReasons: (logical) => readStatusReasons(sdk.dataverse, logical),
     alternateKeys: (logical) => readAlternateKeys(sdk.dataverse, logical),

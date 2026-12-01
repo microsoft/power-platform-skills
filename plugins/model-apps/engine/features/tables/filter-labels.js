@@ -76,7 +76,7 @@ const OPTION_CASTS = ['Picklist', 'MultiSelectPicklist', 'State', 'Status'];
 
 // The read of one kind of a table's choice attributes, with every option and every language of its labels:
 //   /EntityDefinitions(LogicalName='new_customer')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)
-// Shared with the status reason read verify makes (lib/status-reasons-keys.js), so the two cannot ask differently.
+// Shared with the status reason read verify makes (status-reasons-keys.js), so the two cannot ask differently.
 const optionCastUrl = (entityLogical, cast) => `/EntityDefinitions(LogicalName='${odataLit(lc(entityLogical))}')/Attributes/Microsoft.Dynamics.CRM.${cast}AttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)`;
 
 // The choice attributes of one table, with every option and every language of its label:

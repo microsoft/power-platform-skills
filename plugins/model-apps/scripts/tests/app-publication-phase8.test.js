@@ -1,7 +1,7 @@
 'use strict';
 
 // The publish phase (phase 8) publishes the app through its own target list, not through the build's app-publication
-// port (lib/app-publication-policy.js), so it reports every app publish it makes to the port: an accepted answer is a
+// port (engine/features/app/app-publication-policy.js), so it reports every app publish it makes to the port: an accepted answer is a
 // publish, a failed-by-value answer that may have reached the server and a throw un-prove an exact Main-form list, and
 // a WITHHELD / CONFLICT refusal (nothing was published) keeps the earlier proof. An exact list left unproven makes the
 // build incomplete: it stops after every phase ran, with the change saved.
