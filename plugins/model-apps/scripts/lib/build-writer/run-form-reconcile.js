@@ -3,7 +3,8 @@
 // Moved from runSdkBuildPhases unchanged; its closure variables are read from and put on `run`.
 
 const { isMainForm, declaredMainForms, listedMainForms, ordersByHand, plannedMainFormSequence } = require('../../../engine/contract/form-order.js');
-const { runBestEffort, requireSuccessfulPush } = require('../entity-provision.js');
+// From the engine half directly: lib/entity-provision.js re-exports both unchanged.
+const { runBestEffort, requireSuccessfulPush } = require('../../../engine/features/tables/entity-provision.js');
 // Pure App Spec -> canonical SDK intent compiler (new form topology + generic-surface intents).
 const { formFieldLogicals, findFieldCellPointer, findFieldCellLocation, declaredSectionByField } = require('../../../engine/features/forms/artifact-intent.js');
 const { odataLit } = require('../../../engine/contract/odata.js');

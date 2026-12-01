@@ -1,7 +1,8 @@
 'use strict';
 // The charts phase. Moved from lib/sdk-build.js unchanged.
 
-const { requireSuccessfulPush } = require('../entity-provision.js');
+// From the engine half directly: lib/entity-provision.js re-exports it unchanged.
+const { requireSuccessfulPush } = require('../../../engine/features/tables/entity-provision.js');
 const { ensureSolutionComponent } = require('../../../engine/managed/membership.js');
 const { approvalKey } = require('../../../engine/contract/declared-reconcile.js');
 const { isDeclaredChart, declaredChartKey, planChartReconcile, applyChartReconcile } = require('../../../engine/managed/chart-reconcile.js');
