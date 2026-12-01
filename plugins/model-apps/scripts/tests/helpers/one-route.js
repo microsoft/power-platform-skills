@@ -55,8 +55,9 @@ const SEAM_HOME = /^scripts\/tests\/helpers\/old-route-(seam|seam-preload|host)\
 const NO_OWN_CONSTRUCTION = new Set(['scripts/download-model-app.js']);
 const CONSTRUCTORS = new Set(['createMakerSdk', 'createAzHttpClient']);
 const BODY_CALLS = new Set(['buildModelApp', 'teardownModelApp']);
-// The two-argument build body is defined in these two; any other reference is a caller that hands it an SDK.
-const BODY_HOMES = new Set(['scripts/lib/sdk-build.js', 'scripts/lib/sdk-build-entry.js']);
+// The two-argument build body is defined in build-writer/entry.js, and named by the facade that exports it (sdk-build.js) and the
+// entries over it (sdk-build-entry.js); any other reference is a caller that hands it an SDK.
+const BODY_HOMES = new Set(['scripts/lib/sdk-build.js', 'scripts/lib/sdk-build-entry.js', 'scripts/lib/build-writer/entry.js']);
 const HOSTS = ['scripts/host/engine-build-host.js'];
 const ENGINE_ENTRIES = new Set(['scripts/build-model-app.js', 'scripts/download-model-app.js', 'scripts/teardown-model-app.js', 'scripts/verify-model-app.js']);
 const NODE_TRANSPORT = /^\.\/host\/node-transport(?:\.js)?$/;
