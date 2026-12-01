@@ -7,6 +7,11 @@
 // publish) carries new text.
 // With `observer` (managed-feature-contract.js createAttemptSendObserver) the attempt send observer sits INSIDE the gate,
 // as build-model-app.js nests it.
+// A request's run scope (engine/context/request-scope.js) rides from its options onto the request the gate judges, as the
+// production client hands it (engine/transport/http-client.js withRequestScope): a publish sent through a permit's view is
+// judged by that permit.
+const { transferRequestScope } = require('../../../engine/context/request-scope.js');
+
 function gatedClient(org, barrier, observer = null) {
   const text = (b) => (b == null ? '' : typeof b === 'string' ? b : JSON.stringify(b));
   const transport = async (req) => {
@@ -18,7 +23,7 @@ function gatedClient(org, barrier, observer = null) {
   };
   const gated = barrier.gateRequest(observer ? observer.wrap(transport) : transport);
   const send = async (method, url, raw, options) => {
-    const answer = await gated({ method, url, headers: (options && options.headers) || {}, body: text(raw), raw, options });
+    const answer = await gated(transferRequestScope(options, { method, url, headers: (options && options.headers) || {}, body: text(raw), raw, options }));
     if (answer.res) return answer.res;
     let body = answer.body;
     try { body = body ? JSON.parse(body) : null; } catch { /* kept as text */ }
