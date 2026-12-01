@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-477 stamped files; 488 older files carry no stamp yet.
+480 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -25,7 +25,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | genpage | 9 | 1 | 0 | 0 | 0 | 10 |
 | hosts | 51 | 2 | 5 | 3 | 12 | 73 |
 | support | 19 | 4 | 2 | 0 | 3 | 28 |
-| teardown | 16 | 6 | 4 | 2 | 4 | 32 |
+| teardown | 18 | 7 | 4 | 2 | 4 | 35 |
 
 ## By area
 
@@ -549,6 +549,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 - unit
   - behaviour
     - `scripts/tests/app-teardown-plan.test.js`
+    - `scripts/tests/teardown-op-hosted.test.js`
     - `scripts/tests/teardown-plan-admission.test.js`
     - `scripts/tests/teardown-plan-bounds.test.js`
     - `scripts/tests/teardown-plan-composed-evidence.test.js`
@@ -568,6 +569,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/teardown-apply-page-readers.test.js`
     - `scripts/tests/teardown-apply-routes.test.js`
     - `scripts/tests/teardown-delete-outcomes.test.js`
+    - `scripts/tests/teardown-helper-reads.test.js`
     - `scripts/tests/teardown-managed-debt.test.js`
     - `scripts/tests/teardown-page-readers.test.js`
     - `scripts/tests/teardown-resume.test.js`
@@ -580,6 +582,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/teardown-plan-command-pairs.test.js`
     - `scripts/tests/teardown-plan-command-records.test.js`
     - `scripts/tests/teardown-socket-scenarios.test.js`
+  - golden
+    - `scripts/tests/teardown-entry-golden.test.js`
   - guard
     - `scripts/tests/teardown-entry-arguments.test.js`
 - recorded
