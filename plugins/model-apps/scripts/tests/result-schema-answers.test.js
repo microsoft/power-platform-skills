@@ -171,6 +171,35 @@ BRANCHES.push(
   nativePlan('the kitchen-sink app, its page proven by its creation receipt', 'pages', (r) => r.ok === true && r.dryRun === true && r.plan.length === r.lines.length && !('errors' in r)),
   nativePlan('a preview whose page-ownership evidence is incomplete', 'malformed-receipt', (r) => r.ok === false && r.errors.length === 1 && r.lines.length === r.plan.length),
 );
+// solution.provision and app.list have one answer each: their producers are features/solution/provision.js and
+// features/app/app-list.js over the environment port, here an in-memory one with the SDK's shape.
+const PROVISION_ENV = {
+  queryRecords: async (table) => (table === 'publisher' ? [{ publisherid: 'p1', uniquename: 'contoso', customizationprefix: 'cto' }] : []),
+  createSolution: async () => ({ id: '5a1e0000-0000-4000-8000-000000000001' }),
+};
+const LIST_ENV = {
+  apiUrl: (p) => `${ENV}/api/data/v9.2${p}`,
+  get: async (p) => ({ status: 200, body: { value: p.startsWith('/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()')
+    ? [{ appmoduleid: '11111111-1111-4111-8111-111111111111', name: 'Alpha', uniquename: 'cto_alpha', description: null, componentstate: 1 }]
+    : [] } }),
+  getAbsolute: async () => ({ status: 500 }),
+};
+BRANCHES.push(
+  {
+    op: 'solution.provision',
+    label: 'a solution made under the fallback publisher',
+    input: { uniqueName: 'ContosoCore', friendlyName: 'Contoso Core' },
+    ports: () => ({ environment: { ...PROVISION_ENV } }),
+    shows: (r) => r.uniqueName === 'ContosoCore' && r.publisherUniqueName === 'contoso' && typeof r.solutionId === 'string',
+  },
+  {
+    op: 'app.list',
+    label: 'a draft that was never published, searched for',
+    input: { search: 'alp' },
+    ports: () => ({ environment: { ...LIST_ENV } }),
+    shows: (r) => r.search === 'alp' && r.count === 1 && r.apps[0].published === false,
+  },
+);
 
 async function rawAnswers(branch) {
   const op = OPERATIONS.find((o) => o.id === branch.op);

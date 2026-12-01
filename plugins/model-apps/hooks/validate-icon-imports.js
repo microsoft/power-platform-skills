@@ -43,7 +43,7 @@ if (process.env.MODEL_APPS_DISABLE_HOOKS === '1' || process.env.MODEL_APPS_DISAB
   process.exit(0);
 }
 
-const { readUtf8Stream } = require('../scripts/lib/utf8-stream.js');
+const { readUtf8Stream } = require('../engine/contract/utf8-stream.js');
 const { makeWritesBlocking } = require('../scripts/lib/output-redaction.js');
 
 function isWriteTool(toolName) {

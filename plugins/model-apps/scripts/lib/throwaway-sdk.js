@@ -1,64 +1,32 @@
 'use strict';
-// The bundled SDK over a throwaway workspace folder, for a script that reads — or makes one write — and keeps nothing.
-//
-// `createMakerSdk` requires a workspace storage even for a call that never touches it (the SDK's design: "no workspace, no cache"), so every
-// such script made a folder under the OS temp directory, built the SDK over it and removed the folder whichever way the run ended. That was
-// written out in each of them; this is the one copy. The folder is made by lib/temp-workspace.js, in the plugin's own folder of the temp directory
-// and with a record of whose it is: a run that is killed cannot remove it, and the next run does.
-//
-//   const tables = await withThrowawaySdk({ env, httpClient, prefix: 'list-tables-' }, async (make) => {
-//     const sdk = make();                       // a reader
-//     return sdk.findTables('account');
-//   });
-//
-//   `make(extra)` builds another instance over the same folder and the same HTTP client. `languageCode` is a construction option of the
-//   SDK, so a writer that labels in the environment's base language is a second instance (`make({ languageCode })`), never a changed one.
-//
-// The SDK is made through lib/maker-sdk.js, never the bundle itself (tests/maker-sdk.test.js), and INSIDE the guarded block: a constructor
-// that throws, or a module that cannot be loaded, must not strand the folder. The other entry points that make a throwaway workspace are held
-// to the same rule by tests/sdk-async-surface.test.js, which reads their syntax tree; this module's own tests (tests/throwaway-sdk.test.js)
-// make each of those things fail and look for the folder.
+// The bundled SDK over a throwaway workspace folder, for a script that reads — or makes one write — and keeps nothing. The lifecycle (make
+// the folder, make the SDK inside the guarded block, end every instance, remove the folder whichever way the run ends) is
+// engine/transport/throwaway-sdk.js, whose header says why. This is its Node binding:
+//   scratch             a folder from lib/temp-workspace.js (the plugin's own folder of the OS temp directory, with a record of whose it is),
+//                       removed with fs.rmSync — read from `fs` at call time, so a test that replaces it sees its replacement called
+//   loadMakerSdk        lib/maker-sdk.js, required only when it is called: the bundle is large, and the pure half loads it inside its guard
+//   createAzHttpClient  lib/sdk-http-client.js's az-token client
+// They are made here rather than taken from scripts/host/node/ports.js: a scripts/lib binding may reach scripts/host/node only through
+// that factory, and the factory cannot hand out a scratch folder without reaching child_process (temp-workspace makes the folder private
+// with icacls on Windows), which the import-graph count of its hard I/O refuses. host/node/scratch.js makes the same two calls; when the
+// factory can take it, this binding takes it from there.
 const fs = require('node:fs');
 const { createAzHttpClient } = require('./sdk-http-client.js');
 const { makeTempWorkspace } = require('./temp-workspace.js');
-const { disposeSdk } = require('../../engine/transport/sdk-lifetime.js');
+const lifecycle = require('../../engine/transport/throwaway-sdk.js');
 
-/**
- * Runs `run(make)` with a way to make SDK instances over one throwaway workspace folder, removed whichever way the run ends.
- * @param {object} options
- * @param {string} options.env - a Dataverse https origin
- * @param {string} options.prefix - what the folder's name starts with (in the plugin's folder of the OS temp directory), so a folder left behind says whose it was
- * @param {object} [options.httpClient] - the SDK's HttpClient; the az-token one for `env` when omitted (a test seam). One client serves every instance made
- * @param {object} [options.clientDeps] - the options the az-token client is made with when httpClient is omitted (e.g. the engine's getToken); none by default
- * @param {object} [options.deps] - a test seam: { makerSdk: { createMakerSdk, createNodeWorkspaceStorage }, createAzHttpClient }
- * @param {(make: (extra?: object) => object) => Promise<*>} run
- */
-async function withThrowawaySdk({ env, prefix, httpClient, clientDeps, deps = {} }, run) {
-  const workspaceDir = makeTempWorkspace(prefix);
-  // Every instance `make` returned, ended before the folder goes (engine/transport/sdk-lifetime.js).
-  const made = [];
-  try {
-    const { createMakerSdk, createNodeWorkspaceStorage } = deps.makerSdk || require('./maker-sdk.js');
-    const client = httpClient || (deps.createAzHttpClient || createAzHttpClient)(env, ...(clientDeps ? [clientDeps] : []));
-    const make = (extra = {}) => {
-      const sdk = createMakerSdk({
-        workspaceStorage: createNodeWorkspaceStorage(workspaceDir),
-        instanceUrl: env,
-        httpClient: client,
-        ...extra,
-      });
-      made.push(sdk);
-      return sdk;
-    };
-    return await run(make);
-  } finally {
-    for (const sdk of made) disposeSdk(sdk);
-    try {
-      fs.rmSync(workspaceDir, { recursive: true, force: true });
-    } catch {
-      // A folder that held at most a copy of what was just written must not turn a finished run, or hide the failure of a failed one.
-    }
-  }
+const NODE_PORTS = Object.freeze({
+  scratch: Object.freeze({
+    make: (prefix) => makeTempWorkspace(prefix),
+    remove: (dir) => fs.rmSync(dir, { recursive: true, force: true }),
+  }),
+  loadMakerSdk: () => require('./maker-sdk.js'),
+  createAzHttpClient,
+});
+
+/** See engine/transport/throwaway-sdk.js; the options and `run` are as they were. */
+function withThrowawaySdk(options, run) {
+  return lifecycle.withThrowawaySdk(options, run, NODE_PORTS);
 }
 
 module.exports = { withThrowawaySdk };

@@ -2,7 +2,8 @@
 // The register of create kinds (engine/contract/create-kinds.json) accounts for every create call in the engine sources.
 //
 // A ratchet: the scan counts calls of the form `<receiver>.<method>(` in scripts/ (tests and the vendored bundle
-// excluded) for the receivers the build sends creates through — `sdk`, `ctx.sdk`, `handle.sdk`, `provision`, `dry` — and
+// excluded) for the receivers the build sends creates through — `sdk`, `ctx.sdk`, `handle.sdk`, `provision`, `dry`, `seeder`,
+// and an engine operation's `ports.<capability>` — and
 // counts a call as a create when its method is named `create<Something>` or `importSolution`, OR is on the register's
 // maintained list of methods that make something although their name does not say so (sample rows, solution membership,
 // associations, role privileges, option values, app settings). A new create call, or one more of an existing call in a
@@ -27,7 +28,10 @@ const REGISTER = require('../contract/create-kinds.json');
 const fold = require('../../scripts/tests/helpers/fold-switch.js');
 const fileKey = (rel) => (fold.relaxed() && fold.foldSplitOrigin(rel)) || rel;
 // seeder is the sample-data step's view of the SDK that counts the writes it sends (entity-provision.js): its creates are the SDK's.
-const CALL = /\b(?:sdk|provision|dry|seeder)\.(\w+)\(/g;
+// `ports.<capability>` is an engine operation's port (engine/operations/*.js): an operation reaches the environment only through
+// it, so its creates are made there and the entry script's port binding (`sdk.createSolution(` inside it) is a second site.
+// The receiver is exactly `ports.` and one capability name, so a property chain ending in `ports` elsewhere is not swept in.
+const CALL = /\b(?:sdk|provision|dry|seeder|ports\.[A-Za-z]\w*)\.(\w+)\(/g;
 const NAMED_CREATE = /^(?:create[A-Z]\w*|importSolution)$/;
 const METHODS = REGISTER.methods || { creates: [], doesNotCreate: {} };
 const isCreating = (method) => NAMED_CREATE.test(method) || METHODS.creates.includes(method);
@@ -96,6 +100,7 @@ test('the scan bites: a planted creating call with no register entry fails, by n
   assert.deepEqual(problems.map((p) => p.split(': ')[0]).sort(), [
     'engine/tests/fixtures/create-scan/planted-creates.txt|addSolutionComponent',
     'engine/tests/fixtures/create-scan/planted-creates.txt|createRecordsBulk',
+    'engine/tests/fixtures/create-scan/planted-creates.txt|createSolution',
     'engine/tests/fixtures/create-scan/planted-creates.txt|seedRecordGraph',
   ]);
 });

@@ -15,7 +15,9 @@
     "app.teardown.plan": "on",
     "app.teardown": "on",
     "data.plan": "on",
-    "data.add": "on"
+    "data.add": "on",
+    "solution.provision": "on",
+    "app.list": "on"
   },
   "features": {
     "schemaVersion": "on",
