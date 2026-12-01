@@ -85,8 +85,8 @@ s28 GET /EntityDefinitions(<new175>)?$select=LogicalName,EntitySetName,PrimaryId
   <- s28 200 #cd20bd3451ee
 log   [21/58] ✓ table contoso_task
 s29 GET /EntityDefinitions(LogicalName='contoso_task') #-
-  <- s29 200 #53fc5902ecd1
-s30 PUT /EntityDefinitions(<new175>) #8e3d6d998ee6 solution=ContosoKitchen
+  <- s29 200 #99734e40659c
+s30 PUT /EntityDefinitions(<new175>) #99c43b9e73cd solution=ContosoKitchen
   <- s30 204 #01ba4719c80b
 log   [22/58] ✓ enable quick create on contoso_task
 s31 POST /$batch #41384f7a7967 content-type=multipart/mixed;boundary=batch_<new269>
@@ -163,8 +163,8 @@ s59 POST /AddSolutionComponent #1ac336005187
   <- s59 200 #937c8599c268
 log   [33/58] ✓ web resource contoso_projecticon.svg (svg)
 s60 GET /EntityDefinitions(LogicalName='contoso_project') #-
-  <- s60 200 #f434ad397b85
-s61 PUT /EntityDefinitions(<new10>) #bbab9f8b230e
+  <- s60 200 #b7fa3320ea13
+s61 PUT /EntityDefinitions(<new10>) #d4acd0ee0b76
   <- s61 204 #01ba4719c80b
 s62 POST /PublishXml #bfd12d2a7782 publish=importexportxml(entities(entity=contoso_project))
   <- s62 204 #01ba4719c80b

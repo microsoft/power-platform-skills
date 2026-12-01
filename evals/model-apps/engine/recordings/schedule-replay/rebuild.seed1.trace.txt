@@ -80,8 +80,8 @@ log   [20/58] ⊘ table contoso_task (exists — reuse)
 s23 GET /EntityDefinitions(LogicalName='contoso_task')/Attributes?$select=LogicalName,RequiredLevel #-
   <- s23 200 #4753b0abd588
 s24 GET /EntityDefinitions(LogicalName='contoso_task') #-
-  <- s24 200 #d584a417f66c
-s25 PUT /EntityDefinitions(094a9ba2-71f1-48e7-9cf1-7e62ab8131e0) #95cb9e242bc4 solution=ContosoKitchen
+  <- s24 200 #ce336e8a6263
+s25 PUT /EntityDefinitions(094a9ba2-71f1-48e7-9cf1-7e62ab8131e0) #86d5f84857b8 solution=ContosoKitchen
   <- s25 204 #01ba4719c80b
 log   [21/58] ✓ enable quick create on contoso_task
 log   [22/58] ⊘ column contoso_task.contoso_hours (exists)
@@ -127,8 +127,8 @@ s38 GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_p
   <- s38 200 #5a3037b32f7a
 log   [33/58] ⊘ web resource contoso_projecticon.svg (exists — reuse)
 s39 GET /EntityDefinitions(LogicalName='contoso_project') #-
-  <- s39 200 #d5d63b627b4a
-s40 PUT /EntityDefinitions(<new10>) #9402d300a7c3
+  <- s39 200 #8412cd65dbef
+s40 PUT /EntityDefinitions(<new10>) #d969d8b99dfb
   <- s40 204 #01ba4719c80b
 s41 POST /PublishXml #bfd12d2a7782 publish=importexportxml(entities(entity=contoso_project))
   <- s41 204 #01ba4719c80b

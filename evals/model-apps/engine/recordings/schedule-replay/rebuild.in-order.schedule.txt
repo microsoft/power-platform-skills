@@ -22,7 +22,7 @@
 21 a1 GET /EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName #- o1
 22 a1 GET /EntityDefinitions(LogicalName='contoso_task')/Attributes?$select=LogicalName,RequiredLevel #- o1
 23 a1 GET /EntityDefinitions(LogicalName='contoso_task') #- o1
-24 a1 PUT /EntityDefinitions(<id>) #9f20c19e5553 o1
+24 a1 PUT /EntityDefinitions(<id>) #4cadfb49ee62 o1
 25 a1 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=LogicalName,EntitySetName #- o1
 26 a1 GET /EntityDefinitions(LogicalName='contoso_tag')/Attributes?$select=LogicalName,RequiredLevel #- o1
 27 a1 GET /EntityDefinitions(LogicalName='contoso_project')/OneToManyRelationships?$select=SchemaName,ReferencingEntity,ReferencingAttribute #- o1
@@ -37,7 +37,7 @@
 36 a1 GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_project.js'&$top=1 #- o1
 37 a1 GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_projecticon.svg'&$top=1 #- o1
 38 a1 GET /EntityDefinitions(LogicalName='contoso_project') #- o1
-39 a1 PUT /EntityDefinitions(<id>) #64da1f9470a8 o1
+39 a1 PUT /EntityDefinitions(<id>) #870d8630e093 o1
 40 a1 POST /PublishXml #bfd12d2a7782 o1
 41 a1 GET /EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName #- o1
 42 a1 GET /EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName #- o2

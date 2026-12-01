@@ -27,7 +27,7 @@
 26 a1 POST /EntityDefinitions #629031069b81 o1
 27 a1 GET /EntityDefinitions(<id>)?$select=LogicalName,EntitySetName,PrimaryIdAttribute,PrimaryNameAttribute #- o2
 28 a1 GET /EntityDefinitions(LogicalName='contoso_task') #- o1
-29 a1 PUT /EntityDefinitions(<id>) #9f20c19e5553 o1
+29 a1 PUT /EntityDefinitions(<id>) #4cadfb49ee62 o1
 30 a1 POST /$batch #040a3868081c o1
 31 a1 GET /EntityDefinitions(<id>)/Attributes?$select=MetadataId,LogicalName #- o2
 32 a1 POST /CreateCustomerRelationships #718cb9ec7d6d o1
@@ -58,7 +58,7 @@
 57 a1 GET /webresourceset(<id>)?$select=content #- o2
 58 a1 POST /AddSolutionComponent #caba07ea1e6c o2
 59 a1 GET /EntityDefinitions(LogicalName='contoso_project') #- o1
-60 a1 PUT /EntityDefinitions(<id>) #64da1f9470a8 o1
+60 a1 PUT /EntityDefinitions(<id>) #870d8630e093 o1
 61 a1 POST /PublishXml #bfd12d2a7782 o1
 62 a1 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #- o2
 62 a1 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #- o2
