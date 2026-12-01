@@ -6,11 +6,22 @@ const { telemetryOptOutEnvVarName } = require("./user-config");
 
 const DISPATCHER = path.resolve(__dirname, "emit-dispatcher.js");
 
+// The dispatcher outlives its caller by design, and a running process holds its working folder open: on Windows
+// that folder cannot be removed until the process ends (rmdir answers EPERM / EBUSY). Inheriting the caller's
+// folder kept a user's project folder, or a test's temporary folder, locked for as long as the dispatcher ran —
+// seconds for the local mirror's retention sweep over many session folders, up to the POST timeout on a slow
+// network. The root of the dispatcher's own drive always exists while the dispatcher does, and nothing removes it.
+const DISPATCHER_CWD = path.parse(DISPATCHER).root;
+
+// A path is handed to the dispatcher as the caller means it: it no longer shares the caller's working folder, so
+// a relative one is made absolute here, against the caller's. "" means "not set" to the dispatcher and stays "".
+const absolute = (p) => (p && !path.isAbsolute(p) ? path.resolve(p) : p);
+
 function fireAndForget(event, opts = {}) {
   const iKey = opts.iKey || "";
   const collectorUrl = opts.collectorUrl || "";
-  const configDir = opts.configDir || "";
-  const fakeProbe = opts.fakeProbe || "";
+  const configDir = absolute(opts.configDir || "");
+  const fakeProbe = absolute(opts.fakeProbe || "");
   const cloud = opts.cloud || "";
   const pluginName = event && event.data && event.data.pluginName;
   const optOutVarName = pluginName ? telemetryOptOutEnvVarName(pluginName) : "";
@@ -21,10 +32,11 @@ function fireAndForget(event, opts = {}) {
   // __dirname-based ikey path is the shared placeholder, not the plugin's real
   // config. Passing the path explicitly makes the dispatcher read the right file
   // regardless of whether this library is running from shared/ or a plugin copy.
-  const ikeyJsonPath = opts.ikeyJsonPath || "";
+  const ikeyJsonPath = absolute(opts.ikeyJsonPath || "");
 
   try {
     const child = spawn(process.execPath, [DISPATCHER], {
+      cwd: DISPATCHER_CWD,
       detached: true,
       stdio: ["pipe", "ignore", "ignore"],
       env: {
@@ -45,7 +57,7 @@ function fireAndForget(event, opts = {}) {
         // the calling plugin's ikey.json path so the dispatcher reads the
         // plugin's real config rather than shared/'s placeholder.
         POWER_PLATFORM_SKILLS_IKEY_JSON:
-          process.env.POWER_PLATFORM_SKILLS_IKEY_JSON || ikeyJsonPath || "",
+          absolute(process.env.POWER_PLATFORM_SKILLS_IKEY_JSON || "") || ikeyJsonPath || "",
         // The opt-out is enforced in the detached dispatcher, which reads the
         // child's process.env — so the minimal allowlist must forward this var
         // explicitly or the highest-precedence opt-out never reaches it. Forward

@@ -24,7 +24,8 @@ hook (~5ms when disabled, ~3-5s otherwise — incl. when the user opted out)
   │
   └─ fireAndForget(event, opts)         ← shared/telemetry/lib/emit-spawn.js
        │
-       └─ spawn(emit-dispatcher.js, detached)   ← runs in background
+       └─ spawn(emit-dispatcher.js, detached)   ← runs in background, in the root of its own drive
+                                                   (never the caller's folder, which it would keep locked on Windows)
             ├─ read ikey.json (null/unreadable → HARD OFF)
             ├─ kill switch (cfg.disabled) → exit   ← HARD OFF: no local log, no POST
             ├─ sanitizeData (FIELD_TYPES allowlist)
