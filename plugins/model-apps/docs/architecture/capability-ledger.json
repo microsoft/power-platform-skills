@@ -1135,8 +1135,8 @@
       "untestedFlags": []
     },
     "solutions.js": {
-      "servedBy": ["script:solutions.js"],
-      "profile": [],
+      "servedBy": ["op:solution.inspect", "script:solutions.js"],
+      "profile": ["operations.solution.inspect"],
       "flags": ["env", "solution", "include-artifacts"],
       "tests": ["scripts/tests/solution-inventory.test.js", "scripts/tests/golden/cli-solutions.json"],
       "passedBy": {

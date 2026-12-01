@@ -21,6 +21,7 @@
     "customApi.list": "on",
     "language.list": "on",
     "table.list": "on",
+    "solution.inspect": "on",
     "solution.addPage": "on",
     "dataverse.request": "off"
   },

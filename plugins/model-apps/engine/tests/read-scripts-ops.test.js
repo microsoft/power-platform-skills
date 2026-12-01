@@ -30,6 +30,7 @@ const READ_OPS = [
   ['customApi.list', { entities: ['account'] }, ['compareNames', 'customApiQuery', 'origin']],
   ['language.list', {}, ['environmentLanguages', 'languageName']],
   ['table.list', { terms: ['account'] }, ['findTables']],
+  ['solution.inspect', { solution: 'ContosoCore' }, ['makeSdk', 'sdkHttpClient']],
 ];
 
 test('each read script operation is registered, and both profiles list it on', () => {
@@ -119,4 +120,36 @@ test('table.list: --exact reads the list once and names the terms no table has; 
   assert.deepEqual(custom.calls, [['findTables', 'cr', { customOnly: true }]]);
   const safe = await engineOver('hosting', memoryPort(['findTables'], () => rows).port).run({ op: 'table.list', input: { terms: ['a'], type: 'all' } });
   assert.deepEqual(safe.result, { search: 1, type: 'all', count: 2, tables: 2 });
+});
+
+test('solution.inspect: the SDK is made over the read-only wrapper of the port\'s client, a write is refused unsent, and a safe answer only counts', async () => {
+  const sent = [];
+  const client = { get: async (url) => { sent.push(['GET', url]); return { data: {} }; }, post: async (url) => { sent.push(['POST', url]); return {}; } };
+  const handed = [];
+  const port = {
+    sdkHttpClient: () => client,
+    makeSdk(readOnly) {
+      handed.push(readOnly);
+      return {
+        getSolution: async (name) => { await readOnly.get(`solutions?name=${name}`); return { solutionId: 's1', uniqueName: name, friendlyName: 'Core', version: '1.0.0.0', isManaged: false, publisherUniqueName: 'contoso' }; },
+        initWorkspace: async () => {},
+        fetchSolution: async () => { await readOnly.post('solutions(s1)/Microsoft.Dynamics.CRM.Export').catch(() => {}); return { summaries: [{ type: 'form', id: 'f1', name: 'Main', entityLogicalName: 'account' }], skipped: [] }; },
+      };
+    },
+  };
+  const full = await engineOver('local', port).run({ op: 'solution.inspect', input: { solution: ' ContosoCore ', includeArtifacts: true } });
+  assert.equal(full.ok, true, JSON.stringify(full.error));
+  assert.notEqual(handed[0], client);
+  assert.deepEqual(sent, [['GET', 'solutions?name=ContosoCore']]);
+  assert.equal(full.result.ok, false);
+  assert.deepEqual(full.result.cost, { gets: 1, refusedWrites: 1 });
+  assert.deepEqual(full.result.inventory.byKind, { form: 1 });
+  const safe = await engineOver('hosting', port).run({ op: 'solution.inspect', input: { solution: 'ContosoCore' } });
+  assert.deepEqual(safe.result, { ok: true, solution: true, cost: { gets: 1, refusedWrites: 0 } });
+  // A failed read is the answer's finding, in fixed words: the operation itself succeeds.
+  const failing = { sdkHttpClient: () => client, makeSdk: () => ({ getSolution: async () => { throw Object.assign(new Error('row "Contoso secret" not found'), { statusCode: 404 }); } }) };
+  const missing = await engineOver('local', failing).run({ op: 'solution.inspect', input: { solution: 'Missing' } });
+  assert.equal(missing.ok, true);
+  assert.equal(missing.result.error.code, 'SOLUTION_READ_FAILED');
+  assert.doesNotMatch(JSON.stringify(missing.result), /secret/);
 });

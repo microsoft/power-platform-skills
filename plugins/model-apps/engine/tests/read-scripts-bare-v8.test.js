@@ -142,3 +142,72 @@ test('table.list in a bare V8 host reads what it reads on Node — one read per 
   assert.deepEqual(seen.local.answer.result.tables.map((t) => t.logicalName), ['cr_accent']);
   assert.deepEqual(seen.local.calls, [['findTables', 'acc', { customOnly: true }], ['findTables', 'cr', { customOnly: true }]]);
 });
+
+// --- solution.inspect ------------------------------------------------------------------------------------------------------
+// Its port hands out objects, not JSON: the environment's HttpClient and an SDK over the read-only wrapper the operation makes of it.
+// The SDK here is one stand-in, the same source on both sides (evaluated in the realm, called directly on Node), that reads through the
+// client it is handed — so what the proof compares is the engine's half: the port calls, the wrapper's GETs (answered from outside as
+// JSON text), a write refused before it leaves, and the answer.
+function inspectSdk(client) {
+  return {
+    getSolution: async (name) => { const got = await client.get(`solutions?$filter=uniquename eq '${name}'`); return got.data.value[0]; },
+    initWorkspace: async () => {},
+    fetchSolution: async (id) => {
+      const page = await client.get(`solutioncomponents?$filter=_solutionid_value eq ${id}`);
+      await client.patch(`solutions(${id})`, {}).catch(() => {});
+      return { summaries: page.data.value, skipped: [{ componentId: 't1', componentType: 1, reason: 'unsupported' }, { componentId: 'x1', componentType: 300, reason: 'failed', error: { statusCode: 500, message: 'the service quoted a value' } }] };
+    },
+  };
+}
+
+function composeInspect(engineApi, outer, makeInspectSdk) {
+  const calls = [];
+  const client = {
+    get: (url) => { calls.push(['get', url]); return outer.call('get', JSON.stringify([url])).then((t) => JSON.parse(t)); },
+    patch: (url) => { calls.push(['patch', url]); return Promise.resolve({}); },
+  };
+  const environment = {
+    sdkHttpClient: () => { calls.push(['sdkHttpClient']); return client; },
+    makeSdk: (readOnly) => { calls.push(['makeSdk', readOnly === client ? 'the bare client' : 'a wrapper']); return makeInspectSdk(readOnly); },
+  };
+  const engineFor = (profile, bound) => engineApi.createEngine(bound ? { environment } : {}, {
+    profile, capabilities: bound ? ['environment'] : [], diagnostics: profile === 'local' ? 'full' : 'safe', services: { facts: { pluginVersion: '0.0.0-test' } },
+  });
+  return {
+    run: (profile, input, bound) => engineFor(profile, bound).run({ op: 'solution.inspect', input: JSON.parse(input) }).then((answer) => JSON.stringify(answer)),
+    calls: () => JSON.stringify(calls.splice(0)),
+  };
+}
+
+test('solution.inspect in a bare V8 host reads through the read-only wrapper as on Node, refuses the write unsent, and answers the same', async () => {
+  const rows = { solutions: { value: [{ solutionId: 's1', uniqueName: 'ContosoCore', friendlyName: 'Core', version: '1.0.0.0', isManaged: false, publisherUniqueName: 'contoso' }] }, solutioncomponents: { value: [{ type: 'form', id: 'f1', name: 'Main', entityLogicalName: 'account' }, { type: 'gadget', id: 'g1', name: 'G' }] } };
+  const answerGet = (url) => ({ data: rows[url.split('?')[0]] });
+  const realms = engineRealm({ root: engineDir });
+  const inRealmSdk = realms.realm.evaluate(`(${inspectSdk.toString()})`, { filename: 'inspect-sdk.js', owner: 'driver' });
+  const driver = realms.realm.evaluate(`(${composeInspect.toString()})`, { filename: 'inspect-compose.js', owner: 'driver' })(
+    realms.engineApi, realms.bridge.toInner({ call: (name, argsText) => Promise.resolve(JSON.stringify(answerGet(JSON.parse(argsText)[0]))) }), inRealmSdk);
+  const onNodeDriver = composeInspect(registeredEngine().engine, { call: (name, argsText) => Promise.resolve(JSON.stringify(answerGet(JSON.parse(argsText)[0]))) }, inspectSdk);
+  const input = JSON.stringify({ solution: 'ContosoCore', includeArtifacts: true });
+  for (const profile of ['local', 'hosting']) {
+    const onNode = JSON.parse(await onNodeDriver.run(profile, input, true));
+    const nodeCalls = JSON.parse(onNodeDriver.calls());
+    assert.deepEqual(JSON.parse(await driver.run(profile, input, true)), onNode, profile);
+    assert.deepEqual(JSON.parse(driver.calls()), nodeCalls, `${profile}: the port and client calls`);
+    assert.deepEqual(nodeCalls.map((c) => c[0]), ['sdkHttpClient', 'makeSdk', 'get', 'get'], `${profile}: the write never reaches the client`);
+    assert.equal(nodeCalls[1][1], 'a wrapper');
+    if (profile === 'local') {
+      assert.equal(onNode.result.ok, false);
+      assert.deepEqual(onNode.result.cost, { gets: 2, refusedWrites: 1 });
+      assert.deepEqual(onNode.result.inventory.unknownKinds, ['gadget']);
+      assert.doesNotMatch(JSON.stringify(onNode), /quoted a value/);
+    } else {
+      assert.deepEqual(onNode.result, { ok: false, solution: true, inventory: { artifacts: 2, notExpanded: 1, skipped: 1, unknownKinds: 1, complete: false }, cost: { gets: 2, refusedWrites: 1 } });
+    }
+    const unbound = JSON.parse(await driver.run(profile, input, false));
+    assert.equal(unbound.error.code, 'CAPABILITY_UNAVAILABLE');
+    assert.match(JSON.stringify(unbound.error), /environment/);
+    assert.deepEqual(JSON.parse(driver.calls()), [], `${profile}: no call before the refusal`);
+  }
+  await realms.realm.drain();
+  assert.deepEqual(realms.realm.leaks(), [], 'the run left something behind in the engine realm');
+});
