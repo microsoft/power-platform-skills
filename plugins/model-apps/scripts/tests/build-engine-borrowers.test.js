@@ -62,7 +62,7 @@ function tree(files) {
 test('the check bites: a lazy require, a direct one, an aliased one beside an allowed one, and one through another module are routes', () => {
   const root = tree({
     'scripts/lib/sdk-build.js': "module.exports = { bpfFilter() {} };\n",
-    'scripts/lib/bpf-def.js': "module.exports = { bpfFilter() {} };\n",
+    'engine/features/process-flows/bpf-def.js': "module.exports = { bpfFilter() {} };\n",
     'scripts/lib/helper.js': "const b = () => require('./sdk-build.js');\nmodule.exports = { f: () => b() };\n",
     'scripts/lib/clean.js': "const { bpfFilter } = require('./bpf-def.js');\nmodule.exports = { bpfFilter };\n",
     'scripts/lib/settles.js': "const { f } = require('./helper.js');\nrequire('./clean.js');\nmodule.exports = { f };\n",

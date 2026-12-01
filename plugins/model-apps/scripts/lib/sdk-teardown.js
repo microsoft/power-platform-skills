@@ -71,7 +71,7 @@ const { partialEnrichment } = require('../../engine/features/views/default-view-
 const { dashboardsInSolution, findDashboardsByName, findPinnedDashboard } = require('../../engine/features/dashboards/dashboard-lookup.js');
 const { resolveExistingFormId } = require('../../engine/features/forms/form-lookup.js');
 const { resolveRoleBusinessUnit, roleBuClause } = require('../../engine/features/security/role-lookup.js');
-const { bpfFilter } = require('./bpf-def.js');
+const { bpfFilter } = require('../../engine/features/process-flows/bpf-def.js');
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { SDK_ROLE_MARKER } = require('../../engine/contract/app-spec.js');
 const { savedPageRows } = require('../../engine/features/app/app-components.js');

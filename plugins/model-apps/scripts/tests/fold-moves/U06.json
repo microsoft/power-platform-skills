@@ -3,6 +3,22 @@
     [
       "scripts/lib/visualization-support.js",
       "engine/features/charts/visualization-support.js"
+    ],
+    [
+      "scripts/lib/bpf-def.js",
+      "engine/features/process-flows/bpf-def.js"
+    ],
+    [
+      "scripts/lib/business-rule-filter.js",
+      "engine/features/process-flows/business-rule-filter.js"
+    ],
+    [
+      "scripts/lib/dashboard-retained-draft.js",
+      "engine/managed/dashboard-retained-draft.js"
+    ],
+    [
+      "scripts/lib/workflow-reclaim-workspace.js",
+      "engine/features/process-flows/workflow-reclaim-workspace.js"
     ]
   ]
 }

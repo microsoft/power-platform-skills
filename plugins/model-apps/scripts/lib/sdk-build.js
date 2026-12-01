@@ -28,8 +28,8 @@ const { webResourceOpts, webResourceContentState } = require('./web-resource-con
 const { viewDef } = require('./view-def.js');
 const { defaultViewColumns, enrichesDefaultViews, partialEnrichment } = require('../../engine/features/views/default-view-enrichment.js');
 const { resolveExistingFormId, normalizeFormId } = require('../../engine/features/forms/form-lookup.js');
-const { businessRuleFilter } = require('./business-rule-filter.js');
-const { bpfDef, bpfFilter } = require('./bpf-def.js');
+const { businessRuleFilter } = require('../../engine/features/process-flows/business-rule-filter.js');
+const { bpfDef, bpfFilter } = require('../../engine/features/process-flows/bpf-def.js');
 const { personaRoleSpecFor } = require('./persona-role-spec.js');
 const { resolveRoleBusinessUnit, roleBuClause } = require('../../engine/features/security/role-lookup.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared

@@ -20,11 +20,11 @@ const { sameRelationship, compareRelationship, describeRelationship, describeInc
 const { resolveExistingFormId } = require('../../engine/features/forms/form-lookup.js');
 const { resolveRoleBusinessUnit, roleBuClause } = require('../../engine/features/security/role-lookup.js');
 const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
-const { businessRuleFilter } = require('./business-rule-filter.js');
+const { businessRuleFilter } = require('../../engine/features/process-flows/business-rule-filter.js');
 const { viewDef } = require('./view-def.js');
 const { dashboardsInSolution, findDashboardsByName, findPinnedDashboard } = require('../../engine/features/dashboards/dashboard-lookup.js');
 const { webResourceContentState } = require('./web-resource-content.js');
-const { bpfFilter } = require('./bpf-def.js');
+const { bpfFilter } = require('../../engine/features/process-flows/bpf-def.js');
 const { DASHBOARD_LAUNCHER_URL, isDashboardLauncherUrl, subAreaTargetKey, specSubAreaTargetKey, specSubAreas, chromeByTargetKey, keepsLiveValue } = require('../../engine/features/app/sitemap-merge.js');
 // Recorded on an icon check the build's keep rule satisfies (keepsLiveValue, sitemap-merge.js).
 const KEPT_BY_DESIGNER = 'kept as the environment has it: changed in the designer since the spec\u2019s baseline, which the spec still matches';
