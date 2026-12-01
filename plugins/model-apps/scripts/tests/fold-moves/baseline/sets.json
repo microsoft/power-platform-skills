@@ -457,9 +457,6 @@
       "fs",
       "path"
     ],
-    "scripts/plan-app-promotion.js": [
-      "fs"
-    ],
     "scripts/preview-app.js": [
       "path"
     ],
@@ -501,9 +498,6 @@
     ],
     "scripts/verify-model-app.js": [
       "fs",
-      "path"
-    ],
-    "scripts/write-app-spec-doc.js": [
       "path"
     ],
     "scripts/write-page-plan.js": [
@@ -938,6 +932,9 @@
       "os",
       "vm",
       "zlib"
+    ],
+    "scripts/host/read-operation.js": [
+      "fs"
     ],
     "scripts/host/teardown-apply.js": [
       "async_hooks",
