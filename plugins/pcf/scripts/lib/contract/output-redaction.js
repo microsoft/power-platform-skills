@@ -5,9 +5,10 @@
 // where. Nothing here reads the process, the clock or the file system, and no Node built-in or Buffer is named. The spellings of a token
 // (contract/token-spellings.js) and the masking of bytes (contract/token-bytes.js) are their own modules beside it.
 //
-// The readers below keep three numbers between calls (spelledWidth, primaryCode, literalFrom: the width, code and start of the last
-// character readSpelled read). They are scratch for the read in progress, set before each use and never read across reads, so the rule
-// is the same whichever read came before.
+// The readers below hand back three numbers besides the code they return (the width, code and start of the last character readSpelled
+// read) in a register the caller owns (`spelled`: one for each prepared set of tokens, and one for each escape finishEscape completes).
+// They are scratch for the read in progress, set before each use and never read across reads, so the rule is the same whichever read
+// came before; and the module holds no state, so two readers can never share it.
 const { TOKEN_MARKER, MIN_TOKEN_PART_LENGTH, needlesOf } = require('../../../engine/support/token-scrub.js');
 const { MIN_TOKEN_LENGTH, spellingsOf } = require('./token-spellings.js');
 
@@ -32,12 +33,13 @@ function unreadable(needle) {
 const hexValue = (unit) => (unit >= 0x30 && unit <= 0x39 ? unit - 0x30 : unit >= 0x41 && unit <= 0x46 ? unit - 0x37 : unit >= 0x61 && unit <= 0x66 ? unit - 0x57 : -1);
 
 // What the reader makes of one item: -1 nothing (a fold), a character's code, or DUAL — an escape that is read two ways, because nothing in a text says whether its backslash is an escape or a literal backslash: as the
-// escape (`primaryCode`: the character it stands for, or -1 for one that is white space or a control character) and as the letters after the backslashes (`literalFrom` up to the item's end: `n`, `u0073`, `x41`).
-// Variables and not part of a result: this runs for every character of a text that may be megabytes long, and an object for each would be most of its cost.
+// escape (`out[PRIMARY]`: the character it stands for, or -1 for one that is white space or a control character) and as the letters after the backslashes (`out[LITERAL_FROM]` up to the item's end: `n`, `u0073`, `x41`).
+// A register the caller made once and not part of a result: this runs for every character of a text that may be megabytes long, and an object for each would be most of its cost.
 const DUAL = -2;
-let spelledWidth = 1;
-let primaryCode = -1;
-let literalFrom = 0;
+const WIDTH = 0;
+const PRIMARY = 1;
+const LITERAL_FROM = 2;
+const register = () => new Int32Array(3);
 
 // The item at `at` that begins with a backslash. A RUN of backslashes and what follows it is ONE item, whatever the run's length (JSON inside JSON doubles every backslash), and it is always read whole, so that a match
 // never leaves half of an escape behind:
@@ -48,7 +50,7 @@ let literalFrom = 0;
 //   any other backslash run, before anything else or at the end of the text — a STRAY backslash between two characters of a token: nothing, a fold, width of the run (what follows is read on its own)
 // https://www.rfc-editor.org/rfc/rfc8259#section-7 lists the escapes of a JSON string; util.inspect adds `\x..` and `\v` for a JavaScript string. A run read as one item (and not one backslash at a time) is what keeps a
 // long run of backslashes from being read again at each of them: the reader stays linear.
-function readEscape(text, at) {
+function readEscape(text, at, out) {
   let end = at + 1;
   while (text.charCodeAt(end) === 0x5c) end += 1;
   const run = end - at;
@@ -61,21 +63,21 @@ function readEscape(text, at) {
       decoded = value < 0 ? -1 : (decoded << 4) | value;
     }
     if (decoded >= 0) {
-      spelledWidth = run + 1 + digits;
-      primaryCode = isSpace(decoded) ? -1 : decoded;
-      literalFrom = end;
+      out[WIDTH] = run + 1 + digits;
+      out[PRIMARY] = isSpace(decoded) ? -1 : decoded;
+      out[LITERAL_FROM] = end;
       return DUAL;
     }
   } else if (letter === 0x2f) {
-    spelledWidth = run + 1;
+    out[WIDTH] = run + 1;
     return 0x2f;
   } else if (letter === 0x6e || letter === 0x72 || letter === 0x74 || letter === 0x66 || letter === 0x62 || letter === 0x76) {
-    spelledWidth = run + 1;
-    primaryCode = -1;
-    literalFrom = end;
+    out[WIDTH] = run + 1;
+    out[PRIMARY] = -1;
+    out[LITERAL_FROM] = end;
     return DUAL;
   }
-  spelledWidth = run;
+  out[WIDTH] = run;
   return -1;
 }
 
@@ -117,7 +119,7 @@ function skipJoin(text, at) {
 //     ' qrstuvwx'                                                       \u001b[32m' qrstuvwx'\u001b[39m
 // The closing quote, the codes, the plus sign, the line break, the indentation and the same quote again stand where the string has no character, so they are skipped like a fold. Anything else after a quote is the quote, a
 // character of its own.
-function readContinuation(text, at, quote) {
+function readContinuation(text, at, quote, out) {
   let i = skipJoin(text, at + 1);
   if (text.charCodeAt(i) !== 0x2b) return quote;
   i = skipJoin(text, i + 1);
@@ -125,26 +127,26 @@ function readContinuation(text, at, quote) {
   if (text.charCodeAt(i) !== 0x0a) return quote;
   i = skipJoin(text, i + 1);
   if (text.charCodeAt(i) !== quote) return quote;
-  spelledWidth = i + 1 - at;
+  out[WIDTH] = i + 1 - at;
   return -1;
 }
 
 // `skip` says what an ASCII character is to the reader: 0 a character like any other, 1 white space, 2 a quote that may begin a continuation (it is 0 where a needle holds that character), 3 an ESC — a terminal code, or a
 // lone ESC, is a fold: a console that prints in colours puts codes between the pieces of a string, and a colourful log line can put one anywhere.
-function readSpelled(text, at, skip) {
+function readSpelled(text, at, skip, out) {
   const unit = text.charCodeAt(at);
-  spelledWidth = 1;
-  if (unit === 0x5c) return readEscape(text, at);
+  out[WIDTH] = 1;
+  if (unit === 0x5c) return readEscape(text, at, out);
   if (unit < 128) {
     const kind = skip[unit];
     if (kind === 0) return unit;
     if (kind === 1) return -1;
     if (kind === 3) {
       const end = codeEnd(text, at);
-      if (end > 0) spelledWidth = end - at;
+      if (end > 0) out[WIDTH] = end - at;
       return -1;
     }
-    return readContinuation(text, at, unit);
+    return readContinuation(text, at, unit, out);
   }
   return isSpace(unit) ? -1 : unit;
 }
@@ -223,6 +225,8 @@ function prepare(tokens) {
     // never calls out and never starts another, so one set at a time is all there is.
     starts: new Int32Array(Math.max(longest, 1)),
     states: new Int32Array(needles.length),
+    // What readSpelled hands back besides a code (WIDTH, PRIMARY, LITERAL_FROM), for the reads made with this set.
+    spelled: register(),
     // The first characters a text spells, where each begins and ends: what its start is matched against (takeLeadingSuffix).
     lead: { codes: new Int32Array(Math.max(longest, 1)), begins: new Int32Array(Math.max(longest, 1)), ends: new Int32Array(Math.max(longest, 1)) },
     // The same needles as bytes, made the first time bytes are read (bytesOf).
@@ -277,9 +281,9 @@ function readLetters(text, from, end, needle, readings, state, begin, spans) {
 // as its letters; every alignment the main search follows (its state, and each shorter one that is also alive: the failure table's chain), taking the letters; and a new reading beginning at any of the letters. The main
 // search then takes the escape's first reading itself. Returns whether any reading is alive.
 function forkReadings(text, begin, end, prepared, read, spans) {
-  const { needles, tables, longest, starts, states, readings: all } = prepared;
-  const primary = primaryCode;
-  const from = literalFrom;
+  const { needles, tables, longest, starts, states, readings: all, spelled } = prepared;
+  const primary = spelled[PRIMARY];
+  const from = spelled[LITERAL_FROM];
   let alive = false;
   for (let n = 0; n < needles.length; n += 1) {
     const needle = needles[n];
@@ -347,8 +351,9 @@ function openEscapeOf(unitAt, start, length) {
 function finishEscape(open, head, wholeLength) {
   const joined = open + head;
   if (head.length === wholeLength && unfinishedEscape((i) => joined.charCodeAt(i), 0, joined.length) === 0) return { rest: wholeLength, open: openEscapeOf((i) => joined.charCodeAt(i), 0, joined.length) };
-  readEscape(joined, 0);
-  return { rest: Math.min(wholeLength, Math.max(0, spelledWidth - open.length)), open: null };
+  const out = register();
+  readEscape(joined, 0, out);
+  return { rest: Math.min(wholeLength, Math.max(0, out[WIDTH] - open.length)), open: null };
 }
 
 // Whether the text says, at `at`, that what stands before it was CUT SHORT:
@@ -401,16 +406,16 @@ function takePrefixes(prepared, read, end, spans) {
 // to the last of it: the white space before it stays. Such an end begins with MIN_TOKEN_PART_LENGTH characters that stand somewhere in its needle, so only a needle that holds the text's first ones is matched, and only
 // as many characters are read as the longest of those needles has: a write of ordinary words costs one short look.
 function takeLeadingSuffix(text, prepared, spans, from, to) {
-  const { needles, reversedTables, skip, lead } = prepared;
+  const { needles, reversedTables, skip, lead, spelled } = prepared;
   const { codes, begins, ends } = lead;
   let count = 0;
   let at = from;
   const readUpTo = (limit) => {
     while (at < to && count < limit) {
       const begin = at;
-      let code = readSpelled(text, at, skip);
-      at += spelledWidth;
-      if (code === DUAL) code = primaryCode;
+      let code = readSpelled(text, at, skip, spelled);
+      at += spelled[WIDTH];
+      if (code === DUAL) code = spelled[PRIMARY];
       if (code === -1) continue;
       codes[count] = code;
       begins[count] = begin;
@@ -446,7 +451,7 @@ function takeLeadingSuffix(text, prepared, spans, from, to) {
 // as two tokens written one after the other are two. With `edges`, the text is read from `from` (where an escape the last write ended inside is finished: see unfinishedEscape) up to an escape it ends inside, so that
 // no span ever takes part of an escape.
 function takeOutSpelled(text, prepared, edges, start = 0) {
-  const { needles, tables, longest, firstUnits, skip, starts, states, readings: all } = prepared;
+  const { needles, tables, longest, firstUnits, skip, starts, states, readings: all, spelled } = prepared;
   const count = needles.length;
   const stop = edges ? unfinishedEscape((i) => text.charCodeAt(i), start, text.length) : text.length;
   states.fill(0);
@@ -463,15 +468,15 @@ function takeOutSpelled(text, prepared, edges, start = 0) {
       if ((unit === 0x27 || unit === 0x2e || unit === 0x22 || unit === 0x60 || unit === 0x2026) && cutsHere(text, at)) takePrefixes(prepared, read, lastEnd, spans);
     }
     const begin = at;
-    let code = readSpelled(text, at, skip);
-    at += spelledWidth;
+    let code = readSpelled(text, at, skip, spelled);
+    at += spelled[WIDTH];
     if (code === -1) continue;
     lastEnd = at;
     let forked = false;
     if (code === DUAL) {
-      code = primaryCode;
+      code = spelled[PRIMARY];
       let letterStarts = false;
-      for (let j = literalFrom; j < at && !letterStarts; j += 1) letterStarts = firstUnits[text.charCodeAt(j)] === 1;
+      for (let j = spelled[LITERAL_FROM]; j < at && !letterStarts; j += 1) letterStarts = firstUnits[text.charCodeAt(j)] === 1;
       if (matching || letterStarts) {
         matching = forkReadings(text, begin, at, prepared, read, spans);
         forked = true;
