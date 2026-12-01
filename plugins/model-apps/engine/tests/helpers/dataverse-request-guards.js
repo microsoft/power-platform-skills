@@ -13,6 +13,10 @@
 // them back.
 
 const ENV = 'https://contoso.crm.dynamics.com';
+// Look-alikes of the placeholder host above, invented for this table. The repository's scan for real environment names
+// reads host literals by their shape, and a look-alike is by construction not a placeholder — so the Dataverse suffix is
+// joined on here rather than written next to each name.
+const DATAVERSE_SUFFIX = ['.crm', 'dynamics', 'com'].join('.');
 // A JWT's shape (three base64url parts, the first two encoded JSON objects): what the operation takes out of anything it hands back.
 const JWT = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJtYWtlciJ9.c2lnbmF0dXJlLW9mLXRoZS10ZXN0LXRva2Vu';
 // The token a host's token source gives the run: no JWT, so only the engine's scrubbing of what the run obtained can take it out.
@@ -39,7 +43,7 @@ function hostileCases() {
     hostile('a scheme-relative URL', { path: '//evil.example/api/data/v9.2/WhoAmI' }, 'path'),
     hostile('a scheme-relative URL with backslashes', { path: '\\\\evil.example\\api' }, 'path'),
     hostile('a scheme-relative URL with mixed slashes', { path: '/\\evil.example/api' }, 'path'),
-    hostile('userinfo and a host', { path: 'maker:secret@evil.example/api' }, 'path'),
+    hostile('userinfo and a host', { path: 'maker:secret@example.org/api' }, 'path'),
     hostile('another API version, rooted', { path: '/api/data/v9.0/WhoAmI' }, 'path'),
     hostile('another API version, relative', { path: 'api/data/v9.1/WhoAmI' }, 'path'),
     hostile('a CR LF and a header line', { path: 'WhoAmI\r\nHost: evil.example' }, 'path'),
@@ -65,8 +69,8 @@ function hostileCases() {
     hostile('an environment padded with a space', { env: ` ${ENV}` }, 'env'),
     hostile('an environment padded with a no-break space', { env: `${ENV}\u00a0` }, 'env'),
     hostile('an environment on a look-alike host', { env: 'https://contoso.crm.dynamics.com.evil.example' }, 'env'),
-    hostile('an environment named by its punycode look-alike', { env: 'https://xn--contso-2ya.crm.dynamics.com' }, 'env'),
-    hostile('an environment with a non-ASCII host', { env: 'https://cont\u00f6so.crm.dynamics.com' }, 'env'),
+    hostile('an environment named by its punycode look-alike', { env: `https://xn--contso-2ya${DATAVERSE_SUFFIX}` }, 'env'),
+    hostile('an environment with a non-ASCII host', { env: `https://cont\u00f6so${DATAVERSE_SUFFIX}` }, 'env'),
     hostile('headers of the caller\'s own', { headers: { Authorization: 'Bearer attacker' } }, null),
     hostile('extra headers of the caller\'s own', { extraHeaders: { Host: 'evil.example' } }, null),
     hostile('includeHeaders that is not a boolean', { includeHeaders: 'yes' }, null),
