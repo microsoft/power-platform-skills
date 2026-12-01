@@ -11,5 +11,5 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 module.exports = {
   ...engine,
-  proveAppOverride: (read, appModuleId, setting, opts) => engine.proveAppOverride(read, appModuleId, setting, opts, wait),
+  proveAppOverride: (read, appModuleId, setting, opts = {}) => engine.proveAppOverride(read, appModuleId, setting, opts, wait),
 };

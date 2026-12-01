@@ -6,6 +6,7 @@
 // It is not part of ./app-spec.js: the library binding spreads that module's exports, and every key added there would be a new
 // export of the binding.
 const contract = require('./app-spec.js');
+const { requiredPort } = require('../support/required-port.js');
 
 /**
  * @param {{ readPluginVersion: () => string|null, parseUrl: (text: string) => object }} ports
@@ -13,7 +14,14 @@ const contract = require('./app-spec.js');
  *                      first question that needs it (a spec that declares no minimum never asks).
  *   parseUrl           the WHATWG URL parser (text -> URL; throws on a text that is no URL), as the contract's URL rules take it.
  */
-function hostAppSpec({ readPluginVersion, parseUrl }) {
+function hostAppSpec(ports) {
+  // Both ports are checked when the host is made, before the manifest is read: without parseUrl the contract's URL rules would
+  // answer every URL "unsafe" (isSafeHttpUrl false) — a missing port read as a refused URL — and without readPluginVersion a spec
+  // with a minimum would fail only when first validated.
+  const { readPluginVersion: readPort, parseUrl: parsePort } = ports || {};
+  const readPluginVersion = requiredPort('hostAppSpec', 'readPluginVersion', readPort);
+  const parseUrl = requiredPort('hostAppSpec', 'parseUrl', parsePort);
+
   // The plugin's own version, for the `minimumPluginVersion` capability gate.
   //
   // Cached, and NULL when the manifest cannot be read. The contract decides what that means, and it is
@@ -24,9 +32,10 @@ function hostAppSpec({ readPluginVersion, parseUrl }) {
   let cachedPluginVersion;
   function pluginVersion() {
     if (cachedPluginVersion !== undefined) return cachedPluginVersion;
-    cachedPluginVersion = null;
+    // Cached only once the port has answered: a port that throws leaves nothing cached, so the next question asks it again rather
+    // than reading a stale null. (The Node binding's read catches every failure itself and answers null, so it never throws.)
     const version = readPluginVersion();
-    if (typeof version === 'string') cachedPluginVersion = version;
+    cachedPluginVersion = typeof version === 'string' ? version : null;
     return cachedPluginVersion;
   }
 

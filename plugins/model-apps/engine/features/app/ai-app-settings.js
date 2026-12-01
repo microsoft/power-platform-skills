@@ -15,6 +15,7 @@
 
 const { odataLit } = require('../../contract/odata.js');
 const { odataGuid } = require('../../contract/odata-guid.js');
+const { requiredPort } = require('../../support/required-port.js');
 // The pure half (the tables, the flag set a build writes and verify reconciles, the value codecs, the proof budget) is
 // engine/contract/ai-app-settings.js, re-exported below unchanged. What is added here reads the environment through an injected
 // reader, and proveAppOverride waits between its reads through an injected `wait`: the engine has no timer of its own.
@@ -55,9 +56,12 @@ async function resolveAppModuleId(read, appUniqueName) {
  * distinguish "verifiably absent" from "could not look" and never report the latter as success.
  *
  * `wait(ms)` answers a promise that settles after about `ms` milliseconds; it is called only between two reads of a retried
- * proof (`opts.attempts` > 1 with a non-zero delay), so a one-read proof needs none.
+ * proof (`opts.attempts` > 1 with a non-zero delay). It is required on every call all the same, and checked before the first read:
+ * whether a proof will retry is known only after it has read, so a missing port found then would surface after the reads it
+ * should have prevented. The Node binding (scripts/lib/ai-app-settings.js) always hands one.
  */
 async function proveAppOverride(read, appModuleId, setting, opts = {}, wait) {
+  requiredPort('proveAppOverride', 'wait', wait);
   let defId;
   try {
     const defs = await read.queryRecords('settingdefinition', { select: ['settingdefinitionid'], filter: `uniquename eq '${odataLit(setting)}'`, top: 1 });
@@ -80,7 +84,6 @@ async function proveAppOverride(read, appModuleId, setting, opts = {}, wait) {
   let last = { exists: false };
   for (let i = 0; i < attempts; i += 1) {
     if (i > 0 && delayMs) {
-      if (typeof wait !== 'function') throw new TypeError('proveAppOverride: a retried proof needs a wait(ms) port');
       await wait(delayMs);
     }
     try {

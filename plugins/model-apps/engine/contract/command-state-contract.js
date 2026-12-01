@@ -1,7 +1,7 @@
 'use strict';
 // The command-state contract: what a spec declares and how the build normalizes and diffs it, the platform's answers (row versions,
 // the reasons a row is no candidate, the checked wording of a service answer) and the approval keys. scripts/lib/command-state-contract.js
-// binds it for the library: the approval keys read the environment's origin through a url port, which it hands in.
+// binds it for the library, with the approval keys (./command-state-approvals.js) beside it.
 // app-spec.js requires this module, so its exports are read when a command state is checked, not while the two load.
 const appSpec = () => require('./app-spec.js');
 
@@ -338,98 +338,6 @@ function checkedDisplay(error) {
   return { text: String((error && error.message) || error), code: (error && error.code) || 'sdk-error' };
 }
 
-// The environment's origin as an approval names it: https and the host in lower case, no path. Anything else is no origin.
-// `url` is the url port (engine/ports/url.js): parse(text) -> the URL Standard's facts, or null where parsing fails. A value that is
-// no text, or that the parser refuses (by null or by a throw), is no origin.
-function canonicalOrigin(value, url) {
-  if (!url || typeof url.parse !== 'function') throw new TypeError('canonicalOrigin: a url port is required');
-  let facts;
-  try { facts = url.parse(String(value)); } catch { return null; }
-  return facts && facts.protocol === 'https:' ? facts.origin.toLowerCase() : null;
-}
-
-function digest(value) {
-  const { canonicalJson } = require('./declared-reconcile.js');
-  const { sha256Hex: sha256 } = require('../support/sha256.js');
-  return sha256(canonicalJson(value));
-}
-
-const ROW_TOKEN_PREFIX = 'overwrite:command-state:';
-const TABLE_TOKEN_PREFIX = 'publish:command-state-table:';
-
-/**
- * The approval for one row-state change: one observed version of one row under one intent.
- *   overwrite:command-state:<entity>/<bar>/<rowId>/<sha256>
- * The digest is the SHA-256 of the canonical JSON of
- *   { contract: "command-state-v1", origin, appId, tableId, entity, location: 0|1|2, scope: "table", rowId, ifMatch, desired }
- * so a new version of the row, another environment, app or table incarnation, or another intent each needs a new approval.
- * `url` is the url port the origin is read with (canonicalOrigin).
- */
-function commandStateApprovalKey({ origin, appId, tableId, entity, location, rowId, ifMatch, desired }, url) {
-  const hash = digest({
-    contract: 'command-state-v1',
-    origin: canonicalOrigin(origin, url),
-    appId: guidOf(appId),
-    tableId: guidOf(tableId),
-    entity: String(entity).toLowerCase(),
-    location,
-    scope: 'table',
-    rowId: guidOf(rowId),
-    ifMatch,
-    desired: { ...desired },
-  });
-  return `${ROW_TOKEN_PREFIX}${String(entity).toLowerCase()}/${BAR_BY_LOCATION[location]}/${guidOf(rowId)}/${hash}`;
-}
-
-/**
- * The approval to publish a table's saved customizations — ALL of them, not one row:
- *   publish:command-state-table:<entity>/<sha256 of { contract: "command-table-publish-v1", origin, appId, tableId, entity }>
- * `url` is the url port the origin is read with (canonicalOrigin).
- */
-function commandTablePublishApprovalKey({ origin, appId, tableId, entity }, url) {
-  const hash = digest({
-    contract: 'command-table-publish-v1', origin: canonicalOrigin(origin, url), appId: guidOf(appId), tableId: guidOf(tableId), entity: String(entity).toLowerCase(),
-  });
-  return `${TABLE_TOKEN_PREFIX}${String(entity).toLowerCase()}/${hash}`;
-}
-
-const ROW_TOKEN = /^overwrite:command-state:([a-z][a-z0-9_]*)\/(MainTab|HomeTab|ContextualTab)\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/([0-9a-f]{64})$/;
-const TABLE_TOKEN = /^publish:command-state-table:([a-z][a-z0-9_]*)\/([0-9a-f]{64})$/;
-
-/** True for a `--authorize` value this feature claims: the two families above, spelled any way, so a malformed one is refused rather than read as a view's. */
-const isCommandStateToken = (token) => typeof token === 'string'
-  && (token.toLowerCase().startsWith(ROW_TOKEN_PREFIX) || token.toLowerCase().startsWith(TABLE_TOKEN_PREFIX));
-
-/**
- * Claims this feature's `--authorize` values out of `raw` and checks each one's grammar against the spec's declarations. Exact tokens only:
- * no wildcard, no blanket approval, no token that names no declared row or table.
- * @returns {{ rows: Set<string>, tables: Set<string>, rest: string[], problems: string[] }}
- */
-function commandStateAuthorizationKeys(raw, spec) {
-  const rows = new Set();
-  const tables = new Set();
-  const rest = [];
-  const problems = [];
-  const states = (validateCommandStates(spec).errors.length ? [] : normalizeCommandStates(spec));
-  const declaredRows = new Set(states.map((s) => `${s.entity}/${s.bar}/${s.rowId}`));
-  const declaredTables = new Set(states.map((s) => s.entity));
-  for (const token of raw) {
-    if (!isCommandStateToken(token)) { rest.push(token); continue; }
-    const row = ROW_TOKEN.exec(token);
-    const table = row ? null : TABLE_TOKEN.exec(token);
-    if (row) {
-      if (!declaredRows.has(`${row[1]}/${row[2]}/${row[3]}`)) problems.push(`'${token}' names a command row that no commandStates entry declares`);
-      else rows.add(token);
-    } else if (table) {
-      if (!declaredTables.has(table[1])) problems.push(`'${token}' names a table that no commandStates entry declares`);
-      else tables.add(token);
-    } else {
-      problems.push(`'${token}' is not overwrite:command-state:<table>/<bar>/<row id>/<64 hex> or publish:command-state-table:<table>/<64 hex>, exactly as the build prints it`);
-    }
-  }
-  return { rows, tables, rest, problems };
-}
-
 module.exports = {
   LOCATION_BY_BAR,
   canonicalRowId,
@@ -458,9 +366,4 @@ module.exports = {
   SERVICE_FIELDS,
   withCheckedDisplay,
   checkedDisplay,
-  canonicalOrigin,
-  commandStateApprovalKey,
-  commandTablePublishApprovalKey,
-  commandStateAuthorizationKeys,
-  isCommandStateToken,
 };
