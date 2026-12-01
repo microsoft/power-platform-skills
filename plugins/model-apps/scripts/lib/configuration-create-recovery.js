@@ -1,7 +1,7 @@
 'use strict';
-// The Node binding of configuration-create-recovery: its logic is lib/configuration/configuration-create-recovery.js, which takes its
-// I/O as ports; this file hands it the receipt (lib/configuration-create-state.js, the Node binding every caller shares), the Node
-// `files` and `receipts` keys, so every caller keeps the API it had. What the module does, and why, is said there.
+// The Node binding of configuration-create-recovery: its logic is engine/features/configuration/configuration-create-recovery.js,
+// which takes its I/O as ports; this file hands it the receipt (lib/configuration-create-state.js, the Node binding every caller
+// shares), the Node `files` and `receipts` keys, so every caller keeps the API it had. What the module does, and why, is said there.
 const { filesPort } = require('../host/node/ports/files.js');
 const { receiptsPort } = require('../host/node/ports/receipts.js');
 const { createConfigurationCreateRecovery } = require('../../engine/features/configuration/configuration-create-recovery.js');
