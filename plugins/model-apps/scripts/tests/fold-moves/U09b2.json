@@ -1,0 +1,42 @@
+{
+  "moves": [
+    [
+      "scripts/lib/teardown-apply.js",
+      "engine/teardown/apply.js"
+    ],
+    [
+      "scripts/lib/data-fix-core.js",
+      "engine/data/fix-runner.js"
+    ],
+    [
+      "scripts/lib/translation-labels-core.js",
+      "engine/verify/translation-labels.js"
+    ],
+    [
+      "scripts/lib/push-preview-core.js",
+      "engine/build/push-preview.js"
+    ]
+  ],
+  "splits": {
+    "scripts/lib/sdk-teardown.js": [
+      "scripts/lib/sdk-teardown.js",
+      "scripts/lib/teardown-apply.js"
+    ],
+    "scripts/lib/data-fix-runner.js": [
+      "scripts/lib/data-fix-runner.js",
+      "scripts/lib/data-fix-core.js",
+      "scripts/host/node/ports/operations.js"
+    ],
+    "scripts/lib/translation-labels.js": [
+      "scripts/lib/translation-labels.js",
+      "scripts/lib/translation-labels-core.js"
+    ],
+    "scripts/lib/push-preview.js": [
+      "scripts/lib/push-preview.js",
+      "scripts/lib/push-preview-core.js"
+    ],
+    "scripts/host/node/ports.js": [
+      "scripts/host/node/ports/utf8.js"
+    ]
+  }
+}

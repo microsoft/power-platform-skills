@@ -32,6 +32,34 @@ const { createSafeProjector } = require('../../engine/safe-envelope.js');
 
 const MARK = 'zqdiag';
 const mark = (where) => `${MARK}-${where}`;
+
+const READ = require('./helpers/read-op-ports.js');
+// A read operation's run over its marked ports; `planted` holds once a run has read an environment port (so a marker was answered).
+function readCase(op, label, sources, make) {
+  let read = false;
+  const { input } = make(mark);
+  const ports = () => {
+    const { input: _, ...made } = make(mark);
+    const environment = Object.fromEntries(Object.entries(made.environment).map(([name, fn]) => [name, (...args) => { read = true; return fn(...args); }]));
+    return { ...made, environment };
+  };
+  return { op, label, sources, request: { op, input }, ports, planted: () => read };
+}
+// A fixture of the operation's answer shape, projected by the engine's own safe projector, for what a run cannot carry a marker in.
+function projectedCase(op, sources, raw) {
+  return {
+    op,
+    label: "an answer of the operation's shape, the computed values planted",
+    sources,
+    run: async (diagnostics) => {
+      if (diagnostics === 'full') return { ok: true, op, result: raw };
+      const projector = createSafeProjector({ profile: 'local', capabilities: [...CAPABILITIES], services, operations: OPERATIONS });
+      return { ok: true, op, result: projector.result(op, raw) };
+    },
+    planted: () => true,
+  };
+}
+
 const ENV = 'https://contoso.crm.dynamics.com';
 // The services the Node host gives the engine, so the authoring operations judge a spec as the command line's validator does.
 const services = { url: createNodeUrl(), facts: { pluginVersion: pluginVersion() } };
@@ -301,6 +329,32 @@ function cases() {
       },
       planted: () => true,
     },
+    // The read operations, through the engine's own features over in-memory ports in the shapes the command line's bindings answer
+    // (helpers/read-op-ports.js), every text the environment or the maker's files say marked.
+    readCase('ai.preflight', 'a gate off, its environment value indeterminate', ['features[].setting', 'features[].effectiveValue', 'adminActions'], READ.aiPreflight),
+    readCase('ai.preflight', 'an app that could not be read', ['appError'], (say) => READ.aiPreflight(say, { appUnreadable: true })),
+    readCase('page.sharedCheck', 'shared with an app the user has not confirmed', ['apps', 'unconfirmed', 'message'], READ.pageShared),
+    readCase('page.baseCheck', 'the deployed page differs', ['deployedText', 'deployedCopyPath'], READ.pageBase),
+    readCase('page.baseCheck', 'the deployed page could not be read', ['downloadError'], (say) => READ.pageBase(say, { pageUnreadable: true })),
+    readCase('table.lookupMetadata', 'one table, one lookup', ['tables'], READ.lookupMetadata),
+    readCase('app.commandStates', 'one button, its label', ['commands'], READ.commandStates),
+    readCase('connector.describe', 'operations', ['operations'], (say) => READ.connector(say, 'operations')),
+    readCase('connector.describe', 'one operation, after a fallback', ['operation', 'parameters', 'response', 'fallback'], (say) => READ.connector(say, 'operation')),
+    readCase('connector.describe', 'a table', ['table', 'columns'], (say) => READ.connector(say, 'table')),
+    readCase('connection.list', 'a connection after a fallback, and its reference', ['connections', 'connectionReferences', 'connectionsFallback'], READ.connections),
+    // What a run cannot carry a marker in — a value the feature computes (a setting's scope, a SHA-256) or a GUID the environment
+    // answers and the reader requires — is planted in a fixture of the answer's shape and projected by the engine's own safe projector.
+    projectedCase('ai.preflight', ['features[].effectiveScope'], {
+      features: [{ feature: 'formFill', enabled: false, setting: 'FormFillBarUXEnabled', effectiveValue: '0', effectiveScope: mark('scope'), effectiveIndeterminate: false }],
+      adminActions: [],
+    }),
+    projectedCase('page.baseCheck', ['deployedSha256', 'localSha256'], {
+      comparison: { marker: 'absent', deployed: 'unknown', local: 'no-base' }, deployedSha256: mark('deployed'), localSha256: mark('local'), contentSame: false,
+    }),
+    projectedCase('app.commandStates', ['app.uniqueName', 'app.appId', 'tables'], {
+      app: { uniqueName: mark('app'), appId: mark('app id') }, optimisticConcurrency: true,
+      tables: [{ entity: 'contoso_note', metadataId: mark('table id'), inApp: true }], count: 0, candidates: 0, commands: [],
+    }),
   ];
   return { list, captured };
 }

@@ -10,8 +10,8 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 | Layer | Where | Modules | Lines |
 |---|---|---:|---:|
 | Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 49 | ~15,600 |
-| Library | `scripts/lib/**` | 220 | ~70,400 |
-| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 434 | ~92,900 |
+| Library | `scripts/lib/**` | 220 | ~67,400 |
+| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 438 | ~96,100 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
 | Vendored bundles (not authored here) | `scripts/vendor/` | 4 | n/a |
 
@@ -26,7 +26,7 @@ orchestration still lives in entry scripts rather than in the library.
 | Intent compile and pure layout rules | 5 | ~410 |
 | Build orchestration and data model | 11 | ~4,000 |
 | Declared and managed reconcile, stable creates | 40 | ~26,200 |
-| Verify, download, teardown and read-only operations | 6 | ~7,600 |
+| Verify, download, teardown and read-only operations | 6 | ~4,600 |
 | Transport: HTTP, retry, throttling, auth, compiler | 12 | ~1,500 |
 | Local state: workspace records, leases, file safety | 24 | ~4,800 |
 | Generative page backend and page analysis | 7 | ~2,400 |
@@ -44,10 +44,11 @@ classified.
 |---|---:|---:|---:|
 | `(root files: the facade)` | top | 13 | ~2,500 |
 | `engine/operations/` | 7 | 20 | ~2,100 |
-| `engine/build/` | 6 | 13 | ~2,200 |
+| `engine/build/` | 6 | 14 | ~2,600 |
+| `engine/data/` | 6 | 1 | ~630 |
 | `engine/read/` | 6 | 20 | ~4,900 |
-| `engine/teardown/` | 6 | 10 | ~1,800 |
-| `engine/verify/` | 6 | 1 | ~300 |
+| `engine/teardown/` | 6 | 11 | ~3,400 |
+| `engine/verify/` | 6 | 2 | ~750 |
 | `engine/features/ai/` | 5 | 1 | ~80 |
 | `engine/features/app/` | 5 | 23 | ~5,000 |
 | `engine/features/charts/` | 5 | 2 | ~380 |
@@ -89,12 +90,12 @@ can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeS
 - Modules that require the SDK directly: 2
   - `scripts/host/node-command-run.js`
   - `scripts/lib/sdk-bundle.js`
-- Modules whose require closure reaches the SDK: 68 of 774
+- Modules whose require closure reaches the SDK: 68 of 780
 
 ## Coupling at a glance
 
 - Require cycles: 4 strongly connected group(s), 17 modules, 22 requires inside them.
-- Modules whose require closure reaches no hard I/O built-in: 513 of 774.
+- Modules whose require closure reaches no hard I/O built-in: 518 of 780.
 
 [guardrails.md](guardrails.md) explains how these numbers are measured and kept from growing.
 

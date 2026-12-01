@@ -81,6 +81,14 @@ test('required-ports: takePorts keeps what one read answered and refuses as requ
   assert.strictEqual(reads, 1);
   assert.strictEqual(kept.hash, undefined, 'an optional port that is not whole is left out');
   assert.ok(Object.isFrozen(kept) && Object.isFrozen(kept.files));
+  let hashReads = 0;
+  const hash = { tag: 'h', sha256Hex() { return this.tag; } };
+  const withHash = takePorts('factory', { files, get hash() { hashReads += 1; return hashReads === 1 ? hash : undefined; } }, { files: ['unlink'] }, { hash: ['sha256Hex'] });
+  hash.sha256Hex = () => 'replaced';
+  assert.strictEqual(withHash.hash.sha256Hex(), 'h', 'a whole optional port is kept as one read answered it, bound to its port');
+  assert.strictEqual(hashReads, 1);
+  assert.ok(Object.isFrozen(withHash.hash));
+  assert.strictEqual(takePorts('factory', { files }, { files: ['unlink'] }, { hash: ['sha256Hex'] }).hash, undefined, 'an absent optional port is not refused');
   const spec = { files: ['unlink', 'join'], url: null };
   const refusal = (fn) => { try { fn(); } catch (e) { return [e.message, e.code, e.ports]; } return null; };
   assert.deepStrictEqual(refusal(() => takePorts('factory', { files }, spec)), refusal(() => requirePorts('factory', { files }, spec)));

@@ -16,7 +16,7 @@
 //                        of a PATCH that may have committed is refused 412 against the version the first one made, which reads
 //                        exactly like another maker's edit.
 //   translation-export   the bound ExportTranslation action and nothing else: a POST of `{ SolutionName }` to
-//                        `/solutions/Microsoft.Dynamics.CRM.ExportTranslation` (scripts/lib/translation-labels.js), sent once
+//                        `/solutions/Microsoft.Dynamics.CRM.ExportTranslation` (engine/verify/translation-labels.js), sent once
 //                        (a retried export re-runs the job).
 //   compat               the SDK's connection and connector reads on the Power Apps service: its OWN credential (never the
 //                        Dataverse token), GET only, on the hosts the SDK's classic route can name — the two Business
