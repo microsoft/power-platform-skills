@@ -18,15 +18,20 @@ test('the one-route list matches the code and the recordings: nothing new, and n
   if (!fold.relaxed()) assert.deepEqual(stale, [], `got better; take these out of scripts/tests/architecture-baselines/one-route.json by hand:\n${stale.join('\n')}`);
 });
 
-test('while relaxed, a site a split carries into a new file passes; a new site, or one that grew, still fails', () => {
+test('while relaxed, a site a split carries into a product it recorded passes; a new site, one that grew, or one in a file the split did not record still fails', () => {
+  // The unit's record: { "splits": { "scripts/lib/a.js": ["scripts/lib/state/a.js"] } }, read by fold.readSplits() as below.
+  const splits = new Map([['scripts/lib/a.js', 'scripts/lib/a.js'], ['scripts/lib/state/a.js', 'scripts/lib/a.js']]);
   const baseline = { groups: { construction: { 'scripts/lib/a.js createMakerSdk': 2 } }, transportOnly: {} };
   const split = { groups: { construction: { 'scripts/lib/state/a.js createMakerSdk': 2 } }, transportOnly: {} };
   const grew = { groups: { construction: { 'scripts/lib/state/a.js createMakerSdk': 3 } }, transportOnly: {} };
   const other = { groups: { construction: { 'scripts/lib/a.js createMakerSdk': 2, 'scripts/lib/b.js createMakerSdk': 1 } }, transportOnly: {} };
-  assert.deepEqual(compareOneRoute(split, baseline, undefined, { relaxed: true }).worse, []);
+  assert.deepEqual(compareOneRoute(split, baseline, undefined, { relaxed: true, splits }).worse, []);
   assert.deepEqual(compareOneRoute(split, baseline, undefined, { relaxed: false }).worse, ['construction › scripts/lib/state/a.js createMakerSdk: 2 (new)']);
-  assert.deepEqual(compareOneRoute(grew, baseline, undefined, { relaxed: true }).worse, ['construction › scripts/lib/state/a.js createMakerSdk: 3 (new)']);
-  assert.deepEqual(compareOneRoute(other, baseline, undefined, { relaxed: true }).worse, ['construction › scripts/lib/b.js createMakerSdk: 1 (new)']);
+  assert.deepEqual(compareOneRoute(grew, baseline, undefined, { relaxed: true, splits }).worse, ['construction › scripts/lib/state/a.js createMakerSdk: 3 (new)']);
+  assert.deepEqual(compareOneRoute(other, baseline, undefined, { relaxed: true, splits }).worse, ['construction › scripts/lib/b.js createMakerSdk: 1 (new)']);
+  // A drop in the split's source never pays for a site in a file the split did not record.
+  const stranger = { groups: { construction: { 'scripts/lib/b.js createMakerSdk': 2 } }, transportOnly: {} };
+  assert.deepEqual(compareOneRoute(stranger, baseline, undefined, { relaxed: true, splits }).worse, ['construction › scripts/lib/b.js createMakerSdk: 2 (new)']);
 });
 
 test('the read / write table lists every transport-only entry script once, a writer with the line that writes', () => {

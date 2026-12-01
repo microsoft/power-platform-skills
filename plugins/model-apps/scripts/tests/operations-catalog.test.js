@@ -16,12 +16,18 @@ test('the generated operation files are what the catalogue gives', { skip: fold.
   assert.deepEqual(catalog.stale(), [], 'run `node scripts/tests/helpers/operations-catalog.js --write` from plugins/model-apps');
 });
 
-test('the catalogue is the registry, the policy lists and the variants the engine loads', () => {
+// Generated from the catalogue too, so it is compared only when the generated files are: a unit that adds a catalogue file does
+// not run --write, and the integrator does. That the catalogue loads (its shapes and its hosting cells) is checked always, below.
+test('the catalogue is the registry, the policy lists and the variants the engine loads', { skip: fold.driftSkip() }, () => {
   const entries = catalog.readCatalog();
   assert.deepEqual(entries.map((e) => e.id), [...REQUEST_OPERATIONS]);
   assert.deepEqual(entries.filter((e) => e.policyOnly).map((e) => e.id), [...POLICY_ONLY_OPERATIONS]);
   assert.deepEqual(entries.filter((e) => e.module).map((e) => e.id), OPERATIONS.map((op) => op.id));
   assert.deepEqual(entries.flatMap((e) => e.variants).sort(), [...OPERATION_VARIANTS].sort());
+});
+
+test('the catalogue loads: every file is well formed and no hosting cell is on unless HOSTING_NOT_OFF says so', () => {
+  assert.ok(catalog.readCatalog().length > 0);
 });
 
 // A plugin-shaped folder with two operations: one registered, one policy only.
@@ -60,4 +66,17 @@ test('a declaration whose module and policyOnly disagree, or that lacks a profil
   fs.writeFileSync(file, JSON.stringify({ ...entry, hosting: {} }));
   assert.throws(() => catalog.write(root), /hosting\.b\.only has no cell/);
   assert.equal(fs.existsSync(path.join(root, 'engine/operations/index.js')), false);
+});
+
+test('a catalogue file cannot turn an operation on for hosting, nor write a path or a quote into the generated files', () => {
+  const root = plant();
+  const file = path.join(root, 'engine/operations/catalog/b.only.json');
+  const entry = JSON.parse(fs.readFileSync(file, 'utf8'));
+  fs.writeFileSync(file, JSON.stringify({ ...entry, hosting: { 'b.only': 'on' } }));
+  assert.throws(() => catalog.readCatalog(root), /hosting\.b\.only is 'on'; only HOSTING_NOT_OFF/);
+  fs.writeFileSync(file, JSON.stringify({ ...entry, module: '../../hooks/x.js', policyOnly: false }));
+  assert.throws(() => catalog.readCatalog(root), /must be a file name directly in engine\/operations/);
+  fs.writeFileSync(path.join(root, "engine/operations/catalog/b'x.json"), JSON.stringify({ ...entry, id: "b'x", local: { "b'x": 'on' }, hosting: { "b'x": 'off' } }));
+  fs.writeFileSync(file, JSON.stringify(entry));
+  assert.throws(() => catalog.readCatalog(root), /is not an operation id/);
 });

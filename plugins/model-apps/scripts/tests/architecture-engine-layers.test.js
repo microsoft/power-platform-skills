@@ -224,7 +224,8 @@ test('a require of scripts/host/node/ from engine/ (tests included), scripts/lib
 });
 
 // During the fold a split library module stays at its path as a binding of its logic to the Node ports, so its callers keep
-// their API; the binding's one way to Node is the shared factory. Only that file, only from scripts/lib/, only while folding.
+// their API; the binding's one way to Node is the shared factory. Only that file, only from scripts/lib/, only while folding, and
+// only for a module a unit recorded as a split (its fold-moves record): an unsplit library file gets no such way to Node.
 test('while the fold is in progress a scripts/lib binding may require scripts/host/node/ports.js and nothing else', () => {
   const root = tree({
     'scripts/host/node/ports.js': "require('./clock');",
@@ -234,12 +235,15 @@ test('while the fold is in progress a scripts/lib binding may require scripts/ho
     'scripts/lib/caller.js': "require('./binding.js');",
     'hooks/h.js': "require('../scripts/host/node/ports.js');",
     'engine/state/s.js': "require('../../scripts/host/node/ports.js');",
-    // A test helper of the ring that loads a binding: the route stops at the binding's sanctioned step.
+    // A test helper of the ring that loads a binding: the binding's own step is allowed, but a route through it is not, so an
+    // engine test (outside the ring) cannot reach Node through a helper and a binding.
     'scripts/tests/helpers/h.js': "require('../../lib/binding.js');",
     'engine/tests/t.test.js': "require('../../scripts/tests/helpers/h.js');",
   });
-  const found = (folding) => checkHostNodeImports(root, { folding }).map((v) => `${v.file}:${v.line}`);
-  assert.deepEqual(found(true), ['engine/state/s.js:1', 'hooks/h.js:1', 'scripts/lib/other.js:1']);
+  const splits = new Map([['scripts/lib/binding.js', 'scripts/lib/binding.js']]);
+  const found = (folding, given = splits) => checkHostNodeImports(root, { folding, splits: given }).map((v) => `${v.file}:${v.line}`);
+  assert.deepEqual(found(true), ['engine/state/s.js:1', 'engine/tests/t.test.js:1', 'hooks/h.js:1', 'scripts/lib/other.js:1']);
+  assert.ok(found(true, new Map()).includes('scripts/lib/binding.js:1'), 'not recorded as a split: reported while folding too');
   assert.deepEqual(found(false), ['engine/state/s.js:1', 'engine/tests/t.test.js:1', 'hooks/h.js:1', 'scripts/lib/binding.js:1', 'scripts/lib/other.js:1']);
 });
 

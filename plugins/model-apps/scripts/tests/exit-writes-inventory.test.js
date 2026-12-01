@@ -10,7 +10,8 @@
 // matters. What a process does is shown by printers-whole-before-exit.test.js and result-whole-before-exit.test.js: the order in which a printer
 // makes its streams blocking and writes to them, recorded by the process itself, and the text a reader receives.
 //
-// Read: every .js/.cjs/.mjs file under scripts/ and hooks/ — the scripts the skills run and their libraries, the hooks the host runs, and the
+// Read: every .js/.cjs/.mjs file under scripts/, engine/ and hooks/ — the scripts the skills run and their libraries (engine/ too: a module the
+// fold moves there keeps its row here, so its exit is still counted), the hooks the host runs, and the
 // maintainers' tools in scripts/_vendor-build/ — but not tests/, the generated vendor/ bundle or node_modules/. Comments and the contents of strings,
 // templates and regular expressions are blanked first by the plugin's own lexer (engine/features/pages/source-literals.js), so an exit named in a comment is not one.
 // A call protects only as a statement of its own (`makeWritesBlocking(…);` or `x.makeWritesBlocking(…);`) — not as the body of an unbraced `if`,
@@ -29,7 +30,7 @@ const path = require('node:path');
 const { blankLiterals } = require('../../engine/features/pages/source-literals.js');
 
 const PLUGIN_ROOT = path.resolve(__dirname, '..', '..');
-const ROOTS = ['scripts', 'hooks', 'scripts/_vendor-build'].map((dir) => path.join(PLUGIN_ROOT, ...dir.split('/')));
+const ROOTS = ['scripts', 'hooks', 'scripts/_vendor-build', 'engine'].map((dir) => path.join(PLUGIN_ROOT, ...dir.split('/')));
 const SKIPPED = new Set(['tests', 'vendor', 'node_modules', '_vendor-build']);
 const EXIT = /\b(?:process|io|proc)\.exit\s*\(|(?<![.\w$])exit\(\s*\d/g;
 const GUARD = /\bmakeWritesBlocking\s*\(/g;
