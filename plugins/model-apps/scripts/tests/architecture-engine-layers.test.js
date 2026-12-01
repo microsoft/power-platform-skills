@@ -316,11 +316,13 @@ test('each key module of the factory exports one function, <key>Port, answering 
   const dir = path.join(__dirname, '..', 'host', 'node', 'ports');
   const keys = fs.readdirSync(dir).filter((f) => f.endsWith('.js')).map((f) => f.slice(0, -3));
   assert.ok(keys.length > 0);
-  const composed = require('../host/node/ports.js').nodePorts();
+  // What a key present only on request needs (ports.js GIVEN); every other key ignores it.
+  const options = { languageReads: { load: () => ({}), request: async () => null } };
+  const composed = require('../host/node/ports.js').nodePorts(options);
   for (const key of keys) {
     const mod = require(path.join(dir, `${key}.js`));
     assert.deepEqual(Object.keys(mod).filter((n) => n.endsWith('Port')), [`${key}Port`], key);
-    const port = mod[`${key}Port`]();
+    const port = mod[`${key}Port`](options);
     assert.ok(port && typeof port === 'object' && Object.isFrozen(port), `${key}Port answers a frozen port object`);
     if (key in composed) assert.deepEqual(Object.keys(port), Object.keys(composed[key]), `${key}: the factory's port has the same members`);
   }

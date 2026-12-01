@@ -23,6 +23,18 @@ test('the factory hands out its keys in one order, a fresh frozen set per call, 
   assert.deepEqual({ ...a }, Object.fromEntries(Object.keys(a).map((k) => [k, a[k]])), 'a spread copies the same ports');
 });
 
+test('the languages key is in a set only when the caller hands in its reads, last, and a read that is not a function is refused by the call', () => {
+  const languageReads = { load: () => ({}), request: async () => null };
+  const set = nodePorts({ languageReads });
+  assert.deepEqual(Object.keys(set), ['clock', 'entropy', 'url', 'hash', 'redact', 'files', 'locks', 'languages']);
+  assert.equal(set.languages, set.languages);
+  assert.deepEqual(Object.keys(set.languages), ['orgLanguageCode', 'provisionedLanguages']);
+  assert.equal('languages' in nodePorts(), false);
+  assert.throws(() => nodePorts({ languageReads: { request: languageReads.request } }), { name: 'TypeError', message: /hand in the loader/ });
+  assert.throws(() => nodePorts({ languageReads: { load: languageReads.load } }), { name: 'TypeError', message: /hand in the request/ });
+  assert.throws(() => nodePorts({ languageReads: null }), TypeError);
+});
+
 test('the clock, the entropy and the scrub are looked up when they are called, not when the ports are made', (t) => {
   const ports = nodePorts();
   t.mock.method(Date, 'now', () => 1234);

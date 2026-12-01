@@ -2,7 +2,7 @@
 'use strict';
 // Plans promoting an app from one environment to another — PLAN ONLY. The target environment's SDK reads both
 // environments (GET only) and says whether the package could be promoted: ready, refused (with every refusal) or unknown.
-// There is no apply here and no fallback to a plain solution import; lib/promotion-plan.js explains why.
+// There is no apply here and no fallback to a plain solution import; engine/read/promotion-plan.js explains why.
 
 const fs = require('node:fs');
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
@@ -11,7 +11,7 @@ const { createAzHttpClient } = require('./lib/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { findingOf, publicError } = require('../engine/support/readonly-operations.js');
-const { planAppPromotion } = require('./lib/promotion-plan.js');
+const { planAppPromotion } = require('../engine/read/promotion-plan.js');
 
 const USAGE = 'Usage: node scripts/plan-app-promotion.js --source-env <envUrl> --target-env <envUrl> --package <solution.zip> --app <appUniqueName>\n'
   + '         [--settings <deployment-settings.json>] [--requirements <requirements.json>] [--mode managed|unmanaged]\n'
@@ -60,7 +60,7 @@ async function planFromFlags(flags, clients = {}) {
   const targetHttpClient = clients.target || createAzHttpClient(targetEnv, nodeTransport(targetEnv));
   return withThrowawaySdk({ env: sourceEnv, httpClient: sourceHttpClient, prefix: 'promotion-source-' }, (makeSource) =>
     withThrowawaySdk({ env: targetEnv, httpClient: targetHttpClient, prefix: 'promotion-target-' }, (makeTarget) =>
-      planAppPromotion({ sourceHttpClient, targetHttpClient, makeSdk: (client, side) => (side === 'source' ? makeSource : makeTarget)({ httpClient: client }), input })));
+      planAppPromotion({ sourceHttpClient, targetHttpClient, makeSdk: (client, side) => (side === 'source' ? makeSource : makeTarget)({ httpClient: client }), input: { ...input, codec: require('./host/node/promotion-codec.js').NODE_CODEC } })));
 }
 
 async function main() {

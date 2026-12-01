@@ -82,7 +82,7 @@ const refused = (label, change, field = 'path') => ({ kind: 'target', expect: 'r
 const underRoot = (label, change, url) => ({ kind: 'target', expect: 'under-root', label, input: { ...BASE, ...change }, url, profiles: both });
 const at = (path) => ({ path });
 
-/** Every target of the review and more, each refused before any request or sent as the one URL the operation checked. */
+/** Every target shape the guards must hold against, each refused before any request or sent as the one URL the operation checked. */
 function targetCases() {
   return [
     refused('a leading space before an absolute URL', at(' https://evil.example/steal')),

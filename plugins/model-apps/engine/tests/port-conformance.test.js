@@ -15,6 +15,12 @@ const { registerStorageConformance } = require('./port-conformance/storage.js');
 const { createMemoryStoragePort } = require('../transport/memory-storage-port.js');
 const { registerClockConformance } = require('./port-conformance/clock.js');
 const { registerEntropyConformance } = require('./port-conformance/entropy.js');
+const { registerLanguagesConformance } = require('./port-conformance/languages.js');
+const { createMemoryLanguages } = require('./helpers/memory-languages.js');
+const { registerSdkErrorsConformance } = require('./port-conformance/sdk-errors.js');
+const { sdkErrorsOf } = require('../support/sdk-errors.js');
+const { registerPromotionCodecConformance } = require('./port-conformance/promotion-codec.js');
+const { createMemoryPromotionCodec } = require('./helpers/memory-promotion-codec.js');
 const { registerCancelConformance } = require('./port-conformance/cancel.js');
 const { registerSourcesConformance, SOURCE_FILES } = require('./port-conformance/sources.js');
 const { registerStagingConformance } = require('./port-conformance/staging.js');
@@ -432,6 +438,26 @@ registerClockConformance('memory host', async () => {
   return { port: host.ports.clock, elapse: (ms) => host.time.advance(ms), pendingTimers: host.time.pending };
 });
 registerEntropyConformance('memory host', async () => ({ port: createMemoryHost().ports.entropy }));
+registerLanguagesConformance('memory languages', async ({ reachable, fault }) => ({
+  port: createMemoryLanguages({ [ORIGIN]: reachable ? { base: 1033, provisioned: [1033, 3082] } : fault ? { fault: new Error('test port unavailable') } : { unreachable: 'HTTP 503' } }).port,
+  envUrl: ORIGIN,
+}));
+test('memory languages: a declared provisioned list the contract does not allow is answered as null (all or nothing)', async () => {
+  for (const provisioned of [[], [1033, 0], [1033, 65536], [1033, '3082'], [1033, 1.5], [null]]) {
+    const { port } = createMemoryLanguages({ [ORIGIN]: { base: 1033, provisioned } });
+    assert.equal(await port.provisionedLanguages(ORIGIN), null, JSON.stringify(provisioned));
+  }
+  assert.deepEqual(await createMemoryLanguages({ [ORIGIN]: { provisioned: [3082] } }).port.provisionedLanguages(ORIGIN), [3082]);
+});
+// engine/support/sdk-errors.js over a core of the test's own, whose class is shaped as the SDK's (code first, then message).
+registerSdkErrorsConformance('engine sdkErrors over a test core', async () => {
+  class SdkError extends Error {
+    constructor(code, message) { super(message); this.code = code; this.name = 'SdkError'; }
+  }
+  return { port: sdkErrorsOf(() => ({ SdkError })) };
+});
+// The engine's pure inflate and hash as the SDK's promotion codec: what a host that is only ECMAScript hands the SDK.
+registerPromotionCodecConformance('memory promotionCodec (the engine\'s pure inflate and hash)', async () => ({ port: createMemoryPromotionCodec() }));
 registerCancelConformance('memory host', async () => {
   const host = createMemoryHost();
   return { signal: host.ports.cancel, cancel: host.cancel };

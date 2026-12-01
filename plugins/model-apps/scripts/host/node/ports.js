@@ -16,7 +16,8 @@
 // read, and requiring this file, or calling nodePorts, loads no adapter. Not every key is composed here: `scratch`
 // (ports/scratch.js) reaches child_process through the folder's access rule, so composing it would make every importer of this file
 // reach it; a host or binding that needs a scratch folder requires its module. Adding a key: write ports/<key>.js exporting
-// `<key>Port(options)`, and add one line to KEYS if this file may reach what it reaches.
+// `<key>Port(options)`, and add one line to KEYS if this file may reach what it reaches (to GIVEN instead, when the key is present
+// only if the caller hands in what it needs).
 const KEYS = Object.freeze({
   clock: () => require('./ports/clock.js').clockPort(),
   entropy: () => require('./ports/entropy.js').entropyPort(),
@@ -27,16 +28,24 @@ const KEYS = Object.freeze({
   locks: (options) => require('./ports/locks.js').locksPort(options),
 });
 
+// Keys present only when the caller hands in what they need, made in the nodePorts call itself (after the keys above, in this order),
+// so an option that is not usable is refused by that call:
+//   - `languages`, when the caller hands in `languageReads: { load, request }` (ports/languages.js).
+// Each answers undefined when its option is absent, and the set then has no such key.
+const GIVEN = Object.freeze({
+  languages: (options) => (options.languageReads === undefined ? undefined : require('./ports/languages.js').languagesPort(options)),
+});
+
 /**
- * @param {{ fs?: object | null, leaseHelpersNow?: boolean }} [options] `fs`: a caller's own fs-shaped object for the `files` port
+ * @param {{ fs?: object | null, leaseHelpersNow?: boolean, languageReads?: { load: Function, request: Function } }} [options] `fs`: a caller's own fs-shaped object for the `files` port
  *   (tests); taken whenever it is given, `null` included (state-files.js). `leaseHelpersNow`: the `locks` port takes the lease helpers
  *   in this call rather than at their first use — for a module that took them when it loaded, so the release in a lease's `finally`
- *   runs the helper taken then even if the store module's export is replaced afterwards (state-locks.js)
+ *   runs the helper taken then even if the store module's export is replaced afterwards (state-locks.js). `languageReads`: see GIVEN
  */
-function nodePorts({ fs, leaseHelpersNow = false } = {}) {
+function nodePorts({ fs, leaseHelpersNow = false, languageReads } = {}) {
   // Taken in this call whether or not `locks` is ever read, as before: that is what the option asks for.
   const leaseHelpers = fs === undefined && leaseHelpersNow ? require('./ports/locks.js').leaseHelpersNow() : undefined;
-  const options = Object.freeze({ fs, leaseHelpers });
+  const options = Object.freeze({ fs, leaseHelpers, languageReads });
   const made = new Map();
   const ports = {};
   for (const [key, make] of Object.entries(KEYS)) {
@@ -47,6 +56,10 @@ function nodePorts({ fs, leaseHelpersNow = false } = {}) {
         return made.get(key);
       },
     });
+  }
+  for (const [key, make] of Object.entries(GIVEN)) {
+    const port = make(options);
+    if (port !== undefined) Object.defineProperty(ports, key, { enumerable: true, value: port });
   }
   return Object.freeze(ports);
 }
