@@ -13,6 +13,10 @@
     "scripts/lib/page-structure.js": [
       "engine/features/pages/page-structure.js",
       "scripts/lib/page-structure.js"
+    ],
+    "scripts/lib/genpage-compiler-identity.js": [
+      "engine/features/pages/compiler-identity.js",
+      "scripts/lib/genpage-compiler-identity.js"
     ]
   }
 }
