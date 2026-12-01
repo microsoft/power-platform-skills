@@ -20,6 +20,12 @@ const path = require('node:path');
 
 const PLUGIN = path.join(__dirname, '..', '..');
 const REGISTER = require('../contract/create-kinds.json');
+// While the fold is relaxed (scripts/tests/helpers/fold-switch.js), a call in a part of a module cut into a folder of its own
+// (FOLD_SPLITS: lib/sdk-build.js into lib/build-writer/) is counted under the file it was cut from, whose sites the register still
+// names: the parts together must hold exactly the calls the file held, and the register is renamed to the parts at integration
+// (MODEL_APPS_FOLD_STRICT=1 counts each part as its own file).
+const fold = require('../../scripts/tests/helpers/fold-switch.js');
+const fileKey = (rel) => (fold.relaxed() && fold.foldSplitOrigin(rel)) || rel;
 // seeder is the sample-data step's view of the SDK that counts the writes it sends (entity-provision.js): its creates are the SDK's.
 const CALL = /\b(?:sdk|provision|dry|seeder)\.(\w+)\(/g;
 const NAMED_CREATE = /^(?:create[A-Z]\w*|importSolution)$/;
@@ -43,7 +49,7 @@ function scan(roots = [path.join(PLUGIN, 'scripts'), path.join(PLUGIN, 'engine')
   const counts = new Map();
   const methods = new Set();
   for (const file of files) {
-    const rel = path.relative(PLUGIN, file).split(path.sep).join('/');
+    const rel = fileKey(path.relative(PLUGIN, file).split(path.sep).join('/'));
     for (const m of fs.readFileSync(file, 'utf8').matchAll(CALL)) {
       methods.add(m[1]);
       if (!isCreating(m[1])) continue;

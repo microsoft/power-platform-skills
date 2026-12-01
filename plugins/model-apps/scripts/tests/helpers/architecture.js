@@ -1598,6 +1598,9 @@ const RATCHETS = {
   },
   'ambient-use': {
     tolerance: 0,
+    // Every value is 1 (the file has the fact), so a fact a file cut into parts (fold-switch.js FOLD_SPLITS) had is carried into
+    // each part that still has it: see splitCarried.
+    presence: true,
     newKey: (group) => `a library module that uses ${group === 'process' ? '`process.*`' : `node:${group}`} directly`,
     what: { async_hooks: 'uses node:async_hooks', process: 'reads `process.*`', fs: 'requires node:fs directly' },
     fix: {
@@ -1645,6 +1648,8 @@ const RATCHETS = {
   },
   'leaf-aliases': {
     tolerance: 0,
+    // Every value is 1 (present), so a use the file cut into parts had is carried into each part that still makes it: see splitCarried.
+    presence: true,
     // Every new entry is worse: an alias or wrapper is recorded by the move that leaves it, and a new use of an old
     // path is a caller that should require the engine module instead.
     newKey: (group) => ({
@@ -1750,7 +1755,23 @@ function readBaseline(name, baselineDir = BASELINE_DIR) {
  * @returns {{ worse: string[], stale: string[] }} worse: the code got worse; stale: the code got better and
  * the baseline must be lowered.
  */
-function compare(name, measured, baseline) {
+// While the fold is relaxed (fold-switch.js), a module cut into parts in a folder of its own (FOLD_SPLITS: lib/sdk-build.js into
+// lib/build-writer/) is no move: its old file stays as the facade, so no recorded move renames its keys, and each fact it had now
+// shows under the part that holds the code, e.g.
+//   leaf-aliases  uses › scripts/lib/app-components.js <- scripts/lib/build-writer/app-header.js :: appComponentsFor
+//   was           uses › scripts/lib/app-components.js <- scripts/lib/sdk-build.js :: appComponentsFor
+// Only for a presence ratchet (every value 1, `presence`): such a new key is carried when the same key naming the file the part was
+// cut from is in the baseline. A count ratchet (size-budget, …) gets no such pass, because a count can grow when it is spread over
+// parts. The integrator's strict run (MODEL_APPS_FOLD_STRICT=1) compares exactly and records the parts' keys.
+const PLUGIN_PATH = /scripts\/[\w./-]+\.js/g;
+function splitCarried(spec, base, key, value, relaxed) {
+  if (!relaxed || !spec.presence) return false;
+  let cut = false;
+  const was = key.replace(PLUGIN_PATH, (rel) => { const origin = fold.foldSplitOrigin(rel); if (origin) cut = true; return origin || rel; });
+  return cut && was in base && value <= base[was];
+}
+
+function compare(name, measured, baseline, { relaxed = false } = {}) {
   const spec = RATCHETS[name];
   const worse = [];
   const stale = [];
@@ -1759,6 +1780,10 @@ function compare(name, measured, baseline) {
     const what = spec.what[group] || group;
     const fix = spec.fix[group] || '';
     for (const [key, value] of Object.entries(values)) {
+      if (!(key in base) && splitCarried(spec, base, key, value, relaxed)) {
+        stale.push(`${group} › ${key}: ${value} (carried by a split)`);
+        continue;
+      }
       if (!(key in base)) {
         const reason = spec.newKey(group, value);
         const detail = reason && spec.explain ? spec.explain(group, key, measured) : '';
@@ -1786,7 +1811,7 @@ function compare(name, measured, baseline) {
 /** One message for a test failure, or null when the measurement matches the baseline. */
 function ratchetFailure(name, { root = PLUGIN_ROOT, baselineDir = BASELINE_DIR, relaxed = false } = {}) {
   const baseline = readBaseline(name, baselineDir);
-  const { worse, stale: better } = compare(name, measures[name](root, { baseline }), baseline);
+  const { worse, stale: better } = compare(name, measures[name](root, { baseline }), baseline, { relaxed });
   // `relaxed` (the fold switch, helpers/fold-switch.js): an improvement passes unrecorded, the integrator lowers once per merge.
   // Worse always fails.
   const stale = relaxed ? [] : better;

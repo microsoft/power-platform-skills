@@ -28,6 +28,11 @@
 //     scripts/lib/sdk-build.js into scripts/lib/build-writer/), is no move either: the old file still runs. An operation that ran the
 //     old file now runs its parts, and takes data from them that was the old file's own; op-closure-baseline.js comparison passes a part
 //     as carried by the split when the operation's recorded closure holds the file it was cut from. relaxed() only, like one-route.
+//     Likewise, relaxed() only: a presence ratchet (architecture.js `presence`: ambient-use, leaf-aliases) carries a part's new key
+//     when the same key naming the cut file is in its baseline (architecture.js splitCarried); the create-kinds register
+//     (engine/tests/create-kinds-register.test.js) counts the parts' calls under the cut file, so their sum must equal its sites;
+//     a route oracle reach marker that names a part matches a recorded frame of the cut file with the same function
+//     (helpers/build-reach.js sameFrame).
 //
 // A unit therefore never edits a baseline or a generated file. The integrator merges, runs `node scripts/tests/helpers/move-module.js
 // --integrate` (regenerates, folds the moves into the baselines, runs the three --lower commands) and then the whole suite with
