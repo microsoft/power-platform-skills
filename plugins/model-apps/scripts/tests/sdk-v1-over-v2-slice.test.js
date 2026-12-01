@@ -205,7 +205,9 @@ test('v2 refuses a label with no language before sending anything; the compat en
   const org = createLifecycleOrg();
   const httpClient = createAzHttpClient(org.origin, { getToken: async () => 'token', request: org.request, sleep: async () => {} });
   const schema = V2.createSchemaApi(V2.createDataverseConnection({ instanceUrl: org.origin, httpClient }));
-  assert.throws(() => schema.createColumn('account', { schemaName: 'new_X', displayName: 'X', type: 'string' }), /needs a languageCode/);
+  // v2 refuses it as a rejected promise (since SDK commit 4e3a1001250e a schema write decides its outcome asynchronously, a
+  // refusal before any send included), never a synchronous throw — and sends nothing (asserted below for the compat entry).
+  await assert.rejects(schema.createColumn('account', { schemaName: 'new_X', displayName: 'X', type: 'string' }), /needs a languageCode/);
   // No hard-coded 1033: an SDK made with no language passes the call on as it is, and v2 refuses it — as a REJECTION, because
   // every v1 facade method was async and a caller may chain `.catch` on it.
   const dir = makeTempDir('sdkv2-language-');
@@ -470,7 +472,10 @@ test('a lookup that failed, was lost or answered no usable name is not remembere
   }
 });
 
-test('a lookup still in flight is not shared: two callers that ask together each send it (each scope reads for itself)', { skip }, async () => {
+test('a lookup still in flight is shared on one connection: two callers that ask together send it once (the SDK\'s per-connection cache)', { skip }, async () => {
+  // The compat memo below keeps only a settled answer, but since SDK commit 4e3a1001250e the SDK beneath it keeps each table's
+  // collection name per connection and shares a lookup in flight, so two callers of one SDK send one. A scoped view is its own
+  // connection and reads for itself (gate-pairs.test.js, "two live scopes reading one table's metadata").
   const dir = makeTempDir('sdkv2-set-names-inflight-');
   try {
     const held = [];
@@ -478,16 +483,16 @@ test('a lookup still in flight is not shared: two callers that ask together each
     const sdk = compatSdk(org, path.join(dir, 'ws'));
     const read = () => sdk.queryRecords('appmodule', { select: ['appmoduleid'], top: 1 });
     const both = Promise.all([read(), read()]);
-    // Wait (bounded) for the second lookup to be sent; a shared lookup never sends it.
+    // Wait (bounded) for a second lookup to be sent; a shared lookup never sends it.
     for (let tick = 0; tick < 500 && held.length < 2; tick += 1) await new Promise(setImmediate);
     const sent = held.length;
     while (held.length) held.shift()();
     await both;
-    assert.equal(sent, 2, 'both lookups were on the wire before either answered');
-    assert.equal(org.lookups.appmodule, 2);
+    assert.equal(sent, 1, 'one lookup was on the wire for both callers');
+    assert.equal(org.lookups.appmodule, 1);
     // Settled, the name is remembered: a third caller sends none.
     await read();
-    assert.equal(org.lookups.appmodule, 2);
+    assert.equal(org.lookups.appmodule, 1);
     sdk.dispose();
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
