@@ -33,11 +33,8 @@ const { describeRelationship, describeIncomplete, readExact, compareRelationship
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const {
   sampleRecordsFor,
-  resolveSampleRecords,
-  relationshipFor,
   childRelationshipsFor,
   relationshipSchemaName,
-  manyToManyFor,
   manyToManySchemaName,
   normalizePageSource,
   quickCreateEnabledFor,
@@ -62,7 +59,7 @@ const {
 const { PHASES, resolvePhases } = require('./stages.js');
 const { createAttemptState } = require('./attempt-state.js');
 const { pagesStatingBindings, pagesMadeUnchecked, pagesLeftOutAsDeployed, bindingReads, readBindingTargets, judgeBindingTargets, unconfirmedDeployedText } = require('./page-binding-targets.js');
-const { topoOrderEntities, entityByLogical } = require('./_graph.js');
+const { entityByLogical } = require('./_graph.js');
 const {
   isDeclaredFormOn,
   formOrderForms,
@@ -88,8 +85,6 @@ const {
   provisionDataModel,
   settleOwedLengths,
   provisionSampleData,
-  BuildHalt: _BuildHalt,
-  SDK_COLUMN_TYPE: _SDK_COLUMN_TYPE,
   findExistingTable,
   findExistingColumns,
   relationshipExists,
@@ -100,7 +95,7 @@ const {
 } = require('./entity-provision.js');
 const { repairLookupCellLabels } = require('../../engine/features/forms/lookup-cell-labels.js');
 const { diffBpfStages, deployedBpfStages, desiredBpfStages, describeBpfEdit, describeBpfRefusals } = require('../../engine/features/process-flows/stages.js');
-const { hasLabelUses, viewsForLabels, makeChoiceReader, makeGlobalChoiceReader, resolveViewFilterLabels, checkViewFilterLabelsBeforeBuild, describeProblem, describeProblems } = require('../../engine/features/views/filter-labels.js');
+const { hasLabelUses, checkViewFilterLabelsBeforeBuild, describeProblem } = require('../../engine/features/views/filter-labels.js');
 // Pure App Spec -> canonical SDK intent compiler (new form topology + generic-surface intents).
 const {
   compileFormIntent,
@@ -113,12 +108,10 @@ const {
   findSectionLocation,
   findSectionById,
   declaredSectionByField,
-  subgridCellIntent,
   subgridSectionIntent,
   notesSectionIntent,
   quickViewCellIntent,
   formEventsRegionIntent,
-  viewColumnsIntent,
   firstColumnSectionsPointer,
   cellFitsInRow,
   rowsFromCells,
@@ -150,14 +143,27 @@ const { buildPromptSpec } = require('../../engine/features/ai/prompt.js');
 const { odataLit } = require('./odata.js');
 const { exactOne, distinctRows } = require('../../engine/support/query-completeness.js');
 const { isRestrictedSolution } = require('../../engine/features/solution/system-solutions.js');
-const { tableRefs, pinAppTables, publishAppComponents, resolveMainForms, appComponentsFor, applyAppMainForms, explainAppPushWarnings, savedPageRows,
-  declaredAppPins, pinDeclaredArtifacts, createdViewIds } = require('./app-components.js');
+const {
+  tableRefs,
+  pinAppTables,
+  publishAppComponents,
+  resolveMainForms,
+  appComponentsFor,
+  applyAppMainForms,
+  explainAppPushWarnings,
+  savedPageRows,
+  declaredAppPins,
+  pinDeclaredArtifacts,
+  createdViewIds,
+} = require('./app-components.js');
 const { pinIntentOf, pinWarningOf, reconcileUnconfirmedPin } = require('./app-pin-recovery.js');
 const { createAppPublication, noteAppPublishLock } = require('./app-publication-policy.js');
 const { appWriteTables, appPushTables, preAppTables, publishTablesXml, readSavedNotPublished, describeSavedNotPublished, readAppFormChartTables, describePreAppRefusal, describeUnreadAppComponents } = require('./table-publish.js');
 const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
 const { uniqueKeys } = require('../../engine/support/unique-keys.js');
-const { mayHaveWritten } = require('../../engine/support/push-facts.js'); const { enrichTableDefaultViews } = require('../../engine/features/views/default-view-enrich-step.js'); const { typedOutcomesOf } = require('../../engine/compat/push-result.js');
+const { mayHaveWritten } = require('../../engine/support/push-facts.js');
+const { enrichTableDefaultViews } = require('../../engine/features/views/default-view-enrich-step.js');
+const { typedOutcomesOf } = require('../../engine/compat/push-result.js');
 const { createSolutionMembership, ensureSolutionComponent } = require('../../engine/features/solution/membership.js');
 const { readPageComponentType, pageComponent } = require('../../engine/features/pages/solution.js');
 const { openUnconfirmedWebResources } = require('./web-resource-records.js');
@@ -167,12 +173,8 @@ const { openPlainDashboardPublication, recoverRecordedDashboard } = require('./d
 const { ownValue } = require('../../engine/support/own-keys.js');
 const { navigationEntryKind, navigationHolds, navigationIsPagesOnly, navigationVerdict } = require('./app-navigation.js');
 const { isAppTextMap, appTextKind, localizedAppText } = require('../../engine/transport/app-header-writes.js');
-// The build's retry policy (retry-policy.js): every halt below is raised with what a run again may do — RETRY.NEVER, or a policy decided from the failure it wraps — and every failure the engine
-// raises itself is made by refusal() (deterministic) or serviceFailure() (the plugin's words around a failure of the service), because the build's retry reads a failure's STRUCTURE and the
-// service's words, never a message that quotes what the maker named. tests/halt-retry-policy.test.js enumerates the halts in this file and holds each to a table.
-const { securedBeforeSeed, planFieldSecurity, applyFieldSecurity, assignFieldSecurity } = require('./field-security.js');
 const { declaredTableFlags } = require('../../engine/features/tables/schema-feature-contract.js');
-const { RETRY, isTransientStatus, judgeFailure, retryPolicyFor, retryFrom, refusal, serviceFailure, withCause, lockRefusalText, markFreshTable, isFreshTableReadLag, freshTableLagAnswer, unsentDefaultView } = require('./retry-policy.js');
+const { RETRY, isTransientStatus, judgeFailure, retryPolicyFor, retryFrom, refusal, withCause, lockRefusalText, markFreshTable, isFreshTableReadLag, freshTableLagAnswer } = require('./retry-policy.js');
 const { createPublicationBarrier, describeWithheld, describeWithheldApp } = require('./publication-barrier.js');
 const { createFeatureSettlement, refusal: featureRefusal, isAuthorized, approvalKey } = require('../../engine/contract/declared-reconcile.js');
 const { createPassthroughCreates } = require('./creates-passthrough.js');
@@ -197,22 +199,8 @@ const { declaredFeatureOn } = require('./declared-features.js');
 // isDeclaredFormOn, and the forms the build's default-form promotion and Main Form Set order may write (formOrderForms and
 // formOrderSpecOf: the spec without its declared forms), come from lib/form-order.js: verify reads the same rule.
 const { reconcileDeclaredForm, declaredHostsOf, formLayoutKey, formCatalogIntent } = require('./form-layout-reconcile.js');
-// Declared dashboards (dashboards[].reconcile "declared", lib/dashboard-reconcile.js) the same way: only while their flag is on. With it
-// off, validation refuses `reconcile` on a dashboard, and every dashboard takes the build's own create-or-reuse path below.
-const isDeclaredDashboardOn = (d) => declaredFeatureOn('dashboards') && !!d && d.reconcile === 'declared';
 const { withDashboardWorkspaceScope, boundRunner, boundCoordinator, declaredScope, publisherOf } = require('./dashboard-recovery-workspace.js');
 const { settleDeclaredDashboard, publishDeclaredDashboard, dashboardKey: declaredDashboardKey } = require('./dashboard-reconcile.js');
-// The create identity each retired declared key takes when it is declared again (managed-bindings.js incarnations()), handed to
-// every declared family's create catalog: a key whose root was proved gone and retired is created again under a fresh id, never
-// under the retired one. No store (a dry run, no app) has none.
-const storeIncarnations = (store) => (store && typeof store.incarnations === 'function' ? store.incarnations() : []);
-// Declared business rules (businessRules[].reconcile "declared", lib/rule-settlement.js) the same way: only while their flag is on.
-// The helper is required at first use, not here: it pulls in the stable-identity modules (creates-catalog.js), which a build with
-// no declared rule must not load (tests/creates-port.test.js).
-const isDeclaredRuleOn = (r) => declaredFeatureOn('rules') && !!r && r.reconcile === 'declared';
-// Declared business process flows (businessProcessFlows[].reconcile "declared", lib/bpf-settlement.js) likewise, and for the same
-// reason the helper is required at first use.
-const isDeclaredBpfOn = (f) => declaredFeatureOn('bpf') && !!f && f.reconcile === 'declared';
 const { readSystemFormRootPresence } = require('../../engine/features/forms/systemform-published.js');
 const { captionSharingNoteOf, attachFormCaptionSharing } = require('./form-caption-sharing.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
@@ -228,20 +216,13 @@ const { businessRuleFilter } = require('./business-rule-filter.js');
 const { bpfDef, bpfFilter } = require('./bpf-def.js');
 const { personaRoleSpecFor } = require('./persona-role-spec.js');
 const { resolveRoleBusinessUnit, roleBuClause } = require('../../engine/features/security/role-lookup.js');
-
-// Re-export from entity-provision so the export surface stays unchanged
-const BuildHalt = _BuildHalt;
-const SDK_COLUMN_TYPE = _SDK_COLUMN_TYPE;
-
-
-// Dataverse control class ids. The vendored bundle does NOT export the SDK's ControlClassId enum, so
-// these stable platform GUIDs are pinned here (matching the SDK's
-// @maker-studio/cds-designer-models ControlClassIds) and passed as intent to the generic addElement
-// surface — the SDK adapter derives a BOUND FIELD's classId from its attribute type, but a
-// notes/subgrid/quick-view control's classId IS the intent, so the caller supplies it.
-const NOTES_CLASS_ID = '06375649-C143-495E-A496-C962E5B4488E'; // ControlClassId.TimelineControl
-const SUBGRID_CLASS_ID = 'E7A81278-8635-4D9E-8D4D-59480B391C5B'; // ControlClassId.SubgridControl
-const QUICK_VIEW_CLASS_ID = '5C5600E0-1D6E-4205-A272-BE80DA87FD42'; // ControlClassId.QuickViewControl
+// The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
+// with the teardown engine and the standalone managed fence so all three agree on the identity.
+const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
+const { BuildHalt, FORM_EVENTS, NOTES_CLASS_ID, QUICK_VIEW_CLASS_ID, SDK_COLUMN_TYPE, SUBGRID_CLASS_ID, WEB_RESOURCE_KINDS, isDeclaredBpfOn, isDeclaredDashboardOn, isDeclaredRuleOn, storeIncarnations } = require('./build-writer/common.js');
+const { SEED_SECURITY_STEP, assignFieldSecurityProfiles, deferredAssignmentsLabel, fieldSecurityAssignmentsLabel, fieldSecurityProfileLabel, profilesWithAssignments, provisionFieldSecurityProfiles, refuseSeedIntoUnsecuredColumns, seededSecuredTables } = require('./build-writer/field-security-steps.js');
+const { artifactIdentityQuery, chartDef, defaultViewStop, existingViewLabelNote, preflightViewLabels, resolveViewLabelsOrHalt, subgridLabel, subgridViewId, viewLabelReaders, viewReconcileEdits } = require('./build-writer/view-defs.js');
+const { assertUnconfirmedWebResourceIdentity, checkRecordedWebResourceName, isGoneRow, isUnconfirmedWrite, keepRowOf, keepUnconfirmedWebResource, writeOwnedWebResource } = require('./build-writer/web-resource-writes.js');
 // Dashboard tile control class ids (DashboardAdapter TILE_CLASS_ID). chart and list share the grid
 // control id; ChartGridMode (Chart vs Grid) disambiguates them.
 const TILE_CLASS_ID = {
@@ -280,12 +261,6 @@ async function readWorkflowRowPresence(provision, instanceUrl, id) {
   if (status >= 200 && status < 300 && body && typeof body === 'object' && String(body.workflowid || '').replace(/[{}]/g, '').toLowerCase() === id) return { state: 'present', id };
   return { state: 'unreadable', id, status, why: `HTTP ${status}${answered && typeof answered.message === 'string' ? `: ${answered.message}` : ' with no row the build can read'}` };
 }
-
-// Web-resource kinds (App Spec `type`) -> SDK createWebResource `type` token. The SDK maps
-// the token to the Dataverse webresourcetype code (js=3, html=1, css=2, …).
-const WEB_RESOURCE_KINDS = new Set(['js', 'html', 'css', 'xml', 'png', 'jpg', 'gif', 'xsl', 'ico', 'svg', 'resx']);
-// Form-event kinds the engine can wire (onload/onsave/onchange) via the /bag/c <events> region.
-const FORM_EVENTS = new Set(['onload', 'onsave', 'onchange']);
 
 // The ONLY supported way to author a business rule: the bound member the modern business-rule
 // designer itself uses. Named here for the warning text so the operator can search for it, and so a
@@ -459,7 +434,6 @@ const COMMAND_DEFAULT_PARAMETERS = {
   ContextualTab: '[{"type":12,"value":null}]',
   HomeTab: '[{"type":12,"value":null},{"type":24,"value":null}]',
 };
-
 
 // control gets a GUID `id` with `command` set to the same id (the appactionid). A button with a
 // `library` + `function` gets a functional JS on-click action bound to the created web resource;
@@ -715,301 +689,6 @@ function planFor(spec, opts) {
   return items;
 }
 
-// What the plan, the dry run and the progress call the field security work, by the name the spec gives each profile. The design asks the
-// preview to name who will actually gain access to the secured columns, or to say that no one is named: a profile with no `assignTo`
-// is created and bound to no one (who already holds it is left as it is), so it says so rather than imply access. The ids are the spec's
-// own (users are systemuser ids, teams are team ids); a System Administrator reads every secured column whatever this says.
-function fieldSecurityPrincipals(p) {
-  const assignTo = (p && p.assignTo) || {};
-  return [...(assignTo.users || []).map((id) => `user ${String(id).toLowerCase()}`), ...(assignTo.teams || []).map((id) => `team ${String(id).toLowerCase()}`)];
-}
-function profilesWithAssignments(spec) {
-  return ((spec && spec.fieldSecurityProfiles) || []).filter((p) => fieldSecurityPrincipals(p).length);
-}
-function fieldSecurityProfileLabel(p) {
-  const n = (p.permissions || []).length;
-  const who = fieldSecurityPrincipals(p);
-  return `field security profile "${p.name}" (${n} permission${n === 1 ? '' : 's'}; ${who.length ? `to be given to ${who.join(', ')}` : 'no assignment requested'})`;
-}
-function fieldSecurityAssignmentsLabel(p) {
-  return `give field security profile "${p.name}" to ${fieldSecurityPrincipals(p).join(', ')}`;
-}
-// A run without the security phase (`--stage data`, `--phases data-model`) creates the profile and gives it to no one: the step says the
-// assignment is still to do, and the result lists it under `skipped.fieldSecurityAssignments`, so it never reads as finished security.
-function deferredAssignmentsLabel(p) {
-  return `${fieldSecurityAssignmentsLabel(p)} (deferred: this run does not include the security phase)`;
-}
-
-// --- phase builders (pure: spec -> SDK payloads) ---------------------------------------
-// Build a saved-query def. `v.filters[]` adds rich conditions ({ attr, op, value?/values? });
-// no-value operators (eq-userid, this-week, null, …) omit the value, and in/not-in expand to a
-// nested or/and group of eq/ne (the SDK's filter serializer is single-value per condition).
-// Resolve the savedquery id a form sub-grid should embed. Preference order:
-//   1. the view the sub-grid explicitly names (a custom view we built),
-//   2. any custom view we built for the child entity,
-//   3. the child entity's DEFAULT public view (Dataverse auto-creates one per table) — this is
-//      what makes a sub-grid on an entity with no bespoke view (a common N:N case) work.
-// Returns undefined only when even the default view can't be found (caller then skips the grid).
-async function subgridViewId(provision, createdViews, spec, sg, childLogical) {
-  // createdViews is keyed by `entity|name` (see the views build step). The sub-grid's view lives on the
-  // CHILD entity, so scope the lookup to childLogical to avoid a same-named view on another entity.
-  if (sg.view && createdViews[`${childLogical}|${sg.view}`]) return createdViews[`${childLogical}|${sg.view}`];
-  const cv = (spec.views || []).find((v) => v.entity.toLowerCase() === childLogical);
-  if (cv && createdViews[`${childLogical}|${cv.name}`]) return createdViews[`${childLogical}|${cv.name}`];
-  const rows = await provision.queryRecords('savedquery', {
-    select: ['savedqueryid', 'isdefault'],
-    filter: `returnedtypecode eq '${odataLit(childLogical)}' and querytype eq 0`,
-    top: 20,
-  });
-  const def = (rows || []).find((r) => r.isdefault) || (rows || [])[0];
-  return def && def.savedqueryid;
-}
-
-// The edits the build makes to a view that already exists (reconcileView), as typed pointer edits over the copy it
-// fetched: the fetched columns verbatim plus every spec column they lack, and the description. One function for the
-// apply and for `--preview-push` (previewTargetOf), so the preview shows the change the apply would send, not the live
-// view as it stands. Only columns and the description converge; an existing view's filters and sort are not reapplied.
-//
-// The description has two guards, both load-bearing (#496):
-//   * only when the spec EXPLICITLY sets one (`viewDef` emits `description: v.description || ''`, so an unset
-//     description is `''` — writing that would blank text a maker typed in the UI);
-//   * only when it DIFFERS, so an ordinary rebuild issues no extra write.
-// The `/columns` edit is always made; when it adds nothing, the copy still equals its snapshot (the SDK's diff is
-// structural — engine/support/unsynced-edits.js), so the build pushes nothing and the preview says noChange.
-function viewReconcileEdits(current, def) {
-  const cur = current || {};
-  const have = new Set((cur.columns || []).map((c) => String(c.name).toLowerCase()));
-  const merged = (cur.columns || []).slice();
-  for (const col of def.columns || []) {
-    const n = String(col.name).toLowerCase();
-    if (have.has(n)) continue;
-    have.add(n);
-    merged.push({ name: n, width: col.width || 100, order: merged.length });
-  }
-  const edits = [{ op: 'update', pointer: '/columns', value: merged }];
-  const wantDescription = typeof def.description === 'string' ? def.description.trim() : '';
-  if (wantDescription && wantDescription !== String(cur.description || '')) edits.push({ op: 'update', pointer: '/description', value: wantDescription });
-  return edits;
-}
-
-// The raw-client readers every view-label check shares. `read` is null with no client to ask (a test double), and
-// every check then does what it did before there was one.
-function viewLabelReaders(spec, provision) {
-  const client = provision && provision.dataverse;
-  const languageCode = spec && spec.languageCode;
-  return { read: makeChoiceReader({ client, languageCode }), readGlobalChoice: makeGlobalChoiceReader({ client, languageCode }) };
-}
-
-// What the build says of a view that already exists whose spec filters on a label that names no option: `reconcileView`
-// never reapplies an existing view's filters, so nothing stops — but verify reads the spec's label, and will report it.
-// The dry run says the same, so the user hears it before the apply rather than from `--verify`.
-const existingViewLabelNote = (p) => {
-  // `ambiguous` is a label that names several options; anything else is one that names none. The first sentence says which, so the
-  // reason that follows (the numbers the label sits on, or the refusal of the spec's own number) is not left to contradict it.
-  const what = p.reason === 'ambiguous'
-    ? `"${p.label}" names more than one option of ${p.entity}.${p.attr} (${(p.values || []).join(', ')})`
-    : `"${p.label}" is not an option of ${p.entity}.${p.attr}`;
-  return `view "${p.view}" (${p.entity}) already exists, so its filters are left as they are — but ${what}, and verify will report that.${p.refusal ? ` ${p.refusal}` : ''}`;
-};
-
-// Of the view-label `problems`, the ones that may stop the build: those on a view it would CREATE. `reconcileView`
-// never reapplies an existing view's filters, so the label in the spec of a view that is already there changes
-// nothing the build writes (verify still reports it) — that is said once, not raised. The existence lookup is
-// made only once a problem is found, so a build with nothing wrong pays no extra read; when the lookup cannot
-// tell (a table the build has not created yet has no views to find), the view counts as one to create — the
-// fail-closed answer.
-async function blockingViewLabelProblems(problems, { provision, say }) {
-  const existing = new Map();
-  const viewExists = (name, entity) => {
-    const key = `${entity}|${name}`;
-    if (!existing.has(key)) existing.set(key, Promise.resolve().then(() => provision.findArtifact('view', { name, entity })).then((id) => !!id, () => false));
-    return existing.get(key);
-  };
-  const blocking = [];
-  for (const p of problems) {
-    if (await viewExists(p.view, p.entity)) say(existingViewLabelNote(p));
-    else blocking.push(p);
-  }
-  return blocking;
-}
-
-// `beforeAnyWrite`: the pre-flight stops the build before this run has written anything; the views phase, only
-// before it writes a view. The pre-flight is tagged with the phase name the CLI's own pre-flight halts already
-// carry (`preflight`): it is not part of the views phase, which has not started.
-function viewLabelHalt(blocking, { beforeAnyWrite }) {
-  // A label the environment shows to be wrong (`unknown`, `ambiguous`) is wrong on a re-run too, so such a halt is never
-  // run again. One that only unanswered option reads left undecided (`unreadable`, each `why` reading e.g. "HTTP 503: …")
-  // may be answered next time, but only when every one of those reads was throttled or unavailable (429, 502, 503, 504): it then
-  // carries that status, which the CLI's retry check (isTransientHalt) reads. Every other halt is never run again,
-  // because the message quotes the user's own filter labels, and a label such as "SQL Timeout" must not read as transient.
-  // The status is read from the START of a `why` — both of its forms open with it (`HTTP 503: …` for an answer the read reported by value,
-  // `HTTP 503 from <url>: …` for the SDK's error) — and nowhere else: a `why` that quotes a column or a label in its words must not
-  // pass for an answer of the service.
-  const statusOf = (p) => { const m = /^\s*HTTP (\d{3})\b/.exec(String(p.why || '')); return m ? Number(m[1]) : null; };
-  const throttled = blocking.length > 0 && blocking.every((p) => p.reason === 'unreadable' && isTransientStatus(statusOf(p)));
-  return new BuildHalt(
-    `${blocking.length} view filter value${blocking.length === 1 ? '' : 's'} cannot be resolved to an option of the table. ${beforeAnyWrite ? 'The build stopped before writing anything' : 'No view was written'}:\n${describeProblems(blocking)}`,
-    { phase: beforeAnyWrite ? 'preflight' : 'views', code: 'view-filter-label-unresolved', recoverable: false, ...(throttled ? { retry: RETRY.SERVICE, statusCode: statusOf(blocking[0]) } : { retry: RETRY.NEVER }) });
-}
-
-// The build's pre-flight (ADO 6691114): before the first write of an apply that writes the data model, stop on a
-// view-filter label the environment already shows to be wrong (engine/features/views/filter-labels.js
-// `checkViewFilterLabelsBeforeBuild`). Without it the first sign was Dataverse rejecting the saved view — after
-// the tables and columns had been written, which left a half-built app for a typo in a filter.
-//
-// Only a DEFINITE answer halts here: a label that depends on something the build is about to create is left
-// to the views phase, which asks again once the data model exists. So is a label the spec's own number stands in
-// for (a maker renamed the option — view-filter-labels.js `specNumberStands`): no problem, and not handed on as
-// final, because the views phase resolves it and WARNS about it, once. Returns what the environment already held
-// and resolved — final, so the views phase takes it as it is (see checkViewFilterLabelsBeforeBuild) — or
-// undefined when nothing was checked.
-//
-// NOT run at all when the spec carries a localized label (AB#6686428). The pre-flight's reads carry labels
-// (every option's, in every language), and the measured hazard — documented on relationshipExists — is that
-// a label-bearing metadata read ahead of a create makes Dataverse keep only the base-language label of a
-// multi-language one, silently. Those reads were never measured to be safe, and a typo in a filter does not
-// justify risking the labels the whole localization feature exists to keep, so a build that may create any
-// localized label (any map on a table, column, option, lookup… — which of them the environment lacks is
-// not knowable without reads) leaves the check to the views phase. That phase runs after every create, so
-// it is still before any view is written; what is lost is only the guarantee that NOTHING was written yet.
-// The dry run is unaffected: it creates nothing, so no create follows its reads.
-async function preflightViewLabels(spec, provision, say) {
-  const labelViews = viewsForLabels(spec).filter((v) => hasLabelUses(spec, v));
-  if (!labelViews.length) return undefined;
-  if (localizedLabelLcidsInSpec(spec).length) return undefined;
-  const { problems, resolved } = await checkViewFilterLabelsBeforeBuild(spec, labelViews, viewLabelReaders(spec, provision));
-  if (problems.length) {
-    const blocking = await blockingViewLabelProblems(problems, { provision, say });
-    if (blocking.length) throw viewLabelHalt(blocking, { beforeAnyWrite: true });
-  }
-  return resolved;
-}
-
-// The views phase's gate (ADO 6691114): the FINAL resolution of every option label a view filters on, against the
-// ENVIRONMENT as the build left it (engine/features/views/filter-labels.js), halting — before any view is written — on one
-// that names nothing. The alternative is a filter whose value is the label's own text: Dataverse rejects it, or
-// stores it and matches nothing, so a build that "succeeds" would ship it. A fresh reader, not the pre-flight's:
-// the data model has been written since, and what the build created is what this reads. `prior` is what the
-// pre-flight resolved from what already existed — a column, or the global choice a column the build creates is
-// bound to — which the build leaves as it was. A localized spec has no `prior` (its pre-flight is skipped), so a
-// column bound to a global choice whose own options cannot be read is resolved from the set itself.
-//
-// Returns what `viewDef` resolves values with, or null when no view names a label (nothing was read).
-async function resolveViewLabelsOrHalt(spec, provision, say, prior) {
-  const labelViews = viewsForLabels(spec).filter((v) => hasLabelUses(spec, v));
-  if (!labelViews.length) return null;
-  const { read, readGlobalChoice } = viewLabelReaders(spec, provision);
-  const resolution = await resolveViewFilterLabels(spec, labelViews, { read, prior, readGlobalChoice });
-  for (const w of resolution.warnings) say(w);
-  if (!resolution.problems.length) return resolution;
-  const blocking = await blockingViewLabelProblems(resolution.problems, { provision, say });
-  if (!blocking.length) return resolution;
-  throw viewLabelHalt(blocking, { beforeAnyWrite: false });
-}
-
-// #5: resolve a sub-grid's display TITLE. An explicit `sg.label` wins; otherwise a sub-grid is a LIST
-// of children, so the child entity's plural display name reads best ("Tickets"), then its singular
-// display name, then the child logical name as a last resort. Pure (no I/O) so the eval harness and
-// the forms phase share ONE definition instead of drifting.
-function subgridLabel(spec, sg) {
-  if (sg.label) return sg.label;
-  const child = entityByLogical(spec, String(sg.childEntity || '').toLowerCase());
-  // Resolved through labelText: a LOCALIZED plural/display name is an object, and returning it here
-  // put "[object Object]" into the form's section and control labels — and, because the form
-  // projection stringifies for change detection, made two DIFFERENT localized labels hash the same.
-  const lang = spec && spec.languageCode;
-  return labelText(child && child.pluralName, lang) || labelText(child && child.displayName, lang) || sg.childEntity;
-}
-
-// The SDK's `enrichDefaultViews(table, columns)` saves each default view of `table` that the server lists
-// (`savedqueries?$filter=returnedtypecode eq '<table>' and querytype eq 0`) by fetchArtifact → updateElement('/columns') →
-// pushArtifact, and the save names the table from the workspace copy: the view adapter records
-//   entityLogicalName: <the row's returnedtypecode> ?? <the fetchxml's <entity name>>
-// and the update PATCH sends `returnedtypecode: <that>` back. Live-captured: a view of a table created moments before, read
-// while the table is not yet in the metadata cache of the server that answers, comes back from RetrieveUnpublished as
-//   { "savedqueryid": "<id>", "returnedtypecode": "none", "fetchxml": "<fetch …><entity name=\"<table>\">…", … }
-// "none" is not null, so the copy records `entityLogicalName: "none"`, and a save of it is refused:
-//   400 { "error": { "code": "0x80040203", "message": "Saved Query cannot have returnedTypeCode of 0 and a non null fetchXml" } }
-// Once the step had written its columns into such a copy it was dirty, and a plain fetchArtifact KEEPS a dirty copy while the
-// server's etag has not moved (the SDK's applyFetchedArtifactUnlocked; the etag does not move, because nothing was saved): every
-// later attempt and every later run read the view again, got the right table back, and still sent the copy that names none.
-//
-// The SDK keeps that rule itself (its enrichDefaultViews checks each default view's copy before and after its fetch): a copy
-// that names another table and holds no other local change is fetched with overwrite; one with any other local change is
-// kept byte for byte and the call stops with DEFAULT_VIEW_COPY_UNSENT_EDITS; and a fetch that still names another table
-// stops with DEFAULT_VIEW_TABLE_UNRESOLVED, nothing edited or sent, the copy left clean so the next call's fetch replaces it.
-// This turns those two stops into the build's own: the unresolved table into DEFAULT_VIEW_NO_TABLE_CODE (retry-policy.js,
-// unsentDefaultView) — for a table this invocation created that is the lag the build runs again for, within the CLI's
-// retries; for any other table it is final — and the kept copy into the `workspace-copy-unsent-edits` refusal. Any other
-// error is answered as it is. A copy that names this table — every copy of a healthy build — is never stopped, so a
-// healthy build sends exactly what it sent before.
-function defaultViewStop(err, table) {
-  const want = String(table).toLowerCase();
-  const code = err && typeof err === 'object' ? err.code : undefined;
-  if (code !== 'DEFAULT_VIEW_TABLE_UNRESOLVED' && code !== 'DEFAULT_VIEW_COPY_UNSENT_EDITS') return err;
-  // The SDK's stop names the view and what its copy names only in its sentence, e.g.
-  //   enrichDefaultViews: the server answered the default view <id> of 'new_ticket' with returnedtypecode 'none', so it …
-  //   enrichDefaultViews: the server answered the default view <id> of 'new_ticket' with no table, so it …
-  //   enrichDefaultViews: the local copy of the default view <id> of 'new_ticket' names 'none' and holds a change …
-  // so the view id and the table the copy names are read from it to say which view stopped; a sentence that does not
-  // match still stops the same way, only without naming the view. Nothing is decided on what is read here.
-  const text = typeof err.message === 'string' ? err.message : '';
-  const id = (/\bdefault view ([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\b/i.exec(text) || [])[1];
-  const namedQuoted = (/(?:returnedtypecode|names) '([^']*)'/.exec(text) || [])[1];
-  const view = id ? `the default view ${id} of ${want}` : `a default view of ${want}`;
-  if (code === 'DEFAULT_VIEW_TABLE_UNRESOLVED') {
-    const named = namedQuoted ? `"${namedQuoted}"` : 'no table';
-    return withCause(unsentDefaultView(`the server answered ${view} with returnedtypecode ${named}, so it was not edited and nothing was sent: a save of it would carry returnedTypeCode 0, which Dataverse refuses (0x80040203). The next attempt or run reads the view again`, want), err);
-  }
-  return refusal(`the local copy of ${view} in the workspace names no table of its own and holds a change that was never sent (an earlier run's or one made by hand — nothing can tell whose), so it was not replaced and nothing was written; the local copy was kept as it is. A copy that names no table can never be saved, so the change cannot reach the server from it. To keep the change, make it in the spec (the table's default-view columns) or on the server — a layout kept on the server survives the next build only with that table's enrichDefaultViews: false, since the build otherwise writes its own columns; to discard it, refresh the local copy: ${RESET_WORKSPACE}`, { code: 'workspace-copy-unsent-edits', cause: err });
-}
-
-// The identity query that finds an already-built artifact so a re-run or a retry-after-partial-failure
-// REUSES it instead of creating a duplicate. These artifact types (savedquery/savedqueryvisualization/
-// systemform) are otherwise always-create — the root of the "16 copies of everything" duplication. Forms
-// additionally scope by TYPE (see FORM_TYPE_CODE — a name is unique only per (entity, type)). Returns null
-// for types without a stable identity query.
-function artifactIdentityQuery(type, def) {
-  const name = odataLit(def.name);
-  const entity = odataLit(def.entityLogicalName);
-  switch (type) {
-    case 'view': return { set: 'savedquery', idField: 'savedqueryid', filter: `returnedtypecode eq '${entity}' and name eq '${name}'` };
-    case 'chart': return { set: 'savedqueryvisualization', idField: 'savedqueryvisualizationid', filter: `primaryentitytypecode eq '${entity}' and name eq '${name}'` };
-    case 'form': {
-      // Scope by type when the formType is known so a Main-form identity never collides with a same-named
-      // Quick View / Card. An unknown/absent formType falls back to name-only (back-compat).
-      const t = FORM_TYPE_CODE[def.formType];
-      return { set: 'systemform', idField: 'formid', filter: `objecttypecode eq '${entity}' and name eq '${name}'${t != null ? ` and type eq ${t}` : ''}` };
-    }
-    // The app is keyed by its (deterministic) unique name. Reusing it on a re-run avoids a duplicate
-    // appmodule (Dataverse 400s on a duplicate uniquename). NOTE: reuse does not re-push the sitemap,
-    // so a genuine app EDIT must go through the download->hydrate->update flow, not a bare re-run.
-    case 'app': return { set: 'appmodule', idField: 'appmoduleid', filter: `uniquename eq '${odataLit(def.uniqueName)}'` };
-    default: return null;
-  }
-}
-
-function chartDef(spec, ch) {  const entityLogical = ch.entity.toLowerCase();
-  return { name: ch.name, description: String(ch.description || '').trim(), entityLogicalName: entityLogical, chartType: ch.chartType, isDefault: false,
-    series: [{ attribute: `${entityLogical}id`, aggregate: ch.measure || 'count' }],
-    categories: [{ attribute: String(ch.groupBy).toLowerCase() }], presentation: { showLegend: true, title: ch.name } };
-}
-
-// Form intent construction (compileFormIntent), field cells, notes cells, row grouping, and
-// formFieldLogicals now live in the pure ../../engine/features/forms/artifact-intent.js compiler (new SDK topology
-// tabs[].columns[].sections[]). The engine imports them at the top of this file.
-
-// Build a Main-form definition -> moved to ../../engine/features/forms/artifact-intent.js `compileFormIntent`
-// (new SDK topology tabs[].columns[].sections[]; the adapter derives classId/label).
-
-
-// The ordered field logical names a form places -> moved to ../../engine/features/forms/artifact-intent.js `formFieldLogicals`
-// (walks the new tabs[].columns[].sections[] topology).
-
-// The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
-// with the teardown engine and the standalone managed fence so all three agree on the identity.
-const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
-
 // A simple, self-contained default app-tile icon (SVG) — a rounded square with the app's initial.
 // Generated INTO the app's solution so the app never depends on an arbitrary external/managed icon
 // (which fails to import into an environment where that managed solution isn't installed).
@@ -1019,125 +698,6 @@ function defaultAppIconSvg(appName) {
     `<rect width="44" height="44" rx="8" fill="#0F6CBD"/>` +
     `<text x="22" y="30" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="600" text-anchor="middle" fill="#ffffff">${letter}</text>` +
     `</svg>`;
-}
-
-// --- web resources whose publication the SDK could not confirm ---------------------------------------------------------------------------------------------
-// The bundled SDK reads a web resource's PUBLISHED content back after every create and every write of content it publishes, and throws
-// WEB_RESOURCE_UNVERIFIED when its publish failed or the read-back could not confirm the content — AFTER the row exists, with its id:
-//   { code: 'WEB_RESOURCE_UNVERIFIED', id: '<guid>', webResourceName: '<name>' (after a create), message: "Web resource '<name>' (<id>) was written,
-//     but publishing it failed, so whether its published content is what was sent is unconfirmed (<the failure>). …", cause: <the failure, not enumerable> }
-// The row is therefore never created again (a second create of the name is refused), and its content may be what was written, the old content, or
-// none. What the build does about it is the same at every site that writes one (the spec's web resources, the generated app icon, the page manifest):
-// it records the row — in the run's result, and in the workspace (lib/web-resource-records.js), so that the run that follows writes its content again
-// by id instead of reusing it untouched (the page manifest: unless its published copy already holds what that run would write, which it keeps) — adds it
-// to the solution as the success path does, and stops with what a run again does.
-const isUnconfirmedWrite = (e) => Boolean(e) && e.code === 'WEB_RESOURCE_UNVERIFIED' && typeof e.id === 'string' && e.id.length > 0;
-// The SDK's answer to a write by an id whose row is gone: HTTP 404 (`ensureSuccess` throws it as a ConnectionError).
-const isGoneRow = (e) => Boolean(e) && e.code === 'CONNECTION_ERROR' && e.statusCode === 404;
-const contentOf = (options) => (options.contentBase64 !== undefined ? { contentBase64: options.contentBase64 } : { content: options.content });
-
-// The error a step stops with for such a row: the SDK's own words (which name the row, its id, why its publication is unconfirmed, and the SDK call
-// that recovers it), then the plugin's — what this build did with the row and what a run again does, which makes that call. Its code is the SDK's, so the
-// runner's halt carries it, and the SDK's error is its cause: the build's retry reads that as the wrapper it is (lib/retry-policy.js, CAUSE_WRAPPER_CODES),
-// judged by the failure the SDK's error carries, and run again when it carries none.
-// What a run again does is not the same at every site. The spec's web resources and the generated icon are written again by id whatever was published
-// (writeOwnedWebResource). The page manifest is first compared with its PUBLISHED copy, and written again only where that copy is not the content the run
-// would write (persistPageManifest, `comparesPublished`): live, a manifest created and never published — each of its publishes refused — was read back
-// with that content by the run that followed (the build's own retry), and kept, its record cleared. So its stop says so, and does not promise a write.
-function unconfirmedWebResource(error, { name, recorded, inSolution, comparesPublished = false }) {
-  const solution = inSolution === true ? 'added it to the solution' : `could not add it to the solution (${(inSolution && inSolution.message) || inSolution}; a run again adds it)`;
-  const nextRun = comparesPublished
-    ? 'it reads the published copy and keeps it if it already holds the content that build would write; otherwise it writes the content again by that id, publishes it and reads it back (the call the message names is made for you)'
-    : 'it writes the content again by that id, publishes it and reads it back (the call the message names is made for you)';
-  const remedy = recorded
-    ? `this build recorded the row as its own and ${solution}. Its publication is UNCONFIRMED, not lost: run the build again — ${nextRun}.`
-    : `this build ${solution}, but could not save its local recovery record. Its publication is UNCONFIRMED, not lost: this build will not automatically retry it without that record. Write its content again by the id above in Power Apps once the cause is resolved; keep the same writable build workspace for automatic recovery.`;
-  // SDK updates report only the id; the build also knows the authored name, which is what a maker needs to find the resource.
-  const detail = error.webResourceName ? error.message : `Web resource '${name}' (${error.id}): ${error.message}`;
-  const failure = Object.assign(serviceFailure(`${detail} — ${remedy}`, { cause: error }), { code: 'WEB_RESOURCE_UNVERIFIED', id: error.id });
-  // A phase replay without a saved identity could create the name again when the row has no published layer. Likewise, a permanent
-  // solution-add refusal must be resolved first even when the publish itself was transient.
-  if (!recorded || (inSolution !== true && retryPolicyFor(inSolution) === RETRY.NEVER)) failure.transient = false;
-  return failure;
-}
-
-// Records a row the SDK wrote and could not confirm, puts it in the solution, and answers the error to stop the step with (unconfirmedWebResource).
-// The record is written FIRST: it is local, and it is what the next run needs whatever happens to the add. `comparesPublished` is the page manifest's:
-// the next run compares it with its published copy before it writes it again (see unconfirmedWebResource).
-async function keepUnconfirmedWebResource(error, { name, unconfirmed, addToSolution, comparesPublished = false }) {
-  const recorded = unconfirmed.note(name, error.id);
-  let inSolution = true;
-  try { await addToSolution(error.id); } catch (e) { inSolution = e; }
-  return unconfirmedWebResource(error, { name, recorded, inSolution, comparesPublished });
-}
-
-// A receipt authorizes only its original id, never a different row that came to hold the same name after it. This check costs nothing
-// on an ordinary rebuild: the manifest already reads by name; spec resources/icons check only after an update proves their recorded row gone.
-function assertUnconfirmedWebResourceIdentity(name, recordedId, foundId) {
-  if (!recordedId || !foundId || String(recordedId).toLowerCase() === String(foundId).toLowerCase()) return;
-  throw Object.assign(refusal(`Web resource '${name}' was recorded as ${recordedId}, but its name now belongs to ${foundId}. Refusing to overwrite or adopt that replacement; inspect both ids and resolve the local recovery record before rebuilding.`), { code: 'WEB_RESOURCE_IDENTITY_CONFLICT' });
-}
-
-async function checkRecordedWebResourceName(provision, name, id) {
-  let row;
-  try { row = await provision.getWebResource(id); } catch (e) {
-    // A plain GET can miss a never-published row; the receipt still proves which id this build wrote. Unpublished content
-    // is not ownership evidence, and a later publish may still serve old content. Only the subsequent PATCH's 404 proves the row gone.
-    if (isGoneRow(e)) return;
-    throw e;
-  }
-  if (row && typeof row.name === 'string' && row.name.toLowerCase() === String(name).toLowerCase()) return;
-  throw Object.assign(refusal(`Web resource '${name}' was recorded as ${id}, but that id now reads as ${row && typeof row.name === 'string' ? `'${row.name}'` : 'a row with no verifiable name'}. Refusing to overwrite it; inspect the row and resolve the local recovery record before rebuilding.`), { code: 'WEB_RESOURCE_IDENTITY_CONFLICT' });
-}
-
-// Write a web resource the build OWNS by name — the spec's, or the generated app icon — and add it to the solution: create it, or, when an earlier run
-// of this build wrote it and could not confirm its publication (`recordedId`, from the record), write its content again by that id, which publishes and
-// verifies it again. The entry is cleared only once that write verified and the row is in the solution. A row that is gone by then (404) is created as on
-// a first build. Answers the row's id. A web resource of that name that the record does not hold is the caller's to reuse untouched, as before.
-async function writeOwnedWebResource(provision, unconfirmed, sol, options, recordedId) {
-  const addToSolution = (componentId) => provision.addSolutionComponent({ componentId, componentType: COMPONENT_TYPE.webResource, solutionUniqueName: sol.uniqueName });
-  if (recordedId) {
-    await checkRecordedWebResourceName(provision, options.name, recordedId);
-    let gone = false;
-    try {
-      await provision.updateWebResource(recordedId, contentOf(options));
-    } catch (e) {
-      if (isUnconfirmedWrite(e)) throw await keepUnconfirmedWebResource(e, { name: options.name, unconfirmed, addToSolution });
-      if (!isGoneRow(e)) throw e;
-      gone = true;
-    }
-    if (!gone) {
-      // Keep the receipt when only the solution add fails. Its 404 is not proof that the web-resource row is gone.
-      await addToSolution(recordedId);
-      unconfirmed.clear(options.name);
-      return recordedId;
-    }
-    const rows = await provision.queryRecords('webresource', { select: ['webresourceid'], filter: `name eq '${odataLit(options.name)}'`, top: 1 });
-    assertUnconfirmedWebResourceIdentity(options.name, recordedId, rows && rows[0] && rows[0].webresourceid);
-    unconfirmed.clear(options.name);
-  }
-  let created;
-  try {
-    created = await provision.createWebResource(options);
-  } catch (e) {
-    if (isUnconfirmedWrite(e)) throw await keepUnconfirmedWebResource(e, { name: options.name, unconfirmed, addToSolution });
-    throw e;
-  }
-  await addToSolution(created.id);
-  return created.id;
-}
-
-// Runs a write of a web resource and hands the id of the row it leaves to `keep` — when the write stops the step because the row's publication
-// could not be confirmed too (isUnconfirmedWrite: the row exists, under `error.id`), so the run's result names the row either way.
-async function keepRowOf(write, keep) {
-  try {
-    const id = await write();
-    keep(id);
-    return id;
-  } catch (e) {
-    if (isUnconfirmedWrite(e)) keep(e.id);
-    throw e;
-  }
 }
 
 // Resolve the app's tile-icon web resource id, ensuring it lives IN this solution. Uses
@@ -2009,7 +1569,6 @@ function bpfRefusalWarning(flow, refusals) {
   return `business process flow "${flow.name}" on ${flow.entity}: NOT changed — ${describeBpfRefusals(refusals).join('; ')}. A build never removes or moves a stage or a step: a record that is partway through the flow sits on one of its stages, and the platform does not document what becomes of a record whose stage is removed or moved. No stage or step edits were applied; the requested Active/Draft state is handled independently. That includes the edits that would have been safe. To keep the flow as it is, list in the spec what it has (a stage or step added in Maker, say). To make the flow match the spec, make the change in Maker (move or finish the records on a stage before removing it); the next build then finds the flow as the spec says. If the flow's process records can be lost, delete the flow (which deletes its backing table and the records in it) and run the build again, which creates it afresh.`;
 }
 
-
 // Map one App Spec business rule to the SDK's BusinessRuleArtifact shape.
 //
 // The SDK's condition model is NOT the obvious one, and getting it wrong is SILENT: `updateElement`
@@ -2208,7 +1767,6 @@ async function resolveRoleGrantTarget(provision, grant, buCache) {
   if (matches.length > 1) throw refusal(`roleGrant "${name}": ${matches.length} roles share that name in business unit ${bu} — pin the one you mean with 'roleId'`);
   return { roleId: String(matches[0].roleid), name: matches[0].name || name, managed: matches[0].ismanaged === true };
 }
-
 
 // --- push preview (build-model-app.js --preview-push) ---------------------------------------
 //
@@ -3082,101 +2640,6 @@ async function planCommandStatesForDryRun(spec, opts, sdk, has) {
   if (!transport) return { status: 'unverified', reason: 'the rows were not read (offline plan), so no approval token is printed; run a live dry run for them' };
   const run = createCommandStateRun({ spec, transport, origin: opts.env, approvals: opts.commandStateApprovals, publish: true });
   return { status: 'planned', ...(await run.plan()) };
-}
-
-// A run with sample data and without the data-model phase (`--phases sample-data`) never secures a column: the data-model phase does that,
-// before any row is written. So before such a run seeds a table with a column the spec declares `isSecured: true`, it reads, once per
-// seeded table, whether that column is secured now, and stops before the first row when it is not, or when the read cannot say. Without
-// that check a value would be written into a column every user can read. Nothing is read for a spec that secures no column.
-const SEED_SECURITY_STEP = 'secured columns before sample data';
-function seededSecuredTables(spec) {
-  const tables = new Set();
-  for (const e of spec.entities || []) {
-    if (!(e.columns || []).some((c) => c && c.isSecured === true && c.type !== 'Customer')) continue;
-    if (sampleRecordsFor(spec, e).length) tables.add(e.schemaName.toLowerCase());
-  }
-  return tables;
-}
-async function refuseSeedIntoUnsecuredColumns({ runner, spec, provision }) {
-  const tables = seededSecuredTables(spec);
-  if (!tables.size) return;
-  await runner.run('sample-data', SEED_SECURITY_STEP, async () => {
-    const check = await securedBeforeSeed(spec, provision, { tables });
-    const listed = (xs) => xs.map((x) => x.target).join(', ');
-    if (check.unsecured.length) {
-      throw refusal(`${listed(check.unsecured)} ${check.unsecured.length === 1 ? 'is' : 'are'} declared isSecured: true but not secured in the environment, so no sample record was written. Run the data-model phase first, which secures ${check.unsecured.length === 1 ? 'it' : 'them'}.`, { code: 'COLUMN_NOT_SECURED' });
-    }
-    if (check.unknown.length) {
-      throw refusal(`could not read whether ${listed(check.unknown)} ${check.unknown.length === 1 ? 'is' : 'are'} secured (${check.unknown[0].reason}), so no sample record was written.`, { code: 'COLUMN_SECURITY_UNREAD' });
-    }
-  });
-}
-
-// Field security profiles (lib/field-security.js), one step per declared profile, in the data-model phase after its columns are secured
-// and before any sample row is written. Each step finds the profile by name and reads what the environment holds (planFieldSecurity),
-// then creates it through the create port (`creates`, lib/creates-passthrough.js: it mints the profile's id and its permissions' ids before
-// anything is sent) or finds it already as declared. A profile that exists and differs, one whose create did not confirm, or one whose
-// content is not proven after the create stops the build with its code: nothing is changed on a profile the build did not create as
-// declared, and no row is seeded while a declared profile is not as declared. Only a profile reported saved or unchanged gets an id in
-// `ids`, so an assignment never targets a profile whose permissions are not proven. Profiles need no publish.
-// The binding is recorded in `result.created.fieldSecurityProfiles[key] = { id, origin }` ('created' or 'adopted' — an exact match is
-// managed, never owned), and only a profile this run created is added to the app's solution (component type 70, Field Security Profile:
-// https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/solutioncomponent).
-const FIELD_SECURITY_PROFILE_COMPONENT = 70;
-async function provisionFieldSecurityProfiles({ runner, spec, provision, creates, result, ids, deferAssignments }) {
-  const profiles = spec.fieldSecurityProfiles || [];
-  if (!profiles.length) return;
-  result.created.fieldSecurityProfiles = result.created.fieldSecurityProfiles || {};
-  const ctx = { sdk: provision, provision, creates };
-  for (const p of profiles) {
-    await runner.run('data-model', fieldSecurityProfileLabel(p), async () => {
-      const plan = await planFieldSecurity({ fieldSecurityProfiles: [p] }, ctx);
-      if (plan.operations.length && !(creates && typeof creates.run === 'function')) {
-        throw refusal(`field security profile "${p.name}" was not created: this build has no create port to create it through`, { code: 'FIELD_SECURITY_PROFILE_UNKNOWN' });
-      }
-      const applied = await applyFieldSecurity(plan, ctx);
-      const key = `fieldSecurityProfile:${p.key}`;
-      const binding = applied.managedBindings.find((b) => b.key === p.key);
-      if (binding) result.created.fieldSecurityProfiles[p.key] = { id: binding.id, origin: binding.origin };
-      if (binding && binding.origin === 'created') {
-        await provision.addSolutionComponent({ componentId: binding.id, componentType: FIELD_SECURITY_PROFILE_COMPONENT, solutionUniqueName: spec.solution.uniqueName });
-      }
-      const bad = applied.refused[0] || applied.unknown[0];
-      if (bad) throw refusal(`field security profile "${p.name}": ${bad.reason}`, { code: bad.code });
-      if (binding && (applied.saved.includes(key) || applied.unchanged.includes(key))) ids.set(p.key, binding.id);
-      return applied.saved.length ? 'created' : 'already as declared';
-    });
-  }
-  for (const p of deferAssignments ? profilesWithAssignments(spec) : []) {
-    runner.skip('data-model', deferredAssignmentsLabel(p));
-    (result.skipped.fieldSecurityAssignments = result.skipped.fieldSecurityAssignments || []).push({ profile: p.key, principals: fieldSecurityPrincipals(p), deferredTo: 'security' });
-  }
-}
-
-// Give each profile to the users and teams the spec names (assignFieldSecurity: additive only, a holder the spec does not name is left as
-// it is), one step per profile that names any, at the end of the security phase. The profile's id comes from this run's data-model step
-// when it ran; a run without that phase (`--phases security`) finds the profile read-only by the same plan, and gives it only when the
-// environment already holds it as declared — a profile missing, different or unreadable is refused, never created or changed here.
-async function assignFieldSecurityProfiles({ runner, spec, provision, ids }) {
-  const ctx = { sdk: provision, provision };
-  for (const p of profilesWithAssignments(spec)) {
-    await runner.run('security', fieldSecurityAssignmentsLabel(p), async () => {
-      let id = ids.get(p.key);
-      if (!id) {
-        const plan = await planFieldSecurity({ fieldSecurityProfiles: [p] }, ctx);
-        const found = plan.unchanged[0];
-        if (!found) {
-          const why = plan.refused[0] || plan.unknown[0];
-          throw refusal(`field security profile "${p.name}" was not given to anyone: ${why ? why.reason : 'it does not exist yet — run the data-model phase first, which creates it'}`, { code: why ? why.code : 'FIELD_SECURITY_PROFILE_UNRESOLVED' });
-        }
-        id = found.id;
-      }
-      const r = await assignFieldSecurity({ fieldSecurityProfiles: [p] }, ctx, { profileIds: new Map([[p.key, id]]) });
-      const bad = r.refused[0] || r.unknown[0];
-      if (bad) throw refusal(`field security profile "${p.name}": ${bad.reason}`, { code: bad.code });
-      return `${r.saved.length} given, ${r.unchanged.length} already held`;
-    });
-  }
 }
 
 const protectedHookups = new WeakMap(); // the protected configuration hookup of each gate (one per invocation), kept across whole-build retries
