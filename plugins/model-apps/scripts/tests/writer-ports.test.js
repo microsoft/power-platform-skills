@@ -93,3 +93,15 @@ test('every writer part in engine/build/writer loads in a bare V8 context', () =
   const { exports } = loadBare(Object.fromEntries(parts.map((name) => [name, `build/writer/${name}`])));
   for (const name of parts) assert.ok(Object.keys(exports[name]).length > 0, `${name} exports its functions`);
 });
+
+// A test that loads the writer again (helpers/fresh-writer.js) gets every part again, the ones already moved into engine/build/writer
+// included: a moved part left cached would keep the dependencies and the state of the copy every other test loaded.
+test('the fresh writer reads and reloads every part, moved or not', () => {
+  const { writerFiles, writerSource, loadWriterFresh } = require('./helpers/fresh-writer.js');
+  const common = path.join(__dirname, '..', '..', 'engine', 'build', 'writer', 'common.js');
+  assert.ok(writerFiles().includes(common));
+  assert.ok(writerSource().where.includes('engine/build/writer/common.js:1'));
+  const cached = require(common);
+  loadWriterFresh(undefined, { during: () => assert.notEqual(require(common), cached, 'the moved part is loaded again') });
+  assert.equal(require(common), cached, 'and the cached one is put back');
+});
