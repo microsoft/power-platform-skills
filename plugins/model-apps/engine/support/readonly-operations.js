@@ -1,5 +1,5 @@
 'use strict';
-// Shared pieces of the plugin's read-only diagnostics — the push preview (lib/push-preview.js), component inspection
+// Shared pieces of the plugin's read-only diagnostics — the push preview (engine/build/push-preview.js), component inspection
 // (engine/verify/feature-verify.js), solution inventory (engine/read/solution-inventory.js), promotion coverage planning
 // (engine/read/promotion-plan.js) — and of the data-repair runner's planning step (engine/data/fix-runner.js).
 //

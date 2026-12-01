@@ -56,3 +56,55 @@ test('the golden compares the same under a CRLF checkout', () => {
   assert.equal(normalizeEol(crlf), lf);
   assert.equal(normalizeEol(lf), lf);
 });
+
+// The engine module over plain ports (engine/tests/helpers/push-preview-vectors.js): a scratch port that traces as the Node hooks above
+// do, and a loader no case reaches (each hands its SDK in) — the same golden, in Node and INSIDE a hosted realm (the hosting worker's
+// globals only), where neither fs, a temp folder nor the SDK bundle is there to be reached for.
+test('the push preview over plain ports matches the golden (Node, the engine module)', async () => {
+  const { pushPreviewPortVectors } = require('../../engine/tests/helpers/push-preview-vectors.js');
+  assertGolden(NAME, vectorText(await pushPreviewPortVectors(require('../../engine/build/push-preview.js'), pushPreviewCases())));
+});
+
+test('the push preview over plain ports matches the golden (bare V8)', async () => {
+  const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
+  const { createRealmCopy } = require('../../engine/tests/helpers/realm-copy.js');
+  const hosted = createHostedRealm({ entries: { subject: 'build/push-preview.js' }, helpers: { vectors: 'push-preview-vectors.js' } });
+  const copy = createRealmCopy({ realm: hosted.realm });
+  const run = copy.toHost(hosted.helpers.vectors.pushPreviewPortVectors);
+  assertGolden(NAME, vectorText(await run(copy.toHost(hosted.engine.subject), pushPreviewCases())));
+  assert.deepEqual(hosted.trespass(), [], 'the module reached for nothing the hosting worker lacks');
+});
+
+test('a host that hands the push preview too few ports is refused by name, before any folder is made', () => {
+  const { createPushPreview } = require('../../engine/build/push-preview.js');
+  const calls = [];
+  const scratch = { make: () => { calls.push('scratch.make'); return 'dir'; }, remove: () => { calls.push('scratch.remove'); } };
+  const loadMakerSdk = () => { calls.push('loadMakerSdk'); return {}; };
+  for (const [ports, missing] of [[undefined, ['scratch.make', 'scratch.remove', 'loadMakerSdk']], [{ scratch }, ['loadMakerSdk']], [{ loadMakerSdk }, ['scratch.make', 'scratch.remove']], [{ scratch: { make: scratch.make }, loadMakerSdk }, ['scratch.remove']], [{ scratch, loadMakerSdk: {} }, ['loadMakerSdk']]]) {
+    assert.throws(() => createPushPreview(ports), (err) => err.code === 'PORT_MISSING' && /createPushPreview/.test(err.message) && JSON.stringify(err.ports) === JSON.stringify(missing));
+  }
+  const made = createPushPreview({ scratch, loadMakerSdk });
+  assert.deepEqual(Object.keys(made).sort(), ['preparePushPreview', 'runPushPreview']);
+  assert.deepEqual(calls, [], 'checking and making ask nothing');
+});
+
+// The SDK module is loaded only when a preview is prepared without the test seam, after the items are checked and the folder made, and
+// once per preparation; items that fail the check load nothing and make no folder.
+test('the push preview loads the SDK module only when it prepares without the seam, after the folder is made', async () => {
+  const { createPushPreview } = require('../../engine/build/push-preview.js');
+  const calls = [];
+  const scratch = { make: (prefix) => { calls.push(`make ${prefix}`); return 'dir'; }, remove: (dir) => { calls.push(`remove ${dir}`); } };
+  const loadMakerSdk = () => {
+    calls.push('loadMakerSdk');
+    return {
+      createNodeWorkspaceStorage: (dir) => { calls.push(`storage ${dir}`); return {}; },
+      createMakerSdk: () => ({ initWorkspace: async () => { calls.push('initWorkspace'); }, dispose: () => { calls.push('dispose'); } }),
+    };
+  };
+  const { runPushPreview } = createPushPreview({ scratch, loadMakerSdk });
+  await assert.rejects(runPushPreview({ env: 'https://contoso.crm.dynamics.com', httpClient: { get: async () => ({}) }, items: [{ key: '' }] }), { code: 'PREVIEW_ITEMS_INVALID' });
+  assert.deepEqual(calls, []);
+  const result = await runPushPreview({ env: 'https://contoso.crm.dynamics.com', httpClient: { get: async () => ({}) }, items: [] });
+  assert.equal(result.ok, true);
+  assert.deepEqual(calls, ['make push-preview-', 'loadMakerSdk', 'storage dir', 'initWorkspace', 'dispose', 'remove dir']);
+});
