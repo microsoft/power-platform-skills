@@ -54,9 +54,9 @@ const SEAM_HOME = /^scripts\/tests\/helpers\/old-route-(seam|seam-preload|host)\
 // Entry scripts that make no SDK or HTTP client of their own any more: theirs comes from scripts/host, through the engine.
 const NO_OWN_CONSTRUCTION = new Set(['scripts/download-model-app.js']);
 const CONSTRUCTORS = new Set(['createMakerSdk', 'createAzHttpClient']);
-// The host's one SDK factory (scripts/host/node/ports.js): the place construction is meant to collect in, so it is not a site of its own.
+// The host's one SDK factory (scripts/host/node/maker-ports.js): the place construction is meant to collect in, so it is not a site of its own.
 // What still constructs outside it is counted, and only shrinks.
-const FACTORY_HOMES = new Set(['scripts/host/node/ports.js']);
+const FACTORY_HOMES = new Set(['scripts/host/node/maker-ports.js']);
 const BODY_CALLS = new Set(['buildModelApp', 'teardownModelApp']);
 // The two-argument build body is defined in these two; any other reference is a caller that hands it an SDK.
 const BODY_HOMES = new Set(['scripts/lib/sdk-build.js', 'scripts/lib/sdk-build-entry.js']);

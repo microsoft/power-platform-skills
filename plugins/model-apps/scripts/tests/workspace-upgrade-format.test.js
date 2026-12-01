@@ -22,8 +22,8 @@ const path = require('node:path');
 // Loaded first: the engine route's organisation (helpers/route-oracle-org.js) refuses its module if another file loaded it before.
 const { makeOrg, ENVIRONMENT } = require('./helpers/route-oracle-org.js');
 const { engineEntryOver } = require('./helpers/engine-entry-route.js');
+const { basesOver } = require('./helpers/engine-host-fixture.js');
 const capture = require('./helpers/build-command-capture.js');
-const { loadCli } = require('./helpers/cli-harness.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { pastTransientRefusal } = require('./helpers/transient-fs.js');
 const { today, skipWithoutTrial } = require('./helpers/push-result-bundles.js');
@@ -34,7 +34,6 @@ const { pluginVersion } = require('../lib/app-spec.js');
 const { readOnlyWorkspaceStorage, WORKSPACE_PROBE_READ_ONLY } = require('../lib/workspace-binding.js');
 const { overlayStorage, announcingStorage, FIRST_FORMAT_2_PLUGIN_VERSION } = require('../host/node/workspace-upgrade.js');
 
-const scriptsDir = path.join(__dirname, '..');
 const OWN = appUniqueName(kitchenSinkSpec());
 
 function inertClient(requests = []) {
@@ -152,14 +151,25 @@ function openedTheFolder(run) {
 }
 
 // host/build-root-bases.js makeBuildBases — the engine host's writer of the app folder — over `bundle`, opening `app`'s folder for `spec`.
-function basesOn(bundle) {
+// `made` counts the SDKs and workspace stores the pinned bundle made, so a test can see the folder was opened with that bundle and not
+// another the bases part reached on its own.
+function basesOn(bundle, made) {
   if (bundle === 'loaded') return require('../host/build-root-bases.js').makeBuildBases;
-  return loadCli(path.join(scriptsDir, 'host', 'build-root-bases.js'), { requires: { '../lib/maker-sdk.js': BUNDLES.today() } }).exports.makeBuildBases;
+  const pinned = BUNDLES.today();
+  const counted = {
+    ...pinned,
+    createMakerSdk: (...args) => { made.sdks += 1; return pinned.createMakerSdk(...args); },
+    createNodeWorkspaceStorage: (...args) => { made.stores += 1; return pinned.createNodeWorkspaceStorage(...args); },
+  };
+  return basesOver(counted);
 }
 async function openWith(app, { bundle = 'loaded', spec = kitchenSinkSpec() } = {}) {
-  return hearing(async () => {
-    (await basesOn(bundle)({ env: app.origin, spec, workspaceDir: app.workspace, persistent: true }, inertClient())).release();
+  const made = { sdks: 0, stores: 0 };
+  const heard = await hearing(async () => {
+    (await basesOn(bundle, made)({ env: app.origin, spec, workspaceDir: app.workspace, persistent: true }, inertClient())).release();
   });
+  if (bundle !== 'loaded') assert.ok(made.sdks >= 1 && made.stores >= 1, `the folder was opened with the pinned bundle's SDK: ${JSON.stringify(made)}`);
+  return heard;
 }
 
 test('the fixture is a format-1 folder written by today\u2019s bundle', async () => {
