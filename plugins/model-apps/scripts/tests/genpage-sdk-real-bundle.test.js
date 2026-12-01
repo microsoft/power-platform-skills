@@ -270,7 +270,7 @@ test('REAL BUNDLE: bytes that are not UTF-8 are refused before the SDK sends a s
 });
 
 // The SDK answers a page write whose answer was lost, that never arrived, or that was refused with anything but the service
-// protection limit's 429 with a Retry-After as `unknown`, and a write in doubt is sent once (D2). The backend then does not read the
+// protection limit's 429 with a Retry-After as `unknown`, and a write in doubt is sent once. The backend then does not read the
 // page to settle it either — a read can be stale, and a page that reads as absent or unchanged is exactly the one a second send would
 // duplicate — nor publish it: it stops with the page's id and the instruction to reconcile it, `transient: false`, so the build does
 // not run the write again (engine/features/pages/typed-push.js). Older bundles read the minted id and adopted or re-sent the page.
@@ -919,7 +919,7 @@ test('REAL BUNDLE: dispose() while a throttle is being waited out ends the wait 
 });
 
 // A 503 is a different answer: it comes from something between the caller and the service, so the request may have committed. On the typed bundle it is an unknown outcome like a lost
-// answer (D2): nothing is waited for — its Retry-After included, since no second send follows it — the page is not read to settle it, and the write stops for a reconcile after its one send.
+// answer: nothing is waited for — its Retry-After included, since no second send follows it — the page is not read to settle it, and the write stops for a reconcile after its one send.
 test('REAL BUNDLE: a create the gateway answers 503 — with a Retry-After or without — waits nothing, is sent once, and stops UNKNOWN with its id', async () => {
   for (const refusal of [{ status: 503, headers: { 'retry-after': '3' } }, 503]) {
     const server = makeServer();
@@ -990,7 +990,7 @@ test('REAL BUNDLE: through the production HTTP client a throttled page write is 
 // A refused atomic change set is answered HTTP 200 with the ONE part that failed, and the SDK reports it as an answer it cannot account for (a ConnectionError of status 200: "the change set reported 1 result(s) for 12 operation(s)").
 // That says nothing of WHY, so the backend used to take every such answer for an unknown outcome: read the page, send once more, and end "sent twice and neither answer could be used" — for a 403 that no send could change, and for a 429
 // whose next send would have been taken. The backend reads the parts where the answer passes (watchThrottles), with the HTTP client's own strict parser: a COMPLETE answer whose every part is one 400, 403 or 404 proves the change set wrote
-// nothing and is sent once; one whose every part is a 429 is, on the typed bundle, a write in doubt like any other (D2): sent once and stopped for a reconcile. Anything else (a mix, an answer cut off, a collision, a 500) is
+// nothing and is sent once; one whose every part is a 429 is, on the typed bundle, a write in doubt like any other: sent once and stopped for a reconcile. Anything else (a mix, an answer cut off, a collision, a 500) is
 // exactly what it was: an unknown outcome, never sent again.
 const { batchEnvelope } = require('./helpers/fake-genpage-server.js');
 
@@ -1032,7 +1032,7 @@ test('REAL BUNDLE: a change set refused as a whole with a 400, a 403 or a 404 �
 });
 
 // A 429 inside an HTTP 200 is not the service protection limit's refusal of the request: the `$batch` was taken and its change set answered, so on the typed bundle it is an
-// unknown outcome (D2) — sent once, its Retry-After not waited for, nothing read or published. Because no second send follows, a page another writer saves meanwhile cannot be written over.
+// unknown outcome — sent once, its Retry-After not waited for, nothing read or published. Because no second send follows, a page another writer saves meanwhile cannot be written over.
 test('REAL BUNDLE: a change set refused as a whole with a 429 inside its HTTP 200 is sent ONCE and stops UNKNOWN — its Retry-After is not waited for, and the page keeps what it had', async () => {
   for (const mode of ['create', 'update']) {
     const server = makeServer();
@@ -1080,7 +1080,7 @@ test('REAL BUNDLE: a refused change set that is not a COMPLETE refusal — a mix
   const wholeChunks = chunked('2\r\n{}\r\n0\r\n\r\n');
   const RETRY_429 = { status: 429, headers: { 'Retry-After': '7' } };
   // The last column is the number of sends. The typed SDK calls a write whose answer it cannot read `unknown` and says it is never to be sent again: it is
-  // sent once (D2). Where it reads a complete 403, 409 or 412 part in the change set it calls the write `failed` — nothing committed, no ban on a resend — and
+  // sent once. Where it reads a complete 403, 409 or 412 part in the change set it calls the write `failed` — nothing committed, no ban on a resend — and
   // the backend, whose stricter parser proves no refusal there, settles it as it always did: it reads the page and sends it once more under the same id.
   const CASES = [
     ['a mix of a 403 and a 429', 403, mix, 2],
@@ -1301,7 +1301,7 @@ test('REAL BUNDLE: a throttle that outlasts the sends carries the last ask and i
     assert.doesNotMatch(error.message, /does not fit/, 'the sends ran out, not the budget');
   }, deps);
   // A throttle that never said how long proves nothing on the typed bundle: the service protection refusal always carries a Retry-After, so without one
-  // the change set may have started. It is sent once and stops for a reconcile (D2), with no ask to carry.
+  // the change set may have started. It is sent once and stops for a reconcile, with no ask to carry.
   const bare = makeServer();
   bare.failBatch = () => 429;
   const plain = quickly();
@@ -1356,7 +1356,7 @@ test('REAL BUNDLE: a wait longer than five seconds is announced on the budget\'s
   }, deps);
 });
 
-// A 503 leaves a page write in doubt, so on the typed bundle it is sent once and not read for (D2): no send and no read follow it, so its Retry-After is
+// A 503 leaves a page write in doubt, so on the typed bundle it is sent once and not read for: no send and no read follow it, so its Retry-After is
 // not waited for and takes nothing from the budget, whatever it asked and whatever is left.
 test('REAL BUNDLE: a 503 with a Retry-After takes nothing from the budget — no read and no send follow it, so nothing is waited for', async () => {
   for (const [asked, left] of [[600, 300000], [3, 300000], [30, 0]]) {

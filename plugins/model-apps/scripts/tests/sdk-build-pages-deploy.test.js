@@ -2121,7 +2121,7 @@ async function buildPages(spec, appDir, genpage, extra = {}) {
     return await runSdkBuild(spec, { sdk: mockSdk().sdk, apply: true, env: BUILD_ENV, appDir, workspaceDir: path.join(appDir, '.maker-workspace'), genpage, phases: PHASES, ...extra });
   } finally { await genpage.dispose(); }
 }
-// The newer SDK answers a page write whose answer was lost, or that never arrived, as `unknown` and a write in doubt is sent once (D2): the
+// The newer SDK answers a page write whose answer was lost, or that never arrived, as `unknown` and a write in doubt is sent once: the
 // pages phase stops with the page's id and the instruction to reconcile it, and the pending record keeps that verdict (`final: true`), so no
 // later build sends the create again — a later build that finds the page holding what was sent adopts it; one that does not stops
 // GENPAGE_CREATE_FINAL. Older bundles read the minted id and adopted or re-sent the page within the first build.
@@ -2156,7 +2156,7 @@ test('deploy: a create whose answer is lost and whose page cannot be read is not
   const server = new FakeGenPageServer();
   try {
     // Build 1: the create commits, its answer is lost, and the read that would settle it fails too. The SDK answers the lost answer
-    // `unknown` and a write in doubt is sent once (D2): the backend stops with the id and does not read the page (finalStop).
+    // `unknown` and a write in doubt is sent once: the backend stops with the id and does not read the page (finalStop).
     server.afterCommit = lostAnswer;
     server.failOn = rowReadsFail;
     await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), finalStop);
@@ -4842,8 +4842,8 @@ test('deploy: a page write the service throttles once (429) is waited out inside
   }
 });
 
-// The service protection limits' refusal carries a Retry-After, and on the typed bundle a 429 without one is not taken for it: it is a write in doubt, sent once
-// (D2). A throttle the backend waits out is therefore one that asks for a wait; asking for one second leaves the backend's own schedule (1, 2, 4, 8, 8 s) as the longer.
+// The service protection limits' refusal carries a Retry-After, and on the typed bundle a 429 without one is not taken for it: it is a write in doubt, sent once.
+// A throttle the backend waits out is therefore one that asks for a wait; asking for one second leaves the backend's own schedule (1, 2, 4, 8, 8 s) as the longer.
 const ASKS_ONE_SECOND = { status: 429, headers: { 'retry-after': '1' } };
 
 test('deploy: a throttle that outlasts the backend\'s waits writes nothing and is run again by the build — the page, a "SQL Timeouts" one, is there once, from the run that got through', async () => {
