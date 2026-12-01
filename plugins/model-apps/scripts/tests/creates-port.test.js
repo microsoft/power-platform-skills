@@ -289,7 +289,7 @@ function requireGraph(entry, { gated = false, cut = false } = {}) {
 // Today's route, as the build command loads it with the engine edge cut: every module, as sorted plugin-relative paths joined by
 // line feeds, hashed. A module that joins or leaves today's route's reach changes it. 448 since a plan and a preview run on the plan
 // host (build-model-app.js loads host/build-plan-host.js on demand): its closure added host/build-plan-host.js, build-root-bases.js,
-// injected-socket.js, node-command-run.js, node/cancel.js, node/entropy.js, node/storage.js and lib/engine-node-tokens.js — no stable-identity
+// injected-socket.js, node-command-run.js, node/cancel.js, node/entropy.js, node/storage.js and host/node/engine-node-tokens.js — no stable-identity
 // module. 449 with host/node/workspace-upgrade.js: every apply wraps its app-folder store in it, and on a bundle that writes format 1 that
 // wrapper passes every call through unchanged. 446 since the old build host left the product (it is test code now,
 // tests/helpers/old-route-host.js): host/ambient-build-host.js and the two modules only it loaded, lib/configuration-create-bridge.js
@@ -303,7 +303,12 @@ function requireGraph(entry, { gated = false, cut = false } = {}) {
 // ports the shared Node ports (host/node/ports.js) hand out — no stable-identity module.
 // The create modules only the gated stable-identity edge may load (lib/sdk-build.js `spec.createIdentity !== undefined`): every
 // lib/creates-*.js but the plain pass-through, which today's route wires.
-const STABLE_IDENTITY = fs.readdirSync(path.join(__dirname, '..', 'lib')).filter((n) => /^creates-.*\.js$/.test(n) && n !== 'creates-passthrough.js').map((n) => `scripts/lib/${n}`);
+// Listed by their library paths and followed through the fold's recorded moves (helpers/fold-switch.js), so a module that moves into
+// engine/ stays in the list under its new path and the relaxed check below never runs on an empty list.
+const STABLE_IDENTITY_AT_FOLD = ['creates-capabilities.js', 'creates-catalog.js', 'creates-identity.js', 'creates-local.js', 'creates-port.js', 'creates-stable-build.js'].map((n) => `scripts/lib/${n}`);
+// A creates module added to the library after the fold began joins the list by hand: this fails until it does.
+assert.deepEqual(fs.readdirSync(path.join(__dirname, '..', 'lib')).filter((n) => /^creates-.*\.js$/.test(n) && n !== 'creates-passthrough.js').map((n) => `scripts/lib/${n}`).filter((f) => !STABLE_IDENTITY_AT_FOLD.includes(f)), []);
+const stableIdentity = (moves = fold.readMoves()) => STABLE_IDENTITY_AT_FOLD.map((f) => moves.get(f) || f);
 const TODAYS_ROUTE = { modules: 453, sha256: 'ca7a51c9e98763e8660bd11a9cd882b887a433dae127f3d49155b1df7b139996' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
@@ -313,6 +318,8 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   // While the fold is relaxed (helpers/fold-switch.js) every unit splits or moves modules on this route, and an exact count and hash
   // would be one constant all of them edit. The rule the pin stands for is checked instead: no stable-identity module is reached.
   // The integrator's strict run (MODEL_APPS_FOLD_STRICT=1) still holds the exact pin, and updates it once per merge.
+  const STABLE_IDENTITY = stableIdentity();
+  assert.ok(STABLE_IDENTITY.length && STABLE_IDENTITY.every((f) => fs.existsSync(path.join(PLUGIN, f))), `every stable-identity module is where the list (and the fold's moves) say: ${STABLE_IDENTITY.join(', ')}`);
   if (fold.relaxed()) assert.deepEqual(reached.filter((f) => STABLE_IDENTITY.includes(f)), [], 'today\'s route loads no stable-identity module');
   else assert.deepEqual({ modules: reached.length, sha256: crypto.createHash('sha256').update(reached.join('\n')).digest('hex') }, TODAYS_ROUTE, 'today\'s route loads exactly the modules it did');
   assert.ok(graph.has(path.join(SCRIPTS, 'lib', 'sdk-build.js')), 'the walk reaches the engine (control)');

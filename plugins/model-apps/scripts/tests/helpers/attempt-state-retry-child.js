@@ -1,7 +1,7 @@
 'use strict';
 // A child process for build-phase-table.test.js: one build retried through the real retry driver (build-model-app.js), whose first attempt
 // halts on a view the SDK answers with a fresh table's lag. It sees the state each attempt made by wrapping the attempt-state factory
-// (lib/attempt-state.js) BEFORE the build is loaded — the build takes the factory as it loads — so the build reads no option for it and
+// (state/attempt-state.js) BEFORE the build is loaded — the build takes the factory as it loads — so the build reads no option for it and
 // hands nothing to an observer: the wrapper only keeps the objects the factory returned. It checks what the two attempts share and what
 // each made anew, and prints `ok`; a failed check ends it with the assertion.
 //
@@ -11,7 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const states = [];
-const factory = require('../../lib/attempt-state.js');
+const factory = require('../../../engine/state/attempt-state.js');
 const createAttemptState = factory.createAttemptState;
 factory.createAttemptState = (members) => {
   const state = createAttemptState(members);

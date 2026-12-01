@@ -134,7 +134,7 @@ function connectivityRouteRefusal(env) {
 // Whether a Power Apps token can be had at all, before an SDK is made — read beside the Dataverse token the SDK's first request needs
 // (both start an Azure CLI process, seconds each on a cold Windows machine, and are kept for the rest of the run). Without one the
 // route cannot be used on this machine, and a machine with no Azure CLI is told so here, not after a throwaway workspace and an org read.
-// Either read that outlasts its timeout ends its Azure CLI's whole tree (lib/dataverse-auth.js). With `deps.onProcessEnd` (lib/exit-cleanup.js's,
+// Either read that outlasts its timeout ends its Azure CLI's whole tree (lib/dataverse-auth.js). With `deps.onProcessEnd` (host/node/exit-cleanup.js's,
 // handed in by an entry script that loads it: connector.js, download-model-app.js), the process ending while the two are read ends both trees too and is a
 // CANCELLATION, thrown: an absent token here starts pac (sdkFirst), and a run that is being stopped must not start another CLI. It is not
 // required here: this module is on the build command's own reach, which must not grow, so a caller that hands nothing in reads as before.

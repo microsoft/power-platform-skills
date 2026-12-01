@@ -60,7 +60,7 @@ const failedAnswer = (answer) => answer !== null && typeof answer === 'object' &
 /**
  * @param {{ request: (opts: object) => Promise<{ statusCode: number, headers?: object, body?: string | Buffer }>, getToken?: (origin: string, options: { fresh?: boolean }) => string | null }} transport
  * @param {{ tokens?: object }} [options] `tokens`: a tokens port (engine/tokens.js) to sign with instead of the transport's
- *   getToken — tests only, for a run whose sign-in is the Azure CLI's (lib/engine-node-tokens.js) over a caller's transport
+ *   getToken — tests only, for a run whose sign-in is the Azure CLI's (host/node/engine-node-tokens.js) over a caller's transport
  * @returns {object} the engine's http port
  */
 function requestHttp(transport, { tokens: given } = {}) {

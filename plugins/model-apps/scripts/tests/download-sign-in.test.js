@@ -13,7 +13,7 @@ const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, kitchenSinkSpec, appUniqueName } = require('./helpers/lifecycle-harness.js');
 const { main } = require('../download-model-app.js');
 const { capturePrior, readForDownload } = require('../host/app-read-download.js');
-const { createAzTokenSource, tokenPrincipal } = require('../lib/engine-node-tokens.js');
+const { createAzTokenSource, tokenPrincipal } = require('../host/node/engine-node-tokens.js');
 const { runCase, EARLIER_SPEC } = require('./helpers/download-oracle.js');
 const { getAuthToken } = require('../lib/dataverse-auth.js');
 
@@ -247,7 +247,7 @@ test('the command line, no Azure CLI at the sign-in check: it says so with how t
   assert.deepEqual(record.requests, []);
 });
 
-// The Azure CLI as the command line's run reads it (lib/engine-node-tokens.js), signed in as `first` and then as whoever the test
+// The Azure CLI as the command line's run reads it (host/node/engine-node-tokens.js), signed in as `first` and then as whoever the test
 // switches it to: the token the sign-in probe left in the process is the first one's, and the CLI prints the signed-in one's.
 function switchingSignIn(origin, first = MAKER) {
   let signedIn = first;

@@ -25,7 +25,7 @@ function defaultLegacy() {
 
 // The run's tokens (engine/tokens.js), when the engine hands them over, become the `getToken` the legacy HTTP client takes; without them
 // the legacy function is called exactly as its CLI calls it.
-const legacyAuth = (options) => (options && options.tokens ? { getToken: require('../lib/engine-node-tokens.js').legacyTokenGetter(options.tokens) } : {});
+const legacyAuth = (options) => (options && options.tokens ? { getToken: require('./node/engine-node-tokens.js').legacyTokenGetter(options.tokens) } : {});
 
 function defaultEnvironment() {
   return {
@@ -39,7 +39,7 @@ function defaultEnvironment() {
 const DEFAULT_PORTS = Object.freeze({
   legacy: defaultLegacy,
   environment: defaultEnvironment,
-  tokens: (env) => require('../lib/engine-node-tokens.js').createAzTokenSource({ env }),
+  tokens: (env) => require('./node/engine-node-tokens.js').createAzTokenSource({ env }),
 });
 
 // The native operations --describe lists, and the command that runs each today: a native operation takes the host's ports with
@@ -52,7 +52,7 @@ const NATIVE_COMMANDS = Object.freeze({
 /**
  * @param {object} options the options of host/engine-node-core.js createNodeEngine, handed to it as they are; among them:
  * @param {boolean} [options.defaults] fill every port the caller did not give from the real modules (the dispatcher), including the
- *   Azure CLI token source (lib/engine-node-tokens.js) and the per-run redaction
+ *   Azure CLI token source (host/node/engine-node-tokens.js) and the per-run redaction
  */
 function createNodeEngine(options) {
   return core.createNodeEngine(options, DEFAULT_PORTS);
