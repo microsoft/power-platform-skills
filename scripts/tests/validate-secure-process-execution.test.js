@@ -63,6 +63,7 @@ const FAILING_FIXTURES = new Map([
   ['parenthesized-namespace-method.js', 'nonconstant-shell-command'],
   ['parenthesized-require.js', 'nonconstant-shell-command'],
   ['pre-fix-activation.js', 'dynamic-shell-command'],
+  ['private-field-alias.js', 'nonconstant-shell-command'],
   ['quoted-shell-true.js', 'shell-true'],
   ['shadowed-constant.js', 'nonconstant-shell-command'],
   ['shell-true.js', 'shell-true'],

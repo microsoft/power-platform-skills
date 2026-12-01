@@ -6,7 +6,13 @@
 const product = require('../../build-model-app.js');
 const { runSdkBuild } = require('../../lib/sdk-build.js');
 
-const withRunner = (deps) => ({ ...(deps || {}), runBuild: (deps && deps.runBuild) || runSdkBuild });
+// The runner is found with `in`, never by reading the deps, and the deps stay the prototype of what is handed on: a test that hands
+// deps which throw on any read (to prove a refusal comes before any dependency is touched) still sees every read the build makes.
+const withRunner = (deps) => {
+  const given = deps || {};
+  const runBuild = ('runBuild' in given && given.runBuild) || runSdkBuild;
+  return Object.setPrototypeOf({ ...given, runBuild }, given);
+};
 
 // The same over a module the test required itself: a test that requires the command by name (`require('../build-model-app.js')`) is
 // one the capability ledger sees driving that script (helpers/capability-ledger.js mentionsScript), which a require of this helper is not.
