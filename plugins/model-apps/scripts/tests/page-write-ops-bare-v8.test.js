@@ -11,7 +11,7 @@
 // contract is the command line's lib/dataverse-auth.js dataverseRequest — the Web API v9.2 URL, its headers, the Azure CLI token,
 // two retries with a 2 s and 4 s wait on 429/500/502/503, a 401 answered by a fresh token, a cut-off POST never sent again, every
 // token sent taken out of a failure. That policy is the host transport's (it is Node code the engine has no pure copy of), so the
-// realm is handed the command line's port itself — the entry scripts' `nodeEnvironment`, over a scripted socket — and what this
+// realm is handed the command line's port itself — the ports the entry scripts run, over a scripted socket — and what this
 // proves is that the engine and the operation, with nothing of Node, make the same port calls in the same order, so the same
 // requests and waits leave the host. Only text crosses the bridge.
 //
@@ -20,37 +20,39 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { registeredEngine } = require('./helpers/registered-engine.js');
-const { engineRealm, disposeSdkRealm } = require('./helpers/strict-sdk-realms.js');
-const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
+const { registeredEngine } = require('../../engine/tests/helpers/registered-engine.js');
+const { engineRealm, disposeSdkRealm } = require('../../engine/tests/helpers/strict-sdk-realms.js');
+const { nodeUrlFacts } = require('../../engine/tests/helpers/node-url-facts.js');
 const fs = require('node:fs');
 const Module = require('node:module');
-const { createNodeEngine } = require('../../scripts/host/engine-node-core.js');
-const nodeSocket = require('../../scripts/host/node-transport.js');
+const { createNodeEngine } = require('../host/engine-node-core.js');
+const nodeSocket = require('../host/node-transport.js');
 
-// The command line's ports are the entry scripts' own `nodeEnvironment`, over the socket each request composes
+// The command line's ports are the ones its entry scripts run (add-page-to-solution.js `nodeEnvironment`, and
+// host/dataverse-request-run.js `nodeEnvironment` over dataverse-request.js's `sendOn`), over the socket each request composes
 // (host/node-transport.js nodeTransport(env)). That composer is swapped for the case's scripted socket BEFORE the entries load (they
 // take it when loaded), as helpers/page-pin-org-preload.js swaps it for the pins; the port code itself is the entries', unchanged.
 let socketNow = null;
 const realNodeTransport = nodeSocket.nodeTransport;
 nodeSocket.nodeTransport = () => socketNow;
 test.after(() => { nodeSocket.nodeTransport = realNodeTransport; });
-const addPageEntry = require('../../scripts/add-page-to-solution.js');
+const addPageEntry = require('../add-page-to-solution.js');
 // dataverse-request.js runs its command line when loaded (its tests load it that way), so its source is compiled here without that
-// last call, and with its port exported: the port is its text as it is.
+// last call, and with its transport (`sendOn`) exported: that is its text as it is. Its port is host/dataverse-request-run.js nodeEnvironment.
 function entryWithoutMain(file) {
   const source = fs.readFileSync(file, 'utf8');
-  const body = source.replace(/^#!.*/, '').replace(/\r?\nmain\(\);\s*$/, '\nmodule.exports = { nodeEnvironment };\n');
-  assert.ok(body.endsWith('module.exports = { nodeEnvironment };\n'), `${file} no longer ends with its main() call`);
+  const body = source.replace(/^#!.*/, '').replace(/\r?\nmain\(\);\s*$/, '\nmodule.exports = { sendOn };\n');
+  assert.ok(body.endsWith('module.exports = { sendOn };\n'), `${file} no longer ends with its main() call`);
   const loaded = new Module(file, module);
   loaded.filename = file;
   loaded.paths = Module._nodeModulePaths(path.dirname(file));
   loaded._compile(body, file);
   return loaded.exports;
 }
-const requestEntry = entryWithoutMain(path.join(__dirname, '..', '..', 'scripts', 'dataverse-request.js'));
+const requestEntry = entryWithoutMain(path.join(__dirname, '..', 'dataverse-request.js'));
+const { nodeEnvironment: requestPort } = require('../host/dataverse-request-run.js');
 
-const GOLDEN = path.join(__dirname, '..', '..', 'scripts', 'tests', 'golden');
+const GOLDEN = path.join(__dirname, 'golden');
 const { engineDir } = registeredEngine();
 test.after(disposeSdkRealm);
 
@@ -202,7 +204,7 @@ const CASES = [
 
 // The case's port: the entry's, over the case's socket (each request composes the socket when it is sent, so socketNow is set first).
 const portOf = (c, socket) => {
-  const port = (c.op === 'solution.addPage' ? addPageEntry : requestEntry).nodeEnvironment(ENV);
+  const port = c.op === 'solution.addPage' ? addPageEntry.nodeEnvironment(ENV) : requestPort(requestEntry.sendOn(ENV));
   const bound = {};
   for (const [name, fn] of Object.entries(port)) bound[name] = (...args) => { socketNow = socket.transport; return fn(...args); };
   return bound;

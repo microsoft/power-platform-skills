@@ -9,7 +9,7 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 
 | Layer | Where | Modules | Lines |
 |---|---|---:|---:|
-| Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 48 | ~16,000 |
+| Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 48 | ~15,900 |
 | Library | `scripts/lib/**` | 220 | ~81,500 |
 | Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 343 | ~75,900 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
@@ -88,12 +88,12 @@ can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeS
 - Modules that require the SDK directly: 2
   - `scripts/host/node-command-run.js`
   - `scripts/lib/sdk-bundle.js`
-- Modules whose require closure reaches the SDK: 57 of 675
+- Modules whose require closure reaches the SDK: 57 of 676
 
 ## Coupling at a glance
 
 - Require cycles: 4 strongly connected group(s), 15 modules, 20 requires inside them.
-- Modules whose require closure reaches no hard I/O built-in: 443 of 675.
+- Modules whose require closure reaches no hard I/O built-in: 443 of 676.
 
 [guardrails.md](guardrails.md) explains how these numbers are measured and kept from growing.
 

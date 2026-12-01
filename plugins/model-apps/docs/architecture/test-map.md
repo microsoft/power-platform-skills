@@ -260,7 +260,6 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/app-list.test.js`
     - `engine/tests/app-read-op.test.js`
     - `engine/tests/engine-services.test.js`
-    - `engine/tests/page-write-ops-bare-v8.test.js`
     - `engine/tests/plan-options.test.js`
     - `engine/tests/push-facts.test.js`
     - `engine/tests/redaction-scope.test.js`
@@ -274,6 +273,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/engine-profiles.test.js`
     - `scripts/tests/managed-epoch-hold.test.js`
     - `scripts/tests/managed-invocation-key.test.js`
+    - `scripts/tests/page-write-ops-bare-v8.test.js`
     - `scripts/tests/publication-permit-callbacks.test.js`
     - `scripts/tests/result-schema-answers.test.js`
     - `scripts/tests/result-schema-markers.test.js`
