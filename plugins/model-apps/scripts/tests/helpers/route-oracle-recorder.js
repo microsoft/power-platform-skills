@@ -426,7 +426,9 @@ function installBoundary({ emit, pluginFile, fold, Module, acknowledged = () => 
         end() { emit({ ev: 'window', act: 'end', token }); return window.end(); },
       };
     });
-    wrapMethod(observer, 'withDashboardCreateReceipt', (original, args) => {
+    // A dashboard create receipt, entered ambient (withDashboardCreateReceipt) or over a view (withDashboardReceiptView, its push
+    // handed the view): recorded the same, so the build's switch to the view leaves the recording as it was.
+    const recordReceipt = (original, args) => {
       const [given = {}, fn, kind] = args;
       // A view's refusal witness (kind 'view') is no dashboard create receipt: it has no store and notes nothing of its own, so it
       // passes through unrecorded; its sends and its window's notes are recorded where every send's are.
@@ -445,7 +447,9 @@ function installBoundary({ emit, pluginFile, fold, Module, acknowledged = () => 
       emit({ ev: 'receipt', act: 'open', token: given.token, sendEpoch: given.sendEpoch === undefined ? null : given.sendEpoch, root: given.rootId === undefined ? null : String(given.rootId) });
       const closed = (outcome) => emit({ ev: 'receipt', act: 'close', token: given.token, outcome });
       return receiptScopes.run(scope, () => original({ ...given, store }, fn)).then((out) => { closed('returned'); return out; }, (error) => { closed('threw'); throw error; });
-    });
+    };
+    wrapMethod(observer, 'withDashboardCreateReceipt', recordReceipt);
+    wrapMethod(observer, 'withDashboardReceiptView', recordReceipt);
     wrapMethod(observer, 'wrap', (original, args) => {
       const observed = original(...args);
       return function observedRecorded(req) {

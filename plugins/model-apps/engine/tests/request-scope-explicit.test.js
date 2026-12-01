@@ -83,8 +83,9 @@ test('the bare vm has no Node: no require, process, Buffer, URL, timers or async
 
 test('the scope is private: nothing but the scope module holds it, and a key a caller can name is no authority', async () => {
   for (const engine of [loaded, bare.exports]) {
-    // facetOf / requireFacet read through scopeOf, so they hold nothing of their own either.
-    assert.deepEqual(Object.keys(engine.scope).sort(), ['facetOf', 'requireFacet', 'scopeOf', 'scopedClient', 'transferRequestScope', 'withRequestScope']);
+    // facetOf / requireFacet read through scopeOf, so they hold nothing of their own either. Lifetime stamps a facet value (a
+    // private field, read only by that class) and refuseEnded reads it: neither holds or exposes a scope.
+    assert.deepEqual(Object.keys(engine.scope).sort(), ['Lifetime', 'facetOf', 'refuseEnded', 'requireFacet', 'scopeOf', 'scopedClient', 'transferRequestScope', 'withRequestScope']);
     const forged = { [Symbol.for('model-apps.request-scope')]: { configurationWrite: true } };
     assert.equal(engine.scope.scopeOf(forged), null);
     assert.deepEqual(engine.scope.scopeOf(engine.scope.withRequestScope({}, { tag: 1 })), { tag: 1 });

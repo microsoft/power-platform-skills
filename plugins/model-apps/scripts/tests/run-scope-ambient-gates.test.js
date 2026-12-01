@@ -430,7 +430,7 @@ function stableWorld(realm) {
   const stable = S.createStableCreates({ spec: {}, sdk, store, barrier, basePort: { run: (request, execute) => execute({ id: null, childIds: {} }) } });
   const draft = (id, name) => { const a = { id, name }; drafts.set(id, a); return a; };
   const push = async (id, name) => (await gated({ method: 'POST', url: `${API}/savedqueries`, headers: {}, body: JSON.stringify({ name, savedqueryid: id }) })).statusCode;
-  return { stable, draft, push, socket };
+  return { stable, draft, push, socket, gated };
 }
 
 each('stable create runs: each create pins in its own scope through runScoped, the explicit scope wins over an ambient one, and a create that throws ends its pins', async (realm) => {
@@ -469,6 +469,214 @@ each('stable create runs: each create pins in its own scope through runScoped, t
     seen.push(await w.push(V.B, 'Other B'), await w.push(V.A, 'Other A'));
   });
   assert.deepEqual(seen, [204, 409]);
+});
+
+// The build hands the stable port's scoped run to the view and chart reconcilers (build-writer/run-form-retirement.js stableCtx), and the
+// declared reconcile passes each create's own `{ materialised, push }` on to the reconciler's work (declared-reconcile.js
+// createThroughPort). The push leaves through the build's provision SDK, which is solution-bound when the spec names a solution: a
+// request derived from the SDK's (its MSCRM.SolutionUniqueName header added) is still held to the pin of the create it was handed by.
+test('stable create runs: the declared reconcile hands each create its own pin scope, and a push through a solution-bound SDK is held to that pin', async () => {
+  const { createThroughPort } = require('../../engine/contract/declared-reconcile.js');
+  const w = stableWorld('node');
+  const ctx = { creates: { ...w.stable.port, run: w.stable.port.runScoped } };
+  const bound = async (id, name) => (await w.gated({ method: 'POST', url: `${API}/savedqueries`, headers: { 'MSCRM.SolutionUniqueName': 'contoso_solution' }, body: JSON.stringify({ name, savedqueryid: id }) })).statusCode;
+  let codes = null;
+  await createThroughPort(ctx, { kind: 'view', key: 'A' }, async (ids, create) => {
+    await create.materialised({ kind: 'view', id: V.A, artifact: w.draft(V.A, 'Declared A') });
+    codes = [await create.push('view', V.A, () => bound(V.A, 'Edited A')), await create.push('view', V.A, () => bound(V.A, 'Declared A'))];
+    return { outcome: 'saved' };
+  });
+  assert.deepEqual(codes, [409, 204], 'the edited body is refused unsent, the pinned draft is sent');
+  assert.deepEqual(w.socket, ['Declared A']);
+  assert.equal(await bound(V.A, 'Later'), 204, 'the pin ended with its create');
+});
+
+// The build's receipted dashboard create (dashboard-reconcile.js createReceipted) pushes through `view(sdk)` handed by
+// withDashboardReceiptView, and its SDK is solution-bound when the spec names a solution. Each SDK derived from that view — the
+// view itself, its `withTransport` child, its solution-free client, a view of the SDK's own client — still sends the exact create
+// as the receipt's: noted dispatch then answer, as the ambient push of the old code did through the same SDK. A create sent through
+// the view once its push is over is answered unsent.
+test('dashboard create receipt over a view: a create through a solution-bound SDK, and every SDK derived from its view, is the receipt\'s, as the ambient push was', async () => {
+  const F = require('../lib/managed-feature-contract.js');
+  const { transferRequestScope } = require(RS);
+  const make = () => {
+    const notes = [];
+    const socket = [];
+    const observer = F.createAttemptSendObserver();
+    const send = observer.wrap(async (req) => { socket.push((req.headers || {})['MSCRM.SolutionUniqueName'] || null); return { statusCode: 204, headers: {}, body: '' }; });
+    const post = async (url, body, options = {}) => {
+      const res = await send(transferRequestScope(options, { method: 'POST', url, headers: { ...(options.headers || {}) }, body: JSON.stringify(body) }));
+      return { status: res.statusCode, headers: res.headers, body: undefined };
+    };
+    const unused = async () => { throw new Error('not used'); };
+    const httpClient = { post, get: unused, delete: unused, patch: unused, put: unused, postRaw: unused, patchRaw: unused };
+    const sdk = require('../lib/maker-sdk.js').createMakerSdk({ workspaceStorage: require('./helpers/bare-sdk.js').nodeMemoryStorage()('/ws'), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient, solutionUniqueName: 'Contoso' });
+    const store = { noteDashboardCreateDispatch(token) { notes.push(['dispatch', token]); return { dispatchToken: `d-${token}` }; }, noteDashboardCreateAnswer(token) { notes.push(['answer', token]); } };
+    const receipt = (token) => ({ store, token, sendEpoch: 1, rootId: FORM.A, bodySha256: sha('A') });
+    return { notes, socket, observer, sdk, receipt };
+  };
+  const derived = {
+    view: (v, sdk) => v(sdk).dataverse,
+    child: (v, sdk) => v(sdk).withTransport((t) => t).dataverse,
+    unbound: (v, sdk) => v(sdk).dataverse.withoutSolution(),
+    client: (v, sdk) => v(sdk.dataverse),
+  };
+  const w = make();
+  let kept = null;
+  for (const [kind, of] of Object.entries(derived)) {
+    await w.observer.withDashboardReceiptView(w.receipt(kind), async (v) => { kept = of(v, w.sdk); await kept.post('/systemforms', formBody('A')); });
+  }
+  assert.deepEqual(w.notes, Object.keys(derived).flatMap((k) => [['dispatch', k], ['answer', k]]), 'each create is its receipt\'s');
+  assert.deepEqual(w.socket, ['Contoso', 'Contoso', null, 'Contoso']);
+  await settled(kept.post('/systemforms', formBody('A')));
+  assert.deepEqual([w.socket.length, w.notes.length], [4, 8], 'the receipt ended with its push: a later create through its view is answered unsent, noted nowhere');
+  // The old code: the same create pushed through the solution-bound SDK itself, inside the ambient receipt.
+  const old = make();
+  await old.observer.withDashboardCreateReceipt(old.receipt('view'), () => old.sdk.dataverse.post('/systemforms', formBody('A')));
+  assert.deepEqual([old.notes, old.socket], [w.notes.slice(0, 2), w.socket.slice(0, 1)], 'the same requests and notes as the ambient push');
+});
+
+// A workflow write of the build (workflow-drive.js sendOnce) leaves through `view(sdk)` or `view(httpClient)` handed by
+// withWorkflowEffectView, and the build's SDK is solution-bound when the spec names a solution. Each SDK derived from that view
+// sends the effect's one matching write and has any other refused unsent, as the ambient context of the old code did through
+// the same SDK; a write sent through the view once the effect's call is over is answered unsent.
+test('workflow effect over a view: a write through a solution-bound SDK, and every SDK derived from its view, is judged in its effect, as the ambient write was', async () => {
+  const W = require(LIB('workflow-effect-context'));
+  const { createAzHttpClient } = require(LIB('sdk-http-client'));
+  const make = () => {
+    const socket = [];
+    const request = async (req) => { socket.push([req.method, req.url.slice(API.length), (req.headers || {})['MSCRM.SolutionUniqueName'] || null]); return { statusCode: 204, headers: {}, body: '' }; };
+    const httpClient = createAzHttpClient('https://contoso.crm.dynamics.com', { getToken: () => 'test-token-0123456789abcdef', request, sleep: async () => {}, workflowEffectGate: W.createWorkflowEffectGate({ store: WORKFLOW_STORE }) });
+    const sdk = require('../lib/maker-sdk.js').createMakerSdk({ workspaceStorage: require('./helpers/bare-sdk.js').nodeMemoryStorage()('/ws'), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient, solutionUniqueName: 'Contoso' });
+    return { socket, httpClient, sdk };
+  };
+  const derived = {
+    view: (v, w) => v(w.sdk).dataverse,
+    child: (v, w) => v(w.sdk).withTransport((t) => t).dataverse,
+    unbound: (v, w) => v(w.sdk).dataverse.withoutSolution(),
+    client: (v, w) => v(w.sdk.dataverse),
+    http: (v, w) => v(w.httpClient),
+  };
+  // The SDK answers the gate's refusal as a connection error; its cause is the gate's.
+  const why = (p) => Promise.resolve(p).then(() => 'ok', (e) => { while (e.cause && e.cause.code) e = e.cause; return e.code; });
+  const url = (who, c) => (c === 'http' ? `${API}/workflows(${ROW[who]})` : `/workflows(${ROW[who]})`);
+  const w = make();
+  const verdicts = [];
+  let kept = null;
+  for (const [kind, of] of Object.entries(derived)) {
+    await W.withWorkflowEffectView(effectOf('A'), async (v) => {
+      kept = of(v, w);
+      verdicts.push(await why(kept.patch(url('B', kind), ACTIVATE)), await why(kept.patch(url('A', kind), ACTIVATE)));
+    });
+  }
+  assert.deepEqual(verdicts, Object.keys(derived).flatMap(() => [W.MISMATCH, 'ok']), 'another row is refused unsent, the effect\'s own write is sent');
+  assert.deepEqual(w.socket, [['PATCH', `/workflows(${ROW.A})`, 'Contoso'], ['PATCH', `/workflows(${ROW.A})`, 'Contoso'], ['PATCH', `/workflows(${ROW.A})`, null], ['PATCH', `/workflows(${ROW.A})`, 'Contoso'], ['PATCH', `/workflows(${ROW.A})`, null]]);
+  assert.equal(await why(kept.patch(url('A', 'http'), ACTIVATE)), 'RUN_SCOPE_ENDED', 'the effect ended with its call: a later write through its view is answered unsent');
+  assert.equal(w.socket.length, 5);
+  // The old code: the same writes through the solution-bound SDK itself, inside the ambient context.
+  const old = make();
+  const was = [];
+  await W.runWithWorkflowEffect(effectOf('A'), async () => { was.push(await why(old.sdk.dataverse.patch(url('B'), ACTIVATE)), await why(old.sdk.dataverse.patch(url('A'), ACTIVATE))); });
+  assert.deepEqual([was, old.socket], [verdicts.slice(0, 2), w.socket.slice(0, 1)], 'the same verdicts and requests as the ambient write');
+});
+
+test('configuration write and managed create set over views: a write through a solution-bound SDK, and every SDK derived from their views, is sent once and screened in its set, as the ambient write was', async () => {
+  const M = require(LIB('managed-create-transport'));
+  const CT = require(LIB('configuration-transport'));
+  const { createAzHttpClient } = require(LIB('sdk-http-client'));
+  const make = () => {
+    const socket = [];
+    const request = async (req) => { socket.push([req.method, req.url.slice(API.length), (req.headers || {})['MSCRM.SolutionUniqueName'] || null]); return { statusCode: 503, headers: {}, body: '' }; };
+    const gate = M.createDeferredManagedCreateGate();
+    gate.bind(SET_STORE);
+    const httpClient = createAzHttpClient('https://contoso.crm.dynamics.com', { getToken: () => 'test-token-0123456789abcdef', request, sleep: async () => {}, sendOnce: CT.configurationSendOnce, workflowEffectGate: gate });
+    const sdk = require('../lib/maker-sdk.js').createMakerSdk({ workspaceStorage: require('./helpers/bare-sdk.js').nodeMemoryStorage()('/ws'), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient, solutionUniqueName: 'Contoso' });
+    return { socket, httpClient, sdk };
+  };
+  const derived = {
+    view: (v, w) => v(w.sdk).dataverse,
+    child: (v, w) => v(w.sdk).withTransport((t) => t).dataverse,
+    unbound: (v, w) => v(w.sdk).dataverse.withoutSolution(),
+    client: (v, w) => v(w.sdk.dataverse),
+    http: (v, w) => v(w.httpClient),
+  };
+  const why = (p) => Promise.resolve(p).then(() => 'ok', (e) => { while (e.cause && e.cause.code) e = e.cause; return e.code || e.statusCode || e.status || 'failed'; });
+  const url = (c) => (c === 'http' ? `${API}/systemforms` : '/systemforms');
+  // Per kind: a PATCH in the send-once scope alone, then a DELETE in a create set with the scope nested either way round
+  // (configuration-protected.js completeValueOnce opens the scope outside the set; an artifact push opens it inside).
+  const w = make();
+  const verdicts = [];
+  for (const [kind, of] of Object.entries(derived)) {
+    await CT.withConfigurationWriteView(async (c) => { verdicts.push(await why(of(c, w).patch(url(kind), {}))); });
+    await M.withManagedCreateSetView(setOf('A'), (m) => CT.withConfigurationWriteView(async (c) => { verdicts.push(await why(of((t) => c(m(t)), w).delete(url(kind)))); }));
+    await CT.withConfigurationWriteView((c) => M.withManagedCreateSetView(setOf('B'), async (m) => { verdicts.push(await why(of((t) => m(c(t)), w).delete(url(kind)))); }));
+  }
+  assert.deepEqual(w.socket, [['PATCH', '/systemforms', 'Contoso'], ['PATCH', '/systemforms', 'Contoso'], ['PATCH', '/systemforms', null], ['PATCH', '/systemforms', 'Contoso'], ['PATCH', '/systemforms', null]], 'each write sent once, no DELETE sent');
+  assert.deepEqual(verdicts.filter((v, i) => i % 3 !== 0), Object.keys(derived).flatMap(() => ['refused-A', 'refused-B']), 'each DELETE refused unsent in its own set');
+  // The old code: the same requests through the solution-bound SDK itself, inside the ambient scopes.
+  const old = make();
+  const was = [];
+  await CT.withConfigurationWrite(async () => { was.push(await why(old.sdk.dataverse.patch('/systemforms', {}))); });
+  await M.runWithManagedCreateSet(setOf('A'), () => CT.withConfigurationWrite(async () => { was.push(await why(old.sdk.dataverse.delete('/systemforms'))); }));
+  await CT.withConfigurationWrite(() => M.runWithManagedCreateSet(setOf('B'), async () => { was.push(await why(old.sdk.dataverse.delete('/systemforms'))); }));
+  assert.deepEqual([was, old.socket], [verdicts.slice(0, 3), w.socket.slice(0, 1)], 'the same verdicts and requests as the ambient writes');
+  // Without the scope the same PATCH is retried: the view, not the client, made it send once.
+  const bare = make();
+  await why(bare.sdk.dataverse.patch('/systemforms', {}));
+  assert.ok(bare.socket.length > 1);
+});
+
+// The theme run of a build and a verify (build-writer/run-notes.js themeRunOf, verify-model-app.js: lib/app-theme-reads.js
+// ambientThemeRunFor over its `ambientThemeReads` port) opens each theme operation over a theme read view of the guarded SDK,
+// which is solution-bound when the spec names a solution. A write through that view, or any SDK derived from it, is sent
+// through the guarded client and counted on the operation's scope, as the same write through the SDK itself was inside the
+// ambient scope; a nested step reuses the scope; once the operation is over its view sends nothing.
+test('theme read over a view: a write through a guarded, solution-bound SDK, and every SDK derived from its view, is counted on the operation\'s scope, as the ambient write was', async () => {
+  const themeReads = require('../lib/app-theme-reads.js');
+  const make = () => {
+    const socket = [];
+    const raw = Object.fromEntries(['get', 'delete', 'post', 'patch', 'put', 'postRaw', 'patchRaw'].map((m) => [m, async (url, ...rest) => {
+      const options = rest[m === 'get' || m === 'delete' ? 0 : 1] || {};
+      socket.push([m, url.slice(API.length), (options.headers || {})['MSCRM.SolutionUniqueName'] || null]);
+      return { status: 204, headers: {}, body: undefined };
+    }]));
+    const guarded = themeReads.guardAppThemeReads(raw);
+    const sdk = require('../lib/maker-sdk.js').createMakerSdk({ workspaceStorage: require('./helpers/bare-sdk.js').nodeMemoryStorage()('/ws'), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient: guarded, solutionUniqueName: 'Contoso' });
+    return { socket, sdk: themeReads.markThemeReadGuarded(sdk, guarded) };
+  };
+  const derived = {
+    view: (v) => v.dataverse,
+    child: (v) => v.withTransport((t) => t).dataverse,
+    unbound: (v) => v.dataverse.withoutSolution(),
+  };
+  const w = make();
+  let kept = null;
+  let outer = null;
+  const counted = await themeReads.ambientThemeReads.open(w.sdk, { appId: APP }, async (scope, v) => {
+    outer = scope;
+    assert.notEqual(v, w.sdk, 'the work is handed a view, not the shared SDK');
+    assert.equal(themeReads.isThemeReadGuarded(v), true, 'the view keeps the guard');
+    for (const of of Object.values(derived)) { kept = of(v); await kept.post('/webresourceset', {}); }
+    await themeReads.ambientThemeReads.open(v, { appId: APP }, async (inner, nested) => { assert.equal(inner, scope, 'a nested step is the same scope'); await nested.dataverse.post('/webresourceset', {}); });
+    return scope.writes;
+  });
+  assert.equal(counted, 4, 'each write counted on the operation\'s scope');
+  assert.deepEqual(w.socket, [['post', '/webresourceset', 'Contoso'], ['post', '/webresourceset', 'Contoso'], ['post', '/webresourceset', null], ['post', '/webresourceset', 'Contoso']]);
+  // The SDK answers the guard's refusal as a connection error; its cause is the guard's.
+  const why = (p) => Promise.resolve(p).then(() => 'ok', (e) => { while (e.cause && e.cause.code) e = e.cause; return e.code; });
+  assert.equal(await why(kept.post('/webresourceset', {})), 'RUN_SCOPE_ENDED', 'the scope ended with its operation: a later write through its view is refused unsent');
+  assert.equal(w.socket.length, 4);
+  assert.equal(outer.writes, 4);
+  // The old code: the same writes through the solution-bound SDK itself, inside the ambient scope.
+  const old = make();
+  const was = await themeReads.withThemeReadScope(old.sdk, { appId: APP }, async (scope) => {
+    await old.sdk.dataverse.post('/webresourceset', {});
+    await old.sdk.withTransport((t) => t).dataverse.post('/webresourceset', {});
+    await old.sdk.dataverse.withoutSolution().post('/webresourceset', {});
+    await themeReads.withThemeReadScope(old.sdk, { appId: APP }, () => old.sdk.dataverse.post('/webresourceset', {}));
+    return scope.writes;
+  });
+  assert.deepEqual([was, old.socket], [counted, w.socket], 'the same count and requests as the ambient writes');
 });
 
 test('the ambient carrier keeps two interleaved runs apart on Node, and refuses an enter on a host without one', async () => {
@@ -726,4 +934,451 @@ each('theme reads: a read in flight when its scope ends sends no later page and 
   held.get(PAGE).release();
   assert.equal(await inflight, 'ok');
   assert.deepEqual([log.length, ambientScope.reads], [3, 1]);
+});
+
+// ---- a protected operation's descendants keep its authority ------------------------------------------------------------
+// A child view of a run's view (or a request it sends with options of its own scope) that names one of the run's facets null,
+// false or undefined does not drop it: the request is still judged by the run's facet, never as ordinary traffic. A child may
+// still name another facet object (a nested operation, as a nested ambient run did), which each gate checks as its own.
+each('a child of a protected view, or a request it sends, naming the run\'s facet null, false or undefined, is still judged by the run\'s facet', async (realm) => {
+  {
+    const R = REALMS[realm]('configuration-transport');
+    const { client, wire } = wireClient(R, (req) => R.lib.configurationSendOnce(req.method, req.url, req.scope));
+    const parent = view(R, client, R.lib.configurationWriteFacets().facets);
+    for (const none of [null, false, undefined]) await view(R, parent, { configurationWrite: none }).post(`${API}/child`, {});
+    await parent.post(`${API}/own`, {}, R.scope.withRequestScope({}, { configurationWrite: null }));
+    assert.deepEqual(plain(wire).map((r) => r[2]), [true, true, true, true], 'configuration write');
+  }
+  {
+    const R = REALMS[realm]('workflow-effect-context');
+    const gate = R.lib.createWorkflowEffectGate({ store: WORKFLOW_STORE });
+    const { client, wire } = wireClient(R, (req) => (gate.screen(req) ? 'held' : 'plain'));
+    const parent = view(R, client, R.lib.workflowEffectFacets(effectOf('A')).facets);
+    await settled(view(R, parent, { workflowEffect: null }).patch(`${API}/workflows(${ROW.A})`, ACTIVATE));
+    await settled(parent.patch(`${API}/workflows(${ROW.A})`, ACTIVATE, R.scope.withRequestScope({}, { workflowEffect: false })));
+    assert.deepEqual(plain(wire).map((r) => r[2]), ['held', 'refused managed-workflow-effect-mismatch'], 'workflow effect: its one send, then refused as a second');
+  }
+  {
+    const R = REALMS[realm]('app-theme-reads');
+    const T = R.lib;
+    const guard = T.guardAppThemeReads(wireClient(R, () => 'sent').client);
+    const run = T.themeReadFacets(T.markThemeReadGuarded({}, guard), { appId: APP });
+    const parent = view(R, guard, run.facets);
+    await view(R, parent, { appThemeReadScope: null }).post(`${API}/child`, {});
+    await parent.post(`${API}/own`, {}, R.scope.withRequestScope({}, { appThemeReadScope: undefined }));
+    assert.equal(run.scope.writes, 2, 'theme reads: both counted on the run\'s scope');
+  }
+  {
+    const R = REALMS[realm]('managed-create-transport');
+    const gate = R.lib.createDeferredManagedCreateGate();
+    gate.bind(SET_STORE);
+    const { client, wire } = wireClient(R, (req) => (gate.screen(req) ? 'held' : 'plain'));
+    const run = R.lib.managedCreateSetFacets(setOf('A'));
+    const parent = view(R, client, run.facets);
+    await settled(view(R, parent, { managedCreateSet: null }).delete(`${API}/child`));
+    await settled(parent.delete(`${API}/own`, R.scope.withRequestScope({}, { managedCreateSet: 0 })));
+    assert.deepEqual(plain(wire).map((r) => r[2]), ['refused refused-A', 'refused managed-create-request-mismatch'], 'managed create set');
+    assert.equal(run.end().localError.code, 'refused-A');
+  }
+  {
+    const R = REALMS[realm]('managed-feature-contract');
+    const observer = R.lib.createAttemptSendObserver();
+    const sent = [];
+    const send = observer.wrap(async () => { sent.push('create'); return { statusCode: 204, headers: {}, body: '' }; });
+    const notes = [];
+    const store = { noteDashboardCreateDispatch(t) { notes.push(`dispatch ${t}`); return { dispatchToken: 'd' }; }, noteDashboardCreateAnswer(t) { notes.push(`answer ${t}`); } };
+    const { client } = wireClient(R, async (req) => (await send(req)).statusCode);
+    const run = observer.dashboardReceiptFacets({ store, token: 'A', sendEpoch: 1, rootId: FORM.A, bodySha256: sha('A') });
+    await view(R, view(R, client, run.facets), { dashboardCreateReceipt: null }).post(`${API}/systemforms`, formBody('A'));
+    assert.deepEqual([sent, notes], [['create'], ['dispatch A', 'answer A']], 'dashboard receipt: the create is noted on the run\'s receipt');
+  }
+  {
+    const R = REALMS[realm]('publication-barrier');
+    const barrier = R.lib.createPublicationBarrier();
+    barrier.hold('A', [{ type: 'table', table: 'contact' }], [], 'A\'s publish is being sent');
+    const socket = [];
+    const gated = barrier.gateRequest(async () => { socket.push('contact'); return { statusCode: 204, headers: {}, body: '' }; });
+    const { client } = wireClient(R, async (req) => (await gated(req)).statusCode);
+    const events = [];
+    const run = barrier.sendPermitFacets({ token: 'A', scope: { type: 'table', table: 'contact' }, onDispatch: () => events.push('dispatch') });
+    await settled(view(R, view(R, client, run.facets), { publicationSendPermit: null }).post(`${API}/PublishXml`, publishOf('A')));
+    assert.deepEqual([socket, events], [['contact'], ['dispatch']], 'publication permit: sent under the run\'s permit, not withheld as an ordinary publish');
+  }
+});
+
+// ---- liveness at the dispatch boundary -----------------------------------------------------------------------------------
+// A scoped write admitted while its operation was live, and still waiting at its dispatch mark, must not be handed to the
+// transport once the operation has ended — whenever the end falls: before the mark's own check, or after it and before the
+// client's next step. The client sends as engine/transport/http-client.js does, with the send hooks it uses
+// (engine/transport/send-hooks.js): wait for the joined mark, check the handle once more in the same turn, hand over. The run
+// is ended after `n` further turns of the job queue, for every `n` until the request leaves while live; it is never handed
+// over after the end. Node also runs the plugin's real client (lib/sdk-http-client.js) over the same schedule.
+const SEND_HOOKS = path.join(PLUGIN, 'engine', 'transport', 'send-hooks.js');
+const yieldTurns = async (n) => { for (let i = 0; i < n; i += 1) await Promise.resolve(); };
+async function sweepEnd(attempt) {
+  const seen = [];
+  for (let n = 0; n < 60 && !seen.includes('sent live'); n += 1) seen.push(await attempt(n));
+  return seen;
+}
+function boundaryClient(R, SH, screen) {
+  let over = false;
+  const handed = [];
+  const { client } = wireClient(R, async (req) => {
+    const handle = screen(req);
+    const marked = SH.dispatching(handle);
+    if (marked) await marked;
+    SH.leaving(handle);
+    handed.push(over ? 'sent after end' : 'sent live');
+    return 'sent';
+  });
+  return { client, handed, end: () => { over = true; } };
+}
+
+each('workflow effect and managed create set: a scoped write waiting at its dispatch mark is never handed to the transport after its operation ended', async (realm) => {
+  const cases = {
+    'workflow effect': () => {
+      const R = REALMS[realm]('workflow-effect-context', [SEND_HOOKS]);
+      let mark;
+      let reached;
+      const store = Object.freeze({ ...WORKFLOW_STORE, markEffectDispatching() { mark = deferred(); reached(); return mark.p; } });
+      const gate = R.lib.createWorkflowEffectGate({ store });
+      const run = R.lib.workflowEffectFacets(effectOf('A'));
+      const b = boundaryClient(R, R.load(SEND_HOOKS), (req) => gate.screen(req));
+      const atMark = new Promise((r) => { reached = r; });
+      return { R, run, b, atMark, release: () => mark.release(), send: (v) => v.patch(`${API}/workflows(${ROW.A})`, ACTIVATE) };
+    },
+    'managed create set': () => {
+      const R = REALMS[realm]('managed-create-transport', [SEND_HOOKS]);
+      let mark;
+      let reached;
+      const claim = { screen: (req) => (req.method === 'GET' ? null : { dispatching() { mark = deferred(); reached(); return mark.p; }, answered() {} }) };
+      const gate = R.lib.composeWriteGates(claim);
+      const run = R.lib.managedCreateSetFacets(setOf('A'));
+      const b = boundaryClient(R, R.load(SEND_HOOKS), (req) => gate.screen(req));
+      const atMark = new Promise((r) => { reached = r; });
+      return { R, run, b, atMark, release: () => mark.release(), send: (v) => v.post(`${API}/rows`, {}) };
+    },
+  };
+  for (const [name, make] of Object.entries(cases)) {
+    const seen = await sweepEnd(async (n) => {
+      const w = make();
+      const inflight = settled(w.send(view(w.R, w.b.client, w.run.facets)));
+      await w.atMark;
+      w.release();
+      await yieldTurns(n);
+      w.run.end();
+      w.b.end();
+      const out = await inflight;
+      return w.b.handed.length ? w.b.handed[0] : out;
+    });
+    assert.ok(!seen.includes('sent after end'), `${name}: handed over after its operation ended at turn ${seen.indexOf('sent after end')}`);
+    assert.ok(seen.includes('RUN_SCOPE_ENDED') && seen.includes('sent live'), `${name}: the sweep spans the window (${seen.join(', ')})`);
+  }
+});
+
+test('workflow effect: the plugin\'s HTTP client never hands a scoped write to its socket after the operation ended at its dispatch mark', async () => {
+  const W = require(LIB('workflow-effect-context'));
+  const { createAzHttpClient } = require(LIB('sdk-http-client'));
+  const RS_NODE = require(RS);
+  const seen = await sweepEnd(async (n) => {
+    let mark;
+    let reached;
+    const atMark = new Promise((r) => { reached = r; });
+    const store = Object.freeze({ ...WORKFLOW_STORE, markEffectDispatching() { mark = deferred(); reached(); return mark.p; } });
+    let over = false;
+    const handed = [];
+    const request = async () => { handed.push(over ? 'sent after end' : 'sent live'); return { statusCode: 204, headers: {}, body: '' }; };
+    const client = createAzHttpClient('https://contoso.crm.dynamics.com', { getToken: () => 'test-token-0123456789abcdef', request, sleep: async () => {}, workflowEffectGate: W.createWorkflowEffectGate({ store }) });
+    const run = W.workflowEffectFacets(effectOf('A'));
+    const inflight = settled(RS_NODE.scopedClient(client, run.facets).patch(`${API}/workflows(${ROW.A})`, ACTIVATE));
+    await atMark;
+    mark.release();
+    await yieldTurns(n);
+    run.end();
+    over = true;
+    const out = await inflight;
+    return handed.length ? handed[0] : out;
+  });
+  assert.ok(!seen.includes('sent after end'), `handed over after its operation ended at turn ${seen.indexOf('sent after end')}`);
+  assert.ok(seen.includes('RUN_SCOPE_ENDED') && seen.includes('sent live'), `the sweep spans the window (${seen.join(', ')})`);
+});
+
+each('stable create: a push admitted while its create was live and still pending when the create ended never sends its create afterwards', async (realm) => {
+  const w = stableWorld(realm);
+  for (const ending of ['value', 'throw']) {
+    const held = deferred();
+    let pending;
+    const out = await settled(w.stable.port.runScoped({ kind: 'view', key: 'A' }, async (ids, own) => {
+      await own.materialised({ kind: 'view', id: V.A, artifact: w.draft(V.A, 'Declared') });
+      pending = own.push('view', V.A, async () => { await held.p; return w.push(V.A, 'Declared'); });
+      if (ending === 'throw') throw Object.assign(new Error('boom'), { code: 'BOOM' });
+    }));
+    assert.equal(out, ending === 'throw' ? 'BOOM' : 'ok');
+    const before = w.socket.length;
+    held.release();
+    assert.equal(await pending, 409, 'the late delivery is answered unsent');
+    assert.equal(w.socket.length, before);
+    assert.equal(await w.push(V.A, 'Later'), 204, 'once the late push settled, the row is free again');
+  }
+});
+
+// Two admitted pushes may share one completion (work a batch coordinator joins): each admitted row is fenced on its own.
+each('stable create: two admitted pushes that share one pending completion are each fenced when their create ends', async (realm) => {
+  const w = stableWorld(realm);
+  for (const ending of ['value', 'throw']) {
+    const held = deferred();
+    let shared;
+    const out = await settled(w.stable.port.runScoped({ kind: 'view', key: 'AB' }, async (ids, own) => {
+      await own.materialised({ kind: 'view', id: V.A, artifact: w.draft(V.A, 'Declared A') });
+      await own.materialised({ kind: 'view', id: V.B, artifact: w.draft(V.B, 'Declared B') });
+      shared = (async () => { await held.p; return [await w.push(V.A, 'Declared A'), await w.push(V.B, 'Declared B')]; })();
+      own.push('view', V.A, () => shared);
+      own.push('view', V.B, () => shared);
+      if (ending === 'throw') throw Object.assign(new Error('boom'), { code: 'BOOM' });
+    }));
+    assert.equal(out, ending === 'throw' ? 'BOOM' : 'ok');
+    const before = w.socket.length;
+    held.release();
+    assert.deepEqual(await shared, [409, 409], `${ending}: neither row's late create is sent`);
+    assert.equal(w.socket.length, before);
+    assert.deepEqual([await w.push(V.A, 'Later'), await w.push(V.B, 'Later')], [204, 204], 'once the shared push settled, both rows are free again');
+  }
+});
+
+// A view made over a SOLUTION-BOUND SDK's client (as the plain dashboard publish makes over `provision.dataverse`, which is the
+// solution-bound SDK when no provision SDK is handed in: build-writer/call-inputs.js) is ABOVE the SDK's entry, which copies a
+// request's options to add a header: the solution header on a write, `Consistency: Strong` on a metadata read, the batch's
+// boundary (engine/compat/sdk-v1-over-v2.js). Each copy keeps the request's scope, so the transport sees the run's facets and
+// the header; a copy that dropped it would send the request as ordinary traffic, and its gate would withhold or misjudge it.
+// Every SDK derived from one is the same: a child view, a view of `withoutSolution()`, and a `withTransport` view below it.
+const SDK_REALMS = {
+  node: () => ({ create: require('../lib/maker-sdk.js').createMakerSdk, storage: require('./helpers/bare-sdk.js').nodeMemoryStorage(), scope: require(RS) }),
+  bare: () => {
+    const { realm, sdk, memoryStorage } = require('./helpers/bare-sdk.js').bareSdkRealm();
+    return { create: sdk.createMakerSdk, storage: memoryStorage, scope: realm.require('engine/context/request-scope.js') };
+  },
+};
+for (const realm of Object.keys(SDK_REALMS)) {
+  test(`a solution-bound SDK keeps a request's scope through each copy of its options, for every SDK derived from it (${realm})`, async () => {
+    const R = SDK_REALMS[realm]();
+    const seen = [];
+    const at = { get: 1, delete: 1, post: 2, patch: 2, put: 2, postRaw: 2, patchRaw: 2 };
+    const httpClient = Object.fromEntries(Object.keys(at).map((m) => [m, async (url, ...rest) => {
+      const options = rest[at[m] - 1] || {};
+      const headers = options.headers || {};
+      seen.push([m, url.slice(API.length), plain(R.scope.scopeOf(options)), headers['MSCRM.SolutionUniqueName'] || headers.Consistency || headers['Content-Type'] || null]);
+      return { status: 204, headers: {}, body: undefined };
+    }]));
+    const sdk = R.create({ workspaceStorage: R.storage('/ws'), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient, solutionUniqueName: 'Contoso' });
+    const A = { permit: 'A' };
+    const view = R.scope.scopedClient(sdk.dataverse, A);
+    await view.post('/PublishXml', {});
+    await view.patch('/systemforms(1)', {});
+    await view.put('/systemforms(1)/name', {});
+    await view.patchRaw('/annotations(1)/documentbody', 'x');
+    await view.delete('/systemforms(1)');
+    await view.get('/EntityDefinitions');
+    await sdk.dataverse.getAbsolute(`${API}/EntityDefinitions`, R.scope.withRequestScope({}, A));
+    await sdk.dataverse.postBatch('--b--', 'b', R.scope.withRequestScope({}, A));
+    await R.scope.scopedClient(view, { receipt: 'B' }).post('/PublishXml', {});
+    await R.scope.scopedClient(sdk.dataverse.withoutSolution(), A).post('/PublishXml', {});
+    await sdk.withTransport((t) => R.scope.scopedClient(t, A)).dataverse.post('/PublishXml', {});
+    assert.deepEqual(seen, [
+      ['post', '/PublishXml', A, 'Contoso'],
+      ['patch', '/systemforms(1)', A, 'Contoso'],
+      ['put', '/systemforms(1)/name', A, 'Contoso'],
+      ['patchRaw', '/annotations(1)/documentbody', A, 'Contoso'],
+      ['delete', '/systemforms(1)', A, 'Contoso'],
+      ['get', '/EntityDefinitions', A, 'Strong'],
+      ['get', '/EntityDefinitions', A, 'Strong'],
+      ['postRaw', '/$batch', A, 'multipart/mixed;boundary=b'],
+      ['post', '/PublishXml', { permit: 'A', receipt: 'B' }, 'Contoso'],
+      ['post', '/PublishXml', A, null],
+      ['post', '/PublishXml', A, 'Contoso'],
+    ]);
+  });
+}
+
+// The view a managed publish sends through (lib/run-scope-gates.js scopedView, handed by publishManagedScope): over a
+// guarded SDK it is that SDK's child over a scoped transport, and it keeps the theme read guard's mark (it sends through
+// the same guarded client), so a theme operation handed it still accepts it — the view never bypasses the guard. Every SDK
+// derived from the view (its `withTransport` child, its solution-free client) keeps the view's facets, over a solution-bound SDK too.
+test('scopedView: a view of a guarded, solution-bound SDK keeps the theme read guard, and every SDK derived from it keeps its facets', async () => {
+  const { scopedView } = require('../lib/run-scope-gates.js');
+  const themeReads = require('../lib/app-theme-reads.js');
+  const { scopeOf, scopedClient } = require(RS);
+  const seen = [];
+  const raw = Object.fromEntries(['get', 'delete', 'post', 'patch', 'put', 'postRaw', 'patchRaw'].map((m) => [m, async (url, ...rest) => {
+    const options = rest[m === 'get' || m === 'delete' ? 0 : 1] || {};
+    seen.push([m, url.slice(API.length), plain(scopeOf(options)), (options.headers || {})['MSCRM.SolutionUniqueName'] || null]);
+    return { status: 204, headers: {}, body: undefined };
+  }]));
+  const guarded = themeReads.guardAppThemeReads(raw);
+  const make = (httpClient, extra = {}) => require('../lib/maker-sdk.js').createMakerSdk({ workspaceStorage: require('./helpers/bare-sdk.js').nodeMemoryStorage()('/ws'), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient, ...extra });
+  const sdk = themeReads.markThemeReadGuarded(make(guarded, { solutionUniqueName: 'Contoso' }), guarded);
+  const A = { permit: 'A' };
+  const view = scopedView(sdk, A);
+  assert.equal(themeReads.isThemeReadGuarded(view), true, 'the view keeps the guard');
+  assert.equal(themeReads.isThemeReadGuarded(scopedView(themeReads.markThemeReadGuarded(make(guarded), guarded), A)), true, 'unbound too');
+  assert.equal(themeReads.isThemeReadGuarded(scopedView(make(raw), A)), false, 'and grants none');
+  await view.dataverse.post('/PublishXml', {});
+  await view.withTransport((t) => scopedClient(t, { receipt: 'B' })).dataverse.post('/PublishXml', {});
+  await view.dataverse.withoutSolution().post('/PublishXml', {});
+  await scopedView(sdk.dataverse, A).post('/PublishXml', {});
+  assert.deepEqual(seen, [
+    ['post', '/PublishXml', A, 'Contoso'],
+    ['post', '/PublishXml', { permit: 'A', receipt: 'B' }, 'Contoso'],
+    ['post', '/PublishXml', A, null],
+    ['post', '/PublishXml', A, 'Contoso'],
+  ]);
+});
+
+// ---- a view does not outlive its callback; nested views compose -----------------------------------------------------------
+// The plugin's HTTP client (engine/transport/http-client.js, loaded in the realm beside the gate so it reads the same scope
+// stamps) asks a request's scope on EVERY attempt, in the turn it hands it to the socket (send-hooks.js `leaving`): a fenced
+// facet (a theme read scope, a configuration write run) whose operation has ended stops it unsent. Each socket answers from
+// `answers` in turn; `sleep` resolves at once, or (`hold`) waits until the test releases it, so a retry can be scheduled inside
+// an operation and dispatched after.
+const HTTP = path.join(PLUGIN, 'engine', 'transport', 'http-client.js');
+const { nodeUrlFacts } = require('../../engine/tests/helpers/node-url-facts.js');
+function realmClient(R, answers, { hold = false } = {}) {
+  const sent = [];
+  const sleeps = [];
+  const client = R.load(HTTP).createHttpClient('https://contoso.crm.dynamics.com', {
+    request: async (o) => { sent.push(`${o.method} ${o.url.slice(API.length)}`); return answers.shift(); },
+    getToken: () => 'test-token-0123456789abcdef',
+    now: () => 0,
+    random: () => 0.5,
+    sleep: () => { if (!hold) return Promise.resolve(); const d = deferred(); sleeps.push(d); return d.p; },
+    parseDate: (text) => Date.parse(text),
+    dataverseOrigin: (text) => (text === 'https://contoso.crm.dynamics.com' ? text : null),
+    url: { parse: (text) => nodeUrlFacts(text) },
+  });
+  return { client, sent, sleeps };
+}
+const answer = (statusCode, body = '') => ({ statusCode, headers: {}, body });
+const untilSleep = async (sleeps) => { for (let i = 0; i < 200 && !sleeps.length; i += 1) await Promise.resolve(); assert.equal(sleeps.length, 1, 'the retry is scheduled'); };
+const sdkOver = (c) => ({ client: c, withTransport: (wrap) => sdkOver(wrap(c)) });
+
+each('theme read: a retry the client scheduled inside the operation is not sent after the operation ended, by value or by throw', async (realm) => {
+  const R = REALMS[realm]('app-theme-reads', [HTTP, SEND_HOOKS]);
+  const T = R.lib;
+  for (const ending of ['value', 'throw']) {
+    const { client, sent, sleeps } = realmClient(R, [answer(503), answer(200, '{"value":[]}')], { hold: true });
+    const guard = T.guardAppThemeReads(client);
+    const sdk = T.markThemeReadGuarded(sdkOver(guard), guard);
+    const run = T.themeReadFacets(sdk, { appId: APP });
+    let inflight;
+    const work = async () => { inflight = settled(view(R, guard, run.facets).get(`${API}/accounts`)); await untilSleep(sleeps); };
+    assert.equal(await settled(ending === 'value' ? R.gates.runScoped(run, work) : throwing(R, run, work)), ending === 'value' ? 'ok' : 'BOOM');
+    sleeps[0].release();
+    // Before the fence the retry left after the operation (`ok`, two sends): the scope counted nothing of it.
+    assert.deepEqual([await inflight, sent], ['RUN_SCOPE_ENDED', ['GET /accounts']], ending);
+  }
+});
+
+each('configuration write: a view kept past its operation, by value, by a settled promise or by throw, sends nothing more', async (realm) => {
+  const R = REALMS[realm]('configuration-transport', [HTTP, SEND_HOOKS]);
+  const CT = R.lib;
+  for (const ending of ['value', 'promise', 'throw']) {
+    // The write sent inside is answered 204; the one a kept view would send after is answered 503, so a retry would show as a second send.
+    const { client, sent } = realmClient(R, ending === 'promise' ? [answer(204), answer(503)] : [answer(503), answer(204)]);
+    let kept;
+    const take = (v) => { kept = v(client); };
+    if (ending === 'value') assert.equal(CT.withConfigurationWriteView((v) => { take(v); return 'done'; }), 'done');
+    if (ending === 'promise') assert.equal(await CT.withConfigurationWriteView(async (v) => { take(v); await kept.post(`${API}/inside`, {}); return 'done'; }), 'done');
+    if (ending === 'throw') assert.throws(() => CT.withConfigurationWriteView((v) => { take(v); throw Object.assign(new Error('boom'), { code: 'BOOM' }); }), (e) => e.code === 'BOOM');
+    const inside = ending === 'promise' ? ['POST /inside'] : [];
+    // Before the lifetime the kept view still sent its write after the operation (this client, with no send-once hook, resent it after the 503).
+    assert.deepEqual([await settled(kept.patch(`${API}/accounts(1)`, {})), sent], ['RUN_SCOPE_ENDED', inside], ending);
+  }
+  // A promise the operation answers settles the promise the caller is handed, and the view ends before the caller's continuation runs.
+  const { client, sent } = realmClient(R, [answer(204)]);
+  let kept;
+  const handed = CT.withConfigurationWriteView((v) => { kept = v(client); return Promise.resolve('done'); });
+  assert.equal(await handed, 'done');
+  assert.deepEqual([await settled(kept.post(`${API}/late`, {})), sent], ['RUN_SCOPE_ENDED', []]);
+});
+
+each('nested views compose: a theme read view re-entered through a configuration write view of it is the same operation, and counts on it', async (realm) => {
+  const R = REALMS[realm]('app-theme-reads', [LIB('configuration-transport')]);
+  const T = R.lib;
+  const CT = R.load(LIB('configuration-transport'));
+  const client = { async get() { return { status: 200, headers: {}, body: { value: [] } }; }, async post() { return { status: 204, headers: {}, body: null }; } };
+  const guard = T.guardAppThemeReads(client);
+  const sdk = T.markThemeReadGuarded(sdkOver(guard), guard);
+  const made = T.themeReadView(sdk, { appId: APP });
+  let nested;
+  await CT.withConfigurationWriteView(async (c) => {
+    nested = T.themeReadView(c(made.sdk), { appId: APP });
+    await nested.sdk.client.post(`${API}/inner`, {});
+  });
+  // Before the view mark was carried, the inner view opened a second scope: the outer counted 0 writes, the inner 1.
+  assert.equal(nested.scope, made.scope);
+  assert.equal(made.scope.writes, 1);
+  let ambientScope;
+  await CT.withConfigurationWriteView((c) => T.withThemeReadScope(c(made.sdk), { appId: APP }, async (s) => { ambientScope = s; }));
+  assert.equal(ambientScope, made.scope);
+  made.end();
+});
+
+each('a child scope naming a facet with a value of another kind keeps the outer facet: "true" never replaces the configuration write', async (realm) => {
+  const R = REALMS[realm]('configuration-transport');
+  const CT = R.lib;
+  const { client, wire } = wireClient(R, (req) => CT.configurationSendOnce(req.method, req.url, req.scope));
+  const outer = view(R, client, { configurationWrite: true });
+  await view(R, outer, { configurationWrite: 'true' }).post(`${API}/string`, {});
+  await view(R, outer, { configurationWrite: 1 }).post(`${API}/number`, {});
+  await outer.post(`${API}/a`, {}, R.scope.withRequestScope({}, { configurationWrite: 'true' }));
+  // Before, the string replaced the boolean and the write was judged outside the send-once scope (false).
+  assert.deepEqual(plain(wire), [['POST', '/string', true], ['POST', '/number', true], ['POST', '/a', true]]);
+  // A root scope is taken as it is given: with no outer facet there is nothing to keep.
+  wire.length = 0;
+  await view(R, client, { configurationWrite: 'true' }).post(`${API}/root`, {}).catch(() => {});
+  assert.notDeepEqual(plain(wire), [['POST', '/root', true]]);
+});
+
+// P and D judge only some requests of their view (a publish; a dashboard create), at the transport's `request` wrapper, which
+// the client calls on EVERY attempt: a re-send the client scheduled inside the operation is answered there, unsent, once the
+// permit or receipt has ended — the same answer a view kept past its operation gets. Neither facet is fenced (request-scope.js
+// Lifetime), so every other request of the view leaves as it always did. A publish, like a row create, is re-sent only as a
+// SQL deadlock victim (http-client.js SQL_DEADLOCK_VICTIM), so that is the re-send each case schedules.
+each('publication permit and dashboard receipt: a re-send the client scheduled inside the operation never reaches the socket after it ended', async (realm) => {
+  const cases = {
+    'publication permit': (socket) => {
+      const R = REALMS[realm]('publication-barrier', [HTTP, SEND_HOOKS]);
+      const barrier = R.lib.createPublicationBarrier();
+      barrier.hold('A', [{ type: 'table', table: 'contact' }], [], 'A');
+      const run = barrier.sendPermitFacets({ token: 'A', scope: { type: 'table', table: 'contact' }, onDispatch: () => {} });
+      return { R, run, request: barrier.gateRequest(socket), first: answer(500, JSON.stringify({ error: { message: 'Sql Number: 1205 deadlock victim' } })), send: (v) => v.post(`${API}/PublishXml`, publishOf('A')) };
+    },
+    'dashboard receipt': (socket) => {
+      const R = REALMS[realm]('managed-feature-contract', [HTTP, SEND_HOOKS]);
+      const observer = R.lib.createAttemptSendObserver();
+      const request = observer.wrap(socket);
+      const store = { noteDashboardCreateDispatch: () => ({ dispatchToken: 'd' }), noteDashboardCreateAnswer() {} };
+      const run = observer.dashboardReceiptFacets({ store, token: 'A', sendEpoch: 1, rootId: FORM.A, bodySha256: sha('A') });
+      return { R, run, request, first: answer(500, JSON.stringify({ error: { message: 'Sql Number: 1205 deadlock victim' } })), send: (v) => v.post(`${API}/systemforms`, formBody('A')) };
+    },
+  };
+  for (const [name, make] of Object.entries(cases)) {
+    const socket = [];
+    const answers = [];
+    const w = make(async (o) => { socket.push(`${o.method} ${o.url.slice(API.length)}`); return answers.shift(); });
+    answers.push(w.first, answer(204));
+    const sleeps = [];
+    const client = w.R.load(HTTP).createHttpClient('https://contoso.crm.dynamics.com', {
+      request: w.request,
+      getToken: () => 'test-token-0123456789abcdef', now: () => 0, random: () => 0.5,
+      sleep: () => { const d = deferred(); sleeps.push(d); return d.p; },
+      parseDate: (text) => Date.parse(text),
+      dataverseOrigin: (text) => (text === 'https://contoso.crm.dynamics.com' ? text : null),
+      url: { parse: (text) => nodeUrlFacts(text) },
+    });
+    let inflight;
+    await w.R.gates.runScoped(w.run, async () => { inflight = w.send(view(w.R, client, w.run.facets)).then((res) => res.status, (e) => e.code || e.message); await untilSleep(sleeps); });
+    sleeps[0].release();
+    // The re-send is answered by the gate (an HTTP 409 it makes itself, as for a view kept past its operation), never by the socket.
+    assert.deepEqual([await inflight, socket.length], [409, 1], `${name}: ${socket.join(', ')}`);
+  }
 });

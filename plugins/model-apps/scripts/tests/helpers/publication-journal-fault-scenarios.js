@@ -60,14 +60,18 @@ const publicationOf = (store) => {
 // The publishers. `swallowed` and `returned` publish the table twice, the first failure swallowed: `returned` answers the
 // second, local answer as it came (a 409 the barrier made), `swallowed` answers nothing. `fails` swallows the first failure
 // and then throws its own error, which is the failure the run must report. `bypasses` sends nothing through the barrier.
+// Each sends through the permit's view of the client publishManagedScope hands it (`view`; none under an ambient permit).
 const OWN_FAILURE = 'the publisher failed on its own after the first publish';
+const viewed = (client, view) => (view ? view(client) : client);
 const PUBLISHERS = {
-  swallowed: (client) => async () => { await publishTablesXml(client, ['account']); await publishTablesXml(client, ['account']); },
-  returned: (client) => async () => {
+  swallowed: (given) => async (_facet, view) => { const client = viewed(given, view); await publishTablesXml(client, ['account']); await publishTablesXml(client, ['account']); },
+  returned: (given) => async (_facet, view) => {
+    const client = viewed(given, view);
     try { await postPublishXml(client, tablesPublishXml(['account'])); } catch { /* swallowed */ }
     return postPublishXml(client, tablesPublishXml(['account']));
   },
-  fails: (client) => async () => {
+  fails: (given) => async (_facet, view) => {
+    const client = viewed(given, view);
     try { await postPublishXml(client, tablesPublishXml(['account'])); } catch { /* swallowed */ }
     throw Object.assign(new Error(OWN_FAILURE), { code: 'EAFTER' });
   },
@@ -100,7 +104,7 @@ async function run({ publishManagedScope, confirmUncertainPublication, createPub
   const recovery = await codeOf(confirmUncertainPublication({ store: next.store, barrier: nextBarrier, scope: ACCOUNT, client: n.sdk.dataverse }));
   const pay = await codeOf(publishManagedScope({
     store: next.store, barrier: nextBarrier, scope: ACCOUNT, groups: [GROUP], client: n.sdk.dataverse, newToken: () => 'publish-2',
-    publish: async () => { const r = await publishTablesXml(n.sdk.dataverse, ['account']); if (!r.ok) throw Object.assign(new Error(r.reason), { code: 'publish-failed' }); },
+    publish: async (_facet, view) => { const r = await publishTablesXml(viewed(n.sdk.dataverse, view), ['account']); if (!r.ok) throw Object.assign(new Error(r.reason), { code: 'publish-failed' }); },
   }));
   return { ...inRun, reopened, recovery: recovery.value || recovery.code, pay: pay.value || pay.code, sendsAfter: wire.publishes('account').length, final: publicationOf(next.store) };
 }

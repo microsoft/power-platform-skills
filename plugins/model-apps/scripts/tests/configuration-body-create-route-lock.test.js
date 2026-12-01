@@ -1,7 +1,8 @@
 'use strict'; // @test area=features layer=root kind=pin
 // A lock on today's configuration create, on the route a build with no scope of its own takes (an ambient build and the standalone
 // writers): for each of the four kinds, the port the context holds is asked once per new row with today's descriptor and a work
-// function of three parameters, and the row is pushed by the context's own SDK inside the send-once write scope, reached from the
+// function of four parameters (the last the write scope's view), and the row is pushed by a view of the context's own SDK that
+// carries the send-once write scope, reached from the
 // create (the opted-in build's protected port and a caller's port that hands no writer alike). And that such a create loads no
 // module of the build root (scripts/host), no engine gate and no family helper: the engine route's protected creates are routed
 // through a lease, and nothing about that may reach this route.
@@ -11,7 +12,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { inConfigurationWrite, withConfigurationWrite } = require('../lib/configuration-transport.js');
+const { withConfigurationWrite } = require('../lib/configuration-transport.js');
+const { watchViews } = require('./helpers/sdk-views.js');
 const { readDeploymentBindings } = require('../lib/configuration-artifacts.js');
 const { createConfigurationRuntime } = require('../lib/configuration-build.js');
 const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
@@ -50,11 +52,15 @@ async function createsOf(spec, opted) {
   const h = await configHarness();
   const runs = [];
   const pushes = [];
-  const real = h.sdk.pushArtifact;
-  h.sdk.pushArtifact = function pushArtifact(kind, ...rest) {
-    pushes.push({ kind, receiver: this === h.sdk, inScope: inConfigurationWrite(), frames: namedFrames(new Error().stack).filter((f) => /configuration-(artifacts|transport)\.js#/.test(f)) });
-    return Reflect.apply(real, this, [kind, ...rest]);
-  };
+  // The push leaves through a view of the context's SDK (lib/run-scope-gates.js scopedView): the watch is on the SDK and on
+  // each view of it, and `inScope` is the write scope that view's requests carry.
+  const scopeOf = watchViews(h.sdk, (sdk) => {
+    const real = sdk.pushArtifact;
+    sdk.pushArtifact = function pushArtifact(kind, ...rest) {
+      pushes.push({ kind, receiver: this === sdk, inScope: scopeOf(this).configurationWrite === true, frames: namedFrames(new Error().stack).filter((f) => /configuration-(artifacts|transport)\.js#/.test(f)) });
+      return Reflect.apply(real, this, [kind, ...rest]);
+    };
+  });
   const pc = h.protectedConfiguration;
   const opts = opted
     ? { protectedConfiguration: { ...pc, port: (args) => noted(pc.port(args), runs) }, configurationBindings: deployment(spec) }
@@ -66,12 +72,13 @@ async function createsOf(spec, opted) {
   return { runs, pushes, outcome: result.outcome, writes: shapeOf(h.org.requests.slice(mark).filter((r) => r.method !== 'GET')) };
 }
 
-const FRAMES = ['configuration-transport.js#withConfigurationWrite', 'configuration-artifacts.js#applyCreate'];
+// Over the write scope's view the push's async stack also names the create's caller (applyConfiguration).
+const FRAMES = ['configuration-transport.js#withConfigurationWriteView', 'configuration-artifacts.js#applyCreate', 'configuration-artifacts.js#applyConfiguration'];
 const DESC = ['kind', 'key', 'identity', 'childKeys'];
-const run = (kind) => ({ desc: DESC, kind, params: 3, async: 'AsyncFunction' });
+const run = (kind) => ({ desc: DESC, kind, params: 4, async: 'AsyncFunction' });
 const push = (kind) => ({ kind, receiver: true, inScope: true, frames: FRAMES });
 
-test('today: an opted-in build creates each of the four kinds through its protected port once, with today\'s descriptor and three-parameter work, pushed by the context\'s SDK inside the write scope', async () => {
+test('today: an opted-in build creates each of the four kinds through its protected port once, with today\'s descriptor and four-parameter work, pushed by the context\'s SDK inside the write scope', async () => {
   const r = await createsOf(configSpec(ALL_KINDS), true);
   assert.deepEqual(r.runs, ['environmentVariable', 'connectionReference', 'customApi', 'duplicateRule'].map(run));
   assert.deepEqual(r.pushes, ['environmentVariable', 'connectionReference', 'customApi', 'duplicateRule'].map(push));
@@ -83,7 +90,7 @@ test('today: an opted-in build creates each of the four kinds through its protec
 test('today: a caller\'s port that hands no writer creates the same way: one run per row, pushed by the context\'s SDK inside the write scope', async () => {
   const r = await createsOf(notOptedIn(configSpec(ALL_KINDS)), false);
   assert.deepEqual(r.runs.map((x) => x.kind), ['environmentVariable', 'connectionReference', 'customApi', 'duplicateRule']);
-  assert.ok(r.runs.every((x) => x.params === 3 && x.async === 'AsyncFunction'));
+  assert.ok(r.runs.every((x) => x.params === 4 && x.async === 'AsyncFunction'));
   assert.deepEqual(r.pushes.map((p) => [p.kind, p.receiver, p.inScope]), r.runs.map((x) => [x.kind, true, true]));
 });
 

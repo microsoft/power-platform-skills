@@ -40,7 +40,8 @@ function setupFormRetirement(run) {
   // own port. The composite port's answer is not passed through `createPort`'s reading of the checked push: it already is one
   // (creates-port.js interpretCompositePush), and that reading would turn its 'matched' into 'unknown'. The engine route's creates are made only on its lease's creation port (`bound.creationPort`); a carrier without one hands none, so a create is refused at plan.
   // `keptDraft` (the kept draft of a proved refused view create, stable-view-refusal.js) rides beside `creates`, which the engine's
-  // lease replaces per apply.
+  // lease replaces per apply. Its creates run scoped (`runScoped`): each hands its own `materialised` and `push` to the reconciler's
+  // create (declared-reconcile.js createThroughPort), so the pin scope travels with the call, not in an ambient store.
   run.stable = null;
   if (spec.createIdentity !== undefined) {
     const { createStableCreates } = require('../creates-stable-build.js');
@@ -51,7 +52,7 @@ function setupFormRetirement(run) {
       throw refusal(`createIdentity: ${String((err && err.message) || err)}; the build stopped before writing anything`, { code });
     }
   }
-  const stableCtx = run.stable ? { ...featureCtx, managed: run.stable.managed, creates: run.stable.port, keptDraft: run.stable.port.kept, ...(bound ? { managedPort: run.stable.managedPort } : {}) } : featureCtx;
+  const stableCtx = run.stable ? { ...featureCtx, managed: run.stable.managed, creates: { ...run.stable.port, run: run.stable.port.runScoped }, keptDraft: run.stable.port.kept, ...(bound ? { managedPort: run.stable.managedPort } : {}) } : featureCtx;
   run.stableCtx = stableCtx;
   // A declared form the spec no longer declares, whose form a maker then deleted. Its committed group stays in the store,
   // so without this every run ends on it: an owed publish of its table reads the layers of every form on the table first,

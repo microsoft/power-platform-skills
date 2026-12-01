@@ -31,7 +31,7 @@
 const crypto = require('node:crypto');
 const engine = require('../../engine/context/workflow-effect-gate.js');
 const { ambient } = require('../host/ambient-context.js');
-const { Lifetime, gateFacet, refuseUnusable, missingScope, liveAfterMark } = require('./run-scope-gates.js');
+const { Lifetime, gateFacet, refuseUnusable, missingScope, liveAfterMark, liveAtLeave, runScoped, scopedView } = require('./run-scope-gates.js');
 
 const { MISMATCH, WORKFLOW_STATES, headerValue, openWorkflowEffect } = engine;
 
@@ -80,6 +80,9 @@ function createWorkflowEffectGate({ store } = {}) {
     const m = String(req.method || 'GET').toUpperCase();
     const checked = Object.create(handle);
     checked.dispatching = () => liveAfterMark(() => handle.dispatching(), own, `a ${m} of a workflow`);
+    // And once more in the turn the client hands it over (engine/transport/send-hooks.js `leaving`): the run may end after the
+    // mark's check and before the client resumes.
+    checked.leaving = liveAtLeave(own, `a ${m} of a workflow`);
     return checked;
   };
   return screened;
@@ -108,6 +111,16 @@ function workflowEffectFacets(effect) {
 }
 
 /**
+ * runWithWorkflowEffect over a view: `fn(view)` runs with the effect's facets open, and `view(target)` (lib/run-scope-gates.js
+ * scopedView: a client, or an SDK whose every derived SDK, solution-bound included, keeps them) sends inside its context. The
+ * facets end when `fn` settles, so a write sent later through the view is refused unsent.
+ */
+function withWorkflowEffectView(effect, fn) {
+  const run = workflowEffectFacets(effect);
+  return runScoped(run, fn, (target) => scopedView(target, run.facets));
+}
+
+/**
  * The gate a gate run's client is made with (engine/gates/gate-run.js `decisions`): the same screen over `store`, with NO
  * ambient fallback. A run's requests carry their context on their tickets, so an effect opened by runWithWorkflowEffect around
  * a call of such a client must not reach its screen.
@@ -124,6 +137,7 @@ module.exports = {
   currentWorkflowContext,
   runWithWorkflowEffect,
   workflowEffectFacets,
+  withWorkflowEffectView,
   createWorkflowEffectGate,
   createRunWorkflowEffectGate,
   classifyWorkflowRequest: kit.classify,

@@ -45,14 +45,14 @@ const row = (flags = {}) => ({ ...NONE, ...flags });
 // own. Its build and plan go through build-model-app.js runBuildCommand, the
 // command line's own composition (the engine host for the build, the plan host for the plan), with a spec that has no stable creates and no protected
 // configuration, so neither reads the configuration, workflow or dashboard-receipt stores and nothing enters one. Its verify, data and teardown drives touch no store (the teardown
-// plan through the registered operation, dispatched natively over the Node host's ports). The one exception is the build's publish of
-// the plain dashboard it created (lib/dashboard-plain-publication.js), which enters the publication permit and is screened at the barrier.
+// plan through the registered operation, dispatched natively over the Node host's ports). The build's publish of the plain dashboard it
+// created (lib/dashboard-plain-publication.js) carries its permit on the request (a scoped view), so it enters no permit store either.
 const OP_DRIVER_REACH = {
   // The plan runs on the plan host (host/build-plan-host.js): no root and no gates, so it reads none of the configuration, workflow
   // or dashboard-receipt stores the older route read (always empty there); the publication barrier is still read, empty.
   'app.plan': row({ P: 'e' }),
   // The build applies on the engine host, which reads none of those stores either (the older route read them, always empty).
-  'app.build': row({ P: 'EAeX' }),
+  'app.build': row({ P: 'e' }),
   'app.build>app.verify': row({ P: 'e' }),
   'app.build>data.add.phase': row({ P: 'e' }),
   'app.verify': row(),
@@ -71,29 +71,31 @@ const OP_DRIVER_REACH = {
 const READ_DRIVER_REACH = {
   'app.read': row(),
   // Outside any operation: the builds of the lifecycle trail the driver downloads from. They are gated, as the command line's are, and
-  // publish the plain dashboard they create under the publication permit (lib/dashboard-plain-publication.js); no read reaches a store.
-  none: row({ P: 'EAeX' }),
+  // publish the plain dashboard they create with its permit on the request (lib/dashboard-plain-publication.js); no read reaches a store.
+  none: row({ P: 'e' }),
 };
 
 // The command lines this file drives over the strict lifecycle org.
 const COMMAND_LINE_REACH = {
-  // A gated build of stable creates (views and charts declared, createIdentity "stable-v1"): the create run is entered
-  // by the declared reconcile and read by the view and chart reconcilers; the publication permit is entered and screens
-  // the publish sends at the barrier.
-  'app.build gated, stable creates': row({ R: 'EA', P: 'EAeX' }),
+  // A gated build of stable creates (views and charts declared, createIdentity "stable-v1"): each create runs scoped, its pin
+  // scope handed to the view and chart reconcilers' create (creates-stable-build.js runScoped), so no create run store is entered
+  // or read; the publication permit rides on each publish
+  // request (publishManagedScope hands its publish a scoped view), so the barrier only reads its store, empty, at each send.
+  'app.build gated, stable creates': row({ P: 'e' }),
   'app.download --include-managed': row(),
   // The plan is the engine's registered operation over the fake org (its socket stood in for), reading the workspace's receipts only.
   'app.teardown.plan (command line)': row(),
   // The apply runs on the engine route: its root screens every publish against the managed debt it was handed, and reads no ambient
   // gate store (the older route's publication barrier read the permit's store, empty, at each send).
   'app.teardown (command line)': row(),
-  // A gated build of protected configuration: the configuration write and the managed create set are entered and
-  // screen their sends; the barrier is read, empty (no stable creates, so no permit).
-  'app.build gated, protected configuration': row({ C: 'EAeX', M: 'EAeX', P: 'e' }),
+  // A gated build of protected configuration: the configuration write and the managed create set ride on each request they
+  // screen (configuration-transport.js withConfigurationWriteView, managed-create-transport.js withManagedCreateSetView hand
+  // scoped views), so their stores are only read, empty, at each send; the barrier is read, empty (no stable creates, so no permit).
+  'app.build gated, protected configuration': row({ C: 'e', M: 'e', P: 'e' }),
   'app.download --include-managed, protected configuration': row(),
-  // create-connection-reference.js: the standalone connection reference create, a configuration write sent once; its
-  // reads before the write enters the store find it empty.
-  'connection-reference.create (command line)': row({ C: 'EAeX' }),
+  // create-connection-reference.js: the standalone connection reference create, a configuration write sent once through the
+  // write scope's view, so the store is only read, empty, at each send.
+  'connection-reference.create (command line)': row({ C: 'e' }),
 };
 const STALE_CREATE_REACH = {
   'managed create, 503': row({ M: 'EAX' }),
@@ -133,9 +135,9 @@ const SCREENED_FROM = {
 const UNKNOWN = [
   { id: 'page-fence', path: 'the page backend behind the standalone page fence (lib/genpage-sdk.js deps.publicationBarrier.gateRequest, from genpage.js and genpage-upload.js)', stores: 'P', evidence: 'none', settle: 'run genpage-upload.js main over a page server fake, with a managed store in the workspace, under the census' },
   { id: 'data-stage-standalone', path: 'the standalone data stage (build-model-app.js main --apply --stage data, a process of its own)', stores: 'C, M, W', evidence: 'none', settle: 'run the data stage command line child under als-census.js --out' },
-  { id: 'theme', path: 'a build or a verify of a spec that declares an app theme (lib/app-theme-reads.js through engine/features/app/app-theme.js)', stores: 'T', evidence: 'none', settle: 'a gated build and a verify of a theme spec over helpers/app-theme-server.js, under the census' },
-  { id: 'dashboard-in-flight', path: 'a build whose dashboard create is in flight (managed-feature-contract.js withDashboardCreateReceipt)', stores: 'D', evidence: 'none', settle: 'a gated build of a spec with a declared dashboard, under the census' },
-  { id: 'workflow-resume', path: 'a build that resumes a pending workflow effect (managed-feature-contract.js entering runWithWorkflowEffect)', stores: 'W', evidence: 'none', settle: 'a gated build of a spec with a business rule whose state effect is left pending by an earlier run, under the census' },
+  { id: 'theme', path: 'a build or a verify of a spec that declares an app theme (lib/app-theme-reads.js through engine/features/app/app-theme.js): it enters no theme store now (ambientThemeReads.open hands each theme operation a theme read view), so only the read each request of the guarded client makes', stores: 'T', evidence: 'none', settle: 'a gated build and a verify of a theme spec over helpers/app-theme-server.js, under the census' },
+  { id: 'dashboard-in-flight', path: 'a build whose dashboard create is in flight: it enters no receipt store now (managed-feature-contract.js withDashboardReceiptView hands its push a view), so only the read each request of the send observer makes', stores: 'D', evidence: 'none', settle: 'a gated build of a spec with a declared dashboard, under the census' },
+  { id: 'workflow-resume', path: 'a build that resumes a pending workflow effect (workflow-drive.js entering withWorkflowEffectView)', stores: 'W', evidence: 'none', settle: 'a gated build of a spec with a business rule whose state effect is left pending by an earlier run, under the census' },
   { id: 'teardown-managed-debt', path: 'a teardown that finds managed debt left by a build (lib/managed-standalone-fence.js withholding a publish)', stores: 'P', evidence: 'none', settle: 'the command line teardown over a workspace whose binding store holds an unconfirmed publish, under the census' },
   { id: 'gated-build-retry', path: 'a whole gated build whose writes are retried (5xx or a service-protection 429 on a gated build client); the client-and-gate rows of the retried-writes drive pin the screen per send', stores: 'C, M, P, W', evidence: 'none', settle: 'a gated build whose org answers 503 to the first send of each write, under the census, counting screens per logical call' },
   { id: 'two-live-entries', path: 'two entries of one store alive at once in an operation (declared views and charts reconciled side by side)', stores: 'R', evidence: 'none', settle: 'a gated build that reconciles a view and a chart concurrently, under the census (concurrent count per cell)' },

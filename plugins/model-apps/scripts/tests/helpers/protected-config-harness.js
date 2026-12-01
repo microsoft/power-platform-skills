@@ -68,16 +68,16 @@ async function savedUnpublishedRule(h) {
   const classify = B.createSetClassifier([{ token: attempt.token, planned }]);
   const artifact = B.artifactFor(planned);
   artifact.status = 'unpublished';
-  await h.ctx.run({ attempts: [attempt], classify, deleteCode: B.DELETE_CODE, acceptResult: B.acceptResultFor(planned) }, async () => {
+  await h.ctx.run({ attempts: [attempt], classify, deleteCode: B.DELETE_CODE, acceptResult: B.acceptResultFor(planned) }, async (view) => {
     await h.sdk.createArtifact('duplicateRule', artifact);
-    return h.sdk.pushArtifact('duplicateRule', planned.rows[0].id);
+    return view(h.sdk).pushArtifact('duplicateRule', planned.rows[0].id);
   });
   const absent = (await B.observe(h.sdk.dataverse, planned)).members.filter((m) => m.state === 'absent');
-  await h.ctx.run({ attempts: [attempt], classify, deleteCode: B.DELETE_CODE }, async () => {
+  await h.ctx.run({ attempts: [attempt], classify, deleteCode: B.DELETE_CODE }, async (view) => {
     for (const m of absent) {
       const want = planned.plan.members.find((x) => x.id === m.id);
       // eslint-disable-next-line no-await-in-loop
-      await h.sdk.dataverse.post('/AddSolutionComponent', { ComponentId: m.id, ComponentType: want.componentType, SolutionUniqueName: SOL, AddRequiredComponents: false });
+      await view(h.sdk.dataverse).post('/AddSolutionComponent', { ComponentId: m.id, ComponentType: want.componentType, SolutionUniqueName: SOL, AddRequiredComponents: false });
     }
   });
   h.ctx.settle([{ token: attempt.token, observation: await B.observe(h.sdk.dataverse, planned) }]);

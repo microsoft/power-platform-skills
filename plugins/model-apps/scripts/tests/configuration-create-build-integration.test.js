@@ -13,7 +13,8 @@ const { createConfigOrg } = require('./helpers/fake-config-org.js');
 const { runCommand: runCommandIn } = require('./helpers/configuration-command.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
-const { configurationSendOnce, inConfigurationWrite } = require('../lib/configuration-transport.js');
+const { configurationSendOnce } = require('../lib/configuration-transport.js');
+const { scopeOf } = require('../../engine/context/request-scope.js');
 const { buildModelApp } = require('./helpers/build-host-for-test.js');
 const { STAGES } = require('../../engine/support/stages.js');
 const { STATE_FILE } = require('../lib/configuration-create-state.js');
@@ -116,7 +117,9 @@ function refusingConfigurationWrites(client, origin, isConfigurationRow) {
         const id = MEMBERSHIP.test(targetOf(origin, o.url)) ? componentIdOf(o.body) : undefined;
         return id !== undefined && isConfigurationRow(id);
       });
-      const refused = [...rows, ...(inConfigurationWrite() ? [] : membership)].map(describe);
+      // A membership addition the writer owns is sent under the configuration-write scope its request carries.
+      const inWrite = rest.some((a) => a !== null && typeof a === 'object' && (scopeOf(a) || {}).configurationWrite === true);
+      const refused = [...rows, ...(inWrite ? [] : membership)].map(describe);
       if (refused.length > 0) {
         attempted.push(...refused);
         throw new Error(`the SDK sent a configuration write the writer owns: ${refused.join(', ')}`);

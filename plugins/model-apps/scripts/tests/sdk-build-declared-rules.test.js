@@ -25,6 +25,7 @@ const { RETRY } = require('../lib/retry-policy.js');
 const { createWorkflowWire, stepNames, ORIGIN } = require('./helpers/workflow-wire.js');
 const { sdkOver, clientOver } = require('./helpers/managed-wire.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { configureWithViews } = require('./helpers/sdk-views.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
@@ -96,7 +97,7 @@ async function build(wire, dir, spec, { gate = true, configureSdk, sdkDir, ...op
     workflowEffectGate.bind = (store) => { binds.push(store); return bind(store); };
   }
   const { sdk } = await sdkOver(wire, { barrier, observer: sendObserver, workflowEffectGate, ...(sdkDir ? { workspaceDir: sdkDir } : {}) });
-  if (configureSdk) await configureSdk(sdk, workflowEffectGate);
+  if (configureSdk) await configureWithViews(sdk, (s) => configureSdk(s, workflowEffectGate));
   const mark = wire.log.length;
   const warnings = [];
   let out;

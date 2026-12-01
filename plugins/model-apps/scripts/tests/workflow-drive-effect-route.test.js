@@ -3,21 +3,21 @@
 // sendOnce), through the REAL vendored SDK, the plugin's REAL HTTP client and the ambient workflow-effect gate, over an
 // in-memory workflow table: a write first proposed in this run is recorded and opened by the shared contract
 // (managed-feature-contract.js withWorkflowEffect); a write a stored record says never left is opened under that very record
-// (workflow-effect-context.js runWithWorkflowEffect), never recorded again; a write that may have left is proved by
+// (workflow-effect-context.js withWorkflowEffectView), never recorded again; a write that may have left is proved by
 // reading. Each write is prepared once and dispatched once; nothing is prepared or sent again for a resumed or an unknown
 // one. A body write of an existing row is reached only with the conditional-edit switch, which no command turns on.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
-// The driver and the shared contract take `runWithWorkflowEffect` from the module when they load, so it is observed here,
+// The driver and the shared contract take `withWorkflowEffectView` from the module when they load, so it is observed here,
 // before either is loaded. The contract opens a fresh record synchronously, so an open made while it runs is its own.
 const events = [];
 const context = require('../lib/workflow-effect-context.js');
-const ambientOpen = context.runWithWorkflowEffect;
+const ambientOpen = context.withWorkflowEffectView;
 let inContract = 0;
 const opened = [];
-context.runWithWorkflowEffect = (record, fn) => {
+context.withWorkflowEffectView = (record, fn) => {
   opened.push(record);
   if (!inContract) events.push(`stored ${record.effect}`);
   return ambientOpen(record, fn);
@@ -31,6 +31,7 @@ contract.withWorkflowEffect = (o, fn) => {
 };
 
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { carryToViews } = require('./helpers/sdk-views.js');
 const { createWorkflowWire, ORIGIN } = require('./helpers/workflow-wire.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
@@ -68,16 +69,19 @@ async function settle(as, wire, dir, { failLocally = false, approvals, port = fa
   const httpClient = createAzHttpClient(ORIGIN, { getToken: () => 'x'.repeat(40), request: wire.request, sleep: async () => {}, workflowEffectGate: context.createWorkflowEffectGate({ store }) });
   const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(path.join(dir, 'sdk')), instanceUrl: ORIGIN, httpClient });
   await sdk.initWorkspace();
-  const prepare = sdk.preparePush.bind(sdk);
-  sdk.preparePush = (...a) => { events.push('prepare'); return prepare(...a); };
-  const push = sdk.pushPrepared.bind(sdk);
   let failed = !failLocally;
-  sdk.pushPrepared = async (...a) => {
-    events.push('push');
-    if (!failed) { failed = true; throw Object.assign(new Error('the prepared request could not be built'), { code: 'LOCAL_SEND_FAILED' }); }
-    return push(...a);
-  };
-  const stateClient = { patch: (...a) => { events.push('patch'); return httpClient.patch(...a); } };
+  // The writes leave through the views the settlement is handed, so the SDK and every view of it are observed alike.
+  carryToViews(sdk, (target) => {
+    const prepare = target.preparePush.bind(target);
+    target.preparePush = (...a) => { events.push('prepare'); return prepare(...a); };
+    const push = target.pushPrepared.bind(target);
+    target.pushPrepared = async (...a) => {
+      events.push('push');
+      if (!failed) { failed = true; throw Object.assign(new Error('the prepared request could not be built'), { code: 'LOCAL_SEND_FAILED' }); }
+      return push(...a);
+    };
+  });
+  const stateClient = { get: (...a) => httpClient.get(...a), patch: (...a) => { events.push('patch'); return httpClient.patch(...a); } };
   const viaPort = port ? ambientPort(sdk, httpClient, drop) : null;
   const catalog = createIntentCatalog([{ catalogKind: as.catalog, key: as.key, scope: { kind: 'table', solution: 'contoso_solution', table: 'account' }, declaration }]);
   events.length = 0;
@@ -166,7 +170,7 @@ test('the driver: a definitely-unsent state record is dispatched again under tha
     const { sdk, httpClient } = await sdkOver(wire, { workspaceDir: path.join(makeTempDir('wf-effect-route-'), 'sdk'), workflowEffectGate: context.createWorkflowEffectGate({ store }) });
     const token = store.prepareAttempt({ family: 'rule', key: 'account/hide', baseGeneration: null, root: { kind: 'business-rule', key: 'account/hide', id: ROW }, knownScopes: [], declarationSha256: 'e'.repeat(64) });
     store.markSending(token, { proofVersion: 1, proofSchema: 'rule-v1', rootId: ROW, baseProofSha256: null, sentProjectionSha256: 'b'.repeat(64), preservationSha256: 'c'.repeat(64), baseObservation: null, children: [] });
-    const writer = { patch: (...a) => { events.push('write'); return httpClient.patch(...a); } };
+    const writer = { get: (...a) => httpClient.get(...a), patch: (...a) => { events.push('write'); return httpClient.patch(...a); } };
     const drive = () => createWorkflowDriver({ store, sdk, httpClient: writer, instanceUrl: ORIGIN, family: 'rule', key: 'account/hide', label: 'Hide', noun: 'rule', driftCode: 'rule-drift', conditionalEdits: true })
       .driveState(token, ROW, 'Active', 'W/"1"', { conditional: true, observed: 'Draft' }).then(() => null, (e) => e);
     events.length = 0;
@@ -317,12 +321,11 @@ test('the explicit route: a body write runs with the port\'s child, and is refus
   assert.throws(() => createWorkflowDriver({ store: {}, sdk: {}, family: 'rule', key: 'k', label: 'L', noun: 'rule', driftCode: 'rule-drift', effect: {} }), /effect/);
 });
 // A port for a whole settlement: it opens each record under the gate the process already has (the unwrapped
-// runWithWorkflowEffect, so `opened` sees only the settlement's own opens), and its child sends through the same SDK and
-// client — what the effect gate needs to see a write through a port as one made inside its record.
+// withWorkflowEffectView, so `opened` sees only the settlement's own opens), and its child sends through that view of the same
+// SDK and client — what the effect gate needs to see a write through a port as one made inside its record.
 function ambientPort(sdk, httpClient, drop) {
   const touched = [];
-  const child = childOver(touched, (...a) => httpClient.patch(...a), sdk, drop);
-  return { touched, effect: (record, fn) => { events.push(`port ${record.effect}`); return ambientOpen(record, () => fn(child)); } };
+  return { touched, effect: (record, fn) => { events.push(`port ${record.effect}`); return ambientOpen(record, (view) => fn(childOver(touched, (...a) => view(httpClient).patch(...a), view(sdk), drop))); } };
 }
 
 const EDITED = {

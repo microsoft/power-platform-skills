@@ -18,7 +18,8 @@
 //
 // Facets: a scope is a plain object of named facets (`configurationWrite`, `workflowEffect`, ...). A nested wrap merges
 // facet by facet, the inner value winning, which is what a nested `als.run` of the same store does for that store and
-// what separate stores do for different facets.
+// what separate stores do for different facets — except that an inner value that sets nothing (null, false, undefined)
+// never unsets an outer facet (mergeScopes): a protected operation's descendants keep its authority.
 
 // Held in private class fields stamped on the object, never as a property: a property — even under a private symbol,
 // even non-enumerable — is reachable by reflection (Object.getOwnPropertySymbols, Reflect.ownKeys) and copied by a spread,
@@ -49,6 +50,32 @@ class WrapperMark extends Stamp {
   constructor(target, wrapped) { super(target); this.#wrapped = wrapped; }
   static read(target) { return target !== null && typeof target === 'object' && #wrapped in target ? target.#wrapped : null; }
 }
+// A facet value that is authority only while the operation that made it runs (lib/run-scope-gates.js runScoped opens and
+// ends it). Kept here, beside the scope it travels in, so the HTTP client can ask about it on every attempt
+// (refuseEnded) without loading a library module. `fenced`: the facet's authority covers EVERY request of its view (a theme
+// read scope counts each one, a configuration write makes each write send-once), so no attempt of any request carrying it may
+// leave once it has ended — a retry scheduled inside the operation, or a view kept past it. A facet whose gate judges only
+// some requests (a publish permit, a dashboard receipt) or fences its own sends (a workflow effect, a create set:
+// send-hooks.js `leaving`) is not fenced here, so every other request of its view leaves as it always did.
+class Lifetime extends Stamp {
+  #ended = false;
+  #fenced;
+  constructor(facet, fenced) { super(facet); this.#fenced = fenced === true; }
+  static open(facet, { fenced = false } = {}) { new Lifetime(facet, fenced); return facet; }
+  static end(facet) { if (Lifetime.marked(facet)) facet.#ended = true; }
+  static ended(facet) { return Lifetime.marked(facet) && facet.#ended; }
+  static marked(facet) { return facet !== null && typeof facet === 'object' && #ended in facet; }
+  static fencedEnded(facet) { return Lifetime.ended(facet) && facet.#fenced; }
+}
+// merged scope -> the fenced lifetimes of every scope it was merged from. A nested view composes with its parent: an inner
+// facet that replaces an outer one of the same name (a nested operation) does not drop the outer's lifetime, so a request of
+// the nested view stops when EITHER operation ends.
+class Lives extends Stamp {
+  #lives;
+  constructor(scope, lives) { super(scope); this.#lives = lives; }
+  static read(scope) { return scope !== null && typeof scope === 'object' && #lives in scope ? scope.#lives : []; }
+}
+const fencedOf = (scope) => (scope && typeof scope === 'object' ? [...Lives.read(scope), ...Object.values(scope).filter((v) => Lifetime.marked(v))] : []);
 const METHODS = ['get', 'post', 'patch', 'delete', 'put', 'postRaw', 'patchRaw'];
 // The argument index of `options` for each client method: (url, options) or (url, body, options).
 const OPTIONS_AT = { get: 1, delete: 1, post: 2, patch: 2, put: 2, postRaw: 2, patchRaw: 2 };
@@ -65,9 +92,36 @@ function attach(options, scope) {
   return out;
 }
 
+// A facet is authority only when it is set: a gate reads a falsy facet (undefined, null, false, 0, '') as "outside the facet",
+// which is the ordinary send path. So an inner scope may replace an outer facet with another value (a nested operation: the
+// gate checks it as its own, refusing one that has ended or that another gate made), but never unset it: a child of a
+// protected view, or a request it sends with a scope of its own, that names the facet null would otherwise be judged as
+// ordinary traffic and leave the protection its operation holds behind. Nor may it replace a set outer facet with a value of
+// another kind (`"true"` for the configuration write's `true`, a string for a facet object): no gate can judge that value as
+// the authority it replaced, so the outer facet is kept. Each producer builds its facet with one fixed kind (the boolean
+// constant, a stamped object), so a nested operation of an ordinary build always names the outer's kind and is unaffected.
+// A root scope is taken as it is given.
+const unset = (value) => !value;
+const keeps = (outer, inner) => !unset(outer) && (unset(inner) || typeof inner !== typeof outer);
+
 function mergeScopes(outer, inner) {
-  if (!outer) return Object.freeze({ ...inner });
-  return Object.freeze({ ...outer, ...inner });
+  const merged = outer ? { ...outer, ...inner } : { ...inner };
+  if (outer) for (const name of Object.keys(inner)) if (keeps(outer[name], inner[name])) merged[name] = outer[name];
+  const lives = [...new Set([...fencedOf(outer), ...fencedOf(inner)])];
+  if (lives.length) new Lives(merged, lives);
+  return Object.freeze(merged);
+}
+
+/**
+ * Throws RUN_SCOPE_ENDED when the operation of a fenced facet `scope` carries (or one it was merged from) has ended. The HTTP
+ * client asks it in the turn each attempt is handed to the transport (send-hooks.js `leaving`), so nothing of a run's view
+ * leaves after its operation: not a retry scheduled inside it, not a request of a view kept past it. A request that carries
+ * no scope (every request of the command line's ambient route) is never stopped here.
+ */
+function refuseEnded(scope) {
+  for (const facet of fencedOf(scope)) {
+    if (Lifetime.fencedEnded(facet)) throw Object.assign(new Error('a request was not sent: the operation its run scope was made for has ended'), { code: 'RUN_SCOPE_ENDED' });
+  }
 }
 
 /**
@@ -135,4 +189,4 @@ function requireFacet(options, name) {
   return value;
 }
 
-module.exports = { scopeOf, scopedClient, withRequestScope, transferRequestScope, facetOf, requireFacet };
+module.exports = { scopeOf, scopedClient, withRequestScope, transferRequestScope, facetOf, requireFacet, Lifetime, refuseEnded };

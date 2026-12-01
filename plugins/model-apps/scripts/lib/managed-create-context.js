@@ -29,7 +29,7 @@
 const crypto = require('node:crypto');
 const { canonicalJson, normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
 const { ROW_PROOF_SCHEMA, ROOT_KIND, CODES: STORE_CODES, attemptProvenUnsent, readOnlyCapture } = require('./managed-bindings.js');
-const { runWithManagedCreateSet } = require('./managed-create-transport.js');
+const { withManagedCreateSetView } = require('./managed-create-transport.js');
 const { sealCheckedRun } = require('./managed-checked-run.js');
 
 const CODES = Object.freeze({
@@ -345,10 +345,10 @@ function createManagedCreateContext({ store, approvals = [], notFoundCode, appro
       adoptionApprovedChildren: decided.filter(({ row, origin, bound }) => !bound && row.parentId !== null && origin === 'adopted').map(({ row }) => ({ kind: row.kind, key: row.key, id: row.id })),
     };
   }
-  // ctx.run is today's executor; only this context's sealed checked run (below) sets `handed` around its call: one body.
+  // ctx.run is today's executor, which hands `fn` the set's view (withManagedCreateSetView); only this context's sealed checked run (below) sets `handed` around its call: one body.
   let handed = null;
   async function run({ attempts, classify, deleteCode, label, acceptResult, batch }, fn) {
-    const executeSet = handed || runWithManagedCreateSet;
+    const executeSet = handed || withManagedCreateSetView;
     if (stopped) return { value: undefined, error: null, localError: stopped, facts: [], checked: false };
     const outcome = await executeSet({ store, entries: attempts.map(({ token, epoch }) => ({ token, epoch })), classify, deleteCode, label, batch }, fn);
     const rowFacts = outcome.facts.filter((f) => f.type === 'row');

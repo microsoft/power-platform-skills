@@ -62,7 +62,7 @@ function tappedWire(wire, trace) {
 
 // The send observer, with its window opened, closed and ended pushed to `trace` (and its receipt scope, when named).
 function tracedObserver(observer, trace) {
-  return traced(observer, trace, ['withDashboardCreateReceipt'], {
+  return traced(observer, trace, ['withDashboardReceiptView'], {
     open: (store, token, epoch) => {
       trace.push('open');
       const w = observer.open(store, token, epoch);
@@ -143,27 +143,32 @@ function owedForm(s) {
 const PUBLISH_CALLS = ['markPublishDispatch', 'notePublishOutcome', 'confirmPublished', 'blockScope'];
 
 // The barrier, with each permit it grants pushed to `trace` and its arguments and onDispatch answers kept in `permits`.
+// A managed publish asks for its permit as request facets (sendPermitFacets) and sends through the view it hands its
+// publish callback; a publish run under an ambient permit (withSendPermit) is recorded the same way.
 function permitBarrier(s, permits) {
+  const seen = (o) => {
+    s.trace.push('permit');
+    const at = { keys: Object.keys(o), token: o.token, scope: o.scope, answers: [] };
+    permits.push(at);
+    return { ...o, onDispatch: () => { const r = o.onDispatch(); at.answers.push(r); return r; } };
+  };
   return traced(s.barrier, s.trace, ['blockScope'], {
-    withSendPermit: (o, fn) => {
-      s.trace.push('permit');
-      const seen = { keys: Object.keys(o), token: o.token, scope: o.scope, fn, answers: [] };
-      permits.push(seen);
-      return s.barrier.withSendPermit({ ...o, onDispatch: () => { const r = o.onDispatch(); seen.answers.push(r); return r; } }, fn);
-    },
+    withSendPermit: (o, fn) => s.barrier.withSendPermit(seen(o), fn),
+    sendPermitFacets: (o) => s.barrier.sendPermitFacets(seen(o)),
   });
 }
 
 const publishTable = (s, store, barrier, publish) => publishManagedScope({
   store, barrier, scope: ACCOUNT, groups: GROUPS, client: s.sdk.dataverse, path: 'managed forms of account', newToken: () => 'dispatch-1',
-  publish: publish || (async () => { const r = await publishTablesXml(s.sdk.dataverse, ['account']); if (!r.ok) throw Object.assign(new Error(r.reason), { code: 'publish-failed' }); }),
+  publish: publish || (async (_facet, view) => { const r = await publishTablesXml(view(s.sdk.dataverse), ['account']); if (!r.ok) throw Object.assign(new Error(r.reason), { code: 'publish-failed' }); }),
 });
 
 test('a managed scope publish: one permit for its token and scope, the dispatch journaled synchronously at the send, then the one PublishXml, then confirmed', async () => {
   const s = await setup();
   owedForm(s);
   const permits = [];
-  const publish = async () => { const r = await publishTablesXml(s.sdk.dataverse, ['account']); if (!r.ok) throw new Error(r.reason); };
+  const calls = [];
+  const publish = async (...a) => { calls.push(a); const r = await publishTablesXml(a[1](s.sdk.dataverse), ['account']); if (!r.ok) throw new Error(r.reason); };
   const out = await publishTable(s, traced(s.store, s.trace, PUBLISH_CALLS), permitBarrier(s, permits), publish);
   assert.deepEqual(out, { sent: true, withheld: false, confirmed: GROUPS });
   assert.deepEqual(s.trace, ['permit', 'markPublishDispatch', 'POST PublishXml', 'confirmPublished']);
@@ -171,7 +176,8 @@ test('a managed scope publish: one permit for its token and scope, the dispatch 
   assert.deepEqual(permits[0].keys, ['token', 'scope', 'onDispatch', 'onWithheld', 'onRefused']);
   assert.equal(permits[0].token, 'dispatch-1');
   assert.deepEqual(permits[0].scope, ACCOUNT);
-  assert.equal(permits[0].fn, publish, 'the caller\'s publish runs under the permit as it was given');
+  assert.equal(calls.length, 1, 'the caller\'s publish runs once, as it was given');
+  assert.equal(typeof calls[0][1], 'function', 'handed the permit\'s view to send through');
   assert.deepEqual(permits[0].answers, [undefined], 'the dispatch is journaled once, synchronously');
 });
 
@@ -184,16 +190,16 @@ const recordingFunction = (fn, log, receivers) => new Proxy(fn, Object.fromEntri
   return Reflect[trap](t, ...a);
 }])));
 
-test('the ambient permit is the barrier\'s own withSendPermit, called as a method of the barrier and read for nothing else', async () => {
+test('the request permit is the barrier\'s own sendPermitFacets, called as a method of the barrier and read for nothing else', async () => {
   const s = await setup();
   owedForm(s);
-  // What a plain method call `holder.withSendPermit(args, fn)` does to the function: the trace the publish must match.
+  // What a plain method call `holder.sendPermitFacets(args)` does to the function: the trace the publish must match.
   const plain = [];
-  const holder = { withSendPermit: recordingFunction(() => undefined, plain, []) };
-  holder.withSendPermit({}, () => undefined);
+  const holder = { sendPermitFacets: recordingFunction(() => undefined, plain, []) };
+  holder.sendPermitFacets({});
   const log = [];
   const receivers = [];
-  const barrier = traced(s.barrier, s.trace, [], { withSendPermit: recordingFunction((o, fn) => s.barrier.withSendPermit(o, fn), log, receivers) });
+  const barrier = traced(s.barrier, s.trace, [], { sendPermitFacets: recordingFunction((o) => s.barrier.sendPermitFacets(o), log, receivers) });
   const out = await publishTable(s, s.store, barrier);
   assert.deepEqual(out, { sent: true, withheld: false, confirmed: GROUPS });
   assert.deepEqual(log, plain, 'the permit function is called, and nothing is read off it');
@@ -201,7 +207,7 @@ test('the ambient permit is the barrier\'s own withSendPermit, called as a metho
   assert.equal(s.wire.publishes().length, 1);
 });
 
-test('a mark whose answer is a promise: the ambient permit does not wait on it, and the publish settles as for a synchronous mark', async () => {
+test('a mark whose answer is a promise: the permit does not wait on it, and the publish settles as for a synchronous mark', async () => {
   const s = await setup();
   owedForm(s);
   const permits = [];
@@ -219,8 +225,8 @@ for (const swallowed of [false, true]) {
     owedForm(s);
     const failing = Object.assign(new Error('disk full'), { code: 'ENOSPC' });
     const store = traced(s.store, s.trace, PUBLISH_CALLS, { markPublishDispatch: () => { s.trace.push('markPublishDispatch'); throw failing; } });
-    const publish = async () => {
-      const r = await publishTablesXml(s.sdk.dataverse, ['account']);
+    const publish = async (_facet, view) => {
+      const r = await publishTablesXml(view(s.sdk.dataverse), ['account']);
       if (!r.ok && !swallowed) throw Object.assign(new Error(r.reason), { code: 'publish-failed' });
     };
     const e = await errorOf(publishTable(s, store, permitBarrier(s, []), publish));
@@ -235,9 +241,9 @@ test('a scope a sibling holds at the send is withheld: one permit, no mark, noth
   const s = await setup();
   owedForm(s);
   const permits = [];
-  const publish = async () => {
+  const publish = async (_facet, view) => {
     s.barrier.hold('sibling', [ACCOUNT], [QUICK], 'form quick (being saved)');
-    const r = await publishTablesXml(s.sdk.dataverse, ['account']);
+    const r = await publishTablesXml(view(s.sdk.dataverse), ['account']);
     if (!r.ok) throw new Error(r.reason);
   };
   const out = await publishTable(s, traced(s.store, s.trace, PUBLISH_CALLS), permitBarrier(s, permits), publish);
@@ -273,7 +279,7 @@ test('the receipted create of a new dashboard: its draft and body recorded, its 
   const create = s.trace.indexOf('POST systemforms');
   assert.ok(create > 0, 'the create reached the wire');
   assert.deepEqual(s.trace.filter((x) => !/^(PATCH|POST|PUT|DELETE) /.test(x) || x === 'POST systemforms'), [
-    'markSending', 'open', 'noteDashboardCreateDraft', 'pinCreate', 'withDashboardCreateReceipt', 'noteDashboardCreateDispatch', 'POST systemforms',
+    'markSending', 'open', 'noteDashboardCreateDraft', 'pinCreate', 'withDashboardReceiptView', 'noteDashboardCreateDispatch', 'POST systemforms',
     'noteDashboardCreateAnswer', 'pin.release', 'close', 'noteSaved', 'commitGroup', 'end', 'release',
   ]);
 });

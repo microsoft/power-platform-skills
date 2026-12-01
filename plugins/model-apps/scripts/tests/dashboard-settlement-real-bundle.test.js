@@ -67,6 +67,15 @@ async function rerun(w, { observer = true } = {}) {
 }
 
 const publish = (w, key, id) => publishDeclaredDashboard({ store: w.store, barrier: w.barrier, sdk: w.sdk, key, id });
+// `sdk` with the methods in `stubs` replaced by `make(real, self)` (`real` the replaced method, bound; `self` the SDK it is
+// on). A declared dashboard's publish sends through its permit's view of the SDK (`sdk.withTransport`), so each view
+// carries the same replacements over its own methods, and a stub sends on the view it is called on.
+function stubbed(sdk, stubs) {
+  const s = Object.create(sdk);
+  for (const [k, make] of Object.entries(stubs)) s[k] = make(sdk[k].bind(sdk), s);
+  s.withTransport = (wrap) => stubbed(sdk.withTransport(wrap), stubs);
+  return s;
+}
 
 // A maker's dashboard: one bound-able list tile and one foreign custom control, published.
 function putExisting(wire, { label = 'Open cases', description = 'Cases' } = {}) {
@@ -445,7 +454,7 @@ test('a publish that names other targets than the dashboard is not sent, and the
   const d = declared([{ key: 'open', type: 'list', view: 'Open cases', componentId: C_OPEN, name: 'Open now' }], { dashboardId: DID });
   await settle(w, d);
   // A defective publish path: it asks for every customization instead of its one dashboard.
-  const wide = { ...w.sdk, dataverse: w.sdk.dataverse, fetchArtifact: async () => undefined, publishArtifact: async () => w.sdk.dataverse.post('/PublishAllXml', {}) };
+  const wide = stubbed(w.sdk, { fetchArtifact: () => async () => undefined, publishArtifact: (_, self) => async () => self.dataverse.post('/PublishAllXml', {}) });
   await publishDeclaredDashboard({ store: w.store, barrier: w.barrier, sdk: wide, key: 'ops', id: DID }).catch((e) => e);
   assert.equal(w.wire.log.filter((e) => /PublishAllXml/i.test(e.path)).length, 0, 'the wide publish is not sent');
   await w.sdk.publishArtifact('dashboard', DID).catch(() => undefined);
@@ -884,8 +893,7 @@ test('a publish whose confirmation write failed after the send: the next run con
   putExisting(w.wire);
   const d = declared([{ key: 'open', type: 'list', view: 'Open cases', componentId: C_OPEN, name: 'Open now' }], { dashboardId: DID });
   await settle(w, d);
-  const sdk = Object.create(w.sdk);
-  sdk.publishArtifact = async (...a) => { const r = await w.sdk.publishArtifact(...a); failing.armed = true; return r; };
+  const sdk = stubbed(w.sdk, { publishArtifact: (real) => async (...a) => { const r = await real(...a); failing.armed = true; return r; } });
   assert.ok(await codeOf(publishDeclaredDashboard({ store: w.store, barrier: w.barrier, sdk, key: 'ops', id: DID })), 'the confirmation write failed');
   assert.equal(w.wire.publishes(DID).length, 1);
   const next = await rerun(w);
@@ -1847,8 +1855,7 @@ test('debt: a requested change first confirms a completed earlier publication re
   putExisting(w.wire);
   const d = existingOps();
   await settle(w, d);
-  const sdk = Object.create(w.sdk);
-  sdk.publishArtifact = async (...a) => { const answer = await w.sdk.publishArtifact(...a); failing.armed = true; return answer; };
+  const sdk = stubbed(w.sdk, { publishArtifact: (real) => async (...a) => { const answer = await real(...a); failing.armed = true; return answer; } });
   assert.notEqual(await codeOf(publishDeclaredDashboard({ store: w.store, barrier: w.barrier, sdk, key: 'ops', id: DID })), null, 'the confirmation write failed after the publish');
   assert.equal(w.store.readGroup('dashboard', 'ops').committed.publication.state, 'dispatching');
   const before = contentWrites(w.wire).length;
@@ -1871,9 +1878,9 @@ test('carry: a lost answer to a scope publish that only carried the dashboard st
   w.wire.script((e) => e.method === 'POST' && /^PublishXml$/.test(e.path), { statusCode: 503, body: { error: { code: '0x80040216', message: 'gateway' } }, unapplied: true });
   const carried = await codeOf(publishManagedScope({
     store: carrying.store, barrier: carrying.barrier, client: carrying.sdk.dataverse, scope: { type: 'dashboard', id: DID }, groups: [], carry: true,
-    publish: async () => {
-      await carrying.sdk.fetchArtifact('dashboard', DID);
-      const answer = await carrying.sdk.publishArtifact('dashboard', DID);
+    publish: async (_facet, view) => {
+      await view(carrying.sdk).fetchArtifact('dashboard', DID);
+      const answer = await view(carrying.sdk).publishArtifact('dashboard', DID);
       // The SDK answers a failed publish as data; a carry callback must propagate it.
       if (answer.publish && answer.publish.kind === 'failed') throw answer.publish.error;
     },
@@ -1913,8 +1920,7 @@ for (const applied of [false, true]) {
     const w = await rerun(first);
     failPublishXml(w.wire, { applied });
     let answer;
-    const sdk = Object.create(w.sdk);
-    sdk.publishArtifact = async (...a) => { answer = await w.sdk.publishArtifact(...a); return answer; };
+    const sdk = stubbed(w.sdk, { publishArtifact: (real) => async (...a) => { answer = await real(...a); return answer; } });
     const err = await failureOf(publishDeclaredDashboard({ store: w.store, barrier: w.barrier, sdk, key: 'ops', id: DID }));
     assert.equal(answer.shipped, false);
     assert.equal(answer.publish.kind, 'failed');
@@ -1940,7 +1946,7 @@ test('a failed SDK answer returned to the scope publication is refused there as 
   failPublishXml(w.wire, { applied: true });
   const code = await codeOf(publishManagedScope({
     store: w.store, barrier: w.barrier, client: w.sdk.dataverse, scope: { type: 'dashboard', id: DID }, groups: [{ family: 'dashboard', key: 'ops' }],
-    publish: async () => { await w.sdk.fetchArtifact('dashboard', DID); return w.sdk.publishArtifact('dashboard', DID); },
+    publish: async (_facet, view) => { await view(w.sdk).fetchArtifact('dashboard', DID); return view(w.sdk).publishArtifact('dashboard', DID); },
   }));
   assert.equal(code, 'managed-publication-unconfirmed');
   assert.equal(w.store.readGroup('dashboard', 'ops').committed.publication.state, 'unconfirmed');
@@ -1953,12 +1959,11 @@ test('an SDK answer the adapter does not know is handed to the scope publication
   await settle(first, existingOps());
   const w = await rerun(first);
   let answer;
-  const sdk = Object.create(w.sdk);
-  sdk.publishArtifact = async (...a) => {
-    const real = await w.sdk.publishArtifact(...a);
+  const sdk = stubbed(w.sdk, { publishArtifact: (send) => async (...a) => {
+    const real = await send(...a);
     answer = { ...real, publish: { kind: 'deferred' } };
     return answer;
-  };
+  } });
   const err = await failureOf(publishDeclaredDashboard({ store: w.store, barrier: w.barrier, sdk, key: 'ops', id: DID }));
   assert.equal(err && err.code, 'managed-publication-unconfirmed');
   assert.ok(causes(err).some((c) => c.answer === answer), 'the scope publication judged the SDK answer itself');
