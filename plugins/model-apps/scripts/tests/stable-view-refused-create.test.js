@@ -311,7 +311,10 @@ test('a refused declared view create beside another credits only its own attempt
       assert.ok(store.groups.some((g) => g.family === 'view' && g.key === 'contoso_project/All Projects' && g.records[0].origin === 'created'), `${at}: the sibling bound as created`);
       if (route === 'today') assert.ok(sent.findIndex((b) => b.name === 'All Projects') > sent.map((b) => b.name).lastIndexOf('Open Projects'), `${at}: the sibling's create left after the refused view's last: ${sent.map((b) => b.name)}`);
       // Proved on both routes: the definite line, and the refusal recorded beside the store. Today's window still counts the two writes
-      // the sibling sends once the lock is released, before that window closes (the engine counts only its own lineage's sends).
+      // the sibling sends once the lock is released, before that window closes (the engine counts only its own lineage's sends). Those
+      // two are accepted, not a leak: the newer SDK lists the workspace's views under each view's own read lock
+      // (ArtifactQuery.withDirtyFlags, reached through creates-local.js listArtifacts), so the sibling's create waits for the refused
+      // view's window and lands inside it. What the test holds is the verdict, "proved"; the count is today's route's timing.
       assert.deepStrictEqual([run.stderr.includes(DEFINITE(id)), store.attempts[0].sendWindow.possible, companion(folder).length], [true, route === 'engine' ? 0 : 2, 1], `${at}: proved: ${run.stderr.slice(-2500)}`);
       // The stop never says both that no attempt created the row and that the create may have reached the server.
       assert.doesNotMatch(`${run.stderr}\n${run.log}`, /may still have reached the server/, `${at}: ${run.stderr.slice(-2500)}`);
