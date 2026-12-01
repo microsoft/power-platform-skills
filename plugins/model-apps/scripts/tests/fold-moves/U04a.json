@@ -1,0 +1,12 @@
+{
+  "moves": [
+    [
+      "scripts/lib/configuration-child-sdk.js",
+      "engine/features/configuration/configuration-child-sdk.js"
+    ],
+    [
+      "scripts/lib/configuration-exact-edit.js",
+      "engine/features/configuration/configuration-exact-edit.js"
+    ]
+  ]
+}
