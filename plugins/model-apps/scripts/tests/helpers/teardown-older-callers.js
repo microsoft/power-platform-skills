@@ -71,6 +71,7 @@ const WHY = Object.freeze({
   'helpers/replay-plant-child.js': 'the planted schedule replay child (over the lifecycle harness)',
   'helpers/read-recording.js': 'reads a schedule recording (helpers/read-recording.js, from the schedule replays)',
   'helpers/teardown-plan-effects-child.js': 'the teardown-plan effects child (over the app-read replay)',
+  'helpers/move-module.js': 'the fold\'s move tool, whose --integrate runs the closure baselines\' --lower',
 });
 const IMPORTED = {
   'helpers/lifecycle-harness.js': [
@@ -121,7 +122,10 @@ const IMPORTED = {
     'helpers/replay-trace.js',
   ],
   'helpers/op-closure-baseline.js': [
-    'op-closure.test.js',
+    'helpers/move-module.js', 'op-closure.test.js',
+  ],
+  'helpers/move-module.js': [
+    'move-module.test.js',
   ],
   'helpers/read-closure-baseline.js': [
     'read-closure.test.js',

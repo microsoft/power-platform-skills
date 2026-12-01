@@ -34,6 +34,21 @@ function makeTempDir(prefix) {
   return dir;
 }
 
+let configDir = null;
+
+/**
+ * The POWER_PLATFORM_SKILLS_CONFIG_DIR to give a plugin script this test file runs as a process of its own, made on first use and
+ * removed with the file's other folders. A script that reports its run (build-model-app, genpage-upload) starts a detached telemetry
+ * sender; the opt-out stops it sending, not logging the event under its config folder, and with no folder named that log goes to the
+ * real home's ~/.power-platform-skills — a session folder per run, for good. A helper that removes NODE_TEST_CONTEXT from its child
+ * (which otherwise keeps the event from being reported at all) must name this folder too.
+ * @returns {string}
+ */
+function childConfigDir() {
+  configDir ??= makeTempDir('child-config-');
+  return configDir;
+}
+
 /**
  * `text` with every mention of `dir` — as written, and as JSON writes it (a Windows path's backslashes doubled) — replaced by `<dir>`.
  * A message that names a file by its full path carries the name of the OS temp folder, which is the machine's and not the code's: a check
@@ -48,4 +63,4 @@ function withoutPath(text, dir) {
   return [dir, JSON.stringify(dir).slice(1, -1)].reduce((out, spelling) => out.split(spelling).join('<dir>'), text);
 }
 
-module.exports = { makeTempDir, withoutPath };
+module.exports = { makeTempDir, childConfigDir, withoutPath };

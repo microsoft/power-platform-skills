@@ -31,21 +31,14 @@
 //   result                   — the schema of its successful answer (result-schema.js): each field's type and text class, from which a
 //                              safe answer is assembled. Checked here, at load: an operation without one, or with a broken one, is
 //                              the engine's defect and stops the engine loading rather than a run.
-// Order is the catalogue order.
+// Order is the catalogue order. The list itself is generated (./index.js) from one declaration file per operation,
+// engine/operations/catalog/<id>.json, so registering an operation edits only that operation's own files.
 
 const { checkSchema } = require('../contract/result-schema.js');
 const { viewsProblem } = require('../contract/native-views.js');
 const { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS } = require('../contract/request-policy.js');
 
-const OPERATIONS = Object.freeze([
-  require('./spec-validate.js'),
-  require('./spec-lint.js'),
-  require('./spec-render.js'),
-  require('./app-plan.js'),
-  require('./app-verify.js'),
-  require('./app-read.js'),
-  require('./app-teardown-plan.js'),
-]);
+const { OPERATIONS } = require('./index.js');
 
 /**
  * A descriptor's defects, thrown: the engine's own, so it stops loading rather than failing a run.
