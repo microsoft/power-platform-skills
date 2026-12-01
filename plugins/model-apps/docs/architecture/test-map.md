@@ -11,21 +11,21 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-463 stamped files; 488 older files carry no stamp yet.
+466 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
-| architecture | 3 | 0 | 29 | 1 | 0 | 33 |
-| build | 79 | 12 | 7 | 8 | 15 | 121 |
+| architecture | 3 | 0 | 29 | 2 | 0 | 34 |
+| build | 79 | 13 | 7 | 8 | 15 | 122 |
 | cli | 3 | 10 | 1 | 0 | 0 | 14 |
-| download | 18 | 8 | 0 | 0 | 3 | 29 |
-| engine-core | 43 | 9 | 3 | 1 | 7 | 63 |
+| download | 18 | 7 | 0 | 0 | 3 | 28 |
+| engine-core | 43 | 10 | 3 | 1 | 7 | 64 |
 | features | 26 | 2 | 0 | 6 | 2 | 36 |
 | gates | 15 | 0 | 1 | 1 | 9 | 26 |
 | genpage | 9 | 1 | 0 | 0 | 0 | 10 |
 | hosts | 50 | 2 | 5 | 3 | 12 | 72 |
 | support | 19 | 4 | 2 | 0 | 3 | 28 |
-| teardown | 16 | 5 | 4 | 2 | 4 | 31 |
+| teardown | 16 | 6 | 4 | 2 | 4 | 32 |
 
 ## By area
 
@@ -73,6 +73,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/architecture-ratchets.test.js`
   - pin
     - `scripts/tests/ambient-reach.test.js`
+    - `scripts/tests/old-path-esm-exports.test.js`
 
 ### build
 
@@ -108,7 +109,9 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/entity-provision-golden.test.js`
     - `scripts/tests/insert-outcome-golden.test.js`
     - `scripts/tests/publication-pin-screen-golden.test.js`
+    - `scripts/tests/push-preview-golden.test.js`
     - `scripts/tests/temp-workspace-default-path.test.js`
+    - `scripts/tests/translation-labels-golden.test.js`
   - guard
     - `scripts/tests/build-bind-reach.test.js`
     - `scripts/tests/build-engine-borrowers.test.js`
@@ -192,7 +195,6 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/app-spec-contract-golden.test.js`
     - `scripts/tests/create-decisions-golden.test.js`
     - `scripts/tests/create-gaps-golden.test.js`
-    - `scripts/tests/create-request-body-golden.test.js`
     - `scripts/tests/push-outcome-golden.test.js`
     - `scripts/tests/route-oracle-build.test.js`
     - `scripts/tests/route-oracle-plan.test.js`
@@ -261,7 +263,6 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/download-oracle.test.js`
     - `scripts/tests/download-retry-parity.test.js`
     - `scripts/tests/golden-lineage.test.js`
-    - `scripts/tests/restore-membership-golden.test.js`
 
 ### engine-core
 
@@ -297,6 +298,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/sdk-code-enumeration.test.js`
     - `scripts/tests/support-sha1.test.js`
   - golden
+    - `scripts/tests/data-fix-runner-golden.test.js`
     - `scripts/tests/empty-elements-linear.test.js`
     - `scripts/tests/leaf-goldens.test.js`
     - `scripts/tests/publish-readers-linear.test.js`
@@ -543,6 +545,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/teardown-plan-read-policy.test.js`
   - golden
     - `scripts/tests/teardown-apply-end-golden.test.js`
+    - `scripts/tests/teardown-apply-golden.test.js`
     - `scripts/tests/teardown-guarded-golden.test.js`
   - guard
     - `scripts/tests/teardown-plan-read-inventory.test.js`

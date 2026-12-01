@@ -16,7 +16,7 @@ const runGuard = require('../../engine/teardown/run-guard.js');
 const { CAUSES } = require('../../engine/teardown/delete-outcomes.js');
 const records = require('../lib/page-ownership-records.js');
 const { widgetSpec, APP, widgetWorld, ENV } = require('./helpers/teardown-world.js');
-const { unguardedEffects, missingEffectModules } = require('./helpers/teardown-effects.js');
+const { unguardedEffects, missingEffectModules, RUNNERS } = require('./helpers/teardown-effects.js');
 
 const sdkError = (code, message, status) => Object.assign(new Error(message), code ? { code } : {}, status ? { statusCode: status } : {});
 const conflict = () => sdkError('VERSION_CONFLICT', 'Version conflict for savedquery/v-1: local=W/"7", server=W/"9". Re-fetch and reapply changes.', 412);
@@ -255,19 +255,23 @@ test('a callback that throws after the stop cannot drop the survivor: the run re
 
 // --- the proof by source -----------------------------------------------------------------------------------------------------------------
 
-const RUNNER = path.join(__dirname, '..', 'lib', 'sdk-teardown.js');
+const PLUGIN = path.join(__dirname, '..', '..');
+const source = (file) => fs.readFileSync(path.join(PLUGIN, file), 'utf8');
+const [BINDING, APPLY] = RUNNERS;
 
 test('every effectful call of the runner stands inside the run guard: the source scan finds none outside it', () => {
-  assert.deepStrictEqual(unguardedEffects(fs.readFileSync(RUNNER, 'utf8')), []);
+  assert.deepStrictEqual(RUNNERS, ['scripts/lib/sdk-teardown.js', 'engine/teardown/apply.js']);
+  for (const file of RUNNERS) assert.deepStrictEqual(unguardedEffects(source(file), file), [], file);
 });
 
 test('the scan sees a raw send, read or write planted outside the guard, and a helper that hides one', () => {
-  const src = fs.readFileSync(RUNNER, 'utf8');
+  const src = source(APPLY);
   const at = 'async function runTeardownSteps(spec, opts, deps, deferredResetPublishes, guard, checked, holder) {';
   assert.ok(src.includes(at));
-  const plant = (code, extra = '') => unguardedEffects(src.replace(at, `${at}\n  ${code}`) + extra).map((f) => f.site);
+  const plant = (code, extra = '') => unguardedEffects(src.replace(at, `${at}\n  ${code}`) + extra, APPLY).map((f) => f.site);
   assert.deepStrictEqual(plant("await sdk.deleteRecord('savedquery', 'x');"), ['sdk.deleteRecord(…)']);
   assert.deepStrictEqual(plant("await sdk.dataverse.get('x');"), ['sdk.dataverse.get(…)']);
+  // A record function the factory takes from the page-ownership records it makes over its ports.
   assert.deepStrictEqual(plant('completePageDeletions(opts.workspaceDir, spec, [], opts.env);'), ['completePageDeletions']);
   assert.deepStrictEqual(plant("await guard.handler('view').del(sdk, {});"), ['.del(…)']);
   assert.deepStrictEqual(plant('await GUARDED_HANDLERS.view.del(sdk, {});'), ['.del(…)']);
@@ -279,11 +283,29 @@ test('the scan sees a raw send, read or write planted outside the guard, and a h
   // An app delete that bypasses its sitemap proof: imported from an effect module that now lives in engine/, so a stale
   // EFFECT_MODULES entry for its old path would leave it unseen.
   assert.deepStrictEqual(plant("await deleteAppWithoutSitemap(dv, 'x');"), ['deleteAppWithoutSitemap']);
+  // A helper declared in the factory's body is the module's own: one that hides a send and is called outside the guard is seen in it,
+  // and the factory itself never counts as a contained helper.
+  const factoryAt = 'function createTeardownApply(ports) {';
+  assert.ok(src.includes(factoryAt));
+  const inFactory = (helper, call) => unguardedEffects(src.replace(factoryAt, `${factoryAt}\n  ${helper}`).replace(at, `${at}\n  ${call}`), APPLY);
+  assert.deepStrictEqual(inFactory("function hide(sdk) { return sdk.deleteRecord('x', 'y'); }", 'await hide(sdk);').map((f) => [f.site, f.in]), [['sdk.deleteRecord(…)', 'hide']]);
+  assert.deepStrictEqual(inFactory("function hide(sdk) { return sdk.deleteRecord('x', 'y'); }", "await guard.effect('delete', () => hide(sdk));"), []);
+});
+
+test('the scan sees an effect planted in the binding outside the guard', () => {
+  const src = source(BINDING);
+  const at = 'async function runTeardown(spec, opts = {}, deps = {}) {';
+  assert.ok(src.includes(at));
+  const plant = (code) => unguardedEffects(src.replace(at, `${at}\n  ${code}`), BINDING).map((f) => f.site);
+  assert.deepStrictEqual(plant('openStandaloneManagedFence({ environment: opts.env, spec });'), ['openStandaloneManagedFence']);
+  assert.deepStrictEqual(plant('await deps.sdk.deleteRecord(\'x\', \'y\'); const sdk = deps.sdk; await sdk.deleteRecord(\'x\', \'y\');'), ['sdk.deleteRecord(…)']);
+  assert.deepStrictEqual(plant("await KIND_HANDLERS.view.del(deps.sdk, {});"), ['.del(…)']);
+  assert.throws(() => unguardedEffects(src, 'scripts/lib/other.js'), /needs the scanned file's path/);
 });
 
 test('every effect module the scan lists exists, and one left at a moved module\'s old path is named: the scan never silently loses it', () => {
   assert.deepStrictEqual(missingEffectModules(), []);
-  assert.deepStrictEqual(missingEffectModules(['./app-sitemap-dangling.js', '../../engine/features/app/app-sitemap-dangling.js']), ['./app-sitemap-dangling.js']);
+  assert.deepStrictEqual(missingEffectModules(['scripts/lib/app-sitemap-dangling.js', 'engine/features/app/app-sitemap-dangling.js']), ['scripts/lib/app-sitemap-dangling.js']);
 });
 
 // --- today: a pass-through ---------------------------------------------------------------------------------------------------------------

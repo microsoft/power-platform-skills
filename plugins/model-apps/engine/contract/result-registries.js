@@ -56,7 +56,7 @@ const CONFIGURATION_CREATE_CODES = Object.freeze([
 ]);
 // The states of the read of an app's roles that the design document is labelled with (engine/features/app/app-roles.js appRolesOf).
 const APP_ACCESS_STATES = Object.freeze(['absent', 'unreadable', 'read']);
-// The fixed words every push preview carries (scripts/lib/push-preview.js runPushPreview, which takes them from here): engine-owned
+// The fixed words every push preview carries (engine/build/push-preview.js runPushPreview, which takes them from here): engine-owned
 // text, so a hosted plan keeps them. Its registry is the one sentence.
 const PUSH_PREVIEW_DISCLAIMER = 'A preview reads only. "ready" means the push\'s own checks passed now; it does not approve, lock or guarantee the write, and a "noChange" artifact is still written by an actual push.';
 const PUSH_PREVIEW_DISCLAIMERS = Object.freeze([PUSH_PREVIEW_DISCLAIMER]);
