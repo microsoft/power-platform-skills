@@ -46,7 +46,6 @@
     "scripts/host/node/http-headers.js",
     "scripts/host/node/http.js",
     "scripts/lib/changed-only-flow.js",
-    "scripts/lib/command-state-read.js",
     "scripts/lib/command-state-run.js",
     "scripts/lib/dashboard-create-journal.js",
     "scripts/lib/dashboard-creation-records.js",

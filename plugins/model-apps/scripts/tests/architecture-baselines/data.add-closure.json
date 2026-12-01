@@ -31,7 +31,6 @@
     "scripts/host/engine-build-deps.js",
     "scripts/host/node/http-headers.js",
     "scripts/lib/changed-only-flow.js",
-    "scripts/lib/command-state-read.js",
     "scripts/lib/command-state-run.js",
     "scripts/lib/managed-bindings.js",
     "scripts/lib/push-outcome.js",
