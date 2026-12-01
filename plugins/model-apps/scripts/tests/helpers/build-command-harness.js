@@ -9,7 +9,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./temp-dirs.js');
 const { loadCli } = require('./cli-harness.js');
-const { seamRequires, seamInUse } = require('./old-route-seam.js');
 const { engineAnswer, engineBody } = require('./engine-answer.js');
 const { sha256 } = require('../../lib/hash.js');
 const realEntityProvision = require('../../lib/entity-provision.js');
@@ -50,11 +49,8 @@ function appFolder(spec) {
 //   writeBaseline(held)     called as the baseline is written (the real one is written after it); it may throw;
 //   live                    the live identity a --changed-only apply reads for the app (else the real read, which asks the environment);
 //   modules                 further modules the command loads, by the id it requires them with (a test-loader fixture, never a production hook);
-//   oldRouteSeam            true: the build runs on the old route seam (helpers/old-route-seam.js), whose doubles the ones above are;
-//                           false: on the host the invocation chooses, as a maker's run has it. Defaults to whether this test file opted
-//                           into the seam (useOldRouteSeam).
 // `calls` lists, in order, which doubles ran.
-function command(folder, { argv = [], apply = true, auth, language, makeSdk, openJournal, engine, verify, writeBaseline, live, modules = {}, oldRouteSeam = seamInUse() } = {}) {
+function command(folder, { argv = [], apply = true, auth, language, makeSdk, openJournal, engine, verify, writeBaseline, live, modules = {} } = {}) {
   const held = () => fs.existsSync(folder.lock);
   const authCli = loadCli(path.join(SCRIPTS, 'lib', 'dataverse-auth.js'));
   const printed = { at: null, ok: null, heldThen: null, payload: null };
@@ -68,8 +64,7 @@ function command(folder, { argv = [], apply = true, auth, language, makeSdk, ope
   // discovery) find nothing, and the body is the test's `engine` double, so no write reaches it unless that double sends one.
   const hostTrace = { push: (what) => { if (what === 'bases') { note('sdk'); if (makeSdk) makeSdk(held); } } };
   // A test that loads its own engine host (helpers/engine-entry-route.js) answers that host's socket itself.
-  const seam = seamRequires(oldRouteSeam);
-  const onEngine = Object.keys(seam).length === 0 && !Object.hasOwn(modules, './host/engine-build-host.js');
+  const onEngine = !Object.hasOwn(modules, './host/engine-build-host.js');
   let made = null;
   const org = () => (made || (made = emptyOrg()));
   const answered = onEngine ? engineAnswer((req) => org().request(req), { trace: hostTrace }) : null;
@@ -117,7 +112,6 @@ function command(folder, { argv = [], apply = true, auth, language, makeSdk, ope
     const realJournal = require('../../lib/build-journal.js');
     requires['./lib/build-journal.js'] = { ...realJournal, openJournal: (...a) => { note('journal'); openJournal(held); return realJournal.openJournal(...a); } };
   }
-  Object.assign(requires, seam);
   if (answered) Object.assign(requires, answered.host().modules, engineBody(requires));
   // Copied as descriptors, so a module given as a getter is read each time the command requires it (a test can see when that is).
   Object.defineProperties(requires, Object.getOwnPropertyDescriptors(modules));

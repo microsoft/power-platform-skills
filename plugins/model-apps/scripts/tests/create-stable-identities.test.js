@@ -19,7 +19,7 @@ const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
 const { openManagedBindings, openManagedContext, readManagedManifest, PREFIX } = require('../lib/managed-bindings.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
-const { buildModelApp, authorizationKeys } = require('../build-model-app.js');
+const { buildModelApp, authorizationKeys } = require('./helpers/build-host-for-test.js');
 const { shellTokens } = require('./helpers/shell-tokens.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 const { gatedClient } = require('./helpers/gated-fake-client.js');
@@ -28,8 +28,6 @@ const { verifySpec } = require('../lib/verify-spec.js');
 const { appComponentsFor, declaredAppPins } = require('../../engine/managed/app-components.js');
 const { compileViewIntent } = require('../../engine/contract/view-reconcile.js');
 const { indexArtifacts } = require('../../engine/build/changed-only/snapshot-index.js');
-const { useOldRouteSeam } = require('./helpers/old-route-seam.js');
-useOldRouteSeam('its today runs (todayRun) are the old host side of its comparisons with the engine route; they go with the seam');
 
 const dirs = [];
 test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });

@@ -242,8 +242,7 @@ test('the spec decides the mode: no createIdentity and no new feature intents is
 // so that edge is gated as well. Verify (verify-model-app.js, which the
 // build requires for its inline --verify) requires configuration-protected.js only for an App Spec with configurationIdentity,
 // so that edge is gated as well. The build command requires managed-create-transport.js only to make (and compose) the managed create
-// gate of an apply where protected configuration is in play (sdk-build.js protectedConfigurationInPlay; the old build host kept as the
-// test seam, helpers/old-route-host.js, makes it on the command's predicate); the engine requires the managed create context and the
+// gate of an apply where protected configuration is in play (sdk-build.js protectedConfigurationInPlay, the command's predicate); the engine requires the managed create context and the
 // configuration hookup's modules only where it asks the context's hookup factory (protectedConfigurationFor) for the hookup, which it
 // does only once that gate exists; those edges are gated too. The configuration runtime (configuration-build.js, made
 // only for an App Spec that declares configuration) requires the default
@@ -302,8 +301,8 @@ function requireGraph(entry, { gated = false, cut = false } = {}) {
 // host (build-model-app.js loads host/build-plan-host.js on demand): its closure added host/build-plan-host.js, build-root-bases.js,
 // injected-socket.js, node-command-run.js, node/cancel.js, node/entropy.js, node/storage.js and host/node/engine-node-tokens.js — no stable-identity
 // module. 449 with host/node/workspace-upgrade.js: every apply wraps its app-folder store in it, and on a bundle that writes format 1 that
-// wrapper passes every call through unchanged. 446 since the old build host left the product (it is test code now,
-// tests/helpers/old-route-host.js): host/ambient-build-host.js and the two modules only it loaded, lib/configuration-create-bridge.js
+// wrapper passes every call through unchanged. 446 since the old build host left the product (its test copy has
+// since gone too, with the test seam): host/ambient-build-host.js and the two modules only it loaded, lib/configuration-create-bridge.js
 // and lib/deferred-workflow-gate.js, left the reach. 447 with engine/features/views/default-view-enrich-step.js, where the default views' enrichment
 // step moved out of lib/sdk-build.js — no stable-identity module. 448 with engine/features/security/role-refusal-words.js, which words
 // the SDK's refusal of a security role the build may not change — no stable-identity module. 449 with lib/genpage-compiler-identity.js,
@@ -386,13 +385,9 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   // The build command makes the managed create gate only for an apply with protected configuration in play, and makeSdk composes it
   // only when it was given one; the engine loads the managed create context and the configuration driver only to ask the context's
   // hookup factory for the hookup, behind that gate.
-  // The command states the predicate; the old build host kept as the test seam (helpers/old-route-host.js) makes and composes the gate.
+  // The command states the predicate; the engine host takes it in its input (EngineInput `managed`).
   const command = fs.readFileSync(path.join(SCRIPTS, 'build-model-app.js'), 'utf8');
-  const host = fs.readFileSync(path.join(SCRIPTS, 'tests', 'helpers', 'old-route-host.js'), 'utf8');
-  assert.match(host, /const writeGate = managedCreateGate \? require\('\.\.\/\.\.\/lib\/managed-create-transport\.js'\)\.composeWriteGates\(workflowEffectGate, managedCreateGate\) : workflowEffectGate;/);
   assert.match(command, /managed: \(\) => opts\.apply && protectedConfigurationInPlay\(spec, \{ apply: true, env, workspaceDir, appDir: opts\.appDir \}\),/);
-  assert.match(host, /const managedCreateGate = captured\.predicates\.managed\(\) \? require\('\.\.\/\.\.\/lib\/managed-create-transport\.js'\)\.createDeferredManagedCreateGate\(\) : null;/);
-  assert.equal(host.match(/require\('\.\.\/\.\.\/lib\/managed-create-transport\.js'\)/g).length, 2);
   assert.equal(command.match(/managed-create-transport\.js/g), null, 'the command no longer requires it itself');
   const featureState = part('run-feature-state.js');
   assert.match(featureState, /if \(opts\.managedCreateGate && workflowStore && !opts\.protectedConfiguration\) \{\n {4}opts\.managedCreateGate\.bind\(workflowStore\);\n {4}const \{ \.\.\.given \} = opts;\n {4}const hookupArgs = \[opts\.managedCreateGate, workflowStore, [^\n]*\];\n {4}const made = protectedHookups\.get\(opts\.managedCreateGate\);\n {4}const hookup = made && made\.store === workflowStore \? made : require\('\.\.\/managed-create-context\.js'\)\.protectedConfigurationFor\(\.\.\.hookupArgs, \(\) => \{ const \{ NOT_FOUND_CODE \} = require\('\.\.\/configuration-create-bindings\.js'\); const \{ createProtectedConfiguration \} = require\('\.\.\/configuration-protected\.js'\); return /);
@@ -409,8 +404,7 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   // The default create writer (#807): the build attaches its bridge through a module that requires nothing, the configuration runtime
   // requires the writer, plan and receipt modules only inside createUnitsFor, and configuration-artifacts.js requires the plan and the
   // receipt modules only inside the create-unit helpers.
-  assert.match(host, /require\('\.\.\/\.\.\/lib\/configuration-create-bridge\.js'\)\.attachConfigurationCreateBridge\(sdk, \{/);
-  for (const src of [command, host]) assert.equal(src.match(/require\('\.\.?\/lib\/configuration-create-(writer|plan|state|bindings)\.js'\)/g), null, 'the build command and its host require none of the create modules');
+  assert.equal(command.match(/require\('\.\.?\/lib\/configuration-create-(writer|plan|state|bindings)\.js'\)/g), null, 'the build command requires none of the create modules');
   assert.equal(fs.readFileSync(path.join(SCRIPTS, 'lib', 'configuration-create-bridge.js'), 'utf8').match(/require\(/g), null, 'the bridge requires nothing');
   const runtime = fs.readFileSync(path.join(SCRIPTS, 'lib', 'configuration-build.js'), 'utf8');
   const unitsFactory = runtime.slice(runtime.indexOf('function createUnitsFor('), runtime.indexOf('function createDeclarationsOf('));

@@ -6,7 +6,6 @@ const path = require('node:path');
 const { loadCli } = require('./cli-harness.js');
 const { makeTempDir } = require('./temp-dirs.js');
 const { TOKEN } = require('./reach-cli.js');
-const { seamRequires, seamInUse } = require('./old-route-seam.js');
 const { engineAnswer, engineBody } = require('./engine-answer.js');
 const http = require('../../lib/sdk-http-client.js');
 const createClient = http.createAzHttpClient;
@@ -25,10 +24,9 @@ function watch(t, owner, member, before, after = () => {}) {
   });
 }
 
-// `script`'s command over captured client, socket and auth doubles. The build command runs on the host its invocation chooses, or on the
-// old route seam when the test file opted into it (helpers/old-route-seam.js useOldRouteSeam). On the engine host an apply's root sends on
-// a socket of its own, not through the captured client: that socket is answered by the same `request` (helpers/engine-answer.js), so
-// `org` and the test's `request` hook answer the command whichever host runs it. `engine` is that answer: its `wire` and `tokens`.
+// `script`'s command over captured client, socket and auth doubles. The build command runs on the host its invocation chooses. On the
+// engine host an apply's root sends on a socket of its own, not through the captured client: that socket is answered by the same
+// `request` (helpers/engine-answer.js), so `org` and the test's `request` hook answer the command whichever host runs it. `engine` is that answer: its `wire` and `tokens`.
 function command(script, { org, argv, trace, request: onRequest, requires = {}, authVerdict = () => ({ ok: true }) }) {
   const request = async (req) => {
     const endpoint = wirePath(req);
@@ -37,7 +35,7 @@ function command(script, { org, argv, trace, request: onRequest, requires = {}, 
   const offline = { request, getToken: () => TOKEN, sleep: async () => {} };
   const auth = loadCli(path.join(scripts, 'lib', 'dataverse-auth.js'));
   const cliClients = [];
-  const engine = script === 'build-model-app.js' && !seamInUse() ? engineAnswer(request) : null;
+  const engine = script === 'build-model-app.js' ? engineAnswer(request) : null;
   const cli = loadCli(path.join(scripts, script), {
     argv,
     env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
@@ -69,7 +67,6 @@ function command(script, { org, argv, trace, request: onRequest, requires = {}, 
           return { status: answer.statusCode, data: JSON.parse(answer.body) };
         },
       },
-      ...(script === 'build-model-app.js' ? seamRequires() : {}),
       ...(engine ? engine.host().modules : {}),
       ...(engine ? engineBody(requires) : requires),
     },

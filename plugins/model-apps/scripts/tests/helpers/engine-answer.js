@@ -17,6 +17,7 @@ const http = require('node:http');
 const realAuth = require('../../lib/dataverse-auth.js');
 const { inMemoryHttps } = require('./in-memory-https.js');
 const { engineHostOver } = require('./engine-host-fixture.js');
+const { installDouble } = require('./scoped-double.js');
 
 const realSdkBuild = require('../../lib/sdk-build.js');
 const { entriesOver } = require('../../lib/sdk-build-entry.js');
@@ -33,13 +34,6 @@ function engineBody(requires) {
 }
 const tokenFor = (audience) => `token-for-${String(audience).replace(/[^a-z0-9.]+/gi, '-')}`;
 
-// Every global-agent guard an install made, with its liveness and the connection it replaced: a restore walks past the ended ones.
-const GUARDS = new WeakMap();
-function liveConnection(guard) {
-  let next = GUARDS.get(guard).previous;
-  while (GUARDS.has(next) && !GUARDS.get(next).own.live) next = GUARDS.get(next).previous;
-  return next;
-}
 
 /**
  * @param {(req: { url: string, method: string, headers: object, body: string|undefined }, text: string|undefined) => (object|Promise<object>)} answer
@@ -70,49 +64,33 @@ function engineAnswer(answer, { trace, makerSdk } = {}) {
   const tokens = [];
   const ambientSockets = { attempts: 0 };
   let installed = null;
+  // Two answers live at once (or an answer beside a build route, helpers/reach-cli.js) may be restored in either order: each double is
+  // put back only while it is still this install's, and an ended one passes every call on (helpers/scoped-double.js).
   function install() {
     if (installed) return;
-    const globalConnection = https.globalAgent.createConnection;
-    const getAuthToken = realAuth.getAuthToken;
-    const getPowerAppsTokenAsync = realAuth.getPowerAppsTokenAsync;
-    const own = { live: true };
-    // Like the token doubles below, the guard is put back only while it is still this install's, and an ended guard passes every
-    // connection on: two answers live at once may be restored in either order, and the first restored must not drop the other's guard.
-    const refuse = function refuseConnection(...args) {
-      if (!own.live) return Reflect.apply(globalConnection, this, args);
-      ambientSockets.attempts += 1;
-      throw new Error('the engine route opened a connection on Node\'s global agent');
-    };
-    GUARDS.set(refuse, { own, previous: globalConnection });
-    https.globalAgent.createConnection = refuse;
-    const authToken = function authToken(audience, options) {
-      if (!own.live) return Reflect.apply(getAuthToken, this, [audience, options]);
-      tokens.push({ audience, fresh: Boolean(options && options.fresh) });
-      return tokenFor(audience);
-    };
-    // The root's Power Apps reads pass its own abort signal (host/build-write-parts.js); a read with none is not the root's, and goes on
-    // to whatever answered before, so this double never stands in for a read another caller makes.
-    const powerAppsToken = function powerAppsToken(options, ...rest) {
-      if (!own.live || !(options && options.signal)) return Reflect.apply(getPowerAppsTokenAsync, this, [options, ...rest]);
-      tokens.push({ audience: POWER_APPS, fresh: Boolean(options.fresh) });
-      return Promise.resolve(tokenFor(POWER_APPS));
-    };
-    realAuth.getAuthToken = authToken;
-    realAuth.getPowerAppsTokenAsync = powerAppsToken;
-    installed = { own, refuse, getAuthToken, getPowerAppsTokenAsync, authToken, powerAppsToken };
+    installed = [
+      installDouble(https.globalAgent, 'createConnection', () => function refuseConnection() {
+        ambientSockets.attempts += 1;
+        throw new Error('the engine route opened a connection on Node\'s global agent');
+      }),
+      installDouble(realAuth, 'getAuthToken', () => function authToken(audience, options) {
+        tokens.push({ audience, fresh: Boolean(options && options.fresh) });
+        return tokenFor(audience);
+      }),
+      // The root's Power Apps reads pass its own abort signal (host/build-write-parts.js); a read with none is not the root's, and goes on
+      // to whatever answered before, so this double never stands in for a read another caller makes.
+      installDouble(realAuth, 'getPowerAppsTokenAsync', (previous) => function powerAppsToken(options, ...rest) {
+        if (!(options && options.signal)) return Reflect.apply(previous, this, [options, ...rest]);
+        tokens.push({ audience: POWER_APPS, fresh: Boolean(options.fresh) });
+        return Promise.resolve(tokenFor(POWER_APPS));
+      }),
+    ];
   }
   function restore() {
     if (!installed) return;
-    const { own, refuse, getAuthToken, getPowerAppsTokenAsync, authToken, powerAppsToken } = installed;
+    const doubles = installed;
     installed = null;
-    own.live = false;
-    // What this guard replaced may itself be a guard that has ended since (another answer restored first): skip past those, so the
-    // last restore leaves the global agent exactly as it was before either install.
-    if (https.globalAgent.createConnection === refuse) https.globalAgent.createConnection = liveConnection(refuse);
-    // Put back only what is still this install's: another double (a test's t.mock.method) may have replaced it since, and whichever
-    // is restored last must not reinstate one that has ended — so an ended double passes every read on instead.
-    if (realAuth.getAuthToken === authToken) realAuth.getAuthToken = getAuthToken;
-    if (realAuth.getPowerAppsTokenAsync === powerAppsToken) realAuth.getPowerAppsTokenAsync = getPowerAppsTokenAsync;
+    for (const double of doubles) double.release();
   }
   return {
     socket, wire, tokens, ambientSockets, connections: bridge.connections,

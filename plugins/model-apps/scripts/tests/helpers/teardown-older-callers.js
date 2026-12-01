@@ -174,7 +174,7 @@ function markersOf(text) {
 //   'see helpers/lifecycle-harness.js for more'    → (none: words around it)
 // Given the importing file (`from`, relative to scripts/tests), a relative path is resolved from it and dropped when it leaves
 // scripts/tests: a test helper that requires a product module sharing a helper's base name does not import that helper.
-//   from helpers/old-route-host.js, require('../../host/node/workspace-upgrade.js') → (none: scripts/host/node, not a helper)
+//   from helpers/lifecycle-harness.js, require('../../host/node/workspace-upgrade.js') → (none: scripts/host/node, not a helper)
 function importedNames(code, from) {
   const names = new Set();
   const outside = (spec) => from !== undefined && spec.startsWith('.')

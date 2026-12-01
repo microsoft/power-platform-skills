@@ -416,6 +416,7 @@
       "scripts/host/node/http-failures.js": 0,
       "scripts/host/node/http-headers.js": 0,
       "scripts/host/node/http.js": 2,
+      "scripts/host/node/maker-ports.js": 0,
       "scripts/host/node/page-tree-swap.js": 1,
       "scripts/host/node/ports.js": 2,
       "scripts/host/node/records-install.js": 2,

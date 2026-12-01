@@ -748,7 +748,7 @@ test('validateAppSpec refuses a binding property an App Spec does not state, and
 });
 
 test('a build refuses a spec whose binding states a credential or a connection id before it does anything else, and never prints them', async () => {
-  const { buildModelApp } = require('../build-model-app.js');
+  const { buildModelApp } = require('./helpers/build-host-for-test.js');
   const spec = specWithPages({ connectorBindings: [{ ...WEATHER, credentials: { accessToken: SECRET.token }, connectionId: SECRET.connection }] });
   const result = await buildModelApp(spec, { apply: true, appDir: tmp('page-bindings-refused-'), profile: 'deploy' }, {});
   assert.strictEqual(result.ok, false);

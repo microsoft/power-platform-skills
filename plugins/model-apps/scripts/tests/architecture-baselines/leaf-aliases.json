@@ -178,7 +178,6 @@
       "scripts/lib/readonly-operations.js <- scripts/lib/data-fix-runner.js :: readOnlyHttpClient": 1,
       "scripts/lib/sdk-http-client.js <- scripts/ai-preflight.js :: createAzHttpClient": 1,
       "scripts/lib/sdk-http-client.js <- scripts/build-model-app.js :: SQL_DEADLOCK_VICTIM": 1,
-      "scripts/lib/sdk-http-client.js <- scripts/build-model-app.js :: createAzHttpClient": 1,
       "scripts/lib/sdk-http-client.js <- scripts/configuration-recovery.js :: createAzHttpClient": 1,
       "scripts/lib/sdk-http-client.js <- scripts/create-connection-reference.js :: createAzHttpClient": 1,
       "scripts/lib/sdk-http-client.js <- scripts/data-fix.js :: createAzHttpClient": 1,

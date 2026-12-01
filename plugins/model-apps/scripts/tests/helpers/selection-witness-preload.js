@@ -3,7 +3,9 @@
 // process read any build-route environment variable. It is passive: it chooses nothing and hands every answer back unchanged.
 //
 // THE SELECTION. host/build-host-select.js buildHostOf is wrapped as the module loads, before build-model-app.js destructures it; the
-// wrapper notes whether a host was named and what the real selection chose (or the code it threw).
+// wrapper notes whether a host was named and what the real selection chose (or the code it threw). What it chose is read off the host it
+// returned: the selection is handed host factories that note what each made, and the route is the one whose host came back ('other' when
+// none did) — never assumed, so a selection that picked the plan host for an apply is seen as one.
 //
 // THE READS. process.env is swapped for a view of itself that counts every look-up (get, `in`, descriptor) of a name containing
 // `BUILD_ROUTE`, whoever makes it; every other name is answered as before.
@@ -42,9 +44,12 @@ Module._load = function witnessedLoad(request, parent, isMain) {
   const select = exported.buildHostOf;
   exported.buildHostOf = function witnessedSelect(input, hosts) {
     const named = Object.prototype.hasOwnProperty.call(input, 'host');
+    const made = [];
+    const noting = Object.fromEntries(Object.entries(hosts).map(([name, make]) => [name, (...args) => { const h = make(...args); made.push([name, h]); return h; }]));
     try {
-      const host = select.call(this, input, hosts);
-      selections.push({ named, route: host && host.testSeam === true ? 'seam' : 'engine' });
+      const host = select.call(this, input, noting);
+      const chose = made.find(([, h]) => h === host);
+      selections.push({ named, route: chose ? chose[0] : 'other' });
       return host;
     } catch (error) {
       selections.push({ named, route: { threw: (error && error.code) || null } });
