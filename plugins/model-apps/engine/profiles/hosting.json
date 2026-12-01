@@ -19,7 +19,7 @@
     "solution.provision": "on",
     "app.list": "on",
     "solution.addPage": "on",
-    "dataverse.request": "on"
+    "dataverse.request": "off"
   },
   "features": {
     "schemaVersion": "on",
@@ -95,6 +95,7 @@
     "app.plan.changedOnly": "the changed-only fast path compares against a snapshot in the app workspace, which a sandboxed engine does not have",
     "spec.lint.appDir": "checking page source files reads a folder the caller names; a sandboxed engine has no app folder and must not read one a caller chooses",
     "spec.render.envUrl": "the document's app roles are read from an environment the caller names; a sandboxed engine must not call an environment a caller chooses",
+    "dataverse.request": "a general Web API request tool: on once an independent probe of its target, method and redaction guards passes",
     "solutionRequired": "the solution is the boundary of what a hosted engine owns and may later delete, so every request names one",
     "existingTableUnchanged": "an existing table belongs to someone else: a hosted engine may add to it, never restyle it",
     "inlineContent": "a sandboxed engine has no disk to read a file from, so web resource content comes inline",

@@ -344,55 +344,6 @@
           }
         }
       }
-    },
-    {
-      "id": "dataverse.request",
-      "summary": "Send one Dataverse Web API request to a path under the Web API root, and answer its status and data.",
-      "mutates": true,
-      "publishes": false,
-      "capabilities": [
-        "environment"
-      ],
-      "conditionalCapabilities": [],
-      "features": "none",
-      "input": {
-        "type": "object",
-        "required": [
-          "env",
-          "method",
-          "path"
-        ],
-        "properties": {
-          "env": {
-            "type": "string",
-            "description": "the Dataverse environment origin (https://<org>.crm.dynamics.com): the one the host is bound to"
-          },
-          "method": {
-            "type": "string",
-            "description": "the HTTP method, upper case (GET, POST, PATCH, PUT, DELETE)"
-          },
-          "path": {
-            "type": "string",
-            "description": "the path under /api/data/v9.2/, with its query"
-          },
-          "body": {
-            "type": "any",
-            "description": "the JSON body, or null for none"
-          },
-          "includeHeaders": {
-            "type": "boolean",
-            "description": "answer the response headers too"
-          },
-          "timeout": {
-            "type": "number",
-            "description": "the request timeout in milliseconds (the port's default when absent)"
-          },
-          "confirm": {
-            "type": "boolean",
-            "description": "true to send a DELETE: one is refused without it"
-          }
-        }
-      }
     }
   ],
   "features": [

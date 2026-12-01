@@ -409,7 +409,7 @@
           },
           "method": {
             "type": "string",
-            "description": "the HTTP method, upper case (GET, POST, PATCH, PUT, DELETE)"
+            "description": "the HTTP method (GET, POST, PATCH, PUT, DELETE), read in upper case"
           },
           "path": {
             "type": "string",
