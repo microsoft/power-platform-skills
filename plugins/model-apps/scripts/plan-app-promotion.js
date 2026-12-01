@@ -2,7 +2,7 @@
 'use strict';
 // Plans promoting an app from one environment to another — PLAN ONLY. The target environment's SDK reads both
 // environments (GET only) and says whether the package could be promoted: ready, refused (with every refusal) or unknown.
-// There is no apply here and no fallback to a plain solution import; lib/promotion-plan.js explains why.
+// There is no apply here and no fallback to a plain solution import; engine/read/promotion-plan.js explains why.
 
 const fs = require('node:fs');
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');

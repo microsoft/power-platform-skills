@@ -163,4 +163,11 @@ async function promotionPlanVectors(pp, options) {
   };
 }
 
-module.exports = { promotionPlanVectors };
+// What a bare host hands in, made where this file runs (a hosted realm's own values): the package's bytes as a plain Uint8Array
+// (one byte per char code of the text, the bytes Buffer.from(text, 'latin1') holds), and a codec of the test's own.
+function bareHostOptions() {
+  const bytesOf = (text) => { const out = new Uint8Array(text.length); for (let i = 0; i < text.length; i += 1) out[i] = text.charCodeAt(i) & 0xff; return out; };
+  return { bytesOf, codec: Object.freeze({ inflateRaw: () => new Uint8Array(0), sha256: () => '0'.repeat(64) }) };
+}
+
+module.exports = { promotionPlanVectors, bareHostOptions };

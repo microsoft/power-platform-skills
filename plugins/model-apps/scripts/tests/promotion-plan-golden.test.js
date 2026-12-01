@@ -20,3 +20,16 @@ test('promotion plan vectors match the golden (Node)', async () => {
   if (process.env.UPDATE_GOLDENS === '1') fs.writeFileSync(GOLDEN, text(vectors));
   assert.equal(text(vectors), fs.readFileSync(GOLDEN, 'utf8'));
 });
+
+// The same vectors made and judged INSIDE a hosted realm (the hosting worker's globals only), on the module's own bundled copy, with
+// the package's bytes a plain Uint8Array (no Buffer there): nothing it does reaches past what the worker offers.
+test('promotion plan vectors match the golden (bare V8)', async () => {
+  const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
+  const { createRealmCopy } = require('../../engine/tests/helpers/realm-copy.js');
+  const hosted = createHostedRealm({ entries: { subject: 'read/promotion-plan.js' }, helpers: { vectors: 'promotion-plan-vectors.js' } });
+  const copy = createRealmCopy({ realm: hosted.realm });
+  const run = copy.toHost(hosted.helpers.vectors.promotionPlanVectors);
+  const vectors = await run(hosted.engine.subject, copy.toHost(hosted.helpers.vectors.bareHostOptions)());
+  assert.equal(text(vectors), fs.readFileSync(GOLDEN, 'utf8'));
+  assert.deepEqual(hosted.trespass(), [], 'the module reached for nothing the hosting worker lacks');
+});

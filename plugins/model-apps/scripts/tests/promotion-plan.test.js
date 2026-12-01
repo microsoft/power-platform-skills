@@ -1,5 +1,5 @@
 'use strict';
-// Promotion planning (lib/promotion-plan.js, scripts/plan-app-promotion.js): plan only. Pinned here: the SDK input is
+// Promotion planning (engine/read/promotion-plan.js, scripts/plan-app-promotion.js): plan only. Pinned here: the SDK input is
 // built from the maker's explicit choices (the non-atomic-import acknowledgement only when granted, deployment-settings
 // values and connections mapped, empty ones left for the SDK to report missing); the result lists every refusal and
 // requirement and echoes no value or connection id; a refused or unknown plan is never followed by an import or a
