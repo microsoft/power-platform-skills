@@ -309,6 +309,175 @@
       }
     },
     {
+      "id": "ai.preflight",
+      "summary": "Report which AI features are ready in the environment (or for one app), each feature's effective setting, and the admin actions for the ones that are off.",
+      "mutates": false,
+      "publishes": false,
+      "capabilities": [
+        "environment"
+      ],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "app": {
+            "type": "string",
+            "description": "the unique name of the app whose app-scope settings are read beside the environment's"
+          }
+        }
+      }
+    },
+    {
+      "id": "page.sharedCheck",
+      "summary": "Name the other apps whose navigation shows a page, and say whether the user has confirmed an edit may reach every one of them.",
+      "mutates": false,
+      "publishes": false,
+      "capabilities": [
+        "environment"
+      ],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [
+          "pageId",
+          "appId",
+          "confirmed"
+        ],
+        "properties": {
+          "pageId": {
+            "type": "string",
+            "description": "the page (a GUID) the edit is uploaded to"
+          },
+          "appId": {
+            "type": "string",
+            "description": "the app (a GUID) the edit is made from, never named as another app"
+          },
+          "confirmed": {
+            "type": "array",
+            "description": "the unique names of the apps the user confirmed the change may reach (none is an empty list)"
+          }
+        }
+      }
+    },
+    {
+      "id": "table.lookupMetadata",
+      "summary": "Read the lookup columns of tables, each with its complete target set and the concrete paths a page can filter a target through.",
+      "mutates": false,
+      "publishes": false,
+      "capabilities": [
+        "environment"
+      ],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [
+          "tables"
+        ],
+        "properties": {
+          "tables": {
+            "type": "array",
+            "description": "the logical names of the tables to read, at least one, each read once"
+          }
+        }
+      }
+    },
+    {
+      "id": "app.commandStates",
+      "summary": "List the modern command buttons of an app's tables, each with its stored state and whether a row-state edit may change it.",
+      "mutates": false,
+      "publishes": false,
+      "capabilities": [
+        "environment"
+      ],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [
+          "app"
+        ],
+        "properties": {
+          "app": {
+            "type": "string",
+            "description": "the app's unique name"
+          },
+          "entity": {
+            "type": "string",
+            "description": "one table's logical name, in any letter case; without it, every table of the app"
+          },
+          "location": {
+            "type": "string",
+            "description": "only the buttons of one bar: MainTab, HomeTab, ContextualTab"
+          }
+        }
+      }
+    },
+    {
+      "id": "connector.describe",
+      "summary": "Read what a connector offers: its operations, one operation's parameters and response, or a tabular connector's columns.",
+      "mutates": false,
+      "publishes": false,
+      "capabilities": [
+        "environment"
+      ],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [
+          "form",
+          "connector",
+          "connectionId"
+        ],
+        "properties": {
+          "form": {
+            "type": "string",
+            "description": "the question: operations, operation, table"
+          },
+          "connector": {
+            "type": "string",
+            "description": "the connector's short name (shared_office365users) or its full API id"
+          },
+          "connectionId": {
+            "type": "string",
+            "description": "the connection's id, as list-connections prints it"
+          },
+          "operation": {
+            "type": "string",
+            "description": "the operation id (form operation only)"
+          },
+          "dataset": {
+            "type": "string",
+            "description": "the dataset (form table only, with table)"
+          },
+          "table": {
+            "type": "string",
+            "description": "the table (form table only, with dataset)"
+          }
+        }
+      }
+    },
+    {
+      "id": "connection.list",
+      "summary": "List the environment's connections and connection references, connections already bound by a reference first.",
+      "mutates": false,
+      "publishes": false,
+      "capabilities": [
+        "environment"
+      ],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [],
+        "properties": {}
+      }
+    },
+    {
       "id": "solution.addPage",
       "summary": "Add an app, its generative pages and their connection references to an unmanaged solution.",
       "mutates": true,
