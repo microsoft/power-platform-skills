@@ -9,6 +9,11 @@
     "scripts/lib/sdk-teardown.js": [
       "scripts/lib/sdk-teardown.js",
       "scripts/lib/teardown-apply.js"
+    ],
+    "scripts/lib/data-fix-runner.js": [
+      "scripts/lib/data-fix-runner.js",
+      "scripts/lib/data-fix-core.js",
+      "scripts/host/node/ports/operations.js"
     ]
   }
 }
