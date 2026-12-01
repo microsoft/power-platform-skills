@@ -93,6 +93,7 @@ const SHARED_CORE = [
   'features/views/default-view-enrichment.js',
   'ports/languages.js',
   'ports/promotion-codec.js',
+  'ports/sdk-errors.js',
   'support/refusal.js',
   'support/sdk-errors.js',
   // Moved from scripts/lib for verify, teardown and sample data (scripts/tests/fold-moves/U09b.json).
