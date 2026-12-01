@@ -1,5 +1,5 @@
 'use strict';
-// A lease's view and chart creation port, `runCreate({kind, key, id}, work)`: the one caller of the root's create pin (build-dry-opener.js
+// A lease's view and chart creation port, `runCreate({kind, key, id}, work)`: the one caller of the root's create pin (dry-opener.js
 // `pinFor`). The stable create outside it reserved the row and its id; this port mints nothing and decides no outcome. Nothing is made at
 // the lease's mint: each call opens one fresh create scope (engine/gates/create-run.js) beneath the lease's view, whose pins are its own
 // and released when it closes, and lends `work` two steps bound to the target, in order: `materialised({kind, id, artifact})` pins the

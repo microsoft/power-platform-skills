@@ -55,7 +55,7 @@ test('the publication port is the root\'s producer selector: one producer half p
   } finally { await end(w); }
 });
 
-// The managed port is the maker's projection of the two functions the root handed it (build-lease-makers.js), and the root carries
+// The managed port is the maker's projection of the two functions the root handed it (engine/build/lease-makers.js), and the root carries
 // that port's `creates` to the build body as the lease's creation port: a look-alike that forwards to the root's own would put a
 // function of the maker's between the body's creates and the lease.
 const forwarding = (f) => Object.freeze((...args) => f(...args));

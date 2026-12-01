@@ -127,10 +127,10 @@ const DASHBOARD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
  *   first registration is the base's own SDK (the source workspace), its one later registration an isolated workspace made from
  *   it, which revokes the source; its close (the scope's exit) revokes what it registered. A dashboard scope over the provision
  *   base may name its declared create `target` (one row id, fixed as the scope opens): each selection it registers then has a
- *   fifth producer member, `dry(kind, id, artifact)`, the lease's dry create (build-dry-opener.js) bound to that selection's
+ *   fifth producer member, `dry(kind, id, artifact)`, the lease's dry create (engine/build/dry-opener.js) bound to that selection's
  *   workspace, the dashboard kind and that row, refused by the lease's `closed` first, then once revoked. The owner never has it.
  *   A dashboard scope's selection runs its permit's and receipt's work as `work(facet)`, never with the dispatch's child: the
- *   facet is its registered workspace as `forkOf(child, workspace)` forks it, narrowed to one row (build-dashboard-facet.js);
+ *   facet is its registered workspace as `forkOf(child, workspace)` forks it, narrowed to one row (engine/build/dashboard-facet.js);
  * - `ordinary(sel, {dashboardId, token})` registers a selection for an ORDINARY publish: one plain dashboard's, under its own
  *   journal's hold token, refused first by the lease's `closed`, then admitted only when the root's `ordinaryGuard(claim, own
  *   copy, sel)` answers the identity of that claim's hold (false or none: refused). The selection keeps it: a permit, and its mark
@@ -230,7 +230,7 @@ function createLeasePublication({ run, store, live, barrier = null, from, bases,
   // here rather than left to the shared permit's own, separate checks.
   const permitIngress = (args) => (live() !== true ? Object.assign(new Error('nothing was sent: the lease is not live'), { code: DISPATCH_CODES.NOT_LIVE })
     : args !== null && typeof args === 'object' && Object.hasOwn(args, 'role') ? Object.assign(new Error('the permit was not taken: its role is the build\'s, not the caller\'s'), { code: DISPATCH_CODES.OWNER_KEY }) : null);
-  // A dashboard scope's selection runs its permit's and receipt's work over its own workspace's facet (build-dashboard-facet.js),
+  // A dashboard scope's selection runs its permit's and receipt's work over its own workspace's facet (engine/build/dashboard-facet.js),
   // never the dispatch's child; `forkOf(child, workspace)` is the root's fork of a registered workspace over that child.
   const declared = createDeclaredDashboard({ forkOf, closed, live, active: (entry) => entry.active && !entry.scope.closed && !retired, ingress: permitIngress, refused, notComposed });
   // A managed table scope's permit (lib/managed-scope-publisher.js) hands its work no gate child: ONE frozen {post} over that

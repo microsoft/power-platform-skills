@@ -140,7 +140,7 @@ const clientOf = (client, which) => {
   if (client === null || typeof client !== 'object') throw new TypeError(`the ${which} is made over the lease's client, and none was handed`);
   return client;
 };
-// The dry create's workspace and recipe (build-dry-opener.js says what the root keeps): for each call, one throwaway SDK in a
+// The dry create's workspace and recipe (engine/build/dry-opener.js says what the root keeps): for each call, one throwaway SDK in a
 // fresh workspace (lib/throwaway-sdk.js, as the isolated reader's), made with what the root predicted, and the one recipe
 // (create-request-body.js `captureCreateBody`) over the lease's GET-only read. The SDK's client is filled with the recipe's own
 // capturing client when the recipe asks for its SDK: no other client reaches the workspace. Nothing is sent when it is made.
@@ -232,7 +232,7 @@ const TERMINAL = Object.freeze({
 
 /**
  * The six parts this module makes for one build, keyed as `createBuildHost` reads them: none is a stand-in. The bases are made over
- * the root's one Dataverse session (build-root-bases.js) and the makers are the six production ones (build-lease-makers.js). `deps`
+ * the root's one Dataverse session (build-root-bases.js) and the makers are the six production ones (engine/build/lease-makers.js). `deps`
  * are test seams: `pacRead` (the connections part's pac read) and `host`, the socket a test injects in place of the network
  * (build-write-parts.js; the process socket when absent).
  */

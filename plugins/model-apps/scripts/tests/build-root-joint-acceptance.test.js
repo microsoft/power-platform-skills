@@ -1,7 +1,7 @@
 'use strict'; // @test area=build layer=root kind=behaviour
 // The configuration writer (C) and the managed creates family (M) accept each other's calls on the engine route (C→M: the writer's
 // value and exact edit through the family's terminals; M→C: the family's protected create running the writer's own body), through the assembled
-// build root (engine/tests/helpers/build-host-for-test.js) with the production makers (host/build-lease-makers.js) and the production
+// build root (engine/tests/helpers/build-host-for-test.js) with the production makers (engine/build/lease-makers.js) and the production
 // terminal and readers parts (host/engine-build-parts.js). Only the socket is fake: the root is pinned to a Dataverse-shaped https
 // origin whose connections reach a loopback TLS server (helpers/secure-build-root.js), which answers as the fake config org does.
 // The root's store is the org's own binding store, latched as a build latches it. Each pass is the engine body's configuration,

@@ -176,7 +176,7 @@ test('the root registers through the coordinator opener in the sealer\'s lease r
 });
 
 // A declared dashboard's receipt selection: the one selection whose face carries a fifth member, `dry`, the lease's own dry
-// create (host/build-dry-opener.js) fixed to that selection's workspace and the scope's declared create target. The bases here
+// create (engine/build/dry-opener.js) fixed to that selection's workspace and the scope's declared create target. The bases here
 // are connected to the build's environment, as the dry opener reads the SDK whose push it predicts; the capture stands in for
 // the readers part's, which alone reads a draft or sends a GET.
 const DASH = 'd3d3d3d3-d3d3-4d3d-8d3d-d3d3d3d3d3d3';

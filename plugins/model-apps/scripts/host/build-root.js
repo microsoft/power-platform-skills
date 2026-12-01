@@ -283,7 +283,7 @@ async function make(composed, input, prepared) {
     withAttempt: leases.withAttempt,
     // The reason is the command's to report; the root finishes the running lease, whose tasks then see themselves cancelled.
     cancel: (_reason) => leases.cancel(),
-    // The command's settle and the outer net's (build-root-settle.js says when each may run, and what a failed end keeps).
+    // The command's settle and the outer net's (engine/build/root-settle.js says when each may run, and what a failed end keeps).
     settle: ending.settle,
     settleOuter: ending.settleOuter,
     // What the run withheld from publishing: a frozen, data-only list taken when the run ended (empty before), in place of the

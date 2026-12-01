@@ -141,7 +141,7 @@ function createConfigurationOpener({ run, view, ready } = {}) {
  * @param {(child: object) => object} [parts.solutionOf] - a set child's solution SDK, the connection an ordinary set sends through;
  *   none: managedSet is not composed
  * @param {object|null} [parts.port] - the selected protected configuration port; none: the protected driver is not composed
- * @param {object|null} [parts.proof] - the lease's row proof (build-row-proof.js): each protected exact edit's own reads feed one
+ * @param {object|null} [parts.proof] - the lease's row proof (engine/build/row-proof.js): each protected exact edit's own reads feed one
  *   operation lineage of it, through the sink the edit is run with, dropped when the edit ends
  */
 function createSetDrivers({ opener, ctx, provisionOf, solutionOf = null, port = null, proof = null } = {}) {
@@ -392,7 +392,7 @@ function plainPortOf(made) {
  * and answers it as a frozen view with the hookup's own members. That one port is the lease's protected driver's and the build
  * body's; a plain build selects none.
  *
- * The lease's terminal port proves an edited row through the lease's own row proof (build-row-proof.js), made with the input and
+ * The lease's terminal port proves an edited row through the lease's own row proof (engine/build/row-proof.js), made with the input and
  * ending with the lease: its fallback exact read is the selected port's for a protected-eligible build, `rowRead` for a plain one.
  *
  * @param {{run: object, view: object, ready: () => boolean, provisionOf: (child: object) => object,

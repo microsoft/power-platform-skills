@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=root kind=behaviour
-// The build root's view and chart creation port (host/build-create-port.js), the one caller of the lease's create pin, at the
+// The build root's view and chart creation port (engine/build/create-port.js), the one caller of the lease's create pin, at the
 // assembled root over a counted socket: the real SDK makes the draft in the lease's provision workspace, the readers part's draft
 // check and dry create work out its body, the write root's one publication barrier pins it, and the real push sends it through the
 // create child's own provision SDK. Pinned here: the order of a create (the local draft, then its body, then the pin, then the one
@@ -7,7 +7,7 @@
 // changed draft before its body is worked out), that a sibling create's lost pin leaves another's pin in force, and that with no
 // latched store nothing of the caller's is read and nothing is called, worked out or sent, whatever the build's eligibility.
 require('./helpers/own-temp-folder.js');
-// Each lease's dry opener (host/build-dry-opener.js), the create pins it makes and the run hooks those arm counted per opener. Wrapped
+// Each lease's dry opener (engine/build/dry-opener.js), the create pins it makes and the run hooks those arm counted per opener. Wrapped
 // before the root's leases module is loaded: that module takes the opener once, as it loads.
 const dryOpener = require('../../engine/build/dry-opener.js');
 const openers = [];
