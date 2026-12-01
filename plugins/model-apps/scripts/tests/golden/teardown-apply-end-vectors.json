@@ -3993,6 +3993,120 @@
    "writes": []
   }
  ],
+ "workspaceClearEdges": [
+  {
+   "refuse": "dashboards",
+   "workspaceCreated": false,
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "clearWorkspace",
+     "W"
+    ],
+    [
+     "checkPageOwnershipClearable",
+     "W"
+    ],
+    [
+     "assertTeardownClear",
+     "W"
+    ],
+    [
+     "assertDashboardRecordsClear",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: refused: a dashboard record is open\n"
+    ]
+   ]
+  },
+  {
+   "refuse": "dashboards",
+   "workspaceCreated": true,
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: a build of the app started in the workspace after this teardown made it; it is that build's to keep\n"
+    ]
+   ]
+  },
+  {
+   "refuse": "views",
+   "workspaceCreated": false,
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "clearWorkspace",
+     "W"
+    ],
+    [
+     "checkPageOwnershipClearable",
+     "W"
+    ],
+    [
+     "assertTeardownClear",
+     "W"
+    ],
+    [
+     "assertDashboardRecordsClear",
+     "W"
+    ],
+    [
+     "assertOrdinaryViewsClear",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: refused: an ordinary view record is open\n"
+    ]
+   ]
+  },
+  {
+   "refuse": "views",
+   "workspaceCreated": true,
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: a build of the app started in the workspace after this teardown made it; it is that build's to keep\n"
+    ]
+   ]
+  }
+ ],
  "applyOnEngine": [
   {
    "case": "returns before the lease",

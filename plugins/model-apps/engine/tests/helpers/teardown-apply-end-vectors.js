@@ -36,6 +36,46 @@ function proc(writes, { throwOnErr } = {}) {
   };
 }
 
+// One --clear-workspace step over scripted collaborators: `refuse` names the check that refuses ('ownership', 'teardown',
+// 'dashboards', 'views'), or is null.
+async function clearOnce(workspaceClear, { apply, flag, result, workspaceCreated, clearable, cleared, refuse }) {
+  const calls = [];
+  const writes = [];
+  const snapStore = {
+    clearWorkspace: (target, { beforeRename, beforeRemove }) => {
+      calls.push(['clearWorkspace', target]);
+      try { beforeRename(); beforeRemove(`${target}.isolated`); } catch (e) { return { ok: false, reason: `refused: ${e.message}` }; }
+      return cleared;
+    },
+  };
+  const parts = {
+    snapStore,
+    checkWorkspaceClearable: (dir) => { calls.push(['checkWorkspaceClearable', dir]); return clearable; },
+    checkPageOwnershipClearable: (dir) => { calls.push(['checkPageOwnershipClearable', dir]); return refuse === 'ownership' ? { ok: false, reason: 'pages still owned' } : { ok: true }; },
+    assertTeardownClear: (dir) => { calls.push(['assertTeardownClear', dir]); if (refuse === 'teardown') throw new Error('a teardown receipt is open'); },
+    assertDashboardRecordsClear: (dir) => { calls.push(['assertDashboardRecordsClear', dir]); if (refuse === 'dashboards') throw new Error('a dashboard record is open'); },
+    assertOrdinaryViewsClear: (dir) => { calls.push(['assertOrdinaryViewsClear', dir]); if (refuse === 'views') throw new Error('an ordinary view record is open'); },
+    makeWritesBlocking: () => calls.push(['makeWritesBlocking']),
+    proc: proc(writes),
+  };
+  const clear = workspaceClear({ apply, flags: { 'clear-workspace': flag }, workspaceDir: 'W' }, parts);
+  await clear.underLease(result, { workspaceCreated });
+  clear.report();
+  return { calls, writes };
+}
+
+// Edges recorded after the first golden, from the same unchanged module: the dashboard-record and ordinary-view checks refusing.
+async function workspaceClearEdges(workspaceClear) {
+  const out = [];
+  for (const refuse of ['dashboards', 'views']) {
+    for (const workspaceCreated of [false, true]) {
+      const { calls, writes } = await clearOnce(workspaceClear, { apply: true, flag: true, result: { ok: true }, workspaceCreated, clearable: { ok: true, target: 'W' }, cleared: { ok: true }, refuse });
+      out.push({ refuse, workspaceCreated, calls, writes });
+    }
+  }
+  return out;
+}
+
 async function workspaceClearVectors(workspaceClear) {
   const out = [];
   const results = {
@@ -57,28 +97,7 @@ async function workspaceClearVectors(workspaceClear) {
             for (const [xname, cleared] of Object.entries(clears)) {
               for (const [dname, refuse] of Object.entries(disposables)) {
                 if ((!apply || !flag) && (workspaceCreated || cname !== 'clearable' || xname !== 'cleared' || dname !== 'disposable')) continue;
-                const calls = [];
-                const writes = [];
-                const snapStore = {
-                  clearWorkspace: (target, { beforeRename, beforeRemove }) => {
-                    calls.push(['clearWorkspace', target]);
-                    try { beforeRename(); beforeRemove(`${target}.isolated`); } catch (e) { return { ok: false, reason: `refused: ${e.message}` }; }
-                    return cleared;
-                  },
-                };
-                const parts = {
-                  snapStore,
-                  checkWorkspaceClearable: (dir) => { calls.push(['checkWorkspaceClearable', dir]); return clearable; },
-                  checkPageOwnershipClearable: (dir) => { calls.push(['checkPageOwnershipClearable', dir]); return refuse === 'ownership' ? { ok: false, reason: 'pages still owned' } : { ok: true }; },
-                  assertTeardownClear: (dir) => { calls.push(['assertTeardownClear', dir]); if (refuse === 'teardown') throw new Error('a teardown receipt is open'); },
-                  assertDashboardRecordsClear: (dir) => { calls.push(['assertDashboardRecordsClear', dir]); },
-                  assertOrdinaryViewsClear: (dir) => { calls.push(['assertOrdinaryViewsClear', dir]); },
-                  makeWritesBlocking: () => calls.push(['makeWritesBlocking']),
-                  proc: proc(writes),
-                };
-                const clear = workspaceClear({ apply, flags: { 'clear-workspace': flag }, workspaceDir: 'W' }, parts);
-                await clear.underLease(result, { workspaceCreated });
-                clear.report();
+                const { calls, writes } = await clearOnce(workspaceClear, { apply, flag, result, workspaceCreated, clearable, cleared, refuse });
                 out.push({ apply, flag, result: rname, workspaceCreated, clearable: cname, cleared: xname, disposable: dname, calls, writes });
               }
             }
@@ -94,6 +113,7 @@ async function applyEndVectors(applyEnd) {
   return {
     keptSnapshot: keptSnapshotVectors(applyEnd.keptSnapshot),
     workspaceClear: await workspaceClearVectors(applyEnd.workspaceClear),
+    workspaceClearEdges: await workspaceClearEdges(applyEnd.workspaceClear),
   };
 }
 
