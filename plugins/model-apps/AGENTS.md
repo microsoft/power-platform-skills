@@ -1447,7 +1447,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   Without either field, and with nothing queued, the port is a pass-through of `appWriters.publish`
   and the request trail is unchanged. An update push whose component pin answered
   `APP_PIN_OUTCOME_UNKNOWN` is settled in the same run by `reconcileUnconfirmedPin`
-  (`lib/app-pin-recovery.js`): confirmed from a read (no write), repaired by ONE more push of the same
+  (`features/app/app-pin-recovery.js`): confirmed from a read (no write), repaired by ONE more push of the same
   writer, or recorded as incomplete (`APP_PIN_UNCONFIRMED`). What the push intended is read from the
   workspace copy only when that warning appears — the SDK leaves the pushed copy as it was
   (`app-pin-recovery-build.test.js` pins it against the real bundle) — so every other push makes the

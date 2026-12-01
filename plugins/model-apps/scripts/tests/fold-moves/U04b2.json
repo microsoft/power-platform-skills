@@ -15,6 +15,10 @@
     [
       "scripts/lib/tables/entity-provision.js",
       "engine/features/tables/entity-provision.js"
+    ],
+    [
+      "scripts/lib/app-pin-recovery.js",
+      "engine/features/app/app-pin-recovery.js"
     ]
   ],
   "splits": {

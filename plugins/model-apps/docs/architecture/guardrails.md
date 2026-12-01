@@ -1201,7 +1201,7 @@ to the registry and its publish scope (its table, or a dashboard by its id) bloc
 sees it — so before the limiter chooses the attempt's error, before any phase's catch, and for every later publish and
 the clean-up after the last attempt. The outer retry (`build-model-app.js`) never runs an attempt again once the
 registry holds an entry, whatever error the attempt reports. A failed app-pin repair answered final by value throws
-that final error as a thrown one does (`scripts/lib/app-pin-recovery.js`).
+that final error as a thrown one does (`engine/features/app/app-pin-recovery.js`).
 On an SDK that answers typed outcomes, the transport sends each write once, decided before its first dispatch: the
 compat facade marks every write that SDK sends (`engine/compat/push-result.js` `sendsWritesOnce`, on the options object
 itself so a gate's ticket and the request scope stay on it), and the client sends a marked write once but for a service

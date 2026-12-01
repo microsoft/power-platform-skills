@@ -20,7 +20,7 @@ const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
 const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
 const { membershipSpec, FORM_A, FORM_B, META } = require('./helpers/app-membership-sdk.js');
 const { appPinServer, VIEW, CHART } = require('./helpers/app-pin-server.js');
-const { pinIntentOf } = require('../lib/app-pin-recovery.js');
+const { pinIntentOf } = require('../../engine/features/app/app-pin-recovery.js');
 const { buildModelApp, isTransientHalt } = require('./helpers/build-host-for-test.js');
 
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);

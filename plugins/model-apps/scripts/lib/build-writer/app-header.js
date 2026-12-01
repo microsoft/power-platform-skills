@@ -14,7 +14,7 @@ const {
   explainAppPushWarnings,
   pinDeclaredArtifacts,
 } = require('../app-components.js');
-const { pinIntentOf, pinWarningOf } = require('../app-pin-recovery.js');
+const { pinIntentOf, pinWarningOf } = require('../../../engine/features/app/app-pin-recovery.js');
 const { ownValue } = require('../../../engine/support/own-keys.js');
 const { navigationEntryKind } = require('../../../engine/contract/app-navigation.js');
 const { isAppTextMap, appTextKind, localizedAppText } = require('../../../engine/transport/app-header-writes.js');
