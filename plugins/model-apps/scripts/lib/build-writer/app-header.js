@@ -4,7 +4,7 @@
 
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { isPlatformIconRef } = require('../../../engine/contract/app-spec.js');
-const { pushFailed, RESET_WORKSPACE } = require('../entity-provision.js');
+const { pushFailed, RESET_WORKSPACE } = require('../../../engine/features/tables/entity-provision.js');
 const { genPageSubArea } = require('../../../engine/features/app/genpage-subarea.js');
 const { DASHBOARD_LAUNCHER_URL } = require('../../../engine/features/app/sitemap-merge.js');
 const { odataLit } = require('../../../engine/contract/odata.js');
