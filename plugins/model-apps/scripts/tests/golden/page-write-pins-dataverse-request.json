@@ -1,0 +1,606 @@
+{
+  "contract/bad-env": {
+    "argv": [
+      "contoso",
+      "GET",
+      "WhoAmI"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "'contoso' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials).\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "contoso|WhoAmI",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "contract/bad-method": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "FETCH",
+      "WhoAmI"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "FETCH",
+        "url": "https://contoso.crm.dynamics.com|WhoAmI",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "contract/body-file-bom": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "POST",
+      "accounts",
+      "--body",
+      "@body.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "[uncaught] SyntaxError: <JSON.parse error>\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/body-file-missing": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "POST",
+      "accounts",
+      "--body",
+      "@missing.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "[uncaught] Error: ENOENT: no such file or directory, open '<RUN>/missing.json'\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/body-not-json": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "POST",
+      "accounts",
+      "--body",
+      "{not json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "[uncaught] SyntaxError: <JSON.parse error>\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --help\nUsage: node dataverse-request.js <envUrl> <method> <apiPath> [--body <json|@path>] [--include-headers] [--timeout <ms>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node dataverse-request.js <envUrl> <method> <apiPath> [--body <json|@path>] [--include-headers] [--timeout <ms>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/no-az": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "GET",
+      "WhoAmI"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|WhoAmI",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "contract/timeout-not-a-number": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "GET",
+      "WhoAmI",
+      "--timeout",
+      "soon"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "--timeout must be a positive number (got \"soon\")\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/two-positionals": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "GET"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node dataverse-request.js <envUrl> <method> <apiPath> [--body <json|@path>] [--include-headers] [--timeout <ms>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/unknown-flag": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "GET",
+      "WhoAmI",
+      "--bogus",
+      "x"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --bogus\nUsage: node dataverse-request.js <envUrl> <method> <apiPath> [--body <json|@path>] [--include-headers] [--timeout <ms>]\n",
+    "files": {},
+    "requests": []
+  },
+  "fake/401": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "GET",
+      "WhoAmI"
+    ],
+    "exit": 0,
+    "stdout": "{\"status\":401,\"data\":{\"error\":{\"code\":\"0x80072560\",\"message\":\"The user is not a member of the organization.\"}}}\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|WhoAmI",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "fake/404": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "GET",
+      "WhoAmI"
+    ],
+    "exit": 0,
+    "stdout": "{\"status\":404,\"data\":{\"error\":{\"code\":\"0x80060888\",\"message\":\"Resource not found for the segment.\"}}}\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|WhoAmI",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "fake/429": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "GET",
+      "WhoAmI"
+    ],
+    "exit": 0,
+    "stdout": "{\"status\":429,\"data\":{\"error\":{\"code\":\"0x80072322\",\"message\":\"Number of requests exceeded the limit of 6000 over time window of 300 seconds.\"}}}\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|WhoAmI",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "fake/no-answer": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "GET",
+      "WhoAmI"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Request failed: socket hang up\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|WhoAmI",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "fake/post-body-file": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "POST",
+      "accounts",
+      "--body",
+      "@body.json"
+    ],
+    "exit": 0,
+    "stdout": "{\"status\":200,\"data\":{\"accountid\":\"00000000-0000-4000-8000-0000000000bb\"}}\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com|accounts",
+        "headers": {},
+        "body": "{\"name\":\"A\"}"
+      }
+    ]
+  },
+  "fake/whoami": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "GET",
+      "WhoAmI"
+    ],
+    "exit": 0,
+    "stdout": "{\"status\":200,\"data\":{\"UserId\":\"00000000-0000-4000-8000-0000000000aa\",\"OrganizationId\":\"22222222-2222-4222-8222-222222222222\"}}\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|WhoAmI",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "fake/whoami-headers": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "GET",
+      "WhoAmI",
+      "--include-headers"
+    ],
+    "exit": 0,
+    "stdout": "{\"status\":200,\"data\":{\"UserId\":\"00000000-0000-4000-8000-0000000000aa\"},\"headers\":{\"content-type\":\"application/json\"}}\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|WhoAmI",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "pin/bad-env-with-path": {
+    "argv": [
+      "https://contoso.crm.dynamics.com/api",
+      "GET",
+      "WhoAmI"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "'https://contoso.crm.dynamics.com/api' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials).\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api|WhoAmI",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "pin/delete": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "DELETE",
+      "accounts(22222222-2222-4222-8222-222222222222)"
+    ],
+    "exit": 0,
+    "stdout": "{\"status\":204,\"data\":null}\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "DELETE",
+        "url": "https://contoso.crm.dynamics.com|accounts(<guid-1>)",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "makeRequest",
+        "method": "DELETE",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/accounts(<guid-1>)",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer page-pin-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "pin/get-no-answer": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "GET",
+      "WhoAmI"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Request failed: socket hang up\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|WhoAmI",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "makeRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer page-pin-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "makeRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer page-pin-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "makeRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer page-pin-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "pin/no-token": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "GET",
+      "WhoAmI"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|WhoAmI",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "pin/patch-refused-412": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "PATCH",
+      "accounts(22222222-2222-4222-8222-222222222222)",
+      "--body",
+      "{\"name\":\"B\"}"
+    ],
+    "exit": 0,
+    "stdout": "{\"status\":412,\"data\":{\"error\":{\"code\":\"0x80060882\",\"message\":\"The version of the existing record does not match the RowVersion property provided.\"}}}\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "PATCH",
+        "url": "https://contoso.crm.dynamics.com|accounts(<guid-1>)",
+        "headers": {},
+        "body": "{\"name\":\"B\"}"
+      },
+      {
+        "via": "makeRequest",
+        "method": "PATCH",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/accounts(<guid-1>)",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer page-pin-token",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"name\":\"B\"}"
+      }
+    ]
+  },
+  "pin/path-escapes-plain": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "GET",
+      "../../XRMServices/2011/Organization.svc"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "The path '../../XRMServices/2011/Organization.svc' leaves the Dataverse Web API root /api/data/v9.2/ (it resolves to '/api/XRMServices/2011/Organization.svc'). Pass a path relative to that root, for example \"EntityDefinitions(LogicalName='account')\". A '..' segment cannot step out of it, whether written plainly, percent-encoded (%2e%2e) or joined by an encoded slash (%2F, %5C).\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|../../XRMServices/2011/Organization.svc",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "pin/path-escapes-root": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "GET",
+      "..%2Fv9.0%2FWhoAmI"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "The path '..%2Fv9.0%2FWhoAmI' leaves the Dataverse Web API root /api/data/v9.2/ (it resolves to '/api/data/v9.0/WhoAmI'). Pass a path relative to that root, for example \"EntityDefinitions(LogicalName='account')\". A '..' segment cannot step out of it, whether written plainly, percent-encoded (%2e%2e) or joined by an encoded slash (%2F, %5C).\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com|..%2Fv9.0%2FWhoAmI",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "pin/post-inline-headers": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "post",
+      "accounts",
+      "--body",
+      "{\"name\":\"A\"}",
+      "--include-headers",
+      "--timeout",
+      "5000"
+    ],
+    "exit": 0,
+    "stdout": "{\"status\":204,\"data\":null,\"headers\":{\"content-type\":\"application/json\",\"odata-entityid\":\"https://contoso.crm.dynamics.com/api/data/v9.2/accounts(22222222-2222-4222-8222-222222222222)\"}}\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com|accounts",
+        "headers": {},
+        "body": "{\"name\":\"A\"}"
+      },
+      {
+        "via": "makeRequest",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/accounts",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer page-pin-token",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"name\":\"A\"}"
+      }
+    ]
+  },
+  "pin/post-no-answer": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "POST",
+      "accounts",
+      "--body",
+      "{\"name\":\"A\"}"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Request failed: socket hang up\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com|accounts",
+        "headers": {},
+        "body": "{\"name\":\"A\"}"
+      },
+      {
+        "via": "makeRequest",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/accounts",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer page-pin-token",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"name\":\"A\"}"
+      },
+      {
+        "via": "makeRequest",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/accounts",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer page-pin-token",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"name\":\"A\"}"
+      },
+      {
+        "via": "makeRequest",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/accounts",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer page-pin-token",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"name\":\"A\"}"
+      }
+    ]
+  }
+}

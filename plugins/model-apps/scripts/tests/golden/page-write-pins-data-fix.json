@@ -1,0 +1,1500 @@
+{
+  "contract/apply-bad-plan-id": {
+    "argv": [
+      "apply",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--plan-id",
+      "p1",
+      "--approve",
+      "d"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"verb\":\"apply\",\"error\":\"The plan id must be the GUID `plan` printed.\",\"code\":\"DATA_FIX_PLAN_ID_INVALID\"}\n",
+    "stderr": "The plan id must be the GUID `plan` printed.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/apply-batch-size-not-a-number": {
+    "argv": [
+      "apply",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--plan-id",
+      "00000000-0000-4000-8000-0000000000aa",
+      "--approve",
+      "d",
+      "--batch-size",
+      "many"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"verb\":\"apply\",\"error\":\"plan.json is missing or unreadable in <RUN>/app/.data-fix/00000000-0000-4000-8000-0000000000aa.\",\"code\":\"DATA_FIX_PLAN_NOT_FOUND\"}\n",
+    "stderr": "plan.json is missing or unreadable in <RUN>/app/.data-fix/00000000-0000-4000-8000-0000000000aa.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/apply-unknown-plan": {
+    "argv": [
+      "apply",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--plan-id",
+      "00000000-0000-4000-8000-0000000000aa",
+      "--approve",
+      "d"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"verb\":\"apply\",\"error\":\"plan.json is missing or unreadable in <RUN>/app/.data-fix/00000000-0000-4000-8000-0000000000aa.\",\"code\":\"DATA_FIX_PLAN_NOT_FOUND\"}\n",
+    "stderr": "plan.json is missing or unreadable in <RUN>/app/.data-fix/00000000-0000-4000-8000-0000000000aa.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/apply-without-approve": {
+    "argv": [
+      "apply",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--plan-id",
+      "p1"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --approve <planDigest> is required: the digest `plan` printed, after reviewing its review file\nUsage:\n  node scripts/data-fix.js plan    --env <envUrl> --app-dir <dir> (--request <file.json> | --table <name> --filter <odata> --set <json> --max-rows <n>)\n  node scripts/data-fix.js apply   --env <envUrl> --app-dir <dir> --plan-id <id> --approve <planDigest> [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n  node scripts/data-fix.js resume  --env <envUrl> --app-dir <dir> --plan-id <id> --approve <planDigest> [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n  node scripts/data-fix.js revert  --env <envUrl> --app-dir <dir> --plan-id <id> [--approve <revertDigest>] [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n\n--app binds the repair to that app's build lease: no row is written while a build of the app is applying. --workspace\nnames the build's workspace when the build was given one (default: <app-dir>/.maker-workspace, as the build's own).\nEvery write of a plan (apply, resume, revert) must name the same --app and --workspace.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown verb '--help'\nUsage:\n  node scripts/data-fix.js plan    --env <envUrl> --app-dir <dir> (--request <file.json> | --table <name> --filter <odata> --set <json> --max-rows <n>)\n  node scripts/data-fix.js apply   --env <envUrl> --app-dir <dir> --plan-id <id> --approve <planDigest> [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n  node scripts/data-fix.js resume  --env <envUrl> --app-dir <dir> --plan-id <id> --approve <planDigest> [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n  node scripts/data-fix.js revert  --env <envUrl> --app-dir <dir> --plan-id <id> [--approve <revertDigest>] [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n\n--app binds the repair to that app's build lease: no row is written while a build of the app is applying. --workspace\nnames the build's workspace when the build was given one (default: <app-dir>/.maker-workspace, as the build's own).\nEvery write of a plan (apply, resume, revert) must name the same --app and --workspace.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage:\n  node scripts/data-fix.js plan    --env <envUrl> --app-dir <dir> (--request <file.json> | --table <name> --filter <odata> --set <json> --max-rows <n>)\n  node scripts/data-fix.js apply   --env <envUrl> --app-dir <dir> --plan-id <id> --approve <planDigest> [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n  node scripts/data-fix.js resume  --env <envUrl> --app-dir <dir> --plan-id <id> --approve <planDigest> [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n  node scripts/data-fix.js revert  --env <envUrl> --app-dir <dir> --plan-id <id> [--approve <revertDigest>] [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n\n--app binds the repair to that app's build lease: no row is written while a build of the app is applying. --workspace\nnames the build's workspace when the build was given one (default: <app-dir>/.maker-workspace, as the build's own).\nEvery write of a plan (apply, resume, revert) must name the same --app and --workspace.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/plan-bad-env": {
+    "argv": [
+      "plan",
+      "--env",
+      "contoso",
+      "--app-dir",
+      "app",
+      "--table",
+      "contoso_ticket",
+      "--filter",
+      "contoso_status eq 'open'",
+      "--set",
+      "{\"contoso_note\":\"fixed\"}",
+      "--max-rows",
+      "10"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ 'contoso' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials).\nUsage:\n  node scripts/data-fix.js plan    --env <envUrl> --app-dir <dir> (--request <file.json> | --table <name> --filter <odata> --set <json> --max-rows <n>)\n  node scripts/data-fix.js apply   --env <envUrl> --app-dir <dir> --plan-id <id> --approve <planDigest> [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n  node scripts/data-fix.js resume  --env <envUrl> --app-dir <dir> --plan-id <id> --approve <planDigest> [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n  node scripts/data-fix.js revert  --env <envUrl> --app-dir <dir> --plan-id <id> [--approve <revertDigest>] [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n\n--app binds the repair to that app's build lease: no row is written while a build of the app is applying. --workspace\nnames the build's workspace when the build was given one (default: <app-dir>/.maker-workspace, as the build's own).\nEvery write of a plan (apply, resume, revert) must name the same --app and --workspace.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/plan-max-rows-not-a-number": {
+    "argv": [
+      "plan",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--table",
+      "contoso_ticket",
+      "--filter",
+      "contoso_status eq 'open'",
+      "--set",
+      "{\"contoso_note\":\"fixed\"}",
+      "--max-rows",
+      "ten"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"verb\":\"plan\",\"error\":\"A filter plan needs an explicit `maxRows`, an integer 1..50000: the most rows the filter may select.\",\"code\":\"DATA_FIX_MAX_ROWS_REQUIRED\"}\n",
+    "stderr": "A filter plan needs an explicit `maxRows`, an integer 1..50000: the most rows the filter may select.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/plan-no-az": {
+    "argv": [
+      "plan",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--table",
+      "contoso_ticket",
+      "--filter",
+      "contoso_status eq 'open'",
+      "--set",
+      "{\"contoso_note\":\"fixed\"}",
+      "--max-rows",
+      "10"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"verb\":\"plan\",\"error\":\"Reading who is signed in (WhoAmI) failed in transport.\",\"code\":\"DATA_FIX_IDENTITY_UNREADABLE\"}\n",
+    "stderr": "Reading who is signed in (WhoAmI) failed in transport.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "contract/plan-request-and-table": {
+    "argv": [
+      "plan",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--request",
+      "request.json",
+      "--table",
+      "contoso_ticket",
+      "--filter",
+      "contoso_status eq 'open'",
+      "--set",
+      "{\"contoso_note\":\"fixed\"}",
+      "--max-rows",
+      "10"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"verb\":\"plan\",\"error\":\"--request replaces --table, --filter, --set and --max-rows.\",\"code\":\"DATA_FIX_REQUEST_INVALID\"}\n",
+    "stderr": "--request replaces --table, --filter, --set and --max-rows.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/plan-request-missing": {
+    "argv": [
+      "plan",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--request",
+      "nowhere.json"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"verb\":\"plan\",\"error\":\"--request must name a readable JSON file.\",\"code\":\"DATA_FIX_REQUEST_INVALID\"}\n",
+    "stderr": "--request must name a readable JSON file.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/plan-set-unparseable": {
+    "argv": [
+      "plan",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--table",
+      "contoso_ticket",
+      "--filter",
+      "contoso_status eq 'open'",
+      "--set",
+      "{contoso_note:",
+      "--max-rows",
+      "10"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"verb\":\"plan\",\"error\":\"--set must be a JSON object of column logical name to value.\",\"code\":\"DATA_FIX_REQUEST_INVALID\"}\n",
+    "stderr": "--set must be a JSON object of column logical name to value.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/plan-set-without-value": {
+    "argv": [
+      "plan",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--table",
+      "contoso_ticket",
+      "--filter",
+      "contoso_status eq 'open'",
+      "--set"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --set requires a value\nUsage:\n  node scripts/data-fix.js plan    --env <envUrl> --app-dir <dir> (--request <file.json> | --table <name> --filter <odata> --set <json> --max-rows <n>)\n  node scripts/data-fix.js apply   --env <envUrl> --app-dir <dir> --plan-id <id> --approve <planDigest> [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n  node scripts/data-fix.js resume  --env <envUrl> --app-dir <dir> --plan-id <id> --approve <planDigest> [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n  node scripts/data-fix.js revert  --env <envUrl> --app-dir <dir> --plan-id <id> [--approve <revertDigest>] [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n\n--app binds the repair to that app's build lease: no row is written while a build of the app is applying. --workspace\nnames the build's workspace when the build was given one (default: <app-dir>/.maker-workspace, as the build's own).\nEvery write of a plan (apply, resume, revert) must name the same --app and --workspace.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/plan-unknown-flag": {
+    "argv": [
+      "plan",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--table",
+      "contoso_ticket",
+      "--filter",
+      "contoso_status eq 'open'",
+      "--set",
+      "{\"contoso_note\":\"fixed\"}",
+      "--max-rows",
+      "10",
+      "--bogus",
+      "x"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --bogus\nUsage:\n  node scripts/data-fix.js plan    --env <envUrl> --app-dir <dir> (--request <file.json> | --table <name> --filter <odata> --set <json> --max-rows <n>)\n  node scripts/data-fix.js apply   --env <envUrl> --app-dir <dir> --plan-id <id> --approve <planDigest> [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n  node scripts/data-fix.js resume  --env <envUrl> --app-dir <dir> --plan-id <id> --approve <planDigest> [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n  node scripts/data-fix.js revert  --env <envUrl> --app-dir <dir> --plan-id <id> [--approve <revertDigest>] [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n\n--app binds the repair to that app's build lease: no row is written while a build of the app is applying. --workspace\nnames the build's workspace when the build was given one (default: <app-dir>/.maker-workspace, as the build's own).\nEvery write of a plan (apply, resume, revert) must name the same --app and --workspace.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/plan-without-app-dir": {
+    "argv": [
+      "plan",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--table",
+      "contoso_ticket",
+      "--filter",
+      "contoso_status eq 'open'",
+      "--set",
+      "{\"contoso_note\":\"fixed\"}",
+      "--max-rows",
+      "10"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --env and --app-dir are required\nUsage:\n  node scripts/data-fix.js plan    --env <envUrl> --app-dir <dir> (--request <file.json> | --table <name> --filter <odata> --set <json> --max-rows <n>)\n  node scripts/data-fix.js apply   --env <envUrl> --app-dir <dir> --plan-id <id> --approve <planDigest> [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n  node scripts/data-fix.js resume  --env <envUrl> --app-dir <dir> --plan-id <id> --approve <planDigest> [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n  node scripts/data-fix.js revert  --env <envUrl> --app-dir <dir> --plan-id <id> [--approve <revertDigest>] [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n\n--app binds the repair to that app's build lease: no row is written while a build of the app is applying. --workspace\nnames the build's workspace when the build was given one (default: <app-dir>/.maker-workspace, as the build's own).\nEvery write of a plan (apply, resume, revert) must name the same --app and --workspace.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/plan-without-env": {
+    "argv": [
+      "plan",
+      "--app-dir",
+      "app",
+      "--table",
+      "contoso_ticket",
+      "--filter",
+      "contoso_status eq 'open'",
+      "--set",
+      "{\"contoso_note\":\"fixed\"}",
+      "--max-rows",
+      "10"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --env and --app-dir are required\nUsage:\n  node scripts/data-fix.js plan    --env <envUrl> --app-dir <dir> (--request <file.json> | --table <name> --filter <odata> --set <json> --max-rows <n>)\n  node scripts/data-fix.js apply   --env <envUrl> --app-dir <dir> --plan-id <id> --approve <planDigest> [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n  node scripts/data-fix.js resume  --env <envUrl> --app-dir <dir> --plan-id <id> --approve <planDigest> [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n  node scripts/data-fix.js revert  --env <envUrl> --app-dir <dir> --plan-id <id> [--approve <revertDigest>] [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n\n--app binds the repair to that app's build lease: no row is written while a build of the app is applying. --workspace\nnames the build's workspace when the build was given one (default: <app-dir>/.maker-workspace, as the build's own).\nEvery write of a plan (apply, resume, revert) must name the same --app and --workspace.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/plan-without-max-rows": {
+    "argv": [
+      "plan",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--table",
+      "contoso_ticket",
+      "--filter",
+      "contoso_status eq 'open'",
+      "--set",
+      "{\"contoso_note\":\"fixed\"}"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"verb\":\"plan\",\"error\":\"A filter plan needs an explicit `maxRows`, an integer 1..50000: the most rows the filter may select.\",\"code\":\"DATA_FIX_MAX_ROWS_REQUIRED\"}\n",
+    "stderr": "A filter plan needs an explicit `maxRows`, an integer 1..50000: the most rows the filter may select.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/revert-unknown-plan": {
+    "argv": [
+      "revert",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--plan-id",
+      "00000000-0000-4000-8000-0000000000aa"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"verb\":\"revert\",\"error\":\"plan.json is missing or unreadable in <RUN>/app/.data-fix/00000000-0000-4000-8000-0000000000aa.\",\"code\":\"DATA_FIX_PLAN_NOT_FOUND\"}\n",
+    "stderr": "plan.json is missing or unreadable in <RUN>/app/.data-fix/00000000-0000-4000-8000-0000000000aa.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/unknown-verb": {
+    "argv": [
+      "upsert",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown verb 'upsert'\nUsage:\n  node scripts/data-fix.js plan    --env <envUrl> --app-dir <dir> (--request <file.json> | --table <name> --filter <odata> --set <json> --max-rows <n>)\n  node scripts/data-fix.js apply   --env <envUrl> --app-dir <dir> --plan-id <id> --approve <planDigest> [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n  node scripts/data-fix.js resume  --env <envUrl> --app-dir <dir> --plan-id <id> --approve <planDigest> [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n  node scripts/data-fix.js revert  --env <envUrl> --app-dir <dir> --plan-id <id> [--approve <revertDigest>] [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n\n--app binds the repair to that app's build lease: no row is written while a build of the app is applying. --workspace\nnames the build's workspace when the build was given one (default: <app-dir>/.maker-workspace, as the build's own).\nEvery write of a plan (apply, resume, revert) must name the same --app and --workspace.\n",
+    "files": {},
+    "requests": []
+  },
+  "fake/plan": {
+    "argv": [
+      "plan",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--table",
+      "contoso_ticket",
+      "--filter",
+      "contoso_status eq 'open'",
+      "--set",
+      "{\"contoso_note\":\"fixed\"}",
+      "--max-rows",
+      "10"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"verb\":\"plan\",\"planId\":\"<plan id>\",\"planDigest\":\"<plan digest>\",\"folder\":\"<RUN>/app/.data-fix/<plan id>\",\"review\":\"<RUN>/app/.data-fix/<plan id>/review.txt\",\"summary\":{\"table\":\"contoso_ticket\",\"selection\":{\"by\":\"filter\",\"maxRows\":10,\"matched\":2},\"columns\":[\"contoso_note\"],\"counts\":{\"write\":2,\"unchanged\":0,\"excluded\":0,\"missing\":0,\"staleSinceRead\":0}},\"gets\":5}\n",
+    "stderr": "",
+    "files": {
+      "app/.data-fix/<plan id>/plan.json": "38f3b6f9a089596ce6e5ea5d771e84c2597f7b960f52fa75a25238f8c03243ca",
+      "app/.data-fix/<plan id>/review.txt": "d74ce20d6a5f25e86281da85f1ad8ef06f388310685e5c920321c365348bf580"
+    },
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')?$select=EntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute%2CIsOptimisticConcurrencyEnabled",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')?$select=EntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute%2CIsOptimisticConcurrencyEnabled",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')/Attributes?$select=LogicalName%2CAttributeType%2CAttributeTypeName%2CIsValidForRead%2CIsValidForUpdate%2CIsSecured&$filter=LogicalName%20eq%20'contoso_note'",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')/Attributes?$select=LogicalName%2CAttributeType%2CAttributeTypeName%2CIsValidForRead%2CIsValidForUpdate%2CIsSecured&$filter=LogicalName%20eq%20'contoso_note'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength&$filter=LogicalName%20eq%20'contoso_note'",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength&$filter=LogicalName%20eq%20'contoso_note'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/contoso_tickets?$select=contoso_ticketid%2Ccontoso_name%2Ccontoso_note&$filter=contoso_status%20eq%20'open'",
+        "headers": {
+          "prefer": "odata.maxpagesize=11"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/contoso_tickets?$select=contoso_ticketid%2Ccontoso_name%2Ccontoso_note&$filter=contoso_status%20eq%20'open'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0",
+          "prefer": "odata.maxpagesize=11"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/plan-no-rows": {
+    "argv": [
+      "plan",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--table",
+      "contoso_ticket",
+      "--filter",
+      "contoso_status eq 'pending'",
+      "--set",
+      "{\"contoso_note\":\"fixed\"}",
+      "--max-rows",
+      "10"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"verb\":\"plan\",\"planId\":\"<plan id>\",\"planDigest\":\"<plan digest>\",\"folder\":\"<RUN>/app/.data-fix/<plan id>\",\"review\":\"<RUN>/app/.data-fix/<plan id>/review.txt\",\"summary\":{\"table\":\"contoso_ticket\",\"selection\":{\"by\":\"filter\",\"maxRows\":10,\"matched\":0},\"columns\":[],\"counts\":{\"write\":0,\"unchanged\":0,\"excluded\":0,\"missing\":0,\"staleSinceRead\":0}},\"gets\":5}\n",
+    "stderr": "",
+    "files": {
+      "app/.data-fix/<plan id>/plan.json": "e02084367034e4b47339606410f42d47b2c7c1da1c02784beb7acdedcf7aef3b",
+      "app/.data-fix/<plan id>/review.txt": "a54ed74094014f3e9132aa84add25f598c2c31a18478ffe81e860e4d915c0d66"
+    },
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')?$select=EntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute%2CIsOptimisticConcurrencyEnabled",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')?$select=EntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute%2CIsOptimisticConcurrencyEnabled",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')/Attributes?$select=LogicalName%2CAttributeType%2CAttributeTypeName%2CIsValidForRead%2CIsValidForUpdate%2CIsSecured&$filter=LogicalName%20eq%20'contoso_note'",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')/Attributes?$select=LogicalName%2CAttributeType%2CAttributeTypeName%2CIsValidForRead%2CIsValidForUpdate%2CIsSecured&$filter=LogicalName%20eq%20'contoso_note'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength&$filter=LogicalName%20eq%20'contoso_note'",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength&$filter=LogicalName%20eq%20'contoso_note'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/contoso_tickets?$select=contoso_ticketid%2Ccontoso_name%2Ccontoso_note&$filter=contoso_status%20eq%20'pending'",
+        "headers": {
+          "prefer": "odata.maxpagesize=11"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/contoso_tickets?$select=contoso_ticketid%2Ccontoso_name%2Ccontoso_note&$filter=contoso_status%20eq%20'pending'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0",
+          "prefer": "odata.maxpagesize=11"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/plan-request-file": {
+    "argv": [
+      "plan",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--request",
+      "request.json"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"verb\":\"plan\",\"planId\":\"<plan id>\",\"planDigest\":\"<plan digest>\",\"folder\":\"<RUN>/app/.data-fix/<plan id>\",\"review\":\"<RUN>/app/.data-fix/<plan id>/review.txt\",\"summary\":{\"table\":\"contoso_ticket\",\"selection\":{\"by\":\"filter\",\"maxRows\":10,\"matched\":2},\"columns\":[\"contoso_note\"],\"counts\":{\"write\":2,\"unchanged\":0,\"excluded\":0,\"missing\":0,\"staleSinceRead\":0}},\"gets\":5}\n",
+    "stderr": "",
+    "files": {
+      "app/.data-fix/<plan id>/plan.json": "38f3b6f9a089596ce6e5ea5d771e84c2597f7b960f52fa75a25238f8c03243ca",
+      "app/.data-fix/<plan id>/review.txt": "d74ce20d6a5f25e86281da85f1ad8ef06f388310685e5c920321c365348bf580"
+    },
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')?$select=EntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute%2CIsOptimisticConcurrencyEnabled",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')?$select=EntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute%2CIsOptimisticConcurrencyEnabled",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')/Attributes?$select=LogicalName%2CAttributeType%2CAttributeTypeName%2CIsValidForRead%2CIsValidForUpdate%2CIsSecured&$filter=LogicalName%20eq%20'contoso_note'",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')/Attributes?$select=LogicalName%2CAttributeType%2CAttributeTypeName%2CIsValidForRead%2CIsValidForUpdate%2CIsSecured&$filter=LogicalName%20eq%20'contoso_note'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength&$filter=LogicalName%20eq%20'contoso_note'",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength&$filter=LogicalName%20eq%20'contoso_note'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/contoso_tickets?$select=contoso_ticketid%2Ccontoso_name%2Ccontoso_note&$filter=contoso_status%20eq%20'open'",
+        "headers": {
+          "prefer": "odata.maxpagesize=11"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/contoso_tickets?$select=contoso_ticketid%2Ccontoso_name%2Ccontoso_note&$filter=contoso_status%20eq%20'open'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0",
+          "prefer": "odata.maxpagesize=11"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/plan-too-many-rows": {
+    "argv": [
+      "plan",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--table",
+      "contoso_ticket",
+      "--filter",
+      "contoso_status eq 'open'",
+      "--set",
+      "{\"contoso_note\":\"fixed\"}",
+      "--max-rows",
+      "1"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"verb\":\"plan\",\"error\":\"The operation failed; its own error text is not shown, because it can quote a record value.\",\"code\":\"DATA_FIX_TOO_MANY_ROWS\"}\n",
+    "stderr": "The operation failed; its own error text is not shown, because it can quote a record value.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')?$select=EntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute%2CIsOptimisticConcurrencyEnabled",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')?$select=EntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute%2CIsOptimisticConcurrencyEnabled",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')/Attributes?$select=LogicalName%2CAttributeType%2CAttributeTypeName%2CIsValidForRead%2CIsValidForUpdate%2CIsSecured&$filter=LogicalName%20eq%20'contoso_note'",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')/Attributes?$select=LogicalName%2CAttributeType%2CAttributeTypeName%2CIsValidForRead%2CIsValidForUpdate%2CIsSecured&$filter=LogicalName%20eq%20'contoso_note'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength&$filter=LogicalName%20eq%20'contoso_note'",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength&$filter=LogicalName%20eq%20'contoso_note'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/contoso_tickets?$select=contoso_ticketid%2Ccontoso_name%2Ccontoso_note&$filter=contoso_status%20eq%20'open'",
+        "headers": {
+          "prefer": "odata.maxpagesize=2"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/contoso_tickets?$select=contoso_ticketid%2Ccontoso_name%2Ccontoso_note&$filter=contoso_status%20eq%20'open'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0",
+          "prefer": "odata.maxpagesize=2"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/plan-unknown-column": {
+    "argv": [
+      "plan",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--table",
+      "contoso_ticket",
+      "--filter",
+      "contoso_status eq 'open'",
+      "--set",
+      "{\"contoso_nope\":\"x\"}",
+      "--max-rows",
+      "10"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"verb\":\"plan\",\"error\":\"The operation failed; its own error text is not shown, because it can quote a record value.\",\"code\":\"DATA_FIX_COLUMNS_INVALID\",\"issues\":[{\"column\":\"contoso_nope\",\"reason\":\"notFound\"}]}\n",
+    "stderr": "The operation failed; its own error text is not shown, because it can quote a record value.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')?$select=EntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute%2CIsOptimisticConcurrencyEnabled",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')?$select=EntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute%2CIsOptimisticConcurrencyEnabled",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')/Attributes?$select=LogicalName%2CAttributeType%2CAttributeTypeName%2CIsValidForRead%2CIsValidForUpdate%2CIsSecured&$filter=LogicalName%20eq%20'contoso_nope'",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')/Attributes?$select=LogicalName%2CAttributeType%2CAttributeTypeName%2CIsValidForRead%2CIsValidForUpdate%2CIsSecured&$filter=LogicalName%20eq%20'contoso_nope'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "pin/apply": {
+    "argv": [
+      "apply",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--plan-id",
+      "<plan-id>",
+      "--approve",
+      "<plan-digest>"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"verb\":\"apply\",\"planId\":\"<plan id>\",\"phase\":\"apply\",\"summary\":{\"complete\":true,\"counts\":{\"applied\":2,\"conflict\":0,\"gone\":0,\"failed\":0,\"unknown\":0,\"notAttempted\":0},\"verification\":{\"asPlanned\":2,\"notAsPlanned\":0,\"unverified\":0},\"remaining\":0,\"revertible\":2,\"throttle\":{\"waits\":0,\"waitedMs\":0}},\"operation\":{\"status\":\"repaired\",\"counts\":{\"applied\":2,\"conflict\":0,\"gone\":0,\"failed\":0,\"unknown\":0,\"notAttempted\":0},\"verification\":{\"asPlanned\":2,\"notAsPlanned\":0,\"unverified\":0},\"rows\":2},\"resultFile\":\"<RUN>/app/.data-fix/<plan id>/result-002-apply.json\"}\n",
+    "stderr": "",
+    "files": {
+      "app/.data-fix/<plan id>/approval.json": "<content varies>",
+      "app/.data-fix/<plan id>/journal-001-apply-send.json": "<content varies>",
+      "app/.data-fix/<plan id>/journal-002-apply-result.json": "<content varies>",
+      "app/.data-fix/<plan id>/result-002-apply.json": "<content varies>"
+    },
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')?$select=EntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute%2CIsOptimisticConcurrencyEnabled",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')?$select=EntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute%2CIsOptimisticConcurrencyEnabled",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/$batch",
+        "headers": {
+          "content-type": "multipart/mixed;boundary=batch_<guid-1>",
+          "prefer": "odata.continue-on-error"
+        },
+        "body": "--batch_<guid-1>\r\nContent-Type: multipart/mixed;boundary=changeset_<guid-2>\r\n\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/contoso_tickets(<guid-3>)?$select=contoso_ticketid,contoso_note HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nIf-Match: W/\"101\"\r\nPrefer: return=representation\r\n\r\n{\"contoso_note\":\"fixed\"}\r\n--changeset_<guid-2>--\r\n--batch_<guid-1>\r\nContent-Type: multipart/mixed;boundary=changeset_<guid-4>\r\n\r\n--changeset_<guid-4>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 2\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/contoso_tickets(<guid-5>)?$select=contoso_ticketid,contoso_note HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nIf-Match: W/\"102\"\r\nPrefer: return=representation\r\n\r\n{\"contoso_note\":\"fixed\"}\r\n--changeset_<guid-4>--\r\n--batch_<guid-1>--\r\n"
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/$batch",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "content-type": "multipart/mixed;boundary=batch_<guid-1>",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0",
+          "prefer": "odata.continue-on-error"
+        },
+        "body": "--batch_<guid-1>\r\nContent-Type: multipart/mixed;boundary=changeset_<guid-2>\r\n\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/contoso_tickets(<guid-3>)?$select=contoso_ticketid,contoso_note HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nIf-Match: W/\"101\"\r\nPrefer: return=representation\r\n\r\n{\"contoso_note\":\"fixed\"}\r\n--changeset_<guid-2>--\r\n--batch_<guid-1>\r\nContent-Type: multipart/mixed;boundary=changeset_<guid-4>\r\n\r\n--changeset_<guid-4>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 2\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/contoso_tickets(<guid-5>)?$select=contoso_ticketid,contoso_note HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nIf-Match: W/\"102\"\r\nPrefer: return=representation\r\n\r\n{\"contoso_note\":\"fixed\"}\r\n--changeset_<guid-4>--\r\n--batch_<guid-1>--\r\n"
+      }
+    ]
+  },
+  "pin/apply-batch-size": {
+    "argv": [
+      "apply",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--plan-id",
+      "<plan-id>",
+      "--approve",
+      "<plan-digest>",
+      "--batch-size",
+      "1"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"verb\":\"apply\",\"planId\":\"<plan id>\",\"phase\":\"apply\",\"summary\":{\"complete\":true,\"counts\":{\"applied\":2,\"conflict\":0,\"gone\":0,\"failed\":0,\"unknown\":0,\"notAttempted\":0},\"verification\":{\"asPlanned\":2,\"notAsPlanned\":0,\"unverified\":0},\"remaining\":0,\"revertible\":2,\"throttle\":{\"waits\":0,\"waitedMs\":0}},\"operation\":{\"status\":\"repaired\",\"counts\":{\"applied\":2,\"conflict\":0,\"gone\":0,\"failed\":0,\"unknown\":0,\"notAttempted\":0},\"verification\":{\"asPlanned\":2,\"notAsPlanned\":0,\"unverified\":0},\"rows\":2},\"resultFile\":\"<RUN>/app/.data-fix/<plan id>/result-002-apply.json\"}\n",
+    "stderr": "",
+    "files": {
+      "app/.data-fix/<plan id>/approval.json": "<content varies>",
+      "app/.data-fix/<plan id>/journal-001-apply-send.json": "<content varies>",
+      "app/.data-fix/<plan id>/journal-002-apply-result.json": "<content varies>",
+      "app/.data-fix/<plan id>/result-002-apply.json": "<content varies>"
+    },
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')?$select=EntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute%2CIsOptimisticConcurrencyEnabled",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')?$select=EntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute%2CIsOptimisticConcurrencyEnabled",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/$batch",
+        "headers": {
+          "content-type": "multipart/mixed;boundary=batch_<guid-1>",
+          "prefer": "odata.continue-on-error"
+        },
+        "body": "--batch_<guid-1>\r\nContent-Type: multipart/mixed;boundary=changeset_<guid-2>\r\n\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/contoso_tickets(<guid-3>)?$select=contoso_ticketid,contoso_note HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nIf-Match: W/\"101\"\r\nPrefer: return=representation\r\n\r\n{\"contoso_note\":\"fixed\"}\r\n--changeset_<guid-2>--\r\n--batch_<guid-1>--\r\n"
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/$batch",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "content-type": "multipart/mixed;boundary=batch_<guid-1>",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0",
+          "prefer": "odata.continue-on-error"
+        },
+        "body": "--batch_<guid-1>\r\nContent-Type: multipart/mixed;boundary=changeset_<guid-2>\r\n\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/contoso_tickets(<guid-3>)?$select=contoso_ticketid,contoso_note HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nIf-Match: W/\"101\"\r\nPrefer: return=representation\r\n\r\n{\"contoso_note\":\"fixed\"}\r\n--changeset_<guid-2>--\r\n--batch_<guid-1>--\r\n"
+      },
+      {
+        "via": "http",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/$batch",
+        "headers": {
+          "content-type": "multipart/mixed;boundary=batch_<guid-4>",
+          "prefer": "odata.continue-on-error"
+        },
+        "body": "--batch_<guid-4>\r\nContent-Type: multipart/mixed;boundary=changeset_<guid-5>\r\n\r\n--changeset_<guid-5>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/contoso_tickets(<guid-6>)?$select=contoso_ticketid,contoso_note HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nIf-Match: W/\"102\"\r\nPrefer: return=representation\r\n\r\n{\"contoso_note\":\"fixed\"}\r\n--changeset_<guid-5>--\r\n--batch_<guid-4>--\r\n"
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/$batch",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "content-type": "multipart/mixed;boundary=batch_<guid-4>",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0",
+          "prefer": "odata.continue-on-error"
+        },
+        "body": "--batch_<guid-4>\r\nContent-Type: multipart/mixed;boundary=changeset_<guid-5>\r\n\r\n--changeset_<guid-5>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/contoso_tickets(<guid-6>)?$select=contoso_ticketid,contoso_note HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nIf-Match: W/\"102\"\r\nPrefer: return=representation\r\n\r\n{\"contoso_note\":\"fixed\"}\r\n--changeset_<guid-5>--\r\n--batch_<guid-4>--\r\n"
+      }
+    ]
+  },
+  "pin/apply-refused-403": {
+    "argv": [
+      "apply",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--plan-id",
+      "<plan-id>",
+      "--approve",
+      "<plan-digest>"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"verb\":\"apply\",\"planId\":\"<plan id>\",\"phase\":\"apply\",\"summary\":{\"complete\":false,\"counts\":{\"applied\":0,\"conflict\":0,\"gone\":0,\"failed\":0,\"unknown\":0,\"notAttempted\":2},\"verification\":{\"asPlanned\":0,\"notAsPlanned\":0,\"unverified\":0},\"remaining\":2,\"revertible\":0,\"throttle\":{\"waits\":0,\"waitedMs\":0},\"stoppedBy\":{\"code\":\"DATA_FIX_ACCESS_REFUSED\",\"httpStatus\":403}},\"operation\":{\"status\":\"partial\",\"counts\":{\"applied\":0,\"conflict\":0,\"gone\":0,\"failed\":0,\"unknown\":0,\"notAttempted\":2},\"verification\":{\"asPlanned\":0,\"notAsPlanned\":0,\"unverified\":0},\"rows\":2},\"resultFile\":\"<RUN>/app/.data-fix/<plan id>/result-002-apply.json\"}\n",
+    "stderr": "Operation failed with an unstructured error; see stdout JSON\n",
+    "files": {
+      "app/.data-fix/<plan id>/approval.json": "<content varies>",
+      "app/.data-fix/<plan id>/journal-001-apply-send.json": "<content varies>",
+      "app/.data-fix/<plan id>/journal-002-apply-result.json": "<content varies>",
+      "app/.data-fix/<plan id>/result-002-apply.json": "<content varies>"
+    },
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')?$select=EntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute%2CIsOptimisticConcurrencyEnabled",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')?$select=EntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute%2CIsOptimisticConcurrencyEnabled",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/$batch",
+        "headers": {
+          "content-type": "multipart/mixed;boundary=batch_<guid-1>",
+          "prefer": "odata.continue-on-error"
+        },
+        "body": "--batch_<guid-1>\r\nContent-Type: multipart/mixed;boundary=changeset_<guid-2>\r\n\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/contoso_tickets(<guid-3>)?$select=contoso_ticketid,contoso_note HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nIf-Match: W/\"101\"\r\nPrefer: return=representation\r\n\r\n{\"contoso_note\":\"fixed\"}\r\n--changeset_<guid-2>--\r\n--batch_<guid-1>\r\nContent-Type: multipart/mixed;boundary=changeset_<guid-4>\r\n\r\n--changeset_<guid-4>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 2\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/contoso_tickets(<guid-5>)?$select=contoso_ticketid,contoso_note HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nIf-Match: W/\"102\"\r\nPrefer: return=representation\r\n\r\n{\"contoso_note\":\"fixed\"}\r\n--changeset_<guid-4>--\r\n--batch_<guid-1>--\r\n"
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/$batch",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "content-type": "multipart/mixed;boundary=batch_<guid-1>",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0",
+          "prefer": "odata.continue-on-error"
+        },
+        "body": "--batch_<guid-1>\r\nContent-Type: multipart/mixed;boundary=changeset_<guid-2>\r\n\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/contoso_tickets(<guid-3>)?$select=contoso_ticketid,contoso_note HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nIf-Match: W/\"101\"\r\nPrefer: return=representation\r\n\r\n{\"contoso_note\":\"fixed\"}\r\n--changeset_<guid-2>--\r\n--batch_<guid-1>\r\nContent-Type: multipart/mixed;boundary=changeset_<guid-4>\r\n\r\n--changeset_<guid-4>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 2\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/contoso_tickets(<guid-5>)?$select=contoso_ticketid,contoso_note HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nIf-Match: W/\"102\"\r\nPrefer: return=representation\r\n\r\n{\"contoso_note\":\"fixed\"}\r\n--changeset_<guid-4>--\r\n--batch_<guid-1>--\r\n"
+      }
+    ]
+  },
+  "pin/apply-wrong-digest": {
+    "argv": [
+      "apply",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--plan-id",
+      "<plan-id>",
+      "--approve",
+      "nope"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"verb\":\"apply\",\"error\":\"The approved digest is not this plan's digest; review the plan and approve the digest `plan` printed.\",\"code\":\"DATA_FIX_APPROVAL_MISMATCH\",\"details\":{\"field\":\"digest\"}}\n",
+    "stderr": "The approved digest is not this plan's digest; review the plan and approve the digest `plan` printed.\n",
+    "files": {},
+    "requests": []
+  },
+  "pin/resume-after-apply": {
+    "argv": [
+      "resume",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--plan-id",
+      "<plan-id>",
+      "--approve",
+      "<plan-digest>"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"verb\":\"resume\",\"planId\":\"<plan id>\",\"phase\":\"resume\",\"nothingRemaining\":true,\"summary\":{\"nothingRemaining\":true,\"complete\":true,\"counts\":{\"applied\":2,\"conflict\":0,\"gone\":0,\"failed\":0,\"unknown\":0,\"notAttempted\":0},\"verification\":{\"asPlanned\":2,\"notAsPlanned\":0,\"unverified\":0},\"remaining\":0,\"revertible\":2,\"throttle\":{\"waits\":0,\"waitedMs\":0}},\"operation\":{\"status\":\"repaired\",\"counts\":{\"applied\":2,\"conflict\":0,\"gone\":0,\"failed\":0,\"unknown\":0,\"notAttempted\":0},\"verification\":{\"asPlanned\":2,\"notAsPlanned\":0,\"unverified\":0},\"rows\":2}}\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "pin/revert": {
+    "argv": [
+      "revert",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--plan-id",
+      "<plan-id>",
+      "--approve",
+      "<revert-digest>"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"verb\":\"revert\",\"planId\":\"<plan id>\",\"phase\":\"revert\",\"summary\":{\"complete\":true,\"counts\":{\"applied\":2,\"conflict\":0,\"gone\":0,\"failed\":0,\"unknown\":0,\"notAttempted\":0},\"parts\":[{\"complete\":true,\"counts\":{\"applied\":2,\"conflict\":0,\"gone\":0,\"failed\":0,\"unknown\":0,\"notAttempted\":0},\"verification\":{\"asPlanned\":2,\"notAsPlanned\":0,\"unverified\":0},\"remaining\":0,\"revertible\":2,\"throttle\":{\"waits\":0,\"waitedMs\":0}}]},\"unrevertible\":{\"rows\":0,\"unknown\":0,\"noInverse\":0},\"operation\":{\"status\":\"reverted\",\"counts\":{\"applied\":2,\"conflict\":0,\"gone\":0,\"failed\":0,\"unknown\":0,\"notAttempted\":0},\"verification\":{\"asPlanned\":2,\"notAsPlanned\":0,\"unverified\":0},\"rows\":2,\"unrevertible\":{\"rows\":0,\"unknown\":0,\"noInverse\":0}}}\n",
+    "stderr": "",
+    "files": {
+      "app/.data-fix/<plan id>/journal-003-revert-send.json": "<content varies>",
+      "app/.data-fix/<plan id>/journal-004-revert-result.json": "<content varies>",
+      "app/.data-fix/<plan id>/result-004-revert.json": "<content varies>"
+    },
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')?$select=EntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute%2CIsOptimisticConcurrencyEnabled",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')?$select=EntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute%2CIsOptimisticConcurrencyEnabled",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/$batch",
+        "headers": {
+          "content-type": "multipart/mixed;boundary=batch_<guid-1>",
+          "prefer": "odata.continue-on-error"
+        },
+        "body": "--batch_<guid-1>\r\nContent-Type: multipart/mixed;boundary=changeset_<guid-2>\r\n\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/contoso_tickets(<guid-3>)?$select=contoso_ticketid,contoso_note HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nIf-Match: W/\"104\"\r\nPrefer: return=representation\r\n\r\n{\"contoso_note\":\"note-0\"}\r\n--changeset_<guid-2>--\r\n--batch_<guid-1>\r\nContent-Type: multipart/mixed;boundary=changeset_<guid-4>\r\n\r\n--changeset_<guid-4>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 2\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/contoso_tickets(<guid-5>)?$select=contoso_ticketid,contoso_note HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nIf-Match: W/\"105\"\r\nPrefer: return=representation\r\n\r\n{\"contoso_note\":\"note-1\"}\r\n--changeset_<guid-4>--\r\n--batch_<guid-1>--\r\n"
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/$batch",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "content-type": "multipart/mixed;boundary=batch_<guid-1>",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0",
+          "prefer": "odata.continue-on-error"
+        },
+        "body": "--batch_<guid-1>\r\nContent-Type: multipart/mixed;boundary=changeset_<guid-2>\r\n\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/contoso_tickets(<guid-3>)?$select=contoso_ticketid,contoso_note HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nIf-Match: W/\"104\"\r\nPrefer: return=representation\r\n\r\n{\"contoso_note\":\"note-0\"}\r\n--changeset_<guid-2>--\r\n--batch_<guid-1>\r\nContent-Type: multipart/mixed;boundary=changeset_<guid-4>\r\n\r\n--changeset_<guid-4>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 2\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/contoso_tickets(<guid-5>)?$select=contoso_ticketid,contoso_note HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nIf-Match: W/\"105\"\r\nPrefer: return=representation\r\n\r\n{\"contoso_note\":\"note-1\"}\r\n--changeset_<guid-4>--\r\n--batch_<guid-1>--\r\n"
+      }
+    ]
+  },
+  "pin/revert-review": {
+    "argv": [
+      "revert",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--plan-id",
+      "<plan-id>"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"verb\":\"revert\",\"planId\":\"<plan id>\",\"phase\":\"revert\",\"approvalNeeded\":true,\"continuation\":false,\"revertDigest\":\"<digest>\",\"rows\":2,\"unrevertible\":{\"rows\":0,\"unknown\":0,\"noInverse\":0},\"review\":\"<RUN>/app/.data-fix/<plan id>/revert-review-<id>.txt\",\"operation\":{\"status\":\"partial\",\"counts\":{\"applied\":0,\"conflict\":0,\"gone\":0,\"failed\":0,\"unknown\":0,\"notAttempted\":2},\"verification\":{\"asPlanned\":0,\"notAsPlanned\":0,\"unverified\":0},\"rows\":2,\"unrevertible\":{\"rows\":0,\"unknown\":0,\"noInverse\":0}}}\n",
+    "stderr": "",
+    "files": {
+      "app/.data-fix/<plan id>/revert-review-<id>.txt": "<content varies>"
+    },
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  }
+}
