@@ -2,8 +2,8 @@
 // The app's own artifacts beside its module: the icon, the page manifest and the site map's solution membership.
 // Moved from lib/sdk-build.js unchanged.
 
-const { manifestResourceName, buildManifest, serializeManifest, parseManifestBase64 } = require('../page-manifest.js');
-const { odataLit } = require('../odata.js');
+const { manifestResourceName, buildManifest, serializeManifest, parseManifestBase64 } = require('../../../engine/features/pages/manifest.js');
+const { odataLit } = require('../../../engine/contract/odata.js');
 const { ensureSolutionComponent } = require('../../../engine/features/solution/membership.js');
 const { openUnconfirmedWebResources } = require('../web-resource-records.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of

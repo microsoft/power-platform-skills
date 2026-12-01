@@ -7,7 +7,7 @@ const { isPlatformIconRef } = require('../../../engine/contract/app-spec.js');
 const { pushFailed, RESET_WORKSPACE } = require('../entity-provision.js');
 const { genPageSubArea } = require('../../../engine/features/app/genpage-subarea.js');
 const { DASHBOARD_LAUNCHER_URL } = require('../../../engine/features/app/sitemap-merge.js');
-const { odataLit } = require('../odata.js');
+const { odataLit } = require('../../../engine/contract/odata.js');
 const {
   appComponentsFor,
   applyAppMainForms,
@@ -16,7 +16,7 @@ const {
 } = require('../app-components.js');
 const { pinIntentOf, pinWarningOf } = require('../app-pin-recovery.js');
 const { ownValue } = require('../../../engine/support/own-keys.js');
-const { navigationEntryKind } = require('../app-navigation.js');
+const { navigationEntryKind } = require('../../../engine/contract/app-navigation.js');
 const { isAppTextMap, appTextKind, localizedAppText } = require('../../../engine/transport/app-header-writes.js');
 const { RETRY, refusal } = require('../retry-policy.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared

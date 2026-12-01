@@ -4,10 +4,10 @@
 
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { FORM_TYPE_CODE, labelText } = require('../../../engine/contract/app-spec.js');
-const { entityByLogical } = require('../_graph.js');
+const { entityByLogical } = require('../../../engine/contract/_graph.js');
 const { RESET_WORKSPACE, localizedLabelLcidsInSpec } = require('../entity-provision.js');
 const { hasLabelUses, viewsForLabels, makeChoiceReader, makeGlobalChoiceReader, resolveViewFilterLabels, checkViewFilterLabelsBeforeBuild, describeProblems } = require('../../../engine/features/views/filter-labels.js');
-const { odataLit } = require('../odata.js');
+const { odataLit } = require('../../../engine/contract/odata.js');
 const { RETRY, isTransientStatus, refusal, withCause, unsentDefaultView } = require('../retry-policy.js');
 const { BuildHalt } = require('./common.js');
 

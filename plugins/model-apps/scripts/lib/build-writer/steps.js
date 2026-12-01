@@ -2,7 +2,7 @@
 // The steps of a build in the order they run, the driver that runs them, and each step's own test of whether it
 // does anything. Moved from lib/sdk-build.js unchanged.
 
-const { formOrderSpecOf } = require('../form-order.js');
+const { formOrderSpecOf } = require('../../../engine/contract/form-order.js');
 const { makeEntitySetResolver, provisionSolution } = require('../entity-provision.js');
 const { specOptsIntoAi } = require('../../../engine/contract/ai-app-settings.js');
 // The configuration kinds (environment variables, connection references, Custom APIs, duplicate rules) and the solution's version:

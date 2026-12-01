@@ -20,13 +20,13 @@ const {
   lookupLabelFor,
   lookupParentNeedsEnvironment,
 } = require('../../../engine/contract/app-spec.js');
-const { entityByLogical } = require('../_graph.js');
+const { entityByLogical } = require('../../../engine/contract/_graph.js');
 const {
   isDeclaredFormOn,
   formOrderForms,
   isMainForm,
   ordersByHand,
-} = require('../form-order.js');
+} = require('../../../engine/contract/form-order.js');
 const {
   findExistingTable,
   findExistingColumns,
@@ -39,7 +39,7 @@ const { hasLabelUses, checkViewFilterLabelsBeforeBuild, describeProblem } = requ
 // Pure App Spec -> canonical SDK intent compiler (new form topology + generic-surface intents).
 const { compileFormIntent } = require('../../../engine/features/forms/artifact-intent.js');
 const { hasFormPageEmbeds } = require('../../../engine/contract/form-page-embeds.js');
-const { selectSummaryTables } = require('../ai-candidates.js');
+const { selectSummaryTables } = require('../../../engine/contract/ai-candidates.js');
 const { specOptsIntoAi } = require('../../../engine/contract/ai-app-settings.js');
 const { uniqueKeys } = require('../../../engine/support/unique-keys.js');
 const { declaredTableFlags } = require('../../../engine/features/tables/schema-feature-contract.js');

@@ -11,9 +11,9 @@ const {
   holdsControlOf,
   claimedByAuthoredName,
   planOrderMoves,
-} = require('../form-container-match.js');
-const { rowOccupancy, fitsGrid } = require('../form-occupancy.js');
-const { timelineInSection } = require('../form-timeline.js');
+} = require('../../../engine/contract/form-container-match.js');
+const { rowOccupancy, fitsGrid } = require('../../../engine/contract/form-occupancy.js');
+const { timelineInSection } = require('../../../engine/contract/form-timeline.js');
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,
 // and what a later step needs is put back on it as soon as it is declared.

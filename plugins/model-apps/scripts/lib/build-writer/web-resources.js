@@ -1,7 +1,7 @@
 'use strict';
 // The web resources phase. Moved from lib/sdk-build.js unchanged.
 
-const { odataLit } = require('../odata.js');
+const { odataLit } = require('../../../engine/contract/odata.js');
 const { isDeclaredWebResource, webResourceReads, readWebResourceDependents, planWebResourceUpdate, applyWebResourceUpdate, settleWebResourceReceipt } = require('../web-resource-reconcile.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.

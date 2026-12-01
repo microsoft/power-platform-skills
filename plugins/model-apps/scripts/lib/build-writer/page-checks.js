@@ -8,7 +8,7 @@ const { PHASES } = require('../stages.js');
 const { pagesStatingBindings, pagesLeftOutAsDeployed, readBindingTargets, judgeBindingTargets, unconfirmedDeployedText } = require('../page-binding-targets.js');
 const { pagesPhaseMissingForEmbeds } = require('../../../engine/contract/form-page-embeds.js');
 const { savedPageRows } = require('../app-components.js');
-const { navigationHolds, navigationVerdict } = require('../app-navigation.js');
+const { navigationHolds, navigationVerdict } = require('../../../engine/contract/app-navigation.js');
 const { RETRY } = require('../retry-policy.js');
 // The configuration kinds (environment variables, connection references, Custom APIs, duplicate rules) and the solution's version:
 // the helper plans, applies and reads them back; the runtime closes over what only the build has (its create port, BuildHalt and

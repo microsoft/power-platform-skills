@@ -11,9 +11,9 @@ const {
   firstColumnSectionsPointer,
   rowsFromCells,
 } = require('../../../engine/features/forms/artifact-intent.js');
-const { isEngineHostSection } = require('../form-container-match.js');
-const { rowOccupancy } = require('../form-occupancy.js');
-const { TIMELINE_CONTROL_ID, FULL_BUILD, timelineInSection, controlIdTaken, timelineRepairPlan, timelineRefusal } = require('../form-timeline.js');
+const { isEngineHostSection } = require('../../../engine/contract/form-container-match.js');
+const { rowOccupancy } = require('../../../engine/contract/form-occupancy.js');
+const { TIMELINE_CONTROL_ID, FULL_BUILD, timelineInSection, controlIdTaken, timelineRepairPlan, timelineRefusal } = require('../../../engine/contract/form-timeline.js');
 const { NOTES_CLASS_ID } = require('./common.js');
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,

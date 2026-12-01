@@ -2,12 +2,12 @@
 // One attempt's run state, part 2: the stable state, retiring forms the spec removed, and the table publication.
 // Moved from runSdkBuildPhases unchanged; its closure variables are read from and put on `run`.
 
-const { isDeclaredFormOn } = require('../form-order.js');
+const { isDeclaredFormOn } = require('../../../engine/contract/form-order.js');
 const { refusal } = require('../retry-policy.js');
 // Declared forms (forms[].reconcile "declared", lib/form-layout-reconcile.js) are dispatched only while their enable flag is on
 // (lib/declared-features.js). With it off, no form is declared here — validation refuses `reconcile` on a form — so every form
 // takes the build's own path and every spec sends the requests it always sent.
-const { declaredFeatureOn } = require('../declared-features.js');
+const { declaredFeatureOn } = require('../../../engine/contract/declared-features.js');
 // isDeclaredFormOn, and the forms the build's default-form promotion and Main Form Set order may write (formOrderForms and
 // formOrderSpecOf: the spec without its declared forms), come from lib/form-order.js: verify reads the same rule.
 const { formLayoutKey } = require('../form-layout-reconcile.js');

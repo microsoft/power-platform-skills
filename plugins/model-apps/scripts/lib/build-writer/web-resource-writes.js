@@ -2,7 +2,7 @@
 // Writing a web resource the build owns, and keeping one whose write was not confirmed. Shared by the web resources,
 // app icon and page manifest writes. Moved from lib/sdk-build.js unchanged.
 
-const { odataLit } = require('../odata.js');
+const { odataLit } = require('../../../engine/contract/odata.js');
 const { RETRY, retryPolicyFor, refusal, serviceFailure } = require('../retry-policy.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.

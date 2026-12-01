@@ -2,11 +2,11 @@
 // One attempt's run state, part 9: reconciling a form and a view, the default form, the main-form order and creating in place.
 // Moved from runSdkBuildPhases unchanged; its closure variables are read from and put on `run`.
 
-const { isMainForm, declaredMainForms, listedMainForms, ordersByHand, plannedMainFormSequence } = require('../form-order.js');
+const { isMainForm, declaredMainForms, listedMainForms, ordersByHand, plannedMainFormSequence } = require('../../../engine/contract/form-order.js');
 const { runBestEffort, requireSuccessfulPush } = require('../entity-provision.js');
 // Pure App Spec -> canonical SDK intent compiler (new form topology + generic-surface intents).
 const { formFieldLogicals, findFieldCellPointer, findFieldCellLocation, declaredSectionByField } = require('../../../engine/features/forms/artifact-intent.js');
-const { odataLit } = require('../odata.js');
+const { odataLit } = require('../../../engine/contract/odata.js');
 const { hasUnsyncedEdits } = require('../../../engine/support/unsynced-edits.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.

@@ -25,7 +25,7 @@ const { makeGenpageSdk, suppliedButBlank, unescapePacName, sourceText, holdsWhat
 const { hasFormPageEmbeds } = require('../../../engine/contract/form-page-embeds.js');
 const { runFormPageEmbeds } = require('../form-page-embeds.js');
 const { typescriptProviderOptions } = require('../../../engine/features/pages/typescript-provider.js');
-const { manifestResourceName, reconcilePageIds } = require('../page-manifest.js');
+const { manifestResourceName, reconcilePageIds } = require('../../../engine/features/pages/manifest.js');
 // MEMBERSHIP authority (the app's live sitemap) + the cross-app shared-page scan. fetchSitemap is
 // fail-closed & discriminated; fetchAppsForPages is the only way to prove a generative page is not
 // shared, since a genpage has no appmodulecomponent row (grounded live probe).

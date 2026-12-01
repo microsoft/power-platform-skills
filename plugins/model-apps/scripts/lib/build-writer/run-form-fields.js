@@ -11,8 +11,8 @@ const {
   findFieldOuterCells,
   rowsFromCells,
 } = require('../../../engine/features/forms/artifact-intent.js');
-const { isEngineHostSection } = require('../form-container-match.js');
-const { rowOccupancy, fitsGrid, strandedRows } = require('../form-occupancy.js');
+const { isEngineHostSection } = require('../../../engine/contract/form-container-match.js');
+const { rowOccupancy, fitsGrid, strandedRows } = require('../../../engine/contract/form-occupancy.js');
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,
 // and what a later step needs is put back on it as soon as it is declared.
