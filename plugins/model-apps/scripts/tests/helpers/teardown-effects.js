@@ -1,7 +1,9 @@
 'use strict';
 // The effectful calls of the teardown runner that the run guard does not mediate, derived from the source rather than listed from
 // memory (the technique of engine/tests/helpers/hand-off-points.js). scripts/tests/teardown-run-guard.test.js requires this to find
-// none, so an edit that adds a raw send, read, publish or workspace write to lib/sdk-teardown.js outside `guard.effect(…)` fails it.
+// none, so an edit that adds a raw send, read, publish or workspace write outside `guard.effect(…)` fails it. The runner is two files
+// (RUNNERS): its pure half (lib/teardown-apply.js), which takes its I/O as ports and makes its handlers and step loop in a factory
+// (FACTORY), and the Node binding (lib/sdk-teardown.js), which hands it the Node ports and keeps runTeardown. Each is scanned on its own.
 //
 // Guarded regions — where an effectful call may stand:
 //   - the argument list of `guard.effect(…)`;
@@ -9,38 +11,46 @@
 //     made by engine/teardown/guarded.js, through `teardownHandlers` into the run guard): their resolvers and deleters are called only as `handler.resolve(…)`, `handler.del(…)` and
 //     `handler.confirmAbsent(…)`, and each such call is itself a site below, so it must stand inside `guard.effect(…)`;
 //   - the body of a CONTAINED top-level function: one this module does not export and that is named only inside guarded regions
-//     (a greatest fixpoint — a helper only a handler or another contained helper calls is contained too).
+//     (a greatest fixpoint — a helper only a handler or another contained helper calls is contained too). A function declared directly
+//     in the factory's body counts as top-level, and the names the factory returns as exported; the factory itself is never contained.
 // Effectful sites — each must stand in a guarded region:
 //   - a member call on the SDK: `sdk.x(…)`, `sdk.dataverse.x(…)`;
 //   - a handler's own call: `.resolve(…)`, `.del(…)`, `.confirmAbsent(…)` (not `Promise.resolve`);
 //   - any mention — a call, or the function passed on as a value — of a name imported from an EFFECT module (one that reads or
-//     writes the environment or the workspace), unless it is on the reasoned PURE allow-list;
+//     writes the environment or the workspace), or destructured from what a function imported from one returns
+//     (`const { a } = createX(ports)`), unless it is on the reasoned PURE allow-list;
 //   - a call of a function defined elsewhere that is handed the SDK (`f(sdk, …)`), as it may send with it, unless it is on PURE.
 // Read from tokens (scripts/tests/helpers/architecture.js tokenize), so a name in a comment or a string is not a site.
 const fs = require('node:fs');
 const path = require('node:path');
 const { tokenize } = require('./architecture.js');
 
-// The modules lib/sdk-teardown.js imports whose functions read or write the environment or the workspace.
+// The modules the runner's files import whose functions read or write the environment or the workspace, by their path in the plugin.
 const EFFECT_MODULES = [
-  './page-ownership-records.js', '../../engine/features/forms/page-reference-guard.js', '../../engine/features/app/app-sitemap-dangling.js', './managed-standalone-fence.js',
-  '../../engine/teardown/reset-publishes.js', '../../engine/teardown/page-preview.js',
-  '../../engine/managed/app-components.js', '../../engine/features/app/sitemap-pages.js', '../../engine/features/dashboards/dashboard-lookup.js',
-  '../../engine/features/forms/form-lookup.js', '../../engine/managed/systemform-published.js', '../../engine/features/security/role-lookup.js',
+  'engine/state/page-ownership-records.js', 'scripts/lib/page-ownership-records.js', 'engine/features/forms/page-reference-guard.js', 'engine/features/app/app-sitemap-dangling.js', 'scripts/lib/managed-standalone-fence.js',
+  'engine/teardown/reset-publishes.js', 'engine/teardown/page-preview.js',
+  'engine/managed/app-components.js', 'engine/features/app/sitemap-pages.js', 'engine/features/dashboards/dashboard-lookup.js',
+  'engine/features/forms/form-lookup.js', 'engine/managed/systemform-published.js', 'engine/features/security/role-lookup.js',
   // The guarded handlers' bodies: named only inside the GUARDED_HANDLERS table, and called only as handlers are; and the main
   // form's stock-default restore, which writes, named only inside the handler tables.
-  '../../engine/teardown/guarded.js', '../../engine/teardown/stock-main-form.js',
+  'engine/teardown/guarded.js', 'engine/teardown/stock-main-form.js',
 ];
 
-// The entries are require specifiers as lib/sdk-teardown.js writes them, matched as text, so an entry left at a module's old
-// path after a move matches nothing and silently takes that module's functions out of the scan (the move tool rewrites
-// `require` lines, and only lists a string like these). Every entry must name a file that exists, or loading this helper throws.
-const RUNNER_DIR = path.join(__dirname, '..', '..', 'lib');
+// The files of the runner, by their path in the plugin: the binding first, then the pure half it binds.
+const RUNNERS = ['scripts/lib/sdk-teardown.js', 'scripts/lib/teardown-apply.js'];
+// The pure half's factory: the functions declared directly in its body are the module's own, and what it returns is its surface.
+const FACTORY = 'createTeardownApply';
+
+// An import is matched by the file its require specifier names, resolved from the scanned file, so a module moved to another folder
+// is still seen from either runner file. Every entry must name a file that exists, or loading this helper throws: an entry left at a
+// module's old path after a move would match nothing and silently take that module's functions out of the scan.
+const PLUGIN_ROOT = path.join(__dirname, '..', '..', '..');
 function missingEffectModules(list = EFFECT_MODULES) {
-  return list.filter((mod) => !fs.existsSync(path.resolve(RUNNER_DIR, mod)));
+  return list.filter((mod) => !fs.existsSync(path.join(PLUGIN_ROOT, mod)));
 }
-const missing = missingEffectModules();
-if (missing.length) throw new Error(`teardown-effects.js: EFFECT_MODULES names ${missing.join(', ')}, which lib/sdk-teardown.js cannot import (moved or removed?): point each entry at the module's current path`);
+const missing = [...missingEffectModules(), ...missingEffectModules(RUNNERS)];
+if (missing.length) throw new Error(`teardown-effects.js: EFFECT_MODULES or RUNNERS names ${missing.join(', ')}, which does not exist (moved or removed?): point each entry at the module's current path`);
+const resolveFrom = (file, specifier) => (specifier.startsWith('.') ? path.posix.join(path.posix.dirname(file), specifier) : specifier);
 
 // Names imported from an effect module, or handed the SDK, that are pure: each takes data and returns data, sending, reading and writing nothing.
 const PURE = new Map([
@@ -54,7 +64,10 @@ const PURE = new Map([
   ['dryRunFormBlockers', 'reads only through the form scan it is handed, which the runner wraps in guard.effect; sends nothing itself'],
   ['previewLines', 'turns the plan and the page resolutions already read into the preview\'s lines; no I/O'],
   ['guardedDeletesOf', 'reads a symbol the compat SDK set on itself (engine/compat/push-result.js); calls nothing on it, sends nothing'],
+  ['createPageOwnershipRecords', 'makes the record functions over the ports it is handed, reading and writing nothing itself; what it returns is a sink'],
 ]);
+// Imports in PURE that make functions over ports: what they return reads or writes, so each name destructured from it is a sink.
+const MAKERS = new Set(['createPageOwnershipRecords']);
 const HANDLER_CALLS = new Set(['resolve', 'del', 'confirmAbsent']);
 const NOT_CALLS = new Set(['async', 'function', 'if', 'for', 'while', 'switch', 'catch', 'return', 'typeof', 'await', 'void', 'in', 'of', 'instanceof']);
 
@@ -71,54 +84,85 @@ function closer(tokens, k) {
   return tokens.length - 1;
 }
 
-// `const { a, b: c } = require('m')` → { names: { local name: module }, at: the token indices of the declarations }.
+// `const { a, b: c } = require('m')` → { names: { local name: module specifier }, at: the token indices of the declarations }. Also
+// `const { a } = f(…)` for an `f` in MAKERS imported so: its names are taken from the same module, as the functions its maker makes.
 function importsOf(tokens) {
   const out = new Map();
   const at = [];
+  const destructured = (k, end, mod, last = end) => {
+    at.push([k, last]);
+    for (let j = k + 2; j < end; j++) {
+      if (!name(tokens[j])) continue;
+      if (punct(tokens[j + 1], ':')) continue; // `b: c` — the local name is c
+      out.set(tokens[j].value, mod);
+    }
+  };
   for (let k = 0; k < tokens.length; k++) {
     if (!name(tokens[k], 'const') || !punct(tokens[k + 1], '{')) continue;
     const end = closer(tokens, k + 1);
     if (!punct(tokens[end + 1], '=') || !name(tokens[end + 2], 'require') || !punct(tokens[end + 3], '(') || !tokens[end + 4] || tokens[end + 4].type !== 'string') continue;
-    at.push([k, end]);
-    for (let j = k + 2; j < end; j++) {
-      if (!name(tokens[j])) continue;
-      if (punct(tokens[j + 1], ':')) continue; // `b: c` — the local name is c
-      out.set(tokens[j].value, tokens[end + 4].value);
-    }
+    destructured(k, end, tokens[end + 4].value);
+  }
+  for (let k = 0; k < tokens.length; k++) {
+    if (!name(tokens[k], 'const') || !punct(tokens[k + 1], '{')) continue;
+    const end = closer(tokens, k + 1);
+    if (!punct(tokens[end + 1], '=') || !name(tokens[end + 2]) || !punct(tokens[end + 3], '(') || !MAKERS.has(tokens[end + 2].value) || !out.has(tokens[end + 2].value)) continue;
+    destructured(k, end, out.get(tokens[end + 2].value), closer(tokens, end + 3));
   }
   return { names: out, at };
 }
 
-// Top-level `function f(…) { … }` (async or not): { name, head, start, end } — head is the name token, start..end the body.
+// The body of the top-level `function <FACTORY>(…) { … }`: [first, last] token indices, or null when the file has none.
+function factoryBody(tokens) {
+  for (let k = 0; k < tokens.length; k++) {
+    if (tokens[k].depth !== 0 || !name(tokens[k], 'function') || !name(tokens[k + 1], FACTORY) || !punct(tokens[k + 2], '(')) continue;
+    const open = closer(tokens, k + 2) + 1;
+    return [open, closer(tokens, open)];
+  }
+  return null;
+}
+
+// Top-level `function f(…) { … }` (async or not), and each declared directly in the factory's body: { name, head, start, end } — head
+// is the name token, start..end the body.
 function topFunctions(tokens) {
   const defs = [];
+  const body = factoryBody(tokens);
+  const inner = body ? tokens[body[0] + 1].depth : -1;
   for (let k = 0; k < tokens.length; k++) {
-    if (tokens[k].depth !== 0 || !name(tokens[k], 'function') || !name(tokens[k + 1]) || !punct(tokens[k + 2], '(')) continue;
-    const body = closer(tokens, k + 2) + 1;
-    defs.push({ name: tokens[k + 1].value, head: k + 1, start: body, end: closer(tokens, body) });
+    const top = tokens[k].depth === 0 || (body !== null && k > body[0] && k < body[1] && tokens[k].depth === inner);
+    if (!top || !name(tokens[k], 'function') || !name(tokens[k + 1]) || !punct(tokens[k + 2], '(')) continue;
+    const start = closer(tokens, k + 2) + 1;
+    defs.push({ name: tokens[k + 1].value, head: k + 1, start, end: closer(tokens, start) });
   }
   return defs;
 }
 
+// The names of `module.exports = { … }`, and of the factory's own `return { … }`.
 function exportedNames(tokens) {
   const out = new Set();
+  const body = factoryBody(tokens);
+  const inner = body ? tokens[body[0] + 1].depth : -1;
   for (let k = 0; k < tokens.length; k++) {
-    if (name(tokens[k], 'module') && punct(tokens[k + 1], '.') && name(tokens[k + 2], 'exports') && punct(tokens[k + 3], '=') && punct(tokens[k + 4], '{')) {
-      const end = closer(tokens, k + 4);
-      for (let j = k + 5; j < end; j++) if (name(tokens[j])) out.add(tokens[j].value);
-    }
+    let open = -1;
+    if (name(tokens[k], 'module') && punct(tokens[k + 1], '.') && name(tokens[k + 2], 'exports') && punct(tokens[k + 3], '=') && punct(tokens[k + 4], '{')) open = k + 4;
+    if (body !== null && k > body[0] && k < body[1] && tokens[k].depth === inner && name(tokens[k], 'return') && punct(tokens[k + 1], '{')) open = k + 1;
+    if (open < 0) continue;
+    const end = closer(tokens, open);
+    for (let j = open + 1; j < end; j++) if (name(tokens[j])) out.add(tokens[j].value);
   }
   return out;
 }
 
 /**
  * The effectful sites of `src` outside every guarded region: [{ line, site, in }], empty when the run guard mediates them all.
- * @param {string} src lib/sdk-teardown.js (or a planted copy of it)
+ * @param {string} src one of the runner's files (or a planted copy of it)
+ * @param {string} file its path in the plugin (one of RUNNERS), which its require specifiers are resolved from
  */
-function unguardedEffects(src) {
+function unguardedEffects(src, file) {
+  if (!RUNNERS.includes(file)) throw new Error(`teardown-effects.js: unguardedEffects needs the scanned file's path, one of ${RUNNERS.join(', ')}`);
   const tokens = tokenize(src);
   const { names: imports, at: declarations } = importsOf(tokens);
-  const sinks = new Set([...imports].filter(([local, mod]) => EFFECT_MODULES.includes(mod) && !PURE.has(local)).map(([local]) => local));
+  const sinks = new Set([...imports].filter(([local, mod]) => EFFECT_MODULES.includes(resolveFrom(file, mod)) && !PURE.has(local)).map(([local]) => local));
   const fns = topFunctions(tokens);
   const local = new Set(fns.map((f) => f.name));
   const exported = exportedNames(tokens);
@@ -130,8 +174,8 @@ function unguardedEffects(src) {
     if (name(tokens[k], 'GUARDED_HANDLERS') && punct(tokens[k + 1], '=') && punct(tokens[k + 2], '{')) spans.push([k + 2, closer(tokens, k + 2)]);
   }
   const inSpans = (k, list) => list.some(([a, b]) => k >= a && k <= b);
-  // A greatest fixpoint: start from every unexported function, drop one named anywhere outside the guarded regions, repeat.
-  let contained = new Set(fns.filter((f) => !exported.has(f.name)).map((f) => f.name));
+  // A greatest fixpoint: start from every unexported function but the factory, drop one named anywhere outside the guarded regions, repeat.
+  let contained = new Set(fns.filter((f) => !exported.has(f.name) && f.name !== FACTORY).map((f) => f.name));
   for (let changed = true; changed;) {
     changed = false;
     const regions = [...spans, ...fns.filter((f) => contained.has(f.name)).map((f) => [f.head, f.end])];
@@ -143,7 +187,8 @@ function unguardedEffects(src) {
   }
   contained = new Set(contained);
   const guarded = [...spans, ...fns.filter((f) => contained.has(f.name)).map((f) => [f.start, f.end])];
-  const enclosing = (k) => (fns.find((f) => k >= f.head && k <= f.end) || { name: '(module)' }).name;
+  // The innermost function a site stands in (a factory's own function before the factory).
+  const enclosing = (k) => (fns.filter((f) => k >= f.head && k <= f.end).pop() || { name: '(module)' }).name;
 
   const found = [];
   const report = (k, site) => { if (!inSpans(k, guarded) && !inSpans(k, declarations)) found.push({ line: tokens[k].line, site, in: enclosing(k) }); };
@@ -169,4 +214,4 @@ function unguardedEffects(src) {
   return found;
 }
 
-module.exports = { unguardedEffects, missingEffectModules, EFFECT_MODULES, PURE };
+module.exports = { unguardedEffects, missingEffectModules, EFFECT_MODULES, PURE, RUNNERS, FACTORY };

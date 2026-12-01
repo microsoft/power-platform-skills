@@ -1,0 +1,8 @@
+{
+  "splits": {
+    "scripts/lib/sdk-teardown.js": [
+      "scripts/lib/sdk-teardown.js",
+      "scripts/lib/teardown-apply.js"
+    ]
+  }
+}
