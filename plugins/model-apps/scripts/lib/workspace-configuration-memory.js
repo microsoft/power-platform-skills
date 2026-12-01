@@ -1,71 +1,17 @@
 'use strict';
-// The SDK workspace never holds sensitive configuration at rest (#846, #847): engine/transport/sensitive-configuration.js keeps the
-// environment-variable and connection-reference copies in memory and refuses a legacy copy it cannot prove clean; its header says
-// why and how. This Node host module re-exports it, and adds the two listings of a file-backed storage's folders, which read the
-// disk (only names, never content).
-
+// The SDK workspace never holds sensitive configuration at rest (#846, #847): scripts/lib/transport/workspace-configuration-memory.js
+// (bound for engine/transport/) holds the rules and the two listings of a file-backed storage's folders; this is its Node binding.
+// The listings read folder names through a `files` port, and Node's is the call they made before the split, `fs.readdirSync(dir,
+// { withFileTypes: true })` with `fs` read at call time (so a test's mock of it still applies) — the same call as the shared factory's
+// `files.readdirEntries` (scripts/host/node/state-files.js). It is made here rather than taken from scripts/host/node/ports.js because
+// loading that factory would add its lease helpers to the plan's closure, which reaches this module through lib/maker-sdk.js.
 const fs = require('node:fs');
-const {
-  keepSensitiveConfigurationInMemory,
-  checkLegacyConfigurationPair,
-  legacyCopyWarning,
-  isLegacyCopyRefusal,
-  SENSITIVE_FOLDERS,
-  METADATA_FOLDER,
-  LEGACY_COPY_CODE,
-} = require('../../engine/transport/sensitive-configuration.js');
+const memory = require('./transport/workspace-configuration-memory.js');
 
-// The sensitive folders of a file-system storage that hold `.json` files (the SDK's artifact and metadata files), as paths
-// relative to its root, e.g. ['environment-variables', '.metadata/environment-variables']. Only names are read, never content.
-// A storage with no `pathFor` (not file-backed) or a folder that cannot be listed answers nothing.
-function legacyCopyFolders(storage) {
-  if (!storage || typeof storage.pathFor !== 'function') return [];
-  const found = [];
-  for (const folder of SENSITIVE_FOLDERS) {
-    for (const key of [[folder], [METADATA_FOLDER, folder]]) {
-      try {
-        const entries = fs.readdirSync(storage.pathFor(key), { withFileTypes: true });
-        if (entries.some((e) => e.isFile() && /\.json$/i.test(e.name))) found.push(key.join('/'));
-      } catch { /* absent or unlistable: nothing to name */ }
-    }
-  }
-  return found;
-}
-
-// The ids of every artifact of the sensitive kinds that a file-system storage holds a copy OR a metadata snapshot of, orphans
-// included, as [{ folder, id }] sorted, e.g. a lone '.metadata/environment-variables/<id>.meta.json' answers that id too. Only names
-// are read. A folder that is absent answers nothing; one that exists but cannot be listed throws (a pair this cannot see is never
-// read as absent). A storage with no `pathFor` (not file-backed) holds nothing on disk and answers nothing.
-function legacyConfigurationArtifacts(storage) {
-  if (!storage || typeof storage.pathFor !== 'function') return [];
-  const found = new Map();
-  for (const folder of SENSITIVE_FOLDERS) {
-    for (const [key, suffix] of [[[folder], '.json'], [[METADATA_FOLDER, folder], '.meta.json']]) {
-      let entries;
-      try {
-        entries = fs.readdirSync(storage.pathFor(key), { withFileTypes: true });
-      } catch (err) {
-        if (err && err.code === 'ENOENT') continue;
-        throw err;
-      }
-      for (const e of entries) {
-        if (!e.isFile() || !e.name.toLowerCase().endsWith(suffix)) continue;
-        if (suffix === '.json' && /\.meta\.json$/i.test(e.name)) continue;
-        const id = e.name.slice(0, -suffix.length);
-        found.set(`${folder}/${id}`, { folder, id });
-      }
-    }
-  }
-  return [...found.keys()].sort().map((k) => found.get(k));
-}
+const nodeFiles = Object.freeze({ readdirEntries: (dir) => fs.readdirSync(dir, { withFileTypes: true }) });
 
 module.exports = {
-  keepSensitiveConfigurationInMemory,
-  checkLegacyConfigurationPair,
-  legacyConfigurationArtifacts,
-  legacyCopyFolders,
-  legacyCopyWarning,
-  isLegacyCopyRefusal,
-  SENSITIVE_FOLDERS,
-  LEGACY_COPY_CODE,
+  ...memory,
+  legacyConfigurationArtifacts: (storage) => memory.legacyConfigurationArtifacts(storage, nodeFiles),
+  legacyCopyFolders: (storage) => memory.legacyCopyFolders(storage, nodeFiles),
 };
