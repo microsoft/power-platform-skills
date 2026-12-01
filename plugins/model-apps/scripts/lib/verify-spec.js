@@ -16,7 +16,7 @@ const { sitemapEntityTables } = require('./app-spec.js');
 const { decodeXmlEntities, liveNavEntries, XML_TAG, XML_ATTR } = require('../../engine/features/app/sitemap-pages.js');
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { normalizePageSource, relationshipSchemaName, manyToManySchemaName, SDK_ROLE_MARKER, canonicalPersonaName, bpfUniqueName, BPF_ROLE_ACCESS, generatedTabName, generatedSectionName, formColumnsOf, formLayoutNames, subgridRelationshipName, normalizeLanguageCode, isLocalizedLabelMap, FORM_TYPE_CODE } = require('../../engine/contract/app-spec.js');
-const { sameRelationship, compareRelationship, describeRelationship, describeIncomplete } = require('./relationship-metadata.js');
+const { sameRelationship, compareRelationship, describeRelationship, describeIncomplete } = require('../../engine/features/tables/relationship-metadata.js');
 const { resolveExistingFormId } = require('../../engine/features/forms/form-lookup.js');
 const { resolveRoleBusinessUnit, roleBuClause } = require('../../engine/features/security/role-lookup.js');
 const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
@@ -4245,7 +4245,7 @@ function appShellReferencesPage(spec, key) {
 }
 
 // A feature check (`{ kind, target, status: pass | fail | unknown, detail }`, engine/features/tables/schema-feature-contract.js, engine/features/tables/date-behavior.js,
-// lib/field-security.js) into the report: pass and fail are checks, unknown is `unverified` with what could not be read.
+// engine/features/tables/field-security.js) into the report: pass and fail are checks, unknown is `unverified` with what could not be read.
 function reportFeatureChecks(checks, add, unverified) {
   for (const c of checks) {
     // Named by its key without the key's first segment, e.g. `tableFlags:new_ticket.searchEnabled` -> new_ticket.searchEnabled,

@@ -143,7 +143,7 @@ const POLICY = {
 // The build writer's are in the parts lib/sdk-build.js was cut into (lib/build-writer/), each where its phase is.
 const DYNAMIC = [
   { file: 'lib/build-writer/run-feature-state.js', expr: 'stopCode', kind: 'by-failure', what: 'a declared artifact that did not settle (managedStop): the code of its own first finding; never retried, save an identity read that met the metadata-cache lag of a table this invocation created (isFreshTableReadLag, #796), which the build\'s bounded retry rides out' },
-  { file: 'lib/entity-provision.js', expr: 'shown.code', kind: 'by-failure', what: 'the runner wraps every failed step with the code of what failed (command-state-contract.js checkedDisplay: the error\'s own, or `sdk-error`; a table publication\'s error in a build with commandStates keeps its own only when it has a system code\'s shape)' },
+  { file: '../engine/features/tables/entity-provision.js', expr: 'shown.code', kind: 'by-failure', what: 'the runner wraps every failed step with the code of what failed (command-state-contract.js checkedDisplay: the error\'s own, or `sdk-error`; a table publication\'s error in a build with commandStates keeps its own only when it has a system code\'s shape)' },
   { file: '../engine/managed/push-outcome.js', expr: 'sdkCode', kind: 'by-failure', what: 'a push the SDK refused by value, with the code the SDK gave' },
   { file: '../engine/managed/push-outcome.js', expr: 'haltCode', kind: 'never', what: 'a push whose write may stand on the server unknown to the workspace (its answer lost, or saved and not recorded — the push facts say never send it again), with the code the push answered: a run again would send it again' },
   { file: 'lib/build-writer/page-checks.js', expr: 'verdict.code', kind: 'never', what: 'the navigation verdict (app-navigation-empty): a re-run reads the same spec' },
@@ -163,7 +163,7 @@ const NOT_HALTS = [{ file: 'build-model-app.js', what: 'the journal record of a 
 // the facade lib/sdk-build.js and EVERY part it was cut into, listed from lib/build-writer/ so a part a later cut adds is scanned too.
 const WRITER_PARTS = fs.readdirSync(path.join(__dirname, '..', 'lib', 'build-writer')).filter((f) => f.endsWith('.js')).sort().map((f) => `lib/build-writer/${f}`);
 const ENGINE_FILES = [
-  'lib/sdk-build.js', ...WRITER_PARTS, 'lib/entity-provision.js', 'lib/dashboard-plain-publication.js', '../engine/features/forms/dashboard-create-projection.js',
+  'lib/sdk-build.js', ...WRITER_PARTS, '../engine/features/tables/entity-provision.js', 'lib/dashboard-plain-publication.js', '../engine/features/forms/dashboard-create-projection.js',
   '../engine/features/process-flows/bpf-def.js', '../engine/transport/halt.js', '../engine/features/process-flows/business-rule-filter.js', '../engine/features/commands/commands-by-entity.js', '../engine/features/dashboards/dashboard-lookup.js', '../engine/features/views/default-view-enrichment.js',
   '../engine/features/forms/form-lookup.js', '../engine/features/tables/language-code.js', '../engine/support/map-limit.js', '../engine/features/app/persona-role-spec.js', '../engine/managed/push-outcome.js', '../engine/features/security/role-lookup.js',
   '../engine/contract/solution-component-types.js', '../engine/features/tables/status-reason-targets.js', '../engine/features/views/view-def.js', '../engine/features/charts/visualization-support.js', 'lib/web-resource-content.js',

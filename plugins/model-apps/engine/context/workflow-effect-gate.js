@@ -33,7 +33,7 @@ function headerValue(headers, name) {
 
 // A record (and then its context) carrying a private ingress: the mark and the dispatch-qualified note of ITS one send go
 // through that ingress instead of the gate's store, so they carry the claim of the invocation that made it
-// (scripts/host/build-managed-lifecycle.js `keyed.effect`). A private field, never a table: only this module can read one,
+// (engine/build/managed-lifecycle.js `keyed.effect`). A private field, never a table: only this module can read one,
 // a `#x in` check runs no trap of a Proxy, and a plain record — an ordinary replay of the same descriptor — carries none.
 class KeyedEffect {
   #ingress;

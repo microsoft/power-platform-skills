@@ -1,6 +1,6 @@
 'use strict'; // @test area=features layer=root kind=behaviour
 // A declared dashboard's managed settle on the engine route (dashboard-reconcile.js settleDeclaredDashboard): it runs on the bound
-// runner of the workspace scope the build opened over its lease's coordinator (host/build-managed-lifecycle.js), so the attempt is
+// runner of the workspace scope the build opened over its lease's coordinator (engine/build/managed-lifecycle.js), so the attempt is
 // marked, windowed, committed and ended on the dispatch of the workspace that scope registered last — its source, or its isolate
 // once the preflight activated one. It hands the runner no owner, send observer or barrier of its own: the run's barrier, as the
 // build handed it, is the one its holds are released on. Without a coordinator (today's route) the scope has no runner.

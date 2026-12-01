@@ -95,7 +95,7 @@ function createBuildDispatch(parts) {
   function window(...args) {
     if (args.length < 2 || args[1] === undefined) throw refusal(DISPATCH_CODES.EPOCH, 'no window was opened: a build attempt\'s window needs the epoch markSending answered (null for none)');
     if (!live()) throw notLive();
-    const [token, epoch, notes] = args; // `notes`: the claiming invocation's keyed notes and hold for this window (build-managed-lifecycle.js), else the owner's store
+    const [token, epoch, notes] = args; // `notes`: the claiming invocation's keyed notes and hold for this window (engine/build/managed-lifecycle.js), else the owner's store
     const real = run.openAttemptWindow(notes === undefined ? store : notes, token, epoch);
     const revoke = run.armActivation(real); // its attempt's activation is granted only while it is open: the apply step it counts
     const record = { real, closed: false, commit: 'none', ended: false, token, epoch };

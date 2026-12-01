@@ -27,11 +27,11 @@
 //     (it still counts the attempt's sends, so the next run does not read them as unsent);
 //   - a commit admitted before the lease retired is drained with its end as one unit: retiring mid-commit does not strand
 //     a committed attempt with its window open.
-const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
-const { DISPATCH_CODES } = require('../../engine/gates/build-dispatch.js');
-const { keyedWorkflowEffect } = require('../../engine/context/workflow-effect-gate.js');
-const { normalizeGuid } = require('../../engine/contract/canonical.js');
-const { viewCreateWitnesses } = require('../../engine/gates/view-create-refusal.js');
+const { TERMINAL_CODES } = require('../gates/build-ports.js');
+const { DISPATCH_CODES } = require('../gates/build-dispatch.js');
+const { keyedWorkflowEffect } = require('../context/workflow-effect-gate.js');
+const { normalizeGuid } = require('../contract/canonical.js');
+const { viewCreateWitnesses } = require('../gates/view-create-refusal.js');
 // The store's `CODES.pending` (lib/managed-bindings.js), named by its value as engine/gates/managed-create-set.js does: the
 // lifecycle reaches the store only through the latched handle it is given, so it imports none of the store's file I/O.
 const PENDING = 'managed-settlement-pending';
@@ -296,7 +296,7 @@ function createManagedLifecycle({ publication, takeOwner, workspaces, ordinary, 
       // the send. Only an attempt whose own refused, unsent activation the pure check finds is read at all; any other answer
       // than a Draft at the held version leaves the recovery to `prove`, which sends nothing.
       const reclaim = where.base && isWorkflow(family) && typeof activationPending === 'function' ? async ({ token }) => {
-        const { fingerprint, reclaimableActivation } = require('../../engine/managed/managed-activation-reclaim.js');
+        const { fingerprint, reclaimableActivation } = require('../managed/managed-activation-reclaim.js');
         const { envelope } = latched.snapshot();
         const observation = fingerprint(envelope, family, group);
         const a = envelope.attempts.find((x) => x.token === token && x.family === family && x.key === group);
@@ -429,7 +429,7 @@ function createManagedLifecycle({ publication, takeOwner, workspaces, ordinary, 
             unwindowed = null;
             const { envelope } = latched.snapshot();
             const a = isObject(o) ? envelope.attempts.find((x) => x.token === o.token && x.family === family && x.key === group) : null;
-            const observation = a && !a.sendWindow ? require('../../engine/managed/managed-activation-reclaim.js').fingerprint(envelope, family, group) : null;
+            const observation = a && !a.sendWindow ? require('../managed/managed-activation-reclaim.js').fingerprint(envelope, family, group) : null;
             const seen = await featureArgs.resumeCreate(o);
             if (observation && isObject(seen) && seen.root === 'absent') unwindowed = { token: a.token, observation };
             return seen;

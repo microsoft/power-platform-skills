@@ -28,7 +28,7 @@
 
 const { publishManagedScope } = require('./managed-feature-contract.js');
 const { classifyPersisted } = require('./managed-bindings.js');
-const { publishTablesXml } = require('./table-publish.js');
+const { publishTablesXml } = require('../../engine/managed/table-publish.js');
 const { withPublishAnswer } = require('./retry-policy.js');
 
 const lc = (s) => String(s == null ? '' : s).toLowerCase();

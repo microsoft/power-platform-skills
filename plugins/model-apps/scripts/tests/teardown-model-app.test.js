@@ -454,7 +454,7 @@ function loadTeardownCli({
     if (id === './lib/dashboard-create-journal.js') return require('../lib/dashboard-create-journal.js');
     if (id === './lib/ordinary-view-continuation.js') return require('../lib/ordinary-view-continuation.js');
     if (id === './lib/teardown-arguments.js') return require('../lib/teardown-arguments.js');
-    if (id === './lib/field-security.js') return require('../lib/field-security.js');
+    if (id === '../engine/features/tables/field-security.js') return require('../../engine/features/tables/field-security.js');
     if (id === './lib/sdk-teardown.js') {
       return {
         runTeardown: async (spec, opts, deps) => {

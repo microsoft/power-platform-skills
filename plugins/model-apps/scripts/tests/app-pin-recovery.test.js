@@ -5,7 +5,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { reconcileUnconfirmedPin, pinIntentOf, pinWarningOf } = require('../lib/app-pin-recovery.js');
+const { reconcileUnconfirmedPin, pinIntentOf, pinWarningOf } = require('../../engine/features/app/app-pin-recovery.js');
 const { APP, FORM_A, META } = require('./helpers/app-membership-sdk.js');
 const { VIEW, CHART, OFFNAV_CHART } = require('./helpers/app-pin-server.js');
 

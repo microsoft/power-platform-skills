@@ -22,12 +22,12 @@
 // carries neither Main-form directive nor any explicit pin: they would otherwise be lost by step 1.
 // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/addappcomponents
 
-const { collectionRows, currentAppLayer, tableRefs, applyAppMainForms, pinDeclaredArtifacts } = require('../../engine/managed/app-components.js');
+const { collectionRows, currentAppLayer, tableRefs, applyAppMainForms, pinDeclaredArtifacts } = require('../../managed/app-components.js');
 const { entityTablesOfSiteMap } = require('./genpage-sdk.js');
-const { odataLit } = require('../../engine/contract/odata.js');
-const { neverResend } = require('../../engine/support/push-facts.js');
+const { odataLit } = require('../../contract/odata.js');
+const { neverResend } = require('../../support/push-facts.js');
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
-const { FORM_GUID_RE } = require('../../engine/contract/app-spec.js');
+const { FORM_GUID_RE } = require('../../contract/app-spec.js');
 
 const guidKey = (id) => String(id || '').replace(/^\{|\}$/g, '').toLowerCase();
 const listOf = (value) => (Array.isArray(value) ? value : []);
