@@ -10,9 +10,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { registeredEngine } = require('./helpers/registered-engine.js');
 
+const { parseUrlFacts } = require('../../scripts/lib/contract-host.js');
+
 const { engine: E } = registeredEngine();
+// Every engine here has the url service (Node's parser, what the command line hands), so an operation that parses a URL is refused for
+// its missing port, not for the service.
 const engineOver = (profile, port) => E.createEngine(port ? { environment: port } : {}, {
-  profile, capabilities: port ? ['environment'] : [], diagnostics: profile === 'local' ? 'full' : 'safe',
+  profile, capabilities: port ? ['environment'] : [], diagnostics: profile === 'local' ? 'full' : 'safe', services: { url: { parse: parseUrlFacts } },
 });
 
 /** An in-memory port with exactly `methods`, each answered by `answer(method, ...args)`; every call recorded as plain data. */
@@ -34,6 +38,7 @@ const READ_OPS = [
   ['ai.preflight', {}, ['getAiReadiness', 'queryRecords']],
   ['page.sharedCheck', { pageId: PAGE, appId: APP, confirmed: [] }, ['pageSharedWith']],
   ['table.lookupMetadata', { tables: ['opportunity'] }, ['lookupMetadata']],
+  ['app.commandStates', { app: 'contoso_Support' }, ['commandStateGet', 'apiUrl']],
 ];
 
 test('each read operation is registered, and both profiles list it on', () => {
@@ -269,4 +274,52 @@ test('table.lookupMetadata: a failed or incomplete read is OPERATION_FAILED carr
   const answer = await engineOver('local', port).run({ op: 'table.lookupMetadata', input: { tables: ['opportunity'] } });
   assert.equal(answer.error.code, 'OPERATION_FAILED');
   assert.equal(answer.error.cause, thrown);
+});
+// app.commandStates: the environment's raw reader is the port — here the plugin's own raw client over the fake environment the command
+// line's tests read (scripts/tests/helpers/command-state-org.js), so the GETs the operation sends are the ones the script sent.
+const { createAzHttpClient } = require('../../scripts/lib/sdk-http-client.js');
+const { createCommandStateOrg, commandRow, ORIGIN, APP_ID } = require('../../scripts/tests/helpers/command-state-org.js');
+const NOTE = '44444444-4444-4444-8444-444444444444';
+const commandOrg = () => createCommandStateOrg({ tables: { contoso_note: { metadataId: NOTE } }, rows: [commandRow('55555555-5555-4555-8555-555555555555', 'contoso_note', NOTE, { _appmoduleid_value: APP_ID })] });
+function commandPort(org) {
+  const client = createAzHttpClient(ORIGIN, { getToken: () => 'test-token', request: org.request, sleep: async () => {} });
+  return memoryPort(['commandStateGet', 'apiUrl'], (method, arg) => (method === 'apiUrl' ? `${ORIGIN}/api/data/v9.2${arg}` : client.get(arg)));
+}
+
+test('app.commandStates answers the buttons the reader read, in the GETs the command line sends, and under the safe envelope only counts them', async () => {
+  const org = commandOrg();
+  const { port, calls } = commandPort(org);
+  const answer = await engineOver('local', port).run({ op: 'app.commandStates', input: { app: 'contoso_Support', entity: 'Contoso_Note', location: 'MainTab' } });
+  assert.equal(answer.ok, true, JSON.stringify(answer.error));
+  assert.deepEqual(answer.result.app, { uniqueName: 'contoso_Support', appId: APP_ID });
+  assert.equal(answer.result.entity, 'Contoso_Note');
+  assert.equal(answer.result.count, answer.result.commands.length);
+  assert.deepEqual(org.unexpected, []);
+  assert.ok(org.requests.every((r) => r.method === 'GET'));
+  assert.deepEqual(calls.filter(([m]) => m === 'commandStateGet').map(([, url]) => url), org.requests.map((r) => r.url));
+  const safe = await engineOver('hosting', commandPort(commandOrg()).port).run({ op: 'app.commandStates', input: { app: 'contoso_Support' } });
+  assert.equal(safe.ok, true, JSON.stringify(safe.error));
+  assert.deepEqual(Object.keys(safe.result).sort(), ['app', 'candidates', 'commands', 'count', 'optimisticConcurrency', 'tables']);
+  assert.equal(typeof safe.result.commands, 'number');
+  assert.equal(typeof safe.result.tables, 'number');
+});
+
+test('app.commandStates refuses an entity that is not a table logical name, or a bar it does not know, naming the field, before any read', async () => {
+  for (const [input, field] of [[{ entity: 'bad-name' }, 'entity'], [{ location: 'SideBar' }, 'location'], [{ entity: '1x', location: 'x' }, 'entity,location']]) {
+    for (const profile of ['local', 'hosting']) {
+      const { port, calls } = memoryPort(['commandStateGet', 'apiUrl'], () => { throw new Error('called'); });
+      const answer = await engineOver(profile, port).run({ op: 'app.commandStates', input: { app: 'contoso_Support', ...input } });
+      assert.equal(answer.error.code, 'INVALID_INPUT', `${profile} ${JSON.stringify(input)}`);
+      const named = profile === 'local' ? answer.error.details.field : answer.error.details.findings.map((f) => f.path[0]).join();
+      assert.equal(named, profile === 'local' ? field.split(',')[0] : field, `${profile} ${JSON.stringify(input)}`);
+      assert.deepEqual(calls, [], `${profile} ${JSON.stringify(input)}`);
+    }
+  }
+});
+
+test('app.commandStates: an app the environment does not have is OPERATION_FAILED carrying the reader\'s command-state error, whole under full diagnostics', async () => {
+  const { port } = commandPort(createCommandStateOrg({ apps: [] }));
+  const answer = await engineOver('local', port).run({ op: 'app.commandStates', input: { app: 'contoso_Missing' } });
+  assert.equal(answer.error.code, 'OPERATION_FAILED');
+  assert.match(answer.error.cause.code, /^command-state-/);
 });

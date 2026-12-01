@@ -17,6 +17,7 @@ const OPERATIONS = Object.freeze([
   require('./page-shared-check.js'),
   require('./page-base-check.js'),
   require('./table-lookup-metadata.js'),
+  require('./app-command-states.js'),
   require('./solution-add-page.js'),
   require('./dataverse-request.js'),
 ]);
