@@ -5,15 +5,19 @@
 const { nodePorts } = require('../host/node/ports.js');
 const pure = require('./state/genpage-base.js');
 
+const { normalizePageText, lineDelta } = pure;
+const ports = nodePorts();
+const pageHash = (text) => pure.pageHash(text, ports);
+const markerPath = (codeFile) => pure.markerPath(codeFile, ports);
+const deployedCopyPath = (codeFile) => pure.deployedCopyPath(codeFile, ports);
+const readMarker = (codeFile) => pure.readMarker(codeFile, ports);
+const writeMarker = (codeFile, marker) => pure.writeMarker(codeFile, marker, ports);
+const deleteMarker = (codeFile) => pure.deleteMarker(codeFile, ports);
+const compareWithMarker = (marker, options) => pure.compareWithMarker(marker, options, ports);
+const readPlainText = (filePath) => pure.readPlainText(filePath, ports);
+
+// The names are exported as one object literal of names, in the order the module had before it was split: Node finds a CommonJS
+// module's named exports for an ESM `import { name }` only in that shape (a spread or a computed value hides them).
 module.exports = {
-  normalizePageText: pure.normalizePageText,
-  pageHash: pure.pageHash,
-  markerPath: (codeFile) => pure.markerPath(codeFile, nodePorts()),
-  deployedCopyPath: (codeFile) => pure.deployedCopyPath(codeFile, nodePorts()),
-  readMarker: (codeFile) => pure.readMarker(codeFile, nodePorts()),
-  writeMarker: (codeFile, marker) => pure.writeMarker(codeFile, marker, nodePorts()),
-  deleteMarker: (codeFile) => pure.deleteMarker(codeFile, nodePorts()),
-  compareWithMarker: pure.compareWithMarker,
-  lineDelta: pure.lineDelta,
-  readPlainText: (filePath) => pure.readPlainText(filePath, nodePorts()),
+  normalizePageText, pageHash, markerPath, deployedCopyPath, readMarker, writeMarker, deleteMarker, compareWithMarker, lineDelta, readPlainText,
 };

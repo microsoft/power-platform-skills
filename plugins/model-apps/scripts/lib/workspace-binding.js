@@ -5,4 +5,14 @@
 const { nodePorts } = require('../host/node/ports.js');
 const { createWorkspaceBinding } = require('./state/workspace-binding.js');
 
-module.exports = createWorkspaceBinding(nodePorts());
+const {
+  WORKSPACE_ORG_MISMATCH, WORKSPACE_MANIFEST_INVALID, WORKSPACE_PROBE_READ_ONLY, isWorkspaceOrgMismatch, workspaceBindingError, workspaceBindingNote,
+  readOnlyWorkspaceStorage, probeWorkspaceBindingNote, probeWorkspaceBindingError,
+} = createWorkspaceBinding(nodePorts());
+
+// The names are exported as one object literal of names, in the order the module had before it was split: Node finds a CommonJS
+// module's named exports for an ESM `import { name }` only in that shape (a spread or a computed value hides them).
+module.exports = {
+  WORKSPACE_ORG_MISMATCH, WORKSPACE_MANIFEST_INVALID, WORKSPACE_PROBE_READ_ONLY, isWorkspaceOrgMismatch, workspaceBindingError, workspaceBindingNote,
+  readOnlyWorkspaceStorage, probeWorkspaceBindingNote, probeWorkspaceBindingError,
+};

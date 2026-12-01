@@ -5,4 +5,8 @@
 const { nodePorts } = require('../host/node/ports.js');
 const { createPagePublishRecords, PREFIX } = require('./state/page-publish-records.js');
 
-module.exports = { PREFIX, ...createPagePublishRecords(nodePorts()) };
+const { readPublishedPages, writePublishedPages, publishedRecordPath, sameFileVersions } = createPagePublishRecords(nodePorts());
+
+// The names are exported as one object literal of names, in the order the module had before it was split: Node finds a CommonJS
+// module's named exports for an ESM `import { name }` only in that shape (a spread or a computed value hides them).
+module.exports = { PREFIX, readPublishedPages, writePublishedPages, publishedRecordPath, sameFileVersions };

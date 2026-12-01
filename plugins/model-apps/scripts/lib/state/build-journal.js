@@ -13,13 +13,14 @@
 // buffers stdout (e.g. piping through Select-Object). Tail `build-log.jsonl` for the full trace, or
 // read `build-status.json` for "where is it right now".
 
-// The journal's logic takes its I/O as ports: `files` (path math, the plugin's checked folder and its safe writes), `clock` (the
+// The journal's logic takes its I/O as ports: `files` (path math, the plugin's checked folder and its safe writes), `scrub` (the host's
+// token scrub, applied to every line before the store sees it), `clock` (the
 // time each line is stamped with) and `warn` (the one line it prints when journaling is off); scripts/lib/build-journal.js binds
 // them to Node's, so every caller keeps the API it had.
 
-function createBuildJournal({ files, clock, warn }) {
+function createBuildJournal({ files, clock, warn, scrub }) {
 const append = (file, obj) => {
-  files.appendSafe(file, JSON.stringify(obj) + '\n');
+  files.appendSafe(file, scrub(JSON.stringify(obj) + '\n'));
 };
 const isoNow = () => new Date(clock.now()).toISOString();
 
@@ -35,8 +36,7 @@ function isLinkRefusal(err) {
 
 // Open (create/append) `<dir>/build-log.jsonl` and write a run-start header. Returns a recorder
 // whose methods are all no-ops if the file couldn't be opened (e.g. an unwritable dir).
-function openJournal(dir, meta = {}, deps = {}) {
-  const fsOpts = deps.fs ? { fs: deps.fs } : {};
+function openJournal(dir, meta = {}) {
   let file = null;
   let statusFile = null;
   let steps = 0;
@@ -52,7 +52,7 @@ function openJournal(dir, meta = {}, deps = {}) {
   const writeStatus = (snap) => {
     if (!statusFile) return;
     try {
-      files.writeSafe(statusFile, JSON.stringify({ startedAt, ...meta, ...snap }, null, 2) + '\n');
+      files.writeSafe(statusFile, scrub(JSON.stringify({ startedAt, ...meta, ...snap }, null, 2) + '\n'));
     } catch (err) {
       if (err && err.code === 'UNSAFE_OUTPUT') warnOnce(err.message);
     }
@@ -60,7 +60,7 @@ function openJournal(dir, meta = {}, deps = {}) {
   try {
     // Final component only. A junctioned ancestor is the caller's choice; a link at this
     // directory would make both files land outside the folder that was named.
-    files.safeDir(dir, { create: true, ...fsOpts });
+    files.safeDir(dir, { create: true });
     file = files.join(dir, 'build-log.jsonl');
     statusFile = files.join(dir, 'build-status.json');
     append(file, { ts: startedAt, event: 'run-start', ...meta });

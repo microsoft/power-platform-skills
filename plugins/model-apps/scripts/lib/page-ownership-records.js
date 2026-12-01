@@ -5,4 +5,14 @@
 const { nodePorts } = require('../host/node/ports.js');
 const { createPageOwnershipRecords, PREFIX } = require('./state/page-ownership-records.js');
 
-module.exports = { PREFIX, ...createPageOwnershipRecords(nodePorts()) };
+const {
+  environmentFingerprint, workspaceRoot, readPageOwnership, recordPageCreation, recordPagePending, recordPageVerdict, readPendingCreations,
+  completePendingCreations, recordPageTeardown, creationIds, completePageDeletions, checkPageOwnershipClearable,
+} = createPageOwnershipRecords(nodePorts());
+
+// The names are exported as one object literal of names, in the order the module had before it was split: Node finds a CommonJS
+// module's named exports for an ESM `import { name }` only in that shape (a spread or a computed value hides them).
+module.exports = {
+  PREFIX, environmentFingerprint, workspaceRoot, readPageOwnership, recordPageCreation, recordPagePending, recordPageVerdict, readPendingCreations,
+  completePendingCreations, recordPageTeardown, creationIds, completePageDeletions, checkPageOwnershipClearable,
+};

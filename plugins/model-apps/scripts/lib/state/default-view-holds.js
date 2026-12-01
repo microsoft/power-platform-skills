@@ -21,11 +21,15 @@ const { createPageOwnershipRecords } = require('./page-ownership-records.js');
 const { holdDefaultViews } = require('../../../engine/features/views/default-view-enrich-step.js');
 
 const FILE = 'default-view-holds.json';
+// How often a hold is merged again when another build changed the file between this one's read and its write (or held its lock), and
+// how long it waits between two tries the lock refused: lib/state/record-lease.js's bound, the one the other workspace records use.
+const { LEASE_ATTEMPTS, LEASE_WAIT_MS } = require('./record-lease.js');
 
-// The holds' logic over the workspace's files (`files`, and the page-ownership records' `url` for the environment's fingerprint);
+// The holds' logic over the workspace's files (`files`, with its compare-and-set; `locks` for the pause between two tries; `scrub`, the
+// host's token scrub of the text written; and the page-ownership records' `url` for the environment's fingerprint);
 // scripts/lib/default-view-holds.js binds it to Node.
 function createDefaultViewHolds(ports) {
-  const { files } = ports;
+  const { files, locks, scrub } = ports;
   const { environmentFingerprint, workspaceRoot } = createPageOwnershipRecords(ports);
   // Fail closed: a file this run cannot read is never read as "no holds", which would release every held table.
   function readAll(root) {
@@ -37,6 +41,9 @@ function createDefaultViewHolds(ports) {
       if (error.code === 'ENOENT') return { version: 1, holds: {} };
       throw error;
     }
+    return parseAll(root, text);
+  }
+  function parseAll(root, text) {
     const parsed = JSON.parse(text);
     if (!parsed || parsed.version !== 1 || parsed.holds === null || typeof parsed.holds !== 'object' || Array.isArray(parsed.holds)) {
       throw new Error(`${files.join(root, FILE)} is not a default-view hold record this plugin wrote; fix or remove it after reviewing the views it names`);
@@ -50,13 +57,28 @@ function createDefaultViewHolds(ports) {
     return held && typeof held === 'object' ? { ...held } : {};
   }
 
+  // A read-merge-write that two builds of one workspace can run at once (two apps' builds, each under its own lease), so it is made
+  // with the file port's compare-and-set: read the file and its version, merge this hold in, and write only if the file is still at
+  // that version. A build that lost the race merges again onto what the other one wrote, so neither one's hold is lost — an atomic
+  // replace alone would let the later writer drop the earlier one's hold, and release a table that may hold an unrecorded write.
+  // Bounded: a file still changing (or still locked) after LEASE_ATTEMPTS tries fails the record, as any other write error does.
   function recordDefaultViewHold(workspaceDir, environment, logical, ids) {
     const root = workspaceRoot(workspaceDir, true);
-    const all = readAll(root);
+    const file = files.join(root, FILE);
     const key = environmentFingerprint(environment);
-    const held = all.holds[key] || (all.holds[key] = {});
-    held[logical] = [...new Set([...(Array.isArray(held[logical]) ? held[logical] : []), ...ids])].sort();
-    files.writeAtomic(files.join(root, FILE), `${JSON.stringify(all, null, 2)}\n`);
+    let outcome;
+    for (let attempt = 1; ; attempt += 1) {
+      const current = files.readVersioned(file);
+      const all = current ? parseAll(root, current.text) : { version: 1, holds: {} };
+      const held = all.holds[key] || (all.holds[key] = {});
+      held[logical] = [...new Set([...(Array.isArray(held[logical]) ? held[logical] : []), ...ids])].sort();
+      outcome = files.writeIfVersion(file, scrub(`${JSON.stringify(all, null, 2)}\n`), { ifVersion: current ? current.version : null });
+      if (outcome.kind === 'done' || attempt >= LEASE_ATTEMPTS) break;
+      if (outcome.kind === 'busy') locks.pauseSync(LEASE_WAIT_MS);
+    }
+    if (outcome.kind !== 'done') {
+      throw new Error(`the default-view hold of ${logical} could not be recorded in ${file}: ${outcome.kind === 'busy' ? 'another build of this workspace held its lock' : 'another build kept changing it'}; run the build again`);
+    }
   }
 
   /** The enrichment step's `holds` port: an applied build records each hold; a dry run, which sends nothing, records none, and a run with

@@ -106,7 +106,14 @@ const tagged = (value) => (value === undefined ? { present: false } : { present:
 // The environment a turn is scoped to, as a hash of its HTTPS origin — read from the URL the backend was made for, with no call to the service.
 // `urls` is the host's URL parser (the engine's `url` port): parse(text) answers the parts of the URL, or null where it is not one.
 function environmentFingerprint(environment, urls) {
-  const url = urls.parse(String(environment));
+  // The conversion is inside the failure boundary, as it was before the split: a value whose conversion throws is the same
+  // argument error as one that is no URL (and its message converts it again).
+  let url;
+  try {
+    url = urls.parse(String(environment));
+  } catch {
+    url = null;
+  }
   if (!url || url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || (url.pathname && url.pathname !== '/')) {
     throw argumentError(`a turn id needs the environment as a plain https:// address, and ${JSON.stringify(String(environment))} is not one`);
   }

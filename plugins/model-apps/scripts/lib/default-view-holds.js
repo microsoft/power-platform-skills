@@ -5,4 +5,8 @@
 const { nodePorts } = require('../host/node/ports.js');
 const { createDefaultViewHolds } = require('./state/default-view-holds.js');
 
-module.exports = { ...createDefaultViewHolds(nodePorts()) };
+const { readDefaultViewHolds, defaultViewHolds, holdPersistedDefaultViews, stopHeldTeardown } = createDefaultViewHolds(nodePorts());
+
+// The names are exported as one object literal of names, in the order the module had before it was split: Node finds a CommonJS
+// module's named exports for an ESM `import { name }` only in that shape (a spread or a computed value hides them).
+module.exports = { readDefaultViewHolds, defaultViewHolds, holdPersistedDefaultViews, stopHeldTeardown };

@@ -24,11 +24,12 @@ const UNFINISHED = new Set(['publish', 'place']);
 // lines are not content: that final CRLF is one of them. Whitespace inside a line, and blank lines
 // between content, stay — those are the page.
 
-const { sha256Hex } = require('../../../engine/support/sha256.js');
+const { sha256Of } = require('./hashing.js');
 
 // The marker's reads and writes go through a `files` port (path math, the checked reads and the plugin's safe write and remove), and
 // its stamp through a `clock`; each such function takes them as its last argument. scripts/lib/genpage-base.js binds them to Node's,
-// so every caller keeps the API it had. The hashing and the comparisons do no I/O and are plain.
+// so every caller keeps the API it had. Its text is scrubbed through the host's `scrub` before the store sees it. The hashing and the
+// comparisons do no I/O; they take the host's `hash` from the same optional last argument (hashing.js), or hash with the engine's own.
 
 const SOURCES = new Set(['download', 'upload', 'upload-unverified']);
 const SHA256_RE = /^[0-9a-f]{64}$/;
@@ -42,8 +43,8 @@ function normalizePageText(text) {
   return lines.join('\n');
 }
 
-function pageHash(text) {
-  return sha256Hex(normalizePageText(text));
+function pageHash(text, ports) {
+  return sha256Of(ports)(normalizePageText(text));
 }
 
 function markerPath(codeFile, { files }) {
@@ -131,7 +132,7 @@ function writeMarker(codeFile, marker, ports) {
   };
   // writeFileSafe refuses a link, a junction, a hard link, and a non-file at the marker name,
   // and replaces the directory entry rather than following one planted after the check.
-  ports.files.writeSafe(markerPath(codeFile, ports), `${JSON.stringify(body, null, 2)}\n`, { encoding: 'utf8' });
+  ports.files.writeSafe(markerPath(codeFile, ports), ports.scrub(`${JSON.stringify(body, null, 2)}\n`), { encoding: 'utf8' });
   return body;
 }
 
@@ -139,7 +140,7 @@ function deleteMarker(codeFile, ports) {
   ports.files.removeSafe(markerPath(codeFile, ports));
 }
 
-function compareWithMarker(marker, { pageId, appId, deployedText, localText } = {}) {
+function compareWithMarker(marker, { pageId, appId, deployedText, localText } = {}, ports) {
   if (!marker) return { marker: 'absent', deployed: 'unknown', local: 'no-base' };
   // A marker recorded with an app is for that page in that app. One recorded with none — the page was created before any app held it —
   // is for the page alone: the update that names an app proves the page is in that app's navigation before it asks about the marker, so
@@ -149,10 +150,10 @@ function compareWithMarker(marker, { pageId, appId, deployedText, localText } = 
   if (!samePage) return { marker: 'other-page', deployed: 'unknown', local: 'no-base' };
   const deployed = deployedText == null
     ? 'unknown'
-    : (pageHash(deployedText) === marker.deployedSha256 ? 'unchanged' : 'changed');
+    : (pageHash(deployedText, ports) === marker.deployedSha256 ? 'unchanged' : 'changed');
   const local = localText == null
     ? 'no-base'
-    : (pageHash(localText) === marker.localSha256 ? 'unchanged' : 'changed');
+    : (pageHash(localText, ports) === marker.localSha256 ? 'unchanged' : 'changed');
   return { marker: 'present', deployed, local };
 }
 

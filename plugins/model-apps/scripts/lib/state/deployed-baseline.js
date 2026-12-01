@@ -21,13 +21,14 @@
 // downloaded from one environment keeps that environment's ids when it is built into another, where
 // the build falls back to the name and resolves different ones.
 
-const { annotateContentHashes, recordedContentSha } = require('../content-hash.js');
-const { migrateAppSpec } = require('../app-spec.js');
+const { migrateAppSpec } = require('../../../engine/contract/app-spec.js');
 const { ownValue } = require('../../../engine/support/own-keys.js');
 
 // The baseline's reads and its one atomic write go through a `files` port (path math, the app folder's confined source read, the
-// atomic write); scripts/lib/deployed-baseline.js binds it to Node's, so every caller keeps the API it had. What does no I/O —
-// deployedIdsFor and the stamps — is plain.
+// atomic write), the text it writes is scrubbed through the host's `scrub` first, and a page source's hash is the host's
+// `contentHashes` (annotateContentHashes, recordedContentSha: lib/content-hash.js on Node, which reads and hashes the sources through
+// Node today and is not yet split); scripts/lib/deployed-baseline.js binds them to Node's, so every caller keeps the API it had. What
+// does no I/O — deployedIdsFor and the stamps — is plain.
 
 const FILE = 'last-applied.json';
 // Stored beside the spec's own top-level keys. phase-diff.js compares only its per-phase slices, so
@@ -96,6 +97,7 @@ function deployedIdsFor(spec, { created, previous, fromSpec = false } = {}) {
  * state, or any caller that measured nothing — every source is hashed as it is on disk.
  */
 function annotateForBaseline(v2, appDir, { created, previous } = {}, ports) {
+  const { annotateContentHashes, recordedContentSha } = ports.contentHashes;
   const annotated = annotateContentHashes(v2, confinedReader(appDir, ports));
   const sent = created && created.pageSourceShas && typeof created.pageSourceShas === 'object' ? created.pageSourceShas : null;
   if (!sent || !annotated || !Array.isArray(annotated.pages)) return annotated;
@@ -135,7 +137,7 @@ function writeBaseline(workspaceDir, spec, { appDir, environment, appUniqueName,
   // WITHOUT the app's build lease, so an older write that was refused and retried could land after a newer build's
   // write under the lease and put the older baseline back (the build would then overwrite the maker's designer edits).
   // A refused write keeps failing with its original error, which callers already treat as non-fatal.
-  ports.files.writeAtomic(baselinePath(workspaceDir, ports), JSON.stringify(snapshot), { retryLock: false });
+  ports.files.writeAtomic(baselinePath(workspaceDir, ports), ports.scrub(JSON.stringify(snapshot)), { retryLock: false });
 }
 
 /**

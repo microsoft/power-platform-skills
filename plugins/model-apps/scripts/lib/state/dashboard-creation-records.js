@@ -50,9 +50,9 @@
 // the id the entry already holds keeps the reported id beside it; and a clear that finds the entry changed says so to its caller (it answers null), so
 // that the recovery of an interrupted create stops rather than create a second dashboard on the word of the older entry (dashboard-plain-publication.js
 // recoverRecordedDashboard).
-const { sha256Hex: sha256 } = require('../../../engine/support/sha256.js');
+const { sha256Of } = require('./hashing.js');
 const { createPageOwnershipRecords } = require('./page-ownership-records.js');
-const { dashboardNameKey } = require('../app-spec.js');
+const { dashboardNameKey } = require('../../../engine/contract/app-spec.js');
 const { createRecordLease } = require('./record-lease.js');
 
 const PREFIX = 'dashboard-creation.';
@@ -70,7 +70,8 @@ function idOf(value) {
 // The record's logic over the workspace's files (`files`), its lock (`locks`, through record-lease.js) and the page-ownership records' `url`;
 // scripts/lib/dashboard-creation-records.js binds it to Node.
 function createDashboardCreationRecords(ports) {
-  const { files } = ports;
+  const { files, scrub } = ports;
+  const sha256 = sha256Of(ports);
   const { environmentFingerprint, workspaceRoot } = createPageOwnershipRecords(ports);
   const { withRecordLease } = createRecordLease(ports);
   const recordFile = (root, fingerprint, app, solution) => files.join(root, `${PREFIX}${sha256(JSON.stringify([fingerprint, app, solution]))}.json`);
@@ -107,7 +108,7 @@ function createDashboardCreationRecords(ports) {
       try { files.unlink(file); } catch (e) { if (e.code !== 'ENOENT') throw e; }
       return;
     }
-    files.writeAtomic(file, `${JSON.stringify({ schemaVersion: SCHEMA_VERSION, environmentFingerprint: fingerprint, appUniqueName: app, solutionUniqueName: solution, dashboards })}\n`);
+    files.writeAtomic(file, scrub(`${JSON.stringify({ schemaVersion: SCHEMA_VERSION, environmentFingerprint: fingerprint, appUniqueName: app, solutionUniqueName: solution, dashboards })}\n`));
   }
 
   // The recorded dashboards, as Map<dashboardNameKey(name), { name, id, reportedId? }>. Throws what stops the file from being read (the caller decides that is

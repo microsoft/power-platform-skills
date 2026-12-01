@@ -54,7 +54,7 @@
 // versions; version 2 versions of the file rows only, proved without the page's own row or the compiled output — is read as entries with no `files`, which never skip a publish: what they were proved against is not
 // what is proved now, and the one publish it costs each page is what finds a page that is published over from elsewhere in a way the old proof could not see.
 // Written atomically (a crash leaves the old file or the new one), so a half-written file is never read as a record.
-const { sha256Hex: sha256 } = require('../../../engine/support/sha256.js');
+const { sha256Of } = require('./hashing.js');
 const { createPageOwnershipRecords } = require('./page-ownership-records.js');
 
 const PREFIX = 'page-published.';
@@ -71,7 +71,8 @@ const MAX_BYTES = 1 << 20;
 // The record's logic over the workspace's files (`files`, and the page-ownership records' `url` for the environment's fingerprint);
 // scripts/lib/page-publish-records.js binds it to Node.
 function createPagePublishRecords(ports) {
-  const { files } = ports;
+  const { files, scrub } = ports;
+  const sha256 = sha256Of(ports);
   const { environmentFingerprint, workspaceRoot } = createPageOwnershipRecords(ports);
   function recordFile(root, fingerprint, app) {
     return files.join(root, `${PREFIX}${sha256(JSON.stringify([fingerprint, app]))}.json`);
@@ -142,7 +143,7 @@ function createPagePublishRecords(ports) {
       const recorded = files ? filesOf(Object.fromEntries([...files].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))) : null;
       pages[id] = { fingerprint: entry.fingerprint, ...(recorded ? { files: Object.fromEntries(recorded) } : {}) };
     }
-    files.writeAtomic(recordFile(root, fingerprint, app), `${JSON.stringify({ schemaVersion: SCHEMA_VERSION, environmentFingerprint: fingerprint, appUniqueName: app, pages })}\n`);
+    files.writeAtomic(recordFile(root, fingerprint, app), scrub(`${JSON.stringify({ schemaVersion: SCHEMA_VERSION, environmentFingerprint: fingerprint, appUniqueName: app, pages })}\n`));
   }
 
   // Whether the rows read now are exactly the ones recorded, each with the version it had: the same rows — the page's own and its files' — no more and no fewer, and no version moved. `recorded` and `current` are

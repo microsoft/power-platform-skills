@@ -17,7 +17,7 @@ const { normalizeTurnId, validateTurnRecord, incompleteRecord } = require('./pag
 // The folder an app's turns are kept in, inside the app's workspace (the upload passes its --app-dir). The workspace is the caller's own, and nothing else writes here.
 const appTurnsDir = (appDir, { files }) => files.join(appDir, '.maker-workspace', 'turns');
 
-function makeTurnBindingStore(folder, { files }) {
+function makeTurnBindingStore(folder, { files, scrub }) {
   if (typeof folder !== 'string' || !folder.trim()) throw new TypeError('makeTurnBindingStore needs the folder to keep turn records in');
   const root = files.resolve(folder);
   const fileOf = (turnId) => {
@@ -49,7 +49,7 @@ function makeTurnBindingStore(folder, { files }) {
     try {
       // `exclusive`: created by a hard link from a finished sibling, so the file either appears whole or not at all, and a name that is taken — by a racing run's record or
       // anything else — is never replaced. A file system without hard links fails here (reason 'no-hard-links') rather than lose that promise.
-      files.writeSafe(file, `${JSON.stringify(valid, null, 2)}\n`, { exclusive: true });
+      files.writeSafe(file, scrub(`${JSON.stringify(valid, null, 2)}\n`), { exclusive: true });
     } catch (e) {
       if (!(e && e.reason === 'exists')) throw e;
     }

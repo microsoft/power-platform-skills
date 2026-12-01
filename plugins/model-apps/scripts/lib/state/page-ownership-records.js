@@ -1,5 +1,5 @@
 'use strict';
-const { sha256Hex: sha256 } = require('../../../engine/support/sha256.js');
+const { sha256Of } = require('./hashing.js');
 const { neverResend } = require('../../../engine/support/push-facts.js');
 
 const PREFIX = 'page-ownership.';
@@ -7,9 +7,11 @@ const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const FINGERPRINT = /^[0-9a-f]{64}$/;
 const nonempty = (s) => typeof s === 'string' && s.trim().length > 0;
 
-// The records' logic over the workspace's files (`files`) and the host's URL parser (`url`); scripts/lib/page-ownership-records.js binds it to Node.
+// The records' logic over the workspace's files (`files`), the host's URL parser (`url`), its token scrub (`scrub`: every text is scrubbed
+// before ANY store sees it, so every store keeps the same bytes) and its SHA-256 (`hash`, optional: hashing.js); scripts/lib/page-ownership-records.js binds it to Node.
 function createPageOwnershipRecords(ports) {
-  const { files, url: urls } = ports;
+  const { files, url: urls, scrub } = ports;
+  const sha256 = sha256Of(ports);
   function environmentFingerprint(environment) {
     const url = urls.parse(environment);
     if (!url) {
@@ -146,7 +148,7 @@ function createPageOwnershipRecords(ports) {
     }
     // One immutable record per tuple avoids losing another page's proof when writers overlap.
     // Atomic, fsynced writes make a record durable before the remote manifest or app is changed.
-    files.writeAtomic(files.join(root, file), JSON.stringify(r) + '\n');
+    files.writeAtomic(files.join(root, file), scrub(JSON.stringify(r) + '\n'));
     return r;
   }
 
@@ -170,7 +172,7 @@ function createPageOwnershipRecords(ports) {
   function recordPageVerdict(workspaceDir, appUniqueName, key, pageId, sent, environment, error) {
     if (!neverResend(error)) return false;
     const r = saveRecord(workspaceDir, 'pending', appUniqueName, key, pageId, sent.name, environment, sent.sourceSha256);
-    if (r.final !== true) files.writeAtomic(files.join(workspaceRoot(workspaceDir, true), recordName(r)), JSON.stringify({ ...r, final: true }) + '\n');
+    if (r.final !== true) files.writeAtomic(files.join(workspaceRoot(workspaceDir, true), recordName(r)), scrub(JSON.stringify({ ...r, final: true }) + '\n'));
     return true;
   }
 

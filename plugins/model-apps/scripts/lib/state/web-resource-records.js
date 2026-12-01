@@ -38,7 +38,7 @@
 // holds the id AND the revision this build knows; an entry noted since by another build is left for that build, or for the next run, to write
 // again. An entry with no revision — one written before there were revisions — is matched by its id alone, as it always was.
 const { encodeHex } = require('../../../engine/support/hex.js');
-const { sha256Hex: sha256 } = require('../../../engine/support/sha256.js');
+const { sha256Of } = require('./hashing.js');
 const { createPageOwnershipRecords } = require('./page-ownership-records.js');
 const { createRecordLease } = require('./record-lease.js');
 
@@ -52,7 +52,8 @@ const MAX_BYTES = 1 << 20;
 // The record's logic over the workspace's files (`files`), its lock (`locks`, through record-lease.js), the host's random bytes (`entropy`)
 // and the page-ownership records' `url`; scripts/lib/web-resource-records.js binds it to Node.
 function createWebResourceRecords(ports) {
-  const { files, entropy } = ports;
+  const { files, entropy, scrub } = ports;
+  const sha256 = sha256Of(ports);
   const { environmentFingerprint, workspaceRoot } = createPageOwnershipRecords(ports);
   const { withRecordLease } = createRecordLease(ports);
   const recordFile = (root, fingerprint) => files.join(root, `${PREFIX}${sha256(fingerprint)}.json`);
@@ -112,7 +113,7 @@ function createWebResourceRecords(ports) {
       return;
     }
     const root = workspaceRoot(workspaceDir, true);
-    files.writeAtomic(recordFile(root, fingerprint), serializeUnconfirmedWebResources(fingerprint, entries));
+    files.writeAtomic(recordFile(root, fingerprint), scrub(serializeUnconfirmedWebResources(fingerprint, entries)));
   }
 
   // The text of the record of `entries` (a Map as readUnconfirmedWebResources answers it), or null when it is empty and the file is removed instead.
