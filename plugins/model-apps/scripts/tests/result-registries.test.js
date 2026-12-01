@@ -20,7 +20,7 @@ const sorted = (values) => [...new Set(values)].sort();
 // The files whose checks a verification reports: verify-spec.js and the checkers whose `checks` it adds as they are, by their path
 // from the plugin folder (some of them live in engine/).
 const PLUGIN = path.join(__dirname, '..', '..');
-const VERIFY_PRODUCERS = ['scripts/lib/verify-spec.js', 'engine/features/charts/verify.js', 'engine/features/tables/schema-feature-contract.js', 'engine/features/tables/date-behavior.js', 'scripts/lib/field-security.js', 'engine/features/tables/status-reasons-keys.js'];
+const VERIFY_PRODUCERS = ['scripts/lib/verify-spec.js', 'engine/features/charts/verify.js', 'engine/features/tables/schema-feature-contract.js', 'engine/features/tables/date-behavior.js', 'engine/features/tables/field-security.js', 'engine/features/tables/status-reasons-keys.js'];
 // Literals the patterns below also see that are not check kinds: an apply operation's kind (`tableFlags` — the check is `tableFlag`)
 // and the Main-form membership read's own state (`{ kind: 'inconclusive', reason }`, verify-spec.js), neither ever a check's kind.
 const NOT_CHECK_KINDS = ['inconclusive', 'tableFlags'];

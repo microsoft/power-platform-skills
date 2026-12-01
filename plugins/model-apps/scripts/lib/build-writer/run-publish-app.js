@@ -4,7 +4,7 @@
 
 const { entityTablesOfSiteMap } = require('../genpage-sdk.js');
 const { tableRefs, publishAppComponents, declaredAppPins } = require('../app-components.js');
-const { reconcileUnconfirmedPin } = require('../app-pin-recovery.js');
+const { reconcileUnconfirmedPin } = require('../../../engine/features/app/app-pin-recovery.js');
 const { createAppPublication } = require('../../../engine/features/app/app-publication-policy.js');
 const {
   appWriteTables,
@@ -13,7 +13,7 @@ const {
   readAppFormChartTables,
   describePreAppRefusal,
   describeUnreadAppComponents,
-} = require('../table-publish.js');
+} = require('../../../engine/managed/table-publish.js');
 const { createSolutionMembership, ensureSolutionComponent } = require('../../../engine/managed/membership.js');
 const { RETRY } = require('../retry-policy.js');
 const { describeWithheldApp } = require('../publication-barrier.js');

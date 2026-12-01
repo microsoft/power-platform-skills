@@ -76,7 +76,7 @@ test('a fence with no grant is held through the store\'s holdEpoch with exactly 
 // through others, must be one of the engine route's own or the engine host, and the engine host is the one module that requires
 // the build root.
 const PLUGIN = path.join(__dirname, '..', '..');
-const ENGINE_ONLY = ['engine/gates/build-dispatch.js', 'scripts/host/build-managed-lifecycle.js', 'scripts/host/build-lease-ports.js'];
+const ENGINE_ONLY = ['engine/gates/build-dispatch.js', 'engine/build/managed-lifecycle.js', 'scripts/host/build-lease-ports.js'];
 const ENGINE_ROUTE = [...ENGINE_ONLY, 'scripts/host/build-root-leases.js', 'scripts/host/build-root.js', 'scripts/host/engine-build-host.js'].sort();
 function requireGraph() {
   const files = [];
