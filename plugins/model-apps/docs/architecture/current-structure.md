@@ -10,8 +10,8 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 | Layer | Where | Modules | Lines |
 |---|---|---:|---:|
 | Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 49 | ~15,600 |
-| Library | `scripts/lib/**` | 220 | ~70,400 |
-| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 430 | ~92,000 |
+| Library | `scripts/lib/**` | 220 | ~70,600 |
+| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 430 | ~92,100 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
 | Vendored bundles (not authored here) | `scripts/vendor/` | 4 | n/a |
 
@@ -25,7 +25,7 @@ orchestration still lives in entry scripts rather than in the library.
 | App Spec contract: validate, lint, shape, input checks | 4 | ~330 |
 | Intent compile and pure layout rules | 5 | ~410 |
 | Build orchestration and data model | 11 | ~4,000 |
-| Declared and managed reconcile, stable creates | 40 | ~26,300 |
+| Declared and managed reconcile, stable creates | 40 | ~26,400 |
 | Verify, download, teardown and read-only operations | 6 | ~7,600 |
 | Transport: HTTP, retry, throttling, auth, compiler | 12 | ~1,500 |
 | Local state: workspace records, leases, file safety | 24 | ~4,800 |
@@ -33,7 +33,7 @@ orchestration still lives in entry scripts rather than in the library.
 | Previews and document rendering | 0 | ~0 |
 | CLI, process and host plumbing | 7 | ~1,400 |
 | Telemetry (scripts/lib/telemetry/, a copy of the repository's shared library plus routing) | 19 | ~2,300 |
-| Not yet classified | 85 | ~19,400 |
+| Not yet classified | 85 | ~19,500 |
 
 Buckets are assigned by module name in the generator; a module that matches none is listed as not yet
 classified.
