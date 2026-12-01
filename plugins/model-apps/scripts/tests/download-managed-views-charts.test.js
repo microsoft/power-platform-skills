@@ -334,7 +334,7 @@ test('viewDeclarationFromLive refuses a view whose query a declaration cannot sa
 // --- managed charts ----------------------------------------------------------------------------------------------------------------
 
 const { chartDeclarationFromLive } = require('../lib/declared-chart-io.js');
-const { readSavedQueryLayerRows } = require('../../engine/features/views/savedquery-published.js');
+const { readSavedQueryLayerRows } = require('../../engine/managed/savedquery-published.js');
 const CHART_KEY = 'contoso_item/By Kind';
 const chartWrites = (calls) => nonGet(calls).filter((c) => /savedqueryvisualization/i.test(c.path));
 const API = (org) => `${org.origin}/api/data/v9.2`;
@@ -433,7 +433,7 @@ test('a managed chart the restore cannot prove is left out of charts[] with a fi
 });
 
 // The solution of the app must hold a view or chart NOW for the restore to declare it: the store only shows the build added it once.
-// What counts is what a build counts (engine/features/solution/membership.js): a component row of its own, or the table held with ALL its
+// What counts is what a build counts (engine/managed/membership.js): a component row of its own, or the table held with ALL its
 // subcomponents (rootcomponentbehavior 0). A shell (2) carries none, and a membership that cannot be read is no proof either way.
 test('a managed view or chart is restored only while the solution of the app holds it, and the download never repairs membership', async (t) => {
   const failRead = (org) => org.intercept((c) => c.method === 'GET' && /solutioncomponents/.test(c.path), () => ({ status: 500, headers: {}, body: { error: { code: '0x80040E14', message: 'Generic SQL error' } } }));

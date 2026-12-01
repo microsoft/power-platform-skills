@@ -40,7 +40,7 @@
 // to a MetadataId before it can be looked up. `rootcomponentbehavior` is an Edm.Int32 choice, null on components
 // that are not roots: 0 Include Subcomponents, 1 Do not include subcomponents, 2 Include As Shell Only.
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/solutioncomponent
-const { odataLit } = require('../../contract/odata.js');
+const { odataLit } = require('../contract/odata.js');
 const { isRestrictedSolution } = require('./system-solutions.js');
 
 const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

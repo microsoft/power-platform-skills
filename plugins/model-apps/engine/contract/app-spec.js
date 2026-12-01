@@ -2212,7 +2212,7 @@ function sitemapEntityTables(spec) {
 
 // Closed values. "exact" with no Main form listed would mean "every form" (an app with no Main form offers them all), so
 // it needs at least one table with a non-empty list; the build refuses the same before any read
-// (APP_MAIN_FORMS_EXACT_INVALID, engine/features/app/app-components.js). pinDeclaredArtifacts only adds, so true is its one value.
+// (APP_MAIN_FORMS_EXACT_INVALID, engine/managed/app-components.js). pinDeclaredArtifacts only adds, so true is its one value.
 function validateAppMembershipUpdate(app, errors) {
   if (app.mainFormsOnUpdate !== undefined) {
     if (app.mainFormsOnUpdate !== 'addOnly' && app.mainFormsOnUpdate !== 'exact') {
@@ -2817,7 +2817,7 @@ function validateAppSpec(spec, opts = {}, facts = {}) {
   // What DOES protect the reported harm today is the destructive preflight: the failure mode in
   // #584 (an old compiler reducing a columns-only form to an empty field set) surfaces as a plan to
   // remove every non-primary field, which requires authorization before it can be written.
-  // createIdentity (lib/creates-identity.js readCreateIdentityMode): absent, or exactly "stable-v1" (stable create ids for the
+  // createIdentity (creates-identity.js readCreateIdentityMode): absent, or exactly "stable-v1" (stable create ids for the
   // declared views and charts). Any other value is refused here and never read as absent: a typo must not fall back to fresh ids
   // on the build that was meant to keep them.
   if (Object.prototype.hasOwnProperty.call(spec, 'createIdentity') && spec.createIdentity !== CREATE_IDENTITY_STABLE) {
@@ -3410,7 +3410,7 @@ function validateAppSpec(spec, opts = {}, facts = {}) {
       else if (!isDeclaredChart(ch)) warnings.push(`chart '${ch.name || ch.entity}': title is written only on a chart with reconcile: "declared"; this chart ignores it`);
     }
     // The checks below are the legacy chart's; a declared chart also owns its measure, which must be one the reconcile
-    // can compare (engine/features/charts/reconcile.js). Its other intent errors repeat the checks below, so only that one is added.
+    // can compare (engine/managed/chart-reconcile.js). Its other intent errors repeat the checks below, so only that one is added.
     if (isDeclaredChart(ch)) for (const m of compileChartIntent(ch).errors) if (/^measure /.test(m)) errors.push(`chart '${ch.name || ch.entity}': ${m}`);
     if (!ch || badEntityRef(ch.entity, `chart '${(ch && (ch.name || ch.entity)) || '(unnamed)'}'`)) continue;
     if (!ch.entity || !entityByLower.has(String(ch.entity).toLowerCase())) {
@@ -3486,7 +3486,7 @@ function validateAppSpec(spec, opts = {}, facts = {}) {
     }
   }
   // Two declared views (or two declared charts) on one table whose reconcile keys are equal would share one approval. The key is
-  // `<table>/<name>` (engine/features/views/reconcile.js, engine/features/charts/reconcile.js), and `--authorize adopt:view:<key>` / `overwrite:view:<key>`
+  // `<table>/<name>` (engine/managed/view-reconcile.js, engine/managed/chart-reconcile.js), and `--authorize adopt:view:<key>` / `overwrite:view:<key>`
   // (build-model-app.js authorizationKeys) names that key, not a row: one approval would adopt or replace the workspace copies of
   // both, discarding each one's unsent edits. A view's viewId pin picks the row it reconciles but is not part of the key, so it
   // cannot tell the two approvals apart. Refused here, before any build work: each declared artifact of a family needs its own name.

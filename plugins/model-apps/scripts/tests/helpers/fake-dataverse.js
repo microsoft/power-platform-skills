@@ -155,7 +155,7 @@ function createFakeDataverse({ entities = {}, solution = { uniqueName: 'ContosoS
       const body = { ...clone(row.data), '@odata.etag': etagOf(row) };
       if (m[3]) return reply(200, body, { etag: etagOf(row) });
       // A plain read that selects more than the id answers the PUBLISHED layer, as the platform does: the row as its
-      // table was last published, and 404 for a row no publish has named (engine/features/views/savedquery-published.js reads both layers).
+      // table was last published, and 404 for a row no publish has named (engine/managed/savedquery-published.js reads both layers).
       const selected = String(query.get('$select') || '').split(',').filter(Boolean);
       if (selected.some((f) => f !== KINDS[m[1]].id)) {
         if (!row.publishedData) return notFound();

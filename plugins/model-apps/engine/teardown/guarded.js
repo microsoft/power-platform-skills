@@ -6,7 +6,7 @@ const { FOREIGN_BAR_REASON } = require('../features/commands/bar-scope.js');
 const { FORM_GUID_RE } = require('../contract/app-spec.js');
 const { errMsg } = require('../support/err-msg.js');
 const { restoreStockMainForm } = require('./stock-main-form.js');
-const { collectionRows } = require('../features/app/app-components.js');
+const { collectionRows } = require('../managed/app-components.js');
 const { hasMoreOf } = require('../support/query-completeness.js');
 
 /** @param {{ isNotFound: (err: unknown) => boolean, isLastMainFormRefusal: (err: unknown) => boolean }} helpers */

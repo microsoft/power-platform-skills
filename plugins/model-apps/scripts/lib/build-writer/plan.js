@@ -43,8 +43,8 @@ const { selectSummaryTables } = require('../../../engine/contract/ai-candidates.
 const { specOptsIntoAi } = require('../../../engine/contract/ai-app-settings.js');
 const { uniqueKeys } = require('../../../engine/support/unique-keys.js');
 const { declaredTableFlags } = require('../../../engine/features/tables/schema-feature-contract.js');
-const { isDeclaredView } = require('../../../engine/features/views/reconcile.js');
-const { isDeclaredChart } = require('../../../engine/features/charts/reconcile.js');
+const { isDeclaredView } = require('../../../engine/managed/view-reconcile.js');
+const { isDeclaredChart } = require('../../../engine/managed/chart-reconcile.js');
 // The configuration kinds (environment variables, connection references, Custom APIs, duplicate rules) and the solution's version:
 // the helper plans, applies and reads them back; the runtime closes over what only the build has (its create port, BuildHalt and
 // retry policy, the --authorize keys) so this file calls three methods and keeps no configuration state of its own.
@@ -290,7 +290,7 @@ function keepLiveId(item, present) {
 // (its description is a direct column write); a command bar's edits are made only while it runs; a
 // view the build would create needs the live label resolution, and a form is created through its shell.
 // A DECLARED view or chart (`reconcile: "declared"`) is null too, reused or new: the build plans it with its
-// own reconciler (engine/features/views/reconcile.js, engine/features/charts/reconcile.js), which replaces the filter and sort, sets
+// own reconciler (engine/managed/view-reconcile.js, engine/managed/chart-reconcile.js), which replaces the filter and sort, sets
 // the column widths and the title, and may refuse it. viewReconcileEdits and chartDef state none of that, so
 // a declared filter edit would preview as noChange while the apply writes it.
 function previewTargetOf(item, spec) {

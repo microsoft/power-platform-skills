@@ -3509,7 +3509,7 @@ test('appComponentEntities is best-effort — every failure path yields [] so do
 // export (the Node wrapper, lib/app-components.js) still writes each note as a WARNING line on stderr when handed none.
 test('appComponentEntities: the engine reader needs a warn; the exported one writes its notes to stderr as before', async () => {
   const failing = { dataverse: { get: async () => { throw new Error('layer read refused'); } }, queryRecords: async () => [] };
-  const engine = require('../../engine/features/app/app-components.js');
+  const engine = require('../../engine/managed/app-components.js');
   await assert.rejects(engine.appComponentEntities(failing, COMPONENT_APP_ID), TypeError);
   const handed = [];
   assert.deepStrictEqual(await engine.appComponentEntities(failing, COMPONENT_APP_ID, (m) => handed.push(m)), []);

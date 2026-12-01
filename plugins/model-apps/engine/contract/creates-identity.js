@@ -30,8 +30,11 @@
 // SHA-1 here is a naming hash, not authentication. Dataverse accepts a client-supplied primary key on create:
 // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/create-table-row#setting-the-primary-key-value
 
-const { createHash } = require('node:crypto');
 const { dashboardNameKey } = require('./app-spec.js');
+const { sha1Bytes } = require('../support/sha1.js');
+const { encodeHex, decodeHex } = require('../support/hex.js');
+const { encodeUtf8 } = require('../support/utf8.js');
+const { isBytes, bytesView } = require('../support/bytes.js');
 
 const ALGORITHM_VERSION = 1;
 const ACTIVATION_VALUE = 'stable-v1';
@@ -84,18 +87,27 @@ function invalid(message, extra) {
 
 function guidBytes(guid) {
   if (typeof guid !== 'string' || !GUID_RE.test(guid)) throw invalid(`create identity: '${guid}' is not a GUID`);
-  return Buffer.from(guid.replace(/-/g, ''), 'hex');
+  return decodeHex(guid.replace(/-/g, ''));
 }
 
 function formatGuid(bytes) {
-  const h = Buffer.from(bytes).toString('hex');
+  const h = encodeHex(bytes);
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`;
 }
 
 // RFC 9562 §5.5: SHA-1 over namespace bytes then name bytes; the first 16 bytes, version nibble 5, variant bits 10.
+// A name that is bytes (a Uint8Array of any realm, a Buffer included) is hashed as those bytes; anything else as the UTF-8 of
+// String(name), a lone surrogate as U+FFFD — what Buffer.from(String(name), 'utf8') made before this module stopped using Node's
+// crypto. (A plain, non-Buffer Uint8Array was then String()-ed; no caller passes one.)
 function uuidV5(namespace, name) {
-  const hash = createHash('sha1').update(guidBytes(namespace)).update(Buffer.isBuffer(name) ? name : Buffer.from(String(name), 'utf8')).digest();
-  const bytes = hash.subarray(0, 16);
+  const ns = guidBytes(namespace);
+  const { view, length } = bytesView(isBytes(name) ? name : encodeUtf8(String(name)), 'the name');
+  const message = new Uint8Array(ns.length + length);
+  for (let i = 0; i < ns.length; i += 1) message[i] = ns[i];
+  for (let i = 0; i < length; i += 1) message[ns.length + i] = view[i];
+  const hash = sha1Bytes(message);
+  const bytes = new Uint8Array(16);
+  for (let i = 0; i < 16; i += 1) bytes[i] = hash[i];
   bytes[6] = (bytes[6] & 0x0f) | 0x50;
   bytes[8] = (bytes[8] & 0x3f) | 0x80;
   return formatGuid(bytes);
@@ -228,7 +240,7 @@ function rootInput(spec) {
 }
 
 function stableCreateIdV1(spec) {
-  return uuidV5(NAMESPACE, Buffer.from(JSON.stringify(rootInput(spec)), 'utf8'));
+  return uuidV5(NAMESPACE, encodeUtf8(JSON.stringify(rootInput(spec))));
 }
 
 // A child is derived under its ACTUAL parent id — an established, imported or legacy parent's real id included — never under a
@@ -239,7 +251,7 @@ function stableChildIdV1(actualParentId, childKind, childKeyParts) {
   if (!rule) throw new CreateIdentityError('create-identity-unsupported', `create identity: '${childKind}' is not a child kind with a stable identity`);
   checkParts(childKeyParts, rule, `the key of ${childKind}`);
   const input = ['child', ALGORITHM_VERSION, childKind, ...childKeyParts];
-  return uuidV5(actualParentId.toLowerCase(), Buffer.from(JSON.stringify(input), 'utf8'));
+  return uuidV5(actualParentId.toLowerCase(), encodeUtf8(JSON.stringify(input)));
 }
 
 // The optional root spec field that turns protection on for every supported factory: absent is legacy, and present must be EXACTLY

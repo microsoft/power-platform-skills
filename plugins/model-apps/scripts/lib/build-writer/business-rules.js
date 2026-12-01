@@ -5,7 +5,7 @@
 const { BUSINESS_RULE_VALUELESS_OPERATORS } = require('../../../engine/contract/app-spec.js');
 const { requireSuccessfulPush, errorCodeChain } = require('../entity-provision.js');
 const { mayHaveWritten } = require('../../../engine/support/push-facts.js');
-const { ensureSolutionComponent } = require('../../../engine/features/solution/membership.js');
+const { ensureSolutionComponent } = require('../../../engine/managed/membership.js');
 const { refusal } = require('../retry-policy.js');
 const { HTTP_SEND_HISTORY } = require('../sdk-http-client.js');
 // Declared forms (forms[].reconcile "declared", lib/form-layout-reconcile.js) are dispatched only while their enable flag is on

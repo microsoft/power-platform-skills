@@ -4,10 +4,10 @@
 // rebuild would not bring. Each read goes through the SDK it is handed; what cannot be read is reported, not left out quietly.
 const { withDescription } = require('../features/app/hydrate-spec.js');
 const { omission } = require('../contract/managed-restore-report.js');
-const { isRestrictedSolution } = require('../features/solution/system-solutions.js');
+const { isRestrictedSolution } = require('../managed/system-solutions.js');
 const { isPlatformIconRef, webResourceNameFromRef } = require('../contract/app-spec.js');
 const { odataGuid } = require('../contract/odata-guid.js');
-const { APP_COMPONENT_ENTITY_SOURCES, appComponentRows, currentAppLayer } = require('../features/app/app-components.js');
+const { APP_COMPONENT_ENTITY_SOURCES, appComponentRows, currentAppLayer } = require('../managed/app-components.js');
 const { SYSTEM_ADMIN_PROFILE_ID, SYSTEM_ADMIN_PROFILE_NAME } = require('../features/tables/schema-feature-contract.js');
 const { compareText } = require('../contract/compare-text.js');
 const { compareArtifacts, rowsByIds } = require('./download-basics.js');

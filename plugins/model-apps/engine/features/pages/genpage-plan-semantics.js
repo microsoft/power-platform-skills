@@ -36,7 +36,7 @@ const optionsOf = (options) => (options !== null && typeof options === 'object' 
 const ASSUMPTION_ID = /^A[1-9][0-9]*$/;
 const DECISION_ID = /^([RF])[1-9][0-9]*$/;
 const QUESTION_ID = /^[^\s/()]+$/;
-// The repository's logical-name shape (engine/features/app/app-components.js TABLE_NAME): lower case letters, digits, underscores, not a digit first.
+// The repository's logical-name shape (engine/managed/app-components.js TABLE_NAME): lower case letters, digits, underscores, not a digit first.
 const LOGICAL_NAME = /^[a-z_][a-z0-9_]*$/;
 // A navigation property keeps its schema casing (`parentcustomerid_account`, `cr123_ProjectId`).
 const NAVIGATION_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;

@@ -506,12 +506,12 @@ test('form layers: a dashboard PublishXml envelope that names a form of a table 
   assert.deepEqual(await f.layers(), edited);
 });
 
-// The production publication reader (engine/features/forms/systemform-published.js) compares RetrieveUnpublished with the plain
+// The production publication reader (engine/managed/systemform-published.js) compares RetrieveUnpublished with the plain
 // read by id. Fed this organisation it must see a Main form's content as the platform does: unpublished after its create (blank
 // captions), live after its table's publish, unpublished again after a saved edit — and still so after an app's publish made the
 // two tokens one. A double whose read by id answered the saved row would report `equal` at every step.
 test('form layers: the publication reader, fed this organisation, sees a Main form\'s content unpublished until its table\'s publish', async () => {
-  const { readSystemFormPublication } = require('../../engine/features/forms/systemform-published.js');
+  const { readSystemFormPublication } = require('../../engine/managed/systemform-published.js');
   const f = await formOrg();
   // The reader's client answers { status, body } for a path under the Web API root, as the SDK's dataverse client does.
   const client = { get: async (path) => { const res = await f.org.request({ url: `${f.org.API}${path}`, method: 'GET', headers: {} }); return { status: res.statusCode, body: res.body }; } };

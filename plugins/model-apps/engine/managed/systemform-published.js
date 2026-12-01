@@ -18,7 +18,7 @@
 // dashboard copies the saved layer, while an app's publish moves its token and copies non-label FormXML only.
 // The `never-published` classification below stays for a row that reaches the service another way.
 
-const { normalizeGuid, intentSha256 } = require('../../contract/declared-reconcile.js');
+const { normalizeGuid, intentSha256 } = require('../contract/declared-reconcile.js');
 const { comparableSavedFormXml } = require('./formxml-layers.js');
 
 const SELECT = '$select=formid,name,description,formxml';
@@ -108,7 +108,7 @@ async function readSystemFormSaved(client, rawId, { rootFields = false, tablet =
  * for other failures, which are not evidence that the layers are equal or that they differ.
  *
  * `saved` and `published` are the rows as read. What is compared is `savedCompared` — the saved row with the captions
- * of its formxml that the published read cannot carry set aside (engine/features/forms/formxml-layers.js, comparableSavedFormXml) — with
+ * of its formxml that the published read cannot carry set aside (engine/managed/formxml-layers.js, comparableSavedFormXml) — with
  * `published` as read. In an organization with a second language provisioned, the saved read carries that language's
  * captions on some labels and the published read carries none, so compared as text no publish could ever be confirmed.
  * NOT COMPARED: a caption in a language the published read does not return and that is not on every label of the saved
@@ -202,7 +202,7 @@ function adoptedFormCaptionDifferences(group, read) {
 }
 
 /**
- * The layer reader of a managed systemform group (engine/features/managed/layer-readers.js): both layers of the group's root row, as
+ * The layer reader of a managed systemform group (engine/managed/layer-readers.js): both layers of the group's root row, as
  * { savedSha256, publishedSha256 } hashed by systemFormLayerSha256. Throws `managed-publication-unverified` as
  * readSystemFormPublication does.
  *

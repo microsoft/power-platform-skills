@@ -11,7 +11,7 @@ const { createConfigOrg } = require('./helpers/fake-config-org.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
 const configuration = require('../lib/configuration-transport.js');
-const membership = require('../../engine/features/solution/membership.js');
+const membership = require('../../engine/managed/membership.js');
 const artifacts = require('../lib/configuration-artifacts.js');
 
 const SOLUTION = 'ContosoSetup';
