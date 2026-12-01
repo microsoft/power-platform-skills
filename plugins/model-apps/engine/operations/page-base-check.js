@@ -38,8 +38,16 @@ module.exports = {
     },
   },
   async run({ input, ports, failure, CODES }) {
-    // Only the read and path methods are handed on, each looked up at call time: nothing this operation runs can reach a write.
-    const files = Object.fromEntries(FILE_METHODS.map((m) => [m, (...args) => ports.files[m](...args)]));
+    // Only the read and path methods are handed on, each a direct call so the checker can see every port this operation reaches:
+    // nothing it runs can reach a write.
+    const files = {
+      resolve: (...args) => ports.files.resolve(...args),
+      join: (...args) => ports.files.join(...args),
+      dirname: (...args) => ports.files.dirname(...args),
+      basename: (...args) => ports.files.basename(...args),
+      lstat: (...args) => ports.files.lstat(...args),
+      readText: (...args) => ports.files.readText(...args),
+    };
     const answer = await checkPageBase({ files, pageRead: (pageId) => ports.environment.pageRead(pageId) }, { pageId: input.pageId, appId: input.appId, file: input.file });
     if (answer.unreadable !== undefined) {
       return failure(CODES.INVALID_INPUT, answer.unreadable, { details: { field: 'file' }, safe: { findings: [{ code: 'invalid', path: ['file'] }] } });
