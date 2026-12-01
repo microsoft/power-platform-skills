@@ -389,7 +389,7 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   // hookup factory for the hookup, behind that gate.
   // The command states the predicate; the engine host takes it in its input (EngineInput `managed`).
   const command = fs.readFileSync(path.join(SCRIPTS, 'build-model-app.js'), 'utf8');
-  assert.match(command, /managed: \(\) => opts\.apply && protectedConfigurationInPlay\(spec, \{ apply: true, env, workspaceDir, appDir: opts\.appDir \}\),/);
+  assert.match(command, /managed: \(\) => opts\.apply && protectedConfigurationInPlay\(spec, \{ apply: true, env, workspaceDir, appDir: opts\.appDir, ports: OPENER_PORTS \}\),/);
   assert.equal(command.match(/managed-create-transport\.js/g), null, 'the command no longer requires it itself');
   const featureState = part('run-feature-state.js');
   assert.match(featureState, /if \(opts\.managedCreateGate && workflowStore && !opts\.protectedConfiguration\) \{\n {4}opts\.managedCreateGate\.bind\(workflowStore\);\n {4}const \{ \.\.\.given \} = opts;\n {4}const hookupArgs = \[opts\.managedCreateGate, workflowStore, [^\n]*\];\n {4}const made = run\.invocation\.protectedHookups\.get\(opts\.managedCreateGate\);\n {4}const hookup = made && made\.store === workflowStore \? made : require\('\.\.\/managed-create-context\.js'\)\.protectedConfigurationFor\(\.\.\.hookupArgs, \(\) => \{ const \{ NOT_FOUND_CODE \} = require\('\.\.\/configuration-create-bindings\.js'\); const \{ createProtectedConfiguration \} = require\('\.\.\/configuration-protected\.js'\); return /);
