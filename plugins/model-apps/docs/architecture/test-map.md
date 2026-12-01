@@ -11,19 +11,19 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-468 stamped files; 488 older files carry no stamp yet.
+471 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 2 | 0 | 34 |
-| build | 79 | 14 | 7 | 8 | 15 | 123 |
+| build | 79 | 16 | 7 | 8 | 15 | 125 |
 | cli | 3 | 10 | 1 | 0 | 0 | 14 |
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
 | engine-core | 43 | 10 | 3 | 1 | 7 | 64 |
 | features | 26 | 2 | 0 | 6 | 2 | 36 |
 | gates | 15 | 0 | 1 | 1 | 9 | 26 |
 | genpage | 9 | 1 | 0 | 0 | 0 | 10 |
-| hosts | 50 | 2 | 5 | 3 | 12 | 72 |
+| hosts | 51 | 2 | 5 | 3 | 12 | 73 |
 | support | 19 | 4 | 2 | 0 | 3 | 28 |
 | teardown | 16 | 6 | 4 | 2 | 4 | 32 |
 
@@ -105,6 +105,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/stable-create-lane.test.js`
     - `scripts/tests/stable-create-runner.test.js`
   - golden
+    - `scripts/tests/configuration-create-recovery-goldens.test.js`
+    - `scripts/tests/configuration-create-state-goldens.test.js`
     - `scripts/tests/configuration-registry-goldens.test.js`
     - `scripts/tests/entity-provision-golden.test.js`
     - `scripts/tests/insert-outcome-golden.test.js`
@@ -453,6 +455,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/output-redaction-differential.test.js`
     - `scripts/tests/output-redaction-rule.test.js`
     - `scripts/tests/reach-store-probe.test.js`
+    - `scripts/tests/receipts-port-contract.test.js`
     - `scripts/tests/sdk-http-client-request-scope.test.js`
     - `scripts/tests/sdk-lifetime.test.js`
     - `scripts/tests/sdk-session-lifetime.test.js`
