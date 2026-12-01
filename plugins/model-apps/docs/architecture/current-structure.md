@@ -11,7 +11,7 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 |---|---|---:|---:|
 | Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 49 | ~15,600 |
 | Library | `scripts/lib/**` | 220 | ~70,600 |
-| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 430 | ~92,100 |
+| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 431 | ~92,600 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
 | Vendored bundles (not authored here) | `scripts/vendor/` | 4 | n/a |
 
@@ -44,7 +44,7 @@ classified.
 |---|---:|---:|---:|
 | `(root files: the facade)` | top | 13 | ~2,500 |
 | `engine/operations/` | 7 | 20 | ~2,100 |
-| `engine/build/` | 6 | 12 | ~1,700 |
+| `engine/build/` | 6 | 13 | ~2,200 |
 | `engine/read/` | 6 | 20 | ~4,900 |
 | `engine/teardown/` | 6 | 10 | ~1,800 |
 | `engine/verify/` | 6 | 1 | ~300 |
