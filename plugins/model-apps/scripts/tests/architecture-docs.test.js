@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { DOC, measureStructure, renderStructure } = require('./helpers/architecture-map');
-const { PLUGIN_ROOT } = require('./helpers/architecture');
+const { PLUGIN_ROOT, tokenize } = require('./helpers/architecture');
 const fold = require('./helpers/fold-switch');
 
 const REGENERATE = 'Run `node scripts/tests/helpers/architecture-map.js --write` from plugins/model-apps and commit the doc.';
@@ -47,4 +47,188 @@ test('every relative link in docs/architecture/ resolves', () => {
   };
   walk(dir);
   assert.deepEqual(broken, []);
+});
+
+// --- Every path into this plugin's scripts/ and engine/ that another file names resolves ---
+// When a module moves (a re-export under scripts/lib is folded into the engine), the requires that name it are repointed, but a
+// path that is JOINED rather than written out escapes a search for the old name: the evaluation harness loaded the plugin through
+// `function pluginLib(name) { return require(path.join(__dirname, ..., 'plugins', 'model-apps', 'scripts', 'lib', name)); }` and
+// `pluginLib('spec-lint.js')`, and broke only when the evaluations ran. So this reads, across the repository:
+//   * a path written out: `plugins/model-apps/scripts/lib/app-spec.js` (either slash), and, in this plugin's own documents,
+//     `${PLUGIN_ROOT}/scripts/build-model-app.js`;
+//   * a path joined in JavaScript: `path.join(__dirname | <a constant this scan resolved>, '<literal>', ...)` (or path.resolve),
+//     and, when its last argument is the parameter of the helper it sits in (`name`, `...parts`, `...rel.split('/')`), every call of
+//     that helper with literal arguments.
+// A joined path is checked as require would find it (with .js, .cjs, .mjs or .json added, or a folder). This plugin's own tests and
+// the repository's script tests are not read: they build temporary trees and name missing paths on purpose, and a require of theirs
+// that names a gone module fails when the suite loads it.
+const { execFileSync } = require('node:child_process');
+
+const REPO_ROOT = path.resolve(PLUGIN_ROOT, '..', '..');
+const UNREAD = [/^plugins\/model-apps\/(scripts|engine)\/tests\//, /^scripts\/tests\//, /(^|\/)node_modules\//];
+const TEXT = /\.(c|m)?js$|\.(json|md|ya?ml|txt|ps1|sh)$/i;
+const FILE = String.raw`((?:[\w.-]+[\\/]+)*[\w.-]*\w\.(?:c|m)?js|(?:[\w.-]+[\\/]+)*[\w.-]*\w\.(?:json|md|txt|ps1|sh))(?![\w*\\/-]|\.\w)`;
+const WRITTEN = new RegExp(String.raw`plugins[\\/]+model-apps[\\/]+(scripts|engine)[\\/]+` + FILE, 'g');
+const ROOTED = new RegExp(String.raw`\$\{?(?:CLAUDE_)?PLUGIN_ROOT\}?[\\/]+(scripts|engine)[\\/]+` + FILE, 'g');
+// A copy of the shared telemetry workflow (shared/skills/telemetry): its first command is Power Pages' own CLI, which this plugin
+// does not ship; the next line runs the synced CLI it does.
+const ROOTED_ELSEWHERE = { 'plugins/model-apps/skills/telemetry/telemetry-workflow.md': ['scripts/telemetry-config.js'] };
+
+// The arguments of the call whose '(' is at `open`, each a list of tokens, split at the commas of its own depth.
+function callArgs(t, open) {
+  const args = [];
+  let cur = [];
+  let depth = 0;
+  for (let k = open + 1; k < t.length; k++) {
+    const v = t[k];
+    if (v.type === 'punct' && '([{'.includes(v.value)) depth++;
+    if (v.type === 'punct' && ')]}'.includes(v.value)) { if (depth === 0) break; depth--; }
+    if (depth === 0 && v.type === 'punct' && v.value === ',') { args.push(cur); cur = []; continue; }
+    cur.push(v);
+  }
+  if (cur.length) args.push(cur);
+  return args;
+}
+
+// A helper's parameter as the last argument of a join: `name`, `...parts` or `...rel.split('/')`.
+function parameterTail(a) {
+  if (a.length === 1 && a[0].type === 'name') return { mode: 'one', param: a[0].value };
+  if (a.length === 2 && a[0].value === '...' && a[1].type === 'name') return { mode: 'rest', param: a[1].value };
+  if (a.length === 7 && a[0].value === '...' && a[1].type === 'name' && a[3].value === 'split' && a[5].type === 'string' && a[5].value === '/') {
+    return { mode: 'split', param: a[1].value };
+  }
+  return null;
+}
+
+// The helper a parameter belongs to, from the nearest place before the join it is declared:
+// `function NAME(param)`, `NAME = (param) =>` or `NAME = param =>` (a rest `...param` too).
+function helperOf(t, at, param) {
+  for (let k = at - 1; k >= Math.max(0, at - 40); k--) {
+    if (t[k].type !== 'name' || t[k].value !== param) continue;
+    let s = k - 1;
+    if (t[s] && t[s].value === '...') s--;
+    if (t[s] && t[s].value === '(') {
+      if (t[s - 2] && t[s - 2].value === 'function' && t[s - 1].type === 'name') return t[s - 1].value;
+      if (t[s - 1] && t[s - 1].value === '=' && t[s - 2] && t[s - 2].type === 'name') return t[s - 2].value;
+    }
+    if (t[s] && t[s].value === '=' && t[s - 1] && t[s - 1].type === 'name') return t[s - 1].value;
+  }
+  return null;
+}
+
+// Every path the JavaScript source at `abs` joins from its own folder or from a constant so joined, as { line, abs }.
+function joinedPaths(src, abs) {
+  const t = tokenize(src);
+  const consts = new Map([['__dirname', path.dirname(abs)]]);
+  const found = [];
+  const helpers = [];
+  for (let i = 0; i < t.length; i++) {
+    if (!(t[i].value === 'path' && t[i + 1] && t[i + 1].value === '.' && t[i + 2] && ['join', 'resolve'].includes(t[i + 2].value)
+      && t[i + 3] && t[i + 3].value === '(')) continue;
+    const a = callArgs(t, i + 3);
+    if (!a.length || a[0].length !== 1 || !consts.has(a[0][0].value)) continue;
+    const literals = [];
+    let tail = null;
+    let plain = true;
+    for (let x = 1; x < a.length && plain; x++) {
+      if (a[x].length === 1 && a[x][0].type === 'string') literals.push(a[x][0].value);
+      else if (x === a.length - 1) plain = Boolean(tail = parameterTail(a[x]));
+      else plain = false;
+    }
+    if (!plain) continue;
+    const joined = path.join(consts.get(a[0][0].value), ...literals);
+    if (!tail) {
+      found.push({ line: t[i].line, abs: joined });
+      if (t[i - 1] && t[i - 1].value === '=' && t[i - 2] && t[i - 2].type === 'name' && ['const', 'let', 'var'].includes(t[i - 3] && t[i - 3].value)) {
+        consts.set(t[i - 2].value, joined);
+      }
+      continue;
+    }
+    const name = helperOf(t, i, tail.param);
+    if (name) helpers.push({ name, base: joined, mode: tail.mode });
+  }
+  for (const h of helpers) {
+    for (let i = 1; i < t.length; i++) {
+      if (t[i].value !== h.name || !t[i + 1] || t[i + 1].value !== '(' || ['function', '.'].includes(t[i - 1].value)) continue;
+      const a = callArgs(t, i + 1);
+      if (!a.length || !a.every((x) => x.length === 1 && x[0].type === 'string')) continue;
+      const s = a.map((x) => x[0].value);
+      if (h.mode !== 'rest' && s.length !== 1) continue;
+      found.push({ line: t[i].line, abs: path.join(h.base, ...(h.mode === 'split' ? s[0].split('/') : s)) });
+    }
+  }
+  return found;
+}
+
+const requirable = (abs) => ['', '.js', '.cjs', '.mjs', '.json'].some((ext) => fs.existsSync(abs + ext));
+const underPlugin = (abs) => {
+  const rel = path.relative(PLUGIN_ROOT, abs).split(path.sep).join('/');
+  // A package folder (the vendor build's node_modules) is installed by npm when that build runs, never committed.
+  return /^(scripts|engine)(\/|$)/.test(rel) && !/(^|\/)node_modules(\/|$)/.test(rel) ? rel : null;
+};
+
+// Every path into scripts/ or engine/ that the file `rel` (repository-relative, '/') names and that does not exist.
+function danglingPluginPaths(rel, text) {
+  const out = [];
+  const lineOf = (index) => text.slice(0, index).split('\n').length;
+  for (const m of text.matchAll(WRITTEN)) {
+    const target = `${m[1]}/${m[2].replace(/[\\/]+/g, '/')}`;
+    if (!fs.existsSync(path.join(PLUGIN_ROOT, target))) out.push(`${rel}:${lineOf(m.index)} names plugins/model-apps/${target}`);
+  }
+  if (rel.startsWith('plugins/model-apps/')) {
+    for (const m of text.matchAll(ROOTED)) {
+      const target = `${m[1]}/${m[2].replace(/[\\/]+/g, '/')}`;
+      if ((ROOTED_ELSEWHERE[rel] || []).includes(target)) continue;
+      if (!fs.existsSync(path.join(PLUGIN_ROOT, target))) out.push(`${rel}:${lineOf(m.index)} names \${PLUGIN_ROOT}/${target}`);
+    }
+  }
+  if (/\.(c|m)?js$/.test(rel)) {
+    for (const { line, abs } of joinedPaths(text, path.join(REPO_ROOT, rel))) {
+      const target = underPlugin(abs);
+      if (target && !requirable(abs)) out.push(`${rel}:${line} joins plugins/model-apps/${target}`);
+    }
+  }
+  return out;
+}
+
+test('the scan for gone plugin paths finds a joined path, a helper\'s literal call, and a written-out path', () => {
+  const at = 'evals/model-apps/app-builder/lib/example.js';
+  const src = [
+    "function pluginLib(name) { return require(path.join(__dirname, '..', '..', '..', '..', 'plugins', 'model-apps', 'scripts', 'lib', name)); }",
+    "const PLUGIN = path.join(__dirname, '..', '..', '..', '..', 'plugins', 'model-apps');",
+    'const pluginFile = (...parts) => path.join(PLUGIN, ...parts);',
+    "function pluginEngine(rel) { return require(path.join(PLUGIN, 'engine', ...rel.split('/'))); }",
+    "const { lintAppSpec } = pluginLib('spec-lint.js');",
+    "const { validateAppSpec } = pluginLib('app-spec.js');",
+    "const gone = require(path.join(PLUGIN, 'scripts', 'lib', 'nearest-name.js'));",
+    "pluginFile('scripts', 'tests', 'helpers', 'no-such-helper.js');",
+    "pluginEngine('contract/spec-lint.js'); pluginEngine('contract/spec-lints.js');",
+    '// see plugins/model-apps/scripts/lib/form-order.js and plugins/model-apps/scripts/lib/app-spec.js',
+  ].join('\n');
+  assert.deepEqual(danglingPluginPaths(at, src), [
+    `${at}:10 names plugins/model-apps/scripts/lib/form-order.js`,
+    `${at}:7 joins plugins/model-apps/scripts/lib/nearest-name.js`,
+    `${at}:5 joins plugins/model-apps/scripts/lib/spec-lint.js`,
+    `${at}:8 joins plugins/model-apps/scripts/tests/helpers/no-such-helper.js`,
+    `${at}:9 joins plugins/model-apps/engine/contract/spec-lints.js`,
+  ]);
+  assert.deepEqual(danglingPluginPaths('plugins/model-apps/skills/s/SKILL.md', 'Run `node "${PLUGIN_ROOT}/scripts/no-such.js"`, then `node "${PLUGIN_ROOT}/scripts/build-model-app.js"`.'),
+    ['plugins/model-apps/skills/s/SKILL.md:1 names ${PLUGIN_ROOT}/scripts/no-such.js']);
+});
+
+test('no file in the repository names a path into this plugin\'s scripts/ or engine/ that does not exist', () => {
+  const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: REPO_ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\0').filter(Boolean);
+  const dangling = [];
+  for (const rel of tracked) {
+    if (!TEXT.test(rel) || UNREAD.some((re) => re.test(rel))) continue;
+    const abs = path.join(REPO_ROOT, rel);
+    if (!fs.existsSync(abs)) continue;
+    dangling.push(...danglingPluginPaths(rel, fs.readFileSync(abs, 'utf8')));
+  }
+  const stale = Object.entries(ROOTED_ELSEWHERE).filter(([rel, targets]) => targets.some((target) => {
+    const text = fs.existsSync(path.join(REPO_ROOT, rel)) ? fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8') : '';
+    return !text.includes(`/${target}`);
+  }));
+  assert.deepEqual(stale, [], 'an exception in ROOTED_ELSEWHERE no longer matches its file: remove it');
+  assert.deepEqual(dangling, [], 'repoint each to where the module lives now (or remove the mention)');
 });
