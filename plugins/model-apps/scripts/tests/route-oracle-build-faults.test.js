@@ -236,3 +236,34 @@ test('data/stage-cold: a committed column change set whose answer lost its Conte
   const committed = kit.linesOf(path.join(kit.ORACLE, 'data'), name).filter((l) => l.ev === 'send' && !/^GET /.test(l.op)).length;
   assert.equal(sends.filter((op) => !/^GET /.test(op)).length, committed, 'and no more writes than the run whose answer was read');
 });
+
+// The two interrupted-apply reruns count their ids on from CHAINED_IDS, as a new process mints new ids. Restarted at zero instead,
+// the rerun mints the very view id the interrupted apply left in its workspace — a collision no real process makes (a randomUUID
+// does not repeat). Since SDK commit 4e3a1001250e the SDK refuses that create before it sends it, whether or not the service carried
+// out the first: the build stops, says so, and sends no view create (the released bundle re-sent the id and recovered on the
+// answer). An accepted, safer refusal, pinned here because the recorded reruns no longer reach it. The runner is loaded through a
+// wrapper that takes the scenario's idsFrom away and states the facts of the refusal, so the recorder holds them too.
+for (const name of ['interrupted-rerun-unsent', 'interrupted-rerun-applied']) {
+  test(`build/${name} with the id counter restarted at zero: the minted view id the workspace already holds is refused, no view is created`, { skip }, (t) => {
+    const work = tempDir(t, 'id-collision');
+    const wrapper = path.join(work, 'same-ids.js');
+    const scenariosPath = path.join(__dirname, 'fixtures', 'route-oracle', 'build', 'scenarios.js');
+    const viewCreate = require(scenariosPath).scenarios['interrupted-rerun-unsent'].facts.find((f) => f.kind === 'sends').op;
+    fs.writeFileSync(wrapper, [
+      "'use strict';",
+      `const scenario = require(${JSON.stringify(scenariosPath)}).scenarios[${JSON.stringify(name)}];`,
+      'delete scenario.idsFrom;',
+      `scenario.facts = [{ kind: 'end', status: 1 }, { kind: 'sends', op: ${JSON.stringify(viewCreate)}, count: 0 }];`,
+      `process.argv[1] = ${JSON.stringify(path.join(__dirname, 'record-route-oracle.js'))};`,
+      "require('node:module').runMain();",
+    ].join('\n'));
+    const sha = kit.linesOf(path.join(kit.ORACLE, 'build'), name)[0].source.sha;
+    const out = path.join(work, 'out');
+    const run = runner(['--operation', 'build', '--only', name, '--source-sha', sha, '--out-dir', out], { work, runnerPath: wrapper });
+    assert.equal(run.status, 0, run.out);
+    const lines = kit.linesOf(path.join(out, 'build'), name);
+    assert.equal(lines.find((l) => l.ev === 'end').status, 1);
+    assert.deepEqual(lines.filter((l) => l.ev === 'send' && l.op === viewCreate).map((l) => l.op), [], 'no view create is sent');
+    assert.match(lines.filter((l) => l.ev === 'stderr').map((l) => l.text).join(''), /views failed: The new view's minted id '[0-9a-f-]{36}' is already held in this workspace: the connection host's randomUUID repeated an id\. Nothing was written; give each new artifact its own id\.\n$/);
+  });
+}
