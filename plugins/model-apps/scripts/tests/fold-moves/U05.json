@@ -77,6 +77,10 @@
     "scripts/lib/creates-passthrough.js": [
       "engine/managed/creates-passthrough.js",
       "scripts/lib/creates-passthrough.js"
+    ],
+    "scripts/lib/push-outcome.js": [
+      "scripts/lib/managed/push-outcome.js",
+      "scripts/lib/push-outcome.js"
     ]
   }
 }
