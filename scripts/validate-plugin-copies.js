@@ -37,6 +37,7 @@ const COPY_SETS = [
       ['scripts/lib/cli-failure.js', 'scripts/lib/cli-failure.js'],
       ['engine/contract/cli-failure.js', 'engine/contract/cli-failure.js'],
       ['engine/support/token-scrub.js', 'engine/support/token-scrub.js'],
+      ['engine/support/required-ports.js', 'engine/support/required-ports.js'],
       ['engine/transport/stored-text-scrub.js', 'engine/transport/stored-text-scrub.js'],
       ['scripts/lib/contract-host.js', 'scripts/lib/contract-host.js'],
       ['engine/transport/http-client.js', 'engine/transport/http-client.js'],

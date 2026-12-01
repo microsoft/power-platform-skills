@@ -8,6 +8,10 @@
 //   env                   the environment variables to read an override from, when the caller gives none (`opts.env`)
 //   readFlags(flagsPath)  the committed flags as an object — {} when the file is missing, unreadable or not JSON (fail-closed);
 //                         `flagsPath` is the caller's `opts.flagsPath`, undefined for the committed file
+// Both are checked when a decision is asked for, before anything is read: a host that forgot one must be told so, not answered OFF.
+const { requirePorts } = require('../../../engine/support/required-ports.js');
+
+const PORTS = Object.freeze({ env: [], readFlags: null });
 
 // Catalog of every flag the skill knows about, with lifecycle status so makers
 // and devs can see what is experimental / in-progress vs GA. `status` is one of
@@ -87,6 +91,7 @@ function parseFlagsText(text) {
  * @returns {boolean}
  */
 function isEnabled(flag, opts = {}, ports) {
+  requirePorts('isEnabled', ports, PORTS);
   if (!Object.prototype.hasOwnProperty.call(FLAGS, flag)) return false;
 
   const env = opts.env || ports.env;
@@ -102,6 +107,7 @@ function isEnabled(flag, opts = {}, ports) {
 // (env override / committed file / default). Powers the `--list` command and any
 // observability that wants to record the gate decision in a workflow log.
 function describe(opts = {}, ports) {
+  requirePorts('describe', ports, PORTS);
   const env = opts.env || ports.env;
   const flags = opts.flags || ports.readFlags(opts.flagsPath);
   return KNOWN_FLAGS.map((flag) => {

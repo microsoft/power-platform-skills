@@ -24,6 +24,11 @@
 // makes the SDK, loaded only inside the guarded block) and `createAzHttpClient` (the az-token client for an origin). scripts/lib/throwaway-sdk.js
 // binds them to lib/temp-workspace.js, fs.rmSync, lib/maker-sdk.js and lib/sdk-http-client.js, so its callers keep the two-argument call they had.
 const { disposeSdk } = require('../../../engine/transport/sdk-lifetime.js');
+const { requirePorts } = require('../../../engine/support/required-ports.js');
+
+// Every port, checked before the folder is made: one found missing later would strand the folder (no `remove`) or be met after it was
+// made (no `loadMakerSdk` / `createAzHttpClient`). The test seams in `options.deps` do not excuse a port: the set is the host's, whole.
+const PORTS = Object.freeze({ scratch: ['make', 'remove'], loadMakerSdk: null, createAzHttpClient: null });
 
 /**
  * Runs `run(make)` with a way to make SDK instances over one throwaway workspace folder, removed whichever way the run ends.
@@ -38,8 +43,11 @@ const { disposeSdk } = require('../../../engine/transport/sdk-lifetime.js');
  * @param {{ make: (prefix: string) => string, remove: (dir: string) => void }} ports.scratch
  * @param {() => { createMakerSdk: Function, createNodeWorkspaceStorage: Function }} ports.loadMakerSdk
  * @param {(env: string, clientDeps?: object) => object} ports.createAzHttpClient
+ * @throws {TypeError} code 'PORT_MISSING' (engine/support/required-ports.js) when a port is missing, before the folder is made
  */
-async function withThrowawaySdk({ env, prefix, httpClient, clientDeps, deps = {} }, run, { scratch, loadMakerSdk, createAzHttpClient }) {
+async function withThrowawaySdk({ env, prefix, httpClient, clientDeps, deps = {} }, run, ports) {
+  requirePorts('withThrowawaySdk', ports, PORTS);
+  const { scratch, loadMakerSdk, createAzHttpClient } = ports;
   const workspaceDir = scratch.make(prefix);
   // Every instance `make` returned, ended before the folder goes (engine/transport/sdk-lifetime.js).
   const made = [];

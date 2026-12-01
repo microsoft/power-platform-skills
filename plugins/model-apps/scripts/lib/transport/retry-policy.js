@@ -52,6 +52,7 @@ const { SQL_DEADLOCK_VICTIM, HTTP_RETRY_AFTER, isPublishRequest } = require('../
 const { RETRY } = require('../../../engine/support/retry.js');
 // An error that says a run again cannot change it (`refusal` makes one; `neverRetry` marks one that exists): engine/support/refusal.js, re-exported below.
 const { refusal, neverRetry } = require('../../../engine/support/refusal.js');
+const { requirePorts } = require('../../../engine/support/required-ports.js');
 
 // The statuses a run again can ride out. 429 is the service's throttle; 502, 503 and 504 are the answers of a gateway or a service that is down or overloaded, never a verdict on the request.
 const TRANSIENT_STATUSES = Object.freeze(new Set([429, 502, 503, 504]));
@@ -550,6 +551,8 @@ const reconciledPublish = (error) => error.code === 'WEB_RESOURCE_UNVERIFIED' &&
 // keeps the ordinary wait), the code of its answer is a lock's (CUSTOMIZATION_LOCK_CODES; a service-protection 429 is waited out by the HTTP client, and words alone are
 // not a code), and the request was a publish (read with `url`, the engine's url port: { parse(text) }). Only the wait before the build's next run reads it; whether the failure is run again at all is judgeFailure's, as for any other.
 function publishLockRefusalOf(failure, url) {
+  // Refused before the failure is read: without the url port no publish can be recognised, and answering null would drop the lock's wait.
+  requirePorts('publishLockRefusalOf', { url }, { url: ['parse'] });
   if (!isObject(failure)) return null;
   let reconciled = false;
   for (const e of causeChain(failure)) {

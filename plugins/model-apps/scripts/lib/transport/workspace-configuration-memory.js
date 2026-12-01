@@ -16,11 +16,15 @@ const {
   METADATA_FOLDER,
   LEGACY_COPY_CODE,
 } = require('../../../engine/transport/sensitive-configuration.js');
+const { requirePorts } = require('../../../engine/support/required-ports.js');
+
+const FILES_PORT = Object.freeze({ files: ['readdirEntries'] });
 
 // The sensitive folders of a file-system storage that hold `.json` files (the SDK's artifact and metadata files), as paths
 // relative to its root, e.g. ['environment-variables', '.metadata/environment-variables']. Only names are read, never content.
-// A storage with no `pathFor` (not file-backed) or a folder that cannot be listed answers nothing.
+// A storage with no `pathFor` (not file-backed) or a folder that cannot be listed answers nothing; a missing `files` port is refused first.
 function legacyCopyFolders(storage, files) {
+  requirePorts('legacyCopyFolders', { files }, FILES_PORT);
   if (!storage || typeof storage.pathFor !== 'function') return [];
   const found = [];
   for (const folder of SENSITIVE_FOLDERS) {
@@ -39,6 +43,7 @@ function legacyCopyFolders(storage, files) {
 // are read. A folder that is absent answers nothing; one that exists but cannot be listed throws (a pair this cannot see is never
 // read as absent). A storage with no `pathFor` (not file-backed) holds nothing on disk and answers nothing.
 function legacyConfigurationArtifacts(storage, files) {
+  requirePorts('legacyConfigurationArtifacts', { files }, FILES_PORT);
   if (!storage || typeof storage.pathFor !== 'function') return [];
   const found = new Map();
   for (const folder of SENSITIVE_FOLDERS) {

@@ -28,6 +28,7 @@ on:
             - "plugins/model-apps/scripts/lib/cli-failure.js"
             - "plugins/model-apps/engine/contract/cli-failure.js"
             - "plugins/model-apps/engine/support/token-scrub.js"
+            - "plugins/model-apps/engine/support/required-ports.js"
             - "plugins/model-apps/engine/transport/stored-text-scrub.js"
             - "plugins/model-apps/scripts/lib/contract-host.js"
             - "plugins/model-apps/engine/transport/http-client.js"

@@ -29,9 +29,12 @@ function envTruthy(v) {
 // nobody sees, which looks like a hang rather than a configuration error.
 const NONINTERACTIVE_ENV = 'POWER_PLATFORM_SKILLS_NONINTERACTIVE';
 
+const { requirePorts } = require('../../../engine/support/required-ports.js');
+
 // Resolve the mode from an explicit flag first, then the env var, then default to attended.
-// `env` is the environment to read (an object of names to values); none is read as an empty one,
-// since this module may not reach for a process's own (the binding passes it).
+// `env` is the environment to read (an object of names to values), which this module may not reach for itself: the binding passes
+// the process's own. One that is missing is refused (engine/support/required-ports.js) rather than read as empty, which would answer
+// ATTENDED for a run that set the opt-in, and hang it on a prompt nobody sees.
 //
 // Defaulting to ATTENDED is deliberate: assuming a human is present makes an unattended run
 // stall visibly, whereas assuming one is absent makes an attended run silently skip the
@@ -41,8 +44,9 @@ const NONINTERACTIVE_ENV = 'POWER_PLATFORM_SKILLS_NONINTERACTIVE';
 // an explicit `--allow-destructive`, because "nobody is watching" is the opposite of
 // "everyone consented".
 function resolveInteractionMode(opts = {}) {
+  requirePorts('resolveInteractionMode', opts, { env: [] });
   const argv = Array.isArray(opts.argv) ? opts.argv : [];
-  const env = opts.env || {};
+  const env = opts.env;
 
   if (argv.includes('--non-interactive')) {
     return { interactive: false, reason: '--non-interactive flag' };

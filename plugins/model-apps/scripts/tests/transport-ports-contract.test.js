@@ -107,9 +107,11 @@ test('throwaway-sdk: the pure lifecycle makes its folder through scratch and rem
 test('sdk-first: the pure rule reads the org host through the url port and makes its folder through scratch', async () => {
   const { createSdkFirst } = require('../lib/transport/sdk-first.js');
   const scratch = createMemoryScratch();
+  // The whole port set is handed (a missing port is refused when the API is made); the token reads are not this read's to make.
+  const unused = (name) => () => { throw new Error(`${name} is not called by a read handed its SDK and client`); };
   const api = createSdkFirst({
     url: nodePorts().url,
-    auth: {},
+    auth: { getAuthTokenAsync: unused('auth.getAuthTokenAsync'), getPowerAppsTokenAsync: unused('auth.getPowerAppsTokenAsync'), powerAppsTokenFailureMessage: unused('auth.powerAppsTokenFailureMessage') },
     createAzHttpClient: () => ({}),
     scratch: scratch.port,
     loadMakerSdk: () => { throw new Error('not loaded by a read that succeeds'); },

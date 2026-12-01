@@ -32,6 +32,7 @@
 // token, makeRequest and Node's URL parser, so its callers keep the one-argument factory they had.
 // The one scrubber (engine/transport/http-client.js): the Dataverse client takes the token out of what a service answers by the same rule.
 const { scrub, scrubAnswer } = require('../../../engine/transport/http-client.js');
+const { requirePorts } = require('../../../engine/support/required-ports.js');
 
 // The two Business Application Platform hosts the SDK chooses between (Public, Test).
 const BAP_HOSTS = Object.freeze(['api.bap.microsoft.com', 'test.api.bap.microsoft.com']);
@@ -111,9 +112,14 @@ function parseBody(raw) {
  * @param {(options: object) => Promise<object>} deps.request - the transport (`makeRequest`'s contract: `{ statusCode, body, headers }` or `{ error }`)
  * @param {number} [deps.timeoutMs]
  * @param {{ url: { parse: (text: string) => (object|null) } }} ports - the engine's url port
+ * @throws {TypeError} code 'PORT_MISSING' (engine/support/required-ports.js) when a dep or the url port is missing, before any request
  * @returns {{get, post, patch, delete, put, postRaw, patchRaw}}
  */
-function createPowerAppsServiceClient(deps, { url: urlPort }) {
+function createPowerAppsServiceClient(deps, ports) {
+  // Every port is checked when the client is made, not when a request is: a client missing its transport would otherwise read the token
+  // first and then report the TypeError as a failed request.
+  requirePorts('createPowerAppsServiceClient', { deps, url: ports && ports.url }, { deps: ['getToken', 'tokenFailureMessage', 'request'], url: ['parse'] });
+  const urlPort = ports.url;
   const { getToken, tokenFailureMessage, request } = deps;
   const timeout = deps.timeoutMs || REQUEST_TIMEOUT_MS;
 

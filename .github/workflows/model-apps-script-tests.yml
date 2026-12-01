@@ -46,6 +46,7 @@ on:
             - "plugins/pcf/scripts/lib/telemetry/ikey.json"
             - "plugins/pcf/scripts/lib/dataverse-auth.js"
             - "plugins/pcf/engine/support/token-scrub.js"
+            - "plugins/pcf/engine/support/required-ports.js"
             - "plugins/pcf/engine/transport/stored-text-scrub.js"
             - "plugins/pcf/scripts/lib/contract-host.js"
             - "plugins/pcf/engine/transport/http-client.js"

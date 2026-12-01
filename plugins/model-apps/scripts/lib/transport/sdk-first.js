@@ -22,6 +22,18 @@
 // lib/maker-sdk.js), so its callers keep the functions they had.
 const { disposeSdk } = require('../../../engine/transport/sdk-lifetime.js');
 const { TOKEN_UNAVAILABLE, PowerAppsClientError } = require('./power-apps-service-client.js');
+const { requirePorts } = require('../../../engine/support/required-ports.js');
+
+// The whole port set, checked when the API is made: a port found missing inside a read would be met after the preflight's two Azure CLI
+// processes or after the throwaway folder was made — and inside the guarded block it would be handed to `plan.refusal` as if the SDK had
+// failed, or (`scratch.remove`) swallowed with the folder left behind.
+const PORTS = Object.freeze({
+  url: ['parse'],
+  auth: ['getAuthTokenAsync', 'getPowerAppsTokenAsync', 'powerAppsTokenFailureMessage'],
+  createAzHttpClient: null,
+  scratch: ['make', 'remove'],
+  loadMakerSdk: null,
+});
 
 // The codes with which the SDK's connection and connector reads (api/ConnectivityApi.ts, api/connectivityRouter.ts, api/connectivityShared.ts and
 // api/connectorProjection.ts of the vendored SDK) say "this route does not serve this cloud, token or connector". Each is an answer about the ROUTE, and
@@ -244,8 +256,10 @@ function attachCleanupWarnings(failure, warnings, deps, ports) {
 /**
  * The API over `ports` (see the header). Each function is the one above with its ports bound, so `connectivity.refusal` IS
  * `connectivityRefusal` and `connectivity.preflight` IS `connectivityPreflight`, as they were.
+ * @throws {TypeError} code 'PORT_MISSING' (engine/support/required-ports.js) when a port is missing: nothing is read or made first
  */
 function createSdkFirst(ports) {
+  requirePorts('createSdkFirst', ports, PORTS);
   const connectivityRefusalOf = (error) => connectivityRefusal(error, ports);
   const connectivityPreflightOf = (env, deps) => connectivityPreflight(env, deps, ports);
   /** What a read of connections or connector metadata passes to sdkFirst: the opt-in factory option, the refusals and the route and token checks. */
