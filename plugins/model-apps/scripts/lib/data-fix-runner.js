@@ -1,5 +1,5 @@
 'use strict';
-// The Node binding of the bulk data repair (`scripts/data-fix.js plan|apply|resume|revert`): its logic is ./data-fix-core.js, which
+// The Node binding of the bulk data repair (`scripts/data-fix.js plan|apply|resume|revert`): its logic is engine/data/fix-runner.js, which
 // takes the operation folder's files, its clock and its private files and leases as ports; this file hands it the Node ones (the
 // `files` and `clock` keys' modules, and the `operations` key's, which scripts/host/node/ports.js does not compose), so every caller
 // keeps the API it had. What a data fix writes, records and refuses, and why, is said there.

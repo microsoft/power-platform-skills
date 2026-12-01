@@ -36,7 +36,7 @@ const SKILL_SDK_SURFACE = [
   'addEntityPrivilegesToRole',
   'addSolutionComponent',
   // `scripts/data-fix.js` plans a row repair by reads only and applies it through the SDK's conditional row writer
-  // (lib/data-fix-runner.js).
+  // (engine/data/fix-runner.js).
   'applyDataFix',
   'associateRecords',
   'configureRowSummary',

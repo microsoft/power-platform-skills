@@ -10,7 +10,7 @@ decides a retry; or local state. In `plugins/model-apps/scripts/`, that includes
 `*-settlement.js`, `managed-*.js`, `creates-*.js`, `configuration-*.js`, `sdk-build.js`,
 `entity-provision.js`, `sdk-teardown.js`, `sdk-http-client.js`, `retry-policy.js`, `throttle-budget.js`,
 `batch-request.js`, `publication-barrier.js`, `apply-snapshot*.js`, `*-lease.js`, `deployed-baseline.js`,
-`build-journal.js`, `data-fix-runner.js`, `genpage-sdk.js`, and the entry scripts that call them.
+`build-journal.js`, `data-fix-runner.js` (its rules in `engine/data/fix-runner.js`), `genpage-sdk.js`, and the entry scripts that call them.
 
 ## Read first
 

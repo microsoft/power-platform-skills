@@ -256,3 +256,40 @@ test('the golden compares the same under a CRLF checkout', () => {
   assert.equal(normalizeEol(crlf), lf);
   assert.equal(normalizeEol(lf), lf);
 });
+
+// The engine module over plain-ECMAScript ports and a stand-in SDK (engine/tests/helpers/data-fix-port-vectors.js): what it decides,
+// records, leases and writes, pinned, and the same INSIDE a hosted realm (the hosting worker's globals only), where nothing the module
+// reaches for can come from Node.
+const PORT_NAME = 'data-fix-port-vectors.json';
+const portText = (v) => `${[...v.steps.map((s) => JSON.stringify(s)), JSON.stringify({ log: v.log }), ...v.files.map((x) => JSON.stringify(x))].join('\n')}\n`;
+
+test('the data fix over plain ports matches its golden (Node, the engine module)', async () => {
+  const { dataFixPortVectors } = require('../../engine/tests/helpers/data-fix-port-vectors.js');
+  assertGolden(PORT_NAME, portText(await dataFixPortVectors(require('../../engine/data/fix-runner.js'))));
+});
+
+test('the data fix over plain ports matches its golden (bare V8)', async () => {
+  const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
+  const { createRealmCopy } = require('../../engine/tests/helpers/realm-copy.js');
+  const hosted = createHostedRealm({ entries: { subject: 'data/fix-runner.js' }, helpers: { vectors: 'data-fix-port-vectors.js' } });
+  const copy = createRealmCopy({ realm: hosted.realm });
+  const vectors = await copy.toHost(hosted.helpers.vectors.dataFixPortVectors)(copy.toHost(hosted.engine.subject));
+  assertGolden(PORT_NAME, portText(vectors));
+  assert.deepEqual(hosted.trespass(), [], 'the module reached for nothing the hosting worker lacks');
+});
+
+test('a host that hands the data fix too few ports is refused by name, before anything is read or made', () => {
+  const { createDataFixRunner } = require('../../engine/data/fix-runner.js');
+  const calls = [];
+  const spy = (name) => () => { calls.push(name); };
+  const group = (name, members) => Object.fromEntries(members.map((m) => [m, spy(`${name}.${m}`)]));
+  const files = group('files', ['join', 'resolve', 'basename', 'dirname', 'readText', 'readdir', 'mkdirp']);
+  const clock = group('clock', ['now']);
+  const operations = group('operations', ['exists', 'mkdirNew', 'createPrivate', 'acquireLease', 'releaseLease', 'withAppBuildLease', 'applyWorkspaceOf', 'platform']);
+  for (const ports of [undefined, {}, { files, clock }, { files, operations }, { clock, operations }, { files: { ...files, mkdirp: undefined }, clock, operations }, { files, clock: {}, operations }, { files, clock, operations: { ...operations, platform: undefined } }]) {
+    assert.throws(() => createDataFixRunner(ports), (err) => err.code === 'PORT_MISSING' && /createDataFixRunner/.test(err.message));
+  }
+  const made = createDataFixRunner({ files, clock, operations });
+  assert.deepEqual(Object.keys(made).sort(), ['applyApprovedPlan', 'approvePlan', 'planDataFix', 'resumeRemaining', 'revertApplied']);
+  assert.deepEqual(calls, [], 'checking and making read, write and lease nothing');
+});
