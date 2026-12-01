@@ -5,9 +5,9 @@
 // collected rather than printed. One call is one host: its stores and its leases are made once, so a capability one part takes is
 // recognised by every other part handed the same ports, as one Node process's are.
 //
-//   createMemoryWriterPorts({ root? }) -> { ports, state, lines(), time }
+//   createMemoryWriterPorts({ root?, seed? }) -> { ports, state, lines(), time }
 //     `state` is the memory-state-ports fixture (its files, locks and interruptNextWrite); lines() what the diagnostics port was given;
-//     `time` the clock's hand: advance(ms), pendingTimers().
+//     `time` the clock's hand: advance(ms), pendingTimers() — it drives `clock` and `lag` alike; `seed` seeds `lag.random`.
 
 const { createMemoryStatePorts } = require('./memory-state-ports.js');
 const { createMemoryLeases } = require('../../../engine/tests/helpers/memory-leases.js');
@@ -23,7 +23,7 @@ const { createHostedClock } = require('../../../engine/tests/helpers/hosted-port
 // The clock is driven by hand (engine/tests/helpers/hosted-ports.js createHostedClock), from the instant the state modules read, and its
 // sleep takes what the Node clock takes (scripts/host/node/clock.js): a finite ms, 0 or more, and a cancel port, or it rejects with a
 // TypeError; an already cancelled sleep answers cancelled at once, a cancellation ends a pending one and clears its timer.
-function memoryClock(start) {
+function memoryClock(start, seed) {
   const time = createHostedClock({ start });
   function sleep(ms, options) {
     if (!(typeof ms === 'number' && Number.isFinite(ms) && ms >= 0)) return Promise.reject(new TypeError('clock.sleep: ms is a finite number, 0 or more'));
@@ -33,16 +33,36 @@ function memoryClock(start) {
     }
     return time.port.sleep(ms, { cancel });
   }
-  return { clock: Object.freeze({ now: time.port.now, sleep }), time: Object.freeze({ advance: time.advance, pendingTimers: time.pendingTimers }) };
+  return { clock: Object.freeze({ now: time.port.now, sleep }), lag: memoryLag(time, seed), time: Object.freeze({ advance: time.advance, pendingTimers: time.pendingTimers }) };
 }
 
-function createMemoryWriterPorts({ root = '/memory' } = {}) {
+// The `lag` port over the same hand-driven clock: its now() is the clock's, and its sleep is a timer on that clock with no cancel,
+// answering undefined when `time.advance` reaches it (the Node binding's plain setTimeout). Its jitter is a seeded generator of its own
+// (mulberry32), apart from `entropy`, so a draw of jitter never shifts an id or a byte the entropy port answers, and it never reads
+// Math.random.
+function memoryLag(time, seed = 0x5eed) {
+  let state = seed >>> 0;
+  const random = () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const sleep = (ms) => {
+    if (!(typeof ms === 'number' && Number.isFinite(ms) && ms >= 0)) return Promise.reject(new TypeError('lag.sleep: ms is a finite number, 0 or more'));
+    return time.port.sleep(ms).then(() => undefined);
+  };
+  return Object.freeze({ now: time.port.now, sleep, random });
+}
+
+function createMemoryWriterPorts({ root = '/memory', seed } = {}) {
   const state = createMemoryStatePorts(root);
   const hash = Object.freeze({ sha256Hex });
   const statePorts = { ...state.ports, hash };
   const report = memoryReport();
   const { files } = state.ports;
-  const { clock, time } = memoryClock(state.ports.clock.now());
+  const { clock, lag, time } = memoryClock(state.ports.clock.now(), seed);
   const ports = Object.freeze({
     clock,
     entropy: state.ports.entropy,
@@ -50,6 +70,7 @@ function createMemoryWriterPorts({ root = '/memory' } = {}) {
     hash,
     files: Object.freeze({ join: files.join, resolve: files.resolve, readBytes: files.readBytes, appSource: files.appSource }),
     diagnostics: Object.freeze({ line: report.report }),
+    lag,
     leases: createMemoryLeases({ cwd: root }),
     stores: Object.freeze({
       pageOwnership: createPageOwnershipRecords(statePorts),

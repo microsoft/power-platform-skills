@@ -8,6 +8,9 @@
 //   hash         { sha256Hex(data) }
 //   files        { join, resolve, readBytes, appSource }         the subset of the state modules' `files` port the writer may call
 //   diagnostics  { line(text) }                                  one line the maker should see (keep-primary's report)
+//   lag          { now(), sleep(ms), random() }                  the table provisioning's waits for a table just made (engine/features/tables/
+//                entity-provision.js provisionDataModel): a plain wait with no cancel, its own clock reading and its own jitter draws — not
+//                clock and ntropy, whose sleep is cancellable and whose draws are another stream (scripts/lib/sdk-build.js says why)
 //   leases       { workspaceOf, withBuild, acquirePages, isBuildActive }   the build's locks
 //   stores       { pageOwnership, pagePublish, webResources, dashboardCreations, defaultViewHolds }   the workspace records the writer
 //                keeps, each the shape its engine/state (or engine/features/views) factory makes
@@ -32,6 +35,7 @@ const WRITER_PORTS = Object.freeze({
   hash: Object.freeze(['sha256Hex']),
   files: Object.freeze(['join', 'resolve', 'readBytes', 'appSource']),
   diagnostics: Object.freeze(['line']),
+  lag: Object.freeze(['now', 'sleep', 'random']),
   leases: LEASE_METHODS,
   // Each store with the methods the writer calls on it (not every method its factory makes): a host's store may make more.
   'stores.pageOwnership': Object.freeze(['readPageOwnership', 'recordPageCreation', 'recordPagePending', 'recordPageVerdict', 'readPendingCreations', 'completePendingCreations', 'creationIds']),
