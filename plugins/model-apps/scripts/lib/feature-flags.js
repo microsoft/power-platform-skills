@@ -26,8 +26,8 @@
 //   2. committed feature-flags.json at the plugin root
 //   3. default: false  (fail-closed — unknown/unset flags are OFF)
 //
-// CLI probe (so an LLM-driven skill step can gate on the exit code):
-//   node scripts/lib/feature-flags.js <flag>
+// CLI probe (so an LLM-driven skill step can gate on the exit code): scripts/feature-flags.js
+//   node scripts/feature-flags.js <flag>
 //     prints "enabled"  + exit 0  when the flag is ON
 //     prints "disabled" + exit 1  when the flag is OFF
 
@@ -83,31 +83,17 @@ function describe(opts) {
   return rules.describe(opts, nodePorts());
 }
 
-module.exports = {
-  isEnabled,
-  isDataverseOperationsEnabled,
-  dataverseOperationsDisabledMessage,
-  exitIfDataverseOperationsDisabled,
-  describe,
-  validateFlags,
-  envVarName,
-  parseBool,
-  FLAGS,
-  KNOWN_FLAGS,
-  FLAGS_PATH,
-};
-
-// CLI:
-//   node feature-flags.js <flag>   → exit 0 (enabled) / 1 (disabled) / 2 (usage)
-//   node feature-flags.js --list   → prints every known flag's state + source,
-//                                    plus any validation warnings for the file.
-if (require.main === module) {
-  const arg = process.argv[2];
+// The command line (scripts/feature-flags.js runs it; see that file for the three forms). It lives here, not in the entry, so the binding the
+// verify and teardown readers load (through host/engine-node-core.js) requires no command-line script: a require of the entry from here would be
+// a route from those readers to a command line (build-engine-borrowers.test.js). It is not exported: the binding's exports stay what its
+// importers had (fixtures/leaf-goldens.json pins them).
+function main(argv) {
+  const arg = argv[0];
   if (arg === '--list') {
     // The list ends with a warning for each bad entry of the flags file, and the process exits right after it: the writes are
     // made blocking first, or a pipe on Linux and macOS takes only what fits at once (output-redaction.js).
     require('./output-redaction.js').makeWritesBlocking(process.stdout, process.stderr);
-    for (const { flag, enabled, source, status } of describe()) {
+    for (const { flag, enabled, source, status } of describe({})) {
       process.stdout.write(
         `${flag}: ${enabled ? 'enabled' : 'disabled'} (status: ${status}, source: ${source})\n`
       );
@@ -123,7 +109,27 @@ if (require.main === module) {
     process.stderr.write('Usage: node feature-flags.js <flag> | --list\n');
     process.exit(2);
   }
-  const on = isEnabled(arg);
+  const on = isEnabled(arg, {});
   process.stdout.write((on ? 'enabled' : 'disabled') + '\n');
   process.exit(on ? 0 : 1);
 }
+
+module.exports = {
+  isEnabled,
+  isDataverseOperationsEnabled,
+  dataverseOperationsDisabledMessage,
+  exitIfDataverseOperationsDisabled,
+  describe,
+  validateFlags,
+  envVarName,
+  parseBool,
+  FLAGS,
+  KNOWN_FLAGS,
+  FLAGS_PATH,
+};
+
+// Run as a command: through scripts/feature-flags.js, the entry the skills run, which only requires this file, or by this older path itself — as a
+// session that read an older skill, or the README, may still call it — with the same output and exit code. require.main is the module Node
+// started with; both paths are compared as Node resolved them (real paths), so a plugin folder reached through a link still matches.
+const ENTRY_SCRIPT = path.join(__dirname, '..', 'feature-flags.js');
+if (require.main === module || (require.main && require.main.filename === ENTRY_SCRIPT)) main(process.argv.slice(2));

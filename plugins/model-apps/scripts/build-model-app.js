@@ -35,7 +35,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
-const { sha256 } = require('./lib/hash.js');
+const { sha256 } = require('../engine/support/hash.js');
 const { validateAppSpec, migrateAppSpec, normalizePageSource, normalizeLanguageCode, specDeclaresAttribute } = require('./lib/app-spec.js');
 const { createEngineEntry, openBuildBindingGroups, protectedConfigurationInPlay, planFor, appUniqueName, compileFormIntent, resolveExistingFormId, normalizeFormId, settleOwedPublishes, collectOwedPublishes, settleOwedLengths } = require('./lib/sdk-build.js');
 const { authorizeFlag } = require('./lib/cli-failure.js');
@@ -55,13 +55,13 @@ const { workspaceBindingError, probeWorkspaceBindingError } = require('./lib/wor
 const { parseArgs, validateFlags, readAliasedFlag, readJsonArg, emitResult, dataverseRequest, readProvisionedLanguages, readOrgLanguageCode, preflightAuth, dataverseOrigin } = require('./lib/dataverse-auth.js');
 const { openJournal } = require('./lib/build-journal.js');
 const { assertSafeOutputDir, assertPlainFileTarget, writeFileSafe, assertWorkspaceDir } = require('./lib/safe-fs.js');
-const { diffPhases, summarizeDiff } = require('./lib/phase-diff.js');
+const { diffPhases, summarizeDiff } = require('../engine/contract/phase-diff.js');
 const { annotateContentHashes, appSourceFileErrors } = require('./lib/content-hash.js');
 const { baselinePath, confinedReader, writeBaseline, readBaseline } = require('./lib/deployed-baseline.js');
 const { runChangedOnlyApply, resolveLiveIdentity, PROTECTED_CONFIGURATION_FULL } = require('./lib/changed-only-flow.js');
 const applySnapshotStore = require('./lib/apply-snapshot-store.js');
 const { classifyOps, sitemapTargets } = require('../engine/features/app/op-diff.js');
-const { navigationHolds } = require('./lib/app-navigation.js');
+const { navigationHolds } = require('../engine/contract/app-navigation.js');
 // Unattended-mode detection lives in one module so /app-builder and /genpage cannot drift apart
 // on what "unattended" means. Re-exported from here because callers and tests already import it
 // from this file.
@@ -87,7 +87,7 @@ const { isDeclaredChart, compileChartIntent } = require('../engine/managed/chart
 const { isDeclaredForm, formLayoutKey } = require('./lib/form-layout-reconcile.js');
 const { captionSharingNoteOf } = require('./lib/form-caption-sharing.js');
 const { isDeclaredDashboard, dashboardKey } = require('./lib/dashboard-reconcile.js');
-const { declaredFeatureOn } = require('./lib/declared-features.js');
+const { declaredFeatureOn } = require('../engine/contract/declared-features.js');
 const { isDeclaredWebResource } = require('./lib/web-resource-reconcile.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 // The lease one apply of an app holds for the whole of its work in the workspace (lib/app-operation-lease.js).
@@ -223,7 +223,7 @@ async function discoverOpDiffState(spec, provision) {
     forms.push({ formId: id, label: `form "${f.name || f.entity}" (${String(f.entity).toLowerCase()})`, deployedForm: await provision.getArtifact('form', id) || {}, def });
   }
   // Sitemap removals only make sense when the app already exists (a fresh app has no deployed sitemap) and the build will write a navigation. A spec
-  // whose appShell has no `areas` array is refused by the navigation check before anything is written (lib/app-navigation.js: `appDef` has nothing to
+  // whose appShell has no `areas` array is refused by the navigation check before anything is written (engine/contract/app-navigation.js: `appDef` has nothing to
   // build a sitemap from), so listing every live entry as dropped would ask the maker to authorize a removal the build is then going to refuse.
   let sitemap = null;
   if (navigationHolds(spec).declared && collision.appExists) {
@@ -1470,7 +1470,7 @@ function authorizationKeys(argv, spec) {
   // with the table in lower case (a spec whose declared artifact does not compile fails validation before any key is used); a Quick
   // Find view's (entities[].quickFind, engine/features/views/quick-find.js) is its table, in lower case.
   // A declared form's (forms[].reconcile "declared", lib/form-layout-reconcile.js) is its layout key, `<table>/<form type>/<name>`,
-  // all in lower case (formLayoutKey); only while the declared form build is on (lib/declared-features.js), as validation allows it.
+  // all in lower case (formLayoutKey); only while the declared form build is on (engine/contract/declared-features.js), as validation allows it.
   const declared = { view: new Set(), chart: new Set(), quickfind: new Set(), form: new Set() };
   if (declaredFeatureOn('forms')) {
     for (const f of (spec && Array.isArray(spec.forms) ? spec.forms : [])) if (isDeclaredForm(f)) declared.form.add(formLayoutKey(f));

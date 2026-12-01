@@ -4,7 +4,7 @@
   "groups": {
     "scriptsNamed": {
       "agents/genpage-connector-builder.md": 4,
-      "agents/genpage-customapi-builder.md": 3,
+      "agents/genpage-customapi-builder.md": 4,
       "agents/genpage-edit-planner.md": 1,
       "agents/genpage-entity-builder.md": 3,
       "agents/genpage-page-builder.md": 1,
@@ -25,8 +25,8 @@
       "references/supported-dependencies.md": 2,
       "references/troubleshooting.md": 5,
       "skills/app-builder/SKILL.md": 24,
-      "skills/genpage/SKILL.md": 19,
-      "skills/genpage/edit-flow.md": 8,
+      "skills/genpage/SKILL.md": 20,
+      "skills/genpage/edit-flow.md": 9,
       "skills/genpage/verify-flow.md": 4,
       "skills/report-issue/SKILL.md": 1,
       "skills/report-issue/report-issue-workflow.md": 0,

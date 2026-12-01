@@ -1,4 +1,4 @@
-// plugins/model-apps/scripts/lib/spec-shape.js
+// plugins/model-apps/engine/contract/spec-shape.js
 // Shared structural normalization for an App Spec, used by BOTH validateAppSpec (app-spec.js) and
 // lintAppSpec (spec-lint.js).
 //

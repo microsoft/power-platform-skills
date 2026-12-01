@@ -619,6 +619,17 @@
       },
       "untestedFlags": []
     },
+    "feature-flags.js": {
+      "servedBy": ["script:feature-flags.js"],
+      "profile": [],
+      "sourceFlags": ["list"],
+      "notFlags": [],
+      "tests": ["scripts/tests/feature-flags.test.js"],
+      "passedBy": {
+        "--list": "scripts/tests/feature-flags.test.js"
+      },
+      "untestedFlags": []
+    },
     "generate-page-manifest.js": {
       "servedBy": ["script:generate-page-manifest.js"],
       "profile": [],

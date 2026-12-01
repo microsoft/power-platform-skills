@@ -25,9 +25,11 @@ const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
 
 const ROOTS = ['scripts/lib/prepare-genpage.js', 'scripts/lib/page-structure.js', 'engine/features/pages/griffel-styles.js', 'scripts/lib/pageref-resolver.js',
   'scripts/lib/page-scroll.js', 'engine/support/page-nesting.js', 'engine/support/sha256.js', 'engine/pages/typescript-script.js'];
-// The two Node-only modules on the path, kept OUT of the realm: a path that reaches either (the vendored compiler's loader, Node's crypto) fails
-// in the realm and is recorded, so the byte-equal answers below are not an accident of a swallowed error.
-const NODE_ONLY = ['scripts/lib/typescript-compiler.js', 'scripts/lib/hash.js'];
+// Two modules on the path kept OUT of the realm: the vendored compiler's loader, which is Node-only, and engine/support/hash.js — no longer
+// Node-only, but the realm hands its hash in as a port (engine/support/sha256.js), so a path that reached the module instead of the port would be
+// a page check that ignores its port. A path that reaches either fails in the realm and is recorded, so the byte-equal answers below are not an
+// accident of a swallowed error.
+const NODE_ONLY = ['scripts/lib/typescript-compiler.js', 'engine/support/hash.js'];
 
 // The checks, as ONE self-contained function, run as written in both realms: in Node over Node's modules, in the bare realm over the realm's.
 // `req` takes a plugin-relative module path. `hash` is undefined in Node, so Node's crypto answers there (the old path, unchanged).

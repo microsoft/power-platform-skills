@@ -34,7 +34,7 @@
 //                   edit outside a build takes (lib/standalone-page-lease.js); it is no page operation, so it is kept out of `calls` and listed in `appNameReads`
 //   `describe` answers from `pages`: a page with `raw: true` is not editable and its tables are not known (`null`)
 const DEFAULT_SOURCE = 'export default function Page() { return null; }\n';
-const { sha256 } = require('../../lib/hash.js');
+const { sha256 } = require('../../../engine/support/hash.js');
 
 function fakeGenpage(options = {}) {
   const calls = [];

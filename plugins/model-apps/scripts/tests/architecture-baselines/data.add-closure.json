@@ -16,7 +16,6 @@
     "scripts/lib/contract-host.js",
     "scripts/lib/creates-passthrough.js",
     "scripts/lib/entity-provision.js",
-    "scripts/lib/hash.js",
     "scripts/lib/managed-bindings.js",
     "scripts/lib/output-redaction.js",
     "scripts/lib/page-ownership-records.js",

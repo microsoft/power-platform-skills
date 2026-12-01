@@ -587,7 +587,7 @@ function makeAllPresentReader(spec, formEvidence = null) {
 
   // A table's Main form order is part of the spec too (AB#6736948), so each Main form resolves to its
   // OWN id (`form:<name>`) and its formxml carries the <DisplayConditions Order> the build writes, in
-  // the build's order (lib/form-order.js). Every other lookup keeps the shared 'x' — dashboards resolve
+  // the build's order (engine/contract/form-order.js). Every other lookup keeps the shared 'x' — dashboards resolve
   // through it in the sitemap above. A Main form is named as verify names it: its `name`, else
   // "<entity> form".
   const mainFormName = (f) => f.name || `${f.entity} form`;
@@ -671,7 +671,7 @@ function makeAllPresentReader(spec, formEvidence = null) {
 
 function requiredVerifyChecks(spec, reader) {
   // Verify expects a form order only of the Main forms the build orders, which leaves out a declared form (the shared rule,
-  // formOrderSpecOf in lib/form-order.js), so a table whose only Main form is declared owes no form-order check.
+  // formOrderSpecOf in engine/contract/form-order.js), so a table whose only Main form is declared owes no form-order check.
   const orderSpec = formOrderSpecOf(spec);
   const mains = [...new Set((orderSpec.forms || []).filter(isMainForm).map((f) => lc(f.entity)))];
   const ordered = mains.filter((entity) => plannedMainFormSequence(orderSpec, entity));

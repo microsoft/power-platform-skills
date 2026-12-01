@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-424 stamped files; 488 older files carry no stamp yet.
+426 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -19,7 +19,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | build | 77 | 4 | 7 | 8 | 15 | 111 |
 | cli | 2 | 8 | 1 | 0 | 0 | 11 |
 | download | 18 | 7 | 0 | 0 | 3 | 28 |
-| engine-core | 35 | 8 | 3 | 1 | 7 | 54 |
+| engine-core | 36 | 9 | 3 | 1 | 7 | 56 |
 | features | 26 | 0 | 0 | 6 | 2 | 34 |
 | gates | 15 | 0 | 1 | 1 | 9 | 26 |
 | genpage | 4 | 0 | 0 | 0 | 0 | 4 |
@@ -267,6 +267,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/engine-pages-primitives.test.js`
     - `scripts/tests/engine-profile-agreement.test.js`
     - `scripts/tests/engine-profiles.test.js`
+    - `scripts/tests/leaf-ports.test.js`
     - `scripts/tests/managed-epoch-hold.test.js`
     - `scripts/tests/managed-invocation-key.test.js`
     - `scripts/tests/publication-permit-callbacks.test.js`
@@ -275,6 +276,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/sdk-code-enumeration.test.js`
   - golden
     - `scripts/tests/empty-elements-linear.test.js`
+    - `scripts/tests/leaf-goldens.test.js`
     - `scripts/tests/publish-readers-linear.test.js`
     - `scripts/tests/zip-read-codec.test.js`
     - `scripts/tests/zip-read-corpus.test.js`

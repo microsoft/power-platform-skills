@@ -24,7 +24,7 @@
 
 const { collectionRows, currentAppLayer, tableRefs, applyAppMainForms, pinDeclaredArtifacts } = require('../../engine/managed/app-components.js');
 const { entityTablesOfSiteMap } = require('./genpage-sdk.js');
-const { odataLit } = require('./odata.js');
+const { odataLit } = require('../../engine/contract/odata.js');
 const { neverResend } = require('../../engine/support/push-facts.js');
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { FORM_GUID_RE } = require('../../engine/contract/app-spec.js');

@@ -28,7 +28,7 @@
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/manytomanyrelationshipmetadata
 // (documented, not yet measured live.)
 
-const { odataLit } = require('./odata.js');
+const { odataLit } = require('../../engine/contract/odata.js');
 
 // The properties that say which N:N a row is. The name and the two tables alone do not say it: the create names the intersect table too — `relationships[].intersectEntityName`,
 // or the lower-cased schema name when the spec names none — so a relationship under the same name and tables with another intersect table is not the one the spec asked

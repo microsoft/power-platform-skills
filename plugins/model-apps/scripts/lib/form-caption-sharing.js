@@ -37,7 +37,7 @@
 //
 // NOTHING IS PERSISTED. The raw XML is dropped once each form is parsed; the answer lives in memory for one stop's message.
 const { normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
-const { odataLit } = require('./odata.js');
+const { odataLit } = require('../../engine/contract/odata.js');
 
 const LIMITS = Object.freeze({
   maxRoots: 8,

@@ -16,7 +16,7 @@ const { placementOf, resolvePlacement } = require('../../../engine/contract/form
 const { ensureSolutionComponent } = require('../../../engine/managed/membership.js');
 const { refusal } = require('../retry-policy.js');
 // isDeclaredFormOn, and the forms the build's default-form promotion and Main Form Set order may write (formOrderForms and
-// formOrderSpecOf: the spec without its declared forms), come from lib/form-order.js: verify reads the same rule.
+// formOrderSpecOf: the spec without its declared forms), come from engine/contract/form-order.js: verify reads the same rule.
 const { reconcileDeclaredForm, declaredHostsOf, formLayoutKey, formCatalogIntent } = require('../form-layout-reconcile.js');
 const { boundRunner } = require('../dashboard-recovery-workspace.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
@@ -232,7 +232,7 @@ async function formsPhase(callInputs, attemptState) {
     // guarded to a table THIS build owns — re-pointing the default form of a system or reused table is
     // an environment-wide side effect nobody asked for — but an explicit choice is applied on any
     // table (AB#6736948: an `isDefault` on an existing table used to be dropped without a word).
-    // `lib/form-order.js` holds the rule, shared with the spec gate and verify.
+    // `engine/contract/form-order.js` holds the rule, shared with the spec gate and verify.
     const promotedEntities = new Set();
     const mainByEntity = new Map(); // entity -> { id, f } chosen for promotion
     const mainIdsByEntity = new Map(); // entity -> spec-declared Main form ids for sibling demotion
@@ -262,7 +262,7 @@ async function formsPhase(callInputs, attemptState) {
     );
 
     // AB#6736948 — the Main Form Set order. `isdefault` alone does not decide what a table opens with:
-    // the order does (see lib/form-order.js for the measurements), so the default form is also put
+    // the order does (see engine/contract/form-order.js for the measurements), so the default form is also put
     // first. Once per table, after every form exists and after the promotion above.
     for (const entityLogical of mainIdsByEntity.keys()) {
       await applyMainFormOrder(entityLogical, idOfForm);

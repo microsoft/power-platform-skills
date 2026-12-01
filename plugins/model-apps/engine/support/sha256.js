@@ -1,7 +1,7 @@
 'use strict';
 // SHA-256 (FIPS 180-4, https://csrc.nist.gov/pubs/fips/180-4/upd1/final) in plain JavaScript, for a host with no crypto API: a bare V8 isolate has neither Node's
 // `crypto` nor the web's SubtleCrypto (which is asynchronous, and the page preparation is not). The hashes a page preparation answers are the ones the Node path
-// answers with `crypto.createHash('sha256')` (scripts/lib/hash.js) — an approval recorded against one is compared with the other — so this must be the same function,
+// answers with `crypto.createHash('sha256')` (engine/support/hash.js) — an approval recorded against one is compared with the other — so this must be the same function,
 // byte for byte: a string is hashed as its UTF-8 bytes, a lone surrogate as U+FFFD, exactly as Buffer.from(text, 'utf8') encodes it.
 //
 // A Uint8Array from any realm, any view of one and a Buffer are hashed as the bytes they hold (bytes.js bytesView): the brand is read
@@ -11,7 +11,7 @@
 // hashed as its printed form too, String(Symbol('x')) being 'Symbol(x)'. Only a value String() cannot convert at all
 // (Object.create(null), a throwing toPrimitive), which threw a bare TypeError before, is now SUPPORT_NOT_TEXT (utf8.js encodeUtf8).
 //
-// The boundary with scripts/lib/hash.js, pinned by scripts/tests/hash-engine-parity.test.js: strings and Buffers hash the same as they
+// The boundary with engine/support/hash.js, pinned by scripts/tests/hash-engine-parity.test.js: strings and Buffers hash the same as they
 // always did there; a non-empty plain Uint8Array is its bytes in both (hash.js once hashed its printed form); every other typed array,
 // a DataView and an ArrayBuffer are the text String() makes of them in both. A view whose bytes are gone (a detached buffer, or a
 // resizable one shrunk past the view) is refused here (SUPPORT_DETACHED_BYTES) and hashed by hash.js as the empty message, and a value

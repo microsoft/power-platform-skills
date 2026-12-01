@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawn, spawnSync } = require('node:child_process');
-const { sha256 } = require('../lib/hash.js');
+const { sha256 } = require('../../engine/support/hash.js');
 const S = require('../lib/configuration-create-state.js');
 const { withAppBuildLease, buildLockName } = require('../lib/app-operation-lease.js');
 

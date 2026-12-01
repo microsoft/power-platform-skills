@@ -15,7 +15,7 @@
 // It also holds the stable create's advice and resume reader (moved here from creates-stable-build.js, which loads this module lazily).
 const fs = require('node:fs');
 const path = require('node:path');
-const { sha256 } = require('./hash.js');
+const { sha256 } = require('../../engine/support/hash.js');
 const { canonicalJson, normalizeGuid } = require('../../engine/contract/canonical.js');
 
 const PREFIX = 'stable-view-refused.';

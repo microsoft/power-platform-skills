@@ -19,7 +19,7 @@
 const { parseArgs, validateFlags, emitResult } = require('./lib/dataverse-auth');
 const { createAzHttpClient } = require('./lib/sdk-http-client');
 const { nodeTransport } = require('./host/node-transport');
-const { odataLit } = require('./lib/odata.js');
+const { odataLit } = require('../engine/contract/odata.js');
 const { createNodeEngine } = require('./host/engine-node-core.js');
 const { findPublisher: findPublisherWith } = require('../engine/features/solution/provision.js');
 const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');

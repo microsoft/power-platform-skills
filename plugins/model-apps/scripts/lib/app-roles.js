@@ -26,8 +26,8 @@
 // and no modeled read.
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/appmodule
 //      https://learn.microsoft.com/en-us/power-apps/maker/model-driven-apps/share-model-driven-app
-const { odataLit } = require('./odata.js');
-const { compareText } = require('./compare-text.js');
+const { odataLit } = require('../../engine/contract/odata.js');
+const { compareText } = require('../../engine/contract/compare-text.js');
 const { collectionRows } = require('../../engine/managed/app-components.js');
 
 // A failure as the one line a caller shows: the message, cut at 200 characters (an error text can carry a whole response body).
@@ -92,7 +92,7 @@ async function appRoleIdsComplete(sdk, appUnique) {
 
 /**
  * The roles associated with the app `appUnique`, as the environment holds them now.
- *   { state: 'read', appUnique, appId, roles: [{ roleId, name, managed }] }   `roles` by name (lib/compare-text.js), then id: the same order on every run
+ *   { state: 'read', appUnique, appId, roles: [{ roleId, name, managed }] }   `roles` by name (engine/contract/compare-text.js), then id: the same order on every run
  *   { state: 'absent', appUnique }                                            neither layer has an app of that unique name, so a build creates it
  *   { state: 'unreadable', appUnique, reason }                                the app or its roles could not be read: nothing is known about them
  * `reason` is `HTTP <status>` for a refusal and the error's own words otherwise. A role with no name is listed with the empty one; a row with no role id is not a

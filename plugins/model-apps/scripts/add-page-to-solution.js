@@ -34,7 +34,7 @@ const {
   validateFlags,
   emitResult,
 } = require('./lib/dataverse-auth');
-const { odataLit } = require('./lib/odata');
+const { odataLit } = require('../engine/contract/odata');
 const { FORM_GUID_RE } = require('./lib/app-spec');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { nodeTransport } = require('./host/node-transport.js');

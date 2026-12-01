@@ -340,7 +340,7 @@ test('a surface named in EITHER language resolves', () => {
   // `surfaces[]` is the machine-readable claim that a job is satisfied by these screens. On a
   // bilingual spec, naming the Spanish label is as legitimate as naming the English one — matching
   // only the resolved language would report a real surface as unresolved.
-  const { resolveSurfaces } = require('../lib/surface-resolver.js');
+  const { resolveSurfaces } = require('../../engine/contract/surface-resolver.js');
   const mk = (surface) => {
     const s = base();
     s.entities[0].displayName = ES;
