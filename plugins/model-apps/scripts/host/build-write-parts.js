@@ -41,7 +41,7 @@ const { createPowerAppsServiceClient, TOKEN_UNAVAILABLE } = require('../lib/powe
 // Called through the module at each call, not destructured, for the same reason as `auth` above: a watched barrier factory sees each
 // root's barrier, whichever test first loaded this file.
 const publicationBarrier = require('../lib/publication-barrier.js');
-const { onProcessEnd } = require('../lib/exit-cleanup.js');
+const { onProcessEnd } = require('./node/exit-cleanup.js');
 const MFC = require('../lib/managed-feature-contract.js');
 const MCT = require('../lib/managed-create-transport.js');
 const MCB = require('../lib/managed-create-batch.js');
@@ -135,7 +135,7 @@ function compatRequest({ agents, lookup, cancel }) {
 // The compat client's credential for one invocation: the Azure CLI's Power Apps token, read with getPowerAppsTokenAsync — the same
 // argv, timeout (azTimeoutMs), memo, failure record and redaction note as the synchronous helper, without blocking the event loop.
 // The synchronous read (execFileSync) froze the process while `az` ran, so an interrupt waited up to the CLI's 60 s timeout.
-// Cancelling: the invocation's `cancel` port and the process ending (lib/exit-cleanup.js, only while a read is outstanding) abort the
+// Cancelling: the invocation's `cancel` port and the process ending (host/node/exit-cleanup.js, only while a read is outstanding) abort the
 // read, which stops the CLI's whole process tree (lib/process-runner.js, a tree call) and settles once it is gone. A read that was
 // cancelled — before it began, while it ran, or after it answered — is refused as a CANCELLATION: not as a missing credential (which
 // lib/sdk-first.js would answer by starting pac), with no failure recorded and the memo left as it was. Overlapping GETs of one

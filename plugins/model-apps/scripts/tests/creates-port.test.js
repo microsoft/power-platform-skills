@@ -288,7 +288,7 @@ function requireGraph(entry, { gated = false, cut = false } = {}) {
 // Today's route, as the build command loads it with the engine edge cut: every module, as sorted plugin-relative paths joined by
 // line feeds, hashed. A module that joins or leaves today's route's reach changes it. 448 since a plan and a preview run on the plan
 // host (build-model-app.js loads host/build-plan-host.js on demand): its closure added host/build-plan-host.js, build-root-bases.js,
-// injected-socket.js, node-command-run.js, node/cancel.js, node/entropy.js, node/storage.js and lib/engine-node-tokens.js — no stable-identity
+// injected-socket.js, node-command-run.js, node/cancel.js, node/entropy.js, node/storage.js and host/node/engine-node-tokens.js — no stable-identity
 // module. 449 with host/node/workspace-upgrade.js: every apply wraps its app-folder store in it, and on a bundle that writes format 1 that
 // wrapper passes every call through unchanged. 446 since the old build host left the product (its test copy has
 // since gone too, with the test seam): host/ambient-build-host.js and the two modules only it loaded, lib/configuration-create-bridge.js

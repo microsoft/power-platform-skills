@@ -26,7 +26,7 @@ const { createBuildWriteRoot } = require('../../engine/gates/write-root.js');
 const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
 const { writeRootOver } = require('../host/build-write-parts.js');
 const { createNodeCancel } = require('../host/node/cancel.js');
-const { onProcessEnd } = require('../lib/exit-cleanup.js');
+const { onProcessEnd } = require('../host/node/exit-cleanup.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { fakeCli, alive, until, LIVE_TOKEN } = require('./helpers/secure-build-root.js');
 
@@ -43,7 +43,7 @@ const treeGone = (launch) => !alive(launch.pid) && !alive(launch.child);
 const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK'];
 const CONNECTOR = path.join(__dirname, '..', 'connector.js');
 const CONNECTOR_ARGS = (env) => ['operations', '--env', env, '--connector-id', 'shared_office365users', '--connection-id', 'conn-1'];
-// How a process the end of which nothing of the program's handles ends (lib/exit-cleanup.js): by the signal on POSIX, with
+// How a process the end of which nothing of the program's handles ends (host/node/exit-cleanup.js): by the signal on POSIX, with
 // STATUS_CONTROL_C_EXIT on Windows, where there is no signal to raise again.
 const CANCELLED_EXIT = process.platform === 'win32' ? { code: 0xC000013A, signal: null } : { code: null, signal: 'SIGINT' };
 
@@ -152,7 +152,7 @@ test('older apply route: a caller that hands no process end in reads as before �
 
 // connector.js is the entry script that hands the hook in: run as the maker runs it, against the stand-in az and pac. A preload raises the
 // end of the process once both reads are seen running — in JavaScript (process.emit), which is what a console Ctrl+C reaches on Windows
-// too — and with no handler of the program's, the hook decides how the process ends (lib/exit-cleanup.js).
+// too — and with no handler of the program's, the hook decides how the process ends (host/node/exit-cleanup.js).
 test('connector.js: the process ending while its preflight reads the tokens stops both Azure CLI trees, prints no answer, never asks pac, and ends as cancelled', async (t) => {
   const fake = fakeCli(t);
   fake.set({ hold: HOLD_MS, mode: 'fail' });

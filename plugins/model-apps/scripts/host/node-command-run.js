@@ -3,7 +3,7 @@
 // (host/app-read-download.js for `app.read`, host/app-teardown-plan.js for `app.teardown.plan`): one place, so the commands sign,
 // read the socket and attest the SDK alike, and a change to any of it is made once.
 //
-//   commandTokens  the command's token source (lib/engine-node-tokens.js `reuseProcessToken`): ONE token memo for the command, its first
+//   commandTokens  the command's token source (host/node/engine-node-tokens.js `reuseProcessToken`): ONE token memo for the command, its first
 //                  token read as the older client read it (getAuthToken: the process memo and failure record, so a missing or slow Azure
 //                  CLI is worded as before), kept until a 401, and every run held to the first principal a token names;
 //   SOCKET_READING how the older route's client read the Node socket (node-transport.js NODE_SOCKET_READING): its failure words, so a
@@ -24,7 +24,7 @@ const { createNodeEntropy } = require('./node/entropy.js');
 const { createNodeCancel } = require('./node/cancel.js');
 const { createNodeUrl } = require('./node/url.js');
 const { UNREACHABLE_DEADLINE_MS } = require('./node/http.js');
-const { createAzTokenSource, tokenFailureText } = require('../lib/engine-node-tokens.js');
+const { createAzTokenSource, tokenFailureText } = require('./node/engine-node-tokens.js');
 const { dataverseOrigin } = require('../lib/dataverse-auth.js');
 
 const SDK_CORE = path.join(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.core.cjs');

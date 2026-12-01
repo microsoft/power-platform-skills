@@ -818,7 +818,7 @@ const ids = (engine) => engine.describe().operations.map((o) => o.id);
 
 test('a hosted engine that does not bind the legacy delegates is not offered an operation that needs them, and refuses it before any port', async () => {
   const hosted = createEngine(untouchable(), { profile: 'hosting', capabilities: ['files', 'environment'], services: SERVICES });
-  assert.deepEqual(ids(hosted), ['spec.validate', 'spec.lint', 'spec.render', 'app.verify'], 'only what this host can run is offered: verification needs no delegate');
+  assert.deepEqual(ids(hosted), ['spec.validate', 'spec.lint', 'spec.render', 'app.verify', 'solution.provision', 'app.list'], 'only what this host can run is offered: verification, provisioning a solution and listing apps need no delegate');
   for (const request of [plan(spec())]) {
     const envelope = await hosted.run(request);
     assert.equal(envelope.ok, false, request.op);
@@ -833,7 +833,7 @@ test('a hosted engine that does not bind the legacy delegates is not offered an 
   assert.equal(noFiles.error.details.capability, 'files');
   // A host that says it binds them is offered both, and the command line's profile is offered them without saying so.
   const declaring = createEngine(untouchable(), { profile: 'hosting', capabilities: ['files', 'environment', 'legacy'], services: SERVICES });
-  assert.deepEqual(ids(declaring).filter((id) => id.startsWith('app.')), ['app.plan', 'app.verify']);
+  assert.deepEqual(ids(declaring).filter((id) => id.startsWith('app.')), ['app.plan', 'app.verify', 'app.list']);
   assert.deepEqual(declaring.describe().capabilities, ['files', 'environment'], 'the delegates are not listed as a capability of the host');
   const local = createEngine(untouchable(), { profile: 'local', capabilities: ['files', 'environment'], services: SERVICES });
   assert.ok(ids(local).includes('app.plan') && ids(local).includes('app.verify'));

@@ -173,6 +173,24 @@ test('runProvisionSolution: default publisher', async () => {
   assert.equal(createCall.opts.version, '1.0.0.0'); // default version
 });
 
+// A caller that passes null for an optional field (as for an absent one) got the defaults from the released script, which read them
+// with `||`: the default publisher, the generated description and version 1.0.0.0. The engine's input refuses null, so the entry
+// passes null as absent.
+test('runProvisionSolution: null optional fields take the defaults, as an absent one does', async () => {
+  const sdk = mockSdk({
+    solution: [{ _publisherid_value: 'default-pub' }],
+    publishers: [{ publisherid: 'default-pub', uniquename: 'defaultpub', customizationprefix: 'new' }],
+  });
+  const result = await runProvisionSolution(
+    { envUrl: 'https://test.crm.dynamics.com', uniqueName: 'NullOptions', friendlyName: 'Null Options', description: null, version: null, publisherUniqueName: null },
+    { sdk },
+  );
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.equal(result.publisherUniqueName, 'defaultpub');
+  const createCall = sdk.calls.find((c) => c.method === 'createSolution');
+  assert.equal(createCall.opts.description, 'Null Options (created by Power Platform model-apps)');
+  assert.equal(createCall.opts.version, '1.0.0.0');
+});
 test('runProvisionSolution: explicit publisher not found', async () => {
   const sdk = mockSdk({
     publishers: [],
@@ -213,6 +231,24 @@ test('runProvisionSolution: invalid uniqueName (starts with digit)', async () =>
 
   // No SDK calls should have been made
   assert.equal(sdk.calls.length, 0);
+});
+
+// The name is judged before the SDK is touched, as it always was: an SDK missing its methods is only found out when a call
+// needs one, so a bad name still answers with the name's error and a partial SDK still reads the publisher before it fails.
+test('runProvisionSolution: the name is judged before the SDK, and a partial SDK fails only at the call it lacks', async () => {
+  const bad = await runProvisionSolution({ envUrl: 'https://test.crm.dynamics.com', uniqueName: '1Bad', friendlyName: 'F' }, { sdk: {} });
+  assert.deepEqual(bad, { ok: false, error: 'uniqueName "1Bad" must start with a letter and contain only letters, digits, and underscores (no spaces or hyphens)' });
+  const reads = [];
+  const partial = {
+    queryRecords: async (table, options) => {
+      reads.push(table);
+      return table === 'publisher' ? [{ publisherid: 'p1', uniquename: 'contoso', customizationprefix: 'con' }] : [];
+    },
+  };
+  const result = await runProvisionSolution({ envUrl: 'https://test.crm.dynamics.com', uniqueName: 'Good', friendlyName: 'Good', publisherUniqueName: 'contoso' }, { sdk: partial });
+  assert.deepEqual(reads, ['publisher']);
+  assert.equal(result.ok, false);
+  assert.match(result.error, /createSolution is not a function/);
 });
 
 test('runProvisionSolution: invalid uniqueName (contains hyphen)', async () => {

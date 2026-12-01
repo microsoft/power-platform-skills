@@ -87,7 +87,7 @@ function readAzToken(resource, opts = {}) {
 
 // `opts.signal` (an AbortSignal) lets a caller that started this read beside other probes cancel it when
 // one of them already decides the run (check-auth: an `az account show` verdict ends it before the token
-// matters); `opts.onProcessEnd` (lib/exit-cleanup.js's, handed in by a caller that has it) cancels it when
+// matters); `opts.onProcessEnd` (host/node/exit-cleanup.js's, handed in by a caller that has it) cancels it when
 // the process ends. The child is started as a TREE call (process-runner.js execFileAsync `tree`), so a cancel
 // and the timeout both end the whole PROCESS TREE before the read settles: on Windows `az` is a batch shim run
 // under cmd.exe, and Node's own signal or timeout reaches only that wrapper, leaving `az`'s Python process
