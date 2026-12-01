@@ -64,6 +64,17 @@ test('creates port: a malformed request is refused before the create runs', asyn
   assert.throws(() => createPassthroughCreates({ newId: 'x' }), TypeError);
 });
 
+test('creates port: the engine half takes no id source of its own — without one it is refused by name before any create', async () => {
+  const engine = require('../lib/managed/creates-passthrough.js');
+  for (const ports of [undefined, {}, { newId: undefined }, { newId: 'x' }]) {
+    assert.throws(() => engine.createPassthroughCreates(ports), { name: 'TypeError', code: 'PORT_MISSING', ports: ['newId'] });
+  }
+  // The Node binding supplies Node's entropy when the caller does not, and hands the engine's helpers through unchanged.
+  const bound = require('../lib/creates-passthrough.js');
+  assert.match((await bound.createPassthroughCreates().run(request(undefined), async () => {})).id, UUID);
+  assert.deepEqual([bound.portProtects, bound.portIdentityFor], [engine.portProtects, engine.portIdentityFor]);
+});
+
 test('creates port: a field security profile is created through it with the minted ids, and a create that fails halts the step', async () => {
   const desired = fls.desiredProfile({ key: 'hr', name: 'HR Salary', permissions: [{ table: 'new_employee', column: 'new_salary', read: true }] });
   const plan = { operations: [{ key: 'fieldSecurityProfile:hr', kind: 'fieldSecurityProfile', target: 'hr', desired }] };
