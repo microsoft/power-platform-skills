@@ -140,7 +140,57 @@ async function guardedVectors(guardedHandlers) {
       }
     }
   }
+  vectors.edges = await edgeVectors(handlers);
   return vectors;
+}
+
+// Edges recorded after the first golden, from the same unchanged module: the stock main form's restore failing after (or instead of)
+// the delete, a history the page delete left behind with no ctx (or no warn) to tell, a delete that answers not-found, a command bar
+// resolved without its table or over a resolve that throws, and an absence read that fails or finds the row on the second page.
+async function edgeVectors(handlers) {
+  const out = [];
+  const main = { id: GUID, entity: 'contoso_project', isMain: true };
+  const stock = [{ formid: GUID, formactivationstate: 1 }, { formid: 'other', formactivationstate: 0 }];
+  const record = async (label, kind, answers, call, options) => {
+    const thrown = [];
+    for (const list of Object.values(answers)) for (const a of list) if (a.error) thrown.push(a.error);
+    const { sdk, calls } = scriptedSdk(answers, options);
+    const outcome = await run(() => call(sdk));
+    out.push({ case: label, kind, calls, ...settled(outcome, thrown) });
+  };
+  const ctxOf = () => { const ctx = { warnings: [], warned: [] }; ctx.warn = (m) => ctx.warned.push(m); return ctx; };
+  const del = (kind, item, ctx) => (sdk) => handlers[kind].del(sdk, item, ctx).then((value) => ({ value: value === undefined ? '<undefined>' : value, ctx }));
+  if (handlers.form) {
+    const lastMain = () => ({ fetchArtifact: [{ value: {} }], deleteRemoteArtifact: [{ error: lastMainForm() }] });
+    await record('main form: stock form read fails', 'form', { ...lastMain(), queryRecords: [{ error: new Error('HTTP 503 Service Unavailable') }] }, del('form', main, ctxOf()));
+    await record('main form: stock form restore fails', 'form', { ...lastMain(), queryRecords: [{ value: stock }], updateRecord: [{ error: new Error('HTTP 500 restore refused') }] }, del('form', main, ctxOf()));
+    await record('main form: delete ok, restore fails', 'form', { fetchArtifact: [{ value: {} }], deleteRemoteArtifact: [{ value: { kind: 'deleted' } }], queryRecords: [{ value: stock }], updateRecord: [{ error: new Error('HTTP 500 restore refused') }] }, del('form', main, ctxOf()));
+    await record('main form: no stock form to restore', 'form', { ...lastMain(), queryRecords: [{ value: [] }] }, del('form', main, ctxOf()));
+  }
+  if (handlers.genpage) {
+    const history = () => ({ fetchArtifact: [{ value: {} }], deleteRemoteArtifact: [{ error: Object.assign(new Error('history left'), { code: 'GENPAGE_HISTORY_NOT_DELETED' }) }] });
+    await record('page history left, no ctx', 'genpage', history(), del('genpage', { id: GUID }, undefined));
+    await record('page history left, ctx without warn', 'genpage', history(), del('genpage', { id: GUID }, { warnings: [] }));
+  }
+  for (const kind of ['view', 'chart', 'dashboard', 'form', 'genpage', 'commands']) {
+    if (!handlers[kind]) continue;
+    const item = kind === 'commands' ? { id: 'bar', entity: 'contoso_project', kind: 'bar' } : kind === 'form' ? { id: GUID, entity: 'contoso_project', isMain: false } : { id: GUID };
+    await record('delete answers not found', kind, { fetchArtifact: [{ value: {} }], deleteRemoteArtifact: [{ error: notFound() }] }, del(kind, item, ctxOf()));
+  }
+  if (handlers.commands && typeof handlers.commands.resolve === 'function') {
+    await record('owned bar, no table named', 'commands', { resolveArtifact: [{ value: [{ id: 'a', entity: 'contoso_project' }] }] }, (sdk) => handlers.commands.resolve(sdk, { ownsTable: true }));
+    await record('owned bar, resolve throws', 'commands', { resolveArtifact: [{ error: new Error('HTTP 503 Service Unavailable') }] }, (sdk) => handlers.commands.resolve(sdk, { ownsTable: true, entity: 'contoso_project' }));
+    await record('owned bar, items without a table', 'commands', { resolveArtifact: [{ value: [{ id: 'a' }, { id: 'b', entity: 'other' }] }] }, (sdk) => handlers.commands.resolve(sdk, { ownsTable: true, entity: 'contoso_project' }));
+  }
+  for (const kind of ['view', 'chart', 'dashboard', 'form', 'genpage']) {
+    if (!handlers[kind] || typeof handlers[kind].confirmAbsent !== 'function') continue;
+    await record('absence read rejects', kind, { 'dataverse.get': [{ error: new Error('HTTP 503 Service Unavailable') }] }, (sdk) => handlers[kind].confirmAbsent(sdk, { id: GUID }), { dataverse: true });
+    await record('a row on the next page', kind, { 'dataverse.get': [{ value: { status: 200, body: { value: [], '@odata.nextLink': 'page2' } } }, { value: { status: 200, body: { value: [{ id: GUID }] } } }] }, (sdk) => handlers[kind].confirmAbsent(sdk, { id: GUID }), { dataverse: true });
+  }
+  return out.map((v) => {
+    if (v.value && typeof v.value === 'object' && 'ctx' in v.value) return { ...v, value: v.value.value, ctx: v.value.ctx || '<none>' };
+    return v;
+  });
 }
 
 module.exports = { guardedVectors };

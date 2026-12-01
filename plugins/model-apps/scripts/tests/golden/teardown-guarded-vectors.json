@@ -2580,5 +2580,533 @@
    ],
    "value": []
   }
+ ],
+ "edges": [
+  {
+   "case": "main form: stock form read fails",
+   "kind": "form",
+   "calls": [
+    [
+     "queryRecords",
+     "systemform",
+     {
+      "select": [
+       "formid",
+       "formactivationstate",
+       "isdefault"
+      ],
+      "filter": "objecttypecode eq 'contoso_project' and type eq 2",
+      "top": 50
+     }
+    ],
+    [
+     "fetchArtifact",
+     "form",
+     "11111111-2222-3333-4444-555555555555",
+     {
+      "overwrite": true
+     }
+    ],
+    [
+     "deleteRemoteArtifact",
+     "form",
+     "11111111-2222-3333-4444-555555555555"
+    ]
+   ],
+   "threw": "The last active Main form cannot be deleted",
+   "passedOn": false,
+   "lastMainFormRefusal": {
+    "id": "11111111-2222-3333-4444-555555555555",
+    "entity": "contoso_project"
+   },
+   "causeIsSdkError": true
+  },
+  {
+   "case": "main form: stock form restore fails",
+   "kind": "form",
+   "calls": [
+    [
+     "queryRecords",
+     "systemform",
+     {
+      "select": [
+       "formid",
+       "formactivationstate",
+       "isdefault"
+      ],
+      "filter": "objecttypecode eq 'contoso_project' and type eq 2",
+      "top": 50
+     }
+    ],
+    [
+     "updateRecord",
+     "systemform",
+     "other",
+     {
+      "formactivationstate": 1
+     }
+    ],
+    [
+     "updateRecord",
+     "systemform",
+     "other",
+     {
+      "isdefault": true
+     }
+    ],
+    [
+     "fetchArtifact",
+     "form",
+     "11111111-2222-3333-4444-555555555555",
+     {
+      "overwrite": true
+     }
+    ],
+    [
+     "deleteRemoteArtifact",
+     "form",
+     "11111111-2222-3333-4444-555555555555"
+    ]
+   ],
+   "threw": "The last active Main form cannot be deleted",
+   "passedOn": false,
+   "lastMainFormRefusal": {
+    "id": "11111111-2222-3333-4444-555555555555",
+    "entity": "contoso_project"
+   },
+   "causeIsSdkError": true
+  },
+  {
+   "case": "main form: delete ok, restore fails",
+   "kind": "form",
+   "calls": [
+    [
+     "queryRecords",
+     "systemform",
+     {
+      "select": [
+       "formid",
+       "formactivationstate",
+       "isdefault"
+      ],
+      "filter": "objecttypecode eq 'contoso_project' and type eq 2",
+      "top": 50
+     }
+    ],
+    [
+     "updateRecord",
+     "systemform",
+     "other",
+     {
+      "formactivationstate": 1
+     }
+    ],
+    [
+     "updateRecord",
+     "systemform",
+     "other",
+     {
+      "isdefault": true
+     }
+    ],
+    [
+     "fetchArtifact",
+     "form",
+     "11111111-2222-3333-4444-555555555555",
+     {
+      "overwrite": true
+     }
+    ],
+    [
+     "deleteRemoteArtifact",
+     "form",
+     "11111111-2222-3333-4444-555555555555"
+    ]
+   ],
+   "value": {
+    "kind": "deleted"
+   },
+   "ctx": {
+    "warnings": [],
+    "warned": []
+   }
+  },
+  {
+   "case": "main form: no stock form to restore",
+   "kind": "form",
+   "calls": [
+    [
+     "queryRecords",
+     "systemform",
+     {
+      "select": [
+       "formid",
+       "formactivationstate",
+       "isdefault"
+      ],
+      "filter": "objecttypecode eq 'contoso_project' and type eq 2",
+      "top": 50
+     }
+    ],
+    [
+     "fetchArtifact",
+     "form",
+     "11111111-2222-3333-4444-555555555555",
+     {
+      "overwrite": true
+     }
+    ],
+    [
+     "deleteRemoteArtifact",
+     "form",
+     "11111111-2222-3333-4444-555555555555"
+    ]
+   ],
+   "threw": "The last active Main form cannot be deleted",
+   "passedOn": false,
+   "lastMainFormRefusal": {
+    "id": "11111111-2222-3333-4444-555555555555",
+    "entity": "contoso_project"
+   },
+   "causeIsSdkError": true
+  },
+  {
+   "case": "page history left, no ctx",
+   "kind": "genpage",
+   "calls": [
+    [
+     "fetchArtifact",
+     "genPage",
+     "11111111-2222-3333-4444-555555555555",
+     {
+      "overwrite": true
+     }
+    ],
+    [
+     "deleteRemoteArtifact",
+     "genPage",
+     "11111111-2222-3333-4444-555555555555"
+    ]
+   ],
+   "value": "<undefined>",
+   "ctx": "<none>"
+  },
+  {
+   "case": "page history left, ctx without warn",
+   "kind": "genpage",
+   "calls": [
+    [
+     "fetchArtifact",
+     "genPage",
+     "11111111-2222-3333-4444-555555555555",
+     {
+      "overwrite": true
+     }
+    ],
+    [
+     "deleteRemoteArtifact",
+     "genPage",
+     "11111111-2222-3333-4444-555555555555"
+    ]
+   ],
+   "value": "<undefined>",
+   "ctx": {
+    "warnings": [
+     "page 11111111-2222-3333-4444-555555555555 was deleted, but its conversation history was not fully removed: history left"
+    ]
+   }
+  },
+  {
+   "case": "delete answers not found",
+   "kind": "view",
+   "calls": [
+    [
+     "fetchArtifact",
+     "view",
+     "11111111-2222-3333-4444-555555555555",
+     {
+      "overwrite": true
+     }
+    ],
+    [
+     "deleteRemoteArtifact",
+     "view",
+     "11111111-2222-3333-4444-555555555555"
+    ]
+   ],
+   "threw": "Artifact not found",
+   "passedOn": true
+  },
+  {
+   "case": "delete answers not found",
+   "kind": "chart",
+   "calls": [
+    [
+     "fetchArtifact",
+     "chart",
+     "11111111-2222-3333-4444-555555555555",
+     {
+      "overwrite": true
+     }
+    ],
+    [
+     "deleteRemoteArtifact",
+     "chart",
+     "11111111-2222-3333-4444-555555555555"
+    ]
+   ],
+   "threw": "Artifact not found",
+   "passedOn": true
+  },
+  {
+   "case": "delete answers not found",
+   "kind": "dashboard",
+   "calls": [
+    [
+     "fetchArtifact",
+     "dashboard",
+     "11111111-2222-3333-4444-555555555555",
+     {
+      "overwrite": true
+     }
+    ],
+    [
+     "deleteRemoteArtifact",
+     "dashboard",
+     "11111111-2222-3333-4444-555555555555"
+    ]
+   ],
+   "threw": "Artifact not found",
+   "passedOn": true
+  },
+  {
+   "case": "delete answers not found",
+   "kind": "form",
+   "calls": [
+    [
+     "fetchArtifact",
+     "form",
+     "11111111-2222-3333-4444-555555555555",
+     {
+      "overwrite": true
+     }
+    ],
+    [
+     "deleteRemoteArtifact",
+     "form",
+     "11111111-2222-3333-4444-555555555555"
+    ]
+   ],
+   "threw": "Artifact not found",
+   "passedOn": true
+  },
+  {
+   "case": "delete answers not found",
+   "kind": "genpage",
+   "calls": [
+    [
+     "fetchArtifact",
+     "genPage",
+     "11111111-2222-3333-4444-555555555555",
+     {
+      "overwrite": true
+     }
+    ],
+    [
+     "deleteRemoteArtifact",
+     "genPage",
+     "11111111-2222-3333-4444-555555555555"
+    ]
+   ],
+   "threw": "Artifact not found",
+   "passedOn": true
+  },
+  {
+   "case": "delete answers not found",
+   "kind": "commands",
+   "calls": [
+    [
+     "fetchArtifact",
+     "command",
+     "contoso_project",
+     {
+      "overwrite": true
+     }
+    ],
+    [
+     "deleteRemoteArtifact",
+     "command",
+     "contoso_project"
+    ]
+   ],
+   "threw": "Artifact not found",
+   "passedOn": true
+  },
+  {
+   "case": "owned bar, no table named",
+   "kind": "commands",
+   "calls": [
+    [
+     "resolveArtifact",
+     "command",
+     {}
+    ]
+   ],
+   "value": [
+    {
+     "id": "a",
+     "entity": "contoso_project",
+     "kind": "bar"
+    }
+   ]
+  },
+  {
+   "case": "owned bar, resolve throws",
+   "kind": "commands",
+   "calls": [
+    [
+     "resolveArtifact",
+     "command",
+     {
+      "entity": "contoso_project"
+     }
+    ]
+   ],
+   "threw": "HTTP 503 Service Unavailable",
+   "passedOn": true
+  },
+  {
+   "case": "owned bar, items without a table",
+   "kind": "commands",
+   "calls": [
+    [
+     "resolveArtifact",
+     "command",
+     {
+      "entity": "contoso_project"
+     }
+    ]
+   ],
+   "value": [
+    {
+     "id": "a",
+     "entity": "contoso_project",
+     "kind": "bar"
+    },
+    {
+     "id": "b",
+     "entity": "other",
+     "kind": "bar"
+    }
+   ]
+  },
+  {
+   "case": "absence read rejects",
+   "kind": "view",
+   "calls": [
+    [
+     "dataverse.get",
+     "/savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryid&$filter=savedqueryid eq 11111111-2222-3333-4444-555555555555"
+    ]
+   ],
+   "threw": "HTTP 503 Service Unavailable",
+   "passedOn": true
+  },
+  {
+   "case": "a row on the next page",
+   "kind": "view",
+   "calls": [
+    [
+     "dataverse.get",
+     "/savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryid&$filter=savedqueryid eq 11111111-2222-3333-4444-555555555555"
+    ],
+    [
+     "dataverse.get",
+     "page2"
+    ]
+   ],
+   "value": false
+  },
+  {
+   "case": "absence read rejects",
+   "kind": "chart",
+   "calls": [
+    [
+     "dataverse.get",
+     "/savedqueryvisualizations/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryvisualizationid&$filter=savedqueryvisualizationid eq 11111111-2222-3333-4444-555555555555"
+    ]
+   ],
+   "threw": "HTTP 503 Service Unavailable",
+   "passedOn": true
+  },
+  {
+   "case": "a row on the next page",
+   "kind": "chart",
+   "calls": [
+    [
+     "dataverse.get",
+     "/savedqueryvisualizations/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryvisualizationid&$filter=savedqueryvisualizationid eq 11111111-2222-3333-4444-555555555555"
+    ],
+    [
+     "dataverse.get",
+     "page2"
+    ]
+   ],
+   "value": false
+  },
+  {
+   "case": "absence read rejects",
+   "kind": "dashboard",
+   "calls": [
+    [
+     "dataverse.get",
+     "/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid&$filter=formid eq 11111111-2222-3333-4444-555555555555"
+    ]
+   ],
+   "threw": "HTTP 503 Service Unavailable",
+   "passedOn": true
+  },
+  {
+   "case": "a row on the next page",
+   "kind": "dashboard",
+   "calls": [
+    [
+     "dataverse.get",
+     "/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid&$filter=formid eq 11111111-2222-3333-4444-555555555555"
+    ],
+    [
+     "dataverse.get",
+     "page2"
+    ]
+   ],
+   "value": false
+  },
+  {
+   "case": "absence read rejects",
+   "kind": "form",
+   "calls": [
+    [
+     "dataverse.get",
+     "/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid&$filter=formid eq 11111111-2222-3333-4444-555555555555"
+    ]
+   ],
+   "threw": "HTTP 503 Service Unavailable",
+   "passedOn": true
+  },
+  {
+   "case": "a row on the next page",
+   "kind": "form",
+   "calls": [
+    [
+     "dataverse.get",
+     "/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid&$filter=formid eq 11111111-2222-3333-4444-555555555555"
+    ],
+    [
+     "dataverse.get",
+     "page2"
+    ]
+   ],
+   "value": false
+  }
  ]
 }
