@@ -11,7 +11,7 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 |---|---|---:|---:|
 | Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 48 | ~16,100 |
 | Library | `scripts/lib/**` | 223 | ~86,100 |
-| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 307 | ~70,300 |
+| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 309 | ~70,300 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
 | Vendored bundles (not authored here) | `scripts/vendor/` | 4 | n/a |
 
@@ -38,6 +38,43 @@ orchestration still lives in entry scripts rather than in the library.
 Buckets are assigned by module name in the generator; a module that matches none is listed as not yet
 classified.
 
+## Engine by folder
+
+| Folder | Tier | Modules | Lines |
+|---|---:|---:|---:|
+| `(root files: the facade)` | top | 13 | ~2,500 |
+| `engine/operations/` | 7 | 9 | ~1,000 |
+| `engine/build/` | 6 | 3 | ~600 |
+| `engine/read/` | 6 | 19 | ~4,700 |
+| `engine/teardown/` | 6 | 8 | ~1,500 |
+| `engine/verify/` | 6 | 1 | ~300 |
+| `engine/features/ai/` | 5 | 1 | ~80 |
+| `engine/features/app/` | 5 | 12 | ~4,200 |
+| `engine/features/charts/` | 5 | 2 | ~750 |
+| `engine/features/commands/` | 5 | 3 | ~760 |
+| `engine/features/dashboards/` | 5 | 2 | ~120 |
+| `engine/features/forms/` | 5 | 10 | ~2,100 |
+| `engine/features/managed/` | 5 | 2 | ~110 |
+| `engine/features/pages/` | 5 | 13 | ~9,200 |
+| `engine/features/process-flows/` | 5 | 1 | ~200 |
+| `engine/features/security/` | 5 | 3 | ~250 |
+| `engine/features/solution/` | 5 | 3 | ~330 |
+| `engine/features/tables/` | 5 | 8 | ~1,500 |
+| `engine/features/views/` | 5 | 7 | ~1,700 |
+| `engine/gates/` | 3 | 36 | ~8,200 |
+| `engine/transport/` | 2 | 22 | ~5,200 |
+| `engine/context/` | 1 | 7 | ~1,300 |
+| `engine/codec/` | 0 | 5 | ~1,500 |
+| `engine/contract/` | 0 | 62 | ~13,400 |
+| `engine/ports/` | 0 | 21 | ~4,100 |
+| `engine/support/` | 0 | 30 | ~3,100 |
+| `engine/compat/` | side | 3 | ~1,300 |
+| `engine/pages/` | side | 2 | ~70 |
+| `engine/profiles/` | side | 1 | ~20 |
+
+The folder decides the row: a module is counted where it lives, and its tier is the one ENGINE_GRAPH_RULES gives the
+folder (see guardrails.md).
+
 ## The vendored SDK boundary
 
 `scripts/vendor/cds-maker-sdk.v2.core.cjs` is the headless maker SDK's hosted core, which requires no module, and
@@ -50,12 +87,12 @@ can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeS
 - Modules that require the SDK directly: 2
   - `scripts/host/node-command-run.js`
   - `scripts/lib/sdk-bundle.js`
-- Modules whose require closure reaches the SDK: 57 of 636
+- Modules whose require closure reaches the SDK: 57 of 641
 
 ## Coupling at a glance
 
 - Require cycles: 3 strongly connected group(s), 10 modules, 14 requires inside them.
-- Modules whose require closure reaches no hard I/O built-in: 411 of 636.
+- Modules whose require closure reaches no hard I/O built-in: 413 of 641.
 
 [guardrails.md](guardrails.md) explains how these numbers are measured and kept from growing.
 

@@ -191,7 +191,7 @@ const READERS = Object.freeze({
   exactRow,
   localDraft,
   workflowReclaim: (client, env, language) => reclaimWorkspaceOver(clientOf(client, 'workflow reclaim reader'), env, language, {
-    createMakerSdk: ports.makerSdk,
+    createMakerSdk: ports.maker.sdk,
     createMemoryStorage: (limits) => memoryStorage.createMemoryStorage(limits),
     disposeSdk: (sdk) => lifetime.disposeSdk(sdk),
   }),

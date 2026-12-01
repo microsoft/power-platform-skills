@@ -326,6 +326,7 @@ function scanModuleText(text, file) {
 
 // The realm's own setup, run inside it. `report` is the one host function it holds, in a closure no realm code can reach.
 const SETUP_FILE = 'strict-realm-setup.js';
+const BOOT_FILE = 'strict-realm-bootstrap.js';
 const SETUP = `(function (report, allowed, throwing, writable, kept, trapCodegen, utcTextSource) {
   'use strict';
   const g = globalThis;
@@ -443,8 +444,12 @@ const DRAIN_TURNS = 16;
  *   realm lets code create (record mode only). `install`: host-supplied globals defined after the strip; `keep`: the realm's
  *   own globals outside the allow-list to keep. Both sit behind a getter that records who read them, so a global a library
  *   needs is still caught when the engine reads it. `codeFromStrings`: allow `eval` / `Function` text (off by default).
+ *   `bootstrap`: script text evaluated in the realm BEFORE the strip, answering `{ globals, ...rest }`: each of `globals` is
+ *   installed as `install`'s are, and the whole answer is `realm.boot`. It is how a host's globals are made of the realm's own
+ *   objects — an `install` value is made in this (Node) realm, and its prototype chain leads back here (`.constructor
+ *   .constructor` is Node's Function), so a host that must keep Node out of reach makes them here instead.
  */
-function createStrictRealm({ mode = 'throw', writable = [], install = {}, keep = [], codeFromStrings = false } = {}) {
+function createStrictRealm({ mode = 'throw', writable = [], install = {}, keep = [], codeFromStrings = false, bootstrap = null } = {}) {
   // The contextified object is a Proxy: Node forwards every set, definition and deletion on the realm's global object to it,
   // including the ones that never reach the global's prototype (a definition, or a sloppy `this.x = …` deleted again before
   // anyone looks), so once armed it sees each write as it happens. Reads are not trapped here; the prototype trap sees them.
@@ -493,9 +498,12 @@ function createStrictRealm({ mode = 'throw', writable = [], install = {}, keep =
     return `strict realm: ${what} '${name}' at ${at.file}:${at.line}`;
   }
 
+  // Before the strip, so the bootstrap is written in plain ECMAScript; it runs before any code under test exists.
+  const boot = bootstrap === null ? null : vm.runInContext(bootstrap, context, { filename: BOOT_FILE });
   const setup = vm.runInContext(SETUP, context, { filename: SETUP_FILE })(report, [...ALLOWED_GLOBALS], mode === 'throw', [...writable], [...keep], !codeFromStrings, UTC_TEXT.source);
   if (setup.stuck.length) throw new Error(`strict realm: cannot delete the global(s) ${[...setup.stuck].join(', ')}`);
   for (const [name, value] of Object.entries(install)) setup.install(name, value);
+  if (boot !== null) for (const name of Object.keys(boot.globals)) setup.install(name, boot.globals[name]);
   RealmTypeError = setup.TypeError;
   const baseline = new Set([...setup.names(), ...Object.keys(sandbox)]);
   const [baseProto, baseOwn] = setup.describe();
@@ -522,6 +530,7 @@ function createStrictRealm({ mode = 'throw', writable = [], install = {}, keep =
   return {
     context,
     events,
+    boot,
     /** Evaluate a classic script; `owner` labels the frames it runs ('engine', 'sdk', 'driver'), `modules` maps its lines. */
     evaluate(code, { filename, owner, modules = null }) {
       sources.set(filename, { owner, locate: modules ? locator(modules) : (n) => ({ file: filename, line: n }) });

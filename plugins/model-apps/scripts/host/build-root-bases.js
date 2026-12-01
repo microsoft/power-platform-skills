@@ -32,10 +32,10 @@ async function makeBuildBases(input, client) {
   const over = { instanceUrl: input.env, httpClient: client, callEntryOf, ...language };
   const spec = input.spec || {};
   try {
-    const sdk = holdSdk(ports.makerSdk({ workspaceStorage: ports.workspaceStorage(tempDir), ...over, solutionUniqueName: spec.solution && spec.solution.uniqueName }));
+    const sdk = holdSdk(ports.maker.sdk({ workspaceStorage: ports.maker.workspaceStorage(tempDir), ...over, solutionUniqueName: spec.solution && spec.solution.uniqueName }));
     // The app folder's store announces, or refuses, the SDK's one-way upgrade of an older folder (node/workspace-upgrade.js).
-    const provisionStore = input.persistent ? workspaceUpgrade.announcingStorage(ports.workspaceStorage(provisionDir), { workspaceDir: provisionDir, spec }) : ports.workspaceStorage(provisionDir);
-    const provisionSdk = holdSdk(ports.makerSdk({ workspaceStorage: provisionStore, ...over, createRecovery: 'adoptExact' }));
+    const provisionStore = input.persistent ? workspaceUpgrade.announcingStorage(ports.maker.workspaceStorage(provisionDir), { workspaceDir: provisionDir, spec }) : ports.maker.workspaceStorage(provisionDir);
+    const provisionSdk = holdSdk(ports.maker.sdk({ workspaceStorage: provisionStore, ...over, createRecovery: 'adoptExact' }));
     if (!input.persistent) fs.mkdirSync(provisionDir);
     try {
       await provisionSdk.initWorkspace();

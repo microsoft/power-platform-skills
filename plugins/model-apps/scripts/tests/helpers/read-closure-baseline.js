@@ -12,6 +12,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const fold = require('./fold-switch.js');
 
 const PLUGIN = path.resolve(__dirname, '..', '..', '..');
 const BASELINE = path.join(PLUGIN, 'scripts', 'tests', 'architecture-baselines', 'read-closure.json');
@@ -61,11 +62,14 @@ function measureConstants() {
   return [...found].sort();
 }
 
-const readBaseline = () => JSON.parse(fs.readFileSync(BASELINE, 'utf8'));
+// Read through the moves recorded during the fold (fold-switch.js), so a moved module is the same entry under its new path.
+const readBaseline = () => fold.renameDeep(JSON.parse(fs.readFileSync(BASELINE, 'utf8')));
 
 // null when the measurement equals the baseline; else what grew (fix the code) and what shrank (lower the baseline).
-function comparison(list, measured, recorded) {
-  const grew = measured.filter((m) => !recorded.includes(m));
+// `allowBetter` (the fold switch): a module that no longer runs passes; one that newly runs still fails. `folding`: a Node
+// adapter the shared factory hands a split module's binding may newly run (fold-switch.js isFoldNodePort).
+function comparison(list, measured, recorded, { allowBetter = false, folding = fold.FOLD_IN_PROGRESS } = {}) {
+  const grew = measured.filter((m) => !recorded.includes(m) && !fold.isFoldNodePort(m, folding));
   const shrank = recorded.filter((m) => !measured.includes(m));
   const lines = [];
   if (grew.length) {
@@ -73,7 +77,7 @@ function comparison(list, measured, recorded) {
       'app.read is moving into the engine, where there is no Node: use the engine module (or move this one there) instead of adding to the read\'s reach.',
       `If this is intended, add it to "${list}" in scripts/tests/architecture-baselines/read-closure.json by hand, for review.`);
   }
-  if (shrank.length) lines.push(`readModelApp no longer runs ${shrank.join(', ')} (${list}): run \`${LOWER}\` (from plugins/model-apps) and commit the baseline.`);
+  if (shrank.length && !allowBetter) lines.push(`readModelApp no longer runs ${shrank.join(', ')} (${list}): run \`${LOWER}\` (from plugins/model-apps) and commit the baseline.`);
   return lines.length ? lines.join('\n') : null;
 }
 
