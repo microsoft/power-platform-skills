@@ -740,14 +740,6 @@
       "vm",
       "zlib"
     ],
-    "scripts/host/build-host-select.js": [
-      "async_hooks",
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os"
-    ],
     "scripts/host/build-lease-ports.js": [
       "async_hooks"
     ],

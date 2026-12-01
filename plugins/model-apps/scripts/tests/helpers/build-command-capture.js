@@ -52,7 +52,7 @@ function command(script, { org, argv, trace, request: onRequest, requires = {}, 
         return client;
       } },
       './lib/dataverse-auth.js': { ...auth.exports,
-        // On the engine route the sign-in check is handed the bootstrap's `request` (host/build-host-select.js engineBootstrap), and the
+        // On the engine route the sign-in check is handed the bootstrap's `request` (engine/build/host-select.js engineBootstrap), and the
         // identity the changed-only flow reads later is the answer to the WhoAmI that check sent: so the check sends it, as the real one
         // does, before the verdict the test chose. A failed read stays the bootstrap's to report.
         async preflightAuth(env, opts) {

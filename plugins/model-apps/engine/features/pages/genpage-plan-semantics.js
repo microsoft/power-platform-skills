@@ -488,7 +488,7 @@ function requiredContractProblems(read, files, label) {
   return problems;
 }
 // The records a document approves, as plain data in a fixed order — what compareSemantics compares and semanticsHash hashes. Lookup rows,
-// paths and decision ids of one number (F1, R1) are ordered by the host's `collate` port: the Node host's is `localeCompare`, the order
+// paths and decision ids that share a number but not a letter are ordered by the host's `collate` port: the Node host's is `localeCompare`, the order
 // these records — and every semanticsHash over them — have always had there. A code-unit order would sort `account|x` after
 // `accounts|x` and change those hashes; a host-independent order is a decision of its own, not a side effect of leaving Node.
 function semanticRecord(read, options) {

@@ -6,18 +6,28 @@
 // bundle commits its own provenance, so a turn bound before the rebuild is another request after it.
 // The turn request is normalized through the host's `url` port (page-turn-intent.js createTurnIntent), handed in with the reader.
 const { createTurnIntent, incompleteRecord } = require('./page-turn-intent.js');
-const { requirePorts } = require('../../support/required-ports.js');
+const { requirePorts, PORT_MISSING } = require('../../support/required-ports.js');
 
 const HEX64 = /^[0-9a-f]{64}$/;
 
 /**
- * @param {{ readVendorJson: (file: string) => object, url: { parse: Function } }} ports - readVendorJson parses one committed provenance file under scripts/vendor (`typescript/PROVENANCE.json` included)
+ * @param {{ readVendorJson: (file: string) => object, sdkProvenanceKeys: { core: string, node: string }, url: { parse: Function } }} ports -
+ *   readVendorJson parses one committed provenance file under scripts/vendor (`typescript/PROVENANCE.json` included); sdkProvenanceKeys
+ *   names the SDK core's and its adapters' entries in PROVENANCE.v2.json `files`. The host names them: the SDK core is the host's to
+ *   load, so no engine module names its file, not even as a key.
  */
 function vendoredCompiler(ports) {
-  // Both are refused at entry: a missing url port would otherwise surface inside boundByRetiredSdk's `try` as "not bound by the
+  // All are refused at entry: a missing url port would otherwise surface inside boundByRetiredSdk's `try` as "not bound by the
   // retired SDK" — a silent false that sends the turn down the wrong path.
-  requirePorts('compiler-identity vendoredCompiler', ports, { readVendorJson: null, url: ['parse'] });
-  const { readVendorJson } = ports;
+  requirePorts('compiler-identity vendoredCompiler', ports, { readVendorJson: null, sdkProvenanceKeys: [], url: ['parse'] });
+  const { readVendorJson, sdkProvenanceKeys } = ports;
+  const missingKeys = ['core', 'node'].filter((key) => typeof sdkProvenanceKeys[key] !== 'string' || sdkProvenanceKeys[key] === '');
+  if (missingKeys.length > 0) {
+    const missing = missingKeys.map((key) => `sdkProvenanceKeys.${key}`);
+    throw Object.assign(new TypeError(`compiler-identity vendoredCompiler: the host must supply ${missing.join(', ')}`), { code: PORT_MISSING, ports: Object.freeze(missing) });
+  }
+  const sdkCoreKey = sdkProvenanceKeys.core;
+  const sdkNodeKey = sdkProvenanceKeys.node;
   const { normalizeTurnRequest } = createTurnIntent(ports);
   const typescriptIdentity = () => {
     const ts = readVendorJson('typescript/PROVENANCE.json');
@@ -30,8 +40,8 @@ function vendoredCompiler(ports) {
     if (!bundled) {
       const files = readVendorJson('PROVENANCE.v2.json').files || {};
       const hashOf = (file) => (files[file] && HEX64.test(files[file].sha256) ? files[file].sha256 : null);
-      const sdkCoreSha256 = hashOf('cds-maker-sdk.v2.core.cjs');
-      const sdkNodeSha256 = hashOf('cds-maker-sdk.v2.node.cjs');
+      const sdkCoreSha256 = hashOf(sdkCoreKey);
+      const sdkNodeSha256 = hashOf(sdkNodeKey);
       if (!sdkCoreSha256 || !sdkNodeSha256) throw new Error('the vendored provenance records no SDK core or adapter hash');
       bundled = Object.freeze({ kind: 'bundled', sdkRuntime: 'v2', sdkCoreSha256, sdkNodeSha256, ...typescriptIdentity() });
     }

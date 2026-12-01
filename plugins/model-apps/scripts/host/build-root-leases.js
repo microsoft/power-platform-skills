@@ -33,9 +33,9 @@
 
 const { createAttemptLeases, LEASE_CODES, TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
 const { createAppThemeRun } = require('../../engine/features/app/app-theme.js');
-const { joined } = require('./build-root-settle.js');
-const { createDryOpener } = require('./build-dry-opener.js');
-const { createViewChartPort } = require('./build-create-port.js');
+const { joined } = require('../../engine/build/root-settle.js');
+const { createDryOpener } = require('../../engine/build/dry-opener.js');
+const { createViewChartPort } = require('../../engine/build/create-port.js');
 const { createManagedLifecycle } = require('./build-managed-lifecycle.js');
 const { createConfigurationInput, selectedViewOf, managedSetOf } = require('./build-create-drivers.js');
 const { createTerminalOpener, createPlainFacet, createLeasePublication, createLeaseThemes, createLeaseWorkflow, readerClient, createPageAcquirer, createIsolatedReader } = require('./build-lease-ports.js');
@@ -225,13 +225,13 @@ function createRootLeases({ root, client, compat, input, roles, makers, makeBase
     record.retire = lifecycle.retire;
     const seenBase = (child, base) => made.fence(child[SDKS][BASE_KEYS[base]]);
     themes.adopt({ view, ready, sdks: { provision: provisionSdk, sdk }, seen: seenBase });
-    // The lease's dry creates (build-dry-opener.js): the `readers` part's dry create, made over the lease's own GET-only path (its
+    // The lease's dry creates (engine/build/dry-opener.js): the `readers` part's dry create, made over the lease's own GET-only path (its
     // workspace and recipe stay in the part, so the root reaches no file system). Its view and chart ones are reached only through
     // the create pin below, predicting the provision SDK's push, which is the SDK those creates are sent through.
     // The publication above binds a dashboard one to each declared dashboard's receipt selection as that is registered (later).
     const capture = readers ? readers.dryCreate(readerClient(made.fence(view.dataverse), false).get, input.env) : null;
     const dry = createDryOpener({ env: input.env, closed: closedFor(record), task, store: terminals.store, capture });
-    // The lease's view and chart creation port (build-create-port.js), the one caller of its create pin: both are made here, once, and
+    // The lease's view and chart creation port (engine/build/create-port.js), the one caller of its create pin: both are made here, once, and
     // cost nothing until a create calls them. The pin reads the draft over the create child's provision workspace (`localDraft`).
     const runCreate = createViewChartPort({ view, run: root.run, ready, store: terminals.store, provisionOf, witness: lifecycle.viewWitness,
       pin: dry.pinFor({ run: root.run, provisionOf, localDraft: readers ? readers.localDraft : null, sdk: provisionSdk }) });
@@ -264,7 +264,7 @@ function createRootLeases({ root, client, compat, input, roles, makers, makeBase
       }
       checkPort(family, port, seen, earlier, notComposed);
       if (Object.hasOwn(ROOT_BUILT, family) && port !== inputs[family][ROOT_BUILT[family]]) throw notComposed(`the ${family} port is not the one the root built for the lease`);
-      // The managed port projects the root's own two functions (build-lease-makers.js), and its `creates` is what `bound` carries to
+      // The managed port projects the root's own two functions (engine/build/lease-makers.js), and its `creates` is what `bound` carries to
       // the body as the creation port: compared by identity, so a forwarding look-alike of the same shape is refused.
       if (family === 'managed' && (port.set !== inputs.managed.runSet || port.creates.run !== runCreate)) throw notComposed('the managed port is not the projection of the set and creation port the root built for the lease');
       bag[family] = port;

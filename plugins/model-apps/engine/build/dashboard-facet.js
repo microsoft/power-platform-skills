@@ -14,7 +14,7 @@
 //   one's callback for the same row, so an overlapping or nested callback is refused before its facet exists (never queued, never
 //   displacing the first). An ordinary publish has no workspace and never comes here.
 
-const { dashboardKey } = require('../../engine/gates/publication-answers.js');
+const { dashboardKey } = require('../gates/publication-answers.js');
 
 const DASHBOARD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const METHODS = Object.freeze({ permit: Object.freeze(['fetchArtifact', 'publishArtifact']), receipt: Object.freeze(['pushArtifact']) });

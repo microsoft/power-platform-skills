@@ -310,7 +310,7 @@ const refusingCoordinator = (err) => Object.freeze({ register() {}, close() {}, 
 
 /**
  * The facet a declared dashboard's publish works through on the engine route: the one argument the lease's permit hands its
- * work (the selected workspace forked over the permit's child, scripts/host/build-dashboard-facet.js). A permit that hands none
+ * work (the selected workspace forked over the permit's child, engine/build/dashboard-facet.js). A permit that hands none
  * is an incomplete composition, refused coded before anything is fetched or sent, never answered by the SDK the publish was given.
  * @param {*} facet
  * @returns {{fetchArtifact: Function, publishArtifact: Function}}

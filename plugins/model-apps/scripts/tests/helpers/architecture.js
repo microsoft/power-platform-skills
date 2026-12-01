@@ -2146,7 +2146,7 @@ const ROUTE_VARIABLE_NAME = /BUILD_ROUTE/;
 // The loader's own members, read as members (`Module._load`, `process.mainModule`): a plain name such as an injected `_cache` option is
 // some other value.
 const LOADER_INTERNALS = new Set(['_load', '_resolveFilename', '_compile', '_extensions', '_cache', 'mainModule']);
-const ROUTE_SELECTOR = 'scripts/host/build-host-select.js';
+const ROUTE_SELECTOR = 'engine/build/host-select.js';
 const SUITE_RUNNER = 'scripts/run-tests.js';
 // buildHostOf's whole vocabulary: its input, its two hosts (engine, plan), the eligibility test, whether the run is an apply at all,
 // and the refusal. Anything else it names (process, a global, a module, a clock) would be a second input to the route.

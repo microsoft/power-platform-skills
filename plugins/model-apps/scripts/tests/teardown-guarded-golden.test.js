@@ -7,6 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { readGoldenText } = require('./helpers/golden-text.js');
 const { guardedVectors } = require('../../engine/tests/helpers/teardown-guarded-vectors.js');
 const subject = require('../../engine/teardown/guarded.js');
 
@@ -16,7 +17,7 @@ const text = (vectors) => `${JSON.stringify(vectors, null, 1)}\n`;
 test('teardown guarded vectors match the golden (Node)', async () => {
   const vectors = await guardedVectors(subject.guardedHandlers);
   if (process.env.UPDATE_GOLDENS === '1') fs.writeFileSync(GOLDEN, text(vectors));
-  assert.equal(text(vectors), fs.readFileSync(GOLDEN, 'utf8'));
+  assert.equal(text(vectors), readGoldenText(GOLDEN));
 });
 
 // The same vectors made and judged INSIDE a hosted realm (the hosting worker's globals only), on the module's own bundled copy: nothing
@@ -28,6 +29,6 @@ test('teardown guarded vectors match the golden (bare V8)', async () => {
   const copy = createRealmCopy({ realm: hosted.realm });
   const run = copy.toHost(hosted.helpers.vectors.guardedVectors);
   const vectors = await run(copy.toHost(hosted.engine.subject).guardedHandlers);
-  assert.equal(text(vectors), fs.readFileSync(GOLDEN, 'utf8'));
+  assert.equal(text(vectors), readGoldenText(GOLDEN));
   assert.deepEqual(hosted.trespass(), [], 'the module reached for nothing the hosting worker lacks');
 });

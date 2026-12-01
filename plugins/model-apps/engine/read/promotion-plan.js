@@ -57,7 +57,7 @@ function deploymentSettingsOf(settings) {
  * true ONLY when the maker granted it (the SDK refuses a ready plan without it, which is the point — the native import
  * is not a compare-and-swap). `codec` is the host codec (engine/ports/promotion-codec.js), refused by name (PORT_MISSING) before
  * anything else is read. It encodes the package; the SDK is handed its inflateRaw and sha256 only, the codec the SDK's types
- * name (types/promotion.ts PromotionCodec).
+ * declare (PromotionCodec in scripts/vendor/cds-maker-sdk.v2.d.ts).
  */
 function promotionInputOf({ packageBytes, appUniqueName, mode, settings, requirements, overwriteUnmanagedCustomizations, publishWorkflows, acknowledgeNonAtomicImport, publishApp, limits, codec }) {
   requirePorts('promotionInputOf', { codec }, { codec: ['inflateRaw', 'sha256', 'encodeBase64'] });
@@ -85,7 +85,7 @@ function promotionInputOf({ packageBytes, appUniqueName, mode, settings, require
 const countBy = (items, key) => items.reduce((acc, item) => ({ ...acc, [item[key]]: (acc[item[key]] || 0) + 1 }), {});
 
 // A problem as the SDK documents it — fixed text, never a server message, package content or a value
-// (types/promotion.ts PromotionProblem) — so it can be printed whole.
+// (PromotionProblem in scripts/vendor/cds-maker-sdk.v2.d.ts) — so it can be printed whole.
 const problemOf = (p) => ({ code: p.code, phase: p.phase, blocking: p.blocking === true, message: p.message, ...(p.subject ? { subject: p.subject } : {}), ...(p.stepId ? { stepId: p.stepId } : {}), ...(p.httpStatus !== undefined ? { httpStatus: p.httpStatus } : {}) });
 
 /** What the plan says, without its confidential parts. */

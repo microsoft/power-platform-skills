@@ -1607,15 +1607,9 @@ function spawnChild(args, { cwd, env, dirs }) {
 
 // A raw subprocess may outlive the run: the build's telemetry dispatcher is detached and, under the opt-out, still writes its
 // local mirror under <home> after the build exits. What the run left is listed once it has ended, so the listing does not race
-// it; one still running at the limit is ended, and what it left by then is what is listed.
-async function waitForSpawned(pids, limitMs = 20000) {
-  const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (error) { return error.code === 'EPERM'; } };
-  const until = Date.now() + limitMs;
-  for (let left = pids.filter(alive); left.length; left = left.filter(alive)) {
-    if (Date.now() > until) { for (const pid of left) { try { process.kill(pid); } catch { /* gone */ } } return; }
-    await new Promise((resolve) => setTimeout(resolve, 25));
-  }
-}
+// it; at the limit the listing goes ahead, and a pid still running is left alone: it may have been handed out again to another
+// process (helpers/detached-children.js waitForPids).
+const waitForSpawned = (pids) => require('./detached-children.js').waitForPids(pids);
 
 // A lock a killed run left, as an input of the next (lib/process-owner.js stamps it), e.g.
 //   {"v":1,"pid":1073741824,"at":1735689600000,"host":"oracle-host","platform":"win32","rnd":"tvfby7bag2"}
