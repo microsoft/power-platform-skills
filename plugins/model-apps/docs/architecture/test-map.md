@@ -11,15 +11,15 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-447 stamped files; 488 older files carry no stamp yet.
+452 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
-| architecture | 3 | 0 | 28 | 1 | 0 | 32 |
-| build | 77 | 6 | 7 | 8 | 15 | 113 |
+| architecture | 3 | 0 | 29 | 1 | 0 | 33 |
+| build | 77 | 9 | 7 | 8 | 15 | 116 |
 | cli | 3 | 9 | 1 | 0 | 0 | 13 |
 | download | 18 | 7 | 0 | 0 | 3 | 28 |
-| engine-core | 40 | 9 | 3 | 1 | 7 | 60 |
+| engine-core | 41 | 9 | 3 | 1 | 7 | 61 |
 | features | 26 | 2 | 0 | 6 | 2 | 36 |
 | gates | 15 | 0 | 1 | 1 | 9 | 26 |
 | genpage | 9 | 1 | 0 | 0 | 0 | 10 |
@@ -48,6 +48,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/architecture-engine-layers.test.js`
     - `scripts/tests/architecture-leaf-aliases.test.js`
     - `scripts/tests/architecture-transport-cycle.test.js`
+    - `scripts/tests/fold-moved-hosted.test.js`
     - `scripts/tests/fold-ship-gate.test.js`
     - `scripts/tests/operations-catalog.test.js`
     - `scripts/tests/test-stamps.test.js`
@@ -185,6 +186,9 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 - recorded
   - golden
     - `scripts/tests/app-spec-contract-golden.test.js`
+    - `scripts/tests/create-decisions-golden.test.js`
+    - `scripts/tests/create-gaps-golden.test.js`
+    - `scripts/tests/push-outcome-golden.test.js`
     - `scripts/tests/route-oracle-build.test.js`
     - `scripts/tests/route-oracle-plan.test.js`
   - guard
@@ -282,6 +286,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/result-schema-answers.test.js`
     - `scripts/tests/result-schema-markers.test.js`
     - `scripts/tests/sdk-code-enumeration.test.js`
+    - `scripts/tests/support-sha1.test.js`
   - golden
     - `scripts/tests/empty-elements-linear.test.js`
     - `scripts/tests/leaf-goldens.test.js`

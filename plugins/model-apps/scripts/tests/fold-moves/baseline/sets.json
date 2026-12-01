@@ -250,12 +250,6 @@
     "scripts/lib/configuration-protected.js": [
       "crypto"
     ],
-    "scripts/lib/creates-identity.js": [
-      "crypto"
-    ],
-    "scripts/lib/creates-passthrough.js": [
-      "crypto"
-    ],
     "scripts/lib/dashboard-create-answers.js": [
       "crypto"
     ],
@@ -1403,21 +1397,6 @@
       "os",
       "vm",
       "zlib"
-    ],
-    "scripts/lib/creates-capabilities.js": [
-      "fs"
-    ],
-    "scripts/lib/creates-catalog.js": [
-      "fs"
-    ],
-    "scripts/lib/creates-identity.js": [
-      "fs"
-    ],
-    "scripts/lib/creates-local.js": [
-      "fs"
-    ],
-    "scripts/lib/creates-port.js": [
-      "fs"
     ],
     "scripts/lib/creates-stable-build.js": [
       "async_hooks",

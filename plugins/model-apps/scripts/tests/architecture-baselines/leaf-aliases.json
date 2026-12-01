@@ -3,7 +3,7 @@
   "lower": "node scripts/tests/helpers/architecture.js --lower",
   "wrappers": {
     "scripts/lib/op-diff.js": "Node host wrapper of engine/features/app/op-diff.js: in teardown mode it builds the plan with sdk-teardown.js planTeardown, which the engine module may not require, and hands its steps in; teardown-model-app.js requires this path.",
-    "scripts/lib/app-components.js": "Node host wrapper of engine/features/app/app-components.js: appComponentEntities writes each note to stderr when its caller hands no warn (the download's export), which the engine module may not do; genpage-sdk.js and sdk-build.js also still require this path.",
+    "scripts/lib/app-components.js": "Node host wrapper of engine/managed/app-components.js: appComponentEntities writes each note to stderr when its caller hands no warn (the download's export), which the engine module may not do; genpage-sdk.js and sdk-build.js also still require this path.",
     "scripts/lib/sdk-http-client.js": "Node host wrapper of engine/transport/http-client.js: it makes the client with the socket, Azure CLI token and redaction note of lib/dataverse-auth.js and lib/output-redaction.js, Node's URL parser, clock, randomness, timers and Date.parse, and returns Buffers, so every request and answer is as before.",
     "scripts/lib/page-bindings.js": "Node host wrapper of engine/contract/page-bindings.js: it passes Node's URL parser (contract-host.js) to the functions that check a URL, so they decide exactly as before.",
     "scripts/lib/pageref-resolver.js": "Node host wrapper of engine/features/pages/pageref-resolver.js: it hands this process's shared page readers (lib/typescript-views.js) to every reader that reads a page, so its callers read pages exactly as before.",
@@ -14,7 +14,7 @@
   "groups": {
     "aliases": {},
     "wrappers": {
-      "scripts/lib/app-components.js -> engine/features/app/app-components.js": 1,
+      "scripts/lib/app-components.js -> engine/managed/app-components.js": 1,
       "scripts/lib/op-diff.js -> engine/features/app/op-diff.js": 1,
       "scripts/lib/page-bindings.js -> engine/contract/page-bindings.js": 1,
       "scripts/lib/pageref-resolver.js -> engine/features/pages/pageref-resolver.js": 1,
