@@ -17,3 +17,20 @@ test('push outcomes: every failed push, partial push, lost create and record sco
   for (const key of Object.keys(GOLDEN)) assert.deepStrictEqual(answers[key], GOLDEN[key], key);
   assert.deepStrictEqual(Object.keys(answers), Object.keys(GOLDEN));
 });
+
+test('push outcomes: the engine half parses no URL itself — the readers of a lost create are refused without a url port and read through the one given', () => {
+  const engine = require('../lib/managed/push-outcome.js');
+  for (const ports of [undefined, {}, { url: {} }, { url: { parse: 'x' } }]) {
+    assert.throws(() => engine.createPushOutcomeReaders(ports), { name: 'TypeError', code: 'PORT_MISSING' });
+  }
+  // A lost view create's own POST (the first such input the vectors hold): Node's parse finds it is the create's own, so the build
+  // stops rather than send it again. A port that finds no URL there, or throws, reads as a request that is not the create's own POST.
+  const [lost, type] = V.lostCreateInputs().find(([error, t]) => t === 'view' && typeof error.url === 'string' && require('../lib/push-outcome.js').unansweredCreateHalt(error, { type: t, id: 'i', name: 'n' }));
+  const what = { type, id: '00000000-0000-0000-0000-000000000001', name: 'Open items' };
+  const asked = [];
+  const facts = require('../host/node/url.js').parse(lost.url);
+  const seen = engine.createPushOutcomeReaders({ url: { parse: (text) => (asked.push(text), facts) } }).unansweredCreateHalt(lost, what);
+  assert.deepStrictEqual([seen && seen.code, asked], ['ARTIFACT_CREATE_OUTCOME_UNKNOWN', [lost.url]]);
+  assert.strictEqual(engine.createPushOutcomeReaders({ url: { parse: () => null } }).unansweredCreateHalt(lost, what), null);
+  assert.strictEqual(engine.createPushOutcomeReaders({ url: { parse: () => { throw new Error('no'); } } }).unansweredCreateHalt(lost, what), null);
+});
