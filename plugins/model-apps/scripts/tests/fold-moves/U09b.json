@@ -16,5 +16,11 @@
       "scripts/lib/teardown-apply-end.js",
       "engine/teardown/apply-end.js"
     ]
-  ]
+  ],
+  "splits": {
+    "scripts/lib/promotion-plan.js": [
+      "scripts/lib/promotion-plan.js",
+      "scripts/host/node/promotion-codec.js"
+    ]
+  }
 }

@@ -60,7 +60,7 @@ async function planFromFlags(flags, clients = {}) {
   const targetHttpClient = clients.target || createAzHttpClient(targetEnv, nodeTransport(targetEnv));
   return withThrowawaySdk({ env: sourceEnv, httpClient: sourceHttpClient, prefix: 'promotion-source-' }, (makeSource) =>
     withThrowawaySdk({ env: targetEnv, httpClient: targetHttpClient, prefix: 'promotion-target-' }, (makeTarget) =>
-      planAppPromotion({ sourceHttpClient, targetHttpClient, makeSdk: (client, side) => (side === 'source' ? makeSource : makeTarget)({ httpClient: client }), input })));
+      planAppPromotion({ sourceHttpClient, targetHttpClient, makeSdk: (client, side) => (side === 'source' ? makeSource : makeTarget)({ httpClient: client }), input: { ...input, codec: require('./host/node/promotion-codec.js').NODE_CODEC } })));
 }
 
 async function main() {

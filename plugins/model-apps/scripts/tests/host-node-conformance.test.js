@@ -35,6 +35,8 @@ const { createNodeCancel, cancelFromAbortSignal } = require('../host/node/cancel
 const { createNodeUrl } = require('../host/node/url.js');
 const { parseUrlFacts } = require('../lib/contract-host.js');
 const { nodeTransport } = require('../host/node-transport.js');
+const { registerPromotionCodecConformance } = require('../../engine/tests/port-conformance/promotion-codec.js');
+const { NODE_CODEC } = require('../host/node/promotion-codec.js');
 
 const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
@@ -1237,3 +1239,6 @@ test('the command line\'s socket: a protocol switch or a close with no answer le
     }
   } finally { agent.destroy(); await server.close(); }
 });
+
+// The Node promotion codec (zlib and crypto) the promotion planner hands the SDK (scripts/plan-app-promotion.js).
+registerPromotionCodecConformance('node promotionCodec (zlib and crypto)', async () => ({ port: NODE_CODEC }));

@@ -14,6 +14,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const pp = require('../lib/promotion-plan.js');
 const { planFromFlags } = require('../plan-app-promotion.js');
+const { NODE_CODEC } = require('../host/node/promotion-codec.js');
 
 const SOURCE = 'https://contoso-dev.crm.dynamics.com';
 const TARGET = 'https://contoso-test.crm.dynamics.com';
@@ -62,7 +63,7 @@ function stubSdks({ write } = {}) {
 
 test('the SDK input carries only what the maker chose; the result lists refusals and echoes no value', async () => {
   const s = stubSdks();
-  const result = await pp.planAppPromotion({ sourceHttpClient: s.source, targetHttpClient: s.target, makeSdk: s.makeSdk, input: { packageBytes: Buffer.from('zip'), appUniqueName: 'contoso_Tickets', settings } });
+  const result = await pp.planAppPromotion({ sourceHttpClient: s.source, targetHttpClient: s.target, makeSdk: s.makeSdk, input: { codec: NODE_CODEC, packageBytes: Buffer.from('zip'), appUniqueName: 'contoso_Tickets', settings } });
   const input = s.seen.inputs[0];
   assert.equal(input.acknowledgeNonAtomicImport, false, 'never acknowledged on the maker\'s behalf');
   assert.equal(input.overwriteUnmanagedCustomizations, false);
@@ -86,19 +87,36 @@ test('the SDK input carries only what the maker chose; the result lists refusals
 
 test('the acknowledgement and the other switches are sent only when granted', async () => {
   const s = stubSdks();
-  await pp.planAppPromotion({ sourceHttpClient: s.source, targetHttpClient: s.target, makeSdk: s.makeSdk, input: { packageBytes: Buffer.from('zip'), appUniqueName: 'a', acknowledgeNonAtomicImport: true, publishWorkflows: true, publishApp: 'yes' } });
+  await pp.planAppPromotion({ sourceHttpClient: s.source, targetHttpClient: s.target, makeSdk: s.makeSdk, input: { codec: NODE_CODEC, packageBytes: Buffer.from('zip'), appUniqueName: 'a', acknowledgeNonAtomicImport: true, publishWorkflows: true, publishApp: 'yes' } });
   const input = s.seen.inputs[0];
   assert.equal(input.acknowledgeNonAtomicImport, true);
   assert.equal(input.publishWorkflows, true);
   assert.equal(input.publishApp, false, 'only a real true grants a switch');
-  assert.throws(() => pp.promotionInputOf({ packageBytes: Buffer.alloc(0), appUniqueName: 'a' }), { code: 'PROMOTION_PLAN_INPUT_INVALID' });
-  assert.throws(() => pp.promotionInputOf({ packageBytes: Buffer.from('z'), appUniqueName: 'a', mode: 'both' }), { code: 'PROMOTION_PLAN_INPUT_INVALID' });
+  assert.throws(() => pp.promotionInputOf({ codec: NODE_CODEC, packageBytes: Buffer.alloc(0), appUniqueName: 'a' }), { code: 'PROMOTION_PLAN_INPUT_INVALID' });
+  assert.throws(() => pp.promotionInputOf({ codec: NODE_CODEC, packageBytes: Buffer.from('z'), appUniqueName: 'a', mode: 'both' }), { code: 'PROMOTION_PLAN_INPUT_INVALID' });
   assert.throws(() => pp.deploymentSettingsOf({ EnvironmentVariables: {} }), { code: 'PROMOTION_PLAN_INPUT_INVALID' });
+});
+
+// The codec is the host's (engine/ports/promotion-codec.js): the one handed in is the one the SDK is given, and a planning input
+// without one is refused by name before either SDK is made or either environment is read.
+test('the host codec handed in is the one the SDK plans with; without one nothing is read', async () => {
+  const s = stubSdks();
+  const codec = { inflateRaw: () => new Uint8Array(0), sha256: () => '0'.repeat(64) };
+  await pp.planAppPromotion({ sourceHttpClient: s.source, targetHttpClient: s.target, makeSdk: s.makeSdk, input: { codec, packageBytes: Buffer.from('zip'), appUniqueName: 'a' } });
+  assert.strictEqual(s.seen.inputs[0].codec, codec);
+  for (const [without, missing] of [[undefined, ['codec.inflateRaw', 'codec.sha256']], [{}, ['codec.inflateRaw', 'codec.sha256']], [{ inflateRaw: codec.inflateRaw }, ['codec.sha256']]]) {
+    const bare = stubSdks();
+    let made = 0;
+    const makeSdk = (...a) => { made += 1; return bare.makeSdk(...a); };
+    await assert.rejects(pp.planAppPromotion({ sourceHttpClient: bare.source, targetHttpClient: bare.target, makeSdk, input: { codec: without, packageBytes: Buffer.alloc(0), appUniqueName: '' } }),
+      { code: 'PORT_MISSING', ports: missing });
+    assert.deepEqual([made, bare.source.calls, bare.target.calls, bare.seen.inputs], [0, [], [], []]);
+  }
 });
 
 test('a write attempted while planning is refused before it is sent and fails the result', async () => {
   const s = stubSdks({ write: true });
-  const result = await pp.planAppPromotion({ sourceHttpClient: s.source, targetHttpClient: s.target, makeSdk: s.makeSdk, input: { packageBytes: Buffer.from('zip'), appUniqueName: 'a' } });
+  const result = await pp.planAppPromotion({ sourceHttpClient: s.source, targetHttpClient: s.target, makeSdk: s.makeSdk, input: { codec: NODE_CODEC, packageBytes: Buffer.from('zip'), appUniqueName: 'a' } });
   assert.equal(result.writeAttempts, 1);
   assert.equal(result.ok, false);
   assert.deepEqual(s.target.calls.filter(([m]) => m !== 'GET'), [], 'the POST never reached the transport');

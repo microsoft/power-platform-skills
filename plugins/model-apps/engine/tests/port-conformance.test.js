@@ -19,6 +19,8 @@ const { registerLanguagesConformance } = require('./port-conformance/languages.j
 const { createMemoryLanguages } = require('./helpers/memory-languages.js');
 const { registerSdkErrorsConformance } = require('./port-conformance/sdk-errors.js');
 const { sdkErrorsOf } = require('../support/sdk-errors.js');
+const { registerPromotionCodecConformance } = require('./port-conformance/promotion-codec.js');
+const { createMemoryPromotionCodec } = require('./helpers/memory-promotion-codec.js');
 const { registerCancelConformance } = require('./port-conformance/cancel.js');
 const { registerSourcesConformance, SOURCE_FILES } = require('./port-conformance/sources.js');
 const { registerStagingConformance } = require('./port-conformance/staging.js');
@@ -447,6 +449,8 @@ registerSdkErrorsConformance('engine sdkErrors over a test core', async () => {
   }
   return { port: sdkErrorsOf(() => ({ SdkError })) };
 });
+// The engine's pure inflate and hash as the SDK's promotion codec: what a host that is only ECMAScript hands the SDK.
+registerPromotionCodecConformance('memory promotionCodec (the engine\'s pure inflate and hash)', async () => ({ port: createMemoryPromotionCodec() }));
 registerCancelConformance('memory host', async () => {
   const host = createMemoryHost();
   return { signal: host.ports.cancel, cancel: host.cancel };
