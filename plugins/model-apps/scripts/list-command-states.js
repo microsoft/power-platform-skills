@@ -44,6 +44,8 @@ const { nodeTransport } = require('./host/node-transport.js');
 const { BARS } = require('../engine/features/commands/command-list.js');
 const { createNodeEngine } = require('./host/engine-node-core.js');
 const { TABLE_NAME } = require('../engine/managed/app-components.js');
+const { createCommandStateTransport } = require('./lib/command-state-transport.js');
+const { resolveCommandStateContext } = require('../engine/features/commands/command-state-read.js');
 
 const USAGE = 'Usage: node scripts/list-command-states.js --env <envUrl> --app <uniqueName> [--entity <logical>] [--location MainTab|HomeTab|ContextualTab]';
 // Flags of the build that change an environment. They are named apart from any other unknown flag so the message says why they are refused.
@@ -68,10 +70,21 @@ async function listCommandStates(env, { app, entity, location } = {}, httpClient
       capabilities: ['environment'],
       environment: { commandStateGet: (url) => client.get(url), apiUrl: (path) => sdk.dataverse.apiUrl(path) },
     });
-    const input = { app, ...(entity ? { entity } : {}), ...(location !== undefined ? { location } : {}) };
+    // listCommandStates is exported, and before it was an operation it handed app and entity to the reader as given: the reader reads
+    // the app first and only then refuses — as a CommandStateError (command-state-context-unverified) in its own words — an app that is
+    // not a name or an entity whose text, lower-cased, is not a table's logical name. The operation's input is stricter (strings only,
+    // every name checked before any read), so for the input it would refuse this asks the reader itself, which makes the same reads and
+    // throws the same error as before; the rule below is the reader's (engine/features/commands/command-state-read.js), so it refuses
+    // all of it. An entity that is not a string but reads as a name (an object or a one-element list) was read, and echoed as given.
+    const name = entity ? String(entity).toLowerCase() : undefined;
+    if (typeof app !== 'string' || (name !== undefined && !TABLE_NAME.test(name))) {
+      const reader = createCommandStateTransport({ client, apiUrl: (path) => sdk.dataverse.apiUrl(path) });
+      await resolveCommandStateContext(reader, { appUniqueName: app, entities: entity ? [entity] : undefined });
+    }
+    const input = { app, ...(entity ? { entity: typeof entity === 'string' ? entity : String(entity) } : {}), ...(location !== undefined ? { location } : {}) };
     const answer = await engine.run({ op: 'app.commandStates', input });
     if (!answer.ok) throw 'cause' in answer.error ? answer.error.cause : Object.assign(new Error(answer.error.message), { code: answer.error.code });
-    return { ok: true, ...answer.result };
+    return { ok: true, ...answer.result, ...(entity && typeof entity !== 'string' ? { entity } : {}) };
   });
 }
 
