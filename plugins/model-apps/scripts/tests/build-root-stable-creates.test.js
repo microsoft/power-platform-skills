@@ -16,7 +16,7 @@ const { MC_KIT } = require('./helpers/gate-pairs.js');
 const { engineBuildParts } = require('../host/engine-build-parts.js');
 const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { DECLARED_FEATURES } = require('../lib/declared-features.js');
+const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
 const { savedQueryLayerSha256 } = require('../../engine/features/views/savedquery-published.js');
 
 const SPEC = Object.freeze({

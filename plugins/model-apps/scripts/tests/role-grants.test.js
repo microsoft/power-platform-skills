@@ -80,7 +80,7 @@ test('roleGrants: roleId must be a GUID', () => {
   assert.ok(errs.some((e) => /roleId must be a GUID/.test(e)), JSON.stringify(errs));
 });
 
-// Which role an entry names is decided by one function, which the design document asks too (lib/app-access.js roleGrantRefusals): the gate
+// Which role an entry names is decided by one function, which the design document asks too (engine/contract/app-access.js roleGrantRefusals): the gate
 // reports exactly its words for each way an entry can fail to name one role, and nothing else about the entry's identity.
 test('roleGrants: the identity check is one shared function, and the gate reports exactly its words', () => {
   const { roleGrantIdentityErrors, roleGrantEntryLabel } = require('../lib/app-spec.js');

@@ -18,6 +18,7 @@
       "scripts/data-fix.js": 134,
       "scripts/dataverse-request.js": 84,
       "scripts/download-model-app.js": 245,
+      "scripts/feature-flags.js": 15,
       "scripts/generate-page-manifest.js": 531,
       "scripts/genpage-base.js": 192,
       "scripts/genpage-plan-provenance.js": 498,

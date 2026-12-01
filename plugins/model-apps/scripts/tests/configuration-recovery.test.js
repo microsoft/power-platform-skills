@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { sha256 } = require('../lib/hash.js');
+const { sha256 } = require('../../engine/support/hash.js');
 const S = require('../lib/configuration-create-state.js');
 const R = require('../lib/configuration-create-recovery.js');
 

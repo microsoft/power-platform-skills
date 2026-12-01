@@ -301,10 +301,6 @@
       "path",
       "util"
     ],
-    "scripts/lib/hash.js": [
-      "crypto",
-      "util"
-    ],
     "scripts/lib/managed-bindings.js": [
       "crypto",
       "fs",
@@ -349,9 +345,6 @@
     ],
     "scripts/lib/page-file-targets.js": [
       "fs",
-      "path"
-    ],
-    "scripts/lib/page-plan.js": [
       "path"
     ],
     "scripts/lib/private-folder.js": [
@@ -674,6 +667,9 @@
       "os",
       "vm",
       "zlib"
+    ],
+    "scripts/feature-flags.js": [
+      "fs"
     ],
     "scripts/generate-page-manifest.js": [
       "fs"
@@ -1312,20 +1308,11 @@
       "https",
       "os"
     ],
-    "scripts/lib/command-state-contract.js": [
-      "fs"
-    ],
-    "scripts/lib/command-state-read.js": [
-      "fs"
-    ],
     "scripts/lib/command-state-run.js": [
       "child_process",
       "fs",
       "http",
       "https"
-    ],
-    "scripts/lib/command-state-transport.js": [
-      "fs"
     ],
     "scripts/lib/compiler-refresh.js": [
       "fs",

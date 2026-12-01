@@ -35,7 +35,7 @@ test('the corpus covers every profile, the linter, the migrator and recorded sui
 });
 
 test('scripts/lib gives every corpus case the recorded result', () => {
-  const api = { ...require('../lib/app-spec.js'), ...require('../lib/spec-lint.js') };
+  const api = { ...require('../lib/app-spec.js'), ...require('../../engine/contract/spec-lint.js') };
   const bad = mismatches(api, { skipVersionDependent: manifestVersion !== corpus.pluginVersion });
   assert.deepStrictEqual(bad.slice(0, 5), [], `${bad.length} of ${corpus.cases.length} cases differ`);
 });

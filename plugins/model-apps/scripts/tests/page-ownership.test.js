@@ -12,7 +12,7 @@ const { fakeGenpage } = require('./helpers/fake-genpage.js');
 const { withPageType } = require('./helpers/page-component-type.js');
 const { isFormScan, noFormRows } = require('./helpers/form-scan.js');
 const { recordPageCreation, readPageOwnership, recordPagePending, readPendingCreations, checkPageOwnershipClearable, recordPageTeardown } = require('../lib/page-ownership-records.js');
-const { sha256 } = require('../lib/hash.js');
+const { sha256 } = require('../../engine/support/hash.js');
 
 // What the page backend was asked to write: a build that must not touch a page leaves this empty.
 const writes = (genpage) => genpage.calls.filter((c) => c.method === 'create' || c.method === 'update');
@@ -839,7 +839,7 @@ for (const schemaVersion of [1, 99, null]) {
     fs.mkdirSync(workspaceDir);
     const record = { schemaVersion, kind: 'created', appUniqueName: 'contoso_pages', key: 'overview', pageId: OWN, name: 'Overview' };
     const identity = schemaVersion === 1 ? ['contoso_pages', 'overview', OWN] : ['unknown', 'contoso_pages', 'overview', OWN];
-    const file = path.join(workspaceDir, `page-ownership.created.${require('../lib/hash.js').sha256(JSON.stringify(identity))}.json`);
+    const file = path.join(workspaceDir, `page-ownership.created.${require('../../engine/support/hash.js').sha256(JSON.stringify(identity))}.json`);
     const contents = schemaVersion === null ? '{' : JSON.stringify(record);
     fs.writeFileSync(file, contents);
     fs.writeFileSync(path.join(appDir, 'overview.tsx'), 'export default () => null;');

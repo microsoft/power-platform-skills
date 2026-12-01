@@ -7,6 +7,8 @@ const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 
 const libPath = path.join(__dirname, '..', 'lib', 'feature-flags.js');
+// The command line the skills and agents run; lib/feature-flags.js is the module code requires.
+const cliPath = path.join(__dirname, '..', 'feature-flags.js');
 const lib = require(libPath);
 const {
   isEnabled,
@@ -59,7 +61,7 @@ test('feature-flags.js --list shows no custom-api line, and no warning about it,
     const env = { ...process.env };
     delete env.GENPAGE_ENABLE_CUSTOM_API;
     if (value !== undefined) env.GENPAGE_ENABLE_CUSTOM_API = value;
-    const res = spawnSync(process.execPath, [libPath, '--list'], { encoding: 'utf8', env });
+    const res = spawnSync(process.execPath, [cliPath, '--list'], { encoding: 'utf8', env });
     assert.equal(res.status, 0, res.stderr);
     assert.doesNotMatch(res.stdout, /custom-api/, `GENPAGE_ENABLE_CUSTOM_API=${value}`);
     assert.doesNotMatch(res.stderr, /custom-api/, `GENPAGE_ENABLE_CUSTOM_API=${value}`);
@@ -77,7 +79,8 @@ test('feature-flags.js --list shows no custom-api line, and no warning about it,
 const REPO_ROOT = path.join(__dirname, '..', '..', '..', '..');
 const RETIRED_FLAG_ROOTS = ['plugins/model-apps', 'plugins/pcf', 'evals/model-apps', 'evals/pcf'];
 const RETIRED_FLAG_PROBES = {
-  // As a skill, an agent or a recorded run writes it: node "${PLUGIN_ROOT}/scripts/lib/feature-flags.js" <flag>, the flag name after the script.
+  // As a skill, an agent or a recorded run writes it: node "${PLUGIN_ROOT}/scripts/feature-flags.js" <flag> (an older run: scripts/lib/feature-flags.js),
+  // the flag name after the script.
   cli: /feature-flags\.js["'`]?\s+["'`]?custom-api\b/,
   library: /\b(?:isEnabled|envVarName)\(\s*["'`]custom-api["'`]/,
   helper: /\b(?:isCustomApiEnabled|exitIfCustomApiDisabled|customApiDisabledMessage)\b/,
@@ -98,6 +101,8 @@ const RETIRED_FLAG_ALLOWED = new Map([
   ['plugins/model-apps/scripts/tests/list-custom-apis.test.js', { probes: ['helper', 'variable'] }],
   // The dataverse-operations gate ignores the variable.
   ['plugins/model-apps/scripts/tests/list-dataverse-operations.test.js', { probes: ['variable'] }],
+  // The golden vectors pin that the flag rules give today's answers, the retired variable set among them, which changes nothing.
+  ['plugins/model-apps/scripts/tests/helpers/leaf-vectors.js', { probes: ['variable'] }],
   // A recorded probe decides no grade, and the reader of recorded tool results reads the probe commands the fixtures hold.
   ['evals/model-apps/genpage/tests/action-binding-union.test.js', { probes: ['cli'] }],
   ['evals/model-apps/genpage/tests/built-in-operation-pattern.test.js', { probes: ['cli'] }],
@@ -185,7 +190,7 @@ test('the custom-api flag scan finds a caller planted in any root — a pcf scri
   const FLAG = ['custom', 'api'].join('-');
   const VARIABLE = ['GENPAGE', 'ENABLE', 'CUSTOM', 'API'].join('_');
   const probe = {
-    cli: `node "\${PLUGIN_ROOT}/scripts/lib/feature-flags.js" ${FLAG}\n`,
+    cli: `node "\${PLUGIN_ROOT}/scripts/feature-flags.js" ${FLAG}\n`,
     library: `'use strict';\nmodule.exports = (flags) => flags.isEnabled('${FLAG}');\n`,
     helper: `const { exitIf${'CustomApi'}Disabled } = require('./lib/feature-flags.js');\n`,
     variable: `if (process.env.${VARIABLE} === '0') process.exit(3);\n`,
@@ -299,7 +304,7 @@ test('committed feature-flags.json ships custom-telemetry: true', () => {
 test('CLI prints "enabled" and exits 0 by default without an env override', () => {
   const env = { ...process.env };
   delete env.GENPAGE_ENABLE_CUSTOM_TELEMETRY;
-  const res = spawnSync(process.execPath, [libPath, 'custom-telemetry'], {
+  const res = spawnSync(process.execPath, [cliPath, 'custom-telemetry'], {
     encoding: 'utf8',
     env,
   });
@@ -308,7 +313,7 @@ test('CLI prints "enabled" and exits 0 by default without an env override', () =
 });
 
 test('CLI prints "disabled" and exits 1 for an explicit opt-out', () => {
-  const res = spawnSync(process.execPath, [libPath, 'custom-telemetry'], {
+  const res = spawnSync(process.execPath, [cliPath, 'custom-telemetry'], {
     encoding: 'utf8',
     env: { ...process.env, GENPAGE_ENABLE_CUSTOM_TELEMETRY: '0' },
   });
@@ -317,7 +322,7 @@ test('CLI prints "disabled" and exits 1 for an explicit opt-out', () => {
 });
 
 test('CLI prints "enabled" and exits 0 when env override ON', () => {
-  const res = spawnSync(process.execPath, [libPath, 'custom-telemetry'], {
+  const res = spawnSync(process.execPath, [cliPath, 'custom-telemetry'], {
     encoding: 'utf8',
     env: { ...process.env, GENPAGE_ENABLE_CUSTOM_TELEMETRY: '1' },
   });
@@ -330,16 +335,46 @@ test('CLI prints "disabled" and exits 1 for the retired custom-api flag, even wi
     const env = { ...process.env };
     delete env.GENPAGE_ENABLE_CUSTOM_API;
     if (value !== undefined) env.GENPAGE_ENABLE_CUSTOM_API = value;
-    const res = spawnSync(process.execPath, [libPath, 'custom-api'], { encoding: 'utf8', env });
+    const res = spawnSync(process.execPath, [cliPath, 'custom-api'], { encoding: 'utf8', env });
     assert.equal(res.status, 1, res.stderr);
     assert.equal(res.stdout, 'disabled\n');
   }
 });
 
 test('CLI without a flag name exits 2 with usage', () => {
-  const res = spawnSync(process.execPath, [libPath], { encoding: 'utf8' });
+  const res = spawnSync(process.execPath, [cliPath], { encoding: 'utf8' });
   assert.equal(res.status, 2);
   assert.match(res.stderr, /Usage:/);
+});
+
+// The command line is scripts/feature-flags.js, one call into scripts/lib/feature-flags.js — the Node binding of the engine's flag rules, which
+// code requires and which holds the command line — and the binding still answers when run itself, because a run that read an older skill or the README may call it by that path. Both
+// give exactly the bytes and exit codes the command line gave before the entry existed: a probe prints `enabled` (0) or `disabled` (1), a call
+// without a flag name prints the constant usage line (2), and --list prints three lines per known flag and exits 0.
+test('the entry scripts/feature-flags.js and the old path scripts/lib/feature-flags.js print the same bytes and exit the same way', () => {
+  const env = { ...process.env };
+  for (const name of Object.keys(env)) if (name.startsWith('GENPAGE_ENABLE_')) delete env[name];
+  const list = describe({ env: {} })
+    .map(({ flag, enabled, source, status }) => `${flag}: ${enabled ? 'enabled' : 'disabled'} (status: ${status}, source: ${source})\n`
+      + `  ${FLAGS[flag].summary}\n  enable: ${FLAGS[flag].enableEnv} (or set "${flag}": true in feature-flags.json)\n`)
+    .join('');
+  const cases = [
+    [['custom-telemetry'], {}, 0, 'enabled\n', ''],
+    [['custom-telemetry'], { GENPAGE_ENABLE_CUSTOM_TELEMETRY: '0' }, 1, 'disabled\n', ''],
+    [['dataverse-operations'], {}, 1, 'disabled\n', ''],
+    [['dataverse-operations'], { GENPAGE_ENABLE_DATAVERSE_OPERATIONS: 'true' }, 0, 'enabled\n', ''],
+    [['no-such-flag'], {}, 1, 'disabled\n', ''],
+    [[], {}, 2, '', 'Usage: node feature-flags.js <flag> | --list\n'],
+    [['--list'], {}, 0, list, ''],
+  ];
+  for (const script of [cliPath, libPath]) {
+    for (const [argv, extra, status, stdout, stderr] of cases) {
+      // Run from another folder: the skills call the script by its full path, so the flag file must not be looked up from the working folder.
+      const res = spawnSync(process.execPath, [script, ...argv], { encoding: 'utf8', env: { ...env, ...extra }, cwd: makeTempDir('feature-flags-cli-') });
+      const label = `${path.basename(path.dirname(script))}/feature-flags.js ${argv.join(' ')} ${JSON.stringify(extra)}`;
+      assert.deepEqual([res.status, res.stdout, res.stderr], [status, stdout, stderr], label);
+    }
+  }
 });
 
 // --- known-flag registry + describe() + validation --------------------------
@@ -449,12 +484,12 @@ test('the dataverse-operations helpers print the one byte-stable gate line and e
 test('CLI probe: dataverse-operations prints "disabled" and exits 1 by default, "enabled" and 0 with the override; usage stays exit 2', () => {
   const env = { ...process.env };
   delete env.GENPAGE_ENABLE_DATAVERSE_OPERATIONS;
-  const off = spawnSync(process.execPath, [libPath, 'dataverse-operations'], { encoding: 'utf8', env });
+  const off = spawnSync(process.execPath, [cliPath, 'dataverse-operations'], { encoding: 'utf8', env });
   assert.equal(off.status, 1, off.stderr);
   assert.equal(off.stdout, 'disabled\n');
-  const on = spawnSync(process.execPath, [libPath, 'dataverse-operations'], { encoding: 'utf8', env: { ...env, GENPAGE_ENABLE_DATAVERSE_OPERATIONS: '1' } });
+  const on = spawnSync(process.execPath, [cliPath, 'dataverse-operations'], { encoding: 'utf8', env: { ...env, GENPAGE_ENABLE_DATAVERSE_OPERATIONS: '1' } });
   assert.equal(on.status, 0, on.stderr);
   assert.equal(on.stdout, 'enabled\n');
-  const usage = spawnSync(process.execPath, [libPath], { encoding: 'utf8', env });
+  const usage = spawnSync(process.execPath, [cliPath], { encoding: 'utf8', env });
   assert.equal(usage.status, 2);
 });

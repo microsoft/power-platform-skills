@@ -355,7 +355,7 @@ function setupFormCells(run) {
   };
   run.warnNarrowedField = warnNarrowedField;
   // A new Notes host carries the control id `notescontrol`, the one Dynamics renders a timeline under (see
-  // lib/form-timeline.js). A form that already has a control by that id — a maker's own timeline, or a host an
+  // engine/contract/form-timeline.js). A form that already has a control by that id — a maker's own timeline, or a host an
   // older build wrote that was renamed since — must not get a second one: ids are names the platform's
   // designer and scripts address, so a duplicate is not a harmless extra. Reported on the build result, not
   // dropped: the spec asked for Notes.
@@ -383,7 +383,7 @@ function setupFormCells(run) {
   };
   run.addTimelineHost = addTimelineHost;
 
-  // Make the Notes section's timeline the shape Dynamics renders (lib/form-timeline.js): the control id
+  // Make the Notes section's timeline the shape Dynamics renders (engine/contract/form-timeline.js): the control id
   // `notescontrol`, a tall cell with `auto="false"`, and the empty rows that cell spans. An older build wrote
   // the timeline as a generated-id control in a one-row cell, which is published and never shown (#680) — and
   // because that host is the engine's own section, a rebuild repairs it in place: same section, same position,

@@ -109,7 +109,7 @@ function setupFormGrids(run) {
   };
   run.addSubgrids = addSubgrids;
 
-  // --- sub-grid placement (lib/form-subgrid-placement.js) ------------------------------------------------
+  // --- sub-grid placement (engine/contract/form-subgrid-placement.js) ------------------------------------------------
 
   const columnAtPointer = (form, pointer) => {
     const t = String(pointer || '').split('/').filter(Boolean);
@@ -125,7 +125,7 @@ function setupFormGrids(run) {
   };
   const tabNameAt = (form, ti) => ((form.tabs || [])[ti] || {}).name || `#${ti + 1}`;
 
-  // The section a form holds a relationship's sub-grid control in, with its pointers (lib/form-subgrid-placement.js
+  // The section a form holds a relationship's sub-grid control in, with its pointers (engine/contract/form-subgrid-placement.js
   // finds it; `engine` says the build owns it). A grid a maker put in a section of their own is found too, but it
   // is not the build's to move.
   const findGridSection = (form, relationshipName) => {
