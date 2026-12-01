@@ -22,7 +22,7 @@ const { engineRealm, disposeSdkRealm } = require('./helpers/strict-sdk-realms.js
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
 const { MEMORY_ENVIRONMENT_SOURCE } = require('./helpers/memory-environment.js');
 const { ENV: GUARD_ENV, JWT, guardCases, judgeGuardCase, RUN_GUARD_CASE_SOURCE, PROBE_ENGINE_API_SOURCE } = require('./helpers/dataverse-request-guards.js');
-const { parseArgs } = require('../../scripts/lib/dataverse-auth.js');
+const { parseArgs } = require('../../scripts/tests/helpers/entry-argv.js');
 const pinCases = require('../../scripts/tests/helpers/page-pin-cases.js');
 
 const GOLDEN = path.join(__dirname, '..', '..', 'scripts', 'tests', 'golden');
