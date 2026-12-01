@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
-// What a family's `apply` is handed on the engine route (scripts/host/build-managed-lifecycle.js), through the physical port: the
+// What a family's `apply` is handed on the engine route (engine/build/managed-lifecycle.js), through the physical port: the
 // projection is chosen by where the runner was minted (a base selection, or a workspace scope and its purpose) and by the attempt
 // the store holds claimed under the apply's own window — never by the family name the caller wrote. A workflow family (a
 // business rule, a business process flow) on a base selection is handed its keyed facet as before; a stable view's or chart's on a

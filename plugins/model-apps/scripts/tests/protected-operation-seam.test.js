@@ -11,7 +11,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { API, configSpec, configHarness, withContext, configPass, shapeOf, savedUnpublishedRule } = require('./helpers/protected-config-harness.js');
-const { runWithManagedCreateSet } = require('../lib/managed-create-transport.js');
+const { withManagedCreateSetView } = require('../lib/managed-create-transport.js');
+const { sendingIn } = require('./helpers/sdk-views.js');
 const { protectedOperationSeam, protectedLeasePort } = require('../lib/configuration-protected-sets.js');
 const { createEngineConfigurationRuntime } = require('../lib/configuration-build.js');
 const { checkedRunOf } = require('../lib/managed-checked-run.js');
@@ -32,9 +33,9 @@ function portOver() {
     patch: (p, ...rest) => { sent.push(`PATCH ${String(p).split('?')[0]}`); return own.patch(p, ...rest); },
   };
   return { sets, sent, make: (ctx, h) => {
-    own.post = h.sdk.dataverse.post.bind(h.sdk.dataverse);
-    own.patch = h.sdk.dataverse.patch.bind(h.sdk.dataverse);
-    return { set: (args, send) => { sets.push([args.label, Object.keys(args).sort().join(',')]); return ctx.run(args, () => send({ dataverse })); } };
+    const base = { get: h.sdk.dataverse.get.bind(h.sdk.dataverse), post: h.sdk.dataverse.post.bind(h.sdk.dataverse), patch: h.sdk.dataverse.patch.bind(h.sdk.dataverse) };
+    // The set's requests leave through the view its run hands (managed-create-context.js run), so they are in that set.
+    return { set: (args, send) => { sets.push([args.label, Object.keys(args).sort().join(',')]); return ctx.run(args, (view) => { Object.assign(own, view(base)); return send({ dataverse }); }); } };
   } };
 }
 function watchConnection(h) {
@@ -47,8 +48,10 @@ function watchConnection(h) {
 }
 
 // The operation's opener a root's driver would hand: it strips the link's private `artifact`, mints one grant, and runs the
-// set through the context's one checked-set implementation with today's executor. `log.opens`: what each opening was given;
+// set through the context's one checked-set implementation with today's executor (`inSet`). `log.opens`: what each opening was given;
 // `answer`, when a function, answers in the set's place (h, set, inner, grant).
+// Today's executor: the set's view, carried by every view the body makes of the context's SDK while it runs.
+const inSet = (h) => (set, fn) => withManagedCreateSetView(set, (view) => sendingIn(h.sdk, view, fn));
 function opener(h, log, answer = null) {
   return (args, inner) => {
     const { artifact, ...set } = args;
@@ -56,7 +59,7 @@ function opener(h, log, answer = null) {
     log.opens.push({ label: args.label, names: Object.keys(args).sort().join(','), artifact, grant, portThen: h.ctx.managedPort });
     if (typeof answer === 'function') return answer(h, set, inner, grant);
     if (answer) return answer;
-    return checkedRunOf(h.ctx)(set, runWithManagedCreateSet, () => inner(grant));
+    return checkedRunOf(h.ctx)(set, inSet(h), () => inner(grant));
   };
 }
 // The build's own configuration pass, with every protected create and edit driven through the seam of the port the pass
@@ -161,7 +164,7 @@ test('the seam refuses, unsent, a port it did not make, a missing opener or entr
 
 test('an opener whose answer is not a checked result this context ran stops the create typed; it is never taken for a created one', async () => {
   const forgedChecked = { value: undefined, error: null, localError: null, facts: [], checked: true };
-  const copied = async (h, set, inner, grant) => ({ ...(await checkedRunOf(h.ctx)(set, runWithManagedCreateSet, () => inner(grant))) });
+  const copied = async (h, set, inner, grant) => ({ ...(await checkedRunOf(h.ctx)(set, inSet(h), () => inner(grant))) });
   // A checked result another context's own run produced (a set of no attempt, accepted): genuine, but not this context's.
   const another = (h) => checkedRunOf(withContext(h, null).ctx)({ attempts: [], label: 'another', acceptResult: () => true }, async () => ({ value: undefined, error: null, localError: null, facts: [] }), () => {});
   for (const answer of [Promise.resolve(undefined), Promise.resolve({ value: 1 }), Promise.resolve({ checked: 'true' }), Promise.resolve({ checked: true }), Promise.resolve(forgedChecked), copied, another]) {
@@ -206,7 +209,7 @@ test('the entry the opener is handed runs once, only while that opener is pendin
     const later = withContext(h, portOver().make);
     const log = newLog();
     let second = null;
-    const answer = (hh, set, inner, grant) => checkedRunOf(hh.ctx)(set, runWithManagedCreateSet, async () => {
+    const answer = (hh, set, inner, grant) => checkedRunOf(hh.ctx)(set, inSet(hh), async () => {
       const first = await inner(grant);
       second = await Promise.resolve().then(() => inner(grant)).then(() => 'entered again', (err) => err.code);
       return first;
@@ -221,7 +224,7 @@ test('the entry the opener is handed runs once, only while that opener is pendin
     const later = withContext(h, portOver().make);
     const log = newLog();
     let saved = null;
-    const answer = (hh, set, inner) => { saved = inner; return checkedRunOf(hh.ctx)(set, runWithManagedCreateSet, () => undefined); };
+    const answer = (hh, set, inner) => { saved = inner; return checkedRunOf(hh.ctx)(set, inSet(hh), () => undefined); };
     await configPass(driven(later, log, { answer }), configSpec()).catch(() => {});
     const mark = h.org.requests.length;
     const late = await Promise.resolve().then(() => saved({ grant: 'late' })).then(() => 'entered late', (err) => err.code);
@@ -376,7 +379,7 @@ test('two leases\' creates interleaved across awaits on one context each run thr
     if (who === 'a') await bReached;
     else reachB();
     assert.deepEqual(ownShape(later.ctx), before, `nothing written onto the context while ${who} pushes`);
-    const answered = await checkedRunOf(hh.ctx)(set, runWithManagedCreateSet, () => inner(grant));
+    const answered = await checkedRunOf(hh.ctx)(set, inSet(hh), () => inner(grant));
     timeline.push(`${who} pushed`);
     return answered;
   };

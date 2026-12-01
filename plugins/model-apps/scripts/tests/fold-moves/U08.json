@@ -35,6 +35,10 @@
     [
       "scripts/host/build-host-select.js",
       "engine/build/host-select.js"
+    ],
+    [
+      "scripts/host/build-managed-lifecycle.js",
+      "engine/build/managed-lifecycle.js"
     ]
   ]
 }

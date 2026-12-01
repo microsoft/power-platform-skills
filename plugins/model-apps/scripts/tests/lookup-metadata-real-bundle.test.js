@@ -184,3 +184,39 @@ test('REAL BUNDLE: any other failure of a table\'s own read keeps the SDK\'s cod
   // The lookup-details read's own 404 for the table stays LOOKUP_TABLE_NOT_FOUND, as it was.
   await assert.rejects(readLookups(ENV, { tables: ['opportunity'] }, transport({ firstPage: NOT_FOUND('opportunity') })), (err) => err.code === 'LOOKUP_TABLE_NOT_FOUND', 'the lookup-details read');
 });
+
+// readLookups is exported, and its contract for a caller other than the command line is the one it had before the read became the
+// engine operation table.lookupMetadata: each vector's outcome, error class, code, words and request count below were recorded from
+// that earlier script (the reader lower-cases a name, reads the names one by one, and refuses with its own codes), and the same input
+// must give the same answer now. The operation's own input stays strict; the export maps onto it.
+test('REAL BUNDLE: readLookups keeps its earlier programmatic contract — a mixed-case name is read, an empty list or a bad name is refused with the reader\'s own code', async () => {
+  const one = transport();
+  const plain = await readLookups(ENV, { tables: ['opportunity'] }, one);
+  for (const [label, tables, expected] of [
+    ['mixed case', ['Opportunity'], { tables: ['opportunity'], reads: one.reads }],
+    ['one table twice, in two cases', ['OPPORTUNITY', 'Opportunity'], { tables: ['opportunity', 'opportunity'], reads: 24 }],
+    ['an empty list', [], { code: 'LOOKUP_TABLES_REQUIRED', message: 'name at least one table', reads: 0 }],
+    ['not a list', 'opportunity', { code: 'LOOKUP_TABLES_REQUIRED', message: 'name at least one table', reads: 0 }],
+    ['no list', undefined, { code: 'LOOKUP_TABLES_REQUIRED', message: 'name at least one table', reads: 0 }],
+    ['a name that is not a logical name', ['bad-name'], { code: 'LOOKUP_TABLE_NAME_INVALID', message: "'bad-name' is not a table logical name", reads: 0 }],
+    ['a padded name', [' opportunity'], { code: 'LOOKUP_TABLE_NAME_INVALID', message: "' opportunity' is not a table logical name", reads: 0 }],
+    ['a number', [42], { code: 'LOOKUP_TABLE_NAME_INVALID', message: "'42' is not a table logical name", reads: 0 }],
+    ['a bad name after a good one, which is read first', ['opportunity', 'bad-name'], { code: 'LOOKUP_TABLE_NAME_INVALID', message: "'bad-name' is not a table logical name", reads: one.reads }],
+    ['a bad name after a missing table, which fails first', ['nosuch', 'bad-name'], { code: 'LOOKUP_TABLE_NOT_FOUND', reads: 1 }],
+  ]) {
+    const http = transport();
+    const outcome = await readLookups(ENV, tables === undefined ? {} : { tables }, http).then((answer) => ({ answer }), (error) => ({ error }));
+    if (expected.tables) {
+      assert.ok(outcome.answer, `${label}: read, not refused (${outcome.error && outcome.error.message})`);
+      assert.deepEqual(outcome.answer.tables.map((table) => table.logicalName), expected.tables, label);
+      if (expected.tables.length === 1) assert.deepEqual(outcome.answer, plain, `${label}: the answer for the lower-case name`);
+    } else {
+      assert.ok(outcome.error, `${label}: refused`);
+      assert.equal(outcome.error.constructor, Error, `${label}: a plain Error`);
+      assert.equal(outcome.error.code, expected.code, label);
+      if (expected.message) assert.equal(outcome.error.message, expected.message, label);
+    }
+    if (Array.isArray(expected.reads)) assert.deepEqual(http.reads, expected.reads, `${label}: the same requests`);
+    else assert.equal(http.reads.length, expected.reads, `${label}: requests`);
+  }
+});

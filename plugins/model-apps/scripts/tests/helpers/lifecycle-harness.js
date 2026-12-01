@@ -196,7 +196,7 @@ function createLifecycleHarness(org, root, { createMakerSdk = createVendoredMake
     // gate slot with the managed-create gate. Off by default, so no other build changes; without it such a build refuses to send them.
     const workflowEffectGate = workflowGate ? createDeferredWorkflowGate() : null;
     const writeGates = managedCreateGate || workflowEffectGate ? { workflowEffectGate: composeWriteGates(workflowEffectGate, managedCreateGate) } : {};
-    const configured = managedCreateGate ? { sendOnce: (method, url) => configurationSendOnce(method, url), ...writeGates } : writeGates;
+    const configured = managedCreateGate ? { sendOnce: (method, url, scope) => configurationSendOnce(method, url, scope), ...writeGates } : writeGates;
     const buildClient = gated || managedCreateGate || workflowEffectGate ? createAzHttpClient(org.origin, { getToken: () => TOKEN, request: publicationBarrier ? aboveGate(publicationBarrier.gateRequest(sendObserver ? sendObserver.wrap(transport) : transport)) : transport, sleep: async () => {}, ...(observer.clientDeps || {}), ...configured }) : client;
     const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(throwaway('sdk-')), instanceUrl: org.origin, httpClient: buildClient, solutionUniqueName: spec.solution.uniqueName, languageCode });
     const provisionSdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(apply ? sdkWorkspace : throwaway('preview-')), instanceUrl: org.origin, httpClient: buildClient, languageCode, createRecovery: 'adoptExact' });

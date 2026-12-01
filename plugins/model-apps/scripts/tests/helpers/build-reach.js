@@ -83,6 +83,10 @@ const fileOf = (frame) => frame.split('#')[0];
 // part. Read through the fold (record-route-oracle.js readFixture), that facade path arrives as '<split:scripts/lib/sdk-build.js>' (the
 // split recorded in fold-moves/U03.json), so both spellings of the origin are the same file. The function must still be the same. The
 // integrator's strict run (MODEL_APPS_FOLD_STRICT=1) compares exactly, against recordings made after the cut.
+// A marker names a module where it lives now; the recording, read through the fold, names it as foldProvenance does (a recorded move
+// renamed, a recorded split's source or product as '<split:source>', e.g. scripts/lib/genpage-sdk.js, whose pure half went to
+// engine/features/app/genpage-sdk.js). So the marker's path is folded the same way before it is compared; the function after '#'
+// is still compared exactly, and the producer's own source line still pins the file the marker names (exchangeOf).
 const fold = require('./fold-switch.js');
 // The same holds for a split recorded in scripts/tests/fold-moves/*.json: a binding left at its path and the port-taking part moved
 // into engine/ (e.g. lib/translation-labels.js and engine/verify/translation-labels.js, U09b2.json) both read as
@@ -95,10 +99,14 @@ const foldedSplitOf = (file) => {
 const sameFile = (recorded, wanted) => {
   if (recorded === wanted) return true;
   if (!fold.relaxed()) return false;
+  if (recorded === fold.foldPath(wanted)) return true;
   const origin = fold.foldSplitOrigin(wanted, true);
   if (origin !== null && (recorded === origin || recorded === `<split:${origin}>`)) return true;
   return recorded.startsWith('<split:') && recorded === foldedSplitOf(wanted);
 };
+// A scope's `at` naming a file ('scripts/lib/x.js#fn'), with that file folded as the recording's is; an `at` naming no file
+// ('sdk.createWebResource') as it is.
+const foldedAt = (at) => (at.includes('/') && at.includes('#') ? at.replace(/^[^#]+/, (file) => fold.foldPath(file)) : at);
 const sameFrame = (recorded, wanted) => recorded === wanted
   || (recorded.slice(recorded.indexOf('#')) === wanted.slice(wanted.indexOf('#')) && sameFile(fileOf(recorded), fileOf(wanted)));
 // `want` (frame strings, innermost first) appears in `frames` in that order, not necessarily adjacent: e.g.
@@ -148,7 +156,7 @@ function exchangeOf(lines, marker, { source } = {}) {
   const reaches = new Map(lines.filter((l) => l.ev === 'reach').map((l) => [l.n, l]));
   const ends = new Map(lines.filter((l) => l.ev === 'reach-end').map((l) => [l.n, l]));
   const scopeMatches = (r, w) => {
-    if (!r.at.endsWith(w.at) || (w.by && !framesInclude(r.by, w.by))) return false;
+    if (!(r.at.endsWith(w.at) || r.at.endsWith(foldedAt(w.at))) || (w.by && !framesInclude(r.by, w.by))) return false;
     const caller = reaches.get(r.within)?.createdBy?.[0];
     return !marker.within || (caller && sameFrame(frameOf(caller), marker.within));
   };
@@ -156,7 +164,7 @@ function exchangeOf(lines, marker, { source } = {}) {
     const scopes = [...reaches.values()].filter((r) => scopeMatches(r, w.scope));
     if (scopes.length !== 1) fail(`${scopes.length} scopes at ${w.scope.at}`);
     const [scope] = scopes;
-    if (!scope.at.startsWith(producerFile) && !sameFile(fileOf(frameOf(scope.by[0])), producerFile)) fail(`the halting scope ${scope.at} is not ${producerFile}`);
+    if (!scope.at.startsWith(producerFile) && !scope.at.startsWith(`${fold.foldPath(producerFile)}#`) && !sameFile(fileOf(frameOf(scope.by[0])), producerFile)) fail(`the halting scope ${scope.at} is not ${producerFile}`);
     const end = ends.get(scope.n);
     if (!end || end.outcome !== 'threw' || end.code !== w.halt) fail(`scope ${scope.at} did not throw ${w.halt}`);
     const from = lines.indexOf(scope);

@@ -1,6 +1,6 @@
 'use strict';
 
-// The private workspace of an engine-route activation reclaim (host/build-managed-lifecycle.js `reclaim`).
+// The private workspace of an engine-route activation reclaim (engine/build/managed-lifecycle.js `reclaim`).
 //
 // A resumed build can find its own business rule or process flow still the Draft an earlier run created, whose activation was
 // refused (412) and never sent. It decides on one extra read of that row's body, then replans the create it recorded, so that the

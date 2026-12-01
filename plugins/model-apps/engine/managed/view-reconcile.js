@@ -320,7 +320,7 @@ function createOnPort(port, request, artifact) {
 
 /** Create a new declared view through the creation port (see the header). */
 async function applyViewCreate(plan, sdk, ctx, result) {
-  const created = await createThroughPort(ctx, { kind: 'view', key: plan.key, identity: [plan.intent.entity, plan.intent.name], childKeys: [] }, async ({ id }) => {
+  const created = await createThroughPort(ctx, { kind: 'view', key: plan.key, identity: [plan.intent.entity, plan.intent.name], childKeys: [] }, async ({ id }, create) => {
     const art = await ((typeof ctx.keptDraft === 'function' && ctx.keptDraft('view', id)) || sdk.createArtifact('view', { ...plan.createArtifact, id }));
     // The view must be stored under the id this create was given: the result, the binding and the
     // solution bookkeeping all name that id, so a create that does not keep it is refused before
@@ -333,8 +333,11 @@ async function applyViewCreate(plan, sdk, ctx, result) {
     // goes through the build's own SDK (createOnPort). Without one, the create runs as it always has.
     const port = ctx.managedPort;
     if (port) return createOnPort(port, { kind: 'view', key: plan.key, id }, art);
-    if (ctx.creates && typeof ctx.creates.materialised === 'function') await ctx.creates.materialised({ kind: 'view', id, artifact: art });
-    return pushChecked(ctx.creates && typeof ctx.creates.push === 'function' ? { pushArtifact: (k, i) => ctx.creates.push(k, i, () => sdk.pushArtifact(k, i)) } : sdk, 'view', id);
+    // A scoped create port (creates-stable-build.js runScoped) hands this create its own `materialised` and `push` (`create`):
+    // the pin scope travels with them, not in an ambient store. Without one, the context's port's own steps, as always.
+    const own = create || ctx.creates;
+    if (own && typeof own.materialised === 'function') await own.materialised({ kind: 'view', id, artifact: art });
+    return pushChecked(own && typeof own.push === 'function' ? { pushArtifact: (k, i) => own.push(k, i, (view) => (view ? view(sdk) : sdk).pushArtifact(k, i)) } : sdk, 'view', id);
   });
   const id = created.id ? normalizeGuid(created.id) || String(created.id) : null;
   if (created.status === 'created' || created.status === 'matched') {

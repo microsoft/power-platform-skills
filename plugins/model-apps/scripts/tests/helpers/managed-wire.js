@@ -522,9 +522,11 @@ function clientOver(wire, { barrier = null, workflowEffectGate = null, observer 
  * synced copies and baselines) across them, as a maker's workspace is kept between builds. Its language is the one a build
  * resolved (build-model-app.js makeSdk hands the SDK that language): the SDK writes no label in a language nobody named.
  */
-async function sdkOver(wire, { workspaceDir, languageCode = 1033, ...opts } = {}) {
+// `solutionUniqueName`: a solution-bound SDK, which copies each write's options to add the solution header (the SDK a build
+// settles with when it provisions into a solution, build-writer/call-inputs.js).
+async function sdkOver(wire, { workspaceDir, languageCode = 1033, solutionUniqueName, ...opts } = {}) {
   const httpClient = clientOver(wire, opts);
-  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(workspaceDir || makeTempDir('managed-wire-')), instanceUrl: ORIGIN, httpClient, languageCode });
+  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(workspaceDir || makeTempDir('managed-wire-')), instanceUrl: ORIGIN, httpClient, languageCode, ...(solutionUniqueName ? { solutionUniqueName } : {}) });
   await sdk.initWorkspace();
   return { sdk, httpClient };
 }

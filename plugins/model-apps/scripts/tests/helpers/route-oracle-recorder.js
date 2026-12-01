@@ -426,7 +426,9 @@ function installBoundary({ emit, pluginFile, fold, Module, acknowledged = () => 
         end() { emit({ ev: 'window', act: 'end', token }); return window.end(); },
       };
     });
-    wrapMethod(observer, 'withDashboardCreateReceipt', (original, args) => {
+    // A dashboard create receipt, entered ambient (withDashboardCreateReceipt) or over a view (withDashboardReceiptView, its push
+    // handed the view): recorded the same, so the build's switch to the view leaves the recording as it was.
+    const recordReceipt = (original, args) => {
       const [given = {}, fn, kind] = args;
       // A view's refusal witness (kind 'view') is no dashboard create receipt: it has no store and notes nothing of its own, so it
       // passes through unrecorded; its sends and its window's notes are recorded where every send's are.
@@ -445,7 +447,9 @@ function installBoundary({ emit, pluginFile, fold, Module, acknowledged = () => 
       emit({ ev: 'receipt', act: 'open', token: given.token, sendEpoch: given.sendEpoch === undefined ? null : given.sendEpoch, root: given.rootId === undefined ? null : String(given.rootId) });
       const closed = (outcome) => emit({ ev: 'receipt', act: 'close', token: given.token, outcome });
       return receiptScopes.run(scope, () => original({ ...given, store }, fn)).then((out) => { closed('returned'); return out; }, (error) => { closed('threw'); throw error; });
-    });
+    };
+    wrapMethod(observer, 'withDashboardCreateReceipt', recordReceipt);
+    wrapMethod(observer, 'withDashboardReceiptView', recordReceipt);
     wrapMethod(observer, 'wrap', (original, args) => {
       const observed = original(...args);
       return function observedRecorded(req) {
@@ -489,7 +493,7 @@ function installBoundary({ emit, pluginFile, fold, Module, acknowledged = () => 
 }
 
 // The engine route's receipt notes, in a parity child only (runEntry `nodeBridge`). That route notes its dashboard create's
-// dispatch and answer on the build's latched binding store itself (host/build-managed-lifecycle.js dashboardApply, through
+// dispatch and answer on the build's latched binding store itself (engine/build/managed-lifecycle.js dashboardApply, through
 // engine/gates/dispatch-facets.js receiptMark and delivered), never through the attempt send observer today's route records
 // (installBoundary wrapObserver). So each store handle lib/managed-bindings.js opens is observed in place — the build compares
 // the handle by identity — with every call forwarded with its receiver and arguments (the key included), and its return or
@@ -581,7 +585,7 @@ function installStoreNotes({ emit, pluginFile, fold, Module, acknowledged }) {
 // Today's dashboard draft, in a parity run's evidence sidecar only (runEntry `evidence`, today's route). Today's create records its
 // draft on the attempt's store directly (lib/dashboard-reconcile.js createReceipted: `store.noteDashboardCreateDraft(token, …)`), before
 // it pins the create and long before the observer's receipt opens; the engine records the same draft through its receipt's prepare
-// (host/build-managed-lifecycle.js), which the parity child's store notes tell in the stream (installStoreNotes). So each store
+// (engine/build/managed-lifecycle.js), which the parity child's store notes tell in the stream (installStoreNotes). So each store
 // handle lib/managed-bindings.js opens is observed in place, and a draft note that RETURNED is told to the sidecar with the number of
 // stream lines written by then, e.g.
 //   {"ev":"draft-note","at":264,"token":"dec0de00-…","epoch":1,"root":"f0574737-…","draftSha256":"c479…","bodySha256":"2dff…"}
@@ -1603,15 +1607,9 @@ function spawnChild(args, { cwd, env, dirs }) {
 
 // A raw subprocess may outlive the run: the build's telemetry dispatcher is detached and, under the opt-out, still writes its
 // local mirror under <home> after the build exits. What the run left is listed once it has ended, so the listing does not race
-// it; one still running at the limit is ended, and what it left by then is what is listed.
-async function waitForSpawned(pids, limitMs = 20000) {
-  const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (error) { return error.code === 'EPERM'; } };
-  const until = Date.now() + limitMs;
-  for (let left = pids.filter(alive); left.length; left = left.filter(alive)) {
-    if (Date.now() > until) { for (const pid of left) { try { process.kill(pid); } catch { /* gone */ } } return; }
-    await new Promise((resolve) => setTimeout(resolve, 25));
-  }
-}
+// it; at the limit the listing goes ahead, and a pid still running is left alone: it may have been handed out again to another
+// process (helpers/detached-children.js waitForPids).
+const waitForSpawned = (pids) => require('./detached-children.js').waitForPids(pids);
 
 // A lock a killed run left, as an input of the next (lib/process-owner.js stamps it), e.g.
 //   {"v":1,"pid":1073741824,"at":1735689600000,"host":"oracle-host","platform":"win32","rnd":"tvfby7bag2"}

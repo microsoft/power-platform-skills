@@ -235,7 +235,7 @@ const runnerOf = (scope) => runners.get(scope);
 
 // The managed runners a family's build site takes from the engine route's carrier (`callInputs.bound`, sealed by the engine
 // entry: `runners(base)` for a lease base's bound runner, `workspaces(scope)` for a workspace scope's coordinator, both
-// scripts/host/build-managed-lifecycle.js). A carrier handed at all IS the engine route, so a site never falls back from it to
+// engine/build/managed-lifecycle.js). A carrier handed at all IS the engine route, so a site never falls back from it to
 // the ambient contract (runManagedFeature: unwindowed and unobserved) or to the family's own sends: a carrier that cannot answer
 // what the site needs is an incomplete composition, and the site gets a runner that refuses every attempt through the family's
 // own halt factory, coded, before anything is prepared, marked or sent. Sites call these only when a carrier is handed, so
@@ -349,7 +349,7 @@ const publisherOf = (face) => Object.freeze({ ready: face.ready, receiptReady: f
 /**
  * What a declared dashboard's create needs to be receipted on the engine route, or null for a scope the lease did not open:
  * its selection's dry create (the face's `dry`, answered to a scope naming its target), the apply's `prepareDashboardReceipt`
- * (scripts/host/build-managed-lifecycle.js) and a barrier that pins a create to its body. Any of them missing is an incomplete
+ * (engine/build/managed-lifecycle.js) and a barrier that pins a create to its body. Any of them missing is an incomplete
  * composition, refused coded before the draft is read or anything is sent: an engine create is never sent unreceipted.
  * @param {object} scope - the dashboard workspace scope
  * @param {{prepareDashboardReceipt?: Function}|undefined} receipt - the apply's second argument

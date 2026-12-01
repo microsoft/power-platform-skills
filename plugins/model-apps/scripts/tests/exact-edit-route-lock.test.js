@@ -8,7 +8,7 @@ require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
-const { inConfigurationWrite } = require('../lib/configuration-transport.js');
+const { watchViews } = require('./helpers/sdk-views.js');
 const { createConfigurationRuntime } = require('../lib/configuration-build.js');
 const { API, configSpec, configHarness, configPass, shapeOf } = require('./helpers/protected-config-harness.js');
 
@@ -33,11 +33,15 @@ test('today\'s protected exact edit: its requests in order, its one push made by
     const h = await configHarness();
     await configPass(h, configSpec());
     const pushes = [];
-    const push = h.sdk.pushArtifact;
-    h.sdk.pushArtifact = function pushArtifact(...args) {
-      pushes.push({ args: guidless(args), inScope: inConfigurationWrite(), frames: framesOf(new Error().stack).slice(0, 8) });
-      return push.apply(this, args);
-    };
+    // The push leaves through a view of the context's SDK (lib/run-scope-gates.js scopedView): the watch is on the SDK and on
+    // each view of it, and `inScope` is the write scope that view's requests carry.
+    const scopeOf = watchViews(h.sdk, (sdk) => {
+      const push = sdk.pushArtifact;
+      sdk.pushArtifact = function pushArtifact(...args) {
+        pushes.push({ args: guidless(args), inScope: scopeOf(this).configurationWrite === true, frames: framesOf(new Error().stack).slice(0, 10) });
+        return push.apply(this, args);
+      };
+    });
     const mark = h.org.requests.length;
     const runtime = createConfigurationRuntime({ spec: configSpec({ customApis: [api] }), sdk: h.sdk, opts: { protectedConfiguration: h.protectedConfiguration }, appUniqueName: 'contoso_configured' });
     await runtime.preflight();
@@ -59,15 +63,18 @@ test('today\'s protected exact edit: its requests in order, its one push made by
 const PUSH = {
   args: ['customApi', '<id>'],
   inScope: true,
+  // The push leaves through the write scope's view over the create set's view (configuration-artifacts.js viewed, viaChild); the
+  // stack's ten frames end at the update.
   frames: [
     'configuration-artifacts.js#',
-    'configuration-transport.js#withConfigurationWrite',
+    'configuration-artifacts.js#',
+    'configuration-artifacts.js#',
+    'configuration-transport.js#withConfigurationWriteView',
     'configuration-artifacts.js#write',
-    'managed-create-transport.js#runWithManagedCreateSet',
+    'managed-create-set-scope.js#createSetView',
     'managed-create-context.js#Object.run',
     'configuration-protected.js#Object.update',
     'configuration-artifacts.js#updateExactly',
-    'configuration-artifacts.js#applyUpdate',
   ],
 };
 const saved = (fields, managedBindings = []) => ({ saved: [{ kind: 'customApi', key: 'contoso_Calc', id: '<id>', action: 'update', fields }], unchanged: [], pendingPublish: [], refused: [], unknown: [], managedBindings });

@@ -130,7 +130,7 @@ async function runTeardownApp(spec, opts, deps, ending) {
   for (const note of require('./lib/configuration-artifacts.js').configurationTeardownNotes(spec)) warn(note);
   // Nor is a field security profile deleted: users and teams can hold one beyond this app (fieldSecurityTeardownNotes). Each declared
   // profile is named as kept the same way, by name only.
-  for (const note of require('./lib/field-security.js').fieldSecurityTeardownNotes(spec)) warn(note);
+  for (const note of require('../engine/features/tables/field-security.js').fieldSecurityTeardownNotes(spec)) warn(note);
   let createdWorkspaceDir = null;
   let teardownId = null;
   let heartbeat = null;

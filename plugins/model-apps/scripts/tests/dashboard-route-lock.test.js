@@ -90,7 +90,7 @@ async function receiptedCreate() {
     pinCreate: (o) => { trace.push('pinCreate'); const pin = w.barrier.pinCreate(o); const release = pin.release; pin.release = () => { trace.push('pin.release'); release(); }; return pin; },
   });
   const observer = traced(w.observer, trace, [], {
-    withDashboardCreateReceipt: (o, fn) => { trace.push('withDashboardCreateReceipt'); receipts.push(o); return w.observer.withDashboardCreateReceipt(o, fn); },
+    withDashboardReceiptView: (o, push) => { trace.push('withDashboardReceiptView'); receipts.push(o); return w.observer.withDashboardReceiptView(o, push); },
   });
   runs.length = 0;
   const d = declared([{ key: 'open', type: 'list', view: 'Open cases' }]);
@@ -104,7 +104,7 @@ test('the receipted create of a declared dashboard: its draft and the body it se
   assert.equal(out.id, catalogFor(d).identityFor('dashboard', 'ops').derivedId);
   assert.equal(out.id, ID);
   assert.deepEqual(trace, [
-    EXISTS, 'markSending', 'noteDashboardCreateDraft', 'pinCreate', 'withDashboardCreateReceipt', 'noteDashboardCreateDispatch', CREATE,
+    EXISTS, 'markSending', 'noteDashboardCreateDraft', 'pinCreate', 'withDashboardReceiptView', 'noteDashboardCreateDispatch', CREATE,
     'noteDashboardCreateAnswer', 'pin.release', EXISTS, SAVED_FULL, EXISTS, SAVED, PUBLISHED, 'noteSaved', 'commitGroup', 'release',
   ]);
   assert.equal(notes.length, 1);
@@ -123,8 +123,11 @@ test('the scope publish of a declared dashboard: the layers read, one permit, th
   const store = traced(w.store, trace, ['markPublishDispatch', 'notePublishOutcome', 'confirmPublished', 'blockScope']);
   const barrier = traced(w.barrier, trace, ['blockScope'], {
     withSendPermit: (o, fn) => { trace.push('permit'); permits.push(Object.keys(o)); return w.barrier.withSendPermit(o, fn); },
+    sendPermitFacets: (o) => { trace.push('permit'); permits.push(Object.keys(o)); return w.barrier.sendPermitFacets(o); },
   });
-  const sdk = traced(w.sdk, trace, ['fetchArtifact', 'publishArtifact']);
+  // The publish sends through the permit's view of the SDK (its child over the scoped transport), so that child is traced too.
+  const sdkCalls = ['fetchArtifact', 'publishArtifact'];
+  const sdk = traced(w.sdk, trace, sdkCalls, { withTransport: (wrap) => traced(w.sdk.withTransport(wrap), trace, sdkCalls) });
   const p = await publishDeclaredDashboard({ store, barrier, sdk, key: 'ops', id: out.id });
   assert.deepEqual(p, { sent: true, withheld: false, confirmed: [{ family: 'dashboard', key: 'ops' }], held: false });
   assert.deepEqual(trace, [
@@ -229,6 +232,12 @@ test('the publish of a plain dashboard this build created: held under its own to
       if (!plain(o && o.token)) return b.withSendPermit(o, fn);
       trace.push(`permit ${Object.keys(o)}`);
       return b.withSendPermit({ ...o, onDispatch: () => { trace.push('onDispatch'); return o.onDispatch(); } }, fn);
+    },
+    // The plain publish asks for its permit as request facets; recorded the same way.
+    sendPermitFacets: (o) => {
+      if (!plain(o && o.token)) return b.sendPermitFacets(o);
+      trace.push(`permit ${Object.keys(o)}`);
+      return b.sendPermitFacets({ ...o, onDispatch: () => { trace.push('onDispatch'); return o.onDispatch(); } });
     },
   });
   try {

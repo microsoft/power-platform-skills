@@ -18,6 +18,13 @@
     "data.add": "on",
     "solution.provision": "on",
     "app.list": "on",
+    "ai.preflight": "on",
+    "page.sharedCheck": "on",
+    "page.baseCheck": "on",
+    "table.lookupMetadata": "on",
+    "app.commandStates": "on",
+    "connector.describe": "on",
+    "connection.list": "on",
     "solution.addPage": "on",
     "dataverse.request": "on"
   },

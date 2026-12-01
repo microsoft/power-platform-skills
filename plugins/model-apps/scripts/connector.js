@@ -47,6 +47,13 @@ const { sdkFirst, connectivity } = require('./lib/sdk-first.js');
 const { runPac, pacPayload } = require('./lib/pac-fallback.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { nodeTransport } = require('./host/node-transport.js');
+// The question is the engine read operation connector.describe (engine/operations/connector-describe.js), whose rules and answer
+// line are engine/features/app/connector-request.js: this script reads the flags, binds the SDK-first read with its pac fallback as
+// the operation's port, runs it on the engine's one pipeline and prints its answer.
+const {
+  CONNECTOR_PREFIX, CONNECTION_ID, plainValue, connectorShortName, pacArgs, SHAPES, answerOf,
+} = require('../engine/features/app/connector-request.js');
+const { createNodeEngine } = require('./host/engine-node-core.js');
 
 const USAGE = [
   'Usage:',
@@ -56,26 +63,6 @@ const USAGE = [
 ].join('\n');
 
 const FLAGS = ['env', 'connector-id', 'connection-id', 'operation', 'dataset', 'table'];
-
-const CONNECTOR_PREFIX = '/providers/Microsoft.PowerApps/apis/';
-// A connector's short name as the SDK accepts it (api/ConnectivityApi.ts connectorShortName), and `.`/`..` are never one: the name becomes a path
-// segment of a URL, and a dot segment would be resolved away by any HTTP stack, naming another resource of the same host.
-const CONNECTOR_NAME = /^[A-Za-z0-9_.-]{1,128}$/;
-// A connection id as the plugin meets them — 32 hex digits, a GUID, `shared-<connector>-<guid>` or a full resource path — and nothing a
-// command line would read as more than one value.
-const CONNECTION_ID = /^[A-Za-z0-9/][A-Za-z0-9_./:@-]{0,299}$/;
-
-// A value that is text to be passed on as one argument: not empty, not a flag (pac would read a leading dash as an option), no control
-// characters (a line break ends a command) and not unreasonably long.
-function plainValue(value, max) {
-  return typeof value === 'string' && value.trim() !== '' && value.length <= max && !value.startsWith('-') && !/[\u0000-\u001f\u007f]/.test(value);
-}
-
-function connectorShortName(value) {
-  const text = String(value);
-  const short = text.slice(0, CONNECTOR_PREFIX.length).toLowerCase() === CONNECTOR_PREFIX.toLowerCase() ? text.slice(CONNECTOR_PREFIX.length) : text;
-  return CONNECTOR_NAME.test(short) && !/^\.{1,2}$/.test(short) ? short : null;
-}
 
 /**
  * The request an argv asks for, or `{ error }` naming what is wrong with it — before any process is started or request sent.
@@ -129,22 +116,6 @@ function readRequest(argv) {
   if (!plainValue(table, 1000)) return { error: '--table must be text with no line break and no leading dash, up to 1000 characters' };
   return { request: { ...base, form: 'table', dataset, table } };
 }
-
-// The `pac model genpage` command a form is, pinned to the environment the script was given (without `--environment` pac answers for the
-// active organization of its auth profile, which is not necessarily the one asked about). Only these two verbs are run here.
-function pacArgs(request) {
-  const common = ['--environment', request.env, '--connector-id', request.connector, '--connection-id', request.connectionId];
-  if (request.form === 'operations') return ['model', 'genpage', 'list-connector-operations', ...common];
-  if (request.form === 'operation') return ['model', 'genpage', 'get-connector-schema', ...common, '--operation', request.operation];
-  return ['model', 'genpage', 'get-connector-schema', ...common, '--dataset', request.dataset, '--table', request.table];
-}
-
-// What each form's JSON must hold to be the answer it is — pac's own shapes. An error printed as JSON, or a changed layout, is refused.
-const SHAPES = {
-  operations: [(p) => Array.isArray(p.operations), 'an "operations" list'],
-  operation: [(p) => typeof p.operation === 'string' && Array.isArray(p.parameters), 'an "operation" and a "parameters" list'],
-  table: [(p) => Array.isArray(p.columns), 'a "columns" list'],
-};
 
 function pacError(code, message, refusal) {
   const error = new Error(message);
@@ -208,7 +179,7 @@ async function main() {
   // The answer is handed the process's end, which stops a token preflight in flight and starts no pac (lib/sdk-first.js powerAppsPreflight).
   let outcome, failure;
   try {
-    outcome = await answer(request, { onProcessEnd: require('./host/node/exit-cleanup.js').onProcessEnd });
+    outcome = await describe(request, { onProcessEnd: require('./host/node/exit-cleanup.js').onProcessEnd });
   } catch (err) {
     failure = err;
   }
@@ -216,17 +187,32 @@ async function main() {
     emitResult(false, describeFailure(failure), { ascii: true });
     return;
   }
-  emitResult(true, answerLine(outcome), { ascii: true });
+  emitResult(true, { ok: true, ...outcome }, { ascii: true });
 }
 
-// What a successful run prints: pac's own JSON — `ok`, `source` and `fallback` are this script's words, so a pac payload that happened to carry
-// one of those keys cannot change what they say.
+/**
+ * The question asked as the engine operation connector.describe, its port this script's SDK-first read (`answer`, over `deps`); the
+ * answer line less `ok`. The local profile with full diagnostics: a failed read comes back as the envelope's cause, the thrown value
+ * itself, and is rethrown, so its code, words and `fallback` print as they always did (engine-node-core.js).
+ */
+async function describe(request, deps = {}) {
+  const { env, ...input } = request;
+  const engine = createNodeEngine({
+    env: process.env,
+    capabilities: ['environment'],
+    environment: { connectorAnswer: (asked) => answer({ env, ...asked }, deps) },
+  });
+  const ran = await engine.run({ op: 'connector.describe', input });
+  if (!ran.ok) throw 'cause' in ran.error ? ran.error.cause : Object.assign(new Error(ran.error.message), { code: ran.error.code });
+  return ran.result;
+}
+
+// What a successful run prints: pac's own JSON with `ok`, `source` and `fallback` as this script's words (connector-request.js answerOf).
 function answerLine(outcome) {
-  const { ok: _ok, source: _source, fallback: _fallback, ...payload } = outcome.value;
-  return { ok: true, ...payload, source: outcome.source, ...(outcome.fallback ? { fallback: outcome.fallback } : {}) };
+  return { ok: true, ...answerOf(outcome) };
 }
 
-module.exports = { readRequest, pacArgs, answer, answerLine, describeFailure, connectorShortName };
+module.exports = { readRequest, pacArgs, answer, answerLine, describe, describeFailure, connectorShortName };
 
 if (require.main === module) {
   main().catch((err) => {

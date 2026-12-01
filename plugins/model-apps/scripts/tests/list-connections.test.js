@@ -11,7 +11,8 @@ const scriptSrc = fs.readFileSync(scriptPath, 'utf8');
 
 test('reads connection references (ready-to-bind first)', () => {
   assert.match(scriptSrc, /connectionreferences\?\$select=connectionreferencelogicalname,connectorid,connectionid/);
-  assert.match(scriptSrc, /readyToBind/);
+  // The ordering moved with the rows into the engine read operation connection.list (engine/features/app/connection-list.js).
+  assert.match(fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'features', 'app', 'connection-list.js'), 'utf8'), /readyToBind/);
 });
 
 test('invokes pac connection list', () => {

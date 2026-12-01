@@ -11,10 +11,10 @@
 // What it is NOT: a full v1. The v1 facade's private members (executePrepared, prepareArtifactUnlocked, withArtifactLock,
 // schemaWrite) are not exposed or faked: the plugin's callers now use the session's public prepared push (preparePush,
 // pushPrepared) and the identity-bound updateColumn, so reaching for one of them is a TypeError, never a different behaviour.
-//
 // Engine rules: no Node API, no `process`, no clock, no random source and no module state. The v2 bundle and a `parseUrl` (a WHATWG URL parser, which a bare V8 host does not have as a global) are injected by
 // the caller, so this file can be loaded in any host the SDK itself runs in.
 const { createPushResultAdapter, markGuardedDeletes, sendsWritesOnce } = require('./push-result.js');
+const { transferRequestScope } = require('../context/request-scope.js'); // each copy of a request's options keeps its scope: a private stamp a spread drops
 
 // Where each v1 method the plugin calls lives in v2, as the SDK's migration map places it (every one keeps its name).
 const PLACEMENT = {
@@ -166,7 +166,7 @@ function withMetadataConsistency(path, options) {
   if (!isMetadataPath(path)) return options;
   const headers = (options && options.headers) || {};
   if (Object.keys(headers).some((name) => name.toLowerCase() === 'consistency')) return options;
-  return { ...options, headers: { ...headers, Consistency: 'Strong' } };
+  return transferRequestScope(options, { ...options, headers: { ...headers, Consistency: 'Strong' } });
 }
 
 // v1's ConnectionError for a transport rejection read `Transport failure reaching <url>: <the transport's text>`. v2 keeps that text
@@ -251,7 +251,7 @@ function v1WordedClient(v2, httpClient, { fillRequired = true } = {}) {
 function createDataverseShim(v2, { instanceUrl, httpClient, solutionUniqueName, readConcurrency, parseUrl, callEntryOf }) {
   const apiUrl = (relativePath) => `${instanceUrl.replace(/\/+$/, '')}/${API_PATH}${relativePath.startsWith('/') ? relativePath : `/${relativePath}`}`;
   const withSolutionHeader = (options) => (solutionUniqueName
-    ? { ...options, headers: { ...(options && options.headers), 'MSCRM.SolutionUniqueName': solutionUniqueName } }
+    ? transferRequestScope(options, { ...options, headers: { ...(options && options.headers), 'MSCRM.SolutionUniqueName': solutionUniqueName } })
     : options);
   const send = async (url, dispatch) => {
     try {
@@ -304,7 +304,7 @@ function createDataverseShim(v2, { instanceUrl, httpClient, solutionUniqueName, 
     postBatch(body, boundary, options) {
       if (!httpClient.postRaw) throw missing('postRaw', 'for atomic $batch change sets');
       const url = apiUrl('/$batch');
-      const merged = { ...options, headers: { ...(options && options.headers), 'Content-Type': `multipart/mixed;boundary=${boundary}` } };
+      const merged = transferRequestScope(options, { ...options, headers: { ...(options && options.headers), 'Content-Type': `multipart/mixed;boundary=${boundary}` } });
       return send(url, () => httpClient.postRaw(url, body, merged));
     },
     patch(relativePath, body, options) {
@@ -385,7 +385,7 @@ function gatedMembers(entry, { httpClient, apiUrl, send, missing, assertSameOrig
     postBatch: (body, boundary, options) => through('postRaw', () => apiUrl('/$batch'), (go) => {
       optional('postRaw', 'for atomic $batch change sets');
       const url = apiUrl('/$batch');
-      const merged = { ...options, headers: { ...(options && options.headers), 'Content-Type': `multipart/mixed;boundary=${boundary}` } };
+      const merged = transferRequestScope(options, { ...options, headers: { ...(options && options.headers), 'Content-Type': `multipart/mixed;boundary=${boundary}` } });
       return send(url, () => go(url, body, merged));
     }),
     patch: (relativePath, body, options) => through('patch', () => apiUrl(relativePath), (go) => {

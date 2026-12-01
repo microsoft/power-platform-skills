@@ -7,6 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { carryToViews } = require('./helpers/sdk-views.js');
 const { skipWithoutDowngrade, requireDowngrade } = require('./helpers/downgrade-release.js');
 const { createConfigOrg } = require('./helpers/fake-config-org.js');
 const { validateAppSpec, CONFIGURATION_IDENTITY_MIN_VERSION } = require('../lib/app-spec.js');
@@ -961,14 +962,17 @@ test('a workspace copy an earlier version left, which the SDK refuses, stops the
 });
 
 // A protected edit the org refuses, with a local edit written into the shared workspace copy at some point of the
-// build's own send. `inject(h, id, sdk)` installs the edit; answers the harness, the root id and the edited App Spec.
+// build's own send. `inject(h, id, sdk, state)` installs the edit; answers the harness, the root id and the edited App Spec.
 async function refusedSendWith(inject) {
   let reject = false;
   const h = await harness({ intercept: ({ method, path }) => (reject && method === 'PATCH' && path.startsWith('/customapis(')
     ? { statusCode: 400, body: { error: { code: '0x80040216', message: 'refused edit' } } } : undefined) });
   await created(h, apiSpec());
   const id = committed(h, 'customApi', 'contoso_calc').records.find((r) => r.kind === 'customApi').id;
-  const state = inject(h, id, { update: h.sdk.updateElement.bind(h.sdk), push: h.sdk.pushArtifact.bind(h.sdk), diff: h.sdk.diffArtifact.bind(h.sdk) });
+  // The build sends through views of the SDK (managed-create-context.js run hands one): the edit is installed on the SDK and
+  // on each view, over that view's own members, and every install shares one `state`.
+  const state = {};
+  carryToViews(h.sdk, (sdk) => inject({ ...h, sdk }, id, { update: sdk.updateElement.bind(sdk), push: sdk.pushArtifact.bind(sdk), diff: sdk.diffArtifact.bind(sdk) }, state));
   reject = true;
   const edited = apiSpec(api({ description: 'Build-owned edit' }));
   const out = await pass(h, edited);
@@ -992,8 +996,7 @@ async function assertKeptUntilApproved(h, id, edited, text, { unsent = false } =
 }
 
 test('a failed protected send keeps the whole workspace copy: a local edit written while the push was pending survives, and the next build stops with the overwrite approval', async () => {
-  const { h, id, edited, out, state } = await refusedSendWith((h, id, sdk) => {
-    const state = { injected: false };
+  const { h, id, edited, out, state } = await refusedSendWith((h, id, sdk, state) => {
     h.sdk.pushArtifact = async (...args) => {
       const result = await sdk.push(...args);
       if (!state.injected && args[0] === 'customApi') {
@@ -1002,7 +1005,6 @@ test('a failed protected send keeps the whole workspace copy: a local edit writt
       }
       return result;
     };
-    return state;
   });
   assert.ok(state.injected);
   assert.ok(out.halt);
@@ -1013,8 +1015,7 @@ test('a failed protected send keeps the whole workspace copy: a local edit writt
 });
 
 test('a local edit made while the build prepares its protected send is never taken for the build\'s own: the failed send keeps it', async () => {
-  const { h, id, edited, out, state } = await refusedSendWith((h, id, sdk) => {
-    const state = { injected: false };
+  const { h, id, edited, out, state } = await refusedSendWith((h, id, sdk, state) => {
     // The maker's edit lands between the build's own element updates and its push, through the same SDK.
     h.sdk.updateElement = async (...args) => {
       const value = await sdk.update(...args);
@@ -1024,7 +1025,6 @@ test('a local edit made while the build prepares its protected send is never tak
       }
       return value;
     };
-    return state;
   });
   assert.ok(state.injected);
   assert.ok(out.halt);
@@ -1035,8 +1035,7 @@ test('a local edit made while the build prepares its protected send is never tak
 });
 
 test('a local edit made after a failed protected send, while a build compares the copy, survives: the next build stops with the overwrite approval', async () => {
-  const { h, id, edited, out, state } = await refusedSendWith((h, id, sdk) => {
-    const state = { failed: false, injected: false };
+  const { h, id, edited, out, state } = await refusedSendWith((h, id, sdk, state) => {
     h.sdk.pushArtifact = async (...args) => {
       try {
         return await sdk.push(...args);
@@ -1054,7 +1053,6 @@ test('a local edit made after a failed protected send, while a build compares th
       }
       return diff;
     };
-    return state;
   });
   assert.ok(out.halt);
   assertCopyStop(await pass(reopen(h), edited), 'customApi', 'contoso_calc');
@@ -1109,16 +1107,16 @@ async function savedUnpublishedRule(h, { settle }) {
   const classify = B.createSetClassifier([{ token: attempt.token, planned }]);
   const artifact = B.artifactFor(planned);
   artifact.status = 'unpublished';
-  const saved = await h.ctx.run({ attempts: [attempt], classify, deleteCode: B.DELETE_CODE, acceptResult: B.acceptResultFor(planned) }, async () => {
+  const saved = await h.ctx.run({ attempts: [attempt], classify, deleteCode: B.DELETE_CODE, acceptResult: B.acceptResultFor(planned) }, async (view) => {
     await h.sdk.createArtifact('duplicateRule', artifact);
-    return h.sdk.pushArtifact('duplicateRule', planned.rows[0].id);
+    return view(h.sdk).pushArtifact('duplicateRule', planned.rows[0].id);
   });
   assert.equal(saved.checked, true, 'the content was saved and acknowledged');
   const absent = (await B.observe(h.sdk.dataverse, planned)).members.filter((m) => m.state === 'absent');
-  await h.ctx.run({ attempts: [attempt], classify, deleteCode: B.DELETE_CODE }, async () => {
+  await h.ctx.run({ attempts: [attempt], classify, deleteCode: B.DELETE_CODE }, async (view) => {
     for (const m of absent) {
       const want = planned.plan.members.find((x) => x.id === m.id);
-      await h.sdk.dataverse.post('/AddSolutionComponent', { ComponentId: m.id, ComponentType: want.componentType, SolutionUniqueName: SOL, AddRequiredComponents: false });
+      await view(h.sdk.dataverse).post('/AddSolutionComponent', { ComponentId: m.id, ComponentType: want.componentType, SolutionUniqueName: SOL, AddRequiredComponents: false });
     }
   });
   if (settle) {
@@ -2852,7 +2850,7 @@ test('a resumed variable value opens its captured configuration scope before the
   const error = new Error('managed value stopped before sending');
   let mark;
   let thrown;
-  const opener = binding(t, transport, 'withConfigurationWrite', {
+  const opener = binding(t, transport, 'withConfigurationWriteView', {
     invoke(real, receiver, args) {
       mark = callClock(events);
       try { return measureCall(mark, real, receiver, args); } catch (seen) { thrown = seen; throw seen; }
@@ -2863,7 +2861,8 @@ test('a resumed variable value opens its captured configuration scope before the
   const send = B.postPlannedVariableValue;
   t.mock.method(B, 'postPlannedVariableValue', function (...args) {
     assert.equal(this, B);
-    assert.equal(transport.inConfigurationWrite(), true);
+    // The value leaves through the scope's view (a scoped client, request-scope.js scopedClient), not the shared client.
+    assert.equal(typeof args[0].withoutSolution().withScope, 'function');
     mark('send');
     return Reflect.apply(send, this, args);
   });

@@ -19,6 +19,28 @@ const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createConfigOrg, CONFIG_SETS } = require('./helpers/fake-config-org.js');
 const { runEntry, TOKEN } = require('./helpers/reach-cli.js');
+
+// The engine gates this stage reaches, observed where the engine host asks them (this route runs on the engine host, so the
+// library's view openers are not on it): the configuration write gate (engine/context/configuration-scope.js, asked by
+// engine/gates/gate-run.js for every request it admits: the methods it answered send-once for) and the managed create set's
+// screen (engine/gates/managed-create-set.js, asked by engine/gates/create-facets.js for every request admitted inside a set).
+// gate-run.js takes configurationSendOnce when it loads, so it is wrapped before anything here loads the engine.
+const engineReach = { configuration: [], managedCreate: 0 };
+const configurationScope = require('../../engine/context/configuration-scope.js');
+const managedCreateSet = require('../../engine/gates/managed-create-set.js');
+{
+  const sendOnce = configurationScope.configurationSendOnce;
+  configurationScope.configurationSendOnce = (method, ...rest) => {
+    const once = sendOnce(method, ...rest);
+    if (once === true) engineReach.configuration.push(method);
+    return once;
+  };
+  const screenSet = managedCreateSet.screenSet;
+  managedCreateSet.screenSet = (...args) => {
+    engineReach.managedCreate += 1;
+    return screenSet(...args);
+  };
+}
 const { openManagedBindings } = require('../lib/managed-bindings.js');
 
 const SCRIPTS = path.join(__dirname, '..');
@@ -104,6 +126,8 @@ async function build(env, spec) {
   const specPath = path.join(env.appDir, 'app-spec.json');
   fs.writeFileSync(specPath, JSON.stringify(spec));
   const mark = env.log.length;
+  engineReach.configuration = [];
+  engineReach.managedCreate = 0;
   const result = await runEntry('build-model-app.js', {
     argv: ['--env', env.org.origin, '--spec', `@${specPath}`, '--apply', '--non-interactive', '--stage', 'data', '--allow-destructive', '--sample-data'],
     request: (req) => env.org.request(req),
@@ -116,6 +140,7 @@ async function build(env, spec) {
     ...result,
     requests,
     reads: requests.filter((r) => r.method === 'GET').length,
+    reach: { configuration: [...engineReach.configuration], managedCreate: engineReach.managedCreate },
     writes: requests.filter((r) => r.method !== 'GET').map((r) => named(env, r)),
     // The temp folder, as `<workspace>/`, so the progress line compares whole.
     stderr: result.stderr.split(workspace + path.sep).join('<workspace>/'),
@@ -277,8 +302,9 @@ test('data stage, cold, with protected configuration: the configuration scope an
   // 70 over the SDK before, +1: the custom API's create asks the environment's languages (`RetrieveProvisionedLanguages()`) for its labels.
   assert.equal(run.reads, 71);
   assertToken(run);
-  // Reach: the version write and the two items' writes and comparisons entered the configuration scope 5 times, the two creates
-  // and the membership the managed-create gate 3 times.
+  // Reach: the configuration write gate answered send-once for the version PATCH and the two creates; the managed create
+  // set screened the 4 requests admitted inside its sets.
+  assert.deepEqual(run.reach, { configuration: ['PATCH', 'POST', 'POST'], managedCreate: 4 });
   assert.deepEqual(inventory(env), { ...CONFIGURED(env), contacts: { [CONTACT_ID(1)]: SAMPLE_ROW } });
   assert.deepEqual(bindings(env), COMMITTED);
   assert.deepEqual(env.org.unexpected, []);
@@ -309,7 +335,8 @@ test('data stage, warm: a rerun in the same app folder sends only the sample row
   // 52 over the SDK before, +1: the custom API's comparison asks the environment's languages, as the cold run's create does.
   assert.equal(run.reads, 53);
   assertToken(run);
-  // Reach: each item is compared inside the configuration scope; with nothing to create the managed-create gate is read, never entered.
+  // Reach: each item is compared by reads, which neither gate answers; with nothing to create no create set is screened.
+  assert.deepEqual(run.reach, { configuration: [], managedCreate: 0 });
   assert.deepEqual(inventory(env), { ...CONFIGURED(env), contacts: { [CONTACT_ID(1)]: SAMPLE_ROW, [CONTACT_ID(2)]: SAMPLE_ROW } });
   // The binding store is left byte for byte as the cold run wrote it.
   assert.equal(bindingFile(env), store);
@@ -327,6 +354,7 @@ test('data stage without protected configuration: the version write enters the c
   assert.deepEqual(writesWithoutToken(run), [VERSION_PATCH, SAMPLE_CREATE]);
   assert.equal(run.reads, 9);
   assertToken(run);
+  assert.deepEqual(run.reach, { configuration: ['PATCH'], managedCreate: 0 });
   assert.deepEqual(inventory(env), { ...PRISTINE(), solutions: [{ ...PRISTINE().solutions[0], version: '1.2.0.0' }], contacts: { [CONTACT_ID(1)]: SAMPLE_ROW } });
   assert.equal(bindingFile(env), null);
   assert.deepEqual(env.org.unexpected, []);
@@ -343,6 +371,7 @@ test('data stage with no configuration at all (control): no gate is entered, and
   assert.deepEqual(writesWithoutToken(run), [SAMPLE_CREATE]);
   assert.equal(run.reads, 7);
   assertToken(run);
+  assert.deepEqual(run.reach, { configuration: [], managedCreate: 0 });
   assert.deepEqual(inventory(env), { ...PRISTINE(), contacts: { [CONTACT_ID(1)]: SAMPLE_ROW } });
   assert.equal(bindingFile(env), null);
   assert.deepEqual(env.org.unexpected, []);
@@ -359,6 +388,7 @@ test('data stage, a lost solution version answer: one PATCH, the build halts unk
   assert.deepEqual(writesWithoutToken(run), [VERSION_PATCH]);
   assert.equal(run.reads, 5);
   assertToken(run);
+  assert.deepEqual(run.reach, { configuration: ['PATCH'], managedCreate: 0 });
   // The PATCH landed (the answer, not the write, was lost); nothing else was written.
   assert.deepEqual(inventory(env), { ...PRISTINE(), solutions: [{ ...PRISTINE().solutions[0], version: '1.2.0.0' }] });
   assert.equal(bindingFile(env), null);
@@ -375,6 +405,8 @@ test('data stage, a lost create answer: the run stops inside both gates before t
   assert.deepEqual(writesWithoutToken(run), [VERSION_PATCH, ENV_VAR_CREATE, CUSTOM_API_CREATE]);
   assert.equal(run.reads, 47);
   assertToken(run);
+  // Both gates answered: the version PATCH and the two creates send-once; the create set screened the two creates it admitted.
+  assert.deepEqual(run.reach, { configuration: ['PATCH', 'POST', 'POST'], managedCreate: 2 });
   // The deep insert landed whole — root and both children — but only the root is in the solution: the fake, like the service for a
   // deep insert sent with the solution header, adds the root alone, and the children's AddSolutionComponent never ran.
   const left = CONFIGURED(env, { members: 'root' });
@@ -404,6 +436,8 @@ test('data stage, a lost create answer: the run stops inside both gates before t
   assert.deepEqual(again.writes, []);
   assert.equal(again.reads, 19);
   assertToken(again);
+  // The rerun stops before any write: no request is admitted to either gate.
+  assert.deepEqual(again.reach, { configuration: [], managedCreate: 0 });
   // Nothing moved: the same rows, the children still outside the solution, the attempt still pending at the same id.
   assert.deepEqual(inventory(env), left);
   assert.deepEqual(bindings(env), held);

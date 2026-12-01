@@ -24,11 +24,11 @@ const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
 const { createDeferredWorkflowGate } = require('../lib/deferred-workflow-gate.js');
 const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
-const { currentWorkflowEffect } = require('../lib/workflow-effect-context.js');
 const { RETRY } = require('../lib/retry-policy.js');
 const { createWorkflowWire, ORIGIN } = require('./helpers/workflow-wire.js');
 const { sdkOver, clientOver } = require('./helpers/managed-wire.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { configureWithViews } = require('./helpers/sdk-views.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
@@ -97,7 +97,7 @@ async function build(wire, dir, spec, { gate = true, configureSdk, sdkDir, ...op
     workflowEffectGate.bind = (store) => { binds.push(store); return bind(store); };
   }
   const { sdk } = await sdkOver(wire, { barrier, observer: sendObserver, workflowEffectGate, ...(sdkDir ? { workspaceDir: sdkDir } : {}) });
-  if (configureSdk) await configureSdk(sdk, workflowEffectGate);
+  if (configureSdk) await configureWithViews(sdk, (s) => configureSdk(s, workflowEffectGate));
   const mark = wire.log.length;
   const warnings = [];
   let out;
@@ -1791,10 +1791,10 @@ for (const [family, f] of Object.entries(FAMILIES)) {
       const raw = wire.request;
       wire.request = async (req) => {
         if (req.method !== 'GET' && /\/workflows/i.test(req.url)) {
-          const context = currentWorkflowEffect();
-          assert.ok(context, 'a managed workflow write runs inside its effect');
-          const record = storeOf(dir).readGroup(family, f.key).effects.find((e) => e.token === context.token);
-          assert.equal(record && record.state, 'dispatching');
+          // The write runs inside its effect (its view's context): the gate marked exactly one record dispatching before it left.
+          const dispatching = storeOf(dir).readGroup(family, f.key).effects.filter((e) => e.state === 'dispatching');
+          assert.equal(dispatching.length, 1, 'a managed workflow write runs inside its effect');
+          const record = dispatching[0];
           if (req.method === 'PATCH') assert.ok(Object.entries(req.headers || {}).some(([k, v]) => k.toLowerCase() === 'if-match' && v));
           observed.push({ token: record.token, effect: record.effect });
         }

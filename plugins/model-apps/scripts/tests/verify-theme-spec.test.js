@@ -3,9 +3,9 @@
 // lib/verify-spec.js verifySpec) and through verifySpec over the entry's own reader (readerFor with isolatedReaderFor, as
 // verifyDeployment wires them), over the stateful fake organisation. The theme check is the only one that reads under the strict
 // theme read policy: readerFor's appTheme makes a throwaway SDK with that policy and runs verifyAppTheme through
-// lib/app-theme-reads.js ambientThemeRunFor, whose reads open the ambient theme read scope (an AsyncLocalStorage of that
-// module). An in-process probe (helpers/reach-store-probe.js) counts the scope's entries, so each case also proves the read
-// really went through it — and the control, a spec with no theme, that nothing does.
+// lib/app-theme-reads.js ambientThemeRunFor, whose reads are sent through a theme read view of that SDK, so each request carries
+// the operation's theme read scope. An in-process probe (helpers/reach-store-probe.js) counts the requests that carried it, so
+// each case also proves the read really went through it — and the control, a spec with no theme, that nothing does.
 //
 // Each case asserts the whole observable result: the ordered physical read trace (every request the case sent, query included,
 // ids named by their rows), stdout and stderr whole, the exit code, the exact store counts, and that the environment's content is
@@ -193,21 +193,21 @@ const MISMATCH = { text: "the app's theme differs from the spec — re-run the b
 const INCOMPLETE = { text: 'unknown (APP_THEME_READ_INCOMPLETE) — unverified, not proven correct', ascii: 'unknown (APP_THEME_READ_INCOMPLETE) \\u2014 unverified, not proven correct' };
 const CASES = {
   match: {
-    theme: SEEDED_THEME, exitCode: 0, stores: ['theme 1/15/1'],
+    theme: SEEDED_THEME, exitCode: 0, stores: ['theme 0/0/15'], carried: 15,
     stdout: '{"ok":true,"present":4,"total":4,"missing":[],"errors":[]}\n',
     stderr: `${CHECK_LINES}  ✓ app-theme: app.theme\n\n✓ verify PASS (4/4 present)\n`,
   },
-  mismatch: { theme: OTHER_THEME, exitCode: 1, stores: ['theme 1/8/1'], ...failed(MISMATCH) },
-  'second definitions page fails': { theme: SEEDED_THEME, exitCode: 1, stores: ['theme 1/2/1'], ...failed(INCOMPLETE) },
+  mismatch: { theme: OTHER_THEME, exitCode: 1, stores: ['theme 0/0/8'], carried: 8, ...failed(MISMATCH) },
+  'second definitions page fails': { theme: SEEDED_THEME, exitCode: 1, stores: ['theme 0/0/2'], carried: 2, ...failed(INCOMPLETE) },
   none: {
-    theme: undefined, exitCode: 0, stores: [],
+    theme: undefined, exitCode: 0, stores: [], carried: 0,
     stdout: '{"ok":true,"present":3,"total":3,"missing":[],"errors":[]}\n',
     stderr: `${CHECK_LINES}\n✓ verify PASS (3/3 present)\n`,
   },
 };
-// The store counts are exact (entered/readValue/readEmpty): the scope opened once for the theme check, the reads made inside it
-// found it, and one read of it came from outside the scope (found it empty) — today's numbers, so a route that opens the scope
-// again, reads it more or less often, or stops reading it shows here.
+// The store counts are exact (entered/readValue/readEmpty): the ambient scope is never entered and each theme request reads it
+// once, empty; `carried` counts the theme requests that carried the operation's scope on themselves (every one of them) — so a
+// route that opens an ambient scope again, reads it more or less often, or sends a theme read outside the view shows here.
 async function caseEnvironment(name) {
   const env = await themedEnvironment(CASES[name].theme);
   // The setting definitions come in pages of one, and the second page fails (HTTP 400).
@@ -231,6 +231,7 @@ describe('verify command line with an app theme', () => {
       assert.equal(run.stderr, expected.stderr);
       assert.equal(run.exitCode, expected.exitCode);
       assert.deepEqual(touched(run.stores), expected.stores, describeStores(run.stores));
+      assert.equal(run.stores.theme.carried, expected.carried, 'the theme requests that carried the operation\'s scope');
     });
   }
 });
@@ -264,6 +265,7 @@ describe('verifySpec over the entry\'s reader with an app theme', () => {
       const themeChecks = report.checks.filter((c) => c.kind === 'app-theme').map((c) => Object.fromEntries(Object.entries(c).filter(([key]) => key in (check || {}))));
       assert.deepEqual(themeChecks, check ? [check] : []);
       assert.deepEqual(touched(stores), expected.stores, describeStores(stores));
+      assert.equal(stores.theme.carried, expected.carried, 'the theme requests that carried the operation\'s scope');
     });
   }
 

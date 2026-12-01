@@ -570,9 +570,18 @@ test('no script of the plugin makes a workspace folder by hand: every one goes t
   const makers = scriptsMatching(/\bmakeTempWorkspace\(/);
   // The download makes no workspace of its own: its read runs on app.read, whose pages go through the host's staging session.
   for (const script of ['ai-preflight.js', 'provision-entities.js', 'provision-solution.js', 'solution-settings.js', 'teardown-model-app.js', 'verify-model-app.js',
-    'lib/genpage-sdk.js', 'lib/sdk-first.js', 'lib/throwaway-sdk.js']) {
+    'lib/genpage-sdk.js', 'host/node/scratch.js']) {
     assert.ok(makers.includes(script), `${script} makes its workspace through the maker`);
   }
+  // The two SDK bindings make their folder through the `scratch` key of the Node ports, whose adapter (host/node/scratch.js, held to the
+  // maker above) is the only code that makes it: a binding that named the maker itself again, or made a folder another way, would be a
+  // second way to make a workspace.
+  const viaScratchPort = scriptsMatching(/require\(\s*['"]\.\.\/host\/node\/ports\/scratch\.js['"]\s*\)/);
+  for (const script of ['lib/sdk-first.js', 'lib/throwaway-sdk.js']) {
+    assert.ok(viaScratchPort.includes(script), `${script} takes its workspace from the scratch port`);
+    assert.ok(!makers.includes(script), `${script} does not name the maker beside the scratch port`);
+  }
+  assert.deepStrictEqual(scriptsMatching(/\bmkdtemp(Sync)?\s*\(/).filter((name) => name.startsWith('lib/sdk-first') || name.startsWith('lib/throwaway-sdk')), []);
 });
 
 test('REAL KILL: the workspace a killed run left is removed by a sweep — with the page source in it — and the workspace of a run that is going is not', async (t) => {

@@ -12,6 +12,7 @@ const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
 const { createCommandStateTransport, commandStateSendOnce } = require('../../lib/command-state-transport.js');
 const { createCommandStateOrg, commandRow, ORIGIN } = require('./command-state-org.js');
 const { validateAppSpec } = require('../../lib/app-spec.js');
+const { transferRequestScope } = require('../../../engine/context/request-scope.js');
 
 const T = 'new_ticket';
 const MD = '44444444-4444-4444-8444-444444444444';
@@ -64,9 +65,10 @@ function harness({ rows = [commandRow(ROW, T, MD)], publishStatus = 204, onPubli
     const { sdk, calls } = makeSimpleMockSdk();
     sdk.dataverse = {
       apiUrl: (p) => `${API}${p}`,
-      post: async (url, body) => {
+      // Like the plugin's HTTP client, a request sent through a scoped view (the managed publisher's permit view) carries its scope to the gate.
+      post: async (url, body, options) => {
         if (!gated) return send(body);
-        const res = await gated({ method: 'POST', url: `${API}${url}`, headers: {}, body: JSON.stringify(body) });
+        const res = await gated(transferRequestScope(options, { method: 'POST', url: `${API}${url}`, headers: {}, body: JSON.stringify(body) }));
         let parsed = res.body;
         try { parsed = res.body ? JSON.parse(res.body) : null; } catch { /* a body that is not JSON is answered as its text */ }
         return { status: res.statusCode, headers: res.headers || {}, body: parsed };

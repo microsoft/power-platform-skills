@@ -36,7 +36,7 @@
 
 const engine = require('../../engine/context/configuration-scope.js');
 const { ambient } = require('../host/ambient-context.js');
-const { gateFacet, missingScope } = require('./run-scope-gates.js');
+const { Lifetime, gateFacet, missingScope, scopedView } = require('./run-scope-gates.js');
 
 const scope = new ambient.Store();
 
@@ -60,9 +60,40 @@ function configurationSendOnce(method, url, explicitScope) {
 const inConfigurationWrite = () => engine.inConfigurationScope(scope.getStore());
 
 // The facets a run's view is built with, so every request sent through it is in the send-once scope, and the operation's
-// `end`. The facet holds no state and grants nothing (it only stops a re-send), so a view kept past its operation is not
-// refused: it keeps sending each write once, the stricter of the two answers. `end` is there so every builder of
-// lib/run-scope-gates.js has one shape.
-const configurationWriteFacets = () => Object.freeze({ facets: engine.CONFIGURATION_WRITE, end: () => {} });
+// `end`. The send-once facet itself grants nothing (it only stops a re-send); beside it the view carries the operation's
+// lifetime (`configurationWriteRun`, fenced: engine/context/request-scope.js), so once `end` has run nothing of a view kept
+// past its operation leaves — not a write, which would otherwise go out as an ordinary request of no operation, and not a
+// read's retry.
+const RUN_FACET = 'configurationWriteRun';
+function configurationWriteFacets() {
+  const run = Lifetime.open({}, { fenced: true });
+  return Object.freeze({ facets: Object.freeze({ ...engine.CONFIGURATION_WRITE, [RUN_FACET]: run }), end: () => Lifetime.end(run) });
+}
 
-module.exports = { withConfigurationWrite, configurationSendOnce, inConfigurationWrite, configurationWriteFacets };
+// withConfigurationWrite over a view: `fn(view)` runs once and its answer or throw is forwarded, a sync one as it is;
+// `view(target)` (lib/run-scope-gates.js scopedView: a client, or an SDK whose every derived SDK keeps it) sends each write
+// once. A view of another run's view (a protected create set's) carries both scopes, as the nested ambient scopes did.
+// The view lives as long as `fn`: a sync answer or throw ends it at once; a promise ends it when it settles. The caller is
+// handed the promise that settles as `fn`'s does, one reaction later, after the view has ended — so no continuation the caller
+// awaits on it can see the view live. It is that reaction's own promise (a `then` on `fn`'s), not a second reaction beside
+// the caller's await: V8 then still follows the awaits from `fn`'s work up to the caller's, so an error's async stack keeps
+// every frame it had.
+function withConfigurationWriteView(fn) {
+  if (typeof fn !== 'function') throw new TypeError('withConfigurationWriteView: fn must be a function');
+  const { facets, end } = configurationWriteFacets();
+  let answer;
+  try {
+    answer = fn((target) => scopedView(target, facets));
+  } catch (error) {
+    end();
+    throw error;
+  }
+  const then = answer !== null && (typeof answer === 'object' || typeof answer === 'function') ? answer.then : undefined;
+  if (typeof then !== 'function') {
+    end();
+    return answer;
+  }
+  return Reflect.apply(then, answer, [(value) => { end(); return value; }, (error) => { end(); throw error; }]);
+}
+
+module.exports = { withConfigurationWrite, withConfigurationWriteView, configurationSendOnce, inConfigurationWrite, configurationWriteFacets };
