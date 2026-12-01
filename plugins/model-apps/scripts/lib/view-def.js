@@ -2,7 +2,7 @@
 // A spec view as the SDK view definition the build creates and verify compares with (pure).
 // Kept out of sdk-build.js so verify, teardown and the settlement modules can read it without loading the build engine.
 const { entityByLogical } = require('../../engine/contract/_graph.js');
-const { choiceValueMap } = require('./app-spec.js');
+const { choiceValueMap } = require('../../engine/contract/app-spec.js');
 
 // Resolve a view-filter value: a Choice/MultiChoice label becomes its option int; everything
 // else (raw ints, strings, ISO dates) passes through. No-value operators omit the value entirely.
