@@ -37,7 +37,7 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { sha256 } = require('../engine/support/hash.js');
 const { validateAppSpec, migrateAppSpec, normalizePageSource, normalizeLanguageCode, specDeclaresAttribute } = require('./lib/app-spec.js');
-const { createEngineEntry, openBuildBindingGroups, protectedConfigurationInPlay, planFor, appUniqueName, compileFormIntent, resolveExistingFormId, normalizeFormId, settleOwedPublishes, collectOwedPublishes, settleOwedLengths } = require('./lib/sdk-build.js');
+const { createEngineEntry, planFor, appUniqueName, compileFormIntent, resolveExistingFormId, normalizeFormId, settleOwedPublishes, collectOwedPublishes, settleOwedLengths } = require('./lib/sdk-build.js');
 const { authorizeFlag } = require('./lib/cli-failure.js');
 const { specTables } = require('../engine/managed/table-publish.js');
 const { stagePhasesOrResolve, PHASES, STAGES } = require('../engine/support/stages.js');
@@ -90,8 +90,8 @@ const { isDeclaredDashboard, dashboardKey } = require('./lib/dashboard-reconcile
 const { declaredFeatureOn } = require('../engine/contract/declared-features.js');
 const { isDeclaredWebResource } = require('./lib/web-resource-reconcile.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
-// The lease one apply of an app holds for the whole of its work in the workspace (lib/app-operation-lease.js).
-const { withAppBuildLease, applyWorkspaceOf } = require('./lib/app-operation-lease.js');
+// The lease one apply of an app holds for the whole of its work in the workspace (lib/app-operation-lease.js). The binding-group openers come from their own module with the one writer port they read (engine/ports/writer.js leases.workspaceOf), the lease binding's own function, not through lib/sdk-build.js, whose openers make the whole Node writer ports: a sample-data run (data.plan, data.add) opens the binding store and never ran the build facade (op-closure.test.js). On these two lines so that no line after them moves.
+const { withAppBuildLease, applyWorkspaceOf } = require('./lib/app-operation-lease.js'); const { openBuildBindingGroups, protectedConfigurationInPlay } = require('./lib/build-writer/binding-groups.js'); const OPENER_PORTS = Object.freeze({ leases: Object.freeze({ workspaceOf: applyWorkspaceOf }) });
 const { assertConfigurationCreatesClear, acknowledgeQuarantines } = require('./lib/configuration-create-guard.js');
 const { legacyConfigurationArtifacts, checkLegacyConfigurationPair } = require('./lib/workspace-configuration-memory.js');
 const { publicationRiskApproval } = require('./lib/managed-bindings.js');
@@ -118,7 +118,7 @@ async function assertLegacyConfigurationCopiesClean(workspaceDir) {
 // gate (protected configuration is in play on an apply). The engine host is told them (engineInput).
 const gatePredicates = ({ spec, env, workspaceDir, opts }) => Object.freeze({
   workflow: () => declaredFeatureOn('rules') || declaredFeatureOn('bpf'),
-  managed: () => opts.apply && protectedConfigurationInPlay(spec, { apply: true, env, workspaceDir, appDir: opts.appDir }),
+  managed: () => opts.apply && protectedConfigurationInPlay(spec, { apply: true, env, workspaceDir, appDir: opts.appDir, ports: OPENER_PORTS }),
 });
 
 // The build's own `--verify` reader, from everything a construction made (`made`): the same readers standalone verify gets (verify-model-app.js),
@@ -854,7 +854,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
     const declinedBefore = declinedCount();
     try {
       if (!bindingGroups) {
-        bindingGroups = openBuildBindingGroups(spec, { apply: opts.apply, env: opts.env, workspaceDir: opts.workspaceDir, appDir: opts.appDir, barrier: publicationBarrier });
+        bindingGroups = openBuildBindingGroups(spec, { apply: opts.apply, env: opts.env, workspaceDir: opts.workspaceDir, appDir: opts.appDir, barrier: publicationBarrier, ports: OPENER_PORTS });
         if (deps.latchBindingGroups) deps.latchBindingGroups(bindingGroups); // once, as it opens: the engine's root binds its ports to it
       }
       // A typed publication-risk approval is taken once, as the store opens and before the first phase, and never later in

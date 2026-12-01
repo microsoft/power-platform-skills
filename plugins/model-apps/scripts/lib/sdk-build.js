@@ -54,6 +54,12 @@ const { runSdkBuild } = require('./build-writer/entry.js');
 const { nodePorts } = require('../host/node/ports.js');
 const { reportToStderr } = require('../host/keep-primary.js');
 const appOperationLease = require('./app-operation-lease.js');
+// Loaded with the facade, as the parts that read them used to load them: a plan makes the writer ports, and a store first loaded there would be
+// one more module the operation runs (op-closure.test.js).
+const pageOwnershipRecords = require('./page-ownership-records.js');
+const pagePublishRecords = require('./page-publish-records.js');
+const webResourceRecords = require('./web-resource-records.js');
+const dashboardCreationRecords = require('./dashboard-creation-records.js');
 
 // The writer's ports on the local route (engine/ports/writer.js says what each is): the ONE place they are composed for Node. Called once
 // for each engine entry pair and once for the ambient entry, at its first call (sdk-build-entry.js entriesOver).
@@ -86,10 +92,10 @@ function nodeWriterPorts() {
       isBuildActive: appOperationLease.isBuildLeaseActive,
     }),
     stores: Object.freeze({
-      pageOwnership: require('./page-ownership-records.js'),
-      pagePublish: require('./page-publish-records.js'),
-      webResources: require('./web-resource-records.js'),
-      dashboardCreations: require('./dashboard-creation-records.js'),
+      pageOwnership: pageOwnershipRecords,
+      pagePublish: pagePublishRecords,
+      webResources: webResourceRecords,
+      dashboardCreations: dashboardCreationRecords,
       defaultViewHolds: Object.freeze({
         defaultViewHolds: (...args) => viewHolds().defaultViewHolds(...args),
         holdPersistedDefaultViews: (...args) => viewHolds().holdPersistedDefaultViews(...args),
@@ -98,8 +104,8 @@ function nodeWriterPorts() {
   });
 }
 
-// The binding-group openers as the local route's callers name them (build-model-app.js, before an attempt): they hand no ports, so the Node
-// writer ports are given here. The body hands its own (`run.ports`, build-writer/run-feature-state.js).
+// The binding-group openers as a caller of the facade names them, handing no ports: the Node writer ports are given here. build-model-app.js
+// opens them from their own module with the lease port alone, and the body hands its own (`run.ports`, build-writer/run-feature-state.js).
 const withNodePorts = (open) => (spec, bag = {}) => open(spec, bag.ports ? bag : { ...bag, ports: nodeWriterPorts() });
 
 module.exports = { ...require('./sdk-build-entry.js').entriesOver(runSdkBuild, { portsOf: nodeWriterPorts }), nodeWriterPorts, BUILD_STEPS, driveBuildSteps, createCallInputs, createAttemptState, openBuildBindingGroups: withNodePorts(openBuildBindingGroups), protectedConfigurationInPlay: withNodePorts(protectedConfigurationInPlay), publishTargets, createTablePublication, partialEnrichment, settleOwedPublishes, collectOwedPublishes, settleOwedLengths, normalizeFormId, planFor, annotateLivePlan, previewTargetOf, previewItemsForPlan, resolvePhases, PHASES, BuildHalt, SDK_COLUMN_TYPE, viewDef, defaultViewColumns, subgridLabel, enrichesDefaultViews, dashboardsInSolution, findDashboardsByName, findPinnedDashboard, artifactIdentityQuery, resolveExistingFormId, FORM_TYPE_CODE, chartDef, dashboardTileOpts, dashboardComponent, compileFormIntent, formFieldLogicals, appDef, appUniqueName, applyAppAiDescription, haltOnUnpublishedAppHeader, pushAppHeader, commandsByEntity, commandDef, businessRuleDef, businessRuleFilter, bpfDef, bpfFilter, webResourceOpts, webResourceContentState, WEB_RESOURCE_KINDS, FORM_EVENTS, acquireAppPagesLease, personaRoleSpecFor, resolveRoleBusinessUnit, roleBuClause, roleGrantLabel, resolveRoleGrantTarget, existingAppSitemapIsWritten, pagesFirstRule, applyAppHeader, applyAppHeaderText, warnAppIconNotApplied, inspectBpfStages, applyBpfStages, refuseUnpushedAppCopy, assertAuthorizedSitemapRewrite, reconciledPublishHalt, COMMAND_DEFAULT_PARAMETERS };
