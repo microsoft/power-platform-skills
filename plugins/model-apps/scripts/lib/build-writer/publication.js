@@ -2,10 +2,10 @@
 // Publishing the tables and the app a build saved, and what a halted attempt still owes of it.
 // Moved from lib/sdk-build.js unchanged.
 
-const { makeRunner, reportPartialPush } = require('../entity-provision.js');
+const { makeRunner, reportPartialPush } = require('../../../engine/features/tables/entity-provision.js');
 const { publishTablesXml, readSavedNotPublished, describeSavedNotPublished } = require('../../../engine/managed/table-publish.js');
 const { RETRY, isTransientStatus, judgeFailure, retryPolicyFor, lockRefusalText } = require('../../../engine/transport/retry-policy.js');
-const { serviceAnswerText, withCheckedDisplay } = require('../command-state-contract.js');
+const { serviceAnswerText, withCheckedDisplay } = require('../../../engine/contract/command-state-contract.js');
 const { BuildHalt } = require('../../../engine/build/writer/common.js');
 
 // Publish `entityTargets` (one artifact per table, `[type, id]`) and then the app, in ONE PublishXml

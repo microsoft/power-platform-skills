@@ -9,7 +9,7 @@ const {
   subgridRelationshipName,
 } = require('../../../engine/contract/app-spec.js');
 const { isDeclaredFormOn, isOwnCustomTable, selectDefaultForm } = require('../../../engine/contract/form-order.js');
-const { requireSuccessfulPush } = require('../entity-provision.js');
+const { requireSuccessfulPush } = require('../../../engine/features/tables/entity-provision.js');
 // Pure App Spec -> canonical SDK intent compiler (new form topology + generic-surface intents).
 const { compileFormIntent, quickViewCellIntent } = require('../../../engine/features/forms/artifact-intent.js');
 const { placementOf, resolvePlacement } = require('../../../engine/contract/form-subgrid-placement.js');
@@ -24,7 +24,7 @@ const { boundRunner } = require('../dashboard-recovery-workspace.js');
 const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
 const { resolveExistingFormId } = require('../../../engine/features/forms/form-lookup.js');
 const { FORM_EVENTS, NOTES_CLASS_ID, QUICK_VIEW_CLASS_ID, storeIncarnations } = require('../../../engine/build/writer/common.js');
-const { subgridLabel, subgridViewId } = require('./view-defs.js');
+const { subgridLabel, subgridViewId } = require('../../../engine/build/writer/view-defs.js');
 
 // The forms phase.
 async function formsPhase(callInputs, attemptState) {

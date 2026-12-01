@@ -10,7 +10,7 @@ const { refusal } = require('../../../engine/transport/retry-policy.js');
 const { declaredFeatureOn } = require('../../../engine/contract/declared-features.js');
 // isDeclaredFormOn, and the forms the build's default-form promotion and Main Form Set order may write (formOrderForms and
 // formOrderSpecOf: the spec without its declared forms), come from engine/contract/form-order.js: verify reads the same rule.
-const { formLayoutKey } = require('../form-layout-reconcile.js');
+const { formLayoutKey } = require('../../../engine/contract/form-layout-reconcile.js');
 const { boundRunner } = require('../dashboard-recovery-workspace.js');
 const { readSystemFormRootPresence } = require('../../../engine/managed/systemform-published.js');
 const { createTablePublication } = require('./publication.js');

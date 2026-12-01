@@ -9,13 +9,13 @@ const { specOptsIntoAi } = require('../../../engine/contract/ai-app-settings.js'
 // the helper plans, applies and reads them back; the runtime closes over what only the build has (its create port, BuildHalt and
 // retry policy, the --authorize keys) so this file calls three methods and keeps no configuration state of its own.
 const { hasConfigurationDefinitions } = require('../../../engine/contract/configuration-artifacts.js');
-const { provisionFieldSecurityProfiles } = require('./field-security-steps.js');
+const { provisionFieldSecurityProfiles } = require('../../../engine/build/writer/field-security-steps.js');
 const { settleHaltDebts } = require('../../../engine/build/writer/halt-debts.js');
-const { securityPhase } = require('./security.js');
-const { sampleDataPhase } = require('./sample-data.js');
+const { securityPhase } = require('../../../engine/build/writer/security.js');
+const { sampleDataPhase } = require('../../../engine/build/writer/sample-data.js');
 const { webResourcesPhase } = require('./web-resources.js');
 const { defaultViewEnrichmentPhase, quickFindPhase, recoverUndeclaredViewsAndCharts, viewsPhase } = require('./views.js');
-const { chartsPhase } = require('./charts.js');
+const { chartsPhase } = require('../../../engine/build/writer/charts.js');
 const { formsPhase } = require('./forms.js');
 const { businessRulesPhase } = require('./business-rules.js');
 const { businessProcessFlowsPhase } = require('./business-process-flows.js');
@@ -25,7 +25,7 @@ const { appShellPhase } = require('./app-shell.js');
 const { pagesPhase } = require('./pages.js');
 const { appHeaderNavigationRefreshPhase, appNewLookPhase } = require('../../../engine/build/writer/app-settings.js');
 const { aiFeaturesPhase } = require('../../../engine/build/writer/ai-features.js');
-const { publishPhase } = require('./publish.js');
+const { publishPhase } = require('../../../engine/build/writer/publish.js');
 const { configurationPhase, dataModelPhase } = require('./data-model.js');
 
 // The steps of a build, in the order they run. The table fixes the ORDER and nothing else: every step decides for itself, when it is
