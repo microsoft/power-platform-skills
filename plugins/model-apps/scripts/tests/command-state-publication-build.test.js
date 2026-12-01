@@ -691,14 +691,14 @@ test('after a halt, a saved-layer read that fails is said by its checked facts w
   assert.match((await settle(found, true))[0], /saved but not published on the spec's tables — new_ticket: view Open Tickets\./);
 });
 
-// The inventory: every request in lib/sdk-build.js that can publish a table is made inside createTablePublication or publishTargets (which
-// only createTablePublication calls), so a table publication added anywhere else fails here until it goes through the helper. The one
-// exception is the app's own publish (appWriters), whose request names the app module and no table. Comment lines are skipped; the file's
-// line endings are normalised, since a checkout may give it CRLF.
+// The inventory: every request in the build writer (lib/sdk-build.js and the parts it was cut into, lib/build-writer/) that can publish a
+// table is made inside createTablePublication or publishTargets (which only createTablePublication calls), so a table publication added
+// anywhere else — in any part, a new one included — fails here until it goes through the helper. The one exception is the app's own publish
+// (appWriters), whose request names the app module and no table. Comment lines are skipped; the files' line endings are normalised, since
+// a checkout may give them CRLF. A finding names its file and line.
 test('every table publication in sdk-build.js goes through createTablePublication', () => {
-  const fs = require('node:fs');
-  const path = require('node:path');
-  const lines = fs.readFileSync(path.join(__dirname, '..', 'lib', 'sdk-build.js'), 'utf8').replace(/\r\n/g, '\n').split('\n');
+  const { text, where } = require('./helpers/fresh-writer.js').writerSource();
+  const lines = text.split('\n');
   const bodyOf = (header) => {
     const start = lines.findIndex((line) => line.startsWith(header));
     assert.ok(start >= 0, `${header} is in the file`);
@@ -722,13 +722,13 @@ test('every table publication in sdk-build.js goes through createTablePublicatio
     if (!PUBLISHES.some((re) => re.test(code))) return;
     if ([helper, targets].some(([start, end]) => i > start && i < end) || i === targets[0]) return;
     if (ALLOWED.some((a) => a.at.test(code))) return;
-    stray.push(`${i + 1}: ${code}`);
+    stray.push(`${where[i]}: ${code}`);
   });
   assert.deepStrictEqual(stray, [], 'a table publication outside createTablePublication');
   // publishTargets is reached only through the helper, and every call site names itself to the observer.
   const calls = lines.map((line, i) => [i, line.trim()]).filter(([, code]) => !code.startsWith('//') && /\btablePublication\.(plain|managed|sdk|one)\(/.test(code));
   assert.ok(calls.length >= 11, `the build's table publications go through the helper (${calls.length})`);
-  assert.deepStrictEqual(calls.filter(([, code]) => !/\bobserved: '[a-z-]+'/.test(code)).map(([i, code]) => `${i + 1}: ${code}`), [], 'each names its path');
+  assert.deepStrictEqual(calls.filter(([, code]) => !/\bobserved: '[a-z-]+'/.test(code)).map(([i, code]) => `${where[i]}: ${code}`), [], 'each names its path');
   const observed = [...new Set(calls.map(([, code]) => /\bobserved: '([a-z-]+)'/.exec(code)[1]))].sort();
   assert.deepStrictEqual(observed, ['managed-app-publication', 'managed-before-app', 'managed-end-of-build', 'managed-publish-phase', 'managed-reconcile', 'managed-views-phase',
     'plain-before-app', 'sdk-app-publication', 'sdk-before-app', 'sdk-publish-phase', 'sdk-reconcile', 'sdk-views-phase']);

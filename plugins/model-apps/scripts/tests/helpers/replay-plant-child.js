@@ -18,12 +18,13 @@ const Module = require('node:module');
 const path = require('node:path');
 
 const LIB = path.resolve(__dirname, '..', '..', 'lib');
-// Plants name a file by its name alone, so `<plant>/<file>` stays one path segment; a planted file that has moved into engine/ is
-// found where it now lives.
+// Plants name a file by its name alone, so `<plant>/<file>` stays one path segment; a planted file that has moved into engine/, or a
+// part lib/sdk-build.js was cut into (lib/build-writer/), is found where it now lives.
 const ENGINE = path.resolve(__dirname, '..', '..', '..', 'engine');
 const MOVED = {
   'map-limit.js': path.join(ENGINE, 'support', 'map-limit.js'),
   'http-client.js': path.join(ENGINE, 'transport', 'http-client.js'),
+  'pages-create.js': path.join(LIB, 'build-writer', 'pages-create.js'),
 };
 
 // Each plant: { file: [[old, new], ...] }, paths relative to scripts/lib (or listed in MOVED).
@@ -32,7 +33,7 @@ const PLANTS = {
   // A send moved before its durable mark: the page backend's pending-create record ("a create under this id may have reached the
   // environment") is written once the create has been answered, instead of before it is handed over.
   'mark-after-send': {
-    'sdk-build.js': [
+    'pages-create.js': [
       ['          return await genpage.create({', '          let lateMark = null;\n          const creating = genpage.create({'],
       [
         'if (opts.workspaceDir) recordPagePending(opts.workspaceDir, appUnique, key, id, sent.name, opts.env, sent.sourceSha256);',
@@ -72,7 +73,7 @@ const PLANTS = {
   // The control: promise turns that change no order — an `await null` at each place the plants above change, and around every item of
   // the bounded map. Every replay must stay exactly as recorded.
   'await-null': {
-    'sdk-build.js': [[
+    'pages-create.js': [[
       'beforeSend: async (id, sent) => {\n              sentUnder = id;',
       'beforeSend: async (id, sent) => {\n              await null;\n              sentUnder = id;',
     ]],
