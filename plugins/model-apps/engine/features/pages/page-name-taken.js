@@ -20,6 +20,8 @@
 // It is for a CREATE that places its page, and the caller decides that (scripts/genpage-upload.js). A run that names its page (`--page-id`: an update, or the
 // completion of a create that did not finish) and a create its turn resumes are about a page that exists — the entry with the title may be its own — and are not asked.
 
+const { requirePorts } = require('../../support/required-ports.js');
+
 // A title as it is compared: "  stock   Levels " and "Stock levels" are one title.
 const titleKey = (text) => String(text).trim().replace(/\s+/g, ' ').toLowerCase();
 
@@ -46,7 +48,11 @@ function unfinishedCreateOf(base, codeFile, pageId) {
  * @param {string} [args.turnId] - the caller's turn id, repeated in the answer as every refusal under a turn repeats it
  * @returns {Promise<{ refusal: object } | { languageCode: number }>}
  */
-async function checkPageName({ genpage, base, appId, title, codeFile, turnId }) {
+async function checkPageName(args) {
+  // Both collaborators are refused at entry, by name, before the environment is asked anything: a backend left out would otherwise
+  // reach the `try` below and read as an environment whose language could not be read — a fake refusal with a wrong remedy.
+  requirePorts('page-name-taken checkPageName', args, { genpage: ['baseLanguage', 'enumeratePages'], base: ['readMarker'] });
+  const { genpage, base, appId, title, codeFile, turnId } = args;
   const facts = { ok: false, outcome: 'nothing', appId, ...(turnId ? { turnId } : {}) };
   let languageCode;
   try {

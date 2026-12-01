@@ -9,7 +9,7 @@ const { resolveAppSource } = require('../app-source-path.js');
 const { recordPageCreation, recordPagePending, recordPageVerdict, completePendingCreations } = require('../page-ownership-records.js');
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { normalizePageSource } = require('../../../engine/contract/app-spec.js');
-const { pagesMadeUnchecked } = require('../page-binding-targets.js');
+const { pagesMadeUnchecked } = require('../../../engine/features/pages/page-binding-targets.js');
 const { suppliedButBlank, sourceText } = require('../genpage-sdk.js');
 // Structural nav oracle — used in the §9 PAGEREF_ scan/parity/resolve pipeline. `extractNavTargets`
 // classifies every generative navigateTo pageId at a REAL call site (never a decoy string / comment GUID).
