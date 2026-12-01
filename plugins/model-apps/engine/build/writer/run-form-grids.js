@@ -15,7 +15,7 @@ const { refusal } = require('../../transport/retry-policy.js');
 const { FORM_EVENTS, QUICK_VIEW_CLASS_ID, SUBGRID_CLASS_ID } = require('./common.js');
 const { createCancelController } = require('../../ports/cancel.js');
 
-// `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,
+// `run` is the attempt's one shared state object (runSdkBuildPhases in scripts/lib/build-writer/run.js): what this reads from it was set before the call,
 // and what a later step needs is put back on it as soon as it is declared.
 function setupFormGrids(run) {
   const { opts, provision } = run;

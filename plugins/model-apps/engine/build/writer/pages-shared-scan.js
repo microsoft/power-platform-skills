@@ -1,6 +1,6 @@
 'use strict';
 // The pages phase, part: the removal gate and the cross-app shared-page scan (`scanShared`, `sharedPagesNow`) with the ids to update. Cut from
-// pagesPhase (pages.js) unchanged; it awaits nothing while it runs (the async functions it declares run when the phase calls them), so what the phase
+// pagesPhase (scripts/lib/build-writer/pages.js), its waits since put on the run's clock; it awaits nothing while it runs (the async functions it declares run when the phase calls them), so what the phase
 // sends, and in what order, is the same.
 
 // MEMBERSHIP authority (the app's live sitemap) + the cross-app shared-page scan. fetchSitemap is
@@ -12,7 +12,7 @@ const { BuildHalt } = require('./common.js');
 const { genpageCommand } = require('./page-commands.js');
 const { createCancelController } = require('../../ports/cancel.js');
 
-// `pagesRun` is the pages phase's one shared state object (pagesPhase in pages.js): what this reads from it was set before the call, and what a later part needs
+// `pagesRun` is the pages phase's one shared state object (pagesPhase in scripts/lib/build-writer/pages.js): what this reads from it was set before the call, and what a later part needs
 // is put back on it as soon as it is declared.
 function setupSharedPageScan(pagesRun) {
   const { opts, provision, appUnique, enumd, sitemapIds, keyToId } = pagesRun;
