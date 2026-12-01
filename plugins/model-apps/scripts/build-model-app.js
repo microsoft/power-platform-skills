@@ -830,7 +830,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
   // the invocation, because the retry runs the whole build again: the next attempt finds the table and reuses it, and only this set remembers that this build made it. It decides whether the platform's
   // metadata-cache lag on a table's default views is the lag of a table just created (retry-policy.js, markFreshTable): the server's answers, and the build's own stop before a default view whose copy
   // names no table is sent (the SDK's enrichDefaultViews, answered by sdk-build.js defaultViewStop), which that lag causes when it reaches the view's read. The retry loop below bounds the invocation, so the set adds no retries of its own.
-  const createdTables = new Set();
+  const createdTables = new Set(), seededSamples = new Map(); // seededSamples: the keyless sample inserts an attempt of THIS invocation proved ran, which a later attempt does not send again (lib/sample-insert-outcome.js)
   // The ONE retry allowance of this invocation (`maxRetries`), spent by the whole-build retry below and by a read of a table this
   // invocation created that met the table's metadata-cache lag (#796). Such a read is read again where it failed (sdk-build.js
   // readFresh), not by running the whole build again: a whole-build retry resends every save and publish an earlier attempt already
@@ -905,7 +905,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
         sdk: deps.sdk,
         provisionSdk: deps.provisionSdk,
         owedLengths,
-        createdTables,
+        createdTables, seededSamples,
         ...(opts.apply ? { retryFreshRead } : {}),
         apply: opts.apply,
         sampleData: opts.sampleData,

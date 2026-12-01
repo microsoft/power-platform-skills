@@ -448,7 +448,7 @@ const UNANSWERED_STATUSES = Object.freeze(new Set([408, 425, 429, 502, 503, 504]
 const PRE_CONNECT_CODES = Object.freeze(new Set(['EAI_AGAIN', 'UND_ERR_CONNECT_TIMEOUT']));
 const PRE_CONNECT_WORDS = /\bEAI_AGAIN\b|before secure TLS connection was established|\bconnect E[A-Z]+\b/;
 const TIMEOUT_CODES = Object.freeze(new Set(['ETIMEDOUT', 'ESOCKETTIMEDOUT', 'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT']));
-const { createNotDispatched } = require('../../engine/transport/answer-evidence.js');
+const { createNotDispatched, createAnswerBegun } = require('../../engine/transport/answer-evidence.js');
 function unansweredCreateOf(error) {
   if (!isObject(error) || !isConnectionError(error)) return null;
   if (UNANSWERED_STATUSES.has(error.statusCode)) return { status: error.statusCode };
@@ -457,6 +457,19 @@ function unansweredCreateOf(error) {
   const words = answerOf(error);
   if (PRE_CONNECT_CODES.has(raised) || PRE_CONNECT_WORDS.test(words)) return null;
   return { timedOut: TIMEOUT_CODES.has(raised) || /timed out/i.test(words) };
+}
+// POSITIVE proof that a create's request never left, for a caller that sends a create again only on it (lib/sample-insert-outcome.js): a status-0 ConnectionError the port proved
+// never dispatched (createNotDispatched), or one before the connection could carry it — "getaddrinfo EAI_AGAIN|ENOTFOUND <host>", "connect ECONNREFUSED 203.0.113.10:443", "… before
+// secure TLS connection was established". Unlike unansweredCreateOf's null, a failure this does not recognise is NOT proof: a 200 cut off or too large to read, or a failure the
+// transport could not name ("The request failed"), may each have followed an insert the service ran. And evidence of dispatch dominates: a failure after the answer's status
+// arrived (createAnswerBegun — a 200 cut off, the port's no-answer during the body) is never proof, whatever code or words it carries ("getaddrinfo EAI_AGAIN" included).
+const DNS_FAILURE = /\bgetaddrinfo (?:EAI_AGAIN|ENOTFOUND)\b/;
+function createProvedUnsent(error) {
+  if (!isObject(error) || !isConnectionError(error) || error.statusCode !== 0 || createAnswerBegun(error.cause)) return false;
+  if (createNotDispatched(error.cause)) return true;
+  const raised = isObject(error.cause) ? typedCode(error.cause) : null;
+  const words = answerOf(error);
+  return PRE_CONNECT_CODES.has(raised) || raised === 'ENOTFOUND' || PRE_CONNECT_WORDS.test(words) || DNS_FAILURE.test(words);
 }
 
 // The policy a halt (or any error) raised around `failure` is given: NEVER when the failure says so, is typed, or carries a status the service answered that no run again can change; SERVICE when it is the
@@ -579,7 +592,7 @@ module.exports = {
   // Also the reader of an answer's code for lib/entity-provision.js, which recognises an "already exists" refusal by it (isAlreadyExists).
   serviceCodeOf,
   // The answer of a create sent once that says nothing of whether it ran, for the halt that makes it final (lib/push-outcome.js unansweredCreateHalt).
-  unansweredCreateOf,
+  unansweredCreateOf, createProvedUnsent, // and the positive proof that one never left (lib/sample-insert-outcome.js)
   // And of its whole OData error ({ code, message }), for the teardown of a business process flow, which reads the message of the one answer it re-sends (lib/sdk-teardown.js).
   answeredErrorOf,
 };
