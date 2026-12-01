@@ -675,6 +675,54 @@ test('on the engine route a generation that moves after the inner build succeede
   assert.deepStrictEqual(seen.engine, seen.today);
 });
 
+// A fast page apply is blessed only by a verify that ran and passed (lib/changed-only-flow.js: a fast decision needs `verify.ok`, where a full
+// one accepts no verify at all). The inline verify is answered as failed for the fast step alone, through the command's own verify module, so
+// the cold build before it is the real one and leaves the baseline the failed fast apply must not overwrite. After it the next apply cannot
+// trust the snapshot and builds in full again.
+test('on the engine route a fast changed-only page apply whose verify fails exits 1 with its decision and the failed verify: the deployed baseline is not overwritten and the snapshot is not re-blessed', async (t) => {
+  const spec = pageSpec();
+  const folder = appFolder(spec);
+  writePage(folder, 'Kitchen');
+  const orgOf = org.makeOrg();
+  const verifyModule = require('../lib/verify-spec.js');
+  const failing = { on: false, calls: 0 };
+  const modules = { './lib/verify-spec.js': { ...verifyModule, verifySpec: async (...args) => {
+    if (!failing.on) return verifyModule.verifySpec(...args);
+    failing.calls += 1;
+    return { ok: false, checks: [{ kind: 'page', name: 'overview' }], missing: [{ kind: 'page', name: 'overview' }] };
+  } } };
+  const step = async () => {
+    const out = await mainRun(t, spec, { folder, orgOf, argv: CHANGED_ONLY, modules });
+    return { exit: out.settled.exitCode, payload: out.run.printed.payload || {}, stderr: out.run.cli.stderrText() };
+  };
+  const cold = await step();
+  assert.strictEqual(cold.exit, 0, cold.stderr.slice(-600));
+  assert.strictEqual(cold.payload.changedOnly.decision, 'full');
+  const baseline = lastApplied(folder);
+  assert.ok(baseline, 'the cold build left a deployed baseline');
+  assert.strictEqual(snapshots.readSnapshot(folder.workspaceDir).eligible, true);
+  writePage(folder, 'Edited');
+  failing.on = true;
+  const fast = await step();
+  failing.on = false;
+  assert.strictEqual(failing.calls, 1, 'the fast apply ran its verify once');
+  assert.strictEqual(fast.exit, 1, fast.stderr.slice(-600));
+  assert.strictEqual(fast.payload.changedOnly.decision, 'fast');
+  assert.strictEqual(fast.payload.ok, true, 'the upload succeeded, but verification did not');
+  assert.strictEqual(fast.payload.verify.ok, false, 'the failed verify is reported');
+  assert.strictEqual(lastApplied(folder), baseline, 'the deployed baseline is not overwritten');
+  assert.notStrictEqual(snapshots.readSnapshot(folder.workspaceDir).eligible, true, 'the snapshot is not re-blessed');
+  // Control: with the verify answering again the next apply does not trust the snapshot the failed one left, though the change is one a
+  // fast apply could make: it builds in full and records the edit. (A full build over an app it did not make records an uncertified
+  // baseline, so that snapshot is not eligible either: only a cold build that made the app, or a verified fast one, blesses.)
+  const after = await step();
+  assert.strictEqual(after.exit, 0, after.stderr.slice(-600));
+  assert.strictEqual(after.payload.changedOnly.decision, 'full');
+  assert.strictEqual(after.payload.changedOnly.classify.verdict, 'fast', 'the change alone would have been a fast apply');
+  assert.match(after.payload.changedOnly.reason, /snapshot not eligible/);
+  assert.notStrictEqual(lastApplied(folder), baseline, 'the edited page is recorded');
+});
+
 // The identity a changed-only snapshot is bound to (lib/changed-only-flow.js resolveLiveIdentity, identityMatches): the organisation
 // (WhoAmI) and the app (found by its unique name). A snapshot recorded against another organisation or another app, or an app deleted
 // since, says nothing about what this environment holds, so a changed-only apply over it cannot be fast or a no-op: it falls back to a
