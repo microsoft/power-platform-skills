@@ -13,7 +13,7 @@ const path = require('node:path');
 const { EventEmitter } = require('node:events');
 const { PassThrough } = require('node:stream');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { runCases, runChild } = require('./helpers/cli-characterization.js');
+const { runCases, runChild, assertCliGoldens } = require('./helpers/cli-characterization.js');
 
 // Each timeout is far above what the test needs (a second or two alone) and far below the golden tests' own, so a regression to
 // hanging fails here, by name, instead of stalling the run.
@@ -154,4 +154,22 @@ test("a recorded run's telemetry lands in the work folder, never in the real hom
   assert.strictEqual(written.length, 1, `no telemetry log under the work folder's own config folder ${sessions}`);
   const home = path.join(os.homedir(), '.power-platform-skills', 'telemetry', 'model-apps', 'sessions', written[0]);
   assert.ok(!fs.existsSync(home), `the run's session also reached the real home: ${home}`);
+});
+// A child the system ended recorded how the machine failed, not what the script does: a signal, or on Windows an NTSTATUS failure
+// such as 0xC0000142 (3221225794), which a run started from a detached console gets when it cannot initialise. Regenerating with
+// UPDATE_GOLDENS=1 then wrote that code over the script's real record in every golden the run touched. It must refuse instead, and
+// name each such run; a run the script itself failed (exit 1) is still written.
+test('regenerating goldens refuses a run the system ended, and writes nothing', () => {
+  const run = (exit) => ({ argv: [], exit, stdout: '', stderr: '', files: {} });
+  const wrote = [];
+  const write = (name, text) => wrote.push(name);
+  for (const exit of [3221225794, 'signal SIGKILL']) {
+    assert.throws(
+      () => assertCliGoldens('apps.js', { ok: run(0), ended: run(exit) }, { update: true, write }),
+      (e) => { assert.match(e.message, /apps\.js: not writing golden\/cli-apps\.json: the system ended run "ended" \(exit /); return true; },
+    );
+  }
+  assert.deepEqual(wrote, []);
+  assertCliGoldens('apps.js', { ok: run(0), refused: run(1) }, { update: true, write });
+  assert.deepEqual(wrote, ['cli-apps.json']);
 });

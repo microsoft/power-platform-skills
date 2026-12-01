@@ -122,8 +122,8 @@
     ],
     "exit": 0,
     "stdout": {
-      "sha256": "066f0214514befc3d85a826ee14313bf3f130b06b0210174e4b145071328435d",
-      "bytes": 9488,
+      "sha256": "f708f18ad6f92bc612f2072bbf7d872d5b673ea4338ede35c6c2b778ce7a99eb",
+      "bytes": 10787,
       "head": "{\"profile\":{\"name\":\"local\",\"summary\":\"A maker or developer on their own machine with the plugin, pac and az: everything the CLIs do today.\"},\"capabilities\":[\"files\",\"environment\",\"external\",\"browser\","
     },
     "stderr": "",

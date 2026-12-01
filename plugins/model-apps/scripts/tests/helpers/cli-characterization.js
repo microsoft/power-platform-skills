@@ -509,15 +509,43 @@ async function runCases(workDir, cases, { concurrency = 1, limits } = {}) {
 
 const goldenName = (script) => `cli-${script.replace(/\.js$/, '')}.json`;
 
+// Windows reports a process the system ended with an NTSTATUS failure code as its exit code: 0xC0000000 and above, e.g. 0xC0000142
+// (3221225794) for a child of a detached console that could not initialise. No script here exits with such a code itself.
+const NTSTATUS_FAILURE = 0xC0000000;
+
 /**
- * Compares one script's records with golden/cli-<script>.json (UPDATE_GOLDENS=1 writes it instead). A mismatch names the script, each
- * run that differs and the field (exit, stdout, stderr, files), with both values, so a refactor that moves one line is pointed at.
+ * The runs among `records` ({ [caseId]: record }) that the system ended (a signal, or an NTSTATUS failure), as `"<id>" (exit <exit>)`.
+ * Such a record holds how the machine failed, not what the script does, so a golden must never be regenerated from it: a run from a
+ * detached console once wrote crash codes over the real records of every golden it regenerated.
  */
-function assertCliGoldens(script, records) {
+function systemEndedRuns(records) {
+  return Object.entries(records)
+    .filter(([, r]) => (typeof r.exit === 'string' && r.exit.startsWith('signal ')) || (typeof r.exit === 'number' && r.exit >= NTSTATUS_FAILURE))
+    .map(([id, r]) => `"${id}" (exit ${r.exit})`);
+}
+
+/** Throws, naming the runs, when any run in `records` was ended by the system; called before a golden is (re)written. */
+function refuseSystemEnded(script, file, records) {
+  const ended = systemEndedRuns(records);
+  if (ended.length) {
+    throw new Error(`${script}: not writing golden/${file}: the system ended run ${ended.join(', ')} — re-run from a normal console; the golden is unchanged`);
+  }
+}
+
+/**
+ * Compares one script's records with golden/cli-<script>.json (UPDATE_GOLDENS=1 writes it instead, unless a run was ended by the
+ * system). A mismatch names the script, each run that differs and the field (exit, stdout, stderr, files), with both values, so a
+ * refactor that moves one line is pointed at. `options` is the guard's test seam: `update` (default UPDATE_GOLDENS) and `write`.
+ */
+function assertCliGoldens(script, records, options = {}) {
   const { assertGolden, GOLDEN_DIR, UPDATE } = require('./golden.js');
+  const { update = UPDATE, write = assertGolden } = options;
   const text = JSON.stringify(records, null, 2) + '\n';
   const name = goldenName(script);
-  if (UPDATE) return assertGolden(name, text);
+  if (update) {
+    refuseSystemEnded(script, name, records);
+    return write(name, text);
+  }
   const file = path.join(GOLDEN_DIR, name);
   if (!fs.existsSync(file)) throw new Error(`${script}: no golden ${name} — record it with UPDATE_GOLDENS=1`);
   const expected = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -539,5 +567,5 @@ function assertCliGoldens(script, records) {
 
 module.exports = {
   characterize, VARIANTS, USAGE_CASES, committedSpecs, mutations, normalizePaths, ENV_URL,
-  runCases, assertCliGoldens, GENPAGE_FIXTURES, APP_FIXTURES, PLUGIN, REPO, runChild,
+  runCases, assertCliGoldens, refuseSystemEnded, GENPAGE_FIXTURES, APP_FIXTURES, PLUGIN, REPO, runChild,
 };

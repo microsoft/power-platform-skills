@@ -1,0 +1,257 @@
+{
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown command '--help': use template or import\nUsage:\n  node scripts/solution-settings.js template --env <envUrl> --solution <uniqueName> --out <settings.json> [--force]\n  node scripts/solution-settings.js template --package <solution.zip> --out <settings.json> [--env <envUrl>] [--force]\n  node scripts/solution-settings.js import --env <envUrl> --package <solution.zip> --settings <settings.json>\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/import-missing-package": {
+    "argv": [
+      "import",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--package",
+      "missing.zip",
+      "--settings",
+      "missing.json"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"--settings: <RUN>/missing.json could not be read (ENOENT).\",\"code\":\"SETTINGS_UNREADABLE\"}\n",
+    "stderr": "--settings: <RUN>/missing.json could not be read (ENOENT).\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/import-without-settings": {
+    "argv": [
+      "import",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--package",
+      "missing.zip"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --settings is required\nUsage:\n  node scripts/solution-settings.js template --env <envUrl> --solution <uniqueName> --out <settings.json> [--force]\n  node scripts/solution-settings.js template --package <solution.zip> --out <settings.json> [--env <envUrl>] [--force]\n  node scripts/solution-settings.js import --env <envUrl> --package <solution.zip> --settings <settings.json>\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ a command is required: template or import\nUsage:\n  node scripts/solution-settings.js template --env <envUrl> --solution <uniqueName> --out <settings.json> [--force]\n  node scripts/solution-settings.js template --package <solution.zip> --out <settings.json> [--env <envUrl>] [--force]\n  node scripts/solution-settings.js import --env <envUrl> --package <solution.zip> --settings <settings.json>\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/template-bad-env": {
+    "argv": [
+      "template",
+      "--env",
+      "contoso",
+      "--solution",
+      "ContosoCore",
+      "--out",
+      "out/settings.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ 'contoso' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials).\nUsage:\n  node scripts/solution-settings.js template --env <envUrl> --solution <uniqueName> --out <settings.json> [--force]\n  node scripts/solution-settings.js template --package <solution.zip> --out <settings.json> [--env <envUrl>] [--force]\n  node scripts/solution-settings.js import --env <envUrl> --package <solution.zip> --settings <settings.json>\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/template-no-az": {
+    "argv": [
+      "template",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--solution",
+      "ContosoCore",
+      "--out",
+      "out/settings.json"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/ExportSolution: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/ExportSolution: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/template-unknown-flag": {
+    "argv": [
+      "template",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--solution",
+      "ContosoCore",
+      "--out",
+      "out/settings.json",
+      "--bogus",
+      "x"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --bogus\nUsage:\n  node scripts/solution-settings.js template --env <envUrl> --solution <uniqueName> --out <settings.json> [--force]\n  node scripts/solution-settings.js template --package <solution.zip> --out <settings.json> [--env <envUrl>] [--force]\n  node scripts/solution-settings.js import --env <envUrl> --package <solution.zip> --settings <settings.json>\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/template-without-env": {
+    "argv": [
+      "template",
+      "--solution",
+      "ContosoCore",
+      "--out",
+      "out/settings.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --solution needs --env: the solution is exported from that environment\nUsage:\n  node scripts/solution-settings.js template --env <envUrl> --solution <uniqueName> --out <settings.json> [--force]\n  node scripts/solution-settings.js template --package <solution.zip> --out <settings.json> [--env <envUrl>] [--force]\n  node scripts/solution-settings.js import --env <envUrl> --package <solution.zip> --settings <settings.json>\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/template-without-out": {
+    "argv": [
+      "template",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--solution",
+      "ContosoCore"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --out is required\nUsage:\n  node scripts/solution-settings.js template --env <envUrl> --solution <uniqueName> --out <settings.json> [--force]\n  node scripts/solution-settings.js template --package <solution.zip> --out <settings.json> [--env <envUrl>] [--force]\n  node scripts/solution-settings.js import --env <envUrl> --package <solution.zip> --settings <settings.json>\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/template-without-solution": {
+    "argv": [
+      "template",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--out",
+      "out/settings.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ name the solution to export with --solution, or a package with --package — one of the two\nUsage:\n  node scripts/solution-settings.js template --env <envUrl> --solution <uniqueName> --out <settings.json> [--force]\n  node scripts/solution-settings.js template --package <solution.zip> --out <settings.json> [--env <envUrl>] [--force]\n  node scripts/solution-settings.js import --env <envUrl> --package <solution.zip> --settings <settings.json>\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/unknown-command": {
+    "argv": [
+      "export",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown command 'export': use template or import\nUsage:\n  node scripts/solution-settings.js template --env <envUrl> --solution <uniqueName> --out <settings.json> [--force]\n  node scripts/solution-settings.js template --package <solution.zip> --out <settings.json> [--env <envUrl>] [--force]\n  node scripts/solution-settings.js import --env <envUrl> --package <solution.zip> --settings <settings.json>\n",
+    "files": {},
+    "requests": []
+  },
+  "fake/template-401": {
+    "argv": [
+      "template",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--solution",
+      "ContosoCore",
+      "--out",
+      "out/settings.json"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/ExportSolution: The user is not a member of the organization.\",\"code\":\"CONNECTION_ERROR\",\"status\":401}\n",
+    "stderr": "HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/ExportSolution: The user is not a member of the organization.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/ExportSolution",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"SolutionName\":\"ContosoCore\",\"Managed\":false}"
+      }
+    ]
+  },
+  "fake/template-export-404": {
+    "argv": [
+      "template",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--solution",
+      "ContosoCore",
+      "--out",
+      "out/settings.json"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"source\":\"sdk\",\"out\":\"<RUN>/out/settings.json\",\"environmentVariables\":0,\"connectionReferences\":0}\n",
+    "stderr": "",
+    "files": {
+      "out/settings.json": "a188f583f12730fd59125ad808b2678056223678cde6f584125dc9a86afeb780"
+    },
+    "requests": [
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/ExportSolution",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"SolutionName\":\"ContosoCore\",\"Managed\":false}"
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/StageSolution",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"CustomizationFile\":\"UEsDBCBhIHNvbHV0aW9uIHBhY2thZ2U=\"}"
+      },
+      {
+        "via": "client",
+        "method": "DELETE",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/stagesolutionuploads(<guid-1>)",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/template-no-dataverse-token": {
+    "argv": [
+      "template",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--solution",
+      "ContosoCore",
+      "--out",
+      "out/settings.json"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/ExportSolution: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/ExportSolution: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.\n",
+    "files": {},
+    "requests": []
+  }
+}
