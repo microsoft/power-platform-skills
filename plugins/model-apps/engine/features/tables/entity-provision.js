@@ -3194,7 +3194,7 @@ function firstDuplicateNonEmpty(seedRecords, attr) {
 // Choose the seedRecordGraph idempotency key (matchOn) for an entity's sample rows. The SDK dedups /
 // reuses an existing row ONLY when matchOn is supplied, and it NEVER falls back to the primary
 // display name — Dataverse permits duplicate names, so name-based resolve is a silent-wrong-id bug
-// (see types/recordGraph.ts `SeedEntityGroup.matchOn`). To keep the old resolve-by-name idempotency
+// (the SDK's seed-group `matchOn`). To keep the old resolve-by-name idempotency
 // WITHOUT regressing correctness:
 //   1. prefer a single-column ALTERNATE KEY (Dataverse enforces its uniqueness — a safe key);
 //   2. else fall back to the primary NAME column (the key the retired `primaryAttribute` used), but
