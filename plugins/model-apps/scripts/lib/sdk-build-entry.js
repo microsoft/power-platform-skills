@@ -9,11 +9,17 @@
 //                                     them, and refuses anything the same pair did not seal for a lease that is still ready; what
 //                                     the root carries beside them (`lease.bound`) is handed to the body as its own fourth argument
 //
+// Both hand the body, after those, the writer's ports (made by `portsOf` and taken at once — engine/ports/writer.js takeWriterPorts —
+// once per pair, and once for the ambient entry, at its first call) and the invocation's latches (made once per pair, and once per
+// `entriesOver` for the ambient entry, which is called once per attempt).
+//
 // Every refusal is decided before anything of the caller's is read: no getter of `spec`, `opts`, the sealed token or the
 // operations runs on a refused call, so a refused call cannot make the build read, send or decide anything. The records live
 // in a WeakMap private to one pair (not a module-wide registry): a token another invocation's pair sealed is foreign here.
 // This is pair membership plus a private composition, not a proof against a caller that makes a pair of its own: the factory
 // must be exported (CommonJS), so the claim is only that a pair's `run` takes what that pair's `seal` saw.
+
+const { takeWriterPorts } = require('../../engine/ports/writer.js');
 
 const BUILD_ENTRY_CODES = Object.freeze({ REFUSED: 'build-ops-refused' });
 
@@ -93,22 +99,43 @@ function connectionsOf(lease) {
   return d.value;
 }
 
+// One invocation's latches (engine/ports/writer.js WRITER_INVOCATION): what the writer keeps from one attempt to the next of the same
+// invocation and no longer — the protected configuration hookup of each managed create gate, and the configuration quarantine
+// acknowledgments already spent. Made by the entry, never by the body: an attempt cannot know where its invocation begins.
+const createInvocation = () => Object.freeze({ protectedHookups: new WeakMap(), spentAcks: new WeakSet() });
+
 /**
- * @param {(spec: object, opts: object, ops?: object, bound?: object) => Promise<object>} body - the build's private body
+ * @param {(spec: object, opts: object, ops?: object, bound?: object, ports?: object, invocation?: object) => Promise<object>} body - the build's private body
+ * @param {{ portsOf?: () => object }} [composition] - makes the writer's ports (sdk-build.js nodeWriterPorts on the local route); a body that
+ *   takes none (a test's) is handed `undefined`
  * @returns {{runSdkBuild: Function, createEngineEntry: Function}}
  */
-function entriesOver(body) {
+function entriesOver(body, { portsOf } = {}) {
   if (typeof body !== 'function') throw new TypeError('entriesOver: the build body is required');
+  if (portsOf !== undefined && typeof portsOf !== 'function') throw new TypeError('entriesOver: portsOf must be a function');
+  // Taken as they are made, so every attempt of the invocation runs on what was read then: a host's set that changed between attempts
+  // would otherwise hand a retry other ports than the first attempt had (the body takes them again, from this frozen copy).
+  const portsNow = () => (portsOf === undefined ? undefined : takeWriterPorts('runSdkBuild', portsOf()));
+  // The ambient entry is called once per ATTEMPT (build-model-app.js retries by calling it again), so its invocation's latches live as
+  // long as this pair of entries — the lifetime the writer's module-level latches had before they were handed in. Its ports are made
+  // once, at the first call, and handed every attempt after it.
+  const ambientInvocation = createInvocation();
+  let portsOfAmbient;
 
   // Async, as the body is, so a refusal rejects (as every other failure of the entry does) rather than throws synchronously.
   // `hasOwnProperty` reads a property's descriptor, never its value: an `operations` getter is not run by the refusal.
   async function runSdkBuild(spec, opts = {}, ...extra) {
     if (extra.length > 0) throw refused('the build entry takes (spec, opts); operations reach the build only through an engine entry');
     if (isObject(opts) && owns(opts, 'operations')) throw refused('`operations` is not an option of the build entry; operations reach the build only through an engine entry');
-    return body(spec, opts);
+    if (portsOf === undefined) return body(spec, opts);
+    if (portsOfAmbient === undefined) portsOfAmbient = portsNow();
+    return body(spec, opts, undefined, undefined, portsOfAmbient, ambientInvocation);
   }
 
   function createEngineEntry() {
+    // One pair is one invocation: its attempts share these latches and these ports, and another invocation's pair has its own.
+    const invocation = createInvocation();
+    let ports;
     // sealed token → { ops, state, sdk, provisionSdk, creates, publicationBarrier, connections, bound }. `state` is the lease's own
     // reader (LeaseRef.state), kept from the seal, so liveness is read from this record and never from anything a caller can hand `run`.
     const records = new WeakMap();
@@ -142,7 +169,10 @@ function entriesOver(body) {
       if (owned.length > 0) throw refused(`${owned.join(', ')} ${owned.length === 1 ? 'is' : 'are'} the root's to hand the build, not an option`);
       const barrier = record.publicationBarrier === undefined ? {} : { publicationBarrier: record.publicationBarrier };
       const inventory = record.connections === undefined ? {} : { connections: record.connections };
-      return body(spec, Object.freeze({ ...opts, sdk: record.sdk, provisionSdk: record.provisionSdk, creates: record.creates, ...barrier, ...inventory }), record.ops, record.bound);
+      const frozenOpts = Object.freeze({ ...opts, sdk: record.sdk, provisionSdk: record.provisionSdk, creates: record.creates, ...barrier, ...inventory });
+      if (portsOf === undefined) return body(spec, frozenOpts, record.ops, record.bound);
+      if (ports === undefined) ports = portsNow();
+      return body(spec, frozenOpts, record.ops, record.bound, ports, invocation);
     }
     return Object.freeze({ seal, run });
   }

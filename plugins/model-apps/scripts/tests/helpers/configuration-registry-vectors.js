@@ -129,4 +129,106 @@ function bridgeVectors(M) {
   return JSON.stringify(out);
 }
 
-module.exports = { bodyCreatesVectors, bridgeVectors };
+// The edges of the body adapter: an entrance or a work that throws or rejects (each passes through as it was thrown, never re-typed as
+// an unknown outcome), an entrance replaced after the bind (the bind took the one it was handed), a null context, and the checked work
+// handed a null writer or no grant.
+async function bodyCreatesEdgeVectors(M) {
+  const err = (e) => (e !== null && typeof e === 'object' ? { name: e.name, message: e.message, code: e.code === undefined ? '(none)' : e.code, keys: Object.keys(e) } : { thrown: String(e) });
+  const settle = async (fn) => { try { return { value: await fn() }; } catch (e) { return { threw: err(e) }; } };
+  const out = {};
+  const grant = { g: 1 };
+  const writer = { push() { return 'pushed'; } };
+  const bound = (run) => { const c = {}; M.bindBodyCreates(c, { run }); return M.bodyCreatesOf(c); };
+  out.entranceThrows = await settle(() => bound(() => { throw Object.assign(new Error('entrance threw'), { code: 'E1' }); }).run({ kind: 'k' }, () => 'w'));
+  out.entranceRejects = await settle(() => bound(async () => { throw Object.assign(new Error('entrance rejected'), { code: 'E2' }); }).run({ kind: 'k' }, () => 'w'));
+  out.entranceThrowsValue = await settle(() => bound(() => { throw 'plain'; }).run({ kind: 'k' }, () => 'w'));
+  const viaWork = (work) => bound(async (desc, w) => ({ settled: 'done', result: { value: await w(['i'], grant, writer) } })).run({ kind: 'k' }, work);
+  out.workThrows = await settle(() => viaWork(() => { throw Object.assign(new Error('work threw'), { code: 'W1' }); }));
+  out.workRejects = await settle(() => viaWork(async () => { throw Object.assign(new Error('work rejected'), { code: 'W2' }); }));
+  out.workAnswers = await settle(() => viaWork(() => 'worked'));
+  const creates = { run: async () => ({ settled: 'done', result: { by: 'first' } }) };
+  const ctx = {};
+  M.bindBodyCreates(ctx, creates);
+  creates.run = async () => ({ settled: 'done', result: { by: 'second' } });
+  out.replacedAfterBind = await settle(() => M.bodyCreatesOf(ctx).run({ kind: 'k' }, () => 'w'));
+  // A context that cannot key a table is refused by the host's own table: only the error's class is recorded, as its words are the
+  // host's and differ between versions.
+  const nameOnly = (a) => (a.threw && a.threw.name ? { threw: { name: a.threw.name } } : a);
+  out.nullContext = nameOnly(await settle(() => M.bindBodyCreates(null, undefined)));
+  out.undefinedContext = nameOnly(await settle(() => M.bindBodyCreates(undefined, undefined)));
+  out.of = [null, undefined].map((c) => { try { return { value: M.bodyCreatesOf(c) }; } catch (e) { return { threw: err(e) }; } });
+  const checked = async (g, w) => {
+    let handed;
+    const a = bound(async (desc, work) => { handed = await settle(() => work(['i'], g, w)); return { settled: 'done', result: {} }; });
+    await a.run({ kind: 'k' }, () => 'ran');
+    return handed;
+  };
+  out.checked = { nullWriter: await checked(grant, null), noGrant: await checked(undefined, writer), both: await checked(grant, writer) };
+  return JSON.stringify(out);
+}
+
+// The edges of the bridge: a null options object, a language code of 0 (kept, not read as absent), and a client that is null or whose
+// `post` is no function.
+function bridgeEdgeVectors(M) {
+  const err = (e) => (e !== null && typeof e === 'object' ? { name: e.name, message: e.message, keys: Object.keys(e) } : { thrown: String(e) });
+  const attempt = (fn) => { try { return { value: fn() }; } catch (e) { return { threw: err(e) }; } };
+  const apiUrl = (p) => `https://contoso.example/api/data/v9.2${p}`;
+  const client = { post() {} };
+  const out = {};
+  // A null options object fails on its destructuring: only the error's class is recorded, as the words are the host's own.
+  const nullOptions = attempt(() => M.attachConfigurationCreateBridge({}, null));
+  out.nullOptions = nullOptions.threw && nullOptions.threw.name ? { threw: { name: nullOptions.threw.name } } : nullOptions;
+  out.nullClient = attempt(() => M.attachConfigurationCreateBridge({}, { httpClient: null, apiUrl }));
+  out.postNotFunction = attempt(() => M.attachConfigurationCreateBridge({}, { httpClient: { post: 'x' }, apiUrl }));
+  const sdk = {};
+  out.zeroLanguage = attempt(() => M.attachConfigurationCreateBridge(sdk, { httpClient: client, apiUrl, authoringLanguageCode: 0 }));
+  const b = M.configurationCreateBridgeOf(sdk);
+  out.zeroLanguageBridge = b === null ? null : { authoringLanguageCode: b.authoringLanguageCode, keys: Object.keys(b) };
+  return JSON.stringify(out);
+}
+
+// The two configuration modules that hold no table, called (not only loaded): the child SDK's refusals and its re-based transport,
+// and the exact edit's refusal of a non-exact run, its pass of a plan and its re-typing of a terminal's failure.
+async function childAndEditVectors(childSdk, exactEditOf) {
+  const GATE_REFUSAL = Symbol.for('power-platform-skills.gate-refusal');
+  const err = (e) => (e !== null && typeof e === 'object'
+    ? { name: e.name, message: e.message, code: e.code === undefined ? '(none)' : e.code, gate: e[GATE_REFUSAL] === undefined ? '(none)' : e[GATE_REFUSAL] }
+    : { thrown: String(e) });
+  const attempt = (fn) => { try { return { value: fn() }; } catch (e) { return { threw: err(e) }; } };
+  const settle = async (fn) => { try { return { value: await fn() }; } catch (e) { return { threw: err(e) }; } };
+  const out = {};
+  const dataverse = { post: (...a) => ['post', a.length], get: () => 'get' };
+  const sdk = { withTransport: (wrap) => { const piece = wrap(); return { keys: Object.keys(piece).sort(), post: piece.post('x', 'y'), same: piece === dataverse }; } };
+  out.child = [
+    ['no child', () => childSdk(sdk, undefined)],
+    ['child without client', () => childSdk(sdk, {})],
+    ['client without post', () => childSdk(sdk, { dataverse: { get() {} } })],
+    ['no sdk', () => childSdk(null, { dataverse })],
+    ['sdk cannot re-base', () => childSdk({}, { dataverse })],
+    ['re-based', () => childSdk(sdk, { dataverse })],
+  ].map(([label, fn]) => ({ label, answer: attempt(fn) }));
+  const through = {
+    pushThrough: (writer, grant) => Promise.resolve(['pushed', writer, grant]),
+    unsentAsGate: (e) => Object.assign(new Error(`as gate: ${e && e.message}`), { code: 'GATE_SCOPE_REFUSED' }),
+    refuseUnsent: (message) => { throw Object.assign(new Error(message), { code: 'unsent' }); },
+  };
+  const seen = [];
+  const edits = (mode) => ({
+    run: async (target, work) => {
+      seen.push(target);
+      if (mode === 'fail') throw new Error('terminal failed');
+      return { result: await (mode === 'exact' ? work('w', 'g', { plan: 1 }) : work('w', 'g')) };
+    },
+  });
+  const fn = async (plan, push) => ({ plan, pushed: await push() });
+  out.edit = {
+    frozen: Object.isFrozen(exactEditOf(edits('exact'), through)),
+    exact: await settle(() => exactEditOf(edits('exact'), through).update({ kind: 'k', key: 'a', id: '{AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA}' }, fn)),
+    ordinary: await settle(() => exactEditOf(edits('ordinary'), through).update({ kind: 'k', key: 'b', id: 'not-a-guid' }, fn)),
+    failed: await settle(() => exactEditOf(edits('fail'), through).update({ kind: 'k', key: 'c', id: null }, fn)),
+    seen,
+  };
+  return JSON.stringify(out);
+}
+
+module.exports = { bodyCreatesVectors, bridgeVectors, bodyCreatesEdgeVectors, bridgeEdgeVectors, childAndEditVectors };

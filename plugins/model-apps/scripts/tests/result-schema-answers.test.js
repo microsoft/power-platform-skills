@@ -229,6 +229,55 @@ BRANCHES.push(
     shows: (r) => r.status === 200 && r.data.UserId === 'u1' && r.headers['odata-version'] === '4.0',
   },
 );
+// The read operations answer through the engine's own features (engine/features/…) over in-memory ports in the shapes the command
+// line's bindings answer (helpers/read-op-ports.js), in plain words here. app.commandStates reads its URLs with the engine's url service.
+const READ = require('./helpers/read-op-ports.js');
+const plain = (where) => `contoso ${where}`;
+function readBranch(op, label, make, shows, extra = {}) {
+  const { input } = make(plain);
+  return { op, label, input, ports: () => { const { input: _, ...ports } = make(plain); return ports; }, shows, ...extra };
+}
+BRANCHES.push(
+  readBranch('ai.preflight', 'a gate off, its environment value indeterminate', READ.aiPreflight,
+    (r) => r.features[0].effectiveIndeterminate === true && r.adminActions.length === 1 && !('appError' in r)),
+  readBranch('ai.preflight', 'an app that could not be read', (say) => READ.aiPreflight(say, { appUnreadable: true }),
+    (r) => /could not be read/.test(r.appError) && !('effectiveValue' in r.features[0])),
+  readBranch('page.sharedCheck', 'shared with an app the user has not confirmed', READ.pageShared,
+    (r) => r.shared === true && r.confirmed === false && r.unconfirmed.length === 1 && typeof r.message === 'string'),
+  readBranch('page.sharedCheck', 'shared with an app the user confirmed', (say) => ({ ...READ.pageShared(say), input: { ...READ.pageShared(say).input, confirmed: [say('app')] } }),
+    (r) => r.shared === true && r.confirmed === true),
+  readBranch('page.baseCheck', 'the deployed page differs, no base marker', READ.pageBase,
+    (r) => r.contentSame === false && typeof r.deployedText === 'string' && typeof r.deployedCopyPath === 'string'),
+  readBranch('page.baseCheck', 'the deployed page could not be read', (say) => READ.pageBase(say, { pageUnreadable: true }),
+    (r) => r.deployedSha256 === null && typeof r.downloadError === 'string'),
+  readBranch('table.lookupMetadata', 'one table, one lookup', READ.lookupMetadata, (r) => r.tables[0].lookups.length === 1),
+  readBranch('app.commandStates', "one app-scoped button on a table's form bar", READ.commandStates,
+    (r) => r.count === 1 && r.commands[0].scope === 'app', { facts: readServices(services).facts }),
+  readBranch('connector.describe', "the connector's operations, from the SDK", (say) => READ.connector(say, 'operations'),
+    (r) => r.source === 'sdk' && r.operations.length === 1),
+  readBranch('connector.describe', 'one operation, from pac after the SDK refused', (say) => READ.connector(say, 'operation'),
+    (r) => r.source === 'pac' && r.fallback.code === 'CONNECTIVITY_NOT_CONFIGURED' && r.parameters.length === 1),
+  readBranch('connector.describe', "a table's columns, from pac", (say) => READ.connector(say, 'table'),
+    (r) => r.source === 'pac' && r.columns.length === 1),
+  readBranch('connection.list', 'one connection from pac after the SDK refused, and its reference', READ.connections,
+    (r) => r.connectionsSource === 'pac' && r.connections[0].readyToBind === true && r.connectionReferences.length === 1),
+  readBranch('customApi.list', 'a global API and one bound to a table', READ.customApis,
+    (r) => (Array.isArray(r.customApis) ? r.customApis.length === 2 : r.customApis === 2)),
+  readBranch('language.list', 'the base language and one without a culture', READ.languages,
+    (r) => (Array.isArray(r.languages) ? r.languages.length === 2 && r.unmapped.length === 1 : r.languages === 2)),
+  readBranch('table.list', 'an exact search with a missing term', READ.tables,
+    (r) => r.count === 1 && (Array.isArray(r.missing) ? r.missing[0] === 'contoso missing' : r.missing === 1)),
+  readBranch('solution.inspect', 'an inventory with a kind it does not know', READ.solutionInspect,
+    (r) => r.ok === true && r.cost.gets === 0 && (r.inventory.unknownKinds.length === 1 || r.inventory.unknownKinds === 1)),
+  readBranch('solution.inspect', 'a read that failed', (say) => READ.solutionInspect(say, { failing: true }),
+    (r) => r.ok === false && (r.error === true || r.error.code === 'SOLUTION_READ_FAILED')),
+  readBranch('spec.writeDoc', "a document written beside the spec, the app's access unreadable", READ.specDoc,
+    (r) => r.docPath === '/work/model-app-plan.md' && r.bytes > 0 && Array.isArray(r.warnings)),
+  readBranch('promotion.plan', 'a plan the target refuses', READ.promotionPlan,
+    (r) => r.ok === false && r.plan.ready === false && (Array.isArray(r.plan.refusals) ? r.plan.refusals.length === 1 : r.plan.refusals === 1)),
+  readBranch('promotion.plan', 'a plan that could not be made', (say) => READ.promotionPlan(say, { failing: true }),
+    (r) => r.ok === false && (r.error === true || r.error.code === 'PROMOTION_READ_FAILED')),
+);
 
 async function rawAnswers(branch) {
   const op = OPERATIONS.find((o) => o.id === branch.op);

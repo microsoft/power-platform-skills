@@ -41,6 +41,10 @@ const READ_OPS = [
   ['app.commandStates', { app: 'contoso_Support' }, ['commandStateGet', 'apiUrl']],
   ['connector.describe', { form: 'operations', connector: 'shared_office365users', connectionId: 'shared-office365users-0f8fad5b' }, ['connectorAnswer']],
   ['connection.list', {}, ['compareNames', 'connectionReferences', 'connections']],
+  ['customApi.list', { entities: ['account'] }, ['compareNames', 'customApiQuery', 'origin']],
+  ['language.list', {}, ['environmentLanguages', 'languageName']],
+  ['table.list', { terms: ['account'] }, ['findTables']],
+  ['solution.inspect', { solution: 'ContosoCore' }, ['makeSdk', 'sdkHttpClient']],
 ];
 
 test('each read operation is registered, and both profiles list it on', () => {

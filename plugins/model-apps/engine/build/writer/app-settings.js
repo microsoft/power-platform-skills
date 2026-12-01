@@ -4,7 +4,7 @@
 
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
-const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
+const { appUniqueName } = require('../../contract/app-unique-name.js');
 
 // The per-app setting name that turns on the modern ("new look") shell. Verified live against a real
 // organization: `settingdefinition` uniquename `NewLookAlwaysOn`, datatype 2 (boolean), default

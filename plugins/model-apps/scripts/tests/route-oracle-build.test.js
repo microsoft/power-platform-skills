@@ -107,6 +107,35 @@ test('a slow disk does not move an answer: verify replays identically when each 
   assert.match(out, new RegExp(`route oracle check: ${kit.fixtureNames(path.join(ORACLE, 'verify')).length} ok, 0 failed`));
 });
 
+// A writer store whose method answers its first read and nothing after it (a host's store backed by a getter, or one that changes): the
+// build takes its ports once, before it sends anything (engine/ports/writer.js takeWriterPorts), so the cold build replays identically and
+// the method was read once. Before, the entry checked the store and the dashboards step read it again, 44 requests into the build.
+// A run that read it other than once ends with another exit code, which the check sees (anything it wrote would be part of the run).
+const ONCE_STORE = `'use strict';
+const Module = require('node:module');
+const load = Module._load;
+Module._load = function onceStore(request, parent, ...rest) {
+  const loaded = load.call(this, request, parent, ...rest);
+  if (!/dashboard-creation-records\\.js$/.test(request) || !parent || !/[\\\\/]sdk-build\\.js$/.test(parent.filename)) return loaded;
+  const store = { ...loaded };
+  let reads = 0;
+  process.on('exit', () => { if (reads !== 1) process.exitCode = 97; });
+  Object.defineProperty(store, 'openDashboardCreations', { enumerable: true, get() {
+    reads += 1;
+    return reads === 1 ? loaded.openDashboardCreations : null;
+  } });
+  return Object.freeze(store);
+};
+`;
+test('a writer store whose method answers only its first read builds identically: the build takes its ports once', { skip }, (t) => {
+  const work = tempDir(t, 'check-once-store');
+  const preload = path.join(work, 'once-store.js');
+  fs.writeFileSync(preload, ONCE_STORE);
+  const { status, out } = runner(['--check', '--only', 'cold-representative', '--preload', preload], { work });
+  assert.equal(status, 0, out);
+  assert.match(out, /ok {3}build\/cold-representative: identical/);
+});
+
 // Each concern a later route must keep is reached by a send in some recording — a recording that lost its send would still
 // replay identically against itself, so this is what keeps a re-recording from quietly dropping a concern. Each concern is held
 // to its physical evidence (the send, the answer it was recorded against) and to how the build ended, so a re-recording that
@@ -432,8 +461,8 @@ const REACH = [
   { id: 'configuration.data-stage.value-create', scenario: 'data/stage-protected-configuration', witness: { wire: true }, send: /^POST \/environmentvariablevalues\?/, outcome: 201, body: /"value":"https:\/\/value\.contoso\.example"/, absent: DATA_STAGE_ABSENT },
   { id: 'page.backend.create', producer: 'scripts/lib/genpage-sdk.js:974', code: /^    async create\(args = \{\}\) \{$/, scenario: 'build/page-new', witness: { scope: { at: 'scripts/lib/genpage-sdk.js#makeGenpageSdk.create', by: ['scripts/lib/build-writer/pages-create.js#createPage', 'scripts/lib/build-writer/pages.js#pagesPhase'] } }, send: /^POST \/\$batch$/, outcome: 200, body: /^POST https:\/\/contoso\.crm\.dynamics\.com\/api\/data\/v9\.0\/uxagentprojects /m },
   { id: 'page.backend.create-publish', producer: 'scripts/lib/genpage-sdk.js:974', code: /^    async create\(args = \{\}\) \{$/, scenario: 'build/page-new', witness: { scope: { at: 'scripts/lib/genpage-sdk.js#makeGenpageSdk.create', by: ['scripts/lib/build-writer/pages-create.js#createPage', 'scripts/lib/build-writer/pages.js#pagesPhase'] } }, send: /^POST \/PublishXml$/, outcome: 204, body: /<uxagentprojects><uxagentproject>dec0de00-/ },
-  { id: 'page.backend.update', producer: 'scripts/lib/genpage-sdk.js:1183', code: /^    async update\(pageId, args = \{\}\) \{$/, scenario: 'build/page-changed', witness: { scope: { at: 'scripts/lib/genpage-sdk.js#makeGenpageSdk.update', by: ['scripts/lib/entity-provision.js#run', 'scripts/lib/build-writer/pages.js#pagesPhase'] } }, send: /^POST \/\$batch$/, outcome: 200, body: /Overview, edited/, absent: [/^POST \/appmodules/] },
-  { id: 'page.backend.update-unchanged', producer: 'scripts/lib/genpage-sdk.js:1183', code: /^    async update\(pageId, args = \{\}\) \{$/, scenario: 'build/page-unchanged', witness: { scope: { at: 'scripts/lib/genpage-sdk.js#makeGenpageSdk.update', by: ['scripts/lib/entity-provision.js#run', 'scripts/lib/build-writer/pages.js#pagesPhase'] } }, send: /^GET \/uxagentprojects\([0-9a-f-]{36}\)\?/, outcome: 200, absent: [/^POST \/\$batch$/, /^POST \/appmodules/] },
+  { id: 'page.backend.update', producer: 'scripts/lib/genpage-sdk.js:1183', code: /^    async update\(pageId, args = \{\}\) \{$/, scenario: 'build/page-changed', witness: { scope: { at: 'scripts/lib/genpage-sdk.js#makeGenpageSdk.update', by: ['engine/features/tables/entity-provision.js#run', 'scripts/lib/build-writer/pages.js#pagesPhase'] } }, send: /^POST \/\$batch$/, outcome: 200, body: /Overview, edited/, absent: [/^POST \/appmodules/] },
+  { id: 'page.backend.update-unchanged', producer: 'scripts/lib/genpage-sdk.js:1183', code: /^    async update\(pageId, args = \{\}\) \{$/, scenario: 'build/page-unchanged', witness: { scope: { at: 'scripts/lib/genpage-sdk.js#makeGenpageSdk.update', by: ['engine/features/tables/entity-provision.js#run', 'scripts/lib/build-writer/pages.js#pagesPhase'] } }, send: /^GET \/uxagentprojects\([0-9a-f-]{36}\)\?/, outcome: 200, absent: [/^POST \/\$batch$/, /^POST \/appmodules/] },
   { id: 'page.verify.implicit-existence', producer: 'scripts/lib/genpage-sdk.js:898', code: /^    enumerateEnv\(\) \{$/, scenario: 'build/page-new', witness: { scope: { at: 'scripts/lib/genpage-sdk.js#makeGenpageSdk.enumerateEnv', by: ['scripts/verify-model-app.js#existenceIds', 'scripts/lib/verify-spec.js#'] } }, send: /^GET \/uxagentprojects\?\$select=uxagentprojectid%2Cname/, outcome: 200 },
   { id: 'verify.data-stage.deployed-table', producer: 'scripts/verify-model-app.js:268', code: /findColumns: async \(logical\) => sdk\.findColumns\(logical\)/, scenario: 'data/stage-verify',
     witness: { scope: { at: 'sdk.findColumns', by: ['scripts/verify-model-app.js#findColumns', 'scripts/lib/verify-spec.js#'] } },
@@ -444,7 +473,7 @@ const REACH = [
   // re-sends the read that failed; an unproved workflow effect whose declaration is gone stops the build with nothing read or
   // written for the rule, and a legacy (unreconciled) rule over that effect is skipped by the phase before any request.
   { id: 'build.attempt.transient-retry', producer: 'scripts/build-model-app.js:1002', code: /retrying \(attempt \$\{retriesUsed\}\/\$\{maxRetries\}\)/, scenario: 'build/whole-build-retry', witness: { printed: { words: ' — retrying (attempt ', text: /^\n⟳ transient error in views — retrying \(attempt 1\/3\) after \d+ms/, cause: VIEW_LOOKUP, causeOutcome: 503 } }, send: VIEW_LOOKUP, outcome: 200 },
-  { id: 'workflow.undeclared.pending-stop', producer: 'scripts/lib/build-writer/run-artifacts.js:404', code: /is still waiting to be proved, and the spec no longer declares it/, scenario: 'build/workflow-rule-undeclared-pending', witness: { printed: { words: 'is still waiting to be proved, and the spec no longer declares it, so this run did not finish it', text: /declared business rule "contoso_project\/Hide notes when closed"/ } }, absent: [/^\w+ \/workflows/] },
+  { id: 'workflow.undeclared.pending-stop', producer: 'scripts/lib/build-writer/run-artifacts.js:400', code: /is still waiting to be proved, and the spec no longer declares it/, scenario: 'build/workflow-rule-undeclared-pending', witness: { printed: { words: 'is still waiting to be proved, and the spec no longer declares it, so this run did not finish it', text: /declared business rule "contoso_project\/Hide notes when closed"/ } }, absent: [/^\w+ \/workflows/] },
   { id: 'workflow.legacy.fenced-skip', producer: 'scripts/lib/build-writer/business-rules.js:408', code: /runner\.skip\('business-rules'/, scenario: 'build/workflow-rule-legacy-fenced', witness: { printed: { words: '(not read, created or changed: declared rule "', text: /business rule "Hide notes when closed" on contoso_project \(not read, created or changed: declared rule "contoso_project\/Hide notes when closed"/ } }, absent: [/^\w+ \/workflows/] },
 ];
 const PLUGIN = path.join(__dirname, '..', '..');
@@ -502,6 +531,9 @@ test('a reach marker that names the wrong producer or witness fails', { skip }, 
   const pageCreate = marker('page.backend.create');
   assert.throws(() => proveMarker({ ...pageCreate, witness: { scope: { ...pageCreate.witness.scope, at: 'scripts/lib/genpage-sdk.js#makeGenpageSdk.update' } } }), /0 witnessed sends/);
   assert.throws(() => proveMarker({ ...pageCreate, producer: 'engine/features/app/genpage-sdk.js:974', witness: { scope: { ...pageCreate.witness.scope, at: 'engine/features/app/genpage-sdk.js#makeGenpageSdk.create' } } }), /is not/);
+  // While folding, a recorded frame of the facade the writer was cut out of matches a part's frame by the function's name: the part the
+  // marker names must declare that function itself, so a frame naming the wrong part fails.
+  assert.throws(() => proveMarker({ ...pageCreate, witness: { scope: { ...pageCreate.witness.scope, by: ['scripts/lib/build-writer/views.js#createPage', 'scripts/lib/build-writer/dashboards.js#pagesPhase'] } } }), /0 witnessed sends/);
   assert.throws(() => proveMarker({ ...marker('page.verify.implicit-existence'), witness: { scope: { at: 'scripts/lib/genpage-sdk.js#makeGenpageSdk.enumerateEnv', by: ['scripts/verify-model-app.js#existenceIds', 'scripts/lib/build-writer/pages.js#pagesPhase'] } } }), /0 witnessed sends/);
   // A printed witness is the producer's own words: the retry line is not the per-request retry of the HTTP client, the retry is
   // caused by the view read's last 503 (not a write's), the undeclared stop is not the legacy phase's skip, and the legacy skip

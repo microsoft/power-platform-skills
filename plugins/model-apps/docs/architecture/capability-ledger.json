@@ -870,8 +870,8 @@
       "untestedFlags": []
     },
     "list-custom-apis.js": {
-      "servedBy": ["script:list-custom-apis.js"],
-      "profile": [],
+      "servedBy": ["op:customApi.list", "script:list-custom-apis.js"],
+      "profile": ["operations.customApi.list"],
       "flags": ["entities"],
       "tests": ["scripts/tests/list-custom-apis.test.js", "scripts/tests/golden/cli-list-custom-apis.json"],
       "passedBy": {
@@ -890,8 +890,8 @@
       "note": "Refuses every argument."
     },
     "list-languages.js": {
-      "servedBy": ["script:list-languages.js"],
-      "profile": [],
+      "servedBy": ["op:language.list", "script:list-languages.js"],
+      "profile": ["operations.language.list"],
       "flags": ["env"],
       "tests": ["scripts/tests/list-languages.test.js", "scripts/tests/golden/cli-list-languages.json"],
       "passedBy": {
@@ -900,8 +900,8 @@
       "untestedFlags": []
     },
     "list-tables.js": {
-      "servedBy": ["script:list-tables.js"],
-      "profile": [],
+      "servedBy": ["op:table.list", "script:list-tables.js"],
+      "profile": ["operations.table.list"],
       "flags": ["env", "search", "exact", "type"],
       "tests": ["scripts/tests/list-tables.test.js", "scripts/tests/golden/cli-list-tables.json"],
       "passedBy": {
@@ -978,8 +978,8 @@
       ]
     },
     "plan-app-promotion.js": {
-      "servedBy": ["script:plan-app-promotion.js"],
-      "profile": [],
+      "servedBy": ["op:promotion.plan", "script:plan-app-promotion.js"],
+      "profile": ["operations.promotion.plan"],
       "flags": [
         "source-env",
         "target-env",
@@ -1135,8 +1135,8 @@
       "untestedFlags": []
     },
     "solutions.js": {
-      "servedBy": ["script:solutions.js"],
-      "profile": [],
+      "servedBy": ["op:solution.inspect", "script:solutions.js"],
+      "profile": ["operations.solution.inspect"],
       "flags": ["env", "solution", "include-artifacts"],
       "tests": ["scripts/tests/solution-inventory.test.js", "scripts/tests/golden/cli-solutions.json"],
       "passedBy": {
@@ -1176,8 +1176,8 @@
       "untestedFlags": ["--inspect-components"]
     },
     "write-app-spec-doc.js": {
-      "servedBy": ["op:spec.render", "script:write-app-spec-doc.js"],
-      "profile": ["operations.spec.render"],
+      "servedBy": ["op:spec.writeDoc", "script:write-app-spec-doc.js"],
+      "profile": ["operations.spec.writeDoc"],
       "flags": ["spec", "env", "out"],
       "tests": ["scripts/tests/app-spec-doc.test.js", "scripts/tests/golden/cli-write-app-spec-doc.json"],
       "passedBy": {

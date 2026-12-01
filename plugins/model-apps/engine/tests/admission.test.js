@@ -815,10 +815,34 @@ test("full diagnostics are a local-host choice: 'full' with the hosting profile 
 
 const untouchable = () => new Proxy({}, { get: (_, key) => { throw new Error(`a port was read: ${String(key)}`); } });
 const ids = (engine) => engine.describe().operations.map((o) => o.id);
+// The read operations hosting has on, in catalogue order; each needs only methods of the environment port (its `calls`), which
+// engine/tests/read-ops.test.js refuses one by one. page.baseCheck is a read too, but hosting has it off: it reads the maker's working tree.
+const HOSTED_READS = ['ai.preflight', 'page.sharedCheck', 'table.lookupMetadata', 'app.commandStates', 'connector.describe', 'connection.list',
+  'customApi.list', 'language.list', 'table.list', 'solution.inspect', 'promotion.plan'];
+// A valid input for each (the input is checked before the ports), so a refusal below is the port's.
+const READ_INPUTS = {
+  'page.sharedCheck': { pageId: '0f8fad5b-d9cb-469f-a165-70867728950e', appId: '7c9e6679-7425-40de-944b-e07fc1f90ae7', confirmed: [] },
+  'table.lookupMetadata': { tables: ['opportunity'] },
+  'app.commandStates': { app: 'contoso_Support' },
+  'connector.describe': { form: 'operations', connector: 'shared_office365users', connectionId: 'shared-office365users-0f8fad5b' },
+  'solution.inspect': { solution: 'ContosoCore' },
+  'promotion.plan': { package: 'pkg.zip', app: 'contoso_Tickets' },
+};
 
 test('a hosted engine that does not bind the legacy delegates is not offered an operation that needs them, and refuses it before any port', async () => {
   const hosted = createEngine(untouchable(), { profile: 'hosting', capabilities: ['files', 'environment'], services: SERVICES });
-  assert.deepEqual(ids(hosted), ['spec.validate', 'spec.lint', 'spec.render', 'app.verify', 'solution.provision', 'app.list', 'solution.addPage'], 'only what this host can run is offered: verification, provisioning a solution, listing apps and adding a page to a solution need no delegate');
+  assert.deepEqual(ids(hosted), ['spec.validate', 'spec.lint', 'spec.render', 'app.verify', 'solution.provision', 'app.list', ...HOSTED_READS, 'solution.addPage'], 'only what this host can run is offered: verification, provisioning a solution, listing apps, the read operations over the environment port and adding a page to a solution need no delegate');
+  // The read operations need the environment port and nothing else: a host that does not declare it is not offered them, and each is
+  // refused naming that port before any port is read (`untouchable` throws on the first read). connector.describe and connection.list
+  // start no process of their own: the command line's pac fallback is ITS binding of their environment methods, so a host reaches pac
+  // only if it binds one itself.
+  const noEnvironment = createEngine(untouchable(), { profile: 'hosting', capabilities: ['files'], services: SERVICES });
+  assert.deepEqual(ids(noEnvironment).filter((id) => HOSTED_READS.includes(id)), [], 'no read operation without the environment port');
+  for (const op of HOSTED_READS) {
+    const envelope = await noEnvironment.run({ op, input: READ_INPUTS[op] || {} });
+    assert.equal(envelope.error.code, CODES.CAPABILITY_UNAVAILABLE, `${op}: ${JSON.stringify(envelope.error)}`);
+    assert.deepEqual(envelope.error.details, { operation: op, capability: 'environment' }, op);
+  }
   for (const request of [plan(spec())]) {
     const envelope = await hosted.run(request);
     assert.equal(envelope.ok, false, request.op);
@@ -833,7 +857,7 @@ test('a hosted engine that does not bind the legacy delegates is not offered an 
   assert.equal(noFiles.error.details.capability, 'files');
   // A host that says it binds them is offered both, and the command line's profile is offered them without saying so.
   const declaring = createEngine(untouchable(), { profile: 'hosting', capabilities: ['files', 'environment', 'legacy'], services: SERVICES });
-  assert.deepEqual(ids(declaring).filter((id) => id.startsWith('app.')), ['app.plan', 'app.verify', 'app.list']);
+  assert.deepEqual(ids(declaring).filter((id) => id.startsWith('app.')), ['app.plan', 'app.verify', 'app.list', 'app.commandStates'], 'app.plan is added; app.commandStates is a read over the environment port');
   assert.deepEqual(declaring.describe().capabilities, ['files', 'environment'], 'the delegates are not listed as a capability of the host');
   const local = createEngine(untouchable(), { profile: 'local', capabilities: ['files', 'environment'], services: SERVICES });
   assert.ok(ids(local).includes('app.plan') && ids(local).includes('app.verify'));

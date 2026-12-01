@@ -13,16 +13,16 @@ const {
   applyAppMainForms,
   explainAppPushWarnings,
   pinDeclaredArtifacts,
-} = require('../app-components.js');
+} = require('../../../engine/managed/app-components.js');
 const { pinIntentOf, pinWarningOf } = require('../../../engine/features/app/app-pin-recovery.js');
 const { ownValue } = require('../../../engine/support/own-keys.js');
 const { navigationEntryKind } = require('../../../engine/contract/app-navigation.js');
 const { isAppTextMap, appTextKind, localizedAppText } = require('../../../engine/transport/app-header-writes.js');
-const { RETRY, refusal } = require('../retry-policy.js');
+const { RETRY, refusal } = require('../../../engine/transport/retry-policy.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
-const { BuildHalt } = require('./common.js');
+const { BuildHalt } = require('../../../engine/build/writer/common.js');
 
 // The pages lock (acquireAppPagesLease) lives in lib/app-operation-lease.js, beside the build lease that every apply holds outside it; it is
 // still exported from this module, where the build and its callers have always found it.

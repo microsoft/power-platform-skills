@@ -348,6 +348,40 @@ test('CLI warnings are empty when the spec has personas with mapped jobs and pag
   }
 });
 
+test('main() called in-process reports a refused write as it always did: printed, exit 1 — not a rejection', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'spec-doc-link-'));
+  const specFile = path.join(dir, 'app-spec.json');
+  fs.writeFileSync(specFile, JSON.stringify(realisticSpec()));
+  const target = path.join(dir, 'elsewhere');
+  fs.mkdirSync(target);
+  const link = path.join(dir, 'linked');
+  fs.symlinkSync(target, link, process.platform === 'win32' ? 'junction' : 'dir');
+  const { main } = require('../write-app-spec-doc.js');
+  const EXITED = new Error('process.exit');
+  const saved = { argv: process.argv, exit: process.exit, stdout: process.stdout.write, stderr: process.stderr.write };
+  const exits = [];
+  const printed = [];
+  process.argv = [process.execPath, CLI, '--spec', specFile, '--out', path.join(link, 'plan.md')];
+  process.exit = (code) => { exits.push(code); throw EXITED; };
+  process.stdout.write = (text) => { printed.push(String(text)); return true; };
+  process.stderr.write = (text) => { printed.push(String(text)); return true; };
+  let outcome;
+  try {
+    await main();
+    outcome = 'resolved';
+  } catch (err) {
+    outcome = err === EXITED ? 'exited' : err;
+  } finally {
+    Object.assign(process, { argv: saved.argv, exit: saved.exit });
+    process.stdout.write = saved.stdout;
+    process.stderr.write = saved.stderr;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  assert.equal(outcome, 'exited');
+  assert.deepEqual(exits, [1]);
+  assert.notEqual(printed.join(''), '');
+});
+
 test('CLI fails cleanly (exit 1, message to stderr) when --spec is missing', () => {
   // Failure paths matter for the skill: a raw Node stack in stderr would leak into chat and
   // confuse the user. Assert the friendly usage line instead of a stack frame.

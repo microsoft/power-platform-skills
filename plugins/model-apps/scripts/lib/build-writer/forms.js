@@ -14,7 +14,7 @@ const { requireSuccessfulPush } = require('../entity-provision.js');
 const { compileFormIntent, quickViewCellIntent } = require('../../../engine/features/forms/artifact-intent.js');
 const { placementOf, resolvePlacement } = require('../../../engine/contract/form-subgrid-placement.js');
 const { ensureSolutionComponent } = require('../../../engine/managed/membership.js');
-const { refusal } = require('../retry-policy.js');
+const { refusal } = require('../../../engine/transport/retry-policy.js');
 // isDeclaredFormOn, and the forms the build's default-form promotion and Main Form Set order may write (formOrderForms and
 // formOrderSpecOf: the spec without its declared forms), come from engine/contract/form-order.js: verify reads the same rule.
 const { reconcileDeclaredForm, declaredHostsOf, formLayoutKey, formCatalogIntent } = require('../form-layout-reconcile.js');
@@ -23,7 +23,7 @@ const { boundRunner } = require('../dashboard-recovery-workspace.js');
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
 const { resolveExistingFormId } = require('../../../engine/features/forms/form-lookup.js');
-const { FORM_EVENTS, NOTES_CLASS_ID, QUICK_VIEW_CLASS_ID, storeIncarnations } = require('./common.js');
+const { FORM_EVENTS, NOTES_CLASS_ID, QUICK_VIEW_CLASS_ID, storeIncarnations } = require('../../../engine/build/writer/common.js');
 const { subgridLabel, subgridViewId } = require('./view-defs.js');
 
 // The forms phase.

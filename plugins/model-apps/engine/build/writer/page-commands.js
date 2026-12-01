@@ -2,7 +2,7 @@
 // The genpage commands and the detach advice the pages phase words its halts and report with. Moved from pages.js unchanged: the
 // pages phase and the parts of it cut into their own modules all name them.
 
-const { FORM_GUID_RE } = require('../../../engine/contract/app-spec.js');
+const { FORM_GUID_RE } = require('../../contract/app-spec.js');
 
 // The commands the build's messages give for a page, as scripts/genpage.js takes them (`node scripts/…` from the plugin's folder, as the other commands the build names are written). Each takes the environment
 // the build runs in. `app` is { id, note } for a verb that takes `--app-id` (and nothing for one that does not): the id when it is a GUID — the verb refuses anything else — and otherwise `<note>`, in angle

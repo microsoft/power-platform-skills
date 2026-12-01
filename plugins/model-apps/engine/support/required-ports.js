@@ -11,13 +11,17 @@
 // A port with no methods (`[]`, e.g. an environment read by key) must be a plain object: a function or an array has keys, but not the
 // ones the module will read, and would read as an empty environment rather than as a missing one.
 // Each port and each method is read once; a read that throws (a getter, a revoked Proxy) counts as absent. No method is called.
+// A dotted name ('stores.pageOwnership') is a port kept in a group of ports (`ports.stores`): the group is read once, however many of its
+// ports the spec names, a group that is not an object makes each of them absent, and a refusal names the port by its dotted name
+// ('stores.pageOwnership.readPageOwnership').
 //
 // `takePorts` checks the same way and answers what it read, so the module never reads a port again: a port set backed by getters, or one
 // that changes between reads, would otherwise pass the check and then fail AFTER I/O started — or, read again inside a `finally`, skip
 // a cleanup (a scratch folder left, a lease kept) while the run reports success. It answers a frozen object by port name: a port that is a
 // function (spec null) bound to the port set, as `ports.name()` called it; a port with methods as a frozen object of exactly those
 // methods, each bound to its port, as a call through `ports.name` made it (a bound function adds no stack frame); a port with no methods
-// (spec []) as itself. An entry takes its ports first, before it reads its arguments or does any I/O, and uses only what it took.
+// (spec []) as itself; a group as a frozen object, by the group's name, of what was taken of the ports in it. An entry takes its ports
+// first, before it reads its arguments or does any I/O, and uses only what it took.
 // The refusal is a TypeError (a caller's mistake, as engine/transport/http-client.js refuses an incomplete host) whose `code` is
 // 'PORT_MISSING' — the code engine/ports/shape.js gives a required property that is absent — and whose `ports` lists what is missing,
 // e.g. ['scratch.remove', 'loadMakerSdk'], in the order of `spec`.
@@ -39,11 +43,24 @@ function read(get) {
 function examine(where, ports, spec, take) {
   const missing = [];
   const taken = {};
+  const groups = new Map();
+  const groupOf = (head) => {
+    if (!groups.has(head)) {
+      const group = ports === null || ports === undefined ? undefined : read(() => ports[head]);
+      groups.set(head, { holder: group !== null && (typeof group === 'object' || typeof group === 'function') ? group : undefined, taken: {} });
+    }
+    return groups.get(head);
+  };
   for (const [name, methods] of Object.entries(spec)) {
-    const port = ports === null || ports === undefined ? undefined : read(() => ports[name]);
+    const dot = name.indexOf('.');
+    const group = dot === -1 ? undefined : groupOf(name.slice(0, dot));
+    const holder = group === undefined ? ports : group.holder;
+    const key = group === undefined ? name : name.slice(dot + 1);
+    const into = group === undefined ? taken : group.taken;
+    const port = holder === null || holder === undefined ? undefined : read(() => holder[key]);
     if (methods === null) {
       if (typeof port !== 'function') missing.push(name);
-      else if (take) taken[name] = bind.call(port, ports);
+      else if (take) into[key] = bind.call(port, holder);
       continue;
     }
     const wrongShape = methods.length === 0 ? typeof port !== 'object' || Array.isArray(port) : typeof port !== 'object' && typeof port !== 'function';
@@ -52,7 +69,7 @@ function examine(where, ports, spec, take) {
       continue;
     }
     if (methods.length === 0) {
-      taken[name] = port;
+      into[key] = port;
       continue;
     }
     const own = {};
@@ -61,23 +78,46 @@ function examine(where, ports, spec, take) {
       if (typeof fn !== 'function') missing.push(`${name}.${method}`);
       else if (take) own[method] = bind.call(fn, port);
     }
-    taken[name] = Object.freeze(own);
+    into[key] = Object.freeze(own);
   }
+  for (const [head, group] of groups) taken[head] = Object.freeze(group.taken);
   if (missing.length > 0) {
     throw Object.assign(new TypeError(`${where}: the host must supply ${missing.join(', ')}`), { code: PORT_MISSING, ports: Object.freeze(missing) });
   }
   return Object.freeze(taken);
 }
 
+// An optional port (a faster host hash, say) is taken the same way, once, but only whole: when it is absent, or any method it names is
+// not a function, it is left out — as if it had not been given — and nothing is refused.
+function takeOptional(ports, name, methods) {
+  const port = ports === null || ports === undefined ? undefined : read(() => ports[name]);
+  if (port === null || (typeof port !== 'object' && typeof port !== 'function')) return undefined;
+  const own = {};
+  for (const method of methods) {
+    const fn = read(() => port[method]);
+    if (typeof fn !== 'function') return undefined;
+    own[method] = bind.call(fn, port);
+  }
+  return Object.freeze(own);
+}
+
 /**
  * @param {string} where - the function or factory that checks, for the message
  * @param {object} ports - what the caller handed in, by port name
  * @param {Record<string, string[]|null>} spec
+ * @param {Record<string, string[]>} [optional] - ports taken only when whole, never refused (see takeOptional)
  * @returns {Readonly<Record<string, Function|object>>} what was read, by port name (see the head of this file)
  * @throws {TypeError & { code: 'PORT_MISSING', ports: string[] }}
  */
-function takePorts(where, ports, spec) {
-  return examine(where, ports, spec, true);
+function takePorts(where, ports, spec, optional) {
+  const taken = examine(where, ports, spec, true);
+  if (optional === undefined) return taken;
+  const extra = {};
+  for (const [name, methods] of Object.entries(optional)) {
+    const port = takeOptional(ports, name, methods);
+    if (port !== undefined) extra[name] = port;
+  }
+  return Object.freeze({ ...taken, ...extra });
 }
 
 /**

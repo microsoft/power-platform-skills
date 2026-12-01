@@ -151,6 +151,29 @@ test('real bundle: an unreadable package is refused before either environment is
   assert.deepEqual(requests, []);
 });
 
+test('a missing package, settings or requirements file is refused before any throwaway folder is made, as it always was', async () => {
+  // The throwaway folders are made with fs.mkdtempSync (lib/temp-workspace.js reads it from `fs` at call time): count the ones asked for.
+  const dir = makeTempDir('promotion-plan-');
+  const pkg = path.join(dir, 'package.zip');
+  fs.writeFileSync(pkg, 'zip');
+  const made = [];
+  const mkdtempSync = fs.mkdtempSync;
+  fs.mkdtempSync = (prefix, ...rest) => {
+    if (/promotion-(source|target)-/.test(String(prefix))) made.push(String(prefix));
+    return mkdtempSync.call(fs, prefix, ...rest);
+  };
+  try {
+    const s = stubSdks();
+    for (const files of [{ package: path.join(dir, 'missing.zip') }, { package: pkg, settings: path.join(dir, 'missing.json') }, { package: pkg, requirements: path.join(dir, 'missing.json') }]) {
+      await assert.rejects(planFromFlags({ 'source-env': SOURCE, 'target-env': TARGET, app: 'contoso_Tickets', ...files }, { source: s.source, target: s.target }), { code: 'PROMOTION_PLAN_INPUT_INVALID' });
+      assert.deepEqual(made, [], `no throwaway folder for ${JSON.stringify(Object.keys(files))}`);
+    }
+    assert.deepEqual([...s.source.calls, ...s.target.calls], []);
+  } finally {
+    fs.mkdtempSync = mkdtempSync;
+  }
+});
+
 test('the CLI has no apply: an extra argument or an unknown flag is refused', () => {
   const script = path.join(__dirname, '..', 'plan-app-promotion.js');
   const env = { ...process.env };

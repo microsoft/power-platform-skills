@@ -145,6 +145,9 @@
     "scripts/host/node/ports/operations.js": [
       "fs"
     ],
+    "scripts/host/node/ports/receipts.js": [
+      "fs"
+    ],
     "scripts/host/node/promotion-codec.js": [
       "crypto",
       "zlib"
@@ -241,14 +244,6 @@
     ],
     "scripts/lib/configuration-create-plan.js": [
       "crypto"
-    ],
-    "scripts/lib/configuration-create-recovery.js": [
-      "path"
-    ],
-    "scripts/lib/configuration-create-state.js": [
-      "crypto",
-      "fs",
-      "path"
     ],
     "scripts/lib/configuration-protected.js": [
       "crypto"
@@ -462,9 +457,6 @@
       "fs",
       "path"
     ],
-    "scripts/plan-app-promotion.js": [
-      "fs"
-    ],
     "scripts/preview-app.js": [
       "path"
     ],
@@ -506,9 +498,6 @@
     ],
     "scripts/verify-model-app.js": [
       "fs",
-      "path"
-    ],
-    "scripts/write-app-spec-doc.js": [
       "path"
     ],
     "scripts/write-page-plan.js": [
@@ -866,6 +855,10 @@
       "fs",
       "os"
     ],
+    "scripts/host/node/ports/receipts.js": [
+      "fs",
+      "os"
+    ],
     "scripts/host/node/ports/scratch.js": [
       "child_process",
       "fs",
@@ -940,6 +933,9 @@
       "vm",
       "zlib"
     ],
+    "scripts/host/read-operation.js": [
+      "fs"
+    ],
     "scripts/host/teardown-apply.js": [
       "async_hooks",
       "child_process",
@@ -1012,10 +1008,7 @@
       "https"
     ],
     "scripts/lib/build-writer/binding-groups.js": [
-      "child_process",
       "fs",
-      "http",
-      "https",
       "os"
     ],
     "scripts/lib/build-writer/business-process-flows.js": [
@@ -1038,10 +1031,6 @@
       "vm",
       "zlib"
     ],
-    "scripts/lib/build-writer/call-inputs.js": [
-      "fs",
-      "os"
-    ],
     "scripts/lib/build-writer/charts.js": [
       "child_process",
       "fs",
@@ -1055,12 +1044,6 @@
       "https"
     ],
     "scripts/lib/build-writer/commands.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https"
-    ],
-    "scripts/lib/build-writer/common.js": [
       "child_process",
       "fs",
       "http",
@@ -1102,12 +1085,6 @@
       "vm",
       "zlib"
     ],
-    "scripts/lib/build-writer/page-checks.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https"
-    ],
     "scripts/lib/build-writer/pages-create.js": [
       "async_hooks",
       "child_process",
@@ -1117,24 +1094,6 @@
       "os",
       "vm",
       "zlib"
-    ],
-    "scripts/lib/build-writer/pages-deployment.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https"
-    ],
-    "scripts/lib/build-writer/pages-identity.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https"
-    ],
-    "scripts/lib/build-writer/pages-shared-scan.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https"
     ],
     "scripts/lib/build-writer/pages.js": [
       "async_hooks",
@@ -1177,18 +1136,6 @@
       "http",
       "https",
       "os"
-    ],
-    "scripts/lib/build-writer/run-form-cells.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https"
-    ],
-    "scripts/lib/build-writer/run-form-grids.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https"
     ],
     "scripts/lib/build-writer/run-form-reconcile.js": [
       "child_process",
@@ -1235,18 +1182,6 @@
       "http",
       "https"
     ],
-    "scripts/lib/build-writer/security.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https"
-    ],
-    "scripts/lib/build-writer/sitemap-fence.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https"
-    ],
     "scripts/lib/build-writer/steps.js": [
       "async_hooks",
       "child_process",
@@ -1267,8 +1202,7 @@
       "child_process",
       "fs",
       "http",
-      "https",
-      "os"
+      "https"
     ],
     "scripts/lib/build-writer/web-resources.js": [
       "fs"
@@ -2137,10 +2071,6 @@
     ],
     "scripts/lib/configuration-create-guard.js": [
       "node:fs"
-    ],
-    "scripts/lib/configuration-create-state.js": [
-      "node:fs",
-      "process.true"
     ],
     "scripts/lib/dashboard-create-journal.js": [
       "node:fs"

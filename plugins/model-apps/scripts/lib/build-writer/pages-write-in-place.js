@@ -2,8 +2,8 @@
 // The pages phase, part: the pages written in place and the shared-page report after the writes. Cut from pagesPhase (pages.js) unchanged; it awaits
 // nothing while it runs (the async functions it declares run when the phase calls them), so what the phase sends, and in what order, is the same.
 
-const { withCause } = require('../retry-policy.js');
-const { detachAdvice } = require('./page-commands.js');
+const { withCause } = require('../../../engine/transport/retry-policy.js');
+const { detachAdvice } = require('../../../engine/build/writer/page-commands.js');
 
 // `pagesRun` is the pages phase's one shared state object (pagesPhase in pages.js): what this reads from it was set before the call, and what a later part needs
 // is put back on it as soon as it is declared.

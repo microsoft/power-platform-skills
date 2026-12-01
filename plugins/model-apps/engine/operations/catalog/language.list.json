@@ -1,0 +1,17 @@
+{
+  "id": "language.list",
+  "order": 220,
+  "module": "language-list.js",
+  "policyOnly": false,
+  "variants": [],
+  "local": {
+    "language.list": "on"
+  },
+  "hosting": {
+    "language.list": "on"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {}
+  }
+}

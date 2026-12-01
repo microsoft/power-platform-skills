@@ -349,6 +349,395 @@
       }
     },
     {
+      "id": "ai.preflight",
+      "summary": "Report which AI features are ready in the environment (or for one app), each feature's effective setting, and the admin actions for the ones that are off.",
+      "mutates": false,
+      "publishes": false,
+      "capabilities": [
+        "environment"
+      ],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "app": {
+            "type": "string",
+            "description": "the unique name of the app whose app-scope settings are read beside the environment's"
+          }
+        }
+      }
+    },
+    {
+      "id": "page.sharedCheck",
+      "summary": "Name the other apps whose navigation shows a page, and say whether the user has confirmed an edit may reach every one of them.",
+      "mutates": false,
+      "publishes": false,
+      "capabilities": [
+        "environment"
+      ],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [
+          "pageId",
+          "appId",
+          "confirmed"
+        ],
+        "properties": {
+          "pageId": {
+            "type": "string",
+            "description": "the page (a GUID) the edit is uploaded to"
+          },
+          "appId": {
+            "type": "string",
+            "description": "the app (a GUID) the edit is made from, never named as another app"
+          },
+          "confirmed": {
+            "type": "array",
+            "description": "the unique names of the apps the user confirmed the change may reach (none is an empty list)"
+          }
+        }
+      }
+    },
+    {
+      "id": "page.baseCheck",
+      "summary": "Compare a local page file with the page deployed and the base marker recorded beside the file.",
+      "mutates": false,
+      "publishes": false,
+      "capabilities": [
+        "environment",
+        "files"
+      ],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [
+          "pageId",
+          "appId",
+          "file"
+        ],
+        "properties": {
+          "pageId": {
+            "type": "string",
+            "description": "the deployed page (uxagentproject id) the file is a copy of"
+          },
+          "appId": {
+            "type": "string",
+            "description": "the app the page is updated through"
+          },
+          "file": {
+            "type": "string",
+            "description": "the local page file, as the caller named it (its marker is beside it)"
+          }
+        }
+      }
+    },
+    {
+      "id": "table.lookupMetadata",
+      "summary": "Read the lookup columns of tables, each with its complete target set and the concrete paths a page can filter a target through.",
+      "mutates": false,
+      "publishes": false,
+      "capabilities": [
+        "environment"
+      ],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [
+          "tables"
+        ],
+        "properties": {
+          "tables": {
+            "type": "array",
+            "description": "the logical names of the tables to read, at least one, each read once"
+          }
+        }
+      }
+    },
+    {
+      "id": "app.commandStates",
+      "summary": "List the modern command buttons of an app's tables, each with its stored state and whether a row-state edit may change it.",
+      "mutates": false,
+      "publishes": false,
+      "capabilities": [
+        "environment"
+      ],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [
+          "app"
+        ],
+        "properties": {
+          "app": {
+            "type": "string",
+            "description": "the app's unique name"
+          },
+          "entity": {
+            "type": "string",
+            "description": "one table's logical name, in any letter case; without it, every table of the app"
+          },
+          "location": {
+            "type": "string",
+            "description": "only the buttons of one bar: MainTab, HomeTab, ContextualTab"
+          }
+        }
+      }
+    },
+    {
+      "id": "connector.describe",
+      "summary": "Read what a connector offers: its operations, one operation's parameters and response, or a tabular connector's columns.",
+      "mutates": false,
+      "publishes": false,
+      "capabilities": [
+        "environment"
+      ],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [
+          "form",
+          "connector",
+          "connectionId"
+        ],
+        "properties": {
+          "form": {
+            "type": "string",
+            "description": "the question: operations, operation, table"
+          },
+          "connector": {
+            "type": "string",
+            "description": "the connector's short name (shared_office365users) or its full API id"
+          },
+          "connectionId": {
+            "type": "string",
+            "description": "the connection's id, as list-connections prints it"
+          },
+          "operation": {
+            "type": "string",
+            "description": "the operation id (form operation only)"
+          },
+          "dataset": {
+            "type": "string",
+            "description": "the dataset (form table only, with table)"
+          },
+          "table": {
+            "type": "string",
+            "description": "the table (form table only, with dataset)"
+          }
+        }
+      }
+    },
+    {
+      "id": "connection.list",
+      "summary": "List the environment's connections and connection references, connections already bound by a reference first.",
+      "mutates": false,
+      "publishes": false,
+      "capabilities": [
+        "environment"
+      ],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [],
+        "properties": {}
+      }
+    },
+    {
+      "id": "customApi.list",
+      "summary": "List the Custom APIs a generative page can bind to: Global ones and those bound to the given tables, with their declared parameter kinds.",
+      "mutates": false,
+      "publishes": false,
+      "capabilities": [
+        "environment"
+      ],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "entities": {
+            "type": "array",
+            "description": "the page's tables (logical names) whose entity-bound APIs are listed too; none = Global APIs only"
+          }
+        }
+      }
+    },
+    {
+      "id": "language.list",
+      "summary": "List the languages the environment has provisioned, with culture code, English name and text direction, and its base language.",
+      "mutates": false,
+      "publishes": false,
+      "capabilities": [
+        "environment"
+      ],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [],
+        "properties": {}
+      }
+    },
+    {
+      "id": "table.list",
+      "summary": "List the tables of the environment, or the ones a search names (by substring, or exactly by logical name), optionally only the custom or the standard ones.",
+      "mutates": false,
+      "publishes": false,
+      "capabilities": [
+        "environment"
+      ],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "terms": {
+            "type": "array",
+            "description": "search terms; each keeps the tables whose logical, schema or display name contains it (any letter case); none = every table"
+          },
+          "exact": {
+            "type": "boolean",
+            "description": "with terms: only the tables whose logical name IS a term, and `missing` names the terms with no table"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "custom",
+              "standard",
+              "all"
+            ],
+            "description": "custom, standard or all (the default)"
+          }
+        }
+      }
+    },
+    {
+      "id": "solution.inspect",
+      "summary": "Inspect a solution, read-only: its names, version, managed state and publisher, and optionally the artifacts the SDK can read of it, by kind.",
+      "mutates": false,
+      "publishes": false,
+      "capabilities": [
+        "environment"
+      ],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "solution": {
+            "type": "string",
+            "description": "the solution's unique name or id"
+          },
+          "includeArtifacts": {
+            "type": "boolean",
+            "description": "also list the artifacts the SDK can read of it, by kind, and what it could not read"
+          }
+        }
+      }
+    },
+    {
+      "id": "spec.writeDoc",
+      "summary": "Write the design document of an App Spec file (model-app-plan.md) beside it, or to the path the caller names.",
+      "mutates": false,
+      "publishes": false,
+      "capabilities": [
+        "files"
+      ],
+      "conditionalCapabilities": [
+        {
+          "capability": "environment",
+          "when": "envUrl is given"
+        }
+      ],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [
+          "specFile"
+        ],
+        "properties": {
+          "specFile": {
+            "type": "string",
+            "description": "the App Spec file (app-spec.json), as a path the host resolves from its working folder"
+          },
+          "out": {
+            "type": "string",
+            "description": "where to write the document (default: model-app-plan.md beside the spec)"
+          },
+          "envUrl": {
+            "type": "string",
+            "description": "the environment whose app roles to read and label the document with"
+          }
+        }
+      }
+    },
+    {
+      "id": "promotion.plan",
+      "summary": "Plan promoting an app's solution package from a source environment to a target one, read-only: ready, refused (with every refusal) or unknown. Never applies it.",
+      "mutates": false,
+      "publishes": false,
+      "capabilities": [
+        "environment",
+        "files"
+      ],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "package": {
+            "type": "string",
+            "description": "the solution package (.zip) to promote, as the files port names it"
+          },
+          "app": {
+            "type": "string",
+            "description": "the unique name of the app the package carries"
+          },
+          "mode": {
+            "type": "string",
+            "description": "managed or unmanaged"
+          },
+          "settings": {
+            "type": "string",
+            "description": "a deployment settings JSON file (the solution's settings template, its values filled in)"
+          },
+          "requirements": {
+            "type": "string",
+            "description": "a JSON file holding the requirements list"
+          },
+          "acknowledgeNonAtomicImport": {
+            "type": "boolean",
+            "description": "the maker accepts that the native import is not atomic"
+          },
+          "overwriteUnmanagedCustomizations": {
+            "type": "boolean",
+            "description": "plan the import to overwrite unmanaged customizations"
+          },
+          "publishWorkflows": {
+            "type": "boolean",
+            "description": "plan the import to publish workflows"
+          },
+          "publishApp": {
+            "type": "boolean",
+            "description": "plan publishing the app"
+          }
+        }
+      }
+    },
+    {
       "id": "solution.addPage",
       "summary": "Add an app, its generative pages and their connection references to an unmanaged solution.",
       "mutates": true,

@@ -12,15 +12,21 @@
 //   - a record's size is its UTF-8 byte length (lstat().size), which the 1 MiB guards read;
 //   - safeDir({ create: false }) refuses a folder that is not there, or is a file; an exclusive write over a taken name fails with
 //     code 'IO_ERROR', reason 'exists'; appSource takes only a confined relative path to a file that is there;
-//   - readVersioned / writeIfVersion are a compare-and-set: versions never repeat, so a write made between a read and a write is seen.
+//   - readVersioned / writeIfVersion are a compare-and-set: versions never repeat, so a write made between a read and a write is seen;
+//   - a write of bytes keeps those bytes: readBytes answers them as they were written (text is kept as text, read back as its UTF-8).
+// It loads in a hosted realm too (engine/tests/helpers/hosted-realm.js): it reaches no Node global, and a realm caller hands its own
+// `url` port, so the Node one (scripts/host/node/url.js) is required only when none is given.
 const { isAppSourcePath } = require('../../../engine/contract/app-source-path.js');
-const { createNodeUrl } = require('../../host/node/url.js');
+const { UTF8_MODES, decodeUtf8, encodeUtf8 } = require('../../../engine/support/utf8.js');
+const { isBytes, ownedCopy } = require('../../../engine/support/bytes.js');
 
 const failure = (code, message, extra) => Object.assign(new Error(message), { code, ...extra });
 const notFound = (p) => failure('ENOENT', `ENOENT: no such file or directory, '${p}'`);
-const utf8Length = (text) => new TextEncoder().encode(text).length;
+// A stored file is a text or, when bytes were written, a copy of those bytes.
+const bytesOf = (stored) => (typeof stored === 'string' ? encodeUtf8(stored) : ownedCopy(stored));
+const textOf = (stored) => (typeof stored === 'string' ? stored : decodeUtf8(stored, UTF8_MODES.REPLACE));
 
-function createMemoryStatePorts(root = '/memory') {
+function createMemoryStatePorts(root = '/memory', { url } = {}) {
   const fileTexts = new Map();
   const versions = new Map();
   const folders = new Set(['/', root]);
@@ -35,13 +41,14 @@ function createMemoryStatePorts(root = '/memory') {
   const dirname = (p) => { const n = norm(p); const i = n.lastIndexOf('/'); return i <= 0 ? '/' : n.slice(0, i); };
   const basename = (p, ext) => { const b = norm(p).slice(norm(p).lastIndexOf('/') + 1); return ext && b.endsWith(ext) ? b.slice(0, -ext.length) : b; };
   const stat = (kind, size) => ({ isFile: () => kind === 'file', isDirectory: () => kind === 'dir', isSymbolicLink: () => false, nlink: 1, size });
-  const read = (p) => { const k = absolute(p); if (!fileTexts.has(k)) throw notFound(p); return fileTexts.get(k); };
+  const stored = (p) => { const k = absolute(p); if (!fileTexts.has(k)) throw notFound(p); return fileTexts.get(k); };
+  const read = (p) => textOf(stored(p));
   // The one step that gives a name its new text: a staged text is published whole, or (interrupted) not at all.
   const publish = (p, text) => {
     const k = absolute(p);
     if (!folders.has(dirname(k))) throw notFound(p);
     if (folders.has(k)) throw failure('EISDIR', `EISDIR: illegal operation on a directory, '${p}'`);
-    const staged = String(text);
+    const staged = isBytes(text) ? ownedCopy(text) : String(text);
     if (interrupt) {
       interrupt = false;
       throw failure('EIO', `EIO: i/o error, publishing '${p}'`);
@@ -70,8 +77,8 @@ function createMemoryStatePorts(root = '/memory') {
     basename,
     dirname,
     readText: read,
-    readBytes: (p) => new TextEncoder().encode(read(p)),
-    lstat: (p) => { const k = absolute(p); if (fileTexts.has(k)) return stat('file', utf8Length(fileTexts.get(k))); if (folders.has(k)) return stat('dir', 0); throw notFound(p); },
+    readBytes: (p) => bytesOf(stored(p)),
+    lstat: (p) => { const k = absolute(p); if (fileTexts.has(k)) return stat('file', bytesOf(fileTexts.get(k)).length); if (folders.has(k)) return stat('dir', 0); throw notFound(p); },
     readdir: (dir) => children(dir).map((e) => e.name),
     readdirEntries: children,
     unlink: (p) => { const k = absolute(p); if (!fileTexts.delete(k)) throw notFound(p); versions.delete(k); },
@@ -93,7 +100,7 @@ function createMemoryStatePorts(root = '/memory') {
     },
     appendSafe: (p, text) => {
       safeDir(dirname(absolute(p)));
-      publish(p, (fileTexts.get(absolute(p)) || '') + text);
+      publish(p, (fileTexts.has(absolute(p)) ? read(p) : '') + text);
     },
     removeSafe: (p) => { const k = absolute(p); fileTexts.delete(k); versions.delete(k); },
     safeDir,
@@ -103,7 +110,7 @@ function createMemoryStatePorts(root = '/memory') {
       if (!fileTexts.has(k)) throw failure('APP_SOURCE_PATH', 'does not exist or is not a file', { reason: 'not-file' });
       return k;
     },
-    readVersioned: (p) => { const k = absolute(p); return fileTexts.has(k) ? { text: fileTexts.get(k), version: versions.get(k) } : null; },
+    readVersioned: (p) => { const k = absolute(p); return fileTexts.has(k) ? { text: textOf(fileTexts.get(k)), version: versions.get(k) } : null; },
     writeIfVersion: (p, text, { ifVersion = null } = {}) => {
       const k = absolute(p);
       if ((fileTexts.has(k) ? versions.get(k) : null) !== ifVersion) return { kind: 'conflict' };
@@ -135,7 +142,7 @@ function createMemoryStatePorts(root = '/memory') {
       uuid: () => `00000000-0000-4000-8000-${String(++counted).padStart(12, '0')}`,
       bytes: (n) => Uint8Array.from({ length: n }, () => ++counted & 0xff),
     }),
-    url: createNodeUrl(),
+    url: url || require('../../host/node/url.js').createNodeUrl(),
     redact: Object.freeze({ text: (text) => text }),
   });
   return { files, locks, root, ports, interruptNextWrite: () => { interrupt = true; } };

@@ -95,6 +95,11 @@ test('the configuration-create codes are every code the configuration create gua
   for (const file of fs.readdirSync(LIB).filter((f) => f.endsWith('.js'))) {
     for (const m of read(file).matchAll(/'(configuration-create-[a-z-]+)'/g)) codes.push(m[1]);
   }
+  // The create state and recovery moved their engine halves here, and their halt codes with them.
+  const moved = path.join(__dirname, '..', '..', 'engine', 'features', 'configuration');
+  for (const file of fs.readdirSync(moved).filter((f) => f.endsWith('.js'))) {
+    for (const m of fs.readFileSync(path.join(moved, file), 'utf8').matchAll(/'(configuration-create-[a-z-]+)'/g)) codes.push(m[1]);
+  }
   assert.deepEqual(sorted(codes), sorted(R.CONFIGURATION_CREATE_CODES));
 });
 
