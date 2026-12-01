@@ -7,7 +7,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { sampleDataPhase } = require('../lib/build-writer/sample-data.js');
+const { sampleDataPhase } = require('../../engine/build/writer/sample-data.js');
 const { makeRunner } = require('../../engine/features/tables/entity-provision.js');
 const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
 

@@ -458,7 +458,7 @@ const OPS_PROFILE = {
     // The sample-data phase itself, wherever a build runs it: part of data.add, reported apart so a full build's share is visible.
     // Its home is the writer module it was cut into (lib/build-writer/sample-data.js): the facade re-exports it, and a re-export is not
     // where the build's own calls go.
-    { file: path.join(SCRIPTS, 'lib', 'build-writer', 'sample-data.js'), name: 'sampleDataPhase', op: () => 'data.add.phase' },
+    { file: path.join(SCRIPTS, '..', 'engine', 'build', 'writer', 'sample-data.js'), name: 'sampleDataPhase', op: () => 'data.add.phase' },
     { file: path.join(SCRIPTS, 'verify-model-app.js'), name: 'verifyDeployment', op: () => 'app.verify', hand: ([input, deps], h) => [input, h.bag(deps, 'deps')] },
     {
       file: path.join(SCRIPTS, 'verify-model-app.js'), name: 'readerFor', op: () => 'app.verify', madeHere: true,

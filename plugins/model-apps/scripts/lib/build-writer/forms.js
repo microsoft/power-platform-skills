@@ -24,7 +24,7 @@ const { boundRunner } = require('../dashboard-recovery-workspace.js');
 const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
 const { resolveExistingFormId } = require('../../../engine/features/forms/form-lookup.js');
 const { FORM_EVENTS, NOTES_CLASS_ID, QUICK_VIEW_CLASS_ID, storeIncarnations } = require('../../../engine/build/writer/common.js');
-const { subgridLabel, subgridViewId } = require('./view-defs.js');
+const { subgridLabel, subgridViewId } = require('../../../engine/build/writer/view-defs.js');
 
 // The forms phase.
 async function formsPhase(callInputs, attemptState) {

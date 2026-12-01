@@ -13,7 +13,7 @@ const { hasUnsyncedEdits } = require('../../../engine/support/unsynced-edits.js'
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
 const { normalizeFormId } = require('../../../engine/features/forms/form-lookup.js');
-const { viewReconcileEdits } = require('./view-defs.js');
+const { viewReconcileEdits } = require('../../../engine/build/writer/view-defs.js');
 const { authorizedFormRemovalEntry } = require('./sitemap-fence.js');
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,

@@ -4,8 +4,8 @@
 // The engine half of the table provisioning, not its library binding (lib/entity-provision.js): the binding's one addition to this call
 // is a default for the warning's writer — the process's stderr — and this phase hands the writer's diagnostics port instead, which on the
 // local route writes that same text to that same stream (sdk-build.js nodeWriterPorts).
-const { provisionSampleData } = require('../../../engine/features/tables/entity-provision.js');
-const { takePorts } = require('../../../engine/support/required-ports.js');
+const { provisionSampleData } = require('../../features/tables/entity-provision.js');
+const { takePorts } = require('../../support/required-ports.js');
 const { refuseSeedIntoUnsecuredColumns } = require('./field-security-steps.js');
 
 // The sample-data phase.

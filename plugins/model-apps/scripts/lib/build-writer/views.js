@@ -15,7 +15,7 @@ const { planQuickFind, applyQuickFind } = require('../../../engine/features/view
 const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
 const { viewDef, resolveFilterValue, primaryNameOf } = require('../../../engine/features/views/view-def.js');
 const { defaultViewColumns, enrichesDefaultViews } = require('../../../engine/features/views/default-view-enrichment.js');
-const { defaultViewStop, resolveViewLabelsOrHalt } = require('./view-defs.js');
+const { defaultViewStop, resolveViewLabelsOrHalt } = require('../../../engine/build/writer/view-defs.js');
 
 // views or charts: the recovery of undeclared views and charts a stable build changed.
 async function recoverUndeclaredViewsAndCharts(callInputs, attemptState) {
