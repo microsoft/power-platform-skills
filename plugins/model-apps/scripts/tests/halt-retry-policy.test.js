@@ -166,7 +166,7 @@ const ENGINE_FILES = [
   'lib/sdk-build.js', ...WRITER_PARTS, 'lib/entity-provision.js', 'lib/dashboard-plain-publication.js', '../engine/features/forms/dashboard-create-projection.js',
   '../engine/features/process-flows/bpf-def.js', 'lib/build-halt.js', '../engine/features/process-flows/business-rule-filter.js', '../engine/features/commands/commands-by-entity.js', '../engine/features/dashboards/dashboard-lookup.js', '../engine/features/views/default-view-enrichment.js',
   '../engine/features/forms/form-lookup.js', 'lib/language-code.js', '../engine/support/map-limit.js', 'lib/persona-role-spec.js', 'lib/push-outcome.js', '../engine/features/security/role-lookup.js',
-  '../engine/contract/solution-component-types.js', '../engine/features/tables/status-reason-targets.js', 'lib/view-def.js', '../engine/features/charts/visualization-support.js', 'lib/web-resource-content.js',
+  '../engine/contract/solution-component-types.js', '../engine/features/tables/status-reason-targets.js', '../engine/features/views/view-def.js', '../engine/features/charts/visualization-support.js', 'lib/web-resource-content.js',
 ];
 
 // ── 1. The enumeration ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
