@@ -3,6 +3,6 @@
 // below; it keeps no table of its own, so the one a bridge is attached in and the one the writer reads it from
 // (configuration-create-writer.js) must be the same table, and this module is where both find it. Like that module it loads
 // nothing else, so attaching a bridge still never loads the create writer or the modules it rests on.
-const { createConfigurationCreateBridges } = require('./configuration/configuration-create-bridge.js');
+const { createConfigurationCreateBridges } = require('../../engine/features/configuration/configuration-create-bridge.js');
 
 module.exports = { ...createConfigurationCreateBridges() };

@@ -7,6 +7,14 @@
     [
       "scripts/lib/configuration-exact-edit.js",
       "engine/features/configuration/configuration-exact-edit.js"
+    ],
+    [
+      "scripts/lib/configuration/configuration-body-creates.js",
+      "engine/features/configuration/configuration-body-creates.js"
+    ],
+    [
+      "scripts/lib/configuration/configuration-create-bridge.js",
+      "engine/features/configuration/configuration-create-bridge.js"
     ]
   ]
 }
