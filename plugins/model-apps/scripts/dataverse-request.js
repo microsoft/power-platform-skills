@@ -30,10 +30,17 @@
 const { dataverseRequest, socketForBody, parseArgs, validateFlags, readJsonArg } = require('./lib/dataverse-auth');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { nodeTransport } = require('./host/node-transport.js');
-const { runOnEnvironment } = require('./host/dataverse-request-run.js');
-// The operation, guards and all, runs in host/dataverse-request-run.js over this transport, on the socket chosen here.
-const sendOn = (envUrl) => (method, path, body, opts) =>
-  dataverseRequest(envUrl, method, path, body, { ...socketForBody(method, body, nodeTransport(envUrl)), ...opts });
+const { createNodeEngine } = require('./host/engine-node-core.js');
+const { createNodeEnvironment } = require('./host/node/environment.js');
+
+// The dataverse.request operation (engine/operations/dataverse-request.js) holds every rule of the request — the bound environment,
+// the method, the path under the Web API root, the body, the timeout, and the tokens taken out of what it answers. This is its
+// environment port on this host: dataverseRequest with the Azure CLI token and its retries, on the socket socketForBody picks for the
+// request (a GET or DELETE with a body goes unframed on the built-in socket, as it always did).
+const environmentOf = (envUrl) => createNodeEnvironment({
+  origin: envUrl,
+  send: (method, path, body, opts) => dataverseRequest(envUrl, method, path, body, { ...socketForBody(method, body, nodeTransport(envUrl)), ...opts }),
+});
 
 async function main() {
   const argv = process.argv.slice(2);
@@ -68,7 +75,13 @@ async function main() {
   }
 
   try {
-    const res = await runOnEnvironment('dataverse.request', { env: envUrl, method, path: apiPath, body, includeHeaders, timeout }, sendOn(envUrl));
+    const input = { env: envUrl, method, path: apiPath, body, includeHeaders, timeout };
+    const engine = createNodeEngine({ env: process.env, capabilities: ['environment'], environment: environmentOf(envUrl) });
+    const answer = await engine.run({ op: 'dataverse.request', input });
+    // A refusal is the operation's words; a failed request is the error the port threw, kept whole as the envelope's `cause` by the
+    // local engine (host/engine-node-core.js), so it prints as it always did.
+    if (!answer.ok) throw ('cause' in answer.error ? answer.error.cause : new Error(answer.error.message));
+    const res = answer.result;
     // An answer can be megabytes, and the process exits right after printing it: blocking writes put the whole text in the pipe
     // first (on Linux and macOS a pipe's writes are queued, and process.exit does not wait for them — lib/output-redaction.js).
     makeWritesBlocking(process.stdout, process.stderr);

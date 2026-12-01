@@ -41,6 +41,7 @@ const {
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { createNodeEngine } = require('./host/engine-node-core.js');
+const { createNodeEnvironment } = require('./host/node/environment.js');
 const addPage = require('../engine/operations/solution-add-page.js');
 const { UXAGENTPROJECT_LOGICAL_NAME } = require('../engine/features/pages/solution.js');
 
@@ -49,10 +50,11 @@ const { APPMODULE_COMPONENT_TYPE, CONNECTION_REFERENCE_LOGICAL_NAME } = addPage;
 // The operation's environment port on this host: a Web API request with the Azure CLI token, and the host's explanation of a reply
 // that is not a success (a 401 names the Azure CLI identity it was refused for).
 function nodeEnvironment(envUrl) {
-  return {
-    request: ({ method, path, body }) => dataverseRequest(envUrl, method, path, body, nodeTransport(envUrl)),
+  return createNodeEnvironment({
+    origin: envUrl,
+    send: (method, path, body, opts) => dataverseRequest(envUrl, method, path, body, { ...nodeTransport(envUrl), ...opts }),
     ensureOk,
-  };
+  });
 }
 
 async function resolveEntityComponentType(envUrl, logicalName) {
@@ -118,6 +120,4 @@ module.exports = {
   CONNECTION_REFERENCE_LOGICAL_NAME,
   resolveEntityComponentType,
   resolveConnectionReferences,
-  // The operation's environment port on this host, which engine/tests/page-write-ops-bare-v8.test.js hands to the engine in a bare V8 realm.
-  nodeEnvironment,
 };
