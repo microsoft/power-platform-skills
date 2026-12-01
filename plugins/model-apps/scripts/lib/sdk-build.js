@@ -17,7 +17,7 @@
 const { acquireAppPagesLease } = require('./app-operation-lease.js');
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { FORM_TYPE_CODE } = require('../../engine/contract/app-spec.js');
-const { PHASES, resolvePhases } = require('./stages.js');
+const { PHASES, resolvePhases } = require('../../engine/support/stages.js');
 const { createAttemptState } = require('../../engine/state/attempt-state.js');
 const { settleOwedLengths } = require('./entity-provision.js');
 // Pure App Spec -> canonical SDK intent compiler (new form topology + generic-surface intents).
@@ -30,7 +30,7 @@ const { defaultViewColumns, enrichesDefaultViews, partialEnrichment } = require(
 const { resolveExistingFormId, normalizeFormId } = require('../../engine/features/forms/form-lookup.js');
 const { businessRuleFilter } = require('../../engine/features/process-flows/business-rule-filter.js');
 const { bpfDef, bpfFilter } = require('../../engine/features/process-flows/bpf-def.js');
-const { personaRoleSpecFor } = require('./persona-role-spec.js');
+const { personaRoleSpecFor } = require('../../engine/features/app/persona-role-spec.js');
 const { resolveRoleBusinessUnit, roleBuClause } = require('../../engine/features/security/role-lookup.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.

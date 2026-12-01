@@ -533,7 +533,7 @@ function aiFeatures(spec) {
 /**
  * Render an App Spec as a readable Markdown design document.
  * @param {object} spec migrated App Spec
- * @param {object} [opts] { envUrl, appAccess } `appAccess` is the answer of lib/app-roles.js `appRolesOf` for the app when the environment was read, else absent
+ * @param {object} [opts] { envUrl, appAccess } `appAccess` is the answer of app-roles.js `appRolesOf` for the app when the environment was read, else absent
  * @returns {string} markdown
  */
 function renderAppSpecDoc(spec, opts = {}) {

@@ -7,7 +7,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createEngine } = require('../index.js');
-const { checkSchema, undeclared, R } = require('../contract/result-schema.js');
+const { checkSchema, undeclared, assemble, R, MAX_REQUESTED_DEPTH } = require('../contract/result-schema.js');
 const { OPERATIONS } = require('../operations/registry.js');
 const { fallbackEnvelope, MAX_FINDINGS } = require('../safe-envelope.js');
 const { SERVICES } = require('./helpers/node-url-facts.js');
@@ -98,4 +98,25 @@ test('a long diagnostic list is counted from its own length, and only the entrie
       assert.ok([...reads].every((k) => Number(k) < MAX_FINDINGS), `${profile}: an entry past the shown ones was read`);
     }
   }
+});
+
+test('a requested field is a new copy of plain JSON, bounded: deeper is a broken contract, anything not plain is refused', () => {
+  assert.throws(() => checkSchema({ type: 'string', text: 'requested' }), /a requested field is json/);
+  const copy = (value) => assemble(R.object({ data: R.requested }), { data: value }, { findings: () => null }).data;
+  const data = JSON.parse('{"value":[{"name":"A","n":1,"ok":true,"none":null}],"__proto__":{"own":"key"}}');
+  const copied = copy(data);
+  assert.deepEqual(copied, data);
+  assert.notEqual(copied, data);
+  assert.notEqual(copied.value, data.value);
+  assert.equal(Object.getPrototypeOf(copied), Object.prototype, 'an own __proto__ key stays a key');
+  assert.equal(copy(null), null);
+  let deep = 'leaf';
+  for (let i = 0; i <= MAX_REQUESTED_DEPTH; i += 1) deep = [deep];
+  assert.throws(() => copy(deep), (e) => e.code === 'RESULT_CONTRACT');
+  let read = false;
+  const accessor = Object.defineProperty({}, 'name', { enumerable: true, get() { read = true; return 'A'; } });
+  for (const value of [accessor, { n: Number.NaN }, new Map(), { when: new Date(0) }, () => 1]) {
+    assert.throws(() => copy(value), (e) => e.code === 'NOT_PLAIN_DATA');
+  }
+  assert.equal(read, false, 'no getter ran');
 });

@@ -21,7 +21,7 @@ const {
 // The spec flag is the engine contract's own constant, which lib/command-state-contract.js only re-exports.
 const { SPEC_FLAG } = require('../../engine/contract/command-state-contract.js');
 const { resolveCommandStateContext, readCommandStateRow, decodeCommandStateRow, errorCode, NOT_FOUND, readFailureText } = require('../../engine/features/commands/command-state-read.js');
-const { PHASES, STAGES } = require('./stages.js');
+const { PHASES, STAGES } = require('../../engine/support/stages.js');
 
 const CODES = Object.freeze({
   transport: 'command-state-transport-unavailable',

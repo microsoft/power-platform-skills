@@ -47,7 +47,7 @@ function specAppUnique(spec) {
 }
 
 /**
- * What the design document may say of the environment's answer (scripts/lib/app-roles.js appRolesOf) under safe diagnostics:
+ * What the design document may say of the environment's answer (engine/features/app/app-roles.js appRolesOf) under safe diagnostics:
  *   state      one of APP_ACCESS_STATES; anything else is not an answer (the document says the roles were not read)
  *   appUnique  the spec's own derivation, when the answer names that app; otherwise ''
  *   reason     a fixed sentence: the read's own reason is a reader's or a service's text

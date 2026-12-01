@@ -26,7 +26,7 @@ const { bpfDef, bpfFilter, runSdkBuild: runSdkBuildInPlace, planFor, PHASES } = 
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { verifySpec } = require('../lib/verify-spec.js');
 const { planTeardown, KIND_HANDLERS } = require('../lib/sdk-teardown.js');
-const { PHASES: STAGE_PHASES, STAGES } = require('../lib/stages.js');
+const { PHASES: STAGE_PHASES, STAGES } = require('../../engine/support/stages.js');
 
 const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
 const BUNDLE_TEXT = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.core.cjs');

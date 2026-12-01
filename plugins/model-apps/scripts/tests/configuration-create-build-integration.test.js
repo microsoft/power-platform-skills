@@ -15,7 +15,7 @@ const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
 const { configurationSendOnce, inConfigurationWrite } = require('../lib/configuration-transport.js');
 const { buildModelApp } = require('./helpers/build-host-for-test.js');
-const { STAGES } = require('../lib/stages.js');
+const { STAGES } = require('../../engine/support/stages.js');
 const { STATE_FILE } = require('../lib/configuration-create-state.js');
 const { CONFIGURATION_CREATE_KIND_TABLE } = require('../lib/configuration-create-plan.js');
 

@@ -307,6 +307,43 @@
           }
         }
       }
+    },
+    {
+      "id": "solution.addPage",
+      "summary": "Add an app, its generative pages and their connection references to an unmanaged solution.",
+      "mutates": true,
+      "publishes": false,
+      "capabilities": [
+        "environment"
+      ],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [
+          "solutionUniqueName",
+          "pageIds",
+          "connectionRefs"
+        ],
+        "properties": {
+          "solutionUniqueName": {
+            "type": "string",
+            "description": "the unmanaged solution to add to"
+          },
+          "appId": {
+            "type": "string",
+            "description": "the app module to add first (with its required components); none adds only the pages and references"
+          },
+          "pageIds": {
+            "type": "array",
+            "description": "the generative pages (uxagentproject ids) to add"
+          },
+          "connectionRefs": {
+            "type": "array",
+            "description": "the connection references (logical names) the pages are bound through"
+          }
+        }
+      }
     }
   ],
   "features": [
