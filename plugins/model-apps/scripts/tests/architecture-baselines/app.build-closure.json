@@ -60,7 +60,6 @@
     "scripts/lib/final-outcome-veto.js",
     "scripts/lib/form-page-embeds.js",
     "scripts/lib/genpage-sdk.js",
-    "scripts/lib/hash.js",
     "scripts/lib/language-code.js",
     "scripts/lib/managed-bindings.js",
     "scripts/lib/managed-feature-contract.js",

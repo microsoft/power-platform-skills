@@ -26,7 +26,6 @@
     "scripts/lib/contract-host.js",
     "scripts/lib/dataverse-auth.js",
     "scripts/lib/default-view-holds.js",
-    "scripts/lib/hash.js",
     "scripts/lib/managed-bindings.js",
     "scripts/lib/managed-standalone-fence.js",
     "scripts/lib/output-redaction.js",
