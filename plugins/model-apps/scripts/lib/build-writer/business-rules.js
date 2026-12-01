@@ -75,17 +75,10 @@ function isConfirmedBusinessRuleRefusal(err, parse) {
 // Whether a request URL is a call of the business-rule member: a path that ends with it. The create is a POST of
 //   <env>/api/data/v9.0/workflows(00000000-0000-0000-0000-000000000000)/Microsoft.Dynamics.CRM.CreateProcessWithWfomJson
 // and nothing else the build sends ends so; a query string that quotes the name (…/workflows?$filter=name eq 'Microsoft.Dynamics.CRM.CreateProcessWithWfomJson') is not it.
-// The path is the host's URL parser's answer (`parse`, the writer's `url` port: engine/ports/url.js — the facts of a WHATWG URL, or
-// null where parsing fails), asked with the placeholder base so a relative URL has a path too. Everything that can fail stays inside
-// the one failure handling the released `new URL(...)` had: a value whose text cannot be read, an unparsable URL, a host whose parse
-// throws or answers without a path is not the member — the 400 then halts as it did — and this never throws.
+// The path is the writer's url port's answer (engine/ports/url.js: a WHATWG URL's facts, or null), asked against the placeholder base so a
+// relative URL has one; any failure — unreadable text, an unparsable URL, a parse that throws or has no path — is not the member.
 function isBusinessRuleMemberUrl(url, parse) {
-  try {
-    const facts = parse(String(url), 'https://placeholder.invalid');
-    return facts !== null && typeof facts.pathname === 'string' && facts.pathname.endsWith(`/${BUSINESS_RULE_MEMBER}`);
-  } catch {
-    return false;
-  }
+  try { const { pathname } = parse(String(url), 'https://placeholder.invalid'); return typeof pathname === 'string' && pathname.endsWith(`/${BUSINESS_RULE_MEMBER}`); } catch { return false; }
 }
 
 // Map one App Spec business rule to the SDK's BusinessRuleArtifact shape.
@@ -178,8 +171,7 @@ function businessRuleDef(rule) {
 
 // The business-rules phase.
 async function businessRulesPhase(callInputs, attemptState) {
-  const { spec, opts, provision, bound } = callInputs;
-  const { url } = callInputs.ports;
+  const { spec, opts, provision, bound, ports: { url } } = callInputs;
   const { workflow, sol, createdTables, retryFreshRead, owed, runner, result, featureCtx, bindingGroups, ensureInSolution, declaredWorkflowStop, readFresh, holdRemovedWorkflowAttempts } = attemptState;
 
   // 6b. Commands (modern command-bar buttons). One command artifact per entity; a button with a

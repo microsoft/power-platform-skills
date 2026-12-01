@@ -474,7 +474,7 @@ const REACH = [
   // written for the rule, and a legacy (unreconciled) rule over that effect is skipped by the phase before any request.
   { id: 'build.attempt.transient-retry', producer: 'scripts/build-model-app.js:1002', code: /retrying \(attempt \$\{retriesUsed\}\/\$\{maxRetries\}\)/, scenario: 'build/whole-build-retry', witness: { printed: { words: ' — retrying (attempt ', text: /^\n⟳ transient error in views — retrying \(attempt 1\/3\) after \d+ms/, cause: VIEW_LOOKUP, causeOutcome: 503 } }, send: VIEW_LOOKUP, outcome: 200 },
   { id: 'workflow.undeclared.pending-stop', producer: 'scripts/lib/build-writer/run-artifacts.js:400', code: /is still waiting to be proved, and the spec no longer declares it/, scenario: 'build/workflow-rule-undeclared-pending', witness: { printed: { words: 'is still waiting to be proved, and the spec no longer declares it, so this run did not finish it', text: /declared business rule "contoso_project\/Hide notes when closed"/ } }, absent: [/^\w+ \/workflows/] },
-  { id: 'workflow.legacy.fenced-skip', producer: 'scripts/lib/build-writer/business-rules.js:416', code: /runner\.skip\('business-rules'/, scenario: 'build/workflow-rule-legacy-fenced', witness: { printed: { words: '(not read, created or changed: declared rule "', text: /business rule "Hide notes when closed" on contoso_project \(not read, created or changed: declared rule "contoso_project\/Hide notes when closed"/ } }, absent: [/^\w+ \/workflows/] },
+  { id: 'workflow.legacy.fenced-skip', producer: 'scripts/lib/build-writer/business-rules.js:408', code: /runner\.skip\('business-rules'/, scenario: 'build/workflow-rule-legacy-fenced', witness: { printed: { words: '(not read, created or changed: declared rule "', text: /business rule "Hide notes when closed" on contoso_project \(not read, created or changed: declared rule "contoso_project\/Hide notes when closed"/ } }, absent: [/^\w+ \/workflows/] },
 ];
 const PLUGIN = path.join(__dirname, '..', '..');
 const sourceOf = (file) => fs.readFileSync(path.join(PLUGIN, file), 'utf8');
@@ -543,7 +543,7 @@ test('a reach marker that names the wrong producer or witness fails', { skip }, 
   assert.throws(() => proveMarker({ ...retry, witness: { printed: { ...retry.witness.printed, cause: /^POST \/savedqueries/ } } }), /last answer before it is not of/);
   assert.throws(() => proveMarker({ ...retry, witness: { printed: { ...retry.witness.printed, causeOutcome: 500 } } }), /answered 503, not 500/);
   assert.throws(() => proveMarker({ ...retry, scenario: 'build/cold-representative' }), /0 stderr writes hold/);
-  assert.throws(() => proveMarker({ ...marker('workflow.undeclared.pending-stop'), producer: 'scripts/lib/build-writer/business-rules.js:416', code: /runner\.skip\('business-rules'/ }), /does not print/);
+  assert.throws(() => proveMarker({ ...marker('workflow.undeclared.pending-stop'), producer: 'scripts/lib/build-writer/business-rules.js:408', code: /runner\.skip\('business-rules'/ }), /does not print/);
   assert.throws(() => proveMarker({ ...marker('workflow.legacy.fenced-skip'), scenario: 'build/workflow-rule-undeclared-pending' }), /0 stderr writes hold/);
   assert.throws(() => proveMarker({ ...marker('workflow.legacy.fenced-skip'), producer: 'scripts/lib/build-writer/business-process-flows.js:257', code: /runner\.skip\('business-process-flows'/ }), /does not print/);
 });
