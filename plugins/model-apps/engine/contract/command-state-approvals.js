@@ -4,14 +4,14 @@
 // (./app-spec.js) requires that module to validate a spec, and these keys hash (declared-reconcile.js canonicalJson, support/sha256.js):
 // kept apart, a module that only validates a spec does not carry a hash implementation it never calls.
 // scripts/lib/command-state-contract.js binds both for the library, reading the environment's origin through a url port it hands in.
-const { requiredPort } = require('../support/required-port.js');
+const { requirePorts } = require('../support/required-ports.js');
 const { BAR_BY_LOCATION, guidOf, validateCommandStates, normalizeCommandStates } = require('./command-state-contract.js');
 
 // The environment's origin as an approval names it: https and the host in lower case, no path. Anything else is no origin.
 // `url` is the url port (engine/ports/url.js): parse(text) -> the URL Standard's facts, or null where parsing fails. A value that is
 // no text, or that the parser refuses (by null or by a throw), is no origin.
 function canonicalOrigin(value, url) {
-  requiredPort('canonicalOrigin', 'url', url && url.parse);
+  requirePorts('canonicalOrigin', { url }, { url: ['parse'] });
   let facts;
   try { facts = url.parse(String(value)); } catch { return null; }
   return facts && facts.protocol === 'https:' ? facts.origin.toLowerCase() : null;

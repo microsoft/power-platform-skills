@@ -15,7 +15,7 @@
 
 const { odataLit } = require('../../contract/odata.js');
 const { odataGuid } = require('../../contract/odata-guid.js');
-const { requiredPort } = require('../../support/required-port.js');
+const { requirePorts } = require('../../support/required-ports.js');
 // The pure half (the tables, the flag set a build writes and verify reconciles, the value codecs, the proof budget) is
 // engine/contract/ai-app-settings.js, re-exported below unchanged. What is added here reads the environment through an injected
 // reader, and proveAppOverride waits between its reads through an injected `wait`: the engine has no timer of its own.
@@ -61,7 +61,7 @@ async function resolveAppModuleId(read, appUniqueName) {
  * should have prevented. The Node binding (scripts/lib/ai-app-settings.js) always hands one.
  */
 async function proveAppOverride(read, appModuleId, setting, opts = {}, wait) {
-  requiredPort('proveAppOverride', 'wait', wait);
+  requirePorts('proveAppOverride', { wait }, { wait: null });
   let defId;
   try {
     const defs = await read.queryRecords('settingdefinition', { select: ['settingdefinitionid'], filter: `uniquename eq '${odataLit(setting)}'`, top: 1 });

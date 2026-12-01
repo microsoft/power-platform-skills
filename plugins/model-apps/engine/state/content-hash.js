@@ -30,7 +30,7 @@
 
 const { normalizePageSource } = require('../contract/app-spec.js');
 const { isAppSourcePath } = require('../contract/app-source-path.js');
-const { requiredPort } = require('../support/required-port.js');
+const { requirePorts } = require('../support/required-ports.js');
 
 /**
  * @param {{ sha256: (data: string|Uint8Array) => string, resolveAppSource: (appDir: string, rel: string, deps: object) => string }} ports
@@ -39,9 +39,8 @@ function createContentHash(ports) {
   // Both ports are checked here, before anything is read: a host without resolveAppSource would otherwise see every source check
   // answer "<path> could not be read" (a missing port read as a missing file), and one without sha256 would fail only after
   // readFile had already been called.
-  const { sha256: hashPort, resolveAppSource: resolvePort } = ports || {};
-  const sha256 = requiredPort('createContentHash', 'sha256', hashPort);
-  const resolveAppSource = requiredPort('createContentHash', 'resolveAppSource', resolvePort);
+  const { sha256, resolveAppSource } = ports || {};
+  requirePorts('createContentHash', { sha256, resolveAppSource }, { sha256: null, resolveAppSource: null });
 
   // Resolve the on-disk source path a page's content lives at, or null for an intent (design-only) page
   // that has nothing on disk to hash. Delegates to the canonical page-source normalizer so the legacy

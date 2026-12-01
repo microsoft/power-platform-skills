@@ -6,7 +6,7 @@
 // It is not part of ./app-spec.js: the library binding spreads that module's exports, and every key added there would be a new
 // export of the binding.
 const contract = require('./app-spec.js');
-const { requiredPort } = require('../support/required-port.js');
+const { requirePorts } = require('../support/required-ports.js');
 
 /**
  * @param {{ readPluginVersion: () => string|null, parseUrl: (text: string) => object }} ports
@@ -18,9 +18,8 @@ function hostAppSpec(ports) {
   // Both ports are checked when the host is made, before the manifest is read: without parseUrl the contract's URL rules would
   // answer every URL "unsafe" (isSafeHttpUrl false) — a missing port read as a refused URL — and without readPluginVersion a spec
   // with a minimum would fail only when first validated.
-  const { readPluginVersion: readPort, parseUrl: parsePort } = ports || {};
-  const readPluginVersion = requiredPort('hostAppSpec', 'readPluginVersion', readPort);
-  const parseUrl = requiredPort('hostAppSpec', 'parseUrl', parsePort);
+  const { readPluginVersion, parseUrl } = ports || {};
+  requirePorts('hostAppSpec', { readPluginVersion, parseUrl }, { readPluginVersion: null, parseUrl: null });
 
   // The plugin's own version, for the `minimumPluginVersion` capability gate.
   //
