@@ -163,6 +163,7 @@ function encodeRequest(request) {
  * @param {object} [options.legacy] the legacy implementations the requested operations delegate to
  * @param {object} [options.environment] methods of the environment port (readAppAccess, verifyDeployment)
  * @param {object} [options.files] methods of the files port (appSourceFileErrors), in place of this host's own
+ * @param {object} [options.journal] methods of the journal port (app.teardown's lease, fence and workspace evidence)
  * @param {object} [options.tokens] a token source for the engine (engine/tokens.js); with one, each run's own tokens are scrubbed from
  *   its envelope
  * @param {string} [options.profile] 'local', the default and the only one — this host is the command line
@@ -175,7 +176,7 @@ function encodeRequest(request) {
 function createNodeEngine(options, fill = null) {
   // `options` is read property by property, by name, in this order — never copied or spread — so an inherited profile or capability
   // list counts and an own property this function does not name is never evaluated (a getter included).
-  const { legacy = {}, environment = {}, files = {}, defaults = false, profile = 'local' } = options;
+  const { legacy = {}, environment = {}, files = {}, journal = {}, defaults = false, profile = 'local' } = options;
   // This host is the command line: its ports are this machine's files, `az` and browser, and its diagnostics are full. A service
   // builds its own host with its own ports under `hosting`; it never borrows this one. The name is checked before any default is
   // made, so a refused profile constructs nothing.
@@ -187,6 +188,7 @@ function createNodeEngine(options, fill = null) {
   for (const name of supplied) if (Object.prototype.hasOwnProperty.call(NODE_CAPABILITIES, name)) ports[name] = NODE_CAPABILITIES[name];
   if (ports.environment) ports.environment = { ...ports.environment, ...(filled ? filled.environment() : {}), ...environment };
   if (ports.files) ports.files = { ...ports.files, ...files };
+  if (ports.journal) ports.journal = { ...ports.journal, ...journal };
   // The capability names are read off the bindings just made, so the metadata and the ports cannot disagree (one source). The
   // engine still checks, once a request is admitted, that each capability it needs is bound.
   const capabilities = Object.keys(NODE_CAPABILITIES).filter((name) => Object.prototype.hasOwnProperty.call(ports, name));

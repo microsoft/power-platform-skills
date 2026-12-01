@@ -257,10 +257,10 @@ test('a callback that throws after the stop cannot drop the survivor: the run re
 
 const PLUGIN = path.join(__dirname, '..', '..');
 const source = (file) => fs.readFileSync(path.join(PLUGIN, file), 'utf8');
-const [BINDING, APPLY] = RUNNERS;
+const [BINDING, APPLY, RUN] = RUNNERS;
 
 test('every effectful call of the runner stands inside the run guard: the source scan finds none outside it', () => {
-  assert.deepStrictEqual(RUNNERS, ['scripts/lib/sdk-teardown.js', 'engine/teardown/apply.js']);
+  assert.deepStrictEqual(RUNNERS, ['scripts/lib/sdk-teardown.js', 'engine/teardown/apply.js', 'engine/teardown/run.js']);
   for (const file of RUNNERS) assert.deepStrictEqual(unguardedEffects(source(file), file), [], file);
 });
 
@@ -292,14 +292,20 @@ test('the scan sees a raw send, read or write planted outside the guard, and a h
   assert.deepStrictEqual(inFactory("function hide(sdk) { return sdk.deleteRecord('x', 'y'); }", "await guard.effect('delete', () => hide(sdk));"), []);
 });
 
-test('the scan sees an effect planted in the binding outside the guard', () => {
-  const src = source(BINDING);
+test('the scan sees an effect planted in the run or the binding outside the guard', () => {
+  const src = source(RUN);
   const at = 'async function runTeardown(spec, opts = {}, deps = {}) {';
   assert.ok(src.includes(at));
-  const plant = (code) => unguardedEffects(src.replace(at, `${at}\n  ${code}`), BINDING).map((f) => f.site);
-  assert.deepStrictEqual(plant('openStandaloneManagedFence({ environment: opts.env, spec });'), ['openStandaloneManagedFence']);
+  const plant = (code) => unguardedEffects(src.replace(at, `${at}\n  ${code}`), RUN).map((f) => f.site);
+  assert.deepStrictEqual(plant('fence.open({ environment: opts.env, spec });'), ['fence.open(…)']);
+  assert.deepStrictEqual(plant('views.stopHeld(null, {}, {});'), ['views.stopHeld(…)']);
   assert.deepStrictEqual(plant('await deps.sdk.deleteRecord(\'x\', \'y\'); const sdk = deps.sdk; await sdk.deleteRecord(\'x\', \'y\');'), ['sdk.deleteRecord(…)']);
   assert.deepStrictEqual(plant("await KIND_HANDLERS.view.del(deps.sdk, {});"), ['.del(…)']);
+  // The binding hands the fence over as a port, which the run calls inside the guard; a call of it in the binding itself is seen.
+  const binding = source(BINDING);
+  const handed = 'module.exports = {';
+  assert.ok(binding.includes(handed));
+  assert.deepStrictEqual(unguardedEffects(binding.replace(handed, `openStandaloneManagedFence({ spec: {} });\n${handed}`), BINDING).map((f) => f.site), ['openStandaloneManagedFence']);
   assert.throws(() => unguardedEffects(src, 'scripts/lib/other.js'), /needs the scanned file's path/);
 });
 

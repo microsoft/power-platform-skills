@@ -412,6 +412,7 @@ function loadTeardownCli({
     if (id === './lib/output-redaction.js') return require('../lib/output-redaction.js');
     if (id === './lib/app-spec.js') {
       return {
+        ...require('../lib/app-spec.js'),
         validateAppSpec: () => validation,
         migrateAppSpec: (spec) => {
           events.push({ type: 'migrateAppSpec', spec });
@@ -450,6 +451,8 @@ function loadTeardownCli({
     }
     if (id === './lib/configuration-artifacts.js') return require('../lib/configuration-artifacts.js');
     if (id === './host/teardown-apply-end.js') return require('../host/teardown-apply-end.js');
+    if (id === '../engine/teardown/lines.js') return require('../../engine/teardown/lines.js');
+    if (id === './host/teardown-app-run.js') return require('../host/teardown-app-run.js');
     if (id === './host/teardown-records.js') return require('../host/teardown-records.js');
     if (id === './lib/dashboard-create-journal.js') return require('../lib/dashboard-create-journal.js');
     if (id === './lib/ordinary-view-continuation.js') return require('../lib/ordinary-view-continuation.js');
@@ -521,7 +524,8 @@ function loadTeardownCli({
         validateFlags: validateFlagsFromParsed(() => parseResult.flags),
         readJsonArg: (arg) => {
           events.push({ type: 'readJsonArg', arg });
-          return { app: { name: 'Support Desk' }, solution: { publisherPrefix: 'new' } };
+          // Valid at the structural profile: the engine's app.teardown validates the spec itself (engine/contract/app-spec.js).
+          return { app: { name: 'Support Desk' }, solution: { uniqueName: 'SupportDesk', publisherPrefix: 'new' }, entities: [{ schemaName: 'new_Ticket', displayName: 'Ticket', pluralName: 'Tickets', primaryAttribute: { schemaName: 'new_Name', displayName: 'Name' } }] };
         },
         emitResult: (ok, payload) => {
           events.push({ type: 'emitResult', ok, payload });

@@ -1,8 +1,8 @@
 {
   "id": "app.teardown",
   "order": 90,
-  "module": null,
-  "policyOnly": true,
+  "module": "app-teardown.js",
+  "policyOnly": false,
   "variants": [],
   "local": {
     "app.teardown": "on"
@@ -11,11 +11,9 @@
     "app.teardown": "off"
   },
   "reasons": {
-    "local": {
-      "app.teardown": "policy only: the command line's teardown (scripts/teardown-model-app.js --apply) runs it, not an engine operation; a call to the engine is refused OPERATION_NOT_CALLABLE"
-    },
+    "local": {},
     "hosting": {
-      "app.teardown": "policy only, and off: a teardown deletes the app and what it owns; the apply has not been verified against a live environment through a hosted transport, and offering it is its own reviewed change"
+      "app.teardown": "a teardown deletes the app and what it owns, and runs under the workspace's build lease and changed-only fence; the apply has not been verified against a live environment through a hosted transport, and offering it is its own reviewed change"
     }
   }
 }

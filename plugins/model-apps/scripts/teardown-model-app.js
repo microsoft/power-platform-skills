@@ -18,9 +18,8 @@
 //   closing summary says so in one line.
 const fs = require('node:fs');
 const path = require('node:path');
-const { validateAppSpec, migrateAppSpec } = require('./lib/app-spec.js');
+const { validateAppSpec, migrateAppSpec, usablePluginVersion, comparablePluginVersion } = require('./lib/app-spec.js');
 const { runTeardown } = require('./lib/sdk-teardown.js');
-const { classifyOps } = require('./lib/op-diff.js');
 const { checkWorkspaceClearable } = require('./lib/workspace-paths.js');
 const { processSocket } = require('./host/node-transport.js');
 const { openStandaloneManagedFence, rereadManagedFence } = require('./lib/managed-standalone-fence.js');
@@ -30,56 +29,19 @@ const { checkPageOwnershipClearable } = require('./lib/page-ownership-records.js
 const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { withAppBuildLease } = require('./lib/app-operation-lease.js');
-const { appUniqueName } = require('../engine/contract/app-unique-name.js');
 const { assertTeardownClear } = require('./lib/configuration-create-guard.js');
-const { applyOnEngine, keptSnapshot } = require('./host/teardown-apply-end.js');
+const { applyOnEngine } = require('./host/teardown-apply-end.js');
 const { TEARDOWN_FLAGS, teardownArguments } = require('./lib/teardown-arguments.js');
+// The teardown itself is the engine's app.teardown (engine/operations/app-teardown.js), run over this machine's ports
+// (host/teardown-app-run.js) made of this entry's own modules; its printed lines are engine/teardown/lines.js, whose step printer this
+// entry still exports.
+const { cliEmit, configurationRefusal } = require('../engine/teardown/lines.js');
+const { teardownHostOver } = require('./host/teardown-app-run.js');
 
-// The highest folder on the way to `dir` that does not exist yet (`dir` itself when only it is missing), or null when `dir` exists: what
-// the build lease's mkdir is about to create, so a clean teardown can remove it again (apply-snapshot-store.js removeCreatedDir).
-function topmostMissingDir(dir) {
-  let missing = null;
-  for (let d = path.resolve(dir); !fs.existsSync(d); d = path.dirname(d)) {
-    missing = d;
-    if (path.dirname(d) === d) break;
-  }
-  return missing;
-}
-
-// #807: the refusal of a teardown whose workspace holds configuration create evidence (configuration-create-guard.js assertTeardownClear),
-// as the structured result the CLI emits: the stop code, `retry` (never), and the unit and next step when the halt names them. Null when
-// the workspace is clear. Any other error is not a verdict about the receipt and is thrown as it is.
-function configurationRefusal(workspaceDir, log) {
-  try {
-    assertTeardownClear(workspaceDir);
-    return null;
-  } catch (error) {
-    if (!error || typeof error.code !== 'string' || !error.code.startsWith('configuration-create-')) throw error;
-    log(`\n✗ ${error.message} Nothing was deleted.`);
-    return { ok: false, errors: [error.message], code: error.code, retry: error.retry, ...(error.unitId ? { unitId: error.unitId } : {}), ...(error.nextStep ? { nextStep: error.nextStep } : {}) };
-  }
-}
-
-// Turn engine progress events into a phase-grouped, status-marked teardown log — the same shape
-// build-model-app.js uses: ▶ <phase>, then per step [n/total] with ✓ (deleted) / ⊘ (not found, kept on
-// purpose, or not attempted — the label says which) / ✗ (failed). A dry-run lists the same plan with a ▢
-// marker. `opts.counts` accumulates totals, with skips also tallied by kind for the summary.
-function cliEmit(log, opts = {}) {
-  const counts = opts.counts;
-  let phase = null;
-  return (e) => {
-    if (e.phase !== phase) { phase = e.phase; log(`\n▶ ${phase}`); }
-    if (e.status === 'start') return;
-    if (!opts.apply) { log(`  [${e.n}/${e.total}] ▢ ${e.label}`); return; }
-    if (counts) {
-      counts[e.status] = (counts[e.status] || 0) + 1;
-      if (e.status === 'skip') counts[e.skip || 'not-found'] = (counts[e.skip || 'not-found'] || 0) + 1;
-    }
-    const glyph = e.status === 'ok' ? '✓' : e.status === 'skip' ? '⊘' : '✗';
-    const tail = (e.status === 'error' || e.status === 'skip') && e.detail ? ` — ${e.detail}` : ''; // a kept guarded step's detail says why
-    log(`  [${e.n}/${e.total}] ${glyph} ${e.label}${tail}`);
-  };
-}
+const TEARDOWN_HOST = teardownHostOver({
+  existsSync: (dir) => fs.existsSync(dir), snapStore, assertTeardownClear, withAppBuildLease, runTeardown,
+  openStandaloneManagedFence, rereadManagedFence, validateAppSpec, usablePluginVersion, comparablePluginVersion,
+});
 
 // `ending` is the engine route's end under the lease (engine/teardown/apply-end.js leaseSettlement), null for the exported
 // teardownModelApp (a caller handing its own SDK), so a caller's `deps` are read exactly as they always were.
@@ -87,152 +49,8 @@ function teardownModelApp(spec, opts, deps) {
   return runTeardownApp(spec, opts, deps, null);
 }
 
-async function runTeardownApp(spec, opts, deps, ending) {
-  const v = validateAppSpec(spec, { profile: 'structural' });
-  if (!v.ok) {
-    return { ok: false, errors: v.errors };
-  }
-  const log = deps.log || (() => undefined);
-  const warn = deps.warn || ((message) => log(`⚠ teardown warning: ${message}`));
-  const counts = { ok: 0, skip: 0, error: 0 };
-  const emit = deps.emit || cliEmit(log, { apply: opts.apply, counts });
-  // Fail-closed: a teardown --apply DELETES real artifacts (app, tables, solution), so it now requires
-  // explicit --allow-destructive — the same authorization the builder's destructive gate uses (design
-  // §11). Dry-run is unaffected (it only prints the plan). The op set is the pure planTeardown, reused
-  // via op-diff so the gate and the engine can never disagree about what will be deleted.
-  if (opts.apply && opts.allowDestructive !== true) {
-    const diff = classifyOps(spec, {}, { teardown: true });
-    if (diff.hasDestructive) {
-      const preview = diff.destructive.slice(0, 8).map((o) => `  • ${o.label}`);
-      const more = diff.destructive.length > preview.length ? `\n  … and ${diff.destructive.length - preview.length} more` : '';
-      log(`\n✗ refusing to delete ${diff.destructive.length} artifact(s) without --allow-destructive:\n${preview.join('\n')}${more}\nRe-run with --allow-destructive to authorize teardown.`);
-      return { ok: false, errors: [`teardown of ${diff.destructive.length} artifact(s) requires --allow-destructive`, ...diff.destructive.slice(0, 8).map((o) => o.label)] };
-    }
-  }
-  // TOMBSTONE the changed-only snapshot BEFORE any delete (design core invariant): eligible:false +
-  // teardown-in-progress debt + a rotated generation, so a partial/crashed teardown leaves the tombstone,
-  // a surviving artifact can never be rebaselined as an eligible fast-path source, and a changed-only run
-  // already in flight is fenced off (#587 item 1).
-  //
-  // The tombstone IS the fence, so failing to write it stops the teardown before it mutates (#587 item 2).
-  // It used to warn and proceed — and if the app delete then failed after lower-level artifacts were
-  // gone, the old ELIGIBLE snapshot survived describing a state that no longer existed. The usual cause
-  // is a build holding the workspace lease right now; a stale lease is reclaimed automatically, so a
-  // persistent failure means real contention or an unwritable workspace, and waiting is the fix.
-  //
-  // A workspace with NO snapshot gets a fresh tombstone too (a first changed-only build has none until it
-  // finishes — see tombstoneSnapshot), creating the folder if it has to; `createdDir` is what to remove
-  // again once the teardown is clean, so a folder that never had a workspace is left without one.
-  // The configuration kinds are never deleted by a teardown: nothing proves this app owns an environment variable, a connection reference,
-  // a Custom API or a duplicate rule (configurationTeardownNotes). Each declared item is named as kept — names only, never a value — and a
-  // Custom API bound to a table the spec makes is called out, because Dataverse refuses that table's delete while the API exists. Named
-  // before the fence below is taken, so nothing here can leave the fence or its heartbeat behind.
-  for (const note of require('./lib/configuration-artifacts.js').configurationTeardownNotes(spec)) warn(note);
-  // Nor is a field security profile deleted: users and teams can hold one beyond this app (fieldSecurityTeardownNotes). Each declared
-  // profile is named as kept the same way, by name only.
-  for (const note of require('../engine/features/tables/field-security.js').fieldSecurityTeardownNotes(spec)) warn(note);
-  let createdWorkspaceDir = null;
-  let teardownId = null;
-  let heartbeat = null;
-  let removeWorkspaceAfter = false;
-  // The fenced part of an apply: the tombstone, the deletes and the release. Run under the app's build lease when there is a workspace (below).
-  const fencedTeardown = async () => {
-    if (opts.apply && opts.workspaceDir) {
-      const tomb = snapStore.tombstoneSnapshot(opts.workspaceDir);
-      if (!tomb.ok) {
-        const msg = `could not fence the changed-only snapshot before teardown (${tomb.reason}) — nothing was deleted. Let any running build of this app finish, then re-run the teardown.`;
-        log(`\n✗ ${msg}`);
-        return { ok: false, errors: [msg] };
-      }
-      createdWorkspaceDir = tomb.createdDir || createdWorkspaceDir;
-      teardownId = tomb.teardownId || null;
-      // While it runs, the teardown keeps its entry fresh (apply-snapshot-store.js liveTeardowns): an entry
-      // counts as running only while it keeps being seen, so one a killed teardown left behind stops counting
-      // within minutes. unref'd, so it never keeps the process alive; cleared the moment the teardown ends.
-      if (teardownId) {
-        heartbeat = setInterval(() => snapStore.beatTeardown(opts.workspaceDir, teardownId), snapStore.TEARDOWN_BEAT_MS);
-        if (typeof heartbeat.unref === 'function') heartbeat.unref();
-      }
-    }
-    let r;
-    try {
-      const ran = runTeardown(spec, { apply: opts.apply, workspaceDir: opts.workspaceDir, env: opts.env, ...(opts.publicationBarrier ? { publicationBarrier: opts.publicationBarrier } : {}), ...(opts.managedFenceError ? { managedFenceError: opts.managedFenceError } : {}), ...(ending !== null ? { pageReaders: opts.pageReaders } : {}) }, { sdk: deps.sdk, emit, warn });
-      // The engine route's end (`ending`) is awaited HERE, before the release below reads whether the run was clean: a request still
-      // in flight, or a send the end could not account for, keeps the tombstone and the workspace. A handed SDK awaits `ran`.
-      r = await (ending === null ? ran : ending.fenced(ran, teardownId !== null));
-    } finally {
-      if (heartbeat) clearInterval(heartbeat);
-      // Every teardown that FINISHES drops its entry from the tombstone's list of teardowns in flight — a
-      // clean one, one that finished with errors, and one that threw. An entry left behind read as a
-      // teardown still running whenever its pid was alive (reused, slow to exit, or this very process), and
-      // a later clean teardown then kept the fence for up to a day.
-      //
-      // Only a CLEAN teardown may also delete the snapshot — the app is gone, so a fresh rebuild must start a
-      // new baseline — and then only as the last one to finish: an overlapping teardown still deleting keeps
-      // its fence (releaseTombstone). One that failed or threw keeps the tombstone (`keep`: a surviving
-      // artifact must not be rebaselined), in a folder it created too, since that tombstone is what keeps it.
-      if (teardownId) {
-        const clean = !!(r && r.ok && !r.dryRun && !r.survivors);
-        const rel = snapStore.releaseTombstone(opts.workspaceDir, teardownId, clean ? {} : { keep: true });
-        if (clean && rel.ok && !rel.left) {
-          // The folders this teardown made are removed once the build lease is let go too: its lock lives in them.
-          if (createdWorkspaceDir) removeWorkspaceAfter = true;
-        } else if (clean) {
-          // On the result, so main() leaves the workspace alone: --clear-workspace would delete the fence.
-          log(`\n▸ ${keptSnapshot(r, rel, ending !== null)}`);
-        } else if (!rel.ok) {
-          log(`\n▸ could not drop this teardown from the changed-only fence (${rel.reason}); the snapshot stays tombstoned, and a later teardown may keep it until this process has exited.`);
-        }
-      }
-    }
-    return r;
-  };
-  let r;
-  if (opts.apply && opts.workspaceDir) {
-    // #807: an apply runs under the app's build lease (lib/app-operation-lease.js), the one a build of the app holds, so a teardown and a
-    // build of the same app in this workspace never run at once, and the configuration create receipt it checks cannot change under it.
-    // A held lease is refused (`build-locked`) before anything is fenced or deleted. The lease makes the workspace folder when it is
-    // missing, so the folders above it that did not exist are noted first, to be removed again after a clean teardown as before.
-    createdWorkspaceDir = topmostMissingDir(opts.workspaceDir);
-    const leased = async () => {
-      // A workspace holding configuration create evidence — an open or deferred unit, an unreadable or unknown receipt file, a
-      // quarantine marker or archive — is refused before the fence and before any delete: the receipt says the environment may hold
-      // configuration rows nobody has accounted for, and only configuration-recovery.js may settle that. A build's quarantine
-      // acknowledgment is never permission here; teardown accepts none.
-      const refused = configurationRefusal(opts.workspaceDir, log);
-      if (refused) return refused;
-      opts = rereadManagedFence(opts, spec, openStandaloneManagedFence);
-      const result = await fencedTeardown();
-      // The caller's work that must still exclude a build of this app runs here, before the lease is let go: main()'s --clear-workspace.
-      // Run after the lease, a build could take the lock between the deletes and the clear, and the clear then moved and deleted the
-      // workspace that build had just started in, its lock with it (so a second build could start too). `workspaceCreated` says this
-      // teardown made the workspace folder itself: that folder is removed below, once the lock in it is let go, not cleared.
-      if (typeof deps.underLease === 'function') await deps.underLease(result, { workspaceCreated: removeWorkspaceAfter });
-      return result;
-    };
-    // On the engine route every exit of the leased work, its take-over warning included, ends the run inside the lease (leaseSettlement).
-    r = await withAppBuildLease({ workspaceDir: opts.workspaceDir, appUniqueName: appUniqueName(spec), warn: ending === null ? warn : ending.warned(warn) }, ending === null ? leased : ending.leased(leased)).finally(() => {
-      if (removeWorkspaceAfter) snapStore.removeCreatedDir(opts.workspaceDir, createdWorkspaceDir);
-    });
-  } else {
-    r = await fencedTeardown();
-  }
-  if (opts.apply && r && !r.dryRun) {
-    // A skip is one of three different facts, and the summary used to call all of them "not found" —
-    // after an app-delete abort that read "0 deleted, 8 not found, 1 failed" for eight steps nobody
-    // queried. `kept` (left in place on purpose: existing:true, system tables, …), `not attempted`, and the rows a conditional delete kept
-    // (`protected`, `unresolved`) are shown only when non-zero, so an ordinary run reads exactly as it always did.
-    const notFound = counts['not-found'] || 0;
-    const extra = [['kept', 'kept'], ['not-attempted', 'not attempted'], ['protected', 'protected'], ['unresolved', 'unresolved']].filter(([k]) => counts[k]).map(([k, word]) => `, ${counts[k]} ${word}`).join('');
-    log(`\n${r.ok ? '✓' : '✗'} teardown ${r.ok ? 'complete' : 'finished with errors'} — ${counts.ok} deleted, ${notFound} not found, ${counts.error} failed${extra} (${counts.ok + counts.skip + counts.error} steps)`);
-    // A publisher is never deleted, and no step plans one: the build reuses any publisher with the spec's prefix
-    // (lib/entity-provision.js provisionSolution), and other solutions may share the one it made, so nothing here can
-    // tell that this app alone uses it. Said once, after the count, so the row a maker finds left behind is expected.
-    // The structural profile requires solution.publisherPrefix; the guard only keeps a log line from ever throwing.
-    const publisherPrefix = spec.solution && spec.solution.publisherPrefix;
-    if (publisherPrefix) log(`▸ the publisher with prefix '${publisherPrefix}' is kept: teardown never deletes a publisher, which other solutions may share — delete it in Power Apps (Solutions → Publishers) once nothing uses it`);
-  }
-  return r;
+function runTeardownApp(spec, opts, deps, ending) {
+  return TEARDOWN_HOST.runTeardownOnEngine(spec, opts, deps, ending);
 }
 
 // The engine route's entry over a socket a test injects (tests/helpers/teardown-socket-child.js): no command
@@ -281,7 +99,7 @@ async function runEntry(host) {
   }
   // #807: a workspace holding configuration create evidence is refused before the destructive client exists. teardownModelApp checks it
   // again under the app's build lease, which is the check that counts; this one only spares the client and its throwaway workspace.
-  const refused = configurationRefusal(workspaceDir, (m) => process.stderr.write(m + '\n'));
+  const refused = configurationRefusal(() => assertTeardownClear(workspaceDir), (m) => process.stderr.write(m + '\n'));
   if (refused) {
     makeWritesBlocking(process.stdout, process.stderr);
     emitResult(false, refused);

@@ -1,12 +1,15 @@
 'use strict';
 // The effectful calls of the teardown runner that the run guard does not mediate, derived from the source rather than listed from
 // memory (the technique of engine/tests/helpers/hand-off-points.js). scripts/tests/teardown-run-guard.test.js requires this to find
-// none, so an edit that adds a raw send, read, publish or workspace write outside `guard.effect(…)` fails it. The runner is two files
-// (RUNNERS): its pure half (engine/teardown/apply.js), which takes its I/O as ports and makes its handlers and step loop in a factory
-// (FACTORY), and the Node binding (lib/sdk-teardown.js), which hands it the Node ports and keeps runTeardown. Each is scanned on its own.
+// none, so an edit that adds a raw send, read, publish or workspace write outside `guard.effect(…)` fails it. The runner is three files
+// (RUNNERS): the Node binding (lib/sdk-teardown.js), which hands the pure halves their Node ports; the steps (engine/teardown/apply.js),
+// which make their handlers and step loop in a factory; and the run around them (engine/teardown/run.js, runTeardown), made in a factory
+// over the steps, the managed fence and the held default views as ports (FACTORY names both factories). Each is scanned on its own.
 //
 // Guarded regions — where an effectful call may stand:
 //   - the argument list of `guard.effect(…)`;
+//   - the argument list of a FACTORY call (`createTeardownRun({ fence: { open: … } })`): a port handed over is called where the factory
+//     calls it, and that file is scanned for it (a PORT_SITES call below);
 //   - the `KIND_HANDLERS = { … }` table and the `GUARDED_HANDLERS = { … }` table (the handlers a guarded SDK's run uses in their place,
 //     made by engine/teardown/guarded.js, through `teardownHandlers` into the run guard): their resolvers and deleters are called only as `handler.resolve(…)`, `handler.del(…)` and
 //     `handler.confirmAbsent(…)`, and each such call is itself a site below, so it must stand inside `guard.effect(…)`;
@@ -16,6 +19,7 @@
 // Effectful sites — each must stand in a guarded region:
 //   - a member call on the SDK: `sdk.x(…)`, `sdk.dataverse.x(…)`;
 //   - a handler's own call: `.resolve(…)`, `.del(…)`, `.confirmAbsent(…)` (not `Promise.resolve`);
+//   - a call of an effectful port the run's factory takes (PORT_SITES): `fence.open(…)`, `views.stopHeld(…)`;
 //   - any mention — a call, or the function passed on as a value — of a name imported from an EFFECT module (one that reads or
 //     writes the environment or the workspace), or destructured from what a function imported from one returns
 //     (`const { a } = createX(ports)`), unless it is on the reasoned PURE allow-list;
@@ -36,10 +40,16 @@ const EFFECT_MODULES = [
   'engine/teardown/guarded.js', 'engine/teardown/stock-main-form.js',
 ];
 
-// The files of the runner, by their path in the plugin: the binding first, then the pure half it binds.
-const RUNNERS = ['scripts/lib/sdk-teardown.js', 'engine/teardown/apply.js'];
-// The pure half's factory: the functions declared directly in its body are the module's own, and what it returns is its surface.
-const FACTORY = 'createTeardownApply';
+// The files of the runner, by their path in the plugin: the binding first, then the pure halves it binds.
+const RUNNERS = ['scripts/lib/sdk-teardown.js', 'engine/teardown/apply.js', 'engine/teardown/run.js'];
+// The pure halves' factories: the functions declared directly in a factory's body are the module's own, and what it returns is its surface.
+const FACTORY = Object.freeze(['createTeardownApply', 'createTeardownRun']);
+// The run's ports that read the workspace (engine/teardown/run.js): each call is an effect. Its `apply` port is the steps, whose own
+// effects are scanned in engine/teardown/apply.js.
+const PORT_SITES = new Map([
+  ['fence', 'reads the managed debt of the app\'s workspace'],
+  ['views', 'reads the default views a build holds, and may stop the run'],
+]);
 
 // An import is matched by the file its require specifier names, resolved from the scanned file, so a module moved to another folder
 // is still seen from either runner file. Every entry must name a file that exists, or loading this helper throws: an entry left at a
@@ -115,7 +125,7 @@ function importsOf(tokens) {
 // The body of the top-level `function <FACTORY>(…) { … }`: [first, last] token indices, or null when the file has none.
 function factoryBody(tokens) {
   for (let k = 0; k < tokens.length; k++) {
-    if (tokens[k].depth !== 0 || !name(tokens[k], 'function') || !name(tokens[k + 1], FACTORY) || !punct(tokens[k + 2], '(')) continue;
+    if (tokens[k].depth !== 0 || !name(tokens[k], 'function') || !name(tokens[k + 1]) || !FACTORY.includes(tokens[k + 1].value) || !punct(tokens[k + 2], '(')) continue;
     const open = closer(tokens, k + 2) + 1;
     return [open, closer(tokens, open)];
   }
@@ -172,10 +182,11 @@ function unguardedEffects(src, file) {
     if (name(tokens[k], 'guard') && punct(tokens[k + 1], '.') && name(tokens[k + 2], 'effect') && punct(tokens[k + 3], '(')) spans.push([k + 3, closer(tokens, k + 3)]);
     if (name(tokens[k], 'KIND_HANDLERS') && punct(tokens[k + 1], '=') && punct(tokens[k + 2], '{')) spans.push([k + 2, closer(tokens, k + 2)]);
     if (name(tokens[k], 'GUARDED_HANDLERS') && punct(tokens[k + 1], '=') && punct(tokens[k + 2], '{')) spans.push([k + 2, closer(tokens, k + 2)]);
+    if (name(tokens[k]) && FACTORY.includes(tokens[k].value) && !name(tokens[k - 1], 'function') && punct(tokens[k + 1], '(')) spans.push([k + 1, closer(tokens, k + 1)]);
   }
   const inSpans = (k, list) => list.some(([a, b]) => k >= a && k <= b);
   // A greatest fixpoint: start from every unexported function but the factory, drop one named anywhere outside the guarded regions, repeat.
-  let contained = new Set(fns.filter((f) => !exported.has(f.name) && f.name !== FACTORY).map((f) => f.name));
+  let contained = new Set(fns.filter((f) => !exported.has(f.name) && !FACTORY.includes(f.name)).map((f) => f.name));
   for (let changed = true; changed;) {
     changed = false;
     const regions = [...spans, ...fns.filter((f) => contained.has(f.name)).map((f) => [f.head, f.end])];
@@ -196,6 +207,7 @@ function unguardedEffects(src, file) {
     const t = tokens[k];
     if (t.type !== 'name') continue;
     const member = punct(tokens[k - 1], '.') || punct(tokens[k - 1], '?.');
+    if (PORT_SITES.has(t.value) && !member && punct(tokens[k + 1], '.') && name(tokens[k + 2]) && punct(tokens[k + 3], '(')) { report(k, `${t.value}.${tokens[k + 2].value}(…)`); continue; }
     if (t.value === 'sdk' && !member && punct(tokens[k + 1], '.')) {
       let j = k + 1;
       while (punct(tokens[j], '.') && name(tokens[j + 1])) j += 2;
@@ -214,4 +226,4 @@ function unguardedEffects(src, file) {
   return found;
 }
 
-module.exports = { unguardedEffects, missingEffectModules, EFFECT_MODULES, PURE, RUNNERS, FACTORY };
+module.exports = { unguardedEffects, missingEffectModules, EFFECT_MODULES, PURE, RUNNERS, FACTORY, PORT_SITES };

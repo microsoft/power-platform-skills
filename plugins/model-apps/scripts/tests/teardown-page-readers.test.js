@@ -552,8 +552,9 @@ test('the checked port takes a complete listing up to the bound, and refuses one
   }
 });
 
-// Only the engine's apply hands the runner the readers: outside its tests, the runner names the option, and the entry names it twice —
-// in the options of its engine route (applyOnEngine) and where it hands them on only when that route's end is there (`ending`).
+// Only the engine's apply hands the runner the readers: outside its tests, the runner names the option, the entry names it once — in
+// the options of its engine route (applyOnEngine) —, and the teardown's Node host (host/teardown-app-run.js) hands them on only when
+// that route's end is there (`ending`).
 // teardownPageReaders is made nowhere else. A comment naming either is no caller; inside the runner, every line naming them is pinned.
 test('only the engine apply passes pageReaders', () => {
   const root = path.resolve(__dirname, '..', '..');
@@ -569,15 +570,16 @@ test('only the engine apply passes pageReaders', () => {
     }
   };
   for (const top of ['scripts', 'engine', 'hooks', 'skills']) if (fs.existsSync(path.join(root, top))) walk(path.join(root, top));
-  assert.deepEqual([...found.keys()].sort(), ['engine/teardown/apply.js', 'scripts/host/teardown-records.js', 'scripts/teardown-model-app.js']);
+  assert.deepEqual([...found.keys()].sort(), ['engine/teardown/apply.js', 'scripts/host/teardown-app-run.js', 'scripts/host/teardown-records.js', 'scripts/teardown-model-app.js']);
   const entry = found.get('scripts/teardown-model-app.js');
-  assert.equal(entry.length, 2, entry.join('\n'));
-  assert.match(entry[0], /\.\.\.\(ending !== null \? \{ pageReaders: opts\.pageReaders \} : \{\}\) \}, \{ sdk: deps\.sdk, emit, warn \}\);$/);
-  assert.match(entry[1], /^return applyOnEngine\(\{ env, spec, opts: \{ [^}]*pageReaders: require\('\.\/host\/teardown-records\.js'\)\.teardownPageReaders\(\{ env, spec, workspaceDir \}\) \}/);
+  assert.equal(entry.length, 1, entry.join('\n'));
+  assert.deepEqual(found.get('scripts/host/teardown-app-run.js'), ['...(ending !== null ? { pageReaders: held.pageReaders } : {}),']);
+  assert.match(entry[0], /^return applyOnEngine\(\{ env, spec, opts: \{ [^}]*pageReaders: require\('\.\/host\/teardown-records\.js'\)\.teardownPageReaders\(\{ env, spec, workspaceDir \}\) \}/);
   assert.deepEqual(found.get('scripts/host/teardown-records.js').filter((line) => !/^function teardownPageReaders\(|^module\.exports = /.test(line)), []);
   // Inside the runner, each use is pinned: the one read of the caller's option, handed to the resolution and the three completion
   // scans — a second caller in the runner (a wrapper handing runTeardown readers of its own) adds a line here, or a call below.
-  // The runner's page step is its pure half (engine/teardown/apply.js); its Node binding (lib/sdk-teardown.js) names neither.
+  // The runner's page step is its pure half (engine/teardown/apply.js); the run around it (engine/teardown/run.js) and its Node binding
+  // (lib/sdk-teardown.js) name neither.
   assert.deepEqual(found.get('engine/teardown/apply.js'), [
     'resolve(sdk, target, pageReaders) {',
     'return resolvePageCandidates(sdk, target, pageReaders || {',
@@ -589,10 +591,12 @@ test('only the engine apply passes pageReaders', () => {
     'pageResolutions.set(step, { error: pageReaders ? presentFailure(error) : error });',
     ...Array(3).fill('let pending = pageTeardownRecords(guard, pageReaders, opts, step);'),
   ]);
-  const runner = ['scripts/lib/sdk-teardown.js', 'engine/teardown/apply.js'].map((file) => fs.readFileSync(path.join(root, file), 'utf8')).join('\n').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
+  const runner = ['scripts/lib/sdk-teardown.js', 'engine/teardown/run.js', 'engine/teardown/apply.js'].map((file) => fs.readFileSync(path.join(root, file), 'utf8')).join('\n').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
   assert.deepEqual(runner.split(/\r?\n/).filter((line) => /\brunTeardown\b/.test(line)).map((line) => line.trim()), [
-    'async function runTeardown(spec, opts = {}, deps = {}) {',
+    'const { runTeardown, teardownHandlers } = createTeardownRun({',
     'module.exports = { planTeardown, runTeardown, deleteStep, odataStr, KIND_HANDLERS, teardownHandlers };',
+    'async function runTeardown(spec, opts = {}, deps = {}) {',
+    'return Object.freeze({ runTeardown, teardownHandlers });',
     "throw new Error('runTeardown requires deps.sdk when apply is true');",
   ], 'the runner never calls itself');
 });
