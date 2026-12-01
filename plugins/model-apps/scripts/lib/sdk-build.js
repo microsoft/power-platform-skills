@@ -51,5 +51,51 @@ const { dashboardComponent, dashboardTileOpts } = require('./build-writer/dashbo
 const { BUILD_STEPS, driveBuildSteps } = require('./build-writer/steps.js');
 const { createCallInputs } = require('./build-writer/call-inputs.js');
 const { runSdkBuild } = require('./build-writer/entry.js');
+const { nodePorts } = require('../host/node/ports.js');
+const { reportToStderr } = require('../host/keep-primary.js');
+const appOperationLease = require('./app-operation-lease.js');
 
-module.exports = { ...require('./sdk-build-entry.js').entriesOver(runSdkBuild), BUILD_STEPS, driveBuildSteps, createCallInputs, createAttemptState, openBuildBindingGroups, protectedConfigurationInPlay, publishTargets, createTablePublication, partialEnrichment, settleOwedPublishes, collectOwedPublishes, settleOwedLengths, normalizeFormId, planFor, annotateLivePlan, previewTargetOf, previewItemsForPlan, resolvePhases, PHASES, BuildHalt, SDK_COLUMN_TYPE, viewDef, defaultViewColumns, subgridLabel, enrichesDefaultViews, dashboardsInSolution, findDashboardsByName, findPinnedDashboard, artifactIdentityQuery, resolveExistingFormId, FORM_TYPE_CODE, chartDef, dashboardTileOpts, dashboardComponent, compileFormIntent, formFieldLogicals, appDef, appUniqueName, applyAppAiDescription, haltOnUnpublishedAppHeader, pushAppHeader, commandsByEntity, commandDef, businessRuleDef, businessRuleFilter, bpfDef, bpfFilter, webResourceOpts, webResourceContentState, WEB_RESOURCE_KINDS, FORM_EVENTS, acquireAppPagesLease, personaRoleSpecFor, resolveRoleBusinessUnit, roleBuClause, roleGrantLabel, resolveRoleGrantTarget, existingAppSitemapIsWritten, pagesFirstRule, applyAppHeader, applyAppHeaderText, warnAppIconNotApplied, inspectBpfStages, applyBpfStages, refuseUnpushedAppCopy, assertAuthorizedSitemapRewrite, reconciledPublishHalt, COMMAND_DEFAULT_PARAMETERS };
+// The writer's ports on the local route (engine/ports/writer.js says what each is): the ONE place they are composed for Node. Called once
+// for each engine entry pair and once for each ambient call (sdk-build-entry.js entriesOver).
+//
+// `leases` and `stores` are the library bindings' own functions and exported objects, never copies: a build lease is recognised by
+// identity in lib/app-operation-lease.js's private capability map, and each store binding is made once per process over the Node ports,
+// so a second instance would not see the first one's lease (a build that holds its lease would read as one that does not). The clock,
+// entropy, url, hash and files ports are the shared Node ports (host/node/ports.js), each of which reads Date.now, crypto, fs and path
+// when it is called, so a test that stubs one of those still reaches the writer. The diagnostics line is keep-primary's stderr report,
+// which reads process.stderr when it writes.
+//
+// The default-view holds are loaded only when one is asked for, as the writer always loaded them: only a typed SDK's push reads them,
+// and the default build must not load that module (creates-port.test.js). Its store is a frozen forwarder to the library binding's
+// functions, looked up at each call, rather than the binding's exports object itself, so naming it does not load it.
+function nodeWriterPorts() {
+  const node = nodePorts();
+  const files = node.files;
+  const viewHolds = () => require('./default-view-holds.js');
+  return Object.freeze({
+    clock: node.clock,
+    entropy: node.entropy,
+    url: node.url,
+    hash: node.hash,
+    files: Object.freeze({ join: files.join, resolve: files.resolve, readBytes: files.readBytes, appSource: files.appSource }),
+    diagnostics: Object.freeze({ line: reportToStderr }),
+    leases: Object.freeze({
+      workspaceOf: appOperationLease.applyWorkspaceOf,
+      withBuild: appOperationLease.withAppBuildLease,
+      acquirePages: appOperationLease.acquireAppPagesLease,
+      isBuildActive: appOperationLease.isBuildLeaseActive,
+    }),
+    stores: Object.freeze({
+      pageOwnership: require('./page-ownership-records.js'),
+      pagePublish: require('./page-publish-records.js'),
+      webResources: require('./web-resource-records.js'),
+      dashboardCreations: require('./dashboard-creation-records.js'),
+      defaultViewHolds: Object.freeze({
+        defaultViewHolds: (...args) => viewHolds().defaultViewHolds(...args),
+        holdPersistedDefaultViews: (...args) => viewHolds().holdPersistedDefaultViews(...args),
+      }),
+    }),
+  });
+}
+
+module.exports = { ...require('./sdk-build-entry.js').entriesOver(runSdkBuild, { portsOf: nodeWriterPorts }), nodeWriterPorts, BUILD_STEPS, driveBuildSteps, createCallInputs, createAttemptState, openBuildBindingGroups, protectedConfigurationInPlay, publishTargets, createTablePublication, partialEnrichment, settleOwedPublishes, collectOwedPublishes, settleOwedLengths, normalizeFormId, planFor, annotateLivePlan, previewTargetOf, previewItemsForPlan, resolvePhases, PHASES, BuildHalt, SDK_COLUMN_TYPE, viewDef, defaultViewColumns, subgridLabel, enrichesDefaultViews, dashboardsInSolution, findDashboardsByName, findPinnedDashboard, artifactIdentityQuery, resolveExistingFormId, FORM_TYPE_CODE, chartDef, dashboardTileOpts, dashboardComponent, compileFormIntent, formFieldLogicals, appDef, appUniqueName, applyAppAiDescription, haltOnUnpublishedAppHeader, pushAppHeader, commandsByEntity, commandDef, businessRuleDef, businessRuleFilter, bpfDef, bpfFilter, webResourceOpts, webResourceContentState, WEB_RESOURCE_KINDS, FORM_EVENTS, acquireAppPagesLease, personaRoleSpecFor, resolveRoleBusinessUnit, roleBuClause, roleGrantLabel, resolveRoleGrantTarget, existingAppSitemapIsWritten, pagesFirstRule, applyAppHeader, applyAppHeaderText, warnAppIconNotApplied, inspectBpfStages, applyBpfStages, refuseUnpushedAppCopy, assertAuthorizedSitemapRewrite, reconciledPublishHalt, COMMAND_DEFAULT_PARAMETERS };

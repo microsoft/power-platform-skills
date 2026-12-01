@@ -1,0 +1,105 @@
+'use strict'; // @test area=build layer=unit kind=behaviour
+// The writer's ports and its invocation's latches (engine/ports/writer.js): the entry makes them, never the body. One invocation's
+// attempts share its latches — a configuration quarantine acknowledgment is spent once, whatever entry the attempts came in by — and
+// another invocation has its own. A host that composes the writer without a port is refused by name before anything is read.
+
+require('./helpers/own-temp-folder.js');
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { PHASES } = require('../../engine/support/stages.js');
+const P = require('../lib/configuration-create-plan.js');
+const S = require('../lib/configuration-create-state.js');
+const { acknowledgeQuarantines } = require('../lib/configuration-create-guard.js');
+const sdkBuild = require('../lib/sdk-build.js');
+const { entriesOver } = require('../lib/sdk-build-entry.js');
+const { runSdkBuild: body } = require('../lib/build-writer/entry.js');
+const { settleHaltDebts } = require('../lib/build-writer/halt-debts.js');
+const { WRITER_PORTS } = require('../../engine/ports/writer.js');
+
+const spec = Object.freeze({
+  schemaVersion: 2,
+  minimumPluginVersion: '2.21.0',
+  solution: { uniqueName: 'contoso', publisherPrefix: 'contoso' },
+  app: { name: 'Latch Probe' },
+  entities: [{ schemaName: 'contoso_order', primaryAttribute: { schemaName: 'contoso_name' }, columns: [] }],
+  appShell: { areas: [{ label: 'Main', groups: [{ label: 'Main', subAreas: [] }] }] },
+  connectionReferences: [{ logicalName: 'contoso_c1', connectorId: '/providers/Microsoft.PowerApps/apis/shared_sharepointonline' }],
+});
+
+// A workspace holding one quarantined receipt (lib/configuration-create-state.js), and the acknowledgment the build command would
+// hand every attempt of one invocation (the same object each time).
+function quarantined() {
+  const workspaceDir = makeTempDir('writer-latches');
+  fs.writeFileSync(path.join(workspaceDir, 'configuration-create-state.v1.json'), '{"not":"a receipt"}');
+  const id = S.quarantineUnreadableReceipt(workspaceDir, { kindTable: P.CONFIGURATION_CREATE_RECEIPT_KIND_TABLE, acknowledgeUnknownDispatch: true }).quarantineId;
+  return { workspaceDir, ack: acknowledgeQuarantines(workspaceDir, id) };
+}
+
+// Every phase but pages (the engine route refuses page work without a page backend). The SDK answers nothing, so an attempt that passes
+// the receipt guard halts at its first request (`sdk-error`) and sends nothing; one whose acknowledgment was spent stops at the guard.
+const optsOf = ({ workspaceDir, ack }) => ({ apply: true, workspaceDir, env: 'https://contoso.crm.dynamics.com', configurationQuarantineAcknowledgment: ack, sdk: {}, phases: PHASES.filter((p) => p !== 'pages') });
+const codeOf = (p) => p.then(() => 'ok', (e) => (e && e.code) || e);
+const PASSED_GUARD = 'sdk-error';
+const SPENT = 'configuration-create-quarantined';
+
+function engineRun(entry) {
+  const ref = { state: () => 'ready', sdk: {}, provisionSdk: {}, creates: Object.freeze({ run: async () => ({ outcome: 'created' }) }), bound: {} };
+  const sealed = entry.seal(Object.freeze({}), ref);
+  // The lease hands the body its SDKs; the caller's options name none (ROOT_OWNED_OPTS).
+  return ({ sdk: _, ...opts }) => entry.run(spec, opts, sealed);
+}
+
+test('the engine pair is one invocation: its second attempt finds the acknowledgment spent, and another pair has its own latches', async () => {
+  const ws = quarantined();
+  const run = engineRun(sdkBuild.createEngineEntry());
+  // The lease here carries nothing the body's configuration work needs, so an attempt past the guard halts on that, before a request.
+  assert.notEqual(await codeOf(run(optsOf(ws))), SPENT, 'the first attempt spends the acknowledgment');
+  assert.equal(await codeOf(run(optsOf(ws))), SPENT, 'the retry of the same invocation asks again');
+  // A module-level latch would outlive the invocation: a later invocation handed the same acknowledgment would find it spent.
+  const again = engineRun(sdkBuild.createEngineEntry());
+  assert.notEqual(await codeOf(again(optsOf(ws))), SPENT, 'a new invocation starts with nothing spent');
+});
+
+test('the ambient entry is one invocation per pair of entries: its attempts share the latches, and its ports are made once', async () => {
+  const ws = quarantined();
+  assert.equal(await codeOf(sdkBuild.runSdkBuild(spec, optsOf(ws))), PASSED_GUARD);
+  assert.equal(await codeOf(sdkBuild.runSdkBuild(spec, optsOf(ws))), SPENT);
+  const seen = [];
+  const made = [];
+  const { runSdkBuild } = entriesOver(async (s, o, ops, bound, ports, invocation) => { seen.push([ports, invocation]); return { ok: true }; }, { portsOf: () => { made.push(1); return sdkBuild.nodeWriterPorts(); } });
+  await runSdkBuild({}, {});
+  await runSdkBuild({}, {});
+  assert.equal(made.length, 1, 'the ports are made at the first call only');
+  assert.equal(seen[0][0], seen[1][0]);
+  assert.equal(seen[0][1], seen[1][1], 'both attempts get the one invocation');
+  assert.ok(Object.isFrozen(seen[0][0]) && Object.isFrozen(seen[0][1]));
+});
+
+test('a halt\'s debts are settled once per attempt: the ledger is the attempt\'s, so the same error halting a retry is settled again', () => {
+  const allowed = [];
+  const owedOf = () => ({ tables: new Map([['account', ['form', 'f1']]]), paid: false, lengths: new Map(), carriedIn: 0, debtsSettled: false, barrier: { allow: (t) => { allowed.push(t); return true; } } });
+  const err = new Error('halt');
+  const first = owedOf();
+  settleHaltDebts(err, first);
+  settleHaltDebts(err, first);
+  assert.deepEqual(allowed, ['account'], 'once for the attempt');
+  settleHaltDebts(err, owedOf());
+  assert.deepEqual(allowed, ['account', 'account'], 'the retry owes its own');
+});
+
+test('a writer composed without a port, or without its invocation, is refused by name before the spec or an option is read', async () => {
+  const reads = [];
+  const trap = (name) => new Proxy({}, { get: (t, k) => { reads.push(`${name}.${String(k)}`); return undefined; }, has: (t, k) => { reads.push(`${name} has ${String(k)}`); return false; } });
+  const full = sdkBuild.nodeWriterPorts();
+  for (const missing of Object.keys(WRITER_PORTS)) {
+    const { [missing]: _, ...partial } = full;
+    const { runSdkBuild } = entriesOver(body, { portsOf: () => Object.freeze(partial) });
+    await assert.rejects(runSdkBuild(trap('spec'), trap('opts')), (e) => e.code === 'PORT_MISSING' && e.message.includes(missing), missing);
+  }
+  await assert.rejects(entriesOver(body, { portsOf: () => Object.freeze({ ...full, leases: { ...full.leases, withBuild: undefined } }) }).runSdkBuild(trap('spec'), trap('opts')), (e) => e.code === 'PORT_MISSING' && /withBuild/.test(e.message));
+  await assert.rejects(body(trap('spec'), trap('opts'), undefined, undefined, full, undefined), (e) => e.code === 'PORT_MISSING');
+  assert.deepEqual(reads, []);
+});

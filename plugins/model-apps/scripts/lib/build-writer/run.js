@@ -57,9 +57,11 @@ const { setupFormReconcile } = require('./run-form-reconcile.js');
 const { setupArtifacts } = require('./run-artifacts.js');
 
 
-async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
-  const run = { spec, opts, owed, ops, bound };
-  const callInputs = createCallInputs(spec, opts, bound, owed.barrier);
+async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation) {
+  // ports: the writer's WriterPorts (engine/ports/writer.js), the same frozen object for the whole attempt and the one callInputs holds;
+  // invocation: the latches that outlive this attempt and end with its invocation (sdk-build-entry.js).
+  const run = { spec, opts, owed, ops, bound, ports, invocation };
+  const callInputs = createCallInputs(spec, opts, bound, owed.barrier, ports);
   const { sdk, apply, sampleData, publish, emit, provision, phases, has, concurrency } = callInputs;
   run.concurrency = concurrency;
   run.has = has;

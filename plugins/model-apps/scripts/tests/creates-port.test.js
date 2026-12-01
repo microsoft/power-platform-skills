@@ -392,9 +392,10 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   assert.match(command, /managed: \(\) => opts\.apply && protectedConfigurationInPlay\(spec, \{ apply: true, env, workspaceDir, appDir: opts\.appDir \}\),/);
   assert.equal(command.match(/managed-create-transport\.js/g), null, 'the command no longer requires it itself');
   const featureState = part('run-feature-state.js');
-  assert.match(featureState, /if \(opts\.managedCreateGate && workflowStore && !opts\.protectedConfiguration\) \{\n {4}opts\.managedCreateGate\.bind\(workflowStore\);\n {4}const \{ \.\.\.given \} = opts;\n {4}const hookupArgs = \[opts\.managedCreateGate, workflowStore, [^\n]*\];\n {4}const made = protectedHookups\.get\(opts\.managedCreateGate\);\n {4}const hookup = made && made\.store === workflowStore \? made : require\('\.\.\/managed-create-context\.js'\)\.protectedConfigurationFor\(\.\.\.hookupArgs, \(\) => \{ const \{ NOT_FOUND_CODE \} = require\('\.\.\/configuration-create-bindings\.js'\); const \{ createProtectedConfiguration \} = require\('\.\.\/configuration-protected\.js'\); return /);
-  assert.match(featureState, /^const protectedHookups = new WeakMap\(\);/m);
-  assert.equal(engine.match(/^const protectedHookups = /gm).length, 1, 'one module keeps the hookups');
+  assert.match(featureState, /if \(opts\.managedCreateGate && workflowStore && !opts\.protectedConfiguration\) \{\n {4}opts\.managedCreateGate\.bind\(workflowStore\);\n {4}const \{ \.\.\.given \} = opts;\n {4}const hookupArgs = \[opts\.managedCreateGate, workflowStore, [^\n]*\];\n {4}const made = run\.invocation\.protectedHookups\.get\(opts\.managedCreateGate\);\n {4}const hookup = made && made\.store === workflowStore \? made : require\('\.\.\/managed-create-context\.js'\)\.protectedConfigurationFor\(\.\.\.hookupArgs, \(\) => \{ const \{ NOT_FOUND_CODE \} = require\('\.\.\/configuration-create-bindings\.js'\); const \{ createProtectedConfiguration \} = require\('\.\.\/configuration-protected\.js'\); return /);
+  // The latch lives as long as the invocation: the entry makes it once per engine pair (and once for the ambient entry), and no part keeps one.
+  assert.match(fs.readFileSync(path.join(SCRIPTS, 'lib', 'sdk-build-entry.js'), 'utf8'), /^const createInvocation = \(\) => Object\.freeze\(\{ protectedHookups: new WeakMap\(\), spentAcks: new WeakSet\(\) \}\);/m);
+  assert.equal(engine.match(/^const \w+ = new Weak(?:Map|Set)\(/gm), null, 'no writer module keeps a latch of its own (the hookups, the spent acknowledgments, the settled ledgers)');
   assert.equal(engine.match(/protectedHookups\.(get|set)\(/g).length, 2, 'the hookups are kept by their gate only where the engine asks for one');
   for (const m of ['managed-create-context', 'configuration-create-bindings', 'configuration-protected']) {
     assert.equal(engine.match(new RegExp(`require\\('\\.\\.?/${m}\\.js'\\)`, 'g')).length, 1, `${m}.js is required only where the engine asks for the hookup`);
@@ -510,12 +511,12 @@ function hookupBlockRunner(t, events, ctl = {}) {
     throw new Error(`unexpected lookup ${id}`);
   };
   // What the engine module keeps at module level for this block is declared once per runner, as the engine module declares it: a lazily
-  // kept module (`kept || (kept = require(...))`) or the hookups kept by their gate (`<name>.get(opts.managedCreateGate)`).
+  // kept module (`kept || (kept = require(...))`). The hookups kept by their gate are the invocation's (`run.invocation.protectedHookups`,
+  // made once per invocation by the entry: sdk-build-entry.js), so one runner is one invocation and carries one such latch.
   const memo = [...new Set([...block.matchAll(/(\w+) \|\| \(\1 = require\(/g)].map((m) => m[1]))].map((n) => `let ${n} = null;`);
-  const kept = [...new Set([...block.matchAll(/(\w+)\.get\(opts\.managedCreateGate\)/g)].map((m) => m[1]))].map((n) => `const ${n} = new WeakMap();`);
   // eslint-disable-next-line no-new-func
   // The split moved the build function's `configurationOpts` onto its one `run` object, which the block assigns through.
-  return new Function('require', `${[...memo, ...kept].join('\n')}\nreturn (opts, workflowStore) => { const run = { configurationOpts: opts };\n${block}\nreturn run.configurationOpts; };`)(tracedRequire);
+  return new Function('require', `${memo.join('\n')}\nconst invocation = Object.freeze({ protectedHookups: new WeakMap(), spentAcks: new WeakSet() });\nreturn (opts, workflowStore) => { const run = { configurationOpts: opts, invocation };\n${block}\nreturn run.configurationOpts; };`)(tracedRequire);
 }
 
 // Reading the hookup factory off the context module right after looking the module up is the one read a cold call adds to what the

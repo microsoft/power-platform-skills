@@ -14,8 +14,6 @@ const { appUniqueName } = require('../../../engine/contract/app-unique-name.js')
 const { BuildHalt, isDeclaredBpfOn, isDeclaredRuleOn } = require('./common.js');
 const { openBuildBindingGroups } = require('./binding-groups.js');
 
-const protectedHookups = new WeakMap(); // the protected configuration hookup of each gate (one per invocation), kept across whole-build retries
-
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,
 // and what a later step needs is put back on it as soon as it is declared.
 function setupFeatureState(run) {
@@ -211,8 +209,8 @@ function setupFeatureState(run) {
   // store every attempt shares, and the hookup is made over both before the build's first service change: its debt sweep, preflight and
   // opt-in-removed stop run ahead of every write. Without a store nothing is bound and no hookup is made (create-identity-unverified).
   // A hookup the caller handed over (opts.protectedConfiguration) is used as it is. The hookup factory lives with the managed create
-  // context (lib/managed-create-context.js); the latch that keeps one hookup per gate across a whole-build retry (protectedHookups) stays
-  // here, ahead of every lookup. The caller's options are copied first and every module is looked up after them, and only past the latch:
+  // context (lib/managed-create-context.js); the latch that keeps one hookup per gate across a whole-build retry (`run.invocation.protectedHookups`,
+  // made by the entry once per invocation: sdk-build-entry.js) is read here, ahead of every lookup. The caller's options are copied first and every module is looked up after them, and only past the latch:
   // a retry over the same gate and store looks up and reads nothing, a new gate looks the context module up again (none is kept across
   // gates), and a build without that gate loads none of these modules.
   run.configurationOpts = opts;
@@ -220,9 +218,9 @@ function setupFeatureState(run) {
     opts.managedCreateGate.bind(workflowStore);
     const { ...given } = opts;
     const hookupArgs = [opts.managedCreateGate, workflowStore, { env: opts.env, approvals: opts.configurationApprovals, retirements: opts.configurationRetirements }];
-    const made = protectedHookups.get(opts.managedCreateGate);
+    const made = run.invocation.protectedHookups.get(opts.managedCreateGate);
     const hookup = made && made.store === workflowStore ? made : require('../managed-create-context.js').protectedConfigurationFor(...hookupArgs, () => { const { NOT_FOUND_CODE } = require('../configuration-create-bindings.js'); const { createProtectedConfiguration } = require('../configuration-protected.js'); return { notFoundCode: NOT_FOUND_CODE, createProtectedConfiguration }; });
-    protectedHookups.set(opts.managedCreateGate, hookup);
+    run.invocation.protectedHookups.set(opts.managedCreateGate, hookup);
     run.configurationOpts = { ...given, protectedConfiguration: hookup };
   }
   // A declared artifact that did not settle stops the build. Its result's own findings decide — never the SDK error
