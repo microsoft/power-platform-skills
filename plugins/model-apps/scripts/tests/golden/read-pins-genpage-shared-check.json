@@ -1,0 +1,247 @@
+{
+  "contract/bad-app-id": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-id",
+      "not-a-guid",
+      "--page-id",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --app-id 'not-a-guid' is not an id: expected a GUID such as 0f8fad5b-d9cb-469f-a165-70867728950e\nUsage: node scripts/genpage-shared-check.js --env <envUrl> --app-id <guid> --page-id <guid> [--confirmed-apps <uniqueName>[,<uniqueName>...]]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/bad-env": {
+    "argv": [
+      "--env",
+      "contoso",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-id",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ 'contoso' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials).\nUsage: node scripts/genpage-shared-check.js --env <envUrl> --app-id <guid> --page-id <guid> [--confirmed-apps <uniqueName>[,<uniqueName>...]]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/bad-page-id": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-id",
+      "not-a-guid"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --page-id 'not-a-guid' is not an id: expected a GUID such as 0f8fad5b-d9cb-469f-a165-70867728950e\nUsage: node scripts/genpage-shared-check.js --env <envUrl> --app-id <guid> --page-id <guid> [--confirmed-apps <uniqueName>[,<uniqueName>...]]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/confirmed-no-az": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-id",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "--confirmed-apps",
+      "contoso_ops"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/empty-confirmed-app": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-id",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "--confirmed-apps",
+      "contoso_ops,,contoso_hr"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --confirmed-apps 'contoso_ops,,contoso_hr' has an empty app name: give the unique names of the apps the user confirmed, separated by commas\nUsage: node scripts/genpage-shared-check.js --env <envUrl> --app-id <guid> --page-id <guid> [--confirmed-apps <uniqueName>[,<uniqueName>...]]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/env-with-path": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com/main.aspx",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-id",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ 'https://contoso.crm.dynamics.com/main.aspx' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials).\nUsage: node scripts/genpage-shared-check.js --env <envUrl> --app-id <guid> --page-id <guid> [--confirmed-apps <uniqueName>[,<uniqueName>...]]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/env-without-value": {
+    "argv": [
+      "--env"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --env requires a value\nUsage: node scripts/genpage-shared-check.js --env <envUrl> --app-id <guid> --page-id <guid> [--confirmed-apps <uniqueName>[,<uniqueName>...]]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --help\nUsage: node scripts/genpage-shared-check.js --env <envUrl> --app-id <guid> --page-id <guid> [--confirmed-apps <uniqueName>[,<uniqueName>...]]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --env is required\nUsage: node scripts/genpage-shared-check.js --env <envUrl> --app-id <guid> --page-id <guid> [--confirmed-apps <uniqueName>[,<uniqueName>...]]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/no-az": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-id",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/positional": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-id",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "extra"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unexpected argument 'extra'\nUsage: node scripts/genpage-shared-check.js --env <envUrl> --app-id <guid> --page-id <guid> [--confirmed-apps <uniqueName>[,<uniqueName>...]]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/repeated-confirmed-apps": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-id",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "--confirmed-apps",
+      "contoso_ops",
+      "--confirmed-apps",
+      "contoso_hr"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --confirmed-apps was given more than once: give one --confirmed-apps with the unique names separated by commas\nUsage: node scripts/genpage-shared-check.js --env <envUrl> --app-id <guid> --page-id <guid> [--confirmed-apps <uniqueName>[,<uniqueName>...]]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/repeated-page-id": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-id",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "--page-id",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --page-id was given more than once\nUsage: node scripts/genpage-shared-check.js --env <envUrl> --app-id <guid> --page-id <guid> [--confirmed-apps <uniqueName>[,<uniqueName>...]]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/unknown-flag": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-id",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "--bogus",
+      "x"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --bogus\nUsage: node scripts/genpage-shared-check.js --env <envUrl> --app-id <guid> --page-id <guid> [--confirmed-apps <uniqueName>[,<uniqueName>...]]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/without-app-id": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--page-id",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --app-id is required\nUsage: node scripts/genpage-shared-check.js --env <envUrl> --app-id <guid> --page-id <guid> [--confirmed-apps <uniqueName>[,<uniqueName>...]]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/without-env": {
+    "argv": [
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-id",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --env is required\nUsage: node scripts/genpage-shared-check.js --env <envUrl> --app-id <guid> --page-id <guid> [--confirmed-apps <uniqueName>[,<uniqueName>...]]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/without-page-id": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --page-id is required\nUsage: node scripts/genpage-shared-check.js --env <envUrl> --app-id <guid> --page-id <guid> [--confirmed-apps <uniqueName>[,<uniqueName>...]]\n",
+    "files": {},
+    "requests": []
+  }
+}

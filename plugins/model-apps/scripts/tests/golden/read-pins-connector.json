@@ -1,0 +1,418 @@
+{
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown command '--help': use operations or schema\nUsage:\n  node scripts/connector.js operations --env <envUrl> --connector-id <connector> --connection-id <connectionId>\n  node scripts/connector.js schema --env <envUrl> --connector-id <connector> --connection-id <connectionId> --operation <operationId>\n  node scripts/connector.js schema --env <envUrl> --connector-id <connector> --connection-id <connectionId> --dataset <dataset> --table <table>\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ a command is required: operations or schema\nUsage:\n  node scripts/connector.js operations --env <envUrl> --connector-id <connector> --connection-id <connectionId>\n  node scripts/connector.js schema --env <envUrl> --connector-id <connector> --connection-id <connectionId> --operation <operationId>\n  node scripts/connector.js schema --env <envUrl> --connector-id <connector> --connection-id <connectionId> --dataset <dataset> --table <table>\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/operations-bad-env": {
+    "argv": [
+      "operations",
+      "--env",
+      "contoso",
+      "--connector-id",
+      "shared_msnweather",
+      "--connection-id",
+      "00000000000000000000000000000003"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ 'contoso' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials).\nUsage:\n  node scripts/connector.js operations --env <envUrl> --connector-id <connector> --connection-id <connectionId>\n  node scripts/connector.js schema --env <envUrl> --connector-id <connector> --connection-id <connectionId> --operation <operationId>\n  node scripts/connector.js schema --env <envUrl> --connector-id <connector> --connection-id <connectionId> --dataset <dataset> --table <table>\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/operations-no-az-no-pac": {
+    "argv": [
+      "operations",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--connector-id",
+      "shared_msnweather",
+      "--connection-id",
+      "00000000000000000000000000000003"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"`pac model genpage list-connector-operations` could not run: spawn pac ENOENT: not found on PATH. Ensure the PAC CLI is installed and on PATH (dotnet tool install -g Microsoft.PowerApps.CLI.Tool).\",\"code\":\"PAC_MISSING\",\"fallback\":{\"code\":\"POWER_APPS_TOKEN_UNAVAILABLE\",\"message\":\"Could not get an Azure CLI token for the Power Apps service: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\"}}\n",
+    "stderr": "`pac model genpage list-connector-operations` could not run: spawn pac ENOENT: not found on PATH. Ensure the PAC CLI is installed and on PATH (dotnet tool install -g Microsoft.PowerApps.CLI.Tool).\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/operations-unknown-flag": {
+    "argv": [
+      "operations",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--connector-id",
+      "shared_msnweather",
+      "--connection-id",
+      "00000000000000000000000000000003",
+      "--bogus",
+      "x"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --bogus\nUsage:\n  node scripts/connector.js operations --env <envUrl> --connector-id <connector> --connection-id <connectionId>\n  node scripts/connector.js schema --env <envUrl> --connector-id <connector> --connection-id <connectionId> --operation <operationId>\n  node scripts/connector.js schema --env <envUrl> --connector-id <connector> --connection-id <connectionId> --dataset <dataset> --table <table>\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/operations-without-connection": {
+    "argv": [
+      "operations",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--connector-id",
+      "shared_msnweather"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --connection-id is required\nUsage:\n  node scripts/connector.js operations --env <envUrl> --connector-id <connector> --connection-id <connectionId>\n  node scripts/connector.js schema --env <envUrl> --connector-id <connector> --connection-id <connectionId> --operation <operationId>\n  node scripts/connector.js schema --env <envUrl> --connector-id <connector> --connection-id <connectionId> --dataset <dataset> --table <table>\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/operations-without-connector": {
+    "argv": [
+      "operations",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--connection-id",
+      "00000000000000000000000000000003"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --connector-id is required\nUsage:\n  node scripts/connector.js operations --env <envUrl> --connector-id <connector> --connection-id <connectionId>\n  node scripts/connector.js schema --env <envUrl> --connector-id <connector> --connection-id <connectionId> --operation <operationId>\n  node scripts/connector.js schema --env <envUrl> --connector-id <connector> --connection-id <connectionId> --dataset <dataset> --table <table>\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/operations-without-env": {
+    "argv": [
+      "operations",
+      "--connector-id",
+      "shared_msnweather",
+      "--connection-id",
+      "00000000000000000000000000000003"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --env is required\nUsage:\n  node scripts/connector.js operations --env <envUrl> --connector-id <connector> --connection-id <connectionId>\n  node scripts/connector.js schema --env <envUrl> --connector-id <connector> --connection-id <connectionId> --operation <operationId>\n  node scripts/connector.js schema --env <envUrl> --connector-id <connector> --connection-id <connectionId> --dataset <dataset> --table <table>\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/schema-without-operation": {
+    "argv": [
+      "schema",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--connector-id",
+      "shared_msnweather",
+      "--connection-id",
+      "00000000000000000000000000000003"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ schema needs --operation, or --dataset with --table\nUsage:\n  node scripts/connector.js operations --env <envUrl> --connector-id <connector> --connection-id <connectionId>\n  node scripts/connector.js schema --env <envUrl> --connector-id <connector> --connection-id <connectionId> --operation <operationId>\n  node scripts/connector.js schema --env <envUrl> --connector-id <connector> --connection-id <connectionId> --dataset <dataset> --table <table>\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/unknown-command": {
+    "argv": [
+      "describe",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown command 'describe': use operations or schema\nUsage:\n  node scripts/connector.js operations --env <envUrl> --connector-id <connector> --connection-id <connectionId>\n  node scripts/connector.js schema --env <envUrl> --connector-id <connector> --connection-id <connectionId> --operation <operationId>\n  node scripts/connector.js schema --env <envUrl> --connector-id <connector> --connection-id <connectionId> --dataset <dataset> --table <table>\n",
+    "files": {},
+    "requests": []
+  },
+  "fake/bap-401": {
+    "argv": [
+      "operations",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--connector-id",
+      "shared_msnweather",
+      "--connection-id",
+      "00000000000000000000000000000003"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"`pac model genpage list-connector-operations` could not run: spawn pac ENOENT: not found on PATH. Ensure the PAC CLI is installed and on PATH (dotnet tool install -g Microsoft.PowerApps.CLI.Tool).\",\"code\":\"PAC_MISSING\",\"fallback\":{\"code\":\"CONNECTIVITY_UNAUTHORIZED\",\"message\":\"A connectivity request was refused with HTTP 401 (AuthorizationFailed): the token's audience, scopes, expiry, or access was rejected. Supply a valid token for this route, or fall back to pac.\"}}\n",
+    "stderr": "`pac model genpage list-connector-operations` could not run: spawn pac ENOENT: not found on PATH. Ensure the PAC CLI is installed and on PATH (dotnet tool install -g Microsoft.PowerApps.CLI.Tool).\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "makeRequest",
+        "method": "GET",
+        "url": "https://api.bap.microsoft.com/providers/Microsoft.BusinessAppPlatform/environments/<guid-1>?api-version=2021-04-01",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer power-apps-test-token"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/bap-no-answer": {
+    "argv": [
+      "operations",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--connector-id",
+      "shared_msnweather",
+      "--connection-id",
+      "00000000000000000000000000000003"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"Transport failure reaching https://api.bap.microsoft.com/providers/Microsoft.BusinessAppPlatform/environments/11111111-1111-4111-8111-111111111111?api-version=2021-04-01: socket hang up\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "Transport failure reaching https://api.bap.microsoft.com/providers/Microsoft.BusinessAppPlatform/environments/11111111-1111-4111-8111-111111111111?api-version=2021-04-01: socket hang up\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "makeRequest",
+        "method": "GET",
+        "url": "https://api.bap.microsoft.com/providers/Microsoft.BusinessAppPlatform/environments/<guid-1>?api-version=2021-04-01",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer power-apps-test-token"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/operations": {
+    "argv": [
+      "operations",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--connector-id",
+      "shared_msnweather",
+      "--connection-id",
+      "00000000000000000000000000000003"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"operations\":[{\"name\":\"CurrentWeather\",\"summary\":\"Get current weather\"},{\"name\":\"Ping\",\"summary\":null}],\"source\":\"sdk\"}\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "makeRequest",
+        "method": "GET",
+        "url": "https://api.bap.microsoft.com/providers/Microsoft.BusinessAppPlatform/environments/<guid-1>?api-version=2021-04-01",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer power-apps-test-token"
+        },
+        "body": null
+      },
+      {
+        "via": "makeRequest",
+        "method": "GET",
+        "url": "https://unitedstates.api.powerapps.com/providers/Microsoft.PowerApps/apis/shared_msnweather?api-version=2016-11-01&$filter=environment%20eq%20%27<guid-1>%27",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer power-apps-test-token"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/schema": {
+    "argv": [
+      "schema",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--connector-id",
+      "shared_msnweather",
+      "--connection-id",
+      "00000000000000000000000000000003",
+      "--operation",
+      "CurrentWeather"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"operation\":\"CurrentWeather\",\"parameters\":[{\"name\":\"Location\",\"required\":true}],\"response\":{\"type\":\"object\",\"properties\":{\"temp\":{\"type\":\"number\",\"description\":\"Temperature\"}}},\"source\":\"sdk\"}\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "makeRequest",
+        "method": "GET",
+        "url": "https://api.bap.microsoft.com/providers/Microsoft.BusinessAppPlatform/environments/<guid-1>?api-version=2021-04-01",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer power-apps-test-token"
+        },
+        "body": null
+      },
+      {
+        "via": "makeRequest",
+        "method": "GET",
+        "url": "https://unitedstates.api.powerapps.com/providers/Microsoft.PowerApps/apis/shared_msnweather?api-version=2016-11-01&$filter=environment%20eq%20%27<guid-1>%27",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer power-apps-test-token"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/schema-unknown-operation": {
+    "argv": [
+      "schema",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--connector-id",
+      "shared_msnweather",
+      "--connection-id",
+      "00000000000000000000000000000003",
+      "--operation",
+      "NoSuchOperation"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"The connector has no operation with the id 'NoSuchOperation' (ids are matched exactly, case included). List the connector\\u2019s operations to see its ids.\",\"code\":\"CONNECTOR_OPERATION_NOT_FOUND\"}\n",
+    "stderr": "The connector has no operation with the id 'NoSuchOperation' (ids are matched exactly, case included). List the connector’s operations to see its ids.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "makeRequest",
+        "method": "GET",
+        "url": "https://api.bap.microsoft.com/providers/Microsoft.BusinessAppPlatform/environments/<guid-1>?api-version=2021-04-01",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer power-apps-test-token"
+        },
+        "body": null
+      },
+      {
+        "via": "makeRequest",
+        "method": "GET",
+        "url": "https://unitedstates.api.powerapps.com/providers/Microsoft.PowerApps/apis/shared_msnweather?api-version=2016-11-01&$filter=environment%20eq%20%27<guid-1>%27",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer power-apps-test-token"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/unknown-connector": {
+    "argv": [
+      "operations",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--connector-id",
+      "shared_nothing",
+      "--connection-id",
+      "00000000000000000000000000000003"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"HTTP 404 from https://unitedstates.api.powerapps.com/providers/Microsoft.PowerApps/apis/shared_nothing?api-version=2016-11-01&$filter=environment%20eq%20'11111111-1111-4111-8111-111111111111': The connector 'shared_nothing' was not found.\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "HTTP 404 from https://unitedstates.api.powerapps.com/providers/Microsoft.PowerApps/apis/shared_nothing?api-version=2016-11-01&$filter=environment%20eq%20'11111111-1111-4111-8111-111111111111': The connector 'shared_nothing' was not found.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "makeRequest",
+        "method": "GET",
+        "url": "https://api.bap.microsoft.com/providers/Microsoft.BusinessAppPlatform/environments/<guid-1>?api-version=2021-04-01",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer power-apps-test-token"
+        },
+        "body": null
+      },
+      {
+        "via": "makeRequest",
+        "method": "GET",
+        "url": "https://unitedstates.api.powerapps.com/providers/Microsoft.PowerApps/apis/shared_nothing?api-version=2016-11-01&$filter=environment%20eq%20%27<guid-1>%27",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer power-apps-test-token"
+        },
+        "body": null
+      }
+    ]
+  }
+}
