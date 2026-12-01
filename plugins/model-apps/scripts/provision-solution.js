@@ -20,8 +20,7 @@ const { parseArgs, validateFlags, emitResult } = require('./lib/dataverse-auth')
 const { createAzHttpClient } = require('./lib/sdk-http-client');
 const { nodeTransport } = require('./host/node-transport');
 const { odataLit } = require('./lib/odata.js');
-const { runDirect } = require('../engine/direct-run.js');
-const provisionOperation = require('../engine/operations/solution-provision.js');
+const { createNodeEngine } = require('./host/engine-node-core.js');
 const { findPublisher: findPublisherWith } = require('../engine/features/solution/provision.js');
 const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
@@ -38,16 +37,29 @@ function findPublisher(sdk, publisherUniqueName) {
 }
 
 /**
- * Runs the engine operation solution.provision with the SDK as its environment port, and answers as this script always has:
+ * Runs the engine operation solution.provision through the engine's one pipeline (the command line's `local` profile, full
+ * diagnostics) with the SDK as its environment port, and answers as this script always has:
  * { ok: true, solutionId, uniqueName, friendlyName, publisherUniqueName, publisherPrefix } or { ok: false, error }. Never throws
  * for a failed request: its message is the error.
+ *
+ * Why the printed output cannot change: under 'full' diagnostics a refusal keeps its own message and a throw is kept as the
+ * envelope's `cause` (the thrown value itself), so `error` is the text the script printed before; and this host gives the engine
+ * no token source, so no redaction scope rewrites a result (engine-node-core.js). The port methods are arrows that look the SDK
+ * method up at call time, as the script's own calls did: an invalid name is refused before the SDK is touched, and an SDK without
+ * a method fails at that call with the same TypeError.
  * @param {object} args - { envUrl, uniqueName, friendlyName, description?, version?, publisherUniqueName? }
  * @param {object} deps - { sdk } — the maker SDK client (or a test's stand-in with queryRecords and createSolution)
  */
 async function runProvisionSolution(args, deps) {
   const { uniqueName, friendlyName, description, version, publisherUniqueName } = args;
-  const input = { uniqueName, friendlyName, description, version, publisherUniqueName };
-  const answer = await runDirect(provisionOperation, { input, ports: { environment: deps.sdk } });
+  const { sdk } = deps;
+  const engine = createNodeEngine({
+    env: process.env,
+    capabilities: ['environment'],
+    environment: { queryRecords: (table, options) => sdk.queryRecords(table, options), createSolution: (request) => sdk.createSolution(request) },
+  });
+  // An omitted flag is undefined, which encodeRequest leaves out, so the snapshot sees only what was given.
+  const answer = await engine.run({ op: 'solution.provision', input: { uniqueName, friendlyName, description, version, publisherUniqueName } });
   if (answer.ok) return { ok: true, ...answer.result };
   // A thrown error's own `message` (the script answered `e.message`, whatever was thrown); a refusal's text otherwise.
   const { error } = answer;

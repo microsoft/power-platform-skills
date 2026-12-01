@@ -8,7 +8,8 @@
 // port, before any request.
 //
 // Refusals: an invalid unique name (INVALID_INPUT, before any request), and no publisher to make it under (INVALID_INPUT, after the
-// reads only). A failed request is the thrown error, which the dispatcher reports as OPERATION_FAILED with its text.
+// reads only), each naming its input field as a finding — what the safe envelope keeps of an INVALID_INPUT, whose text it drops.
+// A failed request is the thrown error, which the dispatcher reports as OPERATION_FAILED with its text.
 const { R } = require('../contract/result-schema.js');
 const { uniqueNameProblem, findPublisher, noPublisher, solutionRequest } = require('../features/solution/provision.js');
 
@@ -37,9 +38,9 @@ module.exports = {
   },
   async run({ input, ports, failure, CODES }) {
     const problem = uniqueNameProblem(input.uniqueName);
-    if (problem) return failure(CODES.INVALID_INPUT, problem, { details: { field: 'uniqueName' } });
+    if (problem) return failure(CODES.INVALID_INPUT, problem, { details: { field: 'uniqueName' }, safe: { findings: [{ code: 'invalid', path: ['uniqueName'] }] } });
     const publisher = await findPublisher((table, options) => ports.environment.queryRecords(table, options), input.publisherUniqueName || null);
-    if (!publisher) return failure(CODES.INVALID_INPUT, noPublisher(input.publisherUniqueName), { details: { field: 'publisherUniqueName' } });
+    if (!publisher) return failure(CODES.INVALID_INPUT, noPublisher(input.publisherUniqueName), { details: { field: 'publisherUniqueName' }, safe: { findings: [{ code: 'invalid', path: ['publisherUniqueName'] }] } });
     const created = await ports.environment.createSolution(solutionRequest(input, publisher));
     return {
       solutionId: created.id,

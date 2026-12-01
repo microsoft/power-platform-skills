@@ -45,7 +45,9 @@ const notCallableMessage = (id, callable) => `'${id}' is decided by the request 
 // supply `files` or `environment` for other operations.
 const OPERATION_VARIANTS = Object.freeze(['app.plan.changedOnly', 'spec.lint.appDir', 'spec.render.envUrl']);
 const AUTHORING_ONLY = Object.freeze(['spec.validate', 'spec.lint', 'spec.render']);
-const NO_SPEC = Object.freeze(['app.read']);
+// Operations whose request carries no App Spec: the policy decides them on their operation and variant cells alone. Those that also
+// read no spec feature declare `features: 'none'` (create-with-profile.js admits that for this list and the authors only).
+const NO_SPEC = Object.freeze(['app.read', 'solution.provision', 'app.list']);
 
 // Each finer rule a profile switches, and the code it refuses with. Generative pages are not a rule: a profile that cannot build
 // them has the `pages` feature not on, and that cell refuses them by name.
@@ -413,6 +415,6 @@ function decideRequest(profile, request) {
 }
 
 module.exports = {
-  REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, notCallableMessage, OPERATION_VARIANTS, AUTHORING_ONLY, RULES, RULE_CODES, KIND_CODE, KINDS, REFUSAL_MESSAGES, NOTICE_MESSAGES,
+  REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, notCallableMessage, OPERATION_VARIANTS, AUTHORING_ONLY, NO_SPEC, RULES, RULE_CODES, KIND_CODE, KINDS, REFUSAL_MESSAGES, NOTICE_MESSAGES,
   MAX_SAMPLE_ROWS_PER_TABLE, decideRequest, decideOperation, decideVariants, refusalMessage, notEnabledMessage, featureDisabledMessage,
 };

@@ -1,41 +1,34 @@
 'use strict'; // @test area=engine-core layer=unit kind=behaviour
-// solution.provision (engine/operations/solution-provision.js), run through engine/direct-run.js as its command line
-// (scripts/provision-solution.js) runs it: its descriptor is well formed; a host that supplies no environment port, or one without
-// a method the operation calls, is refused CAPABILITY_UNAVAILABLE naming the port before any call; an invalid unique name is
-// refused before any call; and — the bare-V8 proof — the operation run in a hosted realm (the hosting worker's globals only) makes
-// the SAME calls on its environment port, in the same order with the same arguments, and answers the same, as it does on Node.
-// The entry script is not required here (an engine test must not reach a Node host adapter); what it sends over HTTP is pinned by
-// scripts/tests/write-scripts-pinned.test.js (golden/write-pins-provision-solution.json).
-//
-// The operation is not in the generated registry yet (engine/operations/index.js is written from catalog/*.json at integration),
-// so the hosting profile's cell for it is not read here: its catalog file, catalog/solution.provision.json, turns it on.
+// solution.provision (engine/operations/solution-provision.js) run through the engine's one pipeline (createEngine: profile and
+// policy, snapshot, input shape, pinned ports, redaction, the safe envelope) — under 'local', as the command line runs it
+// (scripts/provision-solution.js), and under 'hosting', where it is on when the host supplies an environment port:
+//   - a catalogue that registers it (and app.list) loads: an operation that reads no App Spec (request-policy.js NO_SPEC) may
+//     declare `features: 'none'`, while any other featureless operation still stops the engine at load;
+//   - a host with no environment port is refused CAPABILITY_UNAVAILABLE naming it, under the safe envelope too, before any call;
+//   - an invalid unique name is refused before any call, and under 'safe' its finding survives the projection;
+//   - no publisher is INVALID_INPUT after the reads only; a failed create is OPERATION_FAILED with its text under 'full';
+//   - each run sends its own publisher column list: a port that edits what it is handed cannot change the next run's request.
+// What the command line sends over HTTP is pinned by scripts/tests/write-scripts-pinned.test.js; the same requests leaving a
+// bare-V8 host are proven by engine/tests/write-ops-bare-v8.test.js.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const op = require('../operations/solution-provision.js');
-const { runDirect } = require('../direct-run.js');
-const { checkDescriptor } = require('../operations/registry.js');
-const { createHostedRealm } = require('./helpers/hosted-realm.js');
-const { createRealmCopy } = require('./helpers/realm-copy.js');
+const fs = require('node:fs');
+const path = require('node:path');
+const { registeredEngine } = require('./helpers/registered-engine.js');
 
+const { engine: E, engineDir } = registeredEngine();
 const PUB = { publisherid: '2b1c0000-0000-4000-8000-0000000000a1', uniquename: 'contoso', customizationprefix: 'cto' };
+const INPUT = { uniqueName: 'ContosoCore', friendlyName: 'Contoso Core', publisherUniqueName: 'contoso' };
 
-/**
- * An in-memory environment port: answers each queryRecords from `world` and records every call as [method, ...args] (plain data,
- * so a trace made in the realm compares with one made here). `fail` names a method that rejects with an Error of that text.
- */
-function memoryEnvironment(world = {}, fail = {}) {
+/** An in-memory environment port answering from `publishers`; every call recorded as plain data. */
+function memoryEnvironment(publishers = [PUB], fail = {}) {
   const calls = [];
   const port = {
     async queryRecords(table, options) {
       calls.push(['queryRecords', table, JSON.parse(JSON.stringify(options))]);
-      if (fail.queryRecords) throw new Error(fail.queryRecords);
-      if (table === 'solution') return world.defaultSolutionPublisher ? [{ _publisherid_value: world.defaultSolutionPublisher }] : [];
-      if (table === 'publisher') {
-        if (/uniquename eq/.test(options.filter)) return (world.publishers || []).filter((p) => options.filter.includes(`'${p.uniquename}'`));
-        if (/publisherid eq/.test(options.filter)) return (world.publishers || []).filter((p) => options.filter.endsWith(p.publisherid));
-        return (world.publishers || []).slice(0, 1);
-      }
-      return [];
+      if (table !== 'publisher') return [];
+      if (/uniquename eq/.test(options.filter)) return publishers.filter((p) => options.filter.includes(`'${p.uniquename}'`));
+      return publishers.slice(0, 1);
     },
     async createSolution(request) {
       calls.push(['createSolution', JSON.parse(JSON.stringify(request))]);
@@ -45,67 +38,73 @@ function memoryEnvironment(world = {}, fail = {}) {
   };
   return { port, calls };
 }
-
-const CASES = [
-  { name: 'named publisher', input: { uniqueName: 'ContosoCore', friendlyName: 'Contoso Core', publisherUniqueName: 'contoso', version: '2.0.0.0', description: 'Caf\u00e9' }, world: { publishers: [PUB] } },
-  { name: 'default publisher', input: { uniqueName: 'ContosoCore', friendlyName: 'Contoso Core' }, world: { publishers: [PUB], defaultSolutionPublisher: PUB.publisherid } },
-  { name: 'fallback publisher', input: { uniqueName: 'ContosoCore', friendlyName: 'Contoso Core' }, world: { publishers: [PUB] } },
-  { name: 'no publisher', input: { uniqueName: 'ContosoCore', friendlyName: 'Contoso Core', publisherUniqueName: 'nobody' }, world: { publishers: [PUB] } },
-  { name: 'invalid unique name', input: { uniqueName: 'Contoso Core!', friendlyName: 'Contoso Core' }, world: { publishers: [PUB] } },
-  { name: 'create refused', input: { uniqueName: 'ContosoCore', friendlyName: 'Contoso Core', publisherUniqueName: 'contoso' }, world: { publishers: [PUB] }, fail: { createSolution: 'HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/solutions: Principal user is missing prvCreateSolution privilege.' } },
-];
-
-const plainError = ({ code, message, outcome, details }) => (details === undefined ? { code, message, outcome } : { code, message, outcome, details });
-async function onNode(c) {
-  const env = memoryEnvironment(c.world, c.fail);
-  const answer = await runDirect(op, { input: c.input, ports: { environment: env.port } });
-  return { answer: answer.ok ? answer : { ok: false, error: plainError(answer.error) }, calls: env.calls };
-}
-
-test('solution.provision: its descriptor passes the registry\'s load-time checks', () => {
-  assert.doesNotThrow(() => checkDescriptor(op));
-  assert.deepEqual(op.calls, { environment: ['queryRecords', 'createSolution'] });
-  assert.equal(op.mutates, true);
+const engineOver = (profile, port) => E.createEngine(port ? { environment: port } : {}, {
+  profile, capabilities: port ? ['environment'] : [], diagnostics: profile === 'local' ? 'full' : 'safe',
 });
 
-test('solution.provision: with no environment port, or one missing a method it calls, it is refused naming the port before any call', async () => {
-  const none = await runDirect(op, { input: CASES[0].input, ports: {} });
-  assert.equal(none.ok, false);
-  assert.equal(none.error.code, 'CAPABILITY_UNAVAILABLE');
-  assert.equal(none.error.outcome, 'nothing');
-  assert.match(none.error.message, /needs the environment \(queryRecords, createSolution\) port/);
-  const env = memoryEnvironment(CASES[0].world);
-  const half = await runDirect(op, { input: CASES[0].input, ports: { environment: { queryRecords: env.port.queryRecords } } });
-  assert.equal(half.error.code, 'CAPABILITY_UNAVAILABLE');
-  assert.deepEqual(half.error.details, { operation: 'solution.provision', ports: [{ capability: 'environment', missing: ['createSolution'] }] });
+test('solution.provision: a catalogue that registers it loads, and both profiles list it', () => {
+  for (const profile of ['local', 'hosting']) {
+    const ids = engineOver(profile, memoryEnvironment().port).describe().operations.map((o) => o.id);
+    assert.ok(ids.includes('solution.provision'), `${profile} lists solution.provision`);
+  }
+});
+
+test('the featureless-operation guard still stops the engine at load for an operation that is neither an author nor in NO_SPEC', () => {
+  const planted = fs.readFileSync(path.join(engineDir, 'operations', 'solution-provision.js'), 'utf8').replace("id: 'solution.provision'", "id: 'zz.planted'");
+  const entry = { id: 'zz.planted', order: 9990, module: 'zz-planted.js', policyOnly: false, variants: [], local: { 'zz.planted': 'on' }, hosting: { 'zz.planted': 'off' }, reasons: { local: {}, hosting: { 'zz.planted': 'planted' } } };
+  assert.throws(
+    () => registeredEngine({ plant: { 'operations/zz-planted.js': planted, 'operations/catalog/zz.planted.json': JSON.stringify(entry) } }),
+    /features 'none'.*zz\.planted/,
+  );
+});
+
+test('an existing operation answers the same with the new operations registered', async () => {
+  const live = require('../index.js');
+  const spec = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'samples', 'app-spec.support-desk.json'), 'utf8'));
+  const run = (api) => api.createEngine({}, { profile: 'hosting' }).run({ op: 'spec.validate', input: { spec } });
+  assert.deepEqual(await run(E), await run(live));
+});
+
+test('solution.provision: with no environment port it is refused CAPABILITY_UNAVAILABLE naming the port, under the safe envelope too', async () => {
+  for (const profile of ['local', 'hosting']) {
+    const answer = await engineOver(profile, null).run({ op: 'solution.provision', input: INPUT });
+    assert.equal(answer.ok, false);
+    assert.equal(answer.error.code, 'CAPABILITY_UNAVAILABLE', profile);
+    assert.equal(answer.error.outcome, 'nothing', profile);
+    assert.equal(answer.error.details.capability, 'environment', profile);
+  }
+});
+
+test('solution.provision: an invalid unique name is refused before any call, and its finding survives the safe envelope', async () => {
+  const env = memoryEnvironment();
+  const full = await engineOver('local', env.port).run({ op: 'solution.provision', input: { ...INPUT, uniqueName: '1Bad' } });
+  assert.equal(full.error.code, 'INVALID_INPUT');
+  assert.equal(full.error.message, 'uniqueName "1Bad" must start with a letter and contain only letters, digits, and underscores (no spaces or hyphens)');
+  const safe = await engineOver('hosting', env.port).run({ op: 'solution.provision', input: { ...INPUT, uniqueName: '1Bad' } });
+  assert.equal(safe.error.code, 'INVALID_INPUT');
+  assert.equal(safe.error.outcome, 'nothing');
+  assert.deepEqual(safe.error.details.findings.map((f) => f.path), [['uniqueName']]);
   assert.deepEqual(env.calls, []);
 });
 
-test('solution.provision: refusals are typed — an invalid name before any call, no publisher after the reads, a failed create as OPERATION_FAILED', async () => {
-  const bad = await onNode(CASES[4]);
-  assert.deepEqual(bad.answer.error.code, 'INVALID_INPUT');
-  assert.deepEqual(bad.calls, []);
-  const none = await onNode(CASES[3]);
-  assert.equal(none.answer.error.code, 'INVALID_INPUT');
-  assert.equal(none.answer.error.message, "No publisher 'nobody' found. Specify a valid --publisher.");
-  assert.ok(none.calls.every(([method]) => method === 'queryRecords'));
-  const refused = await onNode(CASES[5]);
-  assert.equal(refused.answer.error.code, 'OPERATION_FAILED');
-  assert.equal(refused.answer.error.outcome, 'unknown');
+test('solution.provision: no publisher is refused after the reads; a failed create is OPERATION_FAILED with its text', async () => {
+  const env = memoryEnvironment();
+  const none = await engineOver('hosting', env.port).run({ op: 'solution.provision', input: { ...INPUT, publisherUniqueName: 'nobody' } });
+  assert.equal(none.error.code, 'INVALID_INPUT');
+  assert.deepEqual(none.error.details.findings.map((f) => f.path), [['publisherUniqueName']]);
+  assert.deepEqual(env.calls.map(([m]) => m), ['queryRecords']);
+  const refused = memoryEnvironment([PUB], { createSolution: 'HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/solutions: denied' });
+  const failed = await engineOver('local', refused.port).run({ op: 'solution.provision', input: INPUT });
+  assert.equal(failed.error.code, 'OPERATION_FAILED');
+  assert.equal(failed.error.cause.message, 'HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/solutions: denied');
 });
 
-test('solution.provision in bare V8: the same environment calls and the same answer as on Node, with nothing reached past the worker', async () => {
-  const hosted = createHostedRealm({ entries: { direct: 'direct-run.js', op: 'operations/solution-provision.js' }, helpers: { proof: 'direct-run-proof.js' } });
-  const copy = createRealmCopy({ realm: hosted.realm });
-  const runInRealm = copy.toHost(hosted.helpers.proof.run);
-  for (const c of CASES) {
-    const env = memoryEnvironment(c.world, c.fail);
-    const inRealm = await runInRealm('solution.provision', c.input, { environment: env.port });
-    const node = await onNode(c);
-    assert.deepEqual(JSON.parse(JSON.stringify(inRealm)), JSON.parse(JSON.stringify(node.answer)), `${c.name}: answer`);
-    assert.deepEqual(env.calls, node.calls, `${c.name}: environment calls`);
-  }
-  const refused = await runInRealm('solution.provision', CASES[0].input, {});
-  assert.equal(refused.error.code, 'CAPABILITY_UNAVAILABLE');
-  assert.deepEqual(hosted.trespass(), []);
+test('solution.provision: each run sends its own publisher column list', async () => {
+  const env = memoryEnvironment();
+  const editing = { ...env.port, async queryRecords(table, options) { const rows = await env.port.queryRecords(table, options); options.select.push('extra'); return rows; } };
+  const engine = engineOver('local', editing);
+  assert.equal((await engine.run({ op: 'solution.provision', input: INPUT })).ok, true);
+  assert.equal((await engine.run({ op: 'solution.provision', input: INPUT })).ok, true);
+  const selects = env.calls.filter(([m]) => m === 'queryRecords').map(([, , o]) => o.select.join(','));
+  assert.deepEqual(selects, ['publisherid,uniquename,customizationprefix', 'publisherid,uniquename,customizationprefix']);
 });

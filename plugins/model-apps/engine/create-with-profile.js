@@ -68,7 +68,7 @@ const { inputIssues } = require('./input-shape.js');
 const { assertProfileComplete, gate, capabilityUnavailable, LEGACY, alwaysNeeded, declare, policyOnlyListing, notCallable } = require('./policy.js');
 const { OPERATIONS, findOperation } = require('./operations/registry.js');
 const { SPEC_FEATURES } = require('./contract/spec-features.js');
-const { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, OPERATION_VARIANTS, AUTHORING_ONLY, RULES, decideOperation, decideVariants } = require('./contract/request-policy.js');
+const { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, OPERATION_VARIANTS, AUTHORING_ONLY, NO_SPEC, RULES, decideOperation, decideVariants } = require('./contract/request-policy.js');
 const { createTokenCache, tokensForCall, IDENTITY_CHANGED_MESSAGE } = require('./tokens.js');
 const { createRedactionScope } = require('./redaction.js');
 const { snapshot, copy } = require('./snapshot.js');
@@ -95,10 +95,11 @@ const unlistedVariants = OPERATIONS.flatMap((op) => (op.variants || []).map((v) 
 if (unlistedVariants.length) throw new TypeError(`engine: operation variants missing from OPERATION_VARIANTS in contract/request-policy.js: ${unlistedVariants.join(', ')}`);
 const unexplained = OPERATIONS.flatMap((op) => (op.variants || []).filter((v) => typeof v.when !== 'string' || !v.when).map((v) => v.id));
 if (unexplained.length) throw new TypeError(`engine: operation variants with no \`when\` text for describe(): ${unexplained.join(', ')}`);
-// The policy reads the features of every spec it is given except an author's (AUTHORING_ONLY): an operation that declares it reads
-// no features ('none') must be one of those, or the policy would refuse it on a section it never builds.
-const featureless = OPERATIONS.filter((op) => op.features === 'none' && !AUTHORING_ONLY.includes(op.id)).map((op) => op.id);
-if (featureless.length) throw new TypeError(`engine: operations with features 'none' missing from AUTHORING_ONLY in contract/request-policy.js: ${featureless.join(', ')}`);
+// The policy reads the features of every spec it is given except an author's (AUTHORING_ONLY) and a request that carries none
+// (NO_SPEC): an operation that declares it reads no features ('none') must be one of those, or the policy would refuse it on a
+// section it never builds.
+const featureless = OPERATIONS.filter((op) => op.features === 'none' && !AUTHORING_ONLY.includes(op.id) && !NO_SPEC.includes(op.id)).map((op) => op.id);
+if (featureless.length) throw new TypeError(`engine: operations with features 'none' missing from AUTHORING_ONLY and NO_SPEC in contract/request-policy.js: ${featureless.join(', ')}`);
 assertServiceDeclarations(OPERATIONS);
 assertContextDeclarations(OPERATIONS);
 

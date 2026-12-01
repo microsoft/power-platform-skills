@@ -9,7 +9,8 @@ const { odataLit } = require('../../contract/odata.js');
 // A solution's unique name: a letter, then letters, digits or underscores (no hyphens, no spaces). Dataverse answers it lower-case
 // whatever was submitted.
 const UNIQUE_NAME = /^[A-Za-z][A-Za-z0-9_]*$/;
-const PUBLISHER_COLUMNS = ['publisherid', 'uniquename', 'customizationprefix'];
+// Frozen, and copied into each request: a port that edits the options it is handed must not change what the next query asks for.
+const PUBLISHER_COLUMNS = Object.freeze(['publisherid', 'uniquename', 'customizationprefix']);
 
 const uniqueNameProblem = (uniqueName) => (UNIQUE_NAME.test(uniqueName)
   ? null
@@ -23,7 +24,7 @@ const uniqueNameProblem = (uniqueName) => (UNIQUE_NAME.test(uniqueName)
  */
 async function findPublisher(query, publisherUniqueName) {
   if (publisherUniqueName) {
-    const rows = await query('publisher', { select: PUBLISHER_COLUMNS, filter: `uniquename eq '${odataLit(publisherUniqueName)}'`, top: 1 });
+    const rows = await query('publisher', { select: [...PUBLISHER_COLUMNS], filter: `uniquename eq '${odataLit(publisherUniqueName)}'`, top: 1 });
     return rows && rows.length > 0 ? rows[0] : null;
   }
 
@@ -34,7 +35,7 @@ async function findPublisher(query, publisherUniqueName) {
     const solRows = await query('solution', { select: ['_publisherid_value'], filter: "uniquename eq 'Default'", top: 1 });
     const defaultPublisherId = solRows && solRows.length > 0 ? solRows[0]._publisherid_value : null;
     if (defaultPublisherId) {
-      const pubRows = await query('publisher', { select: PUBLISHER_COLUMNS, filter: `publisherid eq ${defaultPublisherId}`, top: 1 });
+      const pubRows = await query('publisher', { select: [...PUBLISHER_COLUMNS], filter: `publisherid eq ${defaultPublisherId}`, top: 1 });
       if (pubRows && pubRows.length > 0) return pubRows[0];
     }
   } catch {
@@ -42,7 +43,7 @@ async function findPublisher(query, publisherUniqueName) {
   }
 
   // Last resort, used only when the probe above found nothing (rare): any publisher that is not read-only.
-  const fallbackRows = await query('publisher', { select: PUBLISHER_COLUMNS, filter: 'isreadonly eq false', top: 1 });
+  const fallbackRows = await query('publisher', { select: [...PUBLISHER_COLUMNS], filter: 'isreadonly eq false', top: 1 });
   return fallbackRows && fallbackRows.length > 0 ? fallbackRows[0] : null;
 }
 
