@@ -54,9 +54,6 @@ const NOT_A_READ = Object.freeze([
   { where: /^sdk$/, text: /^\/headerAndNavigationRefresh$/, why: 'a JSON pointer of the SDK\'s app validation messages' },
   { where: /^sdk$/, text: /^\$\{[cfs]\}\/(?:groups\/|subAreas\/|position$)/, why: 'JSON pointers of the SDK\'s sitemap and dashboard validation messages' },
   { where: /^sdk$/, text: /^\$\{o\}\/id$/, why: 'the JSON pointer of the SDK\'s duplicate sitemap id message' },
-  // The SDK's own read-shape check (its catalogue of approved routes) re-spells a path it was HANDED as `name(key)` to compare it;
-  // the name is the caller's segment, never a target the SDK picks, and the path the caller sends is the one the session judges.
-  { where: /^sdk$/, text: /^\$\{t\}\(\$\{e\}\)$/, why: 'the SDK\'s canonical spelling of a path it was handed, in its read-shape check; it sends nothing' },
   { where: /^sdk$/, text: /^(?:fetchArtifact|listArtifacts)\('genPage'\)$/, why: 'the SDK\'s error-message text naming a member' },
   { where: /^sdk$/, text: /^(?:Attributes|OptionSet|publisherid)\(\$select=/, why: '$expand values, not paths' },
   { where: /page-tree\.js$/, text: /^\/memory\/download$/, why: 'a page-tree path in the workspace, not the Web API' },
