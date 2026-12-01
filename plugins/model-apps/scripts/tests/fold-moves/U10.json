@@ -3,6 +3,10 @@
     [
       "scripts/lib/page-name-taken.js",
       "engine/features/pages/page-name-taken.js"
+    ],
+    [
+      "scripts/lib/page-binding-targets.js",
+      "engine/features/pages/page-binding-targets.js"
     ]
   ],
   "splits": {

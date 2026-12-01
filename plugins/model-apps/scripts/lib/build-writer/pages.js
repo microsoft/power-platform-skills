@@ -11,7 +11,7 @@ const { leftOnDiskWarning } = require('../../../engine/support/left-on-disk.js')
 const { acquireAppPagesLease, applyWorkspaceOf } = require('../app-operation-lease.js');
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { formIdentityKey, statedPageBindings } = require('../../../engine/contract/app-spec.js');
-const { pagesStatingBindings } = require('../page-binding-targets.js');
+const { pagesStatingBindings } = require('../../../engine/features/pages/page-binding-targets.js');
 const { requireSuccessfulPush, reportPartialPush } = require('../entity-provision.js');
 const { makeGenpageSdk, unescapePacName, holdsWhatWasSent, describeDivergence } = require('../genpage-sdk.js');
 const { hasFormPageEmbeds } = require('../../../engine/contract/form-page-embeds.js');

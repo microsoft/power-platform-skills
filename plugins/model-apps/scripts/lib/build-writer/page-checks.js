@@ -5,7 +5,7 @@
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { normalizePageSource, FORM_GUID_RE } = require('../../../engine/contract/app-spec.js');
 const { PHASES } = require('../stages.js');
-const { pagesStatingBindings, pagesLeftOutAsDeployed, readBindingTargets, judgeBindingTargets, unconfirmedDeployedText } = require('../page-binding-targets.js');
+const { pagesStatingBindings, pagesLeftOutAsDeployed, readBindingTargets, judgeBindingTargets, unconfirmedDeployedText } = require('../../../engine/features/pages/page-binding-targets.js');
 const { pagesPhaseMissingForEmbeds } = require('../../../engine/contract/form-page-embeds.js');
 const { savedPageRows } = require('../app-components.js');
 const { navigationHolds, navigationVerdict } = require('../../../engine/contract/app-navigation.js');

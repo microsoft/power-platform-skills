@@ -23,10 +23,10 @@
 // read in its place: whether the environment or its page player offers the operation, and whether the signed-in user may call it, is said as NOT CHECKED, never as "compatible". A binding of that
 // name whose own declarations do not explicitly say "an unbound Function with no inputs" is a warning, and it is written as the spec states it: never repaired, and never refused. Any other
 // spelling (`whoami`, `Microsoft.Dynamics.CRM.WhoAmI`) and any other operation is a Custom API name, read and judged as one.
-const { odataLit } = require('../../engine/contract/odata.js');
-const { normalizePageSource } = require('../../engine/contract/app-spec.js');
-const { PAGE_BINDINGS, statedPageBindings } = require('../../engine/contract/page-bindings.js');
-const { getReviewedDataverseOperation } = require('../../engine/contract/dataverse-operations.js');
+const { odataLit } = require('../../contract/odata.js');
+const { normalizePageSource } = require('../../contract/app-spec.js');
+const { PAGE_BINDINGS, statedPageBindings } = require('../../contract/page-bindings.js');
+const { getReviewedDataverseOperation } = require('../../contract/dataverse-operations.js');
 
 // A filter is bounded: the names of a long list are read in requests of this many, not in one URL.
 const CHUNK = 25;

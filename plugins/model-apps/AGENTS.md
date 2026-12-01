@@ -2116,7 +2116,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   `dataSources` or `model`. `--changed-only` reads a change to a list as a structural change to the page, so it
   takes a full build. No `minimumPluginVersion` is set for them: an older plugin ignores the lists, which is what
   it always did, and a floor above the running version makes `validateAppSpec` refuse the spec. **A rebuild
-  checks what the lists name before it writes anything** (`lib/page-binding-targets.js`, called from
+  checks what the lists name before it writes anything** (`features/pages/page-binding-targets.js`, called from
   `checkPageBindingsBeforeWriting` next to the navigation check, and in a dry run's plan): it reads the
   environment's `connectionreference` rows and `customapi` rows for the names the pages it writes state —
   every page of a full build; in a changed-only run, the pages it selects and a navigation target only when the
