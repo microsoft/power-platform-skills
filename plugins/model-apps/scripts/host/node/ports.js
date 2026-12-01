@@ -6,26 +6,26 @@
 // to take its ports from its own caller, it stops requiring its module's binding, and this factory is left to the entry scripts and the
 // Node composition (scripts/host/).
 //
-// Minimal on purpose: only the ports the split state modules use. Each is the Node adapter of the engine port of that name, except
-// `files` (state-files.js) and `locks` (state-locks.js), today's file and lock calls behind one object each until the state is
-// switched to the `records` port, and:
-//   - `hash`: `sha256Hex(text | bytes)`, engine/support/hash.js (which once used node:crypto). The logic falls back to the engine's own SHA-256 where a host gives none,
-//     but on Node that is several times slower on a page-sized text (genpage-base.js pageHash), and the digest is the same
-//     (scripts/tests/hash-engine-parity.test.js);
-//   - `redact.text`: the text a state module is about to hand to ANY store, with every access token this process obtained taken out
-//     (lib/output-redaction.js redactOutput, the same scrub lib/safe-fs.js and writeFileAtomic apply to what they write). The logic
-//     calls it before the store sees the text, so every store keeps the same scrubbed bytes; the Node writers scrubbing again changes
-//     nothing (a scrubbed text holds no token).
+// One module per key: ports/<key>.js makes that one port (its header says what it is and which reads it makes when called rather
+// than when made). This file composes the keys below into one set for a caller that wants them all; a library binding that needs one
+// key may require that key's module instead, so it reaches that adapter's I/O and nothing else. The split is structural, not only
+// lazy: the import-graph measure counts a require inside a function as well, so a factory that merely deferred its requires would
+// still charge every importer with every adapter.
 //
-// The clock reads `Date.now()` at call time rather than taking the function once (createNodeClock's default), and the entropy calls
-// `crypto.randomUUID()` through the module object: tests replace both (mock timers; a stubbed id), and a reference taken at load
-// would no longer see the replacement the modules saw before they were split. The scrub is looked up at call time for the same reason.
-const crypto = require('node:crypto');
-const { sha256 } = require('../../../engine/support/hash.js');
-const { createNodeClock } = require('./clock.js');
-const { createNodeUrl } = require('./url.js');
-const { createNodeStateFiles } = require('./state-files.js');
-const { createNodeStateLocks, createRefusedStateLocks, loadLeaseHelpers } = require('./state-locks.js');
+// Each key is made the first time it is read from a set, and the set keeps it: a set's `.files` is one object however often it is
+// read, and requiring this file, or calling nodePorts, loads no adapter. Not every key is composed here: `scratch`
+// (ports/scratch.js) reaches child_process through the folder's access rule, so composing it would make every importer of this file
+// reach it; a host or binding that needs a scratch folder requires its module. Adding a key: write ports/<key>.js exporting
+// `<key>Port(options)`, and add one line to KEYS if this file may reach what it reaches.
+const KEYS = Object.freeze({
+  clock: () => require('./ports/clock.js').clockPort(),
+  entropy: () => require('./ports/entropy.js').entropyPort(),
+  url: () => require('./ports/url.js').urlPort(),
+  hash: () => require('./ports/hash.js').hashPort(),
+  redact: () => require('./ports/redact.js').redactPort(),
+  files: (options) => require('./ports/files.js').filesPort(options),
+  locks: (options) => require('./ports/locks.js').locksPort(options),
+});
 
 /**
  * @param {{ fs?: object | null, leaseHelpersNow?: boolean }} [options] `fs`: a caller's own fs-shaped object for the `files` port
@@ -34,23 +34,21 @@ const { createNodeStateLocks, createRefusedStateLocks, loadLeaseHelpers } = requ
  *   runs the helper taken then even if the store module's export is replaced afterwards (state-locks.js)
  */
 function nodePorts({ fs, leaseHelpersNow = false } = {}) {
-  return Object.freeze({
-    clock: createNodeClock({ now: () => Date.now() }),
-    entropy: Object.freeze({
-      uuid: () => crypto.randomUUID(),
-      bytes: (n) => {
-        if (!Number.isSafeInteger(n) || n < 0) throw new TypeError('entropy.bytes: n is a whole number, 0 or more');
-        return new Uint8Array(crypto.randomBytes(n));
+  // Taken in this call whether or not `locks` is ever read, as before: that is what the option asks for.
+  const leaseHelpers = fs === undefined && leaseHelpersNow ? require('./ports/locks.js').leaseHelpersNow() : undefined;
+  const options = Object.freeze({ fs, leaseHelpers });
+  const made = new Map();
+  const ports = {};
+  for (const [key, make] of Object.entries(KEYS)) {
+    Object.defineProperty(ports, key, {
+      enumerable: true,
+      get() {
+        if (!made.has(key)) made.set(key, make(options));
+        return made.get(key);
       },
-    }),
-    url: createNodeUrl(),
-    hash: Object.freeze({ sha256Hex: (data) => sha256(data) }),
-    redact: Object.freeze({ text: (text) => require('../../lib/output-redaction.js').redactOutput(text) }),
-    files: createNodeStateFiles({ fs }),
-    // Locks and files from one backend: beside a caller's own fs the locks port refuses (state-locks.js), as the files port refuses
-    // its members that would write through node:fs (state-files.js).
-    locks: fs === undefined ? createNodeStateLocks(leaseHelpersNow ? loadLeaseHelpers() : undefined) : createRefusedStateLocks(),
-  });
+    });
+  }
+  return Object.freeze(ports);
 }
 
 module.exports = { nodePorts };

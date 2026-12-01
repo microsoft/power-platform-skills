@@ -6,6 +6,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
+const path = require('node:path');
 
 const { nodePorts } = require('../host/node/ports.js');
 
@@ -52,4 +53,40 @@ test('the bindings that make a throwaway folder keep their exports, in order', (
   assert.deepEqual(Object.keys(require('../lib/throwaway-sdk.js')), ['withThrowawaySdk']);
   assert.deepEqual(Object.keys(require('../lib/sdk-first.js')), ['sdkFirst', 'connectivity', 'connectivityRefusal', 'connectivityCloudOf',
     'connectivityRouteRefusal', 'connectivityPreflight', 'powerAppsPreflight', 'CONNECTIVITY_REFUSALS']);
+});
+
+// What a process has loaded of the plugin, plugin-relative, after each step of `steps` (run in a child process of its own, so no other
+// test's requires are in its module cache).
+function loadedAfter(steps) {
+  const { spawnSync } = require('node:child_process');
+  const plugin = path.resolve(__dirname, '..', '..');
+  const script = `
+    const path = require('node:path');
+    const plugin = ${JSON.stringify(plugin)};
+    const loaded = () => Object.keys(require.cache).map((f) => path.relative(plugin, f).split(path.sep).join('/')).filter((f) => !f.startsWith('..')).sort();
+    const out = [];
+    ${steps.map((s) => `${s}; out.push(loaded());`).join('\n')}
+    process.stdout.write(JSON.stringify(out));
+  `;
+  const r = spawnSync(process.execPath, ['-e', script], { cwd: plugin, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  return JSON.parse(r.stdout);
+}
+
+test('the factory is lazy per key: requiring it or making a set loads no adapter, and reading a key loads that key\'s adapter only', () => {
+  const [required, made, url, files] = loadedAfter([
+    "const { nodePorts } = require('./scripts/host/node/ports.js')",
+    'const ports = nodePorts()',
+    'ports.url.parse("https://contoso.crm.dynamics.com")',
+    'ports.files.join("a", "b")',
+  ]);
+  assert.deepEqual(required, ['scripts/host/node/ports.js']);
+  assert.deepEqual(made, required);
+  assert.deepEqual(url.filter((f) => !made.includes(f)), ['scripts/host/node/ports/url.js', 'scripts/host/node/url.js']);
+  assert.deepEqual(files.filter((f) => !url.includes(f)), ['scripts/host/node/ports/files.js', 'scripts/host/node/state-files.js']);
+});
+
+test('one key\'s module loads its adapter and nothing of the factory; the scratch folder code loads when a folder is made', () => {
+  const [port] = loadedAfter(["require('./scripts/host/node/ports/scratch.js').scratchPort()"]);
+  assert.deepEqual(port, ['scripts/host/node/ports/scratch.js', 'scripts/host/node/scratch.js']);
 });

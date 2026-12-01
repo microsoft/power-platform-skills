@@ -1,0 +1,21 @@
+{
+  "moves": [],
+  "splits": {
+    "scripts/host/node/ports.js": [
+      "scripts/host/node/ports/clock.js",
+      "scripts/host/node/ports/entropy.js",
+      "scripts/host/node/ports/files.js",
+      "scripts/host/node/ports/hash.js",
+      "scripts/host/node/ports/locks.js",
+      "scripts/host/node/ports/redact.js",
+      "scripts/host/node/ports/url.js"
+    ],
+    "scripts/lib/throwaway-sdk.js": [
+      "scripts/host/node/ports/scratch.js"
+    ],
+    "scripts/lib/ai-app-settings.js": [
+      "engine/features/app/ai-app-settings.js",
+      "scripts/host/node/ports/wait.js"
+    ]
+  }
+}

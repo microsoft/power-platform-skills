@@ -1139,8 +1139,8 @@ const HOST_NODE_SKIP_DIRS = new Set(['vendor', '_vendor-build', 'node_modules'])
 const mayRequireHostNode = (file) => file.startsWith('scripts/host/') || file.startsWith('scripts/tests/') || /^scripts\/[^/]+$/.test(file);
 
 // While the fold is in progress, a library module that is split into port-taking logic may stay at its library path as a thin
-// binding of that logic to Node, so its callers keep their API. That binding takes its ports from exactly one file,
-// scripts/host/node/ports.js (the one factory the units share), and only scripts/lib/ may do so: a hook or an engine file
+// binding of that logic to Node, so its callers keep their API. That binding takes its ports from the one factory the units share,
+// scripts/host/node/ports.js, or from one key's module of it (below), and only scripts/lib/ may do so: a hook or an engine file
 // requiring it is still reported, and so is a library module requiring any other adapter. Only while relaxed: the strict run
 // (MODEL_APPS_FOLD_STRICT=1) reports every binding, as does the build once the last unit turns the fold off. The allowance is
 // for the binding's OWN require: a route that reaches the factory THROUGH a binding (an engine test or a hook requiring a test
@@ -1148,7 +1148,11 @@ const mayRequireHostNode = (file) => file.startsWith('scripts/host/') || file.st
 // split (its source or one of its products, { "splits": … } in its fold-moves record): any other library file requiring the
 // factory is a new route to Node I/O and is reported, relaxed or not.
 const HOST_NODE_PORTS = `${HOST_NODE_DIR}/ports.js`;
-const mayBindNodePorts = (file, target, folding, splits) => folding && target === HOST_NODE_PORTS && file.startsWith('scripts/lib/') && splits.has(file);
+// Or one key's module of it, scripts/host/node/ports/<key>.js (a file directly in that folder, nothing deeper): a binding that needs one
+// port takes that module, so it reaches that adapter's I/O and no other key's.
+const HOST_NODE_PORT_KEY = new RegExp(`^${HOST_NODE_DIR}/ports/[A-Za-z0-9_-]+\\.js$`);
+const isNodePortsFactory = (target) => target === HOST_NODE_PORTS || HOST_NODE_PORT_KEY.test(target);
+const mayBindNodePorts = (file, target, folding, splits) => folding && isNodePortsFactory(target) && file.startsWith('scripts/lib/') && splits.has(file);
 // The engine tests that still reach the Node ports through a shared test helper and a split binding, allowed by name while the
 // fold is relaxed. Why: these tests drive managed gates whose helpers record page ownership through the binding
 // scripts/lib/page-ownership-records.js, which takes its ports from scripts/host/node/ports.js; they keep the Node ports until

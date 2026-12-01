@@ -17,10 +17,12 @@
 //     frame's function, the number and order of frames, a path of a module neither moved nor split, and every other byte (stdout,
 //     files, requests) are compared exactly. Integration writes the moves into the recordings; a split's scenarios are re-recorded.
 //   - a library module split into port-taking logic may stay at its path as a binding that takes its Node ports from the one
-//     shared factory, scripts/host/node/ports.js. That require is allowed (architecture.js mayBindNodePorts), and the factory and
-//     the adapters it requires directly (FOLD_NODE_PORTS, read from ports.js) may newly appear in an operation's run closure
+//     shared factory, scripts/host/node/ports.js, or from one key's module of it, scripts/host/node/ports/<key>.js. That require is
+//     allowed (architecture.js mayBindNodePorts), and the factory, its key modules and the adapters they require directly
+//     (foldNodePorts, read from those files) may newly appear in an operation's run closure
 //     (isFoldNodePort): they do the I/O the module did itself before the split. While relaxed the import-graph measure does not
-//     follow a binding's edge to the factory (the binding's own built-ins are still compared as a set); the strict run follows it.
+//     follow a binding's edge to the factory (the binding's own built-ins are still compared as a set); the strict run follows it. A
+//     binding's edge to one key's module is followed relaxed too: it charges the binding with that key's I/O, and nothing else.
 //   - a ratchet compares SETS, not counts, after the moves are applied: the findings of today must be a subset of the baseline's
 //     (each Node built-in of each file, each cycle, each ambient read, each construction site, each writer), so one finding removed
 //     never pays for a different one added, and a file not in the baseline may bring none. A split, recorded with its products
@@ -69,21 +71,26 @@ function relaxed(env = process.env) {
   return FOLD_IN_PROGRESS && env[STRICT_ENV] !== '1';
 }
 
-// The shared Node factory and the adapters it requires itself, e.g. require('./state-files.js') -> scripts/host/node/state-files.js.
-// Read from the file so the set is exactly what the factory hands out; any other adapter is a new I/O module and is reported.
+// The shared Node factory, its one-key modules (scripts/host/node/ports/<key>.js) and the adapters each of them requires itself, e.g.
+// require('./state-files.js') in ports.js, or require('../state-files.js') in ports/files.js -> scripts/host/node/state-files.js. Read
+// from the files so the set is exactly what the factory hands out; any other adapter is a new I/O module and is reported.
 const PORTS = 'scripts/host/node/ports.js';
+const PORT_KEYS_DIR = 'scripts/host/node/ports';
 // One set per plugin root (a fixture tree has its own factory), read with either quote: require("./x.js") is the same require.
 const NODE_PORTS = new Map();
 function foldNodePorts(pluginRoot = path.resolve(__dirname, '..', '..', '..')) {
   const root = path.resolve(pluginRoot);
   if (NODE_PORTS.has(root)) return NODE_PORTS.get(root);
-  const text = fs.existsSync(path.join(root, PORTS)) ? fs.readFileSync(path.join(root, PORTS), 'utf8') : '';
-  const set = new Set([PORTS, ...[...text.matchAll(/require\(\s*(['"])\.\/([A-Za-z0-9_-]+\.js)\1\s*\)/g)].map((m) => `scripts/host/node/${m[2]}`)]);
+  const read = (rel) => (fs.existsSync(path.join(root, rel)) ? fs.readFileSync(path.join(root, rel), 'utf8') : '');
+  const adapters = (text, up) => [...text.matchAll(new RegExp(`require\\(\\s*(['"])${up}([A-Za-z0-9_-]+\\.js)\\1\\s*\\)`, 'g'))].map((m) => `scripts/host/node/${m[2]}`);
+  const keysDir = path.join(root, PORT_KEYS_DIR);
+  const keys = fs.existsSync(keysDir) ? fs.readdirSync(keysDir).filter((f) => f.endsWith('.js')).map((f) => `${PORT_KEYS_DIR}/${f}`) : [];
+  const set = new Set([PORTS, ...adapters(read(PORTS), '\\./'), ...keys.flatMap((key) => [key, ...adapters(read(key), '\\.\\./')])]);
   NODE_PORTS.set(root, set);
   return set;
 }
 
-/** While relaxed: the shared factory or an adapter it requires directly. Never under the strict variable. */
+/** While relaxed: the shared factory, one of its key modules, or an adapter one of them requires directly. Never under the strict variable. */
 function isFoldNodePort(rel, env = process.env) {
   return relaxed(env) && foldNodePorts().has(rel);
 }
