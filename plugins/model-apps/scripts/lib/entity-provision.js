@@ -37,7 +37,7 @@ const { topoOrderEntities, entityByLogical } = require('./_graph.js');
 const { ownValue } = require('../../engine/support/own-keys.js');
 // OData string-literal escaping for spec-controlled values interpolated into $filter (a solution
 // uniquename / publisher prefix with a `'` would otherwise break the query or inject a clause).
-const { odataLit } = require('./odata.js');
+const { odataLit } = require('../../engine/contract/odata.js');
 // The one PublishXml that publishes tables by name (also the pre-app publish of sdk-build.js).
 const { publishTablesXml } = require('./table-publish.js');
 const { unreadableAnswer } = require('../../engine/transport/collection-answers.js');
@@ -47,7 +47,7 @@ const { readRelationshipsOf, findRelationshipHolder, compareRelationship, descri
 const { readOrgLanguageCode, readProvisionedLanguages } = require('./dataverse-auth.js');
 // The build's retry policy (see the header of retry-policy.js): every halt below says what a run again may do, decided where it is raised, and every failure this engine raises itself is made by
 // refusal() (deterministic) or serviceFailure() (the plugin's words around a failure of the service) — never a bare `new Error`, whose message the build's retry would read.
-const { RETRY, retryPolicyFor, refusal, serviceFailure, serviceCodeOf } = require('./retry-policy.js');
+const { RETRY, retryPolicyFor, refusal, serviceFailure, serviceCodeOf } = require('../../engine/transport/retry-policy.js');
 const { sampleInsertStep, reuseSeededThisRun, isBulkInsertUrl } = require('./sample-insert-outcome.js'); // a sample insert is sent again only on proof the first did not run
 // What the run's throttle budget says when it refuses a wait (the words of the build's own halt for it), for the step guard in makeRunner.
 const { waitDoesNotFit } = require('../../engine/transport/throttle-budget.js');
