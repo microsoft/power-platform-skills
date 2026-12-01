@@ -25,6 +25,7 @@ const { currentReadSdk } = require('./helpers/app-membership-sdk.js');
 const { shortRenameWait } = require('./helpers/short-rename-wait.js');
 const { OBJECT_DIVISION_PAGE, MISREAD_PAGES, HIDDEN_CALL_PAGE, PREFIX_INCREMENT_PAGE, TEMPLATE_LINE_PAGE, JSX_TEXT_PAGE, ELEMENT_AFTER_OPERATOR_PAGES, ELEMENT_LOOKALIKE_PAGES, ELEMENT_PAGE_TOKEN_LINE, FUNCTION_TYPE_PAGES } = require('./helpers/misread-page.js');
 const { withPageType, PAGE_TYPE } = require('./helpers/page-component-type.js');
+const { loadWriterFresh } = require('./helpers/fresh-writer.js');
 // What a guess costs a page where the TypeScript parser does not settle it (lib/typescript-views.js): these tests read the page with the lexer alone.
 // parser-check.test.js holds what the parser settles.
 const { setParserCheck } = require('../lib/typescript-views.js');
@@ -547,9 +548,9 @@ test('deploy: a resolved copy that still holds a PAGEREF_ token HALTs before any
     const { residual } = real(new Map([['overview', { code: deployment.get('overview') }]]), new Map());
     return { ...resolved, deployment, residual };
   };
-  delete require.cache[buildPath];
   try {
-    const { runSdkBuild: build } = require(buildPath);
+    // The resolver is bound where the pages phase reads it, at load: the whole writer is loaded again with the stand-in in place.
+    const { runSdkBuild: build } = loadWriterFresh(buildPath);
     const { appDir, spec } = makeTwoPageApp();
     try {
       const { sdk } = proven();
@@ -566,7 +567,6 @@ test('deploy: a resolved copy that still holds a PAGEREF_ token HALTs before any
     } finally { fs.rmSync(appDir, { recursive: true, force: true }); }
   } finally {
     resolver.resolvePageRefs = real;
-    delete require.cache[buildPath];
   }
   // The control: with the resolver as it is, the copy holds nothing and the same page deploys over the same proven ids.
   const control = makeTwoPageApp();
@@ -1519,7 +1519,6 @@ test('deploy: an UPDATE that answers with a different page id halts the build �
 // The backend the pages phase makes for itself holds a throwaway workspace with every page's source in it, so it is removed when the phase ends — by finishing or by halting. A backend the
 // caller lends is the caller's to dispose, and the build makes no other.
 test('deploy: the backend the pages phase makes for itself is disposed when the phase ends, finishing or halting — and a lent one is left to its owner', async () => {
-  const { loadCli } = require('./helpers/cli-harness.js');
   const made = [];
   const genpageModule = {
     ...require('../lib/genpage-sdk.js'),
@@ -1530,7 +1529,9 @@ test('deploy: the backend the pages phase makes for itself is disposed when the 
       return backend;
     },
   };
-  const engine = loadCli(path.join(__dirname, '..', 'lib', 'sdk-build.js'), { requires: { './genpage-sdk.js': genpageModule } }).exports;
+  // The writer binds the backend factory where the pages phase lives (lib/build-writer/pages.js), so the stand-in is installed at the backend's
+  // own module and the whole writer is loaded again over it.
+  const engine = loadWriterFresh(undefined, { stubs: { [require.resolve('../lib/genpage-sdk.js')]: genpageModule } });
   for (const [what, options] of [['finishes', {}], ['halts', { malformed: true }]]) {
     const { appDir, spec } = makeTwoPageApp(options);
     try {
@@ -1551,7 +1552,6 @@ test('deploy: the backend the pages phase makes for itself is disposed when the 
 
 // dispose() answers `{ left }`: the folders it could not remove, each still holding the page sources. The build dropped the answer and ended as a success with them in the temp directory.
 test('deploy: a workspace the build\'s own page backend could not remove is a warning of the build — finishing or halting — and nothing is said when none is left', async () => {
-  const { loadCli } = require('./helpers/cli-harness.js');
   const left = ['C:\\temp\\genpage-x1y2z3'];
   const words = `the page workspace could not be removed, so page source may be left on disk: ${left[0]} — delete the folder by hand`;
   let leftOver = left;
@@ -1559,7 +1559,9 @@ test('deploy: a workspace the build\'s own page backend could not remove is a wa
     ...require('../lib/genpage-sdk.js'),
     makeGenpageSdk: () => ({ ...mockGenpageCli(), dispose: async () => ({ left: leftOver }) }),
   };
-  const engine = loadCli(path.join(__dirname, '..', 'lib', 'sdk-build.js'), { requires: { './genpage-sdk.js': genpageModule } }).exports;
+  // The writer binds the backend factory where the pages phase lives (lib/build-writer/pages.js), so the stand-in is installed at the backend's
+  // own module and the whole writer is loaded again over it.
+  const engine = loadWriterFresh(undefined, { stubs: { [require.resolve('../lib/genpage-sdk.js')]: genpageModule } });
   for (const [what, options] of [['finishes', {}], ['halts', { malformed: true }]]) {
     const { appDir, spec } = makeTwoPageApp(options);
     const warnings = [];
@@ -4139,10 +4141,10 @@ test('deploy: the halt for a token left in the resolved copy of a page called "S
     const { residual } = real(new Map([['overview', { code: deployment.get('overview') }]]), new Map());
     return { ...resolved, deployment, residual };
   };
-  delete require.cache[buildPath];
   const { appDir, spec } = makeTwoPageApp();
   try {
-    const { runSdkBuild: build } = require(buildPath);
+    // The resolver is bound where the pages phase reads it, at load: the whole writer is loaded again with the stand-in in place.
+    const { runSdkBuild: build } = loadWriterFresh(buildPath);
     spec.pages[0].name = HALT_NAME;
     const manifest = manifestOf([{ key: 'overview', name: HALT_NAME, pageId: OVERVIEW_ID }, { key: 'detail', name: 'Detail', pageId: DETAIL_ID }]);
     const { sdk } = mockSdk({ pageManifest: manifest, manifestId: 'wr-manifest', liveSitemapXml: pageSitemap([OVERVIEW_ID, DETAIL_ID]), pageRows: live.map((p) => ({ uxagentprojectid: p.pageId, name: p.name })) });
@@ -4155,7 +4157,6 @@ test('deploy: the halt for a token left in the resolved copy of a page called "S
     assert.strictEqual(isTransientHalt(new Error(halt.message), { spec }), true, 'its words alone would have read as a transient error');
   } finally {
     resolver.resolvePageRefs = real;
-    delete require.cache[buildPath];
     fs.rmSync(appDir, { recursive: true, force: true });
   }
 });

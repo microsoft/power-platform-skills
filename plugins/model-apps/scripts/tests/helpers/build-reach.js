@@ -14,7 +14,11 @@ function callClock(trace) {
   return (event) => trace.push([event, turn]);
 }
 
+// The writer (lib/sdk-build.js and the modules it was cut into) binds its dependencies at load in every part, so a fresh writer is the whole
+// writer loaded again (helpers/fresh-writer.js): a fresh facade alone would hand back the parts as first loaded.
 function fresh(file, during = (exports) => exports) {
+  const writer = require('./fresh-writer.js');
+  if (writer.writerFiles().includes(file)) return writer.loadWriterFresh(file, { during });
   const previous = require.cache[file];
   delete require.cache[file];
   try { return during(require(file)); } finally {
