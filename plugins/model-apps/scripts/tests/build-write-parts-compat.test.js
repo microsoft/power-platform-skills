@@ -285,7 +285,7 @@ test('engine route: a cancel while the compat GET\'s Power Apps credential is be
     const beat = await new Promise((resolve) => { setTimeout(() => resolve(Date.now()), 25); });
     assert.ok(beat < natural, `the event loop ran while the Azure CLI was held (a heartbeat at +${beat - launch.start} ms; the CLI exits by itself at +${launch.hold} ms)`);
     assert.ok(alive(launch.pid) && alive(launch.child), 'the Azure CLI and the process it started are running, held');
-    assert.equal(process.listenerCount('SIGINT'), before.SIGINT + 1, 'while the CLI runs, the process ending stops it (lib/exit-cleanup.js)');
+    assert.equal(process.listenerCount('SIGINT'), before.SIGINT + 1, 'while the CLI runs, the process ending stops it (host/node/exit-cleanup.js)');
     assert.equal(cancel.live.count, subscribed + 1, 'the read listens to the invocation\'s cancel');
     const cancelledAt = Date.now();
     cancel.cancel();

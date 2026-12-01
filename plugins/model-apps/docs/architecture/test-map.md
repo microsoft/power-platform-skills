@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-420 stamped files; 488 older files carry no stamp yet.
+422 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -23,7 +23,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | features | 26 | 0 | 0 | 6 | 2 | 34 |
 | gates | 14 | 0 | 1 | 1 | 9 | 25 |
 | genpage | 4 | 0 | 0 | 0 | 0 | 4 |
-| hosts | 45 | 2 | 5 | 3 | 12 | 67 |
+| hosts | 47 | 2 | 5 | 3 | 12 | 69 |
 | support | 19 | 3 | 2 | 0 | 2 | 26 |
 | teardown | 16 | 3 | 4 | 2 | 4 | 29 |
 
@@ -415,6 +415,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/sdk-session-lifetime.test.js`
     - `scripts/tests/sdk-transport-hook-gates.test.js`
     - `scripts/tests/standalone-read.test.js`
+    - `scripts/tests/state-bindings.test.js`
+    - `scripts/tests/state-ports-contract.test.js`
     - `scripts/tests/transport-missing-ports.test.js`
     - `scripts/tests/transport-ports-contract.test.js`
     - `scripts/tests/transport-retry-evidence.test.js`

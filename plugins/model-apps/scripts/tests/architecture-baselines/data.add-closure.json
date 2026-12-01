@@ -8,7 +8,6 @@
     "scripts/lib/app-source-path.js",
     "scripts/lib/app-spec.js",
     "scripts/lib/apply-snapshot-store.js",
-    "scripts/lib/attempt-state.js",
     "scripts/lib/command-state-run.js",
     "scripts/lib/configuration-build.js",
     "scripts/lib/configuration-create-guard.js",

@@ -118,6 +118,12 @@
     "scripts/host/node/cancel.js": [
       "events"
     ],
+    "scripts/host/node/engine-node-tokens.js": [
+      "crypto",
+      "fs",
+      "os",
+      "path"
+    ],
     "scripts/host/node/entropy.js": [
       "crypto"
     ],
@@ -207,12 +213,6 @@
       "fs",
       "path"
     ],
-    "scripts/lib/apply-snapshot.js": [
-      "crypto"
-    ],
-    "scripts/lib/build-journal.js": [
-      "path"
-    ],
     "scripts/lib/configuration-create-bindings.js": [
       "crypto"
     ],
@@ -254,10 +254,6 @@
     "scripts/lib/dashboard-create-reopen.js": [
       "crypto"
     ],
-    "scripts/lib/dashboard-creation-records.js": [
-      "fs",
-      "path"
-    ],
     "scripts/lib/dashboard-reconcile.js": [
       "crypto"
     ],
@@ -277,31 +273,13 @@
     "scripts/lib/declared-form-io.js": [
       "path"
     ],
-    "scripts/lib/default-view-holds.js": [
-      "fs",
-      "path"
-    ],
-    "scripts/lib/deployed-baseline.js": [
-      "fs",
-      "path"
-    ],
     "scripts/lib/detect-browser.js": [
       "child_process",
       "fs",
       "os",
       "path"
     ],
-    "scripts/lib/engine-node-tokens.js": [
-      "crypto",
-      "fs",
-      "os",
-      "path"
-    ],
     "scripts/lib/feature-flags.js": [
-      "fs",
-      "path"
-    ],
-    "scripts/lib/genpage-base.js": [
       "fs",
       "path"
     ],
@@ -366,19 +344,7 @@
       "fs",
       "path"
     ],
-    "scripts/lib/page-ownership-records.js": [
-      "fs",
-      "path"
-    ],
     "scripts/lib/page-plan.js": [
-      "path"
-    ],
-    "scripts/lib/page-publish-records.js": [
-      "fs",
-      "path"
-    ],
-    "scripts/lib/page-turn-store.js": [
-      "fs",
       "path"
     ],
     "scripts/lib/private-folder.js": [
@@ -403,9 +369,6 @@
     ],
     "scripts/lib/push-preview.js": [
       "fs"
-    ],
-    "scripts/lib/record-lease.js": [
-      "path"
     ],
     "scripts/lib/safe-fs.js": [
       "crypto",
@@ -501,11 +464,6 @@
     "scripts/lib/web-resource-content.js": [
       "fs"
     ],
-    "scripts/lib/web-resource-records.js": [
-      "crypto",
-      "fs",
-      "path"
-    ],
     "scripts/lib/windows-folder-acl.js": [
       "crypto",
       "fs",
@@ -514,10 +472,6 @@
     "scripts/lib/workflow-effect-context.js": [
       "async_hooks",
       "crypto"
-    ],
-    "scripts/lib/workspace-binding.js": [
-      "fs",
-      "path"
     ],
     "scripts/lib/workspace-configuration-memory.js": [
       "fs"
@@ -911,6 +865,13 @@
       "http",
       "https"
     ],
+    "scripts/host/node/engine-node-tokens.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
     "scripts/host/node/http.js": [
       "http",
       "https"
@@ -949,8 +910,7 @@
       "fs"
     ],
     "scripts/host/node/staging.js": [
-      "fs",
-      "os"
+      "fs"
     ],
     "scripts/host/node/state-files.js": [
       "fs",
@@ -1055,9 +1015,6 @@
       "http",
       "https",
       "os"
-    ],
-    "scripts/lib/build-journal.js": [
-      "fs"
     ],
     "scripts/lib/changed-only-flow.js": [
       "async_hooks",
@@ -1208,10 +1165,6 @@
       "fs",
       "os"
     ],
-    "scripts/lib/dashboard-creation-records.js": [
-      "fs",
-      "os"
-    ],
     "scripts/lib/dashboard-decision-command.js": [
       "fs",
       "os"
@@ -1313,27 +1266,15 @@
       "https",
       "os"
     ],
-    "scripts/lib/default-view-holds.js": [
-      "fs",
-      "os"
-    ],
     "scripts/lib/deferred-workflow-gate.js": [
       "async_hooks"
     ],
     "scripts/lib/deployed-baseline.js": [
-      "fs",
-      "os"
+      "fs"
     ],
     "scripts/lib/detect-browser.js": [
       "child_process",
       "fs",
-      "os"
-    ],
-    "scripts/lib/engine-node-tokens.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
       "os"
     ],
     "scripts/lib/entity-provision.js": [
@@ -1354,9 +1295,6 @@
       "os"
     ],
     "scripts/lib/form-page-embeds.js": [
-      "fs"
-    ],
-    "scripts/lib/genpage-base.js": [
       "fs"
     ],
     "scripts/lib/genpage-sdk.js": [
@@ -1417,10 +1355,6 @@
       "fs",
       "http",
       "https",
-      "os"
-    ],
-    "scripts/lib/managed-epoch-hold.js": [
-      "fs",
       "os"
     ],
     "scripts/lib/managed-feature-contract.js": [
@@ -1491,16 +1425,8 @@
     "scripts/lib/page-file-targets.js": [
       "fs"
     ],
-    "scripts/lib/page-ownership-records.js": [
-      "fs",
-      "os"
-    ],
     "scripts/lib/page-plan.js": [
       "fs"
-    ],
-    "scripts/lib/page-publish-records.js": [
-      "fs",
-      "os"
     ],
     "scripts/lib/page-scroll.js": [
       "fs",
@@ -1511,9 +1437,6 @@
       "fs",
       "vm",
       "zlib"
-    ],
-    "scripts/lib/page-turn-store.js": [
-      "fs"
     ],
     "scripts/lib/pageref-resolver.js": [
       "fs",
@@ -1568,10 +1491,6 @@
       "os",
       "vm",
       "zlib"
-    ],
-    "scripts/lib/record-lease.js": [
-      "fs",
-      "os"
     ],
     "scripts/lib/rule-settlement.js": [
       "async_hooks",
@@ -1753,10 +1672,6 @@
     "scripts/lib/web-resource-content.js": [
       "fs"
     ],
-    "scripts/lib/web-resource-records.js": [
-      "fs",
-      "os"
-    ],
     "scripts/lib/windows-folder-acl.js": [
       "child_process",
       "fs"
@@ -1771,12 +1686,6 @@
     ],
     "scripts/lib/workflow-effect-context.js": [
       "async_hooks"
-    ],
-    "scripts/lib/workspace-binding.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https"
     ],
     "scripts/lib/workspace-configuration-memory.js": [
       "fs"
@@ -2033,9 +1942,6 @@
     "scripts/lib/dashboard-create-journal.js": [
       "node:fs"
     ],
-    "scripts/lib/dashboard-creation-records.js": [
-      "node:fs"
-    ],
     "scripts/lib/dashboard-recovery-workspace.js": [
       "node:fs"
     ],
@@ -2047,17 +1953,7 @@
       "node:fs",
       "process.true"
     ],
-    "scripts/lib/default-view-holds.js": [
-      "node:fs"
-    ],
-    "scripts/lib/deployed-baseline.js": [
-      "node:fs"
-    ],
     "scripts/lib/detect-browser.js": [
-      "node:fs",
-      "process.true"
-    ],
-    "scripts/lib/engine-node-tokens.js": [
       "node:fs",
       "process.true"
     ],
@@ -2067,9 +1963,6 @@
     "scripts/lib/feature-flags.js": [
       "node:fs",
       "process.true"
-    ],
-    "scripts/lib/genpage-base.js": [
-      "node:fs"
     ],
     "scripts/lib/genpage-sdk.js": [
       "node:fs"
@@ -2108,15 +2001,6 @@
       "process.true"
     ],
     "scripts/lib/page-file-targets.js": [
-      "node:fs"
-    ],
-    "scripts/lib/page-ownership-records.js": [
-      "node:fs"
-    ],
-    "scripts/lib/page-publish-records.js": [
-      "node:fs"
-    ],
-    "scripts/lib/page-turn-store.js": [
       "node:fs"
     ],
     "scripts/lib/private-folder.js": [
@@ -2207,18 +2091,12 @@
     "scripts/lib/web-resource-content.js": [
       "node:fs"
     ],
-    "scripts/lib/web-resource-records.js": [
-      "node:fs"
-    ],
     "scripts/lib/windows-folder-acl.js": [
       "node:fs",
       "process.true"
     ],
     "scripts/lib/workflow-effect-context.js": [
       "node:async_hooks"
-    ],
-    "scripts/lib/workspace-binding.js": [
-      "node:fs"
     ],
     "scripts/lib/workspace-configuration-memory.js": [
       "node:fs"

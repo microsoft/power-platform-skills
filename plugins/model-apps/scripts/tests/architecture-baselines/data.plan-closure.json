@@ -13,7 +13,6 @@
     "scripts/lib/default-view-holds.js",
     "scripts/lib/entity-provision.js",
     "scripts/lib/final-outcome-veto.js",
-    "scripts/lib/page-ownership-records.js",
     "scripts/lib/publication-barrier.js",
     "scripts/lib/safe-fs.js",
     "scripts/lib/sdk-build.js"

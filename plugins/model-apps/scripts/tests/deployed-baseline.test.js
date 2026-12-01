@@ -144,19 +144,24 @@ test('the baseline is written with its deployed ids and read back as schemaVersi
 test('a baseline the migrator cannot read is no baseline, not a crash', () => {
   const dir = tmp();
   const modPath = require.resolve('../lib/deployed-baseline.js');
-  const specPath = require.resolve('../lib/app-spec.js');
-  const saved = { mod: require.cache[modPath], spec: require.cache[specPath] };
+  // The pure logic takes its migrator from the engine's own app-spec contract (lib/app-spec.js re-exports that one), so that is the module stubbed.
+  const specPath = require.resolve('../../engine/contract/app-spec.js');
+  // The module's logic is state/deployed-baseline.js (the lib file binds it to Node's ports), so that is the module reloaded too.
+  const purePath = require.resolve('../../engine/state/deployed-baseline.js');
+  const saved = { mod: require.cache[modPath], pure: require.cache[purePath], spec: require.cache[specPath] };
   try {
     const ws = path.join(dir, '.maker-workspace');
     writeBaseline(ws, { ...spec(), pages: [] }, { appDir: dir, environment: ENV, appUniqueName: 'new_a' });
     assert.ok(readBaseline(ws, { environment: ENV, appUniqueName: 'new_a' }), 'readable with the real migrator');
     delete require.cache[modPath];
+    delete require.cache[purePath];
     require.cache[specPath] = { ...saved.spec, exports: { ...saved.spec.exports, migrateAppSpec: () => { throw new Error('unreadable'); } } };
     const fresh = require('../lib/deployed-baseline.js');
     assert.strictEqual(fresh.readBaseline(ws, { environment: ENV, appUniqueName: 'new_a' }), null);
   } finally {
     require.cache[specPath] = saved.spec;
     if (saved.mod) require.cache[modPath] = saved.mod; else delete require.cache[modPath];
+    if (saved.pure) require.cache[purePath] = saved.pure; else delete require.cache[purePath];
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
