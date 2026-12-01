@@ -170,6 +170,16 @@ test('the route oracle\'s fold compare mode renames only a moved module\'s path 
   assert.equal(recorder.foldProvenance(before, { env: { [require('./helpers/fold-switch.js').STRICT_ENV]: '1' }, moves, splits: new Map() }), before, 'strict compares the bytes');
 });
 
+test('the route oracle\'s fold compare mode renames a moved module in the header\'s reach witness, and nothing else there', () => {
+  const moves = new Map([['engine/features/solution/membership.js', 'engine/managed/membership.js']]);
+  const splits = new Map([['scripts/lib/s.js', 'scripts/lib/s.js']]);
+  const head = (a, b) => JSON.stringify({ schema: 1, summary: 'engine/features/solution/membership.js', inputs: { reach: { modules: [{ file: a, exports: ['ensureSolutionComponent'] }, { file: b, exports: ['f'] }] } } });
+  const fold = (text) => recorder.foldProvenance(text, { env: {}, moves, splits });
+  assert.equal(fold(head('engine/features/solution/membership.js', 'scripts/lib/s.js')), head('engine/managed/membership.js', 'scripts/lib/s.js'), 'the moved witness is renamed; a split keeps its path; the summary is not provenance');
+  assert.notEqual(fold(head('engine/features/solution/other.js', 'scripts/lib/s.js')), head('engine/managed/membership.js', 'scripts/lib/s.js'), 'an unmoved witness is compared exactly');
+  const strict = head('engine/features/solution/membership.js', 'scripts/lib/s.js');
+  assert.equal(recorder.foldProvenance(strict, { env: { [require('./helpers/fold-switch.js').STRICT_ENV]: '1' }, moves, splits }), strict, 'strict compares the bytes');
+});
 test('the moves record: two units moving one module resolve to its last place, a move back is no move, and a rename runs once', () => {
   const dir = makeTempDir('fold-moves-');
   fs.writeFileSync(path.join(dir, 'U01.json'), JSON.stringify({ moves: [['scripts/lib/a.js', 'engine/state/a.js'], ['scripts/lib/b.js', 'engine/data/b.js']] }));
