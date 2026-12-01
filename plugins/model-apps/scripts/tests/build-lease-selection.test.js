@@ -20,7 +20,7 @@ const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const D = require('./helpers/gate-pairs-dispatch.js');
 const S = require('./helpers/request-scope-scenarios.js');
 const { witness, failure } = require('./helpers/build-root-witness.js');
-const { createDryOpener } = require('../host/build-dry-opener.js');
+const { createDryOpener } = require('../../engine/build/dry-opener.js');
 const { inLeasePublication } = require('./helpers/lease-publication-host.js');
 const { DISPATCH_CODES: C } = require('../../engine/gates/build-dispatch.js');
 

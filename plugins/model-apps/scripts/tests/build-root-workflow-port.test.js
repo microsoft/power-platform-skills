@@ -9,7 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { witness } = require('./helpers/build-root-witness.js');
 const { makeBuildBases } = require('../host/build-root-bases.js');
-const { makers: { workflow } } = require('../host/build-lease-makers.js');
+const { makers: { workflow } } = require('../../engine/build/lease-makers.js');
 const { currentWorkflowEffect } = require('../lib/workflow-effect-context.js');
 const { MISMATCH } = require('../../engine/context/workflow-effect-gate.js');
 

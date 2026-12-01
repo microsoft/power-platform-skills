@@ -9,7 +9,7 @@
 require('./helpers/own-temp-folder.js');
 // Each lease's dry opener (host/build-dry-opener.js), the create pins it makes and the run hooks those arm counted per opener. Wrapped
 // before the root's leases module is loaded: that module takes the opener once, as it loads.
-const dryOpener = require('../host/build-dry-opener.js');
+const dryOpener = require('../../engine/build/dry-opener.js');
 const openers = [];
 const realOpener = dryOpener.createDryOpener;
 dryOpener.createDryOpener = (...made) => {

@@ -33,9 +33,9 @@
 
 const { createAttemptLeases, LEASE_CODES, TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
 const { createAppThemeRun } = require('../../engine/features/app/app-theme.js');
-const { joined } = require('./build-root-settle.js');
-const { createDryOpener } = require('./build-dry-opener.js');
-const { createViewChartPort } = require('./build-create-port.js');
+const { joined } = require('../../engine/build/root-settle.js');
+const { createDryOpener } = require('../../engine/build/dry-opener.js');
+const { createViewChartPort } = require('../../engine/build/create-port.js');
 const { createManagedLifecycle } = require('./build-managed-lifecycle.js');
 const { createConfigurationInput, selectedViewOf, managedSetOf } = require('./build-create-drivers.js');
 const { createTerminalOpener, createPlainFacet, createLeasePublication, createLeaseThemes, createLeaseWorkflow, readerClient, createPageAcquirer, createIsolatedReader } = require('./build-lease-ports.js');

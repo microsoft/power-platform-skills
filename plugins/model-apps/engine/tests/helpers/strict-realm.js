@@ -11,7 +11,7 @@
 // THE STATIC SCAN parses the bundle with the vendored TypeScript compiler (scripts/lib/typescript-compiler.js) rather than a
 // hand-written scanner: deciding whether a name is free needs real scopes (block scoping, hoisting, destructuring, default
 // parameters, class and function expression names), which a tokenizer cannot give, and the compiler is already vendored for
-// tests. The compiler only parses; scopes come from scripts/host/js-scopes.js, which the bundler uses too (a parameter
+// tests. The compiler only parses; scopes come from engine/build/js-scopes.js, which the bundler uses too (a parameter
 // initializer does not see the body's `var`). It reports
 //   - every free identifier (read or written, with no declaration in any enclosing scope) that is not an allowed global,
 //     with the member chain read from it (`process.env.X`); `globalThis.X` is one, as `globalThis` is not allowed;
@@ -70,7 +70,7 @@
 const path = require('node:path');
 const vm = require('node:vm');
 const { loadVendoredTypeScript } = require('../../../scripts/lib/typescript-compiler.js');
-const { analyzeScopes, isFunctionLike } = require('../../../scripts/host/js-scopes.js');
+const { analyzeScopes, isFunctionLike } = require('../../build/js-scopes.js');
 
 // The ECMAScript (ECMA-262) global properties the engine may read: the value properties, the function properties and the
 // constructors and namespaces of the standard library.

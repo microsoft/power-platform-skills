@@ -8,7 +8,7 @@ const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
 const { createBuildDispatch, createBuildPermit, createLeaseReader, DISPATCH_CODES } = require('../../engine/gates/build-dispatch.js');
 const { dashboardKey } = require('../../engine/gates/publication-answers.js');
 const { themeRunsOver, THEME_BASES } = require('../lib/app-theme-reads.js');
-const { createDeclaredDashboard } = require('./build-dashboard-facet.js');
+const { createDeclaredDashboard } = require('../../engine/build/dashboard-facet.js');
 
 const notComposed = (message) => Object.assign(new Error(`the lease port was not composed: ${message}`), { code: TERMINAL_CODES.NOT_COMPOSED });
 const finished = () => Object.assign(new Error('the lease that made this port has finished'), { code: TERMINAL_CODES.LEASE });

@@ -9,8 +9,8 @@
 // `work` settled is refused unsent; on exit the started steps are awaited and the child is sealed (drained, then closed). `work`'s answer
 // or failure passes unchanged: one after the push started stays unknown, never retried.
 
-const { normalizeGuid } = require('../../engine/contract/reconcile-common.js');
-const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
+const { normalizeGuid } = require('../contract/reconcile-common.js');
+const { TERMINAL_CODES } = require('../gates/build-ports.js');
 
 const KINDS = Object.freeze(['view', 'chart']);
 // Marked as a refusal that sent nothing, as build-create-drivers.js marks its own.

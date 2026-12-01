@@ -12,7 +12,7 @@ const { createEditTerminals } = require('../../engine/gates/edit-writer.js');
 const { leaseParent, isLeaseParent } = require('../../engine/gates/build-operations.js');
 const { evidencedRoot, serve } = require('./helpers/write-root-probe.js');
 const { createTerminalOpener } = require('../host/build-lease-ports.js');
-const { createRowProof } = require('../host/build-row-proof.js');
+const { createRowProof } = require('../../engine/build/row-proof.js');
 
 const TOKEN = 'eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.build-root-edit-writer';
 const sources = () => ({ dataverse: { audience: 'dataverse', getToken: () => TOKEN } });

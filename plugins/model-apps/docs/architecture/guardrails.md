@@ -539,7 +539,7 @@ tolerates but JavaScript does not (a type annotation) is refused with its file a
 
 - **Check (a)** (`engine/tests/strict-bundle.test.js`) has a static half and a run-time half.
   - The static half scans the bundle with the vendored TypeScript parser and a scope resolver
-    (`scripts/host/js-scopes.js`, used from `engine/tests/helpers/strict-realm.js`). It reports:
+    (`engine/build/js-scopes.js`, used from `engine/tests/helpers/strict-realm.js`). It reports:
     - every free name outside the allow-list, including guarded host probes;
     - a write to any global;
     - top-level `this` and sloppy mode;

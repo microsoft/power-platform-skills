@@ -54,7 +54,7 @@ const { enterOperation, isLeaseParent, operationLive } = require('../../engine/g
 const { normalizeGuid } = require('../../engine/contract/reconcile-common.js');
 const { checkedRunOf } = require('../lib/managed-checked-run.js');
 const { protectedOperationSeam, protectedLeasePort } = require('../lib/configuration-protected-sets.js');
-const { createRowProof } = require('./build-row-proof.js');
+const { createRowProof } = require('../../engine/build/row-proof.js');
 // The family's reading of a protected operation's answer, kept with the body's protected creates and re-exported here for the root.
 const { familyAnswer } = require('../lib/configuration-body-creates.js');
 

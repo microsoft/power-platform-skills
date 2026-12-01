@@ -1,6 +1,6 @@
 'use strict'; // @test area=build layer=root kind=behaviour
 
-// The row proof of a build lease (scripts/host/build-row-proof.js): what an edit's existence check (engine/gates/edit-writer.js)
+// The row proof of a build lease (engine/build/row-proof.js): what an edit's existence check (engine/gates/edit-writer.js)
 // rests on. Only a trusted exact read that decoded the row at this id proves it; a lineage's proof serves that lineage only; a newer
 // negative exact read removes it; an operation's proof ends with the operation and every proof with the lease. Each edit push and
 // each fallback read here is a real send to a loopback server, read through the readers part's own exact read.
@@ -8,7 +8,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createTerminalAuthority, TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
-const { createRowProof } = require('../host/build-row-proof.js');
+const { createRowProof } = require('../../engine/build/row-proof.js');
 const { engineBuildParts } = require('../host/engine-build-parts.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { serve } = require('./helpers/write-root-probe.js');

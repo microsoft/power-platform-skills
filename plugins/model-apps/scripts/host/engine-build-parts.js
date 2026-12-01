@@ -36,7 +36,7 @@ const { runManagedFeature } = require('../lib/managed-feature-contract.js');
 const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
 const { writeRootOver } = require('./build-write-parts.js');
 const { makeBuildBases } = require('./build-root-bases.js');
-const { makers } = require('./build-lease-makers.js');
+const { makers } = require('../../engine/build/lease-makers.js');
 
 /**
  * The `connections` part: the environment's connections as rows, read as list-connections.js `readConnections` reads them — the

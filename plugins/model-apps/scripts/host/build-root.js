@@ -14,9 +14,9 @@ const { createBuildWriteRoot } = require('../../engine/gates/write-root.js');
 const { WORKFLOW_CODES } = require('../../engine/gates/build-workflow-gate.js');
 const { createTerminalAuthority } = require('../../engine/gates/build-ports.js');
 const { createProtectedHookup } = require('./build-protected-hookup.js');
-const { admit, settleBootstrap, BOOTSTRAP_CODES } = require('./build-root-bootstrap.js');
+const { admit, settleBootstrap, BOOTSTRAP_CODES } = require('../../engine/build/root-bootstrap.js');
 const { createRootLeases, FAMILIES } = require('./build-root-leases.js');
-const { createRootEnd, SETTLE_CODES } = require('./build-root-settle.js');
+const { createRootEnd, SETTLE_CODES } = require('../../engine/build/root-settle.js');
 const { inventoryRefusal, isInventoryRefusal } = require('../lib/sdk-build-entry.js');
 
 const ROOT_CODES = Object.freeze({ NOT_COMPOSED: 'not-composed', ...BOOTSTRAP_CODES, ...SETTLE_CODES });

@@ -21,7 +21,7 @@ const SELECTED = [];
   const selectLeasePort = DRIVERS.selectLeasePort;
   DRIVERS.selectLeasePort = (hookup, args, leaseBindings) => { SELECTED.push(leaseBindings); return selectLeasePort(hookup, args, leaseBindings); };
 }
-const { makers: PRODUCTION } = require('../host/build-lease-makers.js');
+const { makers: PRODUCTION } = require('../../engine/build/lease-makers.js');
 const { engineBuildParts } = require('../host/engine-build-parts.js');
 const { secureBuildRoot, ORG, countingSeal } = require('./helpers/secure-build-root.js');
 const { readDeploymentBindings } = require('../lib/configuration-artifacts.js');
