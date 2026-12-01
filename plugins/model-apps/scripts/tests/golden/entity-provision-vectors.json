@@ -6645,5 +6645,1258 @@
     "seeded": []
    }
   }
+ },
+ "optionBags": {
+  "provisionDataModel frozen": {
+   "events": [
+    {
+     "label": "table contoso_ticket",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 9
+    },
+    {
+     "label": "table contoso_ticket",
+     "n": 1,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 9
+    },
+    {
+     "label": "column contoso_ticket.contoso_title (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "start",
+     "total": 9
+    },
+    {
+     "label": "column contoso_ticket.contoso_title (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 9
+    },
+    {
+     "label": "column contoso_ticket.contoso_priority (Choice)",
+     "n": 3,
+     "phase": "data-model",
+     "status": "start",
+     "total": 9
+    },
+    {
+     "label": "column contoso_ticket.contoso_priority (Choice)",
+     "n": 3,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 9
+    }
+   ],
+   "warnings": [],
+   "waits": [],
+   "stderr": [],
+   "answer": {
+    "columns": {
+     "contoso_ticket": [
+      {
+       "logicalName": "contoso_title",
+       "metadataId": "00000000-0000-4000-8000-000000000103",
+       "schemaName": "contoso_title"
+      },
+      {
+       "logicalName": "contoso_priority",
+       "metadataId": "00000000-0000-4000-8000-000000000104",
+       "schemaName": "contoso_priority"
+      }
+     ]
+    },
+    "entities": {
+     "contoso_ticket": {
+      "entitySetName": "contoso_tickets",
+      "logicalName": "contoso_ticket",
+      "metadataId": "00000000-0000-4000-8000-000000000101"
+     }
+    },
+    "globalChoiceIds": {},
+    "lookupLabels": {},
+    "relationships": [],
+    "statusReasonValues": {}
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')?$select=LogicalName,EntitySetName"
+    ],
+    [
+     "createTable",
+     {
+      "displayName": "Ticket",
+      "hasNotes": false,
+      "languageCode": 1033,
+      "pluralName": "Tickets",
+      "primaryColumnDisplayName": "Name",
+      "primaryColumnMaxLength": 100,
+      "primaryColumnSchemaName": "contoso_name",
+      "schemaName": "contoso_ticket"
+     }
+    ],
+    [
+     "createColumns",
+     "contoso_ticket",
+     [
+      {
+       "displayName": "Title",
+       "languageCode": 1033,
+       "maxLength": 200,
+       "required": "None",
+       "schemaName": "contoso_title",
+       "type": "string"
+      },
+      {
+       "displayName": "Priority",
+       "languageCode": 1033,
+       "options": [
+        {
+         "label": "Low",
+         "value": 100000000
+        },
+        {
+         "label": "High",
+         "value": 100000001
+        }
+       ],
+       "required": "None",
+       "schemaName": "contoso_priority",
+       "type": "choice"
+      }
+     ]
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes?$select=MetadataId,LogicalName"
+    ]
+   ]
+  },
+  "settleOwedLengths frozen": {
+   "events": [],
+   "warnings": [],
+   "waits": [],
+   "stderr": [],
+   "answer": "<undefined>",
+   "calls": []
+  },
+  "provisionSampleData frozen": {
+   "events": [
+    {
+     "label": "1 record(s) -> contoso_customer",
+     "n": 1,
+     "phase": "sample-data",
+     "status": "start",
+     "total": 9
+    },
+    {
+     "label": "1 record(s) -> contoso_customer",
+     "n": 1,
+     "phase": "sample-data",
+     "status": "ok",
+     "total": 9
+    },
+    {
+     "label": "1 record(s) -> contoso_ticket",
+     "n": 2,
+     "phase": "sample-data",
+     "status": "start",
+     "total": 9
+    },
+    {
+     "label": "1 record(s) -> contoso_ticket",
+     "n": 2,
+     "phase": "sample-data",
+     "status": "ok",
+     "total": 9
+    }
+   ],
+   "warnings": [],
+   "waits": [],
+   "stderr": [],
+   "answer": {
+    "entitySetFor": "<function>",
+    "records": {
+     "contoso_customer": [
+      "00000000-0000-4000-8000-000000000900"
+     ],
+     "contoso_ticket": [
+      "00000000-0000-4000-8000-000000000900"
+     ]
+    }
+   },
+   "calls": [
+    [
+     "seedRecordGraph",
+     [
+      {
+       "entityLogical": "contoso_customer",
+       "matchOn": "contoso_name",
+       "records": [
+        {
+         "binds": [],
+         "body": {
+          "contoso_name": "Fabrikam",
+          "contoso_tier": 100000001
+         }
+        }
+       ]
+      }
+     ],
+     {
+      "createdIds": {},
+      "entitySetFor": "<function>"
+     }
+    ],
+    [
+     "seedRecordGraph",
+     [
+      {
+       "entityLogical": "contoso_ticket",
+       "matchOn": "contoso_name",
+       "records": [
+        {
+         "binds": [
+          {
+           "navProperty": "contoso_CustomerId",
+           "parentEntity": "contoso_customer",
+           "parentIndex": 0
+          }
+         ],
+         "body": {
+          "contoso_name": "T1",
+          "contoso_title": "First"
+         }
+        }
+       ]
+      }
+     ],
+     {
+      "createdIds": {
+       "contoso_customer": [
+        "00000000-0000-4000-8000-000000000900"
+       ]
+      },
+      "entitySetFor": "<function>"
+     }
+    ]
+   ]
+  },
+  "resolveAuthoringLanguage frozen": {
+   "events": [],
+   "warnings": [],
+   "waits": [],
+   "stderr": [],
+   "answer": 1033,
+   "calls": []
+  },
+  "provisionDataModel sealed": {
+   "events": [
+    {
+     "label": "table contoso_ticket",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 9
+    },
+    {
+     "label": "table contoso_ticket",
+     "n": 1,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 9
+    },
+    {
+     "label": "column contoso_ticket.contoso_title (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "start",
+     "total": 9
+    },
+    {
+     "label": "column contoso_ticket.contoso_title (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 9
+    },
+    {
+     "label": "column contoso_ticket.contoso_priority (Choice)",
+     "n": 3,
+     "phase": "data-model",
+     "status": "start",
+     "total": 9
+    },
+    {
+     "label": "column contoso_ticket.contoso_priority (Choice)",
+     "n": 3,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 9
+    }
+   ],
+   "warnings": [],
+   "waits": [],
+   "stderr": [],
+   "answer": {
+    "columns": {
+     "contoso_ticket": [
+      {
+       "logicalName": "contoso_title",
+       "metadataId": "00000000-0000-4000-8000-000000000103",
+       "schemaName": "contoso_title"
+      },
+      {
+       "logicalName": "contoso_priority",
+       "metadataId": "00000000-0000-4000-8000-000000000104",
+       "schemaName": "contoso_priority"
+      }
+     ]
+    },
+    "entities": {
+     "contoso_ticket": {
+      "entitySetName": "contoso_tickets",
+      "logicalName": "contoso_ticket",
+      "metadataId": "00000000-0000-4000-8000-000000000101"
+     }
+    },
+    "globalChoiceIds": {},
+    "lookupLabels": {},
+    "relationships": [],
+    "statusReasonValues": {}
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')?$select=LogicalName,EntitySetName"
+    ],
+    [
+     "createTable",
+     {
+      "displayName": "Ticket",
+      "hasNotes": false,
+      "languageCode": 1033,
+      "pluralName": "Tickets",
+      "primaryColumnDisplayName": "Name",
+      "primaryColumnMaxLength": 100,
+      "primaryColumnSchemaName": "contoso_name",
+      "schemaName": "contoso_ticket"
+     }
+    ],
+    [
+     "createColumns",
+     "contoso_ticket",
+     [
+      {
+       "displayName": "Title",
+       "languageCode": 1033,
+       "maxLength": 200,
+       "required": "None",
+       "schemaName": "contoso_title",
+       "type": "string"
+      },
+      {
+       "displayName": "Priority",
+       "languageCode": 1033,
+       "options": [
+        {
+         "label": "Low",
+         "value": 100000000
+        },
+        {
+         "label": "High",
+         "value": 100000001
+        }
+       ],
+       "required": "None",
+       "schemaName": "contoso_priority",
+       "type": "choice"
+      }
+     ]
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes?$select=MetadataId,LogicalName"
+    ]
+   ]
+  },
+  "settleOwedLengths sealed": {
+   "events": [],
+   "warnings": [],
+   "waits": [],
+   "stderr": [],
+   "answer": "<undefined>",
+   "calls": []
+  },
+  "provisionSampleData sealed": {
+   "events": [
+    {
+     "label": "1 record(s) -> contoso_customer",
+     "n": 1,
+     "phase": "sample-data",
+     "status": "start",
+     "total": 9
+    },
+    {
+     "label": "1 record(s) -> contoso_customer",
+     "n": 1,
+     "phase": "sample-data",
+     "status": "ok",
+     "total": 9
+    },
+    {
+     "label": "1 record(s) -> contoso_ticket",
+     "n": 2,
+     "phase": "sample-data",
+     "status": "start",
+     "total": 9
+    },
+    {
+     "label": "1 record(s) -> contoso_ticket",
+     "n": 2,
+     "phase": "sample-data",
+     "status": "ok",
+     "total": 9
+    }
+   ],
+   "warnings": [],
+   "waits": [],
+   "stderr": [],
+   "answer": {
+    "entitySetFor": "<function>",
+    "records": {
+     "contoso_customer": [
+      "00000000-0000-4000-8000-000000000900"
+     ],
+     "contoso_ticket": [
+      "00000000-0000-4000-8000-000000000900"
+     ]
+    }
+   },
+   "calls": [
+    [
+     "seedRecordGraph",
+     [
+      {
+       "entityLogical": "contoso_customer",
+       "matchOn": "contoso_name",
+       "records": [
+        {
+         "binds": [],
+         "body": {
+          "contoso_name": "Fabrikam",
+          "contoso_tier": 100000001
+         }
+        }
+       ]
+      }
+     ],
+     {
+      "createdIds": {},
+      "entitySetFor": "<function>"
+     }
+    ],
+    [
+     "seedRecordGraph",
+     [
+      {
+       "entityLogical": "contoso_ticket",
+       "matchOn": "contoso_name",
+       "records": [
+        {
+         "binds": [
+          {
+           "navProperty": "contoso_CustomerId",
+           "parentEntity": "contoso_customer",
+           "parentIndex": 0
+          }
+         ],
+         "body": {
+          "contoso_name": "T1",
+          "contoso_title": "First"
+         }
+        }
+       ]
+      }
+     ],
+     {
+      "createdIds": {
+       "contoso_customer": [
+        "00000000-0000-4000-8000-000000000900"
+       ]
+      },
+      "entitySetFor": "<function>"
+     }
+    ]
+   ]
+  },
+  "resolveAuthoringLanguage sealed": {
+   "events": [],
+   "warnings": [],
+   "waits": [],
+   "stderr": [],
+   "answer": 1033,
+   "calls": []
+  },
+  "provisionDataModel nullPrototype": {
+   "events": [
+    {
+     "label": "table contoso_ticket",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 9
+    },
+    {
+     "label": "table contoso_ticket",
+     "n": 1,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 9
+    },
+    {
+     "label": "column contoso_ticket.contoso_title (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "start",
+     "total": 9
+    },
+    {
+     "label": "column contoso_ticket.contoso_title (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 9
+    },
+    {
+     "label": "column contoso_ticket.contoso_priority (Choice)",
+     "n": 3,
+     "phase": "data-model",
+     "status": "start",
+     "total": 9
+    },
+    {
+     "label": "column contoso_ticket.contoso_priority (Choice)",
+     "n": 3,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 9
+    }
+   ],
+   "warnings": [],
+   "waits": [],
+   "stderr": [],
+   "answer": {
+    "columns": {
+     "contoso_ticket": [
+      {
+       "logicalName": "contoso_title",
+       "metadataId": "00000000-0000-4000-8000-000000000103",
+       "schemaName": "contoso_title"
+      },
+      {
+       "logicalName": "contoso_priority",
+       "metadataId": "00000000-0000-4000-8000-000000000104",
+       "schemaName": "contoso_priority"
+      }
+     ]
+    },
+    "entities": {
+     "contoso_ticket": {
+      "entitySetName": "contoso_tickets",
+      "logicalName": "contoso_ticket",
+      "metadataId": "00000000-0000-4000-8000-000000000101"
+     }
+    },
+    "globalChoiceIds": {},
+    "lookupLabels": {},
+    "relationships": [],
+    "statusReasonValues": {}
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')?$select=LogicalName,EntitySetName"
+    ],
+    [
+     "createTable",
+     {
+      "displayName": "Ticket",
+      "hasNotes": false,
+      "languageCode": 1033,
+      "pluralName": "Tickets",
+      "primaryColumnDisplayName": "Name",
+      "primaryColumnMaxLength": 100,
+      "primaryColumnSchemaName": "contoso_name",
+      "schemaName": "contoso_ticket"
+     }
+    ],
+    [
+     "createColumns",
+     "contoso_ticket",
+     [
+      {
+       "displayName": "Title",
+       "languageCode": 1033,
+       "maxLength": 200,
+       "required": "None",
+       "schemaName": "contoso_title",
+       "type": "string"
+      },
+      {
+       "displayName": "Priority",
+       "languageCode": 1033,
+       "options": [
+        {
+         "label": "Low",
+         "value": 100000000
+        },
+        {
+         "label": "High",
+         "value": 100000001
+        }
+       ],
+       "required": "None",
+       "schemaName": "contoso_priority",
+       "type": "choice"
+      }
+     ]
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes?$select=MetadataId,LogicalName"
+    ]
+   ]
+  },
+  "settleOwedLengths nullPrototype": {
+   "events": [],
+   "warnings": [],
+   "waits": [],
+   "stderr": [],
+   "answer": "<undefined>",
+   "calls": []
+  },
+  "provisionSampleData nullPrototype": {
+   "events": [
+    {
+     "label": "1 record(s) -> contoso_customer",
+     "n": 1,
+     "phase": "sample-data",
+     "status": "start",
+     "total": 9
+    },
+    {
+     "label": "1 record(s) -> contoso_customer",
+     "n": 1,
+     "phase": "sample-data",
+     "status": "ok",
+     "total": 9
+    },
+    {
+     "label": "1 record(s) -> contoso_ticket",
+     "n": 2,
+     "phase": "sample-data",
+     "status": "start",
+     "total": 9
+    },
+    {
+     "label": "1 record(s) -> contoso_ticket",
+     "n": 2,
+     "phase": "sample-data",
+     "status": "ok",
+     "total": 9
+    }
+   ],
+   "warnings": [],
+   "waits": [],
+   "stderr": [],
+   "answer": {
+    "entitySetFor": "<function>",
+    "records": {
+     "contoso_customer": [
+      "00000000-0000-4000-8000-000000000900"
+     ],
+     "contoso_ticket": [
+      "00000000-0000-4000-8000-000000000900"
+     ]
+    }
+   },
+   "calls": [
+    [
+     "seedRecordGraph",
+     [
+      {
+       "entityLogical": "contoso_customer",
+       "matchOn": "contoso_name",
+       "records": [
+        {
+         "binds": [],
+         "body": {
+          "contoso_name": "Fabrikam",
+          "contoso_tier": 100000001
+         }
+        }
+       ]
+      }
+     ],
+     {
+      "createdIds": {},
+      "entitySetFor": "<function>"
+     }
+    ],
+    [
+     "seedRecordGraph",
+     [
+      {
+       "entityLogical": "contoso_ticket",
+       "matchOn": "contoso_name",
+       "records": [
+        {
+         "binds": [
+          {
+           "navProperty": "contoso_CustomerId",
+           "parentEntity": "contoso_customer",
+           "parentIndex": 0
+          }
+         ],
+         "body": {
+          "contoso_name": "T1",
+          "contoso_title": "First"
+         }
+        }
+       ]
+      }
+     ],
+     {
+      "createdIds": {
+       "contoso_customer": [
+        "00000000-0000-4000-8000-000000000900"
+       ]
+      },
+      "entitySetFor": "<function>"
+     }
+    ]
+   ]
+  },
+  "resolveAuthoringLanguage nullPrototype": {
+   "events": [],
+   "warnings": [],
+   "waits": [],
+   "stderr": [],
+   "answer": 1033,
+   "calls": []
+  },
+  "provisionDataModel inheritsFrozen": {
+   "events": [
+    {
+     "label": "table contoso_ticket",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 9
+    },
+    {
+     "label": "table contoso_ticket",
+     "n": 1,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 9
+    },
+    {
+     "label": "column contoso_ticket.contoso_title (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "start",
+     "total": 9
+    },
+    {
+     "label": "column contoso_ticket.contoso_title (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 9
+    },
+    {
+     "label": "column contoso_ticket.contoso_priority (Choice)",
+     "n": 3,
+     "phase": "data-model",
+     "status": "start",
+     "total": 9
+    },
+    {
+     "label": "column contoso_ticket.contoso_priority (Choice)",
+     "n": 3,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 9
+    }
+   ],
+   "warnings": [],
+   "waits": [],
+   "stderr": [],
+   "answer": {
+    "columns": {
+     "contoso_ticket": [
+      {
+       "logicalName": "contoso_title",
+       "metadataId": "00000000-0000-4000-8000-000000000103",
+       "schemaName": "contoso_title"
+      },
+      {
+       "logicalName": "contoso_priority",
+       "metadataId": "00000000-0000-4000-8000-000000000104",
+       "schemaName": "contoso_priority"
+      }
+     ]
+    },
+    "entities": {
+     "contoso_ticket": {
+      "entitySetName": "contoso_tickets",
+      "logicalName": "contoso_ticket",
+      "metadataId": "00000000-0000-4000-8000-000000000101"
+     }
+    },
+    "globalChoiceIds": {},
+    "lookupLabels": {},
+    "relationships": [],
+    "statusReasonValues": {}
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')?$select=LogicalName,EntitySetName"
+    ],
+    [
+     "createTable",
+     {
+      "displayName": "Ticket",
+      "hasNotes": false,
+      "languageCode": 1033,
+      "pluralName": "Tickets",
+      "primaryColumnDisplayName": "Name",
+      "primaryColumnMaxLength": 100,
+      "primaryColumnSchemaName": "contoso_name",
+      "schemaName": "contoso_ticket"
+     }
+    ],
+    [
+     "createColumns",
+     "contoso_ticket",
+     [
+      {
+       "displayName": "Title",
+       "languageCode": 1033,
+       "maxLength": 200,
+       "required": "None",
+       "schemaName": "contoso_title",
+       "type": "string"
+      },
+      {
+       "displayName": "Priority",
+       "languageCode": 1033,
+       "options": [
+        {
+         "label": "Low",
+         "value": 100000000
+        },
+        {
+         "label": "High",
+         "value": 100000001
+        }
+       ],
+       "required": "None",
+       "schemaName": "contoso_priority",
+       "type": "choice"
+      }
+     ]
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes?$select=MetadataId,LogicalName"
+    ]
+   ]
+  },
+  "settleOwedLengths inheritsFrozen": {
+   "events": [],
+   "warnings": [],
+   "waits": [],
+   "stderr": [],
+   "answer": "<undefined>",
+   "calls": []
+  },
+  "provisionSampleData inheritsFrozen": {
+   "events": [
+    {
+     "label": "1 record(s) -> contoso_customer",
+     "n": 1,
+     "phase": "sample-data",
+     "status": "start",
+     "total": 9
+    },
+    {
+     "label": "1 record(s) -> contoso_customer",
+     "n": 1,
+     "phase": "sample-data",
+     "status": "ok",
+     "total": 9
+    },
+    {
+     "label": "1 record(s) -> contoso_ticket",
+     "n": 2,
+     "phase": "sample-data",
+     "status": "start",
+     "total": 9
+    },
+    {
+     "label": "1 record(s) -> contoso_ticket",
+     "n": 2,
+     "phase": "sample-data",
+     "status": "ok",
+     "total": 9
+    }
+   ],
+   "warnings": [],
+   "waits": [],
+   "stderr": [],
+   "answer": {
+    "entitySetFor": "<function>",
+    "records": {
+     "contoso_customer": [
+      "00000000-0000-4000-8000-000000000900"
+     ],
+     "contoso_ticket": [
+      "00000000-0000-4000-8000-000000000900"
+     ]
+    }
+   },
+   "calls": [
+    [
+     "seedRecordGraph",
+     [
+      {
+       "entityLogical": "contoso_customer",
+       "matchOn": "contoso_name",
+       "records": [
+        {
+         "binds": [],
+         "body": {
+          "contoso_name": "Fabrikam",
+          "contoso_tier": 100000001
+         }
+        }
+       ]
+      }
+     ],
+     {
+      "createdIds": {},
+      "entitySetFor": "<function>"
+     }
+    ],
+    [
+     "seedRecordGraph",
+     [
+      {
+       "entityLogical": "contoso_ticket",
+       "matchOn": "contoso_name",
+       "records": [
+        {
+         "binds": [
+          {
+           "navProperty": "contoso_CustomerId",
+           "parentEntity": "contoso_customer",
+           "parentIndex": 0
+          }
+         ],
+         "body": {
+          "contoso_name": "T1",
+          "contoso_title": "First"
+         }
+        }
+       ]
+      }
+     ],
+     {
+      "createdIds": {
+       "contoso_customer": [
+        "00000000-0000-4000-8000-000000000900"
+       ]
+      },
+      "entitySetFor": "<function>"
+     }
+    ]
+   ]
+  },
+  "resolveAuthoringLanguage inheritsFrozen": {
+   "events": [],
+   "warnings": [],
+   "waits": [],
+   "stderr": [],
+   "answer": 1033,
+   "calls": []
+  },
+  "provisionDataModel getters": {
+   "events": [
+    {
+     "label": "table contoso_ticket",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 9
+    },
+    {
+     "label": "table contoso_ticket",
+     "n": 1,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 9
+    },
+    {
+     "label": "column contoso_ticket.contoso_title (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "start",
+     "total": 9
+    },
+    {
+     "label": "column contoso_ticket.contoso_title (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 9
+    },
+    {
+     "label": "column contoso_ticket.contoso_priority (Choice)",
+     "n": 3,
+     "phase": "data-model",
+     "status": "start",
+     "total": 9
+    },
+    {
+     "label": "column contoso_ticket.contoso_priority (Choice)",
+     "n": 3,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 9
+    }
+   ],
+   "warnings": [],
+   "waits": [],
+   "stderr": [],
+   "answer": {
+    "columns": {
+     "contoso_ticket": [
+      {
+       "logicalName": "contoso_title",
+       "metadataId": "00000000-0000-4000-8000-000000000103",
+       "schemaName": "contoso_title"
+      },
+      {
+       "logicalName": "contoso_priority",
+       "metadataId": "00000000-0000-4000-8000-000000000104",
+       "schemaName": "contoso_priority"
+      }
+     ]
+    },
+    "entities": {
+     "contoso_ticket": {
+      "entitySetName": "contoso_tickets",
+      "logicalName": "contoso_ticket",
+      "metadataId": "00000000-0000-4000-8000-000000000101"
+     }
+    },
+    "globalChoiceIds": {},
+    "lookupLabels": {},
+    "relationships": [],
+    "statusReasonValues": {}
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')?$select=LogicalName,EntitySetName"
+    ],
+    [
+     "createTable",
+     {
+      "displayName": "Ticket",
+      "hasNotes": false,
+      "languageCode": 1033,
+      "pluralName": "Tickets",
+      "primaryColumnDisplayName": "Name",
+      "primaryColumnMaxLength": 100,
+      "primaryColumnSchemaName": "contoso_name",
+      "schemaName": "contoso_ticket"
+     }
+    ],
+    [
+     "createColumns",
+     "contoso_ticket",
+     [
+      {
+       "displayName": "Title",
+       "languageCode": 1033,
+       "maxLength": 200,
+       "required": "None",
+       "schemaName": "contoso_title",
+       "type": "string"
+      },
+      {
+       "displayName": "Priority",
+       "languageCode": 1033,
+       "options": [
+        {
+         "label": "Low",
+         "value": 100000000
+        },
+        {
+         "label": "High",
+         "value": 100000001
+        }
+       ],
+       "required": "None",
+       "schemaName": "contoso_priority",
+       "type": "choice"
+      }
+     ]
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes?$select=MetadataId,LogicalName"
+    ]
+   ]
+  },
+  "settleOwedLengths getters": {
+   "events": [],
+   "warnings": [],
+   "waits": [],
+   "stderr": [],
+   "answer": "<undefined>",
+   "calls": []
+  },
+  "provisionSampleData getters": {
+   "events": [
+    {
+     "label": "1 record(s) -> contoso_customer",
+     "n": 1,
+     "phase": "sample-data",
+     "status": "start",
+     "total": 9
+    },
+    {
+     "label": "1 record(s) -> contoso_customer",
+     "n": 1,
+     "phase": "sample-data",
+     "status": "ok",
+     "total": 9
+    },
+    {
+     "label": "1 record(s) -> contoso_ticket",
+     "n": 2,
+     "phase": "sample-data",
+     "status": "start",
+     "total": 9
+    },
+    {
+     "label": "1 record(s) -> contoso_ticket",
+     "n": 2,
+     "phase": "sample-data",
+     "status": "ok",
+     "total": 9
+    }
+   ],
+   "warnings": [],
+   "waits": [],
+   "stderr": [],
+   "answer": {
+    "entitySetFor": "<function>",
+    "records": {
+     "contoso_customer": [
+      "00000000-0000-4000-8000-000000000900"
+     ],
+     "contoso_ticket": [
+      "00000000-0000-4000-8000-000000000900"
+     ]
+    }
+   },
+   "calls": [
+    [
+     "seedRecordGraph",
+     [
+      {
+       "entityLogical": "contoso_customer",
+       "matchOn": "contoso_name",
+       "records": [
+        {
+         "binds": [],
+         "body": {
+          "contoso_name": "Fabrikam",
+          "contoso_tier": 100000001
+         }
+        }
+       ]
+      }
+     ],
+     {
+      "createdIds": {},
+      "entitySetFor": "<function>"
+     }
+    ],
+    [
+     "seedRecordGraph",
+     [
+      {
+       "entityLogical": "contoso_ticket",
+       "matchOn": "contoso_name",
+       "records": [
+        {
+         "binds": [
+          {
+           "navProperty": "contoso_CustomerId",
+           "parentEntity": "contoso_customer",
+           "parentIndex": 0
+          }
+         ],
+         "body": {
+          "contoso_name": "T1",
+          "contoso_title": "First"
+         }
+        }
+       ]
+      }
+     ],
+     {
+      "createdIds": {
+       "contoso_customer": [
+        "00000000-0000-4000-8000-000000000900"
+       ]
+      },
+      "entitySetFor": "<function>"
+     }
+    ]
+   ]
+  },
+  "resolveAuthoringLanguage getters": {
+   "events": [],
+   "warnings": [],
+   "waits": [],
+   "stderr": [],
+   "answer": 1033,
+   "calls": []
+  },
+  "provisionSampleData dataModel read once": {
+   "events": [],
+   "warnings": [],
+   "waits": [],
+   "stderr": [],
+   "answer": {
+    "entitySetFor": "<function>",
+    "records": {}
+   },
+   "calls": []
+  }
  }
 }
