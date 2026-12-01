@@ -1,0 +1,17 @@
+{
+  "id": "solution.provision",
+  "order": 120,
+  "module": "solution-provision.js",
+  "policyOnly": false,
+  "variants": [],
+  "local": {
+    "solution.provision": "on"
+  },
+  "hosting": {
+    "solution.provision": "on"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {}
+  }
+}

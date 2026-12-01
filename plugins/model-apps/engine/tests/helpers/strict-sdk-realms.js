@@ -58,16 +58,17 @@ function sdkRealm() {
 // An engine realm bridged to the SDK realm. `bundles` false gives an empty one for a planted engine. `more` names further
 // engine entries to evaluate there (`{ name: 'gates/session-root.js' }` → `.name`), all in ONE bundle, so a module two of them
 // require is one copy, as it is under Node and in the host's bundle: context/request-scope.js marks a request with a private
-// field of its own copy, so a ticket a view of one copy stamped would be unreadable to the client of another. `marshalsPlainData`
+// field of its own copy, so a ticket a view of one copy stamped would be unreadable to the client of another. `root` bundles
+// another engine folder (a copy whose generated registry lists operations this checkout has not registered yet). `marshalsPlainData`
 // false makes a bridge that does not answer the SDK realm's plain prototypes as the engine's (helpers/realm-bridge.js): the
 // unmarshalled port a planted control hands a live foreign object through.
-function engineRealm({ bundles = true, more = {}, marshalsPlainData = true } = {}) {
+function engineRealm({ bundles = true, more = {}, root, marshalsPlainData = true } = {}) {
   const { realm: outer } = sdkRealm();
   const realm = createStrictRealm({ mode: 'throw' });
   const bridge = createBridge({ inner: realm, outer: [outer], marshalsPlainData });
   if (!bundles) return { realm, bridge };
   const evaluate = (entry, filename, entries = null) => {
-    const bundle = bundleEngine(entries ? { entries } : entry ? { entry } : {});
+    const bundle = bundleEngine({ ...(root ? { root } : {}), ...(entries ? { entries } : entry ? { entry } : {}) });
     return realm.evaluate(bundle.code, { filename, owner: 'engine', modules: bundle.modules });
   };
   const named = Object.keys(more).length ? evaluate(null, 'more.bundle.js', more) : {};

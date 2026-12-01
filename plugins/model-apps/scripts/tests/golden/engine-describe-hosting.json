@@ -246,6 +246,67 @@
           }
         }
       }
+    },
+    {
+      "id": "solution.provision",
+      "summary": "Create a Dataverse solution under a named publisher, or the environment's default publisher.",
+      "mutates": true,
+      "publishes": false,
+      "capabilities": [
+        "environment"
+      ],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [
+          "uniqueName",
+          "friendlyName"
+        ],
+        "properties": {
+          "uniqueName": {
+            "type": "string",
+            "description": "the solution's unique name: a letter, then letters, digits or underscores"
+          },
+          "friendlyName": {
+            "type": "string",
+            "description": "its display name"
+          },
+          "description": {
+            "type": "string",
+            "description": "its description (default: \"<friendlyName> (created by Power Platform model-apps)\")"
+          },
+          "version": {
+            "type": "string",
+            "description": "its version (default 1.0.0.0)"
+          },
+          "publisherUniqueName": {
+            "type": "string",
+            "description": "the publisher to make it under (default: the environment's default publisher)"
+          }
+        }
+      }
+    },
+    {
+      "id": "app.list",
+      "summary": "List the model-driven apps of the environment, drafts included, with whether each is published and has unpublished changes.",
+      "mutates": false,
+      "publishes": false,
+      "capabilities": [
+        "environment"
+      ],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "keep only the apps whose name or unique name holds this text, in any letter case"
+          }
+        }
+      }
     }
   ],
   "features": [

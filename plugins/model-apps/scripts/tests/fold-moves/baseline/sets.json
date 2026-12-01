@@ -155,6 +155,9 @@
       "fs",
       "path"
     ],
+    "scripts/host/node/scratch.js": [
+      "fs"
+    ],
     "scripts/host/node/source-checks.js": [
       "fs"
     ],
@@ -900,6 +903,11 @@
       "os"
     ],
     "scripts/host/node/records.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/host/node/scratch.js": [
+      "child_process",
       "fs",
       "os"
     ],

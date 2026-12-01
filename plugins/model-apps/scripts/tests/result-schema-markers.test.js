@@ -172,6 +172,36 @@ function cases() {
       planted: () => true,
     },
     {
+      // solution.provision: what the environment answered — the new solution's id and the publisher it was made under — is planted;
+      // the names the caller gave are authored and stay.
+      op: 'solution.provision',
+      sources: ['solutionId', 'publisherUniqueName', 'publisherPrefix'],
+      request: { op: 'solution.provision', input: { uniqueName: 'ContosoCore', friendlyName: 'Contoso Core' } },
+      ports: () => ({
+        environment: {
+          queryRecords: async (table) => (table === 'publisher' ? [{ publisherid: 'p1', uniquename: mark('publisher'), customizationprefix: mark('prefix') }] : []),
+          createSolution: async () => ({ id: mark('solution id') }),
+        },
+      }),
+      planted: () => true,
+    },
+    {
+      // app.list: every listed app is what the environment holds, so the list is planted; the search the caller gave stays.
+      op: 'app.list',
+      sources: ['apps'],
+      request: { op: 'app.list', input: { search: 'zq' } },
+      ports: () => ({
+        environment: {
+          apiUrl: (p) => `${ENV}/api/data/v9.2${p}`,
+          get: async (p) => ({ status: 200, body: { value: p.startsWith('/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()')
+            ? [{ appmoduleid: '11111111-1111-4111-8111-111111111111', name: mark('app name'), uniquename: mark('unique'), description: mark('description'), componentstate: 1 }]
+            : [] } }),
+          getAbsolute: async () => ({ status: 500 }),
+        },
+      }),
+      planted: () => true,
+    },
+    {
       // app.read is NATIVE: its producer is the engine's own read over the host's invocation ports, so the markers are planted in
       // the environment the command line downloads from — a table's display name (the views not round-tripped are named from it) and
       // a field security profile's name — and the registered operation is replayed the download's answers (helpers/app-read-replay.js).

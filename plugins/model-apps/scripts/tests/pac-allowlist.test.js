@@ -94,8 +94,8 @@ const ALLOWED_RUN_PAC_CALLS = [
 const ALLOWED_LITERAL_FILES = [
   'check-auth.js',
   'connector.js',
+  'engine/transport/sdk-first.js',
   'lib/pac-fallback.js',
-  'lib/sdk-first.js',
   'lib/telemetry/lib/agent-info.js',
   'lib/telemetry/lib/pac-auth.js',
   'list-connections.js',
@@ -152,7 +152,7 @@ test('runPac — the one wrapper that takes its argv from a caller — runs only
 });
 
 test('only these scripts hold the string pac in their code, so an indirection cannot hide a new start', () => {
-  // connector.js, solution-settings.js and lib/sdk-first.js also report `source: 'pac'` in their output.
+  // connector.js, solution-settings.js and engine/transport/sdk-first.js (the rule of lib/sdk-first.js, split from its Node binding) also report `source: 'pac'` in their output.
   assert.deepStrictEqual(PRODUCTION.literalFiles, ALLOWED_LITERAL_FILES);
 });
 
