@@ -13,7 +13,7 @@
 // headers are strings or arrays of strings (Node's message headers). An undefined answer is passed on as it is.
 
 /**
- * @param {{ origin: string, send: (method: string, path: string, body: any, opts: { includeHeaders: boolean, timeout?: number }) => Promise<any>,
+ * @param {{ origin: string, send: (method: string, path: string, body: any, opts: { includeHeaders: boolean, timeout?: number, getToken?: Function }) => Promise<any>,
  *   ensureOk?: Function }} parts `origin`: the environment URL the command line was given (the operation checks it); `send`: one
  *   request with the Azure CLI token and dataverseRequest's retries; `ensureOk`: lib/dataverse-auth.js ensureOk, for an operation
  *   that calls it
@@ -21,8 +21,12 @@
 function createNodeEnvironment({ origin, send, ensureOk }) {
   return Object.freeze({
     origin: () => origin,
-    request: async ({ method, path, body = null, includeHeaders = false, timeout }) => {
-      const res = await send(method, path, body, { includeHeaders, timeout });
+    // With the run's tokens (a host that gave the engine a token source), the bearer is the source's, asked for this origin and afresh
+    // after a 401, so the engine knows every token sent and takes it out of what the run hands back. Without them dataverseRequest reads
+    // the Azure CLI's token, as the command line always has.
+    request: async ({ method, path, body = null, includeHeaders = false, timeout }, { tokens } = {}) => {
+      const fromSource = tokens ? { getToken: (resource, { fresh = false } = {}) => tokens.get(resource, { fresh }) } : {};
+      const res = await send(method, path, body, { includeHeaders, timeout, ...fromSource });
       return res === undefined ? res : JSON.parse(JSON.stringify(res));
     },
     ...(ensureOk ? { ensureOk } : {}),

@@ -77,6 +77,18 @@ function registerEnvironmentConformance(label, makeFixture) {
     assert.deepEqual(wire().map((r) => r.headers.Authorization), [`Bearer ${TOKEN}`, `Bearer ${REFRESHED}`]);
   });
 
+  // A host with a token source hands the run's tokens to the port (the engine's `tokens` view): the bearer is then the source's, for
+  // the port's own origin, and a 401 asks the source afresh — so the engine knows every token sent, and takes it out of the answer.
+  run("with the run's tokens, the bearer is the token source's, asked afresh after a 401", [
+    { method: 'GET', status: 401, body: null, once: true },
+    { method: 'GET', status: 200, body: { ok: 1 } },
+  ], async ({ port, wire }) => {
+    const asked = [];
+    const tokens = { get: (resource, { fresh = false } = {}) => { asked.push([resource, fresh]); return fresh ? 'source-token-fresh-0123456789abcdef' : 'source-token-0123456789abcdef'; } };
+    await port.request({ method: 'GET', path: 'WhoAmI', body: null }, { tokens });
+    assert.deepEqual(wire().map((r) => r.headers.Authorization), ['Bearer source-token-0123456789abcdef', 'Bearer source-token-fresh-0123456789abcdef']);
+    assert.deepEqual(asked, [[ORIGIN, false], [ORIGIN, true]]);
+  });
   run('a read with no answer is sent three times, then thrown', [{ method: 'GET', error: 'socket hang up' }], async ({ port, wire }) => {
     await assert.rejects(port.request({ method: 'GET', path: 'WhoAmI', body: null }), { message: 'Request failed: socket hang up' });
     assert.equal(wire().length, 3);

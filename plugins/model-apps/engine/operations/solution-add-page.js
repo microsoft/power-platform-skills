@@ -93,7 +93,7 @@ module.exports = {
       connectionRefs: { type: 'array', description: 'the connection references (logical names) the pages are bound through' },
     },
   },
-  async run({ input, ports, failure, CODES }) {
+  async run({ input, ports, failure, CODES, tokens }) {
     // Each refusal names the input field it is about as a finding: what the safe envelope keeps of an INVALID_INPUT, whose text it drops.
     const refuse = (message, fields, code = 'invalid') => failure(CODES.INVALID_INPUT, message, {
       details: { field: fields[0] }, safe: { findings: fields.map((field) => ({ code, path: [field] })) },
@@ -115,7 +115,10 @@ module.exports = {
       return refuse(`Nothing to add: name an app, --page-ids or --connection-refs. Nothing was added to ${solutionUniqueName}.`, ['appId', 'pageIds', 'connectionRefs'], 'required');
     }
     // The reads and writes below go through these two, so each crossing of the environment port is one direct call here.
-    const environment = { request: (call) => ports.environment.request(call), ensureOk: (res, context) => ports.environment.ensureOk(res, context) };
+    // The run's tokens go along only when the host gave the engine a token source: the port then signs with them, and the engine takes
+    // every one out of what the run hands back. A command line's port reads its own.
+    const sendWith = tokens ? { tokens } : {};
+    const environment = { request: (call) => ports.environment.request(call, sendWith), ensureOk: (res, context) => ports.environment.ensureOk(res, context) };
     const pageComponentType = pageIds.length ? await readComponentType(environment, UXAGENTPROJECT_LOGICAL_NAME) : null;
     const referenceComponentType = refs.length ? await readComponentType(environment, CONNECTION_REFERENCE_LOGICAL_NAME) : null;
     const references = refs.length ? await readConnectionReferences(environment, refs) : [];

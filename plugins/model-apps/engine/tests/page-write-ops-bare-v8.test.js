@@ -136,6 +136,17 @@ test('a hosted request whose answer is throttled waits as the command line does,
   await h.judge();
 });
 
+test('a hosted solution.addPage signs with the token source the host gave, and answers no token', async () => {
+  const sourceToken = 'hosted-add-page-source-token-0123456789';
+  const c = pinCases.addPageCases().find((x) => x.id === 'pin/app-pages-refs');
+  const h = host({ origin: c.argv[0], answers: c.answers, sourceToken });
+  const answer = await h.run('solution.addPage', addPageInput(c.argv));
+  assert.equal(answer.ok, true, JSON.stringify(answer));
+  const bearers = [...new Set(h.wire().map((r) => r.headers.Authorization))];
+  assert.deepEqual(bearers, [`Bearer ${sourceToken}`]);
+  assert.ok(!JSON.stringify(answer).includes(sourceToken));
+  await h.judge();
+});
 test('solution.addPage in a bare V8 host with no environment port is refused naming the port, before any request', async () => {
   const realms = engineRealm({ root: engineDir });
   const engine = realms.engineApi.createEngine({}, { profile: 'hosting', capabilities: [], diagnostics: 'safe' });
