@@ -1281,7 +1281,7 @@ each('configuration write: a view kept past its operation, by value, by a settle
   const R = REALMS[realm]('configuration-transport', [HTTP, SEND_HOOKS]);
   const CT = R.lib;
   for (const ending of ['value', 'promise', 'throw']) {
-    // The write sent inside is answered 204; the one a kept view would send after is answered 503, as in the review's case.
+    // The write sent inside is answered 204; the one a kept view would send after is answered 503, so a retry would show as a second send.
     const { client, sent } = realmClient(R, ending === 'promise' ? [answer(204), answer(503)] : [answer(503), answer(204)]);
     let kept;
     const take = (v) => { kept = v(client); };
