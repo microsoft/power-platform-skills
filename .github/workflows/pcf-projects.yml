@@ -25,7 +25,7 @@ on:
             - "plugins/pcf/scripts/lib/cli-failure.js"
             - "plugins/pcf/engine/contract/cli-failure.js"
             - "plugins/pcf/scripts/lib/dataverse-auth.js"
-            - "plugins/pcf/scripts/lib/nearest-name.js"
+            - "plugins/pcf/engine/contract/nearest-name.js"
             - "plugins/pcf/scripts/lib/output-redaction.js"
             - "plugins/pcf/engine/contract/output-redaction.js"
             - "plugins/pcf/engine/contract/token-spellings.js"
