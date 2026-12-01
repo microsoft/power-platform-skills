@@ -1,5 +1,6 @@
 'use strict';
-// The pure App Spec contract half of scripts/lib/command-state-contract.js, which re-exports these names.
+// The pure App Spec contract half of scripts/lib/command-state-contract.js, which re-exports these names, and the checked words said of a
+// service answer, which any host can say since they are built from the facts handed in alone.
 // app-spec.js requires this module, so its exports are read when a command state is checked, not while the two load.
 const appSpec = () => require('./app-spec.js');
 
@@ -162,6 +163,99 @@ function diffCommandFlags(desired, stored) {
   return delta;
 }
 
+// The columns a row is read with. Every one of them must be in the answer: a column the platform left out is not a null, and a null is not a false.
+const ROW_SELECT = Object.freeze([
+  'appactionid', 'name', 'uniquename', 'buttonlabeltext', 'context', 'contextvalue', '_contextentity_value', '_appmoduleid_value', 'location',
+  'type', 'origin', 'statecode', 'statuscode', 'ismanaged', 'iscustomizable', '_parentappactionid_value', 'hidden', 'isdisabled', 'visibilitytype',
+  'visibilityformulacomponentlibrary', '_visibilityformulacomponentlibraryid_value', 'visibilityformulacomponentname', 'visibilityformulafunctionname',
+  'onclickeventtype',
+]);
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+// The one way this feature says what was wrong with an answer of the service: a failed read, a refused write, an answer it could not use.
+// The design of row-state edits does not let ETags, digests, handlers or raw responses into a halt, a journal or a verify detail, and the
+// service's free text can carry any of them. A refusal is answered as, e.g.
+//   HTTP 403  { "error": { "code": "0x80040220", "message": "Principal user (Id=...) is missing prvReadAppAction privilege ..." } }
+// and a malformed answer can hold anything in any field (a row id that is no GUID, a next-page link to anywhere). So the text below is built
+// only from values that are checked here, each dropped when it is not of its shape, and fixed words:
+//   status         an HTTP status, an integer
+//   dataverseCode  `0x` and 8 hex digits, said in lower case: https://learn.microsoft.com/power-apps/developer/data-platform/reference/web-service-error-codes
+//   systemCode     a system error code of a read with no answer at all (ECONNRESET), upper case letters, digits and `_`
+//   field          the NAME of a field the answer got wrong, one of SERVICE_FIELDS — never its value
+//   problem        one of SERVICE_PROBLEMS
+// Every CommandStateError that says something about an answer is worded here; every other one is fixed text and values the feature checked
+// itself (a row id, a table name, a bar), so a CommandStateError's message is safe to journal. tests/command-state-taint.test.js plants a
+// marker in every service string a build, a listing and a verify read, and proves it reaches none of them.
+const DATAVERSE_CODE = /^0x[0-9a-f]{8}$/i;
+const SYSTEM_CODE = /^[A-Z][A-Z0-9_]{2,63}$/;
+const SERVICE_FIELDS = new Set([
+  ...ROW_SELECT, '@odata.etag', '@odata.nextLink', 'value', 'appmoduleid', 'appmoduleidunique', 'componentstate', 'objectid', 'componenttype',
+  'MetadataId', 'EntitySetName', 'LogicalName', 'IsOptimisticConcurrencyEnabled',
+]);
+const RUN_AGAIN = 'run it again, and if it persists check the environment\'s answer for this read';
+const SERVICE_PROBLEMS = Object.freeze({
+  // A read that was answered with an error status, or not answered: said by the facts alone (see serviceAnswerText).
+  failed: null,
+  'write-refused': null,
+  // A table publication (PublishXml) that was refused or not answered: said by the facts alone, like a refused write.
+  'publish-refused': null,
+  'not-a-list': `the answer is not a list of rows; ${RUN_AGAIN}`,
+  'not-a-record': `the answer holds something that is not a record; ${RUN_AGAIN}`,
+  'repeated-link': `the answer repeated a next-page link; ${RUN_AGAIN}`,
+  'malformed-link': `the answer's next-page link is not a link; ${RUN_AGAIN}`,
+  'link-outside': 'the next-page link pointed outside the expected API and was not followed',
+  'malformed-field': `the answer holds an unreadable value; ${RUN_AGAIN}`,
+  unplaceable: `the answer holds a row that cannot be placed; ${RUN_AGAIN}`,
+  'layer-ambiguous': `the answer does not name exactly one current layer of the app; ${RUN_AGAIN}`,
+  unexpected: `the answer could not be read; ${RUN_AGAIN}`,
+});
+
+/**
+ * @param {{ problem?: string, status?: number, dataverseCode?: string, systemCode?: string, field?: string|string[] }} facts
+ * @returns {string} e.g. "HTTP 403, Dataverse error 0x80040220; check that the signed-in account can read it, and look the error code up"
+ *   or "no usable answer (ECONNRESET); check the connection and run it again"
+ *   or "the answer holds an unreadable value (objectid); run it again, ..."
+ *   or, for 'publish-refused', "PublishXml answered HTTP 503, Dataverse error 0x80040220" (the warning around it says the remedy)
+ */
+function serviceAnswerText({ problem = 'failed', status, dataverseCode, systemCode, field } = {}) {
+  const facts = [];
+  if (Number.isInteger(status)) facts.push(`HTTP ${status}`);
+  if (typeof dataverseCode === 'string' && DATAVERSE_CODE.test(dataverseCode)) facts.push(`Dataverse error ${dataverseCode.toLowerCase()}`);
+  const said = facts.join(', ');
+  if (problem === 'write-refused') return said ? `the platform refused the write (${said})` : 'the platform refused the write';
+  const system = typeof systemCode === 'string' && SYSTEM_CODE.test(systemCode) ? ` (${systemCode})` : '';
+  if (problem === 'publish-refused') return said ? `PublishXml answered ${said}` : `PublishXml got no usable answer${system}`;
+  if (!Object.prototype.hasOwnProperty.call(SERVICE_PROBLEMS, problem)) problem = 'unexpected';
+  if (problem === 'failed') {
+    if (said) return `${said}; check that the signed-in account can read it, and look the error code up`;
+    return `no usable answer${system}; check the connection and run it again`;
+  }
+  const fields = (Array.isArray(field) ? field : [field]).filter((name) => typeof name === 'string' && SERVICE_FIELDS.has(name));
+  const [what, remedy] = SERVICE_PROBLEMS[problem].split('; ');
+  return `${what}${fields.length ? ` (${fields.join(', ')})` : ''}${remedy ? `; ${remedy}` : ''}`;
+}
+
+// What a halt says about an error a build with commandStates caught at a table publication (sdk-build.js createTablePublication) and
+// threw on unchanged. The error stays the one thrown — its message, code, cause and status are what decide a retry (retry-policy.js
+// judgeFailure reads its words), so none of them is rewritten — and this mark beside it is what the runner that turns it into a halt
+// (entity-provision.js makeRunner) says instead: the checked text (serviceAnswerText) and a code that is the error's own only when it has a
+// system code's shape (an SDK's CONNECTION_ERROR, ARTIFACT_NOT_FOUND), else the runner's own `sdk-error`. An error carries no mark in a
+// build without commandStates, so there the halt is the one 2.23.0 made. Non-enumerable, so nothing that copies or serialises the error
+// carries it; an error that cannot take it (frozen, or not an object) keeps its own words.
+const CHECKED_DISPLAY = Symbol.for('model-apps.command-state.checked-display');
+function withCheckedDisplay(error, text) {
+  if (!error || typeof error !== 'object') return error;
+  const code = typeof error.code === 'string' && SYSTEM_CODE.test(error.code) ? error.code : 'sdk-error';
+  try { Object.defineProperty(error, CHECKED_DISPLAY, { value: { text: String(text), code }, enumerable: false, configurable: true }); } catch { /* keeps its own words */ }
+  return error;
+}
+/** @returns {{ text: string, code: string }} what a halt says of `error`: its checked mark, else its own message and code. */
+function checkedDisplay(error) {
+  const mark = error && typeof error === 'object' ? error[CHECKED_DISPLAY] : undefined;
+  if (mark) return mark;
+  return { text: String((error && error.message) || error), code: (error && error.code) || 'sdk-error' };
+}
+
 module.exports = {
   LOCATION_BY_BAR,
   canonicalRowId,
@@ -176,4 +270,10 @@ module.exports = {
   normalizeCommandStates,
   wireDesired,
   diffCommandFlags,
+  ROW_SELECT,
+  SERVICE_FIELDS,
+  SERVICE_PROBLEMS,
+  serviceAnswerText,
+  withCheckedDisplay,
+  checkedDisplay,
 };
