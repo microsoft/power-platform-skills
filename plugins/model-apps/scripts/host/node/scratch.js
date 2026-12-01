@@ -4,9 +4,9 @@
 //                 whose it is (lib/temp-workspace.js makeTempWorkspace: a run that is killed cannot remove it, and the next run does)
 //   remove(dir)   the folder and all it holds; a folder already gone is not an error (fs.rmSync with `force`)
 // Both are looked up when they are called, not when the port is made: lib/temp-workspace.js is loaded only by a host that makes a
-// folder (the factory, scripts/host/node/ports.js, is loaded by much that never does), and a test that replaces `fs.rmSync` sees its
-// replacement called. lib/throwaway-sdk.js and lib/sdk-first.js make the same two calls themselves until they take this port from the
-// factory.
+// folder, and a test that replaces `fs.rmSync` sees its replacement called. It is not a key of scripts/host/node/ports.js yet: the
+// import-graph ratchet counts the hard I/O ports.js reaches, and temp-workspace reaches child_process (its folder ACL runs icacls),
+// so that growth needs a reviewed baseline. Until then lib/throwaway-sdk.js and lib/sdk-first.js make the same two calls themselves.
 const fs = require('node:fs');
 
 function createNodeScratch() {

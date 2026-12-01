@@ -13,6 +13,9 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { FILES_CASES, SCRATCH_CASES } = require('./helpers/transport-ports-contract.js');
 const { createMemoryFiles, createMemoryScratch } = require('./helpers/memory-transport-ports.js');
 const { nodePorts } = require('../host/node/ports.js');
+// Not a key of the factory yet: adding it there makes ports.js reach child_process (temp-workspace -> folder ACL -> icacls),
+// which the import-graph ratchet refuses, so the Node scratch is tested as the adapter itself.
+const { createNodeScratch } = require('../host/node/scratch.js');
 
 function layOut(root, tree) {
   for (const [name, node] of Object.entries(tree)) {
@@ -39,7 +42,7 @@ const IMPLEMENTATIONS = {
       return { port: nodePorts().files, dir: (...segments) => path.join(root, ...segments) };
     },
     scratch: () => ({
-      port: nodePorts().scratch,
+      port: createNodeScratch(),
       exists: (dir) => fs.existsSync(dir),
       put: (dir, name) => fs.writeFileSync(path.join(dir, name), '{}'),
     }),

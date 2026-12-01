@@ -18,7 +18,6 @@ const { createNodeClock } = require('./clock.js');
 const { createNodeUrl } = require('./url.js');
 const { createNodeStateFiles } = require('./state-files.js');
 const { createNodeStateLocks } = require('./state-locks.js');
-const { createNodeScratch } = require('./scratch.js');
 
 /**
  * @param {{ fs?: object }} [options] `fs`: a caller's own fs-shaped object for the `files` port (tests)
@@ -36,8 +35,6 @@ function nodePorts({ fs } = {}) {
     url: createNodeUrl(),
     files: createNodeStateFiles({ fs }),
     locks: createNodeStateLocks(),
-    // A throwaway folder (scratch.js): the transport modules' throwaway SDK workspace.
-    scratch: createNodeScratch(),
   });
 }
 
