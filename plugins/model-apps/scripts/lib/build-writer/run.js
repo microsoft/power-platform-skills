@@ -32,7 +32,7 @@ const { readSystemFormRootPresence } = require('../../../engine/managed/systemfo
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
 const { BuildHalt, isDeclaredDashboardOn } = require('../../../engine/build/writer/common.js');
-const { preflightViewLabels } = require('./view-defs.js');
+const { preflightViewLabels } = require('../../../engine/build/writer/view-defs.js');
 const {
   checkEmbedsPhaseInPlan,
   checkNavigationBeforeWriting,

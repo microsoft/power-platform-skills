@@ -1,0 +1,60 @@
+'use strict'; // @test area=build layer=unit kind=behaviour
+// The tables slice of the build writer that the engine now holds — the charts phase (engine/build/writer/charts.js, its chart
+// definitions from view-defs.js) and the sample-data phase (engine/build/writer/sample-data.js, its check of the seeded secured
+// columns from field-security-steps.js) — runs in a hosted realm (engine/tests/helpers/hosted-realm.js: the hosting worker's
+// globals only, no Node built-in) and sends there exactly what it sends under Node. The scenarios and the strict client are
+// engine/tests/helpers/writer-tables-vectors.js: every call is declared, with its answer, before the phase sends it, and a call not
+// declared next is refused and recorded. The phases reach Dataverse only through the provisioning client and the SDK they are
+// handed, so the requests compared are the calls on those, in order and with their arguments; the HTTP those calls become is the
+// route oracle's (scripts/tests/record-route-oracle.js --check).
+//
+// Not in the slice: the data-model phase (it stays in scripts/lib/build-writer until the writer's ports carry the clock, timer and
+// jitter the table provisioning waits with) and the views phase (another batch's part).
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { writerTablesVectors } = require('../../engine/tests/helpers/writer-tables-vectors.js');
+
+const text = (vectors) => JSON.stringify(vectors, null, 1);
+const nodeVectors = () => writerTablesVectors({
+  charts: require('../../engine/build/writer/charts.js'),
+  sampleData: require('../../engine/build/writer/sample-data.js'),
+  makeRunner: require('../../engine/features/tables/entity-provision.js').makeRunner,
+});
+
+test('under Node every call the slice sends was declared before it was sent, and every declared call was sent', async () => {
+  const vectors = await nodeVectors();
+  for (const [group, runs] of Object.entries(vectors)) {
+    for (const [name, run] of Object.entries(runs)) {
+      assert.deepEqual(run.undeclared, [], `${group}.${name}: a call nobody declared`);
+      assert.deepEqual(run.left, [], `${group}.${name}: a declared call never sent`);
+    }
+  }
+  const { charts, sampleData } = vectors;
+  assert.deepEqual(charts.describedAgain.sent.map((s) => s[0]), ['findArtifact', 'createArtifact', 'pushArtifact', 'addSolutionComponent', 'findArtifact', 'fetchArtifact', 'getArtifact', 'updateRecord']);
+  assert.match(charts.descriptionRefused.warnings[0], /could not reconcile its description/);
+  assert.equal(charts.descriptionRefused.answer, 'done', 'a refused description write does not fail the build');
+  // The keyless warning reaches the writer's diagnostics port, as one line.
+  assert.equal(sampleData.seeded.lines.length, 1);
+  assert.match(sampleData.seeded.lines[0], /^WARNING: sample rows for contoso_customer have no idempotency key/);
+  assert.deepEqual(sampleData.securedThenSeeded.sent.map((s) => s[0]), ['dataverse.get', 'seedRecordGraph', 'seedRecordGraph']);
+  assert.equal(sampleData.refusedUnsecured.answer.threw.code, 'COLUMN_NOT_SECURED');
+  assert.deepEqual(sampleData.refusedUnsecured.sent.map((s) => s[0]), ['dataverse.get'], 'no row is sent once a seeded secured column is found unsecured');
+});
+
+test('in a hosted realm the slice sends, says and answers what it does under Node, and reaches for nothing the worker lacks', async () => {
+  const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
+  const { createRealmCopy } = require('../../engine/tests/helpers/realm-copy.js');
+  const hosted = createHostedRealm({
+    entries: { charts: 'build/writer/charts.js', sampleData: 'build/writer/sample-data.js', ep: 'features/tables/entity-provision.js' },
+    helpers: { provisionVectors: 'entity-provision-vectors.js', vectors: 'writer-tables-vectors.js' },
+  });
+  const copy = createRealmCopy({ realm: hosted.realm });
+  const run = copy.toHost(hosted.helpers.vectors.writerTablesVectors);
+  const inRealm = await run({
+    charts: copy.toHost(hosted.engine.charts),
+    sampleData: copy.toHost(hosted.engine.sampleData),
+    makeRunner: copy.toHost(hosted.engine.ep.makeRunner),
+  });
+  assert.equal(text(inRealm), text(await nodeVectors()));
+  assert.deepEqual(hosted.trespass(), [], 'the slice reached for nothing the hosting worker lacks');
+});

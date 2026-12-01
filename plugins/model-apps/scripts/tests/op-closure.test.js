@@ -75,8 +75,8 @@ test('op closure: a build\'s inline verification and sample-data phase are count
   assert.equal(ops['app.build'].calls['scripts/lib/verify-spec.js'], undefined);
   assert.ok(!(ops['app.build'].calls['scripts/verify-model-app.js'] || []).includes('readerFor'));
   // The phase's home, not the facade that re-exports it: a check on the facade would pass whoever owned the call.
-  assert.ok(!(ops['app.build'].calls['scripts/lib/build-writer/sample-data.js'] || []).includes('sampleDataPhase'));
-  assert.ok((ops['data.add.phase'].calls['scripts/lib/build-writer/sample-data.js'] || []).includes('sampleDataPhase'), 'the phase is seen where it lives');
+  assert.ok(!(ops['app.build'].calls['engine/build/writer/sample-data.js'] || []).includes('sampleDataPhase'));
+  assert.ok((ops['data.add.phase'].calls['engine/build/writer/sample-data.js'] || []).includes('sampleDataPhase'), 'the phase is seen where it lives');
   assert.ok(ops['app.verify'].calls['scripts/lib/verify-spec.js'].includes('verifySpec'));
 });
 

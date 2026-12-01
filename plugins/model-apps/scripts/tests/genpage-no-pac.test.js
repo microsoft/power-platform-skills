@@ -60,9 +60,9 @@ test('scripts/genpage.js has the page verbs pac used to run, asks the page backe
 
 test('a page is a sub-area of ONE shape: the build and the placement of a page into an app both build it with genPageSubArea', () => {
   const read = (rel) => fs.readFileSync(path.join(SCRIPTS_DIR, rel), 'utf8');
-  // The build's sub-area is built where the build writer pushes the app header (lib/build-writer/app-header.js, one folder deeper).
+  // The build's sub-area is built where the build writer pushes the app header (engine/build/writer/app-header.js, inside the engine).
   for (const [rel, re] of [
-    ['lib/build-writer/app-header.js', /require\('\.\.\/\.\.\/\.\.\/engine\/features\/app\/genpage-subarea\.js'\)/],
+    ['../engine/build/writer/app-header.js', /require\('\.\.\/\.\.\/features\/app\/genpage-subarea\.js'\)/],
     ['lib/genpage-sdk.js', /require\('\.\.\/\.\.\/engine\/features\/app\/genpage-subarea\.js'\)/],
   ]) {
     assert.match(read(rel), re, `${rel} builds the sub-area with genPageSubArea`);

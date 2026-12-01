@@ -36,13 +36,13 @@ const { resolveRoleBusinessUnit, roleBuClause } = require('../../engine/features
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
 const { BuildHalt, FORM_EVENTS, SDK_COLUMN_TYPE, WEB_RESOURCE_KINDS } = require('../../engine/build/writer/common.js');
-const { artifactIdentityQuery, chartDef, subgridLabel } = require('./build-writer/view-defs.js');
+const { artifactIdentityQuery, chartDef, subgridLabel } = require('../../engine/build/writer/view-defs.js');
 const { existingAppSitemapIsWritten, pagesFirstRule } = require('./build-writer/page-checks.js');
-const { appDef, applyAppAiDescription, applyAppHeader, applyAppHeaderText, haltOnUnpublishedAppHeader, pushAppHeader, refuseUnpushedAppCopy, warnAppIconNotApplied } = require('./build-writer/app-header.js');
+const { appDef, applyAppAiDescription, applyAppHeader, applyAppHeaderText, haltOnUnpublishedAppHeader, pushAppHeader, refuseUnpushedAppCopy, warnAppIconNotApplied } = require('../../engine/build/writer/app-header.js');
 const { assertAuthorizedSitemapRewrite } = require('../../engine/build/writer/sitemap-fence.js');
 const { collectOwedPublishes, createTablePublication, publishTargets, reconciledPublishHalt, settleOwedPublishes } = require('./build-writer/publication.js');
 const { openBuildBindingGroups, protectedConfigurationInPlay } = require('./build-writer/binding-groups.js');
-const { resolveRoleGrantTarget, roleGrantLabel } = require('./build-writer/security.js');
+const { resolveRoleGrantTarget, roleGrantLabel } = require('../../engine/build/writer/security.js');
 const { annotateLivePlan, planFor, previewItemsForPlan, previewTargetOf } = require('./build-writer/plan.js');
 const { businessRuleDef } = require('./build-writer/business-rules.js');
 const { applyBpfStages, inspectBpfStages } = require('./build-writer/business-process-flows.js');

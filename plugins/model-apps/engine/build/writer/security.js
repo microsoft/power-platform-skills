@@ -8,15 +8,15 @@ const {
   canonicalPersonaName,
   bpfUniqueName,
   BPF_ROLE_ACCESS,
-} = require('../../../engine/contract/app-spec.js');
-const { exactOne, distinctRows } = require('../../../engine/support/query-completeness.js');
-const { RETRY, retryPolicyFor, refusal } = require('../../../engine/transport/retry-policy.js');
+} = require('../../contract/app-spec.js');
+const { exactOne, distinctRows } = require('../../support/query-completeness.js');
+const { RETRY, retryPolicyFor, refusal } = require('../../transport/retry-policy.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
-const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
-const { personaRoleSpecFor } = require('../../../engine/features/app/persona-role-spec.js');
-const { resolveRoleBusinessUnit, roleBuClause } = require('../../../engine/features/security/role-lookup.js');
-const { BuildHalt } = require('../../../engine/build/writer/common.js');
+const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
+const { personaRoleSpecFor } = require('../../features/app/persona-role-spec.js');
+const { resolveRoleBusinessUnit, roleBuClause } = require('../../features/security/role-lookup.js');
+const { BuildHalt } = require('./common.js');
 const { assignFieldSecurityProfiles } = require('./field-security-steps.js');
 
 // True when an error from an app<->role `$ref` associate/dissociate means the desired end state already
@@ -159,7 +159,7 @@ async function securityPhase(callInputs, attemptState) {
           // support a requested access, or the shared-privilege same-scope rule). Halt with the SDK's message (a refusal of a role that is
           // not this tooling's own, in plain words: role-refusal-words.js) rather than leave a half-authored access model behind.
           // The halt follows the SDK's failure (cause): a typed refusal is final, a failure of the service is run again. The persona's name in the message is the maker's, and decides nothing.
-          throw new BuildHalt(`security role "${roleName}" could not be authored: ${require('../../../engine/features/security/role-refusal-words.js').roleRefusalWords(roleName, err) || (err && err.message ? err.message : err)}`, { phase: 'security', code: 'security-role-failed', recoverable: false, cause: err, retry: retryPolicyFor(err) });
+          throw new BuildHalt(`security role "${roleName}" could not be authored: ${require('../../features/security/role-refusal-words.js').roleRefusalWords(roleName, err) || (err && err.message ? err.message : err)}`, { phase: 'security', code: 'security-role-failed', recoverable: false, cause: err, retry: retryPolicyFor(err) });
         }
         result.created.roles[roleName] = rr;
         // Ensure the role is in the app's solution on EVERY run so an export/import carries it.

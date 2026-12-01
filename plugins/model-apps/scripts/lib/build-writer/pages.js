@@ -1,14 +1,14 @@
 'use strict';
 // The pages phase. Moved from lib/sdk-build.js unchanged.
 
-const path = require('node:path');
-const { sha256 } = require('../../../engine/support/hash.js');
 const { leftOnDiskWarning } = require('../../../engine/support/left-on-disk.js');
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { formIdentityKey, statedPageBindings } = require('../../../engine/contract/app-spec.js');
 const { pagesStatingBindings } = require('../../../engine/features/pages/page-binding-targets.js');
-const { requireSuccessfulPush, reportPartialPush } = require('../entity-provision.js');
-const { makeGenpageSdk, unescapePacName, holdsWhatWasSent, describeDivergence } = require('../genpage-sdk.js');
+const { requireSuccessfulPush, reportPartialPush } = require('../../../engine/features/tables/entity-provision.js');
+// The page backend stays on the host (the engine route hands it as opts.genpage); its pure helpers are the engine's, which lib/genpage-sdk.js re-exports.
+const { makeGenpageSdk } = require('../genpage-sdk.js');
+const { unescapePacName, holdsWhatWasSent, describeDivergence } = require('../../../engine/features/app/genpage-sdk.js');
 const { hasFormPageEmbeds } = require('../../../engine/contract/form-page-embeds.js');
 const { runFormPageEmbeds } = require('../form-page-embeds.js');
 const { typescriptProviderOptions } = require('../../../engine/features/pages/typescript-provider.js');
@@ -39,7 +39,7 @@ const {
   judgePageBindings,
   scheduledByConfiguration,
 } = require('./page-checks.js');
-const { appDef, applyAppHeader } = require('./app-header.js');
+const { appDef, applyAppHeader } = require('../../../engine/build/writer/app-header.js');
 const { assertAuthorizedSitemapRewrite, siteMapOverLive } = require('../../../engine/build/writer/sitemap-fence.js');
 const { genpageCommand, detachAdvice } = require('../../../engine/build/writer/page-commands.js');
 const { setupPageIdentity } = require('../../../engine/build/writer/pages-identity.js');
@@ -54,8 +54,10 @@ async function pagesPhase(callInputs, attemptState) {
   const { spec, opts, provision, phases, has } = callInputs;
   // The workspace, the pages lock and the page creation records come from the writer's ports (engine/ports/writer.js): the pages lock is
   // two files (one keyed without regard to case, one spelled as every earlier release spells it), each taken through the snapshot lease's
-  // exclusive create-and-reclaim and reclaimed only from a build that is provably gone. The diagnostics line the cleanup reports through is read here too.
-  const { leases, stores: { pageOwnership }, diagnostics: { line: reportLine } } = callInputs.ports;
+  // exclusive create-and-reclaim and reclaimed only from a build that is provably gone. The diagnostics line the cleanup reports through is read here too,
+  // and the `files` and `hash` ports: on Node `files.join` / `files.resolve` are path.join / path.resolve (which reads the process's working folder,
+  // as the halts that name the pending records always did) and `hash.sha256Hex` the library's sha256.
+  const { leases, stores: { pageOwnership }, diagnostics: { line: reportLine }, files, hash } = callInputs.ports;
   pagesRun.phases = phases;
   pagesRun.provision = provision;
   pagesRun.opts = opts;
@@ -188,7 +190,7 @@ async function pagesPhase(callInputs, attemptState) {
           if (c.reason === 'pending-create-unreadable') return `page ${c.pageId} exists under the id an earlier build minted for "${c.key}", but it could not be read to tell whether it is a page that build sent (${c.error}), so it is neither adopted nor updated`;
           return `page ${c.pageId} exists under the id an earlier build minted for "${c.key}", but it is not a page that build sent: ${c.why} — so it is neither adopted nor updated`;
         });
-        throw new BuildHalt(`generative-page creation(s) that an earlier build started cannot be settled: ${why.join('; ')}. Look at the page(s) in the environment: delete the one that is not yours, or delete the "pending" record(s) named in ${path.join(path.resolve(opts.workspaceDir || '.'), 'page-ownership.pending.*.json')} for a page you have confirmed is not this app's, and re-run.`, { phase: 'pages', code: 'pages-identity-conflict', recoverable: false, retry: RETRY.NEVER });
+        throw new BuildHalt(`generative-page creation(s) that an earlier build started cannot be settled: ${why.join('; ')}. Look at the page(s) in the environment: delete the one that is not yours, or delete the "pending" record(s) named in ${files.join(files.resolve(opts.workspaceDir || '.'), 'page-ownership.pending.*.json')} for a page you have confirmed is not this app's, and re-run.`, { phase: 'pages', code: 'pages-identity-conflict', recoverable: false, retry: RETRY.NEVER });
       }
       const createdIds = pageOwnership.creationIds(pagesRun.ownership);
       const storedNames = new Map();
@@ -265,7 +267,7 @@ async function pagesPhase(callInputs, attemptState) {
       }
       for (const [key, pendingId] of resumeIds) {
         if (!keyToId.has(key)) continue;
-        warnPending(`page "${key}" is bound to ${keyToId.get(key)}, so the create an earlier build started under ${pendingId} is not resumed. No such page is in the environment now, but a request still in flight can create it later, so its record is kept: a later build adopts the page if it appears, teardown deletes it, and --clear-workspace waits for it. Delete the "pending" record(s) in ${path.join(path.resolve(opts.workspaceDir || '.'), 'page-ownership.pending.*.json')} for ${pendingId} only once you have confirmed that no such page exists, in Maker too.`);
+        warnPending(`page "${key}" is bound to ${keyToId.get(key)}, so the create an earlier build started under ${pendingId} is not resumed. No such page is in the environment now, but a request still in flight can create it later, so its record is kept: a later build adopts the page if it appears, teardown deletes it, and --clear-workspace waits for it. Delete the "pending" record(s) in ${files.join(files.resolve(opts.workspaceDir || '.'), 'page-ownership.pending.*.json')} for ${pendingId} only once you have confirmed that no such page exists, in Maker too.`);
       }
 
       // DUPLICATE-NAME MATERIALIZATION GATE (post-reconciliation). validateAppSpec TOLERATES a duplicate
@@ -424,7 +426,7 @@ async function pagesPhase(callInputs, attemptState) {
             // migrated KEY (:506). Keying by name left v2 key-referenced subareas unresolved.
             keyToId.set(key, up.pageId);
             result.created.pages[key] = up.pageId;
-            result.created.pageDeployedShas[key] = sha256(deployedBytes);
+            result.created.pageDeployedShas[key] = hash.sha256Hex(deployedBytes);
             // The source this send was judged on, which is the one the baseline records for the page (see `scannedSha`).
             result.created.pageSourceShas[key] = scannedSha.get(key);
             await persistNow(); // manifest carries this id BEFORE the next create (crash-safety, design §9)

@@ -3,13 +3,11 @@
 // targets, styling warnings, source hashes). Cut from pagesPhase (pages.js) unchanged; it awaits nothing while it runs (the async functions it
 // declares run when the phase calls them), so what the phase sends, and in what order, is the same.
 
-const fs = require('node:fs');
-const { sha256 } = require('../../../engine/support/hash.js');
-const { resolveAppSource } = require('../app-source-path.js');
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { normalizePageSource } = require('../../../engine/contract/app-spec.js');
 const { pagesMadeUnchecked } = require('../../../engine/features/pages/page-binding-targets.js');
-const { suppliedButBlank, sourceText } = require('../genpage-sdk.js');
+// The page backend's pure half (lib/genpage-sdk.js re-exports these same functions; the backend itself stays on the host).
+const { suppliedButBlank, sourceText } = require('../../../engine/features/app/genpage-sdk.js');
 // Structural nav oracle — used in the §9 PAGEREF_ scan/parity/resolve pipeline. `extractNavTargets`
 // classifies every generative navigateTo pageId at a REAL call site (never a decoy string / comment GUID).
 const {
@@ -24,7 +22,7 @@ const {
   PAGEREF_RULE,
 } = require('../pageref-resolver.js');
 const { griffelStyleProblems, describeGriffelRefusal, describeGriffelWarning } = require('../../../engine/features/pages/griffel-styles.js');
-const { recordedContentSha } = require('../content-hash.js');
+const { createContentHash } = require('../../../engine/state/content-hash.js');
 const { RETRY } = require('../../../engine/transport/retry-policy.js');
 const { BuildHalt } = require('../../../engine/build/writer/common.js');
 const { isUnconfirmedWrite } = require('../../../engine/build/writer/web-resource-writes.js');
@@ -35,8 +33,12 @@ const { bindingCheckScope } = require('./page-checks.js');
 // is put back on it as soon as it is declared.
 function setupPageCreation(pagesRun) {
   const { spec, opts, provision, phases, sol, runner, unconfirmedWebResources, solutionMembers, genpage, appUnique, resumeIds, resumeSent, keyToId } = pagesRun;
-  // The page creation records come from the writer's ports (engine/ports/writer.js stores.pageOwnership).
-  const { pageOwnership } = pagesRun.callInputs.ports.stores;
+  // The page creation records, the read of a page's source and its hash come from the writer's ports (engine/ports/writer.js): on Node
+  // `files.appSource` is lib/app-source-path.js resolveAppSource, `files.readBytes` fs.readFileSync and `hash.sha256Hex` the library's
+  // sha256, the calls this made itself before — so the bytes read, and the hash recorded as the source sent, are the same.
+  const { stores: { pageOwnership }, files, hash } = pagesRun.callInputs.ports;
+  // Only its pure reader of the baseline's recorded hash is used; the factory checks the two ports it is handed before anything is read.
+  const { recordedContentSha } = createContentHash({ sha256: hash.sha256Hex, resolveAppSource: files.appSource });
 
       // A write the SDK could not confirm leaves the manifest's row under the error's id: kept, so that this run's next persist writes it again by that id,
       // and the record gives the next run the id to write it by where its published copy is not what that run wants (where it is, that run keeps it) —
@@ -75,7 +77,7 @@ function setupPageCreation(pagesRun) {
 
       const keyOf = (p) => p.key || p.name;
       pagesRun.keyOf = keyOf;
-      const canonicalPath = (p) => resolveAppSource(opts.appDir, normalizePageSource(p).codeFile);
+      const canonicalPath = (p) => files.appSource(opts.appDir, normalizePageSource(p).codeFile);
       // One create, with its identity written down FIRST. The id the page is created under is recorded (recordPagePending) before the first request is sent, with the name and the
       // source it sends, so a create whose answer never arrives — and whose page cannot be read back either — is not forgotten: the next build finds the record (above) and adopts the
       // page if it holds what was sent, or sends the create again under the same id. `resumeIds` holds the id an earlier build minted for this key when its page is not in the
@@ -184,8 +186,8 @@ function setupPageCreation(pagesRun) {
       // that is not UTF-8 stops the build here, before anything is written — the page is stored as UTF-8 text, so a decode that replaced a
       // byte would deploy something nobody checked.
       for (const p of implemented) {
-        const bytes = fs.readFileSync(canonicalPath(p));
-        const sourceSha = sha256(bytes);
+        const bytes = files.readBytes(canonicalPath(p));
+        const sourceSha = hash.sha256Hex(bytes);
         scannedSha.set(keyOf(p), sourceSha);
         let code;
         try { code = sourceText(bytes); } catch (e) {
