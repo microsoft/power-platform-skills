@@ -274,7 +274,7 @@ test('a declared view create whose answer does not prove it refused stops on eit
 // window of the view it refused, never on its sibling's. Today's route builds a table's views at once and counts every write on every window
 // open when it leaves (managed-feature-contract.js), so a sibling's create sent while the refused view's sends are still going would keep that
 // attempt possibly sent. The SDK no longer lets one leave then: before a create, the build reads what the workspace holds at its id
-// (lib/creates-local.js readLocalCreateState), and the SDK's listArtifacts checks each listed view for unsaved edits under that view's own
+// (engine/managed/creates-local.js readLocalCreateState), and the SDK's listArtifacts checks each listed view for unsaved edits under that view's own
 // artifact lock, so a listing never reads a view part way through its push. That is the lock a push holds through all of its sends
 // and retries. The sibling's create therefore waits for the refused view's push to settle, nothing of it is counted there, and the refusal is
 // proved on both routes. The engine's views each count only their own lineage's sends, so it was proved there before as well.

@@ -2817,7 +2817,7 @@ function validateAppSpec(spec, opts = {}, facts = {}) {
   // What DOES protect the reported harm today is the destructive preflight: the failure mode in
   // #584 (an old compiler reducing a columns-only form to an empty field set) surfaces as a plan to
   // remove every non-primary field, which requires authorization before it can be written.
-  // createIdentity (lib/creates-identity.js readCreateIdentityMode): absent, or exactly "stable-v1" (stable create ids for the
+  // createIdentity (creates-identity.js readCreateIdentityMode): absent, or exactly "stable-v1" (stable create ids for the
   // declared views and charts). Any other value is refused here and never read as absent: a typo must not fall back to fresh ids
   // on the build that was meant to keep them.
   if (Object.prototype.hasOwnProperty.call(spec, 'createIdentity') && spec.createIdentity !== CREATE_IDENTITY_STABLE) {

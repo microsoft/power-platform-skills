@@ -370,15 +370,15 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   assert.equal(fs.readFileSync(path.join(SCRIPTS, 'lib', 'declared-bpf-io.js'), 'utf8').match(/require\('\.\/bpf-settlement\.js'\)/g).length, 1);
   // The dashboard helper likewise, through one lazy accessor that only a declared dashboard's create calls.
   const dashboardHelper = fs.readFileSync(path.join(SCRIPTS, 'lib', 'dashboard-reconcile.js'), 'utf8');
-  assert.match(dashboardHelper, /^const identity = \(\) => require\('\.\/creates-identity\.js'\);$/m);
-  assert.equal(dashboardHelper.match(/require\('\.\/creates-identity\.js'\)/g).length, 1);
+  assert.match(dashboardHelper, /^const identity = \(\) => require\('\.\.\/\.\.\/engine\/contract\/creates-identity\.js'\);$/m);
+  assert.equal(dashboardHelper.match(/require\('\.\.\/\.\.\/engine\/contract\/creates-identity\.js'\)/g).length, 1);
   const dashboardScope = fs.readFileSync(path.join(SCRIPTS, 'lib', 'dashboard-recovery-workspace.js'), 'utf8');
-  assert.match(dashboardScope, /^const createsLocal = \(\) => require\('\.\/creates-local\.js'\);$/m);
-  assert.equal(dashboardScope.match(/require\('\.\/creates-local\.js'\)/g).length, 1);
+  assert.match(dashboardScope, /^const createsLocal = \(\) => require\('\.\.\/\.\.\/engine\/managed\/creates-local\.js'\);$/m);
+  assert.equal(dashboardScope.match(/require\('\.\.\/\.\.\/engine\/managed\/creates-local\.js'\)/g).length, 1);
   // A refused create's continuation reads the copy the same way, only inside the decision that reopens it.
   const reopen = fs.readFileSync(path.join(SCRIPTS, 'lib', 'dashboard-create-reopen.js'), 'utf8');
-  assert.match(reopen, /^ {4}local = await require\('\.\/creates-local\.js'\)\.readLocalCreateState\(/m);
-  assert.equal(reopen.match(/require\('\.\/creates-local\.js'\)/g).length, 1);
+  assert.match(reopen, /^ {4}local = await require\('\.\.\/\.\.\/engine\/managed\/creates-local\.js'\)\.readLocalCreateState\(/m);
+  assert.equal(reopen.match(/require\('\.\.\/\.\.\/engine\/managed\/creates-local\.js'\)/g).length, 1);
   // Verify loads the protected configuration only behind the opt-in.
   const verifier = fs.readFileSync(path.join(SCRIPTS, 'verify-model-app.js'), 'utf8');
   assert.match(verifier, /spec\.configurationIdentity === 'stable-v1'\r?\n\s*\? require\('\.\/lib\/configuration-protected\.js'\)/);
