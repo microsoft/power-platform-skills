@@ -594,6 +594,17 @@ test('the Node factory\'s own files are read per plugin root and with either quo
   assert.deepEqual([...fold.foldNodePorts(b.L.pluginRoot)].sort(), ['scripts/host/node/ports.js', 'scripts/host/node/records.js']);
 });
 
+test('the factory\'s key modules and the adapters each requires are its own files; a deeper file, or what an adapter requires, is not', () => {
+  const { L } = tree({
+    'plugins/model-apps/scripts/host/node/ports.js': "module.exports = { k: () => require('./ports/k.js') };\n",
+    'plugins/model-apps/scripts/host/node/ports/k.js': "module.exports = { kPort: () => require('../k-adapter.js') };\n",
+    'plugins/model-apps/scripts/host/node/ports/deep/x.js': "module.exports = require('../../x-adapter.js');\n",
+    'plugins/model-apps/scripts/host/node/k-adapter.js': "module.exports = require('./beyond.js');\n",
+  });
+  assert.deepEqual([...fold.foldNodePorts(L.pluginRoot)].sort(),
+    ['scripts/host/node/k-adapter.js', 'scripts/host/node/ports.js', 'scripts/host/node/ports/k.js']);
+});
+
 test('--pcf refuses a COPY_SETS row it cannot rewrite exactly, and an untracked pcf copy, before anything moves', () => {
   const sets = (row) => `const COPY_SETS = [\n  {\n    name: 'pcf-from-model-apps',\n    verbatim: [\n      ${row},\n    ].map(([source, copy]) => ({ source, copy })),\n  },\n];\n`;
   const { root, L } = tree({ ...FILES, 'scripts/validate-plugin-copies.js': sets("[ 'scripts/lib/c.js',\n        'scripts/lib/c.js' ]"), 'plugins/pcf/scripts/lib/c.js': 'module.exports = 3;\n' });
@@ -648,6 +659,9 @@ test('nothing bypasses a strict run: the Node-port exemption names only the fact
   assert.equal(fold.isFoldNodePort(fold.PORTS, {}), true);
   assert.equal(fold.isFoldNodePort(fold.PORTS, strict), false);
   assert.equal(fold.isFoldNodePort('scripts/host/node/anything-else.js', {}), false, 'not a whole folder');
+  assert.equal(fold.isFoldNodePort('scripts/host/node/ports/scratch.js', {}), true, 'a key module');
+  assert.equal(fold.isFoldNodePort('scripts/host/node/ports/scratch.js', strict), false);
+  assert.equal(fold.isFoldNodePort('scripts/host/node/ports/anything-else.js', {}), false, 'not a whole key folder');
   const ports = fold.foldNodePorts();
   assert.ok(ports.size > 1 && [...ports].every((p) => p.startsWith('scripts/host/node/')), [...ports].join(', '));
   const baseline = { groups: { x: { 'scripts/lib/a.js': 1 } } };
