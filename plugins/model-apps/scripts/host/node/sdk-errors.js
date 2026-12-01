@@ -7,9 +7,10 @@
 // it), so the bundle's built-ins are counted in the modules that already reach them (tests/architecture-baselines/import-graph.json,
 // hardIoKinds), and the bundle is parsed only when the first error is made or classified.
 const { sdkErrorsOf } = require('../../../engine/support/sdk-errors.js');
+const { requirePorts } = require('../../../engine/support/required-ports.js');
 
 function nodeSdkErrors(load) {
-  if (typeof load !== 'function') throw new TypeError('nodeSdkErrors: hand in the loader of lib/maker-sdk.js');
+  requirePorts('nodeSdkErrors', { load }, { load: null });
   return sdkErrorsOf(load);
 }
 
