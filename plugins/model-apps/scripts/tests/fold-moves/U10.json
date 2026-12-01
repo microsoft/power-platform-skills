@@ -29,6 +29,10 @@
     "scripts/lib/page-scroll.js": [
       "engine/features/pages/page-scroll.js",
       "scripts/lib/page-scroll.js"
+    ],
+    "scripts/generate-page-manifest.js": [
+      "engine/features/pages/workspace-manifest.js",
+      "scripts/generate-page-manifest.js"
     ]
   }
 }
