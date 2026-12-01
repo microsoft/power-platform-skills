@@ -45,13 +45,13 @@ const row = (flags = {}) => ({ ...NONE, ...flags });
 // own. Its build and plan go through build-model-app.js runBuildCommand, the
 // command line's own composition (makeSdk for the build, the plan host for the plan), with a spec that has no stable creates and no protected configuration, so
 // the stores are read, always empty, and nothing enters them. Its verify, data and teardown drives touch no store (the teardown
-// plan through the registered operation, dispatched natively over the Node host's ports). The one exception is the build's publish of
-// the plain dashboard it created (lib/dashboard-plain-publication.js), which enters the publication permit and is screened at the barrier.
+// plan through the registered operation, dispatched natively over the Node host's ports). The build's publish of the plain dashboard it
+// created (lib/dashboard-plain-publication.js) carries its permit on the request (a scoped view), so it enters no permit store either.
 const OP_DRIVER_REACH = {
   // The plan runs on the plan host (host/build-plan-host.js): no root and no gates, so it reads none of the configuration, workflow
   // or dashboard-receipt stores the older route read (always empty there); the publication barrier is still read, empty.
   'app.plan': row({ P: 'e' }),
-  'app.build': row({ C: 'e', W: 'e', D: 'e', P: 'EAeX' }),
+  'app.build': row({ C: 'e', W: 'e', D: 'e', P: 'e' }),
   'app.build>app.verify': row({ C: 'e', W: 'e', D: 'e', P: 'e' }),
   'app.build>data.add.phase': row({ C: 'e', W: 'e', D: 'e', P: 'e' }),
   'app.verify': row(),
@@ -70,8 +70,8 @@ const OP_DRIVER_REACH = {
 const READ_DRIVER_REACH = {
   'app.read': row(),
   // Outside any operation: the builds of the lifecycle trail the driver downloads from. They are gated, as the command line's are, and
-  // publish the plain dashboard they create under the publication permit (lib/dashboard-plain-publication.js); no read reaches a store.
-  none: row({ P: 'EAeX' }),
+  // publish the plain dashboard they create with its permit on the request (lib/dashboard-plain-publication.js); no read reaches a store.
+  none: row({ P: 'e' }),
 };
 
 // The command lines this file drives over the strict lifecycle org.
