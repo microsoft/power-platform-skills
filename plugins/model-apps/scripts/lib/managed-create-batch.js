@@ -289,17 +289,14 @@ function flatJson(text) {
 
 const stringOrNull = (v) => v === null || typeof v === 'string';
 
-// One label call's body as labelWrites builds it (header comment) -> { table, id, attribute, text } or null. Re-stringifying
-// must give back the very text: a duplicate key, another order, white space or spelling is not the one shape the SDK writes.
+// One label call's body as labelWrites builds it (header comment) -> { table, id, attribute, text } or null. It must re-stringify to
+// the very text (no duplicate key, other order, white space or spelling) and each member be its one JSON type ([id] reads as id).
 function labelCall(lines) {
   let v = null;
   try { v = lines.length === 1 ? JSON.parse(lines[0]) : null; } catch { return null; }
   if (!isPlain(v) || JSON.stringify(v) !== lines[0] || Object.keys(v).join() !== 'EntityMoniker,AttributeName,Labels') return null;
   const m = v.EntityMoniker;
-  // Each member must be of its one JSON type before it is read: an array (even nested) stringifies to its only member, so
-  // `String(["customapirequestparameters(<id>)"])` would read as the row's own moniker.
-  const odataId = isPlain(m) && Object.keys(m).join() === '@odata.id' && typeof m['@odata.id'] === 'string' ? m['@odata.id'] : null;
-  const at = odataId === null ? null : /^(customapis|customapirequestparameters|customapiresponseproperties)\(([^()]*)\)$/.exec(odataId);
+  const at = isPlain(m) && Object.keys(m).join() === '@odata.id' && typeof m['@odata.id'] === 'string' ? /^(customapis|customapirequestparameters|customapiresponseproperties)\(([^()]*)\)$/.exec(m['@odata.id']) : null;
   if (!at || !GUID.test(at[2]) || typeof v.AttributeName !== 'string' || !LABEL_COLUMNS.includes(v.AttributeName)) return null;
   const [one] = Array.isArray(v.Labels) && v.Labels.length === 1 ? v.Labels : [];
   if (!isPlain(one) || Object.keys(one).join() !== 'Label,LanguageCode' || typeof one.Label !== 'string' || one.Label === '') return null;
