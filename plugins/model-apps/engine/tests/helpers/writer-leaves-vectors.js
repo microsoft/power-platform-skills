@@ -509,4 +509,4 @@ async function leafAnswers({ artifacts, identity, deployment, inPlace }) {
   };
 }
 
-module.exports = { MANIFEST_CONTENTS, leafAnswers };
+module.exports = { MANIFEST_CONTENTS, leafAnswers, plain, errorOf, settle, settleNow };

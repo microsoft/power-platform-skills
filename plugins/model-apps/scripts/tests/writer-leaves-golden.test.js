@@ -43,6 +43,35 @@ test('the same leaves, run by the engine alone in a bare-V8 realm, are exactly a
   assert.deepStrictEqual(hosted.trespass(), []);
 });
 
+// The other three leaves — the shared-page scan, the form grids and the site map fence — EXECUTED in the same realm, with their waits on
+// a hand clock built there (helpers/writer-waits-vectors.js): every request, every wait and when it was taken, and every answer are
+// the realm's exactly as Node's, and the waits are the ones the timers they replaced took, in the same order.
+test('the shared-page scan, the form grids and the site map fence, run by the engine alone in a bare-V8 realm, send, wait and answer as on Node', async () => {
+  const W = require('../../engine/tests/helpers/writer-waits-vectors.js');
+  const node = JSON.parse(JSON.stringify(await W.waitAnswers({
+    sharedScan: require('../../engine/build/writer/pages-shared-scan.js'),
+    formGrids: require('../../engine/build/writer/run-form-grids.js'),
+    fence: require('../../engine/build/writer/sitemap-fence.js'),
+  })));
+  const sleeps = (log) => log.filter((entry) => entry[0] === 'sleep').map(([, ms]) => ms);
+  assert.deepStrictEqual(sleeps(node.sharedScan.rescanOnClock.log), [5000, 10000, 20000]);
+  assert.deepStrictEqual(node.sharedScan.rescanOnOptsSleep.log.filter((entry) => entry[0] === 'opts.sleep').map(([, ms]) => ms), [5000, 10000, 20000]);
+  assert.deepStrictEqual(sleeps(node.formGrids.raceRecovers.log), [150, 300, 450]);
+  assert.deepStrictEqual(node.formGrids.raceRecovers.outcome, { value: { id: 'f-3', kind: 'form', name: 'Main' } });
+  assert.strictEqual(node.fence.rewrite.appearedLater.answer.error.code, 'sitemap-removal-unapproved');
+  const hosted = createHostedRealm({
+    entries: {
+      sharedScan: 'build/writer/pages-shared-scan.js',
+      formGrids: 'build/writer/run-form-grids.js',
+      fence: 'build/writer/sitemap-fence.js',
+    },
+    helpers: { vectors: 'writer-leaves-vectors.js', waits: 'writer-waits-vectors.js' },
+  });
+  const realm = await hosted.helpers.waits.waitAnswers(hosted.engine);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(realm)), node);
+  assert.deepStrictEqual(hosted.trespass(), []);
+});
+
 // What the page manifest read now decodes with: the engine's base64 and UTF-8 (replacement) decoders, against Buffer's answers
 // recorded for every manifest content, malformed ones included.
 test('the engine decodes each stored manifest text as Buffer did', () => {
