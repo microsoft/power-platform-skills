@@ -14,7 +14,7 @@ const { canBatchResetDefaultViewPublishes, settleDeferredResetPublishes, warnSto
 const { errMsg } = require('../../engine/support/err-msg.js');
 const { guardedDeletesOf } = require('../../engine/compat/push-result.js');
 const { openStandaloneManagedFence } = require('./managed-standalone-fence.js');
-const { planTeardown, odataStr, deleteStep, createTeardownApply } = require('./teardown-apply.js');
+const { planTeardown, odataStr, deleteStep, createTeardownApply } = require('../../engine/teardown/apply.js');
 
 const { KIND_HANDLERS, handlersFor, runTeardownSteps } = createTeardownApply({ wait: waitPort(), state: nodePorts() });
 

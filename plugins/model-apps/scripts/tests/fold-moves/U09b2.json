@@ -1,4 +1,10 @@
 {
+  "moves": [
+    [
+      "scripts/lib/teardown-apply.js",
+      "engine/teardown/apply.js"
+    ]
+  ],
   "splits": {
     "scripts/lib/sdk-teardown.js": [
       "scripts/lib/sdk-teardown.js",

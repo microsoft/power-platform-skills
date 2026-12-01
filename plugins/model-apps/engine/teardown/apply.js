@@ -69,36 +69,36 @@
 // itself (engine/compat/push-result.js guardedDeletesOf), which only the engine root composes, so the binding reads it and hands the
 // answer in, as engine/native-views.js does with its `sdkFacts.guardedDeletes`.
 
-const { serviceCodeOf, answeredErrorOf } = require('../../engine/transport/retry-policy.js');
-const { FOREIGN_BAR_REASON } = require('../../engine/features/commands/bar-scope.js');
-const { guardedDeleteStep, guardedListing, guardedRoleListing, settleRoleRows, readRoleInventory, roleUseOf, refusalParts, keptRowsError, resolveUnprovenError, stepFailedError, stoppedLabel } = require('../../engine/teardown/delete-outcomes.js');
-const runGuard = require('../../engine/teardown/run-guard.js');
-const { recordDeferredResetPublish, settleDeferredResetPublishes } = require('../../engine/teardown/reset-publishes.js');
-const { partialEnrichment } = require('../../engine/features/views/default-view-enrichment.js');
-const { dashboardsInSolution, findDashboardsByName, findPinnedDashboard } = require('../../engine/features/dashboards/dashboard-lookup.js');
-const { resolveExistingFormId } = require('../../engine/features/forms/form-lookup.js');
-const { resolveRoleBusinessUnit, roleBuClause } = require('../../engine/features/security/role-lookup.js');
-const { bpfFilter } = require('../../engine/features/process-flows/bpf-def.js');
+const { serviceCodeOf, answeredErrorOf } = require('../transport/retry-policy.js');
+const { FOREIGN_BAR_REASON } = require('../features/commands/bar-scope.js');
+const { guardedDeleteStep, guardedListing, guardedRoleListing, settleRoleRows, readRoleInventory, roleUseOf, refusalParts, keptRowsError, resolveUnprovenError, stepFailedError, stoppedLabel } = require('./delete-outcomes.js');
+const runGuard = require('./run-guard.js');
+const { recordDeferredResetPublish, settleDeferredResetPublishes } = require('./reset-publishes.js');
+const { partialEnrichment } = require('../features/views/default-view-enrichment.js');
+const { dashboardsInSolution, findDashboardsByName, findPinnedDashboard } = require('../features/dashboards/dashboard-lookup.js');
+const { resolveExistingFormId } = require('../features/forms/form-lookup.js');
+const { resolveRoleBusinessUnit, roleBuClause } = require('../features/security/role-lookup.js');
+const { bpfFilter } = require('../features/process-flows/bpf-def.js');
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
-const { SDK_ROLE_MARKER } = require('../../engine/contract/app-spec.js');
-const { savedPageRows } = require('../../engine/managed/app-components.js');
-const { isRestrictedSolution } = require('../../engine/managed/system-solutions.js');
-const { readSystemFormRootPresence } = require('../../engine/managed/systemform-published.js');
-const { unreadableAnswer } = require('../../engine/transport/collection-answers.js');
-const { assertPageDeletionSafe, pageDeletionReferences } = require('../../engine/features/forms/page-reference-guard.js');
-const { resolvePageCandidates, dryRunFormBlockers, previewLines } = require('../../engine/teardown/page-preview.js');
-const { ownedPageReaders, presentFailure } = require('../../engine/teardown/preview.js');
-const { planTeardown, HELD_BY } = require('../../engine/teardown/plan.js');
-const { errMsg } = require('../../engine/support/err-msg.js');
-const { createPageOwnershipRecords } = require('../../engine/state/page-ownership-records.js');
-const { requirePorts } = require('../../engine/support/required-ports.js');
-const { danglingSitemapOf, deleteAppWithoutSitemap } = require('../../engine/features/app/app-sitemap-dangling.js');
-const { guardedHandlers } = require('../../engine/teardown/guarded.js');
-const { restoreStockMainForm } = require('../../engine/teardown/stock-main-form.js');
+const { SDK_ROLE_MARKER } = require('../contract/app-spec.js');
+const { savedPageRows } = require('../managed/app-components.js');
+const { isRestrictedSolution } = require('../managed/system-solutions.js');
+const { readSystemFormRootPresence } = require('../managed/systemform-published.js');
+const { unreadableAnswer } = require('../transport/collection-answers.js');
+const { assertPageDeletionSafe, pageDeletionReferences } = require('../features/forms/page-reference-guard.js');
+const { resolvePageCandidates, dryRunFormBlockers, previewLines } = require('./page-preview.js');
+const { ownedPageReaders, presentFailure } = require('./preview.js');
+const { planTeardown, HELD_BY } = require('./plan.js');
+const { errMsg } = require('../support/err-msg.js');
+const { createPageOwnershipRecords } = require('../state/page-ownership-records.js');
+const { requirePorts } = require('../support/required-ports.js');
+const { danglingSitemapOf, deleteAppWithoutSitemap } = require('../features/app/app-sitemap-dangling.js');
+const { guardedHandlers } = require('./guarded.js');
+const { restoreStockMainForm } = require('./stock-main-form.js');
 
 // OData v4 string-literal escaping lives in ./odata.js. `odataStr` is kept as a backward-compatible
 // alias because it is part of this module's exported (and unit-tested) surface.
-const { odataLit } = require('../../engine/contract/odata.js');
+const { odataLit } = require('../contract/odata.js');
 const odataStr = odataLit;
 
 

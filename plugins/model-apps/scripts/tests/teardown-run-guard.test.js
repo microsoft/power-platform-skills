@@ -260,7 +260,7 @@ const source = (file) => fs.readFileSync(path.join(PLUGIN, file), 'utf8');
 const [BINDING, APPLY] = RUNNERS;
 
 test('every effectful call of the runner stands inside the run guard: the source scan finds none outside it', () => {
-  assert.deepStrictEqual(RUNNERS, ['scripts/lib/sdk-teardown.js', 'scripts/lib/teardown-apply.js']);
+  assert.deepStrictEqual(RUNNERS, ['scripts/lib/sdk-teardown.js', 'engine/teardown/apply.js']);
   for (const file of RUNNERS) assert.deepStrictEqual(unguardedEffects(source(file), file), [], file);
 });
 

@@ -569,7 +569,7 @@ test('only the engine apply passes pageReaders', () => {
     }
   };
   for (const top of ['scripts', 'engine', 'hooks', 'skills']) if (fs.existsSync(path.join(root, top))) walk(path.join(root, top));
-  assert.deepEqual([...found.keys()].sort(), ['scripts/host/teardown-records.js', 'scripts/lib/teardown-apply.js', 'scripts/teardown-model-app.js']);
+  assert.deepEqual([...found.keys()].sort(), ['scripts/host/teardown-records.js', 'engine/teardown/apply.js', 'scripts/teardown-model-app.js']);
   const entry = found.get('scripts/teardown-model-app.js');
   assert.equal(entry.length, 2, entry.join('\n'));
   assert.match(entry[0], /\.\.\.\(ending !== null \? \{ pageReaders: opts\.pageReaders \} : \{\}\) \}, \{ sdk: deps\.sdk, emit, warn \}\);$/);
@@ -578,7 +578,7 @@ test('only the engine apply passes pageReaders', () => {
   // Inside the runner, each use is pinned: the one read of the caller's option, handed to the resolution and the three completion
   // scans — a second caller in the runner (a wrapper handing runTeardown readers of its own) adds a line here, or a call below.
   // The runner's page step is its pure half (lib/teardown-apply.js); its Node binding (lib/sdk-teardown.js) names neither.
-  assert.deepEqual(found.get('scripts/lib/teardown-apply.js'), [
+  assert.deepEqual(found.get('engine/teardown/apply.js'), [
     'resolve(sdk, target, pageReaders) {',
     'return resolvePageCandidates(sdk, target, pageReaders || {',
     'function pageTeardownRecords(guard, pageReaders, opts, step) {',

@@ -37,7 +37,7 @@ const EFFECT_MODULES = [
 ];
 
 // The files of the runner, by their path in the plugin: the binding first, then the pure half it binds.
-const RUNNERS = ['scripts/lib/sdk-teardown.js', 'scripts/lib/teardown-apply.js'];
+const RUNNERS = ['scripts/lib/sdk-teardown.js', 'engine/teardown/apply.js'];
 // The pure half's factory: the functions declared directly in its body are the module's own, and what it returns is its surface.
 const FACTORY = 'createTeardownApply';
 
