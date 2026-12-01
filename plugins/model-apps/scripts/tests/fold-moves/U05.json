@@ -72,5 +72,11 @@
       "scripts/lib/managed/creates-passthrough.js",
       "engine/managed/creates-passthrough.js"
     ]
-  ]
+  ],
+  "splits": {
+    "scripts/lib/creates-passthrough.js": [
+      "engine/managed/creates-passthrough.js",
+      "scripts/lib/creates-passthrough.js"
+    ]
+  }
 }
