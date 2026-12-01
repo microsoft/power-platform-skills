@@ -8,6 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { readGoldenText } = require('./helpers/golden-text.js');
 const { applyEndVectors } = require('../../engine/tests/helpers/teardown-apply-end-vectors.js');
 const { applyOnEngineVectors } = require('./helpers/teardown-apply-on-engine-vectors.js');
 const subject = require('../../engine/teardown/apply-end.js');
@@ -19,7 +20,7 @@ const text = (vectors) => `${JSON.stringify(vectors, null, 1)}\n`;
 test('teardown apply end vectors match the golden (Node)', async () => {
   const vectors = { ...(await applyEndVectors(subject)), applyOnEngine: await applyOnEngineVectors(applyOnEngine) };
   if (process.env.UPDATE_GOLDENS === '1') fs.writeFileSync(GOLDEN, text(vectors));
-  assert.equal(text(vectors), fs.readFileSync(GOLDEN, 'utf8'));
+  assert.equal(text(vectors), readGoldenText(GOLDEN));
 });
 
 // The same vectors made and judged INSIDE a hosted realm (the hosting worker's globals only), on the module's own bundled copy: nothing
