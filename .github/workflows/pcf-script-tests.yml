@@ -22,6 +22,7 @@ on:
             - "plugins/model-apps/engine/contract/odata.js"
             - "plugins/model-apps/engine/features/pages/source-literals.js"
             - "plugins/model-apps/scripts/lib/interaction-mode.js"
+            - "plugins/model-apps/scripts/lib/contract/interaction-mode.js"
             - "plugins/model-apps/engine/contract/nearest-name.js"
             - "plugins/model-apps/scripts/lib/utf8-stream.js"
             - "plugins/model-apps/scripts/lib/cli-failure.js"
