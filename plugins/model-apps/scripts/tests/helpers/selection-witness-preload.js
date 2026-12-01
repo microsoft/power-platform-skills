@@ -44,7 +44,7 @@ Module._load = function witnessedLoad(request, parent, isMain) {
     const named = Object.prototype.hasOwnProperty.call(input, 'host');
     try {
       const host = select.call(this, input, hosts);
-      selections.push({ named, route: host && host.testSeam === true ? 'seam' : 'engine' });
+      selections.push({ named, route: 'engine' });
       return host;
     } catch (error) {
       selections.push({ named, route: { threw: (error && error.code) || null } });

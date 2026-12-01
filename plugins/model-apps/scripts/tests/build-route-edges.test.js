@@ -40,7 +40,7 @@ function plugin(t, plant = {}) {
     fs.copyFileSync(path.join(PLUGIN, rel), path.join(root, rel));
   }
   fs.mkdirSync(path.join(root, 'scripts', 'tests', 'helpers'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'scripts', 'tests', 'helpers', 'old-route-seam.js'), 'module.exports = {};\n');
+  fs.writeFileSync(path.join(root, 'scripts', 'tests', 'helpers', 'test-helper.js'), 'module.exports = {};\n');
   for (const [rel, change] of Object.entries(plant)) {
     const at = path.join(root, rel);
     fs.mkdirSync(path.dirname(at), { recursive: true });
@@ -88,7 +88,7 @@ const STATIC_PLANTS = [
   ['a build-route variable by its quoted name', { 'scripts/plant.js': "module.exports = () => process.env['POWER_PLATFORM_SKILLS_MODEL_APPS_BUILD_ROUTE'];\n" }, /scripts\/plant\.js:1 .*build-route variable/],
   ['a knob read by the selector', { [SELECTOR]: (text) => once(text, "  if (Object.prototype.hasOwnProperty.call(input, 'host'))", "  if (process.env.LEGACY) return plan();\n  if (Object.prototype.hasOwnProperty.call(input, 'host'))") }, /build-host-select\.js:\d+ buildHostOf reads process/],
   ['a widened eligibility', { [SELECTOR]: (text) => once(text, 'opts.previewPush !== true;', 'opts.previewPush !== true && !opts.legacy;') }, /isEngineApply is not exactly/],
-  ['a production import of a test helper', { 'scripts/plant.js': "module.exports = () => require('./tests/helpers/old-route-seam.js');\n" }, /scripts\/plant\.js:1 .*test code/],
+  ['a production import of a test helper', { 'scripts/plant.js': "module.exports = () => require('./tests/helpers/test-helper.js');\n" }, /scripts\/plant\.js:1 .*test code/],
   ['a host handed to the selection by the build command itself', { [ENTRY]: (text) => once(text, SEL, `  if (process.env.LEGACY_BUILD) input = { ...input, host: legacyHost };\n${SEL}`) }, /build-model-app\.js:\d+ runBuildCommand does more than read its input before the host is chosen/],
   ['an apply turned into a preview before the selection', { [ENTRY]: (text) => once(text, SEL, `  if (process.env.LEGACY_BUILD) opts.previewPush = true;\n${SEL}`) }, /build-model-app\.js:\d+ runBuildCommand does more than read its input before the host is chosen/],
   ['a host in the input main builds', { [ENTRY]: (text) => once(text, 'runBuildCommand({ ...command, opts:', 'runBuildCommand({ ...command, ...(process.env.LEGACY_BUILD ? { host: legacyHost } : {}), opts:') }, /build-model-app\.js:\d+ the build command's input carries a host/],
@@ -102,12 +102,11 @@ const STATIC_PLANTS = [
   ['a computed member of module.constructor', { 'scripts/plant.js': `module.exports = () => module.constructor['_lo' + 'ad'](${HOST_PARTS}, module);\n` }, /scripts\/plant\.js:1 .*computed member of the module loader/],
   ['a build-route variable name built from parts', { 'scripts/plant.js': "module.exports = () => process.env[['POWER_PLATFORM_SKILLS_MODEL_APPS', 'BUILD', 'ROUTE'].join('_')];\n" }, /scripts\/plant\.js:1 .*build-route variable/],
   ['the old route\'s host named in production', { 'scripts/plant.js': "module.exports = (seam) => seam.ambientBuildHost;\n" }, /scripts\/plant\.js:1 names ambientBuildHost: the old route's host is test code/],
-  // The chosen host is used only as `host.make(…)` and in the one `host.testSeam === true` check: a renamed or new hook on it, a
-  // second seam check, or the host handed on whole is a way to a second construction the one-route baseline would not name.
-  ['the seam hook renamed', { [ENTRY]: (text) => once(text, 'host.testSeam === true', 'host.seamHook === true') }, /build-model-app\.js:\d+ runBuildCommand uses its host other than/],
-  ['a new hook on the host', { [ENTRY]: (text) => once(text, '  const engineEntry = host.testSeam', '  const hooked = host.applyHook;\n  const engineEntry = host.testSeam') }, /build-model-app\.js:\d+ runBuildCommand uses its host other than/],
-  ['a second seam check', { [ENTRY]: (text) => once(text, '  const engineEntry = host.testSeam', '  const again = host.testSeam === true;\n  const engineEntry = host.testSeam') }, /build-model-app\.js:\d+ runBuildCommand checks host\.testSeam 2 times/],
-  ['the host handed on whole', { [ENTRY]: (text) => once(text, '  const engineEntry = host.testSeam', '  const handed = [host];\n  const engineEntry = host.testSeam') }, /build-model-app\.js:\d+ runBuildCommand uses its host other than/],
+  // The chosen host is used only as `host.make(…)`: a hook on it (a flag the entry branches on, as the removed test seam's
+  // `host.testSeam` was) or the host handed on whole is a way to a second construction.
+  ['a seam check on the host', { [ENTRY]: (text) => once(text, '  const engineEntry = createEngineEntry();', '  const engineEntry = host.testSeam === true ? null : createEngineEntry();') }, /build-model-app\.js:\d+ runBuildCommand uses its host other than host\.make/],
+  ['a new hook on the host', { [ENTRY]: (text) => once(text, '  const engineEntry = createEngineEntry();', '  const hooked = host.applyHook;\n  const engineEntry = createEngineEntry();') }, /build-model-app\.js:\d+ runBuildCommand uses its host other than/],
+  ['the host handed on whole', { [ENTRY]: (text) => once(text, '  const engineEntry = createEngineEntry();', '  const handed = [host];\n  const engineEntry = createEngineEntry();') }, /build-model-app\.js:\d+ runBuildCommand uses its host other than/],
   ['the old route\'s host maker named in production', { [ENTRY]: (text) => once(text, SEL, `  const made = input.makeAmbientBuild;\n${SEL}`) }, /build-model-app\.js:\d+ names makeAmbientBuild: the old route's host is test code/],
 ];
 
