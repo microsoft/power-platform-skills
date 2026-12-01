@@ -72,7 +72,7 @@ const {
 } = require('./form-timeline.js');
 const { runManagedFeature, publishManagedScope } = require('./managed-feature-contract.js');
 const { rootCreateAcknowledged, COMPLETION_BASE_BYTES, COMPLETION_MAX_BYTES } = require('./managed-bindings.js');
-const { readSystemFormPublication, readSystemFormRootPresence, systemFormLayerSha256 } = require('../../engine/features/forms/systemform-published.js');
+const { readSystemFormPublication, readSystemFormRootPresence, systemFormLayerSha256 } = require('../../engine/managed/systemform-published.js');
 const { tablesPublishXml } = require('./table-publish.js');
 const { postPublishXml } = require('../../engine/codec/publish-xml.js');
 const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');

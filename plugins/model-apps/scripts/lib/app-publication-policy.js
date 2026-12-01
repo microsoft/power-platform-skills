@@ -46,7 +46,7 @@
 // never reads as done when it was not.
 // A kind with no scope is never silently dropped: it stays owed and `unsettled` reports it (PUBLICATION_SCOPE_UNBRIDGED).
 
-const { exactMembershipOutcome, publishedMainFormsProof } = require('../../engine/features/app/app-components.js');
+const { exactMembershipOutcome, publishedMainFormsProof } = require('../../engine/managed/app-components.js');
 const { lockRefusalText } = require('./retry-policy.js');
 
 const WITHHELD = new Set(['APP_MAIN_FORM_PUBLISH_WITHHELD', 'APP_MAIN_FORM_PUBLISH_CONFLICT']);

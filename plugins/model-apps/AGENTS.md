@@ -894,7 +894,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   nothing about what is published: without `--publish` the reconcile still publishes its artifact even
   when it skipped the push, since an earlier run may have saved and stopped. The reconcile of a reused
   component also re-asserts its solution membership, and one read answers all of them
-  (`engine/features/solution/membership.js`: a single paginated `solutioncomponent` query for the component types
+  (`engine/managed/membership.js`: a single paginated `solutioncomponent` query for the component types
   the build adds plus the solution's tables, made at first use, so a build that reuses nothing and
   deploys no pages never makes it). A component the read proves present is not added again — views,
   forms, charts, business rules, the process flow, the app, its sitemap, the page manifest and persona
@@ -1410,7 +1410,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   component exists" was true of the corrupt apps too, and `ValidateApp` reported success on them.
   Pinned by `scripts/tests/app-entity-components-real-bundle.test.js`.
   **Hidden table membership is explicit via `app.tables`** (AB#6603388), not inferred from
-  `entities[]`. `engine/features/app/app-components.js` is the one home for component inventory, pin/proof
+  `entities[]`. `engine/managed/app-components.js` is the one home for component inventory, pin/proof
   and layer reads. It resolves `MetadataId,EntitySetName` before any app write, pins only missing
   tables right after app identity exists on both create and reuse, then re-resolves the CURRENT
   layer and proves the rows. An SDK create already publishes (the build keeps it that way — see
@@ -2267,7 +2267,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   its `app.tables` reference survives even when it has no primary-name column.
   The **solution** is recovered as the app's one *real* unmanaged solution — `recoverAppSolution` enumerates
   the app's solution memberships and excludes the built-in `Active`/`Default`/`Basic` system solutions the
-  app is also a member of (see `engine/features/solution/system-solutions.js`), so the downloaded spec can cleanly tear
+  app is also a member of (see `engine/managed/system-solutions.js`), so the downloaded spec can cleanly tear
   down its own solution instead of targeting the restricted `Default`. Its **publisher prefix is read from
   that solution's owning publisher** via the SDK's `getSolution` — NOT inferred from the app's uniquename,
   which is silent-wrong whenever the app name doesn't encode the publisher (an app named
@@ -2444,7 +2444,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   it on the real bundle). The tiles are the PUBLISHED dashboard's: the SDK reads them from the saved layer, and the reader
   takes them only when that layer's FormXML is the published row's, before and after the read, with the
   same `@odata.etag` in between — a dashboard with changes that are not published is unverified. The two
-  FormXML reads are compared in the languages the published read carries (`engine/features/forms/formxml-layers.js`): live,
+  FormXML reads are compared in the languages the published read carries (`engine/managed/formxml-layers.js`): live,
   in an organization with a second language provisioned, the saved read held a caption in that language in
   every cell and the published read the base language alone, so a dashboard nothing had changed since its
   publish was "not published", and every job whose surface it is failed with it. A caption in a language
@@ -3153,8 +3153,8 @@ auto-generating the Quick Create form's field layout is the remaining follow-up)
 ### Declared reconciliation
 
 `views[].reconcile: "declared"`, `charts[].reconcile: "declared"` and `entities[].quickFind` (field
-reference: `references/app-spec-schema-advanced.md`) are planned and applied by `engine/features/views/reconcile.js`,
-`engine/features/charts/reconcile.js` and `engine/features/views/quick-find.js`; `lib/sdk-build.js` calls them from the views and
+reference: `references/app-spec-schema-advanced.md`) are planned and applied by `engine/managed/view-reconcile.js`,
+`engine/managed/chart-reconcile.js` and `engine/features/views/quick-find.js`; `lib/sdk-build.js` calls them from the views and
 charts phases. A spec that uses none of them takes the legacy paths unchanged. What each owns:
 
 - **View**: the columns (joined-table columns included), base filter, sort, joins and description.
@@ -3163,7 +3163,7 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   already has a title element.
 - **Quick Find**: the find columns of the table's one default Quick Find view (`queryType` 4).
 - **Web resource** (`webResources[].reconcile: "declared"`, `lib/web-resource-reconcile.js`, created through
-  `engine/features/managed/create.js`): the content. An unbound existing row is read with its platform-reported
+  `engine/managed/create.js`): the content. An unbound existing row is read with its platform-reported
   dependents before anything is written, and is written only with the adoption approval
   (`--authorize adopt:webresource:<name>`, typed and kept in its own set, so a view's or chart's `adopt:<table>/<name>`
   never approves a web resource whose name is the same text; the CLI keeps no binding store in this release, so every content change of an
@@ -3200,8 +3200,8 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   form wire (`tests/helpers/managed-wire.js`) answers a version that moves with the saved layer, which
   the service does not do: a test through it proves the SDK's re-read and refusal path, and a test whose
   double answers a version conflict proves the build's handling of that refusal, never a service guard.
-  **Caption diagnostic** (`engine/features/forms/caption-diagnostics.js`): when an ADOPTED form's two layers differ,
-  `readSystemFormLayers` (`engine/features/forms/systemform-published.js`) also offers both form XMLs to `cellCaptionDifferences`,
+  **Caption diagnostic** (`engine/managed/caption-diagnostics.js`): when an ADOPTED form's two layers differ,
+  `readSystemFormLayers` (`engine/managed/systemform-published.js`) also offers both form XMLs to `cellCaptionDifferences`,
   AFTER computing the two hashes and inside its own guard. A cell is compared only when its id, tab, section and
   direct controls match on both sides, and a language only when it has exactly one label on each side; anything
   ambiguous or unread answers nothing. Measured with languages 1033 and 3082 provisioned: the published form XML
@@ -3222,7 +3222,7 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   `systemFormLayerSha256` of `savedCompared` and of the published row), and only when a cell caption differs between
   its layers are the table's forms listed: `GET systemforms?$filter=objecttypecode eq '<table>'` and its
   `RetrieveUnpublishedMultiple()`, `Prefer: odata.maxpagesize=100`, through the shared paged reader
-  `engine/features/forms/systemform-inventory.js` (also behind `engine/features/forms/page-reference-guard.js`), bounded in reads, forms and XML bytes.
+  `engine/managed/systemform-inventory.js` (also behind `engine/features/forms/page-reference-guard.js`), bounded in reads, forms and XML bytes.
   ONE byte budget (8 MiB a document, 32 MiB in all) covers the fresh root reads and both listings. It is metered in
   the reader only (`createXmlBudget`/`chargeXml`: `meteredClient` for the root reads, `readSystemFormLayer`'s
   `xmlBudget` for every page, repeated rows included): each answer is charged once on arrival, before any check,
@@ -3963,7 +3963,7 @@ being rewritten (empty, or another cell's) while reads 42 s and 54 s later match
 show the send yet is made again for the groups that lag, after each of `PUBLICATION_SETTLE_DELAYS_MS`
 (about 45 s in all; `settle: { delaysMs, sleep }` — the build's `publicationSettle` option — lets a test
 pace it without waiting), and only then is the send unconfirmed. A re-read that fails is unconfirmed at once.
-The saved side of that comparison is `comparableSavedFormXml` (`engine/features/forms/formxml-layers.js`, through
+The saved side of that comparison is `comparableSavedFormXml` (`engine/managed/formxml-layers.js`, through
 `readSystemFormPublication`'s `savedCompared`, which is also what a group's `desiredSha256` hashes): live, in an
 organization with a second language (3082) provisioned, the saved read of every form and dashboard carried a
 3082 caption on SOME cells and the published read none, so no publish could be confirmed. A caption in a
@@ -4342,7 +4342,7 @@ scripts/
     feature-flags.js           ← Feature flag probe with fail-closed fallback + Custom API and built-in operation script backstops
     dataverse-operations.js    ← The reviewed built-in operation catalogue (frozen, revision 1): exact-name lookup, the four-key actionBindings projection (toActionBinding) and the new-row check; no I/O, not gated; it lives in `engine/contract/`, so the download's read runs it without Node
     sdk-build.js               ← app-builder build engine (idempotent; incl. the pages phase). Every way it pushes or publishes the app is one of `appWriters`, which first awaits `publishTablesBeforeApp` (the one request that publishes, before the app, the tables whose forms or charts its publish ships)
-    app-components.js          ← Node wrapper of `engine/features/app/app-components.js`: `appComponentEntities` writes its notes to stderr when handed no `warn`; `genpage-sdk.js` and `sdk-build.js` still require this path
+    app-components.js          ← Node wrapper of `engine/managed/app-components.js`: `appComponentEntities` writes its notes to stderr when handed no `warn`; `genpage-sdk.js` and `sdk-build.js` still require this path
     command-state-contract.js  ← the vocabulary of a modern command's row state, shared by its readers: the bars (`LOCATION_BY_BAR`; any other stored location is `unsupported`), the columns a row is read with (`ROW_SELECT`), the fixed reasons a row is not a candidate (`REASONS`) and the refusal code each stands for (`codeForReasons`), `canonicalRowId`, `CommandStateError`; and the App Spec's `commandStates[]` (2.24.0): `validateCommandStates` (closed fields, table scope only — `scope: "app"` is `command-state-app-scope-unverified` — and the `minimumPluginVersion` floor), `normalizeCommandStates` (desired flags by column name, `hidden` / `isdisabled`), `diffCommandFlags`, the two exact approval tokens (`commandStateApprovalKey`: one row version under one intent in one environment; `commandTablePublishApprovalKey`: one table) and `commandStateAuthorizationKeys`, which claims both families out of `--authorize` and refuses a malformed or undeclared one
     command-state-transport.js ← `createCommandStateTransport({ client, apiUrl })`: the reader `list-command-states.js` and the build read through — the raw az-token client under the SDK's API root, limited to the app, layer, component, table-definition and `appactions` paths the feature reads (`READ_PATHS`); a continuation is read only on that origin and root. Its one write, `patchRow` (only on a client with `patch`: the build's own), is a conditional flag-only PATCH of one `appactions` row (`If-Match` the read version, a body of `hidden` / `isdisabled` only). It is the feature's raw-request exception to "every write goes through the SDK": the SDK has no update of an `appaction` row's flags. That client is made only for a spec that declares `commandStates` (`build-model-app.js` `makeSdk`), behind the same publication barrier and write gate, and sends its PATCH once whatever answers it (`commandStateSendOnce`)
     command-state-read.js      ← `resolveCommandStateContext` (one app by unique name, its current layer and complete table list, `appaction`'s `IsOptimisticConcurrencyEnabled`), `readCommandStateRow` (one row by id; only a 404 with `0x80040217` is "no row"), `decodeCommandStateRow` (strict: a missing column is not a null, a null flag is not `false`, a number spelled as text is unreadable; every reason, never the first only) and `listCommandStateRows` (every page of each table's commands by `contextvalue`; a repeated row id or a row that is no record fails the read; `sameCaption`; a fixed order). Static visibility is a PRESENT `visibilitytype` of null or 0 with every visibility-formula column present and empty — the null the platform stores on a button `commands[]` wrote is static; nothing ever writes `visibilitytype`. Only a table-scoped row is a candidate (`app-scoped` otherwise). `verifyCommandStates` is `--verify`'s check of each declared entry: its exact row, on the declared table and bar, stores each declared flag (stored flags only, never how the button renders; a read that fails fails the entry)
@@ -4446,7 +4446,7 @@ engine/                        ← the engine: the modules that run without Node
   contract/token-spellings.js  ← every spelling of a token the redaction looks for (its text, UTF-8 and base64 at each alignment)
   contract/utf8-stream.js      ← reads a hook's stdin as UTF-8 without splitting a multibyte character across pipe chunks
   features/ai/prompt.js        ← generates tailored Copilot row-summary prompts
-  features/app/app-components.js ← shared current/published app layers (`currentLayerRows`, and `currentLayerRow` — the authored layer wins — for a listing), component inventory (`readAppComponentInventory`: the download's read, with two opt-ins the build's pre-app proof makes — `savedLayer`, which looks the tables of the form and chart components up in the SAVED layer, and `requireIdentified`, which reads the answer strictly: a row counts for an id the list asked about, two tables for one id or a value no table has make the read incomplete, and a row of the component list that cannot be placed — no record, no GUID objectid, another component type — makes the list unreadable), hidden-table pin/proof, Main-form resolution/membership and push directives, `collectionRows`, the one reader of a paged collection, and `savedPageRows`, the one reader of the generative-page rows in the SAVED layer (RetrieveUnpublishedMultiple, 50 ids a read): a plain read of the page table answers the published layer only, so a page that was created and never published is "not found" by it — `apps.js` and teardown read pages here
+  managed/app-components.js ← shared current/published app layers (`currentLayerRows`, and `currentLayerRow` — the authored layer wins — for a listing), component inventory (`readAppComponentInventory`: the download's read, with two opt-ins the build's pre-app proof makes — `savedLayer`, which looks the tables of the form and chart components up in the SAVED layer, and `requireIdentified`, which reads the answer strictly: a row counts for an id the list asked about, two tables for one id or a value no table has make the read incomplete, and a row of the component list that cannot be placed — no record, no GUID objectid, another component type — makes the list unreadable), hidden-table pin/proof, Main-form resolution/membership and push directives, `collectionRows`, the one reader of a paged collection, and `savedPageRows`, the one reader of the generative-page rows in the SAVED layer (RetrieveUnpublishedMultiple, 50 ids a read): a plain read of the page table answers the published layer only, so a page that was created and never published is "not found" by it — `apps.js` and teardown read pages here
   features/app/genpage-subarea.js ← `genPageSubArea(base, genPageId)`, `genPageSubAreaId(pageId)` and `GENPAGE_DEFAULT_VECTOR_ICON` (the icon the platform gives a page entry that names none, so a rebuild does not take it for a designer edit): the one shape a generative page has as a sub-area of an app's navigation (`{ ...base, type: 'GenPage', genPageId }`). The build's `appDef` and `placeInApp` — and a script that creates an app around a first page — all build it here
   features/app/hydrate-spec.js ← reconstruct an App Spec from a deployed app (edit flow); judges a URL with the `parseUrl` it is handed (no default)
   features/app/preview.js      ← whole-app design renderer (data model + sitemap + forms + page-intents + design)
@@ -4454,7 +4454,7 @@ engine/                        ← the engine: the modules that run without Node
   features/app/sitemap-pages.js ← pure GenPageId extractors (the TEXT readers `sitemapGenPages` / `sitemapGenPageIds`, which only refuse or report; `navigationGenPageIds`, which reads the navigation ELEMENTS through `strict-xml.js` and is what a page is deleted by) + fail-closed fetchSitemap MEMBERSHIP reader + navigationProof (page ownership proof, read as navigation, from either app layer — or from the saved layer alone, for an app that was never published and so has no published one) + cross-app scan (every other app's published AND saved navigation — the saved layer in one request — and the apps that were never published, listed in one more; a never-published app with no sitemap component is looked up by the name its sitemap carries); a read that fails is reported by value with the error itself as a non-enumerable `cause` (`withCause`), for the halt raised around it to decide from (`engine/support/with-cause.js`); `rescanWhileUnreadable` waits with the `sleep(ms)` its caller hands it (the command line hands Node's timer) and refuses a call with none
   features/app/spec-doc.js     ← pure App Spec → readable Markdown design doc (model-app-plan.md)
   features/dashboards/tiles.js ← pure: whether a tile of a deployed dashboard is a grid or chart a custom control hosts and not a native one — the control class decides, as the SDK reads both as `list`/`chart` with the same parameters (shared by the download, which leaves such a tile out of the spec, and verify, which does not hold it to a chart and view of its table)
-  features/forms/formxml-layers.js ← `sameFormXmlAcrossLayers(published, saved, versions?, baseLanguage?)` and `sameDashboardLayers(published, saved, versions, baseLanguage)` (which asks `baseLanguage()` only when captions alone differ): whether a systemform's saved FormXML (RetrieveUnpublished) is its published one in the languages the published read carries — a caption in another language is set aside, anything else that differs (and a FormXML that is not one well-formed document, read by `strict-xml.js`) is a change; and, for a published read that carries more than one language (the read of a user whose own language is the organization's second one, which orders and words the captions its own way) whose `versions` say the published row and the saved read answer the same `@odata.etag` in everything but the captions outside the ORGANIZATION's base language (organizations.languagecode, a JSON number from a 2xx answer, never inferred from either text; none → no exemption) — the same token is not the same content, since an app's publish makes a dashboard's two tokens one without copying its saved layer (live-verified); what verify's dashboard check decides "published" by; and `comparableSavedFormXml(saved, published)`: the saved FormXML as the build compares it with the published one when it confirms a publish (`readSystemFormPublication`'s `savedCompared`) — a caption in a language on only some `<labels>` of the saved text and carried by no caption of the published read is taken out, nothing else, and one language returns the text unchanged. Both are the publication view only, never a proof of content: a declared dashboard's proof (`dashboard-reconcile.js`) holds the saved row as read, every caption in every language, setting aside only an empty tab or section caption
+  managed/formxml-layers.js ← `sameFormXmlAcrossLayers(published, saved, versions?, baseLanguage?)` and `sameDashboardLayers(published, saved, versions, baseLanguage)` (which asks `baseLanguage()` only when captions alone differ): whether a systemform's saved FormXML (RetrieveUnpublished) is its published one in the languages the published read carries — a caption in another language is set aside, anything else that differs (and a FormXML that is not one well-formed document, read by `strict-xml.js`) is a change; and, for a published read that carries more than one language (the read of a user whose own language is the organization's second one, which orders and words the captions its own way) whose `versions` say the published row and the saved read answer the same `@odata.etag` in everything but the captions outside the ORGANIZATION's base language (organizations.languagecode, a JSON number from a 2xx answer, never inferred from either text; none → no exemption) — the same token is not the same content, since an app's publish makes a dashboard's two tokens one without copying its saved layer (live-verified); what verify's dashboard check decides "published" by; and `comparableSavedFormXml(saved, published)`: the saved FormXML as the build compares it with the published one when it confirms a publish (`readSystemFormPublication`'s `savedCompared`) — a caption in a language on only some `<labels>` of the saved text and carried by no caption of the published read is taken out, nothing else, and one language returns the text unchanged. Both are the publication view only, never a proof of content: a declared dashboard's proof (`dashboard-reconcile.js`) holds the saved row as read, every caption in every language, setting aside only an empty tab or section caption
   features/forms/preview.js    ← form wireframe renderer
   features/pages/griffel-styles.js ← the ten shorthands Griffel's runtime drops, found as keys of a `makeStyles` style object (any depth, code only — the plugin's own lexer), with their longhands and where each sits (`within`: its slot, selectors and at-rules; `owner`: the `makeStyles` hook, by the name it is bound to at the top of the page — through a type annotation, or as a property — and null for a call the page does not prove a name for; `branch` and `arms`: which style object of that call, and which object of each value below it, where a condition chooses between two); shared by check-griffel-styles.js, `genpage-upload.js` (refuses a create, and an update's NEW keys — `griffelProblemsNotIn` tells them from the deployed page's) and the build's pages-phase scan (halts a new or changed page, warns for one it sends as it is), whose texts (`describeGriffelRefusal` / `describeGriffelWarning`) say what each way out does to the page; and the tests
   features/pages/page-folder.js ← the files of a page's folder (`pageFolderFiles`: `page.tsx`, `config.json` from `configJson`, `prompt.txt` from `promptTranscript`) and `unescapePacName` (the `\"` an earlier release's pac stored in a name); the read runs them for every page it writes, and `lib/genpage-sdk.js` re-exports them
@@ -4467,8 +4467,8 @@ engine/                        ← the engine: the modules that run without Node
   features/process-flows/stages.js ← pure: which stage and step edits a rebuild applies to a business process flow it reuses, in place (a stage added or renamed, a step added, renamed, rebound, made required or optional, moved) and which it refuses (a stage or step the spec does not list, the stages reordered, names that cannot be told apart, a stage on another table); `inspectBpfStages` / `applyBpfStages` (sdk-build.js) and the change classifier (`stageEditApplies`) all ask it
   features/security/role-privileges.js ← pure: declared persona privileges + subset comparison against a deployed role
   features/solution/import-job-proof.js ← what the import JOB of an import the platform refused to start proves about whether it applied anything, for `solution-settings.js`' resend of an import refused with `0x80071151` ("Cannot start …"): `proveRefusedImport({ status, body })` — a 404 is proof (the job never existed), a 200 is proof only through `refusedBeforeAnyComponent(row)`: `completedon` set, `data` read as ONE XML document by `strict-xml.js` (a pattern would miss a `processed="true"` after a `>` in a value) with the root `importexportxml` saying `succeeded="failure"` and `errorcode="-2147020463"` exactly, at least one `solutionManifest` and every one `processed="false"`, and no other element but `upgradeHandler` / `validateHandler` marked anything but `"false"`; anything else is `{ proven: false, why, reason }` with the reason in fixed words and numbers, never a text the platform wrote. Never throws; a log of more than 8 MiB is not read. `tests/import-job-proof.test.js` holds it to twins of the 347 captured job-row states (`tests/helpers/import-job-logs.js`) — it accepts exactly the 8 final rows of refused imports — and to each clause
-  features/solution/membership.js ← one read of a solution's components (the types the build adds, plus its tables: a table held with all its subcomponents vouches for its views, forms and charts, which have no rows of their own), so a rebuild adds just what the solution is not PROVEN to hold; every doubt reads as "add"
-  features/solution/system-solutions.js ← built-in system solutions (Active/Default/Basic) — shared by download recovery + teardown skip, and by every path that adds pages to a solution (none adds to one of these)
+  managed/membership.js ← one read of a solution's components (the types the build adds, plus its tables: a table held with all its subcomponents vouches for its views, forms and charts, which have no rows of their own), so a rebuild adds just what the solution is not PROVEN to hold; every doubt reads as "add"
+  managed/system-solutions.js ← built-in system solutions (Active/Default/Basic) — shared by download recovery + teardown skip, and by every path that adds pages to a solution (none adds to one of these)
   features/tables/lookup-labels.js ← a lookup column's default label, environment-facing half: the parent table's label read, the old-default repair's column-label read (one per child table) (the pure rule is `lookupLabelFor`, app-spec.js); `lookup-cell-labels.js` repairs the form cell
   features/tables/provision-input.js ← Input validation for entity provisioning (the entry gate of `/genpage` and `/app-builder`; it applies `app-spec.js`'s own `primaryNameLengthProblem`, `autoNumberFormatProblem` and `requiredValueProblem`, so a name-column length, an AutoNumber column with no format and a `required` that is not `true`, `false` or `"recommended"` are refused here exactly as in `validateAppSpec`)
   features/tables/schema-facts.js ← pure data-model provisioning fact extractor for evals
@@ -6557,7 +6557,7 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
   0) and not in the second, so it would read as neither — a pair no app has — and it is left out of the list
   (a draft deleted in that window cannot be told from one still there, and is listed as it was a moment ago).
   A pending edit can also answer two layers: the authored one (1) is the app — `currentLayerRow` in
-  `engine/features/app/app-components.js`, the one place that rule is written for a listing (`currentLayerRows` is the strict
+  `engine/managed/app-components.js`, the one place that rule is written for a listing (`currentLayerRows` is the strict
   form its other callers refuse on).
   **Apps — create.** The SDK refuses an empty navigation group (HTTP 400, "SiteMap needs to have a
   non-empty Area with a non-empty Group"), which `pac model create` got round with an empty group, so the app is
@@ -6645,7 +6645,7 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
   run against the real bundle too.
   **The reads the SDK has no method for** — the apps, the pages by id, the sitemaps by name, each from
   `RetrieveUnpublishedMultiple` through `sdk.dataverse` — go through `collectionRows` in
-  `engine/features/app/app-components.js`, the one reader of a paged collection (`apps.js` asks it for `CONNECTION_ERROR`,
+  `engine/managed/app-components.js`, the one reader of a paged collection (`apps.js` asks it for `CONNECTION_ERROR`,
   the code the SDK reports its own reads under, where the app-component reads keep
   `APP_COMPONENTS_UNVERIFIED`). It follows the absolute `@odata.nextLink` the platform gives through the
   client's `getAbsolute` (`DataverseClient.get` puts the API root before what it is given, so handing it
@@ -7360,7 +7360,7 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
     its component proofs — the table proof and, when the spec lists the Main forms of a table, the Main-form
     proof — where each proof read it for itself (one read fewer when both run; the same requests when only the
     table proof does). An ambiguous layer fails closed (`APP_COMPONENTS_UNVERIFIED`): a create unwinds, an
-    update reports a warning. The plugin's own component reader (`engine/features/app/app-components.js`) is separate.
+    update reports a warning. The plugin's own component reader (`engine/managed/app-components.js`) is separate.
   - *Unchanged pushes.* A push of an unchanged artifact skips its artifact write and reads less from the
     workspace. The plugin's own push-if-changed decision (`hasUnsyncedEdits`, which asks the SDK's
     `diffArtifact`: the copy against its snapshot) is made before the push and is unaffected

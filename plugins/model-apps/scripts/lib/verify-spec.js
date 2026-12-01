@@ -49,7 +49,7 @@ const { verifyDeclaredDashboard } = require('./declared-dashboard-io.js');
 const { verifyDeclaredRule, declaredRulesByKey } = require('./declared-rule-io.js');
 const { verifyDeclaredBpf, declaredBpfsByKey } = require('./declared-bpf-io.js');
 const { declaredFeatureOn } = require('./declared-features.js');
-const { isDeclaredChart, declaredChartKey } = require('../../engine/features/charts/reconcile.js');
+const { isDeclaredChart, declaredChartKey } = require('../../engine/managed/chart-reconcile.js');
 const { chartContentChecks } = require('../../engine/features/charts/verify.js');
 const { childRelationshipsFor } = require('./app-spec.js');
 const { placementOf, resolvePlacement, columnSequence, neighbourOf, tokenLabel, findGridSection, AUTO_TAB_NAME } = require('./form-subgrid-placement.js');
@@ -61,7 +61,7 @@ const { verifyFormPageEmbed } = require('./form-page-embeds.js');
 const { answerOf, statusReasonChecks, alternateKeyChecks } = require('./status-reasons-keys.js');
 const { columnTypeChecks, declaredTableFlags, verifyTableFlags } = require('../../engine/features/tables/schema-feature-contract.js');
 const { verifyDateBehaviors } = require('../../engine/features/tables/date-behavior.js');
-const { isDeclaredView, declaredViewKey, compileViewIntent } = require('../../engine/features/views/reconcile.js');
+const { isDeclaredView, declaredViewKey, compileViewIntent } = require('../../engine/managed/view-reconcile.js');
 const { normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
 const { declaredViewGroups, createOwnerLedger, viewCandidates, matchDistinctRows } = require('../../engine/features/views/assignment.js');
 const { expectedQuickFindProjection } = require('../../engine/features/views/quick-find.js');
@@ -347,7 +347,7 @@ async function verifySpec(spec, read, opts = {}) {
   const readChoices = typeof read.choiceAttributes === 'function'
     ? memoizeChoiceReader((entity) => read.choiceAttributes(entity, { languageCode: spec.languageCode }))
     : null;
-  // #845: which row is the view. A DECLARED view (views[].reconcile "declared") is found as the build finds it (engine/features/views/reconcile.js
+  // #845: which row is the view. A DECLARED view (views[].reconcile "declared") is found as the build finds it (engine/managed/view-reconcile.js
   // planViewReconcile): by the row its managed binding in this workspace (`opts.managedManifest`) records, else by its `viewId` pin,
   // and only then by its name on its table. Two declared views may share one name on one table under two keys (views[].key; a managed
   // download writes one for each view), and the build makes and binds a row for each: the name finds only one of them, so the other
@@ -4058,7 +4058,7 @@ function layoutColumnNames(xml) {
 }
 
 // The column names a spec view's layout must carry, lower-cased as layoutColumnNames returns them. A legacy view lists
-// names; a declared view (engine/features/views/reconcile.js) may list `{ name, width }` objects and joined-table columns, whose cell is
+// names; a declared view (engine/managed/view-reconcile.js) may list `{ name, width }` objects and joined-table columns, whose cell is
 // named `<join alias or table>.<column>`, so its names come from the build's own compile of the view rather than from
 // String(c), which made every object column "[object object]" and failed a correctly built view. A declared view that
 // does not compile keeps each entry's own name: validation reports it, and this check only says what is missing.

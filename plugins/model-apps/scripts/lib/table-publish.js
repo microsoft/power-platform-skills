@@ -11,7 +11,7 @@
 // nothing says the app holds a form or a chart of them.
 // Both go through the raw client the build already uses for table metadata (`provision.dataverse`): the SDK's artifact publish names a table only through
 // a form, view or chart it holds in its workspace, and a table the build did not change has none.
-const { collectionRows, readAppComponentInventory, TABLE_NAME } = require('../../engine/features/app/app-components.js');
+const { collectionRows, readAppComponentInventory, TABLE_NAME } = require('../../engine/managed/app-components.js');
 const { sitemapEntityTables } = require('./app-spec.js');
 const { odataLit } = require('./odata.js');
 const { postPublishXml } = require('../../engine/codec/publish-xml.js');

@@ -216,12 +216,12 @@ test('with no latched store a create is refused protected-store-missing before i
   }
 });
 
-// The real reconcilers' call (engine/features/views/reconcile.js and charts/reconcile.js createOnPort) on the port the production
+// The real reconcilers' call (engine/managed/view-reconcile.js and charts/reconcile.js createOnPort) on the port the production
 // managed maker made: the context's `managedPort` holds that port's `creates` alone, and its `creates` is a pass-through port that
 // hands each create its reserved row and reads the push's outcome as the outer stable composite would (that composite, which
 // interprets the outcome, is the build's own: this port only runs the pin and the push).
-const { applyViewReconcile } = require('../../engine/features/views/reconcile.js');
-const { applyChartReconcile } = require('../../engine/features/charts/reconcile.js');
+const { applyViewReconcile } = require('../../engine/managed/view-reconcile.js');
+const { applyChartReconcile } = require('../../engine/managed/chart-reconcile.js');
 const withoutId = ({ id, ...rest }) => rest;
 const PLANS = Object.freeze({
   view: { action: 'create', refused: [], unknown: [], key: 'items', intent: { entity: 'contoso_item', name: DEFS.view.name }, createArtifact: withoutId(DEFS.view) },

@@ -757,8 +757,8 @@ const ENGINE_GRAPH_RULES = Object.freeze({
 const ENGINE_SAME_TIER_ALLOWED = Object.freeze([
   // Two requires against FEATURE_KINDS that exist today; both targets are published-layer readers the managed layer
   // shares, so each entry goes when its target moves to engine/managed/ (the fold's managed unit).
-  { from: 'engine/features/forms/systemform-inventory.js', to: 'engine/features/app/app-components.js', why: 'app-components moves to engine/managed/ with the managed layer that reads it' },
-  { from: 'engine/features/views/savedquery-published.js', to: 'engine/features/forms/systemform-published.js', why: 'both published-layer readers move to engine/managed/ with the managed layer' },
+  { from: 'engine/managed/systemform-inventory.js', to: 'engine/managed/app-components.js', why: 'app-components moves to engine/managed/ with the managed layer that reads it' },
+  { from: 'engine/managed/savedquery-published.js', to: 'engine/managed/systemform-published.js', why: 'both published-layer readers move to engine/managed/ with the managed layer' },
 ]);
 
 // engine/foo/bar.js -> 'foo'; engine/index.js -> 'index.js'; engine/features/forms/x.js -> 'features/forms' (each

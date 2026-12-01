@@ -1,7 +1,7 @@
 'use strict';
 
 // savedquery-published.js — read the saved and the published layer of one view (savedquery) or chart
-// (savedqueryvisualization) row, as the layer reader of a managed view or chart group (engine/features/managed/layer-readers.js).
+// (savedqueryvisualization) row, as the layer reader of a managed view or chart group (engine/managed/layer-readers.js).
 //
 // WHY A VIEW OR CHART IS READ AT ALL. A table publish ships the saved layer of everything on the table. A managed view or
 // chart group (a declared view or chart with `createIdentity`, lib/creates-stable-build.js) owes its table's publish of
@@ -23,8 +23,8 @@
 // "object does not exist" code, e.g. { "error": { "code": "0x80040217", "message": "savedquery With Id = … Does Not Exist" } }.
 // Its published layer reads as NEVER_PUBLISHED_SHA256, which equals no layer hash, so it is never shown safe.
 
-const { normalizeGuid, intentSha256 } = require('../../contract/declared-reconcile.js');
-const { NEVER_PUBLISHED_SHA256, UNVERIFIED } = require('../forms/systemform-published.js');
+const { normalizeGuid, intentSha256 } = require('../contract/declared-reconcile.js');
+const { NEVER_PUBLISHED_SHA256, UNVERIFIED } = require('./systemform-published.js');
 
 // Dataverse "Object does not exist" (ObjectDoesNotExist).
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/web-service-error-codes

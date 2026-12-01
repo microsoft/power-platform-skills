@@ -3184,7 +3184,7 @@ function abcApp({ present = ABC_KEYS, recorded = present, alpha = {} } = {}) {
       if (typeof references === 'function') return references(entity, reads.length);
       return entity === 'connectionreference' ? references : [];
     };
-    // The generative pages in the SAVED layer, by id (engine/features/app/app-components.js savedPageRows), as the environment holds them:
+    // The generative pages in the SAVED layer, by id (engine/managed/app-components.js savedPageRows), as the environment holds them:
     //   GET /uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid,name,componentstate&$filter=uxagentprojectid eq <id> or uxagentprojectid eq <id>
     const get = sdk.dataverse.get;
     sdk.dataverse.get = async (url) => {

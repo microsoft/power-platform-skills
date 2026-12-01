@@ -69,8 +69,8 @@ const { assertCleanContinuation, readLocalCreateState } = require('./creates-loc
 const { expectedCreateBody } = require('./create-request-body.js');
 // The stable create's advice, resume reader and refused-view companion: loaded at their first use, never on a healthy create.
 const refusal = () => require('./stable-view-refusal.js');
-const viewReconcile = require('../../engine/features/views/reconcile.js');
-const chartReconcile = require('../../engine/features/charts/reconcile.js');
+const viewReconcile = require('../../engine/managed/view-reconcile.js');
+const chartReconcile = require('../../engine/managed/chart-reconcile.js');
 const { intentSha256, normalizeGuid, projectionBaseline, isApproved, canonicalJson } = require('../../engine/contract/declared-reconcile.js');
 
 const SHIPPED_KINDS = Object.freeze(['view', 'chart']);
@@ -394,7 +394,7 @@ function createStableCreates({ spec, sdk, store = null, barrier = null, basePort
   // as saved: `not-needed` (a 404 never equals). Shared by `settle` and `recoverUndeclared`: both prove by the one recorded expectation.
   function proverFor({ kind, key, label, client, scope }) {
     const { CODES, rootCreateAcknowledged } = require('./managed-bindings.js');
-    const { readSavedQueryLayers } = require('../../engine/features/views/savedquery-published.js');
+    const { readSavedQueryLayers } = require('../../engine/managed/savedquery-published.js');
     const fam = FAMILY[kind];
     return async ({ expected, applied: sent }) => {
       const id = normalizeGuid(expected.rootId);

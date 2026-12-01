@@ -63,10 +63,10 @@ const {
   createThroughPort,
   pushChecked,
   withWriteReceipt,
-} = require('../../contract/declared-reconcile.js');
-const { isDeclaredView, declaredViewKey, lc, refNameOf, compileViewIntent } = require('../../contract/view-reconcile.js');
-const { rateLimitedCreate } = require('../../transport/answer-evidence.js');
-const { answerBeneath } = require('../../support/push-facts.js');
+} = require('../contract/declared-reconcile.js');
+const { isDeclaredView, declaredViewKey, lc, refNameOf, compileViewIntent } = require('../contract/view-reconcile.js');
+const { rateLimitedCreate } = require('../transport/answer-evidence.js');
+const { answerBeneath } = require('../support/push-facts.js');
 
 /** The ViewArtifact (without id) a NEW declared view is created from — viewDef plus joins. */
 function viewCreateArtifact(intent) {

@@ -67,13 +67,13 @@ const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');
 const { mapLimit } = require('../engine/support/map-limit.js');
 const { assertSafeOutputDir } = require('./lib/safe-fs.js');
 const { depthFromMask } = require('../engine/features/security/role-privileges.js');
-const { appEntityComponentsFor, appMainFormsFor, appComponentRows } = require('../engine/features/app/app-components.js');
+const { appEntityComponentsFor, appMainFormsFor, appComponentRows } = require('../engine/managed/app-components.js');
 const { readChoiceAttributes } = require('../engine/features/views/filter-labels.js');
 const { readStatusReasons, readAlternateKeys } = require('./lib/status-reasons-keys.js');
 const { readTableFlags } = require('../engine/features/tables/schema-feature-contract.js');
 const { readExistingDateBehaviors } = require('../engine/features/tables/date-behavior.js');
 const { verifyFieldSecurity } = require('./lib/field-security.js');
-const { sameDashboardLayers } = require('../engine/features/forms/formxml-layers.js');
+const { sameDashboardLayers } = require('../engine/managed/formxml-layers.js');
 const { orgLanguageOnce } = require('../engine/read/navigation-language.js');
 // The app's id and the ids of the roles associated with it live in lib/app-roles.js: the design document reads the same relationship. Still exported from here.
 const { appIdFor, appRoleIdsFor } = require('./lib/app-roles.js');
@@ -442,7 +442,7 @@ function readerFor(sdk, appUnique, opts) {
     // a throwaway workspace (opts.isolatedReader — isolatedReaderFor), never the build's, whose copy may hold
     // unpushed edits or be written by another process mid-read. Callers without one (tests) read through `sdk`.
     //
-    // "IS the published dashboard" is decided in the languages the published read carries (engine/features/forms/formxml-layers.js,
+    // "IS the published dashboard" is decided in the languages the published read carries (engine/managed/formxml-layers.js,
     // sameFormXmlAcrossLayers), not by the two texts alone: the two reads do not carry the same languages. Live, in an
     // organization with Spanish provisioned beside its base language, the draft read held a 3082 label in every cell
     // that the published read did not, on a dashboard nothing had written since its publish, so every dashboard there

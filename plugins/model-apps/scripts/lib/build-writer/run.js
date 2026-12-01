@@ -28,7 +28,7 @@ const { createCommandStateRun } = require('../command-state-run.js');
 const { usesConfiguration } = require('../../../engine/contract/configuration-artifacts.js');
 const { createConfigurationRuntime, sweepPendingConfiguration } = require('../configuration-build.js');
 const { dashboardKey: declaredDashboardKey } = require('../dashboard-reconcile.js');
-const { readSystemFormRootPresence } = require('../../../engine/features/forms/systemform-published.js');
+const { readSystemFormRootPresence } = require('../../../engine/managed/systemform-published.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');

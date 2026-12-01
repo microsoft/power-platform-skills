@@ -4,7 +4,7 @@
 // `fetchArtifactList('app')` reads the same collection but keeps only each app's id and name, and the skill also needs the unique
 // name and whether the app is published, so this reads the collection itself — the saved layer, then the published one. Shared by
 // the app.list operation and `apps.js create`, which looks with the same reads for what a failed create left.
-const { collectionRows, currentLayerRow } = require('./app-components.js');
+const { collectionRows, currentLayerRow } = require('../../managed/app-components.js');
 const { odataLit } = require('../../contract/odata.js');
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

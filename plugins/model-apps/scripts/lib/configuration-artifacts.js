@@ -1852,10 +1852,10 @@ function refuseUnsent(message, GATE_REFUSAL = Symbol.for('power-platform-skills.
 // Put a reused item into the build's solution, and prove at the end that every item is in it. A create carries
 // the solution header, so its row should be in the solution already; an item the build found (made earlier, by
 // another build, or by hand) may not be, and a solution export would then leave it behind. The add is asserted only
-// when the solution's membership does not already prove it (engine/features/solution/membership.js). `prove` reads the
+// when the solution's membership does not already prove it (engine/managed/membership.js). `prove` reads the
 // membership afresh once at the end: an add the platform answered is not proof, and neither is a create header.
 function membershipOf(ctx) {
-  const { isRestrictedSolution } = require('../../engine/features/solution/system-solutions.js');
+  const { isRestrictedSolution } = require('../../engine/managed/system-solutions.js');
   const active = !!ctx.solutionUniqueName && !isRestrictedSolution(ctx.solutionUniqueName);
   const memberships = new Map();
   const types = new Map();
@@ -1880,7 +1880,7 @@ function membershipOf(ctx) {
   // `cache` holds one membership read per kind: the step's own (`memberships`), or a fresh one (`unit`).
   const ensureIn = async (cache, op) => {
     if (!applies(op)) return null;
-    const { createSolutionMembership, ensureSolutionComponent } = require('../../engine/features/solution/membership.js');
+    const { createSolutionMembership, ensureSolutionComponent } = require('../../engine/managed/membership.js');
     const withConfigurationWrite = writeScopeOf(ctx);
     let componentType;
     try {
@@ -1916,7 +1916,7 @@ function membershipOf(ctx) {
     async prove(items) {
       const wanted = items.filter((item) => applies(item));
       if (!wanted.length) return [];
-      const { readSolutionMembers } = require('../../engine/features/solution/membership.js');
+      const { readSolutionMembers } = require('../../engine/managed/membership.js');
       const typed = [];
       for (const item of wanted) {
         try { typed.push({ item, type: await typeOf(item.kind) }); } catch { typed.push({ item, type: null }); }

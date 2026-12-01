@@ -415,7 +415,7 @@ test('a draft app named by its id is read again for the unique name its saved la
 });
 
 // What trusting that baseline does in the next build. The download reads every app from its saved (current) layer, published or not
-// (engine/features/app/app-components.js readAppComponentInventory), and the build reads the live sitemap it merges into from that same
+// (engine/managed/app-components.js readAppComponentInventory), and the build reads the live sitemap it merges into from that same
 // layer, so a draft's baseline is compared like a published app's. Here the maker publishes the app after the download and then
 // renames a nav entry in the designer: the build of the downloaded spec keeps that rename, as it does for a published app, instead of
 // reverting it to the spec's stale title. And a page's recorded source hash is the downloaded file's, so the page check judges an edit

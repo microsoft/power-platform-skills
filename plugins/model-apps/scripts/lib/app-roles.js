@@ -17,7 +17,7 @@
 //     a draft (engine/features/app/sitemap-pages.js neverPublishedNavigation) — and not by the published-layer probe the build and verify make (`findArtifact`, `queryRecords`): an
 //     app that was saved and never published has no published row, and "does not exist yet" is a statement about the environment that probe cannot make. An app is
 //     absent only when the saved layer, which holds the published apps too, has none.
-//   * The roles are read through collectionRows (engine/features/app/app-components.js), the plugin's one reader of a paged collection: a refusal, an answer that is no list, a link
+//   * The roles are read through collectionRows (engine/managed/app-components.js), the plugin's one reader of a paged collection: a refusal, an answer that is no list, a link
 //     that is no link and a page that repeats are each an error, never a shorter list, and the continuation is followed to its end. Every row must then name a role.
 //     Only a list with nothing in it says the app has no role; a draft whose roles the platform will not read (HTTP 404 by id for an app with no published row), a
 //     refused read and a malformed answer are each "unreadable" — which the document words as "not checked".
@@ -28,7 +28,7 @@
 //      https://learn.microsoft.com/en-us/power-apps/maker/model-driven-apps/share-model-driven-app
 const { odataLit } = require('./odata.js');
 const { compareText } = require('./compare-text.js');
-const { collectionRows } = require('../../engine/features/app/app-components.js');
+const { collectionRows } = require('../../engine/managed/app-components.js');
 
 // A failure as the one line a caller shows: the message, cut at 200 characters (an error text can carry a whole response body).
 const reasonOf = (err) => ((err && err.message) ? String(err.message).slice(0, 200) : 'read failed');

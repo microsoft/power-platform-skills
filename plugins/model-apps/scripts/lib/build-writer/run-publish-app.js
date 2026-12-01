@@ -14,7 +14,7 @@ const {
   describePreAppRefusal,
   describeUnreadAppComponents,
 } = require('../table-publish.js');
-const { createSolutionMembership, ensureSolutionComponent } = require('../../../engine/features/solution/membership.js');
+const { createSolutionMembership, ensureSolutionComponent } = require('../../../engine/managed/membership.js');
 const { RETRY } = require('../retry-policy.js');
 const { describeWithheldApp } = require('../publication-barrier.js');
 const { serviceAnswerText } = require('../command-state-contract.js');

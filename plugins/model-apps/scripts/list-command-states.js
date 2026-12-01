@@ -40,7 +40,7 @@ const { nodeTransport } = require('./host/node-transport.js');
 const { createCommandStateTransport } = require('./lib/command-state-transport.js');
 const { resolveCommandStateContext, listCommandStateRows } = require('./lib/command-state-read.js');
 const { LOCATION_BY_BAR } = require('./lib/command-state-contract.js');
-const { TABLE_NAME } = require('../engine/features/app/app-components.js');
+const { TABLE_NAME } = require('../engine/managed/app-components.js');
 
 const USAGE = 'Usage: node scripts/list-command-states.js --env <envUrl> --app <uniqueName> [--entity <logical>] [--location MainTab|HomeTab|ContextualTab]';
 const BARS = Object.keys(LOCATION_BY_BAR);

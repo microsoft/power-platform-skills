@@ -25,9 +25,9 @@
 // and the pin keeps a rebuild from ever following a same-named row; in another environment the pin refuses rather than guesses.
 const { normalizeGuid, projectionBaseline, canonicalJson } = require('../../engine/contract/declared-reconcile.js');
 const { readManagedFormFile } = require('./declared-form-io.js');
-const { readSavedQueryLayers } = require('../../engine/features/views/savedquery-published.js');
+const { readSavedQueryLayers } = require('../../engine/managed/savedquery-published.js');
 const { omission, solutionMembershipCheck } = require('./managed-restore-report.js');
-const viewReconcile = require('../../engine/features/views/reconcile.js');
+const viewReconcile = require('../../engine/managed/view-reconcile.js');
 const { compareVersions, isPluginVersion, CREATE_IDENTITY_MIN_VERSION } = require('./app-spec.js');
 
 const FAMILY = 'view';

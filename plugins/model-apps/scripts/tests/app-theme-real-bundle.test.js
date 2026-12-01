@@ -13,7 +13,7 @@ const { planAppTheme, applyAppTheme, verifyAppTheme, downloadAppTheme, createApp
 const { ambientThemeReads } = require('../lib/app-theme-reads.js');
 const { createAppPublication } = require('../lib/app-publication-policy.js');
 const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
-const { applyAppMainForms } = require('../../engine/features/app/app-components.js');
+const { applyAppMainForms } = require('../../engine/managed/app-components.js');
 const { APP, FORM_A, FORM_B, META } = require('./helpers/app-membership-sdk.js');
 const { SITEMAP } = require('./helpers/app-pin-server.js');
 const { appThemeServer, SENTINEL, SOLUTION, THEME_DEF, APPSETTING_TYPE } = require('./helpers/app-theme-server.js');

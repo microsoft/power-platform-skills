@@ -22,7 +22,7 @@
 // carries neither Main-form directive nor any explicit pin: they would otherwise be lost by step 1.
 // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/addappcomponents
 
-const { collectionRows, currentAppLayer, tableRefs, applyAppMainForms, pinDeclaredArtifacts } = require('../../engine/features/app/app-components.js');
+const { collectionRows, currentAppLayer, tableRefs, applyAppMainForms, pinDeclaredArtifacts } = require('../../engine/managed/app-components.js');
 const { entityTablesOfSiteMap } = require('./genpage-sdk.js');
 const { odataLit } = require('./odata.js');
 const { neverResend } = require('../../engine/support/push-facts.js');

@@ -41,7 +41,7 @@ const COLLECTIONS = {
   relationships: {},
   globalChoices: {},
   webResources: {},
-  // `linkEntities` (and each join's `filters`) are read by a declared view (engine/features/views/reconcile.js).
+  // `linkEntities` (and each join's `filters`) are read by a declared view (engine/managed/view-reconcile.js).
   views: { children: { filters: {}, columns: { scalar: true }, linkEntities: { children: { filters: {} } } } },
   charts: {},
   // A form's generative-page embeds (forms[].genPages) are a list of objects. Each entry's own keys are not listed: an entry's `inputData` is a

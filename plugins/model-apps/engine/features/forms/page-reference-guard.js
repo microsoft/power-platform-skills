@@ -45,7 +45,7 @@
 // the form, if it is theirs) and runs the delete again. The reads are not atomic against a maker editing forms at the same moment, so a delete should still run
 // in a quiet window; a dependency-aware delete in the platform would close that gap.
 const { readXmlElements } = require('../../codec/strict-xml.js');
-const { readSystemFormLayer, FORMS_PER_READ } = require('./systemform-inventory.js');
+const { readSystemFormLayer, FORMS_PER_READ } = require('../../managed/systemform-inventory.js');
 
 const UX_AGENT_CONTROL = 'mscrmcontrols.uxagentcontrol';
 const GUID_TEXT = /^[ \t\r\n]*\{?([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\}?[ \t\r\n]*$/;

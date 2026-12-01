@@ -52,8 +52,8 @@
 // base one and an app's publish, the two reads answer one token and differ only in that caption — exactly as a published dashboard read through
 // another user's projection does — so the change is set aside. Only the base-language captions are checked at the same token.
 // See https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/perform-conditional-operations-using-web-api
-const { readXmlElements } = require('../../codec/strict-xml.js');
-const { normalizeLanguageCode } = require('../../contract/app-spec.js');
+const { readXmlElements } = require('../codec/strict-xml.js');
+const { normalizeLanguageCode } = require('../contract/app-spec.js');
 
 const isLabel = (name) => name === 'label';
 // A caption is a <label> of a <labels> element (`path` is the names of its ancestors, so its parent is the last of them). A <label> anywhere else —
@@ -178,7 +178,7 @@ function captionSetsOf(xml) {
 }
 
 /**
- * A systemform's SAVED FormXML as the build compares it with the PUBLISHED one (engine/features/forms/systemform-published.js), with the captions the published read
+ * A systemform's SAVED FormXML as the build compares it with the PUBLISHED one (engine/managed/systemform-published.js), with the captions the published read
  * cannot carry set aside. Unlike sameFormXmlAcrossLayers this is a function of the saved text and of the languages the published read carries, and
  * the PUBLISHED text is never changed: a managed group records the hash of this text as what its publish must put live (`publication.desiredSha256`),
  * often before the row has any published layer (a create), and a later read must hash the published text to that same value.

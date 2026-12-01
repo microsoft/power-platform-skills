@@ -525,7 +525,7 @@ test('the walk sees a computed target and a member it cannot place (planted cont
   assert.equal(SDK_MEMBERS.queryRecords('solution'), null, 'a table without a known set is a site to list by hand');
   assert.equal(SDK_MEMBERS.resolveArtifact('environmentVariable'), null);
   // A read planted in a helper the preview reaches is found, and one in a function it does not reach is not.
-  const file = path.join(ENGINE, 'features', 'forms', 'systemform-inventory.js');
+  const file = path.join(ENGINE, 'managed', 'systemform-inventory.js');
   const text = fs.readFileSync(file, 'utf8');
   const anchor = /\nasync function readSystemFormLayer\([^)]*\) \{\r?\n/.exec(text);
   assert.ok(anchor, 'the helper the controls plant into');
@@ -541,7 +541,7 @@ test('the walk sees a computed target and a member it cannot place (planted cont
 });
 
 test('no send is dropped: each one the walk meets is a listed target, a computed one to list by hand, or a failure (planted controls)', () => {
-  const file = path.join(ENGINE, 'features', 'forms', 'systemform-inventory.js');
+  const file = path.join(ENGINE, 'managed', 'systemform-inventory.js');
   const text = fs.readFileSync(file, 'utf8');
   const anchor = /\nasync function readSystemFormLayer\([^)]*\) \{\r?\n/.exec(text);
   assert.ok(anchor, 'the helper the controls plant into');

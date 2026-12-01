@@ -14,7 +14,7 @@
 // unchanged: a throw, a malformed envelope, a failed port and a callback that saved while the port failed all stay
 // refused or unknown — a callback's own success never rescues the port's answer.
 
-const { createThroughPort, normalizeGuid } = require('../../contract/declared-reconcile.js');
+const { createThroughPort, normalizeGuid } = require('../contract/declared-reconcile.js');
 
 /**
  * Run one create through `ctx.creates.run` (via createThroughPort) and classify it.

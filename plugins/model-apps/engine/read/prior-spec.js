@@ -5,7 +5,7 @@
 // host with a disk and one holding the text are read alike.
 const { KEY_GRAMMAR } = require('../features/pages/manifest.js');
 const { normalizeLanguageCode } = require('../contract/app-spec.js');
-const { setAppMembershipFloor, setAppThemeFloor } = require('../features/app/app-components.js');
+const { setAppMembershipFloor, setAppThemeFloor } = require('../managed/app-components.js');
 const { compareText } = require('../contract/compare-text.js');
 const { appUniqueName } = require('../contract/app-unique-name.js');
 const { comparePageIds, comparePages } = require('./download-basics.js');

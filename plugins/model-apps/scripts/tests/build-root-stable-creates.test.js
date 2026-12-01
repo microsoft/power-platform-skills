@@ -17,7 +17,7 @@ const { engineBuildParts } = require('../host/engine-build-parts.js');
 const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { DECLARED_FEATURES } = require('../lib/declared-features.js');
-const { savedQueryLayerSha256 } = require('../../engine/features/views/savedquery-published.js');
+const { savedQueryLayerSha256 } = require('../../engine/managed/savedquery-published.js');
 
 const SPEC = Object.freeze({
   solution: { uniqueName: 'ContosoStable', displayName: 'Contoso Stable', publisherPrefix: 'contoso' },

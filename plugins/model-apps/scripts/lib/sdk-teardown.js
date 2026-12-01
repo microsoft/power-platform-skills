@@ -74,9 +74,9 @@ const { resolveRoleBusinessUnit, roleBuClause } = require('../../engine/features
 const { bpfFilter } = require('./bpf-def.js');
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { SDK_ROLE_MARKER } = require('../../engine/contract/app-spec.js');
-const { savedPageRows } = require('../../engine/features/app/app-components.js');
-const { isRestrictedSolution } = require('../../engine/features/solution/system-solutions.js');
-const { readSystemFormRootPresence } = require('../../engine/features/forms/systemform-published.js');
+const { savedPageRows } = require('../../engine/managed/app-components.js');
+const { isRestrictedSolution } = require('../../engine/managed/system-solutions.js');
+const { readSystemFormRootPresence } = require('../../engine/managed/systemform-published.js');
 const { unreadableAnswer } = require('../../engine/transport/collection-answers.js');
 const { assertPageDeletionSafe, pageDeletionReferences } = require('../../engine/features/forms/page-reference-guard.js');
 const { resolvePageCandidates, dryRunFormBlockers, previewLines } = require('../../engine/teardown/page-preview.js');
@@ -1411,7 +1411,7 @@ async function runTeardownSteps(spec, opts, deps, deferredResetPublishes, guard,
       let removed = false;
       if (tablesGone.has(d.entity)) {
         try {
-          // Both layers of the row, each answered 404 with the missing-row code (engine/features/forms/systemform-published.js); any other answer, or a read that cannot be made, proves nothing.
+          // Both layers of the row, each answered 404 with the missing-row code (engine/managed/systemform-published.js); any other answer, or a read that cannot be made, proves nothing.
           removed = (await guard.effect('read', () => readSystemFormRootPresence(sdk.dataverse, d.id))) === 'absent'; // nothing is read after a stop: proves nothing
         } catch {
           removed = false;

@@ -60,8 +60,8 @@ const {
   boundIdentity,
   createThroughPort,
   withWriteReceipt,
-} = require('../../contract/declared-reconcile.js');
-const { CHART_TYPES, ID_MEASURES, lc, isDeclaredChart, declaredChartKey, compileChartIntent } = require('../../contract/chart-reconcile.js');
+} = require('../contract/declared-reconcile.js');
+const { CHART_TYPES, ID_MEASURES, lc, isDeclaredChart, declaredChartKey, compileChartIntent } = require('../contract/chart-reconcile.js');
 
 /**
  * The live chart's FULL ownable projection, or null when its shape is outside the supported model.

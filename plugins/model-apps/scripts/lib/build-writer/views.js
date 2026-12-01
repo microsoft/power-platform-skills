@@ -12,7 +12,7 @@ const { enrichTableDefaultViews } = require('../../../engine/features/views/defa
 const { typedOutcomesOf } = require('../../../engine/compat/push-result.js');
 const { markFreshTable } = require('../retry-policy.js');
 const { approvalKey } = require('../../../engine/contract/declared-reconcile.js');
-const { isDeclaredView, declaredViewKey } = require('../../../engine/features/views/reconcile.js');
+const { isDeclaredView, declaredViewKey } = require('../../../engine/managed/view-reconcile.js');
 const { planQuickFind, applyQuickFind } = require('../../../engine/features/views/quick-find.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.

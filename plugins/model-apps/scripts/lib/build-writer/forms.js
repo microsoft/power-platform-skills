@@ -13,7 +13,7 @@ const { requireSuccessfulPush } = require('../entity-provision.js');
 // Pure App Spec -> canonical SDK intent compiler (new form topology + generic-surface intents).
 const { compileFormIntent, quickViewCellIntent } = require('../../../engine/features/forms/artifact-intent.js');
 const { placementOf, resolvePlacement } = require('../../../engine/contract/form-subgrid-placement.js');
-const { ensureSolutionComponent } = require('../../../engine/features/solution/membership.js');
+const { ensureSolutionComponent } = require('../../../engine/managed/membership.js');
 const { refusal } = require('../retry-policy.js');
 // isDeclaredFormOn, and the forms the build's default-form promotion and Main Form Set order may write (formOrderForms and
 // formOrderSpecOf: the spec without its declared forms), come from lib/form-order.js: verify reads the same rule.

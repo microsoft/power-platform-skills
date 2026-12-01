@@ -86,7 +86,7 @@ const noEffect = () => ({ statusCode: 204, headers: {}, body: '' });
 const isDashboardCreate = (where, body) => /^\/systemforms(\?|$)/.test(where) && String(body.type) === '0';
 const isDashboardPublish = (where, body) => where === '/PublishXml' && String(body.ParameterXml).includes('<dashboards>');
 const isMembership = (where, body) => where === '/AddSolutionComponent' && Number(body.ComponentType) === 60;
-// The settlement's two reads (engine/features/forms/systemform-published.js, the root fields and `istabletenabled`).
+// The settlement's two reads (engine/managed/systemform-published.js, the root fields and `istabletenabled`).
 const FIELDS = '$select=formid,name,description,formxml,type,objecttypecode,istabletenabled';
 const isSettlementRead = (where) => where.startsWith('/systemforms(') && where.endsWith(FIELDS);
 const isSavedSettlementRead = (where) => isSettlementRead(where) && where.includes('/Microsoft.Dynamics.CRM.RetrieveUnpublished()');

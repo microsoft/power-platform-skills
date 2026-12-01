@@ -50,7 +50,7 @@
 // for a row that is already gone or an artifact that cannot be deleted, and let the steps that depend on a live app run.
 // See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/retrieveunpublishedmultiple
 // and https://learn.microsoft.com/power-apps/developer/data-platform/webapi/perform-conditional-operations-using-web-api#apply-optimistic-concurrency
-const { collectionRows, currentAppLayer, appComponentRows } = require('../../engine/features/app/app-components.js');
+const { collectionRows, currentAppLayer, appComponentRows } = require('../../engine/managed/app-components.js');
 const { FORM_GUID_RE } = require('./app-spec.js');
 const { refusal, serviceFailure } = require('./retry-policy.js');
 

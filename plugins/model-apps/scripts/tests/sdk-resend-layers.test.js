@@ -409,7 +409,7 @@ test('a publish the lock refuses is sent ONCE by the SDK and the client alike, a
 test('a publish the plugin sends itself (publishTablesXml, publishAppComponents) is re-sent for a deadlock by the client alone — 1 s, 2 s, 4 s, four sends at most — and sent once when the lock refuses it', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const { publishTablesXml } = require('../lib/table-publish.js');
-  const { publishAppComponents } = require('../../engine/features/app/app-components.js');
+  const { publishAppComponents } = require('../../engine/managed/app-components.js');
   for (const [what, answers, sends, waits, ok] of [
     ['one deadlock', ['deadlock', 'ok'], 2, [1000], true],
     ['a deadlock that never clears', ['deadlock'], 4, [1000, 2000, 4000], false],

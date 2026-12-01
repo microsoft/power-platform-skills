@@ -38,8 +38,8 @@
 
 const { sha256 } = require('./hash.js');
 const { odataLit } = require('./odata.js');
-const { collectionRows } = require('../../engine/features/app/app-components.js');
-const { runManagedCreate } = require('../../engine/features/managed/create.js');
+const { collectionRows } = require('../../engine/managed/app-components.js');
+const { runManagedCreate } = require('../../engine/managed/create.js');
 const {
   emptyResult,
   operation,
