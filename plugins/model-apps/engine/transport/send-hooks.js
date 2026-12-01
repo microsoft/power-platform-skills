@@ -44,7 +44,7 @@
 //   a read the client never saw (a view refused it before it was sent) reads its URL as the client would. Asked only beside a
 //   `judgeAnswer`; what it answers is ignored.
 
-const { scopeOf } = require('../context/request-scope.js');
+const { scopeOf, refuseEnded } = require('../context/request-scope.js');
 const { joinMarks } = require('../context/mark-join.js');
 
 // A rejected promise refused here is never awaited by anyone, so it is marked handled: a refusal must not also surface
@@ -260,8 +260,10 @@ const answered = (effectSend, res) => (effectSend ? joinMarks([() => effectSend.
 // the transport, with nothing awaited in between: a handle whose authority can end while its write waits at the mark (a run's
 // own facet, lib/run-scope-gates.js liveAtLeave) throws here to leave it unsent, since a check made inside the mark's promise
 // still leaves turns before the hand-over in which the operation can end. A handle without one (every ambient handle, every
-// engine handle) adds nothing, so the request leaves exactly as it did.
-const leaving = (effectSend) => { if (effectSend && typeof effectSend.leaving === 'function') effectSend.leaving(); };
+// engine handle) adds nothing, so the request leaves exactly as it did. Then the request's own scope (`scope`, asked on EVERY
+// attempt, a retry's included): a fenced facet whose operation has ended stops it unsent (request-scope.js refuseEnded). A
+// request with no scope, or none of whose facets is fenced, leaves as it always did.
+const leaving = (effectSend, scope = null) => { if (effectSend && typeof effectSend.leaving === 'function') effectSend.leaving(); refuseEnded(scope); };
 
 // A request is refused unsent when the caller names one header in two casings with two values (`If-Match: W/"1"` and `if-match: *`).
 // HTTP header names are case-insensitive (RFC 9110 section 5.1, https://www.rfc-editor.org/rfc/rfc9110#section-5.1) and the socket keeps

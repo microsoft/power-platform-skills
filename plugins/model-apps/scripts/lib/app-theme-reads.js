@@ -246,7 +246,9 @@ function openThemeScope(token, descriptor) {
 function themeReadFacets(sdk, descriptor) {
   const token = sdk && sdk[SDK_GUARD];
   if (!token) throw new TypeError('themeReadFacets: the SDK is not marked as guarded (markThemeReadGuarded)');
-  const scope = Lifetime.open(openThemeScope(token, descriptor));
+  // Fenced (engine/context/request-scope.js Lifetime): the client stops every attempt of a request of this scope once it has
+  // ended, a retry scheduled inside the operation included, since the scope counts every request its view sends.
+  const scope = Lifetime.open(openThemeScope(token, descriptor), { fenced: true });
   // `end()`: the operation is over (lib/run-scope-gates.js runScoped); a request sent later through its view is refused.
   return Object.freeze({ scope, facets: Object.freeze({ [THEME_SCOPE_FACET]: scope }), end: () => Lifetime.end(scope) });
 }

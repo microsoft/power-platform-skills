@@ -1232,3 +1232,153 @@ test('scopedView: a view of a guarded, solution-bound SDK keeps the theme read g
     ['post', '/PublishXml', A, 'Contoso'],
   ]);
 });
+
+// ---- a view does not outlive its callback; nested views compose -----------------------------------------------------------
+// The plugin's HTTP client (engine/transport/http-client.js, loaded in the realm beside the gate so it reads the same scope
+// stamps) asks a request's scope on EVERY attempt, in the turn it hands it to the socket (send-hooks.js `leaving`): a fenced
+// facet (a theme read scope, a configuration write run) whose operation has ended stops it unsent. Each socket answers from
+// `answers` in turn; `sleep` resolves at once, or (`hold`) waits until the test releases it, so a retry can be scheduled inside
+// an operation and dispatched after.
+const HTTP = path.join(PLUGIN, 'engine', 'transport', 'http-client.js');
+const { nodeUrlFacts } = require('../../engine/tests/helpers/node-url-facts.js');
+function realmClient(R, answers, { hold = false } = {}) {
+  const sent = [];
+  const sleeps = [];
+  const client = R.load(HTTP).createHttpClient('https://contoso.crm.dynamics.com', {
+    request: async (o) => { sent.push(`${o.method} ${o.url.slice(API.length)}`); return answers.shift(); },
+    getToken: () => 'test-token-0123456789abcdef',
+    now: () => 0,
+    random: () => 0.5,
+    sleep: () => { if (!hold) return Promise.resolve(); const d = deferred(); sleeps.push(d); return d.p; },
+    parseDate: (text) => Date.parse(text),
+    dataverseOrigin: (text) => (text === 'https://contoso.crm.dynamics.com' ? text : null),
+    url: { parse: (text) => nodeUrlFacts(text) },
+  });
+  return { client, sent, sleeps };
+}
+const answer = (statusCode, body = '') => ({ statusCode, headers: {}, body });
+const untilSleep = async (sleeps) => { for (let i = 0; i < 200 && !sleeps.length; i += 1) await Promise.resolve(); assert.equal(sleeps.length, 1, 'the retry is scheduled'); };
+const sdkOver = (c) => ({ client: c, withTransport: (wrap) => sdkOver(wrap(c)) });
+
+each('theme read: a retry the client scheduled inside the operation is not sent after the operation ended, by value or by throw', async (realm) => {
+  const R = REALMS[realm]('app-theme-reads', [HTTP, SEND_HOOKS]);
+  const T = R.lib;
+  for (const ending of ['value', 'throw']) {
+    const { client, sent, sleeps } = realmClient(R, [answer(503), answer(200, '{"value":[]}')], { hold: true });
+    const guard = T.guardAppThemeReads(client);
+    const sdk = T.markThemeReadGuarded(sdkOver(guard), guard);
+    const run = T.themeReadFacets(sdk, { appId: APP });
+    let inflight;
+    const work = async () => { inflight = settled(view(R, guard, run.facets).get(`${API}/accounts`)); await untilSleep(sleeps); };
+    assert.equal(await settled(ending === 'value' ? R.gates.runScoped(run, work) : throwing(R, run, work)), ending === 'value' ? 'ok' : 'BOOM');
+    sleeps[0].release();
+    // Before the fence the retry left after the operation (`ok`, two sends): the scope counted nothing of it.
+    assert.deepEqual([await inflight, sent], ['RUN_SCOPE_ENDED', ['GET /accounts']], ending);
+  }
+});
+
+each('configuration write: a view kept past its operation, by value, by a settled promise or by throw, sends nothing more', async (realm) => {
+  const R = REALMS[realm]('configuration-transport', [HTTP, SEND_HOOKS]);
+  const CT = R.lib;
+  for (const ending of ['value', 'promise', 'throw']) {
+    // The write sent inside is answered 204; the one a kept view would send after is answered 503, as in the review's case.
+    const { client, sent } = realmClient(R, ending === 'promise' ? [answer(204), answer(503)] : [answer(503), answer(204)]);
+    let kept;
+    const take = (v) => { kept = v(client); };
+    if (ending === 'value') assert.equal(CT.withConfigurationWriteView((v) => { take(v); return 'done'; }), 'done');
+    if (ending === 'promise') assert.equal(await CT.withConfigurationWriteView(async (v) => { take(v); await kept.post(`${API}/inside`, {}); return 'done'; }), 'done');
+    if (ending === 'throw') assert.throws(() => CT.withConfigurationWriteView((v) => { take(v); throw Object.assign(new Error('boom'), { code: 'BOOM' }); }), (e) => e.code === 'BOOM');
+    const inside = ending === 'promise' ? ['POST /inside'] : [];
+    // Before the lifetime the kept view still sent its write after the operation (this client, with no send-once hook, resent it after the 503).
+    assert.deepEqual([await settled(kept.patch(`${API}/accounts(1)`, {})), sent], ['RUN_SCOPE_ENDED', inside], ending);
+  }
+  // A promise the operation answers settles the promise the caller is handed, and the view ends before the caller's continuation runs.
+  const { client, sent } = realmClient(R, [answer(204)]);
+  let kept;
+  const handed = CT.withConfigurationWriteView((v) => { kept = v(client); return Promise.resolve('done'); });
+  assert.equal(await handed, 'done');
+  assert.deepEqual([await settled(kept.post(`${API}/late`, {})), sent], ['RUN_SCOPE_ENDED', []]);
+});
+
+each('nested views compose: a theme read view re-entered through a configuration write view of it is the same operation, and counts on it', async (realm) => {
+  const R = REALMS[realm]('app-theme-reads', [LIB('configuration-transport')]);
+  const T = R.lib;
+  const CT = R.load(LIB('configuration-transport'));
+  const client = { async get() { return { status: 200, headers: {}, body: { value: [] } }; }, async post() { return { status: 204, headers: {}, body: null }; } };
+  const guard = T.guardAppThemeReads(client);
+  const sdk = T.markThemeReadGuarded(sdkOver(guard), guard);
+  const made = T.themeReadView(sdk, { appId: APP });
+  let nested;
+  await CT.withConfigurationWriteView(async (c) => {
+    nested = T.themeReadView(c(made.sdk), { appId: APP });
+    await nested.sdk.client.post(`${API}/inner`, {});
+  });
+  // Before the view mark was carried, the inner view opened a second scope: the outer counted 0 writes, the inner 1.
+  assert.equal(nested.scope, made.scope);
+  assert.equal(made.scope.writes, 1);
+  let ambientScope;
+  await CT.withConfigurationWriteView((c) => T.withThemeReadScope(c(made.sdk), { appId: APP }, async (s) => { ambientScope = s; }));
+  assert.equal(ambientScope, made.scope);
+  made.end();
+});
+
+each('a child scope naming a facet with a value of another kind keeps the outer facet: "true" never replaces the configuration write', async (realm) => {
+  const R = REALMS[realm]('configuration-transport');
+  const CT = R.lib;
+  const { client, wire } = wireClient(R, (req) => CT.configurationSendOnce(req.method, req.url, req.scope));
+  const outer = view(R, client, { configurationWrite: true });
+  await view(R, outer, { configurationWrite: 'true' }).post(`${API}/string`, {});
+  await view(R, outer, { configurationWrite: 1 }).post(`${API}/number`, {});
+  await outer.post(`${API}/a`, {}, R.scope.withRequestScope({}, { configurationWrite: 'true' }));
+  // Before, the string replaced the boolean and the write was judged outside the send-once scope (false).
+  assert.deepEqual(plain(wire), [['POST', '/string', true], ['POST', '/number', true], ['POST', '/a', true]]);
+  // A root scope is taken as it is given: with no outer facet there is nothing to keep.
+  wire.length = 0;
+  await view(R, client, { configurationWrite: 'true' }).post(`${API}/root`, {}).catch(() => {});
+  assert.notDeepEqual(plain(wire), [['POST', '/root', true]]);
+});
+
+// P and D judge only some requests of their view (a publish; a dashboard create), at the transport's `request` wrapper, which
+// the client calls on EVERY attempt: a re-send the client scheduled inside the operation is answered there, unsent, once the
+// permit or receipt has ended — the same answer a view kept past its operation gets. Neither facet is fenced (request-scope.js
+// Lifetime), so every other request of the view leaves as it always did. A publish, like a row create, is re-sent only as a
+// SQL deadlock victim (http-client.js SQL_DEADLOCK_VICTIM), so that is the re-send each case schedules.
+each('publication permit and dashboard receipt: a re-send the client scheduled inside the operation never reaches the socket after it ended', async (realm) => {
+  const cases = {
+    'publication permit': (socket) => {
+      const R = REALMS[realm]('publication-barrier', [HTTP, SEND_HOOKS]);
+      const barrier = R.lib.createPublicationBarrier();
+      barrier.hold('A', [{ type: 'table', table: 'contact' }], [], 'A');
+      const run = barrier.sendPermitFacets({ token: 'A', scope: { type: 'table', table: 'contact' }, onDispatch: () => {} });
+      return { R, run, request: barrier.gateRequest(socket), first: answer(500, JSON.stringify({ error: { message: 'Sql Number: 1205 deadlock victim' } })), send: (v) => v.post(`${API}/PublishXml`, publishOf('A')) };
+    },
+    'dashboard receipt': (socket) => {
+      const R = REALMS[realm]('managed-feature-contract', [HTTP, SEND_HOOKS]);
+      const observer = R.lib.createAttemptSendObserver();
+      const request = observer.wrap(socket);
+      const store = { noteDashboardCreateDispatch: () => ({ dispatchToken: 'd' }), noteDashboardCreateAnswer() {} };
+      const run = observer.dashboardReceiptFacets({ store, token: 'A', sendEpoch: 1, rootId: FORM.A, bodySha256: sha('A') });
+      return { R, run, request, first: answer(500, JSON.stringify({ error: { message: 'Sql Number: 1205 deadlock victim' } })), send: (v) => v.post(`${API}/systemforms`, formBody('A')) };
+    },
+  };
+  for (const [name, make] of Object.entries(cases)) {
+    const socket = [];
+    const answers = [];
+    const w = make(async (o) => { socket.push(`${o.method} ${o.url.slice(API.length)}`); return answers.shift(); });
+    answers.push(w.first, answer(204));
+    const sleeps = [];
+    const client = w.R.load(HTTP).createHttpClient('https://contoso.crm.dynamics.com', {
+      request: w.request,
+      getToken: () => 'test-token-0123456789abcdef', now: () => 0, random: () => 0.5,
+      sleep: () => { const d = deferred(); sleeps.push(d); return d.p; },
+      parseDate: (text) => Date.parse(text),
+      dataverseOrigin: (text) => (text === 'https://contoso.crm.dynamics.com' ? text : null),
+      url: { parse: (text) => nodeUrlFacts(text) },
+    });
+    let inflight;
+    await w.R.gates.runScoped(w.run, async () => { inflight = w.send(view(w.R, client, w.run.facets)).then((res) => res.status, (e) => e.code || e.message); await untilSleep(sleeps); });
+    sleeps[0].release();
+    // The re-send is answered by the gate (an HTTP 409 it makes itself, as for a view kept past its operation), never by the socket.
+    assert.deepEqual([await inflight, socket.length], [409, 1], `${name}: ${socket.join(', ')}`);
+  }
+});

@@ -948,8 +948,8 @@ function createHttpClient(orgUrl, deps, options) {
       // never "sent", unknown until a handed-off request's reply is read (pinned by a row-seal test, not proven for every handle). Not moved after that final decision: it and the port are one turn with nothing awaited (final-leave.js `commit`), a mark may answer a promise, and this order is the ungated route's too.
       const marked = dispatching(effectSend);
       if (marked) await marked;
-      // Nothing is awaited from here to the hand-over: the handle's last check (send-hooks.js `leaving`) runs in this turn.
-      leaving(effectSend);
+      // Nothing is awaited from here to the hand-over: the handle's last check and the scope's lifetime fence (send-hooks.js `leaving`), on every attempt, run in this turn.
+      leaving(effectSend, scope);
       let res;
       try {
         // The scope goes to `request` too, so a wrapper of it (the publication barrier's gateRequest, an observer) reads the authority this request was judged by.
