@@ -127,12 +127,13 @@ Send one Dataverse Web API request to a path under the Web API root, and answer 
 
 | Input | Type | Required | Description |
 |---|---|---|---|
-| `env` | string | yes | the Dataverse environment origin (https://<org>.crm.dynamics.com) |
-| `method` | string | yes | the HTTP method, upper case (GET, POST, PATCH, DELETE) |
+| `env` | string | yes | the Dataverse environment origin (https://<org>.crm.dynamics.com): the one the host is bound to |
+| `method` | string | yes | the HTTP method, upper case (GET, POST, PATCH, PUT, DELETE) |
 | `path` | string | yes | the path under /api/data/v9.2/, with its query |
 | `body` | any | no | the JSON body, or null for none |
 | `includeHeaders` | boolean | no | answer the response headers too |
 | `timeout` | number | no | the request timeout in milliseconds (the port's default when absent) |
+| `confirm` | boolean | no | true to send a DELETE: one is refused without it |
 
 ## App Spec features allowed
 

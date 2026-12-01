@@ -405,11 +405,11 @@
         "properties": {
           "env": {
             "type": "string",
-            "description": "the Dataverse environment origin (https://<org>.crm.dynamics.com)"
+            "description": "the Dataverse environment origin (https://<org>.crm.dynamics.com): the one the host is bound to"
           },
           "method": {
             "type": "string",
-            "description": "the HTTP method, upper case (GET, POST, PATCH, DELETE)"
+            "description": "the HTTP method, upper case (GET, POST, PATCH, PUT, DELETE)"
           },
           "path": {
             "type": "string",
@@ -426,6 +426,10 @@
           "timeout": {
             "type": "number",
             "description": "the request timeout in milliseconds (the port's default when absent)"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "true to send a DELETE: one is refused without it"
           }
         }
       }

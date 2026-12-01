@@ -224,7 +224,7 @@ BRANCHES.push(
     op: 'dataverse.request',
     label: 'a request answered with its headers',
     input: { env: ENV, method: 'GET', path: 'WhoAmI', includeHeaders: true },
-    ports: () => ({ environment: { request: async () => ({ status: 200, data: { UserId: 'u1' }, headers: { 'odata-version': '4.0' } }) } }),
+    ports: () => ({ environment: { origin: () => ENV, request: async () => ({ status: 200, data: { UserId: 'u1' }, headers: { 'odata-version': '4.0' } }) } }),
     facts: readServices(services).facts,
     shows: (r) => r.status === 200 && r.data.UserId === 'u1' && r.headers['odata-version'] === '4.0',
   },
