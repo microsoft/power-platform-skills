@@ -30,10 +30,9 @@ const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { readLookupMetadata } = require('./lib/lookup-metadata.js');
-// The read is the engine operation table.lookupMetadata (engine/operations/table-lookup-metadata.js): this script builds the SDK the
-// plugin's reader reads through, binds that reader as the operation's port, runs it on the engine's one pipeline and prints its answer.
-// tableNames stays exported from here for the callers that require it by this path.
-const { tableNames, TABLE_LOGICAL_NAME } = require('../engine/features/tables/lookup-tables.js');
+// The read is the engine operation table.lookupMetadata (engine/operations/table-lookup-metadata.js), over the plugin's reader bound
+// as its port on the engine's one pipeline. tableNames stays exported from here for the callers that require it by this path.
+const { tableNames, TABLE_LOGICAL_NAME, lookupReadOf } = require('../engine/features/tables/lookup-tables.js');
 const { createNodeEngine } = require('./host/engine-node-core.js');
 
 const USAGE = "Usage: node scripts/get-lookup-metadata.js --env <envUrl> --tables '<table1>,<table2>'";
@@ -49,31 +48,18 @@ async function readLookups(env, { tables }, httpClient) {
     const sdk = make();
     // fetchEntityMetadata keeps what it read in the SDK's workspace, which must exist first: a local folder, no request.
     await sdk.initWorkspace();
-    // The local profile with full diagnostics: a failed read comes back as the envelope's cause, the thrown value itself, and is
-    // rethrown, so its code and words print as they always did; the host gives the engine no token source, so no redaction scope
-    // rewrites the answer (engine-node-core.js).
+    // The local profile with full diagnostics: a failed read comes back as the envelope's cause, rethrown, so its code and words print
+    // as they always did; the host gives the engine no token source, so no redaction scope rewrites the answer (engine-node-core.js).
     const engine = createNodeEngine({
       env: process.env,
       capabilities: ['environment'],
       environment: { lookupMetadata: (names) => readLookupMetadata(sdk, names) },
     });
-    const read = async (names) => {
-      const answer = await engine.run({ op: 'table.lookupMetadata', input: { tables: names } });
-      if (!answer.ok) throw 'cause' in answer.error ? answer.error.cause : Object.assign(new Error(answer.error.message), { code: answer.error.code });
-      return { ok: true, ...answer.result };
-    };
-    // readLookups is exported, and before it was an operation it handed `tables` to the reader as given: the reader lower-cases each
-    // name (so ['Opportunity'] reads opportunity), reads the names one by one, and refuses — with its own error, code and words — a list
-    // that is empty or not a list (LOOKUP_TABLES_REQUIRED, nothing read) and the first name that is not a logical name
-    // (LOOKUP_TABLE_NAME_INVALID, after the names before it were read). The operation's input is stricter (lower-case logical names, every
-    // one checked before any read), so this keeps that contract for the callers of the export: the names lower-cased as the reader did,
-    // the ones before a bad name read through the operation, and the refusal made by the reader itself — it refuses before any request.
-    if (!Array.isArray(tables) || !tables.length) return readLookupMetadata(sdk, tables);
-    const names = tables.map((name) => String(name).toLowerCase());
-    const bad = names.findIndex((name) => !TABLE_LOGICAL_NAME.test(name));
-    if (bad === -1) return read(names);
-    if (bad > 0) await read(names.slice(0, bad));
-    return readLookupMetadata(sdk, [tables[bad]]);
+    // readLookups is exported: lookupReadOf keeps its earlier contract (names lower-cased; the reader's own refusals, after the same reads).
+    const plan = lookupReadOf(tables);
+    const answer = plan.names.length ? await engine.run({ op: 'table.lookupMetadata', input: { tables: plan.names } }) : null;
+    if (answer && !answer.ok) throw 'cause' in answer.error ? answer.error.cause : Object.assign(new Error(answer.error.message), { code: answer.error.code });
+    return 'refused' in plan ? readLookupMetadata(sdk, plan.refused) : { ok: true, ...answer.result };
   });
 }
 
