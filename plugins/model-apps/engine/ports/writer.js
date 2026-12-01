@@ -4,7 +4,7 @@
 //
 //   clock        { now(), sleep(ms, { cancel }) }                engine/ports/clock.js
 //   entropy      { uuid(), bytes(n) }                            engine/ports/entropy.js
-//   url          { parse(text) }                                 engine/ports/url.js
+//   url          { parse(text, base?) }                          engine/ports/url.js (a relative `text` is resolved against `base`)
 //   hash         { sha256Hex(data) }
 //   files        { join, resolve, readBytes, appSource }         the subset of the state modules' `files` port the writer may call
 //   diagnostics  { line(text) }                                  one line the maker should see (keep-primary's report)

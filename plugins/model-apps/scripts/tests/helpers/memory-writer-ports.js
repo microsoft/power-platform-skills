@@ -5,8 +5,9 @@
 // collected rather than printed. One call is one host: its stores and its leases are made once, so a capability one part takes is
 // recognised by every other part handed the same ports, as one Node process's are.
 //
-//   createMemoryWriterPorts({ root? }) -> { ports, state, lines() }
-//     `state` is the memory-state-ports fixture (its files, locks and interruptNextWrite); lines() what the diagnostics port was given.
+//   createMemoryWriterPorts({ root? }) -> { ports, state, lines(), time }
+//     `state` is the memory-state-ports fixture (its files, locks and interruptNextWrite); lines() what the diagnostics port was given;
+//     `time` the clock's hand: advance(ms), pendingTimers().
 
 const { createMemoryStatePorts } = require('./memory-state-ports.js');
 const { createMemoryLeases } = require('../../../engine/tests/helpers/memory-leases.js');
@@ -17,6 +18,23 @@ const { createPagePublishRecords } = require('../../../engine/state/page-publish
 const { createWebResourceRecords } = require('../../../engine/state/web-resource-records.js');
 const { createDashboardCreationRecords } = require('../../../engine/state/dashboard-creation-records.js');
 const { createDefaultViewHolds } = require('../../../engine/features/views/default-view-holds.js');
+const { createHostedClock } = require('../../../engine/tests/helpers/hosted-ports.js');
+
+// The clock is driven by hand (engine/tests/helpers/hosted-ports.js createHostedClock), from the instant the state modules read, and its
+// sleep takes what the Node clock takes (scripts/host/node/clock.js): a finite ms, 0 or more, and a cancel port, or it rejects with a
+// TypeError; an already cancelled sleep answers cancelled at once, a cancellation ends a pending one and clears its timer.
+function memoryClock(start) {
+  const time = createHostedClock({ start });
+  function sleep(ms, options) {
+    if (!(typeof ms === 'number' && Number.isFinite(ms) && ms >= 0)) return Promise.reject(new TypeError('clock.sleep: ms is a finite number, 0 or more'));
+    const cancel = options && options.cancel;
+    if (!cancel || typeof cancel.isCancelled !== 'function' || typeof cancel.subscribe !== 'function') {
+      return Promise.reject(new TypeError('clock.sleep: { cancel } is a cancel port'));
+    }
+    return time.port.sleep(ms, { cancel });
+  }
+  return { clock: Object.freeze({ now: time.port.now, sleep }), time: Object.freeze({ advance: time.advance, pendingTimers: time.pendingTimers }) };
+}
 
 function createMemoryWriterPorts({ root = '/memory' } = {}) {
   const state = createMemoryStatePorts(root);
@@ -24,9 +42,9 @@ function createMemoryWriterPorts({ root = '/memory' } = {}) {
   const statePorts = { ...state.ports, hash };
   const report = memoryReport();
   const { files } = state.ports;
+  const { clock, time } = memoryClock(state.ports.clock.now());
   const ports = Object.freeze({
-    // Time stands still unless a test moves it: sleep resolves at once, so a retry's backoff costs a test nothing.
-    clock: Object.freeze({ now: state.ports.clock.now, sleep: () => Promise.resolve(Object.freeze({ kind: 'elapsed' })) }),
+    clock,
     entropy: state.ports.entropy,
     url: state.ports.url,
     hash,
@@ -41,7 +59,7 @@ function createMemoryWriterPorts({ root = '/memory' } = {}) {
       defaultViewHolds: createDefaultViewHolds(statePorts),
     }),
   });
-  return { ports, state, lines: report.lines };
+  return { ports, state, lines: report.lines, time };
 }
 
 module.exports = { createMemoryWriterPorts };

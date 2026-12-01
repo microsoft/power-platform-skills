@@ -79,6 +79,31 @@ test('the ambient entry is one invocation per pair of entries: its attempts shar
   assert.ok(Object.isFrozen(seen[0][0]) && Object.isFrozen(seen[0][1]));
 });
 
+// Protected configuration's hookup (build-writer/run-feature-state.js) is made once per gate and store for the whole invocation: its
+// retry reuses it (`run.invocation.protectedHookups`), and another invocation makes its own. The gate and the store reach the body as
+// options of the command line's build; the engine route hands neither (they are root-owned options, and its root holds the one hookup:
+// host/build-protected-hookup.js), so for it they are added past the entry, which is where the invocation's latches are read.
+// The factory is counted, not run: what a hookup does is the managed create context's own tests' business.
+test('one protected configuration hookup per invocation: its retry reuses it, another invocation (engine pairs side by side) makes its own', async (t) => {
+  const made = [];
+  t.mock.method(require('../lib/managed-create-context.js'), 'protectedConfigurationFor', (gate, store) => { const hookup = { gate, store }; made.push(hookup); return hookup; });
+  const store = Object.freeze({ snapshot: () => ({ envelope: { workflowEffects: [] }, units: () => [] }) });
+  const binds = [];
+  const gate = Object.freeze({ bind: (s) => binds.push(s) });
+  const ws = { workspaceDir: makeTempDir('writer-hookups') };
+  const withGate = (opts) => ({ ...opts, bindingGroups: { store }, managedCreateGate: gate });
+
+  assert.equal(await codeOf(sdkBuild.runSdkBuild(spec, withGate(optsOf(ws)))), PASSED_GUARD);
+  assert.equal(await codeOf(sdkBuild.runSdkBuild(spec, withGate(optsOf(ws)))), PASSED_GUARD);
+  assert.deepEqual([made.length, binds.length], [1, 2], 'ambient: the gate is bound by each attempt, the hookup made by the first only');
+
+  const gated = (s, opts, ...rest) => body(s, withGate(opts), ...rest);
+  const [a, b] = [0, 1].map(() => engineRun(entriesOver(gated, { portsOf: sdkBuild.nodeWriterPorts }).createEngineEntry()));
+  for (const run of [a, b, a, b]) assert.equal(await codeOf(run(optsOf(ws))), 'configuration-carrier-missing');
+  assert.deepEqual([made.length, binds.length], [3, 6], 'engine: each pair makes its own hookup once, over the same gate and store');
+  assert.ok(made.every((h) => h.gate === gate && h.store === store));
+});
+
 // A host's port set backed by getters that answer only their first read (a store whose method is gone after it was checked, a
 // `leases` that changes): each entry takes it once, and the attempt runs on what was taken, past the receipt guard to its first request.
 // Before, the check read the set and discarded it, and the attempt read it again under the lease: `null.withBuild`, after the check passed.

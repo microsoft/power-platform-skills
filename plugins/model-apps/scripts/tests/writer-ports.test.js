@@ -13,6 +13,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { WRITER_PORTS, takeWriterPorts, takeWriterInvocation } = require('../../engine/ports/writer.js');
 const { flippingPorts, readAgain } = require('./helpers/flipping-ports.js');
 const { registerLeasesConformance } = require('../../engine/tests/port-conformance/leases.js');
+const { registerClockConformance } = require('../../engine/tests/port-conformance/clock.js');
 const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
 const { nodeWriterPorts } = require('../lib/sdk-build.js');
 const lease = require('../lib/app-operation-lease.js');
@@ -22,6 +23,33 @@ registerLeasesConformance('node writer ports', async () => ({
   workspace: () => makeTempDir('writer-leases'),
   appDir: () => makeTempDir('writer-app'),
 }));
+
+// The clock either composition hands the writer is held to the clock port's conformance, and refuses a sleep the Node clock refuses.
+registerClockConformance('memory writer ports', async () => {
+  const { ports, time } = createMemoryWriterPorts();
+  return { port: ports.clock, elapse: time.advance, pendingTimers: time.pendingTimers };
+});
+registerClockConformance('node writer ports', async () => ({ port: nodeWriterPorts().clock, elapse: (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }) }));
+
+test('both compositions\' clocks refuse a sleep the Node clock refuses: a bad time, or no cancel port', async () => {
+  const { createCancelController } = require('../../engine/ports/cancel.js');
+  const { signal } = createCancelController();
+  for (const [name, { clock }] of [['node', nodeWriterPorts()], ['memory', createMemoryWriterPorts().ports]]) {
+    for (const [ms, options] of [[-1, { cancel: signal }], [Infinity, { cancel: signal }], ['5', { cancel: signal }], [5, undefined], [5, {}], [5, { cancel: {} }]]) {
+      await assert.rejects(clock.sleep(ms, options), TypeError, `${name}: sleep(${String(ms)}, ${JSON.stringify(options)})`);
+    }
+  }
+});
+
+// The url parse either composition hands the writer resolves a relative text against a base, as the url port says: the url-facts
+// corpus, which holds relative inputs with their base, answered case for case.
+test('both compositions\' url parse answers every case of the url-facts corpus, with its base', () => {
+  const CORPUS = require('../../engine/support/url-facts.corpus.json');
+  assert.ok(CORPUS.cases.some((c) => c.base !== undefined), 'the corpus holds cases with a base');
+  for (const [name, { url }] of [['node', nodeWriterPorts()], ['memory', createMemoryWriterPorts().ports]]) {
+    for (const c of CORPUS.cases) assert.deepEqual(url.parse(c.input, c.base), c.facts, `${name}: ${JSON.stringify([c.input, c.base])}`);
+  }
+});
 
 test('both compositions have the WriterPorts shape, and are frozen', () => {
   for (const [name, ports] of [['node', nodeWriterPorts()], ['memory', createMemoryWriterPorts().ports]]) {
