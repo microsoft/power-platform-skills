@@ -7,7 +7,7 @@
 //   sources   the earlier app-spec.json, read ONCE, before sign-in, from the output folder (node/sources.js) — the run captures it
 //             from that one answer (engine/read/prior-snapshot.js), and the command line's own pin check reads the same capture;
 //   http      the command line's Node socket for the environment (node-transport.js nodeEngineHttp), the run signing each request
-//             with an Azure CLI token (lib/engine-node-tokens.js, the sign-in probe's token reused for its first read, and every run
+//             with an Azure CLI token (host/node/engine-node-tokens.js, the sign-in probe's token reused for its first read, and every run
 //             of the command held to the principal that token was issued to — read from its claims: a token for another account
 //             stops the run, where the older read went on as that account); or, under a
 //             caller's own `{ request, getToken }` transport (the lifecycle harness's fake environment), that transport (request-http.js);
@@ -53,7 +53,7 @@ const { requestHttp, requestReading } = require('./request-http.js');
 const { SOCKET_READING, vendoredSdk, commandTokens, hostPorts, localInvocation } = require('./node-command-run.js');
 const { createNodeSources } = require('./node/sources.js');
 const { createNodeStaging } = require('./node/staging.js');
-const { commandSignIn } = require('../lib/engine-node-tokens.js');
+const { commandSignIn } = require('./node/engine-node-tokens.js');
 const { dataverseOrigin } = require('../lib/dataverse-auth.js');
 const { writeBaseline } = require('../lib/deployed-baseline.js');
 const { makeWritesBlocking } = require('../lib/output-redaction.js');
@@ -327,7 +327,7 @@ function managedRestore({ env, file, outDir, connections, write }) {
         // (page-unready); it never stops the download. It is the build's own read (list-connections.js: its own SDK, else pac), not
         // the run's session's, so it is kept as the command line made it; no recorded download reads it. Handed the process end:
         // Ctrl+C stops its token reads.
-        connections: connections || (async () => (await readConnections(dataverseOrigin(env), { onProcessEnd: require('../lib/exit-cleanup.js').onProcessEnd })).value),
+        connections: connections || (async () => (await readConnections(dataverseOrigin(env), { onProcessEnd: require('./node/exit-cleanup.js').onProcessEnd })).value),
       };
       try {
         restored.forms = await restoreManagedForms(source);
@@ -464,13 +464,13 @@ async function runOnce({ env, outDir, prior, selection, input, http, reading, on
 async function readForDownload({ env, appArg, outDir, prior, options, managedManifestFile, connections, transport, tokens, source: signedIn, stderr }) {
   const specOnDisk = path.join(outDir, SPEC);
   let socket = null;
-  // The command's token source, shared by every run it opens: ONE token memo for the command (lib/engine-node-tokens.js), each run
+  // The command's token source, shared by every run it opens: ONE token memo for the command (host/node/engine-node-tokens.js), each run
   // opened on it (`openRun`) so its first read of the environment signs with the token the command already holds while it is good.
   const source = transport ? tokens : signedIn || commandTokens();
   const openRun = () => { if (source && typeof source.openRun === 'function') source.openRun(); };
   if (!transport) {
     // Every run the command opens signs as the principal the command's first token was issued to — the sign-in probe's, read from
-    // its own claims (lib/engine-node-tokens.js `reuseProcessToken`): a token the Azure CLI then hands out for another account
+    // its own claims (host/node/engine-node-tokens.js `reuseProcessToken`): a token the Azure CLI then hands out for another account
     // faults the run's session, so nothing more is sent and nothing is published.
     socket = nodeEngineHttp(env, source);
   }

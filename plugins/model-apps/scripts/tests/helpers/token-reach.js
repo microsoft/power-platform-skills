@@ -9,7 +9,7 @@
 //
 // `tokenReach(file)` follows the file's static requires through the plugin's own code. A module that is not a source is read in turn,
 // whatever the file takes from it, so a new module that wraps a source (host/engine-node-host.js createNodeEngine over
-// lib/engine-node-tokens.js createAzTokenSource) is seen through rather than trusted by name. What it reports:
+// host/node/engine-node-tokens.js createAzTokenSource) is seen through rather than trusted by name. What it reports:
 //   - a name taken from a source that OBTAINS_NONE does not list;
 //   - a source taken whole (`const auth = require('./dataverse-auth.js')`), or with a rest pattern: what is then called cannot be told;
 //   - a require whose path is not a string literal, and an `import`: where they lead is not followed.

@@ -1,6 +1,6 @@
 'use strict'; // @test area=hosts layer=unit kind=pin
 // What the token path does TODAY, in a process per step — pinned before the one-process dispatcher was given a token cache of its own
-// (engine/tokens.js, lib/engine-node-tokens.js), so a change to either is a deliberate one:
+// (engine/tokens.js, host/node/engine-node-tokens.js), so a change to either is a deliberate one:
 //   - lib/dataverse-auth.js readAzToken starts `az account get-access-token … --query accessToken -o tsv`: it asks for the token alone,
 //     so the token's expiry is never read; the memo is keyed by RESOURCE only, lives as long as the process, and keeps a token past its
 //     expiry (only a 401 replaces it, through `{ fresh: true }`);
@@ -18,7 +18,7 @@ const { spawnSync } = require('node:child_process');
 
 const auth = require('../lib/dataverse-auth.js');
 const { azTimeoutMs } = require('../lib/cli-failure.js');
-const { azTokenArgs, tokenFailureText, createAzTokenSource } = require('../lib/engine-node-tokens.js');
+const { azTokenArgs, tokenFailureText, createAzTokenSource } = require('../host/node/engine-node-tokens.js');
 
 // A JWT-shaped synthetic token (not a credential) whose `exp` claim is `expSeconds`.
 const jwt = (label, expSeconds) => [

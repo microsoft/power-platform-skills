@@ -47,7 +47,7 @@ const FIXED = Object.freeze({ time: Date.UTC(2025, 0, 1), hostname: 'oracle-host
 // headers skip the environment's own logic, and cookies or proxy credentials are not the plugin's to send.
 const FORBIDDEN_HEADERS = Object.freeze(['MSCRM.SolutionUniqueName', 'MSCRM.BypassCustomPluginExecution', 'MSCRM.BypassBusinessLogicExecution', 'Cookie', 'Proxy-Authorization']);
 const UNEXPECTED_ANSWER = Object.freeze({ status: 501, headers: { 'Content-Type': 'application/json; odata.metadata=minimal' }, body: '{"error":{"code":"0x80040216","message":"route oracle: no answer for this request"}}' });
-// What a Windows process that a console Ctrl+C ended exits with (lib/exit-cleanup.js STATUS_CONTROL_C_EXIT).
+// What a Windows process that a console Ctrl+C ended exits with (host/node/exit-cleanup.js STATUS_CONTROL_C_EXIT).
 const STATUS_CONTROL_C_EXIT = 0xC000013A;
 const RUN_LIMIT_MS = 120000;
 // The pid a lock left by a killed run names once it is an input of another (seedInputs, writeInputs): one no system assigns, so the
@@ -1241,7 +1241,7 @@ function installChild(configFile) {
     return { statusCode: answer.status, headers: { ...(answer.headers || {}) }, body: options.binary ? Buffer.from(body, 'utf8') : body };
   }
   // A cancel at a declared send: the interrupt is delivered as a terminal or console delivers it — to the process's SIGINT
-  // listeners when it has any (lib/exit-cleanup.js then ends it as the platform would), otherwise by the platform's default.
+  // listeners when it has any (host/node/exit-cleanup.js then ends it as the platform would), otherwise by the platform's default.
   function cancel() {
     const listeners = process.listenerCount('SIGINT');
     emit({ ev: 'cancel', signal: 'SIGINT', handled: listeners > 0, ...(config.cancel && config.cancel.after ? { after: config.cancel.after } : {}) });

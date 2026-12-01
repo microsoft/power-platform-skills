@@ -60,7 +60,7 @@ const {
   statedPageBindings,
 } = require('../../engine/contract/app-spec.js');
 const { PHASES, resolvePhases } = require('./stages.js');
-const { createAttemptState } = require('./attempt-state.js');
+const { createAttemptState } = require('../../engine/state/attempt-state.js');
 const { pagesStatingBindings, pagesMadeUnchecked, pagesLeftOutAsDeployed, bindingReads, readBindingTargets, judgeBindingTargets, unconfirmedDeployedText } = require('./page-binding-targets.js');
 const { topoOrderEntities, entityByLogical } = require('./_graph.js');
 const {
