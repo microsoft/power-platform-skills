@@ -86,6 +86,8 @@ function pushPreviewCases() {
       sdk: { getDirtyArtifacts: { value: [] }, previewPushAll: { value: { previews: [{ type: 'form', id: GUID_C, action: 'update', outcome: 'refused' }] } } } },
     { name: 'batch: a foreign dirty artifact is refused, the folder still removed', options: { items: [form('a', GUID_A)], mode: 'batch' },
       sdk: { getDirtyArtifacts: { value: [{ type: 'form', id: GUID_A }, { type: 'view', id: GUID_B }] } } },
+    { name: 'batch: the batch preview throws mid-batch: the folder still removed, the error thrown', options: { items: [form('a', GUID_A), form('b', GUID_B)], mode: 'batch' },
+      sdk: { getDirtyArtifacts: { value: [{ type: 'form', id: GUID_A }, { type: 'form', id: GUID_B }] }, previewPushAll: { throws: { code: 'BATCH_CUT', message: 'socket hang up' } } } },
     { name: 'a write the SDK attempts is refused and makes the result not ok', options: { items: [form('f', GUID_A)] },
       sdk: { writeOnFetch: true, previewPush: { [GUID_A]: { value: { type: 'form', id: GUID_A, action: 'update', outcome: 'ready' } } } } },
     { name: 'a write attempted with postRaw offered', options: { items: [form('f', GUID_A)] }, client: { postRaw: true },

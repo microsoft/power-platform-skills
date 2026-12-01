@@ -230,6 +230,50 @@ async function dataFixVectors() {
     s.org.identity = { ...s.org.identity, UserId: USER, OrganizationId: '44444444-4444-4444-8444-444444444444' };
     await at('apply in another environment', () => runner.applyApprovedPlan({ ...s.base, planId: planned.planId, approve: planned.planDigest }));
   }));
+  out.push(await scenario('options the SDK refuses before writing, then the apply again', async (s, at) => {
+    const planned = await plan(s);
+    await at('apply with a batch size the SDK refuses', () => runner.applyApprovedPlan({ ...s.base, planId: planned.planId, approve: planned.planDigest, options: { batchSize: -1 } }));
+    await at('apply again', () => runner.applyApprovedPlan({ ...s.base, planId: planned.planId, approve: planned.planDigest }));
+    await at('resume', () => runner.resumeRemaining({ ...s.base, planId: planned.planId, approve: planned.planDigest }));
+  }));
+  out.push(await scenario('a recorded plan or remaining rows changed on disk', async (s, at) => {
+    const planned = await plan(s);
+    const dir = planned.folder;
+    const planFile = path.join(dir, 'plan.json');
+    const planText = fs.readFileSync(planFile, 'utf8');
+    const record = JSON.parse(planText);
+    record.plan.rows[0].after = { contoso_note: 'not what was approved' };
+    fs.writeFileSync(planFile, JSON.stringify(record));
+    await at('apply a plan changed after its digest', () => runner.applyApprovedPlan({ ...s.base, planId: planned.planId, approve: planned.planDigest }));
+    await at('revert review of a plan changed after its digest', () => runner.revertApplied({ ...s.base, planId: planned.planId }));
+    fs.writeFileSync(planFile, planText);
+    let batches = 0;
+    s.org.onBatch = async () => { batches += 1; return batches === 1 ? { statusCode: 502, headers: { 'content-type': 'text/html' }, body: '<html>bad gateway</html>' } : null; };
+    await at('apply, its first answer lost', () => runner.applyApprovedPlan({ ...s.base, planId: planned.planId, approve: planned.planDigest, options: { batchSize: 1 } }));
+    const result = fs.readdirSync(dir).find((n) => /^result-/.test(n));
+    const body = JSON.parse(fs.readFileSync(path.join(dir, result), 'utf8'));
+    const attempted = body.outcomes.find((o) => o.status !== 'notAttempted');
+    if (body.remaining && attempted) body.remaining.rows.unshift({ ...body.remaining.rows[0], id: attempted.id });
+    fs.writeFileSync(path.join(dir, result), JSON.stringify(body));
+    await at('resume with an attempted row among the remaining', () => runner.resumeRemaining({ ...s.base, planId: planned.planId, approve: planned.planDigest }));
+  }));
+  out.push(await scenario('a revert cut short, then continued under a new review', async (s, at) => {
+    const planned = await plan(s);
+    await at('apply', () => runner.applyApprovedPlan({ ...s.base, planId: planned.planId, approve: planned.planDigest }));
+    let review = null;
+    await at('revert review', async () => { review = await runner.revertApplied({ ...s.base, planId: planned.planId }); return review; });
+    let batches = 0;
+    s.org.onBatch = async () => { batches += 1; return batches === 2 ? { statusCode: 502, headers: { 'content-type': 'text/html' }, body: '<html>bad gateway</html>' } : null; };
+    await at('revert, its second answer lost', () => runner.revertApplied({ ...s.base, planId: planned.planId, approve: review.revertDigest, options: { batchSize: 1 } }));
+    s.org.onBatch = null;
+    let again = null;
+    await at('revert review of what is left', async () => { again = await runner.revertApplied({ ...s.base, planId: planned.planId }); return again; });
+    await at('the continuation under the first review', () => runner.revertApplied({ ...s.base, planId: planned.planId, approve: review.revertDigest }));
+    await at('the continuation', () => runner.revertApplied({ ...s.base, planId: planned.planId, approve: again && again.revertDigest }));
+    // Two review files whose names hold random digests would list in a random order: keep the first as a step instead.
+    await at('the first review, as written', async () => fs.readFileSync(review.review, 'utf8'));
+    fs.rmSync(review.review);
+  }));
   return out;
 }
 
@@ -261,7 +305,7 @@ test('the golden compares the same under a CRLF checkout', () => {
 // records, leases and writes, pinned, and the same INSIDE a hosted realm (the hosting worker's globals only), where nothing the module
 // reaches for can come from Node.
 const PORT_NAME = 'data-fix-port-vectors.json';
-const portText = (v) => `${[...v.steps.map((s) => JSON.stringify(s)), JSON.stringify({ log: v.log }), ...v.files.map((x) => JSON.stringify(x))].join('\n')}\n`;
+const portText = (v) => `${[...v.steps.map((s) => JSON.stringify(s)), JSON.stringify({ log: v.log }), ...v.files.map((x) => JSON.stringify(x)), JSON.stringify({ cutLog: v.cut.log }), ...v.cut.files.map((x) => JSON.stringify(x))].join('\n')}\n`;
 
 test('the data fix over plain ports matches its golden (Node, the engine module)', async () => {
   const { dataFixPortVectors } = require('../../engine/tests/helpers/data-fix-port-vectors.js');

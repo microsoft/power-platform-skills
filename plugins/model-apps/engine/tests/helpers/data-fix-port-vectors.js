@@ -134,7 +134,20 @@ async function dataFixPortVectors(engine, wrap) {
   await at('revert', () => runner.revertApplied({ ...base, appUniqueName: 'Contoso_App', planId: PLAN, approve: revertDigest }));
   await at('revert again', () => runner.revertApplied({ ...base, appUniqueName: 'Contoso_App', planId: PLAN, approve: revertDigest }));
   const files = [...texts.keys()].sort().map((file) => ({ file, text: texts.get(file) }));
-  return JSON.parse(JSON.stringify({ steps, log, files }));
+  // A second, fresh folder: the SDK throws after its first write may have gone out (not a refusal before writing), so
+  // the plan's lease must still be released and the send left without a result.
+  const cutLog = [];
+  const cut = memoryPorts(cutLog, { leaseHeld: false, buildHeld: false });
+  const cutRunner = engine.createDataFixRunner(wrap ? wrap(cut.ports) : cut.ports);
+  const cutSdk = () => ({ ...standInSdk(cutLog), applyDataFix: async () => { cutLog.push('sdk apply throws'); const err = new Error('socket hang up'); err.code = 'ECONNRESET'; throw err; } });
+  const cutHttp = { get: async (url) => { cutLog.push(`GET ${url}`); return { status: 200, body: { UserId: USER, OrganizationId: ORG } }; } };
+  const cutBase = { ...base, httpClient: cutHttp, makeSdk: cutSdk };
+  let cutDigest = null;
+  await at('cut: plan', async () => { const r = await cutRunner.planDataFix({ ...cutBase, request: { table: 'contoso_ticket', filter: "contoso_status eq 'open'", set: { contoso_note: 'fixed' }, maxRows: 10 } }); cutDigest = r.planDigest; return r; });
+  await at('cut: apply, the SDK throwing mid-send', () => cutRunner.applyApprovedPlan({ ...cutBase, appUniqueName: 'Contoso_App', planId: PLAN, approve: cutDigest }));
+  await at('cut: apply again', () => cutRunner.applyApprovedPlan({ ...cutBase, appUniqueName: 'Contoso_App', planId: PLAN, approve: cutDigest }));
+  const cutFiles = [...cut.texts.keys()].sort().map((file) => ({ file, text: cut.texts.get(file) }));
+  return JSON.parse(JSON.stringify({ steps, log, files, cut: { log: cutLog, files: cutFiles } }));
 }
 
 module.exports = { dataFixPortVectors };
