@@ -12,8 +12,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { appFolder } = require('./helpers/build-command-harness.js');
 const entry = require('./helpers/engine-entry-route.js');
-const { useOldRouteSeam } = require('./helpers/old-route-seam.js');
-useOldRouteSeam('its today runs (todayRun) are the old host side of its comparisons with the engine route; they go with the seam');
 const { makeOrg, spec: orgSpec } = require('./helpers/route-oracle-org.js');
 const realSdkBuild = require('../lib/sdk-build.js');
 const realEngineDeps = require('../host/engine-build-deps.js');

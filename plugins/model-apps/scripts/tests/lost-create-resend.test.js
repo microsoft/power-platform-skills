@@ -11,8 +11,6 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const { appFolder } = require('./helpers/build-command-harness.js');
 const entry = require('./helpers/engine-entry-route.js');
-const { useOldRouteSeam } = require('./helpers/old-route-seam.js');
-useOldRouteSeam('on the engine host its first failure is: a create of a view or a dashboard whose answer was lost - a reset before any answer, or a gateway 502 - is sent once on ...');
 const { RESUME_ARGV, todayRun, mainRun, bindingStore, PROJECT } = entry;
 const org = require('./helpers/route-oracle-org.js');
 const { authorizeFlag } = require('../lib/cli-failure.js');
@@ -65,10 +63,6 @@ const CUTS = {
     engine: { raw: 'HTTP/1.1 201 Created\r\nTransfer-Encoding: chunked\r\n\r\nzz\r\n' },
     today: { error: 'Response aborted before it completed', code: 'ECONNRESET', incompleteResponse: true, statusCode: 201 },
   },
-  // A connection lost in a way the client does not take as a lost answer, so nothing marks it (engine/transport/answer-evidence.js
-  // createAnswerLost): today's older socket reports a broken pipe. The engine socket marks every reset after the send, so it leaves
-  // no transient loss unmarked.
-  'an unmarked loss': { today: { error: 'write EPIPE', code: 'EPIPE' } },
 };
 function loseFirstCreate(fam, orgOf, cut, applied) {
   const sent = [];
@@ -408,8 +402,6 @@ const VIEW_STOPS = {
   'a 503 with Retry-After': { answer: 'returned HTTP 503' },
   'a gateway 504': { answer: 'returned HTTP 504' },
   'a local timeout': { answer: 'timed out before an answer came back' },
-  // Only today's older socket leaves a transient status-zero loss unmarked (CUTS).
-  'an unmarked loss': { answer: 'lost its connection before an answer came back', routes: ['today'] },
 };
 const SAFE_RERUN = (id, answer) => `The create of view 'Open Projects' ${answer}. It may exist at ${id}; no second create was sent. Keep this workspace and the view definition unchanged, then run the build again. It will use the same ID, not create another view with a new ID.`;
 const LOCATORS = (folder) => fs.readdirSync(folder.workspaceDir).filter((f) => /^ordinary-view-create\..*\.json$/.test(f));
@@ -453,7 +445,6 @@ async function stopThenRerun(t, route, stop, applied, rerun, { race = null } = {
 for (const [route, rerun] of [['engine', 'engine'], ['today', 'today'], ['engine', 'today'], ['today', 'engine']]) {
   test(`an ordinary view create stopped on ${route} with its outcome unknown — applied, late or not — is continued by a rerun on ${rerun} at the id it sent: one view`, async (t) => {
     for (const [stop, s] of Object.entries(VIEW_STOPS)) {
-      if (s.routes && !s.routes.includes(route)) continue;
       for (const applied of [true, 'late', false]) await stopThenRerun(t, route, stop, applied, rerun);
     }
   });
@@ -721,7 +712,7 @@ test('a build with no environment origin or workspace for a view record builds a
   const os = require('node:os');
   const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
   const { runSdkBuild } = require('../lib/sdk-build.js');
-  const { buildModelApp } = require('../build-model-app.js');
+  const { buildModelApp } = require('./helpers/build-host-for-test.js');
   const { createFakeDataverse } = require('./helpers/fake-dataverse.js');
   const spec = () => ({
     $schemaVersion: '1.0',

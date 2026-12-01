@@ -9,7 +9,8 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+// The SDK and its store are made through the host's one factory (node/maker-ports.js), never constructed here.
+const makerPorts = require('./node/maker-ports.js').nodeMakerPorts(() => require('../lib/maker-sdk.js'));
 const { makeTempWorkspace, sdkWorkspace } = require('../lib/temp-workspace.js');
 const { workspaceBindingError } = require('../lib/workspace-binding.js');
 const { usesConfiguration } = require('../lib/configuration-artifacts.js');
@@ -31,10 +32,10 @@ async function makeBuildBases(input, client) {
   const over = { instanceUrl: input.env, httpClient: client, callEntryOf, ...language };
   const spec = input.spec || {};
   try {
-    const sdk = holdSdk(createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(tempDir), ...over, solutionUniqueName: spec.solution && spec.solution.uniqueName }));
+    const sdk = holdSdk(makerPorts.sdk({ workspaceStorage: makerPorts.workspaceStorage(tempDir), ...over, solutionUniqueName: spec.solution && spec.solution.uniqueName }));
     // The app folder's store announces, or refuses, the SDK's one-way upgrade of an older folder (node/workspace-upgrade.js).
-    const provisionStore = input.persistent ? workspaceUpgrade.announcingStorage(createNodeWorkspaceStorage(provisionDir), { workspaceDir: provisionDir, spec }) : createNodeWorkspaceStorage(provisionDir);
-    const provisionSdk = holdSdk(createMakerSdk({ workspaceStorage: provisionStore, ...over, createRecovery: 'adoptExact' }));
+    const provisionStore = input.persistent ? workspaceUpgrade.announcingStorage(makerPorts.workspaceStorage(provisionDir), { workspaceDir: provisionDir, spec }) : makerPorts.workspaceStorage(provisionDir);
+    const provisionSdk = holdSdk(makerPorts.sdk({ workspaceStorage: provisionStore, ...over, createRecovery: 'adoptExact' }));
     if (!input.persistent) fs.mkdirSync(provisionDir);
     try {
       await provisionSdk.initWorkspace();

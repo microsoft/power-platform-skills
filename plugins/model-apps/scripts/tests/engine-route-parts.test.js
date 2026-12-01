@@ -287,9 +287,10 @@ test('the engine makes one compat client per origin, on the invocation\'s own ag
   }
 });
 
-// The flow's side of the certification read (lib/changed-only-flow.js, the engine route's Before): one read, inside the build's end, only
-// for an app with no id on the generation this run still holds; nothing blessed before it answers, and never once the generation moved.
-test('the engine reads the new app\'s id once inside the build\'s end, blesses nothing before that read answers or after the generation moved, and a cut there reopens as today\'s', { timeout: 120000 }, async (t) => {
+// The flow's side of the certification read (lib/changed-only-flow.js, the Before it hands the build): one read, inside the build's end,
+// only for an app with no id on the generation this run still holds; nothing blessed before it answers, and never once the generation
+// moved.
+test('the engine reads the new app\'s id once inside the build\'s end, blesses nothing before that read answers or after the generation moved, and a cut there reopens to the same baseline', { timeout: 120000 }, async (t) => {
   const os = require('node:os');
   const { spawn } = require('node:child_process');
   const FLOW = path.join(__dirname, '..', 'lib', 'changed-only-flow.js');
@@ -306,26 +307,31 @@ test('the engine reads the new app\'s id once inside the build\'s end, blesses n
   const COLD = Object.freeze({ orgId: 'org-1', envUrl: 'https://e', appUniqueName: 'new_app', appId: null });
   const MADE = Object.freeze({ ...COLD, appId: 'app-9' });
   const LEASE = Object.freeze({ lease: 'end' });
+  // The baseline a certified run records, but for its generation. Pinned from the old build route's run of this flow (which read the
+  // identity again after its build instead of inside the end) when that route was removed: the engine's run recorded the same bytes.
+  // The claim's placeholder a run leaves while the identity read is out (and keeps when that read throws).
+  const PLACEHOLDER = Object.freeze({ schema: 3, orgId: 'org-1', envUrl: 'https://e', appUniqueName: 'new_app', appId: null, solutionUniqueName: 'S', eligible: false, debt: [], priorSpec: null, expectedSitemap: null, artifacts: {} });
+  const CERTIFIED = Object.freeze(JSON.parse('{"schema":3,"orgId":"org-1","envUrl":"https://e","appUniqueName":"new_app","appId":"app-9","solutionUniqueName":"S","eligible":true,"debt":[],"priorSpec":{"solution":{"uniqueName":"S","publisherPrefix":"new"},"app":{"name":"App","icon":"i1"},"appShell":{"areas":[{"label":"M","groups":[{"subAreas":[{"page":"overview"}]}]}]},"entities":[{"schemaName":"new_x","primaryAttribute":{"schemaName":"new_name"},"columns":[]}],"views":[],"charts":[],"forms":[],"commands":[],"dashboards":[],"webResources":[],"pages":[{"key":"overview","name":"Overview","source":{"kind":"tsx","codeFile":"overview.tsx"},"__contentSha":"3bfc269594ef649228e9a74bab00f042efc91d5acc6fbee31a382e80d42388fe"}],"ai":{},"sampleData":{}},"expectedSitemap":null,"artifacts":{"pages":{"overview":{"pageId":"page-1","sourceSha":"3bfc269594ef649228e9a74bab00f042efc91d5acc6fbee31a382e80d42388fe","deployedSha":"3bfc269594ef649228e9a74bab00f042efc91d5acc6fbee31a382e80d42388fe"}},"forms":{},"views":{},"app":{"appId":"app-9"},"webResources":{},"entities":{},"charts":{},"commands":{},"dashboards":{}},"sampleDataApplied":false}'));
   let n = 0;
   const fresh = () => { const dir = path.join(root, `ws-${n += 1}`); fs.mkdirSync(dir); return dir; };
-  // A build that ends as the real one does on each route: the engine's runs its Before in the end's lease when its verify passed
-  // (build-model-app.js, the root's complete), today's has none. `during` runs inside the end, `after` once the Before returned.
+  // A build that ends as the real one does: it runs its Before in the end's lease when its verify passed (build-model-app.js, the
+  // root's complete). `during` runs inside the end, `after` once the Before returned.
   const build = ({ verify = true, during = () => {}, after = () => {} } = {}) => async (s, o, buildDeps) => {
     during(o.workspaceDir);
     if (verify && buildDeps.before) await buildDeps.before(LEASE);
     after(o.workspaceDir);
     return { ok: true, dryRun: false, created: { app: 'app-9', pages: { overview: 'page-1' } }, verify: { ok: verify } };
   };
-  const run = (dir, engineRoute, reads, buildModelApp = build()) => {
+  const run = (dir, reads, buildModelApp = build()) => {
     const calls = [];
     const deps = { log: () => {}, buildDeps: {}, buildModelApp, readContent: () => 'v1', resolveLiveIdentity: async (lease) => { calls.push(lease === LEASE ? 'end' : lease === undefined ? 'flow' : 'other'); return reads.shift()(); } };
-    return { calls, done: flow.runChangedOnlyApply({ spec: spec(), opts: { workspaceDir: dir, apply: true }, deps, engineRoute }) };
+    return { calls, done: flow.runChangedOnlyApply({ spec: spec(), opts: { workspaceDir: dir, apply: true }, deps }) };
   };
   const kept = (dir) => { const s = store.readSnapshot(dir); if (!s) return null; const { generation, ...rest } = s; return rest; };
-  // Positive: the engine's read paused inside the end — nothing certified yet — then released; today's after its build. Same baseline.
+  // Positive: the read paused inside the end — nothing certified yet — then released.
   let release;
   const paused = fresh();
-  const engine = run(paused, true, [() => COLD, () => new Promise((resolve) => { release = resolve; })]);
+  const engine = run(paused, [() => COLD, () => new Promise((resolve) => { release = resolve; })]);
   let settled = false;
   engine.done.then(() => { settled = true; }, () => { settled = true; });
   while (!release) await turn();
@@ -334,53 +340,42 @@ test('the engine reads the new app\'s id once inside the build\'s end, blesses n
   assert.deepEqual([engine.calls, kept(paused).eligible, kept(paused).appId || null], [['flow', 'end'], false, null], 'only the claim\'s placeholder while the read is out');
   release(MADE);
   assert.equal((await engine.done).ok, true);
-  const plain = fresh();
-  const todayRun = run(plain, false, [() => COLD, () => MADE]);
-  assert.equal((await todayRun.done).ok, true);
-  assert.deepEqual(todayRun.calls, ['flow', 'flow']);
   assert.deepEqual([kept(paused).eligible, kept(paused).appId], [true, 'app-9']);
-  assert.deepEqual(kept(paused), kept(plain), 'the persisted identity and bytes, but for the generation');
+  assert.deepEqual(kept(paused), CERTIFIED, 'the persisted identity and bytes, but for the generation');
   // A known id, a generation moved before the end, or a failed verify: no certification read, and no read after the build either.
-  const known = run(fresh(), true, [() => ({ ...COLD, appId: 'app-1' })]);
+  const known = run(fresh(), [() => ({ ...COLD, appId: 'app-1' })]);
   assert.equal((await known.done).ok, true);
   assert.deepEqual(known.calls, ['flow']);
   const movedFirst = fresh();
-  const moving = run(movedFirst, true, [() => COLD], build({ during: (d) => store.invalidateSnapshot(d, { expectedGeneration: store.readSnapshot(d).generation }) }));
+  const moving = run(movedFirst, [() => COLD], build({ during: (d) => store.invalidateSnapshot(d, { expectedGeneration: store.readSnapshot(d).generation }) }));
   assert.equal((await moving.done).ok, false, 'the run that was overlapped fails');
   assert.deepEqual([moving.calls, kept(movedFirst).eligible], [['flow'], false]);
-  for (const route of [true, false]) {
-    const failed = fresh();
-    const r = run(failed, route, [() => COLD, () => MADE], build({ verify: false }));
-    await r.done;
-    assert.deepEqual([r.calls, kept(failed).eligible], [['flow'], false], 'a failed verify reads and blesses nothing');
-  }
+  const failed = fresh();
+  const unverified = run(failed, [() => COLD, () => MADE], build({ verify: false }));
+  await unverified.done;
+  assert.deepEqual([unverified.calls, kept(failed).eligible], [['flow'], false], 'a failed verify reads and blesses nothing');
   // A generation moved after the read: the CAS fence still refuses, so the id read is never blessed on a stale generation.
   const movedLate = fresh();
-  const late = run(movedLate, true, [() => COLD, () => MADE], build({ after: (d) => store.invalidateSnapshot(d, { expectedGeneration: store.readSnapshot(d).generation }) }));
+  const late = run(movedLate, [() => COLD, () => MADE], build({ after: (d) => store.invalidateSnapshot(d, { expectedGeneration: store.readSnapshot(d).generation }) }));
   assert.equal((await late.done).ok, false);
   assert.deepEqual([late.calls, kept(movedLate).eligible], [['flow', 'end'], false]);
-  // A read that throws escapes on both routes alike, blessing nothing; one the reader answers with no identity records the same baseline.
+  // A read that throws escapes, blessing nothing; one the reader answers with no identity records the app's id the build reported.
   const boom = Object.assign(new Error('read failed'), { code: 'E_READ' });
-  const escapes = [];
-  for (const route of [true, false]) {
+  const escaped = fresh();
+  await assert.rejects(run(escaped, [() => COLD, () => { throw boom; }]).done, /read failed/);
+  assert.deepEqual(kept(escaped), PLACEHOLDER);
+  const unread = fresh();
+  const handled = await run(unread, [() => COLD, () => null]).done;
+  assert.deepEqual([handled.ok, kept(unread)], [true, CERTIFIED], 'the app\'s id the build reported is recorded');
+  // A cut while the read is out, inside the end: the child is killed there, its workspace inspected as it was left, then reopened by
+  // a whole run that certifies.
+  const cutAt = async () => {
     const dir = fresh();
-    await assert.rejects(run(dir, route, [() => COLD, () => { throw boom; }]).done, /read failed/);
-    escapes.push(kept(dir));
-  }
-  assert.deepEqual(escapes[0], escapes[1]);
-  assert.notEqual(escapes[0] && escapes[0].eligible, true);
-  const handled = [true, false].map((route) => { const dir = fresh(); return run(dir, route, [() => COLD, () => null]).done.then((r) => [r.ok, kept(dir)]); });
-  const [e, d] = await Promise.all(handled);
-  assert.deepEqual(e, d, 'a handled read the same on both routes');
-  // A cut while the read is out (inside the end on the engine, after the build today): each route's child is killed there, its
-  // workspace inspected as it was left, then reopened by a whole run that certifies; the two routes leave the same state both times.
-  const cutAt = async (route) => {
-    const dir = fresh();
-    const own = fs.mkdtempSync(path.join(root, `tmp-${route}-`));
+    const own = fs.mkdtempSync(path.join(root, 'tmp-cut-'));
     const marker = path.join(own, 'reading');
     const source = `const flow = require(${JSON.stringify(FLOW)}); const fs = require('fs'); let k = 0;
       setInterval(() => {}, 1000);
-      flow.runChangedOnlyApply({ spec: ${JSON.stringify(spec())}, opts: { workspaceDir: ${JSON.stringify(dir)}, apply: true }, engineRoute: ${route === 'engine'},
+      flow.runChangedOnlyApply({ spec: ${JSON.stringify(spec())}, opts: { workspaceDir: ${JSON.stringify(dir)}, apply: true },
         deps: { log: () => {}, buildDeps: {}, readContent: () => 'v1',
           buildModelApp: async (s, o, b) => { if (b.before) await b.before({ lease: 'end' }); return { ok: true, dryRun: false, created: { app: 'app-9', pages: { overview: 'page-1' } }, verify: { ok: true } }; },
           resolveLiveIdentity: async () => { if ((k += 1) === 1) return ${JSON.stringify(COLD)}; fs.writeFileSync(${JSON.stringify(marker)}, 'x'); return new Promise(() => {}); } } });`;
@@ -393,15 +388,13 @@ test('the engine reads the new app\'s id once inside the build\'s end, blesses n
     child.kill('SIGKILL');
     await gone;
     const cut = kept(dir);
-    const reopened = run(dir, route === 'engine', [() => COLD, () => MADE]);
+    const reopened = run(dir, [() => COLD, () => MADE]);
     const r = await reopened.done;
     return { cut, ok: r.ok, calls: reopened.calls, after: kept(dir) };
   };
-  const [cutEngine, cutToday] = [await cutAt('engine'), await cutAt('today')];
-  assert.deepEqual([cutEngine.cut.eligible, cutEngine.cut.appId || null], [false, null], 'the cut leaves only the placeholder');
-  assert.deepEqual(cutEngine.cut, cutToday.cut, 'the same state at the cut');
-  assert.deepEqual([cutEngine.ok, cutToday.ok], [true, true]);
-  assert.deepEqual([cutEngine.calls, cutToday.calls], [['flow', 'end'], ['flow', 'flow']]);
-  assert.deepEqual([cutEngine.after.eligible, cutEngine.after.appId], [true, 'app-9']);
-  assert.deepEqual(cutEngine.after, cutToday.after, 'the same state once reopened');
+  const cut = await cutAt();
+  assert.deepEqual(cut.cut, PLACEHOLDER, 'the cut leaves only the placeholder');
+  assert.equal(cut.ok, true);
+  assert.deepEqual(cut.calls, ['flow', 'end']);
+  assert.deepEqual(cut.after, CERTIFIED, 'once reopened, the baseline a certified run records');
 });

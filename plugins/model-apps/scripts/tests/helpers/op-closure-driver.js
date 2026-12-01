@@ -50,21 +50,21 @@ auth.getAuthTokenAsync = async () => TOKEN;
 let current = null;
 require('../../host/node-transport.js').nodeTransport = () => ({ request: (opts) => current.request(opts) });
 
-// The one apply this driver runs through the command (runBuildCommand, below) is on the old route seam (old-route-seam.js): on the
-// engine host its preflight sends through the engine's own transport, which this driver does not answer (its first failure there:
-// "preflight safety check could not run (discovery failed: Transport failure ...)"). The entry's import of the host choice is
-// replaced as it loads, and answers the seam's choice only while that one step runs; every other call gets the module's own.
-let onSeam = false;
-{
-  const Module = require('node:module');
-  const { oldRouteSeam } = require('./old-route-seam.js');
-  const load = Module._load;
-  Module._load = function opClosureSeamLoad(request, parent) {
-    const exported = load.apply(this, arguments);
-    if (request !== './host/build-host-select.js' || !parent || path.basename(parent.filename) !== 'build-model-app.js') return exported;
-    const seam = oldRouteSeam('the apply preflight sends through the engine transport, which this driver does not answer')[request];
-    return { ...exported, buildHostOf: (input, hosts) => (onSeam ? seam : exported).buildHostOf(input, hosts) };
-  };
+// The one apply this driver runs through the command (runBuildCommand, below) runs on the engine host, which sends on the process's
+// socket (host/node-transport.js processSocket reads Node's global agent at the call), not through the entry's transport replaced
+// above. For that one step the global agent is an in-memory https agent the organisation answers (in-memory-https.js), as for the
+// teardown's engine route below, so the apply's sends reach the fake and nothing leaves the machine.
+async function onEngineSocket(org, run) {
+  const nodeHttps = require('node:https');
+  const saved = { agent: nodeHttps.globalAgent, powerApps: auth.getPowerAppsTokenAsync };
+  const socket = inMemoryHttps((req) => org.request({ url: req.url, method: req.method, headers: req.headers, body: req.body }));
+  nodeHttps.globalAgent = socket.agent;
+  auth.getPowerAppsTokenAsync = async () => TOKEN;
+  try { return await run(); } finally {
+    nodeHttps.globalAgent = saved.agent;
+    auth.getPowerAppsTokenAsync = saved.powerApps;
+    socket.close();
+  }
 }
 const { makeTempDir } = require('./temp-dirs.js');
 const { inMemoryHttps } = require('./in-memory-https.js');
@@ -74,7 +74,7 @@ const { lifecycleSteps, editedSpec } = require('./lifecycle-trail-format.js');
 const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../../lib/maker-sdk.js');
 const { makeGenpageSdk } = require('../../lib/genpage-sdk.js');
-const { buildModelApp, runBuildCommand } = require('../../build-model-app.js');
+const { buildModelApp, runBuildCommand } = require('./build-host-for-test.js');
 const { verifySpec } = require('../../lib/verify-spec.js');
 const { readerFor, verifyDeployment } = require('../../verify-model-app.js');
 const { appUniqueName } = require('../../lib/sdk-build.js');
@@ -251,8 +251,7 @@ const commandOptions = (org, harness, apply) => ({
     return envelope.ok ? envelope.result : envelope;
   }, answered);
   await step('app.build', 'runBuildCommand apply', async () => {
-    onSeam = true;
-    try { return await runBuildCommand({ env: org.origin, spec: edited, workspaceDir: harness.workspaceDir, opts: commandOptions(org, harness, true) }); } finally { onSeam = false; }
+    return onEngineSocket(org, () => runBuildCommand({ env: org.origin, spec: edited, workspaceDir: harness.workspaceDir, opts: commandOptions(org, harness, true) }));
   }, answered);
   await step('app.verify', 'lifecycle verify', () => harness.verify(edited), (r) => (r && r.ok ? null : JSON.stringify(r && r.checks && r.checks.filter((c) => !c.present)).slice(0, 2000)));
   await step('app.verify', 'engine app.verify (verifyDeployment)', async () => {

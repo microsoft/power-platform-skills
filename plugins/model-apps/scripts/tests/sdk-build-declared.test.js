@@ -593,7 +593,7 @@ const sameKeySpec = (family) => {
 };
 
 test('a build, applying or planning, refuses two same-key declared views or charts before it touches any dependency', async () => {
-  const { buildModelApp } = require('../build-model-app.js');
+  const { buildModelApp } = require('./helpers/build-host-for-test.js');
   const untouchable = new Proxy({}, { get(_target, key) { throw new Error(`a dependency was read: ${String(key)}`); } });
   for (const [family, name] of [['view', 'Declared Items'], ['chart', 'By Kind']]) {
     for (const opts of [{ apply: true }, { apply: true, profile: 'deploy' }, { apply: false, profile: 'plan' }]) {
