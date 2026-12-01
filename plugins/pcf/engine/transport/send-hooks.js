@@ -256,6 +256,12 @@ function createSendHooks(host) {
 // for — no effect, or a mark that answered a plain value (every store today), so the send leaves in the turn it always did.
 const dispatching = (effectSend) => (effectSend ? joinMarks([() => effectSend.dispatching()]) : null);
 const answered = (effectSend, res) => (effectSend ? joinMarks([() => effectSend.answered(res)]) : null);
+// The handle's last word, asked synchronously after the joined mark was waited for and right before the request is handed to
+// the transport, with nothing awaited in between: a handle whose authority can end while its write waits at the mark (a run's
+// own facet, lib/run-scope-gates.js liveAtLeave) throws here to leave it unsent, since a check made inside the mark's promise
+// still leaves turns before the hand-over in which the operation can end. A handle without one (every ambient handle, every
+// engine handle) adds nothing, so the request leaves exactly as it did.
+const leaving = (effectSend) => { if (effectSend && typeof effectSend.leaving === 'function') effectSend.leaving(); };
 
 // A request is refused unsent when the caller names one header in two casings with two values (`If-Match: W/"1"` and `if-match: *`).
 // HTTP header names are case-insensitive (RFC 9110 section 5.1, https://www.rfc-editor.org/rfc/rfc9110#section-5.1) and the socket keeps
@@ -276,4 +282,4 @@ function refuseDisagreeingSpellings(headers) {
   }
 }
 
-module.exports = { createSendHooks, composeAdmission, dispatching, answered, refuseDisagreeingSpellings };
+module.exports = { createSendHooks, composeAdmission, dispatching, leaving, answered, refuseDisagreeingSpellings };

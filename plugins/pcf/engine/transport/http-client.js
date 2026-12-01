@@ -27,7 +27,7 @@ const { takeUrlAnswer } = require('../ports/url.js');
 // `options`, and this client hands it to the send-once predicate, the gate and the low-level `request`.
 const { withRequestScope } = require('../context/request-scope.js');
 // The decisions a caller may inject (send-once, the workflow effect gate, the explicit admission): engine/transport/send-hooks.js.
-const { createSendHooks, dispatching, answered, refuseDisagreeingSpellings } = require('./send-hooks.js');
+const { createSendHooks, dispatching, leaving, answered, refuseDisagreeingSpellings } = require('./send-hooks.js');
 const { mayResend, mayResendSafeRead, isRowCreate, isBulkCreate, provedNotDispatched, markRowCreateFailure, markBulkCreateFailure, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal, writesOnce, refusedUnstarted } = require('./answer-evidence.js');
 
 // The facts of `url` by the host's parser (the `url` port: eleven facts, or null where the URL Standard says parsing fails), read
@@ -948,6 +948,8 @@ function createHttpClient(orgUrl, deps, options) {
       // never "sent", unknown until a handed-off request's reply is read (pinned by a row-seal test, not proven for every handle). Not moved after that final decision: it and the port are one turn with nothing awaited (final-leave.js `commit`), a mark may answer a promise, and this order is the ungated route's too.
       const marked = dispatching(effectSend);
       if (marked) await marked;
+      // Nothing is awaited from here to the hand-over: the handle's last check (send-hooks.js `leaving`) runs in this turn.
+      leaving(effectSend);
       let res;
       try {
         // The scope goes to `request` too, so a wrapper of it (the publication barrier's gateRequest, an observer) reads the authority this request was judged by.

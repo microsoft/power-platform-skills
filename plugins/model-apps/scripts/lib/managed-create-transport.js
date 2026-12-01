@@ -35,7 +35,7 @@
 
 const crypto = require('node:crypto');
 const { ambient } = require('../host/ambient-context.js');
-const { Lifetime, gateFacet, missingScope, liveAfterMark } = require('./run-scope-gates.js');
+const { Lifetime, gateFacet, missingScope, liveAfterMark, liveAtLeave } = require('./run-scope-gates.js');
 const { MISMATCH, CREATE_SET_FACET, openCreateSet, closeCreateSet, createSetFacets } = require('./managed-create-set-scope.js');
 const { canonicalJson, normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
 const { apiPath } = require('./workflow-effect-context.js');
@@ -611,6 +611,20 @@ function composeWriteGates(...gates) {
           throw e;
         }
       };
+      // And once more in the turn the client hands it over (engine/transport/send-hooks.js `leaving`): the set may be closed
+      // after the mark's check and before the client resumes. An ambient set's handle keeps the claimed handle's own, if any.
+      if (live) {
+        const atLeave = liveAtLeave(scope, `a ${String(req.method || 'GET').toUpperCase()} of a managed create set`);
+        latched.leaving = () => {
+          try {
+            atLeave();
+            if (typeof handle.leaving === 'function') handle.leaving();
+          } catch (e) {
+            latch(scope, e);
+            throw e;
+          }
+        };
+      }
       return latched;
     },
   };

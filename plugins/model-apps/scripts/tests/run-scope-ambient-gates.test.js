@@ -727,3 +727,189 @@ each('theme reads: a read in flight when its scope ends sends no later page and 
   assert.equal(await inflight, 'ok');
   assert.deepEqual([log.length, ambientScope.reads], [3, 1]);
 });
+
+// ---- a protected operation's descendants keep its authority ------------------------------------------------------------
+// A child view of a run's view (or a request it sends with options of its own scope) that names one of the run's facets null,
+// false or undefined does not drop it: the request is still judged by the run's facet, never as ordinary traffic. A child may
+// still name another facet object (a nested operation, as a nested ambient run did), which each gate checks as its own.
+each('a child of a protected view, or a request it sends, naming the run\'s facet null, false or undefined, is still judged by the run\'s facet', async (realm) => {
+  {
+    const R = REALMS[realm]('configuration-transport');
+    const { client, wire } = wireClient(R, (req) => R.lib.configurationSendOnce(req.method, req.url, req.scope));
+    const parent = view(R, client, R.lib.configurationWriteFacets().facets);
+    for (const none of [null, false, undefined]) await view(R, parent, { configurationWrite: none }).post(`${API}/child`, {});
+    await parent.post(`${API}/own`, {}, R.scope.withRequestScope({}, { configurationWrite: null }));
+    assert.deepEqual(plain(wire).map((r) => r[2]), [true, true, true, true], 'configuration write');
+  }
+  {
+    const R = REALMS[realm]('workflow-effect-context');
+    const gate = R.lib.createWorkflowEffectGate({ store: WORKFLOW_STORE });
+    const { client, wire } = wireClient(R, (req) => (gate.screen(req) ? 'held' : 'plain'));
+    const parent = view(R, client, R.lib.workflowEffectFacets(effectOf('A')).facets);
+    await settled(view(R, parent, { workflowEffect: null }).patch(`${API}/workflows(${ROW.A})`, ACTIVATE));
+    await settled(parent.patch(`${API}/workflows(${ROW.A})`, ACTIVATE, R.scope.withRequestScope({}, { workflowEffect: false })));
+    assert.deepEqual(plain(wire).map((r) => r[2]), ['held', 'refused managed-workflow-effect-mismatch'], 'workflow effect: its one send, then refused as a second');
+  }
+  {
+    const R = REALMS[realm]('app-theme-reads');
+    const T = R.lib;
+    const guard = T.guardAppThemeReads(wireClient(R, () => 'sent').client);
+    const run = T.themeReadFacets(T.markThemeReadGuarded({}, guard), { appId: APP });
+    const parent = view(R, guard, run.facets);
+    await view(R, parent, { appThemeReadScope: null }).post(`${API}/child`, {});
+    await parent.post(`${API}/own`, {}, R.scope.withRequestScope({}, { appThemeReadScope: undefined }));
+    assert.equal(run.scope.writes, 2, 'theme reads: both counted on the run\'s scope');
+  }
+  {
+    const R = REALMS[realm]('managed-create-transport');
+    const gate = R.lib.createDeferredManagedCreateGate();
+    gate.bind(SET_STORE);
+    const { client, wire } = wireClient(R, (req) => (gate.screen(req) ? 'held' : 'plain'));
+    const run = R.lib.managedCreateSetFacets(setOf('A'));
+    const parent = view(R, client, run.facets);
+    await settled(view(R, parent, { managedCreateSet: null }).delete(`${API}/child`));
+    await settled(parent.delete(`${API}/own`, R.scope.withRequestScope({}, { managedCreateSet: 0 })));
+    assert.deepEqual(plain(wire).map((r) => r[2]), ['refused refused-A', 'refused managed-create-request-mismatch'], 'managed create set');
+    assert.equal(run.end().localError.code, 'refused-A');
+  }
+  {
+    const R = REALMS[realm]('managed-feature-contract');
+    const observer = R.lib.createAttemptSendObserver();
+    const sent = [];
+    const send = observer.wrap(async () => { sent.push('create'); return { statusCode: 204, headers: {}, body: '' }; });
+    const notes = [];
+    const store = { noteDashboardCreateDispatch(t) { notes.push(`dispatch ${t}`); return { dispatchToken: 'd' }; }, noteDashboardCreateAnswer(t) { notes.push(`answer ${t}`); } };
+    const { client } = wireClient(R, async (req) => (await send(req)).statusCode);
+    const run = observer.dashboardReceiptFacets({ store, token: 'A', sendEpoch: 1, rootId: FORM.A, bodySha256: sha('A') });
+    await view(R, view(R, client, run.facets), { dashboardCreateReceipt: null }).post(`${API}/systemforms`, formBody('A'));
+    assert.deepEqual([sent, notes], [['create'], ['dispatch A', 'answer A']], 'dashboard receipt: the create is noted on the run\'s receipt');
+  }
+  {
+    const R = REALMS[realm]('publication-barrier');
+    const barrier = R.lib.createPublicationBarrier();
+    barrier.hold('A', [{ type: 'table', table: 'contact' }], [], 'A\'s publish is being sent');
+    const socket = [];
+    const gated = barrier.gateRequest(async () => { socket.push('contact'); return { statusCode: 204, headers: {}, body: '' }; });
+    const { client } = wireClient(R, async (req) => (await gated(req)).statusCode);
+    const events = [];
+    const run = barrier.sendPermitFacets({ token: 'A', scope: { type: 'table', table: 'contact' }, onDispatch: () => events.push('dispatch') });
+    await settled(view(R, view(R, client, run.facets), { publicationSendPermit: null }).post(`${API}/PublishXml`, publishOf('A')));
+    assert.deepEqual([socket, events], [['contact'], ['dispatch']], 'publication permit: sent under the run\'s permit, not withheld as an ordinary publish');
+  }
+});
+
+// ---- liveness at the dispatch boundary -----------------------------------------------------------------------------------
+// A scoped write admitted while its operation was live, and still waiting at its dispatch mark, must not be handed to the
+// transport once the operation has ended — whenever the end falls: before the mark's own check, or after it and before the
+// client's next step. The client sends as engine/transport/http-client.js does, with the send hooks it uses
+// (engine/transport/send-hooks.js): wait for the joined mark, check the handle once more in the same turn, hand over. The run
+// is ended after `n` further turns of the job queue, for every `n` until the request leaves while live; it is never handed
+// over after the end. Node also runs the plugin's real client (lib/sdk-http-client.js) over the same schedule.
+const SEND_HOOKS = path.join(PLUGIN, 'engine', 'transport', 'send-hooks.js');
+const yieldTurns = async (n) => { for (let i = 0; i < n; i += 1) await Promise.resolve(); };
+async function sweepEnd(attempt) {
+  const seen = [];
+  for (let n = 0; n < 60 && !seen.includes('sent live'); n += 1) seen.push(await attempt(n));
+  return seen;
+}
+function boundaryClient(R, SH, screen) {
+  let over = false;
+  const handed = [];
+  const { client } = wireClient(R, async (req) => {
+    const handle = screen(req);
+    const marked = SH.dispatching(handle);
+    if (marked) await marked;
+    SH.leaving(handle);
+    handed.push(over ? 'sent after end' : 'sent live');
+    return 'sent';
+  });
+  return { client, handed, end: () => { over = true; } };
+}
+
+each('workflow effect and managed create set: a scoped write waiting at its dispatch mark is never handed to the transport after its operation ended', async (realm) => {
+  const cases = {
+    'workflow effect': () => {
+      const R = REALMS[realm]('workflow-effect-context', [SEND_HOOKS]);
+      let mark;
+      let reached;
+      const store = Object.freeze({ ...WORKFLOW_STORE, markEffectDispatching() { mark = deferred(); reached(); return mark.p; } });
+      const gate = R.lib.createWorkflowEffectGate({ store });
+      const run = R.lib.workflowEffectFacets(effectOf('A'));
+      const b = boundaryClient(R, R.load(SEND_HOOKS), (req) => gate.screen(req));
+      const atMark = new Promise((r) => { reached = r; });
+      return { R, run, b, atMark, release: () => mark.release(), send: (v) => v.patch(`${API}/workflows(${ROW.A})`, ACTIVATE) };
+    },
+    'managed create set': () => {
+      const R = REALMS[realm]('managed-create-transport', [SEND_HOOKS]);
+      let mark;
+      let reached;
+      const claim = { screen: (req) => (req.method === 'GET' ? null : { dispatching() { mark = deferred(); reached(); return mark.p; }, answered() {} }) };
+      const gate = R.lib.composeWriteGates(claim);
+      const run = R.lib.managedCreateSetFacets(setOf('A'));
+      const b = boundaryClient(R, R.load(SEND_HOOKS), (req) => gate.screen(req));
+      const atMark = new Promise((r) => { reached = r; });
+      return { R, run, b, atMark, release: () => mark.release(), send: (v) => v.post(`${API}/rows`, {}) };
+    },
+  };
+  for (const [name, make] of Object.entries(cases)) {
+    const seen = await sweepEnd(async (n) => {
+      const w = make();
+      const inflight = settled(w.send(view(w.R, w.b.client, w.run.facets)));
+      await w.atMark;
+      w.release();
+      await yieldTurns(n);
+      w.run.end();
+      w.b.end();
+      const out = await inflight;
+      return w.b.handed.length ? w.b.handed[0] : out;
+    });
+    assert.ok(!seen.includes('sent after end'), `${name}: handed over after its operation ended at turn ${seen.indexOf('sent after end')}`);
+    assert.ok(seen.includes('RUN_SCOPE_ENDED') && seen.includes('sent live'), `${name}: the sweep spans the window (${seen.join(', ')})`);
+  }
+});
+
+test('workflow effect: the plugin\'s HTTP client never hands a scoped write to its socket after the operation ended at its dispatch mark', async () => {
+  const W = require(LIB('workflow-effect-context'));
+  const { createAzHttpClient } = require(LIB('sdk-http-client'));
+  const RS_NODE = require(RS);
+  const seen = await sweepEnd(async (n) => {
+    let mark;
+    let reached;
+    const atMark = new Promise((r) => { reached = r; });
+    const store = Object.freeze({ ...WORKFLOW_STORE, markEffectDispatching() { mark = deferred(); reached(); return mark.p; } });
+    let over = false;
+    const handed = [];
+    const request = async () => { handed.push(over ? 'sent after end' : 'sent live'); return { statusCode: 204, headers: {}, body: '' }; };
+    const client = createAzHttpClient('https://contoso.crm.dynamics.com', { getToken: () => 'test-token-0123456789abcdef', request, sleep: async () => {}, workflowEffectGate: W.createWorkflowEffectGate({ store }) });
+    const run = W.workflowEffectFacets(effectOf('A'));
+    const inflight = settled(RS_NODE.scopedClient(client, run.facets).patch(`${API}/workflows(${ROW.A})`, ACTIVATE));
+    await atMark;
+    mark.release();
+    await yieldTurns(n);
+    run.end();
+    over = true;
+    const out = await inflight;
+    return handed.length ? handed[0] : out;
+  });
+  assert.ok(!seen.includes('sent after end'), `handed over after its operation ended at turn ${seen.indexOf('sent after end')}`);
+  assert.ok(seen.includes('RUN_SCOPE_ENDED') && seen.includes('sent live'), `the sweep spans the window (${seen.join(', ')})`);
+});
+
+each('stable create: a push admitted while its create was live and still pending when the create ended never sends its create afterwards', async (realm) => {
+  const w = stableWorld(realm);
+  for (const ending of ['value', 'throw']) {
+    const held = deferred();
+    let pending;
+    const out = await settled(w.stable.port.runScoped({ kind: 'view', key: 'A' }, async (ids, own) => {
+      await own.materialised({ kind: 'view', id: V.A, artifact: w.draft(V.A, 'Declared') });
+      pending = own.push('view', V.A, async () => { await held.p; return w.push(V.A, 'Declared'); });
+      if (ending === 'throw') throw Object.assign(new Error('boom'), { code: 'BOOM' });
+    }));
+    assert.equal(out, ending === 'throw' ? 'BOOM' : 'ok');
+    const before = w.socket.length;
+    held.release();
+    assert.equal(await pending, 409, 'the late delivery is answered unsent');
+    assert.equal(w.socket.length, before);
+    assert.equal(await w.push(V.A, 'Later'), 204, 'once the late push settled, the row is free again');
+  }
+});

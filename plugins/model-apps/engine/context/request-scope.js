@@ -18,7 +18,8 @@
 //
 // Facets: a scope is a plain object of named facets (`configurationWrite`, `workflowEffect`, ...). A nested wrap merges
 // facet by facet, the inner value winning, which is what a nested `als.run` of the same store does for that store and
-// what separate stores do for different facets.
+// what separate stores do for different facets — except that an inner value that sets nothing (null, false, undefined)
+// never unsets an outer facet (mergeScopes): a protected operation's descendants keep its authority.
 
 // Held in private class fields stamped on the object, never as a property: a property — even under a private symbol,
 // even non-enumerable — is reachable by reflection (Object.getOwnPropertySymbols, Reflect.ownKeys) and copied by a spread,
@@ -65,9 +66,18 @@ function attach(options, scope) {
   return out;
 }
 
+// A facet is authority only when it is set: a gate reads a falsy facet (undefined, null, false, 0, '') as "outside the facet",
+// which is the ordinary send path. So an inner scope may replace an outer facet with another value (a nested operation: the
+// gate checks it as its own, refusing one that has ended or that another gate made), but never unset it: a child of a
+// protected view, or a request it sends with a scope of its own, that names the facet null would otherwise be judged as
+// ordinary traffic and leave the protection its operation holds behind. A root scope is taken as it is given.
+const unset = (value) => !value;
+
 function mergeScopes(outer, inner) {
   if (!outer) return Object.freeze({ ...inner });
-  return Object.freeze({ ...outer, ...inner });
+  const merged = { ...outer, ...inner };
+  for (const name of Object.keys(inner)) if (unset(inner[name]) && !unset(outer[name])) merged[name] = outer[name];
+  return Object.freeze(merged);
 }
 
 /**

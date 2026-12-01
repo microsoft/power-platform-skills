@@ -111,4 +111,11 @@ function liveAfterMark(mark, value, what) {
   return marked && typeof marked.then === 'function' ? Promise.resolve(marked).then(check) : check(marked);
 }
 
-module.exports = { Lifetime, ViewMark, gateFacet, requestFacet, refuseUnusable, unusable, runScoped, coded, missingScope, liveAfterMark };
+/**
+ * A handle's `leaving()` (engine/transport/send-hooks.js `leaving`): the same liveness check as liveAfterMark's, asked by the
+ * client in the turn it hands the request to the transport. liveAfterMark's check runs inside the mark's promise, and the client
+ * resumes some turns after it, in which the operation can still end; this one leaves no turn between the check and the send.
+ */
+const liveAtLeave = (value, what) => () => refuseUnusable(value, () => true, what);
+
+module.exports = { Lifetime, ViewMark, gateFacet, requestFacet, refuseUnusable, unusable, runScoped, coded, missingScope, liveAfterMark, liveAtLeave };

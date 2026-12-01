@@ -2,10 +2,10 @@
 // Explicit request scope: the write authority of one operation, carried by the object that sends its requests rather
 // than by the async call stack.
 //
-// Today each gate keeps its authority in an AsyncLocalStorage store (lib/configuration-transport.js,
-// lib/workflow-effect-context.js, ...) and the HTTP client asks the gate about every request it sends. That works for
-// requests the vendored maker SDK makes on its own schedule, because ALS follows every continuation of the wrapped call.
-// It needs `node:async_hooks`, which a bare V8 host does not have.
+// The gates (lib/configuration-transport.js, lib/workflow-effect-context.js, ...) read a request's facet here first and
+// fall back to an ambient store only for callers that still enter one around a call on the shared SDK. That fallback
+// follows every continuation of the wrapped call, but needs `node:async_hooks`, which a bare V8 host does not have, so
+// it lives in scripts/host/ambient-context.js and refuses to enter where the host has none.
 //
 // The explicit form: the caller makes a scope object and wraps its client once, `scopedClient(client, scope)`. Every
 // request sent through the wrapped client has the scope associated with its `options` object, in a field only this module
@@ -18,7 +18,8 @@
 //
 // Facets: a scope is a plain object of named facets (`configurationWrite`, `workflowEffect`, ...). A nested wrap merges
 // facet by facet, the inner value winning, which is what a nested `als.run` of the same store does for that store and
-// what separate stores do for different facets.
+// what separate stores do for different facets — except that an inner value that sets nothing (null, false, undefined)
+// never unsets an outer facet (mergeScopes): a protected operation's descendants keep its authority.
 
 // Held in private class fields stamped on the object, never as a property: a property — even under a private symbol,
 // even non-enumerable — is reachable by reflection (Object.getOwnPropertySymbols, Reflect.ownKeys) and copied by a spread,
@@ -65,9 +66,18 @@ function attach(options, scope) {
   return out;
 }
 
+// A facet is authority only when it is set: a gate reads a falsy facet (undefined, null, false, 0, '') as "outside the facet",
+// which is the ordinary send path. So an inner scope may replace an outer facet with another value (a nested operation: the
+// gate checks it as its own, refusing one that has ended or that another gate made), but never unset it: a child of a
+// protected view, or a request it sends with a scope of its own, that names the facet null would otherwise be judged as
+// ordinary traffic and leave the protection its operation holds behind. A root scope is taken as it is given.
+const unset = (value) => !value;
+
 function mergeScopes(outer, inner) {
   if (!outer) return Object.freeze({ ...inner });
-  return Object.freeze({ ...outer, ...inner });
+  const merged = { ...outer, ...inner };
+  for (const name of Object.keys(inner)) if (unset(inner[name]) && !unset(outer[name])) merged[name] = outer[name];
+  return Object.freeze(merged);
 }
 
 /**
@@ -113,4 +123,26 @@ function transferRequestScope(from, to) {
   return scope ? attach(to, scope) : to;
 }
 
-module.exports = { scopeOf, scopedClient, withRequestScope, transferRequestScope };
+/**
+ * One facet of the scope `options` (a request's options, or a raw request the client stamped) was sent under: its value, or
+ * `undefined` when the request carries no scope or the scope does not name the facet. For a reader that may find none: a
+ * request outside every run is judged as one outside the facet, as it always was.
+ */
+function facetOf(options, name) {
+  const scope = scopeOf(options);
+  return scope !== null && Object.prototype.hasOwnProperty.call(scope, name) ? scope[name] : undefined;
+}
+
+/**
+ * The facet `name` of the request's scope, for a reader that cannot judge a request without it: a request that carries none
+ * (sent through the plain maker, or a copy of a stamped options object), or names it null, throws RUN_SCOPE_MISSING. A null
+ * facet is no authority either: a reader that needs one must not be handed a value it cannot judge by. The reader runs before
+ * the send, so the request is never sent — it is not given a default, and never a neighbour run's value.
+ */
+function requireFacet(options, name) {
+  const value = facetOf(options, name);
+  if (value === undefined || value === null) throw Object.assign(new Error(`run scope missing: the request carries no '${name}' facet, so it was not sent`), { code: 'RUN_SCOPE_MISSING', facet: name });
+  return value;
+}
+
+module.exports = { scopeOf, scopedClient, withRequestScope, transferRequestScope, facetOf, requireFacet };

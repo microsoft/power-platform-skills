@@ -31,7 +31,7 @@
 const crypto = require('node:crypto');
 const engine = require('../../engine/context/workflow-effect-gate.js');
 const { ambient } = require('../host/ambient-context.js');
-const { Lifetime, gateFacet, refuseUnusable, missingScope, liveAfterMark } = require('./run-scope-gates.js');
+const { Lifetime, gateFacet, refuseUnusable, missingScope, liveAfterMark, liveAtLeave } = require('./run-scope-gates.js');
 
 const { MISMATCH, WORKFLOW_STATES, headerValue, openWorkflowEffect } = engine;
 
@@ -80,6 +80,9 @@ function createWorkflowEffectGate({ store } = {}) {
     const m = String(req.method || 'GET').toUpperCase();
     const checked = Object.create(handle);
     checked.dispatching = () => liveAfterMark(() => handle.dispatching(), own, `a ${m} of a workflow`);
+    // And once more in the turn the client hands it over (engine/transport/send-hooks.js `leaving`): the run may end after the
+    // mark's check and before the client resumes.
+    checked.leaving = liveAtLeave(own, `a ${m} of a workflow`);
     return checked;
   };
   return screened;
