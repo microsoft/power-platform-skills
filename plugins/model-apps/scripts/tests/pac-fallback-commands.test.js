@@ -35,10 +35,13 @@ const LIST_LANGUAGES = new RegExp(`${literal('list-languages')}|${spelled('model
 
 // The commands that moved to the SDK-first scripts: `run` is how a script starts one (the words of its argv as string literals), `named` is any
 // mention in code — that, or a label or an error message that quotes it (`pac connection list`) — and `holders` are the only functions that start it.
+// The two connector verbs' argv is built by pacArgs, which moved with the rules of the connector question to the engine (connector.describe,
+// engine/features/app/connector-request.js — a pure module, which starts no process); connector.js is its one caller (BUILDER_CALLERS below).
+const CONNECTOR_REQUEST = '../engine/features/app/connector-request.js';
 const MOVED = [
   { command: '`pac connection list`', run: new RegExp(argvOf('connection', 'list')), named: new RegExp(`${argvOf('connection', 'list')}|${spelled('connection', 'list')}`), script: 'list-connections.js', holders: ['listConnectionsWithPac'] },
-  { command: '`pac model genpage list-connector-operations`', run: new RegExp(literal('list-connector-operations')), named: new RegExp(`${literal('list-connector-operations')}|${spelled('model', 'genpage', 'list-connector-operations')}`), script: 'connector.js', holders: ['pacArgs'] },
-  { command: '`pac model genpage get-connector-schema`', run: new RegExp(literal('get-connector-schema')), named: new RegExp(`${literal('get-connector-schema')}|${spelled('model', 'genpage', 'get-connector-schema')}`), script: 'connector.js', holders: ['pacArgs'] },
+  { command: '`pac model genpage list-connector-operations`', run: new RegExp(literal('list-connector-operations')), named: new RegExp(`${literal('list-connector-operations')}|${spelled('model', 'genpage', 'list-connector-operations')}`), script: CONNECTOR_REQUEST, holders: ['pacArgs'] },
+  { command: '`pac model genpage get-connector-schema`', run: new RegExp(literal('get-connector-schema')), named: new RegExp(`${literal('get-connector-schema')}|${spelled('model', 'genpage', 'get-connector-schema')}`), script: CONNECTOR_REQUEST, holders: ['pacArgs'] },
   { command: '`pac solution create-settings`', run: new RegExp(argvOf('solution', 'create-settings')), named: new RegExp(`${argvOf('solution', 'create-settings')}|${spelled('solution', 'create-settings')}`), script: 'solution-settings.js', holders: ['templateThroughPac'] },
   { command: '`pac solution import`', run: new RegExp(argvOf('solution', 'import')), named: new RegExp(`${argvOf('solution', 'import')}|${spelled('solution', 'import')}`), script: 'solution-settings.js', holders: ['importThroughPac'] },
 ];
@@ -142,6 +145,15 @@ for (const { script, fn, lines } of CALL_SITES) {
     // Its own declaration is not a call, and an export names it without calling it.
     const calls = sites(code(script), new RegExp(`(?<!function )\\b${fn}\\s*\\(`)).map((s) => s.line);
     assert.deepStrictEqual(calls, lines);
+  });
+}
+
+// A builder of a pac argv that lives outside the script that runs it: the only production code that calls it is that script.
+const BUILDER_CALLERS = [{ builder: CONNECTOR_REQUEST, fn: 'pacArgs', callers: ['connector.js'] }];
+for (const { builder, fn, callers } of BUILDER_CALLERS) {
+  test(`${fn}() of ${builder} is called by ${callers.join(' and ')} and by no other production script`, () => {
+    assert.match(code(builder), new RegExp(`^function ${fn}\\(`, 'm'), `${builder} declares ${fn}`);
+    assert.deepStrictEqual(scriptsMatching(new RegExp(`(?<!function )\\b${fn}\\s*\\(`)), callers);
   });
 }
 
