@@ -26,8 +26,8 @@
 //   2. committed feature-flags.json at the plugin root
 //   3. default: false  (fail-closed — unknown/unset flags are OFF)
 //
-// CLI probe (so an LLM-driven skill step can gate on the exit code):
-//   node scripts/lib/feature-flags.js <flag>
+// CLI probe (so an LLM-driven skill step can gate on the exit code): scripts/feature-flags.js
+//   node scripts/feature-flags.js <flag>
 //     prints "enabled"  + exit 0  when the flag is ON
 //     prints "disabled" + exit 1  when the flag is OFF
 
@@ -95,35 +95,9 @@ module.exports = {
   FLAGS,
   KNOWN_FLAGS,
   FLAGS_PATH,
+  readFlagsFile,
 };
 
-// CLI:
-//   node feature-flags.js <flag>   → exit 0 (enabled) / 1 (disabled) / 2 (usage)
-//   node feature-flags.js --list   → prints every known flag's state + source,
-//                                    plus any validation warnings for the file.
-if (require.main === module) {
-  const arg = process.argv[2];
-  if (arg === '--list') {
-    // The list ends with a warning for each bad entry of the flags file, and the process exits right after it: the writes are
-    // made blocking first, or a pipe on Linux and macOS takes only what fits at once (output-redaction.js).
-    require('./output-redaction.js').makeWritesBlocking(process.stdout, process.stderr);
-    for (const { flag, enabled, source, status } of describe()) {
-      process.stdout.write(
-        `${flag}: ${enabled ? 'enabled' : 'disabled'} (status: ${status}, source: ${source})\n`
-      );
-      process.stdout.write(`  ${FLAGS[flag].summary}\n`);
-      process.stdout.write(`  enable: ${FLAGS[flag].enableEnv} (or set "${flag}": true in feature-flags.json)\n`);
-    }
-    for (const w of validateFlags(readFlagsFile(FLAGS_PATH))) {
-      process.stderr.write(`warning: ${w}\n`);
-    }
-    process.exit(0);
-  }
-  if (!arg) {
-    process.stderr.write('Usage: node feature-flags.js <flag> | --list\n');
-    process.exit(2);
-  }
-  const on = isEnabled(arg);
-  process.stdout.write((on ? 'enabled' : 'disabled') + '\n');
-  process.exit(on ? 0 : 1);
-}
+// The command line is scripts/feature-flags.js. Run by this older path — as a session that read an older skill, or the README, may still
+// call it — this file hands its arguments there, so the output and the exit code are the same.
+if (require.main === module) require('../feature-flags.js').main(process.argv.slice(2));

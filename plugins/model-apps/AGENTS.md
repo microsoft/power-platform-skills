@@ -4650,7 +4650,7 @@ What the skills ran through `pac model genpage` — the listing, the download, t
 
 Unreleased functionality can ship behind committed, **default-OFF** feature flags while
 dependencies roll out. OFF stops new discovery/authoring; unrelated edits preserve
-existing page bindings, not silently clear them. The mechanism lives in `scripts/lib/feature-flags.js` with the committed
+existing page bindings, not silently clear them. The mechanism lives in `engine/contract/feature-flags.js` (the rules), `scripts/lib/feature-flags.js` (their Node binding) and `scripts/feature-flags.js` (the command line), with the committed
 values in `feature-flags.json` at the plugin root.
 
 **A flag is flipped to `true` FIRST and removed in a LATER change, not both at once.**
@@ -4675,7 +4675,7 @@ are always available, and `GENPAGE_ENABLE_CUSTOM_API` is ignored. The remaining 
   `feature-flags.json` → default `false`
   (fail-closed). This mirrors the telemetry opt-out env-over-config convention.
 - **LLM gate:** skill/agent markdown probes a flag with
-  `node "${PLUGIN_ROOT}/scripts/lib/feature-flags.js" <flag>` (prints `enabled`/`disabled`,
+  `node "${PLUGIN_ROOT}/scripts/feature-flags.js" <flag>` (prints `enabled`/`disabled`,
   exits 0/1) and skips the gated workflow when disabled. `--list` prints every known
   flag's lifecycle **status** (experimental / in-progress / ga), effective state +
   source (env/file/default), summary, how to enable, plus config-validation warnings.
