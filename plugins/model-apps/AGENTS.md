@@ -3908,13 +3908,13 @@ default build that loads no protected module) in `tests/configuration-build-real
 The only place the engine reads the field is one gated `require` of `lib/creates-stable-build.js` in
 `lib/sdk-build.js` (pinned by `creates-port.test.js`: a spec without it loads none of the stable modules
 and sends the same requests as before). For a declared view or chart, `lib/creates-catalog.js` derives
-the id (`lib/creates-identity.js`), `lib/creates-port.js` creates or finds the row at that id, and
+the id (`contract/creates-identity.js`), `lib/creates-port.js` creates or finds the row at that id, and
 `lib/managed-bindings.js` records the binding in the workspace (`managed-bindings.<hash>.json`, opened
 by `openBuildBindingGroups` for an apply with an app, a solution and an https environment). Every other
 kind keeps its current ids (a declared dashboard already has its catalog id; its create receipt adds no
 `createIdentity` value and does not make an id into consent). A local copy at the id with an unsent edit, or a local create never
 acknowledged, is refused before any read-back, reapply or send (`create-completion-required`, via
-`lib/creates-local.js`); there is no `overwrite:` approval for it, and no exception for the build's own
+`managed/creates-local.js`); there is no `overwrite:` approval for it, and no exception for the build's own
 draft: a diff cannot tell it from one a maker edited since (a name or description outside the
 reconciled projection included). The build never removes a local draft, its own included: the SDK's
 `deleteArtifact` is not conditional, and a second local process (which the build lease does not

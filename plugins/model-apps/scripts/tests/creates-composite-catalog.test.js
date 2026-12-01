@@ -11,7 +11,7 @@ const { chartDef } = require('../lib/sdk-build.js');
 const { createCreatesPort, createCompositeCreatesPort, createCompositePortForSpec, interpretCompositePush } = require('../lib/creates-port.js');
 const { createIntentCatalog, identityFor, reserveChildren, compositeCapability, routeIntent } = require('../lib/creates-catalog.js');
 const { intentFor } = require('../lib/creates-capabilities.js');
-const { stableChildIdV1 } = require('../lib/creates-identity.js');
+const { stableChildIdV1 } = require('../../engine/contract/creates-identity.js');
 
 const BUNDLE = path.join(__dirname, '..', 'lib', 'sdk-bundle.js');
 const ENV = 'https://contoso.crm.dynamics.com';

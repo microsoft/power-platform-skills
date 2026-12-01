@@ -64,8 +64,8 @@
 const { ambient } = require('../host/ambient-context.js');
 const { openPins, releasePins } = require('./create-pin-scope.js');
 const { createCompositePortForSpec, markPreSend } = require('./creates-port.js');
-const { createStop } = require('./creates-identity.js');
-const { assertCleanContinuation, readLocalCreateState } = require('./creates-local.js');
+const { createStop } = require('../../engine/contract/creates-identity.js');
+const { assertCleanContinuation, readLocalCreateState } = require('../../engine/managed/creates-local.js');
 const { expectedCreateBody } = require('./create-request-body.js');
 // The stable create's advice, resume reader and refused-view companion: loaded at their first use, never on a healthy create.
 const refusal = () => require('./stable-view-refusal.js');

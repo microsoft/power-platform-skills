@@ -13,7 +13,7 @@ const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundl
 const { runSdkBuild } = require('../lib/sdk-build.js');
 const { validateAppSpec, CREATE_IDENTITY_STABLE } = require('../lib/app-spec.js');
 const { lintAppSpec } = require('../lib/spec-lint.js');
-const { ACTIVATION_VALUE } = require('../lib/creates-identity.js');
+const { ACTIVATION_VALUE } = require('../../engine/contract/creates-identity.js');
 const { createStableCreates, stableViewIdentityFor } = require('../lib/creates-stable-build.js');
 const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
 const { openManagedBindings, openManagedContext, readManagedManifest, PREFIX } = require('../lib/managed-bindings.js');
@@ -1071,7 +1071,7 @@ test('the documented recovery keeps the store: no advice to move, delete or rese
 });
 
 // --- the build's own unacknowledged local create ---------------------------------------------------------------------------------
-const { readLocalCreateState } = require('../lib/creates-local.js');
+const { readLocalCreateState } = require('../../engine/managed/creates-local.js');
 const { execFileSync } = require('node:child_process');
 const normalize = (g) => String(g || '').replace(/[{}]/g, '').toLowerCase();
 const { withAppBuildLease } = require('../lib/app-operation-lease.js');

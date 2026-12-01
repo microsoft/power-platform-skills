@@ -47,6 +47,14 @@
     [
       "engine/features/views/savedquery-published.js",
       "engine/managed/savedquery-published.js"
+    ],
+    [
+      "scripts/lib/creates-identity.js",
+      "engine/contract/creates-identity.js"
+    ],
+    [
+      "scripts/lib/creates-local.js",
+      "engine/managed/creates-local.js"
     ]
   ]
 }

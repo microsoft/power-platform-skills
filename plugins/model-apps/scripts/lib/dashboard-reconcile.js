@@ -92,7 +92,7 @@ const { readRetainedCopy, runnerOf, permitFacet, createWiring, retainedAdoption,
 const { expectedCreateBody } = require('./create-request-body.js');
 // Loaded lazily, by the one accessor below: reseedBag runs only for a declared dashboard's create, and a default build must not
 // load the stable-identity modules (creates-port.test.js walks every require edge of the default build).
-const identity = () => require('./creates-identity.js');
+const identity = () => require('../../engine/contract/creates-identity.js');
 const { rootCreateAcknowledged: storeRootCreateAcknowledged, dashboardCreateAcknowledged } = require('./managed-bindings.js');
 const contract = require('./managed-feature-contract.js');
 const { runManagedFeature, publishManagedScope, CREATION_RECORD_UNSETTLED, PUBLICATION_UNVERIFIED, PUBLICATION_REFUSED } = contract;

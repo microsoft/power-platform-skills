@@ -9,7 +9,7 @@ const crypto = require('node:crypto');
 const { createCreatesPort, createCreatesPortForSpec, primaryDispatchEvidence } = require('../lib/creates-port.js');
 const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
 const { intentFor, capabilityFor, allocates, kindAliasOf, DESCRIPTORS } = require('../lib/creates-capabilities.js');
-const { stableCreateIdV1 } = require('../lib/creates-identity.js');
+const { stableCreateIdV1 } = require('../../engine/contract/creates-identity.js');
 const { checkBuildRouteEdges, BUILD_ROUTE_SELECTION } = require('./helpers/architecture.js');
 const fold = require('./helpers/fold-switch.js');
 
@@ -439,7 +439,7 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   const build = fs.readFileSync(path.join(SCRIPTS, 'build-model-app.js'), 'utf8');
   assert.match(build, /const creates = deps\.creates \|\| createPassthroughCreates\(\);/);
   // Control: the walk would see a new module if something required it.
-  assert.ok(requireGraph(path.join(SCRIPTS, 'lib', 'creates-port.js')).has(path.join(SCRIPTS, 'lib', 'creates-identity.js')));
+  assert.ok(requireGraph(path.join(SCRIPTS, 'lib', 'creates-port.js')).has(path.join(SCRIPTS, '..', 'engine', 'contract', 'creates-identity.js')));
 });
 
 // The refused create's continuation edges above, run: a declared dashboard's build that meets no refusal, on either route, each an

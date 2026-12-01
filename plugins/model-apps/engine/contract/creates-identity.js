@@ -30,11 +30,11 @@
 // SHA-1 here is a naming hash, not authentication. Dataverse accepts a client-supplied primary key on create:
 // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/create-table-row#setting-the-primary-key-value
 
-const { dashboardNameKey } = require('../../engine/contract/app-spec.js');
-const { sha1Bytes } = require('../../engine/support/sha1.js');
-const { encodeHex, decodeHex } = require('../../engine/support/hex.js');
-const { encodeUtf8 } = require('../../engine/support/utf8.js');
-const { isBytes, bytesView } = require('../../engine/support/bytes.js');
+const { dashboardNameKey } = require('./app-spec.js');
+const { sha1Bytes } = require('../support/sha1.js');
+const { encodeHex, decodeHex } = require('../support/hex.js');
+const { encodeUtf8 } = require('../support/utf8.js');
+const { isBytes, bytesView } = require('../support/bytes.js');
 
 const ALGORITHM_VERSION = 1;
 const ACTIVATION_VALUE = 'stable-v1';

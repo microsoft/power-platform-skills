@@ -178,7 +178,7 @@ function forBuild({ dir, env, app, solution, sdk, prove }) {
   // What the workspace holds at the id. A listed view whose file is gone, with no synced baseline to differ from, diffs empty, which
   // readLocalCreateState reads as "synced, unchanged": the file itself decides.
   const localOf = async (id) => {
-    const state = await require('./creates-local.js').readLocalCreateState(sdk, 'view', id); // only a reopened create reads it
+    const state = await require('../../engine/managed/creates-local.js').readLocalCreateState(sdk, 'view', id); // only a reopened create reads it
     let file = false;
     try { file = fs.lstatSync(path.join(workspaceRoot(dir), 'views', `${id}.json`)).isFile(); } catch { /* not there */ }
     return state.state === 'synced' && !file ? { state: 'gone' } : state;

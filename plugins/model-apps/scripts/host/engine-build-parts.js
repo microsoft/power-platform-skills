@@ -12,7 +12,7 @@ const { fallbackUnlessCancelled } = require('../../engine/gates/build-ports.js')
 const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
 const { isolatedReaderFor } = require('../verify-model-app.js');
 const { postPlannedVariableValue, DELETE_CODE, NOT_FOUND_CODE, readDefaultConfigurationRow: defaultRowRead } = require('../lib/configuration-create-bindings.js');
-const { readLocalCreateState: localCreateState } = require('../lib/creates-local.js');
+const { readLocalCreateState: localCreateState } = require('../../engine/managed/creates-local.js');
 const { intentSha256 } = require('../../engine/contract/declared-reconcile.js');
 const { EDIT_CODES } = require('../../engine/gates/edit-writer.js');
 // Called through the modules at each call, not destructured, so a test watching either export sees each call and what it was handed.
