@@ -362,7 +362,11 @@ async function languageVectors(ep) {
   const spec = (languageCode) => ({ ...ticketSpec(), ...(languageCode ? { languageCode } : {}) });
   const ports = (org, provisioned, log) => ({
     orgLanguageCode: async (url, failed) => { log.push(['orgLanguageCode', url]); if (org === 'fail') { failed('the organization could not be read'); return null; } return org; },
-    provisionedLanguages: async (url) => { log.push(['provisionedLanguages', url]); return provisioned; },
+    provisionedLanguages: async (url) => {
+      log.push(['provisionedLanguages', url]);
+      if (provisioned === 'fail') throw serviceError(403, '0x80040220', 'Principal user is missing prvReadLanguage privilege.');
+      return provisioned;
+    },
   });
   const cases = {
     orgBase: { languages: [1033, [1033, 3082]] },
@@ -375,6 +379,11 @@ async function languageVectors(ep) {
     injectedOverPort: { readOrg: 1033, languages: [3082, [1033]] },
     portLacksRead: { brokenPort: true },
     portNull: { nullPort: true, readOrg: 1033, provisioned: [1033] },
+    specNotProvisioned: { languages: [1033, [1033]], spec: 1036 },
+    flagNotLcid: { languages: [1033, [1033]], languageCode: 'fr-FR' },
+    provisionedUnread: { languages: [1033, 'fail'] },
+    provisionedUnreadWithFlag: { languages: [1033, 'fail'], languageCode: 3082 },
+    provisionedNone: { languages: [1033, null], languageCode: 3082 },
   };
   for (const [name, c] of Object.entries(cases)) {
     const log = [];
@@ -395,6 +404,87 @@ async function languageVectors(ep) {
   return out;
 }
 
+// The branches the scenarios above leave out: the size of an alternate key worded as a count of bytes (over the whole range a declared
+// length can take, with the name column's length unread), a ManyToMany relationship and a Customer column, a global choice created,
+// answering no id and refused, a custom status reason (and one refused with the lag of its table, drained after the creates), table flags, a
+// date behavior and a secured column on a table that exists, a lookup's label changed, and the sample rows of a table that points at
+// itself, and the keyless rows an earlier attempt of the same build proved inserted.
+async function branchVectors(ep, seams) {
+  const out = {};
+  const run = (env, spec, options = {}) => dataModelRun(ep, env, spec, options, seams);
+  const denied = (what) => ({ status: 403, body: { error: { code: '0x80040220', message: `Principal user is missing ${what} privilege.` } } });
+  const project = (columns, extra = {}) => ({ schemaName: 'contoso_project', displayName: 'Project', pluralName: 'Projects', primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name', maxLength: 120 }, columns, ...extra });
+  const keyOver = (column, nameLength = 120) => ticketSpec({ entities: [project([column], { primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name', maxLength: nameLength }, alternateKeys: [{ schemaName: 'contoso_combined', displayName: 'Key', columns: ['contoso_name', column.schemaName] }] })] });
+  const nameLengthUnread = { "LogicalName='contoso_name')/Microsoft.Dynamics.CRM.StringAttributeMetadata": () => denied('prvReadAttribute') };
+  const text = (maxLength) => ({ schemaName: 'contoso_code', displayName: 'Code', type: 'Text', ...(maxLength === undefined ? {} : { maxLength }) });
+  for (const [name, length] of [['500', 500], ['850', 850], ['1e21', 1e21], ['1e308', 1e308], ['infinite', Infinity], ['2^53+2', 2 ** 53 + 2], ['half', 2.5], ['negative', -5], ['NaN', NaN], ['none', undefined]]) {
+    out[`keyCount ${name}`] = await run(environment({ gets: nameLengthUnread }), keyOver(text(length)));
+  }
+  out['keyCount integer at 849'] = await run(environment({ gets: nameLengthUnread }), keyOver({ schemaName: 'contoso_code', displayName: 'Code', type: 'Integer' }, 849));
+  out['keyCount 1e21 read'] = await run(environment(), keyOver(text(1e21)));
+  out['keyCount 1e21 halted'] = await run(environment({ gets: nameLengthUnread, fail: { createAlternateKey: () => serviceError(400, '0x80060022', 'The key size exceeds the maximum.') } }), keyOver(text(1e21)));
+  const both = twoTables();
+  both.entities[1].columns.push({ schemaName: 'contoso_account', displayName: 'Account', type: 'Customer' });
+  both.relationships.push({ type: 'ManyToMany', entity1: 'contoso_customer', entity2: 'contoso_ticket' });
+  out.manyToManyAndCustomer = await run(environment(), both, { inlineColumns: false });
+  const choices = () => ({ ...ticketSpec({ columns: [{ schemaName: 'contoso_tier', displayName: 'Tier', type: 'Choice', globalChoice: 'contoso_tierset' }] }), globalChoices: [{ name: 'contoso_tierset', displayName: 'Tiers', options: ['Gold', 'Silver'] }] });
+  out.globalChoiceCreated = await run(environment(), choices());
+  // The SDK's create probes and reuses a global choice that exists, answering its id; a success that answers no id takes the module's
+  // fallback, the declared options inline.
+  const noId = environment();
+  const createChoice = noId.sdk.createGlobalOptionSet;
+  noId.sdk.createGlobalOptionSet = async (o) => { await createChoice(o); return {}; };
+  out.globalChoiceNoId = await run(noId, choices());
+  out.globalChoiceRefused = await run(environment({ fail: { createGlobalOptionSet: () => serviceError(500, '0x80040265', 'An unexpected error occurred.') } }), choices());
+  const statused = () => ticketSpec({ entities: [project([], { statusReasons: [{ label: 'Waiting', state: 'Active' }, { label: 'Parked', state: 'Inactive' }] })] });
+  out.statusReason = await run(environment(), statused());
+  out.statusReasonLag = await run(environment({ fail: { insertStatusValue: (args, n) => (n === 1 ? serviceError(400, '0x80040216', 'An unexpected error occurred.') : undefined) } }), statused());
+  const featured = ticketSpec({ entities: [project([
+    { schemaName: 'contoso_due', displayName: 'Due', type: 'DateTime', dateTimeBehavior: 'DateOnly' },
+    { schemaName: 'contoso_salary', displayName: 'Salary', type: 'Money', isSecured: true },
+  ], { changeTrackingEnabled: true, duplicateDetectionEnabled: true })] });
+  const flagsAndDates = {
+    '$select=IsDuplicateDetectionEnabled': () => ({ status: 200, body: { IsDuplicateDetectionEnabled: { Value: false, CanBeChanged: true }, ChangeTrackingEnabled: false, SyncToExternalSearchIndex: false, CanEnableSyncToExternalSearchIndex: { Value: true } } }),
+    DateTimeAttributeMetadata: () => ({ status: 200, body: { value: [{ LogicalName: 'contoso_due', DateTimeBehavior: { Value: 'UserLocal' }, CanChangeDateTimeBehavior: { Value: true } }] } }),
+  };
+  const featuredTable = { contoso_project: { ...existing('contoso_project', 'contoso_project', ['contoso_due', 'contoso_salary'], 6).contoso_project } };
+  out.flagsDatesSecured = await run(environment({ tables: featuredTable, gets: flagsAndDates }), featured, { dateBehaviorPreflight: true, authorizedDestructive: true });
+  out.flagsDatesSecuredNew = await run(environment({ gets: flagsAndDates }), featured, { dateBehaviorPreflight: true });
+  const relabelled = twoTables();
+  relabelled.relationships[0].lookup.displayName = 'Account holder';
+  relabelled.entities[0].displayName = 'Client';
+  const labels = { DisplayName: () => ({ status: 200, body: { value: [{ LogicalName: 'contoso_customerid', SchemaName: 'contoso_CustomerId', DisplayName: { LocalizedLabels: [{ Label: 'Customer', LanguageCode: 1033 }], UserLocalizedLabel: { Label: 'Customer', LanguageCode: 1033 } } }], DisplayName: { LocalizedLabels: [{ Label: 'Customer', LanguageCode: 1033 }] } } }) };
+  const twoExisting = { ...existing('contoso_customer', 'contoso_customer', ['contoso_tier'], 7), ...existing('contoso_ticket', 'contoso_ticket', ['contoso_title', 'contoso_customerid'], 8) };
+  out.lookupRelabel = await run(environment({ tables: twoExisting, gets: labels }), relabelled, { reconcileLookupLabels: true, inlineColumns: false });
+  out.sampleSelfAndSeeded = {};
+  const selfSpec = ticketSpec({
+    entities: [project([])],
+    relationships: [{ type: 'OneToMany', referenced: 'contoso_project', referencing: 'contoso_project', lookup: { schemaName: 'contoso_ParentId', displayName: 'Parent' } }],
+    sampleData: { contoso_project: [{ contoso_name: 'Root' }, { contoso_name: 'Child', $parent: { entity: 'contoso_project', match: { contoso_name: 'Root' } } }, { contoso_name: 'Leaf', $parents: [{ entity: 'contoso_project', match: { contoso_name: 'Child' } }] }] },
+  });
+  const seeded = { done: new Map(), environment: ORG };
+  const seedSpec = twoTables();
+  const dataModel = (logicals) => ({ entities: Object.fromEntries(logicals.map((l) => [l, { logicalName: l, entitySetName: `${l}s` }])), statusReasonValues: {} });
+  for (const [name, env, spec, model, withSeeded] of [
+    ['selfReferencing', environment(), selfSpec, dataModel(['contoso_project']), false],
+    ['seededFirst', environment({ fail: { seedRecordGraph: (args, n) => (n === 2 ? serviceError(400, '0x80040237', 'A record with matching key values already exists.') : undefined) } }), seedSpec, dataModel(['contoso_customer', 'contoso_ticket']), true],
+    ['seededAgain', environment(), seedSpec, dataModel(['contoso_customer', 'contoso_ticket']), true],
+  ]) {
+    const io = { events: [], warnings: [], waits: [], stderr: [] };
+    const s = seams(io);
+    const runner = ep.makeRunner({ emit: (e) => io.events.push(plain(e)), total: 9 });
+    try {
+      io.answer = plain(await ep.provisionSampleData({ sdk: env.sdk, provision: env.provision, runner, spec, dataModel: model, ...(withSeeded ? { seeded } : {}), writeStderr: s.writeStderr }));
+    } catch (err) {
+      io.answer = thrown(err);
+    }
+    io.calls = env.log.splice(0);
+    io.seeded = withSeeded ? plain([...seeded.done.keys()]) : null;
+    out.sampleSelfAndSeeded[name] = io;
+  }
+  return out;
+}
+
 /**
  * @param {object} ep - the entity-provision module
  * @param {{ seams?: Function }} [options] `seams(io)`: the waits, clock, jitter, warn and stderr writer handed to each run
@@ -406,6 +496,7 @@ async function entityProvisionVectors(ep, { seams = seamsFor } = {}) {
     solution: await solutionVectors(ep),
     runner: await runnerVectors(ep),
     language: await languageVectors(ep),
+    branches: await branchVectors(ep, seams),
   };
 }
 

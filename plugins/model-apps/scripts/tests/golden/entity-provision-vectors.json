@@ -2612,6 +2612,3779 @@
    },
    "log": [],
    "warnings": []
+  },
+  "specNotProvisioned": {
+   "threw": {
+    "<error>": "BuildHalt",
+    "message": "languageCode 1036 is not provisioned in this organization, so the data model cannot be built in that language. Dataverse fails inconsistently here: table and choice labels are accepted and silently stored under the organization's base language, while DateTime and Memo columns are rejected outright — so the build would create the table, label it wrong, then stop partway through the columns. Provisioned languages: 1033. Pick one of those, provision 1036 in the organization first, or omit the override to use the base language.",
+    "cause": "<undefined>",
+    "code": "language-not-provisioned",
+    "name": "BuildHalt",
+    "phase": "data-model",
+    "recoverable": false,
+    "retry": "never",
+    "transient": false
+   },
+   "log": [
+    [
+     "provisionedLanguages",
+     "https://contoso.crm.dynamics.com"
+    ]
+   ],
+   "warnings": []
+  },
+  "flagNotLcid": {
+   "answer": 1033,
+   "log": [
+    [
+     "orgLanguageCode",
+     "https://contoso.crm.dynamics.com"
+    ]
+   ],
+   "warnings": [
+    "ignoring --language-code 'fr-FR' — not a valid LCID (expected a positive integer up to 65535); falling back to the next source."
+   ]
+  },
+  "provisionedUnread": {
+   "answer": 1033,
+   "log": [
+    [
+     "orgLanguageCode",
+     "https://contoso.crm.dynamics.com"
+    ]
+   ],
+   "warnings": []
+  },
+  "provisionedUnreadWithFlag": {
+   "answer": 3082,
+   "log": [
+    [
+     "provisionedLanguages",
+     "https://contoso.crm.dynamics.com"
+    ]
+   ],
+   "warnings": []
+  },
+  "provisionedNone": {
+   "answer": 3082,
+   "log": [
+    [
+     "provisionedLanguages",
+     "https://contoso.crm.dynamics.com"
+    ]
+   ],
+   "warnings": []
+  }
+ },
+ "branches": {
+  "keyCount 500": {
+   "threw": {
+    "<error>": "BuildHalt",
+    "message": "data-model failed: alt key contoso_project.contoso_combined was not created: it is over the name column contoso_name, whose length the build could not set to 120 (asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)) — a key may hold at most 1,700 bytes, 2 for each character of text, and a name column left at the 850 characters some environments give a new table fills that by itself, so Dataverse refuses a key that holds any other column beside it. Nothing was sent for the key. Set contoso_name to 120 characters in Maker, or clear the cause above; running the build again may then create the key: it does if contoso_name at 120 characters leaves room for it. That is not certain: the build counts at least 1,240 bytes for the key at that length — one byte for a column that is not text, or that the spec does not describe — and the platform may count more, or allow less than the 1,700 bytes measured. If the next run is refused the same way, compare the platform's error with the sizes of the key's columns, and take a column out of the key or make its text columns shorter.",
+    "cause": {
+     "<error>": "BuildHalt",
+     "message": "alt key contoso_project.contoso_combined was not created: it is over the name column contoso_name, whose length the build could not set to 120 (asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)) — a key may hold at most 1,700 bytes, 2 for each character of text, and a name column left at the 850 characters some environments give a new table fills that by itself, so Dataverse refuses a key that holds any other column beside it. Nothing was sent for the key. Set contoso_name to 120 characters in Maker, or clear the cause above; running the build again may then create the key: it does if contoso_name at 120 characters leaves room for it. That is not certain: the build counts at least 1,240 bytes for the key at that length — one byte for a column that is not text, or that the spec does not describe — and the platform may count more, or allow less than the 1,700 bytes measured. If the next run is refused the same way, compare the platform's error with the sizes of the key's columns, and take a column out of the key or make its text columns shorter.",
+     "cause": {
+      "<error>": "Error",
+      "message": "asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)",
+      "cause": {
+       "<error>": "Error",
+       "message": "could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)",
+       "retryText": "HTTP 403: Principal user is missing prvReadAttribute privilege.",
+       "statusCode": 403
+      }
+     },
+     "code": "alt-key-name-length-not-set",
+     "name": "BuildHalt",
+     "phase": "data-model",
+     "recoverable": true,
+     "retry": "never",
+     "statusCode": 403,
+     "transient": false
+    },
+    "code": "alt-key-name-length-not-set",
+    "name": "BuildHalt",
+    "phase": "data-model",
+    "recoverable": true,
+    "retry": "never",
+    "transient": false
+   },
+   "owed": {
+    "<map>": [
+     [
+      "contoso_project",
+      {
+       "asked": 120,
+       "column": "contoso_name",
+       "table": "contoso_project",
+       "tableId": "00000000-0000-4000-8000-000000000101",
+       "tried": true
+      }
+     ]
+    ]
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes)"
+    ],
+    [
+     "createTable",
+     {
+      "displayName": "Project",
+      "hasNotes": false,
+      "languageCode": 1033,
+      "pluralName": "Projects",
+      "primaryColumnDisplayName": "Name",
+      "primaryColumnMaxLength": 120,
+      "primaryColumnSchemaName": "contoso_name",
+      "schemaName": "contoso_project"
+     }
+    ],
+    [
+     "createColumns",
+     "contoso_project",
+     [
+      {
+       "displayName": "Code",
+       "languageCode": 1033,
+       "maxLength": 500,
+       "required": "None",
+       "schemaName": "contoso_code",
+       "type": "string"
+      }
+     ]
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes?$select=MetadataId,LogicalName"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_project')/Attributes(LogicalName='contoso_name')/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=MaxLength"
+    ]
+   ],
+   "events": [
+    {
+     "label": "table contoso_project",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "table contoso_project",
+     "n": 1,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "column contoso_project.contoso_code (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "column contoso_project.contoso_code (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "primary column length contoso_project.contoso_name -> 120",
+     "n": 3,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "detail": "asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)",
+     "label": "primary column length contoso_project.contoso_name -> 120",
+     "n": 3,
+     "phase": "data-model",
+     "status": "error",
+     "total": 99
+    },
+    {
+     "label": "alt key contoso_project.contoso_combined",
+     "n": 4,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "detail": "alt key contoso_project.contoso_combined was not created: it is over the name column contoso_name, whose length the build could not set to 120 (asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)) — a key may hold at most 1,700 bytes, 2 for each character of text, and a name column left at the 850 characters some environments give a new table fills that by itself, so Dataverse refuses a key that holds any other column beside it. Nothing was sent for the key. Set contoso_name to 120 characters in Maker, or clear the cause above; running the build again may then create the key: it does if contoso_name at 120 characters leaves room for it. That is not certain: the build counts at least 1,240 bytes for the key at that length — one byte for a column that is not text, or that the spec does not describe — and the platform may count more, or allow less than the 1,700 bytes measured. If the next run is refused the same way, compare the platform's error with the sizes of the key's columns, and take a column out of the key or make its text columns shorter.",
+     "label": "alt key contoso_project.contoso_combined",
+     "n": 4,
+     "phase": "data-model",
+     "status": "error",
+     "total": 99
+    }
+   ],
+   "warnings": [
+    "could not set the length of the primary name column contoso_project.contoso_name to 120 — it keeps the length the platform gave it, and the build stops at alt key contoso_project.contoso_combined, which is over that column and is not asked for while the column is that long. Running the build again once contoso_name is 120 characters long may create it: it does if contoso_name at 120 characters leaves room for it. That is not certain: the build counts at least 1,240 bytes for the key at that length — one byte for a column that is not text, or that the spec does not describe — and the platform may count more, or allow less than the 1,700 bytes measured. If the next run is refused the same way, compare the platform's error with the sizes of the key's columns, and take a column out of the key or make its text columns shorter. Why the length could not be set: asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)"
+   ],
+   "waits": [],
+   "stderr": []
+  },
+  "keyCount 850": {
+   "threw": {
+    "<error>": "BuildHalt",
+    "message": "data-model failed: alt key contoso_project.contoso_combined was not created: it is over the name column contoso_name, whose length the build could not set to 120 (asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)) — a key may hold at most 1,700 bytes, 2 for each character of text, and a name column left at the 850 characters some environments give a new table fills that by itself, so Dataverse refuses a key that holds any other column beside it. Nothing was sent for the key. It cannot fit once the length is set either: with contoso_name at 120 characters the key's columns take at least 1,940 bytes, and a key may hold at most 1,700, 2 for each character of text — so no run creates it as the spec has it. Take a column out of the key, or make its text columns shorter.",
+    "cause": {
+     "<error>": "BuildHalt",
+     "message": "alt key contoso_project.contoso_combined was not created: it is over the name column contoso_name, whose length the build could not set to 120 (asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)) — a key may hold at most 1,700 bytes, 2 for each character of text, and a name column left at the 850 characters some environments give a new table fills that by itself, so Dataverse refuses a key that holds any other column beside it. Nothing was sent for the key. It cannot fit once the length is set either: with contoso_name at 120 characters the key's columns take at least 1,940 bytes, and a key may hold at most 1,700, 2 for each character of text — so no run creates it as the spec has it. Take a column out of the key, or make its text columns shorter.",
+     "cause": {
+      "<error>": "Error",
+      "message": "asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)",
+      "cause": {
+       "<error>": "Error",
+       "message": "could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)",
+       "retryText": "HTTP 403: Principal user is missing prvReadAttribute privilege.",
+       "statusCode": 403
+      }
+     },
+     "code": "alt-key-name-length-not-set",
+     "name": "BuildHalt",
+     "phase": "data-model",
+     "recoverable": true,
+     "retry": "never",
+     "statusCode": 403,
+     "transient": false
+    },
+    "code": "alt-key-name-length-not-set",
+    "name": "BuildHalt",
+    "phase": "data-model",
+    "recoverable": true,
+    "retry": "never",
+    "transient": false
+   },
+   "owed": {
+    "<map>": [
+     [
+      "contoso_project",
+      {
+       "asked": 120,
+       "column": "contoso_name",
+       "table": "contoso_project",
+       "tableId": "00000000-0000-4000-8000-000000000101",
+       "tried": true
+      }
+     ]
+    ]
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes)"
+    ],
+    [
+     "createTable",
+     {
+      "displayName": "Project",
+      "hasNotes": false,
+      "languageCode": 1033,
+      "pluralName": "Projects",
+      "primaryColumnDisplayName": "Name",
+      "primaryColumnMaxLength": 120,
+      "primaryColumnSchemaName": "contoso_name",
+      "schemaName": "contoso_project"
+     }
+    ],
+    [
+     "createColumns",
+     "contoso_project",
+     [
+      {
+       "displayName": "Code",
+       "languageCode": 1033,
+       "maxLength": 850,
+       "required": "None",
+       "schemaName": "contoso_code",
+       "type": "string"
+      }
+     ]
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes?$select=MetadataId,LogicalName"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_project')/Attributes(LogicalName='contoso_name')/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=MaxLength"
+    ]
+   ],
+   "events": [
+    {
+     "label": "table contoso_project",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "table contoso_project",
+     "n": 1,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "column contoso_project.contoso_code (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "column contoso_project.contoso_code (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "primary column length contoso_project.contoso_name -> 120",
+     "n": 3,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "detail": "asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)",
+     "label": "primary column length contoso_project.contoso_name -> 120",
+     "n": 3,
+     "phase": "data-model",
+     "status": "error",
+     "total": 99
+    },
+    {
+     "label": "alt key contoso_project.contoso_combined",
+     "n": 4,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "detail": "alt key contoso_project.contoso_combined was not created: it is over the name column contoso_name, whose length the build could not set to 120 (asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)) — a key may hold at most 1,700 bytes, 2 for each character of text, and a name column left at the 850 characters some environments give a new table fills that by itself, so Dataverse refuses a key that holds any other column beside it. Nothing was sent for the key. It cannot fit once the length is set either: with contoso_name at 120 characters the key's columns take at least 1,940 bytes, and a key may hold at most 1,700, 2 for each character of text — so no run creates it as the spec has it. Take a column out of the key, or make its text columns shorter.",
+     "label": "alt key contoso_project.contoso_combined",
+     "n": 4,
+     "phase": "data-model",
+     "status": "error",
+     "total": 99
+    }
+   ],
+   "warnings": [
+    "could not set the length of the primary name column contoso_project.contoso_name to 120 — it keeps the length the platform gave it, and the build stops at alt key contoso_project.contoso_combined, which is over that column and is not asked for while the column is that long. It cannot fit once the length is set either: with contoso_name at 120 characters the key's columns take at least 1,940 bytes, and a key may hold at most 1,700, 2 for each character of text — so no run creates it as the spec has it. Take a column out of the key, or make its text columns shorter. Why the length could not be set: asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)"
+   ],
+   "waits": [],
+   "stderr": []
+  },
+  "keyCount 1e21": {
+   "threw": {
+    "<error>": "BuildHalt",
+    "message": "data-model failed: alt key contoso_project.contoso_combined was not created: it is over the name column contoso_name, whose length the build could not set to 120 (asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)) — a key may hold at most 1,700 bytes, 2 for each character of text, and a name column left at the 850 characters some environments give a new table fills that by itself, so Dataverse refuses a key that holds any other column beside it. Nothing was sent for the key. It cannot fit once the length is set either: with contoso_name at 120 characters the key's columns take at least 2,000,000,000,000,000,000,000 bytes, and a key may hold at most 1,700, 2 for each character of text — so no run creates it as the spec has it. Take a column out of the key, or make its text columns shorter.",
+    "cause": {
+     "<error>": "BuildHalt",
+     "message": "alt key contoso_project.contoso_combined was not created: it is over the name column contoso_name, whose length the build could not set to 120 (asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)) — a key may hold at most 1,700 bytes, 2 for each character of text, and a name column left at the 850 characters some environments give a new table fills that by itself, so Dataverse refuses a key that holds any other column beside it. Nothing was sent for the key. It cannot fit once the length is set either: with contoso_name at 120 characters the key's columns take at least 2,000,000,000,000,000,000,000 bytes, and a key may hold at most 1,700, 2 for each character of text — so no run creates it as the spec has it. Take a column out of the key, or make its text columns shorter.",
+     "cause": {
+      "<error>": "Error",
+      "message": "asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)",
+      "cause": {
+       "<error>": "Error",
+       "message": "could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)",
+       "retryText": "HTTP 403: Principal user is missing prvReadAttribute privilege.",
+       "statusCode": 403
+      }
+     },
+     "code": "alt-key-name-length-not-set",
+     "name": "BuildHalt",
+     "phase": "data-model",
+     "recoverable": true,
+     "retry": "never",
+     "statusCode": 403,
+     "transient": false
+    },
+    "code": "alt-key-name-length-not-set",
+    "name": "BuildHalt",
+    "phase": "data-model",
+    "recoverable": true,
+    "retry": "never",
+    "transient": false
+   },
+   "owed": {
+    "<map>": [
+     [
+      "contoso_project",
+      {
+       "asked": 120,
+       "column": "contoso_name",
+       "table": "contoso_project",
+       "tableId": "00000000-0000-4000-8000-000000000101",
+       "tried": true
+      }
+     ]
+    ]
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes)"
+    ],
+    [
+     "createTable",
+     {
+      "displayName": "Project",
+      "hasNotes": false,
+      "languageCode": 1033,
+      "pluralName": "Projects",
+      "primaryColumnDisplayName": "Name",
+      "primaryColumnMaxLength": 120,
+      "primaryColumnSchemaName": "contoso_name",
+      "schemaName": "contoso_project"
+     }
+    ],
+    [
+     "createColumns",
+     "contoso_project",
+     [
+      {
+       "displayName": "Code",
+       "languageCode": 1033,
+       "maxLength": 1e+21,
+       "required": "None",
+       "schemaName": "contoso_code",
+       "type": "string"
+      }
+     ]
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes?$select=MetadataId,LogicalName"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_project')/Attributes(LogicalName='contoso_name')/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=MaxLength"
+    ]
+   ],
+   "events": [
+    {
+     "label": "table contoso_project",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "table contoso_project",
+     "n": 1,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "column contoso_project.contoso_code (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "column contoso_project.contoso_code (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "primary column length contoso_project.contoso_name -> 120",
+     "n": 3,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "detail": "asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)",
+     "label": "primary column length contoso_project.contoso_name -> 120",
+     "n": 3,
+     "phase": "data-model",
+     "status": "error",
+     "total": 99
+    },
+    {
+     "label": "alt key contoso_project.contoso_combined",
+     "n": 4,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "detail": "alt key contoso_project.contoso_combined was not created: it is over the name column contoso_name, whose length the build could not set to 120 (asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)) — a key may hold at most 1,700 bytes, 2 for each character of text, and a name column left at the 850 characters some environments give a new table fills that by itself, so Dataverse refuses a key that holds any other column beside it. Nothing was sent for the key. It cannot fit once the length is set either: with contoso_name at 120 characters the key's columns take at least 2,000,000,000,000,000,000,000 bytes, and a key may hold at most 1,700, 2 for each character of text — so no run creates it as the spec has it. Take a column out of the key, or make its text columns shorter.",
+     "label": "alt key contoso_project.contoso_combined",
+     "n": 4,
+     "phase": "data-model",
+     "status": "error",
+     "total": 99
+    }
+   ],
+   "warnings": [
+    "could not set the length of the primary name column contoso_project.contoso_name to 120 — it keeps the length the platform gave it, and the build stops at alt key contoso_project.contoso_combined, which is over that column and is not asked for while the column is that long. It cannot fit once the length is set either: with contoso_name at 120 characters the key's columns take at least 2,000,000,000,000,000,000,000 bytes, and a key may hold at most 1,700, 2 for each character of text — so no run creates it as the spec has it. Take a column out of the key, or make its text columns shorter. Why the length could not be set: asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)"
+   ],
+   "waits": [],
+   "stderr": []
+  },
+  "keyCount 1e308": {
+   "threw": {
+    "<error>": "BuildHalt",
+    "message": "data-model failed: alt key contoso_project.contoso_combined was not created: it is over the name column contoso_name, whose length the build could not set to 120 (asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)) — a key may hold at most 1,700 bytes, 2 for each character of text, and a name column left at the 850 characters some environments give a new table fills that by itself, so Dataverse refuses a key that holds any other column beside it. Nothing was sent for the key. It cannot fit once the length is set either: with contoso_name at 120 characters the key's columns take at least ∞ bytes, and a key may hold at most 1,700, 2 for each character of text — so no run creates it as the spec has it. Take a column out of the key, or make its text columns shorter.",
+    "cause": {
+     "<error>": "BuildHalt",
+     "message": "alt key contoso_project.contoso_combined was not created: it is over the name column contoso_name, whose length the build could not set to 120 (asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)) — a key may hold at most 1,700 bytes, 2 for each character of text, and a name column left at the 850 characters some environments give a new table fills that by itself, so Dataverse refuses a key that holds any other column beside it. Nothing was sent for the key. It cannot fit once the length is set either: with contoso_name at 120 characters the key's columns take at least ∞ bytes, and a key may hold at most 1,700, 2 for each character of text — so no run creates it as the spec has it. Take a column out of the key, or make its text columns shorter.",
+     "cause": {
+      "<error>": "Error",
+      "message": "asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)",
+      "cause": {
+       "<error>": "Error",
+       "message": "could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)",
+       "retryText": "HTTP 403: Principal user is missing prvReadAttribute privilege.",
+       "statusCode": 403
+      }
+     },
+     "code": "alt-key-name-length-not-set",
+     "name": "BuildHalt",
+     "phase": "data-model",
+     "recoverable": true,
+     "retry": "never",
+     "statusCode": 403,
+     "transient": false
+    },
+    "code": "alt-key-name-length-not-set",
+    "name": "BuildHalt",
+    "phase": "data-model",
+    "recoverable": true,
+    "retry": "never",
+    "transient": false
+   },
+   "owed": {
+    "<map>": [
+     [
+      "contoso_project",
+      {
+       "asked": 120,
+       "column": "contoso_name",
+       "table": "contoso_project",
+       "tableId": "00000000-0000-4000-8000-000000000101",
+       "tried": true
+      }
+     ]
+    ]
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes)"
+    ],
+    [
+     "createTable",
+     {
+      "displayName": "Project",
+      "hasNotes": false,
+      "languageCode": 1033,
+      "pluralName": "Projects",
+      "primaryColumnDisplayName": "Name",
+      "primaryColumnMaxLength": 120,
+      "primaryColumnSchemaName": "contoso_name",
+      "schemaName": "contoso_project"
+     }
+    ],
+    [
+     "createColumns",
+     "contoso_project",
+     [
+      {
+       "displayName": "Code",
+       "languageCode": 1033,
+       "maxLength": 1e+308,
+       "required": "None",
+       "schemaName": "contoso_code",
+       "type": "string"
+      }
+     ]
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes?$select=MetadataId,LogicalName"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_project')/Attributes(LogicalName='contoso_name')/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=MaxLength"
+    ]
+   ],
+   "events": [
+    {
+     "label": "table contoso_project",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "table contoso_project",
+     "n": 1,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "column contoso_project.contoso_code (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "column contoso_project.contoso_code (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "primary column length contoso_project.contoso_name -> 120",
+     "n": 3,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "detail": "asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)",
+     "label": "primary column length contoso_project.contoso_name -> 120",
+     "n": 3,
+     "phase": "data-model",
+     "status": "error",
+     "total": 99
+    },
+    {
+     "label": "alt key contoso_project.contoso_combined",
+     "n": 4,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "detail": "alt key contoso_project.contoso_combined was not created: it is over the name column contoso_name, whose length the build could not set to 120 (asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)) — a key may hold at most 1,700 bytes, 2 for each character of text, and a name column left at the 850 characters some environments give a new table fills that by itself, so Dataverse refuses a key that holds any other column beside it. Nothing was sent for the key. It cannot fit once the length is set either: with contoso_name at 120 characters the key's columns take at least ∞ bytes, and a key may hold at most 1,700, 2 for each character of text — so no run creates it as the spec has it. Take a column out of the key, or make its text columns shorter.",
+     "label": "alt key contoso_project.contoso_combined",
+     "n": 4,
+     "phase": "data-model",
+     "status": "error",
+     "total": 99
+    }
+   ],
+   "warnings": [
+    "could not set the length of the primary name column contoso_project.contoso_name to 120 — it keeps the length the platform gave it, and the build stops at alt key contoso_project.contoso_combined, which is over that column and is not asked for while the column is that long. It cannot fit once the length is set either: with contoso_name at 120 characters the key's columns take at least ∞ bytes, and a key may hold at most 1,700, 2 for each character of text — so no run creates it as the spec has it. Take a column out of the key, or make its text columns shorter. Why the length could not be set: asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)"
+   ],
+   "waits": [],
+   "stderr": []
+  },
+  "keyCount infinite": {
+   "threw": {
+    "<error>": "BuildHalt",
+    "message": "data-model failed: alt key contoso_project.contoso_combined was not created: it is over the name column contoso_name, whose length the build could not set to 120 (asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)) — a key may hold at most 1,700 bytes, 2 for each character of text, and a name column left at the 850 characters some environments give a new table fills that by itself, so Dataverse refuses a key that holds any other column beside it. Nothing was sent for the key. Set contoso_name to 120 characters in Maker, or clear the cause above; running the build again may then create the key: it does if contoso_name at 120 characters leaves room for it. That is not certain: the build counts at least 242 bytes for the key at that length — one byte for a column that is not text, or that the spec does not describe — and the platform may count more, or allow less than the 1,700 bytes measured. If the next run is refused the same way, compare the platform's error with the sizes of the key's columns, and take a column out of the key or make its text columns shorter.",
+    "cause": {
+     "<error>": "BuildHalt",
+     "message": "alt key contoso_project.contoso_combined was not created: it is over the name column contoso_name, whose length the build could not set to 120 (asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)) — a key may hold at most 1,700 bytes, 2 for each character of text, and a name column left at the 850 characters some environments give a new table fills that by itself, so Dataverse refuses a key that holds any other column beside it. Nothing was sent for the key. Set contoso_name to 120 characters in Maker, or clear the cause above; running the build again may then create the key: it does if contoso_name at 120 characters leaves room for it. That is not certain: the build counts at least 242 bytes for the key at that length — one byte for a column that is not text, or that the spec does not describe — and the platform may count more, or allow less than the 1,700 bytes measured. If the next run is refused the same way, compare the platform's error with the sizes of the key's columns, and take a column out of the key or make its text columns shorter.",
+     "cause": {
+      "<error>": "Error",
+      "message": "asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)",
+      "cause": {
+       "<error>": "Error",
+       "message": "could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)",
+       "retryText": "HTTP 403: Principal user is missing prvReadAttribute privilege.",
+       "statusCode": 403
+      }
+     },
+     "code": "alt-key-name-length-not-set",
+     "name": "BuildHalt",
+     "phase": "data-model",
+     "recoverable": true,
+     "retry": "never",
+     "statusCode": 403,
+     "transient": false
+    },
+    "code": "alt-key-name-length-not-set",
+    "name": "BuildHalt",
+    "phase": "data-model",
+    "recoverable": true,
+    "retry": "never",
+    "transient": false
+   },
+   "owed": {
+    "<map>": [
+     [
+      "contoso_project",
+      {
+       "asked": 120,
+       "column": "contoso_name",
+       "table": "contoso_project",
+       "tableId": "00000000-0000-4000-8000-000000000101",
+       "tried": true
+      }
+     ]
+    ]
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes)"
+    ],
+    [
+     "createTable",
+     {
+      "displayName": "Project",
+      "hasNotes": false,
+      "languageCode": 1033,
+      "pluralName": "Projects",
+      "primaryColumnDisplayName": "Name",
+      "primaryColumnMaxLength": 120,
+      "primaryColumnSchemaName": "contoso_name",
+      "schemaName": "contoso_project"
+     }
+    ],
+    [
+     "createColumns",
+     "contoso_project",
+     [
+      {
+       "displayName": "Code",
+       "languageCode": 1033,
+       "maxLength": "<Infinity>",
+       "required": "None",
+       "schemaName": "contoso_code",
+       "type": "string"
+      }
+     ]
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes?$select=MetadataId,LogicalName"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_project')/Attributes(LogicalName='contoso_name')/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=MaxLength"
+    ]
+   ],
+   "events": [
+    {
+     "label": "table contoso_project",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "table contoso_project",
+     "n": 1,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "column contoso_project.contoso_code (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "column contoso_project.contoso_code (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "primary column length contoso_project.contoso_name -> 120",
+     "n": 3,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "detail": "asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)",
+     "label": "primary column length contoso_project.contoso_name -> 120",
+     "n": 3,
+     "phase": "data-model",
+     "status": "error",
+     "total": 99
+    },
+    {
+     "label": "alt key contoso_project.contoso_combined",
+     "n": 4,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "detail": "alt key contoso_project.contoso_combined was not created: it is over the name column contoso_name, whose length the build could not set to 120 (asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)) — a key may hold at most 1,700 bytes, 2 for each character of text, and a name column left at the 850 characters some environments give a new table fills that by itself, so Dataverse refuses a key that holds any other column beside it. Nothing was sent for the key. Set contoso_name to 120 characters in Maker, or clear the cause above; running the build again may then create the key: it does if contoso_name at 120 characters leaves room for it. That is not certain: the build counts at least 242 bytes for the key at that length — one byte for a column that is not text, or that the spec does not describe — and the platform may count more, or allow less than the 1,700 bytes measured. If the next run is refused the same way, compare the platform's error with the sizes of the key's columns, and take a column out of the key or make its text columns shorter.",
+     "label": "alt key contoso_project.contoso_combined",
+     "n": 4,
+     "phase": "data-model",
+     "status": "error",
+     "total": 99
+    }
+   ],
+   "warnings": [
+    "could not set the length of the primary name column contoso_project.contoso_name to 120 — it keeps the length the platform gave it, and the build stops at alt key contoso_project.contoso_combined, which is over that column and is not asked for while the column is that long. Running the build again once contoso_name is 120 characters long may create it: it does if contoso_name at 120 characters leaves room for it. That is not certain: the build counts at least 242 bytes for the key at that length — one byte for a column that is not text, or that the spec does not describe — and the platform may count more, or allow less than the 1,700 bytes measured. If the next run is refused the same way, compare the platform's error with the sizes of the key's columns, and take a column out of the key or make its text columns shorter. Why the length could not be set: asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)"
+   ],
+   "waits": [],
+   "stderr": []
+  },
+  "keyCount 2^53+2": {
+   "threw": {
+    "<error>": "BuildHalt",
+    "message": "data-model failed: alt key contoso_project.contoso_combined was not created: it is over the name column contoso_name, whose length the build could not set to 120 (asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)) — a key may hold at most 1,700 bytes, 2 for each character of text, and a name column left at the 850 characters some environments give a new table fills that by itself, so Dataverse refuses a key that holds any other column beside it. Nothing was sent for the key. It cannot fit once the length is set either: with contoso_name at 120 characters the key's columns take at least 18,014,398,509,482,228 bytes, and a key may hold at most 1,700, 2 for each character of text — so no run creates it as the spec has it. Take a column out of the key, or make its text columns shorter.",
+    "cause": {
+     "<error>": "BuildHalt",
+     "message": "alt key contoso_project.contoso_combined was not created: it is over the name column contoso_name, whose length the build could not set to 120 (asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)) — a key may hold at most 1,700 bytes, 2 for each character of text, and a name column left at the 850 characters some environments give a new table fills that by itself, so Dataverse refuses a key that holds any other column beside it. Nothing was sent for the key. It cannot fit once the length is set either: with contoso_name at 120 characters the key's columns take at least 18,014,398,509,482,228 bytes, and a key may hold at most 1,700, 2 for each character of text — so no run creates it as the spec has it. Take a column out of the key, or make its text columns shorter.",
+     "cause": {
+      "<error>": "Error",
+      "message": "asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)",
+      "cause": {
+       "<error>": "Error",
+       "message": "could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)",
+       "retryText": "HTTP 403: Principal user is missing prvReadAttribute privilege.",
+       "statusCode": 403
+      }
+     },
+     "code": "alt-key-name-length-not-set",
+     "name": "BuildHalt",
+     "phase": "data-model",
+     "recoverable": true,
+     "retry": "never",
+     "statusCode": 403,
+     "transient": false
+    },
+    "code": "alt-key-name-length-not-set",
+    "name": "BuildHalt",
+    "phase": "data-model",
+    "recoverable": true,
+    "retry": "never",
+    "transient": false
+   },
+   "owed": {
+    "<map>": [
+     [
+      "contoso_project",
+      {
+       "asked": 120,
+       "column": "contoso_name",
+       "table": "contoso_project",
+       "tableId": "00000000-0000-4000-8000-000000000101",
+       "tried": true
+      }
+     ]
+    ]
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes)"
+    ],
+    [
+     "createTable",
+     {
+      "displayName": "Project",
+      "hasNotes": false,
+      "languageCode": 1033,
+      "pluralName": "Projects",
+      "primaryColumnDisplayName": "Name",
+      "primaryColumnMaxLength": 120,
+      "primaryColumnSchemaName": "contoso_name",
+      "schemaName": "contoso_project"
+     }
+    ],
+    [
+     "createColumns",
+     "contoso_project",
+     [
+      {
+       "displayName": "Code",
+       "languageCode": 1033,
+       "maxLength": 9007199254740994,
+       "required": "None",
+       "schemaName": "contoso_code",
+       "type": "string"
+      }
+     ]
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes?$select=MetadataId,LogicalName"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_project')/Attributes(LogicalName='contoso_name')/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=MaxLength"
+    ]
+   ],
+   "events": [
+    {
+     "label": "table contoso_project",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "table contoso_project",
+     "n": 1,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "column contoso_project.contoso_code (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "column contoso_project.contoso_code (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "primary column length contoso_project.contoso_name -> 120",
+     "n": 3,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "detail": "asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)",
+     "label": "primary column length contoso_project.contoso_name -> 120",
+     "n": 3,
+     "phase": "data-model",
+     "status": "error",
+     "total": 99
+    },
+    {
+     "label": "alt key contoso_project.contoso_combined",
+     "n": 4,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "detail": "alt key contoso_project.contoso_combined was not created: it is over the name column contoso_name, whose length the build could not set to 120 (asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)) — a key may hold at most 1,700 bytes, 2 for each character of text, and a name column left at the 850 characters some environments give a new table fills that by itself, so Dataverse refuses a key that holds any other column beside it. Nothing was sent for the key. It cannot fit once the length is set either: with contoso_name at 120 characters the key's columns take at least 18,014,398,509,482,228 bytes, and a key may hold at most 1,700, 2 for each character of text — so no run creates it as the spec has it. Take a column out of the key, or make its text columns shorter.",
+     "label": "alt key contoso_project.contoso_combined",
+     "n": 4,
+     "phase": "data-model",
+     "status": "error",
+     "total": 99
+    }
+   ],
+   "warnings": [
+    "could not set the length of the primary name column contoso_project.contoso_name to 120 — it keeps the length the platform gave it, and the build stops at alt key contoso_project.contoso_combined, which is over that column and is not asked for while the column is that long. It cannot fit once the length is set either: with contoso_name at 120 characters the key's columns take at least 18,014,398,509,482,228 bytes, and a key may hold at most 1,700, 2 for each character of text — so no run creates it as the spec has it. Take a column out of the key, or make its text columns shorter. Why the length could not be set: asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)"
+   ],
+   "waits": [],
+   "stderr": []
+  },
+  "keyCount half": {
+   "threw": {
+    "<error>": "BuildHalt",
+    "message": "data-model failed: alt key contoso_project.contoso_combined was not created: it is over the name column contoso_name, whose length the build could not set to 120 (asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)) — a key may hold at most 1,700 bytes, 2 for each character of text, and a name column left at the 850 characters some environments give a new table fills that by itself, so Dataverse refuses a key that holds any other column beside it. Nothing was sent for the key. Set contoso_name to 120 characters in Maker, or clear the cause above; running the build again may then create the key: it does if contoso_name at 120 characters leaves room for it. That is not certain: the build counts at least 242 bytes for the key at that length — one byte for a column that is not text, or that the spec does not describe — and the platform may count more, or allow less than the 1,700 bytes measured. If the next run is refused the same way, compare the platform's error with the sizes of the key's columns, and take a column out of the key or make its text columns shorter.",
+    "cause": {
+     "<error>": "BuildHalt",
+     "message": "alt key contoso_project.contoso_combined was not created: it is over the name column contoso_name, whose length the build could not set to 120 (asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)) — a key may hold at most 1,700 bytes, 2 for each character of text, and a name column left at the 850 characters some environments give a new table fills that by itself, so Dataverse refuses a key that holds any other column beside it. Nothing was sent for the key. Set contoso_name to 120 characters in Maker, or clear the cause above; running the build again may then create the key: it does if contoso_name at 120 characters leaves room for it. That is not certain: the build counts at least 242 bytes for the key at that length — one byte for a column that is not text, or that the spec does not describe — and the platform may count more, or allow less than the 1,700 bytes measured. If the next run is refused the same way, compare the platform's error with the sizes of the key's columns, and take a column out of the key or make its text columns shorter.",
+     "cause": {
+      "<error>": "Error",
+      "message": "asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)",
+      "cause": {
+       "<error>": "Error",
+       "message": "could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)",
+       "retryText": "HTTP 403: Principal user is missing prvReadAttribute privilege.",
+       "statusCode": 403
+      }
+     },
+     "code": "alt-key-name-length-not-set",
+     "name": "BuildHalt",
+     "phase": "data-model",
+     "recoverable": true,
+     "retry": "never",
+     "statusCode": 403,
+     "transient": false
+    },
+    "code": "alt-key-name-length-not-set",
+    "name": "BuildHalt",
+    "phase": "data-model",
+    "recoverable": true,
+    "retry": "never",
+    "transient": false
+   },
+   "owed": {
+    "<map>": [
+     [
+      "contoso_project",
+      {
+       "asked": 120,
+       "column": "contoso_name",
+       "table": "contoso_project",
+       "tableId": "00000000-0000-4000-8000-000000000101",
+       "tried": true
+      }
+     ]
+    ]
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes)"
+    ],
+    [
+     "createTable",
+     {
+      "displayName": "Project",
+      "hasNotes": false,
+      "languageCode": 1033,
+      "pluralName": "Projects",
+      "primaryColumnDisplayName": "Name",
+      "primaryColumnMaxLength": 120,
+      "primaryColumnSchemaName": "contoso_name",
+      "schemaName": "contoso_project"
+     }
+    ],
+    [
+     "createColumns",
+     "contoso_project",
+     [
+      {
+       "displayName": "Code",
+       "languageCode": 1033,
+       "maxLength": 2.5,
+       "required": "None",
+       "schemaName": "contoso_code",
+       "type": "string"
+      }
+     ]
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes?$select=MetadataId,LogicalName"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_project')/Attributes(LogicalName='contoso_name')/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=MaxLength"
+    ]
+   ],
+   "events": [
+    {
+     "label": "table contoso_project",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "table contoso_project",
+     "n": 1,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "column contoso_project.contoso_code (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "column contoso_project.contoso_code (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "primary column length contoso_project.contoso_name -> 120",
+     "n": 3,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "detail": "asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)",
+     "label": "primary column length contoso_project.contoso_name -> 120",
+     "n": 3,
+     "phase": "data-model",
+     "status": "error",
+     "total": 99
+    },
+    {
+     "label": "alt key contoso_project.contoso_combined",
+     "n": 4,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "detail": "alt key contoso_project.contoso_combined was not created: it is over the name column contoso_name, whose length the build could not set to 120 (asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)) — a key may hold at most 1,700 bytes, 2 for each character of text, and a name column left at the 850 characters some environments give a new table fills that by itself, so Dataverse refuses a key that holds any other column beside it. Nothing was sent for the key. Set contoso_name to 120 characters in Maker, or clear the cause above; running the build again may then create the key: it does if contoso_name at 120 characters leaves room for it. That is not certain: the build counts at least 242 bytes for the key at that length — one byte for a column that is not text, or that the spec does not describe — and the platform may count more, or allow less than the 1,700 bytes measured. If the next run is refused the same way, compare the platform's error with the sizes of the key's columns, and take a column out of the key or make its text columns shorter.",
+     "label": "alt key contoso_project.contoso_combined",
+     "n": 4,
+     "phase": "data-model",
+     "status": "error",
+     "total": 99
+    }
+   ],
+   "warnings": [
+    "could not set the length of the primary name column contoso_project.contoso_name to 120 — it keeps the length the platform gave it, and the build stops at alt key contoso_project.contoso_combined, which is over that column and is not asked for while the column is that long. Running the build again once contoso_name is 120 characters long may create it: it does if contoso_name at 120 characters leaves room for it. That is not certain: the build counts at least 242 bytes for the key at that length — one byte for a column that is not text, or that the spec does not describe — and the platform may count more, or allow less than the 1,700 bytes measured. If the next run is refused the same way, compare the platform's error with the sizes of the key's columns, and take a column out of the key or make its text columns shorter. Why the length could not be set: asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)"
+   ],
+   "waits": [],
+   "stderr": []
+  },
+  "keyCount negative": {
+   "threw": {
+    "<error>": "BuildHalt",
+    "message": "data-model failed: alt key contoso_project.contoso_combined was not created: it is over the name column contoso_name, whose length the build could not set to 120 (asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)) — a key may hold at most 1,700 bytes, 2 for each character of text, and a name column left at the 850 characters some environments give a new table fills that by itself, so Dataverse refuses a key that holds any other column beside it. Nothing was sent for the key. Set contoso_name to 120 characters in Maker, or clear the cause above; running the build again may then create the key: it does if contoso_name at 120 characters leaves room for it. That is not certain: the build counts at least 242 bytes for the key at that length — one byte for a column that is not text, or that the spec does not describe — and the platform may count more, or allow less than the 1,700 bytes measured. If the next run is refused the same way, compare the platform's error with the sizes of the key's columns, and take a column out of the key or make its text columns shorter.",
+    "cause": {
+     "<error>": "BuildHalt",
+     "message": "alt key contoso_project.contoso_combined was not created: it is over the name column contoso_name, whose length the build could not set to 120 (asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)) — a key may hold at most 1,700 bytes, 2 for each character of text, and a name column left at the 850 characters some environments give a new table fills that by itself, so Dataverse refuses a key that holds any other column beside it. Nothing was sent for the key. Set contoso_name to 120 characters in Maker, or clear the cause above; running the build again may then create the key: it does if contoso_name at 120 characters leaves room for it. That is not certain: the build counts at least 242 bytes for the key at that length — one byte for a column that is not text, or that the spec does not describe — and the platform may count more, or allow less than the 1,700 bytes measured. If the next run is refused the same way, compare the platform's error with the sizes of the key's columns, and take a column out of the key or make its text columns shorter.",
+     "cause": {
+      "<error>": "Error",
+      "message": "asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)",
+      "cause": {
+       "<error>": "Error",
+       "message": "could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)",
+       "retryText": "HTTP 403: Principal user is missing prvReadAttribute privilege.",
+       "statusCode": 403
+      }
+     },
+     "code": "alt-key-name-length-not-set",
+     "name": "BuildHalt",
+     "phase": "data-model",
+     "recoverable": true,
+     "retry": "never",
+     "statusCode": 403,
+     "transient": false
+    },
+    "code": "alt-key-name-length-not-set",
+    "name": "BuildHalt",
+    "phase": "data-model",
+    "recoverable": true,
+    "retry": "never",
+    "transient": false
+   },
+   "owed": {
+    "<map>": [
+     [
+      "contoso_project",
+      {
+       "asked": 120,
+       "column": "contoso_name",
+       "table": "contoso_project",
+       "tableId": "00000000-0000-4000-8000-000000000101",
+       "tried": true
+      }
+     ]
+    ]
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes)"
+    ],
+    [
+     "createTable",
+     {
+      "displayName": "Project",
+      "hasNotes": false,
+      "languageCode": 1033,
+      "pluralName": "Projects",
+      "primaryColumnDisplayName": "Name",
+      "primaryColumnMaxLength": 120,
+      "primaryColumnSchemaName": "contoso_name",
+      "schemaName": "contoso_project"
+     }
+    ],
+    [
+     "createColumns",
+     "contoso_project",
+     [
+      {
+       "displayName": "Code",
+       "languageCode": 1033,
+       "maxLength": -5,
+       "required": "None",
+       "schemaName": "contoso_code",
+       "type": "string"
+      }
+     ]
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes?$select=MetadataId,LogicalName"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_project')/Attributes(LogicalName='contoso_name')/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=MaxLength"
+    ]
+   ],
+   "events": [
+    {
+     "label": "table contoso_project",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "table contoso_project",
+     "n": 1,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "column contoso_project.contoso_code (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "column contoso_project.contoso_code (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "primary column length contoso_project.contoso_name -> 120",
+     "n": 3,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "detail": "asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)",
+     "label": "primary column length contoso_project.contoso_name -> 120",
+     "n": 3,
+     "phase": "data-model",
+     "status": "error",
+     "total": 99
+    },
+    {
+     "label": "alt key contoso_project.contoso_combined",
+     "n": 4,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "detail": "alt key contoso_project.contoso_combined was not created: it is over the name column contoso_name, whose length the build could not set to 120 (asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)) — a key may hold at most 1,700 bytes, 2 for each character of text, and a name column left at the 850 characters some environments give a new table fills that by itself, so Dataverse refuses a key that holds any other column beside it. Nothing was sent for the key. Set contoso_name to 120 characters in Maker, or clear the cause above; running the build again may then create the key: it does if contoso_name at 120 characters leaves room for it. That is not certain: the build counts at least 242 bytes for the key at that length — one byte for a column that is not text, or that the spec does not describe — and the platform may count more, or allow less than the 1,700 bytes measured. If the next run is refused the same way, compare the platform's error with the sizes of the key's columns, and take a column out of the key or make its text columns shorter.",
+     "label": "alt key contoso_project.contoso_combined",
+     "n": 4,
+     "phase": "data-model",
+     "status": "error",
+     "total": 99
+    }
+   ],
+   "warnings": [
+    "could not set the length of the primary name column contoso_project.contoso_name to 120 — it keeps the length the platform gave it, and the build stops at alt key contoso_project.contoso_combined, which is over that column and is not asked for while the column is that long. Running the build again once contoso_name is 120 characters long may create it: it does if contoso_name at 120 characters leaves room for it. That is not certain: the build counts at least 242 bytes for the key at that length — one byte for a column that is not text, or that the spec does not describe — and the platform may count more, or allow less than the 1,700 bytes measured. If the next run is refused the same way, compare the platform's error with the sizes of the key's columns, and take a column out of the key or make its text columns shorter. Why the length could not be set: asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)"
+   ],
+   "waits": [],
+   "stderr": []
+  },
+  "keyCount NaN": {
+   "threw": {
+    "<error>": "BuildHalt",
+    "message": "data-model failed: alt key contoso_project.contoso_combined was not created: it is over the name column contoso_name, whose length the build could not set to 120 (asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)) — a key may hold at most 1,700 bytes, 2 for each character of text, and a name column left at the 850 characters some environments give a new table fills that by itself, so Dataverse refuses a key that holds any other column beside it. Nothing was sent for the key. Set contoso_name to 120 characters in Maker, or clear the cause above; running the build again may then create the key: it does if contoso_name at 120 characters leaves room for it. That is not certain: the build counts at least 440 bytes for the key at that length — one byte for a column that is not text, or that the spec does not describe — and the platform may count more, or allow less than the 1,700 bytes measured. If the next run is refused the same way, compare the platform's error with the sizes of the key's columns, and take a column out of the key or make its text columns shorter.",
+    "cause": {
+     "<error>": "BuildHalt",
+     "message": "alt key contoso_project.contoso_combined was not created: it is over the name column contoso_name, whose length the build could not set to 120 (asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)) — a key may hold at most 1,700 bytes, 2 for each character of text, and a name column left at the 850 characters some environments give a new table fills that by itself, so Dataverse refuses a key that holds any other column beside it. Nothing was sent for the key. Set contoso_name to 120 characters in Maker, or clear the cause above; running the build again may then create the key: it does if contoso_name at 120 characters leaves room for it. That is not certain: the build counts at least 440 bytes for the key at that length — one byte for a column that is not text, or that the spec does not describe — and the platform may count more, or allow less than the 1,700 bytes measured. If the next run is refused the same way, compare the platform's error with the sizes of the key's columns, and take a column out of the key or make its text columns shorter.",
+     "cause": {
+      "<error>": "Error",
+      "message": "asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)",
+      "cause": {
+       "<error>": "Error",
+       "message": "could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)",
+       "retryText": "HTTP 403: Principal user is missing prvReadAttribute privilege.",
+       "statusCode": 403
+      }
+     },
+     "code": "alt-key-name-length-not-set",
+     "name": "BuildHalt",
+     "phase": "data-model",
+     "recoverable": true,
+     "retry": "never",
+     "statusCode": 403,
+     "transient": false
+    },
+    "code": "alt-key-name-length-not-set",
+    "name": "BuildHalt",
+    "phase": "data-model",
+    "recoverable": true,
+    "retry": "never",
+    "transient": false
+   },
+   "owed": {
+    "<map>": [
+     [
+      "contoso_project",
+      {
+       "asked": 120,
+       "column": "contoso_name",
+       "table": "contoso_project",
+       "tableId": "00000000-0000-4000-8000-000000000101",
+       "tried": true
+      }
+     ]
+    ]
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes)"
+    ],
+    [
+     "createTable",
+     {
+      "displayName": "Project",
+      "hasNotes": false,
+      "languageCode": 1033,
+      "pluralName": "Projects",
+      "primaryColumnDisplayName": "Name",
+      "primaryColumnMaxLength": 120,
+      "primaryColumnSchemaName": "contoso_name",
+      "schemaName": "contoso_project"
+     }
+    ],
+    [
+     "createColumns",
+     "contoso_project",
+     [
+      {
+       "displayName": "Code",
+       "languageCode": 1033,
+       "required": "None",
+       "schemaName": "contoso_code",
+       "type": "string"
+      }
+     ]
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes?$select=MetadataId,LogicalName"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_project')/Attributes(LogicalName='contoso_name')/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=MaxLength"
+    ]
+   ],
+   "events": [
+    {
+     "label": "table contoso_project",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "table contoso_project",
+     "n": 1,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "column contoso_project.contoso_code (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "column contoso_project.contoso_code (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "primary column length contoso_project.contoso_name -> 120",
+     "n": 3,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "detail": "asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)",
+     "label": "primary column length contoso_project.contoso_name -> 120",
+     "n": 3,
+     "phase": "data-model",
+     "status": "error",
+     "total": 99
+    },
+    {
+     "label": "alt key contoso_project.contoso_combined",
+     "n": 4,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "detail": "alt key contoso_project.contoso_combined was not created: it is over the name column contoso_name, whose length the build could not set to 120 (asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)) — a key may hold at most 1,700 bytes, 2 for each character of text, and a name column left at the 850 characters some environments give a new table fills that by itself, so Dataverse refuses a key that holds any other column beside it. Nothing was sent for the key. Set contoso_name to 120 characters in Maker, or clear the cause above; running the build again may then create the key: it does if contoso_name at 120 characters leaves room for it. That is not certain: the build counts at least 440 bytes for the key at that length — one byte for a column that is not text, or that the spec does not describe — and the platform may count more, or allow less than the 1,700 bytes measured. If the next run is refused the same way, compare the platform's error with the sizes of the key's columns, and take a column out of the key or make its text columns shorter.",
+     "label": "alt key contoso_project.contoso_combined",
+     "n": 4,
+     "phase": "data-model",
+     "status": "error",
+     "total": 99
+    }
+   ],
+   "warnings": [
+    "could not set the length of the primary name column contoso_project.contoso_name to 120 — it keeps the length the platform gave it, and the build stops at alt key contoso_project.contoso_combined, which is over that column and is not asked for while the column is that long. Running the build again once contoso_name is 120 characters long may create it: it does if contoso_name at 120 characters leaves room for it. That is not certain: the build counts at least 440 bytes for the key at that length — one byte for a column that is not text, or that the spec does not describe — and the platform may count more, or allow less than the 1,700 bytes measured. If the next run is refused the same way, compare the platform's error with the sizes of the key's columns, and take a column out of the key or make its text columns shorter. Why the length could not be set: asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)"
+   ],
+   "waits": [],
+   "stderr": []
+  },
+  "keyCount none": {
+   "threw": {
+    "<error>": "BuildHalt",
+    "message": "data-model failed: alt key contoso_project.contoso_combined was not created: it is over the name column contoso_name, whose length the build could not set to 120 (asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)) — a key may hold at most 1,700 bytes, 2 for each character of text, and a name column left at the 850 characters some environments give a new table fills that by itself, so Dataverse refuses a key that holds any other column beside it. Nothing was sent for the key. Set contoso_name to 120 characters in Maker, or clear the cause above; running the build again may then create the key: it does if contoso_name at 120 characters leaves room for it. That is not certain: the build counts at least 440 bytes for the key at that length — one byte for a column that is not text, or that the spec does not describe — and the platform may count more, or allow less than the 1,700 bytes measured. If the next run is refused the same way, compare the platform's error with the sizes of the key's columns, and take a column out of the key or make its text columns shorter.",
+    "cause": {
+     "<error>": "BuildHalt",
+     "message": "alt key contoso_project.contoso_combined was not created: it is over the name column contoso_name, whose length the build could not set to 120 (asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)) — a key may hold at most 1,700 bytes, 2 for each character of text, and a name column left at the 850 characters some environments give a new table fills that by itself, so Dataverse refuses a key that holds any other column beside it. Nothing was sent for the key. Set contoso_name to 120 characters in Maker, or clear the cause above; running the build again may then create the key: it does if contoso_name at 120 characters leaves room for it. That is not certain: the build counts at least 440 bytes for the key at that length — one byte for a column that is not text, or that the spec does not describe — and the platform may count more, or allow less than the 1,700 bytes measured. If the next run is refused the same way, compare the platform's error with the sizes of the key's columns, and take a column out of the key or make its text columns shorter.",
+     "cause": {
+      "<error>": "Error",
+      "message": "asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)",
+      "cause": {
+       "<error>": "Error",
+       "message": "could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)",
+       "retryText": "HTTP 403: Principal user is missing prvReadAttribute privilege.",
+       "statusCode": 403
+      }
+     },
+     "code": "alt-key-name-length-not-set",
+     "name": "BuildHalt",
+     "phase": "data-model",
+     "recoverable": true,
+     "retry": "never",
+     "statusCode": 403,
+     "transient": false
+    },
+    "code": "alt-key-name-length-not-set",
+    "name": "BuildHalt",
+    "phase": "data-model",
+    "recoverable": true,
+    "retry": "never",
+    "transient": false
+   },
+   "owed": {
+    "<map>": [
+     [
+      "contoso_project",
+      {
+       "asked": 120,
+       "column": "contoso_name",
+       "table": "contoso_project",
+       "tableId": "00000000-0000-4000-8000-000000000101",
+       "tried": true
+      }
+     ]
+    ]
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes)"
+    ],
+    [
+     "createTable",
+     {
+      "displayName": "Project",
+      "hasNotes": false,
+      "languageCode": 1033,
+      "pluralName": "Projects",
+      "primaryColumnDisplayName": "Name",
+      "primaryColumnMaxLength": 120,
+      "primaryColumnSchemaName": "contoso_name",
+      "schemaName": "contoso_project"
+     }
+    ],
+    [
+     "createColumns",
+     "contoso_project",
+     [
+      {
+       "displayName": "Code",
+       "languageCode": 1033,
+       "required": "None",
+       "schemaName": "contoso_code",
+       "type": "string"
+      }
+     ]
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes?$select=MetadataId,LogicalName"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_project')/Attributes(LogicalName='contoso_name')/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=MaxLength"
+    ]
+   ],
+   "events": [
+    {
+     "label": "table contoso_project",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "table contoso_project",
+     "n": 1,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "column contoso_project.contoso_code (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "column contoso_project.contoso_code (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "primary column length contoso_project.contoso_name -> 120",
+     "n": 3,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "detail": "asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)",
+     "label": "primary column length contoso_project.contoso_name -> 120",
+     "n": 3,
+     "phase": "data-model",
+     "status": "error",
+     "total": 99
+    },
+    {
+     "label": "alt key contoso_project.contoso_combined",
+     "n": 4,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "detail": "alt key contoso_project.contoso_combined was not created: it is over the name column contoso_name, whose length the build could not set to 120 (asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)) — a key may hold at most 1,700 bytes, 2 for each character of text, and a name column left at the 850 characters some environments give a new table fills that by itself, so Dataverse refuses a key that holds any other column beside it. Nothing was sent for the key. Set contoso_name to 120 characters in Maker, or clear the cause above; running the build again may then create the key: it does if contoso_name at 120 characters leaves room for it. That is not certain: the build counts at least 440 bytes for the key at that length — one byte for a column that is not text, or that the spec does not describe — and the platform may count more, or allow less than the 1,700 bytes measured. If the next run is refused the same way, compare the platform's error with the sizes of the key's columns, and take a column out of the key or make its text columns shorter.",
+     "label": "alt key contoso_project.contoso_combined",
+     "n": 4,
+     "phase": "data-model",
+     "status": "error",
+     "total": 99
+    }
+   ],
+   "warnings": [
+    "could not set the length of the primary name column contoso_project.contoso_name to 120 — it keeps the length the platform gave it, and the build stops at alt key contoso_project.contoso_combined, which is over that column and is not asked for while the column is that long. Running the build again once contoso_name is 120 characters long may create it: it does if contoso_name at 120 characters leaves room for it. That is not certain: the build counts at least 440 bytes for the key at that length — one byte for a column that is not text, or that the spec does not describe — and the platform may count more, or allow less than the 1,700 bytes measured. If the next run is refused the same way, compare the platform's error with the sizes of the key's columns, and take a column out of the key or make its text columns shorter. Why the length could not be set: asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)"
+   ],
+   "waits": [],
+   "stderr": []
+  },
+  "keyCount integer at 849": {
+   "threw": {
+    "<error>": "BuildHalt",
+    "message": "data-model failed: alt key contoso_project.contoso_combined was not created: it is over the name column contoso_name, whose length the build could not set to 849 (asked 849, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)) — a key may hold at most 1,700 bytes, 2 for each character of text, and a name column left at the 850 characters some environments give a new table fills that by itself, so Dataverse refuses a key that holds any other column beside it. Nothing was sent for the key. Set contoso_name to 849 characters in Maker, or clear the cause above; running the build again may then create the key: it does if contoso_name at 849 characters leaves room for it. That is not certain: the build counts at least 1,699 bytes for the key at that length — one byte for a column that is not text, or that the spec does not describe — and the platform may count more, or allow less than the 1,700 bytes measured. If the next run is refused the same way, compare the platform's error with the sizes of the key's columns, and take a column out of the key or make its text columns shorter.",
+    "cause": {
+     "<error>": "BuildHalt",
+     "message": "alt key contoso_project.contoso_combined was not created: it is over the name column contoso_name, whose length the build could not set to 849 (asked 849, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)) — a key may hold at most 1,700 bytes, 2 for each character of text, and a name column left at the 850 characters some environments give a new table fills that by itself, so Dataverse refuses a key that holds any other column beside it. Nothing was sent for the key. Set contoso_name to 849 characters in Maker, or clear the cause above; running the build again may then create the key: it does if contoso_name at 849 characters leaves room for it. That is not certain: the build counts at least 1,699 bytes for the key at that length — one byte for a column that is not text, or that the spec does not describe — and the platform may count more, or allow less than the 1,700 bytes measured. If the next run is refused the same way, compare the platform's error with the sizes of the key's columns, and take a column out of the key or make its text columns shorter.",
+     "cause": {
+      "<error>": "Error",
+      "message": "asked 849, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)",
+      "cause": {
+       "<error>": "Error",
+       "message": "could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)",
+       "retryText": "HTTP 403: Principal user is missing prvReadAttribute privilege.",
+       "statusCode": 403
+      }
+     },
+     "code": "alt-key-name-length-not-set",
+     "name": "BuildHalt",
+     "phase": "data-model",
+     "recoverable": true,
+     "retry": "never",
+     "statusCode": 403,
+     "transient": false
+    },
+    "code": "alt-key-name-length-not-set",
+    "name": "BuildHalt",
+    "phase": "data-model",
+    "recoverable": true,
+    "retry": "never",
+    "transient": false
+   },
+   "owed": {
+    "<map>": [
+     [
+      "contoso_project",
+      {
+       "asked": 849,
+       "column": "contoso_name",
+       "table": "contoso_project",
+       "tableId": "00000000-0000-4000-8000-000000000101",
+       "tried": true
+      }
+     ]
+    ]
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes)"
+    ],
+    [
+     "createTable",
+     {
+      "displayName": "Project",
+      "hasNotes": false,
+      "languageCode": 1033,
+      "pluralName": "Projects",
+      "primaryColumnDisplayName": "Name",
+      "primaryColumnMaxLength": 849,
+      "primaryColumnSchemaName": "contoso_name",
+      "schemaName": "contoso_project"
+     }
+    ],
+    [
+     "createColumns",
+     "contoso_project",
+     [
+      {
+       "displayName": "Code",
+       "languageCode": 1033,
+       "required": "None",
+       "schemaName": "contoso_code",
+       "type": "integer"
+      }
+     ]
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes?$select=MetadataId,LogicalName"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_project')/Attributes(LogicalName='contoso_name')/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=MaxLength"
+    ]
+   ],
+   "events": [
+    {
+     "label": "table contoso_project",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "table contoso_project",
+     "n": 1,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "column contoso_project.contoso_code (Integer)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "column contoso_project.contoso_code (Integer)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "primary column length contoso_project.contoso_name -> 849",
+     "n": 3,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "detail": "asked 849, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)",
+     "label": "primary column length contoso_project.contoso_name -> 849",
+     "n": 3,
+     "phase": "data-model",
+     "status": "error",
+     "total": 99
+    },
+    {
+     "label": "alt key contoso_project.contoso_combined",
+     "n": 4,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "detail": "alt key contoso_project.contoso_combined was not created: it is over the name column contoso_name, whose length the build could not set to 849 (asked 849, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)) — a key may hold at most 1,700 bytes, 2 for each character of text, and a name column left at the 850 characters some environments give a new table fills that by itself, so Dataverse refuses a key that holds any other column beside it. Nothing was sent for the key. Set contoso_name to 849 characters in Maker, or clear the cause above; running the build again may then create the key: it does if contoso_name at 849 characters leaves room for it. That is not certain: the build counts at least 1,699 bytes for the key at that length — one byte for a column that is not text, or that the spec does not describe — and the platform may count more, or allow less than the 1,700 bytes measured. If the next run is refused the same way, compare the platform's error with the sizes of the key's columns, and take a column out of the key or make its text columns shorter.",
+     "label": "alt key contoso_project.contoso_combined",
+     "n": 4,
+     "phase": "data-model",
+     "status": "error",
+     "total": 99
+    }
+   ],
+   "warnings": [
+    "could not set the length of the primary name column contoso_project.contoso_name to 849 — it keeps the length the platform gave it, and the build stops at alt key contoso_project.contoso_combined, which is over that column and is not asked for while the column is that long. Running the build again once contoso_name is 849 characters long may create it: it does if contoso_name at 849 characters leaves room for it. That is not certain: the build counts at least 1,699 bytes for the key at that length — one byte for a column that is not text, or that the spec does not describe — and the platform may count more, or allow less than the 1,700 bytes measured. If the next run is refused the same way, compare the platform's error with the sizes of the key's columns, and take a column out of the key or make its text columns shorter. Why the length could not be set: asked 849, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)"
+   ],
+   "waits": [],
+   "stderr": []
+  },
+  "keyCount 1e21 read": {
+   "result": {
+    "columns": {
+     "contoso_project": [
+      {
+       "logicalName": "contoso_code",
+       "metadataId": "00000000-0000-4000-8000-000000000103",
+       "schemaName": "contoso_code"
+      }
+     ]
+    },
+    "entities": {
+     "contoso_project": {
+      "entitySetName": "contoso_projects",
+      "logicalName": "contoso_project",
+      "metadataId": "00000000-0000-4000-8000-000000000101"
+     }
+    },
+    "globalChoiceIds": {},
+    "lookupLabels": {},
+    "relationships": [],
+    "statusReasonValues": {}
+   },
+   "owed": {
+    "<map>": []
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes)"
+    ],
+    [
+     "createTable",
+     {
+      "displayName": "Project",
+      "hasNotes": false,
+      "languageCode": 1033,
+      "pluralName": "Projects",
+      "primaryColumnDisplayName": "Name",
+      "primaryColumnMaxLength": 120,
+      "primaryColumnSchemaName": "contoso_name",
+      "schemaName": "contoso_project"
+     }
+    ],
+    [
+     "createColumns",
+     "contoso_project",
+     [
+      {
+       "displayName": "Code",
+       "languageCode": 1033,
+       "maxLength": 1e+21,
+       "required": "None",
+       "schemaName": "contoso_code",
+       "type": "string"
+      }
+     ]
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes?$select=MetadataId,LogicalName"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_project')/Attributes(LogicalName='contoso_name')/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=MaxLength"
+    ],
+    [
+     "updateColumn",
+     "contoso_project",
+     "contoso_name",
+     {
+      "maxLength": 120
+     }
+    ],
+    [
+     "createAlternateKey",
+     "contoso_project",
+     {
+      "displayName": "Key",
+      "keyAttributes": [
+       "contoso_name",
+       "contoso_code"
+      ],
+      "languageCode": 1033,
+      "schemaName": "contoso_combined"
+     }
+    ]
+   ],
+   "events": [
+    {
+     "label": "table contoso_project",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "table contoso_project",
+     "n": 1,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "column contoso_project.contoso_code (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "column contoso_project.contoso_code (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "primary column length contoso_project.contoso_name -> 120",
+     "n": 3,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "primary column length contoso_project.contoso_name -> 120",
+     "n": 3,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "alt key contoso_project.contoso_combined",
+     "n": 4,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "alt key contoso_project.contoso_combined",
+     "n": 4,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    }
+   ],
+   "warnings": [],
+   "waits": [],
+   "stderr": []
+  },
+  "keyCount 1e21 halted": {
+   "threw": {
+    "<error>": "BuildHalt",
+    "message": "data-model failed: alt key contoso_project.contoso_combined was not created: it is over the name column contoso_name, whose length the build could not set to 120 (asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)) — a key may hold at most 1,700 bytes, 2 for each character of text, and a name column left at the 850 characters some environments give a new table fills that by itself, so Dataverse refuses a key that holds any other column beside it. Nothing was sent for the key. It cannot fit once the length is set either: with contoso_name at 120 characters the key's columns take at least 2,000,000,000,000,000,000,000 bytes, and a key may hold at most 1,700, 2 for each character of text — so no run creates it as the spec has it. Take a column out of the key, or make its text columns shorter.",
+    "cause": {
+     "<error>": "BuildHalt",
+     "message": "alt key contoso_project.contoso_combined was not created: it is over the name column contoso_name, whose length the build could not set to 120 (asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)) — a key may hold at most 1,700 bytes, 2 for each character of text, and a name column left at the 850 characters some environments give a new table fills that by itself, so Dataverse refuses a key that holds any other column beside it. Nothing was sent for the key. It cannot fit once the length is set either: with contoso_name at 120 characters the key's columns take at least 2,000,000,000,000,000,000,000 bytes, and a key may hold at most 1,700, 2 for each character of text — so no run creates it as the spec has it. Take a column out of the key, or make its text columns shorter.",
+     "cause": {
+      "<error>": "Error",
+      "message": "asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)",
+      "cause": {
+       "<error>": "Error",
+       "message": "could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)",
+       "retryText": "HTTP 403: Principal user is missing prvReadAttribute privilege.",
+       "statusCode": 403
+      }
+     },
+     "code": "alt-key-name-length-not-set",
+     "name": "BuildHalt",
+     "phase": "data-model",
+     "recoverable": true,
+     "retry": "never",
+     "statusCode": 403,
+     "transient": false
+    },
+    "code": "alt-key-name-length-not-set",
+    "name": "BuildHalt",
+    "phase": "data-model",
+    "recoverable": true,
+    "retry": "never",
+    "transient": false
+   },
+   "owed": {
+    "<map>": [
+     [
+      "contoso_project",
+      {
+       "asked": 120,
+       "column": "contoso_name",
+       "table": "contoso_project",
+       "tableId": "00000000-0000-4000-8000-000000000101",
+       "tried": true
+      }
+     ]
+    ]
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes)"
+    ],
+    [
+     "createTable",
+     {
+      "displayName": "Project",
+      "hasNotes": false,
+      "languageCode": 1033,
+      "pluralName": "Projects",
+      "primaryColumnDisplayName": "Name",
+      "primaryColumnMaxLength": 120,
+      "primaryColumnSchemaName": "contoso_name",
+      "schemaName": "contoso_project"
+     }
+    ],
+    [
+     "createColumns",
+     "contoso_project",
+     [
+      {
+       "displayName": "Code",
+       "languageCode": 1033,
+       "maxLength": 1e+21,
+       "required": "None",
+       "schemaName": "contoso_code",
+       "type": "string"
+      }
+     ]
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes?$select=MetadataId,LogicalName"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_project')/Attributes(LogicalName='contoso_name')/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=MaxLength"
+    ]
+   ],
+   "events": [
+    {
+     "label": "table contoso_project",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "table contoso_project",
+     "n": 1,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "column contoso_project.contoso_code (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "column contoso_project.contoso_code (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "primary column length contoso_project.contoso_name -> 120",
+     "n": 3,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "detail": "asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)",
+     "label": "primary column length contoso_project.contoso_name -> 120",
+     "n": 3,
+     "phase": "data-model",
+     "status": "error",
+     "total": 99
+    },
+    {
+     "label": "alt key contoso_project.contoso_combined",
+     "n": 4,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "detail": "alt key contoso_project.contoso_combined was not created: it is over the name column contoso_name, whose length the build could not set to 120 (asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)) — a key may hold at most 1,700 bytes, 2 for each character of text, and a name column left at the 850 characters some environments give a new table fills that by itself, so Dataverse refuses a key that holds any other column beside it. Nothing was sent for the key. It cannot fit once the length is set either: with contoso_name at 120 characters the key's columns take at least 2,000,000,000,000,000,000,000 bytes, and a key may hold at most 1,700, 2 for each character of text — so no run creates it as the spec has it. Take a column out of the key, or make its text columns shorter.",
+     "label": "alt key contoso_project.contoso_combined",
+     "n": 4,
+     "phase": "data-model",
+     "status": "error",
+     "total": 99
+    }
+   ],
+   "warnings": [
+    "could not set the length of the primary name column contoso_project.contoso_name to 120 — it keeps the length the platform gave it, and the build stops at alt key contoso_project.contoso_combined, which is over that column and is not asked for while the column is that long. It cannot fit once the length is set either: with contoso_name at 120 characters the key's columns take at least 2,000,000,000,000,000,000,000 bytes, and a key may hold at most 1,700, 2 for each character of text — so no run creates it as the spec has it. Take a column out of the key, or make its text columns shorter. Why the length could not be set: asked 120, the length the platform made is unknown: could not read the column's length (HTTP 403: Principal user is missing prvReadAttribute privilege.)"
+   ],
+   "waits": [],
+   "stderr": []
+  },
+  "manyToManyAndCustomer": {
+   "result": {
+    "columns": {
+     "contoso_customer": [
+      {
+       "logicalName": "contoso_tier",
+       "metadataId": "00000000-0000-4000-8000-000000000103",
+       "schemaName": "contoso_tier"
+      }
+     ],
+     "contoso_ticket": [
+      {
+       "logicalName": "contoso_title",
+       "metadataId": "00000000-0000-4000-8000-000000000106",
+       "schemaName": "contoso_title"
+      },
+      {
+       "logicalName": "contoso_account",
+       "metadataId": "00000000-0000-4000-8000-000000000107",
+       "schemaName": "contoso_account"
+      }
+     ]
+    },
+    "entities": {
+     "contoso_customer": {
+      "entitySetName": "contoso_customers",
+      "logicalName": "contoso_customer",
+      "metadataId": "00000000-0000-4000-8000-000000000101"
+     },
+     "contoso_ticket": {
+      "entitySetName": "contoso_tickets",
+      "logicalName": "contoso_ticket",
+      "metadataId": "00000000-0000-4000-8000-000000000104"
+     }
+    },
+    "globalChoiceIds": {},
+    "lookupLabels": {
+     "contoso_ticket|contoso_customerid": {
+      "label": "Customer"
+     }
+    },
+    "relationships": [
+     {
+      "kind": "1n",
+      "lookupLogicalName": "contoso_customerid",
+      "metadataId": "00000000-0000-4000-8000-000000000109",
+      "schemaName": "contoso_customer_contoso_ticket"
+     },
+     {
+      "kind": "nn",
+      "metadataId": "00000000-0000-4000-8000-000000000110",
+      "schemaName": "contoso_customer_contoso_ticket"
+     }
+    ],
+    "statusReasonValues": {}
+   },
+   "owed": {
+    "<map>": []
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_customer')?$select=LogicalName,EntitySetName"
+    ],
+    [
+     "createTable",
+     {
+      "displayName": "Customer",
+      "hasNotes": false,
+      "languageCode": 1033,
+      "pluralName": "Customers",
+      "primaryColumnDisplayName": "Name",
+      "primaryColumnMaxLength": 100,
+      "primaryColumnSchemaName": "contoso_name",
+      "schemaName": "contoso_customer"
+     }
+    ],
+    [
+     "createColumn",
+     "contoso_customer",
+     {
+      "displayName": "Tier",
+      "languageCode": 1033,
+      "options": [
+       {
+        "label": "Basic",
+        "value": 100000000
+       },
+       {
+        "label": "Pro",
+        "value": 100000001
+       }
+      ],
+      "required": "None",
+      "schemaName": "contoso_tier",
+      "type": "choice"
+     }
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')?$select=LogicalName,EntitySetName"
+    ],
+    [
+     "createTable",
+     {
+      "displayName": "Ticket",
+      "hasNotes": false,
+      "languageCode": 1033,
+      "pluralName": "Tickets",
+      "primaryColumnDisplayName": "Name",
+      "primaryColumnMaxLength": 300,
+      "primaryColumnSchemaName": "contoso_name",
+      "schemaName": "contoso_ticket"
+     }
+    ],
+    [
+     "createColumn",
+     "contoso_ticket",
+     {
+      "displayName": "Title",
+      "languageCode": 1033,
+      "maxLength": 200,
+      "required": "None",
+      "schemaName": "contoso_title",
+      "type": "string"
+     }
+    ],
+    [
+     "createCustomerColumn",
+     "contoso_ticket",
+     {
+      "displayName": "Account",
+      "languageCode": 1033,
+      "required": "None",
+      "schemaName": "contoso_account"
+     }
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_customer')/OneToManyRelationships?$select=SchemaName,ReferencingEntity,ReferencingAttribute"
+    ],
+    [
+     "fetchEntityMetadata",
+     "contoso_customer"
+    ],
+    [
+     "createRelationship",
+     {
+      "languageCode": 1033,
+      "lookupDisplayName": "Customer",
+      "lookupSchemaName": "contoso_CustomerId",
+      "referencedEntity": "contoso_customer",
+      "referencingEntity": "contoso_ticket",
+      "schemaName": "contoso_customer_contoso_ticket",
+      "type": "OneToMany"
+     }
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_customer')/ManyToManyRelationships?$select=SchemaName,Entity1LogicalName,Entity2LogicalName,IntersectEntityName,Entity1IntersectAttribute,Entity2IntersectAttribute"
+    ],
+    [
+     "fetchEntityMetadata",
+     "contoso_customer"
+    ],
+    [
+     "createRelationship",
+     {
+      "entity1": "contoso_customer",
+      "entity2": "contoso_ticket",
+      "intersectEntityName": "<undefined>",
+      "languageCode": 1033,
+      "schemaName": "contoso_customer_contoso_ticket",
+      "type": "ManyToMany"
+     }
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')/Attributes(LogicalName='contoso_name')/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=MaxLength"
+    ],
+    [
+     "updateColumn",
+     "contoso_ticket",
+     "contoso_name",
+     {
+      "maxLength": 300
+     }
+    ]
+   ],
+   "events": [
+    {
+     "label": "table contoso_customer",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "table contoso_customer",
+     "n": 1,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "column contoso_customer.contoso_tier (Choice)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "column contoso_customer.contoso_tier (Choice)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "table contoso_ticket",
+     "n": 3,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "table contoso_ticket",
+     "n": 3,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_title (Text)",
+     "n": 4,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_title (Text)",
+     "n": 4,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_account (Customer)",
+     "n": 5,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_account (Customer)",
+     "n": 5,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "relationship 1:N contoso_customer->contoso_ticket",
+     "n": 6,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "relationship 1:N contoso_customer->contoso_ticket",
+     "n": 6,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "relationship N:N contoso_customer<->contoso_ticket",
+     "n": 7,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "relationship N:N contoso_customer<->contoso_ticket",
+     "n": 7,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "primary column length contoso_ticket.contoso_name -> 300",
+     "n": 8,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "primary column length contoso_ticket.contoso_name -> 300",
+     "n": 8,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    }
+   ],
+   "warnings": [],
+   "waits": [],
+   "stderr": []
+  },
+  "globalChoiceCreated": {
+   "result": {
+    "columns": {
+     "contoso_ticket": [
+      {
+       "logicalName": "contoso_tier",
+       "metadataId": "00000000-0000-4000-8000-000000000104",
+       "schemaName": "contoso_tier"
+      }
+     ]
+    },
+    "entities": {
+     "contoso_ticket": {
+      "entitySetName": "contoso_tickets",
+      "logicalName": "contoso_ticket",
+      "metadataId": "00000000-0000-4000-8000-000000000102"
+     }
+    },
+    "globalChoiceIds": {
+     "contoso_tierset": "00000000-0000-4000-8000-000000000101"
+    },
+    "lookupLabels": {},
+    "relationships": [],
+    "statusReasonValues": {}
+   },
+   "owed": {
+    "<map>": []
+   },
+   "calls": [
+    [
+     "createGlobalOptionSet",
+     {
+      "displayName": "Tiers",
+      "languageCode": 1033,
+      "name": "contoso_tierset",
+      "options": [
+       {
+        "label": "Gold",
+        "value": 100000000
+       },
+       {
+        "label": "Silver",
+        "value": 100000001
+       }
+      ]
+     }
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')?$select=LogicalName,EntitySetName"
+    ],
+    [
+     "createTable",
+     {
+      "displayName": "Ticket",
+      "hasNotes": false,
+      "languageCode": 1033,
+      "pluralName": "Tickets",
+      "primaryColumnDisplayName": "Name",
+      "primaryColumnMaxLength": 100,
+      "primaryColumnSchemaName": "contoso_name",
+      "schemaName": "contoso_ticket"
+     }
+    ],
+    [
+     "createColumn",
+     "contoso_ticket",
+     {
+      "displayName": "Tier",
+      "globalChoiceMetadataId": "00000000-0000-4000-8000-000000000101",
+      "languageCode": 1033,
+      "required": "None",
+      "schemaName": "contoso_tier",
+      "type": "choice"
+     }
+    ]
+   ],
+   "events": [
+    {
+     "label": "global choice contoso_tierset",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "global choice contoso_tierset",
+     "n": 1,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "table contoso_ticket",
+     "n": 2,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "table contoso_ticket",
+     "n": 2,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_tier (Choice)",
+     "n": 3,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_tier (Choice)",
+     "n": 3,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    }
+   ],
+   "warnings": [],
+   "waits": [],
+   "stderr": []
+  },
+  "globalChoiceNoId": {
+   "result": {
+    "columns": {
+     "contoso_ticket": [
+      {
+       "logicalName": "contoso_tier",
+       "metadataId": "00000000-0000-4000-8000-000000000104",
+       "schemaName": "contoso_tier"
+      }
+     ]
+    },
+    "entities": {
+     "contoso_ticket": {
+      "entitySetName": "contoso_tickets",
+      "logicalName": "contoso_ticket",
+      "metadataId": "00000000-0000-4000-8000-000000000102"
+     }
+    },
+    "globalChoiceIds": {
+     "contoso_tierset": "<undefined>"
+    },
+    "lookupLabels": {},
+    "relationships": [],
+    "statusReasonValues": {}
+   },
+   "owed": {
+    "<map>": []
+   },
+   "calls": [
+    [
+     "createGlobalOptionSet",
+     {
+      "displayName": "Tiers",
+      "languageCode": 1033,
+      "name": "contoso_tierset",
+      "options": [
+       {
+        "label": "Gold",
+        "value": 100000000
+       },
+       {
+        "label": "Silver",
+        "value": 100000001
+       }
+      ]
+     }
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')?$select=LogicalName,EntitySetName"
+    ],
+    [
+     "createTable",
+     {
+      "displayName": "Ticket",
+      "hasNotes": false,
+      "languageCode": 1033,
+      "pluralName": "Tickets",
+      "primaryColumnDisplayName": "Name",
+      "primaryColumnMaxLength": 100,
+      "primaryColumnSchemaName": "contoso_name",
+      "schemaName": "contoso_ticket"
+     }
+    ],
+    [
+     "createColumn",
+     "contoso_ticket",
+     {
+      "displayName": "Tier",
+      "languageCode": 1033,
+      "options": [
+       {
+        "label": "Gold",
+        "value": 100000000
+       },
+       {
+        "label": "Silver",
+        "value": 100000001
+       }
+      ],
+      "required": "None",
+      "schemaName": "contoso_tier",
+      "type": "choice"
+     }
+    ]
+   ],
+   "events": [
+    {
+     "label": "global choice contoso_tierset",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "global choice contoso_tierset",
+     "n": 1,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "table contoso_ticket",
+     "n": 2,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "table contoso_ticket",
+     "n": 2,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_tier (Choice)",
+     "n": 3,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_tier (Choice)",
+     "n": 3,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    }
+   ],
+   "warnings": [],
+   "waits": [],
+   "stderr": []
+  },
+  "globalChoiceRefused": {
+   "threw": {
+    "<error>": "BuildHalt",
+    "message": "data-model failed: An unexpected error occurred.",
+    "cause": {
+     "<error>": "ConnectionError",
+     "message": "An unexpected error occurred.",
+     "cause": {
+      "error": {
+       "code": "0x80040265",
+       "message": "An unexpected error occurred."
+      }
+     },
+     "code": "CONNECTION_ERROR",
+     "name": "ConnectionError",
+     "statusCode": 500
+    },
+    "code": "CONNECTION_ERROR",
+    "name": "BuildHalt",
+    "phase": "data-model",
+    "recoverable": false,
+    "retry": "never",
+    "transient": false
+   },
+   "owed": {
+    "<map>": []
+   },
+   "calls": [
+    [
+     "createGlobalOptionSet",
+     {
+      "displayName": "Tiers",
+      "languageCode": 1033,
+      "name": "contoso_tierset",
+      "options": [
+       {
+        "label": "Gold",
+        "value": 100000000
+       },
+       {
+        "label": "Silver",
+        "value": 100000001
+       }
+      ]
+     }
+    ]
+   ],
+   "events": [
+    {
+     "label": "global choice contoso_tierset",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "detail": "An unexpected error occurred.",
+     "label": "global choice contoso_tierset",
+     "n": 1,
+     "phase": "data-model",
+     "status": "error",
+     "total": 99
+    }
+   ],
+   "warnings": [],
+   "waits": [],
+   "stderr": []
+  },
+  "statusReason": {
+   "result": {
+    "columns": {},
+    "entities": {
+     "contoso_project": {
+      "entitySetName": "contoso_projects",
+      "logicalName": "contoso_project",
+      "metadataId": "00000000-0000-4000-8000-000000000101"
+     }
+    },
+    "globalChoiceIds": {},
+    "lookupLabels": {},
+    "relationships": [],
+    "statusReasonValues": {
+     "contoso_project": {
+      "Parked": {
+       "stateCode": 1,
+       "value": 100000002
+      },
+      "Waiting": {
+       "stateCode": 0,
+       "value": 100000001
+      }
+     }
+    }
+   },
+   "owed": {
+    "<map>": []
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName"
+    ],
+    [
+     "createTable",
+     {
+      "displayName": "Project",
+      "hasNotes": false,
+      "languageCode": 1033,
+      "pluralName": "Projects",
+      "primaryColumnDisplayName": "Name",
+      "primaryColumnMaxLength": 120,
+      "primaryColumnSchemaName": "contoso_name",
+      "schemaName": "contoso_project"
+     }
+    ],
+    [
+     "insertStatusValue",
+     "contoso_project",
+     {
+      "color": "<undefined>",
+      "label": "Waiting",
+      "languageCode": 1033,
+      "stateCode": 0,
+      "value": 100000000
+     }
+    ],
+    [
+     "insertStatusValue",
+     "contoso_project",
+     {
+      "color": "<undefined>",
+      "label": "Parked",
+      "languageCode": 1033,
+      "stateCode": 1,
+      "value": 100000001
+     }
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_project')/Attributes(LogicalName='contoso_name')/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=MaxLength"
+    ],
+    [
+     "updateColumn",
+     "contoso_project",
+     "contoso_name",
+     {
+      "maxLength": 120
+     }
+    ]
+   ],
+   "events": [
+    {
+     "label": "table contoso_project",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "table contoso_project",
+     "n": 1,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "status reason contoso_project: Waiting",
+     "n": 2,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "status reason contoso_project: Waiting",
+     "n": 2,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "status reason contoso_project: Parked",
+     "n": 3,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "status reason contoso_project: Parked",
+     "n": 3,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "primary column length contoso_project.contoso_name -> 120",
+     "n": 4,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "primary column length contoso_project.contoso_name -> 120",
+     "n": 4,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    }
+   ],
+   "warnings": [],
+   "waits": [],
+   "stderr": []
+  },
+  "statusReasonLag": {
+   "threw": {
+    "<error>": "BuildHalt",
+    "message": "data-model failed: An unexpected error occurred. — the refusal persisted after the bounded check. The table was created. Run the build again to reconcile what is already there; a refusal that is not lag will persist",
+    "cause": {
+     "<error>": "ConnectionError",
+     "message": "An unexpected error occurred.",
+     "cause": {
+      "error": {
+       "code": "0x80040216",
+       "message": "An unexpected error occurred."
+      }
+     },
+     "code": "CONNECTION_ERROR",
+     "name": "ConnectionError",
+     "statusCode": 400
+    },
+    "code": "CONNECTION_ERROR",
+    "name": "BuildHalt",
+    "phase": "data-model",
+    "recoverable": true,
+    "retry": "never",
+    "transient": false
+   },
+   "owed": {
+    "<map>": []
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName"
+    ],
+    [
+     "createTable",
+     {
+      "displayName": "Project",
+      "hasNotes": false,
+      "languageCode": 1033,
+      "pluralName": "Projects",
+      "primaryColumnDisplayName": "Name",
+      "primaryColumnMaxLength": 120,
+      "primaryColumnSchemaName": "contoso_name",
+      "schemaName": "contoso_project"
+     }
+    ],
+    [
+     "insertStatusValue",
+     "contoso_project",
+     {
+      "color": "<undefined>",
+      "label": "Waiting",
+      "languageCode": 1033,
+      "stateCode": 0,
+      "value": 100000000
+     }
+    ],
+    [
+     "insertStatusValue",
+     "contoso_project",
+     {
+      "color": "<undefined>",
+      "label": "Parked",
+      "languageCode": 1033,
+      "stateCode": 1,
+      "value": 100000001
+     }
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_project')/Attributes(LogicalName='contoso_name')/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=MaxLength"
+    ],
+    [
+     "updateColumn",
+     "contoso_project",
+     "contoso_name",
+     {
+      "maxLength": 120
+     }
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)"
+    ]
+   ],
+   "events": [
+    {
+     "label": "table contoso_project",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "table contoso_project",
+     "n": 1,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "status reason contoso_project: Waiting",
+     "n": 2,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "status reason contoso_project: Waiting (refused just after the table was created — retrying after the other schema creates)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "skip",
+     "total": 99
+    },
+    {
+     "label": "status reason contoso_project: Parked",
+     "n": 3,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "status reason contoso_project: Parked",
+     "n": 3,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "primary column length contoso_project.contoso_name -> 120",
+     "n": 4,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "primary column length contoso_project.contoso_name -> 120",
+     "n": 4,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "status reason contoso_project: Waiting (retried after the other schema creates)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "detail": "An unexpected error occurred.",
+     "label": "status reason contoso_project: Waiting (retried after the other schema creates)",
+     "n": 2,
+     "phase": "data-model",
+     "replaces": "skip",
+     "status": "error",
+     "total": 99
+    }
+   ],
+   "warnings": [
+    "creating status reason contoso_project: Waiting was refused just after the table was created (HTTP 400 0x80040216) — checking whether it exists before a bounded retry"
+   ],
+   "waits": [
+    1125,
+    2250,
+    4500,
+    9000,
+    9000,
+    9000,
+    9000
+   ],
+   "stderr": []
+  },
+  "flagsDatesSecured": {
+   "threw": {
+    "<error>": "BuildHalt",
+    "message": "data-model failed: the Date and Time behaviour of contoso_project.contoso_due was sent as DateOnly, but the column could not be read back",
+    "cause": {
+     "<error>": "Error",
+     "message": "the Date and Time behaviour of contoso_project.contoso_due was sent as DateOnly, but the column could not be read back",
+     "code": "DATETIME_BEHAVIOR_UNCONFIRMED",
+     "transient": false
+    },
+    "code": "DATETIME_BEHAVIOR_UNCONFIRMED",
+    "name": "BuildHalt",
+    "phase": "data-model",
+    "recoverable": false,
+    "retry": "never",
+    "transient": false
+   },
+   "owed": {
+    "<map>": []
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_project')/Attributes?$select=LogicalName,RequiredLevel"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.DateTimeAttributeMetadata?$select=LogicalName,DateTimeBehavior,CanChangeDateTimeBehavior"
+    ],
+    [
+     "updateColumn",
+     "contoso_project",
+     "contoso_due",
+     {
+      "dateTimeBehavior": "DateOnly"
+     }
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_project')/Attributes(LogicalName='contoso_due')/Microsoft.Dynamics.CRM.DateTimeAttributeMetadata?$select=LogicalName,DateTimeBehavior,CanChangeDateTimeBehavior"
+    ]
+   ],
+   "events": [
+    {
+     "label": "table contoso_project (exists — reuse)",
+     "n": 1,
+     "phase": "data-model",
+     "status": "skip",
+     "total": 99
+    },
+    {
+     "label": "primary column length contoso_project.contoso_name (table exists — kept)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "skip",
+     "total": 99
+    },
+    {
+     "label": "column contoso_project.contoso_due (exists)",
+     "n": 3,
+     "phase": "data-model",
+     "status": "skip",
+     "total": 99
+    },
+    {
+     "label": "column contoso_project.contoso_salary (exists)",
+     "n": 4,
+     "phase": "data-model",
+     "status": "skip",
+     "total": 99
+    },
+    {
+     "label": "date and time behaviour contoso_project.contoso_due -> DateOnly",
+     "n": 5,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "detail": "the Date and Time behaviour of contoso_project.contoso_due was sent as DateOnly, but the column could not be read back",
+     "label": "date and time behaviour contoso_project.contoso_due -> DateOnly",
+     "n": 5,
+     "phase": "data-model",
+     "status": "error",
+     "total": 99
+    }
+   ],
+   "warnings": [],
+   "waits": [],
+   "stderr": []
+  },
+  "flagsDatesSecuredNew": {
+   "result": {
+    "columns": {
+     "contoso_project": [
+      {
+       "logicalName": "contoso_due",
+       "metadataId": "00000000-0000-4000-8000-000000000103",
+       "schemaName": "contoso_due"
+      },
+      {
+       "logicalName": "contoso_salary",
+       "metadataId": "00000000-0000-4000-8000-000000000104",
+       "schemaName": "contoso_salary"
+      }
+     ]
+    },
+    "entities": {
+     "contoso_project": {
+      "entitySetName": "contoso_projects",
+      "logicalName": "contoso_project",
+      "metadataId": "00000000-0000-4000-8000-000000000101"
+     }
+    },
+    "globalChoiceIds": {},
+    "lookupLabels": {},
+    "relationships": [],
+    "statusReasonValues": {}
+   },
+   "owed": {
+    "<map>": []
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName"
+    ],
+    [
+     "createTable",
+     {
+      "displayName": "Project",
+      "hasNotes": false,
+      "languageCode": 1033,
+      "pluralName": "Projects",
+      "primaryColumnDisplayName": "Name",
+      "primaryColumnMaxLength": 120,
+      "primaryColumnSchemaName": "contoso_name",
+      "schemaName": "contoso_project"
+     }
+    ],
+    [
+     "createColumns",
+     "contoso_project",
+     [
+      {
+       "dateTimeBehavior": "DateOnly",
+       "displayName": "Due",
+       "languageCode": 1033,
+       "required": "None",
+       "schemaName": "contoso_due",
+       "type": "dateTime"
+      },
+      {
+       "displayName": "Salary",
+       "isSecured": true,
+       "languageCode": 1033,
+       "required": "None",
+       "schemaName": "contoso_salary",
+       "type": "money"
+      }
+     ]
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes?$select=MetadataId,LogicalName"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_project')?$select=IsDuplicateDetectionEnabled,ChangeTrackingEnabled,SyncToExternalSearchIndex,CanEnableSyncToExternalSearchIndex"
+    ],
+    [
+     "updateTable",
+     "contoso_project",
+     {
+      "changeTrackingEnabled": true,
+      "duplicateDetectionEnabled": true
+     }
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_project')/Attributes(LogicalName='contoso_name')/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=MaxLength"
+    ],
+    [
+     "updateColumn",
+     "contoso_project",
+     "contoso_name",
+     {
+      "maxLength": 120
+     }
+    ]
+   ],
+   "events": [
+    {
+     "label": "table contoso_project",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "table contoso_project",
+     "n": 1,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "column contoso_project.contoso_due (DateTime)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "column contoso_project.contoso_due (DateTime)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "column contoso_project.contoso_salary (Money)",
+     "n": 3,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "column contoso_project.contoso_salary (Money)",
+     "n": 3,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "table flags contoso_project",
+     "n": 4,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "table flags contoso_project",
+     "n": 4,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "primary column length contoso_project.contoso_name -> 120",
+     "n": 5,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "primary column length contoso_project.contoso_name -> 120",
+     "n": 5,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    }
+   ],
+   "warnings": [
+    "the definition change(s) on table contoso_project are saved but not published (no client to publish with): publish that table in Power Apps"
+   ],
+   "waits": [],
+   "stderr": []
+  },
+  "lookupRelabel": {
+   "result": {
+    "columns": {},
+    "entities": {
+     "contoso_customer": {
+      "entitySetName": "contoso_customers",
+      "logicalName": "contoso_customer"
+     },
+     "contoso_ticket": {
+      "entitySetName": "contoso_tickets",
+      "logicalName": "contoso_ticket"
+     }
+    },
+    "globalChoiceIds": {},
+    "lookupLabels": {
+     "contoso_ticket|contoso_customerid": {
+      "label": "Account holder"
+     }
+    },
+    "relationships": [
+     {
+      "kind": "1n",
+      "lookupLogicalName": "contoso_customerid",
+      "metadataId": "00000000-0000-4000-8000-000000000102",
+      "schemaName": "contoso_customer_contoso_ticket"
+     }
+    ],
+    "statusReasonValues": {}
+   },
+   "owed": {
+    "<map>": []
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_customer')?$select=LogicalName,EntitySetName"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_customer')/Attributes?$select=LogicalName,RequiredLevel"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')?$select=LogicalName,EntitySetName"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')/Attributes?$select=LogicalName,RequiredLevel"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_customer')/OneToManyRelationships?$select=SchemaName,ReferencingEntity,ReferencingAttribute"
+    ],
+    [
+     "fetchEntityMetadata",
+     "contoso_customer"
+    ],
+    [
+     "createRelationship",
+     {
+      "languageCode": 1033,
+      "lookupDisplayName": "Account holder",
+      "lookupSchemaName": "contoso_CustomerId",
+      "referencedEntity": "contoso_customer",
+      "referencingEntity": "contoso_ticket",
+      "schemaName": "contoso_customer_contoso_ticket",
+      "type": "OneToMany"
+     }
+    ]
+   ],
+   "events": [
+    {
+     "label": "table contoso_customer (exists — reuse)",
+     "n": 1,
+     "phase": "data-model",
+     "status": "skip",
+     "total": 99
+    },
+    {
+     "label": "column contoso_customer.contoso_tier (exists)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "skip",
+     "total": 99
+    },
+    {
+     "label": "table contoso_ticket (exists — reuse)",
+     "n": 3,
+     "phase": "data-model",
+     "status": "skip",
+     "total": 99
+    },
+    {
+     "label": "primary column length contoso_ticket.contoso_name (table exists — kept)",
+     "n": 4,
+     "phase": "data-model",
+     "status": "skip",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_title (exists)",
+     "n": 5,
+     "phase": "data-model",
+     "status": "skip",
+     "total": 99
+    },
+    {
+     "label": "relationship 1:N contoso_customer->contoso_ticket",
+     "n": 6,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "relationship 1:N contoso_customer->contoso_ticket",
+     "n": 6,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    }
+   ],
+   "warnings": [],
+   "waits": [],
+   "stderr": []
+  },
+  "sampleSelfAndSeeded": {
+   "selfReferencing": {
+    "events": [
+     {
+      "label": "3 record(s) -> contoso_project",
+      "n": 1,
+      "phase": "sample-data",
+      "status": "start",
+      "total": 9
+     },
+     {
+      "label": "3 record(s) -> contoso_project",
+      "n": 1,
+      "phase": "sample-data",
+      "status": "ok",
+      "total": 9
+     }
+    ],
+    "warnings": [],
+    "waits": [],
+    "stderr": [],
+    "answer": {
+     "entitySetFor": "<function>",
+     "records": {
+      "contoso_project": [
+       "00000000-0000-4000-8000-000000000900",
+       "00000000-0000-4000-8000-000000000900",
+       "00000000-0000-4000-8000-000000000900"
+      ]
+     }
+    },
+    "calls": [
+     [
+      "seedRecordGraph",
+      [
+       {
+        "entityLogical": "contoso_project",
+        "matchOn": "contoso_name",
+        "records": [
+         {
+          "binds": [],
+          "body": {
+           "contoso_name": "Root"
+          }
+         }
+        ]
+       }
+      ],
+      {
+       "createdIds": {
+        "contoso_project": [
+         null,
+         null,
+         null
+        ]
+       },
+       "entitySetFor": "<function>"
+      }
+     ],
+     [
+      "seedRecordGraph",
+      [
+       {
+        "entityLogical": "contoso_project",
+        "matchOn": "contoso_name",
+        "records": [
+         {
+          "binds": [
+           {
+            "navProperty": "contoso_ParentId",
+            "parentEntity": "contoso_project",
+            "parentIndex": 0
+           }
+          ],
+          "body": {
+           "contoso_name": "Child"
+          }
+         }
+        ]
+       }
+      ],
+      {
+       "createdIds": {
+        "contoso_project": [
+         "00000000-0000-4000-8000-000000000900",
+         null,
+         null
+        ]
+       },
+       "entitySetFor": "<function>"
+      }
+     ],
+     [
+      "seedRecordGraph",
+      [
+       {
+        "entityLogical": "contoso_project",
+        "matchOn": "contoso_name",
+        "records": [
+         {
+          "binds": [
+           {
+            "navProperty": "contoso_ParentId",
+            "parentEntity": "contoso_project",
+            "parentIndex": 1
+           }
+          ],
+          "body": {
+           "contoso_name": "Leaf"
+          }
+         }
+        ]
+       }
+      ],
+      {
+       "createdIds": {
+        "contoso_project": [
+         "00000000-0000-4000-8000-000000000900",
+         "00000000-0000-4000-8000-000000000900",
+         null
+        ]
+       },
+       "entitySetFor": "<function>"
+      }
+     ]
+    ],
+    "seeded": null
+   },
+   "seededFirst": {
+    "events": [
+     {
+      "label": "1 record(s) -> contoso_customer",
+      "n": 1,
+      "phase": "sample-data",
+      "status": "start",
+      "total": 9
+     },
+     {
+      "label": "1 record(s) -> contoso_customer",
+      "n": 1,
+      "phase": "sample-data",
+      "status": "ok",
+      "total": 9
+     },
+     {
+      "label": "1 record(s) -> contoso_ticket",
+      "n": 2,
+      "phase": "sample-data",
+      "status": "start",
+      "total": 9
+     },
+     {
+      "detail": "A record with matching key values already exists.",
+      "label": "1 record(s) -> contoso_ticket",
+      "n": 2,
+      "phase": "sample-data",
+      "status": "error",
+      "total": 9
+     }
+    ],
+    "warnings": [],
+    "waits": [],
+    "stderr": [],
+    "answer": {
+     "threw": {
+      "<error>": "BuildHalt",
+      "message": "sample-data failed: A record with matching key values already exists.",
+      "cause": {
+       "<error>": "ConnectionError",
+       "message": "A record with matching key values already exists.",
+       "cause": {
+        "error": {
+         "code": "0x80040237",
+         "message": "A record with matching key values already exists."
+        }
+       },
+       "code": "CONNECTION_ERROR",
+       "name": "ConnectionError",
+       "statusCode": 400
+      },
+      "code": "CONNECTION_ERROR",
+      "name": "BuildHalt",
+      "phase": "sample-data",
+      "recoverable": false,
+      "retry": "never",
+      "transient": false
+     }
+    },
+    "calls": [
+     [
+      "seedRecordGraph",
+      [
+       {
+        "entityLogical": "contoso_customer",
+        "matchOn": "contoso_name",
+        "records": [
+         {
+          "binds": [],
+          "body": {
+           "contoso_name": "Fabrikam",
+           "contoso_tier": 100000001
+          }
+         }
+        ]
+       }
+      ],
+      {
+       "createdIds": {},
+       "entitySetFor": "<function>"
+      }
+     ],
+     [
+      "seedRecordGraph",
+      [
+       {
+        "entityLogical": "contoso_ticket",
+        "matchOn": "contoso_name",
+        "records": [
+         {
+          "binds": [
+           {
+            "navProperty": "contoso_CustomerId",
+            "parentEntity": "contoso_customer",
+            "parentIndex": 0
+           }
+          ],
+          "body": {
+           "contoso_name": "T1",
+           "contoso_title": "First"
+          }
+         }
+        ]
+       }
+      ],
+      {
+       "createdIds": {
+        "contoso_customer": [
+         "00000000-0000-4000-8000-000000000900"
+        ]
+       },
+       "entitySetFor": "<function>"
+      }
+     ]
+    ],
+    "seeded": []
+   },
+   "seededAgain": {
+    "events": [
+     {
+      "label": "1 record(s) -> contoso_customer",
+      "n": 1,
+      "phase": "sample-data",
+      "status": "start",
+      "total": 9
+     },
+     {
+      "label": "1 record(s) -> contoso_customer",
+      "n": 1,
+      "phase": "sample-data",
+      "status": "ok",
+      "total": 9
+     },
+     {
+      "label": "1 record(s) -> contoso_ticket",
+      "n": 2,
+      "phase": "sample-data",
+      "status": "start",
+      "total": 9
+     },
+     {
+      "label": "1 record(s) -> contoso_ticket",
+      "n": 2,
+      "phase": "sample-data",
+      "status": "ok",
+      "total": 9
+     }
+    ],
+    "warnings": [],
+    "waits": [],
+    "stderr": [],
+    "answer": {
+     "entitySetFor": "<function>",
+     "records": {
+      "contoso_customer": [
+       "00000000-0000-4000-8000-000000000900"
+      ],
+      "contoso_ticket": [
+       "00000000-0000-4000-8000-000000000900"
+      ]
+     }
+    },
+    "calls": [
+     [
+      "seedRecordGraph",
+      [
+       {
+        "entityLogical": "contoso_customer",
+        "matchOn": "contoso_name",
+        "records": [
+         {
+          "binds": [],
+          "body": {
+           "contoso_name": "Fabrikam",
+           "contoso_tier": 100000001
+          }
+         }
+        ]
+       }
+      ],
+      {
+       "createdIds": {},
+       "entitySetFor": "<function>"
+      }
+     ],
+     [
+      "seedRecordGraph",
+      [
+       {
+        "entityLogical": "contoso_ticket",
+        "matchOn": "contoso_name",
+        "records": [
+         {
+          "binds": [
+           {
+            "navProperty": "contoso_CustomerId",
+            "parentEntity": "contoso_customer",
+            "parentIndex": 0
+           }
+          ],
+          "body": {
+           "contoso_name": "T1",
+           "contoso_title": "First"
+          }
+         }
+        ]
+       }
+      ],
+      {
+       "createdIds": {
+        "contoso_customer": [
+         "00000000-0000-4000-8000-000000000900"
+        ]
+       },
+       "entitySetFor": "<function>"
+      }
+     ]
+    ],
+    "seeded": []
+   }
   }
  }
 }
