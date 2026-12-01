@@ -155,6 +155,26 @@ test("a recorded run's telemetry lands in the work folder, never in the real hom
   const home = path.join(os.homedir(), '.power-platform-skills', 'telemetry', 'model-apps', 'sessions', written[0]);
   assert.ok(!fs.existsSync(home), `the run's session also reached the real home: ${home}`);
 });
+
+// The wait for a run's detached processes (helpers/detached-children.js) has only their pids. On Windows a pid is handed out again within
+// seconds while a suite starts processes, so one still running at the limit may be another process altogether — another test file's own,
+// which used to be ended here, and died with no failing test of its own. The wait must give up on it and leave it running.
+test('the wait for a run\'s detached processes never ends a process still running under a noted pid at its limit', { timeout: 60000 }, async () => {
+  const { spawn } = require('node:child_process');
+  const { waitForPids } = require('./helpers/detached-children.js');
+  // A process that now holds the noted pid, as a test file's own process would.
+  const other = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'ignore', windowsHide: true });
+  try {
+    await new Promise((resolve, reject) => other.once('spawn', resolve).once('error', reject));
+    const ended = new Promise((resolve) => other.once('exit', (code, signal) => resolve({ code, signal })));
+    const left = await waitForPids([other.pid], 100);
+    const after = await Promise.race([ended, new Promise((resolve) => setTimeout(() => resolve('running'), 500))]);
+    assert.strictEqual(after, 'running', `the wait ended the process holding the pid: ${JSON.stringify(after)}`);
+    assert.deepEqual(left, [other.pid], 'the pid still running at the limit is given back');
+  } finally {
+    other.kill();
+  }
+});
 // A child the system ended recorded how the machine failed, not what the script does: a signal, or on Windows an NTSTATUS failure
 // such as 0xC0000142 (3221225794), which a run started from a detached console gets when it cannot initialise. Regenerating with
 // UPDATE_GOLDENS=1 then wrote that code over the script's real record in every golden the run touched. It must refuse instead, and

@@ -59,20 +59,27 @@ const alive = (pid) => {
 };
 
 /**
- * Waits until every process in `pids` has ended. One still running at the limit is ended, so a test never waits on it longer.
- * The sender with a config folder of the test's own ends in well under a second; the limit is for one held up by a busy machine.
+ * Waits until every process in `pids` has ended, or the limit has passed. The sender with a config folder of the test's own ends in
+ * well under a second; the limit is for one held up by a busy machine.
+ *
+ * A pid still running at the limit is NOT ended: it may no longer be the process that was noted. Windows hands a pid out again within
+ * seconds while a suite starts processes (with twelve workers starting node, about a third of the ended senders' pids were taken again
+ * within 20 s, the first after under 3 s), and a sender that ended before this wait began, or between two looks, leaves its pid to whatever
+ * starts next — at times another test file's own process. Ending it killed that file with no failing test, only node:test's `'test failed'`
+ * some 20 s after it started, and its temporary folders left behind. Nothing cheap tells the two apart there (lib/process-owner.js
+ * reads a start time on Linux only), so the wait stops and leaves the process alone: a sender that really is still running is then
+ * named by the removal it holds up, or by the folder it leaves (scripts/run-tests.js).
  * @param {number[]} pids
  * @param {number} [limitMs]
+ * @returns {Promise<number[]>} the pids still running at the limit (none when every process ended)
  */
 async function waitForPids(pids, limitMs = 20000) {
   const until = Date.now() + limitMs;
   for (let left = pids.filter(alive); left.length; left = left.filter(alive)) {
-    if (Date.now() > until) {
-      for (const pid of left) { try { process.kill(pid); } catch { /* gone */ } }
-      return;
-    }
+    if (Date.now() > until) return left;
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
+  return [];
 }
 
 /**

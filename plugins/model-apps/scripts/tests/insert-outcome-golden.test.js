@@ -7,6 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { readGoldenText } = require('./helpers/golden-text.js');
 const { insertOutcomeVectors } = require('../../engine/tests/helpers/insert-outcome-vectors.js');
 const evidence = require('../../engine/transport/answer-evidence.js');
 const outcome = require('../../engine/transport/insert-outcome.js');
@@ -17,7 +18,7 @@ const text = (vectors) => `${JSON.stringify(vectors, null, 1)}\n`;
 test('the sample insert decisions and words match the golden (Node)', async () => {
   const vectors = await insertOutcomeVectors(outcome, evidence);
   if (process.env.UPDATE_GOLDENS === '1') fs.writeFileSync(GOLDEN, text(vectors));
-  assert.equal(text(vectors), fs.readFileSync(GOLDEN, 'utf8'));
+  assert.equal(text(vectors), readGoldenText(GOLDEN));
   assert.ok(vectors.outcome.length > 300 && vectors.steps.length > 25, 'the matrix covers every url, status and cause');
 });
 
@@ -33,6 +34,6 @@ test('the sample insert decisions and words match the golden (bare V8)', async (
   const copy = createRealmCopy({ realm: hosted.realm });
   const run = copy.toHost(hosted.helpers.vectors.insertOutcomeVectors);
   const vectors = await run(copy.toHost(hosted.engine.outcome), copy.toHost(hosted.engine.evidence));
-  assert.equal(text(vectors), fs.readFileSync(GOLDEN, 'utf8'));
+  assert.equal(text(vectors), readGoldenText(GOLDEN));
   assert.deepEqual(hosted.trespass(), [], 'the module reached for nothing the hosting worker lacks');
 });
