@@ -11,7 +11,7 @@
 //   await teardownOpVectors(urlText) → [{ name, answer, sdk, journal, printed }]
 //   teardownOpCase(url, how) → { input, ports, ... }: one scenario's request and in-memory ports, for a test that runs it its own way
 //     (the answer-completeness and safe-projection tests); `how.failMessage` words the scripted failure, `how.worldOver` sets
-//     the fresh workspace's state (`{ evidence: true }`, `{ tombstoneRefused: true }`).
+//     the fresh workspace's state (`{ evidence: true }`, `{ tombstoneRefused: true }`, `{ othersRunning: true }`).
 
 const { createEngine } = require('../../index.js');
 const { createTeardownApply } = require('../../teardown/apply.js');
@@ -118,6 +118,8 @@ function memoryJournal(world, log) {
       const inFlight = world.snapshot.inFlight.filter((id) => id !== teardownId);
       if (!(options && options.keep) && inFlight.length === 0) world.snapshot = null;
       else world.snapshot = { tombstoned: true, inFlight };
+      // Another teardown of this workspace still listed, its process id in use (lib/apply-snapshot-store.js releaseTombstone's answer).
+      if (world.othersRunning) return { ok: true, left: 1, others: [{ pid: 99999 }], staleMs: 600000, reason: '1 other teardown running' };
       return { ok: true, left: inFlight.length };
     },
     removeCreatedDir(dir, createdDir) { note('removeCreatedDir', createdDir); world.folderMade = false; },
@@ -159,7 +161,10 @@ function teardownOpCase(url, { failAt = 0, failMessage, options = {}, drop = nul
   const { environment, printed } = environmentOf(sdk, journalLog, url);
   const journal = memoryJournal(world, journalLog);
   const ports = { environment, journal };
-  if (drop) delete ports[drop.port][drop.method];
+  // A method taken away, or the whole port: left out, or handed as null.
+  if (drop && drop.method) delete ports[drop.port][drop.method];
+  else if (drop && drop.asNull) ports[drop.port] = null;
+  else if (drop) delete ports[drop.port];
   // An input is plain data, so an option a scenario takes away is left out, not set to undefined.
   const given = Object.entries({ apply: true, allowDestructive: true, workspaceDir: WORKSPACE, env: ENV, tally: true, ...options }).filter(([, v]) => v !== undefined);
   return { input: { spec: spec(), options: Object.fromEntries(given) }, ports, calls, journalLog, printed, world };
@@ -196,6 +201,10 @@ async function teardownOpVectors(urlText) {
   // A host that lacks a port the operation declares is refused by name before anything is read or changed.
   await scenario('no rereadFence on the environment port', freshWorld(), { drop: { port: 'environment', method: 'rereadFence' } });
   await scenario('no release on the journal port', freshWorld(), { drop: { port: 'journal', method: 'release' } });
+  await scenario('no journal port', freshWorld(), { drop: { port: 'journal' } });
+  await scenario('a null environment port', freshWorld(), { drop: { port: 'environment', asNull: true } });
+  // A clean teardown on the engine route whose release keeps the snapshot: another teardown of the workspace is still listed.
+  await scenario('another teardown still listed: the snapshot kept', freshWorld(), { worldOver: { othersRunning: true }, options: { engineRoute: true } });
   return out;
 }
 

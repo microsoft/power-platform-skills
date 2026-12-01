@@ -391,9 +391,10 @@ function cases() {
     }),
     // app.teardown's other answers name what the environment and the workspace hold (a deleted artifact, a survivor, a refusal's unit):
     // a fixture of each of its shapes, every field planted.
-    projectedCase('app.teardown', ['plan', 'deleted', 'skipped', 'warnings', 'survivors', 'settled', 'code', 'retry', 'unitId', 'nextStep'], {
+    projectedCase('app.teardown', ['plan', 'deleted', 'skipped', 'warnings', 'survivors', 'settled', 'code', 'retry', 'unitId', 'nextStep', 'snapshotKept'], {
       ok: false, dryRun: false, plan: [mark('step')], deleted: { [mark('kind')]: [mark('name')] }, skipped: [mark('skipped')], warnings: [mark('warning')],
       survivors: [mark('survivor')], settled: [mark('settled')], code: mark('code'), retry: mark('retry'), unitId: mark('unit'), nextStep: mark('next'),
+      snapshotKept: mark('snapshot kept'),
     }),
     projectedCase('app.commandStates', ['app.uniqueName', 'app.appId', 'tables'], {
       app: { uniqueName: mark('app'), appId: mark('app id') }, optimisticConcurrency: true,

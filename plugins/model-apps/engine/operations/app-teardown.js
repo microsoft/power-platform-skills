@@ -183,7 +183,7 @@ module.exports = {
     return r;
   },
   // The answer (result-schema.js): the verdict, and what was deleted, skipped, failed, warned or survived, counted (a dry run's plan
-  // too); a refusal's code, retry, unit and next step as present or not.
+  // too); a refusal's code, retry, unit and next step, and why a clean run's release kept the changed-only snapshot, as present or not.
   result: R.object({
     ok: R.boolean,
     dryRun: R.boolean,
@@ -198,5 +198,6 @@ module.exports = {
     retry: R.presence,
     unitId: R.presence,
     nextStep: R.presence,
+    snapshotKept: R.presence,
   }),
 };

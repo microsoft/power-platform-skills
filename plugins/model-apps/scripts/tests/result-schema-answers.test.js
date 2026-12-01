@@ -298,6 +298,8 @@ BRANCHES.push(
   teardownBranch('not authorized', { options: { allowDestructive: false } }, (r) => r.ok === false && /requires --allow-destructive/.test(r.errors[0])),
   teardownBranch('configuration create evidence', { worldOver: { evidence: true } }, (r) => r.ok === false && r.code === 'configuration-create-pending' && r.retry === 'never' && typeof r.nextStep === 'string'),
   teardownBranch('a tombstone that cannot be written', { worldOver: { tombstoneRefused: true } }, (r) => r.ok === false && /could not fence/.test(r.errors[0])),
+  teardownBranch('a release that keeps the snapshot for another teardown', { worldOver: { othersRunning: true }, options: { engineRoute: true } },
+    (r) => r.ok === true && typeof r.snapshotKept === 'string'),
 );
 
 async function rawAnswers(branch) {
