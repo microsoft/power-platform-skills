@@ -88,24 +88,21 @@
 //                     barrier knows no table it could list.
 
 const { readXmlElements } = require('../../engine/codec/strict-xml.js');
-const { transferRequestScope, facetOf } = require('../../engine/context/request-scope.js');
+const { transferRequestScope } = require('../../engine/context/request-scope.js');
 const { ambient } = require('../host/ambient-context.js');
-
+const { permitRecord, permitFor, permitFacets } = require('./publication-permits.js');
 const { tableKey, dashboardKey, withheldAnswer, refusedAnswer, permitOwn, permitSentOnceAnswer, permitRefusedAnswer, permitWithheldAnswer, withoutEmptyElements } = require('../../engine/gates/publication-answers.js');
 const { createChangeTally, addLabelled, addScopes, createCutRecord } = require('../../engine/gates/barrier-changes.js');
-const { isReadMethod, isBatchPath, pinPathOf, headerValue, screenPinnedWrite, screenPinnedBatch, answerTo } = require('./publication-pin-screen.js');
+const { isReadMethod, isBatchPath, pinPathOf, headerValue, screenPinnedWrite, screenPinnedBatch, answerTo, pathnameOf, bodyText } = require('./publication-pin-screen.js');
 const { screenWithheldAll } = require('./withhold-all-batch.js');
 const { describeWithheld, describeWithheldApp } = require('./publication-withheld-text.js');
 // Named by its registered key (withPendingOwner sets it) so a build takes no data from the words module, only its functions.
 const PENDING_OWNER = Symbol.for('model-apps.publication.pending-owner');
 
 // The permit a managed publication runs under (withSendPermit). Module-wide because an async context crosses every
-// barrier, but each permit names its barrier, and a gate honours only its own. The command line opens it around a publish
-// of the shared SDK, so it follows that call's awaits (scripts/host/ambient-context.js, the compatibility path); a run that
-// sends through its own view carries it on its requests instead (sendPermitFacets), and the gate reads that first.
+// barrier, but each permit names its barrier, and a gate honours only its own. It follows the awaits of the publish it wraps
+// (scripts/host/ambient-context.js); a request sent through a run's view is judged by its own permit (lib/publication-permits.js).
 const permits = new ambient.Store();
-// The facet a run's view carries its permit in.
-const PERMIT_FACET = 'publicationSendPermit';
 
 /** A row id as a pinned create names it: lowercased, without braces, or '' (dashboardKey's rule). */
 const guidKey = dashboardKey;
@@ -220,20 +217,6 @@ function parameterTargets(xml) {
     }
   }
   return [...targets];
-}
-
-function pathnameOf(url) {
-  try {
-    return new URL(String(url)).pathname;
-  } catch {
-    return String(url || '');
-  }
-}
-
-function bodyText(body) {
-  if (typeof body === 'string') return body;
-  if (Buffer.isBuffer(body)) return body.toString('utf8');
-  return body == null ? '' : null;
 }
 
 // An ordinary barrier reads no argument, so nothing a caller hands it makes it withhold everything: only createWithholdAllBarrier, or a
@@ -561,9 +544,9 @@ function barrierOver(everything) {
       gated = true;
       const onward = (req) => {
         // The raw request carries the scope its client call was sent under (engine/transport/http-client.js withRequestScope).
-        const explicit = facetOf(req, PERMIT_FACET);
-        const permit = explicit !== undefined ? explicit : permits.getStore();
-        if (permit && permit.barrier === barrier && isPublish(req)) return permitted(permit, req, request);
+        const { permit, answer } = permitFor(req, barrier, permits.getStore(), isPublish);
+        if (answer) return Promise.resolve(answer);
+        if (permit) return permitted(permit, req, request);
         if (!anyGated()) return request(req);
         const screened = screenPublish(req);
         return screened.answer ? Promise.resolve(screened.answer) : request(screened.req);
@@ -655,22 +638,12 @@ function barrierOver(everything) {
      * sent because the scope is withheld by something else; `onRefused()` once, when a request is refused unsent because its
      * publish targets are not exactly `scope` (the permit is refused for good before it is told). Answers what `fn` answers.
      */
-    withSendPermit({ token, scope, onDispatch, onWithheld, onRefused } = {}, fn) {
-      if (!token || !scope || typeof onDispatch !== 'function' || typeof fn !== 'function') throw new TypeError('withSendPermit: a token, a scope, onDispatch and the publish to run are required');
-      const own = permitOwn(scope);
-      if (!own) throw new TypeError('withSendPermit: the scope names no table or dashboard');
-      return permits.run({ barrier, token, own, onDispatch, onWithheld, onRefused, dispatched: false, refused: false }, fn);
+    withSendPermit(args = {}, fn) {
+      return permits.run(permitRecord(barrier, args, 'withSendPermit', ', onDispatch and the publish to run are', typeof fn === 'function'), fn);
     },
-    /**
-     * The explicit form of withSendPermit: the facets a run builds its view with (`maker.withTransport((t) =>
-     * scopedClient(t, facets))`, engine/context/request-scope.js), so the publish sent through that view runs under this
-     * permit exactly as one sent inside withSendPermit's `fn` does. Same arguments, without `fn`.
-     */
-    sendPermitFacets({ token, scope, onDispatch, onWithheld, onRefused } = {}) {
-      if (!token || !scope || typeof onDispatch !== 'function') throw new TypeError('sendPermitFacets: a token, a scope and onDispatch are required');
-      const own = permitOwn(scope);
-      if (!own) throw new TypeError('sendPermitFacets: the scope names no table or dashboard');
-      return Object.freeze({ [PERMIT_FACET]: { barrier, token, own, onDispatch, onWithheld, onRefused, dispatched: false, refused: false } });
+    /** The explicit form of withSendPermit, same arguments without `fn`: `{ facets, end }` (lib/publication-permits.js permitFacets). */
+    sendPermitFacets(args = {}) {
+      return permitFacets(barrier, args);
     },
     /**
      * May the build write or publish the app? `added`: the tables whose Main forms this write adds;

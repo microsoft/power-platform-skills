@@ -35,6 +35,7 @@
 
 const crypto = require('node:crypto');
 const { ambient } = require('../host/ambient-context.js');
+const { gateFacet } = require('./run-scope-gates.js');
 const { canonicalJson, normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
 const { apiPath } = require('./workflow-effect-context.js');
 const { MAX_BATCH_PARTS, ROLES: BATCH_ROLES, batchConfig, parseCustomApiChangeset, constituentFault, readChangesetAnswer } = require('./managed-create-batch.js');
@@ -43,9 +44,12 @@ const MISMATCH = 'managed-create-request-mismatch';
 const HEX64 = /^[0-9a-f]{64}$/;
 const FIELD_NAME = /^[A-Za-z_][A-Za-z0-9_@.]{0,127}$/;
 // The create set in force. runWithManagedCreateSet opens it around an SDK operation of the shared SDK, so it follows that
-// call's awaits (scripts/host/ambient-context.js, the compatibility path); the explicit form, a run's own view, is the gate
-// run's create facet (engine/gates/create-facets.js).
+// call's awaits (scripts/host/ambient-context.js, the compatibility path); a run's own view carries it as its facet
+// (managedCreateSetFacets). Strict precedence (lib/run-scope-gates.js): a scoped request is judged by its own set only
+// (none: inert, as outside every set); the ambient set decides only a request that carries no scope.
 const als = new ambient.Store();
+const CREATE_SET_FACET = 'managedCreateSet';
+const setOf = (carried) => gateFacet(carried, CREATE_SET_FACET, als.getStore()).value;
 
 function mismatch(message, code = MISMATCH) {
   return Object.assign(new Error(message), { code });
@@ -463,8 +467,8 @@ function latch(scope, e) {
 function createDeferredManagedCreateGate() {
   let store = null;
   return {
-    screen({ method, url, body, headers } = {}) {
-      const scope = als.getStore();
+    screen({ method, url, body, headers, scope: carried } = {}) {
+      const scope = setOf(carried);
       if (!scope) return null;
       const m = String(method || 'GET').toUpperCase();
       if (isRead(m)) return null;
@@ -530,18 +534,7 @@ function createDeferredManagedCreateGate() {
  * request it left running is refused after that, and an answer that arrives after it is not read.
  */
 async function runWithManagedCreateSet(set, fn) {
-  if (!set || typeof set.classify !== 'function' || !Array.isArray(set.entries) || set.entries.length === 0) throw new TypeError('runWithManagedCreateSet needs the set\'s entries and its classifier');
-  if (typeof fn !== 'function') throw new TypeError('runWithManagedCreateSet needs the operation to run');
-  const batch = set.batch === undefined || set.batch === null ? null : batchConfig(set.batch);
-  const entries = new Map();
-  for (const e of set.entries) {
-    if (!e || typeof e.token !== 'string' || entries.has(e.token)) throw new TypeError('runWithManagedCreateSet entries are distinct { token, epoch }');
-    entries.set(e.token, { token: e.token, epoch: e.epoch === undefined ? null : e.epoch });
-  }
-  const scope = {
-    store: set.store || null, entries, classify: set.classify, deleteCode: set.deleteCode || MISMATCH, label: set.label || 'create set', batch,
-    sent: new Set(), facts: [], errors: [], handles: [], closed: false,
-  };
+  const scope = openCreateSet(set, 'runWithManagedCreateSet', typeof fn === 'function');
   let value;
   let error = null;
   try {
@@ -549,11 +542,39 @@ async function runWithManagedCreateSet(set, fn) {
   } catch (e) {
     error = e;
   }
+  return { value, error, ...closeCreateSet(scope) };
+}
+
+// The scope of one create set (runWithManagedCreateSet's `set`, checked as `who` checks it; `fnOk`: its operation's check).
+function openCreateSet(set, who, fnOk = true) {
+  if (!set || typeof set.classify !== 'function' || !Array.isArray(set.entries) || set.entries.length === 0) throw new TypeError(`${who} needs the set's entries and its classifier`);
+  if (!fnOk) throw new TypeError(`${who} needs the operation to run`);
+  const batch = set.batch === undefined || set.batch === null ? null : batchConfig(set.batch);
+  const entries = new Map();
+  for (const e of set.entries) {
+    if (!e || typeof e.token !== 'string' || entries.has(e.token)) throw new TypeError(`${who} entries are distinct { token, epoch }`);
+    entries.set(e.token, { token: e.token, epoch: e.epoch === undefined ? null : e.epoch });
+  }
+  return {
+    store: set.store || null, entries, classify: set.classify, deleteCode: set.deleteCode || MISMATCH, label: set.label || 'create set', batch,
+    sent: new Set(), facts: [], errors: [], handles: [], closed: false,
+  };
+}
+
+// Close the set once its operation has settled (a later request of it is refused unsent). A request dispatched and never
+// answered by then may still be applied: an unknown fact, never silence a later check could read as success.
+function closeCreateSet(scope) {
+  const open = !scope.closed;
   scope.closed = true;
-  // A request that was dispatched and never answered before the operation settled (the SDK did not await it, or its
-  // answer was lost) may still be applied: it is an unknown fact, never silence a later check could read as success.
-  for (const pending of scope.handles) scope.facts.push(...pending());
-  return { value, error, localError: scope.errors[0] || null, facts: scope.facts.slice() };
+  if (open) for (const pending of scope.handles) scope.facts.push(...pending());
+  return { localError: scope.errors[0] || null, facts: scope.facts.slice() };
+}
+
+// runWithManagedCreateSet's explicit form, `set` without `fn`: `facets` for a run's view (scopedClient), whose every request
+// is screened in this set, and `end()` when the operation settles, even by throw: closes it, answers `{ localError, facts }`.
+function managedCreateSetFacets(set) {
+  const scope = openCreateSet(set, 'managedCreateSetFacets');
+  return Object.freeze({ facets: Object.freeze({ [CREATE_SET_FACET]: scope }), end: () => closeCreateSet(scope) });
 }
 
 /** Is the caller inside a protected create-set scope? */
@@ -589,7 +610,7 @@ function composeWriteGates(...gates) {
   };
   return {
     screen(req) {
-      const scope = als.getStore();
+      const scope = setOf(req ? req.scope : null);
       if (!scope) return screenAll(req);
       let handle;
       try {
@@ -617,6 +638,7 @@ module.exports = {
   MISMATCH,
   createDeferredManagedCreateGate,
   runWithManagedCreateSet,
+  managedCreateSetFacets,
   composeWriteGates,
   inManagedCreateSet,
   sentProjection,

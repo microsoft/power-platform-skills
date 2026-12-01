@@ -62,6 +62,7 @@
 // nothing is persisted: a rerun finds the row by its derived id the same way, and an observed row is unbound the same way.
 
 const { ambient } = require('../host/ambient-context.js');
+const { openPins, releasePins } = require('./create-pin-scope.js');
 const { createCompositePortForSpec, markPreSend } = require('./creates-port.js');
 const { createStop } = require('./creates-identity.js');
 const { assertCleanContinuation, readLocalCreateState } = require('./creates-local.js');
@@ -210,27 +211,31 @@ function createStableCreates({ spec, sdk, store = null, barrier = null, basePort
   // its own run ends — after its push and every retry the push awaits — whatever another create running alongside does. The
   // build runs creates in parallel (the engine's concurrency, and charts through mapLimit), so a pin shared across creates
   // would let one create's end release another's pin while that one's push was still to dispatch.
+  // `enter(own, work)` carries the scope (`run`: the ambient store; `runScoped`: nothing, `bind` hands it to `execute`).
+  async function runCreate(request, execute, enter, bind) {
+    const own = openPins();
+    const target = !request || !protects(request.kind, request.key) ? basePort : composite;
+    let out;
+    try {
+      out = await enter(own, () => target.run(request, bind(own)));
+    } finally {
+      releasePins(own, draftRefusals);
+    }
+    if (target === composite && out && out.outcome === 'created') acknowledged.add(`${request.kind}\0${request.key}`);
+    return out;
+  }
   const port = {
-    async run(request, execute) {
-      // `wants`: the canonical body each pin in `pins` was made for, by the same key.
-      const own = { pins: new Map(), wants: new Map() };
-      let out;
-      try {
-        if (!request || !protects(request.kind, request.key)) return await createRuns.run(own, () => basePort.run(request, execute));
-        out = await createRuns.run(own, () => composite.run(request, execute));
-      } finally {
-        releasePins(own);
-      }
-      if (out && out.outcome === 'created') acknowledged.add(`${request.kind}\0${request.key}`);
-      return out;
-    },
+    run: (request, execute) => runCreate(request, execute, (own, work) => createRuns.run(own, work), () => execute),
+    // `run`'s explicit form, nothing ambient: `execute(ids, create)` gets this create's own `materialised` and `push`.
+    runScoped: (request, execute) => runCreate(request, execute, (own, work) => work(), (own) => (ids) => execute(ids, Object.freeze({ materialised: (a) => materialised(a, own), push: (k, i, fn) => port.push(k, i, fn, own) }))),
     materialised: (args) => materialised(args),
     // The push of a view create an apply witnesses (`witnesses`): run in the send observer's receipt scope as a view refusal witness
     // (managed-feature-contract.js withDashboardCreateReceipt, kind 'view'), so a service protection 429 to its own pinned create is
     // noted not started on its own window alone. Any other push is `fn()` as it is.
-    push: (kind, id, fn) => {
+    // `createRun`: the create's own scope on the explicit route (runScoped), which then alone decides; else the ambient one.
+    push: (kind, id, fn, createRun) => {
       const w = witnesses.get(draftKey(kind, id));
-      const own = createRuns.getStore();
+      const own = createRun !== undefined ? createRun : createRuns.getStore();
       return w && w.bodySha256 && own && own.wants.has(draftKey(kind, id)) ? w.observer.withDashboardCreateReceipt({ token: w.token, sendEpoch: w.sendEpoch, rootId: id, bodySha256: w.bodySha256 }, fn, 'view') : fn();
     },
     // The draft a proved refused create left at `id` (acceptRefusal), pushed again in place of a new one; null for any other create.
@@ -287,7 +292,7 @@ function createStableCreates({ spec, sdk, store = null, barrier = null, basePort
   // A draft that cannot be pinned — no gated transport, no SDK connection to serialise with, a serialisation that does not
   // answer exactly one create of this row — is refused the same way: the build never sends a draft it cannot show is its own.
   // A throw from here is a local refusal (reconcile-common.js createThroughPort); `apply` reports it as create-local-draft-changed.
-  async function materialised({ kind, id, artifact }) {
+  async function materialised({ kind, id, artifact }, createRun) {
     // Without a store there is no managed attempt to tie the create to, and the request vectors stay as they were.
     if (!store || !FAMILY[kind]) return;
     const k = draftKey(kind, id);
@@ -310,8 +315,9 @@ function createStableCreates({ spec, sdk, store = null, barrier = null, basePort
     if ([...refusedHeld.values()].some((h) => h.viewId === normalizeGuid(id) && h.bodySha256 !== intentSha256(expected))) refuse('the create request is not the one the service protection limits refused');
     // The pin belongs to the create running this push (port.run's scope). Outside one there is no lifetime to tie it to, and a
     // pin nobody releases would hold the row for the rest of the run, so the draft is refused instead.
-    const own = createRuns.getStore();
+    const own = createRun !== undefined ? createRun : createRuns.getStore();
     if (!own) refuse('the create request cannot be tied to the draft this build made (it is not pushed under the build\'s create port)');
+    if (own.ended) refuse('the create request cannot be tied to the draft this build made (its create ended before its draft was pinned)');
     const want = canonicalJson(expected);
     // One pin per draft of a create. A reconciler may materialise the same draft again before its push; pinning it again
     // would replace the first pin in `own.pins` without releasing it, and that orphaned pin would answer 409 to every later
@@ -326,18 +332,6 @@ function createStableCreates({ spec, sdk, store = null, barrier = null, basePort
     if (witnesses.has(k)) Object.assign(witnesses.get(k), { draftSha256: intentSha256(local.draft), bodySha256: intentSha256(expected) });
   }
 
-  // Ends the pins `materialised` set in one create's scope, recording a refused one: called by that create's `port.run` once it
-  // has run, whatever its outcome. Only `own`'s pins: another create's pins, and its refusals, stay as they are.
-  function releasePins(own) {
-    for (const [k, pin] of own.pins) {
-      pin.release();
-      if (pin.refused && !draftRefusals.has(k)) {
-        draftRefusals.set(k, coded('create-local-draft-changed', `${k.split('\0')[0]} ${k.split('\0')[1]}: the create request the push dispatched was not the draft this build made (the local draft changed while the build pushed it), so it was not sent; the local copy was kept as it is`));
-      }
-    }
-    own.pins.clear();
-    own.wants.clear();
-  }
 
   // A create this run made at the stable `id` and never had acknowledged (a refusal, or an answer that was lost) leaves a local
   // draft. It is never removed here — `deleteArtifact` is not conditional, so whatever check came before it, a draft another
