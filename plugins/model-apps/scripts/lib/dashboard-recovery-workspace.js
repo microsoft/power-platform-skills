@@ -20,7 +20,7 @@ const fs = require('node:fs');
 const crypto = require('node:crypto');
 const { makeTempWorkspace } = require('./temp-workspace.js');
 const { disposeSdk } = require('../../engine/transport/sdk-lifetime.js');
-const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
+const { canonicalJson, withWriteReceipt } = require('../../engine/contract/declared-reconcile.js');
 // Loaded lazily, by the one accessor below: only a declared dashboard's retained create copy is read through it, and a
 // default build must not load the stable-identity modules creates-local.js depends on (creates-port.test.js).
 const createsLocal = () => require('./creates-local.js');
@@ -99,6 +99,12 @@ const requireRetainedPresent = (s, id) => { if (retained.has(s.workspaceScope)) 
 
 /** dashboard-reconcile.js applyDashboard's message for a write whose outcome the SDK did not report; `failure` is the push's own (pushChecked), whose 429 is worded by what it and the store prove (dashboard-create-reopen.js rateLimitedWords). */
 const unknownWriteMessage = (s, r, failure) => unknownWrite(s, r, failure).words;
+// The stop for a dashboard push whose outcome is unknown, built with the reconciler's own `stop`. A create the store proves never started
+// stops without the push's write receipt: that receipt's 'not known: dashboard <id>' would contradict the proof.
+const unknownWriteStop = (s, r, pushed, stop) => {
+  const said = unknownWrite(s, r, pushed.failure);
+  return said.refused ? stop('dashboard-write-unknown', said.words) : withWriteReceipt(stop('dashboard-write-unknown', said.words), pushed);
+};
 // The same, with whether the store proved the create never started (`refused`): a stop that says so carries no write receipt, whose
 // "not known: dashboard <id>" would contradict "No attempt created the row".
 function unknownWrite({ key, store }, { id, create }, failure) {
@@ -361,4 +367,4 @@ function createWiring(scope, receipt, barrier) {
 }
 
 module.exports = { withDashboardWorkspaceScope, readRetainedCopy: localCopy, runnerOf, boundRunner, boundCoordinator, permitFacet, declaredScope, publisherOf, createWiring,
-  retainedAdoption, unsentCopyMessage, requestRetainedDigest, requireRetainedPresent, unknownWriteMessage, unknownWrite };
+  retainedAdoption, unsentCopyMessage, requestRetainedDigest, requireRetainedPresent, unknownWriteMessage, unknownWrite, unknownWriteStop };
