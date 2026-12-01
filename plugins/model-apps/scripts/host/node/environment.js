@@ -12,6 +12,11 @@
 // the answer is lossless as JSON here: dataverseRequest's data is what JSON.parse gave, or the body text when it was not JSON, and its
 // headers are strings or arrays of strings (Node's message headers). An undefined answer is passed on as it is.
 
+const { dataverseOrigin } = require('../../../engine/contract/dataverse-origin.js');
+
+// The Web API root every request of these operations is under (lib/dataverse-auth.js dataverseRequest joins it to the origin).
+const WEB_API_ROOT = '/api/data/v9.2/';
+
 /**
  * @param {{ origin: string, send: (method: string, path: string, body: any, opts: { includeHeaders: boolean, timeout?: number, getToken?: Function }) => Promise<any>,
  *   ensureOk?: Function }} parts `origin`: the environment URL the command line was given (the operation checks it); `send`: one
@@ -24,9 +29,18 @@ function createNodeEnvironment({ origin, send, ensureOk }) {
     // With the run's tokens (a host that gave the engine a token source), the bearer is the source's, asked for this origin and afresh
     // after a 401, so the engine knows every token sent and takes it out of what the run hands back. Without them dataverseRequest reads
     // the Azure CLI's token, as the command line always has.
-    request: async ({ method, path, body = null, includeHeaders = false, timeout }, { tokens } = {}) => {
+    // A `url` is the one the operation built and checked: it is sent exactly as given, and only when it is under this environment's
+    // Web API root. dataverseRequest joins the origin, the root and a path as text, so the path handed on is the rest of the URL,
+    // and the URL it sends is the very text the operation checked. A `path` (solution.addPage) is joined the same way.
+    request: async ({ method, path, url, body = null, includeHeaders = false, timeout }, { tokens } = {}) => {
+      let rest = path;
+      if (url !== undefined) {
+        const root = `${dataverseOrigin(origin)}${WEB_API_ROOT}`;
+        if (typeof url !== 'string' || !url.startsWith(root)) throw new Error(`'${url}' is not a URL under ${root}.`);
+        rest = url.slice(root.length);
+      }
       const fromSource = tokens ? { getToken: (resource, { fresh = false } = {}) => tokens.get(resource, { fresh }) } : {};
-      const res = await send(method, path, body, { includeHeaders, timeout, ...fromSource });
+      const res = await send(method, rest, body, { includeHeaders, timeout, ...fromSource });
       return res === undefined ? res : JSON.parse(JSON.stringify(res));
     },
     ...(ensureOk ? { ensureOk } : {}),

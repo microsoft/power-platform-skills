@@ -15,11 +15,12 @@
 //   port.waits()  every backoff it waited, in milliseconds (it waits no real time)
 //   port.socket(method, url)  the scripted environment's answer alone, in lib/dataverse-auth.js makeRequest's shape
 //
-// The policy is lib/dataverse-auth.js dataverseRequest's, which is what the Node port runs: the URL is the origin, the Web API root
-// and the path, joined as text; three attempts; a POST whose answer was cut off after its status is never sent again (it may have
-// been applied); any other failure is sent again, then thrown; a 401 reads the token afresh and sends again; a 429, 500, 502 or 503
-// waits 2 s, then 4 s, and sends again; the body is JSON when it parses and the text when not; each token sent is taken out of an
-// answer that is not a success, and out of a failure's text. When the caller hands a token source (`{ tokens }`, the engine's
+// The policy is lib/dataverse-auth.js dataverseRequest's, which is what the Node port runs: the URL is the `url` the caller built,
+// sent exactly as given and only under the origin's Web API root, or else the origin, the Web API root and the `path`, joined as text;
+// three attempts; a POST whose answer was cut off after its status is never sent again (it may have been applied); any other
+// failure is sent again, then thrown; a 401 reads the token afresh and sends again; a 429, 500, 502 or 503 waits 2 s,
+// then 4 s, and sends again; the body is JSON when it parses and the text when not; each token sent is taken out of an answer that
+// is not a success, and out of a failure's text. When the caller hands a token source (`{ tokens }`, the engine's
 // tokens.js tokensForCall), the bearer is read from it for the origin, so the engine notes it and scrubs it out of what the run answers.
 //
 // One function with no outer reference, so its source can be evaluated in a bare V8 realm (engine/tests/page-write-ops-bare-v8.test.js):
@@ -59,10 +60,12 @@ function createMemoryEnvironment({ origin, answers = [], token = 'memory-environ
     };
   }
 
-  async function request({ method, path, body = null, includeHeaders = false } = {}, { tokens } = {}) {
+  async function request({ method, path, url: given, body = null, includeHeaders = false } = {}, { tokens } = {}) {
     if (!isOrigin(origin)) throw new Error(`'${origin}' is not a Dataverse environment URL.`);
     const verb = String(method).toUpperCase();
-    const url = `${origin}${ROOT}${path}`;
+    // A `url` is sent exactly as given, and only under this environment's Web API root; a `path` is joined to that root as text.
+    if (given !== undefined && (typeof given !== 'string' || !given.startsWith(`${origin}${ROOT}`))) throw new Error(`'${given}' is not a URL under ${origin}${ROOT}.`);
+    const url = given !== undefined ? given : `${origin}${ROOT}${path}`;
     const bodyText = body == null ? null : typeof body === 'string' ? body : JSON.stringify(body);
     const read = (fresh) => (tokens ? tokens.get(origin, fresh ? { fresh: true } : {}) : fresh && refreshedToken !== undefined ? refreshedToken : token);
     let bearer = read(false);

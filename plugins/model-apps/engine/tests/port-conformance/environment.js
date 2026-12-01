@@ -51,6 +51,24 @@ function registerEnvironmentConformance(label, makeFixture) {
     assert.equal(wire().length, 1);
   });
 
+  // dataverse.request builds and checks the whole URL itself and hands the port that URL: the port must send exactly it, never a
+  // URL it resolved on its own, and must refuse one that is not under its environment's Web API root before anything is sent.
+  run('a url under the Web API root is sent exactly as given', [
+    { method: 'GET', pathIncludes: 'accounts', status: 200, body: { value: [] } },
+  ], async ({ port, wire }) => {
+    const url = `${ROOT}/accounts?$filter=name%20eq%20'a%2Fb'`;
+    const answer = await port.request({ method: 'GET', url, body: null });
+    assert.deepEqual(answer, { status: 200, data: { value: [] } });
+    assert.deepEqual(wire(), [{ method: 'GET', url, headers: READ_HEADERS(), body: null }]);
+  });
+
+  run('a url that is not under the Web API root is refused, and nothing is sent', [{ method: 'GET', status: 200, body: {} }], async ({ port, wire }) => {
+    for (const url of ['https://other.example/api/data/v9.2/WhoAmI', `${ORIGIN}/api/data/v9.0/WhoAmI`, `${ORIGIN}/XRMServices/2011/Organization.svc`, 'WhoAmI']) {
+      await assert.rejects(port.request({ method: 'GET', url, body: null }), /is not a URL under/);
+    }
+    assert.deepEqual(wire(), []);
+  });
+
   run('a 503 is sent again after 2 s, then 4 s', [
     { method: 'GET', status: 503, body: null, once: true },
     { method: 'GET', status: 503, body: null, once: true },
