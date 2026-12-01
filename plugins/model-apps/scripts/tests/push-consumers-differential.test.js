@@ -1,16 +1,16 @@
 'use strict'; // @test area=build layer=root kind=transition
-// A PUSH'S CONSUMERS, OVER BOTH REAL BUNDLES.
+// A PUSH'S CONSUMERS, OVER THE REAL BUNDLE.
 //
 // compat-push-result-differential.test.js proves what the push-result adapter (engine/compat/push-result.js) answers for each
-// scripted service answer and local fault, on today's vendored bundle and on a newer SDK's (MODEL_APPS_TRIAL_SDK_VENDOR; skipped,
-// and saying so, where unset). This file runs the code that READS those answers over the same scenarios
+// scripted service answer and local fault on the vendored bundle. This file runs the code that READS those answers over the same scenarios
 // (helpers/push-result-scenarios.js): the build's halt for a failed push (lib/push-outcome.js), the create port's reading of a
 // push (lib/creates-port.js), the declared reconcile's checked push (engine/contract/declared-reconcile.js pushChecked), the page
 // backend (lib/genpage-sdk.js), and the publish the build and the teardown owe for a deferred default-view enrichment.
 //
-// On today's bundle no answer carries the adapter's facts, and each consumer is pinned to what it does today, word for word. On
-// the newer SDK each consumer reads the facts: a write that may stand unknown to the workspace is never sent again and is
-// reconciled by reading that artifact back; an adopted or unchanged row is never a create; what a partial push committed is said.
+// Each consumer reads the facts: a write that may stand unknown to the workspace is never sent again and is reconciled by reading
+// that artifact back; an adopted or unchanged row is never a create; what a partial push committed is said. Until 2.30.0 the same
+// scenarios also ran on the bundle vendored before, which carried no facts; a case's `today` row, and a name that says "today …;
+// newer …", records what that bundle did where this one changed it.
 const assert = require('node:assert/strict');
 const H = require('./helpers/push-result-bundles.js');
 const S = require('./helpers/push-result-scenarios.js');
@@ -56,38 +56,29 @@ function buildHalt(row, what) {
 
 // --- the build's halt for a failed push (lib/push-outcome.js) ------------------------------------------------------------------
 
-S.both('push-outcome: a later-row conflict halts as a version conflict on both; the newer SDK\u2019s halt also says what the push committed', async (bundle, which) => {
+S.both('push-outcome: a later-row conflict halts as a version conflict on both; the newer SDK\u2019s halt also says what the push committed', async (bundle) => {
   const { outcome } = await S.pushRuleUpdate(bundle, { patches: [H.dataverseError(412, '0x80060882', 'Version mismatch.')] });
   const row = resolved(outcome);
   const halt = buildHalt(row, 'business rule Rule');
   assert.deepEqual([halt.code, halt.retry], ['version-conflict', RETRY.NEVER]);
   const changed = ' — the artifact changed in Maker since it was fetched; re-download the app and rebuild (never overwrite a concurrent edit)';
-  if (which === 'today') {
-    assert.equal(halt.message, `push business rule Rule failed: ${row.error.message}${changed}`);
-    return;
-  }
   // The rule's bound update action committed (its content); the state PATCH after it was refused.
   assert.equal(halt.message, `push business rule Rule failed: ${row.error.message} — already committed by this push and NOT undone: content action${changed}`);
 });
 
-S.both('push-outcome: deliberate change — a batch item whose answer was lost: today halts with the SDK\u2019s CONNECTION_ERROR, run again; newer halts never to be sent again, reconciled by reading that view back', async (bundle, which) => {
+S.both('push-outcome: deliberate change — a batch item whose answer was lost: today halts with the SDK\u2019s CONNECTION_ERROR, run again; newer halts never to be sent again, reconciled by reading that view back', async (bundle) => {
   const org = S.viewOrg({ answer: S.NO_CONTENT }, { answer: H.LOST });
   const { sdk } = await H.sdkOver(bundle, org);
   await S.editViews(sdk, [S.A, S.B]);
   const rows = resolved(await H.settled(sdk.pushAll()));
   const halt = buildHalt(rows[1], `view ${S.B}`);
-  if (which === 'today') {
-    assert.deepEqual([halt.code, halt.retry], ['CONNECTION_ERROR', RETRY.SERVICE]);
-    assert.doesNotMatch(halt.message, /not sent again/);
-    return;
-  }
   assert.deepEqual([halt.code, halt.retry], ['PUSH_OUTCOME_UNKNOWN', RETRY.NEVER]);
   assert.match(halt.message, new RegExp(`whether this write was applied is not known, so it is not sent again\\. Read view ${S.B} back from the environment and reconcile it before the next build$`));
   assert.doesNotMatch(halt.message, /delete everything|re-download/, 'no workspace reset and no app re-download: one artifact is reconciled');
   assert.equal(S.patchesOf(org, S.B), 1);
 });
 
-S.both('push-outcome: deliberate change — a batch item saved and not recorded (ETIMEDOUT): today the disk\u2019s error, run again; newer halts never to be sent again, fetched with overwrite and reviewed', async (bundle, which) => {
+S.both('push-outcome: deliberate change — a batch item saved and not recorded (ETIMEDOUT): today the disk\u2019s error, run again; newer halts never to be sent again, fetched with overwrite and reviewed', async (bundle) => {
   let fault;
   const org = S.viewOrg({ answer: S.NO_CONTENT }, { answer: S.NO_CONTENT, onSend: () => { fault.armed = true; } });
   const made = await H.sdkOver(bundle, org);
@@ -95,24 +86,18 @@ S.both('push-outcome: deliberate change — a batch item saved and not recorded 
   await S.editViews(made.sdk, [S.A, S.B]);
   const rows = resolved(await H.settled(made.sdk.pushAll()));
   const halt = buildHalt(rows[1], `view ${S.B}`);
-  if (which === 'today') {
-    assert.deepEqual([halt.code, halt.retry], ['ETIMEDOUT', RETRY.SERVICE]);
-    return;
-  }
   assert.deepEqual([halt.code, halt.retry], ['PUSH_SAVED_NOT_RECORDED', RETRY.NEVER]);
   assert.match(halt.message, new RegExp(`the server holds this write and the workspace did not record it, so it is not sent again\\. Fetch view ${S.B} with overwrite, review it against the spec, and reconcile it before the next build$`));
 });
 
-S.both('push-outcome: an existing row adopted after a lost create goes on with one warning; deliberate change — the newer SDK\u2019s adoption claims no earlier creator', async (bundle, which) => {
+S.both('push-outcome: an existing row adopted after a lost create goes on with one warning; deliberate change — the newer SDK\u2019s adoption claims no earlier creator', async (bundle) => {
   const { sdk } = await H.sdkOver(bundle, S.adoptionOrg(), { createRecovery: 'adoptExact' });
   const form = await sdk.createArtifact('form', { name: 'Account form', entityLogicalName: 'account', formType: 'Main', status: 'Active' });
   await S.afterLostCreate(sdk, form.id);
   const row = resolved(await H.settled(sdk.pushArtifact('form', form.id)));
   const decision = buildHalt(row, 'form Account form');
   assert.equal(decision.goesOn, true);
-  assert.deepEqual(decision.warnings, [which === 'today'
-    ? 'form Account form was already created by an earlier attempt whose answer was lost, and the row is exactly what this build would have written, so it was adopted — nothing was written again'
-    : 'form Account form: an existing row at that id was adopted as it stands — this build wrote nothing to it and does not record it as created by this build']);
+  assert.deepEqual(decision.warnings, ['form Account form: an existing row at that id was adopted as it stands — this build wrote nothing to it and does not record it as created by this build']);
   const direct = [];
   reportPartialPush(row, 'form Account form', (w) => direct.push(w));
   assert.deepEqual(direct, decision.warnings);
@@ -141,7 +126,7 @@ const composite = (row, id) => {
 // says unchanged for a command bar with nothing to send, which is keyed by its table. So the real bar's answer is moved to a GUID
 // id here (the legacy fields and the facts exactly as the SDK answered them) — the one injected step in this file.
 const UNCHANGED_AT = '00000000-0000-0000-0000-0000000000cc';
-S.both('creates-port: deliberate change — an answer that wrote nothing is no create: today created; newer an observation (native) or a stop', async (bundle, which) => {
+S.both('creates-port: deliberate change — an answer that wrote nothing is no create: today created; newer an observation (native) or a stop', async (bundle) => {
   const org = H.scriptedOrg([]);
   const { sdk } = await H.sdkOver(bundle, org);
   const bar = await sdk.createArtifact('command', { entityLogicalName: 'account', commandBars: [] });
@@ -150,13 +135,6 @@ S.both('creates-port: deliberate change — an answer that wrote nothing is no c
   const facts = Object.getOwnPropertyDescriptor(real, 'pushFacts');
   const row = { ...real, id: UNCHANGED_AT };
   if (facts) Object.defineProperty(row, 'pushFacts', facts);
-  if (which === 'today') {
-    assert.equal(facts, undefined);
-    assert.deepEqual(portReads(row, UNCHANGED_AT, NATIVE), { outcome: 'created', evidence: 'sdk-acknowledged' });
-    assert.deepEqual(portReads(row, UNCHANGED_AT, PLAIN), { outcome: 'created', evidence: 'sdk-acknowledged' });
-    assert.deepEqual(composite(row, UNCHANGED_AT), { outcome: 'created', code: '', evidence: 'sdk-acknowledged' });
-    return;
-  }
   assert.equal(real.pushFacts.outcome, 'unchanged');
   assert.deepEqual(portReads(row, UNCHANGED_AT, NATIVE), { outcome: 'matched', evidence: 'sdk-unchanged' });
   assert.deepEqual(portReads(row, UNCHANGED_AT, PLAIN), { thrown: 'create-identity-unverified', evidence: undefined });
@@ -174,7 +152,7 @@ S.both('creates-port: an existing row adopted after a lost create is matched, ne
   assert.deepEqual(composite(row, form.id), { outcome: 'matched', code: '', evidence: 'native-match' });
 });
 
-S.both('consumers of a form create whose answer was lost: the checked push and the create port never read a create or a match, and the build halts final on the SDK\u2019s words', async (bundle, which) => {
+S.both('consumers of a form create whose answer was lost: the checked push and the create port never read a create or a match, and the build halts final on the SDK\u2019s words', async (bundle) => {
   const lostOver = async () => {
     const org = S.adoptionOrg();
     const { sdk } = await H.sdkOver(bundle, org, { createRecovery: 'adoptExact' });
@@ -193,13 +171,9 @@ S.both('consumers of a form create whose answer was lost: the checked push and t
   assert.equal(a.org.writes().length, 1, 'one create, never sent again');
   assert.ok(!(port.value && ['created', 'matched'].includes(port.value.outcome)), 'the port reads no create and no match');
   assert.equal(out.halt.retry, RETRY.NEVER, 'the build never runs it again by itself');
-  if (which === 'trial') return;
-  assert.deepEqual({ outcome: checked.outcome, code: checked.code }, { outcome: 'unknown', code: 'ARTIFACT_CREATE_OUTCOME_UNKNOWN' });
-  assert.equal(retryPolicyFor(unknown), RETRY.NEVER);
-  assert.ok(out.halt.message.includes(`The form may exist at ${c.id}; no second create was sent.`), out.halt.message);
 });
 
-S.both('creates-port + pushChecked: deliberate change — a later-row conflict: today refused (nothing happened); newer unknown, its primary write committed', async (bundle, which) => {
+S.both('creates-port + pushChecked: deliberate change — a later-row conflict: today refused (nothing happened); newer unknown, its primary write committed', async (bundle) => {
   let checked;
   const { outcome } = await S.pushRuleUpdate(bundle, { patches: [H.dataverseError(412, '0x80060882', 'Version mismatch.')] });
   const row = resolved(outcome);
@@ -209,19 +183,13 @@ S.both('creates-port + pushChecked: deliberate change — a later-row conflict: 
     push: async (sdk, id) => { checked = await pushChecked(sdk, 'businessRule', id); return { value: checked }; },
   });
   assert.equal(again.value, checked);
-  if (which === 'today') {
-    assert.deepEqual(checked, { outcome: 'refused', code: 'PUSH_NOT_SAVED' });
-    assert.deepEqual(composite(row, row.id), { outcome: 'refused', code: 'VERSION_CONFLICT', evidence: undefined });
-    assert.deepEqual(portReads(row, row.id, NATIVE), { thrown: 'VERSION_CONFLICT', evidence: null });
-    return;
-  }
   assert.deepEqual({ outcome: checked.outcome, code: checked.code }, { outcome: 'unknown', code: 'VERSION_CONFLICT' });
   assert.equal(checked.sdkResult.pushFacts.primary, 'committed', 'the raw row rides along');
   assert.deepEqual(composite(row, row.id), { outcome: 'unknown', code: 'VERSION_CONFLICT', evidence: undefined });
   assert.deepEqual(portReads(row, row.id, NATIVE), { thrown: 'VERSION_CONFLICT', evidence: 'primary-committed' });
 });
 
-S.both('pushChecked: deliberate change — a rule the failed write left deactivated: today refused; newer unknown (the deactivation was written)', async (bundle, which) => {
+S.both('pushChecked: deliberate change — a rule the failed write left deactivated: today refused; newer unknown (the deactivation was written)', async (bundle) => {
   let checked;
   await S.pushRuleUpdate(bundle, {
     state: { statecode: 1, statuscode: 2 },
@@ -229,42 +197,31 @@ S.both('pushChecked: deliberate change — a rule the failed write left deactiva
     patches: [{ statusCode: 204, headers: {}, body: '' }, H.dataverseError(400, '0x80040203', 'Restore refused.')],
     push: async (sdk, id) => { checked = await pushChecked(sdk, 'businessRule', id); return { value: checked }; },
   });
-  if (which === 'today') assert.deepEqual(checked, { outcome: 'refused', code: 'PUSH_NOT_SAVED' });
-  else assert.deepEqual({ outcome: checked.outcome, code: checked.code }, { outcome: 'unknown', code: 'BUSINESS_RULE_LEFT_DEACTIVATED' });
+  assert.deepEqual({ outcome: checked.outcome, code: checked.code }, { outcome: 'unknown', code: 'BUSINESS_RULE_LEFT_DEACTIVATED' });
 });
 
-S.both('pushChecked: the preparation conflict’s real path (a clean view published, then moved on the server) is refused on both; the newer SDK sent no write', async (bundle, which) => {
+S.both('pushChecked: the preparation conflict’s real path (a clean view published, then moved on the server) is refused on both; the newer SDK sent no write', async (bundle) => {
   const { sdk, org } = await S.publishedThenMoved(bundle);
   assert.deepEqual(await pushChecked(sdk, 'view', S.A), { outcome: 'refused', code: 'PUSH_NOT_SAVED' });
-  assert.equal(S.patchesOf(org, S.A), which === 'today' ? 1 : 0);
+  assert.equal(S.patchesOf(org, S.A), 0);
 });
 
-S.both('creates-port: deliberate change — a batch item whose answer was lost: today refused with CONNECTION_ERROR and no dispatch evidence; newer unknown, evidence outcome-unknown', async (bundle, which) => {
+S.both('creates-port: deliberate change — a batch item whose answer was lost: today refused with CONNECTION_ERROR and no dispatch evidence; newer unknown, evidence outcome-unknown', async (bundle) => {
   const org = S.viewOrg({ answer: S.NO_CONTENT }, { answer: H.LOST });
   const { sdk } = await H.sdkOver(bundle, org);
   await S.editViews(sdk, [S.A, S.B]);
   const rows = resolved(await H.settled(sdk.pushAll()));
-  if (which === 'today') {
-    assert.deepEqual(composite(rows[1], S.B), { outcome: 'refused', code: 'CONNECTION_ERROR', evidence: undefined });
-    assert.deepEqual(portReads(rows[1], S.B, NATIVE), { thrown: 'CONNECTION_ERROR', evidence: null });
-    return;
-  }
   assert.deepEqual(composite(rows[1], S.B), { outcome: 'unknown', code: 'PUSH_OUTCOME_UNKNOWN', evidence: undefined });
   assert.deepEqual(portReads(rows[1], S.B, NATIVE), { thrown: 'PUSH_OUTCOME_UNKNOWN', evidence: 'outcome-unknown' });
 });
 
-S.both('creates-port: deliberate change — a batch item saved and not recorded (ETIMEDOUT): today refused with the disk’s code; newer unknown, evidence saved-not-recorded', async (bundle, which) => {
+S.both('creates-port: deliberate change — a batch item saved and not recorded (ETIMEDOUT): today refused with the disk’s code; newer unknown, evidence saved-not-recorded', async (bundle) => {
   let fault;
   const org = S.viewOrg({ answer: S.NO_CONTENT }, { answer: S.NO_CONTENT, onSend: () => { fault.armed = true; } });
   const made = await H.sdkOver(bundle, org);
   fault = Object.assign(made.fault, { code: 'ETIMEDOUT' });
   await S.editViews(made.sdk, [S.A, S.B]);
   const rows = resolved(await H.settled(made.sdk.pushAll()));
-  if (which === 'today') {
-    assert.deepEqual(composite(rows[1], S.B), { outcome: 'refused', code: 'ETIMEDOUT', evidence: undefined });
-    assert.deepEqual(portReads(rows[1], S.B, NATIVE), { thrown: 'ETIMEDOUT', evidence: null });
-    return;
-  }
   assert.deepEqual(composite(rows[1], S.B), { outcome: 'unknown', code: 'PUSH_SAVED_NOT_RECORDED', evidence: undefined });
   assert.deepEqual(portReads(rows[1], S.B, NATIVE), { thrown: 'PUSH_SAVED_NOT_RECORDED', evidence: 'saved-not-recorded' });
 });
@@ -327,11 +284,11 @@ for (const c of PAGE_CASES) {
   const title = changed
     ? `genpage: deliberate change — ${c.name}: today ${c.today.ok ? `written, ${c.today.sends} send(s), published` : `stops with ${c.today.thrown[0]}`}; newer stops with ${c.trial.thrown[0]}, one send, nothing published`
     : `genpage: ${c.name} — the same on both bundles`;
-  S.both(title, async (bundle, which) => {
+  S.both(title, async (bundle) => {
     const page = S.pageBackend(bundle);
     c.fault(page);
     const out = await c.run(page);
-    const want = which === 'trial' && changed ? c.trial : c.today;
+    const want = changed ? c.trial : c.today;
     if (want.ok) {
       assert.ok(!out.error, out.error && out.error.message);
       assert.match(out.value.pageId, /^[0-9a-f-]{36}$/);
@@ -340,7 +297,7 @@ for (const c of PAGE_CASES) {
       assert.deepEqual([out.error.code, out.error.outcome, out.error.transient], [...want.thrown, false]);
       assert.match(out.error.message, want.says);
       assert.match(out.error.pageId, /^[0-9a-f-]{36}$/, 'the error names the page to look for');
-      if (which === 'trial' && changed) {
+      if (true && changed) {
         assert.match(out.error.message, PUBLISHED);
         assert.equal(retryPolicyFor(out.error), RETRY.NEVER, 'the build does not run it again either');
       }
@@ -415,8 +372,8 @@ for (const c of ENRICH_CASES) {
   const changed = c.trial !== undefined;
   S.both(changed
     ? `build enrichment: deliberate change — ${c.name}: today the table's publish is owed (and paid); newer the whole table's publish is withheld in this attempt, the next one and the settle after the halt`
-    : `build enrichment: ${c.name} — the same on both bundles`, async (bundle, which) => {
-    const want = which === 'trial' && changed ? c.trial : c.today;
+    : `build enrichment: ${c.name} — the same on both bundles`, async (bundle) => {
+    const want = changed ? c.trial : c.today;
     const { org, sdk } = await enrichOver(bundle, c);
     const barrier = createPublicationBarrier();
     const first = await buildAttempt(sdk, barrier);
@@ -443,7 +400,7 @@ for (const c of ENRICH_CASES) {
 
 // The hold outlives the invocation (lib/default-view-holds.js): a NEW build of the same workspace — a new barrier, as a new CLI run
 // has — loads it, so the held table is neither enriched nor published again. Today's bundle holds nothing, so it records nothing.
-S.both('build enrichment: deliberate change — a held table stays held for the next invocation of the same workspace', async (bundle, which) => {
+S.both('build enrichment: deliberate change — a held table stays held for the next invocation of the same workspace', async (bundle) => {
   const workspaceDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dv-hold-'));
   try {
     const place = { workspaceDir, env: H.ORIGIN };
@@ -451,8 +408,7 @@ S.both('build enrichment: deliberate change — a held table stays held for the 
     const first = await buildAttempt(sdk, createPublicationBarrier(), { place });
     assert.ok(first.halt, 'the first invocation stops at the view');
     const file = path.join(workspaceDir, 'default-view-holds.json');
-    assert.equal(fs.existsSync(file), which === 'trial');
-    if (which !== 'trial') return;
+    assert.equal(fs.existsSync(file), true);
     let enriched = 0;
     const second = await buildAttempt(null, createPublicationBarrier(), { place, tweak: (mock) => {
       markTypedOutcomes(mock, true);
@@ -493,8 +449,8 @@ for (const c of ENRICH_CASES) {
   const changed = c.trial !== undefined;
   S.both(changed
     ? `teardown reset: deliberate change — ${c.name}: today the table's reset is published; newer the teardown stops there, not ok — nothing more is published or deleted, and a warning names the view to fetch and review`
-    : `teardown reset: ${c.name} — the same on both bundles`, async (bundle, which) => {
-    const want = which === 'trial' && changed ? c.trial : c.today;
+    : `teardown reset: ${c.name} — the same on both bundles`, async (bundle) => {
+    const want = changed ? c.trial : c.today;
     const { org, sdk } = await enrichOver(bundle, c);
     const out = await teardownOver(sdk);
     assert.deepEqual([S.patchesOf(org, S.A), S.patchesOf(org, S.B)], [1, 1], 'each view written once, never again');
@@ -653,9 +609,9 @@ closed('a partial or unknown push answers what was proved, what is not known, th
   assert.ok(first.halt.message.includes(S.A) && first.halt.message.includes(S.B), `the halt names both views: ${first.halt.message}`);
 });
 
-// A closed gap: its test runs only with the newer bundle loaded, as a known gap's does, and asserts what now happens.
+// A closed gap: the vendored bundle's answer, asserted as what now happens.
 function closed(name, run) {
-  test(`newer SDK: ${name}`, { skip: H.skipWithoutTrial() }, () => run(H.trial()));
+  test(name, () => run(H.today()));
 }
 
 // The limiter's winner: a final outcome in flight outranks a first-in-time failure that would run the attempt again, through the

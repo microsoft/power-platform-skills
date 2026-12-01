@@ -1,5 +1,8 @@
 {
   "why": {
+    "engine/operations/app-list.js environment.apiUrl": "The operation's own port call: an operation reaches the environment only through the environment port its host hands it.",
+    "engine/operations/app-list.js environment.get": "The operation's own port call: an operation reaches the environment only through the environment port its host hands it.",
+    "engine/operations/app-list.js environment.getAbsolute": "The operation's own port call: an operation reaches the environment only through the environment port its host hands it.",
     "engine/operations/app-plan.js legacy.planBuild": "The plan is still the Node build command's dry run (scripts/build-model-app.js over scripts/lib/sdk-build.js); app.plan delegates to it until the plan is an engine family.",
     "engine/operations/app-read.js compiler.ensure": "Declared view (engine/contract/native-views.js): loads the host's page compiler only when a page needs compiling, once per run, so a download with no pages never asks for it.",
     "engine/operations/app-read.js compiler.offered": "Declared view: whether the host offers a compiler at all, so a read that needed one and found none is refused as the missing capability (CAPABILITY_UNAVAILABLE), not as a parse failure.",
@@ -13,13 +16,20 @@
     "engine/operations/app-teardown-plan.js records.read": "Declared view: reads one page-ownership record the list named, READ-ONLY, only while the read session runs; a name that is not a page-ownership record is refused before the port is asked.",
     "engine/operations/app-teardown-plan.js session.read": "Declared view: the one read session app.teardown.plan declares, over the run transport and the gate run (engine/gates/session-root.js); it hands the read-only facade, the run's binding to the host's app selection and the canonical origin the records are keyed by, and closes the session and the records view on every path.",
     "engine/operations/app-verify.js environment.verifyDeployment": "Verifying a deployment reads the environment; the reads are the environment capability's, so they stay a port call until verify is an engine family over the records port.",
+    "engine/operations/solution-provision.js environment.createSolution": "The operation's own port call: an operation reaches the environment only through the environment port its host hands it.",
+    "engine/operations/solution-provision.js environment.queryRecords": "The operation's own port call: an operation reaches the environment only through the environment port its host hands it.",
     "engine/operations/spec-lint.js files.appSourceFileErrors": "A local-only seam: with appDir, lint checks the page source files on disk. One narrow call through the files capability; a host that does not give files is refused a request with appDir (CAPABILITY_UNAVAILABLE).",
     "engine/operations/spec-render.js environment.readAppAccess": "A local-only seam: with envUrl, the design document reads the app's roles from the environment. One narrow call through the environment capability; a host that does not give it is refused a request with envUrl (CAPABILITY_UNAVAILABLE)."
   },
   "groups": {
     "crossings": {
+      "engine/operations/app-list.js environment.apiUrl": 1,
+      "engine/operations/app-list.js environment.get": 1,
+      "engine/operations/app-list.js environment.getAbsolute": 1,
       "engine/operations/app-plan.js legacy.planBuild": 1,
       "engine/operations/app-verify.js environment.verifyDeployment": 1,
+      "engine/operations/solution-provision.js environment.createSolution": 1,
+      "engine/operations/solution-provision.js environment.queryRecords": 1,
       "engine/operations/spec-lint.js files.appSourceFileErrors": 1,
       "engine/operations/spec-render.js environment.readAppAccess": 1
     },

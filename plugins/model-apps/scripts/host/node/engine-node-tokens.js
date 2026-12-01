@@ -15,11 +15,11 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { runSync } = require('./process-runner.js');
-const { azTimeoutMs, azTimeoutAdvice, cliFailureKind } = require('./cli-failure.js');
-const { dataverseOrigin, getAuthToken, peekAuthToken, tokenFailureKind, POWER_APPS_RESOURCE } = require('./dataverse-auth.js');
-const outputRedaction = require('./output-redaction.js');
-const { DEFAULT_REFRESH_BEFORE_MS, IDENTITY_CHANGED_MESSAGE, createTokenCache, tokensForCall } = require('../../engine/tokens.js');
+const { runSync } = require('../../lib/process-runner.js');
+const { azTimeoutMs, azTimeoutAdvice, cliFailureKind } = require('../../lib/cli-failure.js');
+const { dataverseOrigin, getAuthToken, peekAuthToken, tokenFailureKind, POWER_APPS_RESOURCE } = require('../../lib/dataverse-auth.js');
+const outputRedaction = require('../../lib/output-redaction.js');
+const { DEFAULT_REFRESH_BEFORE_MS, IDENTITY_CHANGED_MESSAGE, createTokenCache, tokensForCall } = require('../../../engine/tokens.js');
 
 // See: https://learn.microsoft.com/cli/azure/account#az-account-get-access-token — the arguments readAzToken passes, character for character.
 const azTokenArgs = (resource) => ['account', 'get-access-token', '--resource', resource, '--query', 'accessToken', '-o', 'tsv'];

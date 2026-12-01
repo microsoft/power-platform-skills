@@ -34,7 +34,7 @@
 //             comes before the SDK's refusal takes as long as the platform takes, and a file saved in that time is one the sanitizer was not built from. An edit made during the run is neither applied nor
 //             printed; `applied` names the entries of the file that was read, which is the file pac imported. The copy holds the filled values, so it is its OWNER'S ALONE before a byte is written and that is
 //             read back, or pac is not run (PAC_SETTINGS_COPY_FAILED): on Windows an access list with the current user as its one entry whatever the temp folder grants others, on POSIX the modes 0700 and
-//             0600 (lib/private-folder.js). It is removed however the run ends — success, failure, `process.exit`, an uncaught error, Ctrl+C or a terminated terminal (lib/exit-cleanup.js). A process that is
+//             0600 (lib/private-folder.js). It is removed however the run ends — success, failure, `process.exit`, an uncaught error, Ctrl+C or a terminated terminal (host/node/exit-cleanup.js). A process that is
 //             KILLED runs nothing, so a copy such a run made stays, in its folder in the plugin's own temp folder (lib/temp-workspace.js), which a later run's sweep removes once the run is gone and the folder is old.
 // Any other failure is reported with the SDK's own code and is never answered by pac.
 //
@@ -128,7 +128,7 @@ const { runPac } = require('./lib/pac-fallback.js');
 const { assertPlainFileTarget, assertSafeOutputDir, writeFileSafe, removeTreeWithRetry } = require('./lib/safe-fs.js');
 const { makeTempWorkspace, pruneWorkspaceParents } = require('./lib/temp-workspace.js');
 const { createPrivateFile } = require('./lib/private-folder.js');
-const { onProcessEnd } = require('./lib/exit-cleanup.js');
+const { onProcessEnd } = require('./host/node/exit-cleanup.js');
 
 const USAGE = [
   'Usage:',
@@ -953,7 +953,7 @@ function pacError(code, message, refusal) {
 }
 
 // The name every folder a pac fallback works in starts with: the maker (lib/temp-workspace.js) adds the run's pid and six characters, so that the folder a KILLED run left behind (nothing runs when a process is killed:
-// see lib/exit-cleanup.js) says whose it was, and a later run's sweep of the plugin's own temp folder can tell whether its run is gone.
+// see host/node/exit-cleanup.js) says whose it was, and a later run's sweep of the plugin's own temp folder can tell whether its run is gone.
 const WORK_FOLDER_PREFIX = 'solution-settings-';
 
 // Removes a work folder, with the bounded retry a Windows lock needs, and answers the note of one that STAYS — its path, the code, what is in it — else null. What is in a folder that stays can be sensitive,
@@ -993,15 +993,15 @@ function writeNote(note, leaving) {
 // pac is another process and is given paths in this folder (the zip it reads, the file it writes, the settings copy it imports with). On POSIX it outlives a run that is killed (SIGKILL, an agent's timeout),
 // and a sweep that takes the folder because this run is gone would remove it from under pac. So the folder is made LENT — recorded as such once, when it is made — and a sweep keeps it for as long as it is
 // young, whether or not this run is still going (lib/temp-workspace.js). Nothing is recorded about pac itself, and nothing about the folder is changed after pac has started.
-// It is removed too when the process ends while the work is still going — `process.exit`, an error nothing catches, Ctrl+C, a terminated terminal or job (lib/exit-cleanup.js): the cleanup runs, synchronously, and
-// the process ends as it would have. A process that is KILLED runs nothing, and what it made stays: that limit is lib/exit-cleanup.js's to state, and the leftover is for a later run's sweep (lib/temp-workspace.js),
+// It is removed too when the process ends while the work is still going — `process.exit`, an error nothing catches, Ctrl+C, a terminated terminal or job (host/node/exit-cleanup.js): the cleanup runs, synchronously, and
+// the process ends as it would have. A process that is KILLED runs nothing, and what it made stays: that limit is host/node/exit-cleanup.js's to state, and the leftover is for a later run's sweep (lib/temp-workspace.js),
 // which removes a folder lent to pac once it is old.
 // `empty` names the files (relative to the folder) that hold values: when the folder cannot be removed they are EMPTIED, so that what stays on disk is at least not the values, and the note says whether that worked. It is
 // required, so that a file that holds a value cannot be left out of the list by a caller that did not think of it: every file this script or pac writes in a folder is either named there or known to hold none.
 // `prepare(dir)` makes the folder ready for the work — for the settings copy, restricts it to its owner and writes the file. Making the folder and preparing it are ONE guarded step: a failure of either — the
 // folder could not be made, or could not be made private, or the file could not be written — is `prepareFailure(error)`, the error the caller throws instead, and the work is not started. A folder that was made
 // is removed first, as after any failure. `leaving(text)` is the one function everything the script writes goes through (the note of a folder that stays, when the process ends, is written with it: writeNote); it is
-// required, so that a caller that forgets it fails at once instead of writing a note nothing cleaned. `proc` is the test seam of lib/exit-cleanup.js: a stand-in for the process the cleanup is registered on.
+// required, so that a caller that forgets it fails at once instead of writing a note nothing cleaned. `proc` is the test seam of host/node/exit-cleanup.js: a stand-in for the process the cleanup is registered on.
 async function inWorkFolder(holds, work, { empty, prepare = null, prepareFailure = (error) => error, leaving, proc } = {}) {
   if (typeof leaving !== 'function') throw new TypeError('inWorkFolder needs `leaving`, the function everything the script writes goes through');
   if (!Array.isArray(empty)) throw new TypeError('inWorkFolder needs `empty`, the files of the folder that hold values (an empty list when none does)');
@@ -1094,7 +1094,7 @@ async function templateThroughPac({ packagePath, packageBytes }, refusal, deps =
 // system's code or the step that failed and never a value. A copy was chosen over refusing a file that changed: the import still happens, of what the run checked, and an edit made meanwhile is neither applied
 // nor printed. The package is still read by pac from its path: it is not a secret, and the run checked it without keeping it.
 // The folder goes however pac ends — and when the process is ended while pac runs, by anything that can be caught — with the bounded retry (inWorkFolder); one that stays is emptied of the values and said:
-// `warnings` on the answer, `leftoverWarnings` on the error. `deps.privateFile(dir, name, bytes)` is the test seam for making the copy; it answers the copy's path. `deps.process` is the seam of lib/exit-cleanup.js: a stand-in for the process.
+// `warnings` on the answer, `leftoverWarnings` on the error. `deps.privateFile(dir, name, bytes)` is the test seam for making the copy; it answers the copy's path. `deps.process` is the seam of host/node/exit-cleanup.js: a stand-in for the process.
 async function importThroughPac({ env, packagePath, settingsBytes }, redact, refusal, deps = {}) {
   const label = 'pac solution import';
   // The reason is the system's code alone (EACCES, ENOSPC, …) or, for a step of the private folder, the plugin's own words — a tool, a step, a number: never a path or a value. The error's own text is not the

@@ -1,7 +1,8 @@
 {
   "case": "pages",
   "differences": [
-    "scratch"
+    "scratch",
+    "manifest-last"
   ],
-  "recordSha256": "23cc6096910790645e6f71d5055bce3137b5dd5a2c89bb8f44957eae5400099d"
+  "recordSha256": "2ab17a0aca6f564f0fd217547723c038c8b9ecfce810ad030708625a499920a0"
 }

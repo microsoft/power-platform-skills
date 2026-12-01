@@ -1,6 +1,6 @@
 'use strict'; // @test area=hosts layer=root kind=behaviour
 // The engine's tokens and redaction belong to the engine INSTANCE and to the run, not to the process (engine/tokens.js,
-// engine/redaction.js, lib/engine-node-tokens.js). These runs go through the Node host and the REAL legacy HTTP client
+// engine/redaction.js, host/node/engine-node-tokens.js). These runs go through the Node host and the REAL legacy HTTP client
 // (lib/sdk-http-client.js createAzHttpClient) with a fake transport, so the Authorization header each environment receives is what
 // is asserted; the Azure CLI is a fake `exec`, its profile file a fake `readFile`, and the clock a number the test moves.
 //
@@ -10,7 +10,7 @@ const assert = require('node:assert');
 const path = require('node:path');
 
 const { createNodeEngine } = require('../host/engine-node-host.js');
-const { createAzTokenSource, legacyTokenGetter } = require('../lib/engine-node-tokens.js');
+const { createAzTokenSource, legacyTokenGetter } = require('../host/node/engine-node-tokens.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const auth = require('../lib/dataverse-auth.js');
 const { DEFAULT_REFRESH_BEFORE_MS } = require('../../engine/tokens.js');
@@ -432,7 +432,15 @@ test('(e) engine.run cannot reach the process: engine/ names no process exit, cr
   for (const file of files) {
     // Code only: the comments of engine/ name these modules to say what the engine does instead of them.
     const text = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
-    assert.doesNotMatch(text, /\bemitResult\b|\bexit\s*\(|uncaughtException|installOutputGuard|guardFatalErrors|output-redaction|dataverse-auth/, file);
+    assert.doesNotMatch(text, /\bemitResult\b|\bexit\s*\(|uncaughtException|installOutputGuard|guardFatalErrors|dataverse-auth/, file);
+    // The redaction RULE lives in the engine (engine/contract/output-redaction.js: how a text is read for a token, with no
+    // process in it), so the name alone is no longer a reach. What must stay out is the Node output guard, scripts/lib/
+    // output-redaction.js: no code names it, and every require naming output-redaction must land inside engine/.
+    assert.doesNotMatch(text, /lib[/\\]+output-redaction/, file);
+    for (const [, spec] of text.matchAll(/require\(\s*['"`]([^'"`]*output-redaction[^'"`]*)['"`]\s*\)/g)) {
+      const target = path.resolve(path.dirname(file), spec);
+      assert.ok(spec.startsWith('.') && target.startsWith(dir + path.sep), `${file} requires ${spec}, outside engine/`);
+    }
   }
 });
 test('an inline author on the Node host does no credential work: the Azure CLI profile is not read and the CLI is not run', async () => {

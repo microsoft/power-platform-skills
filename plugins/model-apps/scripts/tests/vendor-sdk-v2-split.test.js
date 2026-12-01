@@ -48,9 +48,11 @@ test('the core loads nothing at all: no Node built-in, no package, no file', () 
   assert.deepStrictEqual(moduleLoads(ts, fs.readFileSync(CORE, 'utf8')), []);
 });
 
-test('the Node adapters load the core, fs and path, and the compiler only when asked', () => {
+test('the Node adapters load the core, crypto, fs and path, and the compiler only when asked', () => {
   const loads = moduleLoads(ts, fs.readFileSync(NODE, 'utf8')).map((l) => l.specifier);
-  assert.deepStrictEqual([...new Set(loads)].sort(), ['./cds-maker-sdk.v2.core.cjs', 'fs', 'path', 'typescript']);
+  // crypto: the Node workspace storage's conditional replace (replaceTextIf) writes a temporary file beside the target and names it
+  // with random bytes from Node's own crypto, so two writers never share one; the core still loads nothing.
+  assert.deepStrictEqual([...new Set(loads)].sort(), ['./cds-maker-sdk.v2.core.cjs', 'crypto', 'fs', 'path', 'typescript']);
 });
 
 test('the module-load scan finds every form of load, minified or not, and ignores text inside strings', () => {

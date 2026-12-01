@@ -11,6 +11,8 @@ Capabilities supplied by this host: `files`, `environment`, `external`, `browser
 | `spec.render` | Render an App Spec for review: the whole-app preview, form wireframes, or the design document. | no | `environment` when view is doc and envUrl is given |
 | `app.plan` | Plan a build of an App Spec (dry run): list what would be created or changed, without changing anything. | no | `files`; `environment` when the plan is live (options.livePlan is not false) |
 | `app.verify` | Verify a deployed app against its App Spec: report what is present, missing or could not be checked. | no | `environment`; `files` |
+| `solution.provision` | Create a Dataverse solution under a named publisher, or the environment's default publisher. | yes | `environment` |
+| `app.list` | List the model-driven apps of the environment, drafts included, with whether each is published and has unpublished changes. | no | `environment` |
 
 Decided by this profile but not callable through the engine (a host runs them through a writer of its own; a call is refused `OPERATION_NOT_CALLABLE`):
 
@@ -85,6 +87,26 @@ Every App Spec feature the spec uses must be allowed (see the feature list below
 | `workspaceDir` | string | yes | the app workspace whose baseline and managed bindings are read |
 | `languageCode` | any | no | the authoring language the build used (LCID), when given |
 | `inspectComponents` | boolean | no | also inspect command-bar controls |
+
+## `solution.provision`
+
+Create a Dataverse solution under a named publisher, or the environment's default publisher.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `uniqueName` | string | yes | the solution's unique name: a letter, then letters, digits or underscores |
+| `friendlyName` | string | yes | its display name |
+| `description` | string | no | its description (default: "<friendlyName> (created by Power Platform model-apps)") |
+| `version` | string | no | its version (default 1.0.0.0) |
+| `publisherUniqueName` | string | no | the publisher to make it under (default: the environment's default publisher) |
+
+## `app.list`
+
+List the model-driven apps of the environment, drafts included, with whether each is published and has unpublished changes.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `search` | string | no | keep only the apps whose name or unique name holds this text, in any letter case |
 
 ## App Spec features allowed
 

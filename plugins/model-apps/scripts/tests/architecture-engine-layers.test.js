@@ -10,7 +10,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { checkEngineLayers, checkEngineGraph, checkHostNodeImports, measures } = require('./helpers/architecture');
+const { checkEngineLayers, checkEngineGraph, checkHostNodeImports, HOST_NODE_FOLD_ALLOWED, measures } = require('./helpers/architecture');
 
 function tree(files) {
   const root = makeTempDir('engine-layers-');
@@ -224,7 +224,8 @@ test('a require of scripts/host/node/ from engine/ (tests included), scripts/lib
 });
 
 // During the fold a split library module stays at its path as a binding of its logic to the Node ports, so its callers keep
-// their API; the binding's one way to Node is the shared factory. Only that file, only from scripts/lib/, only while folding.
+// their API; the binding's one way to Node is the shared factory. Only that file, only from scripts/lib/, only while folding, and
+// only for a module a unit recorded as a split (its fold-moves record): an unsplit library file gets no such way to Node.
 test('while the fold is in progress a scripts/lib binding may require scripts/host/node/ports.js and nothing else', () => {
   const root = tree({
     'scripts/host/node/ports.js': "require('./clock');",
@@ -234,13 +235,47 @@ test('while the fold is in progress a scripts/lib binding may require scripts/ho
     'scripts/lib/caller.js': "require('./binding.js');",
     'hooks/h.js': "require('../scripts/host/node/ports.js');",
     'engine/state/s.js': "require('../../scripts/host/node/ports.js');",
-    // A test helper of the ring that loads a binding: the route stops at the binding's sanctioned step.
+    // A test helper of the ring that loads a binding: the binding's own step is allowed, but a route through it is not, so an
+    // engine test (outside the ring) cannot reach Node through a helper and a binding.
     'scripts/tests/helpers/h.js': "require('../../lib/binding.js');",
     'engine/tests/t.test.js': "require('../../scripts/tests/helpers/h.js');",
   });
-  const found = (folding) => checkHostNodeImports(root, { folding }).map((v) => `${v.file}:${v.line}`);
-  assert.deepEqual(found(true), ['engine/state/s.js:1', 'hooks/h.js:1', 'scripts/lib/other.js:1']);
+  const splits = new Map([['scripts/lib/binding.js', 'scripts/lib/binding.js']]);
+  const found = (folding, given = splits) => checkHostNodeImports(root, { folding, splits: given }).map((v) => `${v.file}:${v.line}`);
+  assert.deepEqual(found(true), ['engine/state/s.js:1', 'engine/tests/t.test.js:1', 'hooks/h.js:1', 'scripts/lib/other.js:1']);
+  assert.ok(found(true, new Map()).includes('scripts/lib/binding.js:1'), 'not recorded as a split: reported while folding too');
   assert.deepEqual(found(false), ['engine/state/s.js:1', 'engine/tests/t.test.js:1', 'hooks/h.js:1', 'scripts/lib/binding.js:1', 'scripts/lib/other.js:1']);
+});
+
+// The named, shrink-only list of engine tests that still reach the Node ports through a helper and a split binding while the
+// fold is relaxed (helpers/architecture.js, HOST_NODE_FOLD_ALLOWED): a file it does not name is reported, an entry whose route
+// is gone is reported as stale, and the strict run ignores it.
+test('the fold\'s host-node list allows only the routes it names, reports a stale entry, and the strict run ignores it', () => {
+  const root = tree({
+    'scripts/host/node/ports.js': '',
+    'scripts/lib/binding.js': "require('../host/node/ports.js');",
+    'scripts/tests/helpers/h.js': "require('../../lib/binding.js');",
+    'scripts/tests/helpers/plain.js': '',
+    'engine/tests/listed.test.js': "require('../../scripts/tests/helpers/h.js');",
+    'engine/tests/ninth.test.js': "require('../../scripts/tests/helpers/h.js');",
+    'engine/tests/healed.test.js': "require('../../scripts/tests/helpers/plain.js');",
+  });
+  const splits = new Map([['scripts/lib/binding.js', 'scripts/lib/binding.js']]);
+  const entry = (file, helper) => ({ file, helpers: [`scripts/tests/helpers/${helper}`], binding: 'scripts/lib/binding.js' });
+  const found = (folding, allowed) => checkHostNodeImports(root, { folding, splits, allowed }).map((v) => `${v.file}:${v.line} ${v.rule}`);
+  assert.deepEqual(found(true, [entry('engine/tests/listed.test.js', 'h.js')]), ['engine/tests/ninth.test.js:1 host-node']);
+  assert.deepEqual(found(true, [entry('engine/tests/listed.test.js', 'h.js'), entry('engine/tests/healed.test.js', 'plain.js')]),
+    ['engine/tests/healed.test.js:0 host-node-stale', 'engine/tests/ninth.test.js:1 host-node']);
+  assert.deepEqual(found(false, []), ['engine/tests/listed.test.js:1 host-node', 'engine/tests/ninth.test.js:1 host-node', 'scripts/lib/binding.js:1 host-node']);
+});
+
+test('the fold\'s host-node list names at most the eight engine tests it started with, and the strict run reports every one of them', () => {
+  const eight = ['combined-seven', 'decided-dispatch', 'gate-claim-ownership', 'gate-dispatch', 'gate-managed-create', 'gate-run', 'hand-off-order', 'write-root']
+    .map((n) => `engine/tests/${n}.test.js`);
+  const listed = HOST_NODE_FOLD_ALLOWED.map((e) => e.file);
+  assert.ok(listed.every((f) => eight.includes(f)), `the list only shrinks: ${listed.filter((f) => !eight.includes(f)).join(', ')}`);
+  const strict = new Set(checkHostNodeImports(undefined, { folding: false }).filter((v) => v.file.startsWith('engine/tests/')).map((v) => v.file));
+  for (const file of listed) assert.ok(strict.has(file), `strict reports ${file}`);
 });
 
 // Every unit of the fold that splits a module binds it through this one factory, so its shape is what they share: one export, and

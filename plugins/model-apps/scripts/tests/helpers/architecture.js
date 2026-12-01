@@ -341,10 +341,12 @@ function vendorBuiltins(src) {
  * require still runs when the function does, so it is part of what the module can reach.
  * Keys are plugin-relative posix paths ('scripts/lib/app-spec.js').
  */
-function buildGraph(pluginRoot = PLUGIN_ROOT) {
+// `hooks` adds the plugin's hooks/ (only the fold's set measure reads them: the import-graph ratchet's keys stay as recorded).
+function buildGraph(pluginRoot = PLUGIN_ROOT, { hooks = false } = {}) {
   const files = [
     ...listSources(path.join(pluginRoot, 'scripts')),
     ...listSources(path.join(pluginRoot, 'engine'), ENGINE_SKIP_DIRS),
+    ...(hooks ? listSources(path.join(pluginRoot, 'hooks')) : []),
   ];
   const rel = (abs) => toPosix(path.relative(pluginRoot, abs));
   const nodes = new Map();
@@ -874,13 +876,19 @@ function checkEngineGraph(pluginRoot = PLUGIN_ROOT, { sameTier = ENGINE_SAME_TIE
   // every module it spreads to, so a recorded edge cannot quietly gain importers.
   for (const node of nodes.values()) {
     if (!ruled(node.unit) || ENGINE_GRAPH_RULES[node.unit].requires === '*') continue;
-    const reachable = engineReachable(node.unit, sameTier);
+    // What the walk may reach is the folder's own reach, by its rules alone: an enumerated same-tier require is one exact edge,
+    // not a widening of its folder, so it never lets a module reach a folder it could not (the unit-wide widening made
+    // features/views -> forms -> app -> views one cycle, and every forms module could then reach app unreported). Passing that one
+    // edge, the walk may go on into what its target's folder may reach: the edge brings its target's own requires with it.
+    const reachable = engineReachable(node.unit, []);
+    const allowed = new Map([[node.key, reachable]]);
     const prev = new Map([[node.key, null]]);
     const queue = [node.key];
     while (queue.length) {
       const v = queue.shift();
       const vNode = nodes.get(v);
       if (!vNode) continue;
+      const may = allowed.get(v) || reachable;
       for (const w of [...vNode.edges].sort()) {
         if (prev.has(w)) continue;
         const wUnit = engineUnitOf(w);
@@ -888,11 +896,17 @@ function checkEngineGraph(pluginRoot = PLUGIN_ROOT, { sameTier = ENGINE_SAME_TIE
         if (v === node.key) {
           if (wUnit === 'tests' || !engineUnitAllows(node.unit, wUnit, sameTier, { from: v, to: w })) continue; // a direct violation, reported above
           prev.set(w, v);
+          allowed.set(w, reachable.has(wUnit) ? reachable : new Set([...reachable, ...engineReachable(wUnit, [])]));
           queue.push(w);
           continue;
         }
         prev.set(w, v);
-        if (wUnit !== 'tests' && reachable.has(wUnit)) { queue.push(w); continue; }
+        if (wUnit !== 'tests' && may.has(wUnit)) { allowed.set(w, may); queue.push(w); continue; }
+        if (wUnit !== 'tests' && sameTier.some((e) => e.from === v && e.to === w)) {
+          allowed.set(w, new Set([...may, ...engineReachable(wUnit, [])]));
+          queue.push(w);
+          continue;
+        }
         const chain = [];
         for (let x = w; x !== null; x = prev.get(x)) chain.unshift(x);
         add('reaches', `${node.key} -> ${w}`, node.key, 1, `${node.key} reaches ${w} through ${chain.join(' -> ')}; ${node.unit} may not require ${wUnit}, directly or through a chain — cut the require in that chain that breaks the rule`);
@@ -1127,11 +1141,36 @@ const mayRequireHostNode = (file) => file.startsWith('scripts/host/') || file.st
 // While the fold is in progress, a library module that is split into port-taking logic may stay at its library path as a thin
 // binding of that logic to Node, so its callers keep their API. That binding takes its ports from exactly one file,
 // scripts/host/node/ports.js (the one factory the units share), and only scripts/lib/ may do so: a hook or an engine file
-// requiring it is still reported, and so is a library module requiring any other adapter. Tied to FOLD_IN_PROGRESS and not
-// to the strict environment variable, because a binding is a legitimate state between units, not a number to lower; when
-// the last unit turns the fold off, every binding left is reported here.
+// requiring it is still reported, and so is a library module requiring any other adapter. Only while relaxed: the strict run
+// (MODEL_APPS_FOLD_STRICT=1) reports every binding, as does the build once the last unit turns the fold off. The allowance is
+// for the binding's OWN require: a route that reaches the factory THROUGH a binding (an engine test or a hook requiring a test
+// helper that requires the binding) is still reported (adapterRoute follows the edge). And only a module a unit RECORDED as a
+// split (its source or one of its products, { "splits": … } in its fold-moves record): any other library file requiring the
+// factory is a new route to Node I/O and is reported, relaxed or not.
 const HOST_NODE_PORTS = `${HOST_NODE_DIR}/ports.js`;
-const mayBindNodePorts = (file, target, folding = fold.FOLD_IN_PROGRESS) => folding && target === HOST_NODE_PORTS && file.startsWith('scripts/lib/');
+const mayBindNodePorts = (file, target, folding, splits) => folding && target === HOST_NODE_PORTS && file.startsWith('scripts/lib/') && splits.has(file);
+// The engine tests that still reach the Node ports through a shared test helper and a split binding, allowed by name while the
+// fold is relaxed. Why: these tests drive managed gates whose helpers record page ownership through the binding
+// scripts/lib/page-ownership-records.js, which takes its ports from scripts/host/node/ports.js; they keep the Node ports until
+// they are given in-memory ones. When it goes: the unit that builds the hosted entry gives them injected ports and deletes
+// their entries; the list must be empty before the fold switch is removed. Shrink-only: a file or helper not listed is
+// reported, an entry whose route is gone is reported as stale, and the strict run (MODEL_APPS_FOLD_STRICT=1) ignores the list.
+const HOST_NODE_FOLD_ALLOWED = Object.freeze([
+  ['engine/tests/combined-seven.test.js', ['gate-pairs-dispatch.js', 'managed-rows.js', 'managed-batch.js']],
+  ['engine/tests/decided-dispatch.test.js', ['gate-pairs-dispatch.js']],
+  ['engine/tests/gate-claim-ownership.test.js', ['gate-pairs-dispatch.js']],
+  ['engine/tests/gate-dispatch.test.js', ['gate-pairs-dispatch.js', 'gate-pairs.js', 'managed-rows.js']],
+  ['engine/tests/gate-managed-create.test.js', ['managed-rows.js', 'managed-batch.js']],
+  ['engine/tests/gate-run.test.js', ['gate-pairs-dispatch.js']],
+  ['engine/tests/hand-off-order.test.js', ['managed-rows.js']],
+  ['engine/tests/write-root.test.js', ['gate-pairs-dispatch.js']],
+].map(([file, helpers]) => Object.freeze({
+  file,
+  helpers: Object.freeze(helpers.map((h) => `scripts/tests/helpers/${h}`)),
+  binding: 'scripts/lib/page-ownership-records.js',
+})));
+// The splits recorded beside a plugin tree (its own scripts/tests/fold-moves/), so a fixture tree is read with its own records.
+const splitsOf = (root) => fold.readSplits(path.join(root, 'scripts', 'tests', 'fold-moves'));
 
 /**
  * Every route to scripts/host/node/ from a file that may not take one: anything outside scripts/host/, scripts/tests/ and
@@ -1139,7 +1178,19 @@ const mayBindNodePorts = (file, target, folding = fold.FOLD_IN_PROGRESS) => fold
  * from which an adapter is reachable through relative requires. Sorted by file, then line.
  * @returns {{ file: string, line: number, rule: string, message: string }[]}
  */
-function checkHostNodeImports(pluginRoot = PLUGIN_ROOT, { folding = fold.FOLD_IN_PROGRESS } = {}) {
+function checkHostNodeImports(pluginRoot = PLUGIN_ROOT, {
+  folding = fold.relaxed(),
+  splits = folding ? splitsOf(pluginRoot) : new Map(),
+  // The named list belongs to this plugin's tree; a fixture tree passes its own.
+  allowed = folding && path.resolve(pluginRoot) === path.resolve(PLUGIN_ROOT) ? HOST_NODE_FOLD_ALLOWED : [],
+} = {}) {
+  const used = new Set();
+  const allowedRoute = (file, route) => {
+    const entry = allowed.find((e) => e.file === file);
+    if (!entry || !entry.helpers.includes(route[0]) || !route.includes(entry.binding)) return false;
+    used.add(`${file} ${route[0]}`);
+    return true;
+  };
   const isAdapter = (file) => file === HOST_NODE_DIR || file.startsWith(`${HOST_NODE_DIR}/`);
   // An old path left by a module that moved into scripts/host/ is part of the ring, and only while it is nothing but the
   // re-export: the moment it holds code of its own, its require of the host module is reported like any other.
@@ -1172,9 +1223,6 @@ function checkHostNodeImports(pluginRoot = PLUGIN_ROOT, { folding = fold.FOLD_IN
       if (!abs) continue;
       for (const target of relativeTargets(abs)) {
         if (from.has(target.file)) continue;
-        // A binding's step to the shared factory is the sanctioned seam, not a route out of it: before the split the same
-        // library code reached Node itself and nothing above it was reported.
-        if (mayBindNodePorts(file, target.file, folding)) continue;
         from.set(target.file, file);
         queue.push([target.file, target.resolved]);
       }
@@ -1188,7 +1236,7 @@ function checkHostNodeImports(pluginRoot = PLUGIN_ROOT, { folding = fold.FOLD_IN
       if (inRing(file)) continue;
       for (const { spec, line, resolved, file: target } of relativeTargets(abs)) {
         if (isAdapter(target)) {
-          if (mayBindNodePorts(file, target, folding)) continue;
+          if (mayBindNodePorts(file, target, folding, splits)) continue;
           violations.push({ file, line, rule: 'host-node', message: `requires '${spec}', a Node host adapter; take the port from the host that composes it (only scripts/host/, the entry scripts and tests choose an implementation)` });
           continue;
         }
@@ -1196,8 +1244,15 @@ function checkHostNodeImports(pluginRoot = PLUGIN_ROOT, { folding = fold.FOLD_IN
         if (!inRing(target)) continue;
         const route = adapterRoute(target, resolved);
         if (!route) continue;
+        if (allowedRoute(file, route)) continue;
         violations.push({ file, line, rule: 'host-node', message: `requires '${spec}', which reaches a Node host adapter (${route.join(' -> ')}); take the port from the host that composes it (only scripts/host/, the entry scripts and tests choose an implementation)` });
       }
+    }
+  }
+  for (const { file, helpers, binding } of allowed) {
+    for (const helper of helpers) {
+      if (used.has(`${file} ${helper}`)) continue;
+      violations.push({ file, line: 0, rule: 'host-node-stale', message: `the fold's host-node list names ${helper} (through ${binding}) but ${file} no longer reaches the Node ports that way; delete the entry (the list only shrinks)` });
     }
   }
   return violations.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line));
@@ -1280,12 +1335,13 @@ const SIZE_TOLERANCE = 25;
 const NEW_ENTRY_LIMIT = 100;
 
 const measures = {
-  'import-graph': (root = PLUGIN_ROOT, { folding = fold.FOLD_IN_PROGRESS } = {}) => {
+  'import-graph': (root = PLUGIN_ROOT, { folding = fold.relaxed() } = {}) => {
     const nodes = buildGraph(root);
-    // While folding, a library binding's require of the shared Node factory (mayBindNodePorts) is not followed here: the
+    // While relaxed, a library binding's require of the shared Node factory (mayBindNodePorts) is not followed here: the
     // factory builds every unit's ports, so following it would charge each binding with the I/O of all of them and with
-    // cycles through adapters it never calls. The factory's own reach is still measured at the factory.
-    if (folding) for (const node of nodes.values()) if (mayBindNodePorts(node.key, HOST_NODE_PORTS)) node.edges.delete(HOST_NODE_PORTS);
+    // cycles through adapters it never calls. The factory's own reach is still measured at the factory, and the binding's own
+    // built-ins are compared as a set (measureFoldSets). The strict run follows the edge.
+    if (folding) { const splits = splitsOf(root); for (const node of nodes.values()) if (mayBindNodePorts(node.key, HOST_NODE_PORTS, true, splits)) node.edges.delete(HOST_NODE_PORTS); }
     const cycles = cycleStats(nodes);
     const hardIo = {};
     for (const key of sourceKeys(nodes)) hardIo[key] = hardIoOf(nodes, key).length;
@@ -1734,15 +1790,90 @@ const RATCHETS = {
   },
 };
 
+// --- the fold's set ratchets (helpers/fold-switch.js) ---------------------------------------------------------------------
+// While the fold is relaxed, an improvement may pass unrecorded, so a count could hide a swap: one built-in, cycle or ambient
+// read removed and a different one added keeps the number. These sets are compared instead: after the recorded moves are applied,
+// each set of today must be a subset of the one recorded at the last integration (fold-moves/baseline/sets.json, written by
+// --lower, i.e. by move-module.js --integrate). A file not in the record (a new library file) may bring none; a recorded split's
+// products share their source's budget, and nobody else does.
+const FOLD_SETS = path.join(__dirname, '..', 'fold-moves', 'baseline', 'sets.json');
+// Every product file: the entry scripts (scripts/*.js), the host (scripts/host/**), the library, the engine (not its tests) and the
+// hooks. A new file anywhere in them with a Node built-in, or a swap of one hard-I/O kind for another, is worse while relaxed.
+// (The vendored bundles are not product code anyone edits: buildGraph skips them.)
+const inFoldScope = (key) => /^scripts\/[^/]+\.(?:c?js|mjs)$/.test(key) || key.startsWith('scripts/host/') || key.startsWith('scripts/lib/') || key.startsWith('hooks/') || (key.startsWith('engine/') && !key.startsWith('engine/tests/'));
+
+/** The sets the fold compares: direct and reached Node built-ins per product module, edges inside cycles, ambient uses. */
+function measureFoldSets(root = PLUGIN_ROOT, { folding = fold.relaxed() } = {}) {
+  const nodes = buildGraph(root, { hooks: true });
+  if (folding) { const splits = splitsOf(root); for (const node of nodes.values()) if (mayBindNodePorts(node.key, HOST_NODE_PORTS, true, splits)) node.edges.delete(HOST_NODE_PORTS); }
+  const builtins = {};
+  const hardIo = {};
+  for (const key of sourceKeys(nodes).filter(inFoldScope)) {
+    const own = [...nodes.get(key).builtins].sort();
+    const reached = hardIoOf(nodes, key);
+    if (own.length) builtins[key] = own;
+    if (reached.length) hardIo[key] = reached;
+  }
+  const cycleEdges = [];
+  for (const scc of cycleStats(nodes).groups) {
+    const members = new Set(scc);
+    for (const m of scc) for (const e of nodes.get(m).edges) if (members.has(e)) cycleEdges.push(`${m} -> ${e}`);
+  }
+  const ambient = {};
+  for (const abs of listSources(path.join(root, 'scripts', 'lib'))) {
+    const key = toPosix(path.relative(root, abs));
+    const facts = scanSource(fs.readFileSync(abs, 'utf8'));
+    const uses = new Set(facts.processRefs.filter((r) => r.member).map((r) => `process.${r.member}`));
+    for (const r of facts.requires) if (['async_hooks', 'fs'].includes(builtinBase(r.spec))) uses.add(`node:${builtinBase(r.spec)}`);
+    if (uses.size) ambient[key] = [...uses].sort();
+  }
+  return { builtins, hardIo, cycleEdges: cycleEdges.sort(), ambient };
+}
+
+/** What today's sets hold that the record does not, after the recorded moves and splits are applied. */
+function foldSetFindings(measured, recorded, { splits = fold.readSplits() } = {}) {
+  const base = fold.renameDeep(recorded);
+  const owner = (file) => splits.get(file) || file;
+  const findings = [];
+  for (const [group, what] of [['builtins', 'requires Node built-in'], ['hardIo', 'reaches Node built-in'], ['ambient', 'uses']]) {
+    // A split's source and products pool one budget: the union of what any of them had.
+    const budget = new Map();
+    for (const [file, list] of Object.entries(base[group] || {})) {
+      const set = budget.get(owner(file)) || new Set();
+      for (const item of list) set.add(item);
+      budget.set(owner(file), set);
+    }
+    for (const [file, list] of Object.entries(measured[group])) {
+      const allowed = budget.get(owner(file)) || new Set();
+      for (const item of list) if (!allowed.has(item)) findings.push(`${group} › ${file} ${what} ${item}, which the last integration did not record for it${owner(file) !== file ? ` (or for the split of ${owner(file)})` : ''}`);
+    }
+  }
+  const edge = (e) => e.split(' -> ').map(owner).join(' -> ');
+  const known = new Set((base.cycleEdges || []).map(edge));
+  for (const e of measured.cycleEdges) if (!known.has(edge(e))) findings.push(`cycles › ${e}: a require inside a cycle the last integration did not record`);
+  return findings;
+}
+
+function readFoldSets(file = FOLD_SETS) {
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
+}
+
+function writeFoldSets(root = PLUGIN_ROOT, file = FOLD_SETS) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${JSON.stringify(measureFoldSets(root, { folding: true }), null, 2)}\n`);
+  return file;
+}
 function baselinePath(name, baselineDir = BASELINE_DIR) {
   return path.join(baselineDir, `${name}.json`);
 }
 
-// The committed baselines are read through the moves recorded during the fold (helpers/fold-switch.js), so a moved module keeps its
-// numbers under its new path, and --lower writes them under that path. A fixture baseline folder is read as it is.
-function readBaseline(name, baselineDir = BASELINE_DIR) {
+// While the fold is relaxed, the committed baselines are read through the moves recorded during the fold (helpers/fold-switch.js),
+// so a moved module keeps its numbers under its new path. The strict run reads them exactly as committed: --integrate has
+// written the moves into them, and a baseline it did not write fails there. A fixture baseline folder is read as it is.
+function readBaseline(name, baselineDir = BASELINE_DIR, { env = process.env } = {}) {
+  // (A caller that is not relaxed passes the strict variable in `env`, so the baseline is read as committed: ratchetFailure.)
   const baseline = JSON.parse(fs.readFileSync(baselinePath(name, baselineDir), 'utf8'));
-  return baselineDir === BASELINE_DIR ? fold.renameDeep(baseline) : baseline;
+  return baselineDir === BASELINE_DIR ? fold.baselineOf(baseline, env) : baseline;
 }
 
 /**
@@ -1784,9 +1915,18 @@ function compare(name, measured, baseline) {
 }
 
 /** One message for a test failure, or null when the measurement matches the baseline. */
-function ratchetFailure(name, { root = PLUGIN_ROOT, baselineDir = BASELINE_DIR, relaxed = false } = {}) {
-  const baseline = readBaseline(name, baselineDir);
-  const { worse, stale: better } = compare(name, measures[name](root, { baseline }), baseline);
+// The ratchets whose counts the fold's sets back (measureFoldSets): while relaxed, a swap inside an equal count is worse.
+const SET_BACKED = { 'import-graph': ['builtins', 'hardIo', 'cycles'], 'ambient-use': ['ambient'] };
+
+function ratchetFailure(name, { root = PLUGIN_ROOT, baselineDir = BASELINE_DIR, relaxed = false, foldSets = FOLD_SETS } = {}) {
+  // Not relaxed means the committed baseline, whatever the environment says: no recorded move is applied to it.
+  const baseline = readBaseline(name, baselineDir, { env: relaxed ? process.env : { ...process.env, [fold.STRICT_ENV]: '1' } });
+  const { worse, stale: better } = compare(name, measures[name](root, { baseline, folding: relaxed }), baseline);
+  if (relaxed && SET_BACKED[name]) {
+    const recorded = readFoldSets(foldSets);
+    if (!recorded) worse.push(`no fold set record at ${path.relative(PLUGIN_ROOT, foldSets)}: run \`node scripts/tests/helpers/move-module.js --integrate\` (or \`${LOWER_COMMAND}\`) to write it`);
+    else worse.push(...foldSetFindings(measureFoldSets(root, { folding: relaxed }), recorded).filter((f) => SET_BACKED[name].includes(f.slice(0, f.indexOf(' ')))));
+  }
   // `relaxed` (the fold switch, helpers/fold-switch.js): an improvement passes unrecorded, the integrator lowers once per merge.
   // Worse always fails.
   const stale = relaxed ? [] : better;
@@ -2233,6 +2373,7 @@ module.exports = {
   engineUnitOf,
   engineUnitAllows,
   checkHostNodeImports,
+  HOST_NODE_FOLD_ALLOWED,
   builtinSocketSites,
   scriptsNamedIn,
   measures,
@@ -2240,6 +2381,11 @@ module.exports = {
   ratchetFailure,
   readBaseline,
   lowerBaselines,
+  measureFoldSets,
+  foldSetFindings,
+  readFoldSets,
+  writeFoldSets,
+  FOLD_SETS,
   BUILD_ROUTE_SELECTION,
   BUILD_ROUTE_SITES,
   checkBuildRouteEdges,
@@ -2251,4 +2397,6 @@ if (require.main === module) {
     process.exit(2);
   }
   for (const line of lowerBaselines()) process.stdout.write(`${line}\n`);
+  // The fold's sets are recorded at the same step, so the next units compare against the state the integrator just lowered.
+  if (fold.FOLD_IN_PROGRESS) process.stdout.write(`fold sets written: ${path.relative(PLUGIN_ROOT, writeFoldSets())}\n`);
 }

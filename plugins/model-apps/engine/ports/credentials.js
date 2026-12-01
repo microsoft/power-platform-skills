@@ -14,7 +14,7 @@
 //               read({ resource, identity }) → { token, expiresOn?, identity? } | { token: null, failure }
 //             both synchronous, because the client that asks for a token asks synchronously. A hosted acquisition proves its pinned
 //             binding. A local bridge to a command-line sign-in cannot prove one: it reports the key it reads from each acquired
-//             token's own claims (tenant and subject, unverified — the download's, scripts/lib/engine-node-tokens.js), or, for the
+//             token's own claims (tenant and subject, unverified — the download's, scripts/host/node/engine-node-tokens.js), or, for the
 //             dispatcher, the profile key it observes AFTER acquiring. The engine compares that key with its pinned one on every
 //             acquisition, before use, and uses it as a cache key for the run only — a comparison key, never an authenticated
 //             subject (the service verifies the token).

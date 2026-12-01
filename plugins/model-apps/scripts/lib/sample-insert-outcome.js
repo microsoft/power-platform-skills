@@ -1,6 +1,7 @@
 'use strict';
 
-const { refusal, unansweredCreateOf, createProvedUnsent } = require('./retry-policy.js');
+const { refusal } = require('./retry-policy.js');
+const { unansweredCreateOf, createProvedUnsent } = require('./unanswered-create.js');
 const { HTTP_SEND_HISTORY } = require('../../engine/transport/http-client.js');
 const { isServiceProtectionRefusal } = require('../../engine/transport/answer-evidence.js');
 
@@ -16,7 +17,7 @@ const { isServiceProtectionRefusal } = require('../../engine/transport/answer-ev
 //   CreateMultiple on 'contoso_thing' returned 0 id(s) for 2 row(s)
 // Proof that the insert did not run (provedNotRun) is, for a failure of the insert's own URL, only one of:
 //   - a status-0 failure POSITIVELY recognised as one before the request could leave, or one the transport proved it never dispatched
-//     (retry-policy.js createProvedUnsent). A status-0 failure it does not recognise — a 200 whose body was cut off or was too large to
+//     (unanswered-create.js createProvedUnsent). A status-0 failure it does not recognise — a 200 whose body was cut off or was too large to
 //     read, a failure the transport could not name — is not proof: the request may have left;
 //   - the service protection limits' 429 after sends each refused that way (no earlier send ambiguous, http-client.js HTTP_SEND_HISTORY);
 //   - any other 4xx but 408 and 425: the service answered a refusal, and the action rolls its whole transaction back.

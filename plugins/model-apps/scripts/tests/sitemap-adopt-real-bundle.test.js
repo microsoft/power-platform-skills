@@ -76,7 +76,8 @@ async function freshSdk(xml) {
     },
     post: async (url, body) => {
       if (/\/sitemaps\b/.test(url) && body && body.sitemapxml) written.push(String(body.sitemapxml));
-      return { status: 204, headers: { 'odata-entityid': `https://x/y(${APP_ID})` }, body: {} };
+      // The SDK mints the app's appmoduleid and refuses an answer naming another one: the create is answered with the id it sent.
+      return { status: 204, headers: { 'odata-entityid': `https://x/y(${(body && body.appmoduleid) || APP_ID})` }, body: {} };
     },
     patch: async (url, body) => {
       if (/\/sitemaps\(/.test(url) && body && body.sitemapxml) written.push(String(body.sitemapxml));

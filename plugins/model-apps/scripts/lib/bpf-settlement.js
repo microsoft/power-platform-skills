@@ -454,7 +454,7 @@ async function settleDeclaredBpf(input, runFeature = null) {
     kind, key: k, id, intentSha256: declarationSha256, origin, ...(parentKey ? { parentKey } : {}),
   });
   const run = { token: null, committed: null };
-  const { readVersion, attemptOf, effectOf, sendOnce, driveState, activateOwnCreate, refuseRecordedEdits, within, writer } = createWorkflowDriver({
+  const { readVersion, versionUnmoved, attemptOf, effectOf, sendOnce, driveState, activateOwnCreate, refuseRecordedEdits, within, writer } = createWorkflowDriver({
     store, sdk, httpClient, instanceUrl, family: FAMILY, key, label, noun: 'process flow', driftCode: 'bpf-drift',
     conditionalEdits: switchOn, editRefusedRemedy: EDIT_REFUSED_REMEDY, effect: workflowEffect, claimed: Boolean(runFeature),
   });
@@ -599,7 +599,7 @@ async function settleDeclaredBpf(input, runFeature = null) {
     const sent = projectBpf(clone(prep.projection));
     if (sent.unsupported) throw coded('bpf-shape-unsupported', `${label}: ${sent.unsupported}`);
     const body = made ? null : mode === 'create' ? rec : Object.fromEntries(PATCH_FIELDS.filter((k) => rec[k] !== undefined).map((k) => [k, rec[k]]));
-    return { prep, desiredSha256: body && requestBodySha256(body), sent, desiredStatus, version: prep.version || null };
+    return { prep, desiredSha256: body && requestBodySha256(body), sent, desiredStatus };
   }
 
   // A staged projection must be exactly the map laid out with the declaration: a local edit the SDK took differently
@@ -734,9 +734,9 @@ async function settleDeclaredBpf(input, runFeature = null) {
     if (savedShaOf(staged.sent.projection, staged.desiredStatus) !== planned.expected.sentProjectionSha256) {
       throw coded('bpf-drift', `${label}: the flow read back differently from the proof it was planned on; nothing more is sent`);
     }
-    if (staged.version !== live.version) throw coded('bpf-drift', `${label}: the flow's version moved between two reads; nothing more is sent`);
+    if (!(await versionUnmoved(id, live.version))) throw coded('bpf-drift', `${label}: the flow's version moved between two reads; nothing more is sent`);
     const failure = await sendOnce(token, null, {
-      rowId: id, effect: 'body', request: { method: 'PATCH', shape: 'workflow-patch' }, desiredSha256: staged.desiredSha256, desiredState: null, expectedVersion: staged.version,
+      rowId: id, effect: 'body', request: { method: 'PATCH', shape: 'workflow-patch' }, desiredSha256: staged.desiredSha256, desiredState: null, expectedVersion: live.version,
     }, (w) => (w ? w.provision : sdk).pushPrepared(staged.prep));
     const body = effectOf(token, (e) => e.effect === 'body');
     if (body.state === 'definitely-unsent') throw coded('bpf-drift', `${label}: the flow changed on the server after it was read, so the edit was refused; it is not retried`, { cause: failure });

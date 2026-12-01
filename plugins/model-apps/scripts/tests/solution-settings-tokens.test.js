@@ -151,7 +151,8 @@ test('the warnings of a run — what the SDK could not clean up — and the reas
   assert.strictEqual(warned.status, 0, warned.stderr);
   const warning = JSON.parse(warned.lines[0]).warnings;
   assert.strictEqual(warning.length, 1);
-  assert.match(warning[0], /could not be deleted: HTTP 500 .*could not delete, <token>/);
+  // The newer SDK's warning carries the status, not the platform's text, so the token the answer quoted is not in it to be cleaned.
+  assert.match(warning[0], /could not be deleted \(CONNECTION_ERROR, HTTP 500: The request failed\)/);
   assertNoToken(warned, 'the warning of a staged copy that could not be deleted');
 
   const log = `<importexportxml succeeded="failure" status="Import failed"><result result="failure" errorcode="0x80048d19" errortext="rejected ${TOKEN} for new_t" /></importexportxml>`;
@@ -319,7 +320,7 @@ test('writeNote writes the note to stderr\'s descriptor, synchronously, through 
   assert.doesNotThrow(() => ss.writeNote('nobody is listening', (text) => text));
 });
 
-// The note is written when the process ENDS while pac runs, which only a real process end can say; here the process is a stand-in (lib/exit-cleanup.js's own seam, `deps.process`), the folder is held as a scanner holds it,
+// The note is written when the process ENDS while pac runs, which only a real process end can say; here the process is a stand-in (host/node/exit-cleanup.js's own seam, `deps.process`), the folder is held as a scanner holds it,
 // and the folder's own name holds the token — the one place a plugin's note could ever quote one. The token is a short one, so that the path stays well inside Windows's 260 characters wherever the temp folder is.
 const NOTE_TOKEN = 'syntheticNoteTokenNotACredential';
 test('the note a process that is ending leaves about a folder that stayed goes through the run\'s function — the token its path holds is taken out', async (t) => {
@@ -494,7 +495,7 @@ test('template --package without --env: the folder holds pac\'s template alone �
   assert.strictEqual(JSON.parse(run.outputs['settings.json']).EnvironmentVariables[0].DefaultValue, value, 'the template at --out is what pac wrote');
 });
 
-// The note of a process that ends while pac runs is written by the cleanup (lib/exit-cleanup.js), which has the same files to empty — here with a stand-in for the process (its own seam, `deps.process`), as the test of
+// The note of a process that ends while pac runs is written by the cleanup (host/node/exit-cleanup.js), which has the same files to empty — here with a stand-in for the process (its own seam, `deps.process`), as the test of
 // the note above has.
 test('template: when the process ends while pac runs, the cleanup EMPTIES pac\'s template and the exported package in a folder that cannot be removed, and the note it leaves says so', async (t) => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'tokens-ending-'));

@@ -71,11 +71,12 @@ const PUSH = {
   ],
 };
 const saved = (fields, managedBindings = []) => ({ saved: [{ kind: 'customApi', key: 'contoso_Calc', id: '<id>', action: 'update', fields }], unchanged: [], pendingPublish: [], refused: [], unknown: [], managedBindings });
+// The newer SDK reads the provisioned languages after each expanded fetch of the API as well as before its push.
 const LOCK = {
   root: {
     writes: ['PATCH /customapis(<id1>)?$select=customapiid'],
-    count: 55,
-    sha256: 'd44ebd0096a4b7669c4ae5529892679dde13751b7db7971aba801496ddce45c1',
+    count: 57,
+    sha256: '172ef339b458930350ab23e6acb1c9100ab82baf74f3a05c6c833176164f1a93',
     pushes: [PUSH],
     outcome: saved(['/description']),
   },
@@ -86,8 +87,8 @@ const LOCK = {
       '  POST /customapirequestparameters?$select=customapirequestparameterid',
       'POST /AddSolutionComponent',
     ],
-    count: 62,
-    sha256: 'c8b7dee1f458c23e8143e8884460ff0e817623bfdf7c5532158d09d8ba2d469f',
+    count: 64,
+    sha256: '3ab606575f55f9b66eeda6df5877ffe7051485764e6f9afd6f8ae61f454eaf64',
     pushes: [PUSH],
     outcome: saved(['/description', '/requestParameters'], [{ kind: 'customApi', key: 'contoso_Calc', id: '<id>', origin: 'resolved', childIds: { 'request:b': '<id>' } }]),
   },

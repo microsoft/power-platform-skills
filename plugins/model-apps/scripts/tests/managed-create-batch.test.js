@@ -15,6 +15,7 @@ const { ENV, SOL, H, API, REQ, API_KEY, open } = require('./helpers/managed-rows
 const {
   API9, BATCH_URL, NEW_REQ, NEW_RESP, OTHER, BATCH_ID, CS_ID, RB_ID, RC_ID, HELD, SAVED, NOT_FOUND, rootBody, reqBody, respBody, rootOp, reqOp, respOp,
   changeset, PART_HEADERS, rootPart, reqPart, respPart, failedPart, answerText, answer, rowsOf, planOf, readOf, NEW_ROWS, boundEdit, driver,
+  editOp, labelBody, labelOp, editPart, labelPart,
 } = require('./helpers/managed-batch.js');
 
 // The edit's attempt as the store file holds it, read by a fresh handle.
@@ -72,6 +73,80 @@ test('children only, of both kinds, in LF and quoted boundaries: admitted and ac
   assert.equal(out.localError, null);
   assert.deepEqual(dispatchedOf(h.sent[0].attempt), [NEW_REQ, NEW_RESP].sort(), 'the bound API is not sealed: it is not written');
   assert.deepEqual(outcomes(out.facts), [[1, NEW_REQ, 'acknowledged', 201], [2, NEW_RESP, 'acknowledged', 201]]);
+});
+
+// On an environment with more than one language the SDK writes a label edit as the row's PATCH (its label columns moved
+// out, so possibly empty) and a SetLocLabels call per label in the same change set. The released plugin saved such an
+// edit on a one-language environment as one PATCH; the change set is the same change, so it is admitted — the label
+// sealed as the row's own change, compared with what the driver prepared — and nothing wider.
+test('a label edit on an environment with several languages — the bound row\'s PATCH and its SetLocLabels call — is sealed with the label as the row\'s change and acknowledged by its 200 and 204 parts', async () => {
+  const child = await harness({ drive: { edit: { displayname: 'Alpha' } }, respond: () => answer(200, [editPart(1), labelPart(2)]) });
+  const out = await runWithManagedCreateSet(child.set, () => child.post(changeset([editOp(), labelOp()])));
+  assert.equal(out.localError, null, out.localError && out.localError.message);
+  assert.equal(child.sent.length, 1);
+  assert.deepEqual(dispatchedOf(child.sent[0].attempt), [REQ], 'only the edited parameter is sealed');
+  assert.deepEqual(child.sent[0].attempt.rowProtocol.rows.find((r) => r.id === REQ).sentFields, ['displayname'], 'the label is the row\'s sealed change');
+  assert.deepEqual(outcomes(out.facts), [[1, REQ, 'acknowledged', 200]]);
+
+  const api = await harness({ drive: { root: { isprivate: true, description: 'Calc' }, children: [reqBody()] }, respond: () => answer(200, [rootPart(1), reqPart(2), labelPart(3)]) });
+  const labelled = await runWithManagedCreateSet(api.set, () => api.post(changeset([rootOp(), reqOp(), labelOp(labelBody({ AttributeName: 'description', Labels: [{ Label: 'Calc', LanguageCode: 1033 }] }, { set: 'customapis', id: API }))])));
+  assert.equal(labelled.localError, null, labelled.localError && labelled.localError.message);
+  assert.deepEqual(outcomes(labelled.facts), [[1, API, 'acknowledged', 200], [2, NEW_REQ, 'acknowledged', 201]]);
+
+  // The label call's own answer is part of the proof: without its 204, nothing of the change set is acknowledged.
+  for (const parts of [[editPart(1)], [editPart(1), labelPart(2, 'HTTP/1.1 200 OK')], [editPart(1), { ...labelPart(2), text: '{}' }]]) {
+    const h = await harness({ drive: { edit: { displayname: 'Alpha' } }, respond: () => answer(200, parts) });
+    const read = await runWithManagedCreateSet(h.set, () => h.post(changeset([editOp(), labelOp()])));
+    assert.deepEqual(outcomes(read.facts), [[1, REQ, 'unknown', 200]]);
+  }
+});
+
+test('a SetLocLabels call is admitted only for a label column of a row the change set edits, carrying labels only; the rest stays refused unsent', async () => {
+  const h = await harness({ drive: { edit: { displayname: 'Alpha' } } });
+  const API_LABEL = { set: 'customapis', id: API };
+  const cases = {
+    'a row the change set does not write': [editOp(), labelOp(labelBody({}, { id: OTHER }))],
+    'the API, when only a parameter is written': [editOp(), labelOp(labelBody({}, API_LABEL))],
+    'a new child': [rootOp(), reqOp(), labelOp(labelBody({}, { id: NEW_REQ }))],
+    'another table': [editOp(), labelOp(labelBody({}, { set: 'duplicaterules', id: REQ }))],
+    'a non-label attribute': [editOp(), labelOp(labelBody({ AttributeName: 'uniquename' }))],
+    'the name, which is not a label': [editOp(), labelOp(labelBody({ AttributeName: 'name' }))],
+    'an extra body member': [editOp(), labelOp(labelBody({ SolutionUniqueName: SOL }))],
+    'an extra label member': [editOp(), labelOp(labelBody({ Labels: [{ Label: 'Alpha', LanguageCode: 1033, IsManaged: false }] }))],
+    'an extra moniker member': [editOp(), labelOp(labelBody({ EntityMoniker: { '@odata.id': `customapirequestparameters(${REQ})`, '@odata.type': 'Microsoft.Dynamics.CRM.customapirequestparameter' } }))],
+    'two labels in one call': [editOp(), labelOp(labelBody({ Labels: [{ Label: 'Alpha', LanguageCode: 1033 }, { Label: 'Alpha', LanguageCode: 1036 }] }))],
+    'an empty label': [editOp(), labelOp(labelBody({ Labels: [{ Label: '', LanguageCode: 1033 }] }))],
+    'a label the driver did not prepare': [editOp(), labelOp(labelBody({ Labels: [{ Label: 'Other', LanguageCode: 1033 }] }))],
+    'a duplicate JSON key': [editOp(), labelOp(null, { text: JSON.stringify(labelBody()).replace('"AttributeName":"displayname"', '"AttributeName":"displayname","AttributeName":"uniquename"') })],
+    'the label also in the PATCH': [editOp({ displayname: 'Alpha' }), labelOp()],
+    'one label written twice': [editOp(), labelOp(), labelOp()],
+    'a label call before its PATCH': [labelOp(labelBody(), { contentId: 1 }), editOp({}, { contentId: 2 })],
+    'a Prefer header on the label call': [editOp(), labelOp(labelBody(), { headers: ['Content-Type: application/json;type=entry', `MSCRM.SolutionUniqueName: ${SOL}`, 'Prefer: return=representation'] })],
+    'an If-Match on the label call': [editOp(), labelOp(labelBody(), { headers: ['Content-Type: application/json;type=entry', `MSCRM.SolutionUniqueName: ${SOL}`, `If-Match: ${HELD}`] })],
+    'a query on the label call': [editOp(), labelOp(labelBody(), { path: 'SetLocLabels?tag=x' })],
+    // Each field must be of its one JSON type: an array prints as its only member, so a moniker of ["customapirequestparameters(<id>)"]
+    // would read as the row itself if the gate ever stringified it.
+    'a moniker id in an array': [editOp(), labelOp(labelBody({ EntityMoniker: { '@odata.id': [`customapirequestparameters(${REQ})`] } }))],
+    'a moniker id in a nested array': [editOp(), labelOp(labelBody({ EntityMoniker: { '@odata.id': [[`customapirequestparameters(${REQ})`]] } }))],
+    'a moniker id as an object': [editOp(), labelOp(labelBody({ EntityMoniker: { '@odata.id': { toString: `customapirequestparameters(${REQ})` } } }))],
+    'a moniker id as a number': [editOp(), labelOp(labelBody({ EntityMoniker: { '@odata.id': 1033 } }))],
+    'an attribute name in an array': [editOp(), labelOp(labelBody({ AttributeName: ['displayname'] }))],
+    'a label in an array': [editOp(), labelOp(labelBody({ Labels: [{ Label: ['Alpha'], LanguageCode: 1033 }] }))],
+    'a language code as text': [editOp(), labelOp(labelBody({ Labels: [{ Label: 'Alpha', LanguageCode: '1033' }] }))],
+    'a language code in an array': [editOp(), labelOp(labelBody({ Labels: [{ Label: 'Alpha', LanguageCode: [1033] }] }))],
+    'no If-Match on the child PATCH': [editOp({}, { etag: null }), labelOp()],
+    'a child PATCH with no label call': [editOp({ displayname: 'Alpha' })],
+    'a child PATCH beside the API\'s': [rootOp(), editOp(), labelOp()],
+    'a child PATCH beside a new child': [reqOp(), editOp({}, { contentId: 2 }), labelOp(labelBody(), { contentId: 3 })],
+  };
+  for (const [name, ops] of Object.entries(cases)) {
+    const out = await runWithManagedCreateSet(h.set, () => swallow(h.post(changeset(ops))));
+    assert.equal(out.localError && out.localError.code, MISMATCH, name);
+  }
+  assert.equal(h.sent.length, 0, 'nothing left');
+  assert.deepEqual(attemptOn(h.dir), h.before, 'nothing was sealed or counted');
+  const good = await runWithManagedCreateSet(h.set, () => h.post(changeset([editOp(), labelOp()])));
+  assert.equal(good.localError, null, 'the control is admitted');
 });
 
 test('every other $batch is refused unsent, nothing is sealed, and the refusal is the set\'s local failure', async () => {
