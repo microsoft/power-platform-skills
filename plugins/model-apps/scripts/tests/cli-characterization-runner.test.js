@@ -8,6 +8,7 @@ require('./helpers/temp-dirs.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
 const { PassThrough } = require('node:stream');
@@ -137,4 +138,20 @@ test('a file-system error records the same path whether the system printed it re
     `EPERM: operation not permitted, rename '${where}/a.tmp' -> '${where}/b.json'`, "open 'nowhere.json'", ''].join('\n');
   assert.strictEqual(got['in-run'].stderr, lines('<RUN>'));
   assert.strictEqual(got['in-out'].stderr, lines('<RUN>/out'));
+});
+
+// The recordings strip NODE_TEST_CONTEXT (a golden describes the script, not the test runner), so a script that reports a run still
+// starts its detached telemetry sender. Without a config folder of its own, that sender wrote a session folder into the real home's
+// telemetry log on every golden run, and its time-based sweep of that ever-growing folder kept it alive — in the run's folder — long
+// after the test wanted to remove it (EPERM on Windows). Each run's sender must write inside the work folder the test removes, and be
+// done by the time the run answers: one still running would make that folder again after the test removed it.
+test("a recorded run's telemetry lands in the work folder, never in the real home, before the run answers", { timeout: 60000 }, async () => {
+  const workDir = makeTempDir('cli-runner-home-');
+  // smoke-eval reports a completed run even when its --env is refused, and needs no az on PATH to get there.
+  await runCases(workDir, [{ script: 'smoke-eval.js', id: 'reports', argv: ['--env', 'contoso'] }]);
+  const sessions = path.join(workDir, 'config', 'telemetry', 'model-apps', 'sessions');
+  const written = fs.existsSync(sessions) ? fs.readdirSync(sessions).filter((s) => fs.existsSync(path.join(sessions, s, 'events.jsonl'))) : [];
+  assert.strictEqual(written.length, 1, `no telemetry log under the work folder's own config folder ${sessions}`);
+  const home = path.join(os.homedir(), '.power-platform-skills', 'telemetry', 'model-apps', 'sessions', written[0]);
+  assert.ok(!fs.existsSync(home), `the run's session also reached the real home: ${home}`);
 });
