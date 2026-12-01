@@ -9,7 +9,7 @@
 // Minimal on purpose: only the ports the split state modules use. Each is the Node adapter of the engine port of that name, except
 // `files` (state-files.js) and `locks` (state-locks.js), today's file and lock calls behind one object each until the state is
 // switched to the `records` port, and:
-//   - `hash`: `sha256Hex(text | bytes)`, lib/hash.js (node:crypto). The logic falls back to the engine's own SHA-256 where a host gives none,
+//   - `hash`: `sha256Hex(text | bytes)`, engine/support/hash.js (which once used node:crypto). The logic falls back to the engine's own SHA-256 where a host gives none,
 //     but on Node that is several times slower on a page-sized text (genpage-base.js pageHash), and the digest is the same
 //     (scripts/tests/hash-engine-parity.test.js);
 //   - `redact.text`: the text a state module is about to hand to ANY store, with every access token this process obtained taken out

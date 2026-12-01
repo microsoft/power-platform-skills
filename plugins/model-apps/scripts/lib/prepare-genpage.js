@@ -29,7 +29,7 @@ const PREPARE_VERSION = 'genpage-prepare/1';
 const CONFIG_KEYS = ['dataSources', 'model'];
 const BINDING_KEYS = ['connectorBindings', 'actionBindings'];
 const INPUT_KEYS = new Set(['source', 'name', 'config', 'bindings', 'navigation', 'runtimeTypes']);
-// The engine's SHA-256 (engine/support/sha256.js, byte for byte the function lib/hash.js is with Node's crypto), required only where a caller hands in no `hash` (THE PORTS, at prepareGenpage).
+// The engine's SHA-256 (engine/support/sha256.js, byte for byte the function engine/support/hash.js was with Node's crypto), required only where a caller hands in no `hash` (THE PORTS, at prepareGenpage).
 const defaultSha256 = (text) => require('../../engine/support/sha256.js').sha256Hex(text);
 
 function deepFreeze(value) {
