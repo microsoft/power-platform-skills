@@ -161,8 +161,11 @@ function createRootEnd(leases, readWithheld = () => NOTHING_WITHHELD) {
 // `report` is the host's report port (engine/support/keep-primary.js): where a failure to end goes when the work's error cannot carry it.
 // It is required here, as the net is made, rather than first needed in the middle of a failing end.
 function settleNet(built, ports) {
-  requirePorts('settleNet', ports, { report: null });
-  const { report } = ports;
+  // The port is read once and that read is what is checked and kept: a report behind an accessor is never asked for twice, and one
+  // whose read throws is a missing port like any other.
+  let report;
+  try { report = ports === null || ports === undefined ? undefined : ports.report; } catch { report = undefined; }
+  requirePorts('settleNet', { report }, { report: null });
   let ended = false;
   let completion = null;
   return Object.freeze({

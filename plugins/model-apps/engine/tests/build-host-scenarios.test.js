@@ -49,3 +49,21 @@ test('a net made without a report port is refused by name, before the root is to
   }
   assert.deepEqual(touched, []);
 });
+test('a report port behind an accessor is read once, as the net is made, and that one read is the report used', async () => {
+  const { settleNet } = require('../build/root-settle.js');
+  let reads = 0;
+  const lines = [];
+  const ports = { get report() { reads += 1; if (reads > 1) throw new Error('second read of report'); return (line) => { lines.push(line); }; } };
+  const secondary = new Error('the outer end failed');
+  const built = Object.freeze({ settle: async () => ({ status: 'ok' }), settleOuter: async () => { throw secondary; } });
+  const net = settleNet(built, ports);
+  assert.equal(reads, 1);
+  assert.equal(await net.thrown('frozen'), 'frozen');
+  assert.equal(reads, 1);
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /the outer end failed/);
+  let thrice = 0;
+  const throwing = { get report() { thrice += 1; throw new Error('no report here'); } };
+  assert.throws(() => settleNet(built, throwing), (e) => e instanceof TypeError && e.code === 'PORT_MISSING' && e.ports.join() === 'report');
+  assert.equal(thrice, 1);
+});
