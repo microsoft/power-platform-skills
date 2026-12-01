@@ -1,12 +1,12 @@
 'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // The owner continuity witness (lib/managed-epoch-hold.js) is held per store handle and owned by a key the claiming invocation
-// mints (host/build-managed-lifecycle.js). Two invocations of one group share the build's latched handle, so only a key of each
+// mints (engine/build/managed-lifecycle.js). Two invocations of one group share the build's latched handle, so only a key of each
 // invocation's own tells a stale invocation's write from the claiming one's: a key shared by the lease (or the module) would let
 // a stale facet's write keep the new claimant's witness, and a send it should refuse would be granted. Every claim (a reclaim
 // of a refused activation included) relies on this, so it is pinned here at the lifecycle, with no network and no lease.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createManagedLifecycle } = require('../host/build-managed-lifecycle.js');
+const { createManagedLifecycle } = require('../../engine/build/managed-lifecycle.js');
 
 test('every managed invocation on one lease carries a key of its own; a stale invocation\'s facet keeps its own', async () => {
   const writes = [];

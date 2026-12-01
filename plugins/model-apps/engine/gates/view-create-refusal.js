@@ -1,7 +1,7 @@
 'use strict';
 // The refusal witness of a declared view's own create (dispatch-facets.js runDashboardReceipt with `view: true`, whose create
 // receipt-evidence.js ownsReceipt reads by VIEW_CREATE): the receipt scope a stable view create's push runs in on the engine
-// route (scripts/host/build-managed-lifecycle.js stableApply). That scope records no dispatch and no acknowledgement — a view
+// route (engine/build/managed-lifecycle.js stableApply). That scope records no dispatch and no acknowledgement — a view
 // create has no receipt notes in the store — it only lets a service protection 429 to that exact create be noted not started
 // on the window of its own attempt (receipt-evidence.js notStartedEvidence), as lib/managed-feature-contract.js receiptOwns
 // reads it on today's route with `scope.view`.
@@ -14,7 +14,7 @@ const { sha256Hex } = require('../support/sha256.js');
 const { intentSha256 } = require('../contract/declared-reconcile.js');
 
 /**
- * The refusal witnesses of one managed lifecycle's fresh view creates (scripts/host/build-managed-lifecycle.js stableApply). `arm`
+ * The refusal witnesses of one managed lifecycle's fresh view creates (engine/build/managed-lifecycle.js stableApply). `arm`
  * readies one for the reserved `rootId` of a live apply and answers its disarm. `find(kind, id, artifact, want)` answers the lease's
  * creation port (build-create-port.js), once its pin answered `want` (the canonical JSON the push must carry), null, or, for an armed
  * view row and a pinned body, that create's witness, `push(child, work)`: once, right before the push, while the apply is `live()`

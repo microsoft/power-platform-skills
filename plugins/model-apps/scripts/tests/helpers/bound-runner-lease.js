@@ -1,13 +1,13 @@
 'use strict';
 // One build lease for a managed family's settle on the engine route, as the build root makes it: the REAL runManagedFeature
-// over the REAL lease publication (host/build-lease-ports.js), the managed lifecycle (host/build-managed-lifecycle.js), the
+// over the REAL lease publication (host/build-lease-ports.js), the managed lifecycle (engine/build/managed-lifecycle.js), the
 // build dispatch and the binding store, on a write root over the memory host. The lifecycle's `runManagedFeature` records the
 // arguments a family's settle handed it and runs the real one; for the families named in `replaced`, the family's resolve /
 // plan / apply / prove and membership are replaced by `drive.parts` (`apply` sends one change through the run's view), since
 // what is pinned is which runner, selection and keys a settle hands the attempt, not what it writes. `drive.beforePreflight`
 // runs inside the attempt's preflight, before the family's own.
 const assert = require('node:assert/strict');
-const { createManagedLifecycle } = require('../../host/build-managed-lifecycle.js');
+const { createManagedLifecycle } = require('../../../engine/build/managed-lifecycle.js');
 const { createLeasePublication } = require('../../host/build-lease-ports.js');
 const { createWriteRoot } = require('../../../engine/gates/write-root.js');
 const { createMemoryHost } = require('../../../engine/tests/helpers/memory-host.js');

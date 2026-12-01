@@ -45,7 +45,7 @@ const ROOT_CODES = Object.freeze({ NOT_COMPOSED: 'not-composed', ...BOOTSTRAP_CO
 //                     plainCreates() → frozen {run}, consumeOrdinaryClaim(claim, bound) → hold identity | false }:
 //                     the planned value POST, the code a removal in a value set is refused with, the two per-record factories
 //                     of the value entrance, the managed feature runner each lease's managed lifecycle runs its attempts
-//                     through (build-managed-lifecycle.js), the maker of the build's one protected configuration hookup,
+//                     through (engine/build/managed-lifecycle.js), the maker of the build's one protected configuration hookup,
 //                     the maker of a plain lease's creation port (asked once per plain lease, build-create-drivers.js), and
 //                     the check of a plain dashboard's ordinary registration (lib/dashboard-plain-publication.js, the only
 //                     issuer of its claims; build-root-leases.js asks it, and a stand-in that admits nothing answers false).

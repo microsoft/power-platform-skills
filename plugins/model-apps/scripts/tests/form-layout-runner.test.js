@@ -1,7 +1,7 @@
 'use strict'; // @test area=features layer=root kind=behaviour
 // A declared form's managed settle on the engine route (form-layout-reconcile.js reconcileDeclaredForm, called by the build's forms
 // phase). A form has no workspace scope of its own: it settles on the bound runner of the lease's PROVISION base workspace
-// (`bound.runners('provision')`, host/build-managed-lifecycle.js), so the attempt is observed (marked with a send window),
+// (`bound.runners('provision')`, engine/build/managed-lifecycle.js), so the attempt is observed (marked with a send window),
 // windowed, committed and ended on that base's private selection, never a dashboard scope's and never the ambient contract's
 // unobserved route. It hands the runner no owner, send observer or barrier of its own. With no runner handed (today's route)
 // the settle is today's. On the engine route its solution membership leaves through the sender the lifecycle hands the
