@@ -55,7 +55,7 @@ const BUSINESS_RULE_SWITCHED_OFF_CODE = '0x80040216';
 // Even then the answer is only a CANDIDATE: a create the platform saved and then failed to finish answers the same 400 (see BUSINESS_RULE_SWITCHED_OFF_CODE). The
 // business-rules phase accepts it only after a fresh, complete read finds no definition of the rule that the snapshot taken just before the push lacked.
 // The member is told by the request, never by a substring of a URL: the build's own reads of the rule's name (workflows?$filter=name eq '…') can quote the member's name.
-function isConfirmedBusinessRuleRefusal(err) {
+function isConfirmedBusinessRuleRefusal(err, parse) {
   const chain = [];
   for (let e = err; e && typeof e === 'object' && chain.length < 6 && !chain.includes(e); e = e.cause) chain.push(e);
   for (const e of chain) {
@@ -63,7 +63,7 @@ function isConfirmedBusinessRuleRefusal(err) {
     if (e.outcome === 'unknown' || /outcome[-_ ]?unknown/i.test(String(e.code || '')) || e.code === 'BUSINESS_RULE_LEFT_DEACTIVATED' || mayHaveWritten(e)) return false;
     if (Number.isInteger(status) && (status === 0 || status >= 500 || (status >= 200 && status < 300))) return false;
   }
-  const answered = chain.find((e) => (e.statusCode != null ? e.statusCode : e.status) === 400 && isBusinessRuleMemberUrl(e.url));
+  const answered = chain.find((e) => (e.statusCode != null ? e.statusCode : e.status) === 400 && isBusinessRuleMemberUrl(e.url, parse));
   const body = answered && answered.cause;
   if (!body || typeof body !== 'object') return false;
   const code = body.error && body.error.code;
@@ -75,10 +75,17 @@ function isConfirmedBusinessRuleRefusal(err) {
 // Whether a request URL is a call of the business-rule member: a path that ends with it. The create is a POST of
 //   <env>/api/data/v9.0/workflows(00000000-0000-0000-0000-000000000000)/Microsoft.Dynamics.CRM.CreateProcessWithWfomJson
 // and nothing else the build sends ends so; a query string that quotes the name (…/workflows?$filter=name eq 'Microsoft.Dynamics.CRM.CreateProcessWithWfomJson') is not it.
-function isBusinessRuleMemberUrl(url) {
-  let pathname;
-  try { pathname = new URL(String(url), 'https://placeholder.invalid').pathname; } catch { return false; }
-  return pathname.endsWith(`/${BUSINESS_RULE_MEMBER}`);
+// The path is the host's URL parser's answer (`parse`, the writer's `url` port: engine/ports/url.js — the facts of a WHATWG URL, or
+// null where parsing fails), asked with the placeholder base so a relative URL has a path too. Everything that can fail stays inside
+// the one failure handling the released `new URL(...)` had: a value whose text cannot be read, an unparsable URL, a host whose parse
+// throws or answers without a path is not the member — the 400 then halts as it did — and this never throws.
+function isBusinessRuleMemberUrl(url, parse) {
+  try {
+    const facts = parse(String(url), 'https://placeholder.invalid');
+    return facts !== null && typeof facts.pathname === 'string' && facts.pathname.endsWith(`/${BUSINESS_RULE_MEMBER}`);
+  } catch {
+    return false;
+  }
 }
 
 // Map one App Spec business rule to the SDK's BusinessRuleArtifact shape.
@@ -172,6 +179,7 @@ function businessRuleDef(rule) {
 // The business-rules phase.
 async function businessRulesPhase(callInputs, attemptState) {
   const { spec, opts, provision, bound } = callInputs;
+  const { url } = callInputs.ports;
   const { workflow, sol, createdTables, retryFreshRead, owed, runner, result, featureCtx, bindingGroups, ensureInSolution, declaredWorkflowStop, readFresh, holdRemovedWorkflowAttempts } = attemptState;
 
   // 6b. Commands (modern command-bar buttons). One command artifact per entity; a button with a
@@ -535,7 +543,7 @@ async function businessRulesPhase(callInputs, attemptState) {
         } catch (err) {
           // Only the answer the gate could accept is checked (every other failure halts as it is, without a read). The read decides
           // between "switched off here" (nothing new: the step may skip) and a rule the platform saved anyway, or an unknown (halt).
-          if (businessRulesCreated === 0 && isConfirmedBusinessRuleRefusal(err)) {
+          if (businessRulesCreated === 0 && isConfirmedBusinessRuleRefusal(err, url.parse)) {
             const verdict = await refusedCreateWroteNothing(rule.name, entityLogical, beforeCreate);
             refusedRuleWroteNothing = verdict.nothing;
             if (!verdict.nothing && typeof opts.warn === 'function') opts.warn(verdict.why);
@@ -573,7 +581,7 @@ async function businessRulesPhase(callInputs, attemptState) {
           let reason = businessRuleApiUnavailable(err);
           let notCreated = `this environment does not expose the '${BUSINESS_RULE_MEMBER}' member that the modern business-rule designer uses, so there is no supported way to author them here.`;
           let remedy = 'Re-run against an environment that exposes the member, or drop businessRules[] from the spec.';
-          if (!reason && businessRulesCreated === 0 && refusedRuleWroteNothing && isConfirmedBusinessRuleRefusal(err)) {
+          if (!reason && businessRulesCreated === 0 && refusedRuleWroteNothing && isConfirmedBusinessRuleRefusal(err, url.parse)) {
             // The member is declared but switched off: the refusal is the definitive answer to the first send of the create, and a fresh
             // read of the rule's definitions shows nothing was created.
             reason = 'unsupported in this environment';

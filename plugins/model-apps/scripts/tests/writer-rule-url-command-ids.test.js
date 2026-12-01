@@ -12,6 +12,8 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 
 const { isBusinessRuleMemberUrl } = require('../lib/build-writer/business-rules.js');
+const { createNodeUrl } = require('../host/node/url.js');
+const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
 
 const MEMBER = 'Microsoft.Dynamics.CRM.CreateProcessWithWfomJson';
 const ENV = 'https://contoso.crm.dynamics.com';
@@ -93,10 +95,30 @@ const MEMBER_URL_ODD = [
 const HOST_DEPENDENT = [`https://xn--/${MEMBER}`, `https://contoso..crm.dynamics.com/${MEMBER}`];
 const released = (url) => { try { return new URL(String(url), 'https://placeholder.invalid').pathname.endsWith(`/${MEMBER}`); } catch { return false; } };
 
-test('the business-rule member is told from a request URL as the released code told it', () => {
-  for (const [url, expected] of MEMBER_URL_VECTORS) assert.strictEqual(isBusinessRuleMemberUrl(url), expected, JSON.stringify(url));
-  for (const [what, url, expected] of MEMBER_URL_ODD) assert.strictEqual(isBusinessRuleMemberUrl(url), expected, what);
-  for (const url of HOST_DEPENDENT) assert.strictEqual(isBusinessRuleMemberUrl(url), released(url), url);
+// The parse is the writer's `url` port: the Node host's, and the memory writer ports' (what the hosted tests hand the writer).
+const PARSERS = [['the Node url port', createNodeUrl().parse], ['the memory writer ports', createMemoryWriterPorts().ports.url.parse]];
+
+for (const [host, parse] of PARSERS) {
+  test(`the business-rule member is told from a request URL as the released code told it, through ${host}`, () => {
+    for (const [url, expected] of MEMBER_URL_VECTORS) assert.strictEqual(isBusinessRuleMemberUrl(url, parse), expected, JSON.stringify(url));
+    for (const [what, url, expected] of MEMBER_URL_ODD) assert.strictEqual(isBusinessRuleMemberUrl(url, parse), expected, what);
+    for (const url of HOST_DEPENDENT) assert.strictEqual(isBusinessRuleMemberUrl(url, parse), released(url), url);
+    for (const [url] of MEMBER_URL_VECTORS) assert.strictEqual(isBusinessRuleMemberUrl(url, parse), released(url), JSON.stringify(url));
+  });
+}
+
+// The port answers for the path, not the host's global URL: a parse that refuses, throws, or answers without a path is not the member
+// (the 400 then halts, as an unparsable URL did), and the text is asked with the placeholder base.
+test('the member check asks the url port, and any failure of it is not the member', () => {
+  const member = `${ENV}/api/data/v9.0/workflows(1)/${MEMBER}`;
+  const asked = [];
+  assert.strictEqual(isBusinessRuleMemberUrl(member, () => null), false);
+  assert.strictEqual(isBusinessRuleMemberUrl(member, () => { throw new Error('parser down'); }), false);
+  assert.strictEqual(isBusinessRuleMemberUrl(member, () => ({ pathname: 42 })), false);
+  assert.strictEqual(isBusinessRuleMemberUrl(member, () => undefined), false);
+  assert.strictEqual(isBusinessRuleMemberUrl('anything', (text, base) => { asked.push([text, base]); return { pathname: `/x/${MEMBER}` }; }), true);
+  assert.deepStrictEqual(asked, [['anything', 'https://placeholder.invalid']]);
+  assert.strictEqual(isBusinessRuleMemberUrl(member, undefined), false);
 });
 
 // Recorded from the released code with node:crypto's randomUUID answering a counter: ten controls, ids drawn depth first (an
