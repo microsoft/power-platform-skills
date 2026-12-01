@@ -23,7 +23,7 @@
 
 const { confirmUncertainPublication } = require('./managed-feature-contract.js');
 const { blockedPublication } = require('./managed-bindings.js');
-const { describeWithheld, describeWithheldApp } = require('./publication-withheld-text.js');
+const { describeWithheld, describeWithheldApp } = require('../../engine/support/publication-withheld-text.js');
 
 const UNCERTAIN = new Set(['dispatching', 'unconfirmed']);
 const CONFIRMED = new Set(['confirmed']);

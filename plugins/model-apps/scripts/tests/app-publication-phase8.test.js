@@ -11,7 +11,7 @@ const assert = require('node:assert/strict');
 
 // The engine takes createAppPublication when it loads, so the spy is in place before it is required: it hands the test
 // each port the engine makes.
-const policy = require('../lib/app-publication-policy.js');
+const policy = require('../../engine/features/app/app-publication-policy.js');
 const createAppPublication = policy.createAppPublication;
 let onPort = null;
 policy.createAppPublication = (...args) => {

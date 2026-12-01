@@ -54,7 +54,7 @@ const { waitDoesNotFit } = require('../../engine/transport/throttle-budget.js');
 const { BuildHalt } = require('../../engine/transport/halt.js');
 const { mapLimit } = require('../../engine/support/map-limit.js');
 // Moved out of this module unchanged and re-exported below, so that verify and the modules that push can take them without loading this one.
-const { resolveLanguageCode } = require('./language-code.js');
+const { resolveLanguageCode } = require('../../engine/features/tables/language-code.js');
 const { isVisualizationUnsupported } = require('./visualization-support.js');
 const { statusReasonTargets } = require('../../engine/features/tables/status-reason-targets.js');
 const { pushFailed, requireSuccessfulPush, reportPartialPush, RESET_WORKSPACE } = require('./push-outcome.js');

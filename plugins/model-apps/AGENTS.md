@@ -1296,7 +1296,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   body, the `updateColumn` PUT and a pushed form cell through the vendored bundle) and
   `scripts/tests/lookup-label-download.test.js`.
   **Choice labels in view filters resolve against the ENVIRONMENT** (ADO 6691114,
-  `engine/features/views/filter-labels.js`). The spec alone (`choiceValueMap`, 100000000 + index) is right only for an
+  `engine/features/tables/filter-labels.js`). The spec alone (`choiceValueMap`, 100000000 + index) is right only for an
   option set this build created. A view on a table the spec reuses without declaring the column
   (`{ "schemaName": "account", "existing": true }` filtered on `industrycode`, a LOCAL option set — or a
   column bound to a system global choice) sent the LABEL as the condition value; lint passed, and Dataverse
@@ -1433,7 +1433,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   `appWriters.push` refuses it too (`APP_MAIN_FORMS_EXACT_UNAUTHORIZED`) for a caller that skipped the
   preflight. An exact app is published only through the SDK's guarded publish, and the obligation is
   settled only by a read of the published layer after an accepted publish
-  (`lib/app-publication-policy.js`, created once per build in `runSdkBuild` as `appPublication`; all
+  (`features/app/app-publication-policy.js`, created once per build in `runSdkBuild` as `appPublication`; all
   four app publishes go through `appPublication.publishApp`, phase 8 reports its own app publish with
   `noteAppPublication`, the pages' default-view placement (`appWriters.placeViews`) hands the publish of
   an app that holds an exact obligation to `publishApp` (`placeInApp`'s `publishApp` option, so nothing
@@ -1604,7 +1604,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   the app's SiteMap component names a sitemap that is GONE (`… sitemap '<id>' was not returned by the unpublished-aware read. … Retry.`). Before
   2.18.0 the teardown of one app deleted a sitemap another app shared, and the other app's component outlives the row it names (measured live).
   2.17.0's delete looked the sitemap up by the app's unique name and, when no sitemap had that name, deleted such an app alone; the component-aware 2.18.0 delete
-  refuses it on every run, and no retry can pass that. `scripts/lib/app-sitemap-dangling.js` reads the app's row version FIRST, then proves the
+  refuses it on every run, and no retry can pass that. `engine/features/app/app-sitemap-dangling.js` reads the app's row version FIRST, then proves the
   sitemap absent by its id in the published AND the saved layer, with no other app's current layer naming it and the link unchanged when read
   again; then it deletes the app ALONE — one `DELETE` with `If-Match` on the version read before the proof, so a repair, relink or publish of
   the app while the proof ran is refused (412, a final refusal), no sitemap written — reads it back gone from both layers, warns once, and
@@ -2401,7 +2401,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   check fails and says what the answer lacked. It is not listed `unverified`, which leaves `ok` and the exit
   status as they were; a relationship nobody identified must not read as a pass. (A reader that lists plain
   names, as older test doubles do, stays a name-only reader; the plugin's own reader never does.)
-  **Status reasons and alternate keys** are checked too, each declared one by its name (`lib/status-reasons-keys.js`):
+  **Status reasons and alternate keys** are checked too, each declared one by its name (`features/tables/status-reasons-keys.js`):
   `status-reason <table>.<label>` passes when one of the table's status reasons carries the label (in any language the spec
   writes it in) under the state the build gives it — Active unless the spec says Inactive — and at the `value` the spec pins,
   when it pins one. The deployed option must carry a readable integer state: a missing, null or malformed state fails with
@@ -2578,7 +2578,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   two questions apart — who can open the APP (the roles associated with it) and who can use the
   TABLES the spec introduces (privileges) — and never calls the app administrator-only on the
   strength of a spec with no personas alone: that is a claim about the deployed app. With `--env` it
-  reads, read-only, the roles the app has associated with it (`lib/app-roles.js`: the SDK's
+  reads, read-only, the roles the app has associated with it (`features/app/app-roles.js`: the SDK's
   saved-layer app lookup — which finds an app that was saved and never published, so a draft is not
   reported as one that does not exist — then the association rows,
   `appmodules(<id>)/appmoduleroles_association`, through `collectionRows`, the plugin's one reader of
@@ -4472,7 +4472,7 @@ engine/                        ← the engine: the modules that run without Node
   features/tables/provision-input.js ← Input validation for entity provisioning (the entry gate of `/genpage` and `/app-builder`; it applies `app-spec.js`'s own `primaryNameLengthProblem`, `autoNumberFormatProblem` and `requiredValueProblem`, so a name-column length, an AutoNumber column with no format and a `required` that is not `true`, `false` or `"recommended"` are refused here exactly as in `validateAppSpec`)
   features/tables/schema-facts.js ← pure data-model provisioning fact extractor for evals
   features/views/assignment.js ← pure: which declared views share one table and name (`declaredViewGroups`), who owns which savedqueryid (`createOwnerLedger`: one owner per row, a conflict whatever the sources), which rows of a name a paginated read identified (`viewCandidates`, with why it is incomplete) and whether distinct rows can satisfy the declarations nobody owns (`matchDistinctRows`: a witness or a Hall-deficient set, never an assignment) — verify's proof for same-named declared views
-  features/views/filter-labels.js ← resolves a view filter's Choice labels against the environment's option metadata; the build's pre-flight (skipped for a spec with a localized label) and views-phase gate, the dry run, verify and lint all use it
+  features/tables/filter-labels.js ← resolves a view filter's Choice labels against the environment's option metadata; the build's pre-flight (skipped for a spec with a localized label) and views-phase gate, the dry run, verify and lint all use it
   gates/theme-read-session.js  ← `createThemeReadSession({ socket, makeClient, workflowEffectGate, makeError })`: the download's theme capture over the gate run — one run, its dataverse connection fenced on `socket`, the client made with its decisions (theme reads judged), the root view, and `adopt(sdk)` → `{ sdk, themeReads }`: the SDK seen through the root, and the port whose `open` runs the capture in `root.withScope(run.themeRead({ appId }), …)` on the child's view of that SDK (`join` drains the child). Pure; used by tests only (`scripts/tests/helpers/download-theme-reads.js`): the command line's capture is a theme family of `session-root.js`
   gates/theme-read.js          ← the theme read policy's rules as pure decisions over a state the caller owns (no AsyncLocalStorage, no module state): which reads it judges (`shapeOf`), a judged collection read to its end through the caller's `nextPage` (at most 40 pages, every row placed, a follow-up GET included) and answered as one page, the setting checks, and the state's write counter and first-failure latch (`createThemeReadState`, `judgeThemeAnswer`; given `live()`, a later page whose request fails while the scope is live is latched too, and a continuation link must name the collection it pages (`pageAfter` `samePath`), neither of which the ambient guard does). The ambient guard (`scripts/lib/app-theme-reads.js`) and the gate run's `themeRead` facet (`gates/gate-run.js`: a run- and attempt-bound scope whose sends are admitted by the client's injected check, opened only on a run whose dataverse client judges theme reads and on a view that declares that client (otherwise refused unopened, by name), each write counted once at its first handoff; the same facet nested reuses the outer scope's counters, as the ambient guard nested in itself does) both use it; `tests/gate-theme-read.test.js` and `scripts/tests/gate-pairs-theme.test.js` pin the two against each other
   read/model-app.js            ← `readModelApp(sdk, options, { prior, parser, pageSink, warn, progress, services, themeReads })`: the app download without its host (every remote read and all the assembly; no file, no output, no process state). `scripts/download-model-app.js` is its host. The modules below, to `omissions-report.js`, are its parts, each pure over what it is handed:

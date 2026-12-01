@@ -30,7 +30,7 @@ const { migrateAppSpec } = require('./lib/app-spec.js');
 const { designGaps } = require('../engine/features/app/design-gaps.js');
 const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
-const { appRolesOf } = require('./lib/app-roles.js');
+const { appRolesOf } = require('../engine/features/app/app-roles.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { createNodeEngine, rethrow } = require('./host/engine-node-core.js');
 

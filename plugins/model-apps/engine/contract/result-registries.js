@@ -54,7 +54,7 @@ const CONFIGURATION_CREATE_CODES = Object.freeze([
   'configuration-create-quarantined', 'configuration-create-reconciled', 'configuration-create-row-missing', 'configuration-create-shape-refused',
   'configuration-create-state-busy', 'configuration-create-state-invalid', 'configuration-create-workspace-in-use',
 ]);
-// The states of the read of an app's roles that the design document is labelled with (scripts/lib/app-roles.js appRolesOf).
+// The states of the read of an app's roles that the design document is labelled with (engine/features/app/app-roles.js appRolesOf).
 const APP_ACCESS_STATES = Object.freeze(['absent', 'unreadable', 'read']);
 // The fixed words every push preview carries (scripts/lib/push-preview.js runPushPreview, which takes them from here): engine-owned
 // text, so a hosted plan keeps them. Its registry is the one sentence.

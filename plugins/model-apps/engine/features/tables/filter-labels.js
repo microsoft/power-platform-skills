@@ -30,8 +30,8 @@
 
 const { choiceValueMap, labelText, labelAliases, lookupColumnsFor } = require('../../contract/app-spec.js');
 const { odataLit } = require('../../contract/odata.js');
-const { isChoiceOptionObject } = require('../tables/schema-feature-contract.js');
-const { labelsByLcid, readMetadata } = require('../tables/lookup-labels.js');
+const { isChoiceOptionObject } = require('./schema-feature-contract.js');
+const { labelsByLcid, readMetadata } = require('./lookup-labels.js');
 const { isDeclaredView } = require('../../contract/view-reconcile.js');
 const { OPTION_OPS, lc, entityOf, declaredLabels, declaredAttribute, labelUses, showLabels, labelLintWarnings, viewsForLabels } = require('../../contract/view-filter-labels.js');
 const keyOf = (entity, attr, label) => `${lc(entity)}|${lc(attr)}|${label}`;

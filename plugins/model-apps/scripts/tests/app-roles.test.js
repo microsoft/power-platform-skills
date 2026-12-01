@@ -10,7 +10,7 @@ const assert = require('node:assert');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { withThrowawaySdk } = require('../lib/throwaway-sdk.js');
 const { createFakeAppsOrg, json } = require('./helpers/fake-apps-org.js');
-const roles = require('../lib/app-roles.js');
+const roles = require('../../engine/features/app/app-roles.js');
 
 const { appIdFor, appRoleIdsFor, appRolesOf } = roles;
 const ORIGIN = 'https://contoso.crm.dynamics.com';

@@ -30,7 +30,7 @@ const { defaultViewColumns, enrichesDefaultViews, partialEnrichment } = require(
 const { resolveExistingFormId, normalizeFormId } = require('../../engine/features/forms/form-lookup.js');
 const { businessRuleFilter } = require('./business-rule-filter.js');
 const { bpfDef, bpfFilter } = require('./bpf-def.js');
-const { personaRoleSpecFor } = require('./persona-role-spec.js');
+const { personaRoleSpecFor } = require('../../engine/features/app/persona-role-spec.js');
 const { resolveRoleBusinessUnit, roleBuClause } = require('../../engine/features/security/role-lookup.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.

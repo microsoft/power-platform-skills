@@ -14,7 +14,7 @@ const { RETRY, retryPolicyFor, refusal } = require('../retry-policy.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
-const { personaRoleSpecFor } = require('../persona-role-spec.js');
+const { personaRoleSpecFor } = require('../../../engine/features/app/persona-role-spec.js');
 const { resolveRoleBusinessUnit, roleBuClause } = require('../../../engine/features/security/role-lookup.js');
 const { BuildHalt } = require('./common.js');
 const { assignFieldSecurityProfiles } = require('./field-security-steps.js');

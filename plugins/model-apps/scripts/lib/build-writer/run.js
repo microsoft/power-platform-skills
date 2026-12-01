@@ -16,7 +16,7 @@ const {
   proofBudget,
 } = require('../../../engine/contract/ai-app-settings.js');
 const { resolveAppModuleId, proveAppOverride } = require('../ai-app-settings.js');
-const { noteAppPublishLock } = require('../app-publication-policy.js');
+const { noteAppPublishLock } = require('../../../engine/features/app/app-publication-policy.js');
 const { openUnconfirmedWebResources } = require('../web-resource-records.js');
 const { RETRY, refusal } = require('../retry-policy.js');
 const { describeWithheld } = require('../publication-barrier.js');
