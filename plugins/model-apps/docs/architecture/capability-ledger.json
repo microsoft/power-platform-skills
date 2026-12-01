@@ -323,8 +323,8 @@
       "untestedFlags": []
     },
     "ai-preflight.js": {
-      "servedBy": ["script:ai-preflight.js"],
-      "profile": [],
+      "servedBy": ["op:ai.preflight", "script:ai-preflight.js"],
+      "profile": ["operations.ai.preflight"],
       "flags": ["env", "app"],
       "tests": ["scripts/tests/ai-preflight.test.js", "scripts/tests/golden/cli-ai-preflight.json"],
       "passedBy": {
@@ -503,8 +503,8 @@
       "untestedFlags": ["--workspace"]
     },
     "connector.js": {
-      "servedBy": ["script:connector.js"],
-      "profile": [],
+      "servedBy": ["op:connector.describe", "script:connector.js"],
+      "profile": ["operations.connector.describe"],
       "commands": {
         "operations": ["env", "connector-id", "connection-id", "operation", "dataset", "table"],
         "schema": ["env", "connector-id", "connection-id", "operation", "dataset", "table"]
@@ -644,8 +644,8 @@
       "untestedFlags": []
     },
     "genpage-base.js": {
-      "servedBy": ["script:genpage-base.js"],
-      "profile": [],
+      "servedBy": ["op:page.baseCheck", "script:genpage-base.js"],
+      "profile": ["operations.page.baseCheck"],
       "commands": {
         "check": ["env", "app-id", "page-id", "file"],
         "record": ["app-id", "page-id", "file", "deployed-sha256"]
@@ -682,8 +682,8 @@
       "note": "Subcommands prepare and verify are parsed by hand and not tracked as tokens."
     },
     "genpage-shared-check.js": {
-      "servedBy": ["script:genpage-shared-check.js"],
-      "profile": [],
+      "servedBy": ["op:page.sharedCheck", "script:genpage-shared-check.js"],
+      "profile": ["operations.page.sharedCheck"],
       "flags": ["env", "app-id", "page-id", "confirmed-apps"],
       "tests": ["scripts/tests/genpage-shared-check.test.js"],
       "passedBy": {
@@ -814,8 +814,8 @@
       "untestedFlags": ["prepare-compiler-refresh --expected-base-sha256", "remove-from-app --app-dir"]
     },
     "get-lookup-metadata.js": {
-      "servedBy": ["script:get-lookup-metadata.js"],
-      "profile": [],
+      "servedBy": ["op:table.lookupMetadata", "script:get-lookup-metadata.js"],
+      "profile": ["operations.table.lookupMetadata"],
       "flags": ["env", "tables"],
       "tests": ["scripts/tests/genpage-plan-semantics.test.js", "scripts/tests/golden/cli-get-lookup-metadata.json"],
       "passedBy": {
@@ -849,8 +849,8 @@
       "untestedFlags": ["--h"]
     },
     "list-command-states.js": {
-      "servedBy": ["script:list-command-states.js"],
-      "profile": [],
+      "servedBy": ["op:app.commandStates", "script:list-command-states.js"],
+      "profile": ["operations.app.commandStates"],
       "flags": ["env", "app", "entity", "location"],
       "tests": ["scripts/tests/list-command-states.test.js", "scripts/tests/golden/cli-list-command-states.json"],
       "passedBy": {
@@ -862,8 +862,8 @@
       "untestedFlags": []
     },
     "list-connections.js": {
-      "servedBy": ["script:list-connections.js"],
-      "profile": [],
+      "servedBy": ["op:connection.list", "script:list-connections.js"],
+      "profile": ["operations.connection.list"],
       "flags": [],
       "tests": ["scripts/tests/list-connections.test.js", "scripts/tests/golden/cli-list-connections.json"],
       "passedBy": {},
@@ -1286,8 +1286,8 @@
     },
     "app-builder/SKILL.md › AI-first features": {
       "kind": "journey",
-      "servedBy": ["script:ai-preflight.js"],
-      "profile": [],
+      "servedBy": ["op:ai.preflight", "script:ai-preflight.js"],
+      "profile": ["operations.ai.preflight"],
       "tests": ["scripts/tests/ai-preflight.test.js"]
     },
     "app-builder/SKILL.md › Editing a deployed app (download → edit → rebuild)": {
@@ -1482,8 +1482,8 @@
     },
     "genpage/edit-flow.md › Starting from a local copy": {
       "kind": "journey",
-      "servedBy": ["script:genpage-base.js"],
-      "profile": [],
+      "servedBy": ["op:page.baseCheck", "script:genpage-base.js"],
+      "profile": ["operations.page.baseCheck"],
       "tests": ["scripts/tests/genpage-base.test.js"]
     },
     "genpage/edit-flow.md › Edit Phase 3: Generate RuntimeTypes (Conditional)": {
