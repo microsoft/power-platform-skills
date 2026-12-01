@@ -46,7 +46,8 @@ async function inspectFromFlags(flags, httpClient) {
         makeSdk: (readOnly) => make({ httpClient: readOnly, readConcurrency: INVENTORY_READ_CONCURRENCY }),
       },
     });
-    const input = { ...(flags.solution !== undefined ? { solution: flags.solution } : {}), includeArtifacts: flags['include-artifacts'] === true };
+    // A solution that is not a string has always been answered as a missing one (SOLUTION_INSPECT_INPUT_INVALID), not refused as input.
+    const input = { ...(typeof flags.solution === 'string' ? { solution: flags.solution } : {}), includeArtifacts: flags['include-artifacts'] === true };
     const answer = await engine.run({ op: 'solution.inspect', input });
     if (answer.ok) return answer.result;
     if ('cause' in answer.error) throw answer.error.cause;

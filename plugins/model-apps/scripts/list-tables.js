@@ -75,9 +75,13 @@ async function readTables(env, args = {}, httpClient) {
       capabilities: ['environment'],
       environment: { findTables: (term, options) => sdk.findTables(term, options) },
     });
-    const input = { terms: args.terms || [], exact: Boolean(args.exact), ...(args.type !== undefined ? { type: args.type } : {}) };
+    // Terms given as one string have always been searched for a character at a time and echoed back as given; that stays this export's
+    // answer, while the operation itself takes an array.
+    const asString = typeof args.terms === 'string';
+    const terms = asString ? Array.from({ length: args.terms.length }, (_, at) => args.terms[at]) : args.terms || [];
+    const input = { terms, exact: Boolean(args.exact), ...(args.type !== undefined ? { type: args.type } : {}) };
     const answer = await engine.run({ op: 'table.list', input });
-    if (answer.ok) return { ok: true, ...answer.result };
+    if (answer.ok) return { ok: true, ...answer.result, ...(asString && 'search' in answer.result ? { search: args.terms } : {}) };
     if ('cause' in answer.error) throw answer.error.cause;
     throw Object.assign(new Error(answer.error.message), { code: answer.error.code });
   });
