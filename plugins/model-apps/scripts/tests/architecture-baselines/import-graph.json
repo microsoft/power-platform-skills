@@ -379,6 +379,7 @@
       "engine/support/logical-path.js": 0,
       "engine/support/map-limit.js": 0,
       "engine/support/memory-storage.js": 0,
+      "engine/support/options-once.js": 0,
       "engine/support/own-keys.js": 0,
       "engine/support/page-nesting.js": 0,
       "engine/support/publication-withheld-text.js": 0,
