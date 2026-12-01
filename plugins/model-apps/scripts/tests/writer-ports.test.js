@@ -1,0 +1,192 @@
+'use strict'; // @test area=build layer=unit kind=behaviour
+// The writer's ports as each host composes them (engine/ports/writer.js): the Node composition (scripts/lib/sdk-build.js nodeWriterPorts)
+// and the in-memory one (helpers/memory-writer-ports.js) have the contract's shape, the `leases` port of each conforms
+// (engine/tests/port-conformance/leases.js; the memory one is also run in engine/tests/port-conformance.test.js), and the Node one hands
+// the writer the library bindings' OWN functions and stores: a build lease is recognised by identity, so a second instance of a lease or
+// a store would read the build's own lease as not held.
+
+require('./helpers/own-temp-folder.js');
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { WRITER_PORTS, takeWriterPorts, takeWriterInvocation } = require('../../engine/ports/writer.js');
+const { flippingPorts, readAgain } = require('./helpers/flipping-ports.js');
+const { registerLeasesConformance } = require('../../engine/tests/port-conformance/leases.js');
+const { registerClockConformance } = require('../../engine/tests/port-conformance/clock.js');
+const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
+const { nodeWriterPorts } = require('../lib/sdk-build.js');
+const lease = require('../lib/app-operation-lease.js');
+
+registerLeasesConformance('node writer ports', async () => ({
+  port: nodeWriterPorts().leases,
+  workspace: () => makeTempDir('writer-leases'),
+  appDir: () => makeTempDir('writer-app'),
+}));
+
+// The clock either composition hands the writer is held to the clock port's conformance, and refuses a sleep the Node clock refuses.
+registerClockConformance('memory writer ports', async () => {
+  const { ports, time } = createMemoryWriterPorts();
+  return { port: ports.clock, elapse: time.advance, pendingTimers: time.pendingTimers };
+});
+registerClockConformance('node writer ports', async () => ({ port: nodeWriterPorts().clock, elapse: (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }) }));
+
+test('both compositions\' clocks refuse a sleep the Node clock refuses: a bad time, or no cancel port', async () => {
+  const { createCancelController } = require('../../engine/ports/cancel.js');
+  const { signal } = createCancelController();
+  for (const [name, { clock }] of [['node', nodeWriterPorts()], ['memory', createMemoryWriterPorts().ports]]) {
+    for (const [ms, options] of [[-1, { cancel: signal }], [Infinity, { cancel: signal }], ['5', { cancel: signal }], [5, undefined], [5, {}], [5, { cancel: {} }]]) {
+      await assert.rejects(clock.sleep(ms, options), TypeError, `${name}: sleep(${String(ms)}, ${JSON.stringify(options)})`);
+    }
+  }
+});
+
+// The url parse either composition hands the writer resolves a relative text against a base, as the url port says: the url-facts
+// corpus, which holds relative inputs with their base, answered case for case.
+test('both compositions\' url parse answers every case of the url-facts corpus, with its base', () => {
+  const CORPUS = require('../../engine/support/url-facts.corpus.json');
+  assert.ok(CORPUS.cases.some((c) => c.base !== undefined), 'the corpus holds cases with a base');
+  for (const [name, { url }] of [['node', nodeWriterPorts()], ['memory', createMemoryWriterPorts().ports]]) {
+    for (const c of CORPUS.cases) assert.deepEqual(url.parse(c.input, c.base), c.facts, `${name}: ${JSON.stringify([c.input, c.base])}`);
+  }
+});
+
+test('both compositions have the WriterPorts shape, and are frozen', () => {
+  for (const [name, ports] of [['node', nodeWriterPorts()], ['memory', createMemoryWriterPorts().ports]]) {
+    assert.doesNotThrow(() => takeWriterPorts(name, ports), name);
+    assert.ok(Object.isFrozen(ports) && Object.isFrozen(ports.stores) && Object.isFrozen(ports.leases) && Object.isFrozen(ports.files), name);
+  }
+});
+
+// What the writer keeps is what it read once (engine/support/required-ports.js takePorts): a host's port set backed by getters, or one
+// that changes after it is read, would otherwise pass the check and then fail after the build sent something, or in a cleanup.
+function assertTakenOnce(takeWriter, takeInvocation, given) {
+  const { ports, reads } = flippingPorts(given);
+  const taken = takeWriter('once', ports);
+  assert.deepEqual(readAgain(reads), [], 'every member, store and method is read once');
+  for (const [name, methods] of Object.entries(WRITER_PORTS)) {
+    const [head, tail] = name.split('.');
+    const port = tail === undefined ? taken[head] : taken[head][tail];
+    assert.ok(Object.isFrozen(port), name);
+    for (const method of methods) assert.equal(typeof port[method], 'function', `${name}.${method}`);
+  }
+  assert.ok(Object.isFrozen(taken) && Object.isFrozen(taken.stores));
+  // Read again, the set the host handed in answers nothing; what was taken still answers.
+  assert.equal(ports.leases, undefined);
+  assert.equal(taken.leases.workspaceOf({ workspaceDir: '/ws' }), '/ws');
+  const hookups = new WeakMap();
+  const acks = new WeakSet();
+  const latches = flippingPorts({ protectedHookups: { get: (k) => hookups.get(k), set: (k, v) => hookups.set(k, v) }, spentAcks: { has: (k) => acks.has(k), add: (k) => acks.add(k) } });
+  const invocation = takeInvocation('once', latches.ports);
+  const ack = {};
+  invocation.spentAcks.add(ack);
+  assert.equal(invocation.spentAcks.has(ack), true);
+  assert.deepEqual(readAgain(latches.reads), []);
+}
+
+test('the writer\'s ports and latches are taken once, and taking the default-view holds store loads nothing', () => {
+  const holdsLoaded = () => Object.keys(require.cache).some((file) => /[\\/]lib[\\/]default-view-holds\.js$/.test(file));
+  assert.equal(holdsLoaded(), false);
+  assertTakenOnce(takeWriterPorts, takeWriterInvocation, nodeWriterPorts());
+  assertTakenOnce(takeWriterPorts, takeWriterInvocation, createMemoryWriterPorts().ports);
+  assert.equal(holdsLoaded(), false, 'the gated module is loaded only when a hold is asked for');
+});
+
+test('in a bare V8 context too, the writer\'s ports and latches are taken once', () => {
+  const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
+  const { exports } = loadBare({ writer: 'ports/writer.js' });
+  assertTakenOnce(exports.writer.takeWriterPorts, exports.writer.takeWriterInvocation, createMemoryWriterPorts().ports);
+});
+
+// The binding-group openers (scripts/lib/build-writer/binding-groups.js) ask the lease port for the workspace when the caller names
+// none. A workspace the port cannot resolve (an app folder that is not a path) is read as before: the opener stops on an unreadable
+// store, and the protected-configuration question answers yes (fail closed). Only a caller that names no workspace and hands no lease
+// port is refused, as a missing port, before anything is read.
+test('the binding-group openers keep their refusals: a workspace the lease port cannot resolve is an unreadable store', () => {
+  const { openBuildBindingGroups, protectedConfigurationInPlay } = require('../lib/sdk-build.js');
+  const spec = { app: { name: 'Probe' }, solution: { uniqueName: 'contoso', publisherPrefix: 'contoso' } };
+  const leaseOnly = Object.freeze({ leases: Object.freeze({ workspaceOf: lease.applyWorkspaceOf }) });
+  const given = { apply: true, env: 'https://contoso.crm.dynamics.com', appDir: 42, ports: leaseOnly };
+  assert.throws(() => openBuildBindingGroups(spec, given), (e) => e.code === 'managed-binding-store-unreadable');
+  assert.equal(protectedConfigurationInPlay(spec, given), true);
+  const { ports: _, ...portless } = given;
+  assert.throws(() => openBuildBindingGroups(spec, portless), (e) => e.code === 'PORT_MISSING');
+  assert.throws(() => protectedConfigurationInPlay(spec, portless), (e) => e.code === 'PORT_MISSING');
+});
+
+test('the Node leases and stores are the library bindings\' own, one instance per process whatever composition hands them out', () => {
+  const a = nodeWriterPorts();
+  const b = nodeWriterPorts();
+  assert.equal(a.leases.withBuild, lease.withAppBuildLease);
+  assert.equal(a.leases.acquirePages, lease.acquireAppPagesLease);
+  assert.equal(a.leases.isBuildActive, lease.isBuildLeaseActive);
+  assert.equal(a.leases.workspaceOf, lease.applyWorkspaceOf);
+  assert.equal(a.stores.pageOwnership, require('../lib/page-ownership-records.js'));
+  assert.equal(a.stores.pagePublish, require('../lib/page-publish-records.js'));
+  assert.equal(a.stores.webResources, require('../lib/web-resource-records.js'));
+  assert.equal(a.stores.dashboardCreations, require('../lib/dashboard-creation-records.js'));
+  for (const key of ['pageOwnership', 'pagePublish', 'webResources', 'dashboardCreations']) assert.equal(a.stores[key], b.stores[key], key);
+  for (const key of ['withBuild', 'acquirePages', 'isBuildActive', 'workspaceOf']) assert.equal(a.leases[key], b.leases[key], key);
+});
+
+test('a capability one composition\'s lease made is held for another composition\'s isBuildActive', async () => {
+  const ws = makeTempDir('writer-identity');
+  const [a, b] = [nodeWriterPorts(), nodeWriterPorts()];
+  await a.leases.withBuild({ workspaceDir: ws, appUniqueName: 'contoso_app' }, async (capability) => {
+    assert.equal(b.leases.isBuildActive(capability, ws, 'contoso_app'), true);
+    assert.equal(lease.isBuildLeaseActive(capability, ws, 'contoso_app'), true);
+  });
+});
+
+test('the default-view holds store forwards to the library binding at each call, so naming it loads nothing', () => {
+  const holds = require('../lib/default-view-holds.js');
+  const seen = [];
+  const own = { defaultViewHolds: holds.defaultViewHolds, holdPersistedDefaultViews: holds.holdPersistedDefaultViews };
+  try {
+    holds.defaultViewHolds = (...args) => { seen.push(['defaultViewHolds', ...args]); return 'holds'; };
+    holds.holdPersistedDefaultViews = (...args) => { seen.push(['holdPersistedDefaultViews', ...args]); return 'held'; };
+    const { stores } = nodeWriterPorts();
+    assert.equal(stores.defaultViewHolds.defaultViewHolds('x'), 'holds');
+    assert.equal(stores.defaultViewHolds.holdPersistedDefaultViews('b', 'o'), 'held');
+    assert.deepEqual(seen, [['defaultViewHolds', 'x'], ['holdPersistedDefaultViews', 'b', 'o']]);
+  } finally {
+    Object.assign(holds, own);
+  }
+});
+
+test('the memory composition\'s stores keep their records in its own files, and its leases are its own', async () => {
+  const one = createMemoryWriterPorts();
+  const two = createMemoryWriterPorts();
+  await one.ports.leases.withBuild({ workspaceDir: '/memory/ws', appUniqueName: 'contoso_app' }, async (capability) => {
+    assert.equal(one.ports.leases.isBuildActive(capability, '/memory/ws', 'contoso_app'), true);
+    assert.equal(two.ports.leases.isBuildActive(capability, '/memory/ws', 'contoso_app'), false, 'another host does not know it');
+  });
+  one.ports.diagnostics.line('a line');
+  assert.deepEqual(one.lines(), ['a line']);
+  assert.equal(path.posix.isAbsolute(one.ports.leases.workspaceOf({ appDir: '/memory/app' })), true);
+});
+
+// The writer's parts moved into engine/build/writer run with no host at all: each loads in a bare V8 context (no Node built-in, no
+// `process`, no file outside engine/), so none of them reaches past the ports it is handed.
+test('every writer part in engine/build/writer loads in a bare V8 context', () => {
+  const { loadBare, ENGINE_ROOT } = require('../../engine/tests/helpers/bare-vm.js');
+  const fs = require('node:fs');
+  const parts = fs.readdirSync(path.join(ENGINE_ROOT, 'build', 'writer')).filter((name) => name.endsWith('.js')).sort();
+  for (const moved of ['ai-features.js', 'app-settings.js', 'common.js', 'halt-debts.js', 'page-commands.js', 'run-form-cells.js', 'run-form-fields.js', 'run-form-topology.js']) {
+    assert.ok(parts.includes(moved), `${moved} lives in engine/build/writer`);
+  }
+  const { exports } = loadBare(Object.fromEntries(parts.map((name) => [name, `build/writer/${name}`])));
+  for (const name of parts) assert.ok(Object.keys(exports[name]).length > 0, `${name} exports its functions`);
+});
+
+// A test that loads the writer again (helpers/fresh-writer.js) gets every part again, the ones already moved into engine/build/writer
+// included: a moved part left cached would keep the dependencies and the state of the copy every other test loaded.
+test('the fresh writer reads and reloads every part, moved or not', () => {
+  const { writerFiles, writerSource, loadWriterFresh } = require('./helpers/fresh-writer.js');
+  const common = path.join(__dirname, '..', '..', 'engine', 'build', 'writer', 'common.js');
+  assert.ok(writerFiles().includes(common));
+  assert.ok(writerSource().where.includes('engine/build/writer/common.js:1'));
+  const cached = require(common);
+  loadWriterFresh(undefined, { during: () => assert.notEqual(require(common), cached, 'the moved part is loaded again') });
+  assert.equal(require(common), cached, 'and the cached one is put back');
+});

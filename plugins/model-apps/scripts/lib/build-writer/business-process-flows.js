@@ -9,7 +9,7 @@ const { diffBpfStages, deployedBpfStages, desiredBpfStages, describeBpfEdit, des
 const { odataLit } = require('../../../engine/contract/odata.js');
 const { mayHaveWritten } = require('../../../engine/support/push-facts.js');
 const { ensureSolutionComponent } = require('../../../engine/managed/membership.js');
-const { RETRY, refusal } = require('../retry-policy.js');
+const { RETRY, refusal } = require('../../../engine/transport/retry-policy.js');
 // Declared forms (forms[].reconcile "declared", lib/form-layout-reconcile.js) are dispatched only while their enable flag is on
 // (engine/contract/declared-features.js). With it off, no form is declared here — validation refuses `reconcile` on a form — so every form
 // takes the build's own path and every spec sends the requests it always sent.
@@ -19,7 +19,7 @@ const { boundRunner } = require('../dashboard-recovery-workspace.js');
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
 const { bpfDef, bpfFilter } = require('../../../engine/features/process-flows/bpf-def.js');
-const { BuildHalt, isDeclaredBpfOn, storeIncarnations } = require('./common.js');
+const { BuildHalt, isDeclaredBpfOn, storeIncarnations } = require('../../../engine/build/writer/common.js');
 
 // --- Stage edits to a flow a rebuild reuses ---------------------------------------------------------
 // engine/features/process-flows/stages.js decides WHICH edits a rebuild applies and which it refuses, and why (it is pure,

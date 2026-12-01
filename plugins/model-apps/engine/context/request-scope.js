@@ -100,9 +100,13 @@ function attach(options, scope) {
 // another kind (`"true"` for the configuration write's `true`, a string for a facet object): no gate can judge that value as
 // the authority it replaced, so the outer facet is kept. Each producer builds its facet with one fixed kind (the boolean
 // constant, a stamped object), so a nested operation of an ordinary build always names the outer's kind and is unaffected.
+// Nor may an object that is no operation's facet replace one that is: every gate that hands out an object facet opens it as
+// an operation's lifetime (`Lifetime.open`), so a plain or foreign-made object of the same JavaScript type (`{}` for the theme
+// scope) is no authority any gate could judge as the one it replaced, and the live outer facet is kept. An ordinary build
+// never names such an object: each nested operation's facet is opened by its own gate, so it still replaces the outer's.
 // A root scope is taken as it is given.
 const unset = (value) => !value;
-const keeps = (outer, inner) => !unset(outer) && (unset(inner) || typeof inner !== typeof outer);
+const keeps = (outer, inner) => !unset(outer) && (unset(inner) || typeof inner !== typeof outer || (Lifetime.marked(outer) && !Lifetime.marked(inner)));
 
 function mergeScopes(outer, inner) {
   const merged = outer ? { ...outer, ...inner } : { ...inner };

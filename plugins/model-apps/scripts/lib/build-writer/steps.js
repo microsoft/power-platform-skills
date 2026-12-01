@@ -10,7 +10,7 @@ const { specOptsIntoAi } = require('../../../engine/contract/ai-app-settings.js'
 // retry policy, the --authorize keys) so this file calls three methods and keeps no configuration state of its own.
 const { hasConfigurationDefinitions } = require('../../../engine/contract/configuration-artifacts.js');
 const { provisionFieldSecurityProfiles } = require('./field-security-steps.js');
-const { settleHaltDebts } = require('./halt-debts.js');
+const { settleHaltDebts } = require('../../../engine/build/writer/halt-debts.js');
 const { securityPhase } = require('./security.js');
 const { sampleDataPhase } = require('./sample-data.js');
 const { webResourcesPhase } = require('./web-resources.js');
@@ -23,8 +23,8 @@ const { commandsPhase } = require('./commands.js');
 const { dashboardsPhase } = require('./dashboards.js');
 const { appShellPhase } = require('./app-shell.js');
 const { pagesPhase } = require('./pages.js');
-const { appHeaderNavigationRefreshPhase, appNewLookPhase } = require('./app-settings.js');
-const { aiFeaturesPhase } = require('./ai-features.js');
+const { appHeaderNavigationRefreshPhase, appNewLookPhase } = require('../../../engine/build/writer/app-settings.js');
+const { aiFeaturesPhase } = require('../../../engine/build/writer/ai-features.js');
 const { publishPhase } = require('./publish.js');
 const { configurationPhase, dataModelPhase } = require('./data-model.js');
 

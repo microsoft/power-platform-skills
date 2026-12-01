@@ -6,18 +6,18 @@ const { requireSuccessfulPush, reportPartialPush } = require('../entity-provisio
 // fail-closed & discriminated; fetchAppsForPages is the only way to prove a generative page is not
 // shared, since a genpage has no appmodulecomponent row (grounded live probe).
 const { fetchSitemap } = require('../../../engine/features/app/sitemap-pages.js');
-const { tableRefs, pinAppTables, explainAppPushWarnings } = require('../app-components.js');
+const { tableRefs, pinAppTables, explainAppPushWarnings } = require('../../../engine/managed/app-components.js');
 const { noteAppPublishLock } = require('../../../engine/features/app/app-publication-policy.js');
 const { appWriteTables } = require('../../../engine/managed/table-publish.js');
 const { navigationIsPagesOnly } = require('../../../engine/contract/app-navigation.js');
-const { RETRY, retryFrom, refusal } = require('../retry-policy.js');
+const { RETRY, retryFrom, refusal } = require('../../../engine/transport/retry-policy.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
-const { BuildHalt } = require('./common.js');
+const { BuildHalt } = require('../../../engine/build/writer/common.js');
 const { ensureAppIcon, ensureSitemapInSolution } = require('./app-artifacts.js');
 const { appHasPageSubareas, existingAppSitemapIsWritten, pagesFirstRule } = require('./page-checks.js');
 const { appDef, applyAppHeader, refuseUnpushedAppCopy, warnAppIconNotApplied } = require('./app-header.js');

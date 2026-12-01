@@ -1,10 +1,6 @@
 'use strict';
 // What one call of the build is given, read once from its options. Moved from lib/sdk-build.js unchanged.
 
-// The pages lock: two files (one keyed without regard to case, one spelled as every earlier release spells it), each taken through the snapshot
-// lease's exclusive create-and-reclaim and reclaimed only from a build that is provably gone; and the build lease an apply holds outside it
-// (lib/app-operation-lease.js).
-const { applyWorkspaceOf } = require('../app-operation-lease.js');
 const { PHASES } = require('../../../engine/support/stages.js');
 const { typedOutcomesOf } = require('../../../engine/compat/push-result.js');
 
@@ -29,20 +25,21 @@ const { typedOutcomesOf } = require('../../../engine/compat/push-result.js');
  * @property {string[]} phases the phases selected (opts.phases, else PHASES): the caller's list, asked each time a step decides
  * @property {Function} has whether a phase is selected, asked of the list as it is when asked
  * @property {number} concurrency how many artifacts a phase sends at once
+ * @property {object} ports the writer's ports (engine/ports/writer.js): the same frozen object as `run.ports`
  */
 /** @returns {CallInputs} and `bound`, only when the engine root carries it (its sealer's private record): never on today's route */
-function createCallInputs(spec, opts, bound, barrier) {
+function createCallInputs(spec, opts, bound, barrier, ports) {
   const { sdk, apply = false, sampleData = false, publish = false } = opts;
   const emit = opts.emit || (() => undefined);
   // Header-less client for solution lifecycle + artifact pushes (Dataverse rejects the
   // MSCRM.SolutionUniqueName header on createSolution and on savedquery/systemform/appmodule
   // creates); metadata + records keep the header-ful `sdk`. Reads (find*/fetch*) ignore the
-  // header, so either client works for discovery. A typed SDK's pushes are read at one choke point: a final outcome vetoes the run (final-outcome-veto.js); its barrier first takes the workspace's default-view holds (default-view-holds.js).
-  const provision = ((given) => (typedOutcomesOf(given) ? require('../final-outcome-veto.js').vetoFinalPushes(given, barrier && require('../default-view-holds.js').holdPersistedDefaultViews(barrier, { workspaceDir: applyWorkspaceOf(opts), environment: opts.env })) : given))(opts.provisionSdk || sdk);
+  // header, so either client works for discovery. A typed SDK's pushes are read at one choke point: a final outcome vetoes the run (final-outcome-veto.js); its barrier first takes the workspace's default-view holds (ports.stores.defaultViewHolds).
+  const provision = ((given) => (typedOutcomesOf(given) ? require('../final-outcome-veto.js').vetoFinalPushes(given, barrier && ports.stores.defaultViewHolds.holdPersistedDefaultViews(barrier, { workspaceDir: ports.leases.workspaceOf(opts), environment: opts.env })) : given))(opts.provisionSdk || sdk);
   const phases = opts.phases || PHASES;
   const has = (p) => phases.includes(p);
   const concurrency = opts.concurrency || 4;
-  return { spec, opts, sdk, apply, sampleData, publish, emit, provision, phases, has, concurrency, ...(bound ? { bound } : {}) };
+  return { spec, opts, sdk, apply, sampleData, publish, emit, provision, phases, has, concurrency, ports, ...(bound ? { bound } : {}) };
 }
 
 module.exports = { createCallInputs };

@@ -2,7 +2,7 @@
 // One attempt's run state, part 6: field control options and field positions.
 // Moved from runSdkBuildPhases unchanged; its closure variables are read from and put on `run`.
 
-const { repairLookupCellLabels } = require('../../../engine/features/forms/lookup-cell-labels.js');
+const { repairLookupCellLabels } = require('../../features/forms/lookup-cell-labels.js');
 // Pure App Spec -> canonical SDK intent compiler (new form topology + generic-surface intents).
 const {
   formFieldLogicals,
@@ -10,9 +10,9 @@ const {
   findFieldCellLocations,
   findFieldOuterCells,
   rowsFromCells,
-} = require('../../../engine/features/forms/artifact-intent.js');
-const { isEngineHostSection } = require('../../../engine/contract/form-container-match.js');
-const { rowOccupancy, fitsGrid, strandedRows } = require('../../../engine/contract/form-occupancy.js');
+} = require('../../features/forms/artifact-intent.js');
+const { isEngineHostSection } = require('../../contract/form-container-match.js');
+const { rowOccupancy, fitsGrid, strandedRows } = require('../../contract/form-occupancy.js');
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,
 // and what a later step needs is put back on it as soon as it is declared.

@@ -36,8 +36,8 @@ const PLANTS = {
     'pages-create.js': [
       ['          return await genpage.create({', '          let lateMark = null;\n          const creating = genpage.create({'],
       [
-        'if (opts.workspaceDir) recordPagePending(opts.workspaceDir, appUnique, key, id, sent.name, opts.env, sent.sourceSha256);',
-        'lateMark = () => { if (opts.workspaceDir) recordPagePending(opts.workspaceDir, appUnique, key, id, sent.name, opts.env, sent.sourceSha256); };',
+        'if (opts.workspaceDir) pageOwnership.recordPagePending(opts.workspaceDir, appUnique, key, id, sent.name, opts.env, sent.sourceSha256);',
+        'lateMark = () => { if (opts.workspaceDir) pageOwnership.recordPagePending(opts.workspaceDir, appUnique, key, id, sent.name, opts.env, sent.sourceSha256); };',
       ],
       [
         '          });\n        } catch (e) {\n          // A page found under the id that no create under it sent',

@@ -117,16 +117,16 @@ test('today\u2019s bundle (no typed outcomes) gets its SDK back untouched', () =
 // The wiring: the build's ONE choke point is installed where its provisioning SDK is chosen (sdk-build.js createCallInputs). Every
 // push site's own check rests on it, so cutting it there must turn this red — a standalone test of vetoFinalPushes cannot.
 test('the build\u2019s provisioning SDK carries the veto: a final push through it is noted and its table held, today\u2019s SDK is handed back as it came', async () => {
-  const { createCallInputs } = require('../lib/sdk-build.js');
+  const { createCallInputs, nodeWriterPorts } = require('../lib/sdk-build.js');
   const barrier = createPublicationBarrier();
   const given = typedSdk([(type, id) => { throw unknown(type, id); }]);
-  const { provision } = createCallInputs({}, { sdk: {}, provisionSdk: given }, undefined, barrier);
+  const { provision } = createCallInputs({}, { sdk: {}, provisionSdk: given }, undefined, barrier, nodeWriterPorts());
   assert.equal(provision, given, 'the same object: the lease knows its base by identity');
   await assert.rejects(provision.pushArtifact('form', FORM), { code: 'PUSH_OUTCOME_UNKNOWN' });
   assert.deepEqual(finalOutcomesOf(barrier).map((e) => [e.type, e.id, e.scope]), [['form', FORM, { type: 'table', table: 'account' }]]);
   assert.equal(barrier.allow('account', 'settle after a halt'), false);
   const plain = { pushArtifact: async () => ({ saved: true }) };
-  assert.equal(createCallInputs({}, { sdk: plain }, undefined, createPublicationBarrier()).provision.pushArtifact, plain.pushArtifact);
+  assert.equal(createCallInputs({}, { sdk: plain }, undefined, createPublicationBarrier(), nodeWriterPorts()).provision.pushArtifact, plain.pushArtifact);
 });
 
 test('the registry is the invocation\u2019s: entries are frozen copies, and a root that is not an object holds none', () => {

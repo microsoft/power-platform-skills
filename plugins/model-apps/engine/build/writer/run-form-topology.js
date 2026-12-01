@@ -3,7 +3,7 @@
 // Moved from runSdkBuildPhases unchanged; its closure variables are read from and put on `run`.
 
 // Pure App Spec -> canonical SDK intent compiler (new form topology + generic-surface intents).
-const { findSectionLocation, findSectionById, cellFitsInRow, rowsFromCells } = require('../../../engine/features/forms/artifact-intent.js');
+const { findSectionLocation, findSectionById, cellFitsInRow, rowsFromCells } = require('../../features/forms/artifact-intent.js');
 const {
   matchContainer,
   isEngineOwnedSection,
@@ -11,9 +11,9 @@ const {
   holdsControlOf,
   claimedByAuthoredName,
   planOrderMoves,
-} = require('../../../engine/contract/form-container-match.js');
-const { rowOccupancy, fitsGrid } = require('../../../engine/contract/form-occupancy.js');
-const { timelineInSection } = require('../../../engine/contract/form-timeline.js');
+} = require('../../contract/form-container-match.js');
+const { rowOccupancy, fitsGrid } = require('../../contract/form-occupancy.js');
+const { timelineInSection } = require('../../contract/form-timeline.js');
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,
 // and what a later step needs is put back on it as soon as it is declared.

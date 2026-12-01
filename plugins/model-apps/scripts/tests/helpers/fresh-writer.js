@@ -1,6 +1,6 @@
 'use strict';
-// Load the build writer again, whole. The writer is the facade lib/sdk-build.js and the modules it was cut into, lib/build-writer/*.js,
-// each its own cached CommonJS module. Evicting the facade alone hands back the cached parts — with the dependencies they bound when they
+// Load the build writer again, whole. The writer is the facade lib/sdk-build.js and the modules it was cut into, lib/build-writer/*.js and,
+// as each is purified and moved, engine/build/writer/*.js, each its own cached CommonJS module. Evicting the facade alone hands back the cached parts — with the dependencies they bound when they
 // were first loaded (a stand-in installed for a test never reaches them) and with their own module state (the protected hookups, the
 // spent quarantine acknowledgments, the settled ledgers) — so a test that needs a stand-in for a dependency the writer binds at load, or a
 // writer of its own, evicts every part. The cache is put back as it was afterwards: the rest of the test process keeps the writer every
@@ -12,10 +12,14 @@ const Module = require('node:module');
 const LIB = path.join(__dirname, '..', '..', 'lib');
 const FACADE = path.join(LIB, 'sdk-build.js');
 const WRITER_DIR = path.join(LIB, 'build-writer');
+// Where the writer's parts live: the library folder they were cut into and the engine folder they move to. Both are read, so a part is
+// found wherever it is while the move is under way, and a folder emptied by the last move (or not made yet) is simply empty.
+const WRITER_DIRS = [WRITER_DIR, path.join(LIB, '..', '..', 'engine', 'build', 'writer')];
 
 // Read from the folder, not listed: a part added by a later cut is evicted too, without a change here.
 function writerFiles() {
-  return [FACADE, ...fs.readdirSync(WRITER_DIR).filter((f) => f.endsWith('.js')).sort().map((f) => path.join(WRITER_DIR, f))];
+  const partsOf = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.js')).sort().map((f) => path.join(dir, f)) : []);
+  return [FACADE, ...WRITER_DIRS.flatMap(partsOf)];
 }
 
 // The writer's source, for a test that reads the code it guards: the facade and every part, in writerFiles() order, LF line endings
@@ -57,4 +61,4 @@ function loadWriterFresh(file = FACADE, { stubs = {}, during = (exports) => expo
   }
 }
 
-module.exports = { FACADE, WRITER_DIR, writerFiles, writerSource, loadWriterFresh };
+module.exports = { FACADE, WRITER_DIR, WRITER_DIRS, writerFiles, writerSource, loadWriterFresh };
