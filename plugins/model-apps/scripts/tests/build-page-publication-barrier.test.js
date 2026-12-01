@@ -195,3 +195,109 @@ test('on the engine root the page backend\'s maker is handed the lease\'s client
     assert.ok(!Object.values(handed[0][0]).includes(barrier) && handed[0][0] !== barrier);
   } finally { await w.built.settle({ r: { ok: true }, thrown: null }); await w.server.close(); }
 });
+
+// The page placement (sdk-build.js appWriters.placeViews -> genpage-sdk.js placeInApp) writes the app inside the page backend, and asks
+// the barrier's app check first (beforeAppWrite -> publishTablesBeforeApp -> checkAppWrite). On the engine route the run's barrier is
+// the one host/build-write-parts.js makes, and the page backend is the lease's: the placement's write is still checked once, and the
+// screen then lets the app write through. Driven through the real command line (helpers/reach-cli.js runEntry, which takes the engine
+// route) over the fake environment, with every barrier the run makes watched.
+test('on the engine route the page placement\'s app write is checked by checkAppWrite exactly once while the barrier withholds an unrelated table', async (t) => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const { runEntry } = require('./helpers/reach-cli.js');
+  const { ENVIRONMENT, answerWith, spec } = require('./helpers/route-oracle-org.js');
+  const appSpec = spec({
+    entities: [
+      { schemaName: 'contoso_project', displayName: 'Project', pluralName: 'Projects', primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' }, columns: [] },
+      { schemaName: 'contoso_other', displayName: 'Other', pluralName: 'Others', primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' }, columns: [] },
+    ],
+    pages: [{ key: 'overview', name: 'Overview Page', purpose: 'A page.', dataSources: ['contoso_project'], source: { kind: 'tsx', codeFile: 'OverviewPage.tsx' } }],
+    appShell: { areas: [{ label: 'Work', groups: [{ label: 'Plan', subAreas: [{ entity: 'contoso_other' }, { page: 'overview', title: 'Overview' }] }] }] },
+  });
+  const app = makeTempDir('page-placement-check-');
+  fs.writeFileSync(path.join(app, 'OverviewPage.tsx'), "import * as React from 'react';\nexport default function OverviewPage() { return <div>Overview</div>; }\n");
+  fs.writeFileSync(path.join(app, 'app-spec.json'), JSON.stringify(appSpec, null, 2));
+  // Each barrier the run makes is watched: the screens it hands out note each request they let through — the transport gateRequest
+  // wraps, and publishScreen's `screen`, which the engine's dispatch facets (engine/gates/dispatch-facets.js) ask — and the socket names
+  // the barrier that let a send through (`by`, or -1). The engine host's socket is an in-memory https agent that hands `request` a new
+  // object (helpers/reach-cli.js engineRouteOver), so a send is matched to what a barrier let through by its method and URL. Each
+  // checkAppWrite verdict is kept with how many sends had reached the socket when it was asked (`at`). The run's barrier withholds a
+  // table the app does not hold, so the app check has something to look past.
+  const made = [];
+  const screened = [];
+  const checks = [];
+  const sent = [];
+  const keyOf = (method, url) => `${String(method).toUpperCase()} ${decodeURIComponent(new URL(url).href)}`;
+  const realCreate = barriers.createPublicationBarrier;
+  t.mock.method(barriers, 'createPublicationBarrier', (...args) => {
+    const barrier = realCreate(...args);
+    const index = made.length;
+    made.push(barrier);
+    const realGate = barrier.gateRequest;
+    barrier.gateRequest = function watchedGate(inner) {
+      return realGate.call(this, (req) => { screened.push({ key: keyOf(req.method, req.url), index }); return inner(req); });
+    };
+    const realScreen = barrier.publishScreen;
+    barrier.publishScreen = function watchedScreen(...screenArgs) {
+      const port = realScreen.apply(this, screenArgs);
+      return Object.freeze({ ...port, screen(req, ...rest) {
+        const verdict = port.screen(req, ...rest);
+        if (verdict && verdict.req) screened.push({ key: keyOf(verdict.req.method, verdict.req.url), index });
+        return verdict;
+      } });
+    };
+    const realCheck = barrier.checkAppWrite;
+    barrier.checkAppWrite = function watchedCheck(...checkArgs) {
+      const verdict = realCheck.apply(this, checkArgs);
+      checks.push({ at: sent.length, verdict });
+      return verdict;
+    };
+    barrier.block('contoso_unrelated', 'a declared view');
+    return barrier;
+  });
+  const answer = answerWith({});
+  const shared = {};
+  const request = async (req) => {
+    const { url, method, headers, body } = req;
+    const { pathname, search } = new URL(url);
+    const text = body == null ? '' : Buffer.isBuffer(body) ? body.toString('utf8') : String(body);
+    const apiPath = decodeURIComponent(pathname + search).replace(/^\/api\/data\/v9\.\d/, '');
+    const let_ = screened.findIndex((m) => m.key === keyOf(method, url));
+    sent.push({ method, path: apiPath.replace(/\?.*$/, ''), text, by: let_ < 0 ? -1 : screened.splice(let_, 1)[0].index });
+    const response = await answer({ url, method, headers, path: apiPath, text }, shared);
+    assert.ok(response, `${method} ${pathname}: the fake must answer every send`);
+    return { statusCode: response.status, headers: response.headers, body: response.body };
+  };
+  const cwd = process.cwd();
+  process.chdir(app);
+  let run;
+  try {
+    run = await runEntry('build-model-app.js', {
+      argv: ['--env', ENVIRONMENT, '--spec', '@app-spec.json', '--apply', '--non-interactive'],
+      request,
+      auth: { preflightAuth: async () => ({ ok: true }) },
+      requires: { './lib/entity-provision.js': { ...require('../lib/entity-provision.js'), resolveAuthoringLanguage: async () => 1033 } },
+    });
+  } finally {
+    process.chdir(cwd);
+  }
+  assert.equal(run.engineHost, true, 'the build ran on the engine host');
+  assert.equal(made.length, 1, 'the run makes one publication barrier');
+  // The withheld table is the one thing the build did not finish (repair and rerun), so it ends 1 for it, and for nothing else.
+  assert.match(String(run.thrown && run.thrown.message), /did not finish what the spec asks for: table contoso_unrelated was not published: a declared view ended refused or unknown after saving[^;]*; repair and rerun$/);
+  assert.equal(run.exitCode, 1);
+  // The placement pins the default view of the page's table: an AddAppComponents naming a view, then the app's publish.
+  const isPageSend = (s) => s.method === 'POST' && s.path === '/$batch' && /^(POST|PATCH) \S+\/uxagentprojects(\(| )/m.test(s.text);
+  const isAppPublish = (s) => s.method === 'POST' && s.path === '/PublishXml' && /<appmodule>/.test(s.text);
+  const pin = sent.findLastIndex((s) => s.method === 'POST' && s.path === '/AddAppComponents' && /savedquery/.test(s.text));
+  assert.ok(pin > sent.findIndex(isPageSend) && sent.findIndex(isPageSend) >= 0, 'the placement writes the app after the page is written');
+  const before = sent.slice(0, pin).findLastIndex(isAppPublish);
+  const after = sent.findIndex((s, i) => i > pin && isAppPublish(s));
+  assert.ok(before >= 0 && after > pin, 'the app was published before the placement, and the placement publishes it');
+  assert.deepEqual(checks.filter((c) => c.at > before && c.at <= pin).map((c) => c.verdict), [{ ok: true }], 'one app check for the placement\'s write');
+  assert.equal(checks.filter((c) => c.at > pin && c.at <= after).length, 0, 'and none again before its publish');
+  // The placement's writes went through the run's barrier's screen, which let them through unchanged.
+  const placement = sent.slice(before + 1, after + 1).filter((s) => s.method !== 'GET');
+  assert.deepEqual(placement.map((s) => `${s.method} ${s.path.replace(/\(.*$/, '')}`), ['PATCH /sitemaps', 'POST /AddAppComponents', 'POST /PublishXml']);
+  assert.deepEqual(placement.map((s) => s.by), [0, 0, 0]);
+});
