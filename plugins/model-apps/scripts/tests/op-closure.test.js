@@ -9,6 +9,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const fold = require('./helpers/fold-switch.js');
 const { OPERATIONS, runDriver, measureAll, validateDrive, measureConstants, readBaseline, baselinePath, comparison, unlisted, lower } = require('./helpers/op-closure-baseline.js');
 
 // One driver run serves every row: it drives all eight operations over one fake environment.

@@ -245,7 +245,12 @@ function residue(text, rel, pairs, moved = new Map(), plugin = 'model-apps') {
     const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     // The module's own extension may follow its name, or nothing; 'lib/a.json' is not 'lib/a.js'.
     const ext = esc(path.posix.extname(from));
-    const adjacent = new RegExp(`(?:^|[^A-Za-z0-9_-])${esc(dir)}(?:['"]\\s*,\\s*['"]|[/\\\\]{1,2})${esc(base)}(?:${ext})?(?![A-Za-z0-9_.-])`);
+    // When the new folder has the old folder's name (scripts/lib/state/x.js -> engine/state/x.js), 'state/x' is also the rewritten
+    // path, so the old one is told apart by one more segment: 'lib/state/x'.
+    const destParts = (moved.get(from) || '').split('/');
+    const sameName = destParts.length > 1 && destParts[destParts.length - 2] === dir && parts.length > 2;
+    const lead = sameName ? `${esc(parts[parts.length - 3])}(?:['"]\\s*,\\s*['"]|[/\\\\]{1,2})${esc(dir)}` : esc(dir);
+    const adjacent = new RegExp(`(?:^|[^A-Za-z0-9_-])${lead}(?:['"]\\s*,\\s*['"]|[/\\\\]{1,2})${esc(base)}(?:${ext})?(?![A-Za-z0-9_.-])`);
     const named = new RegExp(`(?:^|[^A-Za-z0-9_-])${esc(base)}(?:${ext})?(?![A-Za-z0-9_.-])`);
     // A computed require that already names the new folder next to the module (path.join(__dirname, …, 'support',
     // 'stages.js'), rewritten above) is not residue.

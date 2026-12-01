@@ -142,18 +142,35 @@ function readOneRoute(file = BASELINE) {
  * does not list, a reader that now writes, or a cited write site the script no longer holds. `stale`: what got better and must be taken
  * out of the JSON by hand.
  */
-function compareOneRoute(measured, baseline, root = arch.PLUGIN_ROOT) {
+function compareOneRoute(measured, baseline, root = arch.PLUGIN_ROOT, { relaxed = fold.relaxed() } = {}) {
   const worse = [];
   const stale = [];
+  const nameOf = (key) => key.slice(key.indexOf(' ') + 1);
   for (const [group, values] of Object.entries(measured.groups)) {
     const base = baseline.groups[group] || {};
+    // While the fold is relaxed, a module split into a logic half and a binding carries its sites into a file the list has
+    // never seen. A recorded move cannot say so (the old file stays), so a new key passes when keys of the same name went
+    // down by at least as much: the site moved, the count did not grow. The integrator's --write records the new file.
+    const freed = new Map();
+    if (relaxed) {
+      for (const [key, was] of Object.entries(base)) {
+        const drop = was - (values[key] || 0);
+        if (drop > 0) freed.set(nameOf(key), (freed.get(nameOf(key)) || 0) + drop);
+      }
+    }
+    const carried = (key, value) => {
+      const left = freed.get(nameOf(key)) || 0;
+      if (!(key in base) && value <= left) { freed.set(nameOf(key), left - value); return true; }
+      return false;
+    };
     for (const [key, value] of Object.entries(values)) {
       // A key is `<file> <name>`: the file has no space, the name may (`route: 'ambient'`).
       const [file, name] = [key.slice(0, key.indexOf(' ')), key.slice(key.indexOf(' ') + 1)];
       if (group === 'ambientRecordings') worse.push(`${group} › ${key}: ${value} (no recording is replayed on the old route any more)`);
       else if (group === 'oldRouteNames' && GONE.has(name)) worse.push(`${group} › ${key}: ${value} (removed for good; no product source may name it again)`);
       else if (group === 'construction' && NO_OWN_CONSTRUCTION.has(file)) worse.push(`${group} › ${key}: ${value} (this entry makes no SDK or client of its own)`);
-      else if (!(key in base)) worse.push(`${group} › ${key}: ${value} (new)`);
+      else if (!(key in base) && !carried(key, value)) worse.push(`${group} › ${key}: ${value} (new)`);
+      else if (!(key in base)) stale.push(`${group} › ${key}: ${value} (carried by a split)`);
       else if (value > base[key]) worse.push(`${group} › ${key}: ${base[key]} -> ${value}`);
       else if (value < base[key]) stale.push(`${group} › ${key}: ${base[key]} -> ${value}`);
     }

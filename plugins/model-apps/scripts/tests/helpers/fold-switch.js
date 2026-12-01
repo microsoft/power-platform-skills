@@ -15,6 +15,15 @@
 //     and the chain check of helpers/route-oracle-org.js), and its check also reads each module path in a frame as '<module>'
 //     (route-oracle-recorder.js foldProvenance), for a module split in two. Every other byte is compared exactly. Integration
 //     writes the moves into the recordings; a split module's scenarios are re-recorded.
+//   - a library module split into port-taking logic may stay at its path as a binding that takes its Node ports from the one
+//     shared factory, scripts/host/node/ports.js. That require is allowed (architecture.js mayBindNodePorts), the import-graph
+//     measure does not follow it, and the Node adapters the factory hands out (scripts/host/node/*) may newly appear in an
+//     operation's run closure (isFoldNodePort): they do the I/O the module did itself before the split. These three follow
+//     FOLD_IN_PROGRESS, not the strict variable, because a binding is a legitimate state between units, not a number to lower.
+//   - a split moves a measured use to a new key: the one-route ratchet (helpers/one-route.js compareOneRoute) passes a new key when
+//     keys of the same name dropped by at least as much (listed as carried by a split), and creates-port.test.js holds today's
+//     route to "loads no stable-identity module" instead of its exact module count and hash. Both follow relaxed(): the strict
+//     integration run keeps the exact pins, and the integrator updates them once per merge.
 //
 // A unit therefore never edits a baseline or a generated file. The integrator merges, runs `node scripts/tests/helpers/move-module.js
 // --integrate` (regenerates, folds the moves into the baselines, runs the three --lower commands) and then the whole suite with
@@ -27,6 +36,11 @@ const path = require('node:path');
 const FOLD_IN_PROGRESS = true;
 const STRICT_ENV = 'MODEL_APPS_FOLD_STRICT';
 const MOVES_DIR = path.resolve(__dirname, '..', 'fold-moves');
+
+/** While folding: a module under scripts/host/node/, the Node adapters the shared factory hands a split module's binding. */
+function isFoldNodePort(rel, folding = FOLD_IN_PROGRESS) {
+  return folding && /^scripts\/host\/node\//.test(rel);
+}
 
 /** True when an improvement may pass without its baseline being lowered, and the generated-file drift tests are skipped. */
 function relaxed(env = process.env) {
@@ -110,4 +124,4 @@ function renameDeep(value, moves = readMoves()) {
   return value;
 }
 
-module.exports = { FOLD_IN_PROGRESS, STRICT_ENV, MOVES_DIR, relaxed, driftSkip, readMoves, renameString, renameDeep, foldRecording };
+module.exports = { FOLD_IN_PROGRESS, STRICT_ENV, MOVES_DIR, relaxed, isFoldNodePort, driftSkip, readMoves, renameString, renameDeep, foldRecording };

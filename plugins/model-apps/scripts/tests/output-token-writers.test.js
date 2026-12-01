@@ -21,6 +21,7 @@ const { AZ_TOKEN_READ, OBTAINS_NONE, tokenSources, obtainingExports, tokenReach 
 const { TOKEN, PARTS, SECRETS, FOLDED } = require('./helpers/synthetic-token.js');
 const { leaksIn } = require('./helpers/token-leaks.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const fold = require('./helpers/fold-switch.js');
 
 const MARK = '<token>';
 // A process that has obtained a token: this is what the first read from the Azure CLI, or the first request a client sends, does.
@@ -60,8 +61,15 @@ test('lib/apply-snapshot-store.js writes the snapshot, the baseline and the reco
   writeFileAtomic(path.join(dir, 'clean.json'), '{"a":1}');
   assert.strictEqual(fs.readFileSync(path.join(dir, 'clean.json'), 'utf8'), '{"a":1}');
   assert.deepStrictEqual(fs.readdirSync(dir).sort(), ['clean.json', 'last-applied.json'], 'no temporary file is left');
-  // host/node/records*.js is the records adapter (not wired yet): it writes the same records through the same writer.
-  assert.deepStrictEqual(scriptsMatching(/\bwriteFileAtomic\s*\(/), ['host/node/records-install.js', 'host/node/records-unguarded.js', 'host/node/records.js', 'lib/apply-snapshot-store.js', 'lib/configuration-create-state.js', 'lib/dashboard-create-journal.js', 'lib/dashboard-creation-records.js', 'lib/default-view-holds.js', 'lib/deployed-baseline.js', 'lib/ordinary-view-continuation.js', 'lib/page-ownership-records.js', 'lib/page-publish-records.js', 'lib/stable-view-refusal.js', 'lib/web-resource-records.js'], 'the baseline and the records are written by it, and by nothing else');
+  // host/node/records*.js is the records adapter (not wired yet): it writes the same records through the same writer, and
+  // host/node/state-files.js is the file port the shared Node ports (host/node/ports.js) hand a split record family.
+  const writers = scriptsMatching(/\bwriteFileAtomic\s*\(/);
+  const WRITERS = ['host/node/records-install.js', 'host/node/records-unguarded.js', 'host/node/records.js', 'host/node/state-files.js', 'lib/apply-snapshot-store.js', 'lib/configuration-create-state.js', 'lib/dashboard-create-journal.js', 'lib/dashboard-creation-records.js', 'lib/default-view-holds.js', 'lib/deployed-baseline.js', 'lib/ordinary-view-continuation.js', 'lib/page-ownership-records.js', 'lib/page-publish-records.js', 'lib/stable-view-refusal.js', 'lib/web-resource-records.js'];
+  // While the fold moves record families into engine/state (their writes go through the file port), each unit drops writers from
+  // this list: relaxed, no NEW writer may appear except a Node adapter of the shared ports; the integrator's strict run holds the
+  // exact list and updates it once per merge.
+  if (fold.relaxed()) assert.deepStrictEqual(writers.filter((f) => !WRITERS.includes(f) && !fold.isFoldNodePort(`scripts/${f}`)), [], 'the baseline and the records are written by it, and by nothing new');
+  else assert.deepStrictEqual(writers, WRITERS, 'the baseline and the records are written by it, and by nothing else');
   const { openUnconfirmedWebResources, unconfirmedRecordPath } = require('../lib/web-resource-records.js');
   const environment = 'https://contoso.crm.dynamics.com';
   const record = openUnconfirmedWebResources({ workspaceDir: dir, environment });

@@ -18,6 +18,17 @@ test('the one-route list matches the code and the recordings: nothing new, and n
   if (!fold.relaxed()) assert.deepEqual(stale, [], `got better; take these out of scripts/tests/architecture-baselines/one-route.json by hand:\n${stale.join('\n')}`);
 });
 
+test('while relaxed, a site a split carries into a new file passes; a new site, or one that grew, still fails', () => {
+  const baseline = { groups: { construction: { 'scripts/lib/a.js createMakerSdk': 2 } }, transportOnly: {} };
+  const split = { groups: { construction: { 'scripts/lib/state/a.js createMakerSdk': 2 } }, transportOnly: {} };
+  const grew = { groups: { construction: { 'scripts/lib/state/a.js createMakerSdk': 3 } }, transportOnly: {} };
+  const other = { groups: { construction: { 'scripts/lib/a.js createMakerSdk': 2, 'scripts/lib/b.js createMakerSdk': 1 } }, transportOnly: {} };
+  assert.deepEqual(compareOneRoute(split, baseline, undefined, { relaxed: true }).worse, []);
+  assert.deepEqual(compareOneRoute(split, baseline, undefined, { relaxed: false }).worse, ['construction › scripts/lib/state/a.js createMakerSdk: 2 (new)']);
+  assert.deepEqual(compareOneRoute(grew, baseline, undefined, { relaxed: true }).worse, ['construction › scripts/lib/state/a.js createMakerSdk: 3 (new)']);
+  assert.deepEqual(compareOneRoute(other, baseline, undefined, { relaxed: true }).worse, ['construction › scripts/lib/b.js createMakerSdk: 1 (new)']);
+});
+
 test('the read / write table lists every transport-only entry script once, a writer with the line that writes', () => {
   const { transportOnly } = readOneRoute();
   const rows = Object.entries(transportOnly);

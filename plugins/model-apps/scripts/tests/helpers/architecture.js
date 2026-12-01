@@ -750,8 +750,8 @@ const ENGINE_GRAPH_RULES = Object.freeze({
   'tokens.js': { root: true, requires: [], why: 'the token shapes the redaction recognizes: a leaf of the facade' },
 });
 
-// The enumerated same-tier requires: { from, to, why } between two engine files (plugin-relative paths). Empty: no
-// lateral require is needed today. An entry is a reviewed edit that says why the two folders cannot be layered.
+// The enumerated same-tier requires: { from, to, why } between two engine files (plugin-relative paths). An entry is a
+// reviewed edit that says why the two folders cannot be layered, and when it goes.
 const ENGINE_SAME_TIER_ALLOWED = Object.freeze([
   // Two requires against FEATURE_KINDS that exist today; both targets are published-layer readers the managed layer
   // shares, so each entry goes when its target moves to engine/managed/ (the fold's managed unit).
@@ -1172,6 +1172,9 @@ function checkHostNodeImports(pluginRoot = PLUGIN_ROOT, { folding = fold.FOLD_IN
       if (!abs) continue;
       for (const target of relativeTargets(abs)) {
         if (from.has(target.file)) continue;
+        // A binding's step to the shared factory is the sanctioned seam, not a route out of it: before the split the same
+        // library code reached Node itself and nothing above it was reported.
+        if (mayBindNodePorts(file, target.file, folding)) continue;
         from.set(target.file, file);
         queue.push([target.file, target.resolved]);
       }
@@ -1277,8 +1280,12 @@ const SIZE_TOLERANCE = 25;
 const NEW_ENTRY_LIMIT = 100;
 
 const measures = {
-  'import-graph': (root = PLUGIN_ROOT) => {
+  'import-graph': (root = PLUGIN_ROOT, { folding = fold.FOLD_IN_PROGRESS } = {}) => {
     const nodes = buildGraph(root);
+    // While folding, a library binding's require of the shared Node factory (mayBindNodePorts) is not followed here: the
+    // factory builds every unit's ports, so following it would charge each binding with the I/O of all of them and with
+    // cycles through adapters it never calls. The factory's own reach is still measured at the factory.
+    if (folding) for (const node of nodes.values()) if (mayBindNodePorts(node.key, HOST_NODE_PORTS)) node.edges.delete(HOST_NODE_PORTS);
     const cycles = cycleStats(nodes);
     const hardIo = {};
     for (const key of sourceKeys(nodes)) hardIo[key] = hardIoOf(nodes, key).length;

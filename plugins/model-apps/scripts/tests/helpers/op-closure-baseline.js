@@ -190,9 +190,10 @@ function measureConstants(op, executed) {
 const readBaseline = (op) => fold.renameDeep(JSON.parse(fs.readFileSync(baselinePath(op), 'utf8')));
 
 // null when the measurement equals the baseline; else what grew (fix the code) and what shrank (lower the baseline).
-// `allowBetter` (the fold switch): a module that no longer runs passes; one that newly runs still fails.
-function comparison(op, list, measured, recorded, { allowBetter = false } = {}) {
-  const grew = measured.filter((m) => !recorded.includes(m));
+// `allowBetter` (the fold switch): a module that no longer runs passes; one that newly runs still fails. `folding`: a Node
+// adapter the shared factory hands a split module's binding may newly run (fold-switch.js isFoldNodePort).
+function comparison(op, list, measured, recorded, { allowBetter = false, folding = fold.FOLD_IN_PROGRESS } = {}) {
+  const grew = measured.filter((m) => !recorded.includes(m) && !fold.isFoldNodePort(m, folding));
   const shrank = recorded.filter((m) => !measured.includes(m));
   const lines = [];
   if (grew.length) {

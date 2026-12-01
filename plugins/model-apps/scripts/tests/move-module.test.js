@@ -77,7 +77,8 @@ test('a move rewrites requires, joined segments and written paths, lists what it
   assert.equal(read(root, 'plugins/model-apps/scripts/tests/architecture-baselines/x.json'), FILES['plugins/model-apps/scripts/tests/architecture-baselines/x.json'], 'baselines are never rewritten');
   const left = there.residue.map((r) => `${r.file}:${r.line}`).sort();
   // telemetry/lib/a.js is another module, but the scan cannot tell; it lists the line for a person to read, and changes nothing.
-  assert.deepEqual(left, ['docs/notes.md:1', 'scripts/tests/a.test.js:4']);
+  // plugins/pcf/scripts/lib/a.js in the notes is pcf's own path (followed by --pcf), not a reference left behind here.
+  assert.deepEqual(left, ['scripts/tests/a.test.js:4']);
   assert.deepEqual(JSON.parse(read(root, 'plugins/model-apps/scripts/tests/fold-moves/U99.json')).moves, [['scripts/lib/a.js', 'engine/support/a.js']]);
 
   const back = mover.moveBatch(L, [['engine/support/a.js', 'scripts/lib/a.js']], { unit: 'U99', git: false });
@@ -86,6 +87,16 @@ test('a move rewrites requires, joined segments and written paths, lists what it
   const after = snapshot(root);
   assert.deepEqual(Object.keys(after).sort(), Object.keys(before).sort(), 'the round trip leaves no record and no file behind');
   for (const k of Object.keys(before)) assert.equal(after[k], before[k], k);
+});
+
+test('a move into a folder of the same name (lib/state/x -> engine/state/x) is not refused by its own rewritten paths', () => {
+  const { root, L } = tree({
+    'plugins/model-apps/scripts/lib/state/x.js': 'module.exports = 1;\n',
+    'plugins/model-apps/scripts/lib/x.js': "// its logic is state/x.js\nmodule.exports = require('./state/x.js');\n",
+  });
+  const r = mover.moveBatch(L, [['scripts/lib/state/x.js', 'engine/state/x.js']], { unit: 'U99', git: false });
+  assert.equal(r.ok, true, r.report.join('\n'));
+  assert.match(read(root, 'plugins/model-apps/scripts/lib/x.js'), /require\('\.\.\/\.\.\/engine\/state\/x\.js'\)/);
 });
 
 test('a move into engine/ is held to the engine rules first, and --check gives the same verdict without moving', () => {
