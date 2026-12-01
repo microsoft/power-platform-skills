@@ -61,6 +61,8 @@ directories than one sweep covers, an expired directory can therefore remain pas
 14 days until a sweep reaches it. The sweep keeps two small files in the sessions
 folder: `.prune-state.json` (time of the last sweep and where to resume) and
 `.prune.lock` (held only while a sweep runs, so concurrent runs do not sweep twice).
+A lock left by a run that stopped, either file dated in the future after a clock
+change, or an unreadable state file does not hold clean-up off.
 An individual session log is rotated to `events.<stamp>.old` if it ever exceeds 10 MB.
 
 ### Current adopters

@@ -24,8 +24,11 @@ const {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function mkTmp() {
-  return fs.mkdtempSync(path.join(os.tmpdir(), "ppskills-local-log-"));
+// With a test context, the folder is removed when the test ends.
+function mkTmp(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ppskills-local-log-"));
+  if (t) t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  return root;
 }
 
 // Path where an event for (plugin, session) should land under the new layout.
@@ -386,7 +389,7 @@ test("retention and newest-log selection ignore non-directory entries", () => {
 // PRUNE_INTERVAL_MS, one sweep is bounded, and a later sweep resumes where it stopped.
 
 test("a new session does not touch existing session dirs when no sweep is due", (t) => {
-  const root = mkTmp();
+  const root = mkTmp(t);
   // First session ever: the sweep runs and stamps the "last sweep" marker.
   appendLocal({ name: "first", data: { pluginName: "power-pages", sessionId: "first" } }, { configDir: root });
   const N = 60;
@@ -408,8 +411,8 @@ test("a new session does not touch existing session dirs when no sweep is due", 
   assert.ok(fs.existsSync(path.join(pluginLogDir(root, "power-pages"), "s-1")), "an expired dir waits for the next due sweep");
 });
 
-test("a due sweep removes expired sessions, keeps fresh ones, then waits an interval", () => {
-  const root = mkTmp();
+test("a due sweep removes expired sessions, keeps fresh ones, then waits an interval", (t) => {
+  const root = mkTmp(t);
   const old = [1, 2, 3].map((i) => makeSession(root, "power-pages", `old-${i}`, 15 * DAY_MS));
   const fresh = [1, 2].map((i) => makeSession(root, "power-pages", `fresh-${i}`, DAY_MS));
   const orphan = path.join(pluginLogDir(root, "power-pages"), "orphan");
@@ -434,8 +437,8 @@ test("a due sweep removes expired sessions, keeps fresh ones, then waits an inte
   assert.equal(fs.existsSync(late), false, "the next due sweep prunes it");
 });
 
-test("a sweep stops at its budget and later sweeps finish the job", () => {
-  const root = mkTmp();
+test("a sweep stops at its budget and later sweeps finish the job", (t) => {
+  const root = mkTmp(t);
   // Fresh names sort first on file systems that list in name order, so a sweep
   // that restarted from the top each time would never reach the expired dirs.
   const fresh = [0, 1, 2, 3, 4, 5].map((i) => makeSession(root, "power-pages", `a-fresh-${i}`, 0));
@@ -460,8 +463,8 @@ test("a sweep stops at its budget and later sweeps finish the job", () => {
   assert.equal(more.filter((dir) => fs.existsSync(dir)).length, 0);
 });
 
-test("a sweep that loses the race to another holder skips quietly", () => {
-  const root = mkTmp();
+test("a sweep that loses the race to another holder skips quietly", (t) => {
+  const root = mkTmp(t);
   const old = makeSession(root, "power-pages", "old", 15 * DAY_MS);
   const lock = path.join(pluginLogDir(root, "power-pages"), PRUNE_LOCK_FILE);
   fs.writeFileSync(lock, "");
@@ -472,19 +475,73 @@ test("a sweep that loses the race to another holder skips quietly", () => {
   assert.ok(fs.existsSync(old), "the sweep is left to the lock holder");
   assert.ok(fs.existsSync(lock), "another process's lock is not removed");
 
-  // A holder that died leaves a stale lock: it is cleared, and a later sweep runs.
+  // A holder that died leaves a stale lock: the next due sweep takes it over.
   const staleTime = new Date(Date.now() - PRUNE_STALE_LOCK_MS - 60 * 1000);
   fs.utimesSync(lock, staleTime, staleTime);
   assert.doesNotThrow(() =>
     appendLocal({ name: "b", data: { pluginName: "power-pages", sessionId: "b" } }, { configDir: root })
   );
-  appendLocal({ name: "c", data: { pluginName: "power-pages", sessionId: "c" } }, { configDir: root });
-  assert.equal(fs.existsSync(old), false, "the sweep resumes once the stale lock is gone");
+  assert.equal(fs.existsSync(old), false, "the sweep takes over a stale lock");
+  assert.equal(fs.existsSync(lock), false, "and releases it");
+});
+
+// A clock that was ahead when a file was stamped, then corrected, leaves the file
+// dated in the future. Read naively ("now - mtime"), such a file never ages, and
+// clean-up would wait until the clock caught up — hours or, with a bad timestamp, never.
+test("a lock dated in the future does not stall clean-up", (t) => {
+  const root = mkTmp(t);
+  const old = makeSession(root, "power-pages", "old", 15 * DAY_MS);
+  const lock = path.join(pluginLogDir(root, "power-pages"), PRUNE_LOCK_FILE);
+  fs.writeFileSync(lock, "");
+  const ahead = new Date(Date.now() + 2 * 60 * 60 * 1000);
+  fs.utimesSync(lock, ahead, ahead);
+
+  assert.doesNotThrow(() =>
+    appendLocal({ name: "a", data: { pluginName: "power-pages", sessionId: "a" } }, { configDir: root })
+  );
+  assert.equal(fs.existsSync(old), false, "the future-dated lock is treated as stale and taken over");
   assert.equal(fs.existsSync(lock), false);
 });
 
-test("two processes sweeping the same plugin at once neither throw nor leave a lock", { timeout: 60000 }, async () => {
-  const root = mkTmp();
+test("a sweep marker dated in the future makes a sweep due", (t) => {
+  const root = mkTmp(t);
+  appendLocal({ name: "first", data: { pluginName: "power-pages", sessionId: "first" } }, { configDir: root });
+  const marker = path.join(pluginLogDir(root, "power-pages"), PRUNE_STATE_FILE);
+  // Ahead by less than one interval: only a check that tolerates no more than a
+  // small skew catches it.
+  const ahead = new Date(Date.now() + PRUNE_INTERVAL_MS / 2);
+  fs.utimesSync(marker, ahead, ahead);
+  const old = makeSession(root, "power-pages", "old", 15 * DAY_MS);
+
+  appendLocal({ name: "next", data: { pluginName: "power-pages", sessionId: "next" } }, { configDir: root });
+  assert.equal(fs.existsSync(old), false, "the clock moved back, so the sweep runs");
+  assert.ok(fs.statSync(marker).mtimeMs <= Date.now() + 1000, "and the marker is re-stamped with the current time");
+});
+
+test("a malformed or unreadable sweep marker makes a sweep due and restarts from the top", (t) => {
+  const root = mkTmp(t);
+  appendLocal({ name: "first", data: { pluginName: "power-pages", sessionId: "first" } }, { configDir: root });
+  const marker = path.join(pluginLogDir(root, "power-pages"), PRUNE_STATE_FILE);
+  // A sweep killed mid-write leaves a fresh but truncated marker.
+  fs.writeFileSync(marker, '{"offs');
+  const old = makeSession(root, "power-pages", "old", 15 * DAY_MS);
+  appendLocal({ name: "a", data: { pluginName: "power-pages", sessionId: "a" } }, { configDir: root });
+  assert.equal(fs.existsSync(old), false, "a malformed marker does not block the sweep");
+  assert.deepEqual(JSON.parse(fs.readFileSync(marker, "utf8")), { offset: 0 }, "and is rewritten");
+
+  // A marker that cannot be read as a file at all (here: a folder in its place).
+  fs.rmSync(marker, { force: true });
+  fs.mkdirSync(marker);
+  const old2 = makeSession(root, "power-pages", "old2", 15 * DAY_MS);
+  assert.doesNotThrow(() =>
+    appendLocal({ name: "b", data: { pluginName: "power-pages", sessionId: "b" } }, { configDir: root })
+  );
+  assert.equal(fs.existsSync(old2), false, "an unreadable marker does not block the sweep");
+  assert.deepEqual(JSON.parse(fs.readFileSync(marker, "utf8")), { offset: 0 }, "and is replaced by a readable one");
+});
+
+test("two processes sweeping the same plugin at once neither throw nor leave a lock", { timeout: 60000 }, async (t) => {
+  const root = mkTmp(t);
   const old = [];
   for (let i = 0; i < 150; i++) old.push(makeSession(root, "power-pages", `old-${i}`, 15 * DAY_MS));
   const fresh = [0, 1, 2, 3, 4].map((i) => makeSession(root, "power-pages", `fresh-${i}`, 0));

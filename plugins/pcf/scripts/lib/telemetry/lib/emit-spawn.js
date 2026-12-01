@@ -14,8 +14,24 @@ const DISPATCHER = path.resolve(__dirname, "emit-dispatcher.js");
 const DISPATCHER_CWD = path.parse(DISPATCHER).root;
 
 // A path is handed to the dispatcher as the caller means it: it no longer shares the caller's working folder, so
-// a relative one is made absolute here, against the caller's. "" means "not set" to the dispatcher and stays "".
-const absolute = (p) => (p && !path.isAbsolute(p) ? path.resolve(p) : p);
+// every one is resolved here, against the caller's. Testing path.isAbsolute first is not enough on Windows:
+// "\tmp\probe.json" and "/tmp/probe.json" count as absolute there but name a folder on the CURRENT drive, and the
+// dispatcher's current drive is its own (see DISPATCHER_CWD), not the caller's. path.resolve(callerCwd, p) handles
+// every form: a fully qualified path ("C:\x", "\\server\share\x", POSIX "/x") comes back unchanged, a drive-less
+// rooted one gains the caller's drive, and a relative one is joined to the caller's folder.
+// See https://learn.microsoft.com/en-us/dotnet/standard/io/file-path-formats for the Windows forms.
+// "" means "not set" to the dispatcher and stays "". `pathApi` lets tests check Windows rules on any OS.
+// process.cwd() throws when the caller's folder has been deleted; telemetry must not break its caller, so the
+// path is then passed on as given.
+function callerPath(p, callerCwd, pathApi = path) {
+  if (!p) return p;
+  try {
+    return pathApi.resolve(callerCwd === undefined ? process.cwd() : callerCwd, p);
+  } catch {
+    return p;
+  }
+}
+const absolute = (p) => callerPath(p);
 
 function fireAndForget(event, opts = {}) {
   const iKey = opts.iKey || "";
@@ -81,4 +97,4 @@ function fireAndForget(event, opts = {}) {
   }
 }
 
-module.exports = { fireAndForget };
+module.exports = { fireAndForget, callerPath };

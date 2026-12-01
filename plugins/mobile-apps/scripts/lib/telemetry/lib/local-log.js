@@ -103,7 +103,10 @@ function appendLocal(record, { configDir } = {}) {
 //     eventually visited — expired dirs can therefore outlive the 14-day window on
 //     a machine with very many sessions, until the sweep reaches them;
 //   * a lock file makes concurrent dispatchers sweep one at a time; losing the race
-//     only skips a sweep.
+//     only skips a sweep;
+//   * a marker or lock dated in the future (the clock was ahead when it was stamped,
+//     then corrected; or a bad timestamp) counts as old, and a marker that cannot be
+//     read counts as missing, so neither can hold clean-up off indefinitely.
 // Both files live in the sessions root and are plain files, so sweeps and
 // latestSessionLog (which only look at directories) ignore them. Session dir names
 // are sanitized to [A-Za-z0-9_-], so they cannot collide with these dot-names.
@@ -113,50 +116,81 @@ const PRUNE_INTERVAL_MS = 15 * 60 * 1000;
 // A sweep holds the lock for well under a second; a lock this old was left by a
 // dispatcher that died mid-sweep, and must not block retention forever.
 const PRUNE_STALE_LOCK_MS = 5 * 60 * 1000;
+// How far in the future a marker or lock may be dated before it is distrusted.
+// Files stamped by this machine's clock are never ahead of it unless the clock
+// moved back; the margin only absorbs coarse file-system timestamps.
+const PRUNE_CLOCK_SKEW_MS = 60 * 1000;
 const PRUNE_MAX_ENTRIES = 2000;
 const PRUNE_TIME_BUDGET_MS = 250;
 
-// Due when there is no marker (never swept), the last sweep is an interval old, or
-// the marker is an interval in the future (the clock moved back) — without that
-// last case a clock correction could stall retention until the clock caught up.
-function sweepDue(statePath, now) {
-  let mtimeMs;
+// True when a file stamped at mtimeMs is older than maxAgeMs, or dated in the
+// future by more than the skew margin. Read naively ("now - mtime"), a file dated
+// in the future never ages, and clean-up would wait until the clock caught up.
+function agedOrFuture(mtimeMs, now, maxAgeMs) {
+  return now - mtimeMs >= maxAgeMs || mtimeMs - now > PRUNE_CLOCK_SKEW_MS;
+}
+
+// The marker: its mtime is the last sweep, its body {"offset":<n>} is how many
+// entries of the directory listing that sweep left behind it. Returns null when it
+// is missing, unreadable or malformed (a sweep killed mid-write leaves a truncated
+// body), so callers treat all of these as "never swept": due, from the top.
+function readState(statePath) {
   try {
-    mtimeMs = fs.statSync(statePath).mtimeMs;
+    const mtimeMs = fs.statSync(statePath).mtimeMs;
+    const offset = JSON.parse(fs.readFileSync(statePath, "utf8")).offset;
+    if (!Number.isSafeInteger(offset) || offset < 0) return null;
+    return { mtimeMs, offset };
   } catch {
-    return true;
+    return null;
   }
-  return now - mtimeMs >= PRUNE_INTERVAL_MS || mtimeMs - now > PRUNE_INTERVAL_MS;
+}
+
+function sweepDue(state, now) {
+  return !state || agedOrFuture(state.mtimeMs, now, PRUNE_INTERVAL_MS);
+}
+
+// Stamp the marker with the sweep's own clock so `now` stays one time source. If
+// it cannot be written (something unreadable is in its place), remove that and
+// write once more — otherwise every new session would find the marker unreadable
+// and sweep again. Any remaining failure is left to the caller's catch.
+function writeState(statePath, offset, now) {
+  const write = () => {
+    fs.writeFileSync(statePath, JSON.stringify({ offset }), "utf8");
+    fs.utimesSync(statePath, new Date(now), new Date(now));
+  };
+  try {
+    write();
+  } catch {
+    fs.rmSync(statePath, { recursive: true, force: true });
+    write();
+  }
 }
 
 // Exclusive create ("wx" = O_CREAT|O_EXCL) is atomic on every platform Node
-// supports, so exactly one racing dispatcher gets the lock. Every loser returns
-// false and skips; a stale lock is removed but its remover still skips, so two
-// processes that both judged it stale cannot both go on to sweep.
+// supports, so exactly one racing dispatcher gets the lock and every loser returns
+// false and skips. A stale lock (left by a dispatcher that died mid-sweep, or dated
+// in the future) is removed and the exclusive create tried once more, so the
+// process that finds it takes the sweep over; if another process got there first,
+// that second create fails and this one skips. Two processes that judge the same
+// lock stale within microseconds can still both sweep — harmless, since a sweep only
+// removes expired dirs and swallows every error, and far rarer than the stall
+// this avoids.
 function acquireSweepLock(lockPath, now) {
-  try {
+  const create = () => {
     fs.closeSync(fs.openSync(lockPath, "wx"));
     return true;
-  } catch (err) {
-    if (err && err.code === "EEXIST") {
-      try {
-        if (now - fs.statSync(lockPath).mtimeMs > PRUNE_STALE_LOCK_MS) fs.unlinkSync(lockPath);
-      } catch {
-        // another process removed or replaced it first — nothing to do
-      }
-    }
-    return false; // includes ENOENT: no sessions dir yet, nothing to prune
-  }
-}
-
-// Body is {"offset":<n>}: how many entries of the directory listing the previous
-// sweep left behind it. Anything unreadable or malformed restarts from the top.
-function readResumeOffset(statePath) {
+  };
   try {
-    const offset = JSON.parse(fs.readFileSync(statePath, "utf8")).offset;
-    return Number.isSafeInteger(offset) && offset > 0 ? offset : 0;
+    return create();
+  } catch (err) {
+    if (!err || err.code !== "EEXIST") return false; // e.g. ENOENT: no sessions dir yet
+  }
+  try {
+    if (!agedOrFuture(fs.statSync(lockPath).mtimeMs, now, PRUNE_STALE_LOCK_MS)) return false;
+    fs.unlinkSync(lockPath);
+    return create();
   } catch {
-    return 0;
+    return false; // another process removed, replaced or re-took it first
   }
 }
 
@@ -248,19 +282,18 @@ function sweepIfAllowed(configDir, pluginName, now, opts, onlyIfDue) {
   try {
     const sessionsRoot = pluginLogDir(configDir, pluginName);
     const statePath = path.join(sessionsRoot, PRUNE_STATE_FILE);
-    if (onlyIfDue && !sweepDue(statePath, now)) return;
+    if (onlyIfDue && !sweepDue(readState(statePath), now)) return;
     const lockPath = path.join(sessionsRoot, PRUNE_LOCK_FILE);
     if (!acquireSweepLock(lockPath, now)) return;
     try {
       // Check again under the lock: a dispatcher that saw "due" just before another
       // finished its sweep must not run a second one in the same interval.
-      if (onlyIfDue && !sweepDue(statePath, now)) return;
+      const state = readState(statePath);
+      if (onlyIfDue && !sweepDue(state, now)) return;
       const maxEntries = opts._maxEntries > 0 ? opts._maxEntries : PRUNE_MAX_ENTRIES;
       const timeBudgetMs = opts._timeBudgetMs >= 0 ? opts._timeBudgetMs : PRUNE_TIME_BUDGET_MS;
-      const next = sweepFrom(sessionsRoot, readResumeOffset(statePath), now, maxEntries, timeBudgetMs);
-      fs.writeFileSync(statePath, JSON.stringify({ offset: next }), "utf8");
-      // Stamp the marker with the sweep's own clock so `now` stays one time source.
-      fs.utimesSync(statePath, new Date(now), new Date(now));
+      const next = sweepFrom(sessionsRoot, state ? state.offset : 0, now, maxEntries, timeBudgetMs);
+      writeState(statePath, next, now);
     } finally {
       try {
         fs.unlinkSync(lockPath);
