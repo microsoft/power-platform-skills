@@ -463,9 +463,7 @@ function createCompatMakerSdkFactory(v2, { parseUrl } = {}) {
     // Each table's collection name, kept for this SDK and its views (one environment): v2 caches it per client, but each family call makes
     // a fresh client not linked to the connection's caches, so a scan of the other apps asked once per app; remove once the SDK keeps it.
     // Only a settled 2xx naming a valid OData identifier is kept (a failed, lost or malformed lookup is asked again); one in flight is not
-    // shared here — the SDK beneath shares it on one connection since SDK commit 4e3a1001250e, and keeps the settled name per
-    // connection too, so a later unit can retire this memo. A view remembers ABOVE its wrap (`bare` hands the wrap the transport
-    // beneath), so its wrap never sees a lookup not sent.
+    // shared. A view remembers ABOVE its wrap (`bare` hands the wrap the transport beneath), so its wrap never sees a lookup not sent.
     const setNames = new Map();
     const bare = new WeakMap();
     const remembered = (transport) => {

@@ -946,17 +946,19 @@ describe('named cases', () => {
     assert.deepEqual(writesOf(run), []);
   });
 
-  test('a malformed version token in every answer: no request carries it — teardown\'s one If-Match is a batch part\'s, well formed', async () => {
+  test('a malformed version token in every answer: no request carries it — the SDK refuses the app delete before any write', async () => {
     const answer = async (req, ask) => {
       const reply = await ask();
       if (req.method !== 'GET' || typeof reply.body !== 'string' || !ETAG.test(reply.body)) return reply;
       return { ...reply, body: reply.body.replace(ETAG, 'W/\\"$1\\r\\nX-Injected: 1\\"') };
     };
     const run = await teardownOn({ answer });
-    assert.equal(run.exitCode, 0, run.stderr);
-    // Every answer's token was tampered with, and none of it reaches a request: the batch's If-Match is a well-formed W/"<n>".
-    const batch = run.wire.find((req) => req.method === 'POST' && /\$batch$/.test(req.url));
-    assert.deepEqual(batch.body.match(/If-Match: .*/g).map((line) => /^If-Match: W\/"\d+"\r?$/.test(line)), [true, true]);
+    // Since SDK commit 4e3a1001250e the app delete is conditional on the app's and its site map's row tokens: a token that is not
+    // a well-formed W/"<n>" is no token, so the SDK refuses the delete (APP_SITEMAP_UNRESOLVED, "the app read returned no ETag")
+    // and nothing is written. Before, the app was deleted unconditionally and only the batch carried an If-Match.
+    assert.equal(run.exitCode, 1, run.stderr);
+    assert.match(run.stdout, /Refusing to delete app '<appmodules "Routes">': the app read returned no ETag/);
+    assert.deepEqual(writesOf(run), []);
     assert.ok(run.wire.every((req) => !/X-Injected/.test(`${req.headers.join('\n')}\n${req.body || ''}`)), 'never on the wire');
   });
 });

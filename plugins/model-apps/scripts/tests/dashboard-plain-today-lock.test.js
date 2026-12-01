@@ -130,7 +130,9 @@ async function todays() {
 // reads, turns and requests are unchanged.
 // Modules 01e1a019433115f5 since the shared Node ports (host/node/ports.js) hand out the workspace file and lock ports:
 // host/node/state-files.js and host/node/state-locks.js joined the loaded set; reads, turns and requests are unchanged.
-const TODAY = Object.freeze({ reads: 'a9076b0a34852fcf', turns: 755, wire: 'b78bea3ecc0d30bc', modules: '01e1a019433115f5' });
+// Turns 822 (from 755) on the bundle from SDK commit 4e3a1001250e, whose own create and push make more promises; reads, wire and
+// modules are unchanged.
+const TODAY = Object.freeze({ reads: 'a9076b0a34852fcf', turns: 822, wire: 'b78bea3ecc0d30bc', modules: '01e1a019433115f5' });
 
 test("today's route, a plain iframe dashboard: the same reads and writes of its inputs, turns, modules and requests", async () => {
   await todays();

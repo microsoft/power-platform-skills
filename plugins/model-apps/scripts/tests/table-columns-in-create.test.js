@@ -108,6 +108,9 @@ const parseChangeSet = (text) => {
     return { contentId: /^Content-ID:\s*(\S+)/im.exec(mime)[1], method, path: decodeURIComponent(url.replace(API, '')), headers, body: payload ? JSON.parse(payload) : undefined };
   });
 };
+// The envelope's Content-Type, which declares that boundary. The SDK reads no part of a change-set answer without it (a reply that
+// declares no boundary is never read), and Dataverse always sends it.
+const CHANGE_SET_HEADERS = Object.freeze({ 'content-type': 'multipart/mixed; boundary=batchresponse_x' });
 // What the platform answers a change set with: its own envelope, announcing its own boundary, and one part per operation it
 // answers (a refused change set answers only the operation that failed), correlated by Content-ID.
 const changeSetAnswer = (parts) => [
@@ -366,7 +369,10 @@ function fakeDataverse({
           if (collision) return refuse(p, duplicateAttribute(collision, t.logical));
           addColumn(t, body.Lookup);
         }
-        return reply(200, {});
+        // The action's documented response names the lookup it made and its relationships; the SDK proves the create by `AttributeId`.
+        // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/createcustomerrelationshipsresponse
+        const referencing = body.OneToManyRelationships[0].ReferencingEntity;
+        return reply(200, { AttributeId: attributeId(referencing, body.Lookup.SchemaName), RelationshipIds: body.OneToManyRelationships.map((r) => attributeId('relationship', r.SchemaName)) });
       }
       if (p === '/GlobalOptionSetDefinitions') {
         const id = attributeId('globalchoice', body.Name);
@@ -433,7 +439,7 @@ function fakeDataverse({
         if (failure) {
           for (const [t2, saved] of staged) { t2.columns = saved.columns; t2.reserved = saved.reserved; }
           refusals.push({ path: p, message: failure.body.error.message });
-          return reply(failure.status, changeSetAnswer([{ contentId: op.contentId, status: failure.status, body: failure.body }]));
+          return reply(failure.status, changeSetAnswer([{ contentId: op.contentId, status: failure.status, body: failure.body }]), { ...CHANGE_SET_HEADERS });
         }
       }
       if (batchCommitsThenFails) {
@@ -441,7 +447,7 @@ function fakeDataverse({
         refusals.push({ path: p, message: typeof answer.body === 'string' ? answer.body : answer.body && answer.body.error && answer.body.error.message });
         return answer;
       }
-      return reply(200, changeSetAnswer(operations.map((op) => ({ contentId: op.contentId, status: 204 }))));
+      return reply(200, changeSetAnswer(operations.map((op) => ({ contentId: op.contentId, status: 204 }))), { ...CHANGE_SET_HEADERS });
     };
   }
   return { httpClient, log, refusals, tables, attributeReadCount: () => attributeReadCount, lengthReadCount: () => lengthReadCount, identityReadCount: () => identityReadCount, levelReadCount: () => levelReadCount };
@@ -733,7 +739,7 @@ test('a change set refused because the table is locked (HTTP 429) falls back to 
 
 test('a 429 reported by the operations inside a change set is the same throttling: the same warning', async () => {
   // A complete answer that reports every operation of the change set as refused with a 429, under an outer status that is a success.
-  const refusedInside = (operations) => ({ status: 200, headers: {}, body: changeSetAnswer(operations.map((op) => ({ contentId: op.contentId, status: 429, body: JSON.parse(TABLE_LOCKED_BODY) }))) });
+  const refusedInside = (operations) => ({ status: 200, headers: { ...CHANGE_SET_HEADERS }, body: changeSetAnswer(operations.map((op) => ({ contentId: op.contentId, status: 429, body: JSON.parse(TABLE_LOCKED_BODY) }))) });
   const run = await provisionOver(oneTable([textColumn('new_a'), textColumn('new_b')]), { dataverse: { batchFails: refusedInside } });
   assert.deepStrictEqual(run.warnings, [`table new_ticket was throttled (HTTP 429 from ${API}/$batch: atomic write of 2 column(s) on 'new_ticket' was rolled back: the change set reported HTTP 429), so its 2 ordinary column(s) are created one by one instead of in one request`]);
   assert.ok(run.result.columns.new_ticket.some((c) => c.schemaName === 'new_b'), 'and the columns were created one by one');
