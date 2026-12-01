@@ -321,6 +321,38 @@
       }
     ]
   },
+  "pin/bad-method": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "FETCH",
+      "WhoAmI"
+    ],
+    "exit": 0,
+    "stdout": "{\"status\":200,\"data\":{\"UserId\":\"22222222-2222-4222-8222-222222222222\"}}\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "FETCH",
+        "url": "https://contoso.crm.dynamics.com|WhoAmI",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "makeRequest",
+        "method": "FETCH",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer page-pin-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
   "pin/delete": {
     "argv": [
       "https://contoso.crm.dynamics.com",

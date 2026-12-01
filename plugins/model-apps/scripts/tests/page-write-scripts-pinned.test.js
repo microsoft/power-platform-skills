@@ -46,6 +46,8 @@ function addPageCases() {
     scripted(s, 'pin/type-unresolved', [ENV, 'ContosoCore', '--page-ids', PAGE], [{ ...typeOf('uxagentproject', 0), body: { ObjectTypeCode: 'x' } }]),
     scripted(s, 'pin/add-refused-403', [ENV, 'ContosoCore', APP, '--page-ids', PAGE], [typeOf('uxagentproject', 10200), { ...added, status: 403, body: { error: { code: '0x80040220', message: 'Principal user is missing prvWriteSolution privilege.' } } }]),
     scripted(s, 'pin/add-no-answer', [ENV, 'ContosoCore', APP], [{ method: 'POST', pathIncludes: 'AddSolutionComponent', error: 'socket hang up' }]),
+    // `contract/nothing-to-add` (no app, no flag) gets the usage text; an empty id list is what reaches "Nothing to add".
+    scripted(s, 'pin/nothing-to-add', [ENV, 'ContosoCore', '--page-ids', ','], PACKAGED),
     scripted(s, 'pin/no-token', [ENV, 'ContosoCore', APP], PACKAGED, { env: { PAGE_PIN_ORG: JSON.stringify({ answers: PACKAGED, noToken: true }) } }),
   ];
 }
@@ -61,7 +63,28 @@ function requestCases() {
     scripted(s, 'pin/post-no-answer', [ENV, 'POST', 'accounts', '--body', '{"name":"A"}'], [{ method: 'POST', error: 'socket hang up' }]),
     scripted(s, 'pin/get-no-answer', [ENV, 'GET', 'WhoAmI'], [{ method: 'GET', error: 'socket hang up' }]),
     scripted(s, 'pin/no-token', [ENV, 'GET', 'WhoAmI'], [], { env: { PAGE_PIN_ORG: JSON.stringify({ answers: [], noToken: true }) } }),
+    // The contract case with a bad method runs with no token and stops there; with one it reaches what the method does.
+    scripted(s, 'pin/bad-method', [ENV, 'FETCH', 'WhoAmI'], [{ status: 200, body: { UserId: PAGE } }]),
     scripted(s, 'pin/bad-env-with-path', ['https://contoso.crm.dynamics.com/api', 'GET', 'WhoAmI'], []),
+  ];
+}
+
+// --- genpage-upload.js past the checks its contract cases stop before ---------------------------------------------------------
+// The shared contract cases run with no token, so `bad-page-id` stops at the app-name read and the missing prompt / agent-message
+// cases at the data-source read; `fake/refused-403` refuses every request, so it stops at the first read. These run the same
+// command lines over the fake page tables, so each reaches the check or the write it is named for.
+function uploadCases() {
+  const base = writes.genpageUpload().find((c) => c.id === 'fake/create');
+  const argv = base.argv;
+  const world = (w) => ({ FAKE_GENPAGE: JSON.stringify(w) });
+  const at = (id, a, w) => ({ ...base, id, argv: a, env: { ...base.env, ...world(w) } });
+  const without = (flag) => argv.filter((x, i) => x !== flag && argv[i - 1] !== flag);
+  return [
+    // The app the fake page tables serve (helpers/fake-genpage-server.js, APP_ID), as `contract/bad-page-id` names it.
+    at('pin/bad-page-id', [...argv, '--app-id', '22222222-2222-4222-8222-222222222222', '--page-id', 'not-a-guid'], { pages: [], app: true }),
+    at('pin/without-prompt-file', without('--prompt-file'), { pages: [] }),
+    at('pin/without-agent-message-file', without('--agent-message-file'), { pages: [] }),
+    at('pin/create-refused-403', argv, { pages: [], refuse: { status: 403, writes: true } }),
   ];
 }
 
@@ -104,6 +127,8 @@ function dataFixCases() {
   return [
     pinned('pin/apply', [...head('apply'), '--approve', '<plan-digest>'], 'planned'),
     pinned('pin/apply-batch-size', [...head('apply'), '--approve', '<plan-digest>', '--batch-size', '1'], 'planned'),
+    // The contract case with this flag has no plan on disk, so it stops before the flag is read; this one has a real plan.
+    pinned('pin/apply-batch-size-not-a-number', [...head('apply'), '--approve', '<plan-digest>', '--batch-size', 'many'], 'planned'),
     pinned('pin/apply-wrong-digest', [...head('apply'), '--approve', 'nope'], 'planned'),
     pinned('pin/apply-refused-403', [...head('apply'), '--approve', '<plan-digest>'], 'planned', { batchAnswer: { statusCode: 403, body: JSON.stringify({ error: { code: '0x80040220', message: 'Principal user is missing prvWrite privilege.' } }) } }),
     pinned('pin/resume-after-apply', [...head('resume'), '--approve', '<plan-digest>'], 'applied'),
@@ -112,7 +137,7 @@ function dataFixCases() {
   ];
 }
 
-const FAMILIES = [writes.genpage, writes.genpageUpload, writes.addPageToSolution, writes.dataFix, reads.dataverseRequest, addPageCases, requestCases, dataFixCases];
+const FAMILIES = [writes.genpage, writes.genpageUpload, writes.addPageToSolution, writes.dataFix, reads.dataverseRequest, addPageCases, requestCases, uploadCases, dataFixCases];
 
 /** Every case, each run under the recorder, which loads the case's own preloads (if any) inside it. */
 function pinnedCases(logDir) {

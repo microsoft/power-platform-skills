@@ -1681,5 +1681,988 @@
         "body": null
       }
     ]
+  },
+  "pin/bad-page-id": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--code-file",
+      "page.tsx",
+      "--prompt-file",
+      "prompt.txt",
+      "--agent-message-file",
+      "message.txt",
+      "--name",
+      "Accounts",
+      "--data-sources",
+      "account",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-id",
+      "not-a-guid"
+    ],
+    "exit": 1,
+    "stdout": "{\"error\":\"page not-a-guid is not in app 22222222-2222-4222-8222-222222222222's navigation — updating it with this app id would attach its tables to that app; use the id of the app the page belongs to\"}\n",
+    "stderr": "page not-a-guid is not in app 22222222-2222-4222-8222-222222222222's navigation — updating it with this app id would attach its tables to that app; use the id of the app the page belongs to\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename&$filter=appmoduleid eq <guid-1>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules(<guid-1>)?$select=appmoduleid",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%20<guid-1>&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%20<guid-1>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<guid-2>%20and%20componenttype%20eq%2062",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps(<guid-3>)?$select=sitemapid",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapname%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%20<guid-3>&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%20<guid-1>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<guid-2>%20and%20componenttype%20eq%2062",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "pin/create-refused-403": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--code-file",
+      "page.tsx",
+      "--prompt-file",
+      "prompt.txt",
+      "--agent-message-file",
+      "message.txt",
+      "--name",
+      "Accounts",
+      "--data-sources",
+      "account"
+    ],
+    "exit": 1,
+    "stdout": "{\"error\":\"generative page \\\"Accounts\\\" was not created (nothing was written): the service refused the change set with HTTP 403 (inside its HTTP 200 answer: HTTP 200 from https://contoso.crm.dynamics.com/api/data/v9.0/$batch: atomic write of generative page '<new id>' (12 operation(s)) cannot be confirmed: the change set reported 1 result(s) for 12 operation(s))\",\"outcome\":\"nothing\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "generative page \"Accounts\" was not created (nothing was written): the service refused the change set with HTTP 403 (inside its HTTP 200 answer: HTTP 200 from https://contoso.crm.dynamics.com/api/data/v9.0/$batch: atomic write of generative page '<new id>' (12 operation(s)) cannot be confirmed: the change set reported 1 result(s) for 12 operation(s))\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')?$select=LogicalName%2CSchemaName%2CDisplayName%2CDescription%2CEntitySetName%2CIsCustomEntity%2CPrimaryNameAttribute%2CPrimaryIdAttribute%2CPrimaryImageAttribute&$expand=Attributes(%24select%3DLogicalName%2CDisplayName%2CDescription%2CAttributeType%2CAttributeTypeName%2CIsCustomAttribute%2CIsValidForUpdate%2CIsValidForRead%2CAttributeOf%2CIsSecured)",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName%2CTargets",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/OneToManyRelationships?$select=SchemaName%2CReferencingEntity%2CReferencingAttribute",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/ManyToOneRelationships?$select=SchemaName%2CReferencedEntity%2CReferencedAttribute",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DTrueOption%2CFalseOption)",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/ManyToManyRelationships?$select=SchemaName%2CEntity1LogicalName%2CEntity2LogicalName",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/$batch",
+        "headers": {
+          "content-type": "multipart/mixed;boundary=batch_<guid-1>"
+        },
+        "body": "--batch_<guid-1>\r\nContent-Type: multipart/mixed;boundary=changeset_<guid-2>\r\n\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.VersioningChangeset: uxagentproject_<guid-3>\r\nMSCRM.IncludeUnpublished: true\r\n\r\n{\"name\":\"Accounts\",\"uxagentprojectid\":\"<guid-4>\"}\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 2\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.VersioningChangeset: uxagentproject_<guid-3>\r\nMSCRM.IncludeUnpublished: true\r\n\r\n{\"filename\":\"src/pages/page.tsx\",\"filetype\":200000000,\"uxagentprojectid@odata.bind\":\"/uxagentprojects(<guid-4>)\",\"uxagentprojectfileid\":\"<guid-5>\"}\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 3\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-5>)/filecontent HTTP/1.1\r\nContent-Type: application/octet-stream; charset=utf-8\r\nMSCRM.VersioningChangeset: uxagentproject_<guid-3>\r\nMSCRM.IncludeUnpublished: true\r\nx-ms-file-name: page.tsx\r\n\r\nimport React, { useState } from \"react\";\nimport { DataGrid, DataGridHeader, DataGridBody, DataGridRow, DataGridCell, DataGridHeaderCell, TableCellLayout, createTableColumn, Text, Input, MessageBar, MessageBarBody } from \"@fluentui/react-components\";\n\n// ---------- Page errors ----------\n// The page error block of references/rules.md (\"Missing Error Handling\"), copied unchanged: every failed data\n// operation goes through reportPageError, PageErrorBar shows the view it returns, and the page renders inside\n// PageErrorBoundary.\n\ntype PageErrorKind = 'read' | 'write' | 'indeterminate' | 'network' | 'render';\ntype PageErrorView = {\n  operation: string;\n  message: string;\n  fallbackKey: string;\n  code?: string;\n  kind: PageErrorKind;\n  retry?: () => void;\n};\ntype PageErrorTelemetry = {\n  trackException?: (error: unknown, properties?: Record<string, unknown>) => void;\n};\n\n// The plan's display name for this page: a fixed literal, not the file name.\nconst PAGE_NAME = 'Account Grid';\n\n// The error copy of an English-only page. A localized page keeps these keys in its translations dictionary instead.\nconst ERROR_COPY: Record<string, string> = {\n  'error.read': 'Unable to load data. Please try again.',\n  'error.write': 'The change could not be saved. Refresh before trying again.',\n  'error.network': 'The request did not go through. You can try again.',\n  'error.indeterminate': \"We couldn't confirm this completed — refresh before retrying.\",\n  'error.render': 'This page hit a problem and could not render. Refresh the page.',\n  'error.tryAgain': 'Try again',\n};\n\nfunction translate(key: string): string {\n  return ERROR_COPY[key] || key;\n}\n\n// The page's one error reporter. It logs bounded diagnostics once and returns the view the failed\n// operation stores; it never sets state, never calls retry, and reads only the named fields of a\n// thrown value, each on its own, so a throwing getter leaves that one field empty.\nfunction reportPageError(\n  pageName: string,\n  operation: string,\n  code: unknown,\n  message: unknown,\n  kind: PageErrorKind,\n  retry?: () => void,\n  appInsights?: PageErrorTelemetry,\n): PageErrorView {\n  const fields: Record<string, unknown> = {};\n  for (const path of ['code', 'errorCode', 'message', 'error.code', 'error.message']) {\n    try {\n      let value: unknown = message;\n      for (const part of path.split('.')) {\n        value = value !== null && typeof value === 'object' ? (value as Record<string, unknown>)[part] : undefined;\n      }\n      fields[path] = value;\n    } catch {\n      fields[path] = undefined;\n    }\n  }\n  let normalizedCode = '';\n  for (const candidate of [code, fields['code'], fields['errorCode'], fields['error.code']]) {\n    const text = typeof candidate === 'string' ? candidate : typeof candidate === 'number' && Number.isFinite(candidate) ? String(candidate) : '';\n    normalizedCode = text.replace(/[\\s\\u0000-\\u001f\\u007f-\\u009f]+/g, ' ').trim().slice(0, 80);\n    if (normalizedCode) break;\n  }\n  let normalizedMessage = '';\n  for (const candidate of [message, fields['message'], fields['error.message']]) {\n    const line = typeof candidate === 'string' ? candidate.trim().split(/[\\r\\n\\u2028\\u2029]/)[0].replace(/[\\s\\u0000-\\u001f\\u007f-\\u009f]+/g, ' ').trim() : '';\n    if (!line || /^\\[object [^\\]]*\\]$/.test(line) || /^at\\s.*(?::\\d+:\\d+\\)?|\\((?:native|<anonymous>)\\))$/.test(line)) continue;\n    normalizedMessage = line.length > 300 ? line.slice(0, 299) + '\\u2026' : line;\n    break;\n  }\n  console.error('[' + String(pageName).replace(/[\\r\\n\\]]/g, '') + '] ' + operation + ' failed', { code: normalizedCode, message: normalizedMessage });\n  const quiet = kind === 'indeterminate' || kind === 'render';\n  const view: PageErrorView = { operation, message: quiet ? '' : normalizedMessage, fallbackKey: 'error.' + kind, kind };\n  if (normalizedCode) view.code = normalizedCode;\n  if (typeof retry === 'function' && (kind === 'read' || kind === 'network')) view.retry = retry;\n  return view;\n}\n\n// The page's one class component: it catches a render crash below it and shows a fixed message.\nclass PageErrorBoundary extends React.Component<\n  { children: React.ReactNode; appInsights?: PageErrorTelemetry },\n  { failed: boolean }\n> {\n  public state = { failed: false };\n\n  public static getDerivedStateFromError(): { failed: boolean } {\n    return { failed: true };\n  }\n\n  public componentDidCatch(error: Error): void {\n    reportPageError(PAGE_NAME, 'render', undefined, error, 'render');\n  }\n\n  public render(): React.ReactNode {\n    if (this.state.failed) {\n      return (\n        <MessageBar intent=\"error\">\n          <MessageBarBody>{translate('error.render')}</MessageBarBody>\n        </MessageBar>\n      );\n    }\n    return this.props.children;\n  }\n}\n\ntype Account = { id: string; name: string; address1_city: string; address1_stateorprovince: string; address1_postalcode: string; address1_country: string; telephone1: string; };\n\nconst sampleAccounts: Account[] = [\n    { id: \"1\", name: \"John Doe Corp\", address1_city: \"New York\", address1_stateorprovince: \"NY\", address1_postalcode: \"10001\", address1_country: \"USA\", telephone1: \"123-456-7890\" },\n    { id: \"2\", name: \"Jane Smith LLC\", address1_city: \"Los Angeles\", address1_stateorprovince: \"CA\", address1_postalcode: \"90001\", address1_country: \"USA\", telephone1: \"987-654-3210\" },\n    { id: \"3\", name: \"Acme Inc\", address1_city: \"Chicago\", address1_stateorprovince: \"IL\", address1_postalcode: \"60601\", address1_country: \"USA\", telephone1: \"555-555-5555\" },\n    { id: \"4\", name: \"Globex Corporation\", address1_city: \"Houston\", address1_stateorprovince: \"TX\", address1_postalcode: \"77001\", address1_country: \"USA\", telephone1: \"444-444-4444\" },\n    { id: \"5\", name: \"Initech\", address1_city: \"Phoenix\", address1_stateorprovince: \"AZ\", address1_postalcode: \"85001\", address1_country: \"USA\", telephone1: \"333-333-3333\" },\n];\n\n// Mock page: no RuntimeTypes import (not generated for mock pages), so it declares its own props.\ntype Props = { dataApi?: unknown; pageInput?: { id?: string } };\n\nfunction PageBody(props: Props) {\n    const { pageInput } = props;\n    void pageInput;\n    const [accounts] = useState<Account[]>(sampleAccounts);\n    const [filterText, setFilterText] = useState(\"\");\n    const filteredAccounts = accounts.filter(acc => {\n        const s = filterText.toLowerCase();\n        return [acc.name, acc.address1_city, acc.address1_stateorprovince, acc.address1_postalcode, acc.address1_country, acc.telephone1].some(f => f.toLowerCase().includes(s));\n    });\n\n    const col = (id: keyof Account, label: string) => createTableColumn<Account>({\n        columnId: id, compare: (a, b) => a[id].localeCompare(b[id]),\n        renderHeaderCell: () => <Text weight=\"bold\" size={400} style={{ padding: 8 }}>{label}</Text>,\n        renderCell: (item) => <TableCellLayout>{item[id]}</TableCellLayout>\n    });\n\n    const columns = [\n        col(\"name\", \"Account Name\"),\n        col(\"address1_city\", \"City\"),\n        col(\"address1_stateorprovince\", \"State\"),\n        col(\"address1_postalcode\", \"Zip\"),\n        col(\"address1_country\", \"Country\"),\n        col(\"telephone1\", \"Phone\")\n    ];\n\n    return (\n        <div style={{ flexGrow: 1, alignSelf: \"stretch\", width: \"100%\", height: \"100%\", padding: 20, boxSizing: \"border-box\", overflow: \"hidden\", display: \"flex\", flexDirection: \"column\" }}>\n            <Text size={600} weight=\"semibold\" block style={{ marginBottom: 12 }}>Account Grid</Text>\n            <Input placeholder=\"Filter accounts...\" value={filterText} onChange={(e, d) => setFilterText(d.value)} style={{ marginBottom: 12, maxWidth: 300 }} />\n            <div style={{ flex: 1, overflow: \"auto\" }}>\n                <DataGrid items={filteredAccounts} columns={columns} sortable selectionMode=\"multiselect\" getRowId={i => i.id} focusMode=\"composite\">\n                    <DataGridHeader>\n                        <DataGridRow selectionCell={{ checkboxIndicator: { \"aria-label\": \"Select all rows\" } }}>\n                            {({ renderHeaderCell }) => <DataGridHeaderCell>{renderHeaderCell()}</DataGridHeaderCell>}\n                        </DataGridRow>\n                    </DataGridHeader>\n                    <DataGridBody<Account>>\n                        {({ item, rowId }) => (\n                            <DataGridRow<Account> key={rowId} selectionCell={{ checkboxIndicator: { \"aria-label\": \"Select row\" } }}>\n                                {({ renderCell }) => <DataGridCell>{renderCell(item)}</DataGridCell>}\n                            </DataGridRow>\n                        )}\n                    </DataGridBody>\n                </DataGrid>\n            </div>\n        </div>\n    );\n}\n\nconst GeneratedComponent = (props: Props) => (\n    <PageErrorBoundary>\n        <PageBody {...props} />\n    </PageErrorBoundary>\n);\n\nexport default GeneratedComponent;\n\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 4\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.VersioningChangeset: uxagentproject_<guid-3>\r\nMSCRM.IncludeUnpublished: true\r\n\r\n{\"filename\":\"src/pages/page.compiled\",\"filetype\":200000001,\"uxagentprojectid@odata.bind\":\"/uxagentprojects(<guid-4>)\",\"uxagentprojectfileid\":\"<guid-6>\"}\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 5\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-6>)/filecontent HTTP/1.1\r\nContent-Type: application/octet-stream; charset=utf-8\r\nMSCRM.VersioningChangeset: uxagentproject_<guid-3>\r\nMSCRM.IncludeUnpublished: true\r\nx-ms-file-name: page.compiled\r\n\r\n// --- BEGIN GENERATED RUNTIME TYPES ---\n\nvar account_accountcategorycode;\n(function (account_accountcategorycode) {\n    account_accountcategorycode[account_accountcategorycode[\"Preferred Customer\"] = 1] = \"Preferred Customer\";\n    account_accountcategorycode[account_accountcategorycode[\"Standard\"] = 2] = \"Standard\";\n})(account_accountcategorycode || (account_accountcategorycode = {}));\nexport {};\n\n\n// --- END GENERATED RUNTIME TYPES ---\n\nvar __extends = (this && this.__extends) || (function () {\n    var extendStatics = function (d, b) {\n        extendStatics = Object.setPrototypeOf ||\n            ({ __proto__: [] } instanceof Array && function (d, b) { d.__proto__ = b; }) ||\n            function (d, b) { for (var p in b) if (Object.prototype.hasOwnProperty.call(b, p)) d[p] = b[p]; };\n        return extendStatics(d, b);\n    };\n    return function (d, b) {\n        if (typeof b !== \"function\" && b !== null)\n            throw new TypeError(\"Class extends value \" + String(b) + \" is not a constructor or null\");\n        extendStatics(d, b);\n        function __() { this.constructor = d; }\n        d.prototype = b === null ? Object.create(b) : (__.prototype = b.prototype, new __());\n    };\n})();\nvar __assign = (this && this.__assign) || function () {\n    __assign = Object.assign || function(t) {\n        for (var s, i = 1, n = arguments.length; i < n; i++) {\n            s = arguments[i];\n            for (var p in s) if (Object.prototype.hasOwnProperty.call(s, p))\n                t[p] = s[p];\n        }\n        return t;\n    };\n    return __assign.apply(this, arguments);\n};\nvar __values = (this && this.__values) || function(o) {\n    var s = typeof Symbol === \"function\" && Symbol.iterator, m = s && o[s], i = 0;\n    if (m) return m.call(o);\n    if (o && typeof o.length === \"number\") return {\n        next: function () {\n            if (o && i >= o.length) o = void 0;\n            return { value: o && o[i++], done: !o };\n        }\n    };\n    throw new TypeError(s ? \"Object is not iterable.\" : \"Symbol.iterator is not defined.\");\n};\nvar __read = (this && this.__read) || function (o, n) {\n    var m = typeof Symbol === \"function\" && o[Symbol.iterator];\n    if (!m) return o;\n    var i = m.call(o), r, ar = [], e;\n    try {\n        while ((n === void 0 || n-- > 0) && !(r = i.next()).done) ar.push(r.value);\n    }\n    catch (error) { e = { error: error }; }\n    finally {\n        try {\n            if (r && !r.done && (m = i[\"return\"])) m.call(i);\n        }\n        finally { if (e) throw e.error; }\n    }\n    return ar;\n};\nvar __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {\n    if (pack || arguments.length === 2) for (var i = 0, l = from.length, ar; i < l; i++) {\n        if (ar || !(i in from)) {\n            if (!ar) ar = Array.prototype.slice.call(from, 0, i);\n            ar[i] = from[i];\n        }\n    }\n    return to.concat(ar || Array.prototype.slice.call(from));\n};\nimport React, { useState } from \"react\";\nimport { DataGrid, DataGridHeader, DataGridBody, DataGridRow, DataGridCell, DataGridHeaderCell, TableCellLayout, createTableColumn, Text, Input, MessageBar, MessageBarBody } from \"@fluentui/react-components\";\n// The plan's display name for this page: a fixed literal, not the file name.\nvar PAGE_NAME = 'Account Grid';\n// The error copy of an English-only page. A localized page keeps these keys in its translations dictionary instead.\nvar ERROR_COPY = {\n    'error.read': 'Unable to load data. Please try again.',\n    'error.write': 'The change could not be saved. Refresh before trying again.',\n    'error.network': 'The request did not go through. You can try again.',\n    'error.indeterminate': \"We couldn't confirm this completed — refresh before retrying.\",\n    'error.render': 'This page hit a problem and could not render. Refresh the page.',\n    'error.tryAgain': 'Try again',\n};\nfunction translate(key) {\n    return ERROR_COPY[key] || key;\n}\n// The page's one error reporter. It logs bounded diagnostics once and returns the view the failed\n// operation stores; it never sets state, never calls retry, and reads only the named fields of a\n// thrown value, each on its own, so a throwing getter leaves that one field empty.\nfunction reportPageError(pageName, operation, code, message, kind, retry, appInsights) {\n    var e_1, _a, e_2, _b, e_3, _c, e_4, _d;\n    var fields = {};\n    try {\n        for (var _e = __values(['code', 'errorCode', 'message', 'error.code', 'error.message']), _f = _e.next(); !_f.done; _f = _e.next()) {\n            var path = _f.value;\n            try {\n                var value = message;\n                try {\n                    for (var _g = (e_2 = void 0, __values(path.split('.'))), _h = _g.next(); !_h.done; _h = _g.next()) {\n                        var part = _h.value;\n                        value = value !== null && typeof value === 'object' ? value[part] : undefined;\n                    }\n                }\n                catch (e_2_1) { e_2 = { error: e_2_1 }; }\n                finally {\n                    try {\n                        if (_h && !_h.done && (_b = _g.return)) _b.call(_g);\n                    }\n                    finally { if (e_2) throw e_2.error; }\n                }\n                fields[path] = value;\n            }\n            catch (_j) {\n                fields[path] = undefined;\n            }\n        }\n    }\n    catch (e_1_1) { e_1 = { error: e_1_1 }; }\n    finally {\n        try {\n            if (_f && !_f.done && (_a = _e.return)) _a.call(_e);\n        }\n        finally { if (e_1) throw e_1.error; }\n    }\n    var normalizedCode = '';\n    try {\n        for (var _k = __values([code, fields['code'], fields['errorCode'], fields['error.code']]), _l = _k.next(); !_l.done; _l = _k.next()) {\n            var candidate = _l.value;\n            var text = typeof candidate === 'string' ? candidate : typeof candidate === 'number' && Number.isFinite(candidate) ? String(candidate) : '';\n            normalizedCode = text.replace(/[\\s\\u0000-\\u001f\\u007f-\\u009f]+/g, ' ').trim().slice(0, 80);\n            if (normalizedCode)\n                break;\n        }\n    }\n    catch (e_3_1) { e_3 = { error: e_3_1 }; }\n    finally {\n        try {\n            if (_l && !_l.done && (_c = _k.return)) _c.call(_k);\n        }\n        finally { if (e_3) throw e_3.error; }\n    }\n    var normalizedMessage = '';\n    try {\n        for (var _m = __values([message, fields['message'], fields['error.message']]), _o = _m.next(); !_o.done; _o = _m.next()) {\n            var candidate = _o.value;\n            var line = typeof candidate === 'string' ? candidate.trim().split(/[\\r\\n\\u2028\\u2029]/)[0].replace(/[\\s\\u0000-\\u001f\\u007f-\\u009f]+/g, ' ').trim() : '';\n            if (!line || /^\\[object [^\\]]*\\]$/.test(line) || /^at\\s.*(?::\\d+:\\d+\\)?|\\((?:native|<anonymous>)\\))$/.test(line))\n                continue;\n            normalizedMessage = line.length > 300 ? line.slice(0, 299) + '\\u2026' : line;\n            break;\n        }\n    }\n    catch (e_4_1) { e_4 = { error: e_4_1 }; }\n    finally {\n        try {\n            if (_o && !_o.done && (_d = _m.return)) _d.call(_m);\n        }\n        finally { if (e_4) throw e_4.error; }\n    }\n    console.error('[' + String(pageName).replace(/[\\r\\n\\]]/g, '') + '] ' + operation + ' failed', { code: normalizedCode, message: normalizedMessage });\n    var quiet = kind === 'indeterminate' || kind === 'render';\n    var view = { operation: operation, message: quiet ? '' : normalizedMessage, fallbackKey: 'error.' + kind, kind: kind };\n    if (normalizedCode)\n        view.code = normalizedCode;\n    if (typeof retry === 'function' && (kind === 'read' || kind === 'network'))\n        view.retry = retry;\n    return view;\n}\n// The page's one class component: it catches a render crash below it and shows a fixed message.\nvar PageErrorBoundary = /** @class */ (function (_super) {\n    __extends(PageErrorBoundary, _super);\n    function PageErrorBoundary() {\n        var _this = _super.apply(this, __spreadArray([], __read(arguments), false)) || this;\n        _this.state = { failed: false };\n        return _this;\n    }\n    PageErrorBoundary.getDerivedStateFromError = function () {\n        return { failed: true };\n    };\n    PageErrorBoundary.prototype.componentDidCatch = function (error) {\n        reportPageError(PAGE_NAME, 'render', undefined, error, 'render');\n    };\n    PageErrorBoundary.prototype.render = function () {\n        if (this.state.failed) {\n            return (React.createElement(MessageBar, { intent: \"error\" },\n                React.createElement(MessageBarBody, null, translate('error.render'))));\n        }\n        return this.props.children;\n    };\n    return PageErrorBoundary;\n}(React.Component));\nvar sampleAccounts = [\n    { id: \"1\", name: \"John Doe Corp\", address1_city: \"New York\", address1_stateorprovince: \"NY\", address1_postalcode: \"10001\", address1_country: \"USA\", telephone1: \"123-456-7890\" },\n    { id: \"2\", name: \"Jane Smith LLC\", address1_city: \"Los Angeles\", address1_stateorprovince: \"CA\", address1_postalcode: \"90001\", address1_country: \"USA\", telephone1: \"987-654-3210\" },\n    { id: \"3\", name: \"Acme Inc\", address1_city: \"Chicago\", address1_stateorprovince: \"IL\", address1_postalcode: \"60601\", address1_country: \"USA\", telephone1: \"555-555-5555\" },\n    { id: \"4\", name: \"Globex Corporation\", address1_city: \"Houston\", address1_stateorprovince: \"TX\", address1_postalcode: \"77001\", address1_country: \"USA\", telephone1: \"444-444-4444\" },\n    { id: \"5\", name: \"Initech\", address1_city: \"Phoenix\", address1_stateorprovince: \"AZ\", address1_postalcode: \"85001\", address1_country: \"USA\", telephone1: \"333-333-3333\" },\n];\nfunction PageBody(props) {\n    var pageInput = props.pageInput;\n    void pageInput;\n    var _a = __read(useState(sampleAccounts), 1), accounts = _a[0];\n    var _b = __read(useState(\"\"), 2), filterText = _b[0], setFilterText = _b[1];\n    var filteredAccounts = accounts.filter(function (acc) {\n        var s = filterText.toLowerCase();\n        return [acc.name, acc.address1_city, acc.address1_stateorprovince, acc.address1_postalcode, acc.address1_country, acc.telephone1].some(function (f) { return f.toLowerCase().includes(s); });\n    });\n    var col = function (id, label) { return createTableColumn({\n        columnId: id, compare: function (a, b) { return a[id].localeCompare(b[id]); },\n        renderHeaderCell: function () { return React.createElement(Text, { weight: \"bold\", size: 400, style: { padding: 8 } }, label); },\n        renderCell: function (item) { return React.createElement(TableCellLayout, null, item[id]); }\n    }); };\n    var columns = [\n        col(\"name\", \"Account Name\"),\n        col(\"address1_city\", \"City\"),\n        col(\"address1_stateorprovince\", \"State\"),\n        col(\"address1_postalcode\", \"Zip\"),\n        col(\"address1_country\", \"Country\"),\n        col(\"telephone1\", \"Phone\")\n    ];\n    return (React.createElement(\"div\", { style: { flexGrow: 1, alignSelf: \"stretch\", width: \"100%\", height: \"100%\", padding: 20, boxSizing: \"border-box\", overflow: \"hidden\", display: \"flex\", flexDirection: \"column\" } },\n        React.createElement(Text, { size: 600, weight: \"semibold\", block: true, style: { marginBottom: 12 } }, \"Account Grid\"),\n        React.createElement(Input, { placeholder: \"Filter accounts...\", value: filterText, onChange: function (e, d) { return setFilterText(d.value); }, style: { marginBottom: 12, maxWidth: 300 } }),\n        React.createElement(\"div\", { style: { flex: 1, overflow: \"auto\" } },\n            React.createElement(DataGrid, { items: filteredAccounts, columns: columns, sortable: true, selectionMode: \"multiselect\", getRowId: function (i) { return i.id; }, focusMode: \"composite\" },\n                React.createElement(DataGridHeader, null,\n                    React.createElement(DataGridRow, { selectionCell: { checkboxIndicator: { \"aria-label\": \"Select all rows\" } } }, function (_a) {\n                        var renderHeaderCell = _a.renderHeaderCell;\n                        return React.createElement(DataGridHeaderCell, null, renderHeaderCell());\n                    })),\n                React.createElement(DataGridBody, null, function (_a) {\n                    var item = _a.item, rowId = _a.rowId;\n                    return (React.createElement(DataGridRow, { key: rowId, selectionCell: { checkboxIndicator: { \"aria-label\": \"Select row\" } } }, function (_a) {\n                        var renderCell = _a.renderCell;\n                        return React.createElement(DataGridCell, null, renderCell(item));\n                    }));\n                })))));\n}\nvar GeneratedComponent = function (props) { return (React.createElement(PageErrorBoundary, null,\n    React.createElement(PageBody, __assign({}, props)))); };\nexport default GeneratedComponent;\n\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 6\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.VersioningChangeset: uxagentproject_<guid-3>\r\nMSCRM.IncludeUnpublished: true\r\n\r\n{\"filename\":\"config.json\",\"filetype\":200000000,\"uxagentprojectid@odata.bind\":\"/uxagentprojects(<guid-4>)\",\"uxagentprojectfileid\":\"<guid-7>\"}\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 7\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-7>)/filecontent HTTP/1.1\r\nContent-Type: application/octet-stream; charset=utf-8\r\nMSCRM.VersioningChangeset: uxagentproject_<guid-3>\r\nMSCRM.IncludeUnpublished: true\r\nx-ms-file-name: config.json\r\n\r\n{\"dataSources\":[\"account\"]}\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 8\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.VersioningChangeset: uxagentproject_<guid-3>\r\nMSCRM.IncludeUnpublished: true\r\n\r\n{\"filename\":\"firstPrompt.json\",\"filetype\":200000000,\"uxagentprojectid@odata.bind\":\"/uxagentprojects(<guid-4>)\",\"uxagentprojectfileid\":\"<guid-8>\"}\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 9\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-8>)/filecontent HTTP/1.1\r\nContent-Type: application/octet-stream; charset=utf-8\r\nMSCRM.VersioningChangeset: uxagentproject_<guid-3>\r\nMSCRM.IncludeUnpublished: true\r\nx-ms-file-name: firstPrompt.json\r\n\r\n{\"userMessage\":\"Show accounts in a grid\\n\",\"agentMessage\":\"Here is your page.\\n\"}\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 10\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(<guid-4>) HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.VersioningChangeset: uxagentproject_<guid-3>\r\nMSCRM.IncludeUnpublished: true\r\nIf-Match: *\r\n\r\n{\"name\":\"Accounts\"}\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 11\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/agentconversationmessages HTTP/1.1\r\nContent-Type: application/json;type=entry\r\n\r\n{\"agentconversationmessageid\":\"<guid-9>\",\"RegardingObjectId_uxagentproject@odata.bind\":\"/uxagentprojects(<guid-4>)\",\"message\":\"Show accounts in a grid\\n\",\"messagecontext\":\"{\\\"changeSet\\\":\\\"uxagentproject_<guid-3>\\\",\\\"dataSources\\\":[\\\"account\\\"],\\\"model\\\":\\\"\\\",\\\"enabledTools\\\":[],\\\"configurableTools\\\":[]}\",\"messagesender\":200000000}\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 12\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/agentconversationmessages HTTP/1.1\r\nContent-Type: application/json;type=entry\r\n\r\n{\"agentconversationmessageid\":\"<guid-10>\",\"RegardingObjectId_uxagentproject@odata.bind\":\"/uxagentprojects(<guid-4>)\",\"message\":\"Here is your page.\\n\",\"messagecontext\":\"{\\\"changeSet\\\":\\\"uxagentproject_<guid-3>\\\"}\",\"messagesender\":200000001}\r\n--changeset_<guid-2>--\r\n--batch_<guid-1>--\r\n"
+      }
+    ]
+  },
+  "pin/without-agent-message-file": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--code-file",
+      "page.tsx",
+      "--prompt-file",
+      "prompt.txt",
+      "--name",
+      "Accounts",
+      "--data-sources",
+      "account"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"pageId\":\"<new id>\",\"updated\":false}\n",
+    "stderr": "",
+    "files": {
+      ".page.tsx.genpage-base.json": "2548a3e90e6e7c642926e44e7bd0dd89d380c90c31806b580a300f5f3a853958"
+    },
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')?$select=LogicalName%2CSchemaName%2CDisplayName%2CDescription%2CEntitySetName%2CIsCustomEntity%2CPrimaryNameAttribute%2CPrimaryIdAttribute%2CPrimaryImageAttribute&$expand=Attributes(%24select%3DLogicalName%2CDisplayName%2CDescription%2CAttributeType%2CAttributeTypeName%2CIsCustomAttribute%2CIsValidForUpdate%2CIsValidForRead%2CAttributeOf%2CIsSecured)",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName%2CTargets",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/OneToManyRelationships?$select=SchemaName%2CReferencingEntity%2CReferencingAttribute",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/ManyToOneRelationships?$select=SchemaName%2CReferencedEntity%2CReferencedAttribute",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DTrueOption%2CFalseOption)",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/ManyToManyRelationships?$select=SchemaName%2CEntity1LogicalName%2CEntity2LogicalName",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/$batch",
+        "headers": {
+          "content-type": "multipart/mixed;boundary=batch_<guid-1>"
+        },
+        "body": "--batch_<guid-1>\r\nContent-Type: multipart/mixed;boundary=changeset_<guid-2>\r\n\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.VersioningChangeset: uxagentproject_<guid-3>\r\nMSCRM.IncludeUnpublished: true\r\n\r\n{\"name\":\"Accounts\",\"uxagentprojectid\":\"<guid-4>\"}\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 2\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.VersioningChangeset: uxagentproject_<guid-3>\r\nMSCRM.IncludeUnpublished: true\r\n\r\n{\"filename\":\"src/pages/page.tsx\",\"filetype\":200000000,\"uxagentprojectid@odata.bind\":\"/uxagentprojects(<guid-4>)\",\"uxagentprojectfileid\":\"<guid-5>\"}\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 3\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-5>)/filecontent HTTP/1.1\r\nContent-Type: application/octet-stream; charset=utf-8\r\nMSCRM.VersioningChangeset: uxagentproject_<guid-3>\r\nMSCRM.IncludeUnpublished: true\r\nx-ms-file-name: page.tsx\r\n\r\nimport React, { useState } from \"react\";\nimport { DataGrid, DataGridHeader, DataGridBody, DataGridRow, DataGridCell, DataGridHeaderCell, TableCellLayout, createTableColumn, Text, Input, MessageBar, MessageBarBody } from \"@fluentui/react-components\";\n\n// ---------- Page errors ----------\n// The page error block of references/rules.md (\"Missing Error Handling\"), copied unchanged: every failed data\n// operation goes through reportPageError, PageErrorBar shows the view it returns, and the page renders inside\n// PageErrorBoundary.\n\ntype PageErrorKind = 'read' | 'write' | 'indeterminate' | 'network' | 'render';\ntype PageErrorView = {\n  operation: string;\n  message: string;\n  fallbackKey: string;\n  code?: string;\n  kind: PageErrorKind;\n  retry?: () => void;\n};\ntype PageErrorTelemetry = {\n  trackException?: (error: unknown, properties?: Record<string, unknown>) => void;\n};\n\n// The plan's display name for this page: a fixed literal, not the file name.\nconst PAGE_NAME = 'Account Grid';\n\n// The error copy of an English-only page. A localized page keeps these keys in its translations dictionary instead.\nconst ERROR_COPY: Record<string, string> = {\n  'error.read': 'Unable to load data. Please try again.',\n  'error.write': 'The change could not be saved. Refresh before trying again.',\n  'error.network': 'The request did not go through. You can try again.',\n  'error.indeterminate': \"We couldn't confirm this completed — refresh before retrying.\",\n  'error.render': 'This page hit a problem and could not render. Refresh the page.',\n  'error.tryAgain': 'Try again',\n};\n\nfunction translate(key: string): string {\n  return ERROR_COPY[key] || key;\n}\n\n// The page's one error reporter. It logs bounded diagnostics once and returns the view the failed\n// operation stores; it never sets state, never calls retry, and reads only the named fields of a\n// thrown value, each on its own, so a throwing getter leaves that one field empty.\nfunction reportPageError(\n  pageName: string,\n  operation: string,\n  code: unknown,\n  message: unknown,\n  kind: PageErrorKind,\n  retry?: () => void,\n  appInsights?: PageErrorTelemetry,\n): PageErrorView {\n  const fields: Record<string, unknown> = {};\n  for (const path of ['code', 'errorCode', 'message', 'error.code', 'error.message']) {\n    try {\n      let value: unknown = message;\n      for (const part of path.split('.')) {\n        value = value !== null && typeof value === 'object' ? (value as Record<string, unknown>)[part] : undefined;\n      }\n      fields[path] = value;\n    } catch {\n      fields[path] = undefined;\n    }\n  }\n  let normalizedCode = '';\n  for (const candidate of [code, fields['code'], fields['errorCode'], fields['error.code']]) {\n    const text = typeof candidate === 'string' ? candidate : typeof candidate === 'number' && Number.isFinite(candidate) ? String(candidate) : '';\n    normalizedCode = text.replace(/[\\s\\u0000-\\u001f\\u007f-\\u009f]+/g, ' ').trim().slice(0, 80);\n    if (normalizedCode) break;\n  }\n  let normalizedMessage = '';\n  for (const candidate of [message, fields['message'], fields['error.message']]) {\n    const line = typeof candidate === 'string' ? candidate.trim().split(/[\\r\\n\\u2028\\u2029]/)[0].replace(/[\\s\\u0000-\\u001f\\u007f-\\u009f]+/g, ' ').trim() : '';\n    if (!line || /^\\[object [^\\]]*\\]$/.test(line) || /^at\\s.*(?::\\d+:\\d+\\)?|\\((?:native|<anonymous>)\\))$/.test(line)) continue;\n    normalizedMessage = line.length > 300 ? line.slice(0, 299) + '\\u2026' : line;\n    break;\n  }\n  console.error('[' + String(pageName).replace(/[\\r\\n\\]]/g, '') + '] ' + operation + ' failed', { code: normalizedCode, message: normalizedMessage });\n  const quiet = kind === 'indeterminate' || kind === 'render';\n  const view: PageErrorView = { operation, message: quiet ? '' : normalizedMessage, fallbackKey: 'error.' + kind, kind };\n  if (normalizedCode) view.code = normalizedCode;\n  if (typeof retry === 'function' && (kind === 'read' || kind === 'network')) view.retry = retry;\n  return view;\n}\n\n// The page's one class component: it catches a render crash below it and shows a fixed message.\nclass PageErrorBoundary extends React.Component<\n  { children: React.ReactNode; appInsights?: PageErrorTelemetry },\n  { failed: boolean }\n> {\n  public state = { failed: false };\n\n  public static getDerivedStateFromError(): { failed: boolean } {\n    return { failed: true };\n  }\n\n  public componentDidCatch(error: Error): void {\n    reportPageError(PAGE_NAME, 'render', undefined, error, 'render');\n  }\n\n  public render(): React.ReactNode {\n    if (this.state.failed) {\n      return (\n        <MessageBar intent=\"error\">\n          <MessageBarBody>{translate('error.render')}</MessageBarBody>\n        </MessageBar>\n      );\n    }\n    return this.props.children;\n  }\n}\n\ntype Account = { id: string; name: string; address1_city: string; address1_stateorprovince: string; address1_postalcode: string; address1_country: string; telephone1: string; };\n\nconst sampleAccounts: Account[] = [\n    { id: \"1\", name: \"John Doe Corp\", address1_city: \"New York\", address1_stateorprovince: \"NY\", address1_postalcode: \"10001\", address1_country: \"USA\", telephone1: \"123-456-7890\" },\n    { id: \"2\", name: \"Jane Smith LLC\", address1_city: \"Los Angeles\", address1_stateorprovince: \"CA\", address1_postalcode: \"90001\", address1_country: \"USA\", telephone1: \"987-654-3210\" },\n    { id: \"3\", name: \"Acme Inc\", address1_city: \"Chicago\", address1_stateorprovince: \"IL\", address1_postalcode: \"60601\", address1_country: \"USA\", telephone1: \"555-555-5555\" },\n    { id: \"4\", name: \"Globex Corporation\", address1_city: \"Houston\", address1_stateorprovince: \"TX\", address1_postalcode: \"77001\", address1_country: \"USA\", telephone1: \"444-444-4444\" },\n    { id: \"5\", name: \"Initech\", address1_city: \"Phoenix\", address1_stateorprovince: \"AZ\", address1_postalcode: \"85001\", address1_country: \"USA\", telephone1: \"333-333-3333\" },\n];\n\n// Mock page: no RuntimeTypes import (not generated for mock pages), so it declares its own props.\ntype Props = { dataApi?: unknown; pageInput?: { id?: string } };\n\nfunction PageBody(props: Props) {\n    const { pageInput } = props;\n    void pageInput;\n    const [accounts] = useState<Account[]>(sampleAccounts);\n    const [filterText, setFilterText] = useState(\"\");\n    const filteredAccounts = accounts.filter(acc => {\n        const s = filterText.toLowerCase();\n        return [acc.name, acc.address1_city, acc.address1_stateorprovince, acc.address1_postalcode, acc.address1_country, acc.telephone1].some(f => f.toLowerCase().includes(s));\n    });\n\n    const col = (id: keyof Account, label: string) => createTableColumn<Account>({\n        columnId: id, compare: (a, b) => a[id].localeCompare(b[id]),\n        renderHeaderCell: () => <Text weight=\"bold\" size={400} style={{ padding: 8 }}>{label}</Text>,\n        renderCell: (item) => <TableCellLayout>{item[id]}</TableCellLayout>\n    });\n\n    const columns = [\n        col(\"name\", \"Account Name\"),\n        col(\"address1_city\", \"City\"),\n        col(\"address1_stateorprovince\", \"State\"),\n        col(\"address1_postalcode\", \"Zip\"),\n        col(\"address1_country\", \"Country\"),\n        col(\"telephone1\", \"Phone\")\n    ];\n\n    return (\n        <div style={{ flexGrow: 1, alignSelf: \"stretch\", width: \"100%\", height: \"100%\", padding: 20, boxSizing: \"border-box\", overflow: \"hidden\", display: \"flex\", flexDirection: \"column\" }}>\n            <Text size={600} weight=\"semibold\" block style={{ marginBottom: 12 }}>Account Grid</Text>\n            <Input placeholder=\"Filter accounts...\" value={filterText} onChange={(e, d) => setFilterText(d.value)} style={{ marginBottom: 12, maxWidth: 300 }} />\n            <div style={{ flex: 1, overflow: \"auto\" }}>\n                <DataGrid items={filteredAccounts} columns={columns} sortable selectionMode=\"multiselect\" getRowId={i => i.id} focusMode=\"composite\">\n                    <DataGridHeader>\n                        <DataGridRow selectionCell={{ checkboxIndicator: { \"aria-label\": \"Select all rows\" } }}>\n                            {({ renderHeaderCell }) => <DataGridHeaderCell>{renderHeaderCell()}</DataGridHeaderCell>}\n                        </DataGridRow>\n                    </DataGridHeader>\n                    <DataGridBody<Account>>\n                        {({ item, rowId }) => (\n                            <DataGridRow<Account> key={rowId} selectionCell={{ checkboxIndicator: { \"aria-label\": \"Select row\" } }}>\n                                {({ renderCell }) => <DataGridCell>{renderCell(item)}</DataGridCell>}\n                            </DataGridRow>\n                        )}\n                    </DataGridBody>\n                </DataGrid>\n            </div>\n        </div>\n    );\n}\n\nconst GeneratedComponent = (props: Props) => (\n    <PageErrorBoundary>\n        <PageBody {...props} />\n    </PageErrorBoundary>\n);\n\nexport default GeneratedComponent;\n\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 4\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.VersioningChangeset: uxagentproject_<guid-3>\r\nMSCRM.IncludeUnpublished: true\r\n\r\n{\"filename\":\"src/pages/page.compiled\",\"filetype\":200000001,\"uxagentprojectid@odata.bind\":\"/uxagentprojects(<guid-4>)\",\"uxagentprojectfileid\":\"<guid-6>\"}\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 5\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-6>)/filecontent HTTP/1.1\r\nContent-Type: application/octet-stream; charset=utf-8\r\nMSCRM.VersioningChangeset: uxagentproject_<guid-3>\r\nMSCRM.IncludeUnpublished: true\r\nx-ms-file-name: page.compiled\r\n\r\n// --- BEGIN GENERATED RUNTIME TYPES ---\n\nvar account_accountcategorycode;\n(function (account_accountcategorycode) {\n    account_accountcategorycode[account_accountcategorycode[\"Preferred Customer\"] = 1] = \"Preferred Customer\";\n    account_accountcategorycode[account_accountcategorycode[\"Standard\"] = 2] = \"Standard\";\n})(account_accountcategorycode || (account_accountcategorycode = {}));\nexport {};\n\n\n// --- END GENERATED RUNTIME TYPES ---\n\nvar __extends = (this && this.__extends) || (function () {\n    var extendStatics = function (d, b) {\n        extendStatics = Object.setPrototypeOf ||\n            ({ __proto__: [] } instanceof Array && function (d, b) { d.__proto__ = b; }) ||\n            function (d, b) { for (var p in b) if (Object.prototype.hasOwnProperty.call(b, p)) d[p] = b[p]; };\n        return extendStatics(d, b);\n    };\n    return function (d, b) {\n        if (typeof b !== \"function\" && b !== null)\n            throw new TypeError(\"Class extends value \" + String(b) + \" is not a constructor or null\");\n        extendStatics(d, b);\n        function __() { this.constructor = d; }\n        d.prototype = b === null ? Object.create(b) : (__.prototype = b.prototype, new __());\n    };\n})();\nvar __assign = (this && this.__assign) || function () {\n    __assign = Object.assign || function(t) {\n        for (var s, i = 1, n = arguments.length; i < n; i++) {\n            s = arguments[i];\n            for (var p in s) if (Object.prototype.hasOwnProperty.call(s, p))\n                t[p] = s[p];\n        }\n        return t;\n    };\n    return __assign.apply(this, arguments);\n};\nvar __values = (this && this.__values) || function(o) {\n    var s = typeof Symbol === \"function\" && Symbol.iterator, m = s && o[s], i = 0;\n    if (m) return m.call(o);\n    if (o && typeof o.length === \"number\") return {\n        next: function () {\n            if (o && i >= o.length) o = void 0;\n            return { value: o && o[i++], done: !o };\n        }\n    };\n    throw new TypeError(s ? \"Object is not iterable.\" : \"Symbol.iterator is not defined.\");\n};\nvar __read = (this && this.__read) || function (o, n) {\n    var m = typeof Symbol === \"function\" && o[Symbol.iterator];\n    if (!m) return o;\n    var i = m.call(o), r, ar = [], e;\n    try {\n        while ((n === void 0 || n-- > 0) && !(r = i.next()).done) ar.push(r.value);\n    }\n    catch (error) { e = { error: error }; }\n    finally {\n        try {\n            if (r && !r.done && (m = i[\"return\"])) m.call(i);\n        }\n        finally { if (e) throw e.error; }\n    }\n    return ar;\n};\nvar __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {\n    if (pack || arguments.length === 2) for (var i = 0, l = from.length, ar; i < l; i++) {\n        if (ar || !(i in from)) {\n            if (!ar) ar = Array.prototype.slice.call(from, 0, i);\n            ar[i] = from[i];\n        }\n    }\n    return to.concat(ar || Array.prototype.slice.call(from));\n};\nimport React, { useState } from \"react\";\nimport { DataGrid, DataGridHeader, DataGridBody, DataGridRow, DataGridCell, DataGridHeaderCell, TableCellLayout, createTableColumn, Text, Input, MessageBar, MessageBarBody } from \"@fluentui/react-components\";\n// The plan's display name for this page: a fixed literal, not the file name.\nvar PAGE_NAME = 'Account Grid';\n// The error copy of an English-only page. A localized page keeps these keys in its translations dictionary instead.\nvar ERROR_COPY = {\n    'error.read': 'Unable to load data. Please try again.',\n    'error.write': 'The change could not be saved. Refresh before trying again.',\n    'error.network': 'The request did not go through. You can try again.',\n    'error.indeterminate': \"We couldn't confirm this completed — refresh before retrying.\",\n    'error.render': 'This page hit a problem and could not render. Refresh the page.',\n    'error.tryAgain': 'Try again',\n};\nfunction translate(key) {\n    return ERROR_COPY[key] || key;\n}\n// The page's one error reporter. It logs bounded diagnostics once and returns the view the failed\n// operation stores; it never sets state, never calls retry, and reads only the named fields of a\n// thrown value, each on its own, so a throwing getter leaves that one field empty.\nfunction reportPageError(pageName, operation, code, message, kind, retry, appInsights) {\n    var e_1, _a, e_2, _b, e_3, _c, e_4, _d;\n    var fields = {};\n    try {\n        for (var _e = __values(['code', 'errorCode', 'message', 'error.code', 'error.message']), _f = _e.next(); !_f.done; _f = _e.next()) {\n            var path = _f.value;\n            try {\n                var value = message;\n                try {\n                    for (var _g = (e_2 = void 0, __values(path.split('.'))), _h = _g.next(); !_h.done; _h = _g.next()) {\n                        var part = _h.value;\n                        value = value !== null && typeof value === 'object' ? value[part] : undefined;\n                    }\n                }\n                catch (e_2_1) { e_2 = { error: e_2_1 }; }\n                finally {\n                    try {\n                        if (_h && !_h.done && (_b = _g.return)) _b.call(_g);\n                    }\n                    finally { if (e_2) throw e_2.error; }\n                }\n                fields[path] = value;\n            }\n            catch (_j) {\n                fields[path] = undefined;\n            }\n        }\n    }\n    catch (e_1_1) { e_1 = { error: e_1_1 }; }\n    finally {\n        try {\n            if (_f && !_f.done && (_a = _e.return)) _a.call(_e);\n        }\n        finally { if (e_1) throw e_1.error; }\n    }\n    var normalizedCode = '';\n    try {\n        for (var _k = __values([code, fields['code'], fields['errorCode'], fields['error.code']]), _l = _k.next(); !_l.done; _l = _k.next()) {\n            var candidate = _l.value;\n            var text = typeof candidate === 'string' ? candidate : typeof candidate === 'number' && Number.isFinite(candidate) ? String(candidate) : '';\n            normalizedCode = text.replace(/[\\s\\u0000-\\u001f\\u007f-\\u009f]+/g, ' ').trim().slice(0, 80);\n            if (normalizedCode)\n                break;\n        }\n    }\n    catch (e_3_1) { e_3 = { error: e_3_1 }; }\n    finally {\n        try {\n            if (_l && !_l.done && (_c = _k.return)) _c.call(_k);\n        }\n        finally { if (e_3) throw e_3.error; }\n    }\n    var normalizedMessage = '';\n    try {\n        for (var _m = __values([message, fields['message'], fields['error.message']]), _o = _m.next(); !_o.done; _o = _m.next()) {\n            var candidate = _o.value;\n            var line = typeof candidate === 'string' ? candidate.trim().split(/[\\r\\n\\u2028\\u2029]/)[0].replace(/[\\s\\u0000-\\u001f\\u007f-\\u009f]+/g, ' ').trim() : '';\n            if (!line || /^\\[object [^\\]]*\\]$/.test(line) || /^at\\s.*(?::\\d+:\\d+\\)?|\\((?:native|<anonymous>)\\))$/.test(line))\n                continue;\n            normalizedMessage = line.length > 300 ? line.slice(0, 299) + '\\u2026' : line;\n            break;\n        }\n    }\n    catch (e_4_1) { e_4 = { error: e_4_1 }; }\n    finally {\n        try {\n            if (_o && !_o.done && (_d = _m.return)) _d.call(_m);\n        }\n        finally { if (e_4) throw e_4.error; }\n    }\n    console.error('[' + String(pageName).replace(/[\\r\\n\\]]/g, '') + '] ' + operation + ' failed', { code: normalizedCode, message: normalizedMessage });\n    var quiet = kind === 'indeterminate' || kind === 'render';\n    var view = { operation: operation, message: quiet ? '' : normalizedMessage, fallbackKey: 'error.' + kind, kind: kind };\n    if (normalizedCode)\n        view.code = normalizedCode;\n    if (typeof retry === 'function' && (kind === 'read' || kind === 'network'))\n        view.retry = retry;\n    return view;\n}\n// The page's one class component: it catches a render crash below it and shows a fixed message.\nvar PageErrorBoundary = /** @class */ (function (_super) {\n    __extends(PageErrorBoundary, _super);\n    function PageErrorBoundary() {\n        var _this = _super.apply(this, __spreadArray([], __read(arguments), false)) || this;\n        _this.state = { failed: false };\n        return _this;\n    }\n    PageErrorBoundary.getDerivedStateFromError = function () {\n        return { failed: true };\n    };\n    PageErrorBoundary.prototype.componentDidCatch = function (error) {\n        reportPageError(PAGE_NAME, 'render', undefined, error, 'render');\n    };\n    PageErrorBoundary.prototype.render = function () {\n        if (this.state.failed) {\n            return (React.createElement(MessageBar, { intent: \"error\" },\n                React.createElement(MessageBarBody, null, translate('error.render'))));\n        }\n        return this.props.children;\n    };\n    return PageErrorBoundary;\n}(React.Component));\nvar sampleAccounts = [\n    { id: \"1\", name: \"John Doe Corp\", address1_city: \"New York\", address1_stateorprovince: \"NY\", address1_postalcode: \"10001\", address1_country: \"USA\", telephone1: \"123-456-7890\" },\n    { id: \"2\", name: \"Jane Smith LLC\", address1_city: \"Los Angeles\", address1_stateorprovince: \"CA\", address1_postalcode: \"90001\", address1_country: \"USA\", telephone1: \"987-654-3210\" },\n    { id: \"3\", name: \"Acme Inc\", address1_city: \"Chicago\", address1_stateorprovince: \"IL\", address1_postalcode: \"60601\", address1_country: \"USA\", telephone1: \"555-555-5555\" },\n    { id: \"4\", name: \"Globex Corporation\", address1_city: \"Houston\", address1_stateorprovince: \"TX\", address1_postalcode: \"77001\", address1_country: \"USA\", telephone1: \"444-444-4444\" },\n    { id: \"5\", name: \"Initech\", address1_city: \"Phoenix\", address1_stateorprovince: \"AZ\", address1_postalcode: \"85001\", address1_country: \"USA\", telephone1: \"333-333-3333\" },\n];\nfunction PageBody(props) {\n    var pageInput = props.pageInput;\n    void pageInput;\n    var _a = __read(useState(sampleAccounts), 1), accounts = _a[0];\n    var _b = __read(useState(\"\"), 2), filterText = _b[0], setFilterText = _b[1];\n    var filteredAccounts = accounts.filter(function (acc) {\n        var s = filterText.toLowerCase();\n        return [acc.name, acc.address1_city, acc.address1_stateorprovince, acc.address1_postalcode, acc.address1_country, acc.telephone1].some(function (f) { return f.toLowerCase().includes(s); });\n    });\n    var col = function (id, label) { return createTableColumn({\n        columnId: id, compare: function (a, b) { return a[id].localeCompare(b[id]); },\n        renderHeaderCell: function () { return React.createElement(Text, { weight: \"bold\", size: 400, style: { padding: 8 } }, label); },\n        renderCell: function (item) { return React.createElement(TableCellLayout, null, item[id]); }\n    }); };\n    var columns = [\n        col(\"name\", \"Account Name\"),\n        col(\"address1_city\", \"City\"),\n        col(\"address1_stateorprovince\", \"State\"),\n        col(\"address1_postalcode\", \"Zip\"),\n        col(\"address1_country\", \"Country\"),\n        col(\"telephone1\", \"Phone\")\n    ];\n    return (React.createElement(\"div\", { style: { flexGrow: 1, alignSelf: \"stretch\", width: \"100%\", height: \"100%\", padding: 20, boxSizing: \"border-box\", overflow: \"hidden\", display: \"flex\", flexDirection: \"column\" } },\n        React.createElement(Text, { size: 600, weight: \"semibold\", block: true, style: { marginBottom: 12 } }, \"Account Grid\"),\n        React.createElement(Input, { placeholder: \"Filter accounts...\", value: filterText, onChange: function (e, d) { return setFilterText(d.value); }, style: { marginBottom: 12, maxWidth: 300 } }),\n        React.createElement(\"div\", { style: { flex: 1, overflow: \"auto\" } },\n            React.createElement(DataGrid, { items: filteredAccounts, columns: columns, sortable: true, selectionMode: \"multiselect\", getRowId: function (i) { return i.id; }, focusMode: \"composite\" },\n                React.createElement(DataGridHeader, null,\n                    React.createElement(DataGridRow, { selectionCell: { checkboxIndicator: { \"aria-label\": \"Select all rows\" } } }, function (_a) {\n                        var renderHeaderCell = _a.renderHeaderCell;\n                        return React.createElement(DataGridHeaderCell, null, renderHeaderCell());\n                    })),\n                React.createElement(DataGridBody, null, function (_a) {\n                    var item = _a.item, rowId = _a.rowId;\n                    return (React.createElement(DataGridRow, { key: rowId, selectionCell: { checkboxIndicator: { \"aria-label\": \"Select row\" } } }, function (_a) {\n                        var renderCell = _a.renderCell;\n                        return React.createElement(DataGridCell, null, renderCell(item));\n                    }));\n                })))));\n}\nvar GeneratedComponent = function (props) { return (React.createElement(PageErrorBoundary, null,\n    React.createElement(PageBody, __assign({}, props)))); };\nexport default GeneratedComponent;\n\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 6\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.VersioningChangeset: uxagentproject_<guid-3>\r\nMSCRM.IncludeUnpublished: true\r\n\r\n{\"filename\":\"config.json\",\"filetype\":200000000,\"uxagentprojectid@odata.bind\":\"/uxagentprojects(<guid-4>)\",\"uxagentprojectfileid\":\"<guid-7>\"}\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 7\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-7>)/filecontent HTTP/1.1\r\nContent-Type: application/octet-stream; charset=utf-8\r\nMSCRM.VersioningChangeset: uxagentproject_<guid-3>\r\nMSCRM.IncludeUnpublished: true\r\nx-ms-file-name: config.json\r\n\r\n{\"dataSources\":[\"account\"]}\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 8\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.VersioningChangeset: uxagentproject_<guid-3>\r\nMSCRM.IncludeUnpublished: true\r\n\r\n{\"filename\":\"firstPrompt.json\",\"filetype\":200000000,\"uxagentprojectid@odata.bind\":\"/uxagentprojects(<guid-4>)\",\"uxagentprojectfileid\":\"<guid-8>\"}\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 9\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-8>)/filecontent HTTP/1.1\r\nContent-Type: application/octet-stream; charset=utf-8\r\nMSCRM.VersioningChangeset: uxagentproject_<guid-3>\r\nMSCRM.IncludeUnpublished: true\r\nx-ms-file-name: firstPrompt.json\r\n\r\n{\"userMessage\":\"Show accounts in a grid\\n\",\"agentMessage\":\"Authored by app-builder\"}\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 10\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(<guid-4>) HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.VersioningChangeset: uxagentproject_<guid-3>\r\nMSCRM.IncludeUnpublished: true\r\nIf-Match: *\r\n\r\n{\"name\":\"Accounts\"}\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 11\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/agentconversationmessages HTTP/1.1\r\nContent-Type: application/json;type=entry\r\n\r\n{\"agentconversationmessageid\":\"<guid-9>\",\"RegardingObjectId_uxagentproject@odata.bind\":\"/uxagentprojects(<guid-4>)\",\"message\":\"Show accounts in a grid\\n\",\"messagecontext\":\"{\\\"changeSet\\\":\\\"uxagentproject_<guid-3>\\\",\\\"dataSources\\\":[\\\"account\\\"],\\\"model\\\":\\\"\\\",\\\"enabledTools\\\":[],\\\"configurableTools\\\":[]}\",\"messagesender\":200000000}\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 12\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/agentconversationmessages HTTP/1.1\r\nContent-Type: application/json;type=entry\r\n\r\n{\"agentconversationmessageid\":\"<guid-10>\",\"RegardingObjectId_uxagentproject@odata.bind\":\"/uxagentprojects(<guid-4>)\",\"message\":\"Authored by app-builder\",\"messagecontext\":\"{\\\"changeSet\\\":\\\"uxagentproject_<guid-3>\\\"}\",\"messagesender\":200000001}\r\n--changeset_<guid-2>--\r\n--batch_<guid-1>--\r\n"
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(<guid-4>)?$select=uxagentprojectid%2Cname",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<guid-4>",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-5>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-6>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-7>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-8>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(<guid-4>)?$select=uxagentprojectid%2Cname",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<guid-4>",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "headers": {},
+        "body": "{\"ParameterXml\":\"<importexportxml><uxagentprojects><uxagentproject><guid-4></uxagentproject></uxagentprojects></importexportxml>\"}"
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(<guid-4>)?$select=uxagentprojectid%2Cname",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<guid-4>",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-5>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-6>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-7>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-8>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(<guid-4>)?$select=uxagentprojectid%2Cname",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<guid-4>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-5>)/filecontent/$value",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-6>)/filecontent/$value",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-7>)/filecontent/$value",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-8>)/filecontent/$value",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(<guid-4>)?$select=uxagentprojectid%2Cname",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<guid-4>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(<guid-4>)?$select=uxagentprojectid%2Cname",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<guid-4>",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-5>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-6>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-7>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-8>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<guid-4>&$orderby=createdon%20asc%2Cversionnumber%20asc",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      }
+    ]
+  },
+  "pin/without-prompt-file": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--code-file",
+      "page.tsx",
+      "--agent-message-file",
+      "message.txt",
+      "--name",
+      "Accounts",
+      "--data-sources",
+      "account"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"pageId\":\"<new id>\",\"updated\":false}\n",
+    "stderr": "",
+    "files": {
+      ".page.tsx.genpage-base.json": "2548a3e90e6e7c642926e44e7bd0dd89d380c90c31806b580a300f5f3a853958"
+    },
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')?$select=LogicalName%2CSchemaName%2CDisplayName%2CDescription%2CEntitySetName%2CIsCustomEntity%2CPrimaryNameAttribute%2CPrimaryIdAttribute%2CPrimaryImageAttribute&$expand=Attributes(%24select%3DLogicalName%2CDisplayName%2CDescription%2CAttributeType%2CAttributeTypeName%2CIsCustomAttribute%2CIsValidForUpdate%2CIsValidForRead%2CAttributeOf%2CIsSecured)",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName%2CTargets",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/OneToManyRelationships?$select=SchemaName%2CReferencingEntity%2CReferencingAttribute",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/ManyToOneRelationships?$select=SchemaName%2CReferencedEntity%2CReferencedAttribute",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DTrueOption%2CFalseOption)",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/ManyToManyRelationships?$select=SchemaName%2CEntity1LogicalName%2CEntity2LogicalName",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/$batch",
+        "headers": {
+          "content-type": "multipart/mixed;boundary=batch_<guid-1>"
+        },
+        "body": "--batch_<guid-1>\r\nContent-Type: multipart/mixed;boundary=changeset_<guid-2>\r\n\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.VersioningChangeset: uxagentproject_<guid-3>\r\nMSCRM.IncludeUnpublished: true\r\n\r\n{\"name\":\"Accounts\",\"uxagentprojectid\":\"<guid-4>\"}\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 2\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.VersioningChangeset: uxagentproject_<guid-3>\r\nMSCRM.IncludeUnpublished: true\r\n\r\n{\"filename\":\"src/pages/page.tsx\",\"filetype\":200000000,\"uxagentprojectid@odata.bind\":\"/uxagentprojects(<guid-4>)\",\"uxagentprojectfileid\":\"<guid-5>\"}\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 3\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-5>)/filecontent HTTP/1.1\r\nContent-Type: application/octet-stream; charset=utf-8\r\nMSCRM.VersioningChangeset: uxagentproject_<guid-3>\r\nMSCRM.IncludeUnpublished: true\r\nx-ms-file-name: page.tsx\r\n\r\nimport React, { useState } from \"react\";\nimport { DataGrid, DataGridHeader, DataGridBody, DataGridRow, DataGridCell, DataGridHeaderCell, TableCellLayout, createTableColumn, Text, Input, MessageBar, MessageBarBody } from \"@fluentui/react-components\";\n\n// ---------- Page errors ----------\n// The page error block of references/rules.md (\"Missing Error Handling\"), copied unchanged: every failed data\n// operation goes through reportPageError, PageErrorBar shows the view it returns, and the page renders inside\n// PageErrorBoundary.\n\ntype PageErrorKind = 'read' | 'write' | 'indeterminate' | 'network' | 'render';\ntype PageErrorView = {\n  operation: string;\n  message: string;\n  fallbackKey: string;\n  code?: string;\n  kind: PageErrorKind;\n  retry?: () => void;\n};\ntype PageErrorTelemetry = {\n  trackException?: (error: unknown, properties?: Record<string, unknown>) => void;\n};\n\n// The plan's display name for this page: a fixed literal, not the file name.\nconst PAGE_NAME = 'Account Grid';\n\n// The error copy of an English-only page. A localized page keeps these keys in its translations dictionary instead.\nconst ERROR_COPY: Record<string, string> = {\n  'error.read': 'Unable to load data. Please try again.',\n  'error.write': 'The change could not be saved. Refresh before trying again.',\n  'error.network': 'The request did not go through. You can try again.',\n  'error.indeterminate': \"We couldn't confirm this completed — refresh before retrying.\",\n  'error.render': 'This page hit a problem and could not render. Refresh the page.',\n  'error.tryAgain': 'Try again',\n};\n\nfunction translate(key: string): string {\n  return ERROR_COPY[key] || key;\n}\n\n// The page's one error reporter. It logs bounded diagnostics once and returns the view the failed\n// operation stores; it never sets state, never calls retry, and reads only the named fields of a\n// thrown value, each on its own, so a throwing getter leaves that one field empty.\nfunction reportPageError(\n  pageName: string,\n  operation: string,\n  code: unknown,\n  message: unknown,\n  kind: PageErrorKind,\n  retry?: () => void,\n  appInsights?: PageErrorTelemetry,\n): PageErrorView {\n  const fields: Record<string, unknown> = {};\n  for (const path of ['code', 'errorCode', 'message', 'error.code', 'error.message']) {\n    try {\n      let value: unknown = message;\n      for (const part of path.split('.')) {\n        value = value !== null && typeof value === 'object' ? (value as Record<string, unknown>)[part] : undefined;\n      }\n      fields[path] = value;\n    } catch {\n      fields[path] = undefined;\n    }\n  }\n  let normalizedCode = '';\n  for (const candidate of [code, fields['code'], fields['errorCode'], fields['error.code']]) {\n    const text = typeof candidate === 'string' ? candidate : typeof candidate === 'number' && Number.isFinite(candidate) ? String(candidate) : '';\n    normalizedCode = text.replace(/[\\s\\u0000-\\u001f\\u007f-\\u009f]+/g, ' ').trim().slice(0, 80);\n    if (normalizedCode) break;\n  }\n  let normalizedMessage = '';\n  for (const candidate of [message, fields['message'], fields['error.message']]) {\n    const line = typeof candidate === 'string' ? candidate.trim().split(/[\\r\\n\\u2028\\u2029]/)[0].replace(/[\\s\\u0000-\\u001f\\u007f-\\u009f]+/g, ' ').trim() : '';\n    if (!line || /^\\[object [^\\]]*\\]$/.test(line) || /^at\\s.*(?::\\d+:\\d+\\)?|\\((?:native|<anonymous>)\\))$/.test(line)) continue;\n    normalizedMessage = line.length > 300 ? line.slice(0, 299) + '\\u2026' : line;\n    break;\n  }\n  console.error('[' + String(pageName).replace(/[\\r\\n\\]]/g, '') + '] ' + operation + ' failed', { code: normalizedCode, message: normalizedMessage });\n  const quiet = kind === 'indeterminate' || kind === 'render';\n  const view: PageErrorView = { operation, message: quiet ? '' : normalizedMessage, fallbackKey: 'error.' + kind, kind };\n  if (normalizedCode) view.code = normalizedCode;\n  if (typeof retry === 'function' && (kind === 'read' || kind === 'network')) view.retry = retry;\n  return view;\n}\n\n// The page's one class component: it catches a render crash below it and shows a fixed message.\nclass PageErrorBoundary extends React.Component<\n  { children: React.ReactNode; appInsights?: PageErrorTelemetry },\n  { failed: boolean }\n> {\n  public state = { failed: false };\n\n  public static getDerivedStateFromError(): { failed: boolean } {\n    return { failed: true };\n  }\n\n  public componentDidCatch(error: Error): void {\n    reportPageError(PAGE_NAME, 'render', undefined, error, 'render');\n  }\n\n  public render(): React.ReactNode {\n    if (this.state.failed) {\n      return (\n        <MessageBar intent=\"error\">\n          <MessageBarBody>{translate('error.render')}</MessageBarBody>\n        </MessageBar>\n      );\n    }\n    return this.props.children;\n  }\n}\n\ntype Account = { id: string; name: string; address1_city: string; address1_stateorprovince: string; address1_postalcode: string; address1_country: string; telephone1: string; };\n\nconst sampleAccounts: Account[] = [\n    { id: \"1\", name: \"John Doe Corp\", address1_city: \"New York\", address1_stateorprovince: \"NY\", address1_postalcode: \"10001\", address1_country: \"USA\", telephone1: \"123-456-7890\" },\n    { id: \"2\", name: \"Jane Smith LLC\", address1_city: \"Los Angeles\", address1_stateorprovince: \"CA\", address1_postalcode: \"90001\", address1_country: \"USA\", telephone1: \"987-654-3210\" },\n    { id: \"3\", name: \"Acme Inc\", address1_city: \"Chicago\", address1_stateorprovince: \"IL\", address1_postalcode: \"60601\", address1_country: \"USA\", telephone1: \"555-555-5555\" },\n    { id: \"4\", name: \"Globex Corporation\", address1_city: \"Houston\", address1_stateorprovince: \"TX\", address1_postalcode: \"77001\", address1_country: \"USA\", telephone1: \"444-444-4444\" },\n    { id: \"5\", name: \"Initech\", address1_city: \"Phoenix\", address1_stateorprovince: \"AZ\", address1_postalcode: \"85001\", address1_country: \"USA\", telephone1: \"333-333-3333\" },\n];\n\n// Mock page: no RuntimeTypes import (not generated for mock pages), so it declares its own props.\ntype Props = { dataApi?: unknown; pageInput?: { id?: string } };\n\nfunction PageBody(props: Props) {\n    const { pageInput } = props;\n    void pageInput;\n    const [accounts] = useState<Account[]>(sampleAccounts);\n    const [filterText, setFilterText] = useState(\"\");\n    const filteredAccounts = accounts.filter(acc => {\n        const s = filterText.toLowerCase();\n        return [acc.name, acc.address1_city, acc.address1_stateorprovince, acc.address1_postalcode, acc.address1_country, acc.telephone1].some(f => f.toLowerCase().includes(s));\n    });\n\n    const col = (id: keyof Account, label: string) => createTableColumn<Account>({\n        columnId: id, compare: (a, b) => a[id].localeCompare(b[id]),\n        renderHeaderCell: () => <Text weight=\"bold\" size={400} style={{ padding: 8 }}>{label}</Text>,\n        renderCell: (item) => <TableCellLayout>{item[id]}</TableCellLayout>\n    });\n\n    const columns = [\n        col(\"name\", \"Account Name\"),\n        col(\"address1_city\", \"City\"),\n        col(\"address1_stateorprovince\", \"State\"),\n        col(\"address1_postalcode\", \"Zip\"),\n        col(\"address1_country\", \"Country\"),\n        col(\"telephone1\", \"Phone\")\n    ];\n\n    return (\n        <div style={{ flexGrow: 1, alignSelf: \"stretch\", width: \"100%\", height: \"100%\", padding: 20, boxSizing: \"border-box\", overflow: \"hidden\", display: \"flex\", flexDirection: \"column\" }}>\n            <Text size={600} weight=\"semibold\" block style={{ marginBottom: 12 }}>Account Grid</Text>\n            <Input placeholder=\"Filter accounts...\" value={filterText} onChange={(e, d) => setFilterText(d.value)} style={{ marginBottom: 12, maxWidth: 300 }} />\n            <div style={{ flex: 1, overflow: \"auto\" }}>\n                <DataGrid items={filteredAccounts} columns={columns} sortable selectionMode=\"multiselect\" getRowId={i => i.id} focusMode=\"composite\">\n                    <DataGridHeader>\n                        <DataGridRow selectionCell={{ checkboxIndicator: { \"aria-label\": \"Select all rows\" } }}>\n                            {({ renderHeaderCell }) => <DataGridHeaderCell>{renderHeaderCell()}</DataGridHeaderCell>}\n                        </DataGridRow>\n                    </DataGridHeader>\n                    <DataGridBody<Account>>\n                        {({ item, rowId }) => (\n                            <DataGridRow<Account> key={rowId} selectionCell={{ checkboxIndicator: { \"aria-label\": \"Select row\" } }}>\n                                {({ renderCell }) => <DataGridCell>{renderCell(item)}</DataGridCell>}\n                            </DataGridRow>\n                        )}\n                    </DataGridBody>\n                </DataGrid>\n            </div>\n        </div>\n    );\n}\n\nconst GeneratedComponent = (props: Props) => (\n    <PageErrorBoundary>\n        <PageBody {...props} />\n    </PageErrorBoundary>\n);\n\nexport default GeneratedComponent;\n\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 4\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.VersioningChangeset: uxagentproject_<guid-3>\r\nMSCRM.IncludeUnpublished: true\r\n\r\n{\"filename\":\"src/pages/page.compiled\",\"filetype\":200000001,\"uxagentprojectid@odata.bind\":\"/uxagentprojects(<guid-4>)\",\"uxagentprojectfileid\":\"<guid-6>\"}\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 5\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-6>)/filecontent HTTP/1.1\r\nContent-Type: application/octet-stream; charset=utf-8\r\nMSCRM.VersioningChangeset: uxagentproject_<guid-3>\r\nMSCRM.IncludeUnpublished: true\r\nx-ms-file-name: page.compiled\r\n\r\n// --- BEGIN GENERATED RUNTIME TYPES ---\n\nvar account_accountcategorycode;\n(function (account_accountcategorycode) {\n    account_accountcategorycode[account_accountcategorycode[\"Preferred Customer\"] = 1] = \"Preferred Customer\";\n    account_accountcategorycode[account_accountcategorycode[\"Standard\"] = 2] = \"Standard\";\n})(account_accountcategorycode || (account_accountcategorycode = {}));\nexport {};\n\n\n// --- END GENERATED RUNTIME TYPES ---\n\nvar __extends = (this && this.__extends) || (function () {\n    var extendStatics = function (d, b) {\n        extendStatics = Object.setPrototypeOf ||\n            ({ __proto__: [] } instanceof Array && function (d, b) { d.__proto__ = b; }) ||\n            function (d, b) { for (var p in b) if (Object.prototype.hasOwnProperty.call(b, p)) d[p] = b[p]; };\n        return extendStatics(d, b);\n    };\n    return function (d, b) {\n        if (typeof b !== \"function\" && b !== null)\n            throw new TypeError(\"Class extends value \" + String(b) + \" is not a constructor or null\");\n        extendStatics(d, b);\n        function __() { this.constructor = d; }\n        d.prototype = b === null ? Object.create(b) : (__.prototype = b.prototype, new __());\n    };\n})();\nvar __assign = (this && this.__assign) || function () {\n    __assign = Object.assign || function(t) {\n        for (var s, i = 1, n = arguments.length; i < n; i++) {\n            s = arguments[i];\n            for (var p in s) if (Object.prototype.hasOwnProperty.call(s, p))\n                t[p] = s[p];\n        }\n        return t;\n    };\n    return __assign.apply(this, arguments);\n};\nvar __values = (this && this.__values) || function(o) {\n    var s = typeof Symbol === \"function\" && Symbol.iterator, m = s && o[s], i = 0;\n    if (m) return m.call(o);\n    if (o && typeof o.length === \"number\") return {\n        next: function () {\n            if (o && i >= o.length) o = void 0;\n            return { value: o && o[i++], done: !o };\n        }\n    };\n    throw new TypeError(s ? \"Object is not iterable.\" : \"Symbol.iterator is not defined.\");\n};\nvar __read = (this && this.__read) || function (o, n) {\n    var m = typeof Symbol === \"function\" && o[Symbol.iterator];\n    if (!m) return o;\n    var i = m.call(o), r, ar = [], e;\n    try {\n        while ((n === void 0 || n-- > 0) && !(r = i.next()).done) ar.push(r.value);\n    }\n    catch (error) { e = { error: error }; }\n    finally {\n        try {\n            if (r && !r.done && (m = i[\"return\"])) m.call(i);\n        }\n        finally { if (e) throw e.error; }\n    }\n    return ar;\n};\nvar __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {\n    if (pack || arguments.length === 2) for (var i = 0, l = from.length, ar; i < l; i++) {\n        if (ar || !(i in from)) {\n            if (!ar) ar = Array.prototype.slice.call(from, 0, i);\n            ar[i] = from[i];\n        }\n    }\n    return to.concat(ar || Array.prototype.slice.call(from));\n};\nimport React, { useState } from \"react\";\nimport { DataGrid, DataGridHeader, DataGridBody, DataGridRow, DataGridCell, DataGridHeaderCell, TableCellLayout, createTableColumn, Text, Input, MessageBar, MessageBarBody } from \"@fluentui/react-components\";\n// The plan's display name for this page: a fixed literal, not the file name.\nvar PAGE_NAME = 'Account Grid';\n// The error copy of an English-only page. A localized page keeps these keys in its translations dictionary instead.\nvar ERROR_COPY = {\n    'error.read': 'Unable to load data. Please try again.',\n    'error.write': 'The change could not be saved. Refresh before trying again.',\n    'error.network': 'The request did not go through. You can try again.',\n    'error.indeterminate': \"We couldn't confirm this completed — refresh before retrying.\",\n    'error.render': 'This page hit a problem and could not render. Refresh the page.',\n    'error.tryAgain': 'Try again',\n};\nfunction translate(key) {\n    return ERROR_COPY[key] || key;\n}\n// The page's one error reporter. It logs bounded diagnostics once and returns the view the failed\n// operation stores; it never sets state, never calls retry, and reads only the named fields of a\n// thrown value, each on its own, so a throwing getter leaves that one field empty.\nfunction reportPageError(pageName, operation, code, message, kind, retry, appInsights) {\n    var e_1, _a, e_2, _b, e_3, _c, e_4, _d;\n    var fields = {};\n    try {\n        for (var _e = __values(['code', 'errorCode', 'message', 'error.code', 'error.message']), _f = _e.next(); !_f.done; _f = _e.next()) {\n            var path = _f.value;\n            try {\n                var value = message;\n                try {\n                    for (var _g = (e_2 = void 0, __values(path.split('.'))), _h = _g.next(); !_h.done; _h = _g.next()) {\n                        var part = _h.value;\n                        value = value !== null && typeof value === 'object' ? value[part] : undefined;\n                    }\n                }\n                catch (e_2_1) { e_2 = { error: e_2_1 }; }\n                finally {\n                    try {\n                        if (_h && !_h.done && (_b = _g.return)) _b.call(_g);\n                    }\n                    finally { if (e_2) throw e_2.error; }\n                }\n                fields[path] = value;\n            }\n            catch (_j) {\n                fields[path] = undefined;\n            }\n        }\n    }\n    catch (e_1_1) { e_1 = { error: e_1_1 }; }\n    finally {\n        try {\n            if (_f && !_f.done && (_a = _e.return)) _a.call(_e);\n        }\n        finally { if (e_1) throw e_1.error; }\n    }\n    var normalizedCode = '';\n    try {\n        for (var _k = __values([code, fields['code'], fields['errorCode'], fields['error.code']]), _l = _k.next(); !_l.done; _l = _k.next()) {\n            var candidate = _l.value;\n            var text = typeof candidate === 'string' ? candidate : typeof candidate === 'number' && Number.isFinite(candidate) ? String(candidate) : '';\n            normalizedCode = text.replace(/[\\s\\u0000-\\u001f\\u007f-\\u009f]+/g, ' ').trim().slice(0, 80);\n            if (normalizedCode)\n                break;\n        }\n    }\n    catch (e_3_1) { e_3 = { error: e_3_1 }; }\n    finally {\n        try {\n            if (_l && !_l.done && (_c = _k.return)) _c.call(_k);\n        }\n        finally { if (e_3) throw e_3.error; }\n    }\n    var normalizedMessage = '';\n    try {\n        for (var _m = __values([message, fields['message'], fields['error.message']]), _o = _m.next(); !_o.done; _o = _m.next()) {\n            var candidate = _o.value;\n            var line = typeof candidate === 'string' ? candidate.trim().split(/[\\r\\n\\u2028\\u2029]/)[0].replace(/[\\s\\u0000-\\u001f\\u007f-\\u009f]+/g, ' ').trim() : '';\n            if (!line || /^\\[object [^\\]]*\\]$/.test(line) || /^at\\s.*(?::\\d+:\\d+\\)?|\\((?:native|<anonymous>)\\))$/.test(line))\n                continue;\n            normalizedMessage = line.length > 300 ? line.slice(0, 299) + '\\u2026' : line;\n            break;\n        }\n    }\n    catch (e_4_1) { e_4 = { error: e_4_1 }; }\n    finally {\n        try {\n            if (_o && !_o.done && (_d = _m.return)) _d.call(_m);\n        }\n        finally { if (e_4) throw e_4.error; }\n    }\n    console.error('[' + String(pageName).replace(/[\\r\\n\\]]/g, '') + '] ' + operation + ' failed', { code: normalizedCode, message: normalizedMessage });\n    var quiet = kind === 'indeterminate' || kind === 'render';\n    var view = { operation: operation, message: quiet ? '' : normalizedMessage, fallbackKey: 'error.' + kind, kind: kind };\n    if (normalizedCode)\n        view.code = normalizedCode;\n    if (typeof retry === 'function' && (kind === 'read' || kind === 'network'))\n        view.retry = retry;\n    return view;\n}\n// The page's one class component: it catches a render crash below it and shows a fixed message.\nvar PageErrorBoundary = /** @class */ (function (_super) {\n    __extends(PageErrorBoundary, _super);\n    function PageErrorBoundary() {\n        var _this = _super.apply(this, __spreadArray([], __read(arguments), false)) || this;\n        _this.state = { failed: false };\n        return _this;\n    }\n    PageErrorBoundary.getDerivedStateFromError = function () {\n        return { failed: true };\n    };\n    PageErrorBoundary.prototype.componentDidCatch = function (error) {\n        reportPageError(PAGE_NAME, 'render', undefined, error, 'render');\n    };\n    PageErrorBoundary.prototype.render = function () {\n        if (this.state.failed) {\n            return (React.createElement(MessageBar, { intent: \"error\" },\n                React.createElement(MessageBarBody, null, translate('error.render'))));\n        }\n        return this.props.children;\n    };\n    return PageErrorBoundary;\n}(React.Component));\nvar sampleAccounts = [\n    { id: \"1\", name: \"John Doe Corp\", address1_city: \"New York\", address1_stateorprovince: \"NY\", address1_postalcode: \"10001\", address1_country: \"USA\", telephone1: \"123-456-7890\" },\n    { id: \"2\", name: \"Jane Smith LLC\", address1_city: \"Los Angeles\", address1_stateorprovince: \"CA\", address1_postalcode: \"90001\", address1_country: \"USA\", telephone1: \"987-654-3210\" },\n    { id: \"3\", name: \"Acme Inc\", address1_city: \"Chicago\", address1_stateorprovince: \"IL\", address1_postalcode: \"60601\", address1_country: \"USA\", telephone1: \"555-555-5555\" },\n    { id: \"4\", name: \"Globex Corporation\", address1_city: \"Houston\", address1_stateorprovince: \"TX\", address1_postalcode: \"77001\", address1_country: \"USA\", telephone1: \"444-444-4444\" },\n    { id: \"5\", name: \"Initech\", address1_city: \"Phoenix\", address1_stateorprovince: \"AZ\", address1_postalcode: \"85001\", address1_country: \"USA\", telephone1: \"333-333-3333\" },\n];\nfunction PageBody(props) {\n    var pageInput = props.pageInput;\n    void pageInput;\n    var _a = __read(useState(sampleAccounts), 1), accounts = _a[0];\n    var _b = __read(useState(\"\"), 2), filterText = _b[0], setFilterText = _b[1];\n    var filteredAccounts = accounts.filter(function (acc) {\n        var s = filterText.toLowerCase();\n        return [acc.name, acc.address1_city, acc.address1_stateorprovince, acc.address1_postalcode, acc.address1_country, acc.telephone1].some(function (f) { return f.toLowerCase().includes(s); });\n    });\n    var col = function (id, label) { return createTableColumn({\n        columnId: id, compare: function (a, b) { return a[id].localeCompare(b[id]); },\n        renderHeaderCell: function () { return React.createElement(Text, { weight: \"bold\", size: 400, style: { padding: 8 } }, label); },\n        renderCell: function (item) { return React.createElement(TableCellLayout, null, item[id]); }\n    }); };\n    var columns = [\n        col(\"name\", \"Account Name\"),\n        col(\"address1_city\", \"City\"),\n        col(\"address1_stateorprovince\", \"State\"),\n        col(\"address1_postalcode\", \"Zip\"),\n        col(\"address1_country\", \"Country\"),\n        col(\"telephone1\", \"Phone\")\n    ];\n    return (React.createElement(\"div\", { style: { flexGrow: 1, alignSelf: \"stretch\", width: \"100%\", height: \"100%\", padding: 20, boxSizing: \"border-box\", overflow: \"hidden\", display: \"flex\", flexDirection: \"column\" } },\n        React.createElement(Text, { size: 600, weight: \"semibold\", block: true, style: { marginBottom: 12 } }, \"Account Grid\"),\n        React.createElement(Input, { placeholder: \"Filter accounts...\", value: filterText, onChange: function (e, d) { return setFilterText(d.value); }, style: { marginBottom: 12, maxWidth: 300 } }),\n        React.createElement(\"div\", { style: { flex: 1, overflow: \"auto\" } },\n            React.createElement(DataGrid, { items: filteredAccounts, columns: columns, sortable: true, selectionMode: \"multiselect\", getRowId: function (i) { return i.id; }, focusMode: \"composite\" },\n                React.createElement(DataGridHeader, null,\n                    React.createElement(DataGridRow, { selectionCell: { checkboxIndicator: { \"aria-label\": \"Select all rows\" } } }, function (_a) {\n                        var renderHeaderCell = _a.renderHeaderCell;\n                        return React.createElement(DataGridHeaderCell, null, renderHeaderCell());\n                    })),\n                React.createElement(DataGridBody, null, function (_a) {\n                    var item = _a.item, rowId = _a.rowId;\n                    return (React.createElement(DataGridRow, { key: rowId, selectionCell: { checkboxIndicator: { \"aria-label\": \"Select row\" } } }, function (_a) {\n                        var renderCell = _a.renderCell;\n                        return React.createElement(DataGridCell, null, renderCell(item));\n                    }));\n                })))));\n}\nvar GeneratedComponent = function (props) { return (React.createElement(PageErrorBoundary, null,\n    React.createElement(PageBody, __assign({}, props)))); };\nexport default GeneratedComponent;\n\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 6\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.VersioningChangeset: uxagentproject_<guid-3>\r\nMSCRM.IncludeUnpublished: true\r\n\r\n{\"filename\":\"config.json\",\"filetype\":200000000,\"uxagentprojectid@odata.bind\":\"/uxagentprojects(<guid-4>)\",\"uxagentprojectfileid\":\"<guid-7>\"}\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 7\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-7>)/filecontent HTTP/1.1\r\nContent-Type: application/octet-stream; charset=utf-8\r\nMSCRM.VersioningChangeset: uxagentproject_<guid-3>\r\nMSCRM.IncludeUnpublished: true\r\nx-ms-file-name: config.json\r\n\r\n{\"dataSources\":[\"account\"]}\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 8\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.VersioningChangeset: uxagentproject_<guid-3>\r\nMSCRM.IncludeUnpublished: true\r\n\r\n{\"filename\":\"firstPrompt.json\",\"filetype\":200000000,\"uxagentprojectid@odata.bind\":\"/uxagentprojects(<guid-4>)\",\"uxagentprojectfileid\":\"<guid-8>\"}\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 9\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-8>)/filecontent HTTP/1.1\r\nContent-Type: application/octet-stream; charset=utf-8\r\nMSCRM.VersioningChangeset: uxagentproject_<guid-3>\r\nMSCRM.IncludeUnpublished: true\r\nx-ms-file-name: firstPrompt.json\r\n\r\n{\"userMessage\":\"Generative page Accounts\",\"agentMessage\":\"Here is your page.\\n\"}\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 10\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(<guid-4>) HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.VersioningChangeset: uxagentproject_<guid-3>\r\nMSCRM.IncludeUnpublished: true\r\nIf-Match: *\r\n\r\n{\"name\":\"Accounts\"}\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 11\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/agentconversationmessages HTTP/1.1\r\nContent-Type: application/json;type=entry\r\n\r\n{\"agentconversationmessageid\":\"<guid-9>\",\"RegardingObjectId_uxagentproject@odata.bind\":\"/uxagentprojects(<guid-4>)\",\"message\":\"Generative page Accounts\",\"messagecontext\":\"{\\\"changeSet\\\":\\\"uxagentproject_<guid-3>\\\",\\\"dataSources\\\":[\\\"account\\\"],\\\"model\\\":\\\"\\\",\\\"enabledTools\\\":[],\\\"configurableTools\\\":[]}\",\"messagesender\":200000000}\r\n--changeset_<guid-2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 12\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/agentconversationmessages HTTP/1.1\r\nContent-Type: application/json;type=entry\r\n\r\n{\"agentconversationmessageid\":\"<guid-10>\",\"RegardingObjectId_uxagentproject@odata.bind\":\"/uxagentprojects(<guid-4>)\",\"message\":\"Here is your page.\\n\",\"messagecontext\":\"{\\\"changeSet\\\":\\\"uxagentproject_<guid-3>\\\"}\",\"messagesender\":200000001}\r\n--changeset_<guid-2>--\r\n--batch_<guid-1>--\r\n"
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(<guid-4>)?$select=uxagentprojectid%2Cname",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<guid-4>",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-5>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-6>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-7>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-8>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(<guid-4>)?$select=uxagentprojectid%2Cname",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<guid-4>",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "headers": {},
+        "body": "{\"ParameterXml\":\"<importexportxml><uxagentprojects><uxagentproject><guid-4></uxagentproject></uxagentprojects></importexportxml>\"}"
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(<guid-4>)?$select=uxagentprojectid%2Cname",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<guid-4>",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-5>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-6>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-7>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-8>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(<guid-4>)?$select=uxagentprojectid%2Cname",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<guid-4>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-5>)/filecontent/$value",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-6>)/filecontent/$value",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-7>)/filecontent/$value",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-8>)/filecontent/$value",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(<guid-4>)?$select=uxagentprojectid%2Cname",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<guid-4>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(<guid-4>)?$select=uxagentprojectid%2Cname",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<guid-4>",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-5>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-6>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-7>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-8>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<guid-4>&$orderby=createdon%20asc%2Cversionnumber%20asc",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      }
+    ]
   }
 }

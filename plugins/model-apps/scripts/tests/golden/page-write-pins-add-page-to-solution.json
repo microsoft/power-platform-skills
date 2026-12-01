@@ -532,6 +532,19 @@
       }
     ]
   },
+  "pin/nothing-to-add": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore",
+      "--page-ids",
+      ","
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Nothing to add: name an app, --page-ids or --connection-refs. Nothing was added to ContosoCore.\n",
+    "files": {},
+    "requests": []
+  },
   "pin/pages-only": {
     "argv": [
       "https://contoso.crm.dynamics.com",

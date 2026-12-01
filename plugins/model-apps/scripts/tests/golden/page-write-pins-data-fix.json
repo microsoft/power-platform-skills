@@ -1207,6 +1207,68 @@
       }
     ]
   },
+  "pin/apply-batch-size-not-a-number": {
+    "argv": [
+      "apply",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--plan-id",
+      "<plan-id>",
+      "--approve",
+      "<plan-digest>",
+      "--batch-size",
+      "many"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"verb\":\"apply\",\"error\":\"The operation failed; its own error text is not shown, because it can quote a record value.\",\"code\":\"INVALID_ARGUMENT\"}\n",
+    "stderr": "The operation failed; its own error text is not shown, because it can quote a record value.\n",
+    "files": {
+      "app/.data-fix/<plan id>/approval.json": "<content varies>",
+      "app/.data-fix/<plan id>/journal-001-apply-send.json": "<content varies>"
+    },
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/WhoAmI",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
   "pin/apply-refused-403": {
     "argv": [
       "apply",
