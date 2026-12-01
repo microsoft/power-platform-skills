@@ -21,12 +21,13 @@ const { createPageOwnershipRecords } = require('./page-ownership-records.js');
 const { holdDefaultViews } = require('../../../engine/features/views/default-view-enrich-step.js');
 
 const FILE = 'default-view-holds.json';
-// How often a hold is merged again when another build changed the file between this one's read and its write (or held its lock), and
-// how long it waits between two tries the lock refused: lib/state/record-lease.js's bound, the one the other workspace records use.
+// How often a hold is merged again, on a store that compares and sets, when another build changed the file between this one's read and
+// its write, and how long it waits between two tries the store answered busy: lib/state/record-lease.js's bound, the one the other
+// workspace records use.
 const { LEASE_ATTEMPTS, LEASE_WAIT_MS } = require('./record-lease.js');
 
-// The holds' logic over the workspace's files (`files`, with its compare-and-set; `locks` for the pause between two tries; `scrub`, the
-// host's token scrub of the text written; and the page-ownership records' `url` for the environment's fingerprint);
+// The holds' logic over the workspace's files (`files`, and its compare-and-set when the store has one; `locks` for the pause between
+// two tries; `scrub`, the host's token scrub of the text written; and the page-ownership records' `url` for the environment's fingerprint);
 // scripts/lib/default-view-holds.js binds it to Node.
 function createDefaultViewHolds(ports) {
   const { files, locks, scrub } = ports;
@@ -57,17 +58,33 @@ function createDefaultViewHolds(ports) {
     return held && typeof held === 'object' ? { ...held } : {};
   }
 
-  // A read-merge-write that two builds of one workspace can run at once (two apps' builds, each under its own lease), so it is made
-  // with the file port's compare-and-set: read the file and its version, merge this hold in, and write only if the file is still at
-  // that version. A build that lost the race merges again onto what the other one wrote, so neither one's hold is lost — an atomic
-  // replace alone would let the later writer drop the earlier one's hold, and release a table that may hold an unrecorded write.
-  // Bounded: a file still changing (or still locked) after LEASE_ATTEMPTS tries fails the record, as any other write error does.
+  // Whether the files port can compare-and-set a record natively: it has readVersioned ({ text, version } | null) and writeIfVersion
+  // (writes only over that version; answers { kind: 'done' | 'conflict' | 'busy' }). A port that lacks them claims nothing, and the
+  // hold is recorded as it always was. The Node port does not claim it for this file: the lock that made its compare and its write one
+  // step on disk opened a new way to lose a hold or to block every later one each time it was patched, so it was taken out, and that
+  // route is the released one again.
+  const comparesAndSets = typeof files.readVersioned === 'function' && typeof files.writeIfVersion === 'function';
+
   function recordDefaultViewHold(workspaceDir, environment, logical, ids) {
     const root = workspaceRoot(workspaceDir, true);
+    if (!comparesAndSets) {
+      // The released read-merge-write: one read, one atomic replace — the same file calls, bytes and errors as before the split. Two
+      // builds of different apps in one workspace that merge at the same moment can still lose one's hold (the later replace wins); that
+      // needs a lock design of its own, and is not patched here.
+      const all = readAll(root);
+      const key = environmentFingerprint(environment);
+      const held = all.holds[key] || (all.holds[key] = {});
+      held[logical] = [...new Set([...(Array.isArray(held[logical]) ? held[logical] : []), ...ids])].sort();
+      files.writeAtomic(files.join(root, FILE), scrub(`${JSON.stringify(all, null, 2)}\n`));
+      return;
+    }
+    // A store that compares and sets natively: read the file and its version, merge this hold in, and write only if the file is still at
+    // that version. A build that lost the race merges again onto what the other one wrote, so neither one's hold is lost. Bounded: a file
+    // still changing (or still busy) after LEASE_ATTEMPTS tries fails the record, as any other write error does.
     const file = files.join(root, FILE);
-    // The environment and the ids are taken on the first try, after the file is read and parsed, in the order the merge took them before
-    // it was retried: a damaged file is still the first error, then the environment. `ids` may be any iterable, read once — so it is kept
-    // as an array, and a merge made again after a conflict still holds every id.
+    // The environment and the ids are taken on the first try, after the file is read and parsed, in the order the released merge takes
+    // them: a damaged file is still the first error, then the environment. `ids` may be any iterable, read once — so it is kept as an
+    // array, and a merge made again after a conflict still holds every id.
     let key;
     let idList;
     let outcome;
@@ -85,7 +102,7 @@ function createDefaultViewHolds(ports) {
       if (outcome.kind === 'busy') locks.pauseSync(LEASE_WAIT_MS);
     }
     if (outcome.kind !== 'done') {
-      throw new Error(`the default-view hold of ${logical} could not be recorded in ${file}: ${outcome.kind === 'busy' ? 'another build of this workspace held its lock' : 'another build kept changing it'}; run the build again`);
+      throw new Error(`the default-view hold of ${logical} could not be recorded in ${file}: ${outcome.kind === 'busy' ? 'the store kept it busy' : 'another build kept changing it'}; run the build again`);
     }
   }
 

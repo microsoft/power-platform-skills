@@ -9,7 +9,6 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createMemoryStatePorts } = require('./helpers/memory-state-ports.js');
 
@@ -71,7 +70,6 @@ test('a files port over a caller\'s fs refuses the members whose Node helper wou
   const files = createNodeStateFiles({ fs });
   for (const call of [
     () => files.writeAtomic(path.join(dir, 'a.json'), '{}'),
-    () => files.writeIfVersion(path.join(dir, 'a.json'), '{}', { ifVersion: null }),
     () => files.appSource(dir, 'a.json'),
   ]) assert.throws(call, { code: 'PORT_UNSUPPORTED' });
   assert.deepEqual(fs.readdirSync(dir), []);
@@ -167,71 +165,4 @@ test('over a caller\'s fs the locks port refuses before it takes anything, and a
   assert.equal(note, false, 'refused: nothing was recorded');
   assert.deepEqual(native.filter((call) => call.includes(dir)), [], 'no native call touched the workspace');
   assert.deepEqual(fs.existsSync(workspace) ? fs.readdirSync(workspace).filter((n) => n.endsWith('.lock')) : [], []);
-});
-
-// The default-view hold's lock is published whole: its name appears only with its owner stamp in it. A build that dies while taking
-// it therefore leaves no lock, or a lock whose owner is proven gone once it is — never an empty one nobody may take over. One that is
-// empty or unreadable anyway (a crash inside a takeover's rewrite) is taken over once it is older than a short bound.
-const HOLD_ENV = 'https://contoso.crm.dynamics.com';
-const HOLD_A = '11111111-1111-1111-1111-111111111111';
-const HOLD_B = '22222222-2222-2222-2222-222222222222';
-const recordHold = (workspaceDir, logical, id) => require('../lib/default-view-holds.js')
-  .defaultViewHolds({ workspaceDir, environment: HOLD_ENV, apply: true }).record(logical, [id]);
-const readHolds = (workspaceDir) => require('../lib/default-view-holds.js').readDefaultViewHolds(workspaceDir, HOLD_ENV);
-
-// A child process records a hold and is killed at `crashAt`: 'before-stamp', the last moment before the lock's name exists with its
-// stamp (the protocol that made the name first and wrote it second was killed right after the name appeared, empty); or 'after-stamp',
-// with the lock taken and its stamp in it, before the record is written.
-function recordAndDie(workspaceDir, crashAt) {
-  const script = `
-    const fs = require('node:fs');
-    const isLock = (p) => String(p).endsWith('default-view-holds.json.lock');
-    const die = () => process.exit(9);
-    if (${JSON.stringify(crashAt)} === 'before-stamp') {
-      const write = fs.writeFileSync;
-      fs.writeFileSync = function (file, data, options) {
-        if (isLock(file) && options && options.flag === 'wx') { fs.closeSync(fs.openSync(file, 'wx')); die(); }
-        return write.apply(this, arguments);
-      };
-      const link = fs.linkSync;
-      fs.linkSync = function (from, to) { if (isLock(to)) die(); return link.apply(this, arguments); };
-    } else {
-      const rename = fs.renameSync;
-      fs.renameSync = function (from, to) { if (String(to).endsWith('default-view-holds.json')) die(); return rename.apply(this, arguments); };
-    }
-    require(${JSON.stringify(path.join(LIB, 'default-view-holds.js'))})
-      .defaultViewHolds({ workspaceDir: process.argv[1], environment: ${JSON.stringify(HOLD_ENV)}, apply: true }).record('account', ['33333333-3333-3333-3333-333333333333']);
-    process.exit(0);
-  `;
-  const run = spawnSync(process.execPath, ['-e', script, workspaceDir], { encoding: 'utf8' });
-  assert.equal(run.status, 9, `the child died where it was meant to (${run.stderr})`);
-}
-
-test('a build killed before its hold lock holds a stamp leaves nothing that stops the next build\'s hold', () => {
-  const workspace = makeTempDir('state-hold-crash-before-');
-  recordHold(workspace, 'a_entity', HOLD_A);
-  recordAndDie(workspace, 'before-stamp');
-  recordHold(workspace, 'b_entity', HOLD_B);
-  assert.deepEqual(readHolds(workspace), { a_entity: [HOLD_A], b_entity: [HOLD_B] });
-});
-
-test('a build killed after its hold lock holds its stamp is taken over once its owner is gone, as before', () => {
-  const workspace = makeTempDir('state-hold-crash-after-');
-  recordHold(workspace, 'a_entity', HOLD_A);
-  recordAndDie(workspace, 'after-stamp');
-  recordHold(workspace, 'b_entity', HOLD_B);
-  assert.deepEqual(readHolds(workspace), { a_entity: [HOLD_A], b_entity: [HOLD_B] });
-});
-
-test('an empty hold lock is taken over once it is older than the short bound, and refused while it is fresh', () => {
-  const workspace = makeTempDir('state-hold-empty-lock-');
-  recordHold(workspace, 'a_entity', HOLD_A);
-  const lock = path.join(workspace, 'default-view-holds.json.lock');
-  fs.writeFileSync(lock, '');
-  assert.throws(() => recordHold(workspace, 'b_entity', HOLD_B), /held its lock/);
-  const old = new Date(Date.UTC(2020, 0, 1));
-  fs.utimesSync(lock, old, old);
-  recordHold(workspace, 'b_entity', HOLD_B);
-  assert.deepEqual(readHolds(workspace), { a_entity: [HOLD_A], b_entity: [HOLD_B] });
-  assert.equal(fs.existsSync(lock), false, 'the lock is released');
 });

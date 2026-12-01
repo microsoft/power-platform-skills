@@ -34,6 +34,8 @@ const codeOf = (fn) => {
   return 'no error';
 };
 
+const comparesAndSets = (files) => typeof files.readVersioned === 'function' && typeof files.writeIfVersion === 'function';
+
 function stateFilesContract(test, label, make) {
   test(`${label}: a name that is not there is ENOENT to every read, and to a delete`, () => {
     const { files, root } = make();
@@ -164,8 +166,16 @@ function stateFilesContract(test, label, make) {
     assert.equal(codeOf(() => files.writeSafe(files.join(root, 'no-folder', 'f.json'), '3')), 'UNSAFE_OUTPUT');
   });
 
-  test(`${label}: a compare-and-set writes only over the version it read: a write between the read and the write is a conflict`, () => {
+  // A compare-and-set is a capability: a store offers both members or neither (the Node folder port offers neither), and a module asks
+  // for them before it relies on them (lib/state/default-view-holds.js). What a store that offers them must do is below.
+  test(`${label}: a compare-and-set is offered whole or not at all`, () => {
+    const { files } = make();
+    assert.equal(typeof files.readVersioned === 'function', typeof files.writeIfVersion === 'function', 'readVersioned and writeIfVersion come together');
+  });
+
+  test(`${label}: a compare-and-set writes only over the version it read: a write between the read and the write is a conflict`, (t) => {
     const { files, root } = make();
+    if (!comparesAndSets(files)) { t.skip('this store offers no compare-and-set'); return; }
     const file = files.join(root, 'holds.json');
     assert.equal(files.readVersioned(file), null, 'absent: null');
     assert.equal(files.writeIfVersion(file, 'one', { ifVersion: 'never-was' }).kind, 'conflict', 'absent is not any version');
@@ -181,7 +191,7 @@ function stateFilesContract(test, label, make) {
     const now = files.readVersioned(file);
     assert.equal(files.writeIfVersion(file, 'three', { ifVersion: now.version }).kind, 'done');
     assert.equal(files.readText(file), 'three');
-    assert.deepEqual(files.readdir(root), ['holds.json'], 'its lock is not left behind');
+    assert.deepEqual(files.readdir(root), ['holds.json'], 'nothing else is left behind');
   });
 }
 
@@ -202,8 +212,11 @@ function stateModulesContract(test, label, make) {
     assert.match(String(errorOf(() => records.readUnconfirmedWebResources(root, env))), /not a plain file of a web-resource record/);
   });
 
-  test(`${label}: default-view holds: a hold another build records between this one's read and its write is kept`, () => {
+  // Kept only on a store that compares and sets: on one that does not (the Node folder port), the released read and replace runs, and
+  // the later of two such merges drops the other's hold, as it always did.
+  test(`${label}: default-view holds: a hold another build records between this one's read and its write is kept`, (t) => {
     const { ports, root } = make();
+    if (!comparesAndSets(ports.files)) { t.skip('this store offers no compare-and-set'); return; }
     const record = (filesPort, logical, id) => createDefaultViewHolds({ ...ports, files: filesPort })
       .defaultViewHolds({ workspaceDir: root, environment: env, apply: true }).record(logical, [id]);
     // Build A's files port runs build B's whole record the first time A writes — after A read the holds, before A's write lands: the
@@ -228,8 +241,9 @@ function stateModulesContract(test, label, make) {
 
   // The ids are whatever iterable the caller hands (the export took any, and read it once): a merge made again after a conflict must
   // still hold them, so they are read once, before the first try — a retry over a spent iterator would record nothing and say done.
-  test(`${label}: default-view holds: ids given as an iterator are still recorded when the merge is made again after a conflict`, () => {
+  test(`${label}: default-view holds: ids given as an iterator are still recorded when the merge is made again after a conflict`, (t) => {
     const { ports, root } = make();
+    if (!comparesAndSets(ports.files)) { t.skip('this store offers no compare-and-set'); return; }
     let interleaved = false;
     const filesA = { ...ports.files };
     for (const member of ['writeAtomic', 'writeIfVersion']) {
