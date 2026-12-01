@@ -12,25 +12,12 @@
 // The caller's `deps` and `opts` are read here once, before the run; the run's steps are scripts/lib/sdk-teardown.js runTeardown, the
 // handler table its tests stand handlers in for.
 //
-// The Node modules behind both ports are the entry's own (`node` below: teardown-model-app.js requires them and hands them here), so a
-// test that answers one of the entry's requires with a stand-in is heard by the run, as it was when the run was the entry's.
-
-const path = require('node:path');
-const { createNodeEngine, rethrow } = require('./engine-node-core.js');
+// The Node modules behind both ports, and the Node engine itself (host/engine-node-core.js), are the entry's own (`node` below:
+// teardown-model-app.js requires them and hands them here), so a test that answers one of the entry's requires with a stand-in is heard
+// by the run, as it was when the run was the entry's, and this module reaches no Node built-in of its own.
 
 // A version the contract compares by its digits is handed on as that (comparablePluginVersion), never as this.
 const VERSION_NEVER_COMPARED = '0.0.0';
-
-// The highest folder on the way to `dir` that does not exist yet (`dir` itself when only it is missing), or null when `dir` exists: what
-// the build lease's mkdir is about to create, so a clean teardown can remove it again (apply-snapshot-store.js removeCreatedDir).
-function topmostMissingDir(dir, existsSync) {
-  let missing = null;
-  for (let d = path.resolve(dir); !existsSync(d); d = path.dirname(d)) {
-    missing = d;
-    if (path.dirname(d) === d) break;
-  }
-  return missing;
-}
 
 // The spec as the engine's plain-data input takes it: the command line's is parsed JSON already, and so is its copy; a caller handing its
 // own object has the members JSON would keep read (a member set to undefined left out, as reading it is the same). Anything JSON cannot
@@ -41,8 +28,8 @@ function plainSpec(spec) {
 }
 
 // The workspace's journal on this machine. Each store is read at the call, so a test that stands a store method in is heard.
-const journalOf = ({ existsSync, snapStore, assertTeardownClear, withAppBuildLease }) => Object.freeze({
-  missingTop: (dir) => topmostMissingDir(dir, existsSync),
+const journalOf = ({ topmostMissingDir, snapStore, assertTeardownClear, withAppBuildLease }) => Object.freeze({
+  missingTop: (dir) => topmostMissingDir(dir),
   unresolved: (dir) => assertTeardownClear(dir),
   withLease: (options, work) => withAppBuildLease(options, work),
   tombstone: (dir) => snapStore.tombstoneSnapshot(dir),
@@ -85,12 +72,12 @@ function environmentOf(spec, opts, deps, ending, { runTeardown, openStandaloneMa
 
 /**
  * The teardown's Node host over the entry's own modules.
- * @param {{ existsSync: Function, snapStore: object, assertTeardownClear: Function, withAppBuildLease: Function, runTeardown: Function,
+ * @param {{ topmostMissingDir: Function, createNodeEngine: Function, rethrow: Function, snapStore: object, assertTeardownClear: Function, withAppBuildLease: Function, runTeardown: Function,
  *   openStandaloneManagedFence: Function, rereadManagedFence: Function, validateAppSpec: Function, usablePluginVersion: Function,
  *   comparablePluginVersion: Function }} node
  */
 function teardownHostOver(node) {
-  const { validateAppSpec, usablePluginVersion, comparablePluginVersion } = node;
+  const { validateAppSpec, usablePluginVersion, comparablePluginVersion, createNodeEngine, rethrow } = node;
   const journal = journalOf(node);
   /**
    * One teardown through the engine's app.teardown: its result as runTeardownApp answered it, or the run's own throw.
@@ -129,4 +116,4 @@ function teardownHostOver(node) {
   return { runTeardownOnEngine, journal };
 }
 
-module.exports = { teardownHostOver, topmostMissingDir };
+module.exports = { teardownHostOver };

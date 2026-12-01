@@ -71,16 +71,15 @@ module.exports = {
     },
   },
   async run({ input, ports, facts }) {
-    const { environment, journal } = ports;
     const opts = input.options && typeof input.options === 'object' ? input.options : {};
     const spec = input.spec;
     const v = validateAppSpec(spec, { profile: 'structural' }, facts);
     if (!v.ok) return { ok: false, errors: v.errors };
-    const log = (line) => environment.log(line);
-    const warn = (message) => environment.warn(message);
+    const log = (line) => ports.environment.log(line);
+    const warn = (message) => ports.environment.warn(message);
     const engineRoute = opts.engineRoute === true;
     const counts = { ok: 0, skip: 0, error: 0 };
-    const emit = opts.tally === true ? cliEmit(log, { apply: opts.apply, counts }) : (event) => environment.emit(event);
+    const emit = opts.tally === true ? cliEmit(log, { apply: opts.apply, counts }) : (event) => ports.environment.emit(event);
     // Fail-closed: a teardown --apply DELETES real artifacts (app, tables, solution), so it requires explicit --allow-destructive — the
     // same authorization the builder's destructive gate uses. Dry-run is unaffected (it only prints the plan). The op set is the pure
     // planTeardown, reused via op-diff so the gate and the steps can never disagree about what will be deleted.
@@ -112,7 +111,7 @@ module.exports = {
     // snapshot gets a fresh tombstone too, its folder made when it has to be; `createdDir` is what to remove again once the teardown is clean.
     const fencedTeardown = async () => {
       if (opts.apply && workspaceDir) {
-        const tomb = journal.tombstone(workspaceDir);
+        const tomb = ports.journal.tombstone(workspaceDir);
         if (!tomb.ok) {
           const msg = `could not fence the changed-only snapshot before teardown (${tomb.reason}) — nothing was deleted. Let any running build of this app finish, then re-run the teardown.`;
           log(`\n✗ ${msg}`);
@@ -122,14 +121,14 @@ module.exports = {
         teardownId = tomb.teardownId || null;
         // While it runs, the teardown keeps its entry fresh: an entry counts as running only while it keeps being seen, so one a killed
         // teardown left behind stops counting within minutes. Stopped the moment the teardown ends.
-        if (teardownId) stopBeat = journal.beat(workspaceDir, teardownId);
+        if (teardownId) stopBeat = ports.journal.beat(workspaceDir, teardownId);
       }
       let r;
       try {
-        const ran = environment.runTeardown(spec, { apply: opts.apply, workspaceDir, env: opts.env }, { emit, warn });
+        const ran = ports.environment.runTeardown(spec, { apply: opts.apply, workspaceDir, env: opts.env }, { emit, warn });
         // The host's end is awaited HERE, before the release below reads whether the run was clean: a request still in flight, or a send
         // the end could not account for, keeps the tombstone and the workspace.
-        r = await environment.endFenced(ran, teardownId !== null);
+        r = await ports.environment.endFenced(ran, teardownId !== null);
       } finally {
         if (stopBeat) stopBeat();
         // Every teardown that FINISHES drops its entry from the tombstone's list of teardowns in flight — a clean one, one that finished
@@ -138,7 +137,7 @@ module.exports = {
         // failed or threw keeps the tombstone (`keep`: a surviving artifact must not be rebaselined), in a folder it created too.
         if (teardownId) {
           const clean = !!(r && r.ok && !r.dryRun && !r.survivors);
-          const rel = journal.release(workspaceDir, teardownId, clean ? {} : { keep: true });
+          const rel = ports.journal.release(workspaceDir, teardownId, clean ? {} : { keep: true });
           if (clean && rel.ok && !rel.left) {
             // The folders this teardown made are removed once the build lease is let go too: its lock lives in them.
             if (createdWorkspaceDir) removeWorkspaceAfter = true;
@@ -158,24 +157,24 @@ module.exports = {
       // workspace never run at once, and the configuration create receipt it checks cannot change under it. A held lease is refused
       // (`build-locked`) before anything is fenced or deleted. The lease makes the workspace folder when it is missing, so the folders
       // above it that did not exist are noted first, to be removed again after a clean teardown.
-      createdWorkspaceDir = journal.missingTop(workspaceDir);
+      createdWorkspaceDir = ports.journal.missingTop(workspaceDir);
       const leased = async () => {
         // A workspace holding configuration create evidence — an open or deferred unit, an unreadable or unknown receipt file, a
         // quarantine marker or archive — is refused before the fence and before any delete: only configuration recovery may settle it.
-        const refused = configurationRefusal(() => journal.unresolved(workspaceDir), log);
+        const refused = configurationRefusal(() => ports.journal.unresolved(workspaceDir), log);
         if (refused) return refused;
-        environment.rereadFence();
+        ports.environment.rereadFence();
         const result = await fencedTeardown();
         // The host's work that must still exclude a build of this app runs here, before the lease is let go (the command line's
         // --clear-workspace). `workspaceCreated` says this teardown made the workspace folder itself: that folder is removed below, once
         // the lock in it is let go, not cleared.
-        await environment.underLease(result, { workspaceCreated: removeWorkspaceAfter });
+        await ports.environment.underLease(result, { workspaceCreated: removeWorkspaceAfter });
         return result;
       };
       try {
-        r = await journal.withLease({ workspaceDir, appUniqueName: appUniqueName(spec), warn: environment.endWarned(warn) }, environment.endLeased(leased));
+        r = await ports.journal.withLease({ workspaceDir, appUniqueName: appUniqueName(spec), warn: ports.environment.endWarned(warn) }, ports.environment.endLeased(leased));
       } finally {
-        if (removeWorkspaceAfter) journal.removeCreatedDir(workspaceDir, createdWorkspaceDir);
+        if (removeWorkspaceAfter) ports.journal.removeCreatedDir(workspaceDir, createdWorkspaceDir);
       }
     } else {
       r = await fencedTeardown();

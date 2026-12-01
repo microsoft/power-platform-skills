@@ -130,6 +130,7 @@ function environmentOf(sdk, log, url) {
     apply: createTeardownApply({ wait: { wait: () => Promise.resolve() }, state: emptyRecords(url) }),
     fence: { open: () => { log.push(['fenceOpened']); return { barrier: null }; } },
     views: { stopHeld: () => { throw new Error('views.stopHeld: the recording SDK guards no delete'); } },
+    marks: { guardedDeletes: () => false },
   });
   return {
     printed,

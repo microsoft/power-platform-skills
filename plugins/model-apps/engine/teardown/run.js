@@ -5,25 +5,26 @@
 //   fence — { open }: opens the managed standalone fence of the app's workspace ({ environment, workspaceDir, appDir, spec } →
 //           { barrier }), read when the caller handed no barrier (scripts/lib/managed-standalone-fence.js on the command line);
 //   views — { stopHeld }: stops a run that a held default view holds (guard, { workspaceDir, environment }, deferred), asked only on
-//           an SDK whose deletes are guarded (scripts/lib/default-view-holds.js stopHeldTeardown on the command line).
+//           an SDK whose deletes are guarded (scripts/lib/default-view-holds.js stopHeldTeardown on the command line);
+//   marks — { guardedDeletes }: whether an SDK guards its deletes (sdk → boolean, a read of the mark the compat SDK sets on itself,
+//           engine/compat/push-result.js guardedDeletesOf, which only the engine root composes, so the binding hands it in).
 // What a teardown deletes, in which order, and why, is said in engine/teardown/apply.js.
 
 const runGuard = require('./run-guard.js');
 const { canBatchResetDefaultViewPublishes, settleDeferredResetPublishes, warnStoppedResetPublishes } = require('./reset-publishes.js');
 const { planTeardown } = require('./apply.js');
 const { errMsg } = require('../support/err-msg.js');
-const { guardedDeletesOf } = require('../compat/push-result.js');
 const { takePorts } = require('../support/required-ports.js');
 
 /**
- * @param {{ apply: { handlersFor: Function, runTeardownSteps: Function }, fence: { open: Function }, views: { stopHeld: Function } }} ports
+ * @param {{ apply: { handlersFor: Function, runTeardownSteps: Function }, fence: { open: Function }, views: { stopHeld: Function }, marks: { guardedDeletes: Function } }} ports
  */
 function createTeardownRun(ports) {
-  const { apply, fence, views } = takePorts('createTeardownRun', ports, { apply: ['handlersFor', 'runTeardownSteps'], fence: ['open'], views: ['stopHeld'] });
+  const { apply, fence, views, marks } = takePorts('createTeardownRun', ports, { apply: ['handlersFor', 'runTeardownSteps'], fence: ['open'], views: ['stopHeld'], marks: ['guardedDeletes'] });
 
   // The handler table of one run: the apply's own table unless the SDK's deletes are guarded, read once from the SDK before the run
   // begins (a symbol read, no request). `guarded` overrides that reading, so a test can drive the guarded table with a stand-in SDK.
-  function teardownHandlers(sdk, { guarded = guardedDeletesOf(sdk) } = {}) {
+  function teardownHandlers(sdk, { guarded = marks.guardedDeletes(sdk) } = {}) {
     return apply.handlersFor(guarded);
   }
 
@@ -71,7 +72,7 @@ function createTeardownRun(ports) {
       }
     }
     const holder = {}; // a held default view (typed SDK only) stops the run before its first step:
-    if (opts.apply === true && guardedDeletesOf(deps.sdk)) guard.effect('read', () => views.stopHeld(guard, { workspaceDir: opts.workspaceDir, environment: opts.env }, deferredResetPublishes)); let result;
+    if (opts.apply === true && marks.guardedDeletes(deps.sdk)) guard.effect('read', () => views.stopHeld(guard, { workspaceDir: opts.workspaceDir, environment: opts.env }, deferredResetPublishes)); let result;
     try {
       result = await apply.runTeardownSteps(spec, opts, deps, deferredResetPublishes, guard, checked, holder);
       return result;

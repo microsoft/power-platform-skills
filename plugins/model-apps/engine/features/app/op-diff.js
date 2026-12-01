@@ -11,10 +11,9 @@
 // It REUSES the existing single sources of truth rather than reimplementing them:
 //   - formFieldLogicals (artifact-intent.js) — the exact field-logical set a form places, so a removal
 //     here is the same set reconcileForm prunes (sdk-build.js:707-733).
-//   - planTeardown (scripts/lib/sdk-teardown.js) — the ordered destructive delete plan, reused verbatim as the
-//     teardown op set (so the gate and the engine can never disagree about what will be deleted). The plan is
-//     built by the Node teardown, so a teardown-mode caller hands its steps in as `opts.teardownPlan`;
-//     scripts/lib/op-diff.js does that for every caller that asks for teardown mode.
+//   - planTeardown (engine/teardown/apply.js) — the ordered destructive delete plan, reused verbatim as the
+//     teardown op set (so the gate and the engine can never disagree about what will be deleted). A teardown-mode
+//     caller hands its steps in as `opts.teardownPlan`; the teardown operation (engine/operations/app-teardown.js) does.
 const { formFieldLogicals } = require('../forms/artifact-intent.js');
 
 // Walk a sitemap CONTAINER ({ areas: [{ groups: [{ subAreas: [...] }] }] }) — the shape both the spec's

@@ -39,7 +39,7 @@ const TEARDOWN_PHASES = Object.freeze([
 ]);
 // What a live plan found for an item (scripts/lib/sdk-build.js annotateLivePlan and the checks after it).
 const PLAN_ITEM_STATES = Object.freeze(['create', 'reuse', 'unknown']);
-// The operation a dry run lists beside the plan (scripts/lib/op-diff.js exactMainFormsRemovals), and what its publication names.
+// The operation a dry run lists beside the plan (engine/features/app/op-diff.js exactMainFormsRemovals), and what its publication names.
 const PLAN_ITEM_OPS = Object.freeze(['app-main-forms-removal']);
 const PLAN_PUBLICATION_KINDS = Object.freeze(['app']);
 // A dry run's command-state answer (scripts/lib/sdk-build.js planCommandStatesForDryRun).

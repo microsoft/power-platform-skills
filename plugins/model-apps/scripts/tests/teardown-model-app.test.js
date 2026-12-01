@@ -453,6 +453,7 @@ function loadTeardownCli({
     if (id === './host/teardown-apply-end.js') return require('../host/teardown-apply-end.js');
     if (id === '../engine/teardown/lines.js') return require('../../engine/teardown/lines.js');
     if (id === './host/teardown-app-run.js') return require('../host/teardown-app-run.js');
+    if (id === './host/engine-node-core.js') return require('../host/engine-node-core.js');
     if (id === './host/teardown-records.js') return require('../host/teardown-records.js');
     if (id === './lib/dashboard-create-journal.js') return require('../lib/dashboard-create-journal.js');
     if (id === './lib/ordinary-view-continuation.js') return require('../lib/ordinary-view-continuation.js');
@@ -467,9 +468,6 @@ function loadTeardownCli({
           return runResult;
         },
       };
-    }
-    if (id === './lib/op-diff.js') {
-      return { classifyOps: () => ({ hasDestructive: false, destructive: [] }) };
     }
     if (id === './lib/workspace-paths.js') {
       return {

@@ -37,9 +37,21 @@ const { TEARDOWN_FLAGS, teardownArguments } = require('./lib/teardown-arguments.
 // entry still exports.
 const { cliEmit, configurationRefusal } = require('../engine/teardown/lines.js');
 const { teardownHostOver } = require('./host/teardown-app-run.js');
+const { createNodeEngine, rethrow } = require('./host/engine-node-core.js');
+
+// The highest folder on the way to `dir` that does not exist yet (`dir` itself when only it is missing), or null when `dir` exists: what
+// the build lease's mkdir is about to create, so a clean teardown can remove it again (apply-snapshot-store.js removeCreatedDir).
+function topmostMissingDir(dir) {
+  let missing = null;
+  for (let d = path.resolve(dir); !fs.existsSync(d); d = path.dirname(d)) {
+    missing = d;
+    if (path.dirname(d) === d) break;
+  }
+  return missing;
+}
 
 const TEARDOWN_HOST = teardownHostOver({
-  existsSync: (dir) => fs.existsSync(dir), snapStore, assertTeardownClear, withAppBuildLease, runTeardown,
+  topmostMissingDir, createNodeEngine, rethrow, snapStore, assertTeardownClear, withAppBuildLease, runTeardown,
   openStandaloneManagedFence, rereadManagedFence, validateAppSpec, usablePluginVersion, comparablePluginVersion,
 });
 
