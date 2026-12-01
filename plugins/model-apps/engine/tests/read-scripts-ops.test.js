@@ -29,6 +29,7 @@ function memoryPort(methods, answer) {
 const READ_OPS = [
   ['customApi.list', { entities: ['account'] }, ['compareNames', 'customApiQuery', 'origin']],
   ['language.list', {}, ['environmentLanguages', 'languageName']],
+  ['table.list', { terms: ['account'] }, ['findTables']],
 ];
 
 test('each read script operation is registered, and both profiles list it on', () => {
@@ -92,4 +93,30 @@ test('language.list: an answer that is no list of languages is OPERATION_FAILED 
   assert.deepEqual(full.result.unmapped, [4096]);
   const safe = await engineOver('hosting', port).run({ op: 'language.list', input: {} });
   assert.deepEqual(safe.result, { baseLanguage: true, languages: 3, unmapped: 1, summary: 3 });
+});
+
+test('table.list: a type outside custom|standard|all is INVALID_INPUT before any read; a failed read is OPERATION_FAILED carrying the thrown error', async () => {
+  const port = memoryPort(['findTables'], () => []);
+  const refused = await engineOver('local', port.port).run({ op: 'table.list', input: { terms: ['a'], type: 'other' } });
+  assert.equal(refused.error.code, 'INVALID_INPUT');
+  assert.deepEqual(port.calls, []);
+  const thrown = Object.assign(new Error('the table list is unreadable'), { code: 'TABLES_UNREADABLE' });
+  const failing = await engineOver('local', { findTables: async () => { throw thrown; } }).run({ op: 'table.list', input: { terms: ['a', 'b'] } });
+  assert.equal(failing.error.code, 'OPERATION_FAILED');
+  assert.equal(failing.error.cause, thrown);
+});
+
+test('table.list: --exact reads the list once and names the terms no table has; standard drops the custom rows; custom is the port\'s option', async () => {
+  const rows = [{ logicalName: 'account', schemaName: 'Account', displayName: 'Account', isCustom: false }, { logicalName: 'cr_ticket', schemaName: 'cr_Ticket', isCustom: true }];
+  const exact = memoryPort(['findTables'], () => rows);
+  const found = await engineOver('local', exact.port).run({ op: 'table.list', input: { terms: ['CR_Ticket', 'incident'], exact: true } });
+  assert.deepEqual(found.result, { search: ['CR_Ticket', 'incident'], exact: true, count: 1, tables: [{ logicalName: 'cr_ticket', displayName: '', schemaName: 'cr_Ticket', isCustom: true }], missing: ['incident'] });
+  assert.deepEqual(exact.calls, [['findTables', undefined, undefined]]);
+  const standard = await engineOver('local', memoryPort(['findTables'], () => rows).port).run({ op: 'table.list', input: { type: 'standard' } });
+  assert.deepEqual(standard.result.tables.map((t) => t.logicalName), ['account']);
+  const custom = memoryPort(['findTables'], () => rows);
+  await engineOver('local', custom.port).run({ op: 'table.list', input: { terms: ['cr'], type: 'custom' } });
+  assert.deepEqual(custom.calls, [['findTables', 'cr', { customOnly: true }]]);
+  const safe = await engineOver('hosting', memoryPort(['findTables'], () => rows).port).run({ op: 'table.list', input: { terms: ['a'], type: 'all' } });
+  assert.deepEqual(safe.result, { search: 1, type: 'all', count: 2, tables: 2 });
 });

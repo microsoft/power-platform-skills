@@ -128,3 +128,17 @@ test('language.list in a bare V8 host reads what it reads on Node and answers th
   assert.deepEqual(seen.local.answer.result.summary, ['1033 en-US — RTL: No', '1025 ar-SA — RTL: Yes', '4096 unknown — RTL: unknown']);
   assert.deepEqual(seen.local.calls.map((c) => c[0]), ['environmentLanguages', 'languageName', 'languageName', 'languageName']);
 });
+
+// --- table.list ------------------------------------------------------------------------------------------------------------
+test('table.list in a bare V8 host reads what it reads on Node — one read per term, the custom option passed through — and answers the same', async () => {
+  const rows = { acc: [{ logicalName: 'account', schemaName: 'Account', displayName: 'Account', isCustom: false }, { logicalName: 'cr_accent', schemaName: 'cr_Accent', isCustom: true }], cr: [{ logicalName: 'cr_accent', schemaName: 'cr_Accent', isCustom: true }] };
+  const seen = await sameInRealmAsOnNode({
+    op: 'table.list',
+    input: { terms: ['acc', 'cr'], type: 'custom' },
+    methods: { async: ['findTables'], sync: [] },
+    answer: (name, args) => rows[args[0]].filter((r) => !args[1] || r.isCustom),
+  });
+  assert.equal(seen.local.answer.ok, true, JSON.stringify(seen.local.answer.error));
+  assert.deepEqual(seen.local.answer.result.tables.map((t) => t.logicalName), ['cr_accent']);
+  assert.deepEqual(seen.local.calls, [['findTables', 'acc', { customOnly: true }], ['findTables', 'cr', { customOnly: true }]]);
+});

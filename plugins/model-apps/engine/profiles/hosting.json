@@ -20,6 +20,7 @@
     "app.list": "on",
     "customApi.list": "on",
     "language.list": "on",
+    "table.list": "on",
     "solution.addPage": "on",
     "dataverse.request": "off"
   },
