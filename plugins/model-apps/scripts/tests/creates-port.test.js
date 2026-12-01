@@ -312,7 +312,9 @@ function requireGraph(entry, { gated = false, cut = false } = {}) {
 // lib/unanswered-create.js, where the reading of a create that lost its answer moved out of lib/retry-policy.js to keep that module in its
 // line budget — no stable-identity module. 453 with host/node/state-files.js and host/node/state-locks.js, the workspace file and lock
 // ports the shared Node ports (host/node/ports.js) hand out — no stable-identity module. 468 with the local-state modules moved into
-// engine/state/ and engine/features/pages/ (their lib/ files stay as bindings) — no stable-identity module. 516 since lib/sdk-build.js was cut into the 49
+// engine/state/ and engine/features/pages/ (their lib/ files stay as bindings) — no stable-identity module. 483 with the transport and contract modules moved into engine/transport/ and
+// engine/contract/ (their lib/ files stay as bindings) and the app-list and solution-provision operations — no stable-identity module. 531 since
+// lib/sdk-build.js was cut into the 49
 // parts of lib/build-writer/ (it stays as their facade), whose leaf imports name engine/ modules directly, so lib/page-manifest.js, an
 // alias only lib/sdk-build.js required, left the reach and the product — no stable-identity module.
 // The create modules only the gated stable-identity edge may load (lib/build-writer/run-form-retirement.js `spec.createIdentity !== undefined`): every
@@ -323,7 +325,7 @@ const STABLE_IDENTITY_AT_FOLD = ['creates-capabilities.js', 'creates-catalog.js'
 // A creates module added to the library after the fold began joins the list by hand: this fails until it does.
 assert.deepEqual(fs.readdirSync(path.join(__dirname, '..', 'lib')).filter((n) => /^creates-.*\.js$/.test(n) && n !== 'creates-passthrough.js').map((n) => `scripts/lib/${n}`).filter((f) => !STABLE_IDENTITY_AT_FOLD.includes(f)), []);
 const stableIdentity = (moves = fold.readMoves()) => STABLE_IDENTITY_AT_FOLD.map((f) => moves.get(f) || f);
-const TODAYS_ROUTE = { modules: 516, sha256: 'b4f1b311d41ee2f0642237c624b86e55ff0d55a4d5e644c1a4bd379099f23312' };
+const TODAYS_ROUTE = { modules: 531, sha256: '7e5749d2a15ad083b0ee71e59bb7ec4d38ed4a352e53f4f610b23e9c35bf42e1' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');
