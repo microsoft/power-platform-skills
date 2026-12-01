@@ -242,7 +242,41 @@ test('page.baseCheck: an unreadable local file is INVALID_INPUT naming file befo
   assert.equal(present.ok, true, JSON.stringify(present.error));
   assert.deepEqual(present.result, { comparison: { marker: 'absent', deployed: 'unknown', local: 'no-base' }, deployedSha256: null, localSha256: pageHash('x'), contentSame: false, downloadError: 'the page could not be read' });
 });
-// table.lookupMetadata: the plugin's lookup reader is the port; the operation holds the names to the rule and answers the tables read.
+test('page.sharedCheck and page.baseCheck refuse a blank id, file or confirmed name, naming the field, before any read', async () => {
+  // The command line refuses each of these with its own words before it runs the operation; a direct caller gets the typed refusal.
+  for (const [input, field] of [
+    [{ pageId: PAGE, appId: APP, confirmed: ['contoso_ops', '  '] }, 'confirmed'],
+    [{ pageId: PAGE, appId: APP, confirmed: ['\t'] }, 'confirmed'],
+  ]) {
+    const { port, calls } = memoryPort(['pageSharedWith'], scanOf([]));
+    const answer = await engineOver('local', port).run({ op: 'page.sharedCheck', input });
+    assert.equal(answer.ok, false, JSON.stringify(input));
+    assert.deepEqual([answer.error.code, answer.error.details.field, calls], ['INVALID_INPUT', field, []], JSON.stringify(input));
+  }
+  for (const [input, field] of [
+    [{ ...BASE_INPUT, pageId: '' }, 'pageId'],
+    [{ ...BASE_INPUT, appId: '   ' }, 'appId'],
+    [{ ...BASE_INPUT, file: '' }, 'file'],
+    [{ ...BASE_INPUT, file: ' \t' }, 'file'],
+  ]) {
+    const { files, calls } = memoryFiles({ '/work/page.tsx': 'x' });
+    const reads = [];
+    const answer = await baseEngine('local', { files, environment: { pageRead: async (id) => { reads.push(id); return { source: 'x' }; } } }).run({ op: 'page.baseCheck', input });
+    assert.equal(answer.ok, false, JSON.stringify(input));
+    assert.deepEqual([answer.error.code, answer.error.details.field, calls, reads], ['INVALID_INPUT', field, [], []], JSON.stringify(input));
+  }
+});
+
+test('page.baseCheck: a files port that throws something other than an Error is still INVALID_INPUT naming file, its value as the message', async () => {
+  for (const thrown of ['the disk is gone', null, 7]) {
+    const { files } = memoryFiles({ '/work/page.tsx': 'x' });
+    const reads = [];
+    const answer = await baseEngine('local', { files: { ...files, readText: () => { throw thrown; } }, environment: { pageRead: async (id) => { reads.push(id); return { source: 'x' }; } } })
+      .run({ op: 'page.baseCheck', input: BASE_INPUT });
+    assert.equal(answer.ok, false, String(thrown));
+    assert.deepEqual([answer.error.code, answer.error.details.field, answer.error.message, reads], ['INVALID_INPUT', 'file', String(thrown), []], String(thrown));
+  }
+});// table.lookupMetadata: the plugin's lookup reader is the port; the operation holds the names to the rule and answers the tables read.
 const LOOKUP_TABLE = { logicalName: 'opportunity', primaryIdAttribute: 'opportunityid', primaryNameAttribute: 'name', lookups: [
   { column: 'customerid', readProperty: '_customerid_value', attributeType: 'Customer', targets: ['account', 'contact'], paths: [], sharedPaths: [] },
 ] };

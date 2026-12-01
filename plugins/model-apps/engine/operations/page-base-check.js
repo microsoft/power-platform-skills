@@ -38,6 +38,14 @@ module.exports = {
     },
   },
   async run({ input, ports, failure, CODES }) {
+    // The input shape checks types only; a blank field names nothing to read, so it is refused here before any read, naming the field.
+    // The command line refuses each with its own words (`--<flag> is required`) before it runs this.
+    const blank = ['pageId', 'appId', 'file'].filter((field) => !input[field].trim());
+    if (blank.length) {
+      return failure(CODES.INVALID_INPUT, `${blank.join(' and ')} ${blank.length === 1 ? 'is' : 'are'} blank. Nothing was read.`, {
+        details: { field: blank[0] }, safe: { findings: blank.map((field) => ({ code: 'invalid', path: [field] })) },
+      });
+    }
     // Only the read and path methods are handed on, each a direct call so the checker can see every port this operation reaches:
     // nothing it runs can reach a write.
     const files = {

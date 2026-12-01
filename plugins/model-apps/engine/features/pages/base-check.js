@@ -20,7 +20,8 @@ async function checkPageBase({ files, pageRead }, { pageId, appId, file }) {
   try {
     localText = base.readPlainText(files.resolve(file), ports);
   } catch (e) {
-    return { unreadable: e.message };
+    // A host's files port may throw something that is not an Error; it is still the file that could not be read.
+    return { unreadable: (e && e.message) || String(e) };
   }
   let deployedText = null;
   let downloadError = null;

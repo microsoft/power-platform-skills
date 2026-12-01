@@ -36,7 +36,8 @@ module.exports = {
     // finding (what the safe envelope keeps of an INVALID_INPUT). The command line has refused all of these already with its own words.
     const bad = [
       ...['pageId', 'appId'].filter((field) => !GUID_RE.test(input[field])),
-      ...(input.confirmed.every((name) => typeof name === 'string' && name.length > 0) ? [] : ['confirmed']),
+      // A blank name confirms nothing; the command line trims each name and refuses an empty one before it gets here.
+      ...(input.confirmed.every((name) => typeof name === 'string' && name.trim().length > 0) ? [] : ['confirmed']),
     ];
     if (bad.length) {
       return failure(CODES.INVALID_INPUT, `${bad.join(' and ')} ${bad.length === 1 ? 'is' : 'are'} not valid: the ids are GUIDs and the confirmed apps are unique names. Nothing was read.`, {
