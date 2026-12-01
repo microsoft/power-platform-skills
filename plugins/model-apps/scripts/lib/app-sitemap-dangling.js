@@ -51,8 +51,8 @@
 // See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/retrieveunpublishedmultiple
 // and https://learn.microsoft.com/power-apps/developer/data-platform/webapi/perform-conditional-operations-using-web-api#apply-optimistic-concurrency
 const { collectionRows, currentAppLayer, appComponentRows } = require('../../engine/features/app/app-components.js');
-const { FORM_GUID_RE } = require('./app-spec.js');
-const { refusal, serviceFailure } = require('./retry-policy.js');
+const { FORM_GUID_RE } = require('../../engine/contract/app-spec.js');
+const { refusal, serviceFailure } = require('../../engine/transport/retry-policy.js');
 
 // componenttype 62 is a site map: https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/appmodulecomponent
 const SITEMAP_COMPONENT = 62;

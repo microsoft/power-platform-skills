@@ -3,8 +3,8 @@
 // Moved unchanged out of entity-provision.js, which re-exports it, so that verify, which holds a deployment to the language its
 // labels were written in, resolves that language without loading the provisioning engine.
 
-const { normalizeLanguageCode } = require('./app-spec.js');
-const { RETRY, refusal } = require('./retry-policy.js');
+const { normalizeLanguageCode } = require('../../engine/contract/app-spec.js');
+const { RETRY, refusal } = require('../../engine/transport/retry-policy.js');
 const { BuildHalt } = require('../../engine/transport/halt.js');
 
 // The refusal of resolveLanguageCode when no language is given and the organization's cannot be read.

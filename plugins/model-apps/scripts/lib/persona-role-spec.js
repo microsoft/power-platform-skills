@@ -1,7 +1,7 @@
 'use strict';
 // A spec persona as the SDK's PersonaRoleSpec (pure).
 // Kept out of sdk-build.js so verify, teardown and the settlement modules can read it without loading the build engine.
-const { canonicalPersonaName } = require('./app-spec.js');
+const { canonicalPersonaName } = require('../../engine/contract/app-spec.js');
 
 // Map one App Spec persona to the vendored SDK's PersonaRoleSpec (cds-maker-sdk createPersonaRole).
 // Pure: spec shape -> SDK shape. Two normalizations:
