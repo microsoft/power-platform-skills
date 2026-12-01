@@ -11,16 +11,16 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-438 stamped files; 488 older files carry no stamp yet.
+441 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 28 | 1 | 0 | 32 |
-| build | 77 | 4 | 7 | 8 | 15 | 111 |
+| build | 77 | 5 | 7 | 8 | 15 | 112 |
 | cli | 3 | 9 | 1 | 0 | 0 | 13 |
 | download | 18 | 7 | 0 | 0 | 3 | 28 |
 | engine-core | 39 | 9 | 3 | 1 | 7 | 59 |
-| features | 26 | 0 | 0 | 6 | 2 | 34 |
+| features | 26 | 2 | 0 | 6 | 2 | 36 |
 | gates | 15 | 0 | 1 | 1 | 9 | 26 |
 | genpage | 9 | 1 | 0 | 0 | 0 | 10 |
 | hosts | 48 | 2 | 5 | 3 | 12 | 70 |
@@ -102,6 +102,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/stable-create-lane.test.js`
     - `scripts/tests/stable-create-runner.test.js`
   - golden
+    - `scripts/tests/configuration-registry-goldens.test.js`
     - `scripts/tests/temp-workspace-default-path.test.js`
   - guard
     - `scripts/tests/build-bind-reach.test.js`
@@ -355,6 +356,10 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
   - behaviour
     - `scripts/tests/dashboard-lost-create-recovery.test.js`
     - `scripts/tests/dashboard-refused-create.test.js`
+- recorded
+  - golden
+    - `engine/tests/command-state-checked-text-golden.test.js`
+    - `engine/tests/command-state-transport-golden.test.js`
 
 ### gates
 

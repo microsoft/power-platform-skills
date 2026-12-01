@@ -30,7 +30,7 @@ const maker = require('../lib/maker-sdk.js');
 const makerPorts = require('./node/maker-ports.js').nodeMakerPorts(() => maker);
 const memoryStorage = require('../../engine/support/memory-storage.js');
 const lifetime = require('../../engine/transport/sdk-lifetime.js');
-const { reclaimWorkspaceOver } = require('../lib/workflow-reclaim-workspace.js');
+const { reclaimWorkspaceOver } = require('../../engine/features/process-flows/workflow-reclaim-workspace.js');
 const { captureCreateBody } = require('../lib/create-request-body.js');
 const { runManagedFeature } = require('../lib/managed-feature-contract.js');
 const { createPassthroughCreates } = require('../lib/creates-passthrough.js');

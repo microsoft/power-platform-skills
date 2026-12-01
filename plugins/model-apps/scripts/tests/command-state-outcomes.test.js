@@ -268,7 +268,7 @@ function writerSources() {
   assert.ok(from > 0 && to > from, 'the CLI\'s command-state printing is where this reads it');
   return [
     ['lib/command-state-run.js', run, ...vocabularyOf(run)],
-    ['lib/command-state-transport.js', fs.readFileSync(path.join(__dirname, '..', 'lib', 'command-state-transport.js'), 'utf8'), 0, 0],
+    ['engine/features/commands/command-state-transport.js', fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'features', 'commands', 'command-state-transport.js'), 'utf8'), 0, 0],
     ['build-model-app.js (command states)', cli.slice(from, to), 0, 0],
   ];
 }

@@ -28,7 +28,7 @@
 // Read-only: every read goes through the download's own throwaway SDK, and nothing here writes. Reads are memoised per run, so
 // a persona several flows name, and the metadata several personas share, are read once.
 const { odataLit } = require('../../engine/contract/odata.js');
-const { SDK_ROLE_MARKER, BPF_ROLE_ACCESS } = require('./app-spec.js');
+const { SDK_ROLE_MARKER, BPF_ROLE_ACCESS } = require('../../engine/contract/app-spec.js');
 const { depthFromMask, compileRolePrivileges, SCOPE_DEPTH, ACCESS_TYPE, DEPTH_RANK } = require('../../engine/features/security/role-privileges.js');
 const { appRoleIdsComplete } = require('../../engine/features/app/app-roles.js');
 const { readSolutionMembers } = require('../../engine/features/solution/membership.js');

@@ -20,11 +20,11 @@ const { sameRelationship, compareRelationship, describeRelationship, describeInc
 const { resolveExistingFormId } = require('../../engine/features/forms/form-lookup.js');
 const { resolveRoleBusinessUnit, roleBuClause } = require('../../engine/features/security/role-lookup.js');
 const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
-const { businessRuleFilter } = require('./business-rule-filter.js');
-const { viewDef } = require('./view-def.js');
+const { businessRuleFilter } = require('../../engine/features/process-flows/business-rule-filter.js');
+const { viewDef } = require('../../engine/features/views/view-def.js');
 const { dashboardsInSolution, findDashboardsByName, findPinnedDashboard } = require('../../engine/features/dashboards/dashboard-lookup.js');
 const { webResourceContentState } = require('./web-resource-content.js');
-const { bpfFilter } = require('./bpf-def.js');
+const { bpfFilter } = require('../../engine/features/process-flows/bpf-def.js');
 const { DASHBOARD_LAUNCHER_URL, isDashboardLauncherUrl, subAreaTargetKey, specSubAreaTargetKey, specSubAreas, chromeByTargetKey, keepsLiveValue } = require('../../engine/features/app/sitemap-merge.js');
 // Recorded on an icon check the build's keep rule satisfies (keepsLiveValue, sitemap-merge.js).
 const KEPT_BY_DESIGNER = 'kept as the environment has it: changed in the designer since the spec\u2019s baseline, which the spec still matches';
@@ -34,7 +34,7 @@ const { resolveAppModuleId, proveAppOverride } = require('./ai-app-settings.js')
 const { declaredPrivileges, compareRolePrivileges } = require('../../engine/features/security/role-privileges.js');
 const { resolveSurfaces } = require('../../engine/contract/surface-resolver.js');
 const { selectSummaryTables } = require('../../engine/contract/ai-candidates.js');
-const { isVisualizationUnsupported } = require('./visualization-support.js');
+const { isVisualizationUnsupported } = require('../../engine/features/charts/visualization-support.js');
 const { resolveLanguageCode } = require('../../engine/features/tables/language-code.js');
 const { mapLimit } = require('../../engine/support/map-limit.js');
 const { settleCaption } = require('./translation-labels.js');
@@ -1906,7 +1906,7 @@ async function verifySpec(spec, read, opts = {}) {
           checks = await read.commandStates(spec);
         } catch (error) {
           // Said as the feature says a failed read (lib/command-state-read.js readFailureText): a status and a code, never the service's text.
-          const { readFailureText } = require('./command-state-read.js');
+          const { readFailureText } = require('../../engine/features/commands/command-state-read.js');
           checks = normalizeCommandStates(spec).map((s) => ({ name: label(s), present: false, detail: `could not be read: ${readFailureText(error)}` }));
         }
       }

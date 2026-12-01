@@ -1706,9 +1706,6 @@
       "vm",
       "zlib"
     ],
-    "scripts/lib/persona-restore.js": [
-      "fs"
-    ],
     "scripts/lib/power-apps-service-client.js": [
       "child_process",
       "fs",
@@ -1911,9 +1908,6 @@
       "os",
       "vm",
       "zlib"
-    ],
-    "scripts/lib/view-def.js": [
-      "fs"
     ],
     "scripts/lib/view-publication-recovery.js": [
       "async_hooks",
