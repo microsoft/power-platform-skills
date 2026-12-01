@@ -4,7 +4,8 @@
 // against every implementation — the Node one (scripts/host/node/ports/receipts.js) and an in-memory one (helpers/memory-receipts.js).
 //
 // Only what the receipt branches on is asserted: a hard link that never replaces a taken name (EEXIST) and that two names then share
-// one identity (`dev`, `ino`, `nlink` 2n), an atomic replace or a delete that takes a name out of it, an exclusive copy, an fsync that
+// one identity (`dev`, `ino`, `nlink` 2n), an atomic replace or a delete that takes a name out of it, an exclusive copy (both keep the
+// file's bytes as they are), an fsync that
 // fails on a missing name, the plain-file check that takes an absent name and refuses a folder or a second name, a probe that reads a
 // plain file, a snapshot invalidation that answers `ok`, and a staged name beside the file. Error messages are each host's own.
 //
@@ -66,6 +67,18 @@ function receiptsContract(test, label, make) {
     assert.equal(codeOf(() => receipts.copyExclusive(a, b)), 'EEXIST');
     receipts.fsync(b);
     assert.equal(codeOf(() => receipts.fsync(files.join(root, 'missing.json'))), 'ENOENT');
+  });
+
+  // A copy or a link carries the file's bytes as they are, not as text: a byte that is not UTF-8 survives both.
+  test(`${label}: an exclusive copy and a link keep bytes that are not UTF-8`, () => {
+    const { files, receipts, root } = make();
+    const a = files.join(root, 'a.bin');
+    const bytes = Uint8Array.from([0xff, 0xfe, 0x00, 0x80, 0x81, 0xfe, 0xff]);
+    files.writeAtomic(a, bytes);
+    receipts.copyExclusive(a, files.join(root, 'copy.bin'));
+    receipts.link(a, files.join(root, 'link.bin'));
+    assert.deepEqual([...files.readBytes(files.join(root, 'copy.bin'))], [...bytes]);
+    assert.deepEqual([...files.readBytes(files.join(root, 'link.bin'))], [...bytes]);
   });
 
   test(`${label}: the plain-file check takes an absent name or a plain file and refuses a folder or a second name`, () => {

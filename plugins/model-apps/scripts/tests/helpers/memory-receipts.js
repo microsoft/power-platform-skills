@@ -3,9 +3,10 @@
 // over the in-memory `files` of helpers/memory-state-ports.js: the second implementation helpers/receipts-port-contract.js runs on, so
 // the contract says what the receipt relies on rather than what Node happens to do.
 //
-// memory-state-ports.js keeps text and no links, so the links live here. A name joins a link group when it is linked; it stays in the
-// group only while its text is the one it had then (`files.readVersioned(name).version`): an atomic replace gives a name a new file, as
-// a rename over it does on a disk, and an unlink takes it out. identity() counts the names still in the group as `nlink`.
+// memory-state-ports.js keeps no links, so the links live here (a link and a copy carry the file's bytes as they are, as a disk's do). A
+// name joins a link group when it is linked; it stays in the group only while its file is the one it had then
+// (`files.readVersioned(name).version`): an atomic replace gives a name a new file, as a rename over it does on a disk, and an unlink
+// takes it out. identity() counts the names still in the group as `nlink`.
 const failure = (code, message) => Object.assign(new Error(message), { code });
 
 function createMemoryReceipts(files) {
@@ -49,7 +50,7 @@ function createMemoryReceipts(files) {
       if (!files.lstat(from).isFile()) throw failure('EPERM', `EPERM: operation not permitted, link '${existing}' -> '${name}'`);
       if (exists(to)) throw failure('EEXIST', `EEXIST: file already exists, link '${existing}' -> '${name}'`);
       const was = identity(from).ino;
-      files.writeAtomic(to, files.readText(from));
+      files.writeAtomic(to, files.readBytes(from));
       let group = memberOf(from);
       if (!group) {
         group = { ino: was, members: new Map([[from, files.readVersioned(from).version]]) };
@@ -60,7 +61,7 @@ function createMemoryReceipts(files) {
     unlinkRetry: (p) => files.unlink(p),
     copyExclusive(from, to) {
       if (exists(files.resolve(to))) throw failure('EEXIST', `EEXIST: file already exists, copyfile '${from}' -> '${to}'`);
-      files.writeAtomic(to, files.readText(from));
+      files.writeAtomic(to, files.readBytes(from));
     },
     fsync: (p) => { if (!files.lstat(p).isFile()) throw failure('EISDIR', `EISDIR: illegal operation on a directory, open '${p}'`); },
     assertPlainFile(p) {

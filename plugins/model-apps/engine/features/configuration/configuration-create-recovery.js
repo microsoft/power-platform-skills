@@ -41,7 +41,7 @@
  * port returned by mistake cannot reach a message, a log or the receipt.
  */
 const { sha256 } = require('../../support/hash.js');
-const { requirePorts } = require('../../support/required-ports.js');
+const { takePorts } = require('../../support/required-ports.js');
 const { configurationCreateHalt: halt, isCanonicalGuid } = require('./configuration-create-state.js');
 
 const PORT_KEYS = Object.freeze(['readRow', 'readChildren', 'readMembership', 'projectObserved']);
@@ -67,9 +67,9 @@ const unitIds = (u) => ({ unitId: u.unitId, rootId: u.root.id, rootKind: u.root.
 
 // ── Recovery over the host's ports ─────────────────────────────────────────────────────────────────────────────────────────────────────
 // The brands (the read-only contexts, the acknowledgments) are per factory, so a context or an acknowledgment one host minted is not
-// one to another. Every port is checked first.
-function createConfigurationCreateRecovery(ports) {
-  requirePorts('createConfigurationCreateRecovery', ports, {
+// one to another. Every port and every method it uses is read once, here, and checked; the factory keeps only what was read then.
+function createConfigurationCreateRecovery(givenPorts) {
+  const ports = takePorts('createConfigurationCreateRecovery', givenPorts, {
     files: ['resolve'],
     receipts: ['invalidateSnapshot'],
     state: ['copyPublicProjection', 'validateKindTable', 'discoverConfigurationCreateState', 'discoverConfigurationQuarantines', 'offerTokenMatches',

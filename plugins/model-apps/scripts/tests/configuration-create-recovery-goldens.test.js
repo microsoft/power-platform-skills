@@ -16,7 +16,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { createRecoveryVectors } = require('./helpers/configuration-create-recovery-vectors.js');
-const { nodeHost, withNodeEntropy, memoryWorld } = require('./helpers/configuration-create-state-hosts.js');
+const { nodeHost, withNodeEntropy, memoryWorld, readOnce, hostedAnswers } = require('./helpers/configuration-create-state-hosts.js');
 
 const FIXTURE = path.join(__dirname, 'fixtures', 'configuration-create-recovery-goldens.json');
 
@@ -27,10 +27,10 @@ const nodeAnswers = () => withNodeEntropy((entropy) => createRecoveryVectors({
   entropy,
 }));
 
-function memoryAnswers() {
+function memoryAnswers(take = (ports) => ports) {
   const { createConfigurationCreateRecovery } = require('../../engine/features/configuration/configuration-create-recovery.js');
   const { S, host, entropy, files, receipts } = memoryWorld();
-  const R = createConfigurationCreateRecovery({ files, receipts, state: S });
+  const R = createConfigurationCreateRecovery(take({ files, receipts, state: S }));
   return createRecoveryVectors({ S, R, host, entropy });
 }
 
@@ -52,5 +52,22 @@ if (process.argv.includes('--write')) {
     const { S, files } = memoryWorld();
     assert.throws(() => createConfigurationCreateRecovery({ files: {}, state: S }), (e) => e.code === 'PORT_MISSING' && /receipts\.invalidateSnapshot/.test(e.message) && /files\.resolve/.test(e.message));
     assert.throws(() => createConfigurationCreateRecovery({ files, receipts: { invalidateSnapshot() {} }, state: { ...S, resolveResolutionOffer: undefined } }), (e) => e.code === 'PORT_MISSING' && /state\.resolveResolutionOffer/.test(e.message));
+    assert.throws(() => createConfigurationCreateRecovery(null), (e) => e.code === 'PORT_MISSING' && /files\.resolve/.test(e.message) && /state\.sameCreateStateContext/.test(e.message));
+  });
+
+  // The factory reads every port, and every method it calls, once, before it does anything: a host whose ports change after they
+  // were handed in cannot make a later decision meet another.
+  test('the engine half reads each port and each port method once, up front', async () => {
+    const golden = JSON.parse(fs.readFileSync(FIXTURE, 'utf8'));
+    assert.deepStrictEqual(await memoryAnswers(readOnce), golden);
+  });
+
+  // The engine half bundled into the hosting worker's strict realm, over in-memory ports built there.
+  test('hosted V8: the engine half decides, reads and leaves the same, and refuses a missing port bag', async () => {
+    const golden = JSON.parse(fs.readFileSync(FIXTURE, 'utf8'));
+    const { answers, trespass, engine } = await hostedAnswers('recovery');
+    assert.deepStrictEqual(answers, golden);
+    assert.deepStrictEqual(trespass, [], 'what the realm recorded besides the globals it offers');
+    assert.throws(() => engine.recovery.createConfigurationCreateRecovery(null), (e) => e.code === 'PORT_MISSING' && /receipts\.invalidateSnapshot/.test(e.message));
   });
 }

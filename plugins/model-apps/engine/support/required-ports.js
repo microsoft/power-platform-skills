@@ -51,4 +51,41 @@ function requirePorts(where, ports, spec) {
   }
 }
 
-module.exports = { requirePorts, PORT_MISSING };
+// One read of a port as a factory keeps it: a port named with methods becomes a frozen object of those methods, each read once and
+// bound to the port it was read from (a call sees the `this` it saw before); any other port is kept as it was read.
+function takePort(ports, name, methods) {
+  const port = ports === null || ports === undefined ? undefined : read(() => ports[name]);
+  if (methods === null || methods.length === 0 || port === null || (typeof port !== 'object' && typeof port !== 'function')) return port;
+  const kept = {};
+  for (const method of methods) {
+    const fn = read(() => port[method]);
+    kept[method] = typeof fn === 'function' ? fn.bind(port) : fn;
+  }
+  return Object.freeze(kept);
+}
+
+/**
+ * requirePorts, for a factory that keeps its ports: every port in `spec` and every method it names is read ONCE, here, before any I/O,
+ * into a frozen object this function owns, and that object is what is checked and answered. A port backed by a getter, or one that
+ * changes after it was handed in, then cannot make the factory fail halfway through a run, nor make a cleanup in a `catch` or
+ * `finally` meet a different method from the one checked. `optional` names ports kept only when every method it names is a function
+ * (a faster host hash, say); one that is not is left out, as if it had not been given.
+ * @param {string} where
+ * @param {object} ports
+ * @param {Record<string, string[]|null>} spec
+ * @param {Record<string, string[]>} [optional]
+ * @returns {Readonly<Record<string, any>>}
+ */
+function takePorts(where, ports, spec, optional = {}) {
+  const own = {};
+  for (const [name, methods] of Object.entries(spec)) own[name] = takePort(ports, name, methods);
+  const extra = {};
+  for (const [name, methods] of Object.entries(optional)) {
+    const port = takePort(ports, name, methods);
+    if (port && methods.every((m) => typeof port[m] === 'function')) extra[name] = port;
+  }
+  requirePorts(where, own, spec);
+  return Object.freeze({ ...own, ...extra });
+}
+
+module.exports = { requirePorts, takePorts, PORT_MISSING };

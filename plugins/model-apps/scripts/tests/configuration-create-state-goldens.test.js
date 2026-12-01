@@ -14,15 +14,15 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const V = require('./helpers/configuration-create-state-vectors.js');
-const { nodeHost, withNodeEntropy, memoryWorld } = require('./helpers/configuration-create-state-hosts.js');
+const { nodeHost, withNodeEntropy, memoryWorld, readOnce, hostedAnswers } = require('./helpers/configuration-create-state-hosts.js');
 
 const FIXTURE = path.join(__dirname, 'fixtures', 'configuration-create-state-goldens.json');
 
 const nodeAnswers = (S) => withNodeEntropy((entropy) => V.createStateVectors({ S, host: nodeHost(), entropy }));
 
 // The same scenarios over the engine half, every port in memory.
-function memoryAnswers() {
-  const { S, host, entropy } = memoryWorld();
+function memoryAnswers(options) {
+  const { S, host, entropy } = memoryWorld(options);
   return V.createStateVectors({ S, host, entropy });
 }
 
@@ -37,5 +37,24 @@ if (process.argv.includes('--write')) {
   test('the engine half answers and writes the same on in-memory ports', () => {
     const golden = JSON.parse(fs.readFileSync(FIXTURE, 'utf8'));
     assert.deepStrictEqual(memoryAnswers(), golden);
+  });
+
+  // The factory reads every port, and every method it calls, once, before it does anything: a host whose ports change after they
+  // were handed in (a getter, a port object replaced) cannot make a later step — a cleanup in a `catch` among them — meet another.
+  test('the engine half reads each port and each port method once, up front', () => {
+    const golden = JSON.parse(fs.readFileSync(FIXTURE, 'utf8'));
+    assert.deepStrictEqual(memoryAnswers({ take: readOnce }), golden);
+  });
+
+  // The engine half bundled into the hosting worker's strict realm, over in-memory ports built there: the same answers, and nothing
+  // read outside the realm.
+  test('hosted V8: the engine half answers and writes the same, and refuses a missing port bag', async () => {
+    const golden = JSON.parse(fs.readFileSync(FIXTURE, 'utf8'));
+    const { answers, trespass, engine } = await hostedAnswers('state');
+    assert.deepStrictEqual(answers, golden);
+    assert.deepStrictEqual(trespass, [], 'what the realm recorded besides the globals it offers');
+    for (const ports of [null, undefined, {}]) {
+      assert.throws(() => engine.state.createConfigurationCreateState(ports), (e) => e.code === 'PORT_MISSING' && /files\.join/.test(e.message) && /receipts\.stagedName/.test(e.message));
+    }
   });
 }

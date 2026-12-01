@@ -1,7 +1,7 @@
 'use strict';
 // The Node binding of configuration-create-state: its logic is engine/features/configuration/configuration-create-state.js, which
-// takes its I/O as ports; this file hands it the Node ports (scripts/host/node/ports.js, and the `receipts` key it alone needs) so
-// every caller keeps the API it had. What the module does, and why, is said there.
+// takes its I/O as ports; this file hands it the Node ports (scripts/host/node/ports.js, and its `receipts` key, which
+// lib/configuration-create-recovery.js hands too) so every caller keeps the API it had. What the module does, and why, is said there.
 const { nodePorts } = require('../host/node/ports.js');
 const { receiptsPort } = require('../host/node/ports/receipts.js');
 const {

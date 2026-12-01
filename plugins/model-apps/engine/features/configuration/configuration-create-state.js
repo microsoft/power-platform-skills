@@ -79,7 +79,7 @@ const { RETRY } = require('../../transport/retry-policy.js');
 const { UTF8_MODES, decodeUtf8, encodeUtf8, utf8ByteLength } = require('../../support/utf8.js');
 const { isBytes, bytesEqual } = require('../../support/bytes.js');
 const { encodeHex, decodeHex } = require('../../support/hex.js');
-const { requirePorts } = require('../../support/required-ports.js');
+const { takePorts } = require('../../support/required-ports.js');
 const { createRecordLease } = require('../../state/record-lease.js');
 const { createPageOwnershipRecords } = require('../../state/page-ownership-records.js');
 
@@ -230,16 +230,18 @@ const invalidState = (reason, extra = {}) => halt('configuration-create-state-in
 // Everything that reads or writes the workspace, draws an id or keeps per-process memory (the checked kind tables, the live handles)
 // lives in this factory, so two hosts never share a handle. `files`, `locks`, `url` and `redact` are engine/state's ports (the lease,
 // the fingerprint, the folder check); `entropy` draws the ids and an offer's nonce; `receipts` holds the quarantine protocol's file
-// operations `files` does not offer (helpers/receipts-port-contract.js in the tests says what each must do). All are checked first.
-function createConfigurationCreateState(ports) {
-  requirePorts('createConfigurationCreateState', ports, {
+// operations `files` does not offer (helpers/receipts-port-contract.js in the tests says what each must do). All are read once and
+// checked first, and the factory — and the lease and folder logic it builds — keeps only what was read then: a cleanup in a `catch`
+// (a staged copy's unlink, say) calls the method that was checked, never one read again after a port changed.
+function createConfigurationCreateState(givenPorts) {
+  const ports = takePorts('createConfigurationCreateState', givenPorts, {
     files: ['join', 'resolve', 'lstat', 'readBytes', 'readdir', 'unlink', 'writeAtomic', 'safeDir'],
     locks: ['takeRecordLock', 'release', 'pauseSync'],
     url: ['parse'],
     redact: ['text'],
     entropy: ['uuid', 'bytes'],
     receipts: ['identity', 'probe', 'link', 'unlinkRetry', 'copyExclusive', 'fsync', 'assertPlainFile', 'invalidateSnapshot', 'stagedName'],
-  });
+  }, { hash: ['sha256Hex'] });
   const { files, entropy, receipts } = ports;
   const { withRecordLease } = createRecordLease(ports);
   const { environmentFingerprint, workspaceRoot } = createPageOwnershipRecords(ports);

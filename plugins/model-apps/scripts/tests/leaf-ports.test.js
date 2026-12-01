@@ -67,3 +67,22 @@ test('command-state: the origin and both approval keys without a url port are re
   assert.throws(() => commandState.commandStateApprovalKey(fields), missingPort('url.parse'));
   assert.throws(() => commandState.commandTablePublishApprovalKey(fields), missingPort('url.parse'));
 });
+
+// takePorts is requirePorts for a factory that keeps its ports: it reads each port and each named method once, and what it answers is
+// what was read then — a getter that answers another port, or a method replaced later, is never met — bound to the port it came from.
+test('required-ports: takePorts keeps what one read answered and refuses as requirePorts does', () => {
+  const { takePorts, requirePorts } = require('../../engine/support/required-ports.js');
+  const files = { name: 'files', unlink() { return this.name; } };
+  let reads = 0;
+  const given = { get files() { reads += 1; return reads === 1 ? files : undefined; }, hash: { sha256Hex: 1 } };
+  const kept = takePorts('factory', given, { files: ['unlink'] }, { hash: ['sha256Hex'] });
+  files.unlink = () => 'replaced';
+  assert.strictEqual(kept.files.unlink(), 'files');
+  assert.strictEqual(reads, 1);
+  assert.strictEqual(kept.hash, undefined, 'an optional port that is not whole is left out');
+  assert.ok(Object.isFrozen(kept) && Object.isFrozen(kept.files));
+  const spec = { files: ['unlink', 'join'], url: null };
+  const refusal = (fn) => { try { fn(); } catch (e) { return [e.message, e.code, e.ports]; } return null; };
+  assert.deepStrictEqual(refusal(() => takePorts('factory', { files }, spec)), refusal(() => requirePorts('factory', { files }, spec)));
+  assert.throws(() => takePorts('factory', null, spec), missingPort('files.unlink', 'files.join', 'url'));
+});
