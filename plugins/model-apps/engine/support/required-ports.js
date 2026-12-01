@@ -8,6 +8,8 @@
 //   requirePorts('withThrowawaySdk', { scratch, loadMakerSdk }, { scratch: ['make', 'remove'], loadMakerSdk: null });
 //
 // `spec` maps each port's name to the methods it must have (`['make', 'remove']`), or to null for a port that is itself a function.
+// A port with no methods (`[]`, e.g. an environment read by key) must be a plain object: a function or an array has keys, but not the
+// ones the module will read, and would read as an empty environment rather than as a missing one.
 // Each port and each method is read once; a read that throws (a getter, a revoked Proxy) counts as absent. No method is called.
 // The refusal is a TypeError (a caller's mistake, as engine/transport/http-client.js refuses an incomplete host) whose `code` is
 // 'PORT_MISSING' — the code engine/ports/shape.js gives a required property that is absent — and whose `ports` lists what is missing,
@@ -37,7 +39,8 @@ function requirePorts(where, ports, spec) {
       if (typeof port !== 'function') missing.push(name);
       continue;
     }
-    if (port === null || (typeof port !== 'object' && typeof port !== 'function')) {
+    const wrongShape = methods.length === 0 ? typeof port !== 'object' || Array.isArray(port) : typeof port !== 'object' && typeof port !== 'function';
+    if (port === null || wrongShape) {
       missing.push(...(methods.length ? methods.map((m) => `${name}.${m}`) : [name]));
       continue;
     }

@@ -117,9 +117,14 @@ function parseBody(raw) {
  */
 function createPowerAppsServiceClient(deps, ports) {
   // Every port is checked when the client is made, not when a request is: a client missing its transport would otherwise read the token
-  // first and then report the TypeError as a failed request.
-  requirePorts('createPowerAppsServiceClient', { deps, url: ports && ports.url }, { deps: ['getToken', 'tokenFailureMessage', 'request'], url: ['parse'] });
-  const urlPort = ports.url;
+  // first and then report the TypeError as a failed request. The url port is read once, and a read that throws (a getter) is no port.
+  let urlPort;
+  try {
+    urlPort = ports === null || ports === undefined ? undefined : ports.url;
+  } catch {
+    urlPort = undefined;
+  }
+  requirePorts('createPowerAppsServiceClient', { deps, url: urlPort }, { deps: ['getToken', 'tokenFailureMessage', 'request'], url: ['parse'] });
   const { getToken, tokenFailureMessage, request } = deps;
   const timeout = deps.timeoutMs || REQUEST_TIMEOUT_MS;
 

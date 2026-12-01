@@ -76,6 +76,14 @@ test('required-ports: a getter that throws reads as absent, a port that is itsel
   assert.deepEqual(calls, []);
 });
 
+test('required-ports: a port that must be a plain object is refused as a function or an array', () => {
+  for (const env of [() => ({}), [], ['A=1']]) {
+    assert.throws(() => requirePorts('probe', { env }, { env: [] }), (err) => err.code === PORT_MISSING && err.ports.join() === 'env', String(env));
+  }
+  assert.doesNotThrow(() => requirePorts('probe', { env: {} }, { env: [] }));
+  assert.doesNotThrow(() => requirePorts('probe', { env: Object.create(null) }, { env: [] }));
+});
+
 test('workspace-configuration-memory: both listings refuse a missing files port before naming a folder', () => {
   for (const listing of ['legacyCopyFolders', 'legacyConfigurationArtifacts']) {
     for (const files of [undefined, {}]) {
@@ -106,6 +114,11 @@ test('power-apps-service-client: a missing dep or url port is refused when the c
     assert.throws(() => createPowerAppsServiceClient(deps, { url: ports.url }), refusedFor(missing), missing);
     assert.deepEqual(r.io, [], missing);
   }
+  // A ports object whose url getter throws reads as no url port: the same typed refusal, not the getter's own error.
+  const r = recording();
+  const throwing = { get url() { throw new Error('getter-boom'); } };
+  assert.throws(() => createPowerAppsServiceClient(r.deps(), throwing), refusedFor('url'));
+  assert.deepEqual(r.io, []);
 });
 
 test('throwaway-sdk: a missing port is refused before the folder is made, so none is made or left behind', async () => {
