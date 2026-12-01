@@ -21,13 +21,14 @@ const engineOver = (profile, port) => E.createEngine(port ? { environment: port 
 function memoryPort(methods, answer) {
   const calls = [];
   const port = { compareNames: (a, b) => (a < b ? -1 : a > b ? 1 : 0) };
-  for (const name of methods) port[name] = async (...args) => { calls.push([name, ...args]); return answer(name, args); };
+  for (const name of methods.filter((m) => m !== 'compareNames')) port[name] = async (...args) => { calls.push([name, ...args]); return answer(name, args); };
   return { port, calls };
 }
 
-// [operation, input, the methods its port is called with (compareNames aside)]
+// [operation, input, the methods its port is called with]
 const READ_OPS = [
-  ['customApi.list', { entities: ['account'] }, ['customApiQuery', 'origin']],
+  ['customApi.list', { entities: ['account'] }, ['compareNames', 'customApiQuery', 'origin']],
+  ['language.list', {}, ['environmentLanguages', 'languageName']],
 ];
 
 test('each read script operation is registered, and both profiles list it on', () => {
@@ -43,7 +44,7 @@ test('a missing environment port, or one without a method the operation calls, i
       const none = await engineOver(profile, null).run({ op, input });
       assert.equal(none.error.code, 'CAPABILITY_UNAVAILABLE', `${op} ${profile}`);
       assert.match(JSON.stringify(none.error), /environment/, `${op} ${profile}`);
-      for (const missing of [...methods, 'compareNames']) {
+      for (const missing of methods) {
         const { port, calls } = memoryPort(methods.filter((m) => m !== missing), () => { throw new Error('no call expected'); });
         if (missing === 'compareNames') delete port.compareNames;
         const answer = await engineOver(profile, port).run({ op, input });
@@ -75,4 +76,20 @@ test('customApi.list: metadata the listing cannot trust is refused in the comman
   assert.deepEqual(safe.result, { customApis: 1 });
   // `origin` is asked only when an API carries a relationship link; this one carries none.
   assert.deepEqual(listed.calls.map((c) => c[0]), ['customApiQuery']);
+});
+
+test('language.list: an answer that is no list of languages is OPERATION_FAILED carrying the thrown error; names are asked per code', async () => {
+  const bad = memoryPort(['environmentLanguages', 'languageName'], () => ({ baseLanguage: '1033' }));
+  const refused = await engineOver('local', bad.port).run({ op: 'language.list', input: {} });
+  assert.equal(refused.error.code, 'OPERATION_FAILED');
+  assert.match(refused.error.cause.message, /expects \{ baseLanguage: number, provisioned: number\[\] \}/);
+  assert.deepEqual(bad.calls, [['environmentLanguages']]);
+  // languageName is synchronous: the host's English name, or no text where it has none (then null, never guessed).
+  const names = { 'en-US': 'English (United States)' };
+  const port = { environmentLanguages: async () => ({ baseLanguage: 1033, provisioned: [1033, 1025, 4096] }), languageName: (code) => names[code] };
+  const full = await engineOver('local', port).run({ op: 'language.list', input: {} });
+  assert.deepEqual(full.result.languages.map((l) => [l.lcid, l.code, l.name]), [[1033, 'en-US', 'English (United States)'], [1025, 'ar-SA', null], [4096, null, null]]);
+  assert.deepEqual(full.result.unmapped, [4096]);
+  const safe = await engineOver('hosting', port).run({ op: 'language.list', input: {} });
+  assert.deepEqual(safe.result, { baseLanguage: true, languages: 3, unmapped: 1, summary: 3 });
 });

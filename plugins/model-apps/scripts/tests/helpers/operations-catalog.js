@@ -49,6 +49,7 @@ const HOSTING_NOT_OFF = Object.freeze({
   // The read scripts' operations: on for a host that binds their ports (absent, each is a CAPABILITY_UNAVAILABLE refusal naming it
   // before any I/O); the bare-V8 proofs are engine/tests/read-scripts-bare-v8.test.js.
   'customApi.list': 'on',
+  'language.list': 'on',
   // dataverse.request is off until an independent probe of its guards passes (engine/tests/dataverse-request-guards.test.js holds
   // them, on Node and in a bare V8 realm, under a hosting profile with it on).
 });

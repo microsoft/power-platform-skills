@@ -114,3 +114,17 @@ test('customApi.list in a bare V8 host reads what it reads on Node and answers t
 });
 
 module.exports = { sameInRealmAsOnNode };
+
+// --- language.list ---------------------------------------------------------------------------------------------------------
+test('language.list in a bare V8 host reads what it reads on Node and answers the same, names from the host or none', async () => {
+  const names = { 'en-US': 'English (United States)', 'ar-SA': 'Arabic (Saudi Arabia)' };
+  const seen = await sameInRealmAsOnNode({
+    op: 'language.list',
+    input: {},
+    methods: { async: ['environmentLanguages'], sync: ['languageName'] },
+    answer: (name, args) => (name === 'environmentLanguages' ? { baseLanguage: 1033, provisioned: [1033, 1025, 4096], available: [1033, 1025, 1036] } : names[args[0]]),
+  });
+  assert.equal(seen.local.answer.ok, true, JSON.stringify(seen.local.answer.error));
+  assert.deepEqual(seen.local.answer.result.summary, ['1033 en-US — RTL: No', '1025 ar-SA — RTL: Yes', '4096 unknown — RTL: unknown']);
+  assert.deepEqual(seen.local.calls.map((c) => c[0]), ['environmentLanguages', 'languageName', 'languageName', 'languageName']);
+});

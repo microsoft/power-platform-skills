@@ -19,6 +19,7 @@
     "solution.provision": "on",
     "app.list": "on",
     "customApi.list": "on",
+    "language.list": "on",
     "solution.addPage": "on",
     "dataverse.request": "on"
   },

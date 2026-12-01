@@ -42,19 +42,37 @@
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
 const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
-const { describeEnvironmentLanguages } = require('./lib/lcid-cultures.js');
+const { languageName } = require('./lib/lcid-cultures.js');
+const { createNodeEngine } = require('./host/engine-node-core.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 
 const USAGE = 'Usage: node scripts/list-languages.js --env <envUrl>';
 
 /**
- * Reads the environment's languages through the vendored SDK and describes them in the planner's terms.
+ * Reads the environment's languages through the vendored SDK and describes them in the planner's terms: the engine's read
+ * operation language.list (engine/operations/language-list.js) run through the engine's one pipeline — the command line's `local`
+ * profile, full diagnostics — with the throwaway SDK's language read and this host's English names (the library's languageName:
+ * Intl.DisplayNames, or no name where this Node has none) as its port. Under 'full' a thrown error is the envelope's `cause`, the very error the read
+ * or the table threw, and it is thrown again here, inside withThrowawaySdk, so the cleanup and main see it as before.
  * @param {string} env - a Dataverse https origin
  * @param {object} [httpClient] - the SDK's HttpClient; the az-token one for `env` when omitted (a test seam)
  */
 async function readLanguages(env, httpClient) {
   // The SDK needs a workspace although this read never touches it; the throwaway one is lib/throwaway-sdk.js's.
-  return withThrowawaySdk({ env, httpClient, clientDeps: nodeTransport(env), prefix: 'list-languages-' }, async (make) => describeEnvironmentLanguages(await make().getEnvironmentLanguages()));
+  return withThrowawaySdk({ env, httpClient, clientDeps: nodeTransport(env), prefix: 'list-languages-' }, async (make) => {
+    const engine = createNodeEngine({
+      env: process.env,
+      capabilities: ['environment'],
+      environment: {
+        environmentLanguages: () => make().getEnvironmentLanguages(),
+        languageName: (code) => languageName(code),
+      },
+    });
+    const answer = await engine.run({ op: 'language.list', input: {} });
+    if (answer.ok) return answer.result;
+    if ('cause' in answer.error) throw answer.error.cause;
+    throw Object.assign(new Error(answer.error.message), { code: answer.error.code });
+  });
 }
 
 async function main() {
