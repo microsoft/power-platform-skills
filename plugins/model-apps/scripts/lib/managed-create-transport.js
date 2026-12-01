@@ -35,7 +35,7 @@
 
 const crypto = require('node:crypto');
 const { ambient } = require('../host/ambient-context.js');
-const { gateFacet } = require('./run-scope-gates.js');
+const { Lifetime, gateFacet, missingScope, liveAfterMark } = require('./run-scope-gates.js');
 const { canonicalJson, normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
 const { apiPath } = require('./workflow-effect-context.js');
 const { MAX_BATCH_PARTS, ROLES: BATCH_ROLES, batchConfig, parseCustomApiChangeset, constituentFault, readChangesetAnswer } = require('./managed-create-batch.js');
@@ -49,7 +49,14 @@ const FIELD_NAME = /^[A-Za-z_][A-Za-z0-9_@.]{0,127}$/;
 // (none: inert, as outside every set); the ambient set decides only a request that carries no scope.
 const als = new ambient.Store();
 const CREATE_SET_FACET = 'managedCreateSet';
-const setOf = (carried) => gateFacet(carried, CREATE_SET_FACET, als.getStore()).value;
+// The set a request is judged in. A scoped mutation that names no set while it runs inside an ambient one is refused unsent
+// (lib/run-scope-gates.js `missing`): judged as outside every set it would leave unscreened by the set its operation runs.
+const setOf = (carried, method) => {
+  const { value, missing } = gateFacet(carried, CREATE_SET_FACET, als.getStore());
+  const m = String(method || 'GET').toUpperCase();
+  if (missing && !isRead(m)) throw missingScope(`a ${m}`, 'managed create set');
+  return value;
+};
 
 function mismatch(message, code = MISMATCH) {
   return Object.assign(new Error(message), { code });
@@ -468,7 +475,7 @@ function createDeferredManagedCreateGate() {
   let store = null;
   return {
     screen({ method, url, body, headers, scope: carried } = {}) {
-      const scope = setOf(carried);
+      const scope = setOf(carried, method);
       if (!scope) return null;
       const m = String(method || 'GET').toUpperCase();
       if (isRead(m)) return null;
@@ -573,8 +580,8 @@ function closeCreateSet(scope) {
 // runWithManagedCreateSet's explicit form, `set` without `fn`: `facets` for a run's view (scopedClient), whose every request
 // is screened in this set, and `end()` when the operation settles, even by throw: closes it, answers `{ localError, facts }`.
 function managedCreateSetFacets(set) {
-  const scope = openCreateSet(set, 'managedCreateSetFacets');
-  return Object.freeze({ facets: Object.freeze({ [CREATE_SET_FACET]: scope }), end: () => closeCreateSet(scope) });
+  const scope = Lifetime.open(openCreateSet(set, 'managedCreateSetFacets'));
+  return Object.freeze({ facets: Object.freeze({ [CREATE_SET_FACET]: scope }), end: () => { Lifetime.end(scope); return closeCreateSet(scope); } });
 }
 
 /** Is the caller inside a protected create-set scope? */
@@ -610,7 +617,7 @@ function composeWriteGates(...gates) {
   };
   return {
     screen(req) {
-      const scope = setOf(req ? req.scope : null);
+      const scope = setOf(req ? req.scope : null, req ? req.method : undefined);
       if (!scope) return screenAll(req);
       let handle;
       try {
@@ -621,9 +628,14 @@ function composeWriteGates(...gates) {
       }
       if (!handle) return handle;
       const latched = Object.create(handle);
+      // A run's own set (managedCreateSetFacets) is checked again once the mark has been waited for: the set may be closed
+      // while the request waits there, and nothing is sent for a set that has ended. An ambient set is screened as before.
+      const live = Lifetime.marked(scope) ? (mark) => liveAfterMark(mark, scope, `a ${String(req.method || 'GET').toUpperCase()} of a managed create set`) : null;
       latched.dispatching = (...args) => {
         try {
-          return handle.dispatching(...args);
+          if (!live) return handle.dispatching(...args);
+          const out = live(() => handle.dispatching(...args));
+          return out && typeof out.then === 'function' ? out.catch((e) => { latch(scope, e); throw e; }) : out;
         } catch (e) {
           latch(scope, e);
           throw e;

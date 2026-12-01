@@ -724,9 +724,18 @@ function createAttemptSendObserver() {
       installed = true;
       return async function observedRequest(req) {
         const method = String((req && req.method) || 'GET').toUpperCase();
-        const { scoped, value: scope } = requestFacet(req, RECEIPT_FACET, receipts.getStore());
+        const open = receipts.getStore();
+        const { scoped, value: scope, missing } = requestFacet(req, RECEIPT_FACET, open);
+        const mutation = method !== 'GET' && method !== 'HEAD';
+        // A scoped mutation inside a push that holds a receipt, through a view that carries none of its own, is refused unsent
+        // (lib/run-scope-gates.js `missing`); so is a scoped request that is the ambient receipt's exact create but not its own
+        // receipt's: either would send a receipted create unrecorded. The ambient receipt only refuses here, it never grants.
+        if (mutation && missing) return receiptRefused('it carries a run scope without the create receipt the push it runs in holds (RUN_SCOPE_MISSING)');
+        if (mutation && scoped && scope && open && !open.view && method === 'POST' && receiptOwns(open, req) && !receiptOwns(scope, req)) {
+          return receiptRefused('it is the create of a receipt its run scope does not carry (RUN_SCOPE_MISSING)');
+        }
         // A mutation under another observer's receipt, or one whose push has returned, is answered here, unsent and final.
-        const why = scoped && scope && method !== 'GET' && method !== 'HEAD' ? unusable(scope, (s) => s.observer === self) : null;
+        const why = scoped && scope && mutation ? unusable(scope, (s) => s.observer === self) : null;
         if (why) return receiptRefused(`${why.reason} (${why.code})`);
         if (scope && !scope.view && method === 'POST' && receiptOwns(scope, req)) return receiptedCreate(scope, req, transport);
         if (!windows.size || method === 'GET' || method === 'HEAD') return transport(req);

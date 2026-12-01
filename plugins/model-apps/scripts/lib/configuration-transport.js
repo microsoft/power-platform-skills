@@ -29,13 +29,14 @@
 
 // The rule itself is engine/context/configuration-scope.js, where the scope is a facet a caller puts on its client
 // explicitly (engine/context/request-scope.js). The client passes the request's explicit scope as the third argument.
-// Precedence is strict (lib/run-scope-gates.js): a request that carries a scope is judged by that scope alone, so one
-// that does not name the configuration facet is not in the send-once scope even while an ambient write is open around
-// it; the ambient scope below is asked only for a request that carries no scope.
+// Precedence is strict (lib/run-scope-gates.js): a request that carries a scope is judged by that scope alone, never by the
+// ambient one; a scoped WRITE that does not name the configuration facet while an ambient write is open around it is
+// refused unsent (it has no send-once scope of its own, and its operation's must not be borrowed). The ambient scope below
+// decides only a request that carries no scope.
 
 const engine = require('../../engine/context/configuration-scope.js');
 const { ambient } = require('../host/ambient-context.js');
-const { gateFacet } = require('./run-scope-gates.js');
+const { gateFacet, missingScope } = require('./run-scope-gates.js');
 
 const scope = new ambient.Store();
 
@@ -46,9 +47,13 @@ function withConfigurationWrite(fn) {
 }
 
 // The HTTP client's question: must this request be sent exactly once? `url` is not inspected: inside the scope the
-// method alone decides, so a write the SDK sends on a path this module never heard of is still covered.
+// method alone decides, so a write the SDK sends on a path this module never heard of is still covered. A scoped write that
+// names no send-once scope while it runs inside the ambient one is refused unsent (lib/run-scope-gates.js `missing`): sent as
+// an ordinary write it could be sent again, which its operation forbids.
 function configurationSendOnce(method, url, explicitScope) {
-  const { scoped, value } = gateFacet(explicitScope, 'configurationWrite', explicitScope == null ? scope.getStore() : undefined);
+  const { scoped, value, missing } = gateFacet(explicitScope, 'configurationWrite', scope.getStore());
+  const m = String(method || 'GET').toUpperCase();
+  if (missing && m !== 'GET' && m !== 'HEAD') throw missingScope(`a configuration ${m}`, 'send-once write scope');
   return engine.configurationSendOnce(method, url, scoped ? (value !== undefined ? { configurationWrite: value } : null) : value);
 }
 

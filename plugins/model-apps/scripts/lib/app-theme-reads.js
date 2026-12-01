@@ -38,7 +38,7 @@
 // Paging: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/query/page-results
 
 const { scopedClient } = require('../../engine/context/request-scope.js');
-const { Lifetime, ViewMark, requestFacet, refuseUnusable, coded } = require('./run-scope-gates.js');
+const { Lifetime, ViewMark, requestFacet, refuseUnusable, coded, missingScope } = require('./run-scope-gates.js');
 // The command line opens a theme scope around an operation of the shared SDK, so the scope follows that call's awaits
 // (scripts/host/ambient-context.js, the compatibility path). A run that sends through its own view carries the scope on
 // its requests instead (themeReadView, themeReadFacets). Precedence is strict (lib/run-scope-gates.js): a request that
@@ -93,6 +93,8 @@ async function allRows(guard, scope, shape, url, options, first) {
     if (after.next === null) return rows;
     const link = after.next;
     seen.add(link);
+    // A later page is a request of its own: not sent once the run's scope has ended (themeReadFacets' `end`).
+    refuseUnusable(scope, () => true, 'app.theme: a later page of a read');
     response = await guard.client.get(link, options);
     if (!response || !(response.status >= 200 && response.status < 300)) throw incomplete(guard, scope, shape, T.LATER_PAGE_FAILED);
   }
@@ -115,7 +117,11 @@ function guardAppThemeReads(httpClient, makeError = defaultError) {
   // of another guard would leave its reads unjudged, an ended one would count them on an operation that has decided).
   // An unscoped request: the ambient scope, answering only for THIS guard, as always.
   const active = (options) => {
-    const { scoped, value } = requestFacet(options, THEME_SCOPE_FACET, storage.getStore());
+    const open = storage.getStore();
+    const { scoped, value, missing } = requestFacet(options, THEME_SCOPE_FACET, open);
+    // A scoped request with no theme scope of its own inside this guard's ambient one would be read unjudged inside an
+    // operation that judges every read: refused unsent (lib/run-scope-gates.js `missing`).
+    if (missing && open.token === token) throw missingScope('app.theme: a request', 'theme read scope');
     if (scoped && value !== undefined) refuseUnusable(value, (s) => s.token === token, 'app.theme: a request');
     return value && value.token === token ? value : null;
   };
@@ -135,6 +141,9 @@ function guardAppThemeReads(httpClient, makeError = defaultError) {
   const judged = async (scope, url, options) => {
     const response = await httpClient.get(url, options);
     if (!scope) return response;
+    // A run's scope (themeReadFacets) may end while its read is in flight: its answer is then not judged or counted on an
+    // operation that has decided. An ambient scope has no end of its own and is judged as it always was.
+    refuseUnusable(scope, () => true, 'app.theme: the answer of a read');
     const parts = partsOf(url);
     const shape = parts ? shapeOf(parts.path, parts.select) : null;
     // A status the SDK reports (a 403's words, a 404) stays the SDK's to report: only a 2xx answer is judged.
@@ -248,6 +257,13 @@ function themeReadFacets(sdk, descriptor) {
  * and withThemeReadScope on it reuses `scope` rather than opening an ambient one its requests would never read.
  */
 function themeReadView(sdk, descriptor) {
+  // Asked again on a run's own view (a nested step of the same operation), it borrows that view's scope as withThemeReadScope
+  // does: one scope per operation, ended by the operation that made it — never a second lifetime that would outlive it.
+  const own = ViewMark.read(sdk);
+  if (own !== undefined) {
+    if (Lifetime.ended(own)) throw coded('RUN_SCOPE_ENDED', 'app.theme: nothing was sent: the theme read scope of this view has ended');
+    return Object.freeze({ sdk, scope: own, end: () => {} });
+  }
   const { scope, facets, end } = themeReadFacets(sdk, descriptor);
   const view = sdk.withTransport((t) => scopedClient(t, facets));
   Object.defineProperty(view, SDK_GUARD, { value: sdk[SDK_GUARD], configurable: false, enumerable: false, writable: false });

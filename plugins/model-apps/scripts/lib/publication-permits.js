@@ -26,6 +26,18 @@ function permitRecord(barrier, { token, scope, onDispatch, onWithheld, onRefused
  */
 function permitFor(req, barrier, ambientPermit, isPublish) {
   const { scoped, value } = requestFacet(req, PERMIT_FACET, ambientPermit);
+  // Missing authority is a refusal on a scoped request (lib/run-scope-gates.js `missing`), checked before the ordinary rule
+  // that a permit of another barrier is none: a scoped publish whose permit has ended (of any barrier: the publication it was
+  // made for is over), or that carries no permit of this barrier while it runs inside this barrier's ambient permit, is
+  // answered unsent. The ambient permit only refuses here, it never grants. Without an ambient permit of this barrier a
+  // scoped request with none is screened as any request, as a stacked barrier's foreign permit always was.
+  if (scoped && isPublish(req)) {
+    const ended = value && Lifetime.ended(value) ? unusable(value, () => true) : null;
+    if (ended) return { answer: refusedAnswer(`a publish request under the managed publication of ${value.own} was not sent: ${ended.reason} (${ended.code})`) };
+    if ((!value || value.barrier !== barrier) && ambientPermit && ambientPermit.barrier === barrier) {
+      return { answer: refusedAnswer(`a publish request was not sent: it carries a run scope without the send permit of the managed publication of ${ambientPermit.own} it runs in (RUN_SCOPE_MISSING)`) };
+    }
+  }
   if (!value || value.barrier !== barrier || !isPublish(req)) return { permit: null };
   const why = scoped ? unusable(value, () => true) : null;
   if (!why) return { permit: value };

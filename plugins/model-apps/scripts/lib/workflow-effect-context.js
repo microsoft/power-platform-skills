@@ -31,7 +31,7 @@
 const crypto = require('node:crypto');
 const engine = require('../../engine/context/workflow-effect-gate.js');
 const { ambient } = require('../host/ambient-context.js');
-const { Lifetime, gateFacet, refuseUnusable } = require('./run-scope-gates.js');
+const { Lifetime, gateFacet, refuseUnusable, missingScope, liveAfterMark } = require('./run-scope-gates.js');
 
 const { MISMATCH, WORKFLOW_STATES, headerValue, openWorkflowEffect } = engine;
 
@@ -52,6 +52,9 @@ function currentWorkflowEffect() {
   return ctx ? ctx.effect : null;
 }
 
+/** The ambient context itself (`{ effect, … }`, openWorkflowEffect), or undefined: the deferred gate's strict-precedence read. */
+const currentWorkflowContext = () => als.getStore();
+
 /** Run `fn` inside the context of the persisted effect `effect` (a workflowEffects record). */
 function runWithWorkflowEffect(effect, fn) {
   return als.run(openWorkflowEffect(effect), fn);
@@ -66,15 +69,29 @@ function createWorkflowEffectGate({ store } = {}) {
   // none); this screen decides which context the request is judged in, then hands the kit exactly that one.
   const gate = kit.createWorkflowEffectGate({ store });
   const screened = Object.create(gate);
-  screened.screen = (req = {}) => gate.screen({ ...req, scope: contextScope(req) });
+  screened.screen = (req = {}) => {
+    const context = contextScope(req);
+    const handle = gate.screen({ ...req, scope: context });
+    // A run's own context (a view's facet) is checked again once its dispatch mark has been waited for: the run may end while
+    // the write waits there, and the write must then not leave. The ambient context has no end of its own (an async
+    // descendant of runWithWorkflowEffect keeps it, as it always did), so today's route is screened exactly as before.
+    const own = context && Lifetime.marked(context.workflowEffect) ? context.workflowEffect : null;
+    if (!own || !handle || typeof handle.dispatching !== 'function') return handle;
+    const m = String(req.method || 'GET').toUpperCase();
+    const checked = Object.create(handle);
+    checked.dispatching = () => liveAfterMark(() => handle.dispatching(), own, `a ${m} of a workflow`);
+    return checked;
+  };
   return screened;
 }
 
 // The scope the kit judges `req` in: its own context when it carries a scope (an ended one refuses a write unsent: the
-// operation that opened it is over, so the send-once it counted is no longer watched), else the ambient context.
+// operation that opened it is over, so the send-once it counted is no longer watched), else the ambient context. A scoped
+// write that names no context while it runs inside an ambient one is refused unsent (lib/run-scope-gates.js `missing`).
 function contextScope(req) {
-  const { scoped, value } = gateFacet(req.scope, 'workflowEffect', als.getStore() || undefined);
+  const { scoped, value, missing } = gateFacet(req.scope, 'workflowEffect', als.getStore() || undefined);
   const m = String(req.method || 'GET').toUpperCase();
+  if (missing && m !== 'GET' && m !== 'HEAD') throw missingScope(`a ${m} of a workflow`, 'workflow effect');
   if (scoped && value !== undefined && m !== 'GET' && m !== 'HEAD') refuseUnusable(value, () => true, `a ${m} of a workflow`);
   return value === undefined ? null : { workflowEffect: value };
 }
@@ -104,6 +121,7 @@ module.exports = {
   WORKFLOW_STATES,
   requestBodySha256: kit.requestBodySha256,
   currentWorkflowEffect,
+  currentWorkflowContext,
   runWithWorkflowEffect,
   workflowEffectFacets,
   createWorkflowEffectGate,

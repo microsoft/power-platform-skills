@@ -125,12 +125,13 @@ function facetOf(options, name) {
 
 /**
  * The facet `name` of the request's scope, for a reader that cannot judge a request without it: a request that carries none
- * (sent through the plain maker, or a copy of a stamped options object) throws RUN_SCOPE_MISSING. The reader runs before the
- * send, so the request is never sent — it is not given a default, and never a neighbour run's value.
+ * (sent through the plain maker, or a copy of a stamped options object), or names it null, throws RUN_SCOPE_MISSING. A null
+ * facet is no authority either: a reader that needs one must not be handed a value it cannot judge by. The reader runs before
+ * the send, so the request is never sent — it is not given a default, and never a neighbour run's value.
  */
 function requireFacet(options, name) {
   const value = facetOf(options, name);
-  if (value === undefined) throw Object.assign(new Error(`run scope missing: the request carries no '${name}' facet, so it was not sent`), { code: 'RUN_SCOPE_MISSING', facet: name });
+  if (value === undefined || value === null) throw Object.assign(new Error(`run scope missing: the request carries no '${name}' facet, so it was not sent`), { code: 'RUN_SCOPE_MISSING', facet: name });
   return value;
 }
 

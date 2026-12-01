@@ -43,16 +43,27 @@ const coded = (code, message) => Object.assign(new Error(message), { code });
  * One gate's facet for a request, under strict precedence. `scope` is the request's explicit scope (null or undefined when it
  * carries none: the client hands a screen `scopeOf(options)`); `ambientValue` is what the gate's own store held, read by the
  * gate in its own module where it always read it (a store's census names the file that asked: scripts/tests/helpers/als-census.js). Answers
- * `{ scoped, value }`: `value` is undefined when a scoped request does not name the facet, or names it null; the ambient value
- * is used only by a request that carries no scope.
+ * `{ scoped, value, missing }`: `value` is undefined when a scoped request does not name the facet, or names it null; the
+ * ambient value is used only by a request that carries no scope.
+ *
+ * `missing`: a scoped request that names no facet while it runs inside an ambient one of this gate. The ambient store follows
+ * async ancestry, so such a request was started by an operation that holds this gate's authority, through a view that was not
+ * given it (a writer half-moved to views, a view built without the facet). It is never judged by the ambient value (that would
+ * let one run's state decide another's request) and never as an ordinary request (that would turn the operation's refusal into
+ * a send): the gate refuses it unsent. The ambient value only ever refuses here, it never grants. A gate that keeps several
+ * owners in one store (a guard's theme scope, a barrier's permit) narrows `missing` to its own owner.
  */
 function gateFacet(scope, name, ambientValue) {
   if (scope !== null && scope !== undefined) {
-    const value = typeof scope === 'object' && Object.prototype.hasOwnProperty.call(scope, name) ? scope[name] : undefined;
-    return { scoped: true, value: value === null ? undefined : value };
+    const own = typeof scope === 'object' && Object.prototype.hasOwnProperty.call(scope, name) ? scope[name] : undefined;
+    const value = own === null ? undefined : own;
+    return { scoped: true, value, missing: value === undefined && ambientValue !== undefined && ambientValue !== null };
   }
-  return { scoped: false, value: ambientValue };
+  return { scoped: false, value: ambientValue, missing: false };
 }
+
+// The refusal of a `missing` request (gateFacet): `what` names the request, `holder` what the ambient operation holds.
+const missingScope = (what, holder) => coded('RUN_SCOPE_MISSING', `${what} was not sent: it carries a run scope without the ${holder} the operation it runs in holds, so it has no authority of its own and is not judged by that operation's`);
 
 /** gateFacet for a request's options object, or a raw request the client stamped (scopeOf reads either). */
 const requestFacet = (carrier, name, ambientValue) => gateFacet(carrier !== null && typeof carrier === 'object' ? scopeOf(carrier) : null, name, ambientValue);
@@ -87,4 +98,17 @@ async function runScoped(handle, work, ...args) {
   }
 }
 
-module.exports = { Lifetime, ViewMark, gateFacet, requestFacet, refuseUnusable, unusable, runScoped, coded };
+/**
+ * A dispatch mark `mark()` (a handle's `dispatching`) that checks, once it has been waited for, that the facet `value` is still
+ * live: the operation may end while a write waits on its mark, and a write admitted before the end must not leave after it.
+ * A mark that answers a plain value is joined in the turn the request leaves, so nothing can end in between and it is checked
+ * at once. Throws RUN_SCOPE_ENDED before the send; the mark already taken stays a "may have been sent" debt, as for every
+ * other stop after it (engine/transport/http-client.js).
+ */
+function liveAfterMark(mark, value, what) {
+  const check = (answer) => { refuseUnusable(value, () => true, what); return answer; };
+  const marked = mark();
+  return marked && typeof marked.then === 'function' ? Promise.resolve(marked).then(check) : check(marked);
+}
+
+module.exports = { Lifetime, ViewMark, gateFacet, requestFacet, refuseUnusable, unusable, runScoped, coded, missingScope, liveAfterMark };
