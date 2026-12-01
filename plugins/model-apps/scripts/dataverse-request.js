@@ -30,7 +30,7 @@
 const { dataverseRequest, socketForBody, parseArgs, validateFlags, readJsonArg } = require('./lib/dataverse-auth');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { nodeTransport } = require('./host/node-transport.js');
-const { runDataverseRequest } = require('./host/dataverse-request-run.js');
+const { runOnEnvironment } = require('./host/dataverse-request-run.js');
 // The operation, guards and all, runs in host/dataverse-request-run.js over this transport, on the socket chosen here.
 const sendOn = (envUrl) => (method, path, body, opts) =>
   dataverseRequest(envUrl, method, path, body, { ...socketForBody(method, body, nodeTransport(envUrl)), ...opts });
@@ -68,7 +68,7 @@ async function main() {
   }
 
   try {
-    const res = await runDataverseRequest({ env: envUrl, method, path: apiPath, body, includeHeaders, timeout }, sendOn(envUrl));
+    const res = await runOnEnvironment('dataverse.request', { env: envUrl, method, path: apiPath, body, includeHeaders, timeout }, sendOn(envUrl));
     // An answer can be megabytes, and the process exits right after printing it: blocking writes put the whole text in the pipe
     // first (on Linux and macOS a pipe's writes are queued, and process.exit does not wait for them — lib/output-redaction.js).
     makeWritesBlocking(process.stdout, process.stderr);

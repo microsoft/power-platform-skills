@@ -27,12 +27,12 @@ function nodeEnvironment(send) {
 
 // The operation's answer, or the error the script printed before it ran through the engine: a refusal's text, or what the transport
 // threw (the local engine keeps a thrown error whole as the envelope's `cause`, and gives no token source, so no redaction scope
-// rewrites either — host/engine-node-core.js).
-async function runDataverseRequest(input, send) {
+// rewrites either — host/engine-node-core.js). The script names the operation (`op`) itself, so what it serves is read from it.
+async function runOnEnvironment(op, input, send) {
   const engine = createNodeEngine({ env: process.env, capabilities: ['environment'], environment: nodeEnvironment(send) });
-  const answer = await engine.run({ op: 'dataverse.request', input });
+  const answer = await engine.run({ op, input });
   if (answer.ok) return answer.result;
   throw ('cause' in answer.error ? answer.error.cause : new Error(answer.error.message));
 }
 
-module.exports = { nodeEnvironment, runDataverseRequest };
+module.exports = { nodeEnvironment, runOnEnvironment };
