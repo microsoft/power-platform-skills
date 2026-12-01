@@ -24,8 +24,8 @@
 // ONLY place those bytes are measured: each answer is charged once, as it arrives and BEFORE anything else sees it (the page checks, the
 // caller's onRow, the conflict record, a fingerprint or a parser), and an answer past the budget is refused whole, so nothing of it is handed
 // on. The deletion guard passes none: its reads are budgeted in forms and reads only, as before.
-const { collectionRows } = require('../app/app-components.js');
-const { utf8ByteLength } = require('../../support/utf8.js');
+const { collectionRows } = require('./app-components.js');
+const { utf8ByteLength } = require('../support/utf8.js');
 
 const GUID = /^\{?([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\}?$/;
 // How many forms one read asks for (`Prefer: odata.maxpagesize`). Measured on an environment of 3700 forms: about 22 ms a form in the saved layer

@@ -2,7 +2,7 @@
 // Which dashboards an environment holds for a spec: by solution membership, by name, and by a pinned id.
 // Shared by build, verify and teardown, so all three bind the same dashboard. kept out of sdk-build.js so verify, teardown and the settlement modules can read it without loading the build engine.
 const { odataLit } = require('../../contract/odata.js');
-const { isRestrictedSolution } = require('../solution/system-solutions.js');
+const { isRestrictedSolution } = require('../../managed/system-solutions.js');
 const { FORM_GUID_RE } = require('../../contract/app-spec.js');
 const { refusal } = require('../../support/refusal.js');
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');

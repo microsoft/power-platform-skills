@@ -25,9 +25,9 @@ const { fetchSitemap, navigationProof } = require('../../../engine/features/app/
 // Structural nav oracle — used in the §9 PAGEREF_ scan/parity/resolve pipeline. `extractNavTargets`
 // classifies every generative navigateTo pageId at a REAL call site (never a decoy string / comment GUID).
 const { resolvePageRefs, describePageRefLocations, pageRefAdvice } = require('../pageref-resolver.js');
-const { isRestrictedSolution } = require('../../../engine/features/solution/system-solutions.js');
+const { isRestrictedSolution } = require('../../../engine/managed/system-solutions.js');
 const { noteAppPublishLock } = require('../../../engine/features/app/app-publication-policy.js');
-const { createSolutionMembership } = require('../../../engine/features/solution/membership.js');
+const { createSolutionMembership } = require('../../../engine/managed/membership.js');
 const { readPageComponentType } = require('../../../engine/features/pages/solution.js');
 const { RETRY, judgeFailure, retryFrom } = require('../retry-policy.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
@@ -318,7 +318,7 @@ async function pagesPhase(callInputs, attemptState) {
       // THE SOLUTION HOLDS THE PAGES TOO (AB#6443257). Every other component the build makes joins the spec's solution, but a page joins one only when it is added
       // explicitly — the add of the app brings its sitemap, never the pages its navigation opens (engine/features/pages/solution.js) — so a build made "in" a solution left
       // its pages out of it, and the solution exported an app whose navigation opens pages the target environment does not have. A page this run CREATES is
-      // added as soon as it is made; one it UPDATES is re-asserted, as every component the build reuses is (engine/features/solution/membership.js): a page an earlier build
+      // added as soon as it is made; one it UPDATES is re-asserted, as every component the build reuses is (engine/managed/membership.js): a page an earlier build
       // made outside the solution, or whose add failed, joins it now, and one the solution is proven to hold costs a read and no write. A page the run KEEPS without
       // writing it — a changed-only run leaves the pages it did not select as they are — is re-asserted the same way once the pages are written (the page manifest
       // step, below). The add brings the page's file rows with it (AddRequiredComponents). The page table's component type is the environment's: read HERE, before

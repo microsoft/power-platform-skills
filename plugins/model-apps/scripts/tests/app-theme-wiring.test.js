@@ -19,7 +19,7 @@ const { verifySpec } = require('../lib/verify-spec.js');
 const { readerFor } = require('../verify-model-app.js');
 const { planTeardown } = require('../lib/sdk-teardown.js');
 const { appMembershipWarnings, validateAppSpec } = require('../lib/app-spec.js');
-const { setAppThemeFloor } = require('../../engine/features/app/app-components.js');
+const { setAppThemeFloor } = require('../../engine/managed/app-components.js');
 
 const THEME = { basePaletteColor: '#0f6cbd' };
 const LOGO = 'contoso_/images/logo.svg';

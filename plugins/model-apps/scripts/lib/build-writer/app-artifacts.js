@@ -4,7 +4,7 @@
 
 const { manifestResourceName, buildManifest, serializeManifest, parseManifestBase64 } = require('../../../engine/features/pages/manifest.js');
 const { odataLit } = require('../../../engine/contract/odata.js');
-const { ensureSolutionComponent } = require('../../../engine/features/solution/membership.js');
+const { ensureSolutionComponent } = require('../../../engine/managed/membership.js');
 const { openUnconfirmedWebResources } = require('../web-resource-records.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.

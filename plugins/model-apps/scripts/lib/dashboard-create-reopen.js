@@ -52,7 +52,7 @@ async function reopenedDraft(s, id, { committed, pending, effects }) {
   let local;
   try {
     // Loaded here, not at the top: a create's failure words need none of the stable-identity modules creates-local.js depends on.
-    local = await require('./creates-local.js').readLocalCreateState(scope.sourceSdk, KIND, id);
+    local = await require('../../engine/managed/creates-local.js').readLocalCreateState(scope.sourceSdk, KIND, id);
   } catch {
     return null;
   }

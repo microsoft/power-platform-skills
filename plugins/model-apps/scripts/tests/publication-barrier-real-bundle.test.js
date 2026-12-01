@@ -13,8 +13,8 @@ const { createPublicationBarrier, describeWithheld } = require('../lib/publicati
 const { createFeatureSettlement, remedyFor } = require('../../engine/contract/declared-reconcile.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { planViewReconcile, applyViewReconcile } = require('../../engine/features/views/reconcile.js');
-const { planChartReconcile, applyChartReconcile } = require('../../engine/features/charts/reconcile.js');
+const { planViewReconcile, applyViewReconcile } = require('../../engine/managed/view-reconcile.js');
+const { planChartReconcile, applyChartReconcile } = require('../../engine/managed/chart-reconcile.js');
 const { chartDef } = require('../lib/sdk-build.js');
 
 const view = (over = {}) => ({ entity: 'account', name: 'Declared view', activeOnly: false, columns: ['name'], reconcile: 'declared', ...over });

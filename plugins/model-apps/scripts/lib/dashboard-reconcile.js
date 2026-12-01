@@ -69,7 +69,7 @@
 //
 // Publication goes through ONE adapter (publishDeclaredDashboard) over publishManagedScope: one permit, one scope, the
 // dashboard's own id in a `<dashboard>` envelope. Its layers are read by the shared `dashboard` reader of
-// engine/features/managed/layer-readers.js, so the publication debt records the hash that reader answers (systemFormRootLayerSha256:
+// engine/managed/layer-readers.js, so the publication debt records the hash that reader answers (systemFormRootLayerSha256:
 // content, type and table).
 // A layer read that fails there is a hold for the run, never a retry.
 //
@@ -92,13 +92,13 @@ const { readRetainedCopy, runnerOf, permitFacet, createWiring, retainedAdoption,
 const { expectedCreateBody } = require('./create-request-body.js');
 // Loaded lazily, by the one accessor below: reseedBag runs only for a declared dashboard's create, and a default build must not
 // load the stable-identity modules (creates-port.test.js walks every require edge of the default build).
-const identity = () => require('./creates-identity.js');
+const identity = () => require('../../engine/contract/creates-identity.js');
 const { rootCreateAcknowledged: storeRootCreateAcknowledged, dashboardCreateAcknowledged } = require('./managed-bindings.js');
 const contract = require('./managed-feature-contract.js');
 const { runManagedFeature, publishManagedScope, CREATION_RECORD_UNSETTLED, PUBLICATION_UNVERIFIED, PUBLICATION_REFUSED } = contract;
-const { readSystemFormPublication, readSystemFormRootPresence, systemFormRootLayerSha256 } = require('../../engine/features/forms/systemform-published.js');
+const { readSystemFormPublication, readSystemFormRootPresence, systemFormRootLayerSha256 } = require('../../engine/managed/systemform-published.js');
 const { normalizeLanguageCode } = require('../../engine/contract/app-spec.js');
-const { LAYER_READERS } = require('../../engine/features/managed/layer-readers.js');
+const { LAYER_READERS } = require('../../engine/managed/layer-readers.js');
 
 const KIND = 'dashboard';
 const TILE_KIND = 'dashboard-tile';
@@ -1824,7 +1824,7 @@ function publishOutcome(answer, id) {
  * dashboard's own id — and one group, published by the SDK's `<dashboard>` envelope:
  *   POST PublishXml {"ParameterXml":"<importexportxml><dashboards><dashboard>ID</dashboard></dashboards></importexportxml>"}
  * The pre-send check reads every committed group on the scope with its family's shared reader
- * (engine/features/managed/layer-readers.js; a dashboard is a systemform row, read by readSystemFormRootLayers) over the SDK's
+ * (engine/managed/layer-readers.js; a dashboard is a systemform row, read by readSystemFormRootLayers) over the SDK's
  * Dataverse client; no group is filtered or skipped here, and this adapter brings no reader of its own. A publication
  * left uncertain by an earlier run (sent, its confirmation not written) is confirmed by that read first, not resent.
  * Outcomes:

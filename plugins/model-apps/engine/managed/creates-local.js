@@ -18,7 +18,7 @@
 // exactly as the maker left them and the same run, run again, stops again. The maker keeps what should stay by putting it in the
 // spec, then refreshes the local copy on purpose. There is no overwrite approval that skips this check.
 
-const { createStop } = require('./creates-identity.js');
+const { createStop } = require('../contract/creates-identity.js');
 
 // The refusal category the build already uses for a local copy that differs from the server's (sdk-build.js refuseUnsentCopy).
 const UNSENT_EDITS = 'workspace-copy-unsent-edits';

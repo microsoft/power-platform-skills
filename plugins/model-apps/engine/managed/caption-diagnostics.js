@@ -22,8 +22,8 @@
 // ambiguity — a cell id twice in one layer, a language code twice in one cell, a language code that is not a whole
 // number — answers no diagnostic at all rather than a guess.
 
-const { readXmlElements } = require('../../codec/strict-xml.js');
-const { normalizeGuid } = require('../../contract/reconcile-common.js');
+const { readXmlElements } = require('../codec/strict-xml.js');
+const { normalizeGuid } = require('../contract/reconcile-common.js');
 
 // The most entries an answer names; the rest are counted (`omittedCount`). A message names a handful of cells.
 const MAX_ENTRIES = 8;

@@ -12,8 +12,8 @@ const { composeHost } = require('../ports/capabilities.js');
 const { createSessionRoot } = require('../gates/session-root.js');
 const { createRunTransport } = require('../transport/run-transport.js');
 const { CONTINUATION_UNISSUED, CONTINUATION_UNFINISHED } = require('../transport/continuation-chain.js');
-const { collectionRows } = require('../features/app/app-components.js');
-const { readSystemFormLayer } = require('../features/forms/systemform-inventory.js');
+const { collectionRows } = require('../managed/app-components.js');
+const { readSystemFormLayer } = require('../managed/systemform-inventory.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const API = '/api/data/v9.2';

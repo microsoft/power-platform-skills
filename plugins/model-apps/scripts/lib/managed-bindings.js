@@ -2074,7 +2074,7 @@ function openManagedBindings({ workspaceDir, environment, appUniqueName, solutio
      */
     markSending(token, expected, { observed = false, claim, completionBytes, resumeObservation } = {}, key) {
       if (claim !== undefined && claim !== 'first' && claim !== 'continue' && claim !== 'resume' && claim !== 'reclaim') throw storeError(CODES.notSettled, `markSending cannot claim an attempt to "${claim}"`);
-      const R = require('./managed-activation-reclaim.js'), fp = (claim === 'reclaim' || claim === 'resume') && R.isObservation(resumeObservation);
+      const R = require('../../engine/managed/managed-activation-reclaim.js'), fp = (claim === 'reclaim' || claim === 'resume') && R.isObservation(resumeObservation);
       if (claim === 'reclaim' ? !fp : resumeObservation !== undefined && !fp && (claim !== 'resume' || typeof resumeObservation !== 'string' || !DASHBOARD_CREATE_RESUME.test(resumeObservation))) {
         throw storeError(CODES.notSettled, 'markSending takes resumeObservation only with claim "resume", as observeDashboardCreateResume answered it or as the file was fingerprinted before a root was read absent, and always with claim "reclaim", as the activation reclaim fingerprinted it');
       }
@@ -2110,7 +2110,7 @@ function openManagedBindings({ workspaceDir, environment, appUniqueName, solutio
           if (!resumableCreate(group, a, env.workflowEffects)) throw storeError(CODES.pending, `${name} attempt is no longer a create no answer acknowledged; it is not sent again`);
           // A receipted create is resumed only through its fenced branch above.
           if (dashboardCreateAcknowledged(a)) throw storeError(CODES.pending, `${name} create was acknowledged; it is sent again only after a fenced absence read`);
-        } else if (claim === 'reclaim') require('./managed-activation-reclaim.js').admitReclaim(group, a, env.workflowEffects, { observed, observedNow, resumeObservation, fail: (code, why) => storeError(CODES[code], `${name} ${why}`) });
+        } else if (claim === 'reclaim') require('../../engine/managed/managed-activation-reclaim.js').admitReclaim(group, a, env.workflowEffects, { observed, observedNow, resumeObservation, fail: (code, why) => storeError(CODES[code], `${name} ${why}`) });
         const need = completionReserveFor(a.declaration, completionBytes, name);
         if (!a.completionReserve || a.completionReserve.bytes < need) {
           a.completionReserve = { bytes: need, used: a.completionReserve ? a.completionReserve.used : 0 };

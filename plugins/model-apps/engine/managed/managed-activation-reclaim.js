@@ -9,8 +9,8 @@
 // The claim is checked against what the run read BEFORE it read the Draft (`fingerprint`), compared again under the
 // record lease: a reclaim decided on an old reading of the store must not send over a store that moved since. Pure: no
 // file or network access, so the store and the host can both apply it to the record each holds.
-const { canonicalJson, normalizeGuid } = require('../../engine/contract/canonical.js');
-const { sha256Hex } = require('../../engine/support/sha256.js');
+const { canonicalJson, normalizeGuid } = require('../contract/canonical.js');
+const { sha256Hex } = require('../support/sha256.js');
 
 const WORKFLOW = new Set(['rule', 'bpf']);
 const SETTLED = new Set(['confirmed', 'fulfilled']);
