@@ -28,7 +28,7 @@ const { sha256Of } = require('./hashing.js');
 
 // The marker's reads and writes go through a `files` port (path math, the checked reads and the plugin's safe write and remove), and
 // its stamp through a `clock`; each such function takes them as its last argument. scripts/lib/genpage-base.js binds them to Node's,
-// so every caller keeps the API it had. Its text is scrubbed through the host's `scrub` before the store sees it. The hashing and the
+// so every caller keeps the API it had. Its text is scrubbed through the host's `redact.text` before the store sees it. The hashing and the
 // comparisons do no I/O; they take the host's `hash` from the same optional last argument (hashing.js), or hash with the engine's own.
 
 const SOURCES = new Set(['download', 'upload', 'upload-unverified']);
@@ -132,7 +132,7 @@ function writeMarker(codeFile, marker, ports) {
   };
   // writeFileSafe refuses a link, a junction, a hard link, and a non-file at the marker name,
   // and replaces the directory entry rather than following one planted after the check.
-  ports.files.writeSafe(markerPath(codeFile, ports), ports.scrub(`${JSON.stringify(body, null, 2)}\n`), { encoding: 'utf8' });
+  ports.files.writeSafe(markerPath(codeFile, ports), ports.redact.text(`${JSON.stringify(body, null, 2)}\n`), { encoding: 'utf8' });
   return body;
 }
 

@@ -27,10 +27,10 @@ const FILE = 'default-view-holds.json';
 const { LEASE_ATTEMPTS, LEASE_WAIT_MS } = require('../../state/record-lease.js');
 
 // The holds' logic over the workspace's files (`files`, and its compare-and-set when the store has one; `locks` for the pause between
-// two tries; `scrub`, the host's token scrub of the text written; and the page-ownership records' `url` for the environment's fingerprint);
+// two tries; `redact.text`, the host's token scrub of the text written; and the page-ownership records' `url` for the environment's fingerprint);
 // scripts/lib/default-view-holds.js binds it to Node.
 function createDefaultViewHolds(ports) {
-  const { files, locks, scrub } = ports;
+  const { files, locks, redact } = ports;
   const { environmentFingerprint, workspaceRoot } = createPageOwnershipRecords(ports);
   // Fail closed: a file this run cannot read is never read as "no holds", which would release every held table.
   function readAll(root) {
@@ -75,7 +75,7 @@ function createDefaultViewHolds(ports) {
       const key = environmentFingerprint(environment);
       const held = all.holds[key] || (all.holds[key] = {});
       held[logical] = [...new Set([...(Array.isArray(held[logical]) ? held[logical] : []), ...ids])].sort();
-      files.writeAtomic(files.join(root, FILE), scrub(`${JSON.stringify(all, null, 2)}\n`));
+      files.writeAtomic(files.join(root, FILE), redact.text(`${JSON.stringify(all, null, 2)}\n`));
       return;
     }
     // A store that compares and sets natively: read the file and its version, merge this hold in, and write only if the file is still at
@@ -97,7 +97,7 @@ function createDefaultViewHolds(ports) {
       }
       const held = all.holds[key] || (all.holds[key] = {});
       held[logical] = [...new Set([...(Array.isArray(held[logical]) ? held[logical] : []), ...idList])].sort();
-      outcome = files.writeIfVersion(file, scrub(`${JSON.stringify(all, null, 2)}\n`), { ifVersion: current ? current.version : null });
+      outcome = files.writeIfVersion(file, redact.text(`${JSON.stringify(all, null, 2)}\n`), { ifVersion: current ? current.version : null });
       if (outcome.kind === 'done' || attempt >= LEASE_ATTEMPTS) break;
       if (outcome.kind === 'busy') locks.pauseSync(LEASE_WAIT_MS);
     }

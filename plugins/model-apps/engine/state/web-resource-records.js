@@ -52,7 +52,7 @@ const MAX_BYTES = 1 << 20;
 // The record's logic over the workspace's files (`files`), its lock (`locks`, through record-lease.js), the host's random bytes (`entropy`)
 // and the page-ownership records' `url`; scripts/lib/web-resource-records.js binds it to Node.
 function createWebResourceRecords(ports) {
-  const { files, entropy, scrub } = ports;
+  const { files, entropy, redact } = ports;
   const sha256 = sha256Of(ports);
   const { environmentFingerprint, workspaceRoot } = createPageOwnershipRecords(ports);
   const { withRecordLease } = createRecordLease(ports);
@@ -113,7 +113,7 @@ function createWebResourceRecords(ports) {
       return;
     }
     const root = workspaceRoot(workspaceDir, true);
-    files.writeAtomic(recordFile(root, fingerprint), scrub(serializeUnconfirmedWebResources(fingerprint, entries)));
+    files.writeAtomic(recordFile(root, fingerprint), redact.text(serializeUnconfirmedWebResources(fingerprint, entries)));
   }
 
   // The text of the record of `entries` (a Map as readUnconfirmedWebResources answers it), or null when it is empty and the file is removed instead.

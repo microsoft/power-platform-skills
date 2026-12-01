@@ -136,7 +136,7 @@ function createMemoryStatePorts(root = '/memory') {
       bytes: (n) => Uint8Array.from({ length: n }, () => ++counted & 0xff),
     }),
     url: createNodeUrl(),
-    scrub: (text) => text,
+    redact: Object.freeze({ text: (text) => text }),
   });
   return { files, locks, root, ports, interruptNextWrite: () => { interrupt = true; } };
 }

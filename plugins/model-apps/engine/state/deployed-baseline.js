@@ -25,7 +25,7 @@ const { migrateAppSpec } = require('../contract/app-spec.js');
 const { ownValue } = require('../support/own-keys.js');
 
 // The baseline's reads and its one atomic write go through a `files` port (path math, the app folder's confined source read, the
-// atomic write), the text it writes is scrubbed through the host's `scrub` first, and a page source's hash is the host's
+// atomic write), the text it writes is scrubbed through the host's `redact.text` first, and a page source's hash is the host's
 // `contentHashes` (annotateContentHashes, recordedContentSha: lib/content-hash.js on Node, which reads and hashes the sources through
 // Node today and is not yet split); scripts/lib/deployed-baseline.js binds them to Node's, so every caller keeps the API it had. What
 // does no I/O — deployedIdsFor and the stamps — is plain.
@@ -137,7 +137,7 @@ function writeBaseline(workspaceDir, spec, { appDir, environment, appUniqueName,
   // WITHOUT the app's build lease, so an older write that was refused and retried could land after a newer build's
   // write under the lease and put the older baseline back (the build would then overwrite the maker's designer edits).
   // A refused write keeps failing with its original error, which callers already treat as non-fatal.
-  ports.files.writeAtomic(baselinePath(workspaceDir, ports), ports.scrub(JSON.stringify(snapshot)), { retryLock: false });
+  ports.files.writeAtomic(baselinePath(workspaceDir, ports), ports.redact.text(JSON.stringify(snapshot)), { retryLock: false });
 }
 
 /**

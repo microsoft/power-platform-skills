@@ -9,7 +9,7 @@
 // errors' other fields and path spellings are each host's own and are not compared.
 //
 // `make()` answers `{ files, locks, root, ports, interruptNextWrite }`: fresh ports, a folder of their own that exists and is empty, the
-// whole set of ports a state module takes over those two (`ports`: files, locks, clock, entropy, url, scrub), and a hook that makes the
+// whole set of ports a state module takes over those two (`ports`: files, locks, clock, entropy, url, redact), and a hook that makes the
 // NEXT atomic replace fail at its last step — the moment a killed process or a full disk would stop it — so the contract can prove a
 // reader never sees part of a new text.
 const assert = require('node:assert/strict');

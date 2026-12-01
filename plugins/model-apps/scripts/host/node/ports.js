@@ -12,7 +12,7 @@
 //   - `hash`: `sha256Hex(text | bytes)`, lib/hash.js (node:crypto). The logic falls back to the engine's own SHA-256 where a host gives none,
 //     but on Node that is several times slower on a page-sized text (genpage-base.js pageHash), and the digest is the same
 //     (scripts/tests/hash-engine-parity.test.js);
-//   - `scrub`: the text a state module is about to hand to ANY store, with every access token this process obtained taken out
+//   - `redact.text`: the text a state module is about to hand to ANY store, with every access token this process obtained taken out
 //     (lib/output-redaction.js redactOutput, the same scrub lib/safe-fs.js and writeFileAtomic apply to what they write). The logic
 //     calls it before the store sees the text, so every store keeps the same scrubbed bytes; the Node writers scrubbing again changes
 //     nothing (a scrubbed text holds no token).
@@ -25,13 +25,15 @@ const { sha256 } = require('../../lib/hash.js');
 const { createNodeClock } = require('./clock.js');
 const { createNodeUrl } = require('./url.js');
 const { createNodeStateFiles } = require('./state-files.js');
-const { createNodeStateLocks, createRefusedStateLocks } = require('./state-locks.js');
+const { createNodeStateLocks, createRefusedStateLocks, loadLeaseHelpers } = require('./state-locks.js');
 
 /**
- * @param {{ fs?: object | null }} [options] `fs`: a caller's own fs-shaped object for the `files` port (tests); taken whenever it is
- *   given, `null` included (state-files.js)
+ * @param {{ fs?: object | null, leaseHelpersNow?: boolean }} [options] `fs`: a caller's own fs-shaped object for the `files` port
+ *   (tests); taken whenever it is given, `null` included (state-files.js). `leaseHelpersNow`: the `locks` port takes the lease helpers
+ *   in this call rather than at their first use — for a module that took them when it loaded, so the release in a lease's `finally`
+ *   runs the helper taken then even if the store module's export is replaced afterwards (state-locks.js)
  */
-function nodePorts({ fs } = {}) {
+function nodePorts({ fs, leaseHelpersNow = false } = {}) {
   return Object.freeze({
     clock: createNodeClock({ now: () => Date.now() }),
     entropy: Object.freeze({
@@ -43,11 +45,11 @@ function nodePorts({ fs } = {}) {
     }),
     url: createNodeUrl(),
     hash: Object.freeze({ sha256Hex: (data) => sha256(data) }),
-    scrub: (text) => require('../../lib/output-redaction.js').redactOutput(text),
+    redact: Object.freeze({ text: (text) => require('../../lib/output-redaction.js').redactOutput(text) }),
     files: createNodeStateFiles({ fs }),
     // Locks and files from one backend: beside a caller's own fs the locks port refuses (state-locks.js), as the files port refuses
     // its members that would write through node:fs (state-files.js).
-    locks: fs === undefined ? createNodeStateLocks() : createRefusedStateLocks(),
+    locks: fs === undefined ? createNodeStateLocks(leaseHelpersNow ? loadLeaseHelpers() : undefined) : createRefusedStateLocks(),
   });
 }
 

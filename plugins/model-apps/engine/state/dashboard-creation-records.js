@@ -70,7 +70,7 @@ function idOf(value) {
 // The record's logic over the workspace's files (`files`), its lock (`locks`, through record-lease.js) and the page-ownership records' `url`;
 // scripts/lib/dashboard-creation-records.js binds it to Node.
 function createDashboardCreationRecords(ports) {
-  const { files, scrub } = ports;
+  const { files, redact } = ports;
   const sha256 = sha256Of(ports);
   const { environmentFingerprint, workspaceRoot } = createPageOwnershipRecords(ports);
   const { withRecordLease } = createRecordLease(ports);
@@ -108,7 +108,7 @@ function createDashboardCreationRecords(ports) {
       try { files.unlink(file); } catch (e) { if (e.code !== 'ENOENT') throw e; }
       return;
     }
-    files.writeAtomic(file, scrub(`${JSON.stringify({ schemaVersion: SCHEMA_VERSION, environmentFingerprint: fingerprint, appUniqueName: app, solutionUniqueName: solution, dashboards })}\n`));
+    files.writeAtomic(file, redact.text(`${JSON.stringify({ schemaVersion: SCHEMA_VERSION, environmentFingerprint: fingerprint, appUniqueName: app, solutionUniqueName: solution, dashboards })}\n`));
   }
 
   // The recorded dashboards, as Map<dashboardNameKey(name), { name, id, reportedId? }>. Throws what stops the file from being read (the caller decides that is

@@ -83,7 +83,7 @@ test('what a state module writes is scrubbed of an obtained token before the fil
   const token = `contract-sentinel-${'7'.repeat(24)}`;
   noteToken(token);
   const memory = createMemoryStatePorts();
-  const ports = { ...memory.ports, scrub: nodePorts().scrub };
+  const ports = { ...memory.ports, redact: nodePorts().redact };
   const journal = createBuildJournal({ ...ports, warn: () => {} }).openJournal('/memory/journal', { note: token });
   journal.close({ status: 'ok', detail: token });
   const log = memory.files.readText('/memory/journal/build-log.jsonl');

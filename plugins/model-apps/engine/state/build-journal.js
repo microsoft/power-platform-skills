@@ -13,14 +13,14 @@
 // buffers stdout (e.g. piping through Select-Object). Tail `build-log.jsonl` for the full trace, or
 // read `build-status.json` for "where is it right now".
 
-// The journal's logic takes its I/O as ports: `files` (path math, the plugin's checked folder and its safe writes), `scrub` (the host's
+// The journal's logic takes its I/O as ports: `files` (path math, the plugin's checked folder and its safe writes), `redact.text` (the host's
 // token scrub, applied to every line before the store sees it), `clock` (the
 // time each line is stamped with) and `warn` (the one line it prints when journaling is off); scripts/lib/build-journal.js binds
 // them to Node's, so every caller keeps the API it had.
 
-function createBuildJournal({ files, clock, warn, scrub }) {
+function createBuildJournal({ files, clock, warn, redact }) {
 const append = (file, obj) => {
-  files.appendSafe(file, scrub(JSON.stringify(obj) + '\n'));
+  files.appendSafe(file, redact.text(JSON.stringify(obj) + '\n'));
 };
 const isoNow = () => new Date(clock.now()).toISOString();
 
@@ -52,7 +52,7 @@ function openJournal(dir, meta = {}) {
   const writeStatus = (snap) => {
     if (!statusFile) return;
     try {
-      files.writeSafe(statusFile, scrub(JSON.stringify({ startedAt, ...meta, ...snap }, null, 2) + '\n'));
+      files.writeSafe(statusFile, redact.text(JSON.stringify({ startedAt, ...meta, ...snap }, null, 2) + '\n'));
     } catch (err) {
       if (err && err.code === 'UNSAFE_OUTPUT') warnOnce(err.message);
     }

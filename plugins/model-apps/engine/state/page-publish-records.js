@@ -71,7 +71,7 @@ const MAX_BYTES = 1 << 20;
 // The record's logic over the workspace's files (`files`, and the page-ownership records' `url` for the environment's fingerprint);
 // scripts/lib/page-publish-records.js binds it to Node.
 function createPagePublishRecords(ports) {
-  const { files, scrub } = ports;
+  const { files, redact } = ports;
   const sha256 = sha256Of(ports);
   const { environmentFingerprint, workspaceRoot } = createPageOwnershipRecords(ports);
   function recordFile(root, fingerprint, app) {
@@ -143,7 +143,7 @@ function createPagePublishRecords(ports) {
       const recorded = files ? filesOf(Object.fromEntries([...files].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))) : null;
       pages[id] = { fingerprint: entry.fingerprint, ...(recorded ? { files: Object.fromEntries(recorded) } : {}) };
     }
-    files.writeAtomic(recordFile(root, fingerprint, app), scrub(`${JSON.stringify({ schemaVersion: SCHEMA_VERSION, environmentFingerprint: fingerprint, appUniqueName: app, pages })}\n`));
+    files.writeAtomic(recordFile(root, fingerprint, app), redact.text(`${JSON.stringify({ schemaVersion: SCHEMA_VERSION, environmentFingerprint: fingerprint, appUniqueName: app, pages })}\n`));
   }
 
   // Whether the rows read now are exactly the ones recorded, each with the version it had: the same rows — the page's own and its files' — no more and no fewer, and no version moved. `recorded` and `current` are
