@@ -30,10 +30,10 @@
 //
 // Nothing calls this module until a declared form, dashboard, rule or process flow is wired to it.
 
-const { runWithWorkflowEffect } = require('./workflow-effect-context.js');
+const { withWorkflowEffectView } = require('./workflow-effect-context.js');
 const { sendWindowOf, commitThenEnd, sendPermitOf, dispatchMark } = require('./managed-send-ports.js');
 const { ambient } = require('../host/ambient-context.js');
-const { Lifetime, requestFacet, unusable } = require('./run-scope-gates.js');
+const { Lifetime, requestFacet, unusable, scopedView } = require('./run-scope-gates.js');
 const { CODES, classifyPersisted, attemptProvenUnsent, resumableCreate, dashboardCreateResumable, checkDeclaration, checkCompletionBytes, rootCreateAcknowledged, publicationRiskApproval, publicationRemedy, blockedPublication } = require('./managed-bindings.js');
 const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
 const { LAYER_READERS } = require('../../engine/managed/layer-readers.js');
@@ -717,6 +717,12 @@ function createAttemptSendObserver() {
     }
     return { store: kind ? null : store, token, sendEpoch, rootId: root, bodySha256, error: null, view: kind === 'view', observer: self };
   };
+  // A checked receipt opened as a run's facets: `end()` ends it (a mutation sent later through its view is answered unsent) and
+  // throws the receipt store's error, as withDashboardCreateReceipt does once its push is over.
+  const receiptFacets = (checked) => {
+    const scope = Lifetime.open(checked);
+    return Object.freeze({ facets: Object.freeze({ [RECEIPT_FACET]: scope }), end() { Lifetime.end(scope); if (scope.error) throw scope.error; } });
+  };
   return {
     get installed() { return installed; },
     wrap(transport = require('./dataverse-auth.js').makeRequest) {
@@ -789,8 +795,17 @@ function createAttemptSendObserver() {
      * unsent — and throws the receipt store's error as withDashboardCreateReceipt does then.
      */
     dashboardReceiptFacets(receipt = {}, kind) {
-      const scope = Lifetime.open(receiptScope(receipt, kind, true, 'dashboardReceiptFacets', ' and the body hash are required'));
-      return Object.freeze({ facets: Object.freeze({ [RECEIPT_FACET]: scope }), end() { Lifetime.end(scope); if (scope.error) throw scope.error; } });
+      return receiptFacets(receiptScope(receipt, kind, true, 'dashboardReceiptFacets', ' and the body hash are required'));
+    },
+    /**
+     * withDashboardCreateReceipt over a view, nothing ambient: `push(view)` sends through `view(sdk or client)`, scoped with the
+     * receipt's facets (dashboardReceiptFacets, run-scope-gates.js scopedView, so an SDK derived from that view keeps them). The
+     * receipt ends once the push has returned or thrown, and its store's error is thrown then, over the push's own, as
+     * withDashboardCreateReceipt's is: the store's refusal is what stopped the push, and it is the error the build reports.
+     */
+    async withDashboardReceiptView(receipt = {}, push, kind) {
+      const run = receiptFacets(receiptScope(receipt, kind, typeof push === 'function', 'withDashboardReceiptView', ', the body hash and the push are required'));
+      try { return await push((target) => scopedView(target, run.facets)); } finally { run.end(); }
     },
     /**
      * Open the send window of the attempt `token` in `store`, under the `epoch` its markSending answered (fenced: a
@@ -850,12 +865,12 @@ function commit(store, token, baseGeneration, proved, adoptionApproved) {
 
 /**
  * Persist `effect` (a workflowEffects record, without token and state) as definitely-unsent under its attempt, then
- * run `fn(record)` inside its transport context: the one workflow write that matches it is sent once, and any other
- * mutation inside `fn` is refused unsent (lib/workflow-effect-context.js). Reads inside `fn` pass as always.
+ * run `fn(record, undefined, view)` in its transport context: what `fn` sends through `view(sdk)` or `view(client)` is judged in it, the one
+ * matching workflow write sent once and any other mutation refused unsent (lib/workflow-effect-context.js withWorkflowEffectView).
  * `workflowConditionalEdits`: the feature's edit switch. `false` checks the effect first (editSwitchRequired, given
  * `observedState`) and refuses one that needs the switch with `workflow-edit-refused`, nothing recorded or sent;
  * `true` records it as before. A workflow feature passes it on EVERY call — its direct replay path through
- * runWithWorkflowEffect included, which makes no check of its own — so omitted leaves the check to the caller.
+ * withWorkflowEffectView included, which makes no check of its own — so omitted leaves the check to the caller.
  * `observedState`: for a state effect, the row's state from the feature's own fresh read before this dispatch; only
  * 'Draft' lets the attempt's own activation pass with the switch off.
  * A change the attempt already found made by a read (the store answers its `fulfilled` record) is refused with
@@ -879,7 +894,7 @@ async function withWorkflowEffect({ store, effect, workflowConditionalEdits, obs
     throw codedError(WORKFLOW_EFFECT_FULFILLED, `the managed ${effect.family} "${effect.key}" already found workflow ${record.rowId} ${record.desiredState} without sending the change; it is not sent`, { effect: record });
   }
   if (ops !== undefined) return ops.workflow.effect(record, (child) => fn(record, child));
-  return runWithWorkflowEffect(record, () => fn(record));
+  return withWorkflowEffectView(record, (view) => fn(record, undefined, view));
 }
 
 // A publication scope as one comparable key — `table:<logical name>` or `dashboard:<id>`, lowercased and without
@@ -1288,26 +1303,33 @@ async function publishManagedScope({ store, barrier, scope, groups, client, read
   // the write may not have started (the publication is still owed) or may have landed before it threw (the dispatch is
   // recorded, uncertain, under its token) — so it is propagated as it is, never read as "not sent" and never undone.
   let markError = null;
+  let permitted = null;
   // True only once the send's whole settlement is durably written: every debt confirmed, or the send recorded as
   // definitely not started. Until then a dispatched send leaves the scope blocked (see `finally`).
   let settled = false;
   gate.hold(token, [scope], cover.groups.map((o) => o.group.root.id), `${label} (its publish is being sent)`);
   try {
     try {
-      const answer = await (producerGate || gate).withSendPermit({
+      const permit = {
         token,
         scope,
         // Durable at the send, after the last check: a failure to record it means the publish is not sent (dispatchMark).
         onDispatch: dispatchMark(journal, Boolean(publication), (e) => { markError = e; }, () => { dispatched = true; }),
         onWithheld: () => { withheld = true; },
         onRefused: () => { refused = true; },
-      }, publish);
+      };
+      // The barrier's permit rides on the publish request itself: `publish(undefined, view)` sends through `view(client or sdk)`,
+      // scoped with the permit's facets (sendPermitFacets, run-scope-gates.js scopedView), and the permit ends with this publish (`finally`, so ending it
+      // schedules nothing the send did not). A gate that offers no request permit (a producer's, a test's) runs it as before.
+      const answer = await (producerGate || typeof gate.sendPermitFacets !== 'function' ? (producerGate || gate).withSendPermit(permit, publish) : (permitted = gate.sendPermitFacets(permit), publish(undefined, (target) => scopedView(target, permitted.facets))));
       // `publish()` must throw on any failure, but a callback that only awaits the SDK's publishArtifact gets its
       // answer RETURNED, so it is judged here by `publish.kind`, never by `shipped` (see publishAnswerFailure).
       const refusal = publishAnswerFailure(answer, dispatched, want);
       if (refusal) failure = refusal;
     } catch (e) {
       failure = e;
+    } finally {
+      if (permitted) permitted.end();
     }
     if (!dispatched) {
       if (withheld) return { sent: false, withheld: true, confirmed: confirmedSoFar() };

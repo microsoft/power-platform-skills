@@ -11,10 +11,10 @@
 // nothing says the app holds a form or a chart of them.
 // Both go through the raw client the build already uses for table metadata (`provision.dataverse`): the SDK's artifact publish names a table only through
 // a form, view or chart it holds in its workspace, and a table the build did not change has none.
-const { collectionRows, readAppComponentInventory, TABLE_NAME } = require('../../engine/managed/app-components.js');
-const { sitemapEntityTables } = require('../../engine/contract/app-spec.js');
-const { odataLit } = require('../../engine/contract/odata.js');
-const { postPublishXml } = require('../../engine/codec/publish-xml.js');
+const { collectionRows, readAppComponentInventory, TABLE_NAME } = require('./app-components.js');
+const { sitemapEntityTables } = require('../contract/app-spec.js');
+const { odataLit } = require('../contract/odata.js');
+const { postPublishXml } = require('../codec/publish-xml.js');
 
 // Lower-case logical names, each once, in the order given; a name that cannot be a table's is left out. `add` and `list` of one collection.
 function namesCollector() {
@@ -336,7 +336,7 @@ function describeSavedNotPublished(read, tables, { checked = false } = {}) {
     if (!names.length) return null;
     let reason = read.reason;
     if (checked) {
-      const { serviceAnswerText } = require('./command-state-contract.js');
+      const { serviceAnswerText } = require('../contract/command-state-contract.js');
       const { read: label, ...failure } = read.facts || { problem: 'unexpected' };
       const which = LAYERED.find((layer) => layer.label === label);
       reason = `${which ? `${which.label}: ` : ''}${serviceAnswerText(failure)}`;

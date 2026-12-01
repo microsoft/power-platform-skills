@@ -668,7 +668,7 @@ async function settleDeclaredBpf(input, runFeature = null) {
       if (create && create.desiredSha256 !== s.desiredSha256) throw coded(CODES.pending, `${label}: the create waiting to be sent was made from another declaration; restore it to finish`);
       failure = await sendOnce(token, create, {
         rowId: id, effect: 'create', request: { method: 'POST', shape: 'bpf-create' }, desiredSha256: s.desiredSha256, desiredState: null, expectedVersion: null,
-      }, (w) => (w ? w.provision : sdk).pushPrepared(s.prep));
+      }, (w, view) => (w ? w.provision : view(sdk)).pushPrepared(s.prep));
       if (!failure) writer().noteSaved(token, { proof: null, acknowledgedRoot: true, phase: 'state-pending' });
     }
     return finishCreate(token, id, failure);
@@ -737,7 +737,7 @@ async function settleDeclaredBpf(input, runFeature = null) {
     if (!(await versionUnmoved(id, live.version))) throw coded('bpf-drift', `${label}: the flow's version moved between two reads; nothing more is sent`);
     const failure = await sendOnce(token, null, {
       rowId: id, effect: 'body', request: { method: 'PATCH', shape: 'workflow-patch' }, desiredSha256: staged.desiredSha256, desiredState: null, expectedVersion: live.version,
-    }, (w) => (w ? w.provision : sdk).pushPrepared(staged.prep));
+    }, (w, view) => (w ? w.provision : view(sdk)).pushPrepared(staged.prep));
     const body = effectOf(token, (e) => e.effect === 'body');
     if (body.state === 'definitely-unsent') throw coded('bpf-drift', `${label}: the flow changed on the server after it was read, so the edit was refused; it is not retried`, { cause: failure });
     const after = await readLive(id);

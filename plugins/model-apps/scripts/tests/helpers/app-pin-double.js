@@ -1,5 +1,5 @@
 'use strict';
-// A provision double for reconcileUnconfirmedPin (lib/app-pin-recovery.js): the reads it makes of the app's layer and its
+// A provision double for reconcileUnconfirmedPin (engine/features/app/app-pin-recovery.js): the reads it makes of the app's layer and its
 // intended components, and the workspace calls of a repair. Shared by app-pin-recovery.test.js and the known gaps of
 // push-consumers-differential.test.js, which hand its repair a real push outcome.
 const { APP, FORM_A, FORM_B, META } = require('./app-membership-sdk.js');

@@ -31,6 +31,9 @@ function stubSdk({ remotes = {}, get = {}, solution, fail = {} } = {}) {
   for (const [k, remote] of Object.entries(remotes)) byId.set(remote.id, { k, remote });
   const sdk = {
     calls,
+    // A write leaves through a view of the SDK (configuration-transport.js withConfigurationWriteView); this stand-in has no
+    // transport of its own, so its view is itself and records the same calls.
+    withTransport: () => sdk,
     async findArtifact(kind, identity) {
       calls.push(['findArtifact', kind, identity]);
       if (fail.findArtifact) throw fail.findArtifact;
@@ -416,6 +419,32 @@ test('custom API: immutable fields refuse, a removed parameter is destructive an
   const merged = sdk.calls.find((c) => c[0] === 'updateElement')[4];
   assert.deepEqual(merged.map((c) => [c.id, c.uniqueName, c.displayName]), [['p-a', 'A', 'Alpha'], ['00000000-0000-0000-0000-000000000001', 'C', undefined]]);
 
+});
+
+test('custom API: the one push of an update that creates two children runs in the views of BOTH creates, composed', async () => {
+  const sdk = stubSdk({ remotes: { 'customApi:contoso_calc': apiRemote() } });
+  const spec = base({ customApis: [{ uniqueName: 'contoso_Calc', requestParameters: ['A', 'B', 'C', 'D'].map((uniqueName) => ({ uniqueName, type: 'integer' })) }] });
+  const plan = await C.planConfiguration(spec, { fence: null, sdk });
+  assert.deepEqual([plan.operations[0].action, plan.operations[0].destructive], ['update', false]);
+  // Each create hands its own view (a protected create set's, managed-create-context.js run) as `execute`'s fourth argument.
+  // A view here is a stand-in SDK that records the trail of views it was built through and pushes on the stub.
+  const pushedThrough = [];
+  const viewOf = (target, tag) => {
+    const trail = [...(target.trail || []), tag];
+    const view = { trail, withTransport: () => view, pushArtifact: (kind, id) => { pushedThrough.push(trail); return sdk.pushArtifact(kind, id); } };
+    return view;
+  };
+  const port = passPort();
+  let n = 0;
+  const run = port.run;
+  port.run = function (request, execute) {
+    const tag = `set${n++}`;
+    return run.call(this, request, (ids) => execute(ids, undefined, undefined, (target) => viewOf(target, tag)));
+  };
+  const result = await C.applyConfiguration(plan, { fence: null, sdk, creates: port });
+  assert.equal(result.saved.length, 1, JSON.stringify(result));
+  // Before views composed, the second create's view replaced the first's and the push ran in `set1` alone.
+  assert.deepEqual(pushedThrough, [['set0', 'set1']]);
 });
 
 test('creates go through the create port, with one id per child and a composite failure kept unknown', async () => {

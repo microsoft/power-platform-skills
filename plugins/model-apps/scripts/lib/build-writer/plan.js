@@ -5,7 +5,7 @@
 // normalizePageSource: read the page source from the discriminated `source` field (v2) or the
 // legacy top-level `codeFile` (pre-migration). PHASES: canonical ordered phase list — imported
 // here so the engine and the stage layer can never drift.
-const { describeRelationship, describeIncomplete, readExact, compareRelationship, findRelationshipHolder } = require('../relationship-metadata.js');
+const { describeRelationship, describeIncomplete, readExact, compareRelationship, findRelationshipHolder } = require('../../../engine/features/tables/relationship-metadata.js');
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const {
   sampleRecordsFor,

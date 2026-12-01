@@ -29,7 +29,7 @@ const { normalizeGuid, isAuthorized, approvalKey, canonicalJson } = require('../
 const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
 const { defaultApprovalToken } = require('./managed-create-context.js');
 const { attemptProvenUnsent } = require('./managed-bindings.js');
-const { withConfigurationWrite } = require('./configuration-transport.js');
+const { withConfigurationWriteView } = require('./configuration-transport.js');
 
 const IDENTITY = 'stable-v1';
 const EDIT_CODE = 'configuration-edit-unsupported';
@@ -775,7 +775,7 @@ async function publishOnce(env, ctx, item, scope = null, lease = undefined) {
   const attempt = ctx.claimEffect(item.token, { kind: 'rule-state', id });
   const classify = B.createSetClassifier([{ token: attempt.token, planned }]);
   const args = { attempts: [attempt], classify, deleteCode: B.DELETE_CODE, label: `configuration publish duplicateRule ${planned.key}` }, url = `/duplicaterules(${id})/Microsoft.Dynamics.CRM.PublishDuplicateRule`, managed = lease ? lease.managedPort : ctx.managedPort;
-  const sent = await (managed ? setThroughPort(managed, args, (dataverse) => dataverse.post(url, {})) : ctx.run(args, () => env.dataverse.post(url, {})));
+  const sent = await (managed ? setThroughPort(managed, args, (dataverse) => dataverse.post(url, {})) : ctx.run(args, (view) => view(env.dataverse).post(url, {})));
   let observation = await B.observe(env.dataverse, planned);
   // Only a publish the service accepted (a 2xx answer) is waited for; a refused or unanswered one is judged by this one
   // read (it may still have been applied: a read that finds the rule published proves it, and nothing is ever sent
@@ -904,6 +904,10 @@ function valueOwed(env, ctx, item, observation) {
  *   6. an acknowledged value is observed and settled; the item is present only when the attempt commits.
  * Answers { state: 'present', id } for resolve; anything else throws, typed.
  */
+// A value is sent outside the solution (configuration-create-bindings.js postPlannedVariableValue `withoutSolution()`), a member a client's view does not
+// keep: the view is put on the client it answers. A client without it is handed as it is, so the value write refuses it unsent with its own code, as before.
+const unboundView = (dataverse, view) => (dataverse && typeof dataverse.withoutSolution === 'function' ? { withoutSolution: () => view(dataverse.withoutSolution()) } : dataverse);
+
 async function completeValueOnce(env, ctx, item, lease = undefined) {
   const { planned } = item;
   const { kind, key } = planned;
@@ -932,8 +936,8 @@ async function completeValueOnce(env, ctx, item, lease = undefined) {
   const recorded = { token: claimed.token, planned, key: value.key, id: value.id };
   const classify = C ? null : E.classifierFor(recorded), acceptResult = C ? null : E.acceptValueResult(recorded);
   const viaPort = C ? valueWrite(pair.claimed, pair.terminal, { label: `configuration value ${kind} ${key}` }) : null, invalid = () => stop('create-port-answer-invalid', `the configuration port's value write of ${kind} "${key}" did not answer a result of this context's checked run; it is not sent again`, { kind, key, id: rootId });
-  const pushed = C ? portCheckedAnswer(ctx, await viaPort, invalid) : await withConfigurationWrite(() => ctx.run({ attempts: [claimed], classify, deleteCode: B.DELETE_CODE, label: `configuration value ${kind} ${key}`, acceptResult },
-    () => B.postPlannedVariableValue(env.dataverse, planned)));
+  const pushed = C ? portCheckedAnswer(ctx, await viaPort, invalid) : await withConfigurationWriteView((write) => ctx.run({ attempts: [claimed], classify, deleteCode: B.DELETE_CODE, label: `configuration value ${kind} ${key}`, acceptResult },
+    (view) => B.postPlannedVariableValue(unboundView(env.dataverse, (client) => view(write(client))), planned)));
   const mine = ctx.facts(item.token).filter((f) => f.type === 'row' && f.kind === VALUE_ROW_KIND && f.key === value.key);
   const refused = !pushed.checked && !pushed.localError ? mine.find((f) => f.notStarted === true) : null;
   if (refused) throw valueRefusedStop(kind, key, rootId, refused, item.token);
@@ -1406,7 +1410,7 @@ function protectedConfigurationPort({ spec, store, ctx, dataverse, solution, bin
       const setArgs = (more) => ({ attempts: [attempt], classify, deleteCode: B.DELETE_CODE, label, ...more });
       const id = planned.plan.rows[0].id;
       const childIds = Object.fromEntries(planned.rows.filter((r) => r.slot !== null).map((r) => [r.slot, r.id]));
-      const pushed = await (open ? open(setArgs({ acceptResult: B.acceptResultFor(planned), artifact: { kind, id } }), (g) => fn({ id, childIds }, g)) : scope(() => fn({ id, childIds }), B.acceptResultFor(planned)));
+      const pushed = await (open ? open(setArgs({ acceptResult: B.acceptResultFor(planned), artifact: { kind, id } }), (g) => fn({ id, childIds }, g)) : scope((view) => fn({ id, childIds }, undefined, undefined, view), B.acceptResultFor(planned)));
       // An operation refused before its first request (nothing counted, nothing dispatched) leaves no attempt behind, and
       // so does one whose every request the service refused unstarted (#847, refusedUnsent); one that may have sent
       // anything keeps it for recovery (ctx.release refuses it). The stop below stands either way.
@@ -1440,7 +1444,7 @@ function protectedConfigurationPort({ spec, store, ctx, dataverse, solution, bin
       if (pushed.error) throw pushed.error;
       if (pushed.localError) throw stop(pushed.localError.code || UNVERIFIED_CODE, String(pushed.localError.message || pushed.localError), { kind, key: planned.key, id });
       if (!pushed.checked) throw stop('create-outcome-unknown', `the ${kind} "${planned.key}" create was not acknowledged`, { kind, key: planned.key, id });
-      const added = await addMissingMembers(dataverse, planned, managed ? (send) => setThroughPort(managed, setArgs(), send) : scope);
+      const added = await addMissingMembers(dataverse, planned, managed ? (send) => setThroughPort(managed, setArgs(), send) : (send) => scope((view) => send(view(dataverse))));
       if (!added || added.error || added.localError) throw stop('create-outcome-unknown', `the ${kind} "${planned.key}" solution membership was not acknowledged`, { kind, key: planned.key, id });
       const observation = await B.observe(dataverse, planned);
       const [settled] = ctx.settle([{ token: attempt.token, observation }]);
@@ -1501,7 +1505,7 @@ function protectedConfigurationPort({ spec, store, ctx, dataverse, solution, bin
       const setArgs = (more) => ({ attempts: [attempt], classify, deleteCode: B.DELETE_CODE, label, ...more });
       const childIds = Object.fromEntries(planned.rows.filter((r) => r.slot !== null && r.mode === 'create').map((r) => [r.slot, r.id]));
       const rootId = planned.plan.rows[0].id;
-      const pushed = await (open ? open(setArgs({ acceptResult: B.acceptResultFor(planned), ...batch, artifact: { kind, id: rootId } }), (g) => fn({ childIds }, g)) : scope(() => fn({ childIds }), B.acceptResultFor(planned)));
+      const pushed = await (open ? open(setArgs({ acceptResult: B.acceptResultFor(planned), ...batch, artifact: { kind, id: rootId } }), (g) => fn({ childIds }, g)) : scope((view) => fn({ childIds }, undefined, view), B.acceptResultFor(planned)));
       // As in run(): an edit the SDK refused before its first request — a Custom API label cleared to empty on an environment
       // with more than one language (CUSTOM_API_LABELS_UNSUPPORTED) — is released, so the next build plans from the committed
       // group whatever it declares; kept, it held the group for a declaration that is never sent.
@@ -1513,7 +1517,7 @@ function protectedConfigurationPort({ spec, store, ctx, dataverse, solution, bin
       if (pushed.error) throw pushed.error;
       if (pushed.localError) throw stop(pushed.localError.code || UNVERIFIED_CODE, String(pushed.localError.message || pushed.localError), { kind, key: planned.key, id: rootId });
       if (!pushed.checked) throw stop('create-outcome-unknown', `the ${kind} "${planned.key}" edit was not acknowledged`, { kind, key: planned.key, id: rootId });
-      const added = await addMissingMembers(dataverse, planned, managed ? (send) => setThroughPort(managed, setArgs(batch), send) : scope);
+      const added = await addMissingMembers(dataverse, planned, managed ? (send) => setThroughPort(managed, setArgs(batch), send) : (send) => scope((view) => send(view(dataverse))));
       if (!added || added.error || added.localError) throw stop('create-outcome-unknown', `the ${kind} "${planned.key}" solution membership was not acknowledged`, { kind, key: planned.key, id: rootId });
       const [settled] = ctx.settle([{ token: attempt.token, observation: await B.observe(dataverse, planned) }]);
       if (settled.verdict.action !== 'commit') throw stop(settled.verdict.code || UNVERIFIED_CODE, settled.verdict.message || `the ${kind} "${planned.key}" edit was not proved`, { kind, key: planned.key, id: rootId });

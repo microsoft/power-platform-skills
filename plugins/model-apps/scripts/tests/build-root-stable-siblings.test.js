@@ -132,12 +132,14 @@ async function todays(spec) {
 // rows: it reads the table of each artifact a push sends, beside that push (lib/final-outcome-veto.js tableBefore), so a final
 // answer can still name the table to hold. On this SDK that read is local, but it waits for the artifact's own lock and reads the
 // workspace copy, 55 turns a read, one read for each of the two pushes on every fixture here (with the read turned off, every
-// fixture is 110 fewer). On the older bundle these pins did not move.
+// fixture is 110 fewer). On the older bundle these pins did not move. A view's create then ran scoped (creates-stable-build.js
+// runScoped, its pin scope handed to the create, never an ambient store): one turn more for each view push, the settle handler that
+// tracks the push while it is in flight (create-pin-scope.js trackPush), with the same requests, reads, order and rows.
 const EARLIER_NODE_TURNS = Number(process.versions.node.split('.')[0]) >= 26 ? 0 : 244;
 const TODAY = Object.freeze({
-  'two views on one table': { reads: 'a6cdfd5977c28d71', turns: 3595, order: '31e2fe65ad79abac', requests: '5f9deeb61b723e06', rows: 'e546e3de0224b5dd' },
-  'two views on two tables': { reads: 'a6cdfd5977c28d71', turns: 3613, order: '31e2fe65ad79abac', requests: '1ddedb8183735637', rows: 'c17f7f2b1987eeba' },
-  'a view and a chart': { reads: 'c2dc3e652a202a00', turns: 3408, order: 'c99ecfa2155b611f', requests: '60b552b32557f042', rows: '3e2500b410ea29fb' },
+  'two views on one table': { reads: 'a6cdfd5977c28d71', turns: 3597, order: '31e2fe65ad79abac', requests: '5f9deeb61b723e06', rows: 'e546e3de0224b5dd' },
+  'two views on two tables': { reads: 'a6cdfd5977c28d71', turns: 3615, order: '31e2fe65ad79abac', requests: '1ddedb8183735637', rows: 'c17f7f2b1987eeba' },
+  'a view and a chart': { reads: 'c2dc3e652a202a00', turns: 3409, order: 'c99ecfa2155b611f', requests: '60b552b32557f042', rows: '3e2500b410ea29fb' },
   'two charts on two tables': { reads: '22a4d46287c7134e', turns: 3363, order: '0b2955e16a8c9536', requests: 'e9963b8998dd6f5d', rows: '318fe525a83cb9de' },
 });
 

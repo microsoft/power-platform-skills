@@ -1,0 +1,17 @@
+{
+  "id": "page.sharedCheck",
+  "order": 150,
+  "module": "page-shared-check.js",
+  "policyOnly": false,
+  "variants": [],
+  "local": {
+    "page.sharedCheck": "on"
+  },
+  "hosting": {
+    "page.sharedCheck": "on"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {}
+  }
+}

@@ -128,8 +128,8 @@ function loadPreflightCli({ parseResult, readiness, sdkThrows = null }) {
       };
     }
     // Script-relative requires must resolve against the SCRIPT, not this test file — the CLI lives
-    // in scripts/ and its siblings are one directory up from tests/.
-    if (id.startsWith('./')) {
+    // in scripts/ and its siblings are one directory up from tests/ (the engine, `../engine/…`, one more).
+    if (id.startsWith('./') || id.startsWith('../')) {
       return require(path.join(path.dirname(scriptPath), id));
     }
     return require(id);

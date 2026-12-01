@@ -1,7 +1,7 @@
 'use strict'; // @test area=gates layer=root kind=transition
 // The workflow driver (lib/workflow-drive.js driveState) on both routes, as a maker sees a run: what it exits with and
 // says, what it sends, what it leaves on disk, and what the next run then does. Today's route opens the effect with
-// lib/workflow-effect-context.js `runWithWorkflowEffect` (the ambient context) over a client with the ambient gate;
+// lib/workflow-effect-context.js `withWorkflowEffectView` (a view in the effect's context) over a client with the ambient gate;
 // the explicit route opens the run's `workflowEffect` scope (engine/gates/gate-run.js) over a client made with the
 // run's decisions. The contract-level difference between them (a store failure inside the gate: passed on, or held by
 // the scope's owner) is declared in gate-pairs.test.js; here, through the driver, a maker sees the same on both for
@@ -13,13 +13,13 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-// The driver and the shared contract take `runWithWorkflowEffect` from the module when they load, so the route is
+// The driver and the shared contract take `withWorkflowEffectView` from the module when they load, so the route is
 // chosen here, before either is loaded: an explicit opener when one is set, today's otherwise.
 const context = require('../lib/workflow-effect-context.js');
-const ambientOpen = context.runWithWorkflowEffect;
+const ambientOpen = context.withWorkflowEffectView;
 let explicitOpen = null;
 let ambientOpened = 0;
-context.runWithWorkflowEffect = (record, fn) => (explicitOpen ? explicitOpen(record, fn) : (ambientOpened += 1, ambientOpen(record, fn)));
+context.withWorkflowEffectView = (record, fn) => (explicitOpen ? explicitOpen(record, fn) : (ambientOpened += 1, ambientOpen(record, fn)));
 
 const { ORIGIN, createManagedWire, sdkOver } = require('./helpers/managed-wire.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
@@ -173,7 +173,7 @@ async function drive(route, row, as = AS_RULE) {
       const prev = current;
       current = child;
       opened += 1;
-      return Promise.resolve().then(fn).finally(() => { current = prev; });
+      return Promise.resolve().then(() => fn((target) => target)).finally(() => { current = prev; });
     });
     const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(path.join(dir, 'sdk')), instanceUrl: origin, httpClient, languageCode: 1033 });
     await sdk.initWorkspace();
@@ -208,11 +208,12 @@ async function drive(route, row, as = AS_RULE) {
         return typeof v === 'function' ? v.bind(view) : v;
       },
     });
+    // The write's view is the client itself: every call already goes to the effect's scope through `httpClient` above.
     explicitOpen = (record, fn) => root.withScope(run.workflowEffect(record), (child) => {
       const prev = current;
       current = child;
       opened += 1;
-      return Promise.resolve().then(fn).finally(() => { current = prev; });
+      return Promise.resolve().then(() => fn((target) => target)).finally(() => { current = prev; });
     });
     const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(path.join(dir, 'sdk')), instanceUrl: ORIGIN, httpClient, languageCode: 1033 });
     await sdk.initWorkspace();

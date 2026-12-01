@@ -13,7 +13,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
 const { applyAppMainForms } = require('../../engine/managed/app-components.js');
-const { pinWarningOf, pinIntentOf, reconcileUnconfirmedPin } = require('../lib/app-pin-recovery.js');
+const { pinWarningOf, pinIntentOf, reconcileUnconfirmedPin } = require('../../engine/features/app/app-pin-recovery.js');
 const { APP, FORM_A, FORM_B, META } = require('./helpers/app-membership-sdk.js');
 const { appPinServer, navigation, VIEW, CHART } = require('./helpers/app-pin-server.js');
 

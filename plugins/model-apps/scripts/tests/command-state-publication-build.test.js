@@ -22,6 +22,7 @@ const { openManagedContext } = require('../lib/managed-bindings.js');
 const { createManagedTablePublisher } = require('../lib/managed-scope-publisher.js');
 const { RETRY } = require('../lib/retry-policy.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { transferRequestScope } = require('../../engine/context/request-scope.js');
 
 const MARKER = 'planted-service-message W/"498763"';
 const TAINT = /planted-service-message|498763/;
@@ -109,7 +110,8 @@ test('the managed flush tells onHalt what it settled before a halt, and the halt
     const send = barrier.gateRequest(async (req) => (req.body.includes(`<entity>${T2}</entity>`) ? { statusCode: 503, headers: {}, body: '' } : { statusCode: 204, headers: {}, body: '' }));
     const client = {
       get: async () => { throw new Error('no layer is read'); },
-      post: async (url, body) => { const res = await send({ method: 'POST', url: `${ORIGIN}/api/data/v9.2${url}`, headers: {}, body: JSON.stringify(body) }); return { status: res.statusCode, body: null }; },
+      // Like the plugin's HTTP client, a request sent through a scoped view (the publisher's permit view) carries its scope to the gate.
+      post: async (url, body, options) => { const res = await send(transferRequestScope(options, { method: 'POST', url: `${ORIGIN}/api/data/v9.2${url}`, headers: {}, body: JSON.stringify(body) })); return { status: res.statusCode, body: null }; },
     };
     const made = [];
     const halt = (phase, label, code) => { const e = Object.assign(new Error(`${phase} ${label} ${code}`), { code }); made.push(e); return e; };
@@ -682,7 +684,7 @@ test('after a halt, a saved-layer read that fails is said by its checked facts w
     if (['refused', 'lost', 'bad componentstate'].includes(what)) assert.ok(TAINT.test(off[0]), `${what}: without commandStates the reason is quoted as before: ${off[0]}`);
   }
   // A read is named only by one of its three fixed labels: a label it does not know is left out, whatever it holds.
-  const { describeSavedNotPublished } = require('../lib/table-publish.js');
+  const { describeSavedNotPublished } = require('../../engine/managed/table-publish.js');
   const odd = describeSavedNotPublished({ ok: false, reason: MARKER, facts: { read: MARKER, problem: 'failed', status: 403 } }, [T], { checked: true });
   assert.strictEqual((couldNot.exec(`the build stopped before its publish phase; ${odd}`) || [])[1], 'HTTP 403; check that the signed-in account can read it, and look the error code up');
   // A read that succeeds lists what it found, the same with the feature on and off.

@@ -2,7 +2,7 @@
 // Column (field) security: the `isSecured` of a column the table already has, and the field security profiles a spec declares —
 // each profile's column permissions and the users and teams it is given to.
 //
-// What the SDK does and this module relies on (vendored cds-maker-sdk, types/schema.ts and types/fieldSecurityProfile.ts):
+// What the SDK does and this module relies on (the shipped SDK, scripts/vendor/cds-maker-sdk.v2.d.ts):
 //   - createColumn / createColumns send `IsSecured: true` only for `isSecured: true`; createTable REFUSES a secured inline column
 //     (the platform answers an opaque 400 for it), which is why the build never secures a column inside a table's create.
 //   - updateColumn sends `IsSecured` only when asked; `isSecured: false` first reads which profiles hold a permission on the column
@@ -21,14 +21,14 @@
 // Users WITH the System Administrator security role are exempt from column security; nothing here (or any metadata read) shows
 // what a non-administrator can actually see — that is a live check the build cannot make.
 
-const { odataLit } = require('../../engine/contract/odata.js');
-const { serviceCodeOf } = require('../../engine/transport/retry-policy.js');
+const { odataLit } = require('../../contract/odata.js');
+const { serviceCodeOf } = require('../../transport/retry-policy.js');
 // pushFailed is the one rule for a push that failed by value.
-const { pushFailed } = require('./push-outcome.js');
+const { pushFailed } = require('../../managed/push-outcome.js');
 // The teardown's kept-profile notes are the engine's (engine/contract/field-security-notes.js): the command line and the engine's
 // teardown preview name the same profiles in the same words.
-const { fieldSecurityTeardownNotes } = require('../../engine/contract/field-security-notes.js');
-const { SYSTEM_ADMIN_PROFILE_ID, SYSTEM_ADMIN_PROFILE_NAME, isAuthorized, emptyFeatureResult } = require('../../engine/features/tables/schema-feature-contract.js');
+const { fieldSecurityTeardownNotes } = require('../../contract/field-security-notes.js');
+const { SYSTEM_ADMIN_PROFILE_ID, SYSTEM_ADMIN_PROFILE_NAME, isAuthorized, emptyFeatureResult } = require('./schema-feature-contract.js');
 
 const lower = (v) => String(v == null ? '' : v).toLowerCase();
 const KIND = 'fieldSecurityProfile';

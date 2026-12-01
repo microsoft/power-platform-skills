@@ -72,9 +72,31 @@ function nameOf(labels, instance) {
   return labels.get(instance);
 }
 
+// The gates' scoped half: a request sent through a run's view carries that run's facet (engine/context/request-scope.js), and each
+// gate reads it through lib/run-scope-gates.js gateFacet or requestFacet, named by the facet. `carried` counts, per store, the reads
+// whose request carried a value of that gate's facet: a run that reached a gate over a view, not through its ambient store.
+const FACETS = {
+  configurationWrite: 'configuration',
+  workflowEffect: 'workflow',
+  appThemeReadScope: 'theme',
+  managedCreateSet: 'managedCreate',
+  dashboardCreateReceipt: 'dashboardReceipts',
+  publicationSendPermit: 'permits',
+};
+
 function installStoreProbe() {
   const labels = new WeakMap();
-  const counts = Object.fromEntries(NAMES.map((name) => [name, { entered: 0, readValue: 0, readEmpty: 0 }]));
+  const counts = Object.fromEntries(NAMES.map((name) => [name, { entered: 0, readValue: 0, readEmpty: 0, carried: 0 }]));
+  // Wrapped on the module's exports before the gate modules load and take them (each takes them once, as it loads).
+  const gates = require('../../lib/run-scope-gates.js');
+  const realFacets = { gateFacet: gates.gateFacet, requestFacet: gates.requestFacet };
+  for (const [fn, real] of Object.entries(realFacets)) {
+    gates[fn] = function probedFacet(carrier, name, ...rest) {
+      const answer = real.call(this, carrier, name, ...rest);
+      if (answer.scoped && answer.value !== undefined && FACETS[name]) counts[FACETS[name]].carried += 1;
+      return answer;
+    };
+  }
   const real = { run: PROTO.run, enterWith: PROTO.enterWith, getStore: PROTO.getStore };
   // Node's own `run` is built on the other two methods (the async-context-frame implementation reads the prior store, enters the
   // new one, and re-enters the prior one after the callback), so one `run` would otherwise count as three entries and an empty
@@ -111,10 +133,11 @@ function installStoreProbe() {
         entered: after[name].entered - before[name].entered,
         readValue: after[name].readValue - before[name].readValue,
         readEmpty: after[name].readEmpty - before[name].readEmpty,
+        carried: after[name].carried - before[name].carried,
       }]));
       return { result, stores: delta };
     },
-    restore() { Object.assign(PROTO, real); },
+    restore() { Object.assign(PROTO, real); Object.assign(gates, realFacets); },
   };
 }
 

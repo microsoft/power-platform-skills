@@ -20,6 +20,11 @@ module.exports = { within: (fn) => scope.run('in', fn), current: () => scope.get
 `;
 // The same calls from a lib file that is not one of the seven store modules.
 const OTHER_MODULE = STORE_MODULE;
+// The gates' facet readers the probe wraps to count a scoped run (lib/run-scope-gates.js gateFacet, requestFacet), reduced to
+// an unscoped answer: this checkout's store module reads no facet.
+const GATES_MODULE = `'use strict';
+module.exports = { gateFacet: () => ({ scoped: false }), requestFacet: () => ({ scoped: false }) };
+`;
 
 for (const folder of ['path with spaces', 'copy (2)', 'a (b) c']) {
   test(`the probe counts a lib store under a checkout folder named "${folder}"`, () => {
@@ -29,6 +34,7 @@ for (const folder of ['path with spaces', 'copy (2)', 'a (b) c']) {
     fs.copyFileSync(PROBE, path.join(root, 'tests', 'helpers', 'reach-store-probe.js'));
     fs.writeFileSync(path.join(root, 'lib', 'configuration-transport.js'), STORE_MODULE);
     fs.writeFileSync(path.join(root, 'lib', 'not-a-store.js'), OTHER_MODULE);
+    fs.writeFileSync(path.join(root, 'lib', 'run-scope-gates.js'), GATES_MODULE);
 
     const { installStoreProbe, touched } = require(path.join(root, 'tests', 'helpers', 'reach-store-probe.js'));
     const probe = installStoreProbe();
@@ -40,7 +46,7 @@ for (const folder of ['path with spaces', 'copy (2)', 'a (b) c']) {
       assert.equal(store.within(() => store.current()), 'in');
       assert.equal(other.within(() => other.current()), 'in');
       const after = probe.snapshot();
-      assert.deepEqual(after.configuration, { entered: before.configuration.entered + 1, readValue: before.configuration.readValue + 1, readEmpty: before.configuration.readEmpty + 1 });
+      assert.deepEqual(after.configuration, { entered: before.configuration.entered + 1, readValue: before.configuration.readValue + 1, readEmpty: before.configuration.readEmpty + 1, carried: before.configuration.carried });
       // Only the store module's instance was counted.
       const delta = Object.fromEntries(Object.keys(after).map((name) => [name, {
         entered: after[name].entered - before[name].entered,

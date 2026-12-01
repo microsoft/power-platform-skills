@@ -15,20 +15,14 @@
 // instance made, is refused before it is sent: a view kept past its operation, or handed to another gate, turns into
 // neither authority nor an unguarded send.
 
-const { scopeOf } = require('../../engine/context/request-scope.js');
+const { scopeOf, scopedClient, Lifetime } = require('../../engine/context/request-scope.js');
 
 // The stamping idiom of engine/context/request-scope.js: the mark is a private field on the facet (or view) object itself,
 // so this module keeps no table (the engine's no-module-state rule) and reflection or a spread cannot copy it: a copy of a
-// live facet is not live.
+// live facet is not live. The facet's lifetime (`Lifetime`) is stamped by request-scope.js itself, where the HTTP client
+// fences a facet opened `{ fenced: true }` on every attempt (refuseEnded); it is re-exported here for the gates.
 class Stamp {
   constructor(target) { return target; }
-}
-class Lifetime extends Stamp {
-  #ended = false;
-  static open(facet) { new Lifetime(facet); return facet; }
-  static end(facet) { if (Lifetime.marked(facet)) facet.#ended = true; }
-  static ended(facet) { return Lifetime.marked(facet) && facet.#ended; }
-  static marked(facet) { return facet !== null && typeof facet === 'object' && #ended in facet; }
 }
 // A view (a maker made with withTransport) -> the live facet it was made for, so an operation re-entered on that view reuses it.
 class ViewMark extends Stamp {
@@ -111,4 +105,29 @@ function liveAfterMark(mark, value, what) {
   return marked && typeof marked.then === 'function' ? Promise.resolve(marked).then(check) : check(marked);
 }
 
-module.exports = { Lifetime, ViewMark, gateFacet, requestFacet, refuseUnusable, unusable, runScoped, coded, missingScope, liveAfterMark };
+/**
+ * A handle's `leaving()` (engine/transport/send-hooks.js `leaving`): the same liveness check as liveAfterMark's, asked by the
+ * client in the turn it hands the request to the transport. liveAfterMark's check runs inside the mark's promise, and the client
+ * resumes some turns after it, in which the operation can still end; this one leaves no turn between the check and the send.
+ */
+const liveAtLeave = (value, what) => () => refuseUnusable(value, () => true, what);
+
+/**
+ * A run's view of `target` that sends every request with `facets`: a client is wrapped (scopedClient), an SDK becomes its
+ * child over that wrapped transport (`sdk.withTransport`). The child keeps the theme read guard's mark: it sends through the
+ * same guarded client, and a theme operation handed the view must still accept it (lib/app-theme-reads.js SDK_GUARD, a
+ * registered symbol, so this module need not load that one). It keeps the view mark too: a view of a theme operation's view
+ * is still that operation's, so a theme operation opened on it is a nested step of the same scope (one lifetime, one count),
+ * never a second root.
+ */
+const THEME_GUARD = Symbol.for('model-apps.app-theme-read-guarded-sdk');
+function scopedView(target, facets) {
+  if (!target || typeof target.withTransport !== 'function') return scopedClient(target, facets);
+  const view = target.withTransport((t) => scopedClient(t, facets));
+  if (target[THEME_GUARD]) Object.defineProperty(view, THEME_GUARD, { value: target[THEME_GUARD], configurable: false, enumerable: false, writable: false });
+  const own = ViewMark.read(target);
+  if (own !== undefined && ViewMark.read(view) === undefined) new ViewMark(view, own);
+  return view;
+}
+
+module.exports = { Lifetime, ViewMark, gateFacet, requestFacet, refuseUnusable, unusable, runScoped, coded, missingScope, liveAfterMark, liveAtLeave, scopedView };
