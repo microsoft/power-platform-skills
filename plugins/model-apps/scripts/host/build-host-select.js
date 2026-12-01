@@ -2,11 +2,14 @@
 
 // Which build host runs this invocation (the engine host for an apply, the plan host for a plan or preview), and what the engine host is told. build-model-app.js runBuildCommand calls both once, at its
 // entrance: never at import and never inside the retry loop, so the host cannot change between attempts.
-const { normalizePageSource } = require('../lib/app-spec.js');
+// The spec's predicates are taken from the engine's own contract modules (the library modules of the same names re-export these very
+// functions), so nothing here reaches the Node host.
+const { normalizePageSource } = require('../../engine/contract/app-spec.js');
 const { PHASES } = require('../../engine/support/stages.js');
-const { usesCommandStates } = require('../lib/command-state-contract.js');
-const { usesConfiguration } = require('../lib/configuration-artifacts.js');
-const { keepPrimary } = require('./keep-primary.js');
+const { usesCommandStates } = require('../../engine/contract/command-state-contract.js');
+const { usesConfiguration } = require('../../engine/contract/configuration-artifacts.js');
+const { keepPrimary } = require('../../engine/support/keep-primary.js');
+const { requirePorts } = require('../../engine/support/required-ports.js');
 
 const refused = (why) => Object.assign(new Error(`the build was not run: ${why}.`), { code: 'build-host-refused' });
 
@@ -97,12 +100,16 @@ function engineBootstrap(request, provisionedLanguages) {
 // the build closes it with, and the root's end (Built.settle) runs once, from the build where its result must be known before consent is
 // used (`complete`, with the changed-only flow's Before) or else from here; only then does the journal close. The plan host never asks
 // for either: a plan has no root to end and closes its journal where the build closes it.
-function settleNet(built) {
+// `report` is the host's report port (engine/support/keep-primary.js): where a failure to end goes when the work's error cannot carry it.
+// It is required here, as the net is made, rather than first needed in the middle of a failing end.
+function settleNet(built, ports) {
+  requirePorts('settleNet', ports, { report: null });
+  const { report } = ports;
   let ended = false;
   let completion = null;
   return Object.freeze({
     closing(journal) {
-      completion = endThenClose(built, journal);
+      completion = endThenClose(built, journal, report);
       return completion.journal;
     },
     complete: (outcome, before) => completion.complete(outcome, before),
@@ -118,7 +125,7 @@ function settleNet(built) {
       try {
         await built.settleOuter({ r: null, thrown: { error } });
       } catch (secondary) {
-        keepPrimary(error, 'settleFailure', secondary);
+        keepPrimary(error, 'settleFailure', secondary, report);
       }
       return error;
     },
@@ -154,7 +161,7 @@ function endFailureOf(settled, thrown) {
   return errors.length === 1 ? errors[0] : new AggregateError(errors, errors.map(said).join('; '));
 }
 
-function endThenClose(built, journal) {
+function endThenClose(built, journal, report) {
   let entry = null;
   let ending = null;
   const carried = new Map();
@@ -172,7 +179,7 @@ function endThenClose(built, journal) {
     const seen = carried.get(error) || new Set();
     if (seen.has(secondary)) return;
     carried.set(error, seen.add(secondary));
-    keepPrimary(error, 'settleFailure', secondary);
+    keepPrimary(error, 'settleFailure', secondary, report);
   };
   // The one end, run with the first completion's outcome and Before: its failure is classified against the primary it actually ran with.
   // What it keeps is frozen and holds no caller's result, so nothing a later completion is handed can be another's envelope.

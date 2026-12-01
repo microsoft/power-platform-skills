@@ -10,27 +10,19 @@ const path = require('node:path');
 const { traceWith } = require('./helpers/build-host-scenarios.js');
 
 const GOLDEN = path.join(__dirname, 'fixtures', 'build-host-scenarios.golden.json');
-
-// The selector writes a failure that cannot be kept on the run's error to stderr; each call is played with stderr routed to the
-// scenario's own report, so the trace holds the exact line.
-function routedToReport(settleNet) {
-  return (built, { report }) => {
-    const net = settleNet(built);
-    const routed = (fn) => async (...args) => {
-      const write = process.stderr.write;
-      process.stderr.write = (line) => { report(String(line)); return true; };
-      try {
-        return await fn(...args);
-      } finally {
-        process.stderr.write = write;
-      }
-    };
-    return Object.freeze({ closing: net.closing, complete: routed(net.complete), ok: routed(net.ok), thrown: routed(net.thrown) });
-  };
-}
+const golden = () => JSON.parse(fs.readFileSync(GOLDEN, 'utf8'));
 
 test('the build host decides, informs and ends a run as the golden recorded (Node)', async () => {
   const select = require('../../scripts/host/build-host-select.js');
-  const trace = await traceWith({ ...select, settleNet: routedToReport(select.settleNet) });
-  assert.deepEqual(JSON.parse(trace), JSON.parse(fs.readFileSync(GOLDEN, 'utf8')));
+  assert.deepEqual(JSON.parse(await traceWith(select)), golden());
+});
+
+test('a net made without a report port is refused by name, before the root is touched', () => {
+  const { settleNet } = require('../../scripts/host/build-host-select.js');
+  const touched = [];
+  const built = new Proxy({}, { get: (_, key) => { touched.push(key); return async () => {}; } });
+  for (const ports of [undefined, null, {}, { report: 'stderr' }]) {
+    assert.throws(() => settleNet(built, ports), (e) => e instanceof TypeError && e.code === 'PORT_MISSING' && e.ports.join() === 'report');
+  }
+  assert.deepEqual(touched, []);
 });

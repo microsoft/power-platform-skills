@@ -794,7 +794,7 @@ function netOver(end, close = (e, closed) => closed.push(e)) {
   const { settleNet } = require('../host/build-host-select.js');
   const closed = [];
   const built = Object.freeze({ settle: async (outcome, before) => end(outcome, before), settleOuter: async (outcome) => { if (outcome.thrown) throw outcome.thrown.error; return outcome.r; } });
-  const net = settleNet(built);
+  const net = settleNet(built, { report: require('../host/keep-primary.js').reportToStderr });
   const journal = net.closing(Object.freeze({ path: 'journal', statusPath: 'status', record: () => {}, close: (e) => close(e, closed) }));
   return { net, closed, journal };
 }

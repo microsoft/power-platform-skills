@@ -34,7 +34,7 @@ async function invocation(folder, body, barrier) {
   const pair = entriesOver(async (spec, o) => body(spec, o)).createEngineEntry();
   const r = await secureBuildRoot({ managed: false, barrier, seal: pair.seal });
   const warned = [];
-  const net = settleNet(r.built);
+  const net = settleNet(r.built, { report: require('../host/keep-primary.js').reportToStderr });
   try {
     const deps = {
       log: () => {}, warn: (m) => warned.push(m),

@@ -2146,7 +2146,7 @@ async function runBuildCommand(input) {
   const built = engineIn ? await host.make(engineIn) : await host.make({ route: 'plan', env, spec, workspaceDir, authoringLanguageCode, throttle, previewPush: opts.previewPush === true, seal: engineEntry.seal, run: engineEntry.run, ...(input.getToken ? { getToken: input.getToken } : {}) });
   // From here a host construction (for an apply, a root) is made: whatever throws below, the journal's open included, reaches `net`,
   // which ends it once with the outcome; a failure to end it is recorded on the error that stopped the run, never in its place.
-  const net = settleNet(built);
+  const net = settleNet(built, { report: (line) => process.stderr.write(line) });
   const { made = ENGINE_MADE, publicationBarrier, sendObserver, workflowEffectGate, managedCreateGate } = built;
   const { sdk, provisionSdk, cleanup, folderNote, previewHttpClient, commandStateClient } = made;
   if (folderNote) process.stderr.write(`⚠ ${folderNote}\n`);
