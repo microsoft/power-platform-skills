@@ -25,6 +25,10 @@
     "scripts/lib/compiler-refresh.js": [
       "engine/features/pages/compiler-refresh.js",
       "scripts/lib/compiler-refresh.js"
+    ],
+    "scripts/lib/page-scroll.js": [
+      "engine/features/pages/page-scroll.js",
+      "scripts/lib/page-scroll.js"
     ]
   }
 }
