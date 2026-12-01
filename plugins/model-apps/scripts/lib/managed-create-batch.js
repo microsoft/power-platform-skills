@@ -296,8 +296,11 @@ function labelCall(lines) {
   try { v = lines.length === 1 ? JSON.parse(lines[0]) : null; } catch { return null; }
   if (!isPlain(v) || JSON.stringify(v) !== lines[0] || Object.keys(v).join() !== 'EntityMoniker,AttributeName,Labels') return null;
   const m = v.EntityMoniker;
-  const at = isPlain(m) && Object.keys(m).join() === '@odata.id' ? /^(customapis|customapirequestparameters|customapiresponseproperties)\(([^()]*)\)$/.exec(String(m['@odata.id'])) : null;
-  if (!at || !GUID.test(at[2]) || !LABEL_COLUMNS.includes(v.AttributeName)) return null;
+  // Each member must be of its one JSON type before it is read: an array (even nested) stringifies to its only member, so
+  // `String(["customapirequestparameters(<id>)"])` would read as the row's own moniker.
+  const odataId = isPlain(m) && Object.keys(m).join() === '@odata.id' && typeof m['@odata.id'] === 'string' ? m['@odata.id'] : null;
+  const at = odataId === null ? null : /^(customapis|customapirequestparameters|customapiresponseproperties)\(([^()]*)\)$/.exec(odataId);
+  if (!at || !GUID.test(at[2]) || typeof v.AttributeName !== 'string' || !LABEL_COLUMNS.includes(v.AttributeName)) return null;
   const [one] = Array.isArray(v.Labels) && v.Labels.length === 1 ? v.Labels : [];
   if (!isPlain(one) || Object.keys(one).join() !== 'Label,LanguageCode' || typeof one.Label !== 'string' || one.Label === '') return null;
   if (!Number.isSafeInteger(one.LanguageCode) || one.LanguageCode <= 0) return null;

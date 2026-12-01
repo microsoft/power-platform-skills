@@ -124,6 +124,16 @@ test('a SetLocLabels call is admitted only for a label column of a row the chang
     'a Prefer header on the label call': [editOp(), labelOp(labelBody(), { headers: ['Content-Type: application/json;type=entry', `MSCRM.SolutionUniqueName: ${SOL}`, 'Prefer: return=representation'] })],
     'an If-Match on the label call': [editOp(), labelOp(labelBody(), { headers: ['Content-Type: application/json;type=entry', `MSCRM.SolutionUniqueName: ${SOL}`, `If-Match: ${HELD}`] })],
     'a query on the label call': [editOp(), labelOp(labelBody(), { path: 'SetLocLabels?tag=x' })],
+    // Each field must be of its one JSON type: an array prints as its only member, so a moniker of ["customapirequestparameters(<id>)"]
+    // would read as the row itself if the gate ever stringified it.
+    'a moniker id in an array': [editOp(), labelOp(labelBody({ EntityMoniker: { '@odata.id': [`customapirequestparameters(${REQ})`] } }))],
+    'a moniker id in a nested array': [editOp(), labelOp(labelBody({ EntityMoniker: { '@odata.id': [[`customapirequestparameters(${REQ})`]] } }))],
+    'a moniker id as an object': [editOp(), labelOp(labelBody({ EntityMoniker: { '@odata.id': { toString: `customapirequestparameters(${REQ})` } } }))],
+    'a moniker id as a number': [editOp(), labelOp(labelBody({ EntityMoniker: { '@odata.id': 1033 } }))],
+    'an attribute name in an array': [editOp(), labelOp(labelBody({ AttributeName: ['displayname'] }))],
+    'a label in an array': [editOp(), labelOp(labelBody({ Labels: [{ Label: ['Alpha'], LanguageCode: 1033 }] }))],
+    'a language code as text': [editOp(), labelOp(labelBody({ Labels: [{ Label: 'Alpha', LanguageCode: '1033' }] }))],
+    'a language code in an array': [editOp(), labelOp(labelBody({ Labels: [{ Label: 'Alpha', LanguageCode: [1033] }] }))],
     'no If-Match on the child PATCH': [editOp({}, { etag: null }), labelOp()],
     'a child PATCH with no label call': [editOp({ displayname: 'Alpha' })],
     'a child PATCH beside the API\'s': [rootOp(), editOp(), labelOp()],
