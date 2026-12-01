@@ -2460,6 +2460,8 @@ test('deploy: a key bound to another page does not consume the record of a creat
     const kept = warnings.filter((m) => m.includes(pending.pageId));
     assert.strictEqual(kept.length, 1);
     assert.match(kept[0], /is not resumed\. No such page is in the environment now, but a request still in flight can create it later, so its record is kept/);
+    // The records are named where the workspace folder resolves, with the platform's separators — the words every release printed.
+    assert.ok(kept[0].includes(`Delete the "pending" record(s) in ${path.join(path.resolve(path.join(appDir, '.maker-workspace')), 'page-ownership.pending.*.json')} for ${pending.pageId} only once you have confirmed`), kept[0]);
     assert.doesNotMatch(kept[0], /record was removed/);
     assert.match(kept[0], /--clear-workspace waits for it/);
 
@@ -4134,6 +4136,22 @@ async function nameHaltOf(scenario, name) {
     fs.rmSync(a.appDir, { recursive: true, force: true });
   }
 }
+// The halt for a pending create that cannot be settled tells the maker which records to delete: the folder is named where the workspace
+// resolves, with the platform's separators, as every release worded it.
+test('deploy: the halt for a pending create that cannot be settled names the pending records where the workspace resolves', async () => {
+  const scenario = NAME_HALTS.find((s) => s.what === 'a page under an id an earlier build minted that no create sent');
+  const a = scenario.setup('Overview');
+  try {
+    let halt = null;
+    try { await runSdkBuild(a.spec, { sdk: mockSdk().sdk, apply: true, env: BUILD_ENV, appDir: a.appDir, genpageCli: a.genpage, phases: PHASES, ...a.opts }); } catch (e) { halt = e; }
+    assert.strictEqual(halt && halt.code, 'pages-identity-conflict');
+    assert.ok(halt.message.includes(`delete the "pending" record(s) named in ${path.join(path.resolve(a.opts.workspaceDir), 'page-ownership.pending.*.json')} for a page you have confirmed is not this app's, and re-run.`), halt.message);
+  } finally {
+    await a.genpage.dispose();
+    fs.rmSync(a.appDir, { recursive: true, force: true });
+  }
+});
+
 for (const scenario of NAME_HALTS) {
   test(`deploy: the ${scenario.code} halt for ${scenario.what} is final for the build's retry, even for a page called "${HALT_NAME}"`, async () => {
     const { isTransientHalt } = require('../build-model-app.js');
