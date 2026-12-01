@@ -3,8 +3,8 @@
 
 const { setTimeout: sleep } = require('node:timers/promises');
 const { resolveContext, request, parseCliArgs, emitJson, runCli } = require('./lib/power-platform-api');
-const { UUID_REGEX, CLOUD_TO_API } = require('./lib/validation-helpers');
-const { tenantIdFromToken } = require('./lib/cli-tenant-alignment');
+const { UUID_REGEX } = require('./lib/validation-helpers');
+const { contextProblem } = require('./lib/auth-governance-context');
 
 const ROOT = 'EnableExternalAuthProviders';
 const OAUTH = 'EnableProtocolOpenAuth';
@@ -41,39 +41,6 @@ function assertId(value, name) {
   if (typeof value !== 'string' || !UUID_REGEX.test(value) || /^0{8}-0{4}-0{4}-0{4}-0{12}$/.test(value)) {
     throw new AuthGovernanceInputError(`${name} must be a non-empty, non-zero GUID.`);
   }
-}
-
-function contextProblem(context, envId, tenantId) {
-  if (!context || context.error || typeof context.token !== 'string' || !context.token.trim()) {
-    return 'CLI authentication could not be resolved. Sign in with PAC and Azure CLI, then retry.';
-  }
-  if (typeof context.tenantId !== 'string' || !UUID_REGEX.test(context.tenantId)) {
-    return 'The authenticated tenant could not be determined. Sign in to the confirmed portal tenant and retry. No governance requests were sent.';
-  }
-  if (context.tenantId.toLowerCase() !== tenantId.toLowerCase()) {
-    return 'Authentication tenant mismatch. The signed-in Azure CLI tenant does not match the portal owning tenant. Sign in to the expected tenant and retry. No governance requests were sent.';
-  }
-  // Account metadata and token acquisition are separate CLI calls: an account
-  // switch between them must not route a token from another tenant. Reuse the
-  // existing tid reader as a local routing guard, not signature validation;
-  // the Power Platform API still authenticates the bearer.
-  const tokenTenantId = tenantIdFromToken(context.token);
-  if (!tokenTenantId) {
-    return 'The bearer token tenant could not be determined. Sign in to the confirmed portal tenant and retry. No governance requests were sent.';
-  }
-  if (tokenTenantId !== tenantId.toLowerCase()) {
-    return 'Authentication tenant mismatch. The bearer token does not belong to the portal owning tenant. Sign in to the expected tenant and retry. No governance requests were sent.';
-  }
-  if (typeof context.environmentId !== 'string' || context.environmentId.toLowerCase() !== envId.toLowerCase()) {
-    return 'The signed-in environment does not match the requested environment. Select the target environment, then retry.';
-  }
-  const host = context.apiHost;
-  if (!Object.values(CLOUD_TO_API).includes(host) ||
-      typeof context.baseUrl !== 'string' ||
-      context.baseUrl.toLowerCase() !== `${host}/powerpages/environments/${envId}`.toLowerCase()) {
-    return 'The API context does not match the target environment and cloud. Resolve the CLI context again.';
-  }
-  return null;
 }
 
 function readState(body, scope) {
@@ -230,7 +197,7 @@ async function checkAuthGovernance(options, dependencies = {}) {
     try {
       // Resolve the normal CLI context explicitly; no archived-skill routing.
       context = options.context || await resolve();
-      problem = contextProblem(context, envId, tenantId);
+      problem = contextProblem(context, envId, tenantId)?.message;
     } catch {
       // Do not echo exception/API bodies: they can contain bearer tokens or PII.
       problem = 'CLI authentication context resolution failed. Sign in again and retry.';
@@ -249,15 +216,19 @@ async function checkAuthGovernance(options, dependencies = {}) {
       if (!response?.ok || !Number.isInteger(response.statusCode) ||
           response.statusCode < 200 || response.statusCode >= 300) {
         const statusCode = Number.isInteger(response?.statusCode) ? response.statusCode : 0;
-        // 404 does not establish an unsupported endpoint or a default policy.
-        // Only explicit unavailable-read envelopes permit setup continuation.
+        // An environment policy 404 can mean no setting has ever been applied.
+        // Do not block a default environment, but retain an unverified warning:
+        // absence is not a verified All response. A portal-policy 404 means the
+        // website was not found, so it remains a hard stop, not an unset policy.
+        // https://learn.microsoft.com/en-us/power-pages/security/external-auth-control
         const unavailable = response?.ok === false && Number.isInteger(response.statusCode) &&
-          (statusCode === 403 || statusCode === 405 || statusCode === 501 || isTransientStatus(statusCode)) &&
+          (statusCode === 403 || statusCode === 405 || statusCode === 501 ||
+            (scope === 'environment' && statusCode === 404) || isTransientStatus(statusCode)) &&
           response.error?.code !== 'ContextError';
         const message = statusCode === 401 || statusCode === 403
           ? `Governance access was rejected (HTTP ${statusCode}). Check CLI sign-in and administrator permissions.`
           : statusCode === 404
-            ? `${scopeLabel} governance was not found (HTTP 404). Verify ${scope === 'portal' ? 'the host ID and API availability in the target environment' : 'the environment and API availability; an unset policy is not a verified restriction or approval'}.`
+            ? `${scopeLabel} governance was not found (HTTP 404). ${scope === 'portal' ? 'Verify the host ID and API availability in the target environment.' : 'The policy may never have been configured. Continue with an unverified warning, not a verified default-policy approval.'}`
             : statusCode === 405 || statusCode === 501
               ? `The ${scopeLabel.toLowerCase()} governance endpoint is unavailable (HTTP ${statusCode}). Its policies could not be verified.`
               : `${scopeLabel} governance read failed (${statusCode ? `HTTP ${statusCode}` : 'no response'}). Retry after resolving service or network errors.`;

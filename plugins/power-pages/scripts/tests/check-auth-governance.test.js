@@ -111,11 +111,10 @@ test('new-host environment scopes allow All/Exclude and block None/Include, incl
   }
 });
 
-test('environment scope never interprets booleans, unknown envelopes, or unset/404 as policy decisions', async () => {
+test('environment scope never interprets booleans or unknown envelopes as policy decisions', async () => {
   for (const response of [
     ...[true, false, 'true', 'false', '', null, undefined, {}, { value: 'All' }, ['All'], 'future-scope', 1]
       .map((body) => ({ ok: true, statusCode: 200, body })),
-    { ok: false, statusCode: 404 },
   ]) {
     const h = harness({ [FACEBOOK]: response }, {}, 'environment');
     const result = await checker.checkAuthGovernance(environmentOptions, h.dependencies);
@@ -125,6 +124,22 @@ test('environment scope never interprets booleans, unknown envelopes, or unset/4
     assert.deepEqual(result.providers[0].blockedPolicies, []);
     assert.equal(result.providers[0].verificationErrors.length, 1);
     assert.match(result.message, /environment governance could not be verified/);
+  }
+});
+
+test('environment policy 404 warns without claiming default approval; known restrictions still stop', async () => {
+  for (const blocked of [false, true]) {
+    const h = harness({
+      [FACEBOOK]: { ok: false, statusCode: 404 },
+      ...(blocked ? { [ROOT]: { ok: true, statusCode: 200, body: 'None' } } : {}),
+    }, {}, 'environment');
+    const result = await checker.checkAuthGovernance(environmentOptions, h.dependencies);
+    assert.equal(result.status, 'unverified');
+    assert.equal(result.allowed, false);
+    assert.equal(result.canContinue, !blocked);
+    assert.equal(result.policies.find((item) => item.policy === FACEBOOK).error.code, 'ReadUnavailable');
+    assert.equal(h.calls.filter((call) => call.path.endsWith(FACEBOOK)).length, 1);
+    assert.match(result.message, /policy may never have been configured/);
   }
 });
 
@@ -732,7 +747,7 @@ test('environment CLI routes explicit scope without portalId and preserves decis
   for (const [response, exitCode, canContinue] of [
     [{ ok: true, statusCode: 200, body: 'Exclude' }, 0, true],
     [{ ok: true, statusCode: 200, body: 'Include' }, 1, false],
-    [{ ok: false, statusCode: 404 }, 2, false],
+    [{ ok: false, statusCode: 404 }, 2, true],
     [{ ok: false, statusCode: 403 }, 2, true],
   ]) {
     const h = harness({ [FACEBOOK]: response }, {}, 'environment');
@@ -859,18 +874,19 @@ test('setup-auth checks activated targets before walkthroughs and after final de
   assert.match(deploy, /after final environment confirmation and before upload/);
   assert.match(deploy, /Rerun the shared preflight there, not against an environment that may change/);
   assert.match(deploy, /Deploy only when batch `canContinue: true`/);
-  const confirm = deploySkill.slice(deploySkill.indexOf('## Phase 3: Confirm Environment'),
-    deploySkill.indexOf('## Phase 4:'));
-  assert.ok(confirm.indexOf('**Conditional setup-auth handoff:**') > confirm.indexOf('Verify the switch'));
-  assert.match(confirm, /after\s+the final environment confirmation and before any upload \(including retries\)/);
-  assert.match(confirm, /never reuse another environment's host ID or\s+initial policy result/);
-  assert.match(confirm, /Workforce Entra-only and unrelated standalone deployments do\s+not acquire this governance gate/);
+  const phase4 = deploySkill.slice(deploySkill.indexOf('## Phase 4:'));
+  const handoff = phase4.indexOf('**Conditional setup-auth handoff:**');
+  assert.ok(handoff >= 0 && handoff < phase4.indexOf('### 4.1'));
+  assert.match(phase4, /Both Phase 3 environment-selection branches/);
+  assert.match(phase4, /the final environment confirmation and before any upload \(including retries\)/);
+  assert.match(phase4, /another environment's host ID or initial policy result/);
+  assert.match(phase4, /Workforce Entra-only and unrelated standalone deployments do not acquire this/);
   assert.match(reference, /Stop the entire selected batch before mutation/);
   assert.match(reference, /does not invoke or re-enable/);
   assert.match(reference, /not a visitor-side runtime filter/);
   assert.match(skill, /pass `--tenantId` on every check/);
   assert.match(reference, /--tenantId "<TENANT_ID>"/);
-  assert.match(reference, /Do not infer it from the current Azure CLI\s+account/);
+  assert.match(reference, /Do not infer it from the\s+current Azure CLI account/);
   assert.doesNotMatch(reference, /\*\*Known gap:\*\*/);
 });
 
@@ -911,7 +927,7 @@ test('generation stages reuse the initial decision instead of repeating reads an
   assert.match(reference, /three total\s+attempts/);
   assert.match(reference, /500 ms.*1000 ms/);
   assert.match(reference, /Do not add a separate continuation prompt/);
-  assert.match(reference, /Do not infer\s+that a 404 means an unsupported endpoint/);
+  assert.match(reference, /environment-policy 404 is not a verified policy response/);
   assert.match(reference, /Use the batch `canContinue` and `message`/);
   assert.doesNotMatch(skill, /stop on any non-allowed result|Stop on blocked\/unverified|If blocked\/unverified/);
 });
@@ -941,7 +957,7 @@ test('two-check lifecycle invalidates changed or uncertain context and preserves
   assert.doesNotMatch(reference, /immediately before each later mutation stage/);
 });
 
-test('governed-provider target instructions distinguish activation, failed discovery, and sign-in recovery', () => {
+test('governed-provider target instructions use the shared resolver with explicit outcome actions', () => {
   const { skill, reference } = workflowSources();
   const prerequisites = skill.slice(skill.indexOf('> **Prerequisites:**'), skill.indexOf('## Workflow'));
   assert.match(prerequisites, /governance preflight needs a confirmed environment and PAC\/Azure CLI sign-in/);
@@ -949,43 +965,32 @@ test('governed-provider target instructions distinguish activation, failed disco
   assert.match(prerequisites, /Workforce Entra-only setup is exempt/);
   const recovery = reference.slice(reference.indexOf('### Governed-provider prerequisites and recovery'),
     reference.indexOf('Run from the project'));
-  assert.match(recovery, /Verify a previously obtained `portalId` without a matching activation receipt/);
-  assert.match(recovery, /match the project's\s+`websiteRecordId` and deployed URL when available/);
-  assert.match(recovery, /Successful, complete inventory has no matching host.*\/activate-site/);
-  assert.match(recovery, /after activation, refresh inventory before retrying setup/);
-  assert.match(recovery, /Inventory read fails, returns an error, or is partial\/incomplete.*do not claim the site is inactive/);
-  assert.match(recovery, /Confirm pagination completed before concluding no host exists/);
-  assert.match(recovery, /Multiple matching hosts or uncertain activation history.*HostIdentityUnresolved.*local preparation only/);
-  assert.match(recovery, /Conflicting IDs\/URLs\/tenant\/environment\/cloud, or a known failed\/obsolete host.*Stop remote changes/);
-  assert.match(recovery, /If PAC is not signed in/);
-  assert.match(recovery, /If Azure CLI sign-in is missing/);
+  assert.match(recovery, /check-activation-status\.js" --governance/);
+  assert.match(recovery, /scripts\/lib\/portal-inventory\.js/);
+  assert.doesNotMatch(recovery, /require\(|skills\/manage-governance\/scripts/);
+  for (const outcome of ['portal', 'environment', 'unavailable', 'conflict']) {
+    assert.ok(recovery.includes(`| \`${outcome}\``));
+  }
+  assert.match(recovery, /Missing PAC\/Azure CLI sign-in returns `unavailable`/);
+  assert.match(recovery, /Complete verified absence plus destination verification selects environment/);
+  assert.match(recovery, /conflicting successful\s+activation evidence still stops/);
   assert.match(recovery, /Never switch accounts or environments automatically/);
   assert.match(recovery, /Workforce Entra-only setup skips this entire governance-specific prerequisite/);
-  assert.match(recovery, /Do not\s+activate a site automatically/);
-  assert.match(recovery, /warning-and-continue rule to bypass an unverified deployment\s+destination or a known target conflict/);
+  assert.match(recovery, /Never activate a site automatically/);
 });
 
 test('failed host discovery permits warned local preparation without weakening checker decisions', () => {
   const { skill, reference } = workflowSources();
   const discovery = reference.slice(reference.indexOf('### Discovery unavailable: local preparation only'),
     reference.indexOf("Run from the project's signed-in PAC environment:"));
-  const outcome = discovery.match(/```json\s+([\s\S]*?)\s+```/);
-  assert.ok(outcome, 'The workflow must retain an explicit discovery outcome');
-  assert.deepEqual(JSON.parse(outcome[1]), {
-    status: 'unverified', allowed: false, canContinue: true,
-    reason: 'HostLookupUnavailable', continuation: 'local-only',
-  });
-  assert.match(discovery, /workflow decisions, not checker responses or a new CLI\s+mode/);
-  assert.match(discovery, /Do not select environment scope merely because\s+discovery failed/);
-  assert.match(discovery, /Use `HostIdentityUnresolved` instead\s+when no unique host or reliable activation history/);
-  assert.match(discovery, /Never\s+trust partial inventory/);
-  assert.match(discovery, /at most three\s+inventory attempts/);
-  assert.match(discovery, /do not retry permissions, invalid pagination, or malformed\s+responses automatically/);
+  assert.match(discovery, /continuation: "local-only"/);
+  assert.match(discovery, /It does not rewrite a checker response/);
+  assert.match(discovery, /select environment scope because discovery\s+failed/);
+  assert.match(discovery, /Permissions, malformed results, and invalid pagination are not retried/);
   assert.match(discovery, /Show this warning once before continuing/);
-  assert.match(discovery, /only local settings\/code\/UI generation\s+and non-mutating guidance/);
-  assert.match(discovery, /not\s+governance approval or permission for remote IdP provisioning, deployment, or\s+activation/);
-  assert.match(discovery, /Never downgrade a verified restriction/);
-  assert.match(discovery, /a checker's `canContinue: false` to this\s+outcome/);
+  assert.match(discovery, /only approved local settings\/code\/UI generation/);
+  assert.match(discovery, /Defer remote IdP changes/);
+  assert.match(discovery, /never downgrade a verified restriction, target conflict, or checker's/);
   assert.match(skill, /Carry its discovery warning through\s+all local generation phases without repeatedly prompting or retrying discovery/);
   const provision = skill.slice(skill.indexOf('#### 2.1.2'), skill.indexOf('#### 2.2'));
   assert.match(provision, /An initial `continuation: "local-only"`/);
@@ -996,31 +1001,29 @@ test('deployment never reuses local-only permission or bypasses destination veri
   const { reference, deploySkill } = workflowSources();
   const discovery = reference.slice(reference.indexOf('### Discovery unavailable: local preparation only'),
     reference.indexOf("Run from the project's signed-in PAC environment:"));
-  assert.match(discovery, /discard the initial local-only continuation and retry discovery\s+after final environment selection/);
-  assert.match(discovery, /verify the exact local website record in `pac pages list`/);
-  assert.match(discovery, /Missing website records, failed destination verification,\s+multiple host matches, unresolved activation history, and known target conflicts\s+stop deployment, not local preparation/);
+  assert.match(discovery, /discard the initial local-only continuation and rerun the resolver\s+after final environment selection/);
+  assert.match(discovery, /`unavailable` or `conflict` always stops upload/);
   const deployment = discovery.slice(discovery.indexOf('On deployment,'));
   assert.doesNotMatch(deployment, /`canContinue: true` for this fresh deployment preflight/);
   assert.doesNotMatch(deployment, /deployment is proceeding without verified\s+governance/);
-  assert.match(discovery, /Apply actual\s+checker results unchanged/);
+  assert.match(discovery, /Apply actual checker results unchanged/);
   const handoff = deploySkill.slice(deploySkill.indexOf('**Conditional setup-auth handoff:**'),
-    deploySkill.indexOf('## Phase 4:'));
-  assert.match(handoff, /Never reuse an\s+initial `continuation: "local-only"` as deployment approval/);
-  assert.match(handoff, /Stop on unverified destination,\s+multiple host matches, unresolved history, known target conflicts/);
-  assert.match(handoff, /Do not substitute environment governance for failed host\s+discovery or override a verified restriction/);
+    deploySkill.indexOf('### 4.1'));
+  assert.match(handoff, /Never reuse an\s+initial `continuation: "local-only"` as deployment\s+approval/);
+  assert.match(handoff, /Stop on `unavailable` or `conflict`/);
+  assert.match(handoff, /Failed host discovery must not become environment-scope approval or override a/);
 });
 
 test('activated deployments require a trusted host even when the destination is verified', () => {
   const { reference, deploySkill } = workflowSources();
   const deployment = reference.slice(reference.indexOf('On deployment,'),
     reference.indexOf("Run from the project's signed-in PAC environment:"));
-  assert.match(deployment, /previously activated target requires a trusted `portalId` from a matching\s+activation receipt or complete matching host inventory before upload/);
-  assert.match(deployment, /If no\s+trusted host can be resolved, keep `HostLookupUnavailable` or\s+`HostIdentityUnresolved` local-only and stop upload, even when the deployment\s+destination and activation history are verified/);
-  assert.match(deployment, /Preserve local artifacts and\s+defer remote IdP changes; deployment consent does not waive this guard/);
-  assert.match(deployment, /Only the checker's existing policy-read rules may allow warning-and-continue\s+after target\/host resolution; failed host discovery is not a policy-read failure/);
+  assert.match(deployment, /previously\s+activated target needs a trusted host; destination verification alone is not\s+sufficient/);
+  assert.match(deployment, /Preserve local artifacts and\s+defer remote IdP changes; deployment\s+consent does not waive this guard/);
+  assert.match(deployment, /Failed host discovery is not a policy-read\s+failure/);
   const handoff = deploySkill.slice(deploySkill.indexOf('**Conditional setup-auth handoff:**'),
-    deploySkill.indexOf('## Phase 4:'));
-  assert.match(handoff, /Follow the reference's local-only stop for\s+activated targets without a trusted `portalId`, even when the destination is\s+verified/);
+    deploySkill.indexOf('### 4.1'));
+  assert.match(handoff, /previously activated target without a trusted `portalId`\s+remains local-only even when the destination is verified/);
   assert.doesNotMatch(handoff, /`HostLookupUnavailable` warning-and-continue path/);
 });
 
@@ -1030,29 +1033,22 @@ test('activated target resolution reuses only aligned receipts and falls back fo
     reference.indexOf('Run from the project'));
   assert.match(target, /`docs\/alm\/last-activate.json`/);
   assert.match(target, /`websiteHostId`/);
-  assert.match(target, /website record ID matches the local project, its environment ID\/URL matches\s+the confirmed target/);
-  assert.match(target, /current `pac auth who` context is a connection check, not proof of where the\s+site was deployed/);
-  assert.match(target, /use it as `portalId` without a\s+mandatory inventory read/);
-  assert.match(target, /stale\/deleted host's\s+404 stops verification, not an environment-scope fallback/);
-  assert.match(target, /If no usable host ID is available, confirm the intended environment explicitly/);
-  assert.match(target, /Only a result without `error` establishes a complete inventory/);
+  assert.match(target, /Older receipts need no new fields/);
+  assert.match(target, /without `websiteHostId`, host resolution uses complete inventory automatically/);
+  assert.match(target, /without a mandatory inventory read/);
+  assert.match(target, /never reinterpret a stale receipt's host as an environment target/);
 });
 
 test('never-activated targets confirm the PAC environment and use checked environment scope', () => {
   const { skill, reference, deploySkill } = workflowSources();
-  const skip = reference.slice(reference.indexOf('**Confirmed never activated:**'),
-    reference.indexOf('For both scopes, PAC'));
-  assert.match(skip, /user confirms this project site has never\s+been activated and no conflicting activation evidence exists/);
-  assert.match(skip, /check environment-level governance using\s+`--scope environment` without `--portalId`/);
-  assert.match(skip, /There is no unchecked continuation/);
-  assert.match(skip, /Missing receipts, missing IDs, unreachable URLs, and failed lookups do not prove/);
   const target = reference.slice(reference.indexOf('### Confirm the target'),
     reference.indexOf('Run from the project'));
-  assert.match(target, /read `pac auth who` and present its\s+environment name, URL, and ID as a candidate/);
-  assert.match(target, /same confirmation pattern\s+as `\/deploy-site`/);
-  assert.match(target, /`pac org list`/);
-  assert.match(target, /pac org select --environment/);
-  assert.match(target, /Verify the exact\s+local website record ID is present in `pac pages list`/);
+  assert.match(reference, /pac auth who/);
+  assert.match(reference, /pac org list/);
+  assert.match(reference, /pac org select --environment/);
+  assert.match(target, /Complete verified absence plus destination verification/);
+  assert.match(target, /Both resolved outcomes still require the policy checker/);
+  assert.match(target, /no portal ID; absence and destination were verified/);
   const lifecycle = reference.slice(reference.indexOf('## Check lifecycle'),
     reference.indexOf('## Reads and decisions'));
   assert.match(lifecycle, /If the site has since been\s+activated, resolve its host and run the live portal check before upload/);

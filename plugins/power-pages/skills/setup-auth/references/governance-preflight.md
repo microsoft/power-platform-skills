@@ -5,8 +5,8 @@ walkthrough, provisioning, or auth changes. Reuse that result during generation
 and run a fresh check immediately before deployment, as described in Check lifecycle.
 It is not a visitor-side runtime filter and does not invoke or re-enable the
 disabled `manage-governance` skill. The checker uses the shared API client
-directly, without importing archived governance modules. The inventory-discovery
-helper referenced below is a separate existing dependency.
+directly. Target resolution and inventory use shared scripts, without importing
+archived governance modules.
 
 ## Target and command
 
@@ -33,35 +33,18 @@ Initial deployment uploads the site's code/metadata and provides the local
 Activation provisions the runtime host; governance reads target that host's
 `portalId`, not the Dataverse `websiteRecordId`.
 
-First establish activation history with the user and the project's existing
-activation evidence. A matching successful activation receipt or an existing
-runtime host requires the activated-portal path below, even if the host is
-currently stopped or unreachable.
+For both scopes, confirm the intended environment using the normal environment
+confirmation/selection flow (`pac auth who`, or `pac org list` and an approved
+`pac org select --environment "<ID_OR_URL>"`). Confirm the expected owning tenant
+GUID from environment metadata or explicit user input. Do not infer it from the
+current Azure CLI account. Never switch accounts or environments automatically.
 
-**Confirmed never activated:** If the user confirms this project site has never
-been activated and no conflicting activation evidence exists, do not require a
-host or call the portal checker with missing IDs. Confirm the target environment
-as described below, then check environment-level governance using
-`--scope environment` without `--portalId`. There is no unchecked continuation:
-apply the same batch decision, warning, and consent rules as portal checks.
-Missing receipts, missing IDs, unreachable URLs, and failed lookups do not prove
-the site was never activated. If history is uncertain, use the local-only
-discovery outcome below rather than taking this path. Conflicting target evidence
-requires clarification before remote changes.
-
-For both scopes, PAC must select the target environment and Azure CLI
-must be signed in to its confirmed owning tenant in the matching cloud.
-If PAC is not signed in, direct the user to authenticate with PAC for the target
-environment. If Azure CLI sign-in is missing, direct the user to `az login`
-for the confirmed tenant/cloud; `az login --allow-no-subscriptions` is a fallback
-only for accounts without an associated subscription. If the account or token
-tenant differs from the confirmed owner, stop and explain which sign-in context
-needs correction. Never switch accounts or environments automatically, expose
-tokens, or treat a sign-in failure as an authentication restriction.
-If missing/expired sign-in prevents discovery before a checker call, use the
-local-only discovery outcome below instead of blocking local preparation.
-An observed tenant/environment/cloud mismatch is a target conflict, not an
-unavailable lookup; do not convert it to warning-based approval.
+The resolver below verifies account, bearer-token tenant, environment, and cloud
+before inventory reads. Missing PAC/Azure CLI sign-in returns `unavailable` for
+both prospective scopes: offer sign-in recovery but permit local preparation
+only. Observed tenant/environment/cloud mismatches return `conflict`, never
+warning-based remote approval. Use `az login --allow-no-subscriptions` only as a
+fallback for accounts without a subscription. Never expose tokens.
 
 Workforce Entra-only setup skips this entire governance-specific prerequisite
 and recovery section; it still requires the ordinary deployed-site/web-role
@@ -69,148 +52,68 @@ prerequisites of `setup-auth`.
 
 ### Confirm the target
 
-Confirm the portal's expected owning tenant GUID from the target environment's
-metadata or explicit user input. Do not infer it from the current Azure CLI
-account. Retain this confirmed `TENANT_ID` for every preflight and recheck; if the
-target changes, confirm its owner again. Never switch accounts automatically.
+Run the tested resolver once instead of writing inline inventory/retry code:
 
-Read the project's `.powerpages-site/website.yml` for its Dataverse website record
-ID; this file does not establish an environment or runtime host ID. Inspect
-`docs/alm/last-activate.json` when present. A receipt with successful `Activated`
-or `AlreadyActivated` status can supply `environmentId`, `environmentUrl`,
-`websiteRecordId`, `siteUrl`, and optionally `websiteHostId`. Older receipts may
-omit the host ID; do not require a new receipt or invent missing fields.
+```text
+node "${PLUGIN_ROOT}/scripts/check-activation-status.js" --governance --projectRoot "<PROJECT_ROOT>" --tenantId "<TENANT_ID>" --envId "<ENV_ID>" --environmentUrl "<ENV_URL>"
+```
 
-Confirm the intended environment with the user. Reuse a receipt only when its
-website record ID matches the local project, its environment ID/URL matches
-the confirmed target, and its site URL agrees with any independently known
-deployed URL. Validate IDs as non-zero GUIDs and keep host and record IDs distinct.
-The current `pac auth who` context is a connection check, not proof of where the
-site was deployed. On a PAC/receipt/target mismatch, stop and explain the mismatch;
-do not switch automatically or reuse the old host in a different environment.
-Confirm the owning tenant separately if the receipt does not establish it.
+Supply `--websiteUrl "<KNOWN_SITE_URL>"` when independently known. The resolver
+reads the local project identity and `docs/alm/last-activate.json`, validates any
+successful receipt, and returns one outcome. Older receipts need no new fields:
+without `websiteHostId`, host resolution uses complete inventory automatically.
+When an aligned receipt supplies a host ID, the resolver verifies the destination
+website record without a mandatory inventory read. A portal-policy 404 still
+stops; never reinterpret a stale receipt's host as an environment target.
 
-When no reliable saved environment exists, read `pac auth who` and present its
-environment name, URL, and ID as a candidate, using the same confirmation pattern
-as `/deploy-site`. Ask whether this is the environment for this deployed website.
-If not, let the user select the intended environment using `pac org list` and,
-with their approval, `pac org select --environment "<ID_OR_URL>"`; reread
-`pac auth who` to obtain the final ENV_ID. Never infer the deployed environment
-from the website ID or silently accept the current connection. Verify the exact
-local website record ID is present in `pac pages list` for the confirmed
-environment; a missing record, failed list, or conflict stops target resolution.
-Before local generation, missing/unavailable identity may use the local-only
-discovery outcome below; deployment must wait until the destination is verified.
-The website's presence verifies this target, not a unique last-deployment history.
-Use that confirmed ENV_ID and owning tenant for either governance scope.
+Inventory lives in `scripts/lib/portal-inventory.js`, with normalized
+`portals[].portalId`, `websiteRecordId`, and `websiteUrl`. It validates both
+identity aliases, rejects conflicting values, and follows validated query
+cursors through all pages. Partial/error results never establish absence.
+The resolver matches by website record ID, not site-name substrings.
+Complete verified absence plus destination verification selects environment
+scope without asking the user to reconstruct history; conflicting successful
+activation evidence still stops. An unreachable URL never proves absent activation.
 
-When a matching receipt includes `websiteHostId`, use it as `portalId` without a
-mandatory inventory read. The live checker must still run; a stale/deleted host's
-404 stops verification, not an environment-scope fallback. A failed, malformed, or
-conflicting receipt cannot establish a trusted target; clarify it first.
-
-If no usable host ID is available, confirm the intended environment explicitly
-and resolve the **Power Platform host ID** from that environment's normalized
-website inventory (`portals[].portalId`), matching the project's
-Dataverse `websiteRecordId` and deployed URL when available. Do not select by name alone, use
-the Dataverse record ID as `portalId`, or use a failed/obsolete host. If the
-identity is ambiguous, do not choose a host. Retain the uncertainty for target
-clarification before deployment; local preparation may continue as below.
-
-For inventory reads, reuse `fetchPortalsPaged(context)` exported by
-`skills/manage-governance/scripts/list-portals.js`, passing the normal
-`scripts/lib/power-platform-api.js` resolved context. Do not run the governance
-inventory CLI with its implicit TIP configuration or trust partial/error results.
-`fetchPortalsPaged(context)` returns `{ portals, error }`; match each entry's
-`portalId`, `websiteRecordId`, and `websiteUrl`. Raw API `id`/`Id` fields are
-normalized by the helper and are not fields on these returned entries.
-An `error` also reports malformed pages/records, invalid or non-advancing
-pagination links, and reaching the page limit while more pages remain.
-Only a result without `error` establishes a complete inventory.
-
-Verify a previously obtained `portalId` without a matching activation receipt
-against this inventory before reusing it. The entry must match the project's
-`websiteRecordId` and deployed URL when available, in the confirmed environment.
-An ID printed by an upload is not sufficient evidence that it is the host ID.
-
-Handle inventory outcomes before invoking the checker:
-
-| Inventory outcome | Required action |
+| Resolver outcome | Required action |
 |---|---|
-| One matching provisioned host | Use its normalized `portalId`; keep `websiteRecordId` separate |
-| Successful, complete inventory has no matching host | This alone does not establish activation history. For a confirmed never-provisioned target, check environment-level governance with `--scope environment`. Otherwise retain `HostIdentityUnresolved`, warn, and continue local preparation only. Resolve the target/history before deployment; if the user chooses recovery with `/activate-site`, after activation, refresh inventory before retrying setup |
-| Inventory read fails, returns an error, or is partial/incomplete | Retain `HostLookupUnavailable`, warn, and continue local preparation only, with sign-in/permission/network recovery guidance; do not claim the site is inactive or use partial records |
-| Multiple matching hosts or uncertain activation history | Retain `HostIdentityUnresolved`, warn, and continue local preparation only; resolve identity before deployment, never choose by name |
-| Conflicting IDs/URLs/tenant/environment/cloud, or a known failed/obsolete host | Stop remote changes and obtain target clarification; do not substitute the record ID, reuse a stale host, or classify a target conflict as an unavailable lookup |
+| `portal` (exit 0) | Run portal governance with the returned runtime `portalId` and separate `websiteRecordId` |
+| `environment` (exit 0) | Run environment governance with `--scope environment`, no portal ID; absence and destination were verified, with no conflicting activation evidence |
+| `unavailable` (exit 2) | Warn once and permit local preparation only; stop upload and remote IdP changes |
+| `conflict` (exit 1) | Stop and obtain target clarification; never choose a host or override a mismatch |
 
-Confirm pagination completed before concluding no host exists. An empty or
-partial list from a failed read is not proof of missing activation. Do not
-activate a site automatically, substitute `websiteRecordId` for `portalId`,
-or use the policy-read warning-and-continue rule to bypass an unverified deployment
-destination or a known target conflict. Inventory is a fallback, not mandatory for
-a matching activation receipt. These steps document the discovery workflow;
-the checker still accepts explicit verified target IDs, not `--projectRoot`.
+Both resolved outcomes still require the policy checker; target resolution itself
+is not policy approval. Never activate a site automatically. If activation is
+explicitly requested, rerun the resolver after it completes.
 
 ### Discovery unavailable: local preparation only
 
-Discovery outcomes are workflow decisions, not checker responses or a new CLI
-mode. If host discovery cannot finish, do not invoke the checker with a null,
-guessed, or ambiguous host ID. Do not select environment scope merely because
-discovery failed. Retain this initial result in the current run's context:
+The resolver returns `status: "unverified"`, `allowed: false`, `canContinue: true`,
+and `continuation: "local-only"` for `unavailable`, with a sanitized reason.
+This includes missing login in either scope, unavailable inventory, or missing
+identity evidence. It does not rewrite a checker response. Do not invoke the
+checker with missing/guessed IDs or select environment scope because discovery
+failed. The script retries only clearly transient inventory failures, at most
+three total attempts with 500 ms/1000 ms waits, discarding incomplete pages.
+Permissions, malformed results, and invalid pagination are not retried.
 
-```json
-{
-  "status": "unverified",
-  "allowed": false,
-  "canContinue": true,
-  "reason": "HostLookupUnavailable",
-  "continuation": "local-only"
-}
-```
-
-Use `HostLookupUnavailable` for expired/missing sign-in, permission/network/service
-errors, or malformed/incomplete inventory. Use `HostIdentityUnresolved` instead
-when no unique host or reliable activation history can be established. Never
-trust partial inventory. Recovery attempts must be bounded: at most three
-inventory attempts for clearly transient network/429/5xx failures, with
-500 ms/1000 ms waits; do not retry permissions, invalid pagination, or malformed
-responses automatically. Stop retries on success or a non-transient failure;
-discard incomplete pages before any retry. Never sign in or switch accounts
-automatically. If the error cannot be classified, do not retry it automatically;
-retain it as unverified, not as evidence of absent activation.
-
-Show this warning once before continuing, with a concise recovery reason and
-without raw API bodies, tokens, or private exception details:
+Show this warning once before continuing, without raw bodies or credentials:
 
 > We couldn't resolve the site's runtime host, so authentication governance could not be verified. Local IdP settings and auth-code generation will continue. Administrator policies may prevent sign-in from working. The target will be checked again before deployment.
 
-This initial `canContinue: true` permits only local settings/code/UI generation
-and non-mutating guidance, under the existing plan/settings consent. It is not
-governance approval or permission for remote IdP provisioning, deployment, or
-activation. Defer real IdP changes until target verification and the applicable
-preflight permit them; do not invent missing provider values to finish generation.
-Never downgrade a verified restriction for the same unchanged target/provider
-selection, a known target conflict, or a checker's `canContinue: false` to this
-outcome. Keep selected providers intact and leave governance policies unchanged.
+This permits only approved local settings/code/UI generation and non-mutating
+guidance. Defer remote IdP changes, do not invent missing provider values, and
+never downgrade a verified restriction, target conflict, or checker's
+`canContinue: false` to local-only permission.
 
-On deployment, discard the initial local-only continuation and retry discovery
-after final environment selection. Confirm the owning tenant and account/cloud
-alignment, and verify the exact local website record in `pac pages list` for the
-confirmed environment. Missing website records, failed destination verification,
-multiple host matches, unresolved activation history, and known target conflicts
-stop deployment, not local preparation.
-
-A previously activated target requires a trusted `portalId` from a matching
-activation receipt or complete matching host inventory before upload. If no
-trusted host can be resolved, keep `HostLookupUnavailable` or
-`HostIdentityUnresolved` local-only and stop upload, even when the deployment
-destination and activation history are verified. Preserve local artifacts and
-defer remote IdP changes; deployment consent does not waive this guard.
-If a host is recovered, run the portal checker; if never-provisioned status is
-confirmed without conflicting evidence, run the environment checker. Apply actual
-checker results unchanged, including all non-continuable errors and restrictions.
-Only the checker's existing policy-read rules may allow warning-and-continue
-after target/host resolution; failed host discovery is not a policy-read failure.
+On deployment, discard the initial local-only continuation and rerun the resolver
+after final environment selection. Only `portal` or `environment`, followed by
+a fresh checker result with batch `canContinue: true`, permits upload through the
+existing consent. `unavailable` or `conflict` always stops upload. A previously
+activated target needs a trusted host; destination verification alone is not
+sufficient. Preserve local artifacts and defer remote IdP changes; deployment
+consent does not waive this guard. Failed host discovery is not a policy-read
+failure. Apply actual checker results unchanged.
 
 Run from the project's signed-in PAC environment:
 
@@ -339,7 +242,8 @@ GET uses the same base URL without `/websites/{portalId}`; do not invoke archive
 | `Exclude` and supported Exclude aliases | Enabled; the future host is not already excluded |
 | `Include` and supported Include aliases | Disabled; the future host is not already included |
 | `None` | Disabled |
-| Unknown/missing values, unexpected envelopes, or HTTP 404 | Unverified; never infer enabled or disabled |
+| HTTP 404 | Unverified warning with `ReadUnavailable`; the setting may never have been configured |
+| Unknown/missing values or unexpected envelopes | Non-continuable verification error |
 
 These membership-free rules apply only to genuinely never-provisioned hosts,
 not existing hosts whose ID was lost or whose lookup failed. Scope strings are
@@ -394,13 +298,16 @@ HTTP 403, 405, and 501 are not automatically retried.
 | Result | Setup behavior |
 |---|---|
 | All requirements verified enabled | `allowed: true`, `canContinue: true`; continue through normal consent |
-| Only unavailable reads: 403, 405, 501, or exhausted transient failures | `status: "unverified"`, `allowed: false`, `canContinue: true`; show the warning and automatically continue setup |
+| Only unavailable reads: 403, 405, 501, environment-policy 404, or exhausted transient failures | `status: "unverified"`, `allowed: false`, `canContinue: true`; show the warning and automatically continue setup |
 | Any verified disabled requirement, even alongside unavailable reads | `canContinue: false`; stop the entire selected batch |
-| Context/tenant/environment/cloud errors, missing ownership, 401, unexplained 404, malformed responses, or other unclassified failures | `canContinue: false`; stop and correct the cause |
+| Context/tenant/environment/cloud errors, missing ownership, 401, portal-policy 404, malformed responses, or other unclassified failures | `canContinue: false`; stop and correct the cause |
 
-Unavailable-read diagnostics use `error.code: "ReadUnavailable"`. Do not infer
-that a 404 means an unsupported endpoint or an unconfigured/default-allowed
-policy. Do not retry by switching accounts, using admin credentials, or changing
+Unavailable-read diagnostics use `error.code: "ReadUnavailable"`. Default
+authentication options are allowed by the documented product behavior, but an
+environment-policy 404 is not a verified policy response: warn and continue
+without claiming approval. Portal-policy 404 means the website was not found,
+not that no policy was configured, and remains non-continuable.
+Do not retry by switching accounts, using admin credentials, or changing
 the target. A malformed response/envelope or unclassified thrown error is not
 proof of a network outage and does not permit continuation.
 

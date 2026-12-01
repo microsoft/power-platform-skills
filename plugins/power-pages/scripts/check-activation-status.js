@@ -15,8 +15,14 @@
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
-const { findPath, getPacAuthInfo, getAuthToken, makeRequest, CLOUD_TO_API } = require('./lib/validation-helpers');
+const { setTimeout: sleep } = require('node:timers/promises');
+const { findPath, getPacAuthInfo, getAuthToken, UUID_REGEX, CLOUD_TO_API } = require('./lib/validation-helpers');
 const { readWebsiteYml } = require('./lib/detect-project-context');
+const { resolveContext, parseCliArgs } = require('./lib/power-platform-api');
+const { fetchPortalsPaged, canonicalWebsiteUrl } = require('./lib/portal-inventory');
+const { contextProblem } = require('./lib/auth-governance-context');
+const { almPath } = require('./lib/alm-paths');
+const { runNative } = require('./lib/telemetry/lib/native-exec');
 
 function output(obj) {
   process.stdout.write(JSON.stringify(obj));
@@ -72,6 +78,18 @@ function resolveSiteIdentity(projectRoot, deps = {}) {
     return { error: 'Site name not found — looked in powerpages.config.json and .powerpages-site/website.yml' };
   }
 
+  if (source === 'config') {
+    const metadataPath = _findPath(projectRoot, path.join('.powerpages-site', 'website.yml'));
+    const metadata = metadataPath ? _readWebsiteYml(metadataPath) : null;
+    if (metadata?.id) {
+      if (websiteRecordId && (typeof websiteRecordId !== 'string' ||
+          websiteRecordId.toLowerCase() !== metadata.id.toLowerCase())) {
+        return { error: 'The config and website.yml identify different website records' };
+      }
+      websiteRecordId = metadata.id;
+    }
+  }
+
   // Only hit `pac pages list` when the GUID isn't already known. Non-SPA sites (and SPA
   // sites whose config included websiteRecordId) skip this entirely.
   let usedPacList = false;
@@ -103,24 +121,149 @@ function resolveSiteIdentity(projectRoot, deps = {}) {
   return { siteName, websiteRecordId, source, usedPacList };
 }
 
-async function getWebsites(ppApiBaseUrl, token, environmentId) {
+async function getWebsites(ppApiBaseUrl, token, environmentId, dependencies = {}) {
   try {
-    const result = await makeRequest({
-      url: `${ppApiBaseUrl}/powerpages/environments/${environmentId}/websites?api-version=2022-03-01-preview`,
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: 'application/json',
-      },
-      timeout: 15000,
-    });
-    if (result.error || result.statusCode !== 200) return null;
-    const parsed = JSON.parse(result.body);
-    const value = parsed.value;
-    if (!value) return [];
-    return Array.isArray(value) ? value : [value];
+    const result = await fetchPortalsPaged({
+      baseUrl: `${ppApiBaseUrl}/powerpages/environments/${environmentId}`, token,
+    }, dependencies);
+    if (result.error) return null;
+    // Keep the existing camelCase API contract for activation/deployment callers.
+    return result.portals.map(({ portalId, ...site }) => ({ id: portalId, ...site }));
   } catch {
+    // Legacy callers turn null into an explicit, sanitized API failure result.
     return null;
   }
+}
+
+function readActivationReceipt(projectRoot) {
+  const receiptPath = almPath(projectRoot, 'lastActivate');
+  return fs.existsSync(receiptPath) ? JSON.parse(fs.readFileSync(receiptPath, 'utf8')) : null;
+}
+
+function verifyDestination(websiteRecordId) {
+  const text = runNative('pac', ['pages', 'list'], {
+    encoding: 'utf8', timeout: 15000, stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  // PAC prints rows such as "1  <website-record-guid>  Contoso". Match the
+  // record GUID, not a site-name substring, and never echo the CLI transcript.
+  return text.split(/\r?\n/).some((line) => {
+    const id = line.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i)?.[0];
+    return id?.toLowerCase() === websiteRecordId.toLowerCase();
+  });
+}
+
+async function resolveGovernanceTarget(options, dependencies = {}) {
+  const { projectRoot, envId, tenantId } = options;
+  const result = (outcome, reason, message) => ({
+    outcome, reason, message, envId, tenantId,
+    allowed: false, status: 'unverified', canContinue: outcome === 'unavailable',
+    ...(outcome === 'unavailable' ? { continuation: 'local-only' } : {}),
+  });
+  const conflict = (message) => result('conflict', 'TargetConflict', message);
+  const unavailable = (message, reason = 'HostLookupUnavailable') => result('unavailable', reason, message);
+  const validId = (value) => typeof value === 'string' && UUID_REGEX.test(value) &&
+    value !== '00000000-0000-0000-0000-000000000000';
+  if (!projectRoot || !validId(envId) || !validId(tenantId)) {
+    return conflict('Supply the project root and independently confirmed non-zero environment and owning-tenant GUIDs.');
+  }
+  if ((options.environmentUrl != null && !canonicalWebsiteUrl(options.environmentUrl)) ||
+      (options.websiteUrl != null && !canonicalWebsiteUrl(options.websiteUrl))) {
+    return conflict('The confirmed environment or website URL is malformed.');
+  }
+  let context;
+  try {
+    context = options.context || await (dependencies.resolveContext || resolveContext)();
+  } catch {
+    return unavailable('CLI authentication could not be resolved. Sign in with PAC and Azure CLI, then retry.');
+  }
+  const problem = contextProblem(context, envId, tenantId);
+  if (problem) {
+    return problem.code === 'AuthenticationUnavailable'
+      ? unavailable(problem.message, problem.code) : conflict(problem.message);
+  }
+  const identity = (dependencies.resolveSiteIdentity || resolveSiteIdentity)(projectRoot);
+  if (identity.error) return conflict('The local website identity could not be read. Correct the project metadata and retry.');
+  if (!validId(identity.websiteRecordId)) {
+    return unavailable('The project website record ID could not be resolved.', 'HostIdentityUnresolved');
+  }
+  const websiteRecordId = identity.websiteRecordId;
+  let receipt;
+  try {
+    receipt = (dependencies.readReceipt || readActivationReceipt)(projectRoot);
+  } catch {
+    return conflict('The activation receipt is malformed. Reconcile it with the confirmed target before retrying.');
+  }
+  if (receipt != null && (typeof receipt !== 'object' || Array.isArray(receipt))) {
+    return conflict('The activation receipt is malformed. Reconcile it with the confirmed target before retrying.');
+  }
+  const activated = receipt && ['Activated', 'AlreadyActivated'].includes(receipt.status);
+  if (activated && (!validId(receipt.environmentId) || !validId(receipt.websiteRecordId) ||
+      (receipt.siteUrl != null && !canonicalWebsiteUrl(receipt.siteUrl)) ||
+      receipt.environmentId.toLowerCase() !== envId.toLowerCase() ||
+      receipt.websiteRecordId.toLowerCase() !== websiteRecordId.toLowerCase() ||
+      (options.environmentUrl && canonicalWebsiteUrl(receipt.environmentUrl) !== canonicalWebsiteUrl(options.environmentUrl)))) {
+    return conflict('The activation receipt does not match the confirmed website and environment.');
+  }
+  const expectedUrl = options.websiteUrl ?? (activated ? receipt.siteUrl : null);
+  if (expectedUrl && !canonicalWebsiteUrl(expectedUrl)) return conflict('The expected website URL is malformed.');
+  if (activated && options.websiteUrl && canonicalWebsiteUrl(receipt.siteUrl) !== canonicalWebsiteUrl(options.websiteUrl)) {
+    return conflict('The activation receipt and expected website URL disagree.');
+  }
+  const resolved = (scope, portalId = null, websiteUrl = null) => ({
+    outcome: scope, scope, envId, tenantId, websiteRecordId, portalId,
+    siteName: identity.siteName, websiteUrl,
+  });
+  const destinationPresent = () => (dependencies.verifyDestination || verifyDestination)(websiteRecordId);
+  if (activated && receipt.websiteHostId != null) {
+    if (!validId(receipt.websiteHostId) || receipt.websiteHostId.toLowerCase() === websiteRecordId.toLowerCase()) {
+      return conflict('The activation receipt has an invalid runtime host ID.');
+    }
+    try {
+      if (!destinationPresent()) return conflict('The website record is absent from the confirmed destination.');
+    } catch {
+      return unavailable('The destination website record could not be verified. Check PAC sign-in and retry.');
+    }
+    return resolved('portal', receipt.websiteHostId, receipt.siteUrl);
+  }
+  let inventory;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      inventory = await (dependencies.fetchPortalsPaged || fetchPortalsPaged)(context);
+    } catch (error) {
+      inventory = { error: true, transient: ['ETIMEDOUT', 'ECONNRESET', 'ECONNREFUSED',
+        'ENOTFOUND', 'EAI_AGAIN', 'EPIPE', 'UND_ERR_CONNECT_TIMEOUT'].includes(error?.code) };
+    }
+    if (!inventory.error || !inventory.transient || attempt === 3) break;
+    await (dependencies.sleep || sleep)(500 * attempt);
+  }
+  if (inventory.error) {
+    return unavailable('Complete website inventory could not be read. Check sign-in, permissions, or service availability and retry.');
+  }
+  const matches = inventory.portals.filter((site) => site.websiteRecordId?.toLowerCase() === websiteRecordId.toLowerCase());
+  if (matches.length > 1) return conflict('Multiple runtime hosts match the website record. Resolve the target before retrying.');
+  if (expectedUrl && inventory.portals.some((site) =>
+    canonicalWebsiteUrl(site.websiteUrl) === canonicalWebsiteUrl(expectedUrl) &&
+    site.websiteRecordId?.toLowerCase() !== websiteRecordId.toLowerCase())) {
+    return conflict('The expected website URL belongs to a different or unresolved website record.');
+  }
+  if (matches.length === 1) {
+    const match = matches[0];
+    if (match.portalId.toLowerCase() === websiteRecordId.toLowerCase() ||
+        (expectedUrl && canonicalWebsiteUrl(match.websiteUrl) !== canonicalWebsiteUrl(expectedUrl))) {
+      return conflict('The runtime host identity conflicts with the expected website record or URL.');
+    }
+    return resolved('portal', match.portalId, match.websiteUrl);
+  }
+  if (activated) return conflict('A successful activation receipt exists but no matching runtime host was found.');
+  if (inventory.portals.some((site) => !site.websiteRecordId)) {
+    return unavailable('Inventory records lack website IDs, so absence of this host cannot be established.', 'HostIdentityUnresolved');
+  }
+  try {
+    if (!destinationPresent()) return conflict('The website record is absent from the confirmed destination.');
+  } catch {
+    return unavailable('The destination website record could not be verified. Check PAC sign-in and retry.');
+  }
+  return resolved('environment');
 }
 
 async function main() {
@@ -128,6 +271,14 @@ async function main() {
   const args = process.argv.slice(2);
   const rootIdx = args.indexOf('--projectRoot');
   const projectRoot = rootIdx !== -1 ? args[rootIdx + 1] : process.cwd();
+
+  if (args.includes('--governance')) {
+    const parsed = parseCliArgs(process.argv);
+    const result = await resolveGovernanceTarget({ ...parsed, projectRoot });
+    process.stdout.write(JSON.stringify(result) + '\n');
+    process.exitCode = result.outcome === 'unavailable' ? 2 : result.outcome === 'conflict' ? 1 : 0;
+    return;
+  }
 
   // --- Resolve site identity (config -> website.yml -> pac pages list) ---
   const identity = resolveSiteIdentity(projectRoot);
@@ -174,6 +325,7 @@ async function main() {
       siteName: match.name || siteName,
       websiteRecordId: match.websiteRecordId || websiteRecordId,
       websiteUrl: match.websiteUrl || null,
+      websiteHostId: match.id,
     });
   } else {
     output({
@@ -188,4 +340,4 @@ if (require.main === module) {
   main();
 }
 
-module.exports = { resolveSiteIdentity, getWebsites };
+module.exports = { resolveSiteIdentity, getWebsites, resolveGovernanceTarget };

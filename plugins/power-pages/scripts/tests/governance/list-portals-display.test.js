@@ -1,8 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const vm = require('node:vm');
-const { createRequire } = require('node:module');
+const { fetchPortalsPaged } = require('../../lib/portal-inventory');
 
 const {
   normalize,
@@ -12,20 +10,7 @@ const {
 } = require('../../../skills/manage-governance/scripts/list-portals');
 
 function loadInventory(request) {
-  const filename = require.resolve('../../../skills/manage-governance/scripts/list-portals');
-  const realRequire = createRequire(filename);
-  const sandbox = {
-    module: { exports: {} },
-    URL,
-    require(name) {
-      if (name === '../../../scripts/lib/power-platform-api') {
-        return { request, runCli() {} };
-      }
-      return realRequire(name);
-    },
-  };
-  vm.runInNewContext(fs.readFileSync(filename, 'utf8'), sandbox, { filename });
-  return sandbox.module.exports.fetchPortalsPaged;
+  return (context) => fetchPortalsPaged(context, { request });
 }
 
 function inventoryId(index = 1) {
@@ -235,6 +220,45 @@ test('malformed website URLs cannot be hidden by valid casing aliases', async ()
   }
 });
 
+test('conflicting valid identity aliases make inventory incomplete', async () => {
+  for (const site of [
+    { id: inventoryId(), Id: inventoryId(2) },
+    { id: inventoryId(), websiteRecordId: inventoryId(2), WebsiteRecordId: inventoryId(3) },
+    { id: inventoryId(), websiteUrl: 'https://www.contoso.com/', WebsiteUrl: 'https://other.contoso.com/' },
+  ]) {
+    const fetch = loadInventory(async () => ({ ok: true, body: { value: [site] } }));
+    const result = await fetch({});
+    assert.match(result.error, /conflicting identity aliases.*incomplete/);
+    assert.equal(result.portals.length, 0);
+  }
+});
+
+test('equivalent GUID and URL casings are not conflicting aliases', async () => {
+  const fetch = loadInventory(async () => ({ ok: true, body: { value: [{
+    id: 'abcdefab-1234-4567-89ab-000000000001', Id: 'ABCDEFAB-1234-4567-89AB-000000000001',
+    websiteUrl: 'https://www.contoso.com', WebsiteUrl: 'HTTPS://WWW.CONTOSO.COM/',
+  }] } }));
+  assert.equal((await fetch({})).error, undefined);
+});
+
+test('conflicting continuation aliases cannot choose a cursor silently', async () => {
+  const fetch = loadInventory(async () => ({
+    ok: true, body: { value: [], '@odata.nextLink': '?skip=10', nextLink: '?skip=20' },
+  }));
+  assert.match((await fetch({})).error, /conflicting cursors.*incomplete/);
+});
+
+test('conflicting host identities across pages cannot hide target evidence', async () => {
+  const fetch = loadInventory(async ({ query }) => ({
+    ok: true, body: query.skip
+      ? { value: [{ id: inventoryId(), websiteRecordId: inventoryId(3) }] }
+      : { value: [{ id: inventoryId(), websiteRecordId: inventoryId(2) }], nextLink: '?skip=10' },
+  }));
+  const result = await fetch({});
+  assert.match(result.error, /conflicting records.*incomplete/);
+  assert.equal(result.portals.length, 1);
+});
+
 test('an invalid identity on a later page stops paging and retains only earlier pages', async () => {
   let calls = 0;
   const fetch = loadInventory(async () => {
@@ -275,7 +299,8 @@ test('a failed later inventory request preserves the failure and earlier records
 test('present but unusable pagination links return an incomplete-inventory error', async () => {
   for (const nextLink of [
     '', {}, 10, '?skip=0', '?skip=-1', '?skip=bad', '?skip=10bad',
-    '?skip=1.5', '?skip=9007199254740992', '?top=10',
+    '?skip=1.5', '?skip=9007199254740992', '?top=10', '#?skip=10',
+    '?other=x?skip=10', '?skip=10&skip=20', '?skip=10&Skip=10', '?skip=10#tail',
   ]) {
     let calls = 0;
     const fetch = loadInventory(async () => {
