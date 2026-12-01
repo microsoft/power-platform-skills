@@ -112,20 +112,19 @@ function cultureForLcid(lcid) {
   return code === undefined ? null : { lcid, code, rtl: RTL_LCIDS.has(lcid) };
 }
 
-// Built once, and not at all where Intl has no DisplayNames (a Node without ICU) — the name is a courtesy and the
+// Where Intl has no DisplayNames (a Node without ICU) there is no name — the name is a courtesy and the
 // code and direction above never depend on it. `languageDisplay: 'standard'` gives "English (United States)", the form
 // PAC's Language column had, where the default 'dialect' gives "American English".
 // See: https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Intl/DisplayNames/DisplayNames
-let displayNames;
+// Made on each use and kept nowhere: the module holds no state that changes after it loads (the engine's rule for a module), and
+// a host with no Intl (the hosting worker's V8 has none) reaches for it only when a caller asks for a name without handing its own.
+// Making one costs microseconds, against a plan's handful of languages. A host whose Intl has no DisplayNames answers null, as before.
 function englishNames() {
-  if (displayNames === undefined) {
-    try {
-      displayNames = new Intl.DisplayNames(['en'], { type: 'language', fallback: 'none', languageDisplay: 'standard' });
-    } catch {
-      displayNames = null;
-    }
+  try {
+    return new Intl.DisplayNames(['en'], { type: 'language', fallback: 'none', languageDisplay: 'standard' });
+  } catch {
+    return null;
   }
-  return displayNames;
 }
 
 /**
