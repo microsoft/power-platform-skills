@@ -144,12 +144,10 @@ test('a halt\'s debts are settled once per attempt: the ledger is the attempt\'s
   assert.deepEqual(allowed, ['account'], 'once for the attempt');
   settleHaltDebts(err, owedOf());
   assert.deepEqual(allowed, ['account', 'account'], 'the retry owes its own');
-  // A ledger that cannot record it was settled (a frozen one) is settled once all the same, and settling it does not throw.
-  const frozen = Object.freeze(owedOf());
+  // A ledger that cannot record it was settled (a frozen one; the attempt never makes one) is settled without throwing.
   const carried = new Error('halt');
-  settleHaltDebts(carried, frozen);
-  settleHaltDebts(carried, frozen);
-  assert.deepEqual([allowed.length, carried.owedPublishes], [3, [['form', 'f1']]], 'a frozen ledger: once');
+  settleHaltDebts(carried, Object.freeze(owedOf()));
+  assert.deepEqual([allowed.length, carried.owedPublishes], [3, [['form', 'f1']]], 'a frozen ledger is settled');
 });
 
 test('a writer composed without a port, or without its invocation, is refused by name before the spec or an option is read', async () => {

@@ -6,14 +6,14 @@
 // Whether it has been settled is the attempt's own ledger's (owed.debtsSettled, made false with the ledger), not the error's: a retried
 // build can halt again on the very error object an earlier attempt halted on (an SDK that rejects with one instance twice), and that attempt
 // owes its own debts. A frozen error, which cannot carry them, has its ledger settled once all the same. A ledger that cannot record it
-// (a frozen one: the attempt never makes one, a caller could) is remembered by identity instead, weakly, so it too is settled once.
+// (a frozen one) is settled without throwing, at each call: the attempt's own ledger (run.js) is a plain object that records it, and
+// the writer keeps no latch of its own (module state would be shared by every caller of one engine).
 // It is not a pure read: the barrier's allow records a path it withholds and can mark a routed publish wanted, so it runs exactly once,
 // at the point the answer is final. Settling earlier — at the first SDK rejection inside a step — would be wrong: a step swallows a
 // bulk rejection to fall back, and a worker's rejection can come before a sibling's save that is owed too.
-const unrecordable = new WeakSet();
 function settleHaltDebts(err, owed) {
-  if (!owed || !err || typeof err !== 'object' || owed.debtsSettled === true || unrecordable.has(owed)) return;
-  if (!Reflect.set(owed, 'debtsSettled', true)) unrecordable.add(owed);
+  if (!owed || !err || typeof err !== 'object' || owed.debtsSettled === true) return;
+  Reflect.set(owed, 'debtsSettled', true);
   if (owed.tables.size > 0 || owed.paid) {
     try {
       // Not enumerable: they ride along for the caller, never into a serialized error or the journal.
