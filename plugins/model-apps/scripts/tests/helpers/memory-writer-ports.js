@@ -1,22 +1,22 @@
 'use strict';
 // The WriterPorts (engine/ports/writer.js) over memory: the same shape as the Node composition (scripts/lib/sdk-build.js nodeWriterPorts),
 // with the workspace records kept by the engine's own store factories (engine/state, engine/features/views) over an in-memory `files` and
-// `locks` (scripts/tests/helpers/memory-state-ports.js), the locks of an in-memory `leases` port (memory-leases.js), and the diagnostics
+// `locks` (memory-state-ports.js), the locks of an in-memory `leases` port (engine/tests/helpers/memory-leases.js), and the diagnostics
 // collected rather than printed. One call is one host: its stores and its leases are made once, so a capability one part takes is
 // recognised by every other part handed the same ports, as one Node process's are.
 //
 //   createMemoryWriterPorts({ root? }) -> { ports, state, lines() }
 //     `state` is the memory-state-ports fixture (its files, locks and interruptNextWrite); lines() what the diagnostics port was given.
 
-const { createMemoryStatePorts } = require('../../../scripts/tests/helpers/memory-state-ports.js');
-const { createMemoryLeases } = require('./memory-leases.js');
-const { memoryReport } = require('../../support/keep-primary.js');
-const { sha256Hex } = require('../../support/sha256.js');
-const { createPageOwnershipRecords } = require('../../state/page-ownership-records.js');
-const { createPagePublishRecords } = require('../../state/page-publish-records.js');
-const { createWebResourceRecords } = require('../../state/web-resource-records.js');
-const { createDashboardCreationRecords } = require('../../state/dashboard-creation-records.js');
-const { createDefaultViewHolds } = require('../../features/views/default-view-holds.js');
+const { createMemoryStatePorts } = require('./memory-state-ports.js');
+const { createMemoryLeases } = require('../../../engine/tests/helpers/memory-leases.js');
+const { memoryReport } = require('../../../engine/support/keep-primary.js');
+const { sha256Hex } = require('../../../engine/support/sha256.js');
+const { createPageOwnershipRecords } = require('../../../engine/state/page-ownership-records.js');
+const { createPagePublishRecords } = require('../../../engine/state/page-publish-records.js');
+const { createWebResourceRecords } = require('../../../engine/state/web-resource-records.js');
+const { createDashboardCreationRecords } = require('../../../engine/state/dashboard-creation-records.js');
+const { createDefaultViewHolds } = require('../../../engine/features/views/default-view-holds.js');
 
 function createMemoryWriterPorts({ root = '/memory' } = {}) {
   const state = createMemoryStatePorts(root);

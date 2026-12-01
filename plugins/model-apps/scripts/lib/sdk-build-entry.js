@@ -115,7 +115,7 @@ function entriesOver(body, { portsOf } = {}) {
   // long as this pair of entries — the lifetime the writer's module-level latches had before they were handed in. Its ports are made
   // once, at the first call, and handed every attempt after it.
   const ambientInvocation = createInvocation();
-  let ambientPorts;
+  let portsOfAmbient;
 
   // Async, as the body is, so a refusal rejects (as every other failure of the entry does) rather than throws synchronously.
   // `hasOwnProperty` reads a property's descriptor, never its value: an `operations` getter is not run by the refusal.
@@ -123,8 +123,8 @@ function entriesOver(body, { portsOf } = {}) {
     if (extra.length > 0) throw refused('the build entry takes (spec, opts); operations reach the build only through an engine entry');
     if (isObject(opts) && owns(opts, 'operations')) throw refused('`operations` is not an option of the build entry; operations reach the build only through an engine entry');
     if (portsOf === undefined) return body(spec, opts);
-    if (ambientPorts === undefined) ambientPorts = portsNow();
-    return body(spec, opts, undefined, undefined, ambientPorts, ambientInvocation);
+    if (portsOfAmbient === undefined) portsOfAmbient = portsNow();
+    return body(spec, opts, undefined, undefined, portsOfAmbient, ambientInvocation);
   }
 
   function createEngineEntry() {

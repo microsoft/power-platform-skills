@@ -14,7 +14,7 @@
 //
 // Every member is checked, with each method the writer calls, BEFORE the writer reads its spec or options (requireWriterPorts): a host
 // that composes the writer wrongly is refused by name, with nothing read, sent or written. The Node composition is
-// scripts/lib/sdk-build.js nodeWriterPorts; the in-memory one, engine/tests/helpers/memory-writer-ports.js.
+// scripts/lib/sdk-build.js nodeWriterPorts; the in-memory one, scripts/tests/helpers/memory-writer-ports.js.
 //
 // The writer's latches that outlive one attempt and end with the invocation (`run.invocation`) are not ports: they are made by the
 // entry that runs the attempts (scripts/lib/sdk-build-entry.js) and checked here too (requireWriterInvocation).

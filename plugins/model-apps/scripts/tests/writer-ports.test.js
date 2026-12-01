@@ -1,6 +1,6 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
 // The writer's ports as each host composes them (engine/ports/writer.js): the Node composition (scripts/lib/sdk-build.js nodeWriterPorts)
-// and the in-memory one (engine/tests/helpers/memory-writer-ports.js) have the contract's shape, the `leases` port of each conforms
+// and the in-memory one (helpers/memory-writer-ports.js) have the contract's shape, the `leases` port of each conforms
 // (engine/tests/port-conformance/leases.js; the memory one is also run in engine/tests/port-conformance.test.js), and the Node one hands
 // the writer the library bindings' OWN functions and stores: a build lease is recognised by identity, so a second instance of a lease or
 // a store would read the build's own lease as not held.
@@ -12,7 +12,7 @@ const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { requireWriterPorts } = require('../../engine/ports/writer.js');
 const { registerLeasesConformance } = require('../../engine/tests/port-conformance/leases.js');
-const { createMemoryWriterPorts } = require('../../engine/tests/helpers/memory-writer-ports.js');
+const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
 const { nodeWriterPorts } = require('../lib/sdk-build.js');
 const lease = require('../lib/app-operation-lease.js');
 
