@@ -2,11 +2,11 @@
 // engine/support/sdk-errors.js (the `sdkErrors` port over the host's SDK core): every way the host's class cannot be had or used is
 // the one typed refusal a core without the class gets (a TypeError whose code is PORT_MISSING, naming core.SdkError), with the
 // host's own exception as its cause; never a stray TypeError or the host's raw Error, which a caller classifying a failure would
-// read as the failure it is classifying. The Node binding (scripts/host/node/sdk-errors.js) refuses a missing loader the same way.
+// read as the failure it is classifying. The Node binding's own refusal of a missing loader is held in scripts/tests/host-node-conformance.test.js
+// (an engine test may not reach a Node host adapter).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { sdkErrorsOf } = require('../support/sdk-errors.js');
-const { nodeSdkErrors } = require('../../scripts/host/node/sdk-errors.js');
 
 class SdkError extends Error {
   constructor(code, message) { super(message); this.code = code; }
@@ -20,10 +20,9 @@ const refused = (cause) => (e) => {
   return true;
 };
 
-test('a port made without a loader is refused by name, typed, on the engine and on the Node binding', () => {
+test('a port made without a loader is refused by name, typed', () => {
   for (const missing of [undefined, null, {}, 'maker-sdk.js']) {
     assert.throws(() => sdkErrorsOf(missing), { name: 'TypeError', code: 'PORT_MISSING', ports: ['loadCore'] });
-    assert.throws(() => nodeSdkErrors(missing), { name: 'TypeError', code: 'PORT_MISSING', ports: ['load'] });
   }
 });
 

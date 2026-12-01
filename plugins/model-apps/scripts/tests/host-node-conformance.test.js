@@ -171,7 +171,9 @@ test('node sdkErrors: the bundle is loaded at the first error made or classified
   assert.ok(made instanceof makerSdk.SdkError);
   assert.equal(port.isSdkError(new makerSdk.SdkError('Y', 'y')), true);
   assert.equal(loads, 2);
-  assert.throws(() => nodeSdkErrors(), TypeError);
+  for (const missing of [undefined, null, {}, 'maker-sdk.js']) {
+    assert.throws(() => nodeSdkErrors(missing), { name: 'TypeError', code: 'PORT_MISSING', ports: ['load'] });
+  }
   // A core without the class is the host's mistake, refused by name at the call, not an instanceof against undefined.
   assert.throws(() => nodeSdkErrors(() => ({})).isSdkError(made), { code: 'PORT_MISSING', ports: ['core.SdkError'] });
 });
