@@ -106,7 +106,7 @@ async function publishPhase(callInputs, attemptState) {
         appPublication.noteScopePublished('table', logical, withheld ? { error: withheld } : refusedTables.has(logical) ? { error: refusedTables.get(logical) } : {});
       }
       // Every answer, not only a confirmed one: a failed-by-value publish (e.g. CONNECTION_ERROR after the server ran it)
-      // un-proves an exact app; only a WITHHELD / CONFLICT refusal keeps its proof (lib/app-publication-policy.js).
+      // un-proves an exact app; only a WITHHELD / CONFLICT refusal keeps its proof (features/app/app-publication-policy.js).
       if (appTarget && !appWithheld) await appPublication.noteAppPublication(result.created.app, { answer: publishedTargets.appResult });
     });
     // Paid. A target that failed to publish was reported above, and the build is idempotent, so its

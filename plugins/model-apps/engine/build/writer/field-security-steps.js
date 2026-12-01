@@ -63,7 +63,7 @@ async function refuseSeedIntoUnsecuredColumns({ runner, spec, provision }) {
   });
 }
 
-// Field security profiles (lib/field-security.js), one step per declared profile, in the data-model phase after its columns are secured
+// Field security profiles (features/tables/field-security.js), one step per declared profile, in the data-model phase after its columns are secured
 // and before any sample row is written. Each step finds the profile by name and reads what the environment holds (planFieldSecurity),
 // then creates it through the create port (`creates`, lib/creates-passthrough.js: it mints the profile's id and its permissions' ids before
 // anything is sent) or finds it already as declared. A profile that exists and differs, one whose create did not confirm, or one whose
