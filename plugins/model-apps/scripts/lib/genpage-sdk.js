@@ -56,7 +56,7 @@ const { suppliedButBlank, missingTableOf, holdsWhatWasSent, describeDivergence, 
 const { withCause } = require('./retry-policy.js');
 const { makeThrottleBudget, waitDoesNotFit, spentNote } = require('../../engine/transport/throttle-budget.js');
 const { mergeBindings } = require('./page-bindings.js');
-const { isRestrictedSolution } = require('../../engine/features/solution/system-solutions.js');
+const { isRestrictedSolution } = require('../../engine/managed/system-solutions.js');
 const { readTargetSolution, readPageComponentType, pageComponent } = require('../../engine/features/pages/solution.js');
 const { asPageNestingRefusal, guardPageNesting } = require('../../engine/support/page-nesting.js');
 const { typedPushMark, finalPushError, refusedToStart } = require('../../engine/features/pages/typed-push.js');

@@ -11,7 +11,7 @@
 // config.json with the page's bindings among them — so the page travels whole. Nothing else brings a page into a solution: the add of
 // an app brings its sitemap and its app components, never the pages its navigation opens, and a page made by the SDK carries no
 // solution of its own. So a run that was given a solution and made a page left that page out of it unless it added the page
-// explicitly (AB#6443257). A system solution (Default, Active, Basic: engine/features/solution/system-solutions.js) holds every component already, so no
+// explicitly (AB#6443257). A system solution (Default, Active, Basic: engine/managed/system-solutions.js) holds every component already, so no
 // caller adds to one.
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/addsolutioncomponent
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/solutioncomponent

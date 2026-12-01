@@ -754,12 +754,8 @@ const ENGINE_GRAPH_RULES = Object.freeze({
 
 // The enumerated same-tier requires: { from, to, why } between two engine files (plugin-relative paths). An entry is a
 // reviewed edit that says why the two folders cannot be layered, and when it goes.
-const ENGINE_SAME_TIER_ALLOWED = Object.freeze([
-  // Two requires against FEATURE_KINDS that exist today; both targets are published-layer readers the managed layer
-  // shares, so each entry goes when its target moves to engine/managed/ (the fold's managed unit).
-  { from: 'engine/features/forms/systemform-inventory.js', to: 'engine/features/app/app-components.js', why: 'app-components moves to engine/managed/ with the managed layer that reads it' },
-  { from: 'engine/features/views/savedquery-published.js', to: 'engine/features/forms/systemform-published.js', why: 'both published-layer readers move to engine/managed/ with the managed layer' },
-]);
+// Empty: the two published-layer reader requires it held were retired when their targets moved to engine/managed/.
+const ENGINE_SAME_TIER_ALLOWED = Object.freeze([]);
 
 // engine/foo/bar.js -> 'foo'; engine/index.js -> 'index.js'; engine/features/forms/x.js -> 'features/forms' (each
 // artifact kind is a unit of its own). engine/tests is its own unit, which nothing may require.

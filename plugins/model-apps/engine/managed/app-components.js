@@ -5,11 +5,11 @@
 // The SDK exposes the Main-form write directive, but not component/layer inventory or table
 // references; its cached fetchEntityMetadata projection cannot supply these membership reads.
 // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/appmodulecomponent
-const { odataLit } = require('../../contract/odata.js');
-const { postPublishXml } = require('../../codec/publish-xml.js');
-const { dashboardNameKey, FORM_GUID_RE, formIdentityKey, compareVersions, isPluginVersion, APP_MEMBERSHIP_MIN_VERSION, APP_THEME_MIN_VERSION } = require('../../contract/app-spec.js');
-const { isMainForm } = require('../../contract/form-order.js');
-const { compareText } = require('../../contract/compare-text.js');
+const { odataLit } = require('../contract/odata.js');
+const { postPublishXml } = require('../codec/publish-xml.js');
+const { dashboardNameKey, FORM_GUID_RE, formIdentityKey, compareVersions, isPluginVersion, APP_MEMBERSHIP_MIN_VERSION, APP_THEME_MIN_VERSION } = require('../contract/app-spec.js');
+const { isMainForm } = require('../contract/form-order.js');
+const { compareText } = require('../contract/compare-text.js');
 
 const guidKey = (id) => String(id || '').replace(/^\{|\}$/g, '').toLowerCase();
 const reasonOf = (error) => String((error && error.message) || error || 'read failed');

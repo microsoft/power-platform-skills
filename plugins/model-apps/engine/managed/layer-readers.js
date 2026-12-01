@@ -26,10 +26,10 @@
 // owes its table's publish of the saved layer it proved, and its `desiredSha256` is the same reader's saved hash
 // (savedquery-published.js savedQueryLayerSha256), so one reader shows both what it owes and whether it is live.
 
-const readSystemFormLayers = (client, group) => require('../forms/systemform-published.js').readSystemFormLayers(client, group);
-const readSystemFormRootLayers = (client, group) => require('../forms/systemform-published.js').readSystemFormRootLayers(client, group);
+const readSystemFormLayers = (client, group) => require('./systemform-published.js').readSystemFormLayers(client, group);
+const readSystemFormRootLayers = (client, group) => require('./systemform-published.js').readSystemFormRootLayers(client, group);
 
-const readSavedQueryLayers = (family) => (client, group) => require('../views/savedquery-published.js').readSavedQueryLayers(family, client, group);
+const readSavedQueryLayers = (family) => (client, group) => require('./savedquery-published.js').readSavedQueryLayers(family, client, group);
 
 const LAYER_READERS = Object.freeze({
   form: readSystemFormLayers,

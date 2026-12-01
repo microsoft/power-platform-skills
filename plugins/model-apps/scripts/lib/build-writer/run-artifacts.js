@@ -9,9 +9,9 @@ const { applyWorkspaceOf } = require('../app-operation-lease.js');
 const { createAttemptState } = require('../../../engine/state/attempt-state.js');
 const { requireSuccessfulPush } = require('../entity-provision.js');
 const { resolveMainForms } = require('../app-components.js');
-const { ensureSolutionComponent } = require('../../../engine/features/solution/membership.js');
+const { ensureSolutionComponent } = require('../../../engine/managed/membership.js');
 const { approvalKey } = require('../../../engine/contract/declared-reconcile.js');
-const { declaredViewKey, planViewReconcile, applyViewReconcile } = require('../../../engine/features/views/reconcile.js');
+const { declaredViewKey, planViewReconcile, applyViewReconcile } = require('../../../engine/managed/view-reconcile.js');
 const { attemptProvenUnsent } = require('../managed-bindings.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
@@ -140,7 +140,7 @@ function setupArtifacts(run) {
       if (existingId) return await reconcileForm(existingId, def);
     } else if (type === 'view') {
       if (meta && meta.declared) {
-        // A declared view (views[].reconcile "declared", engine/features/views/reconcile.js) is resolved, created through the creation port and
+        // A declared view (views[].reconcile "declared", engine/managed/view-reconcile.js) is resolved, created through the creation port and
         // edited by its helper; it never falls through to the create below, which would bypass the port.
         const planArgs = { view: meta.specView, sdk: provision, resolveValue: meta.resolveValue, primaryName: meta.primaryName };
         const stableKey = declaredViewKey(meta.specView);

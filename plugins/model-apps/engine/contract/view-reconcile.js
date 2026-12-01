@@ -1,5 +1,5 @@
 'use strict';
-// The pure App Spec contract half of engine/features/views/reconcile.js, which re-exports these names.
+// The pure App Spec contract half of engine/managed/view-reconcile.js, which re-exports these names.
 const { normalizeGuid } = require('./reconcile-common.js');
 
 const NAME_RE = /^[a-z_][a-z0-9_]{0,127}$/i;

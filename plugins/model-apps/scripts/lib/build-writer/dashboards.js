@@ -8,7 +8,7 @@ const { applyWorkspaceOf, isBuildLeaseActive } = require('../app-operation-lease
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { dashboardNameKey } = require('../../../engine/contract/app-spec.js');
 const { requireSuccessfulPush } = require('../entity-provision.js');
-const { ensureSolutionComponent } = require('../../../engine/features/solution/membership.js');
+const { ensureSolutionComponent } = require('../../../engine/managed/membership.js');
 const { openDashboardCreations } = require('../dashboard-creation-records.js');
 const { openPlainDashboardPublication, recoverRecordedDashboard } = require('../dashboard-plain-publication.js');
 const { refusal } = require('../retry-policy.js');

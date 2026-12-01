@@ -3,7 +3,7 @@
 // `hidden` / `isdisabled` state is something a row-state edit may touch. Read-only: nothing here writes.
 //
 // Every read goes through a reader with `get(path)`, `getAbsolute(url)` and `apiUrl(path)` — engine/features/commands/command-state-transport.js — so the same
-// collection reader the build uses for an app's components (`collectionRows`, engine/features/app/app-components.js) reads every page, follows every
+// collection reader the build uses for an app's components (`collectionRows`, engine/managed/app-components.js) reads every page, follows every
 // continuation on the same origin and refuses an answer that is no list. A read that fails is an error, never a shorter list: a button that a
 // failed page left out cannot be told from a button that is not there.
 //
@@ -19,7 +19,7 @@
 // Scope: `_appmoduleid_value` null is a TABLE-scoped command (every app that shows the table renders it), an app id an APP-scoped one —
 // https://learn.microsoft.com/power-apps/maker/model-driven-apps/commanding-scopes
 
-const { collectionRows, currentAppLayer, appComponentRows, tableRefs, TABLE_NAME } = require('../app/app-components.js');
+const { collectionRows, currentAppLayer, appComponentRows, tableRefs, TABLE_NAME } = require('../../managed/app-components.js');
 const { odataLit } = require('../../contract/odata.js');
 const { compareText } = require('../../contract/compare-text.js');
 const {
@@ -44,7 +44,7 @@ function errorCode(body) {
 }
 
 // What this feature says of a read that was refused or got no answer: its status and Dataverse error code, or, with no answer at all, the
-// system error code (ECONNRESET) — serviceAnswerText, never the service's own text. The shared reader (collectionRows, engine/features/app/app-components.js)
+// system error code (ECONNRESET) — serviceAnswerText, never the service's own text. The shared reader (collectionRows, engine/managed/app-components.js)
 // copies the service's `message` and the URL it read into the error it throws; it is left as it is, so a build without `commandStates` prints
 // what it always printed, and this feature reads the facts from the answer instead (watched, below).
 const failureOf = (answer) => ({ status: answer && answer.status, dataverseCode: errorCode(answer && answer.body) });
