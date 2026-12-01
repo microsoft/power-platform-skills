@@ -16,7 +16,7 @@ const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
 const { setTimeout: sleep } = require('node:timers/promises');
-const { findPath, getPacAuthInfo, getAuthToken, UUID_REGEX, CLOUD_TO_API } = require('./lib/validation-helpers');
+const { findPath, getPacAuthInfo, getEnvironmentUrl, getAuthToken, UUID_REGEX, CLOUD_TO_API } = require('./lib/validation-helpers');
 const { readWebsiteYml } = require('./lib/detect-project-context');
 const { resolveContext, parseCliArgs } = require('./lib/power-platform-api');
 const { fetchPortalsPaged, canonicalWebsiteUrl } = require('./lib/portal-inventory');
@@ -181,10 +181,35 @@ async function resolveGovernanceTarget(options, dependencies = {}) {
     return problem.code === 'AuthenticationUnavailable'
       ? unavailable(problem.message, problem.code) : conflict(problem.message);
   }
+  if (options.environmentUrl != null) {
+    let pac;
+    let activeUrl;
+    try {
+      pac = (dependencies.getPacAuthInfo || getPacAuthInfo)();
+      // PAC commands use ambient context. Keep an observed ID/cloud mismatch
+      // authoritative even if the subsequent URL lookup would be unavailable.
+      if (pac && (typeof pac.environmentId !== 'string' ||
+          pac.environmentId.toLowerCase() !== envId.toLowerCase() ||
+          CLOUD_TO_API[pac.cloud] !== context.apiHost)) {
+        return conflict('The active PAC environment or cloud does not match the confirmed destination.');
+      }
+      activeUrl = (dependencies.getEnvironmentUrl || getEnvironmentUrl)();
+    } catch {
+      return unavailable('The active PAC destination could not be verified. Check PAC sign-in and retry.');
+    }
+    if (!pac || !canonicalWebsiteUrl(activeUrl)) {
+      return unavailable('The active PAC destination could not be verified. Check PAC sign-in and retry.');
+    }
+    if (canonicalWebsiteUrl(activeUrl) !== canonicalWebsiteUrl(options.environmentUrl)) {
+      return conflict('The confirmed environment URL does not match the active PAC environment.');
+    }
+  }
   const identity = (dependencies.resolveSiteIdentity || resolveSiteIdentity)(projectRoot);
   if (identity.error) return conflict('The local website identity could not be read. Correct the project metadata and retry.');
-  if (!validId(identity.websiteRecordId)) {
-    return unavailable('The project website record ID could not be resolved.', 'HostIdentityUnresolved');
+  // The legacy activation fallback picks a name substring from `pac pages list`;
+  // even a GUID from that row is not independently confirmed project identity.
+  if (identity.usedPacList || !validId(identity.websiteRecordId)) {
+    return unavailable('Confirm the project website record ID in local metadata before retrying; a PAC site-name match is not sufficient.', 'HostIdentityUnresolved');
   }
   const websiteRecordId = identity.websiteRecordId;
   let receipt;

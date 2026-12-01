@@ -40,7 +40,9 @@ GUID from environment metadata or explicit user input. Do not infer it from the
 current Azure CLI account. Never switch accounts or environments automatically.
 
 The resolver below verifies account, bearer-token tenant, environment, and cloud
-before inventory reads. Missing PAC/Azure CLI sign-in returns `unavailable` for
+before inventory reads. It compares the confirmed environment URL with the active
+PAC environment and rechecks its environment ID/cloud, including when no activation
+receipt exists. A mismatch returns `conflict`. Missing PAC/Azure CLI sign-in returns `unavailable` for
 both prospective scopes: offer sign-in recovery but permit local preparation
 only. Observed tenant/environment/cloud mismatches return `conflict`, never
 warning-based remote approval. Use `az login --allow-no-subscriptions` only as a
@@ -70,7 +72,9 @@ Inventory lives in `scripts/lib/portal-inventory.js`, with normalized
 `portals[].portalId`, `websiteRecordId`, and `websiteUrl`. It validates both
 identity aliases, rejects conflicting values, and follows validated query
 cursors through all pages. Partial/error results never establish absence.
-The resolver matches by website record ID, not site-name substrings.
+The resolver requires a website record ID from local metadata, not a PAC
+site-name match. Name-derived IDs return `unavailable` for local preparation only
+until the record ID is independently confirmed in the project metadata.
 Complete verified absence plus destination verification selects environment
 scope without asking the user to reconstruct history; conflicting successful
 activation evidence still stops. An unreachable URL never proves absent activation.

@@ -111,6 +111,7 @@ const envId = '11111111-1111-4111-8111-111111111111';
 const hostId = '22222222-2222-4222-8222-222222222222';
 const recordId = '33333333-3333-4333-8333-333333333333';
 const otherId = '44444444-4444-4444-8444-444444444444';
+const environmentUrl = 'https://contoso.crm.dynamics.com/';
 const target = { projectRoot: process.cwd(), envId, tenantId };
 
 function targetHarness(pages = [{ value: [] }], overrides = {}) {
@@ -124,6 +125,8 @@ function targetHarness(pages = [{ value: [] }], overrides = {}) {
   let destinations = 0;
   const dependencies = {
     resolveContext: () => context,
+    getPacAuthInfo: () => ({ environmentId: envId, cloud: 'Public' }),
+    getEnvironmentUrl: () => environmentUrl,
     resolveSiteIdentity: () => ({ websiteRecordId: recordId, siteName: 'Contoso' }),
     readReceipt: () => null,
     verifyDestination: () => { destinations++; return true; },
@@ -176,6 +179,73 @@ test('governance resolver finds the exact website on a later inventory page with
   assert.equal(h.calls.length, 2);
   assert.equal(h.destinations, 0, 'matching host inventory already establishes the destination record');
   assert.doesNotMatch(JSON.stringify(result), /TOKEN_CANARY|signature|baseUrl/);
+});
+
+test('governance rejects PAC name-derived identities for similarly named sites and duplicate names', async (t) => {
+  const dir = tempDir();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(dir, 'powerpages.config.json'), JSON.stringify({ siteName: 'Contoso' }));
+  for (const firstName of ['Contoso Copy', 'Contoso']) {
+    const h = targetHarness([{ value: [{ id: hostId, websiteRecordId: otherId }] }], {
+      resolveSiteIdentity: (root) => resolveSiteIdentity(root, {
+        execSync: () => `Website Name  Website Record ID\n${firstName}  ${otherId}\nContoso  ${recordId}\n`,
+      }),
+    });
+    const result = await resolveGovernanceTarget({ ...target, projectRoot: dir }, h.dependencies);
+    assert.equal(result.outcome, 'unavailable');
+    assert.equal(result.reason, 'HostIdentityUnresolved');
+    assert.equal(result.continuation, 'local-only');
+    assert.equal(h.calls.length, 0);
+    assert.equal(h.destinations, 0);
+  }
+});
+
+test('confirmed environment URL and fresh PAC environment/cloud must agree before discovery, even without a receipt', async () => {
+  for (const change of [
+    { getEnvironmentUrl: () => 'https://other.crm.dynamics.com/' },
+    { getPacAuthInfo: () => ({ environmentId: otherId, cloud: 'Public' }) },
+    { getPacAuthInfo: () => ({ environmentId: envId, cloud: 'UsGov' }) },
+    { getPacAuthInfo: () => ({ environmentId: envId, cloud: 'Unknown' }) },
+    { getPacAuthInfo: () => ({ environmentId: otherId, cloud: 'Public' }),
+      getEnvironmentUrl: () => { throw new Error('URL lookup must not hide an observed environment mismatch'); } },
+  ]) {
+    let identities = 0;
+    let receipts = 0;
+    const h = targetHarness([], {
+      ...change,
+      resolveSiteIdentity: () => { identities++; return { websiteRecordId: recordId }; },
+      readReceipt: () => { receipts++; return null; },
+    });
+    const result = await resolveGovernanceTarget({ ...target, environmentUrl }, h.dependencies);
+    assert.equal(result.outcome, 'conflict');
+    assert.equal(result.canContinue, false);
+    assert.equal(identities, 0);
+    assert.equal(receipts, 0);
+    assert.equal(h.calls.length, 0);
+    assert.equal(h.destinations, 0);
+  }
+  const h = targetHarness();
+  const result = await resolveGovernanceTarget({
+    ...target, environmentUrl: 'https://CONTOSO.crm.dynamics.com',
+  }, h.dependencies);
+  assert.equal(result.outcome, 'environment');
+  assert.equal(h.calls.length, 1);
+});
+
+test('unavailable PAC destination evidence permits local preparation only and never leaks CLI errors', async () => {
+  for (const change of [
+    { getPacAuthInfo: () => null },
+    { getEnvironmentUrl: () => null },
+    { getEnvironmentUrl: () => { throw new Error('PRIVATE_CLI_OUTPUT'); } },
+  ]) {
+    const h = targetHarness([], change);
+    const result = await resolveGovernanceTarget({ ...target, environmentUrl }, h.dependencies);
+    assert.equal(result.outcome, 'unavailable');
+    assert.equal(result.continuation, 'local-only');
+    assert.equal(h.calls.length, 0);
+    assert.equal(h.destinations, 0);
+    assert.doesNotMatch(JSON.stringify(result), /PRIVATE_CLI_OUTPUT|TOKEN_CANARY/);
+  }
 });
 
 test('complete host absence selects environment scope only after destination verification', async () => {
