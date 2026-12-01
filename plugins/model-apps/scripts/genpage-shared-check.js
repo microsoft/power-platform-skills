@@ -32,6 +32,8 @@ const { makeGenpageSdk, GUID_RE } = require('./lib/genpage-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
+const { createNodeEngine } = require('./host/engine-node-core.js');
+const { decide, unconfirmedMessage } = require('../engine/features/app/page-shared-check.js');
 
 // How long the backend's cleanup is waited for before the process ends: a storage call that never settles must not keep the script alive.
 const DISPOSE_WAIT_MS = 10000;
@@ -60,6 +62,7 @@ function repeatedFlag(argv) {
 }
 
 const idOf = (flag, value) => {
+  // Also held to in the engine (page.sharedCheck), with the engine's words: this one keeps the command line's.
   if (!GUID_RE.test(value)) throw new UsageError(`--${flag} '${value}' is not an id: expected a GUID such as 0f8fad5b-d9cb-469f-a165-70867728950e`);
   return value.toLowerCase();
 };
@@ -91,33 +94,11 @@ function parseCommand(argv) {
   return { env, pageId: idOf('page-id', flags['page-id']), appId: idOf('app-id', flags['app-id']), confirmed };
 }
 
-// An app as the maker would call it, for the question put to the user: its display name with the unique name that confirms it, or the unique name alone when the name could not be read.
-const describeApp = (app) => `${app.name ? `${JSON.stringify(app.name)} (${app.uniqueName})` : app.uniqueName}${app.savedOnly ? ' [saved, not published]' : ''}`;
-
 /**
- * What the apps found and the apps the user confirmed come to. An app is confirmed by its unique name in lower case, which is how Dataverse compares it; nothing but a name in `confirmed` covers it.
- * @param {{ uniqueName: string }[]} apps the other apps whose navigation names the page
- * @param {string[]} confirmed the unique names the user confirmed
- */
-function decide(apps, confirmed) {
-  const covered = new Set(confirmed.map((name) => name.toLowerCase()));
-  const unconfirmed = apps.filter((app) => !covered.has(String(app.uniqueName).toLowerCase())).map((app) => app.uniqueName);
-  return { shared: apps.length > 0, confirmed: apps.length > 0 && unconfirmed.length === 0, unconfirmed };
-}
-
-// The refusal's words: who is affected, why it matters, what happens next.
-function unconfirmedMessage({ pageId, apps, unconfirmed }) {
-  const list = apps.map(describeApp);
-  const who = list.length === 1 ? list[0] : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
-  const confirmedBefore = unconfirmed.length < apps.length;
-  return `this change also affects ${who}: page ${pageId} is in ${apps.length === 1 ? 'its' : 'their'} navigation too, and an upload replaces the page itself, so ${apps.length === 1 ? 'that app shows' : 'those apps show'} the edited page as well. Nothing was changed. `
-    + `${confirmedBefore ? `Not yet confirmed: ${unconfirmed.join(', ')}. ` : ''}Ask the user to confirm the change for ${apps.length === 1 ? 'that app' : 'these apps'}, then run this check again with --confirmed-apps '${apps.map((a) => a.uniqueName).join(',')}'. `
-    + 'An unattended run stops here and reports the apps: suppressing the question never authorizes a change to other apps.';
-}
-
-/**
- * Runs one command line and reports its outcome. `deps` is a test seam: `makeGenpageSdk(env)` (the page backend), `emit(ok, payload, options)`, `usageError(message)` and `waits` (the
- * scan's waits between its tries when an app cannot be read).
+ * Runs one command line and reports its outcome: the scan and its judgement are the engine read operation page.sharedCheck
+ * (engine/operations/page-shared-check.js), run through the one pipeline with this process's page backend bound as its port. `deps` is
+ * a test seam: `makeGenpageSdk(env)` (the page backend), `emit(ok, payload, options)`, `usageError(message)` and `waits` (the scan's
+ * waits between its tries when an app cannot be read).
  */
 async function main(argv = process.argv.slice(2), deps = {}) {
   const emit = deps.emit || ((ok, payload, options) => emitResult(ok, payload, { ascii: true, ...options }));
@@ -133,12 +114,21 @@ async function main(argv = process.argv.slice(2), deps = {}) {
   let outcome;
   let leftOnDisk = null;
   try {
-    const found = await genpage.sharedWith(command.pageId, command.appId, deps.waits ? { waits: deps.waits } : {});
-    const verdict = decide(found.apps, command.confirmed);
-    if (verdict.shared && !verdict.confirmed) {
-      outcome = { ok: false, options: { failureExitCode: UNCONFIRMED_EXIT }, payload: { ok: false, error: unconfirmedMessage({ pageId: found.pageId, apps: found.apps, unconfirmed: verdict.unconfirmed }), code: 'GENPAGE_SHARED_PAGE_UNCONFIRMED', pageId: found.pageId, appId: found.appId, apps: found.apps, unconfirmed: verdict.unconfirmed, outcome: 'nothing' } };
+    // The local profile with full diagnostics: a failed scan comes back as the envelope's cause, the thrown value itself, and is
+    // rethrown, so its code and the apps it names print as they always did (engine-node-core.js). The port is an arrow that looks the
+    // backend's method up at call time, as the script's own call did.
+    const engine = createNodeEngine({
+      env: process.env,
+      capabilities: ['environment'],
+      environment: { pageSharedWith: (pageId, appId) => genpage.sharedWith(pageId, appId, deps.waits ? { waits: deps.waits } : {}) },
+    });
+    const answer = await engine.run({ op: 'page.sharedCheck', input: { pageId: command.pageId, appId: command.appId, confirmed: command.confirmed } });
+    if (!answer.ok) throw 'cause' in answer.error ? answer.error.cause : Object.assign(new Error(answer.error.message), { code: answer.error.code });
+    const found = answer.result;
+    if (found.shared && !found.confirmed) {
+      outcome = { ok: false, options: { failureExitCode: UNCONFIRMED_EXIT }, payload: { ok: false, error: found.message, code: 'GENPAGE_SHARED_PAGE_UNCONFIRMED', pageId: found.pageId, appId: found.appId, apps: found.apps, unconfirmed: found.unconfirmed, outcome: 'nothing' } };
     } else {
-      outcome = { ok: true, payload: { ok: true, shared: verdict.shared, ...(verdict.shared ? { confirmed: true } : {}), pageId: found.pageId, appId: found.appId, apps: found.apps } };
+      outcome = { ok: true, payload: { ok: true, shared: found.shared, ...(found.shared ? { confirmed: true } : {}), pageId: found.pageId, appId: found.appId, apps: found.apps } };
     }
   } catch (error) {
     const known = {};

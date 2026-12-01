@@ -249,3 +249,44 @@ for (const [pin, app, lookups] of [['fake/settings', undefined, Array(7).fill('s
     await judge(['read manifest.json', 'read manifest.json', 'write manifest.json']);
   });
 }
+// page.sharedCheck: the scan of every app's navigation is the page backend's (scripts/lib/genpage-sdk.js sharedWith), which is not
+// in the engine yet, so no HTTP of it can be set beside the command line's here — and the command line's pins reach no scan (the
+// page backend takes its token through its own client, which no fake answers). The proof is at the port: in the bare realm, over an
+// in-memory scan, the operation makes the same port calls and answers the same envelope as on Node for the same input, under both
+// profiles; and it leaves nothing behind in the realm.
+function composeShared(engineApi, outer) {
+  const calls = [];
+  const environment = { pageSharedWith: (pageId, appId) => { calls.push([pageId, appId]); return outer.scan(pageId, appId).then((text) => JSON.parse(text)); } };
+  const engineFor = (profile) => engineApi.createEngine({ environment }, { profile, capabilities: ['environment'], diagnostics: profile === 'local' ? 'full' : 'safe' });
+  return {
+    run: (profile, inputText) => engineFor(profile).run({ op: 'page.sharedCheck', input: JSON.parse(inputText) }).then((answer) => JSON.stringify(answer)),
+    calls: () => JSON.stringify(calls.splice(0)),
+  };
+}
+
+const SHARED_APPS = [
+  { uniqueName: 'contoso_ops', name: 'Operations', appId: '11111111-0000-4000-8000-000000000001', savedOnly: false },
+  { uniqueName: 'contoso_hr', name: '', appId: '11111111-0000-4000-8000-000000000002', savedOnly: true },
+];
+const SHARED_PAGE = '0f8fad5b-d9cb-469f-a165-70867728950e';
+const SHARED_FROM = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
+
+test('page.sharedCheck in a bare V8 host makes the port calls and answers what it answers on Node for the same input', async () => {
+  const realms = engineRealm({ root: engineDir });
+  const scan = (pageId, appId) => Promise.resolve(JSON.stringify({ pageId, appId, apps: SHARED_APPS }));
+  const driver = realms.realm.evaluate(`(${composeShared.toString()})`, { filename: 'shared-check-compose.js', owner: 'driver' })(realms.engineApi, realms.bridge.toInner({ scan }));
+  const { engine: E } = registeredEngine();
+  for (const confirmed of [[], ['contoso_ops'], ['CONTOSO_OPS', 'contoso_hr'], ['']]) {
+    const input = { pageId: SHARED_PAGE.toUpperCase(), appId: SHARED_FROM, confirmed };
+    for (const profile of ['local', 'hosting']) {
+      const nodeCalls = [];
+      const onNode = await E.createEngine({ environment: { pageSharedWith: (pageId, appId) => { nodeCalls.push([pageId, appId]); return scan(pageId, appId).then((text) => JSON.parse(text)); } } },
+        { profile, capabilities: ['environment'], diagnostics: profile === 'local' ? 'full' : 'safe' }).run({ op: 'page.sharedCheck', input });
+      const inRealm = JSON.parse(await driver.run(profile, JSON.stringify(input)));
+      assert.deepEqual(inRealm, JSON.parse(JSON.stringify(onNode)), `${profile} ${JSON.stringify(confirmed)}`);
+      assert.deepEqual(JSON.parse(driver.calls()), nodeCalls, `${profile} ${JSON.stringify(confirmed)}`);
+    }
+  }
+  await realms.realm.drain();
+  assert.deepEqual(realms.realm.leaks(), [], 'the run left something behind in the engine realm');
+});

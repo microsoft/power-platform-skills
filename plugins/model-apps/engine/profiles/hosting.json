@@ -19,6 +19,7 @@
     "solution.provision": "on",
     "app.list": "on",
     "ai.preflight": "on",
+    "page.sharedCheck": "on",
     "solution.addPage": "on",
     "dataverse.request": "off"
   },
