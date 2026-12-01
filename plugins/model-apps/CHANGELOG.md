@@ -12,11 +12,11 @@ evidence and trade-offs behind a change live in its PR, in `docs/`, or in the li
 - **Stricter teardown:** dry runs only read; deletes check each item's kind and version first; publishes that cannot be proved safe are held back; the app is kept if page ownership is unclear.
 - **A wrong environment stops early:** an unreachable or mistyped `--env` stops before any write.
 - **Created once:** after a lost, timed-out or rate-limited answer, forms, views, dashboards, rules and flows are not sent again; the stop or next run names what finishes the job.
-- **Publish stops say what was sent;** an app waits while its table has an unfinished managed change. A chart already live no longer owes a publish.
+- **Publish stops say what was sent;** an app waits while a change to its table may have been sent but is not yet confirmed. A chart already live no longer owes a publish.
 - **New dashboards are published** and never deleted (`docs/plain-dashboard-publication.md`).
 - **Labels no longer fall back to English (1033).**
 - **Unpublished web resource edits are kept:** a rebuild stops before overwriting them.
-- **Downloading a draft app by id records its baseline,** so nav titles and icons later changed in the designer survive rebuilds.
+- **Downloading a draft app by id remembers what it downloaded,** so nav titles and icons later changed in the designer survive rebuilds.
 - **`solutions.js inspect --include-artifacts`** lists the forms, views and other parts of an unmanaged table the solution holds whole.
 - **Verify catches more:** unpublished dashboard captions, a refused app publish, a blank view name. A solution found by name prints `(exists — reuse)`.
 

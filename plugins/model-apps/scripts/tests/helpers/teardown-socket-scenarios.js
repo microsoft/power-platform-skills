@@ -178,8 +178,8 @@ const scenarios = {
     argv: TEARDOWN,
     // The app delete is a write of a bundle that answers typed outcomes, so the client sends it once (engine/transport/
     // answer-evidence.js writesOnce): only a whole request refused 429 by the service protection limits with a wait is sent again,
-    // and an operation's 429 inside the change set is not that. The SDK reads the change set as rolled back (its app delete,
-    // appDelete.ts: "atomic delete of app … was rolled back"), the teardown stops before any later step, and a re-run deletes the app.
+    // and an operation's 429 inside the change set is not that. The SDK reads the change set as rolled back (its app delete
+    // reports "atomic delete of app … was rolled back"), the teardown stops before any later step, and a re-run deletes the app.
     facts: [{ kind: 'end', status: 1 }, { kind: 'sends', op: BATCH, count: 1 }, { kind: 'stdout-json', match: { ok: false, deleted: {} } }],
     answer: answering((line, req, shared) => (line === 'POST /$batch' && firstTimes(shared, 'batch')
       ? refusedChangeSet(1, 429, { code: '0x80072321', message: 'Number of requests exceeded the limit.' }, ['Retry-After: 1']) : null)),

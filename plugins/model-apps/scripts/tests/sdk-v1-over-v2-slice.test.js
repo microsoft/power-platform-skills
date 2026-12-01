@@ -142,7 +142,7 @@ const KNOWN_DIFFERENCES = [
     // Two reads v2 no longer sends, before the publish of the view the slice edits (savedqueries #4). v1's publishArtifacts
     // bracketed the PublishXml with reads of that view — its id (`$select=savedqueryid`) and its unpublished body
     // (`RetrieveUnpublished`) — to take a before-image and then adopt the post-publish version as its concurrency token.
-    // v2 adopts no token at publish (its publishArtifacts sends the PublishXml alone); its guarded view delete (plan row B1,
+    // v2 adopts no token at publish (its publishArtifacts sends the PublishXml alone); its guarded view delete (the DELETE
     // below) reads a clean copy first instead — the same two reads, in the same order, so the line diff pairs them with v1's
     // post-publish pair and only the two before the PublishXml are left over. Reads only: nothing Dataverse stores changes.
     pattern: /^- \[\d+\] GET \/savedqueries\(#4\)(\?\$select=savedqueryid|\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublished\(\)\?.*) -> 200$/,
@@ -155,8 +155,9 @@ const KNOWN_DIFFERENCES = [
     count: 1,
   },
   {
-    // The view's remote delete is guarded in v2 (plan row B1): it is sent with the version it has just fetched as `If-Match`,
-    // so a view someone else changed since that fetch is refused (412) rather than deleted. v1 sent it unconditionally. The
+    // The view's remote delete is guarded in v2, so a delete never removes an edit it has not seen: it is sent with the
+    // version it has just fetched as `If-Match`, so a view someone else changed since that fetch is refused (412) rather than
+    // deleted. v1 sent it unconditionally. The
     // same DELETE otherwise — same path, same solution header, no body — so the pair reads as one line out and one line in.
     pattern: /^- \[\d+\] DELETE \/savedqueries\(#4\) \{"mscrm\.solutionuniquename":"MapocSlice"\} -> 204$/,
     count: 1,
