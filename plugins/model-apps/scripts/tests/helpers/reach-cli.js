@@ -32,6 +32,12 @@ const TOKEN = 'fake-token-0123456789abcdef';
  */
 async function runEntry(script, { argv, request, requires = {}, env = {}, auth: authOverrides = {}, deps, enter, until }) {
   const auth = loadCli(path.join(SCRIPTS, 'lib', 'dataverse-auth.js'));
+  // The build runs on the host its invocation chooses, or on the old route seam when the test file opted into it (or the caller's
+  // `requires` put it there: helpers/old-route-seam.js oldRouteSeam). Off the seam the hosts' own sends reach `request` too
+  // (engineRouteOver), unless the caller names a host module of its own.
+  const seam = script === 'build-model-app.js' ? seamRequires() : {};
+  const ownHost = ['./host/build-host-select.js', './host/engine-build-host.js', './host/build-plan-host.js'].some((name) => Object.hasOwn(requires, name));
+  const route = script === 'build-model-app.js' && !Object.keys(seam).length && !ownHost ? engineRouteOver(request) : null;
   const cli = loadCli(path.join(SCRIPTS, script), {
     argv,
     env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1', ...env },
@@ -39,9 +45,8 @@ async function runEntry(script, { argv, request, requires = {}, env = {}, auth: 
       './lib/dataverse-auth.js': { ...auth.exports, ...authOverrides },
       './host/node-transport.js': { nodeTransport: () => ({ request }), processSocket: unsuppliedSocket },
       './lib/sdk-http-client.js': { ...realHttp, createAzHttpClient: (environment, options = {}) => realHttp.createAzHttpClient(environment, { ...options, getToken: () => TOKEN, sleep: async () => {} }) },
-      // The build runs on the host its invocation chooses, or on the old route seam when the test file opted into it (or the caller's
-      // `requires` put it there: helpers/old-route-seam.js oldRouteSeam).
-      ...(script === 'build-model-app.js' ? seamRequires() : {}),
+      ...seam,
+      ...(route ? route.requires : {}),
       ...requires,
     },
   });
@@ -72,6 +77,8 @@ async function runEntry(script, { argv, request, requires = {}, env = {}, auth: 
     }
   } finally {
     process.stderr.write = realWrite;
+    // A run left pending (`until`) still sends on the route's socket, so the route outlives this call: the caller's `release` ends it.
+    if (route && !pending) route.close();
   }
   const stdout = auth.stdoutText() + cli.stdoutText();
   let payload = null;
@@ -79,10 +86,52 @@ async function runEntry(script, { argv, request, requires = {}, env = {}, auth: 
   // An entry exits either itself or through lib/dataverse-auth.js (its error emitter calls process.exit), and each was loaded with
   // a sandboxed process of its own; `null` means neither exited, which is the command line's exit code 0.
   const exitCode = cli.exitCode !== null ? cli.exitCode : auth.exitCode;
-  return { exitCode, thrown, payload, stdout, stderr: cli.stderrText() + auth.stderrText(), processStderr, ...(until === undefined ? {} : { pending }) };
+  return { exitCode, thrown, payload, stdout, stderr: cli.stderrText() + auth.stderrText(), processStderr, ...(until === undefined ? {} : { pending }),
+    // `engineHost`: whether the build reached the engine host's parts; null when the route is not this helper's (another entry, the
+    // old route seam, a caller's own host module).
+    engineHost: route ? route.reached() : null, ...(route && pending ? { release: () => route.close() } : {}) };
 }
 
 const isExit = (error) => Boolean(error) && typeof error.exitCode === 'number';
+
+// The build's hosts send on a socket they take themselves (host/build-write-parts.js, host/build-plan-host.js: processSocket), not on
+// the entry's transport replaced above, so a run off the old route seam loads each host over an in-memory https agent
+// (helpers/in-memory-https.js) answered by the same `request`: a ClientRequest, its framing and the adapter's evidence stay the
+// product's own, and a lost answer (`{ error, code }`) is the connection dropped with none. The parts read their tokens from the
+// real lib/dataverse-auth.js, which answers TOKEN meanwhile; Node's global agent refuses every connection, so a send that ignored the
+// socket fails here instead of leaving the machine. `close` puts both back.
+function engineRouteOver(request) {
+  const https = require('node:https');
+  const realAuth = require(path.join(SCRIPTS, 'lib', 'dataverse-auth.js'));
+  const { inMemoryHttps } = require('./in-memory-https.js');
+  const { engineHostOver } = require('./engine-host-fixture.js');
+  const bridge = inMemoryHttps(async (req) => {
+    const res = await request({ url: req.url, method: req.method, headers: req.headers, body: req.body });
+    if (res && res.error) return { reset: true };
+    const body = res.body === undefined || res.body === null ? '' : Buffer.isBuffer(res.body) || typeof res.body === 'string' ? res.body : JSON.stringify(res.body);
+    return { statusCode: res.statusCode, headers: res.headers || {}, body };
+  });
+  const socket = Object.freeze({ agents: Object.freeze({ https: bridge.agent }) });
+  const engine = engineHostOver(socket);
+  const realTransport = require(path.join(SCRIPTS, 'host', 'node-transport.js'));
+  const plan = loadCli(path.join(SCRIPTS, 'host', 'build-plan-host.js'), { requires: { './node-transport.js': { ...realTransport, processSocket: () => socket } } });
+  const saved = { createConnection: https.globalAgent.createConnection, getAuthToken: realAuth.getAuthToken, getPowerAppsTokenAsync: realAuth.getPowerAppsTokenAsync };
+  https.globalAgent.createConnection = () => { throw new Error('reach-cli: the build opened a connection on Node\'s global agent'); };
+  realAuth.getAuthToken = () => TOKEN;
+  realAuth.getPowerAppsTokenAsync = async () => TOKEN;
+  let open = true;
+  return {
+    requires: { './host/engine-build-host.js': engine.exports, './host/build-plan-host.js': plan.exports },
+    reached: () => engine.log.parts.length > 0,
+    close() {
+      if (!open) return;
+      open = false;
+      https.globalAgent.createConnection = saved.createConnection;
+      Object.assign(realAuth, { getAuthToken: saved.getAuthToken, getPowerAppsTokenAsync: saved.getPowerAppsTokenAsync });
+      bridge.close();
+    },
+  };
+}
 
 // The process socket (host/node-transport.js processSocket: Node's global agent, the real network) is never this helper's to hand
 // out. teardown-model-app.js main() takes one on every run and a preview ignores it, so a stand-in is made; an apply that reaches

@@ -1665,8 +1665,8 @@ async function seedInputs({ scenarioModule, scenario, workDir, seed }) {
   const dirs = runFolders(workDir);
   const config = { mode: 'setup', events: dirs.events, runDir: dirs.run, pluginDir: PLUGIN_DIR, seed, scenarioModule, scenario, setupArgs: { runDir: dirs.run, environment: ENVIRONMENT } };
   fs.writeFileSync(dirs.config, JSON.stringify(config));
-  // A set-up's prior build (helpers/route-oracle-org.js) runs in this process through helpers/reach-cli.js on the old route seam: every
-  // recording starts from a state that construction left (route-oracle-org.js setupSpec says why it cannot move to the engine host yet).
+  // A set-up's prior build (helpers/route-oracle-org.js) runs in this process through helpers/reach-cli.js on the engine host, as a
+  // maker's apply does, over an in-memory socket answered by the scenario's environment (reach-cli.js engineRouteOver).
   const env = childEnv(dirs, { configPath: '' }, { [CHILD_ENV]: dirs.config });
   const { status } = await spawnChild(['--require', RECORDER, '-e', SETUP_CODE], { cwd: dirs.run, env, dirs });
   if (status !== 0) throw new Error(`the set-up of ${scenario} failed (${status}): ${fs.readFileSync(dirs.stderr, 'utf8')}`);

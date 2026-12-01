@@ -483,24 +483,20 @@ function setupSpec(spec, { prior = null, chain = null, envOptions = {}, files = 
         sent.push(entry);
         return send(env, one, p, cut).then((res) => { entry.got = outcomeOf(res); return res; });
       };
+      const argv = prior.argv || ['--env', ENVIRONMENT, '--spec', '@app-spec.json', '--apply', '--non-interactive', '--publish'];
       const { runEntry } = require('./reach-cli.js');
-      const { oldRouteSeam } = require('./old-route-seam.js');
       const cwd = process.cwd();
       process.chdir(app);
       let result;
       try {
-        result = await runEntry('build-model-app.js', {
-          argv: prior.argv || ['--env', ENVIRONMENT, '--spec', '@app-spec.json', '--apply', '--non-interactive', '--publish'],
-          request,
-          auth: { preflightAuth: async () => ({ ok: true }) },
-          // On the old route seam: the stubs above replace the build entry's own HTTP client and socket, which the engine host does not
-          // use (it reaches the fake through its own transport), so 46 of the 120 committed scenarios' set-up builds fail there.
-          requires: { ...priorStubs(), ...oldRouteSeam('the prior build replaces the entry\'s HTTP client, which the engine host does not use: 46 of 120 set-ups fail on it') },
-        });
+        // On the route a maker's run takes: reach-cli loads the build's hosts over a socket answered by `request` too.
+        result = await runEntry('build-model-app.js', { argv, request, auth: { preflightAuth: async () => ({ ok: true }) }, requires: priorStubs() });
       } finally {
         process.chdir(cwd);
       }
       const failed = Boolean(result.thrown) || (result.exitCode !== null && result.exitCode !== 0);
+      // An apply that passed wrote through the engine host: one that passed without it ran on some other construction.
+      if (!failed && argv.includes('--apply') && result.engineHost !== true) throw new Error('the prior build passed without reaching the engine host');
       if (failed !== Boolean(prior.fails) || unmodelledOf(env) || (prior.cut && cutLeft)) {
         throw new Error(`the prior build ${failed ? 'failed' : 'passed'} (${result.exitCode}), cut ${prior.cut && cutLeft ? 'never reached' : 'as declared'}: ${[...env.org.unexpected, ...(env.rules ? env.rules.unexpected : []), ...(env.commands ? env.commands.unexpected.map((r) => `${r.method} ${r.path}`) : [])].join('; ')}\n${result.stderr}\n${result.processStderr}`);
       }
