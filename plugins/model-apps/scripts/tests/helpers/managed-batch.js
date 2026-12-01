@@ -23,6 +23,7 @@ const RC_ID = 'changesetresponse_0a0a0a0a-0000-4000-8000-000000000004';
 const HELD = 'W/"14860046"';
 const SAVED = 'W/"14863812"';
 const NOT_FOUND = 'configuration-row-not-found';
+const CHILD_HELD = 'W/"14860050"';
 
 // --- the request, as cds-maker-sdk renderChangeSet writes it ------------------------------------------------------------
 
@@ -50,6 +51,15 @@ function changeset(ops, { eol = '\r\n', boundary = `Content-Type: multipart/mixe
   return [`--${BATCH_ID}`, boundary, '', ...parts, `--${CS_ID}--`, `--${BATCH_ID}--`, ''].join(eol);
 }
 
+// A label edit on an environment with several languages (cds-maker-sdk labelWrites): each edited label column leaves its
+// row's PATCH — which stays, possibly empty, so the row's held version still guards the edit — for a SetLocLabels call
+// after every other write of the same change set. The call carries no Prefer and no If-Match.
+const editOp = (body = {}, over = {}) => ({ method: 'PATCH', path: `customapirequestparameters(${REQ})?$select=customapirequestparameterid`, body, etag: CHILD_HELD, ...over });
+const labelBody = (over = {}, { set = 'customapirequestparameters', id = REQ } = {}) => ({
+  EntityMoniker: { '@odata.id': `${set}(${id})` }, AttributeName: 'displayname', Labels: [{ Label: 'Alpha', LanguageCode: 1033 }], ...over,
+});
+const labelOp = (body = labelBody(), over = {}) => ({ method: 'POST', path: 'SetLocLabels', body, headers: ['Content-Type: application/json;type=entry', `MSCRM.SolutionUniqueName: ${SOL}`], ...over });
+
 // --- the answer, as the service sends it --------------------------------------------------------------------------------
 
 const PART_HEADERS = ['Preference-Applied: return=representation', 'Cache-Control: no-store', 'Content-Type: application/json; odata.metadata=minimal', 'OData-Version: 4.0'];
@@ -65,6 +75,12 @@ const respPart = (id = 3, over = {}, headers = PART_HEADERS) => ({
   id, status: 'HTTP/1.1 201 Created', headers,
   body: { '@odata.context': `${API9}/$metadata#customapiresponseproperties(customapiresponsepropertyid)/$entity`, '@odata.etag': 'W/"14863816"', customapiresponsepropertyid: NEW_RESP, _customapiid_value: API, ...over },
 });
+const editPart = (id = 1, over = {}) => ({
+  id, status: 'HTTP/1.1 200 OK', headers: ['ETag: W/"14863820"', ...PART_HEADERS],
+  body: { '@odata.context': `${API9}/$metadata#customapirequestparameters(customapirequestparameterid)/$entity`, '@odata.etag': 'W/"14863820"', customapirequestparameterid: REQ, ...over },
+});
+// A label call answers 204 with nothing to echo.
+const labelPart = (id = 2, status = 'HTTP/1.1 204 No Content') => ({ id, status, headers: ['OData-Version: 4.0'], text: '' });
 // The captured atomic failure: the outer status, and only the failed part, with its OData error envelope.
 const failedPart = (id = 2) => ({
   id, status: 'HTTP/1.1 412 Precondition Failed', headers: ['Content-Type: application/json; odata.metadata=minimal', 'OData-Version: 4.0'],
@@ -126,11 +142,11 @@ async function boundEdit(dir) {
 }
 
 /**
- * The synthetic driver: it prepared `root` (a PATCH of the API under `ifMatch`, or none) and `children` (the new rows'
- * exact bodies), and classifies a constituent as its prepared row — returning what it prepared, which the gate compares
- * with what the request carries.
+ * The synthetic driver: it prepared `root` (a PATCH of the API under `ifMatch`, or none), `children` (the new rows'
+ * exact bodies) and `edit` (the bound request parameter's label PATCH, or none), and classifies a constituent as its
+ * prepared row — returning what it prepared, which the gate compares with what the request carries.
  */
-function driver(token, { root = rootBody(), ifMatch = HELD, children = [reqBody(), respBody()] } = {}) {
+function driver(token, { root = rootBody(), ifMatch = HELD, children = [reqBody(), respBody()], edit = null } = {}) {
   const KINDS = {
     customapirequestparameters: { kind: 'customApiRequestParameter', pk: 'customapirequestparameterid', keyOf: (b) => JSON.stringify([API_KEY, `request:${b.uniquename}`]) },
     customapiresponseproperties: { kind: 'customApiResponseProperty', pk: 'customapiresponsepropertyid', keyOf: (b) => JSON.stringify([API_KEY, `response:${b.uniquename}`]) },
@@ -141,6 +157,10 @@ function driver(token, { root = rootBody(), ifMatch = HELD, children = [reqBody(
     try { json = JSON.parse(body); } catch { return null; }
     if (method === 'PATCH' && p === `customapis(${API})` && root) {
       return { type: 'rows', token, expectTable: 'customapis', expectKey: 'customapiid', rows: [{ kind: 'customApi', key: API_KEY, id: API, parentId: null, ...sentProjection(root) }], prepared: root, ifMatch };
+    }
+    if (method === 'PATCH' && p === `customapirequestparameters(${REQ})` && edit) {
+      const rows = [{ kind: 'customApiRequestParameter', key: REQ_KEY, id: REQ, parentId: API, ...sentProjection(edit) }];
+      return { type: 'rows', token, expectTable: 'customapirequestparameters', expectKey: 'customapirequestparameterid', rows, prepared: edit, ifMatch: CHILD_HELD };
     }
     const k = method === 'POST' ? KINDS[p] : null;
     const prepared = k && children.find((c) => c[k.pk] === json[k.pk]);
@@ -165,17 +185,23 @@ module.exports = {
   HELD,
   SAVED,
   NOT_FOUND,
+  CHILD_HELD,
   rootBody,
   reqBody,
   respBody,
   rootOp,
   reqOp,
   respOp,
+  editOp,
+  labelBody,
+  labelOp,
   changeset,
   PART_HEADERS,
   rootPart,
   reqPart,
   respPart,
+  editPart,
+  labelPart,
   failedPart,
   answerText,
   answer,

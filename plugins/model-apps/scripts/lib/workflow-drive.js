@@ -126,9 +126,11 @@ function answeredRefusal(err) {
 }
 
 // The remedy for a local copy that holds an edit no build sent. Only this row's own copy is named: the workspace's
-// general reset also removes the managed binding store, which this attempt still needs.
+// general reset also removes the managed binding store, which this attempt still needs. The newer SDK keeps the snapshot of what
+// the server last returned in a file of its own beside the meta file (.metadata/<type>/<id>.baseline.json, host/node/workspace-upgrade.js);
+// a copy deleted without it is still read as one that differs, so the remedy names all three.
 const COPY_REMEDY = 'Put any change you want to keep into the spec, then delete only this row\'s local copy (the files named '
-  + '<id>.json and <id>.meta.json under the workspace\'s sdk folder; never a managed-bindings.*.json file) and re-run';
+  + '<id>.json, <id>.meta.json and <id>.baseline.json under the workspace\'s sdk folder; never a managed-bindings.*.json file) and re-run';
 
 /**
  * The clean-continuation check of the local SDK copy (engine/support/unsynced-edits.js hasUnsyncedEdits: the SDK's own diff of
@@ -220,6 +222,14 @@ function createWorkflowDriver({ store, sdk, httpClient = null, instanceUrl = nul
     const row = (rows || []).find((r) => normalizeGuid(r.workflowid) === id);
     if (!row) return null;
     return { version: row['@odata.etag'] || null, state: Number(row.statecode) === 1 ? ACTIVE : DRAFT };
+  }
+  // The SDK's prepared `version` is opaque for every kind but a command bar (PushPreparation.version: a held, possibly
+  // composite precondition, not necessarily the If-Match one push sends), so an edit neither compares nor records it. It
+  // reads the row's version again instead: unchanged, the row did not move while the SDK read the body the edit is staged
+  // on, and the effect gate admits the body write only with an If-Match that is this version (workflow-effect-gate.js).
+  async function versionUnmoved(id, version) {
+    const still = await readVersion(id);
+    return Boolean(still) && still.version === version;
   }
 
   function attemptOf(token) {
@@ -496,7 +506,7 @@ function createWorkflowDriver({ store, sdk, httpClient = null, instanceUrl = nul
     }, { observedState: ACTIVE, observedVersion: live.version });
   }
 
-  return { readVersion, attemptOf, effectOf, sendOnce, noteNoStart, driveState, activateOwnCreate, refuseRecordedEdits, within, writer };
+  return { readVersion, versionUnmoved, attemptOf, effectOf, sendOnce, noteNoStart, driveState, activateOwnCreate, refuseRecordedEdits, within, writer };
 }
 
 // On the engine route the state change addresses its row by this URL, and it is checked before the settlement's first write:

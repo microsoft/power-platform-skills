@@ -76,9 +76,11 @@ const TEARDOWN_PLAN = [
   'web resource contoso_project.js',
   'web resource contoso_projecticon.svg',
   'web resource contoso_kitchensink_icon (generated app icon)',
-  'web resource contoso_kitchensink_pagemanifest (page manifest)',
   'global choice contoso_stage',
   'solution ContosoKitchen',
+  // The newer SDK guards the deletes of views, charts, forms, dashboards, pages, command bars and roles, and once any kind is guarded
+  // the page manifest — the evidence a re-run finds the pages by — is planned after the last step (engine/teardown/run-guard.js).
+  'web resource contoso_kitchensink_pagemanifest (page manifest)',
 ];
 
 // A rebuild of the unchanged spec WITHOUT --publish. The bulk publishes are what --publish gates (skills/app-builder/SKILL.md: the
@@ -114,7 +116,9 @@ const DOWNLOADED_REBUILD_WRITES = {
 // that read is made only for a table a view filters by a label, and sharing it would cost every other table three reads more.)
 // 76: the two web resources the spec declares are read once each, with their content, for the web-resource check; and each table's
 // EntitySetName is asked once for the SDK's lifetime (102 when each SDK call that read records asked it again, 26 such reads).
-const VERIFY_READS_WITHOUT = 76;
+// 78 with the newer SDK: its fetch of the declared dashboard reads the dashboard's id alone before and after its content
+// (`systemforms(<id>)?$select=formid`), two reads the run makes whether the spec declares status reasons and keys or not.
+const VERIFY_READS_WITHOUT = 78;
 const VERIFY_READS_ADDED = [
   "GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
   "GET /EntityDefinitions(LogicalName='contoso_project')/Keys?$select=LogicalName,SchemaName,KeyAttributes",

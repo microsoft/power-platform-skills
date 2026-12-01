@@ -47,7 +47,7 @@ async function sdkWithCapture({ existingRow = null } = {}) {
       }
       return { status: 200, headers: {}, body: {} };
     },
-    post: async (url, body) => { writes.push({ verb: 'post', url: String(url), body }); return { status: 204, headers: { 'odata-entityid': 'https://x/appsettings(33333333-3333-3333-3333-333333333333)' }, body: {} }; },
+    post: async (url, body) => { writes.push({ verb: 'post', url: String(url), body }); return { status: 204, headers: { 'odata-entityid': `https://x/y(${(body && body.appmoduleid) || '33333333-3333-3333-3333-333333333333'})` }, body: {} }; }, // the SDK mints an app's appmoduleid and refuses an answer naming another
     patch: async (url, body) => { writes.push({ verb: 'patch', url: String(url), body }); return { status: 204, headers: {}, body: {} }; },
     put: async () => ({ status: 204, headers: {}, body: {} }),
     delete: async () => ({ status: 204, headers: {}, body: {} }),

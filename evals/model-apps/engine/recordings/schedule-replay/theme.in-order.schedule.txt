@@ -118,31 +118,33 @@
 117 a1 GET /solutions?$select=solutionid,uniquename,friendlyname,ismanaged,description&$filter=solutionid eq <id> #- o1
 118 a1 GET /solutions?$select=solutionid,uniquename,friendlyname,version,ismanaged&$expand=publisherid($select=publisherid,uniquename,customizationprefix,customizationoptionvalueprefix)&$filter=uniquename eq 'ContosoKitchen' #- o1
 119 a1 GET /webresourceset?$select=name,displayname,webresourcetype,content,ismanaged&$filter=name eq 'contoso_projecticon.svg'&$top=1 #- o1
-120 a1 GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,description,formxml,type,objecttypecode,istabletenabled,iscustomizable,componentstate,versionnumber #- o1
-121 a1 GET /systemforms?$select=name,description&$filter=formid eq <id>&$top=1 #- o1
-122 a1 GET /EntityDefinitions(LogicalName='contoso_project')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingEntity,ReferencingAttribute,IsCustomRelationship #- o1
-123 a1 GET /EntityDefinitions(LogicalName='contoso_task')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingEntity,ReferencingAttribute,IsCustomRelationship #- o1
-124 a1 GET /EntityDefinitions(LogicalName='contoso_tag')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingEntity,ReferencingAttribute,IsCustomRelationship #- o1
-125 a1 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName,SchemaName,DisplayName,Targets #- o1
-126 a1 GET /EntityDefinitions(LogicalName='contoso_task')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName,SchemaName,DisplayName,Targets #- o1
-127 a1 GET /EntityDefinitions(LogicalName='contoso_tag')/ManyToManyRelationships?$select=SchemaName,Entity1LogicalName,Entity2LogicalName,IsCustomRelationship #- o1
-128 a1 GET /EntityDefinitions(LogicalName='contoso_project')/ManyToManyRelationships?$select=SchemaName,Entity1LogicalName,Entity2LogicalName,IsCustomRelationship #- o1
-129 a1 GET /EntityDefinitions(LogicalName='contoso_task')/ManyToManyRelationships?$select=SchemaName,Entity1LogicalName,Entity2LogicalName,IsCustomRelationship #- o1
-130 a1 GET /EntityDefinitions(LogicalName='settingdefinition')?$select=EntitySetName #- o1
-131 a1 GET /settingdefinitions?$select=settingdefinitionid,uniquename&$filter=uniquename eq 'NewLookAlwaysOn' or uniquename eq 'HeaderAndNavigationRefresh'&$top=10 #- o1
-132 a1 GET /EntityDefinitions(LogicalName='appsetting')?$select=EntitySetName #- o1
-133 a1 GET /appsettings?$select=value,_settingdefinitionid_value&$filter=_parentappmoduleid_value eq <id> and (_settingdefinitionid_value eq <id> or _settingdefinitionid_value eq <id>)&$top=10 #- o1
-134 a1 GET /savedqueries?$select=savedqueryid,name,returnedtypecode,description&$filter=savedqueryid eq <id> or savedqueryid eq <id> or savedqueryid eq <id> or savedqueryid eq <id> or savedqueryid eq <id> or savedqueryid eq <id> or savedqueryid eq <id> or savedqueryid eq <id> or savedqueryid eq <id> #- o1
-135 a1 GET /savedqueryvisualizations?$select=savedqueryvisualizationid,name,primaryentitytypecode,description&$filter=savedqueryvisualizationid eq <id> #- o1
-136 a1 GET /systemforms?$select=formid,name,objecttypecode,description,formxml&$filter=formid eq <id> or formid eq <id> or formid eq <id> or formid eq <id> or formid eq <id> or formid eq <id> #- o1
-137 a1 GET /solutions?$select=solutionid&$filter=uniquename eq 'ContosoKitchen'&$top=1 #- o1
-138 a1 GET /solutioncomponents?$select=objectid,componenttype&$filter=_solutionid_value eq <id> and componenttype eq 29 #- o1
-139 a1 GET /solutioncomponents?$select=objectid&$filter=_solutionid_value eq <id> and componenttype eq 9 #- o1
-140 a1 GET /GlobalOptionSetDefinitions?$select=Name,Description,IsManaged,MetadataId #- o1
-141 a1 GET /EntityDefinitions(LogicalName='appaction')?$select=EntitySetName #- o1
-142 a1 GET /appactions?$select=appactionid,name,buttonlabeltext,contextvalue,type,statecode,_appmoduleid_value&$filter=ismanaged eq false and (contextvalue eq 'contact' or contextvalue eq 'contoso_project' or contextvalue eq 'contoso_tag' or contextvalue eq 'contoso_task') #- o1
-143 a1 GET /solutioncomponents?$select=objectid&$filter=_solutionid_value eq <id> and componenttype eq 70 #- o1
-144 a1 GET /systemforms?$select=formid,name,type,objecttypecode&$filter=formid eq <id> or formid eq <id> or formid eq <id> or formid eq <id> or formid eq <id> or formid eq <id> #- o1
-145 a1 GET /systemforms?$select=formid,name,formactivationstate&$filter=objecttypecode eq 'contoso_project' and type eq 2 #- o1
-146 a1 GET /systemforms?$select=formid,name,formactivationstate&$filter=objecttypecode eq 'contoso_tag' and type eq 2 #- o1
-147 a1 GET /systemforms?$select=formid,name,formactivationstate&$filter=objecttypecode eq 'contoso_task' and type eq 2 #- o1
+120 a1 GET /systemforms(<id>)?$select=formid #- o1
+121 a1 GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,description,formxml,type,objecttypecode,istabletenabled,iscustomizable,componentstate,versionnumber #- o1
+122 a1 GET /systemforms(<id>)?$select=formid #- o2
+123 a1 GET /systemforms?$select=name,description&$filter=formid eq <id>&$top=1 #- o1
+124 a1 GET /EntityDefinitions(LogicalName='contoso_project')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingEntity,ReferencingAttribute,IsCustomRelationship #- o1
+125 a1 GET /EntityDefinitions(LogicalName='contoso_task')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingEntity,ReferencingAttribute,IsCustomRelationship #- o1
+126 a1 GET /EntityDefinitions(LogicalName='contoso_tag')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingEntity,ReferencingAttribute,IsCustomRelationship #- o1
+127 a1 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName,SchemaName,DisplayName,Targets #- o1
+128 a1 GET /EntityDefinitions(LogicalName='contoso_task')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName,SchemaName,DisplayName,Targets #- o1
+129 a1 GET /EntityDefinitions(LogicalName='contoso_tag')/ManyToManyRelationships?$select=SchemaName,Entity1LogicalName,Entity2LogicalName,IsCustomRelationship #- o1
+130 a1 GET /EntityDefinitions(LogicalName='contoso_project')/ManyToManyRelationships?$select=SchemaName,Entity1LogicalName,Entity2LogicalName,IsCustomRelationship #- o1
+131 a1 GET /EntityDefinitions(LogicalName='contoso_task')/ManyToManyRelationships?$select=SchemaName,Entity1LogicalName,Entity2LogicalName,IsCustomRelationship #- o1
+132 a1 GET /EntityDefinitions(LogicalName='settingdefinition')?$select=EntitySetName #- o1
+133 a1 GET /settingdefinitions?$select=settingdefinitionid,uniquename&$filter=uniquename eq 'NewLookAlwaysOn' or uniquename eq 'HeaderAndNavigationRefresh'&$top=10 #- o1
+134 a1 GET /EntityDefinitions(LogicalName='appsetting')?$select=EntitySetName #- o1
+135 a1 GET /appsettings?$select=value,_settingdefinitionid_value&$filter=_parentappmoduleid_value eq <id> and (_settingdefinitionid_value eq <id> or _settingdefinitionid_value eq <id>)&$top=10 #- o1
+136 a1 GET /savedqueries?$select=savedqueryid,name,returnedtypecode,description&$filter=savedqueryid eq <id> or savedqueryid eq <id> or savedqueryid eq <id> or savedqueryid eq <id> or savedqueryid eq <id> or savedqueryid eq <id> or savedqueryid eq <id> or savedqueryid eq <id> or savedqueryid eq <id> #- o1
+137 a1 GET /savedqueryvisualizations?$select=savedqueryvisualizationid,name,primaryentitytypecode,description&$filter=savedqueryvisualizationid eq <id> #- o1
+138 a1 GET /systemforms?$select=formid,name,objecttypecode,description,formxml&$filter=formid eq <id> or formid eq <id> or formid eq <id> or formid eq <id> or formid eq <id> or formid eq <id> #- o1
+139 a1 GET /solutions?$select=solutionid&$filter=uniquename eq 'ContosoKitchen'&$top=1 #- o1
+140 a1 GET /solutioncomponents?$select=objectid,componenttype&$filter=_solutionid_value eq <id> and componenttype eq 29 #- o1
+141 a1 GET /solutioncomponents?$select=objectid&$filter=_solutionid_value eq <id> and componenttype eq 9 #- o1
+142 a1 GET /GlobalOptionSetDefinitions?$select=Name,Description,IsManaged,MetadataId #- o1
+143 a1 GET /EntityDefinitions(LogicalName='appaction')?$select=EntitySetName #- o1
+144 a1 GET /appactions?$select=appactionid,name,buttonlabeltext,contextvalue,type,statecode,_appmoduleid_value&$filter=ismanaged eq false and (contextvalue eq 'contact' or contextvalue eq 'contoso_project' or contextvalue eq 'contoso_tag' or contextvalue eq 'contoso_task') #- o1
+145 a1 GET /solutioncomponents?$select=objectid&$filter=_solutionid_value eq <id> and componenttype eq 70 #- o1
+146 a1 GET /systemforms?$select=formid,name,type,objecttypecode&$filter=formid eq <id> or formid eq <id> or formid eq <id> or formid eq <id> or formid eq <id> or formid eq <id> #- o1
+147 a1 GET /systemforms?$select=formid,name,formactivationstate&$filter=objecttypecode eq 'contoso_project' and type eq 2 #- o1
+148 a1 GET /systemforms?$select=formid,name,formactivationstate&$filter=objecttypecode eq 'contoso_tag' and type eq 2 #- o1
+149 a1 GET /systemforms?$select=formid,name,formactivationstate&$filter=objecttypecode eq 'contoso_task' and type eq 2 #- o1

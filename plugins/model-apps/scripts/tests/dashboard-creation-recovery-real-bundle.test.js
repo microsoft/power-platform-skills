@@ -712,14 +712,17 @@ const FIRST_BUILD_WRITES = {
 };
 // The v1 SDK's 41, +4 for the dashboard's publication: its saved and published layers read before its publish and again after it.
 // The compatibility layer remembers each table's EntitySetName for the SDK's lifetime, so none is asked twice (52 before it did).
-const FIRST_BUILD_READS = 45;
+// +2 over the bundled SDK that read 45: its dashboard fetch reads the row by id (`systemforms(<id>)?$select=formid`) before and after
+// RetrieveUnpublished, so a row deleted between the two is told from one never made.
+const FIRST_BUILD_READS = 47;
 const UNCHANGED_REBUILD_WRITES = { 'PATCH sitemaps': 1, 'POST AddAppComponents': 1, 'POST PublishXml': 2 };
 // The bundled SDK reads three more before an unchanged rebuild's app update re-adds the app's components (an unpublished update that
 // adds components): the app row's token and, as it matches, the app's current layer and its components — then sends the action as
 // before when every component is there. Writes are unchanged.
 // Over the v2 SDK: -8 app and site map re-reads around the publish that v2 no longer makes (the app's and site map's token and current
 // layer, and the site map component), from 95. Each EntitySetName is asked once for the SDK's lifetime (104 when v2 asked 17 again).
-const UNCHANGED_REBUILD_READS = 87;
+// +2 over the bundled SDK that read 87: the dashboard fetch's two reads of the row by id, as in a first build.
+const UNCHANGED_REBUILD_READS = 89;
 
 const BAD_RECORDS = [
   ['damaged', (file) => fs.writeFileSync(file, '{ "schemaVersion": 1, "dashboards": '), /could not be read/],

@@ -18,12 +18,12 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | architecture | 3 | 0 | 28 | 1 | 0 | 32 |
 | build | 76 | 4 | 9 | 10 | 15 | 114 |
 | cli | 2 | 7 | 1 | 0 | 0 | 10 |
-| download | 18 | 6 | 0 | 0 | 3 | 27 |
+| download | 18 | 7 | 0 | 0 | 3 | 28 |
 | engine-core | 32 | 8 | 3 | 1 | 7 | 51 |
 | features | 26 | 0 | 0 | 6 | 2 | 34 |
 | gates | 14 | 0 | 1 | 1 | 9 | 25 |
 | genpage | 4 | 0 | 0 | 0 | 0 | 4 |
-| hosts | 42 | 2 | 5 | 3 | 12 | 64 |
+| hosts | 41 | 2 | 5 | 3 | 12 | 63 |
 | support | 19 | 3 | 2 | 0 | 2 | 26 |
 | teardown | 16 | 3 | 4 | 2 | 4 | 29 |
 
@@ -248,6 +248,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/download-oracle-managed.test.js`
     - `scripts/tests/download-oracle.test.js`
     - `scripts/tests/download-retry-parity.test.js`
+    - `scripts/tests/golden-lineage.test.js`
 
 ### engine-core
 
@@ -413,7 +414,6 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/sdk-transport-hook-gates.test.js`
     - `scripts/tests/standalone-read.test.js`
     - `scripts/tests/transport-retry-evidence.test.js`
-    - `scripts/tests/trial-bundle-preload.test.js`
   - guard
     - `scripts/tests/host-exports-read.test.js`
     - `scripts/tests/host-node-records-harness.test.js`

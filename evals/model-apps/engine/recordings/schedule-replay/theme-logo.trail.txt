@@ -1,4 +1,4 @@
-# 151 requests, 0 publishes
+# 153 requests, 0 publishes
 ## after the last publish
   4x GET /EntityDefinitions(<id>)?$select=LogicalName,IsCustomEntity -> 200
   1x GET /EntityDefinitions(LogicalName='appaction')?$select=EntitySetName -> 200
@@ -122,6 +122,7 @@
   1x GET /solutions?$select=solutionid,uniquename,friendlyname,ismanaged,description&$filter=solutionid eq <id> -> 200
   1x GET /solutions?$select=solutionid,uniquename,friendlyname,version,ismanaged&$expand=publisherid($select=publisherid,uniquename,customizationprefix,customizationoptionvalueprefix)&$filter=uniquename eq 'ContosoKitchen' -> 200
   1x GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,description,formxml,type,objecttypecode,istabletenabled,iscustomizable,componentstate,versionnumber -> 200
+  2x GET /systemforms(<id>)?$select=formid -> 200
   1x GET /systemforms?$select=formid,name,formactivationstate&$filter=objecttypecode eq 'contoso_project' and type eq 2 -> 200
   1x GET /systemforms?$select=formid,name,formactivationstate&$filter=objecttypecode eq 'contoso_tag' and type eq 2 -> 200
   1x GET /systemforms?$select=formid,name,formactivationstate&$filter=objecttypecode eq 'contoso_task' and type eq 2 -> 200

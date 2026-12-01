@@ -14,14 +14,16 @@
 //     the outer retry reads it (build-model-app.js) and never runs the attempt again;
 //   - blocks its publish scope on that barrier for the rest of the invocation — its table (a form, view, chart, command or rule
 //     is published as its table), or a dashboard by its id — so neither a halt's settle (sdk-build.js settleHaltDebts), the
-//     clean-up after the last attempt, nor any later publish of the invocation ships it.
+//     clean-up after the last attempt, nor any later publish of the invocation ships it. A create the service protection limits
+//     proved unstarted saved nothing, so it blocks no scope (noteAll).
 // A final answer is a thrown error or a row returned by value (a partial the workspace did not record, a batch item): both are
 // read. The answer itself is handed back unchanged — the same value or error object, in the same promise turn when nothing is
 // final, as engine/compat/sdk-v1-over-v2.js settles a push with ONE `then`.
 //
 // Inert on today's bundle: an SDK that answers no typed outcome (push-result.js typedOutcomesOf) is handed back as it came, and
 // sdk-build.js loads this module only for a typed SDK, so today's route loads and runs nothing new.
-const { neverResend, pushFactsOf, noteFinalOutcome } = require('../../engine/support/push-facts.js');
+const { neverResend, pushFactsOf, noteFinalOutcome, answerBeneath } = require('../../engine/support/push-facts.js');
+const { rateLimitedCreate } = require('../../engine/transport/answer-evidence.js');
 const { typedOutcomesOf } = require('../../engine/compat/push-result.js');
 
 const PUSH_MEMBERS = new Set(['pushArtifact', 'pushPrepared', 'pushAll']);
@@ -74,7 +76,13 @@ async function noteAll(sdk, barrier, finals, before) {
     const facts = pushFactsOf(value) || pushFactsOf(value && value.error) || {};
     const error = value instanceof Error ? value : value && value.error;
     const code = (error && typeof error.code === 'string' && error.code) || 'PUSH_OUTCOME_UNKNOWN';
-    const scope = await scopeOf(sdk, facts, before);
+    // A create every send of which Dataverse's service protection limits refused, with no earlier send of it in doubt
+    // (answer-evidence.js rateLimitedCreate `refused`), is final to the SDK (a 429 is never sent again) but saved nothing: a
+    // publish of its table puts nothing of it live. So it is noted (no attempt of this invocation sends it again) and blocks no
+    // scope; the reconciler withholds the table for the pending create in its own words (stable-view-refusal.js refusedStop),
+    // which a block here would replace with "ended refused or unknown after saving".
+    const limited = error ? rateLimitedCreate(answerBeneath(error), facts.type, facts.id, facts.id) : null;
+    const scope = limited && limited.refused ? null : await scopeOf(sdk, facts, before);
     noteFinalOutcome(barrier, { type: facts.type, id: facts.id, code, scope });
     if (scope) barrier.blockScope(scope, `${facts.type} ${facts.id} (${code}: its outcome is final, so it is not sent again; read it back and review it before this is published)`);
   }

@@ -1502,8 +1502,8 @@ function protectedConfigurationPort({ spec, store, ctx, dataverse, solution, bin
       const childIds = Object.fromEntries(planned.rows.filter((r) => r.slot !== null && r.mode === 'create').map((r) => [r.slot, r.id]));
       const rootId = planned.plan.rows[0].id;
       const pushed = await (open ? open(setArgs({ acceptResult: B.acceptResultFor(planned), ...batch, artifact: { kind, id: rootId } }), (g) => fn({ childIds }, g)) : scope(() => fn({ childIds }), B.acceptResultFor(planned)));
-      // As in run(): an edit the SDK refused before its first request — a Custom API label edit on an environment with
-      // more than one language (CUSTOM_API_LABELS_UNSUPPORTED) — is released, so the next build plans from the committed
+      // As in run(): an edit the SDK refused before its first request — a Custom API label cleared to empty on an environment
+      // with more than one language (CUSTOM_API_LABELS_UNSUPPORTED) — is released, so the next build plans from the committed
       // group whatever it declares; kept, it held the group for a declaration that is never sent.
       // And as in run(): an edit whose every request created a new child (a variable's first value) and was refused
       // unstarted is released too (#847); a refused PATCH of a row that exists stays owed (managed-create-transport.js).

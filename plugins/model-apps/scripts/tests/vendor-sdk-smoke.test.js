@@ -50,7 +50,10 @@ async function freshSdk(capture) {
     get: async () => ({ status: 200, headers: {}, body: {} }),
     post: async (url, body) => {
       if (capture) capture.push({ url, body });
-      return { status: 204, headers: { 'odata-entityid': 'https://x/y(11111111-1111-1111-1111-111111111111)' }, body: {} };
+      // The SDK mints an app's appmoduleid and sends it in the create; an answer naming another id is not a completed create, so
+      // the app create is answered with the id it sent (as the platform does), every other write with a fixed one.
+      const id = (body && body.appmoduleid) || '11111111-1111-1111-1111-111111111111';
+      return { status: 204, headers: { 'odata-entityid': `https://x/y(${id})` }, body: {} };
     },
     patch: async () => ({ status: 204, headers: {}, body: {} }),
     delete: async () => ({ status: 204, headers: {}, body: {} }),
@@ -316,7 +319,8 @@ test('CONTRACT: free-text sitemap titles/URLs are XML-escaped, not rejected (a s
       }
       return { status: 200, headers: {}, body: {} };
     },
-    post: async (url, body) => { if (/\/sitemaps\b/.test(url) && body && body.sitemapxml) sitemapXml = String(body.sitemapxml); return { status: 204, headers: { 'odata-entityid': 'https://x/y(11111111-1111-1111-1111-111111111111)' }, body: {} }; },
+    // The app create is answered with the appmoduleid it sent (the SDK refuses an answer naming another id), every other write with a fixed one.
+    post: async (url, body) => { if (/\/sitemaps\b/.test(url) && body && body.sitemapxml) sitemapXml = String(body.sitemapxml); return { status: 204, headers: { 'odata-entityid': `https://x/y(${(body && body.appmoduleid) || '11111111-1111-1111-1111-111111111111'})` }, body: {} }; },
     patch: async () => ({ status: 204, headers: {}, body: {} }),
     delete: async () => ({ status: 204, headers: {}, body: {} }),
     put: async () => ({ status: 204, headers: {}, body: {} }),
@@ -672,7 +676,10 @@ test('CONTRACT: a platform-ref VectorIcon on an Entity subarea reaches the seria
     },
     post: async (url, body) => {
       if (/\/sitemaps\b/.test(url) && body && body.sitemapxml) sitemapXml = String(body.sitemapxml);
-      return { status: 204, headers: { 'odata-entityid': 'https://x/y(11111111-1111-1111-1111-111111111111)' }, body: {} };
+      // The SDK mints an app's appmoduleid and sends it in the create; an answer naming another id is not a completed create, so
+      // the app create is answered with the id it sent (as the platform does), every other write with a fixed one.
+      const id = (body && body.appmoduleid) || '11111111-1111-1111-1111-111111111111';
+      return { status: 204, headers: { 'odata-entityid': `https://x/y(${id})` }, body: {} };
     },
     patch: async () => ({ status: 204, headers: {}, body: {} }),
     delete: async () => ({ status: 204, headers: {}, body: {} }),
@@ -710,7 +717,8 @@ test('CONTRACT: the vendored SDK does NOT filter a bare Fluent VectorIcon — ap
       }
       return { status: 200, headers: {}, body: {} };
     },
-    post: async (url, body) => { if (/\/sitemaps\b/.test(url) && body && body.sitemapxml) sitemapXml = String(body.sitemapxml); return { status: 204, headers: { 'odata-entityid': 'https://x/y(11111111-1111-1111-1111-111111111111)' }, body: {} }; },
+    // The app create is answered with the appmoduleid it sent (the SDK refuses an answer naming another id), every other write with a fixed one.
+    post: async (url, body) => { if (/\/sitemaps\b/.test(url) && body && body.sitemapxml) sitemapXml = String(body.sitemapxml); return { status: 204, headers: { 'odata-entityid': `https://x/y(${(body && body.appmoduleid) || '11111111-1111-1111-1111-111111111111'})` }, body: {} }; },
     patch: async () => ({ status: 204, headers: {}, body: {} }),
     delete: async () => ({ status: 204, headers: {}, body: {} }),
     put: async () => ({ status: 204, headers: {}, body: {} }),

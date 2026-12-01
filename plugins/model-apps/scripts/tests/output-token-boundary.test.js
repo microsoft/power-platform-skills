@@ -133,7 +133,9 @@ for (const colours of [false, true]) {
 test('a form saved whose read-back is refused with the token folded onto several lines: the warning the SDK returns reaches stderr, the result, the journal and the baseline without it', () => {
   const ran = run('form');
   assert.strictEqual(ran.facts.saved, true, 'the push is saved');
-  assert.strictEqual(ran.facts.refusedReads, 1, 'the read-back was refused');
+  // Two reads after the save are refused: the SDK reads the row by id (`systemforms(<id>)?$select=formid`) before it reads the new version
+  // back, and the double refuses every form read once the PATCH has landed. The SDK still says so in one warning.
+  assert.strictEqual(ran.facts.refusedReads, 2, 'the id read and the read-back were refused');
   assert.strictEqual(ran.facts.warnings, 1, 'and the SDK said so in a warning');
   assert.strictEqual(ran.facts.warningHoldsToken, true, 'the warning the SDK returned holds the token: it is not rewritten, it is what is written that is clean');
   assert.strictEqual(ran.status, 0);

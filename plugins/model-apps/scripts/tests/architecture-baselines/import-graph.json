@@ -610,6 +610,7 @@
       "scripts/lib/translation-labels.js": 1,
       "scripts/lib/typescript-compiler.js": 3,
       "scripts/lib/typescript-views.js": 3,
+      "scripts/lib/unanswered-create.js": 0,
       "scripts/lib/utf8-stream.js": 0,
       "scripts/lib/verify-spec.js": 8,
       "scripts/lib/view-def.js": 1,
