@@ -187,6 +187,9 @@ test('a create acknowledged by its receipt that the earlier run could not record
 // The stop's own message: the innermost error carrying the code (the settle's wrappers carry it with their own summary).
 const unknownWrite = (err) => { let said = null; for (let e = err; e; e = e.cause) if (e.code === 'dashboard-write-unknown') said = e.message; return said; };
 const unconfirmed = `The build could not confirm the create of dashboard 'ops'. It may exist at ${ID}. The build stopped rather than sending another create to find out. Keep the workspace copy and check that ID.`;
+// A stop whose create may have run carries, in words, the write receipt of the typed SDK's push facts (what was written for certain, what
+// is not known, the server's answer); a stop the store proves never started carries none, so it cannot say the row is not known.
+const receiptWords = `(nothing written for certain; not known: dashboard ${ID}; the server's answer: CONNECTION_ERROR)`;
 
 test('a create acknowledged by its receipt whose answer the workspace could not record says the create was acknowledged, and offers no adoption', async () => {
   const state = { armed: false };
@@ -203,7 +206,7 @@ test('a create sent and left unacknowledged, its outcome unknown, says it may ex
   const out = await engineCreate({ status: () => unavailable });
   assert.deepEqual([out.creates.length, out.receipt.acknowledged, typeof out.receipt.dispatchToken], [1, false, 'string']);
   const said = unknownWrite(out.result.err);
-  assert.equal(said, `${unconfirmed} If it is the dashboard you want to adopt, run the build again with --authorize adopt:dashboard:ops.`);
+  assert.equal(said, `${unconfirmed} If it is the dashboard you want to adopt, run the build again with --authorize adopt:dashboard:ops. ${receiptWords}`);
 });
 
 // A create refused by the service protection limits, its wait declined: its not-started note lets the store prove the attempt never
@@ -217,7 +220,7 @@ test('a create the service protection limits refused says no attempt created the
   const failure = Object.assign(new Error('the not-started note could not be written'), { code: 'EIO' });
   const failed = await engineCreate({ status: () => throttled, note: { noteAttemptNotStarted: () => { throw failure; } } });
   assert.deepEqual([failed.creates.length, failed.receipt.acknowledged, failed.events.includes('noteAttemptNotStarted')], [1, false, true]);
-  assert.equal(unknownWrite(failed.result.err), `Dataverse rate-limited the create of dashboard 'ops' (HTTP 429), but this workspace does not prove that nothing the attempt sent was carried out, so the row at ${ID} may exist. The build stopped rather than sending the create again. Keep the workspace. Check that ID. If it is the dashboard you want to adopt, run the build again with --authorize adopt:dashboard:ops.`);
+  assert.equal(unknownWrite(failed.result.err), `Dataverse rate-limited the create of dashboard 'ops' (HTTP 429), but this workspace does not prove that nothing the attempt sent was carried out, so the row at ${ID} may exist. The build stopped rather than sending the create again. Keep the workspace. Check that ID. If it is the dashboard you want to adopt, run the build again with --authorize adopt:dashboard:ops. ${receiptWords}`);
 });
 
 test('a create with no usable receipt, its outcome unknown, says it may exist at its ID and offers no adoption; an edit says it may have been applied', () => {
