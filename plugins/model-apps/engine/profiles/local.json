@@ -25,6 +25,12 @@
     "app.commandStates": "on",
     "connector.describe": "on",
     "connection.list": "on",
+    "customApi.list": "on",
+    "language.list": "on",
+    "table.list": "on",
+    "solution.inspect": "on",
+    "spec.writeDoc": "on",
+    "promotion.plan": "on",
     "solution.addPage": "on",
     "dataverse.request": "on"
   },

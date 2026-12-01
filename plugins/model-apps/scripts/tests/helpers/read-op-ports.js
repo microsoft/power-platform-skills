@@ -6,10 +6,13 @@
 // (markers test) say what the run must answer and which schema paths the environment's words reach.
 const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
 const { createCommandStateOrg, commandRow, ORIGIN, APP_ID } = require('./command-state-org.js');
+const { appUniqueName } = require('../../lib/sdk-build.js');
+const { membershipSpec } = require('./app-membership-sdk.js');
 
 const PAGE = '0f8fad5b-d9cb-469f-a165-70867728950e';
 const APP = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
 const CONNECTOR = '/providers/Microsoft.PowerApps/apis/shared_sql';
+const ENV = 'https://contoso.crm.dynamics.com';
 
 // ai.preflight: the readiness gates, then the settings through queryRecords. The form-fill toolbar's gate is named by the environment
 // and reads off, and its environment value is the environment's text: a feature with a setting, an effective value and an admin action.
@@ -129,4 +132,93 @@ function connections(say) {
   };
 }
 
-module.exports = { aiPreflight, pageShared, pageBase, lookupMetadata, commandStates, connector, connections };
+// customApi.list: one global API, its parameter named by the environment, and one bound to the table asked for.
+function customApis(say) {
+  return {
+    environment: {
+      compareNames: (a, b) => (a < b ? -1 : a > b ? 1 : 0),
+      origin: () => ENV,
+      customApiQuery: async () => ({ value: [
+        { uniquename: say('api'), isprivate: false, bindingtype: 0, isfunction: false, CustomAPIRequestParameters: [{ uniquename: say('parameter'), type: 10 }], CustomAPIResponseProperties: [] },
+        { uniquename: say('bound api'), isprivate: false, bindingtype: 1, boundentitylogicalname: 'account', isfunction: true, CustomAPIRequestParameters: [], CustomAPIResponseProperties: [{ uniquename: say('property'), type: 10 }] },
+      ] }),
+    },
+    input: { entities: ['account'] },
+  };
+}
+
+// language.list: the base language, named by the host's culture table, and one code the table has no culture for.
+function languages(say) {
+  return {
+    environment: {
+      environmentLanguages: async () => ({ baseLanguage: 1033, provisioned: [1033, 4096] }),
+      languageName: (code) => (code === 'en-US' ? say('language') : undefined),
+    },
+    input: {},
+  };
+}
+
+// table.list: an exact search for two terms (the maker's text), the environment holding the first.
+function tables(say) {
+  return {
+    environment: { findTables: async () => [{ logicalName: say('table'), schemaName: say('schema'), displayName: say('display'), isCustom: true }] },
+    input: { terms: [say('table'), say('missing')], exact: true, type: 'all' },
+  };
+}
+
+// solution.inspect: the solution's header and its component summaries, one of a kind the inventory does not know, one skipped —
+// or, `failing`, a read error whose public words are where an environment's text could ride.
+function solutionInspect(say, { failing = false } = {}) {
+  return {
+    environment: {
+      sdkHttpClient: () => ({ get: async () => ({ data: {} }) }),
+      makeSdk: () => ({
+        getSolution: async (unique) => {
+          if (failing) throw Object.assign(new Error('the read failed'), { publicMessage: `${say('read')} the read failed` });
+          return { solutionId: 's1', uniqueName: unique, friendlyName: say('friendly'), version: '1.0.0.0', isManaged: false, publisherUniqueName: say('publisher') };
+        },
+        initWorkspace: async () => {},
+        fetchSolution: async () => ({ summaries: [{ type: 'form', id: 'f1', name: say('form'), entityLogicalName: 'account' }, { type: say('kind'), id: 'g1', name: 'G' }], skipped: [say('skipped')] }),
+      }),
+    },
+    input: failing ? { solution: say('solution') } : { solution: 'ContosoCore', includeArtifacts: true },
+  };
+}
+
+// spec.writeDoc: a POSIX in-memory files port holding the spec at /work/app-spec.json (`stored` keeps what is written), and the app's
+// access read unreadable, for a reason the service gave.
+function specDoc(say, { stored = {} } = {}) {
+  stored['/work/app-spec.json'] = JSON.stringify(membershipSpec());
+  return {
+    files: {
+      resolve: (p) => (p.startsWith('/') ? p : `/work/${p}`), dirname: (p) => p.slice(0, p.lastIndexOf('/')) || '/', join: (...parts) => parts.join('/').replace(/\/+/g, '/'),
+      readText: (p) => stored[p], safeDir: () => {}, writeSafe: (p, text) => { stored[p] = text; },
+    },
+    environment: { readAppAccess: async (url, spec) => ({ state: 'unreadable', appUnique: appUniqueName(spec), reason: `${say('reason')} the service said no` }) },
+    input: { specFile: 'app-spec.json', envUrl: ENV },
+  };
+}
+
+// promotion.plan: the package's bytes and the maker's requirements file, then the SDK's plan of both environments — a plan with a
+// blocking refusal and a warning, every part of it the SDK's text; or, `failing`, a plan that could not be made, its problem's words.
+function promotionPlan(say, { failing = false } = {}) {
+  const plan = {
+    outcome: say('outcome'), importKind: say('kind'), planDigest: say('digest'), package: { solutionUniqueName: say('solution') },
+    intent: { appUniqueName: say('app'), mode: 'managed', values: [], connections: [], settingOverrides: [], overwriteUnmanagedCustomizations: false, publishWorkflows: false, acknowledgeNonAtomicImport: false, publishApp: false },
+    problems: [{ code: 'PROMOTION_COVERAGE_GAP', phase: 'preflight', blocking: true, message: say('refusal') }, { code: 'PROMOTION_WARNING', phase: 'preflight', blocking: false, message: say('warning') }],
+    coverage: [{ subject: { kind: 'table', logicalName: say('table') }, delivery: 'refused', required: true, complete: false }],
+    steps: [{ id: say('step'), kind: 'import' }], reads: { marker: say('reads') },
+  };
+  const failure = Object.assign(new Error('the read failed'), { code: 'PROMOTION_READ_FAILED', problem: { code: 'PROMOTION_READ_FAILED', phase: 'read', blocking: true, message: say('problem') } });
+  return {
+    files: { readBytes: () => new Uint8Array([80, 75, 3, 4]), readText: () => JSON.stringify([{ id: say('requirement'), kind: 'connection', requiredBefore: 'import' }]) },
+    environment: {
+      sdkHttpClient: () => ({ get: async () => ({ status: 200, data: {} }) }),
+      promotionCodec: () => ({ encodeBase64: (bytes) => `${bytes.length}bytes`, inflateRaw: () => new Uint8Array(0), sha256: () => '' }),
+      makeSdk: (client, side) => ({ side, planPromotion: async () => { if (failing) throw failure; return plan; } }),
+    },
+    input: failing ? { package: 'pkg.zip', app: 'contoso_Tickets' } : { package: 'pkg.zip', app: say('app'), requirements: 'requirements.json' },
+  };
+}
+
+module.exports = { aiPreflight, pageShared, pageBase, lookupMetadata, commandStates, connector, connections, customApis, languages, tables, solutionInspect, specDoc, promotionPlan };

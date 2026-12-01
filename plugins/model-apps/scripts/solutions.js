@@ -14,7 +14,8 @@ const { createAzHttpClient } = require('./lib/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { findingOf } = require('../engine/support/readonly-operations.js');
-const { inspectSolution, INVENTORY_READ_CONCURRENCY } = require('../engine/read/solution-inventory.js');
+const { INVENTORY_READ_CONCURRENCY } = require('../engine/read/solution-inventory.js');
+const { runReadOperation } = require('./host/read-operation.js');
 
 const USAGE = 'Usage: node scripts/solutions.js inspect --env <envUrl> --solution <uniqueName|id> [--include-artifacts]';
 const VALUED = ['env', 'solution'];
@@ -26,16 +27,15 @@ function usageExit(message) {
   process.exit(1);
 }
 
-/** Runs `inspect` with the environment's az-token client (a test seam: `httpClient`). */
+/** Runs `inspect` (engine/operations/solution-inspect.js) with the environment's az-token client (a test seam: `httpClient`). */
 async function inspectFromFlags(flags, httpClient) {
   const env = requireDataverseOrigin(flags.env);
   const client = httpClient || createAzHttpClient(env, nodeTransport(env));
-  return withThrowawaySdk({ env, httpClient: client, prefix: 'solution-inspect-' }, (make) => inspectSolution({
-    httpClient: client,
-    makeSdk: (readOnly) => make({ httpClient: readOnly, readConcurrency: INVENTORY_READ_CONCURRENCY }),
-    solution: flags.solution,
-    includeArtifacts: flags['include-artifacts'] === true,
-  }));
+  return withThrowawaySdk({ env, httpClient: client, prefix: 'solution-inspect-' }, async (make) => {
+    // A non-string solution has always been answered as a missing one (SOLUTION_INSPECT_INPUT_INVALID); each flag is read once, in order.
+    const input = ((solution) => ({ ...(typeof solution === 'string' ? { solution } : {}), includeArtifacts: flags['include-artifacts'] === true }))(flags.solution);
+    return runReadOperation('solution.inspect', input, { capabilities: ['environment'], environment: { sdkHttpClient: () => client, makeSdk: (readOnly) => make({ httpClient: readOnly, readConcurrency: INVENTORY_READ_CONCURRENCY }) } });
+  });
 }
 
 async function main() {

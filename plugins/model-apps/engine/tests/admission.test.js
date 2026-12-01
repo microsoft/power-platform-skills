@@ -817,13 +817,16 @@ const untouchable = () => new Proxy({}, { get: (_, key) => { throw new Error(`a 
 const ids = (engine) => engine.describe().operations.map((o) => o.id);
 // The read operations hosting has on, in catalogue order; each needs only methods of the environment port (its `calls`), which
 // engine/tests/read-ops.test.js refuses one by one. page.baseCheck is a read too, but hosting has it off: it reads the maker's working tree.
-const HOSTED_READS = ['ai.preflight', 'page.sharedCheck', 'table.lookupMetadata', 'app.commandStates', 'connector.describe', 'connection.list'];
+const HOSTED_READS = ['ai.preflight', 'page.sharedCheck', 'table.lookupMetadata', 'app.commandStates', 'connector.describe', 'connection.list',
+  'customApi.list', 'language.list', 'table.list', 'solution.inspect', 'promotion.plan'];
 // A valid input for each (the input is checked before the ports), so a refusal below is the port's.
 const READ_INPUTS = {
   'page.sharedCheck': { pageId: '0f8fad5b-d9cb-469f-a165-70867728950e', appId: '7c9e6679-7425-40de-944b-e07fc1f90ae7', confirmed: [] },
   'table.lookupMetadata': { tables: ['opportunity'] },
   'app.commandStates': { app: 'contoso_Support' },
   'connector.describe': { form: 'operations', connector: 'shared_office365users', connectionId: 'shared-office365users-0f8fad5b' },
+  'solution.inspect': { solution: 'ContosoCore' },
+  'promotion.plan': { package: 'pkg.zip', app: 'contoso_Tickets' },
 };
 
 test('a hosted engine that does not bind the legacy delegates is not offered an operation that needs them, and refuses it before any port', async () => {
