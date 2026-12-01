@@ -5,7 +5,6 @@
     "scripts/build-model-app.js",
     "scripts/host/build-create-drivers.js",
     "scripts/host/build-lease-ports.js",
-    "scripts/host/build-managed-lifecycle.js",
     "scripts/host/build-protected-hookup.js",
     "scripts/host/build-root-bases.js",
     "scripts/host/build-root-leases.js",
