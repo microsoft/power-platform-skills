@@ -4,6 +4,8 @@
 
 const { manifestResourceName, buildManifest, serializeManifest, parseManifestBase64 } = require('../../../engine/features/pages/manifest.js');
 const { odataLit } = require('../../../engine/contract/odata.js');
+const { decodeBase64 } = require('../../../engine/support/base64.js');
+const { decodeUtf8, UTF8_MODES } = require('../../../engine/support/utf8.js');
 const { ensureSolutionComponent } = require('../../../engine/managed/membership.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
@@ -76,7 +78,10 @@ async function readPageManifest(provision, appUnique) {
   const wr = rows && rows[0];
   if (!wr) return { id: undefined, manifest: null, text: undefined, present: false };
   const hasContent = typeof wr.content === 'string' && wr.content.length > 0;
-  const text = hasContent ? Buffer.from(wr.content, 'base64').toString('utf8') : undefined;
+  // The engine's decoders answer as Buffer.from(content, 'base64').toString('utf8') did: a lenient base64 read, then UTF-8 with
+  // U+FFFD for an ill-formed sequence and a leading byte order mark kept (writer-leaves-golden.test.js pins both on malformed input).
+  // The manifest is small, and parseManifestBase64 already decodes the same content this way, so a second copy costs nothing worth sparing.
+  const text = hasContent ? decodeUtf8(decodeBase64(wr.content), UTF8_MODES.REPLACE) : undefined;
   return { id: wr.webresourceid, manifest: parseManifestBase64(wr.content), text, present: hasContent };
 }
 

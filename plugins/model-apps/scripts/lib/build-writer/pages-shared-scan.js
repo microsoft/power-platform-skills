@@ -10,11 +10,17 @@ const { fetchAppsForPages, rescanWhileUnreadable } = require('../../../engine/fe
 const { RETRY, retryFrom } = require('../../../engine/transport/retry-policy.js');
 const { BuildHalt } = require('../../../engine/build/writer/common.js');
 const { genpageCommand } = require('../../../engine/build/writer/page-commands.js');
+const { createCancelController } = require('../../../engine/ports/cancel.js');
 
 // `pagesRun` is the pages phase's one shared state object (pagesPhase in pages.js): what this reads from it was set before the call, and what a later part needs
 // is put back on it as soon as it is declared.
 function setupSharedPageScan(pagesRun) {
   const { opts, provision, appUnique, enumd, sitemapIds, keyToId } = pagesRun;
+  const { clock } = pagesRun.callInputs.ports;
+  // The waits between whole scans go through the run's clock. Nothing in the build cancels them — the timer they replace could not be
+  // cleared either — so each takes a signal of its own that is never cancelled. The clock's promise is returned as it is, so the scan
+  // resumes on the same turn it did when a bare timer resolved it.
+  const sleepOnClock = (ms) => clock.sleep(ms, { cancel: createCancelController().signal });
 
       // ── DESTRUCTIVE-REMOVAL GATE. Runs even when spec.pages is empty, and BEFORE any sitemap write
       // (the app-shell existing-app write is now deferred to the finalizer below, so nothing has stripped
@@ -62,7 +68,7 @@ function setupSharedPageScan(pagesRun) {
       // unreadable halts as before. The report after the writes only warns, so it does not wait. `opts.sleep` is the tests' seam for the waits.
       const scanShared = async (ids, { rescan = false } = {}) => {
         const scan = rescan
-          ? await rescanWhileUnreadable(provision, ids, { excludeAppUnique: appUnique }, { sleep: typeof opts.sleep === 'function' ? opts.sleep : (ms) => new Promise((resolve) => setTimeout(resolve, ms)) })
+          ? await rescanWhileUnreadable(provision, ids, { excludeAppUnique: appUnique }, { sleep: typeof opts.sleep === 'function' ? opts.sleep : sleepOnClock })
           : await fetchAppsForPages(provision, ids, { excludeAppUnique: appUnique });
         if (!scan.ok || scan.unreadable.length) return { scan, entries: null };
         // An app that has the page ONLY in its saved navigation is named as such: nothing in its published app shows the page yet. `detach` is the command that takes the page out of each app that holds it.
