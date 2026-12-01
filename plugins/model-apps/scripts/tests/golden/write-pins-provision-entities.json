@@ -1,0 +1,362 @@
+{
+  "contract/apply-no-az": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--input",
+      "@app/app-spec.json",
+      "--apply"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "solution failed: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/apply-with-value": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--input",
+      "@app/app-spec.json",
+      "--apply",
+      "yes"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"dryRun\":true,\"plan\":[\"solution ContosoSupportDesk\",\"table new_customer\",\"column new_customer.new_segment (Choice)\",\"column new_customer.new_accountmanager (Text)\",\"table new_ticket\",\"column new_ticket.new_priority (Choice)\",\"column new_ticket.new_status (Choice)\",\"column new_ticket.new_duedate (DateTime)\",\"column new_ticket.new_description (Memo)\",\"table new_comment\",\"column new_comment.new_body (Memo)\",\"column new_comment.new_author (Text)\",\"column new_comment.new_postedon (DateTime)\",\"relationship 1:N new_customer->new_ticket\",\"relationship 1:N new_ticket->new_comment\"]}\n",
+    "stderr": "",
+    "files": {},
+    "requests": []
+  },
+  "contract/bad-env": {
+    "argv": [
+      "--env",
+      "contoso",
+      "--input",
+      "@app/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Invalid Dataverse org URL \"contoso\": expected the environment's https:// origin only (e.g. https://contoso.crm.dynamics.com).\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/bad-language-code": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--input",
+      "@app/app-spec.json",
+      "--language-code",
+      "en-US"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --language-code / --languageCode must be digits only, a positive integer LCID up to 65535 (got 'en-US')\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/bom-input": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--input",
+      "@app/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "<JSON.parse error>\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --help\nUsage: node provision-entities.js --env <url> --input @<path> [--apply] [--sample-data] [--language-code|--languageCode <lcid>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/input-without-value": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--input"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --input requires a value\nUsage: node provision-entities.js --env <url> --input @<path> [--apply] [--sample-data] [--language-code|--languageCode <lcid>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/missing-input": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--input",
+      "@nowhere.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "ENOENT: no such file or directory, open '<RUN>/nowhere.json'\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node provision-entities.js --env <url> --input @<path> [--apply] [--sample-data] [--language-code|--languageCode <lcid>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/no-az": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--input",
+      "@app/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"dryRun\":true,\"plan\":[\"solution ContosoSupportDesk\",\"table new_customer\",\"column new_customer.new_segment (Choice)\",\"column new_customer.new_accountmanager (Text)\",\"table new_ticket\",\"column new_ticket.new_priority (Choice)\",\"column new_ticket.new_status (Choice)\",\"column new_ticket.new_duedate (DateTime)\",\"column new_ticket.new_description (Memo)\",\"table new_comment\",\"column new_comment.new_body (Memo)\",\"column new_comment.new_author (Text)\",\"column new_comment.new_postedon (DateTime)\",\"relationship 1:N new_customer->new_ticket\",\"relationship 1:N new_ticket->new_comment\"]}\n",
+    "stderr": "",
+    "files": {},
+    "requests": []
+  },
+  "contract/unknown-flag": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--input",
+      "@app/app-spec.json",
+      "--bogus",
+      "x"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --bogus\nUsage: node provision-entities.js --env <url> --input @<path> [--apply] [--sample-data] [--language-code|--languageCode <lcid>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/unparseable-input": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--input",
+      "@app/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "<JSON.parse error>\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/without-env": {
+    "argv": [
+      "--input",
+      "@app/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node provision-entities.js --env <url> --input @<path> [--apply] [--sample-data] [--language-code|--languageCode <lcid>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/without-input": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node provision-entities.js --env <url> --input @<path> [--apply] [--sample-data] [--language-code|--languageCode <lcid>]\n",
+    "files": {},
+    "requests": []
+  },
+  "fake/401": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--input",
+      "@app/app-spec.json",
+      "--apply"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "solution failed: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
+    "files": {},
+    "requests": []
+  },
+  "fake/404": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--input",
+      "@app/app-spec.json",
+      "--apply"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "solution failed: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
+    "files": {},
+    "requests": []
+  },
+  "org/apply": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--input",
+      "@app/app-spec.json",
+      "--apply"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "data-model failed: HTTP 501 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions: fake-config-org does not model POST /EntityDefinitions: the path\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20'ContosoSupportDesk'&$top=1",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='publisher')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/publishers?$select=publisherid&$filter=customizationprefix%20eq%20'new'&$top=1",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/publishers",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"uniquename\":\"newpublisher\",\"friendlyname\":\"new publisher\",\"customizationprefix\":\"new\",\"customizationoptionvalueprefix\":10000}"
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"uniquename\":\"ContosoSupportDesk\",\"friendlyname\":\"Contoso Support Desk\",\"version\":\"1.0.0.0\",\"publisherid@odata.bind\":\"/publishers(<guid-1>)\"}"
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='organization')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/organizations?$select=languagecode&$top=1",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_customer')?$select=LogicalName,EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "content-type": "application/json; charset=utf-8",
+          "mscrm.solutionuniquename": "ContosoSupportDesk",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"@odata.type\":\"Microsoft.Dynamics.CRM.EntityMetadata\",\"SchemaName\":\"new_customer\",\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Customer\",\"LanguageCode\":1033}]},\"DisplayCollectionName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Customers\",\"LanguageCode\":1033}]},\"OwnershipType\":\"UserOwned\",\"IsActivity\":false,\"HasActivities\":false,\"HasNotes\":false,\"Attributes\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.StringAttributeMetadata\",\"AttributeType\":\"String\",\"AttributeTypeName\":{\"Value\":\"StringType\"},\"SchemaName\":\"new_name\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"MaxLength\":100,\"FormatName\":{\"Value\":\"Text\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Customer Name\",\"LanguageCode\":1033}]},\"IsPrimaryName\":true}]}"
+      }
+    ]
+  },
+  "org/plan": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--input",
+      "@app/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"dryRun\":true,\"plan\":[\"solution ContosoSupportDesk\",\"table new_customer\",\"column new_customer.new_segment (Choice)\",\"column new_customer.new_accountmanager (Text)\",\"table new_ticket\",\"column new_ticket.new_priority (Choice)\",\"column new_ticket.new_status (Choice)\",\"column new_ticket.new_duedate (DateTime)\",\"column new_ticket.new_description (Memo)\",\"table new_comment\",\"column new_comment.new_body (Memo)\",\"column new_comment.new_author (Text)\",\"column new_comment.new_postedon (DateTime)\",\"relationship 1:N new_customer->new_ticket\",\"relationship 1:N new_ticket->new_comment\"]}\n",
+    "stderr": "",
+    "files": {},
+    "requests": []
+  }
+}
