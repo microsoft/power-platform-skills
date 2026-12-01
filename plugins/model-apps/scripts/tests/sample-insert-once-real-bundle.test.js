@@ -9,10 +9,12 @@
 // then answered with a SQL timeout (`0x80044151`, a code the build's retry rides out) was sent again by the build's own retry — one
 // successful build, two inserts, two copies. Held here, within one run of the build (a later, separate run is the maker's to make: the
 // stop tells them that it inserts every keyless table's rows again):
-//   1. every answer that does not PROVE the insert did not run — a SQL timeout, a 500, a gateway's 504, a reset after the send, a 200
-//      whose body could not be read, a failure the transport could not explain, a 200 without the ids of the rows or with ids that are
-//      not ids — stops the build with the unknown-outcome code, after ONE insert on the wire, in words that name the table, say the
-//      rows may already be there, and say that the next build inserts the sample rows of every keyless table again;
+//   1. every answer that does not PROVE the insert did not run — a SQL timeout, a 500 (one whose words read as a deadlock victim's too:
+//      the HTTP client does not send this request again on one), a gateway's 504, a reset after the send, a 200 whose body could not be
+//      read or was cut off (whatever its words or code say of a name that did not resolve: the status proves the request arrived), a
+//      failure the transport could not explain, a 200 without the ids of the rows or with ids that are not ids (the empty GUID is not
+//      one) — stops the build with the unknown-outcome code, after ONE insert on the wire, in words that name the table, say the rows
+//      may already be there, and say that the next build inserts the sample rows of every keyless table again;
 //   2. a failure that proves the insert never left still lets the build's retry run it, once, as before;
 //   3. an insert that SUCCEEDED is not sent again when a later phase fails and the build's retry runs every phase again.
 const { test } = require('node:test');
@@ -20,6 +22,7 @@ const assert = require('node:assert');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness } = require('./helpers/lifecycle-harness.js');
+const { stampAnswerEvidence } = require('../../engine/transport/answer-evidence.js');
 
 // One table whose sample rows have no key: the second row has no primary name, so the build cannot match the rows by name
 // (entity-provision.js chooseMatchOn) and the SDK inserts every row it is given.
@@ -46,6 +49,12 @@ const json = (statusCode, body) => ({ statusCode, headers: { 'content-type': 'ap
 // How the first insert ends. `ran`: the fake applies it before answering, so the rows are in the environment whatever the answer says.
 const ANSWERS = {
   'a SQL timeout (500 0x80044151) after it ran': { ran: true, answer: () => json(500, { error: { code: '0x80044151', message: 'SQL timeout expired.' } }) },
+  // A SQL timeout whose message quotes a row's text that happens to spell the deadlock victim's SQL number: the HTTP client used to read
+  // that as a rollback and send the insert again below the build — two inserts, four rows, a clean build.
+  'a SQL timeout whose message quotes the deadlock number': { ran: true, answer: () => json(500, { error: { code: '0x80044151', message: "SQL timeout expired while processing sample row 'Sql Number: 1205'." } }) },
+  // The shape of a live-captured deadlock victim (retry-policy.js isDeadlockVictimAnswer), which no recording shows for this request: it is
+  // not proof the insert rolled back here, so the client hands it up as it came.
+  'a 500 that reads as a deadlock victim': { ran: true, answer: () => json(500, { error: { code: '0x80044150', message: ' Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205' } }) },
   'a plain 500 after it ran': { ran: true, answer: () => json(500, { error: { code: '0x80040216', message: 'An unexpected error occurred.' } }) },
   'a gateway 504 after it ran': { ran: true, answer: () => json(504, { error: { code: '0x80040216', message: 'Gateway Timeout' } }) },
   // The shape the plugin's transport reports a connection that broke after the request was written (lib/dataverse-auth.js makeRequest).
@@ -54,6 +63,15 @@ const ANSWERS = {
   'a 200 without the ids': { ran: true, answer: () => json(200, {}) },
   // One entry per row, so the SDK counts it as an answer, but no entry is a row's id: nothing proves which rows were written.
   'a 200 whose ids are not ids': { ran: true, answer: () => json(200, { Ids: [null, null] }) },
+  // The empty GUID (Guid.Empty) has the shape of an id but names no row.
+  'a 200 with the empty GUID for a row': { ran: true, answer: () => json(200, { Ids: ['5f1c2d3e-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000'] }) },
+  // The status line said 200 and the connection then broke, in words (and a code) that read as a name that did not resolve: the status
+  // proves the request arrived, so the words prove nothing of its dispatch.
+  'a 200 cut off in words of a name that did not resolve': { ran: true, answer: () => ({ error: 'getaddrinfo EAI_AGAIN contoso.crm.dynamics.com', code: 'EAI_AGAIN', incompleteResponse: true, statusCode: 200 }) },
+  // The same, as the port reports it (legacy-request.js answerOf): no answer DURING the body of a 200, its cause a temporary DNS failure.
+  'the port\'s no-answer during a 200\'s body, its cause a DNS failure': { ran: true, answer: () => stampAnswerEvidence({ error: 'getaddrinfo EAI_AGAIN', code: 'EAI_AGAIN', incompleteResponse: true, statusCode: 200 }, { kind: 'no-answer', cause: 'dns-temporary', phase: 'during-body', status: 200, diagnosed: true }) },
+  // The port's evidence alone says the headers had arrived; the words carry neither the status nor the cut-off.
+  'the port\'s no-answer after the headers, in DNS words alone': { ran: true, answer: () => stampAnswerEvidence({ error: 'getaddrinfo EAI_AGAIN', code: 'EAI_AGAIN' }, { kind: 'no-answer', cause: 'dns-temporary', phase: 'during-body', status: 200, diagnosed: true }) },
   // The status line said 200 and the body was then refused as too large (legacy-request.js GENERIC_WORDS 'too-large', during the body).
   'a 200 whose body was over the size limit': { ran: true, answer: () => ({ error: 'The response is larger than this client accepts', incompleteResponse: true, statusCode: 200 }) },
   // No answer before the headers, for a reason the transport could not name (GENERIC_WORDS 'other'): nothing says the request did not leave.

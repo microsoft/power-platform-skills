@@ -199,11 +199,31 @@ function markRowCreateFailure(error, answer) {
   return error;
 }
 
-/** Mark the transport Error `error` of a failed BULK CREATE (isBulkCreate) that its `answer` proves was never dispatched, as markRowCreateFailure does for a row create, and nothing else. Answers `error`. */
+// A failed bulk create whose answer had BEGUN: its status line arrived, so the request was dispatched and may have been applied, whatever words or
+// code the failure then carries — a connection can break, and be described as a reset or even as a name that did not resolve, after the headers.
+// Read from the structure the client was handed, never from words: the older socket's `{ error, code?, incompleteResponse: true, statusCode: 200 }`
+// (lib/dataverse-auth.js makeRequest, a body cut off), or the port's evidence of a no-answer during the body, or one that names a status:
+//   { kind: 'no-answer', cause: 'dns-temporary', phase: 'during-body', status: 200, diagnosed: true }
+// The mark holds that phase and status, frozen, so the build (lib/retry-policy.js createProvedUnsent) lets evidence of dispatch dominate:
+// no code or words then prove the insert never left. Held in a private field, like the other marks: nothing can forge it.
+class AnswerBegunMark extends Stamp {
+  #begun;
+  constructor(target, begun) { super(target); this.#begun = begun; }
+  static read(target) { return target !== null && typeof target === 'object' && #begun in target ? target.#begun : null; }
+}
+const begunStatus = (answer, evidence) => (Number.isInteger(answer.statusCode) && answer.statusCode > 0 ? answer.statusCode : evidence.status);
+
+/** Mark the transport Error `error` of a failed BULK CREATE (isBulkCreate) as one whose `answer` had begun (above), or else one it proves was never dispatched, as markRowCreateFailure does for a row create; nothing else. Answers `error`. */
 function markBulkCreateFailure(error, answer) {
-  if (answer !== null && typeof answer === 'object' && (EvidenceMark.read(answer) || {}).kind === 'not-sent') new NotSentMark(error);
+  if (answer === null || typeof answer !== 'object') return error;
+  const evidence = EvidenceMark.read(answer) || {};
+  const status = begunStatus(answer, evidence);
+  if (answer.incompleteResponse === true || evidence.phase === 'during-body' || status !== undefined) new AnswerBegunMark(error, Object.freeze({ phase: 'during-body', ...(status !== undefined ? { status } : {}) }));
+  else if (evidence.kind === 'not-sent') new NotSentMark(error);
   return error;
 }
+/** The `{ phase: 'during-body', status? }` of a bulk create's transport Error whose answer had begun (markBulkCreateFailure), or null. */
+const createAnswerBegun = (error) => AnswerBegunMark.read(error);
 
 /** Whether `error` is the transport Error of a row create (or a bulk create) the port proved was never dispatched (markRowCreateFailure, markBulkCreateFailure). */
 const createNotDispatched = (error) => NotSentMark.has(error);
@@ -254,6 +274,6 @@ function writesOnce(options) {
 const refusedUnstarted = (res, askedMs) => res.statusCode === 429 && askedMs > 0 && isServiceProtectionRefusal(res);
 
 module.exports = {
-  stampAnswerEvidence, answerEvidence, mayResend, mayResendSafeRead, isRowCreate, isBulkCreate, provedNotDispatched, createAnswerLost, markRowCreateFailure, markBulkCreateFailure, createNotDispatched, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal, rateLimitedCreate,
+  stampAnswerEvidence, answerEvidence, mayResend, mayResendSafeRead, isRowCreate, isBulkCreate, provedNotDispatched, createAnswerLost, markRowCreateFailure, markBulkCreateFailure, createNotDispatched, createAnswerBegun, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal, rateLimitedCreate,
   WRITE_ONCE, writesOnce, refusedUnstarted,
 };

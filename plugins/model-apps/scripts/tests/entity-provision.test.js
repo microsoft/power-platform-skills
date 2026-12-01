@@ -1161,6 +1161,34 @@ test('a sample-row insert refused by the service protection limit is still sent 
   assert.ok(halt && halt.code !== 'SAMPLE_DATA_OUTCOME_UNKNOWN', 'an answered refusal is not an unknown outcome');
 });
 
+// A KEYED table's insert answered 200 without a usable id for each new row: nothing says which rows were written, and a child would bind to
+// no row. It is not a clean seed. The key makes a re-run safe, so the step stops with the unknown-outcome halt whose words say a re-run finds
+// the rows by that key — the insert is on the wire once. The SDK checks only how many ids came back, and the empty GUID is not an id.
+test('a keyed sample-row insert answered 200 without a usable id for each new row is not reported as done', async () => {
+  const LOG_CREATE = 'https://contoso.crm.dynamics.com/api/data/v9.0/new_logs/Microsoft.Dynamics.CRM.CreateMultiple';
+  const ok = (Ids) => ({ statusCode: 200, headers: {}, body: JSON.stringify({ Ids }) });
+  const EMPTY = '00000000-0000-0000-0000-000000000000';
+  for (const [present, Ids] of [[[], [null, null]], [[], ['11111111-0000-4000-8000-000000000000', EMPTY]], [['A'], [null]]]) {
+    const what = `${present.length} found, ids ${JSON.stringify(Ids)}`;
+    const sent = [];
+    const halt = await seedOver(present, { fail: [ok(Ids)], sent }).then(() => null, (err) => err);
+    assert.ok(halt, `${what}: the step stops`);
+    assert.strictEqual(halt.code, 'SAMPLE_DATA_OUTCOME_UNKNOWN', `${what}: ${halt.message}`);
+    assert.strictEqual(sent.filter((s) => s.startsWith(`POST ${LOG_CREATE}`)).length, 1, `${what}: the insert was sent once`);
+    assert.match(halt.message, /finds this table's rows by new_name/, `${what}: a re-run matches by the key`);
+  }
+});
+
+// A keyed hierarchy whose first wave FOUND its row (no insert) and whose next wave's insert got no answer: the stop must not say this run
+// wrote the row it found.
+test('a stop after a later wave says the earlier wave found its row, not that it wrote it', async () => {
+  const tree = { entity: 'new_org', rows: ['Root', 'Child'], selfParents: { Child: 'Root' } };
+  const halt = await seedOver(['Root'], { ...tree, fail: [GATEWAY(504)] }).then(() => null, (err) => err);
+  assert.strictEqual(halt && halt.code, 'SAMPLE_DATA_OUTCOME_UNKNOWN', halt && halt.message);
+  assert.doesNotMatch(halt.message, /wrote/, halt.message);
+  assert.match(halt.message, /found 1 row\(s\) of new_org already there/, halt.message);
+});
+
 test('the write-counting view reads other properties through, symbol-keyed too, and looks an optional verb up when it is used', async () => {
   const CALL_ENTRY = Symbol.for('power-platform-skills.model-apps.call-entry');
   const entry = {};

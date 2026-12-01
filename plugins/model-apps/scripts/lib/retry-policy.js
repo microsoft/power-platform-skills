@@ -448,7 +448,7 @@ const UNANSWERED_STATUSES = Object.freeze(new Set([408, 425, 429, 502, 503, 504]
 const PRE_CONNECT_CODES = Object.freeze(new Set(['EAI_AGAIN', 'UND_ERR_CONNECT_TIMEOUT']));
 const PRE_CONNECT_WORDS = /\bEAI_AGAIN\b|before secure TLS connection was established|\bconnect E[A-Z]+\b/;
 const TIMEOUT_CODES = Object.freeze(new Set(['ETIMEDOUT', 'ESOCKETTIMEDOUT', 'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT']));
-const { createNotDispatched } = require('../../engine/transport/answer-evidence.js');
+const { createNotDispatched, createAnswerBegun } = require('../../engine/transport/answer-evidence.js');
 function unansweredCreateOf(error) {
   if (!isObject(error) || !isConnectionError(error)) return null;
   if (UNANSWERED_STATUSES.has(error.statusCode)) return { status: error.statusCode };
@@ -461,10 +461,11 @@ function unansweredCreateOf(error) {
 // POSITIVE proof that a create's request never left, for a caller that sends a create again only on it (lib/sample-insert-outcome.js): a status-0 ConnectionError the port proved
 // never dispatched (createNotDispatched), or one before the connection could carry it — "getaddrinfo EAI_AGAIN|ENOTFOUND <host>", "connect ECONNREFUSED 203.0.113.10:443", "… before
 // secure TLS connection was established". Unlike unansweredCreateOf's null, a failure this does not recognise is NOT proof: a 200 cut off or too large to read, or a failure the
-// transport could not name ("The request failed"), may each have followed an insert the service ran.
+// transport could not name ("The request failed"), may each have followed an insert the service ran. And evidence of dispatch dominates: a failure after the answer's status
+// arrived (createAnswerBegun — a 200 cut off, the port's no-answer during the body) is never proof, whatever code or words it carries ("getaddrinfo EAI_AGAIN" included).
 const DNS_FAILURE = /\bgetaddrinfo (?:EAI_AGAIN|ENOTFOUND)\b/;
 function createProvedUnsent(error) {
-  if (!isObject(error) || !isConnectionError(error) || error.statusCode !== 0) return false;
+  if (!isObject(error) || !isConnectionError(error) || error.statusCode !== 0 || createAnswerBegun(error.cause)) return false;
   if (createNotDispatched(error.cause)) return true;
   const raised = isObject(error.cause) ? typedCode(error.cause) : null;
   const words = answerOf(error);

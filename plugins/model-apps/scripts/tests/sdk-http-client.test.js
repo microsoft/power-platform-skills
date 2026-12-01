@@ -2124,7 +2124,9 @@ test('the near misses of a row create — a keyed row, an action, a navigation p
 
 // A BULK CREATE (CreateMultiple, the seed of sample rows) carries no id the build reserved, so a second send after an insert that
 // committed inserts every row again. It is sent once on every answer that may sit in front of a committed insert, whatever the SDK says
-// of its writes, and re-sent only on the answers that prove it did not run — exactly the row create's rule.
+// of its writes, and re-sent only on the answers that prove it did not run: a 401 and the service protection limits' 429. Unlike a row
+// create, not on a 500 that reads as a deadlock victim either: this action's answer can quote the rows it carries, and no recording fixes
+// where it puts the deadlock's trailer, so the 500 goes back as it came (http-client.js, the bulk create's 500).
 const BULK_CREATES = [`${ORG}/api/data/v9.0/contoso_things/Microsoft.Dynamics.CRM.CreateMultiple`, `${ORG}/api/data/v9.2/contoso_things/microsoft.dynamics.crm.createmultiple`,
   `${ORG}/api/data/v9.2/contoso_things/CreateMultiple`];
 test('a bulk create (CreateMultiple) that may have been applied is sent once — a gateway, a lock, a reset, a timeout, a cut answer — and is re-sent only on proof it did not run', async () => {
@@ -2137,12 +2139,16 @@ test('a bulk create (CreateMultiple) that may have been applied is sent once —
       await http.post(url, { Targets: [{ contoso_name: 'A' }] }).then(() => {}, () => {});
       assert.strictEqual(calls.length, 1, `${url} ${what}: one insert`);
     }
-    for (const [what, refusal] of [['a 401', { statusCode: 401, headers: {}, body: '' }], ['the service protection 429', PROTECTION], ['a deadlock victim', VICTIM]]) {
+    for (const [what, refusal] of [['a 401', { statusCode: 401, headers: {}, body: '' }], ['the service protection 429', PROTECTION]]) {
       const { request, calls } = fakeTransport(() => (calls.length <= 1 ? refusal : { statusCode: 200, headers: {}, body: '{"Ids":["x"]}' }));
       const http = createAzHttpClient(ORG, { getToken: () => 'TOK', request, sleep: async () => {} });
       assert.strictEqual((await http.post(url, { Targets: [{ contoso_name: 'A' }] })).status, 200, `${url} ${what}`);
       assert.strictEqual(calls.length, 2, `${url} ${what}: the refused send and the one that was accepted`);
     }
+    const { request, calls } = fakeTransport(() => (calls.length <= 1 ? VICTIM : { statusCode: 200, headers: {}, body: '{"Ids":["x"]}' }));
+    const http = createAzHttpClient(ORG, { getToken: () => 'TOK', request, sleep: async () => {} });
+    assert.strictEqual((await http.post(url, { Targets: [{ contoso_name: 'A' }] })).status, 500, `${url} a deadlock victim: handed back as it came`);
+    assert.strictEqual(calls.length, 1, `${url} a deadlock victim: one insert`);
   }
   // Not a bulk create: another action, the action of a keyed row, a conditional POST, a create off the API root.
   for (const [method, path, headers] of [['POST', '/api/data/v9.2/contoso_things/Microsoft.Dynamics.CRM.UpdateMultiple', []], ['POST', '/api/data/v9.2/contoso_things(00000000-0000-0000-0000-000000000001)/Microsoft.Dynamics.CRM.CreateMultiple', []],

@@ -987,9 +987,15 @@ function createHttpClient(orgUrl, deps, options) {
         }
         continue;
       }
-      if (TRANSIENT.has(res.statusCode) && !last && (writeOnce ? refusedUnstarted(res, retryAfterMs(res.headers, now(), Infinity, parseDate)) : !noRetry && (!(publishOnce || createOnce) || isServiceProtectionRefusal(res) || (!publishOnce && isSqlDeadlockVictim(res))))) {
+      if (TRANSIENT.has(res.statusCode) && !last && (writeOnce ? refusedUnstarted(res, retryAfterMs(res.headers, now(), Infinity, parseDate)) : !noRetry && (!(publishOnce || createOnce) || isServiceProtectionRefusal(res) || (!publishOnce && !bulkCreate && isSqlDeadlockVictim(res))))) {
         // A throttle (HTTP 429) is waited out inside the run's budget when the client has one, and handed back as it came when the wait does not fit (waitOutThrottle). What else is re-sent here — a customization lock or a deadlock victim (500), a gateway (502, 503, 504) — is not throttling, and keeps its own schedule.
-        // A row create or a bulk create only on the two answers that prove it did not run (the service protection limits' 429, a deadlock victim rolled back); any other 429 or 5xx goes back as it came, unknown.
+        // A row create only on the two answers that prove it did not run (the service protection limits' 429, a deadlock victim rolled back); any other 429 or 5xx goes back as it came, unknown.
+        // A bulk create (CreateMultiple) only on that 429, never on a 500. Its answer's text can quote the rows it carries — a SQL timeout that quotes a row:
+        //   {"error":{"code":"0x80044151","message":"SQL timeout expired while processing sample row 'Sql Number: 1205'."}}
+        // reads as a deadlock victim to isSqlDeadlockVictim — and the one deadlock body on record is another request's, a live capture (lib/retry-policy.js):
+        //   {"error":{"code":"0x80044150","message":" Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205"}}
+        // Neither it nor Microsoft Learn (web-service-error-codes; bulk-operations) fixes where this action's answer puts the trailer, so no 500 is proof that its
+        // rows rolled back, and a second send writes every row again. The 500 goes up as it came, and the build stops on it as an unknown outcome (lib/sample-insert-outcome.js).
         if (throttle && res.statusCode === 429) {
           if (await waitOutThrottle({ res, attempt, method: method_, url })) continue;
           return deliver(res, history);

@@ -56,17 +56,28 @@ function bulkInsertOutcomeUnknown(error, { sent = false } = {}) {
 }
 const SAMPLE_DATA_OUTCOME_UNKNOWN = 'SAMPLE_DATA_OUTCOME_UNKNOWN';
 
-// A Dataverse row id, as the SDK hands back the CreateMultiple answer's `Ids`: a GUID, 8-4-4-4-12 hex digits.
+// A Dataverse row id, as the SDK hands back the CreateMultiple answer's `Ids`: a GUID, 8-4-4-4-12 hex digits — but not the empty GUID
+// (Guid.Empty, all zeros), which has the shape and names no row.
 // See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/createmultiple
 const ROW_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const EMPTY_ID = /^0{8}-0{4}-0{4}-0{4}-0{12}$/;
+const usableId = (id) => (typeof id === 'string' && ROW_ID.test(id) && !EMPTY_ID.test(id) ? id.toLowerCase() : null);
 // Whether `got` holds one valid id per row of the insert, none a repeat of one this step already holds (`seen`, added to). The SDK checks
 // only how many entries came back, so `{ "Ids": [null, null] }` reaches here as a success that proves nothing about which rows were written.
 function validIds(got, rows, seen) {
   if (!Array.isArray(got) || got.length !== rows) return false;
-  const ids = got.map((id) => (typeof id === 'string' && ROW_ID.test(id) ? id.toLowerCase() : null));
+  const ids = got.map(usableId);
   if (ids.some((id) => id === null || seen.has(id)) || new Set(ids).size !== ids.length) return false;
   for (const id of ids) seen.add(id);
   return true;
+}
+// Whether a KEYED group's `got` holds a usable id for each of its rows. The SDK hands back the ids of the rows it found by the key and of the
+// rows it inserted alike, one per row (a repeat is two rows with one key value, so repeats are allowed); a found row's id is the service's
+// own, so every one must be usable. With no counting view (`loose`: a test double's SDK, whose ids are its own) only an id that names
+// nothing — none, empty, all zeros — is refused.
+function keyedIds(got, rows, loose) {
+  const named = (id) => (loose ? typeof id === 'string' && id !== '' && !EMPTY_ID.test(id) : usableId(id) !== null);
+  return Array.isArray(got) && got.length === rows && got.every(named);
 }
 
 // What the next build does, now that nothing outside this run remembers the insert: it inserts the sample rows of every table without a key
@@ -79,8 +90,16 @@ function rerunWords(seeded, table) {
     + 'Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.';
 }
 
+// What the earlier inserts of this step (a self-referencing table's earlier waves) did, `{ wrote, found, resolved }` row counts, in the
+// maker's words: `wrote` only for rows this run proved it created (a keyless wave, every id back), `found` for rows a keyed wave found by
+// its key and sent no insert for, and `resolved` for a keyed wave that sent one, which hands back found and inserted rows alike.
+function earlierWords({ wrote = 0, found = 0, resolved = 0 } = {}, table) {
+  const did = [wrote && `wrote ${wrote} row(s), which are there too`, found && `found ${found} row(s) of ${table} already there`,
+    resolved && `found or wrote ${resolved} row(s) of it, which are there`].filter(Boolean);
+  return did.length ? ` (an earlier part of this insert ${did.join('; it ')})` : '';
+}
 // The maker's words for an insert that may have run, and how to check. `names` are the rows' primary names as the spec gives them; `earlier`
-// how many rows of this step an earlier insert (a self-referencing table's earlier wave) already wrote.
+// what the earlier inserts of this step did (earlierWords).
 function sampleInsertUnknown(error, unanswered, { table, matchOn, names, earlier, seeded }) {
   const how = unanswered.idsMissing ? 'the answer did not carry a valid id for every row'
     : unanswered.unread ? 'no answer could be read'
@@ -88,7 +107,7 @@ function sampleInsertUnknown(error, unanswered, { table, matchOn, names, earlier
   const shown = names.filter(Boolean).slice(0, 10).map((n) => `'${n}'`);
   const more = names.length > shown.length ? ` and ${names.length - shown.length} more` : '';
   const look = shown.length ? `look for the rows named ${shown.join(', ')}${more}` : 'count its rows';
-  const parts = earlier > 0 ? ` (the ${earlier} row(s) an earlier part of this insert wrote are there too)` : '';
+  const parts = earlierWords(earlier, table);
   const after = matchOn ? `A re-run finds this table's rows by ${matchOn} and inserts only the ones that are missing.` : 'These rows have no key a re-run can match them by.';
   return refusal(`The insert of ${names.length} sample row(s) for ${table} got no answer that says whether it ran (${how}), so some or all of them may already be in the ${table} table${parts}. `
     + `It was not sent again. Open the ${table} table in the environment and ${look}. ${after} ${rerunWords(seeded, table)}`, { code: SAMPLE_DATA_OUTCOME_UNKNOWN, ...(error ? { cause: error } : {}) });
@@ -119,6 +138,7 @@ function reuseSeededThisRun(seeded, { table, label, runner, createdIds, records 
 // with `ids` (a reader of the ids the step made) so a later run of the phases in this invocation does not insert it again.
 function sampleInsertStep(seeder, { table, matchOn, rowNames, bulkSends = () => null, seeded = null, ids = null }) {
   let inserted = 0;
+  const earlier = { wrote: 0, found: 0, resolved: 0 };
   const seen = new Set();
   async function insert(seedGroup, options, indexes) {
     const names = indexes.map((i) => rowNames[i]);
@@ -129,14 +149,21 @@ function sampleInsertStep(seeder, { table, matchOn, rowNames, bulkSends = () => 
     } catch (err) {
       const after = bulkSends();
       const unanswered = bulkInsertOutcomeUnknown(err, { sent: before !== null && after !== null && after > before });
-      if (unanswered) throw sampleInsertUnknown(err, unanswered, { table, matchOn, names, earlier: inserted, seeded });
+      if (unanswered) throw sampleInsertUnknown(err, unanswered, { table, matchOn, names, earlier, seeded });
       // This insert proved not to have run, but an earlier one of a keyless step did: a re-run would write those rows again.
       if (!matchOn && inserted > 0) throw sampleInsertPartial(err, { table, earlier: inserted, seeded });
       throw err;
     }
     const got = isObject(out) && isObject(out.createdIds) ? out.createdIds[String(table).toLowerCase()] : undefined;
-    if (!matchOn && !validIds(got, indexes.length, seen)) throw sampleInsertUnknown(null, { idsMissing: true }, { table, matchOn, names, earlier: inserted, seeded });
+    // `sent`: true or false when the counting view saw whether this call sent an insert; null when there is no view. A keyed call that sent
+    // one is not done without a usable id for each row either — a child would bind to no row — and stops on the same words, whose re-run by
+    // the key is safe.
+    const after = bulkSends();
+    const sent = before !== null && after !== null ? after > before : null;
+    const proved = matchOn ? sent === false || keyedIds(got, indexes.length, sent === null) : validIds(got, indexes.length, seen);
+    if (!proved) throw sampleInsertUnknown(null, { idsMissing: true }, { table, matchOn, names, earlier, seeded });
     inserted += indexes.length;
+    earlier[!matchOn ? 'wrote' : sent === false ? 'found' : 'resolved'] += indexes.length;
     if (inserted >= rowNames.length && !matchOn && seeded && ids) seeded.done.set(seededKey(seeded, table), ids);
     return out;
   }
