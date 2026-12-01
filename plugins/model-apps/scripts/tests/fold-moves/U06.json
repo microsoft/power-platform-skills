@@ -1,0 +1,8 @@
+{
+  "moves": [
+    [
+      "scripts/lib/visualization-support.js",
+      "engine/features/charts/visualization-support.js"
+    ]
+  ]
+}
