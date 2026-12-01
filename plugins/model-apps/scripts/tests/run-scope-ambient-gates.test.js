@@ -4,10 +4,13 @@
 // (engine/context/request-scope.js), under lib/run-scope-gates.js:
 //   - two runs in one process, interleaved A, B, A, B with an await between each step, never read each other's scope;
 //   - strict precedence: a request that carries a scope is judged by that scope alone. A scope without the gate's facet, or
-//     with the facet null, is judged as one outside the facet even while an ambient run is open around it; a facet another
-//     gate made is refused. The ambient store decides only a request that carries no scope;
+//     with the facet null, is judged as one outside the facet — unless it runs inside an ambient run of that gate, where it
+//     is refused unsent (RUN_SCOPE_MISSING: the operation holds an authority its view was not given; the ambient value only
+//     refuses, it never grants); a facet another gate made is refused. The ambient store decides only a request that carries
+//     no scope;
 //   - lifetime: a facet ends with the operation that made it, on success and on throw; a request sent later through its
-//     view is refused unsent.
+//     view, a write that waited on its dispatch mark across the end, a later page of a read, or a handed push kept past its
+//     create, is refused unsent.
 // Every gate runs on Node and in a bare V8 realm (helpers/bare-lib.js), which has no async context: there an ambient enter is
 // refused and the views alone carry the runs. Assertions are on the requests that reached the wire.
 
@@ -134,11 +137,11 @@ each('configuration write: two runs through their views, a scope without the fac
   wire.length = 0;
   await CT.withConfigurationWrite(async () => {
     await client.post(`${API}/ambient`, {});
-    await views.B.post(`${API}/scoped-other`, {});
-    await view(R, client, { configurationWrite: null }).post(`${API}/scoped-null`, {});
+    await settled(views.B.post(`${API}/scoped-other`, {}));
+    await settled(view(R, client, { configurationWrite: null }).post(`${API}/scoped-null`, {}));
   });
-  // The old code judged both scoped requests by the ambient write (true); the scope decides now.
-  assert.deepEqual(plain(wire), [['POST', '/ambient', true], ['POST', '/scoped-other', false], ['POST', '/scoped-null', false]]);
+  // The old code judged both scoped requests by the ambient write (true); they carry no write of their own inside one: refused.
+  assert.deepEqual(plain(wire), [['POST', '/ambient', true], ['POST', '/scoped-other', 'refused RUN_SCOPE_MISSING'], ['POST', '/scoped-null', 'refused RUN_SCOPE_MISSING']]);
 });
 
 // ---- workflow effect -----------------------------------------------------------------------------------------------------
@@ -182,9 +185,9 @@ each('workflow effect: each run is held to its own effect, a scope without the f
     await patch(views.B, 'A');
   });
   // The old code judged the two scoped writes by the ambient effect: the first held, and the plain write then refused as a
-  // second send. Now they are outside every effect (plain), the plain write is the effect's one send, and B's view is
-  // judged by B's effect, never A's.
-  assert.deepEqual(plain(wire).map((r) => r[2]), ['plain', 'plain', 'held', sentOnce]);
+  // second send. Now they carry no effect of their own inside one: refused unsent; the plain write is the effect's one send,
+  // and B's view is judged by B's effect, never A's.
+  assert.deepEqual(plain(wire).map((r) => r[2]), ['refused RUN_SCOPE_MISSING', 'refused RUN_SCOPE_MISSING', 'held', sentOnce]);
 });
 
 // ---- theme reads ---------------------------------------------------------------------------------------------------------
@@ -233,10 +236,10 @@ each('theme reads: each run counts on its own scope; a scope without the facet i
   await T.withThemeReadScope(sdk, { appId: APP }, async (s) => {
     ambientScope = s;
     await guard.post(`${API}/ambient`, {});
-    await view(R, guard, { other: 1 }).post(`${API}/scoped-other`, {});
+    assert.equal(await settled(view(R, guard, { other: 1 }).post(`${API}/scoped-other`, {})), 'RUN_SCOPE_MISSING');
     await views.B.post(`${API}/scoped-b`, {});
   });
-  // The old code counted the scoped request without the facet on the ambient scope (2); now only the plain one is.
+  // The old code counted the scoped request without the facet on the ambient scope (2); now it is refused unsent.
   assert.equal(ambientScope.writes, 1);
   assert.equal(runs.B.scope.writes, 2);
 });
@@ -285,8 +288,9 @@ each('managed create set: each run is screened in its own set; a scope without i
     await del(view(R, client, { managedCreateSet: null }), 'scoped-null');
     await del(client, 'ambient');
   });
-  // The old code screened both scoped DELETEs in the ambient set (refused-A, then the latch); the scope decides now.
-  assert.deepEqual(plain(wire).map((r) => r[2]), ['plain', 'plain', 'refused refused-A']);
+  // The old code screened both scoped DELETEs in the ambient set (refused-A, then the latch); they carry no set of their own
+  // inside one: refused unsent, and the ambient set still screens its own DELETE.
+  assert.deepEqual(plain(wire).map((r) => r[2]), ['refused RUN_SCOPE_MISSING', 'refused RUN_SCOPE_MISSING', 'refused refused-A']);
 });
 
 // ---- dashboard create receipt --------------------------------------------------------------------------------------------
@@ -342,6 +346,8 @@ each('dashboard create receipt: each run notes only its own create; a scope with
     await post(a.client, 'A');
   });
   assert.deepEqual(plain(a.notes), [['dispatch', 'A', 'A'], ['answer', 'A', 'A']]);
+  // The two scoped creates carry no receipt of their own inside one: answered unsent (409); the plain one is the receipt's.
+  assert.deepEqual([plain(a.wire).map((r) => r[2]), a.socket], [[409, 409, 204], ['1']]);
 });
 
 // ---- publication send permit ---------------------------------------------------------------------------------------------
@@ -390,6 +396,7 @@ each('publication send permit: each run publishes under its own permit only; one
     await publish(a.client, 'A');
   });
   assert.deepEqual([a.socket, a.events], [['contact'], ['dispatch A']]);
+  assert.deepEqual(plain(a.wire).map((r) => r[2]), [409, 409, 204], 'a scoped publish with no permit inside one is answered unsent');
 });
 
 // ---- stable create runs --------------------------------------------------------------------------------------------------
@@ -481,11 +488,242 @@ test('the ambient carrier keeps two interleaved runs apart on Node, and refuses 
   assert.throws(() => new bare.Store().run({ id: 'A' }, () => {}), (e) => e.code === 'RUN_SCOPE_MISSING');
 });
 
-test('requireFacet: a request that carries no scope, or a scope without the facet, is refused by name', () => {
-  const { scopedClient, facetOf, requireFacet } = require(RS);
+each('requireFacet: a request that carries no scope, a scope without the facet, or the facet null, is refused by name', (realm) => {
+  const { scopedClient, facetOf, requireFacet } = REALMS[realm]('configuration-transport').scope;
   assert.throws(() => requireFacet({}, 'workflowEffect'), (e) => e.code === 'RUN_SCOPE_MISSING');
   let options;
-  scopedClient({ get: (url, o) => { options = o; } }, { other: 1 }).get(API);
-  assert.throws(() => requireFacet(options, 'workflowEffect'), (e) => e.code === 'RUN_SCOPE_MISSING');
+  scopedClient({ get: (url, o) => { options = o; } }, { other: 1, workflowEffect: null }).get(API);
+  assert.throws(() => requireFacet(options, 'workflowEffect'), (e) => e.code === 'RUN_SCOPE_MISSING', 'a null facet is no authority');
+  assert.throws(() => requireFacet(options, 'absent'), (e) => e.code === 'RUN_SCOPE_MISSING');
   assert.equal(facetOf(options, 'other'), 1);
+  assert.equal(requireFacet(options, 'other'), 1);
+});
+
+// ---- missing authority is a refusal; nothing outlives its operation -----------------------------------------------------
+// A scoped request that lacks the authority the operation it runs in holds is refused before it is sent (never judged as
+// an ordinary request, never by the ambient value); a write admitted before its operation ended, a later page of a read, a
+// handed hook kept past its create, are refused once the operation is over. On a bare host no ambient operation can exist
+// (its enter is refused, pinned above), so there only the scoped cases apply; the ambient ones run on Node.
+const deferred = () => { let release; const p = new Promise((r) => { release = r; }); return { p, release }; };
+
+each('publication permit: a scoped publish without this barrier\'s permit inside its ambient one, or under an ended permit of any barrier, is answered unsent', async (realm) => {
+  const R = REALMS[realm]('publication-barrier');
+  const barrier = R.lib.createPublicationBarrier();
+  barrier.hold('B', [{ type: 'table', table: 'account' }], [], 'B\'s publish is being sent');
+  const socket = [];
+  const gated = barrier.gateRequest(async (req) => { socket.push(String(req.body).match(/<entity>(\w+)<\/entity>/)[1]); return { statusCode: 204, headers: {}, body: '' }; });
+  const { client, wire } = wireClient(R, async (req) => (await gated(req)).statusCode);
+  const events = [];
+  const permit = (who, table) => ({ token: who, scope: { type: 'table', table }, onDispatch: () => events.push(`dispatch ${who}`), onRefused: () => events.push(`refused ${who}`) });
+  const publish = (c) => settled(c.post(`${API}/PublishXml`, publishOf('A')));
+  // A permit of another barrier, ended: its publication is over, so nothing is sent under it (the old code screened it as
+  // an ordinary publish of an unheld table, and sent it).
+  const other = R.lib.createPublicationBarrier().sendPermitFacets(permit('X', 'contact'));
+  other.end();
+  await publish(view(R, client, other.facets));
+  assert.deepEqual([plain(wire).map((r) => r[2]), socket, events], [[409], [], []]);
+  // With no ambient permit, a scoped publish with none is an ordinary request: contact is not held, so it is sent.
+  await publish(view(R, client, { other: 1 }));
+  assert.deepEqual(socket, ['contact']);
+  if (realm === 'bare') return;
+  wire.length = 0;
+  socket.length = 0;
+  const live = R.lib.createPublicationBarrier().sendPermitFacets(permit('Y', 'contact'));
+  const mine = barrier.sendPermitFacets(permit('A', 'contact'));
+  await barrier.withSendPermit(permit('B', 'account'), async () => {
+    await publish(view(R, client, {}));
+    await publish(view(R, client, { publicationSendPermit: null }));
+    await publish(view(R, client, live.facets));
+    // A valid permit of this barrier is its own authority: A's publish of contact is sent and recorded as A's.
+    await publish(view(R, client, mine.facets));
+    // The old code's own refusal: the plain publish of contact under B's account permit.
+    await publish(client);
+  });
+  assert.deepEqual(plain(wire).map((r) => r[2]), [409, 409, 409, 204, 409]);
+  assert.deepEqual([socket, events], [['contact'], ['dispatch A', 'refused B']]);
+});
+
+test('dashboard receipt: inside a push that holds a receipt, a scoped create with no receipt, a null one, or another root\'s is answered unsent (node: an ambient push)', async () => {
+  const R = REALMS.node('managed-feature-contract');
+  const observer = R.lib.createAttemptSendObserver();
+  const socket = [];
+  const send = observer.wrap(async (req) => { socket.push(JSON.parse(req.body).formid.slice(0, 1)); return { statusCode: 204, headers: {}, body: '' }; });
+  const notes = [];
+  const receipt = (who, refuse) => ({ store: {
+    noteDashboardCreateDispatch(token) { if (refuse) throw Object.assign(new Error('the epoch moved'), { code: 'EPOCH' }); notes.push(['dispatch', token]); return { dispatchToken: `d-${token}` }; },
+    noteDashboardCreateAnswer(token) { notes.push(['answer', token]); },
+  }, token: who, sendEpoch: 1, rootId: FORM[who], bodySha256: sha(who) });
+  const { client, wire } = wireClient(R, async (req) => (await send(req)).statusCode);
+  const post = (c) => settled(c.post(`${API}/systemforms`, formBody('B')));
+  const other = observer.dashboardReceiptFacets(receipt('A'));
+  const out = await settled(observer.withDashboardCreateReceipt(receipt('B', true), async () => {
+    await post(view(R, client, {}));
+    await post(view(R, client, { dashboardCreateReceipt: null }));
+    await post(view(R, client, other.facets));
+    // The old code's own refusal: the plain create, its dispatch refused by the store.
+    await post(client);
+  }));
+  assert.equal(out, 'EPOCH');
+  assert.deepEqual([plain(wire).map((r) => r[2]), socket, notes], [[409, 409, 409, 409], [], []]);
+  // Outside the push the same scoped create through another root's receipt is an ordinary, unprotected create.
+  await post(view(R, client, other.facets));
+  assert.deepEqual(socket, ['6']);
+});
+
+test('ambient permit and receipt: a continuation started inside the operation still sends after it ends — the old command line behaviour, kept; the scoped counterpart is refused', async () => {
+  // OLD-compatible exception: an ambient store's value follows every async descendant of its run(), even one released after
+  // run() returned or threw. The command line has always behaved so and its route must not change; a run that sends through
+  // its own view gets the full rule instead (its facet ends with its operation).
+  const P = REALMS.node('publication-barrier');
+  const barrier = P.lib.createPublicationBarrier();
+  barrier.hold('A', [{ type: 'table', table: 'contact' }], [], 'A');
+  const socket = [];
+  const gated = barrier.gateRequest(async () => { socket.push('contact'); return { statusCode: 204, headers: {}, body: '' }; });
+  const { client, wire } = wireClient(P, async (req) => (await gated(req)).statusCode);
+  const events = [];
+  const permit = () => ({ token: 'A', scope: { type: 'table', table: 'contact' }, onDispatch: () => events.push('dispatch') });
+  const gate = deferred();
+  let later;
+  await barrier.withSendPermit(permit(), async () => { later = gate.p.then(() => settled(client.post(`${API}/PublishXml`, publishOf('A')))); });
+  gate.release();
+  assert.equal(await later, 'ok');
+  assert.deepEqual([socket, events], [['contact'], ['dispatch']]);
+  const scoped = barrier.sendPermitFacets(permit());
+  const kept = view(P, client, scoped.facets);
+  await P.gates.runScoped(scoped, async () => {});
+  await settled(kept.post(`${API}/PublishXml`, publishOf('A')));
+  assert.deepEqual([plain(wire).map((r) => r[2]), socket, events], [[204, 409], ['contact'], ['dispatch']]);
+
+  const F = REALMS.node('managed-feature-contract');
+  const observer = F.lib.createAttemptSendObserver();
+  const sent = [];
+  const send = observer.wrap(async () => { sent.push('create'); return { statusCode: 204, headers: {}, body: '' }; });
+  const notes = [];
+  const receipt = { store: { noteDashboardCreateDispatch() { notes.push('dispatch'); return { dispatchToken: 'd' }; }, noteDashboardCreateAnswer() { notes.push('answer'); } }, token: 'A', sendEpoch: 1, rootId: FORM.A, bodySha256: sha('A') };
+  const r = wireClient(F, async (req) => (await send(req)).statusCode);
+  const held = deferred();
+  let create;
+  assert.equal(await settled(observer.withDashboardCreateReceipt(receipt, async () => {
+    create = held.p.then(() => settled(r.client.post(`${API}/systemforms`, formBody('A'))));
+    throw Object.assign(new Error('boom'), { code: 'BOOM' });
+  })), 'BOOM');
+  held.release();
+  assert.equal(await create, 'ok');
+  assert.deepEqual([sent, notes], [['create'], ['dispatch', 'answer']]);
+  const own = observer.dashboardReceiptFacets(receipt);
+  const v = view(F, r.client, own.facets);
+  assert.equal(await settled(throwing(F, own, () => Promise.resolve())), 'BOOM');
+  await settled(v.post(`${API}/systemforms`, formBody('A')));
+  assert.deepEqual([plain(r.wire).map((x) => x[2]), sent, notes], [[204, 409], ['create'], ['dispatch', 'answer']]);
+});
+
+each('stable create: a handed push kept past its create, ended by value or by throw, is refused before its callback runs', async (realm) => {
+  const w = stableWorld(realm);
+  for (const ending of ['value', 'throw']) {
+    let kept;
+    const inside = [];
+    const out = await settled(w.stable.port.runScoped({ kind: 'view', key: 'A' }, async (ids, own) => {
+      kept = own;
+      await own.materialised({ kind: 'view', id: V.A, artifact: w.draft(V.A, 'Declared') });
+      inside.push(await own.push('view', V.A, () => w.push(V.A, 'Edited')));
+      if (ending === 'throw') throw Object.assign(new Error('boom'), { code: 'BOOM' });
+    }));
+    assert.equal(out, ending === 'throw' ? 'BOOM' : 'ok');
+    assert.deepEqual(inside, [409], 'inside its create the pin refuses another body');
+    const before = w.socket.length;
+    let called = false;
+    assert.equal(await settled(kept.push('view', V.A, () => { called = true; return w.push(V.A, 'Edited'); })), 'RUN_SCOPE_ENDED');
+    assert.deepEqual([called, w.socket.length], [false, before]);
+  }
+});
+
+each('workflow effect: a scoped write admitted before its operation ended, held at its dispatch mark across the end, is not sent', async (realm) => {
+  const R = REALMS[realm]('workflow-effect-context');
+  const W = R.lib;
+  let mark;
+  let reached;
+  const store = Object.freeze({ ...WORKFLOW_STORE, markEffectDispatching() { reached(); mark = deferred(); return mark.p; } });
+  const gate = W.createWorkflowEffectGate({ store });
+  const socket = [];
+  // As engine/transport/http-client.js sends: screen, wait for the handle's dispatch mark, then the transport.
+  const { client } = wireClient(R, async (req) => {
+    const handle = gate.screen(req);
+    const marked = handle ? handle.dispatching() : null;
+    if (marked) await marked;
+    socket.push(req.url);
+    return handle ? 'held' : 'plain';
+  });
+  const patch = (c) => settled(c.patch(`${API}/workflows(${ROW.A})`, ACTIVATE));
+  for (const ending of ['value', 'throw']) {
+    const run = W.workflowEffectFacets(effectOf('A'));
+    const v = view(R, client, run.facets);
+    let inflight;
+    const atMark = new Promise((r) => { reached = r; });
+    const work = async () => { inflight = patch(v); await atMark; if (ending === 'throw') throw Object.assign(new Error('boom'), { code: 'BOOM' }); };
+    assert.equal(await settled(R.gates.runScoped(run, work)), ending === 'throw' ? 'BOOM' : 'ok');
+    mark.release();
+    assert.equal(await inflight, 'RUN_SCOPE_ENDED');
+    assert.deepEqual(socket, []);
+  }
+  if (realm === 'bare') return;
+  // The command line's ambient write, held the same way: sent after runWithWorkflowEffect returned, as it always was.
+  let inflight;
+  const atMark = new Promise((r) => { reached = r; });
+  await W.runWithWorkflowEffect(effectOf('B'), async () => { inflight = settled(client.patch(`${API}/workflows(${ROW.B})`, ACTIVATE)); await atMark; });
+  mark.release();
+  assert.equal(await inflight, 'ok');
+  assert.equal(socket.length, 1);
+});
+
+each('theme reads: a read in flight when its scope ends sends no later page and counts nothing more; a nested view borrows its parent\'s scope', async (realm) => {
+  const R = REALMS[realm]('app-theme-reads');
+  const T = R.lib;
+  const PAGE = `${API}/appsettings?$select=${encodeURIComponent('appsettingid,value,_settingdefinitionid_value')}&$filter=${encodeURIComponent(`_parentappmoduleid_value eq ${APP} and (_settingdefinitionid_value eq 22222222-2222-4222-8222-222222222222)`)}`;
+  const link = (n) => `${API}/appsettings?$skiptoken=${n}`;
+  const log = [];
+  const held = new Map();
+  const ok = (value, next) => ({ status: 200, headers: {}, body: next ? { value, '@odata.nextLink': next } : { value } });
+  const answers = { [PAGE]: ok([], link(2)), [link(2)]: ok([], link(3)), [link(3)]: ok([]) };
+  const client = {
+    async get(at) { log.push(at); const h = held.get(at); if (h) await h.p; return answers[at]; },
+    async post(at) { log.push(at); return { status: 204, headers: {}, body: null }; },
+  };
+  const guard = T.guardAppThemeReads(client);
+  const sdk = T.markThemeReadGuarded({ withTransport: (wrap) => ({ client: wrap(guard) }) }, guard);
+  for (const [stop, sent, reads] of [[PAGE, [PAGE], 0], [link(2), [PAGE, link(2)], 1]]) {
+    log.length = 0;
+    held.clear();
+    held.set(stop, deferred());
+    const run = T.themeReadFacets(sdk, { appId: APP });
+    let inflight;
+    await R.gates.runScoped(run, async () => { inflight = settled(view(R, guard, run.facets).get(PAGE)); await Promise.resolve(); });
+    held.get(stop).release();
+    assert.equal(await inflight, 'RUN_SCOPE_ENDED');
+    assert.deepEqual([log, run.scope.reads], [sent, reads]);
+  }
+
+  // M1: themeReadView asked again on a run's own view borrows that view's scope; it has no lifetime of its own to outlive it.
+  const made = T.themeReadView(sdk, { appId: APP });
+  const nested = T.themeReadView(made.sdk, { appId: APP });
+  assert.equal(nested.scope, made.scope);
+  await nested.sdk.client.post(`${API}/nested`, {});
+  assert.equal(made.scope.writes, 1);
+  nested.end();
+  assert.equal(Object.keys(await settled(nested.sdk.client.post(`${API}/still`, {}))).length > 0, true);
+  made.end();
+  assert.equal(await settled(nested.sdk.client.post(`${API}/after`, {})), 'RUN_SCOPE_ENDED');
+  assert.throws(() => T.themeReadView(made.sdk, { appId: APP }), (e) => e.code === 'RUN_SCOPE_ENDED');
+  assert.equal(made.scope.writes, 2);
+
+  if (realm === 'bare') return;
+  // The command line's ambient scope has no end of its own: a read it left in flight is judged as it always was.
+  log.length = 0;
+  held.clear();
+  held.set(PAGE, deferred());
+  let inflight;
+  let ambientScope;
+  await T.withThemeReadScope(sdk, { appId: APP }, async (s) => { ambientScope = s; inflight = settled(guard.get(PAGE)); });
+  held.get(PAGE).release();
+  assert.equal(await inflight, 'ok');
+  assert.deepEqual([log.length, ambientScope.reads], [3, 1]);
 });
