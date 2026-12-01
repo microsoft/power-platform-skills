@@ -12,8 +12,9 @@ const pp = require('../../engine/read/promotion-plan.js');
 
 const GOLDEN = path.join(__dirname, 'golden', 'promotion-plan-vectors.json');
 const text = (vectors) => `${JSON.stringify(vectors, null, 1)}\n`;
-// A codec of the test's own: the vectors record only which methods the SDK input carries.
-const codec = Object.freeze({ inflateRaw: () => new Uint8Array(0), sha256: () => '0'.repeat(64) });
+// A codec of the test's own: the vectors record only which methods the SDK input carries. Its base64 is Node's, the encoding the
+// planner wrote itself before it took a codec, so the package's base64 in each recorded input is the bytes it always was.
+const codec = Object.freeze({ inflateRaw: () => new Uint8Array(0), sha256: () => '0'.repeat(64), encodeBase64: (b) => Buffer.from(b.buffer, b.byteOffset, b.byteLength).toString('base64') });
 
 test('promotion plan vectors match the golden (Node)', async () => {
   const vectors = await promotionPlanVectors(pp, { bytesOf: (t) => Buffer.from(t, 'latin1'), codec });
@@ -26,7 +27,7 @@ test('promotion plan vectors match the golden (Node)', async () => {
 test('promotion plan vectors match the golden (bare V8)', async () => {
   const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
   const { createRealmCopy } = require('../../engine/tests/helpers/realm-copy.js');
-  const hosted = createHostedRealm({ entries: { subject: 'read/promotion-plan.js' }, helpers: { vectors: 'promotion-plan-vectors.js' } });
+  const hosted = createHostedRealm({ entries: { subject: 'read/promotion-plan.js', base64: 'support/base64.js' }, helpers: { vectors: 'promotion-plan-vectors.js' } });
   const copy = createRealmCopy({ realm: hosted.realm });
   const run = copy.toHost(hosted.helpers.vectors.promotionPlanVectors);
   const vectors = await run(hosted.engine.subject, copy.toHost(hosted.helpers.vectors.bareHostOptions)());

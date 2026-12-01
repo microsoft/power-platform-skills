@@ -97,14 +97,26 @@ test('the acknowledgement and the other switches are sent only when granted', as
   assert.throws(() => pp.deploymentSettingsOf({ EnvironmentVariables: {} }), { code: 'PROMOTION_PLAN_INPUT_INVALID' });
 });
 
-// The codec is the host's (engine/ports/promotion-codec.js): the one handed in is the one the SDK is given, and a planning input
-// without one is refused by name before either SDK is made or either environment is read.
-test('the host codec handed in is the one the SDK plans with; without one nothing is read', async () => {
+// The codec is the host's (engine/ports/promotion-codec.js): the package's base64 is the codec's, the SDK plans with the codec's own
+// inflateRaw and sha256 (and only those: the SDK's codec is those two), and a planning input without all three is refused by name
+// before either SDK is made or either environment is read.
+test('the host codec handed in encodes the package and is what the SDK plans with; without one nothing is read', async () => {
   const s = stubSdks();
-  const codec = { inflateRaw: () => new Uint8Array(0), sha256: () => '0'.repeat(64) };
+  const calls = [];
+  const codec = {
+    inflateRaw: (b) => { calls.push(['inflateRaw', b.length]); return new Uint8Array(0); },
+    sha256: (b) => { calls.push(['sha256', b.length]); return '0'.repeat(64); },
+    encodeBase64: (b) => { calls.push(['encodeBase64', Buffer.from(b).toString('latin1')]); return 'ENCODED'; },
+  };
   await pp.planAppPromotion({ sourceHttpClient: s.source, targetHttpClient: s.target, makeSdk: s.makeSdk, input: { codec, packageBytes: Buffer.from('zip'), appUniqueName: 'a' } });
-  assert.strictEqual(s.seen.inputs[0].codec, codec);
-  for (const [without, missing] of [[undefined, ['codec.inflateRaw', 'codec.sha256']], [{}, ['codec.inflateRaw', 'codec.sha256']], [{ inflateRaw: codec.inflateRaw }, ['codec.sha256']]]) {
+  const given = s.seen.inputs[0];
+  assert.equal(given.packageBase64, 'ENCODED');
+  assert.deepEqual(Object.keys(given.codec).sort(), ['inflateRaw', 'sha256']);
+  given.codec.inflateRaw(new Uint8Array(2));
+  given.codec.sha256(new Uint8Array(3));
+  assert.deepEqual(calls, [['encodeBase64', 'zip'], ['inflateRaw', 2], ['sha256', 3]]);
+  const all = ['codec.inflateRaw', 'codec.sha256', 'codec.encodeBase64'];
+  for (const [without, missing] of [[undefined, all], [{}, all], [{ inflateRaw: codec.inflateRaw }, ['codec.sha256', 'codec.encodeBase64']], [{ inflateRaw: codec.inflateRaw, sha256: codec.sha256 }, ['codec.encodeBase64']]]) {
     const bare = stubSdks();
     let made = 0;
     const makeSdk = (...a) => { made += 1; return bare.makeSdk(...a); };

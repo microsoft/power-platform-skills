@@ -6,11 +6,13 @@ const zlib = require('node:zlib');
 const crypto = require('node:crypto');
 
 // Raw DEFLATE that stops at the SDK's bound, and SHA-256 as 64 lowercase hex. `maxOutputLength` makes zlib refuse past the bound
-// rather than allocate it.
-// See: https://nodejs.org/api/zlib.html#class-options
+// rather than allocate it. Base64 is Buffer's native encoder, as the planning module used before it took a codec: a Buffer view
+// over the same memory (no copy), so a large package costs the output string alone, never a JS-heap work area.
+// See: https://nodejs.org/api/zlib.html#class-options and https://nodejs.org/api/buffer.html#static-method-bufferfromarraybuffer-byteoffset-length
 const NODE_CODEC = Object.freeze({
   inflateRaw: (input, maxOutputBytes) => new Uint8Array(zlib.inflateRawSync(input, { maxOutputLength: Math.max(1, maxOutputBytes) })),
   sha256: (input) => crypto.createHash('sha256').update(input).digest('hex'),
+  encodeBase64: (input) => Buffer.from(input.buffer, input.byteOffset, input.byteLength).toString('base64'),
 });
 
 module.exports = { NODE_CODEC };

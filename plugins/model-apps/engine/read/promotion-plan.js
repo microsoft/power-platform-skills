@@ -13,12 +13,12 @@
 // the package's bytes are hashed by the SDK and never printed.
 //
 // Pure: the codec the SDK inflates and hashes the package with is the host's (engine/ports/promotion-codec.js), handed in with the
-// input — Node's zlib and crypto from scripts/plan-app-promotion.js (scripts/host/node/promotion-codec.js) — and the package's
-// bytes are any Uint8Array (a Buffer is one), encoded here with no Buffer.
+// input — Node's zlib, crypto and native base64 from scripts/plan-app-promotion.js (scripts/host/node/promotion-codec.js) — and the
+// package's bytes are any Uint8Array (a Buffer is one), encoded by that codec: a package is megabytes, and the host's encoder keeps
+// its work off the JS heap (a pure encoder here would hold many times the package before the first request).
 const { readOnlyHttpClient, isNonEmptyString } = require('../support/readonly-operations.js');
 const { requirePorts } = require('../support/required-ports.js');
 const { isBytes } = require('../support/bytes.js');
-const { encodeBase64 } = require('../support/base64.js');
 
 class PromotionPlanInputError extends Error {
   constructor(message) {
@@ -55,18 +55,19 @@ function deploymentSettingsOf(settings) {
 /**
  * The SDK's PlanPromotionInput from the maker's choices. Every switch is explicit: `acknowledgeNonAtomicImport` is
  * true ONLY when the maker granted it (the SDK refuses a ready plan without it, which is the point — the native import
- * is not a compare-and-swap). `codec` is the host codec the SDK asks for (engine/ports/promotion-codec.js), refused by name
- * (PORT_MISSING) before anything else is read.
+ * is not a compare-and-swap). `codec` is the host codec (engine/ports/promotion-codec.js), refused by name (PORT_MISSING) before
+ * anything else is read. It encodes the package; the SDK is handed its inflateRaw and sha256 only, the codec the SDK's types
+ * name (types/promotion.ts PromotionCodec).
  */
 function promotionInputOf({ packageBytes, appUniqueName, mode, settings, requirements, overwriteUnmanagedCustomizations, publishWorkflows, acknowledgeNonAtomicImport, publishApp, limits, codec }) {
-  requirePorts('promotionInputOf', { codec }, { codec: ['inflateRaw', 'sha256'] });
+  requirePorts('promotionInputOf', { codec }, { codec: ['inflateRaw', 'sha256', 'encodeBase64'] });
   if (!isBytes(packageBytes) || packageBytes.length === 0) throw new PromotionPlanInputError('The solution package must be a non-empty file.');
   if (!isNonEmptyString(appUniqueName)) throw new PromotionPlanInputError('The app unique name is required.');
   if (mode !== undefined && mode !== 'managed' && mode !== 'unmanaged') throw new PromotionPlanInputError('The mode must be managed or unmanaged.');
   if (requirements !== undefined && !Array.isArray(requirements)) throw new PromotionPlanInputError('The requirements must be an array.');
   const { values, connections } = deploymentSettingsOf(settings);
   return {
-    packageBase64: encodeBase64(packageBytes),
+    packageBase64: codec.encodeBase64(packageBytes),
     appUniqueName,
     ...(mode ? { mode } : {}),
     values,
@@ -76,7 +77,7 @@ function promotionInputOf({ packageBytes, appUniqueName, mode, settings, require
     publishWorkflows: publishWorkflows === true,
     acknowledgeNonAtomicImport: acknowledgeNonAtomicImport === true,
     publishApp: publishApp === true,
-    codec,
+    codec: Object.freeze({ inflateRaw: codec.inflateRaw.bind(codec), sha256: codec.sha256.bind(codec) }),
     ...(limits ? { limits } : {}),
   };
 }
