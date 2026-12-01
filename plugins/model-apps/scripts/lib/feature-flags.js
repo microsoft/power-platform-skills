@@ -83,9 +83,10 @@ function describe(opts) {
   return rules.describe(opts, nodePorts());
 }
 
-// The command line (scripts/feature-flags.js runs it; see that file for the three forms). It lives here, not in the entry, so the entry is one
-// call and the binding the verify and teardown readers load (through host/engine-node-core.js) requires no command-line script: a require of the
-// entry from here would be a route from those readers to a command line (build-engine-borrowers.test.js).
+// The command line (scripts/feature-flags.js runs it; see that file for the three forms). It lives here, not in the entry, so the binding the
+// verify and teardown readers load (through host/engine-node-core.js) requires no command-line script: a require of the entry from here would be
+// a route from those readers to a command line (build-engine-borrowers.test.js). It is not exported: the binding's exports stay what its
+// importers had (fixtures/leaf-goldens.json pins them).
 function main(argv) {
   const arg = argv[0];
   if (arg === '--list') {
@@ -114,7 +115,6 @@ function main(argv) {
 }
 
 module.exports = {
-  main,
   isEnabled,
   isDataverseOperationsEnabled,
   dataverseOperationsDisabledMessage,
@@ -128,6 +128,8 @@ module.exports = {
   FLAGS_PATH,
 };
 
-// The command line is scripts/feature-flags.js. Run by this older path — as a session that read an older skill, or the README, may still
-// call it — this file answers the same way, so the output and the exit code are the same.
-if (require.main === module) main(process.argv.slice(2));
+// Run as a command: through scripts/feature-flags.js, the entry the skills run, which only requires this file, or by this older path itself — as a
+// session that read an older skill, or the README, may still call it — with the same output and exit code. require.main is the module Node
+// started with; both paths are compared as Node resolved them (real paths), so a plugin folder reached through a link still matches.
+const ENTRY_SCRIPT = path.join(__dirname, '..', 'feature-flags.js');
+if (require.main === module || (require.main && require.main.filename === ENTRY_SCRIPT)) main(process.argv.slice(2));

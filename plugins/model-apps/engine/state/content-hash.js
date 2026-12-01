@@ -25,8 +25,9 @@
 //   resolveAppSource(appDir, rel, deps) -> absolute path, or throws an Error whose message ends the source-check line
 //                                   (scripts/lib/app-source-path.js: the filesystem decides whether the file exists and stays in
 //                                   the app folder, through no link or junction)
-// The hash is taken, not required, because the library's hash module (whose answer every recorded __contentSha is) is not in the
-// engine until it moves there; requiring engine/support/sha256.js here would be a second entry to one hash.
+// The hash is taken, not required, so that what this module needs from outside comes through one port set: the Node binding hands in
+// engine/support/hash.js sha256 (whose answer every recorded __contentSha is), and a hosted realm hands in a function with the same answers
+// (leaf-goldens.test.js hands engine/support/sha256.js, which hash.js is built on, and compares the bytes).
 
 const { normalizePageSource } = require('../contract/app-spec.js');
 const { isAppSourcePath } = require('../contract/app-source-path.js');
