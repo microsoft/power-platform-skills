@@ -4,7 +4,10 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const fs = require('node:fs');
-const { classifyOps, sitemapTargets, formRemovals, exactMainFormsRemovals } = require(path.join(__dirname, '..', 'lib', 'op-diff.js'));
+// The destructive-operation classifier is the engine's. Teardown mode classifies the teardown plan its caller hands in
+// (engine/teardown/apply.js planTeardown): the teardown operation (engine/operations/app-teardown.js) is its one caller in that mode.
+const { classifyOps, sitemapTargets, formRemovals, exactMainFormsRemovals } = require(path.join(__dirname, '..', '..', 'engine', 'features', 'app', 'op-diff.js'));
+const { planTeardown } = require(path.join(__dirname, '..', '..', 'engine', 'teardown', 'apply.js'));
 
 const desk = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'samples', 'app-spec.support-desk.json'), 'utf8'));
 
@@ -136,70 +139,16 @@ test('exactMainFormsRemovals: the dry run gets the same ops whether or not the a
 });
 
 test('classifyOps: teardown mode maps every planTeardown step to a destructive op', () => {
-  const r = classifyOps(desk, {}, { teardown: true });
+  const r = classifyOps(desk, {}, { teardown: true, teardownPlan: planTeardown(desk) });
   assert.strictEqual(r.hasDestructive, true);
   assert.ok(r.destructive.length > 0);
   assert.ok(r.destructive.every((o) => o.kind === 'teardown'));
   assert.ok(r.destructive.some((o) => /app module/.test(o.label)), 'includes the app-module delete');
   assert.ok(r.destructive.some((o) => /^table /.test(o.label)), 'includes a table delete');
+  assert.deepStrictEqual(r.destructive, planTeardown(desk).map((s) => ({ kind: 'teardown', label: s.label, detail: s.phase })));
 });
 
-// The engine's classifier cannot build the teardown plan, so the Node wrapper hands it in. Without it the engine refuses rather
-// than answering "nothing destructive", and given it the answer is the wrapper's.
-test('classifyOps: the engine classifier refuses teardown mode without the plan, and matches the wrapper with it', () => {
-  const engine = require(path.join(__dirname, '..', '..', 'engine', 'features', 'app', 'op-diff.js'));
-  const { planTeardown } = require(path.join(__dirname, '..', 'lib', 'sdk-teardown.js'));
-  assert.throws(() => engine.classifyOps(desk, {}, { teardown: true }), TypeError);
-  assert.deepStrictEqual(engine.classifyOps(desk, {}, { teardown: true, teardownPlan: planTeardown(desk) }), classifyOps(desk, {}, { teardown: true }));
-  const discovered = { collision: { appExists: true, appUnique: 'x' } };
-  assert.deepStrictEqual(engine.classifyOps(desk, discovered, { teardown: false }), classifyOps(desk, discovered, { teardown: false }));
-});
-
-// The wrapper answers as the classifier did before it moved: it read `opts.teardown` once, as a plain property read on the caller's
-// object (so an inherited, non-enumerable or getter-backed flag counts), and touched nothing else of it. A copy of the options would
-// drop the first two, call every other getter, and turn a teardown into "nothing destructive" — the one wrong answer for this gate.
-test('classifyOps: the wrapper reads the teardown flag as the classifier did before it moved, and nothing else of the options', () => {
-  const { planTeardown } = require(path.join(__dirname, '..', 'lib', 'sdk-teardown.js'));
-  const teardownAnswer = { destructive: planTeardown(desk).map((s) => ({ kind: 'teardown', label: s.label, detail: s.phase })), hasDestructive: true };
-  const plainAnswer = classifyOps(desk, {}, {});
-  assert.ok(teardownAnswer.destructive.length > 0 && !plainAnswer.destructive.some((o) => o.kind === 'teardown'));
-  // Every touch of the options, recorded; the old classifier made exactly one: a get of `teardown`.
-  const watched = (target) => {
-    const touches = [];
-    const proxy = new Proxy(target, {
-      get: (t, k, r) => { touches.push(`get ${String(k)}`); return Reflect.get(t, k, r); },
-      has: (t, k) => { touches.push(`has ${String(k)}`); return Reflect.has(t, k); },
-      ownKeys: (t) => { touches.push('ownKeys'); return Reflect.ownKeys(t); },
-      getOwnPropertyDescriptor: (t, k) => { touches.push(`descriptor ${String(k)}`); return Reflect.getOwnPropertyDescriptor(t, k); },
-    });
-    return { proxy, touches };
-  };
-  const nonEnumerable = (value) => Object.defineProperty({}, 'teardown', { value, enumerable: false });
-  let getterReads = 0;
-  const getterBacked = (value) => Object.defineProperty({}, 'teardown', { get() { getterReads += 1; return value; }, enumerable: true });
-  const unrelatedThrows = { teardown: true, get other() { throw new Error('an unrelated option was read'); } };
-  const cases = [
-    ['own true', { teardown: true }, teardownAnswer],
-    ['own false', { teardown: false }, plainAnswer],
-    ['inherited true', Object.create({ teardown: true }), teardownAnswer],
-    ['inherited false', Object.create({ teardown: false }), plainAnswer],
-    ['non-enumerable true', nonEnumerable(true), teardownAnswer],
-    ['non-enumerable false', nonEnumerable(false), plainAnswer],
-    ['getter true', getterBacked(true), teardownAnswer],
-    ['getter false', getterBacked(false), plainAnswer],
-    ['truthy non-boolean', { teardown: 1 }, teardownAnswer],
-    ['an unrelated throwing getter', unrelatedThrows, teardownAnswer],
-    ['frozen true', Object.freeze({ teardown: true }), teardownAnswer],
-    ['frozen false', Object.freeze({ teardown: false }), plainAnswer],
-  ];
-  for (const [name, opts, expected] of cases) {
-    getterReads = 0;
-    const { proxy, touches } = watched(opts);
-    assert.deepStrictEqual(classifyOps(desk, {}, proxy), expected, name);
-    assert.deepStrictEqual(touches, ['get teardown'], `${name}: the options are read once, for teardown only`);
-    if (name.startsWith('getter')) assert.strictEqual(getterReads, 1, `${name}: the getter runs once`);
-  }
-  assert.deepStrictEqual(classifyOps(desk, {}, undefined), plainAnswer, 'undefined options are the default');
-  assert.deepStrictEqual(classifyOps(desk, {}), plainAnswer, 'omitted options are the default');
-  assert.throws(() => classifyOps(desk, {}, null), (e) => e instanceof TypeError && /reading 'teardown'/.test(e.message), 'null options fail as before');
+// The classifier cannot build the teardown plan itself: without it, teardown mode refuses rather than answering "nothing destructive".
+test('classifyOps: teardown mode refuses without the plan', () => {
+  assert.throws(() => classifyOps(desk, {}, { teardown: true }), TypeError);
 });
