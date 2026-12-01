@@ -77,14 +77,22 @@ function reachId(id) {
 // `https://contoso.crm.dynamics.com/api/data/v9.0/duplicaterules`.
 const routeOf = (s) => `${s.method} ${String(s.url).replace(/^https?:\/\/[^/]+\/api\/data\/v9\.\d+/, '')}`;
 const frameOf = ([file, fn]) => `${file}#${fn}`;
+const fileOf = (frame) => frame.split('#')[0];
+// A recorded file is the one a marker names, or — only while the fold is relaxed (helpers/fold-switch.js) — the file a FOLD_SPLITS part was
+// cut out of: a recording made before lib/sdk-build.js was cut into lib/build-writer/ names the facade for a frame a marker now names by its
+// part. The function must still be the same. The integrator's strict run (MODEL_APPS_FOLD_STRICT=1) compares exactly, against recordings
+// made after the cut.
+const fold = require('./fold-switch.js');
+const sameFile = (recorded, wanted) => recorded === wanted || (fold.relaxed() && recorded === fold.foldSplitOrigin(wanted, true));
+const sameFrame = (recorded, wanted) => recorded === wanted
+  || (recorded.slice(recorded.indexOf('#')) === wanted.slice(wanted.indexOf('#')) && sameFile(fileOf(recorded), fileOf(wanted)));
 // `want` (frame strings, innermost first) appears in `frames` in that order, not necessarily adjacent: e.g.
 // ['scripts/lib/configuration-create-writer.js#sendCompiledRow', 'scripts/lib/configuration-create-writer.js#publishNewRuleOnce'].
 function framesInclude(frames, want) {
   let i = 0;
-  for (const f of (frames || []).map(frameOf)) if (i < want.length && f === want[i]) i += 1;
+  for (const f of (frames || []).map(frameOf)) if (i < want.length && sameFrame(f, want[i])) i += 1;
   return i === want.length;
 }
-const fileOf = (frame) => frame.split('#')[0];
 
 /**
  * The one causal exchange a route-oracle recording shows for a reach marker, or a thrown Error naming what is missing.
@@ -127,13 +135,13 @@ function exchangeOf(lines, marker, { source } = {}) {
   const scopeMatches = (r, w) => {
     if (!r.at.endsWith(w.at) || (w.by && !framesInclude(r.by, w.by))) return false;
     const caller = reaches.get(r.within)?.createdBy?.[0];
-    return !marker.within || (caller && frameOf(caller) === marker.within);
+    return !marker.within || (caller && sameFrame(frameOf(caller), marker.within));
   };
   if (w.halt) {
     const scopes = [...reaches.values()].filter((r) => scopeMatches(r, w.scope));
     if (scopes.length !== 1) fail(`${scopes.length} scopes at ${w.scope.at}`);
     const [scope] = scopes;
-    if (!scope.at.startsWith(producerFile) && fileOf(frameOf(scope.by[0])) !== producerFile) fail(`the halting scope ${scope.at} is not ${producerFile}`);
+    if (!scope.at.startsWith(producerFile) && !sameFile(fileOf(frameOf(scope.by[0])), producerFile)) fail(`the halting scope ${scope.at} is not ${producerFile}`);
     const end = ends.get(scope.n);
     if (!end || end.outcome !== 'threw' || end.code !== w.halt) fail(`scope ${scope.at} did not throw ${w.halt}`);
     const from = lines.indexOf(scope);
