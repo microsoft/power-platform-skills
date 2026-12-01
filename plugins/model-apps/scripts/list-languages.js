@@ -42,19 +42,19 @@
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
 const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
-const { describeEnvironmentLanguages } = require('./lib/lcid-cultures.js');
+const { languageName } = require('./lib/lcid-cultures.js');
+const { runReadOperation } = require('./host/read-operation.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 
 const USAGE = 'Usage: node scripts/list-languages.js --env <envUrl>';
 
-/**
- * Reads the environment's languages through the vendored SDK and describes them in the planner's terms.
- * @param {string} env - a Dataverse https origin
- * @param {object} [httpClient] - the SDK's HttpClient; the az-token one for `env` when omitted (a test seam)
- */
+/** The languages of `env` (engine/operations/language-list.js), named in this host's English; `httpClient` is a test seam. */
 async function readLanguages(env, httpClient) {
   // The SDK needs a workspace although this read never touches it; the throwaway one is lib/throwaway-sdk.js's.
-  return withThrowawaySdk({ env, httpClient, clientDeps: nodeTransport(env), prefix: 'list-languages-' }, async (make) => describeEnvironmentLanguages(await make().getEnvironmentLanguages()));
+  return withThrowawaySdk({ env, httpClient, clientDeps: nodeTransport(env), prefix: 'list-languages-' }, async (make) => {
+    const environment = { environmentLanguages: () => make().getEnvironmentLanguages(), languageName: (code) => languageName(code) };
+    return runReadOperation('language.list', {}, { capabilities: ['environment'], environment });
+  });
 }
 
 async function main() {

@@ -19,6 +19,11 @@ Capabilities supplied by this host: `files`, `environment`, `external`, `browser
 | `app.commandStates` | List the modern command buttons of an app's tables, each with its stored state and whether a row-state edit may change it. | no | `environment` |
 | `connector.describe` | Read what a connector offers: its operations, one operation's parameters and response, or a tabular connector's columns. | no | `environment` |
 | `connection.list` | List the environment's connections and connection references, connections already bound by a reference first. | no | `environment` |
+| `customApi.list` | List the Custom APIs a generative page can bind to: Global ones and those bound to the given tables, with their declared parameter kinds. | no | `environment` |
+| `language.list` | List the languages the environment has provisioned, with culture code, English name and text direction, and its base language. | no | `environment` |
+| `table.list` | List the tables of the environment, or the ones a search names (by substring, or exactly by logical name), optionally only the custom or the standard ones. | no | `environment` |
+| `solution.inspect` | Inspect a solution, read-only: its names, version, managed state and publisher, and optionally the artifacts the SDK can read of it, by kind. | no | `environment` |
+| `promotion.plan` | Plan promoting an app's solution package from a source environment to a target one, read-only: ready, refused (with every refusal) or unknown. Never applies it. | no | `environment`; `files` |
 | `solution.addPage` | Add an app, its generative pages and their connection references to an unmanaged solution. | yes | `environment` |
 
 Decided by this profile but not callable through the engine (a host runs them through a writer of its own; a call is refused `OPERATION_NOT_CALLABLE`):
@@ -170,6 +175,56 @@ List the environment's connections and connection references, connections alread
 
 | Input | Type | Required | Description |
 |---|---|---|---|
+
+## `customApi.list`
+
+List the Custom APIs a generative page can bind to: Global ones and those bound to the given tables, with their declared parameter kinds.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `entities` | array | no | the page's tables (logical names) whose entity-bound APIs are listed too; none = Global APIs only |
+
+## `language.list`
+
+List the languages the environment has provisioned, with culture code, English name and text direction, and its base language.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+
+## `table.list`
+
+List the tables of the environment, or the ones a search names (by substring, or exactly by logical name), optionally only the custom or the standard ones.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `terms` | array | no | search terms; each keeps the tables whose logical, schema or display name contains it (any letter case); none = every table |
+| `exact` | boolean | no | with terms: only the tables whose logical name IS a term, and `missing` names the terms with no table |
+| `type` | `custom` \| `standard` \| `all` | no | custom, standard or all (the default) |
+
+## `solution.inspect`
+
+Inspect a solution, read-only: its names, version, managed state and publisher, and optionally the artifacts the SDK can read of it, by kind.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `solution` | string | no | the solution's unique name or id |
+| `includeArtifacts` | boolean | no | also list the artifacts the SDK can read of it, by kind, and what it could not read |
+
+## `promotion.plan`
+
+Plan promoting an app's solution package from a source environment to a target one, read-only: ready, refused (with every refusal) or unknown. Never applies it.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `package` | string | no | the solution package (.zip) to promote, as the files port names it |
+| `app` | string | no | the unique name of the app the package carries |
+| `mode` | string | no | managed or unmanaged |
+| `settings` | string | no | a deployment settings JSON file (the solution's settings template, its values filled in) |
+| `requirements` | string | no | a JSON file holding the requirements list |
+| `acknowledgeNonAtomicImport` | boolean | no | the maker accepts that the native import is not atomic |
+| `overwriteUnmanagedCustomizations` | boolean | no | plan the import to overwrite unmanaged customizations |
+| `publishWorkflows` | boolean | no | plan the import to publish workflows |
+| `publishApp` | boolean | no | plan publishing the app |
 
 ## `solution.addPage`
 
