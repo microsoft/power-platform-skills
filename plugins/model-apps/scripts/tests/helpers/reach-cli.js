@@ -7,6 +7,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { loadCli } = require('./cli-harness.js');
+const { installDouble } = require('./scoped-double.js');
 
 const SCRIPTS = path.join(__dirname, '..', '..');
 const realHttp = require(path.join(SCRIPTS, 'lib', 'sdk-http-client.js'));
@@ -111,10 +112,13 @@ function engineRouteOver(request) {
   const engine = engineHostOver(socket);
   const realTransport = require(path.join(SCRIPTS, 'host', 'node-transport.js'));
   const plan = loadCli(path.join(SCRIPTS, 'host', 'build-plan-host.js'), { requires: { './node-transport.js': { ...realTransport, processSocket: () => socket } } });
-  const saved = { createConnection: https.globalAgent.createConnection, getAuthToken: realAuth.getAuthToken, getPowerAppsTokenAsync: realAuth.getPowerAppsTokenAsync };
-  https.globalAgent.createConnection = () => { throw new Error('reach-cli: the build opened a connection on Node\'s global agent'); };
-  realAuth.getAuthToken = () => TOKEN;
-  realAuth.getPowerAppsTokenAsync = async () => TOKEN;
+  // Two routes may be open at once (a run left pending with `until` beside another, or beside an engine answer) and closed in either
+  // order, so each double is put back only while it is still this route's, and an ended one passes every call on (helpers/scoped-double.js).
+  const doubles = [
+    installDouble(https.globalAgent, 'createConnection', () => () => { throw new Error('reach-cli: the build opened a connection on Node\'s global agent'); }),
+    installDouble(realAuth, 'getAuthToken', () => () => TOKEN),
+    installDouble(realAuth, 'getPowerAppsTokenAsync', () => async () => TOKEN),
+  ];
   let open = true;
   return {
     requires: { './host/engine-build-host.js': engine.exports, './host/build-plan-host.js': plan.exports },
@@ -122,8 +126,7 @@ function engineRouteOver(request) {
     close() {
       if (!open) return;
       open = false;
-      https.globalAgent.createConnection = saved.createConnection;
-      Object.assign(realAuth, { getAuthToken: saved.getAuthToken, getPowerAppsTokenAsync: saved.getPowerAppsTokenAsync });
+      for (const double of doubles) double.release();
       bridge.close();
     },
   };
@@ -155,4 +158,4 @@ function entryGuard(script, cli, auth) {
   return handler;
 }
 
-module.exports = { runEntry, TOKEN };
+module.exports = { runEntry, engineRouteOver, TOKEN };
