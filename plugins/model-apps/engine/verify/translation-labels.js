@@ -53,11 +53,11 @@
 // THE COST IS BOUNDED BEFORE IT IS PAID. The strict reader gives each element it answers the names of its ancestors, so a document of a few hundred kilobytes that
 // nests deep, or under ancestors with long names, would cost gigabytes: such a document is refused while it is read — by its depth, by the length of a name, and by the
 // number of elements answered — not after, when the process may already have run out of memory.
-const { readXmlElements, XML_PREDEFINED } = require('../../engine/codec/strict-xml.js');
-const { readZipEntry } = require('../../engine/codec/zip-read.js');
-const { decodeBase64 } = require('../../engine/support/base64.js');
-const { decodeUtf8Fatal } = require('../../engine/support/utf8.js');
-const { requirePorts } = require('../../engine/support/required-ports.js');
+const { readXmlElements, XML_PREDEFINED } = require('../codec/strict-xml.js');
+const { readZipEntry } = require('../codec/zip-read.js');
+const { decodeBase64 } = require('../support/base64.js');
+const { decodeUtf8Fatal } = require('../support/utf8.js');
+const { requirePorts } = require('../support/required-ports.js');
 
 const WORKBOOK_ENTRY = 'CrmTranslations.xml';
 const LABELS_SHEET = 'Localized Labels';
