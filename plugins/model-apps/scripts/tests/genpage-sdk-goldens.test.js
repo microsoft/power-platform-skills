@@ -13,6 +13,8 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { helperVectors } = require('./helpers/genpage-sdk-vectors.js');
+const { createBareRealm, moduleTexts } = require('./helpers/bare-commonjs.js');
+const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
 
 const FIXTURE = path.join(__dirname, 'fixtures', 'genpage-sdk-goldens.json');
 
@@ -24,5 +26,24 @@ if (process.argv.includes('--write')) {
 
   test('Node: the library helpers answer as they did before they were given an engine home', () => {
     assert.deepStrictEqual(JSON.parse(helperVectors(require('../lib/genpage-sdk.js'))), golden);
+    assert.deepStrictEqual(JSON.parse(helperVectors(require('../../engine/features/app/genpage-sdk.js'))), golden);
+  });
+
+  // The engine half in a vm context with nothing of Node in it: a require of a Node built-in, or of a file not handed in, is refused
+  // there and recorded.
+  test('bare V8: the engine half answers the goldens with nothing of Node', () => {
+    const root = 'engine/features/app/genpage-sdk.js';
+    const realm = createBareRealm({ texts: moduleTexts([root]) });
+    assert.deepStrictEqual(JSON.parse(realm.run(`(${helperVectors})`)(realm.require(root))), golden);
+    assert.deepStrictEqual([...realm.refused], [], 'requires the realm refused (a reach for Node)');
+    assert.deepStrictEqual(realm.injected, []);
+  });
+
+  // The same in the strict realm a hosting worker's V8 is: no Date, Math.random, crypto or Node global is reached for.
+  test('hosted V8: the engine half answers the goldens and reaches for nothing the realm does not offer', () => {
+    const { realm, engine, trespass } = createHostedRealm({ entries: { sdk: 'features/app/genpage-sdk.js' } });
+    const answer = realm.evaluate(`(${helperVectors})`, { filename: 'genpage-sdk-vectors.js', owner: 'harness' })(engine.sdk);
+    assert.deepStrictEqual(JSON.parse(answer), golden);
+    assert.deepStrictEqual(trespass(), [], 'what the realm recorded besides the globals it offers');
   });
 }

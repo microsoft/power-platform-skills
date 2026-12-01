@@ -1,0 +1,9 @@
+{
+  "moves": [],
+  "splits": {
+    "scripts/lib/genpage-sdk.js": [
+      "engine/features/app/genpage-sdk.js",
+      "scripts/lib/genpage-sdk.js"
+    ]
+  }
+}
