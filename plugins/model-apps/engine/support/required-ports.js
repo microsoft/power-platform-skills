@@ -16,7 +16,7 @@
 // that changes between reads, would otherwise pass the check and then fail AFTER I/O started — or, read again inside a `finally`, skip
 // a cleanup (a scratch folder left, a lease kept) while the run reports success. It answers a frozen object by port name: a port that is a
 // function (spec null) bound to the port set, as `ports.name()` called it; a port with methods as a frozen object of exactly those
-// methods, each bound to its port, as `ports.name.method()` called it (a bound function adds no stack frame); a port with no methods
+// methods, each bound to its port, as a call through `ports.name` made it (a bound function adds no stack frame); a port with no methods
 // (spec []) as itself. An entry takes its ports first, before it reads its arguments or does any I/O, and uses only what it took.
 // The refusal is a TypeError (a caller's mistake, as engine/transport/http-client.js refuses an incomplete host) whose `code` is
 // 'PORT_MISSING' — the code engine/ports/shape.js gives a required property that is absent — and whose `ports` lists what is missing,
