@@ -25,7 +25,7 @@ const { sha256 } = require('../../lib/hash.js');
 const { createNodeClock } = require('./clock.js');
 const { createNodeUrl } = require('./url.js');
 const { createNodeStateFiles } = require('./state-files.js');
-const { createNodeStateLocks } = require('./state-locks.js');
+const { createNodeStateLocks, createRefusedStateLocks } = require('./state-locks.js');
 
 /**
  * @param {{ fs?: object | null }} [options] `fs`: a caller's own fs-shaped object for the `files` port (tests); taken whenever it is
@@ -45,7 +45,9 @@ function nodePorts({ fs } = {}) {
     hash: Object.freeze({ sha256Hex: (data) => sha256(data) }),
     scrub: (text) => require('../../lib/output-redaction.js').redactOutput(text),
     files: createNodeStateFiles({ fs }),
-    locks: createNodeStateLocks(),
+    // Locks and files from one backend: beside a caller's own fs the locks port refuses (state-locks.js), as the files port refuses
+    // its members that would write through node:fs (state-files.js).
+    locks: fs === undefined ? createNodeStateLocks() : createRefusedStateLocks(),
   });
 }
 

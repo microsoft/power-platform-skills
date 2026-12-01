@@ -39,4 +39,17 @@ function createNodeStateLocks(helpers) {
   });
 }
 
-module.exports = { createNodeStateLocks, loadLeaseHelpers };
+// The locks port beside a files port over a caller's own fs (host/node/ports.js): the lease helpers lock through node:fs, so a lock
+// taken there would make the real workspace folder and a real `.lock` for a record kept in another store — one operation over two
+// backends. There is no lock of that store to take, so the take is refused before anything is made; the pause is only a wait.
+function createRefusedStateLocks() {
+  return Object.freeze({
+    takeRecordLock() {
+      throw Object.assign(new TypeError("locks.takeRecordLock cannot run beside a caller's own fs: its Node helper locks through node:fs, so the operation would reach two stores"), { code: 'PORT_UNSUPPORTED' });
+    },
+    release: () => undefined,
+    pauseSync: (ms) => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); },
+  });
+}
+
+module.exports = { createNodeStateLocks, createRefusedStateLocks, loadLeaseHelpers };
